@@ -103,6 +103,7 @@ import { BluetoothDeviceChooserPopoverComponent } from '../../popover/bluetooth-
 import { SettingsChooseAutomaticBackupToImportComponent } from '../../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { CurrencyService } from '../../services/currencyService/currency.service';
+import { PreImportBackupError } from '../../services/preImportBackup/pre-import-backup';
 import { EventQueueService } from '../../services/queueService/queue-service.service';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../services/theme/theme.service';
@@ -126,7 +127,6 @@ import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { UIStorage } from '../../services/uiStorage';
 import { UIToast } from '../../services/uiToast';
 import { UIUpdate } from '../../services/uiUpdate';
 import { UiVersionStorage } from '../../services/uiVersionStorage';
@@ -173,7 +173,6 @@ import { VisualizerService } from '../../services/visualizerService/visualizer-s
 export class SettingsPage {
   protected readonly platform = inject(Platform);
   uiSettingsStorage = inject(UISettingsStorage);
-  uiStorage = inject(UIStorage);
   uiHelper = inject(UIHelper);
   private readonly alertCtrl = inject(AlertController);
   private readonly uiAlert = inject(UIAlert);
@@ -1585,7 +1584,7 @@ export class SettingsPage {
     }
     this.__cleanupImportSettingsData(dummyData.SETTINGS[0]);
 
-    await this.uiStorage.import(dummyData);
+    await this.uiExportImportHelper.importWithBackup(dummyData);
     await this.__reinitializeStorages();
     this.uiAnalytics.disableTracking();
     this.__initializeSettings();
@@ -1673,7 +1672,8 @@ export class SettingsPage {
 
       await this.uiAlert.showLoadingSpinner();
       try {
-        const _data = await this.uiStorage.import(parsedContent);
+        const _data =
+          await this.uiExportImportHelper.importWithBackup(parsedContent);
         if (_data.BACKUP === false) {
           await this.__reinitializeStorages();
           // Show loadingspinner again, because the reintializestorages hides it.
@@ -1765,7 +1765,11 @@ export class SettingsPage {
         this.uiLog.error('Error during import', error);
         await this.uiAlert.hideLoadingSpinner();
         await this.uiAlert.showMessage(
-          this.translate.instant('IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED'),
+          this.translate.instant(
+            error instanceof PreImportBackupError
+              ? 'PRE_IMPORT_BACKUP_FAILED'
+              : 'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
+          ),
         );
       }
     } catch (ex) {

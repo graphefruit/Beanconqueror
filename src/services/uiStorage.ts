@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Storage } from '@ionic/storage';
 
 import { AppEvent } from '../classes/appEvent/appEvent';
+import { withDeviceSecrets } from '../classes/settings/settingsSecrets';
 import { AppEventType } from '../enums/appEvent/appEvent';
 import { EventQueueService } from './queueService/queue-service.service';
 import { UILog } from './uiLog';
@@ -20,6 +21,14 @@ export class UIStorage {
   public async init() {
     // If using, define drivers here: await this.storage.defineDriver(/*...*/);
     this._storage = await this.storage.create();
+    try {
+      // Written by 9.0 at an import. This version changes entries without
+      // their change info, so 9.0 would take the data for the unchanged
+      // import and delete the backup of it first.
+      await this._storage.remove('LAST_RESTORE');
+    } catch (ex) {
+      this.uiLog.error('UIStorage - LAST_RESTORE not removed', ex);
+    }
   }
 
   public getStorage() {
@@ -235,16 +244,18 @@ export class UIStorage {
     }
   }
 
-  public async import(_data: any): Promise<any> {
+  public async import(_data: any): Promise<{ BACKUP: boolean }> {
     // Before we import, we do a saftey backup
     const _backup = await this.__safteyBackup();
+    // export() empties some of them, and 9.0 files hold them empty.
+    const deviceSettings = (await this._storage.get('SETTINGS'))?.[0];
     try {
-      await this.__importBackup(_data);
+      await this.__importBackup(withDeviceSecrets(_data, deviceSettings));
 
       return { BACKUP: false };
     } catch (ex) {
       try {
-        await this.__importBackup(_backup);
+        await this.__importBackup(withDeviceSecrets(_backup, deviceSettings));
         return { BACKUP: true };
       } catch (ex) {
         throw { BACKUP: true };

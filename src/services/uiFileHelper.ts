@@ -15,6 +15,10 @@ import { Share } from '@capacitor/share';
 import moment from 'moment';
 
 import { InstanceClass } from './instanceClass';
+import {
+  isPreImportBackupFile,
+  PRE_IMPORT_BACKUP_FOLDER,
+} from './preImportBackup/pre-import-backup';
 import { UILog } from './uiLog';
 
 export interface CreateTempCacheDirectoryResult {
@@ -419,6 +423,50 @@ export class UIFileHelper extends InstanceClass {
         return [];
       }
       this.uiLog.error('Error occurred in listAutomaticBackupFiles', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Backups written before an import or the data update to 9.0. The file
+   * picker of the import cannot open the app data directory on Android.
+   */
+  public async listPreImportBackupFiles(): Promise<FileInfo[]> {
+    try {
+      const { files } = await Filesystem.readdir({
+        path: PRE_IMPORT_BACKUP_FOLDER,
+        directory: this.getDataDirectory(),
+      });
+      return files.filter(
+        (_file) => _file.type === 'file' && isPreImportBackupFile(_file.name),
+      );
+    } catch (error) {
+      if (error?.code !== 'OS-PLUG-FILE-0008') {
+        this.uiLog.error('Error occurred in listPreImportBackupFiles', error);
+      }
+      return [];
+    }
+  }
+
+  /**
+   * Writes under a name ending in .part first: a write that fails can leave
+   * a cut off file, which must never carry the name of a backup.
+   */
+  public async writeInternalFileComplete(
+    blob: Blob,
+    path: string,
+  ): Promise<void> {
+    const unfinished = `${path}.part`;
+    try {
+      await this.writeInternalFileFromBlob(blob, unfinished);
+      await Filesystem.rename({
+        from: unfinished,
+        to: path,
+        directory: this.getDataDirectory(),
+        toDirectory: this.getDataDirectory(),
+      });
+    } catch (error) {
+      await this.deleteInternalFile(unfinished).catch(() => undefined);
       throw error;
     }
   }

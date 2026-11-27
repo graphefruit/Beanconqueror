@@ -181,6 +181,7 @@
     "ERROR_ON_FILE_READING": "Error while reading file data",
     "IMPORT_SUCCESSFULLY": "Import successful",
     "IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED": "Import unsuccessful, no data has been changed",
+    "PRE_IMPORT_BACKUP_FAILED": "Nothing was imported: your current data could not be saved as a backup first. Please check the free storage and try again.",
     "INVALID_FILE_DATA": "Invalid file content",
     "DOWNLOADED": "Downloaded",
     "FILE_DOWNLOADED_SUCCESSFULLY": "File '{{fileName}}' was successfully downloaded to your download folder!",

@@ -181,6 +181,7 @@
     "ERROR_ON_FILE_READING": "Fehler beim Dateiauslesen",
     "IMPORT_SUCCESSFULLY": "Import Erfolgreich",
     "IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED": "Import unerfolgreich, Daten wurden nicht verändert",
+    "PRE_IMPORT_BACKUP_FAILED": "Es wurde nichts importiert: Deine aktuellen Daten konnten vorher nicht gesichert werden. Bitte prüfe den freien Speicherplatz und versuche es erneut.",
     "INVALID_FILE_DATA": "Invalider Dateiinhalt",
     "DOWNLOADED": "Heruntergeladen",
     "FILE_DOWNLOADED_SUCCESSFULLY": "Datei '{{fileName}}' wurde erfolgreich in den Download-Ordner heruntergeladen!",

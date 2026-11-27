@@ -19,6 +19,11 @@ import * as zip from '@zip.js/zip.js';
 import moment from 'moment';
 
 import { DataCorruptionFoundComponent } from '../popover/data-corruption-found/data-corruption-found.component';
+import {
+  holdsDataToSave,
+  PreImportBackupError,
+  preImportBackupPath,
+} from './preImportBackup/pre-import-backup';
 import { UIAlert } from './uiAlert';
 import { UIBrewStorage } from './uiBrewStorage';
 import { UIFileHelper } from './uiFileHelper';
@@ -70,8 +75,8 @@ export class UIExportImportHelper {
    */
   private isAppReady: number = -1;
 
-  public async buildExportZIP(): Promise<Blob> {
-    const _data = await this.uiStorage.export();
+  public async buildExportZIP(_stored?: unknown): Promise<Blob> {
+    const _data = _stored ?? (await this.uiStorage.export());
 
     const mainJsonData = this.uiHelper.cloneData(_data);
 
@@ -329,11 +334,35 @@ export class UIExportImportHelper {
     }
   }
 
+  /**
+   * Replaces the stored data (UIStorage.import) after saving it into a file
+   * in the app data directory, which, unlike the copy the import keeps in
+   * memory, survives the app being closed. Imports nothing and rejects with
+   * PreImportBackupError when that file cannot be written.
+   */
+  public async importWithBackup(_data: unknown): Promise<{ BACKUP: boolean }> {
+    if (this.platform.is('capacitor')) {
+      try {
+        const stored = await this.uiStorage.export();
+        if (holdsDataToSave(stored)) {
+          await this.uiFileHelper.writeInternalFileComplete(
+            await this.buildExportZIP(stored),
+            preImportBackupPath(new Date()),
+          );
+        }
+      } catch (ex) {
+        this.uiLog.error('Backup before import failed, nothing imported', ex);
+        throw new PreImportBackupError();
+      }
+    }
+    return this.uiStorage.import(_data);
+  }
+
   private importBackupJSON(_parsedJSON: unknown) {
     const promise = new Promise(async (resolve, reject) => {
       await this.uiAlert.showLoadingSpinner();
 
-      this.uiStorage.import(_parsedJSON).then(
+      this.importWithBackup(_parsedJSON).then(
         async () => {
           this.uiLog.log('Sucessfully imported  Backup');
           setTimeout(() => {
@@ -341,11 +370,19 @@ export class UIExportImportHelper {
           }, 150);
           resolve(null);
         },
-        () => {
+        (_error) => {
           this.uiLog.error('Could not import  Backup');
           setTimeout(() => {
             this.uiAlert.hideLoadingSpinner();
           }, 150);
+          if (_error instanceof PreImportBackupError) {
+            void this.uiAlert.showMessage(
+              'PRE_IMPORT_BACKUP_FAILED',
+              'CARE',
+              'OK',
+              true,
+            );
+          }
           resolve(null);
         },
       );

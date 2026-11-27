@@ -68,7 +68,11 @@ export class SettingsChooseAutomaticBackupToImportComponent implements OnInit {
   }
 
   public async ngOnInit() {
-    const files = await this.uiFileHelper.listAutomaticBackupFiles();
+    const files = [
+      // Still list the others when this folder cannot be read.
+      ...(await this.uiFileHelper.listAutomaticBackupFiles().catch(() => [])),
+      ...(await this.uiFileHelper.listPreImportBackupFiles()),
+    ];
     if (files.length > 0) {
       this.foundBackupFiles = files.sort((a: FileInfo, b: FileInfo) => {
         return b.size - a.size;
