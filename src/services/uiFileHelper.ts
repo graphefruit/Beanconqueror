@@ -27,6 +27,12 @@ export interface CreateTempCacheDirectoryResult {
   uri: string;
 }
 
+/** Today and the seven days before it, as many as daily use leaves. */
+const AUTOMATIC_BACKUPS_KEPT = 8;
+
+const AUTOMATIC_BACKUP_FILE_NAME =
+  /^Beanconqueror_automatic_export_(\d{2}_\d{2}_\d{4})\.zip$/;
+
 declare let navigator: any;
 
 /**
@@ -471,21 +477,19 @@ export class UIFileHelper extends InstanceClass {
     }
   }
 
-  public async deleteZIPBackupsOlderThanSevenDays(): Promise<void> {
-    this.uiLog.debug('deleteZIPBackupsOlderThanSevenDays starting');
+  /**
+   * Deletes the automatic backups except the newest AUTOMATIC_BACKUPS_KEPT,
+   * by the day in their name and however old they are: after a long break,
+   * or when the app was updated from 9.0, the last backups are still there.
+   * Backups of a day in the future are neither deleted nor counted.
+   */
+  public async deleteOldAutomaticBackups(): Promise<void> {
+    this.uiLog.debug('deleteOldAutomaticBackups starting');
 
     if (!this.platform.is('capacitor')) {
       throw new Error(
         'File system operations are only supported on native platforms.',
       );
-    }
-
-    const lastSevenDays: string[] = [];
-    for (let i = 0; i < 8; i++) {
-      const day: string = moment().subtract(i, 'days').format('DD_MM_YYYY');
-      const automatedBackupFileName: string =
-        'Beanconqueror_automatic_export_' + day + '.zip';
-      lastSevenDays.push(automatedBackupFileName);
     }
 
     try {
@@ -494,27 +498,24 @@ export class UIFileHelper extends InstanceClass {
         directory: Directory.External,
       });
 
-      for (const directoryEntry of exportDir.files) {
-        if (directoryEntry.type !== 'file') {
-          continue;
-        }
+      const today = moment();
+      const outdated = exportDir.files
+        .filter((directoryEntry) => directoryEntry.type === 'file')
+        .map((directoryEntry) => ({
+          directoryEntry,
+          day: moment(
+            AUTOMATIC_BACKUP_FILE_NAME.exec(directoryEntry.name)?.[1],
+            'DD_MM_YYYY',
+            true,
+          ),
+        }))
+        .filter(
+          (backup) => backup.day.isValid() && !backup.day.isAfter(today, 'day'),
+        )
+        .sort((a, b) => b.day.valueOf() - a.day.valueOf())
+        .slice(AUTOMATIC_BACKUPS_KEPT);
 
-        if (
-          !directoryEntry.name.startsWith('Beanconqueror_automatic_export_')
-        ) {
-          // If the file does not start with our prefix then don't touch it
-          continue;
-        }
-
-        if (lastSevenDays.includes(directoryEntry.name)) {
-          this.uiLog.info(
-            'Backup file ',
-            directoryEntry.name,
-            'is not older than 7 days, so we will keep it',
-          );
-          continue;
-        }
-
+      for (const { directoryEntry } of outdated) {
         try {
           this.uiLog.info(
             'Deleting outdated backup file',
@@ -535,10 +536,7 @@ export class UIFileHelper extends InstanceClass {
         }
       }
     } catch (error) {
-      this.uiLog.error(
-        'Error occured in deleteZIPBackupsOlderThanSevenDays',
-        error,
-      );
+      this.uiLog.error('Error occured in deleteOldAutomaticBackups', error);
       throw error;
     }
   }
