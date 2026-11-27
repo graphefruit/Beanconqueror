@@ -57,6 +57,15 @@ describe('withDeviceSecrets', () => {
     ).toBe('from-file');
   });
 
+  it('keeps the webhook of the device when the file holds none', () => {
+    const imported: { SETTINGS: Record<string, unknown>[] } = {
+      SETTINGS: [{ language: 'de' }],
+    };
+    expect(
+      withDeviceSecrets(imported, device).SETTINGS[0].brew_by_weight_webhook,
+    ).toEqual(device.brew_by_weight_webhook);
+  });
+
   it('leaves data without settings alone', () => {
     const imported = { BREWS: [] };
     expect(withDeviceSecrets(imported, device)).toBe(imported);

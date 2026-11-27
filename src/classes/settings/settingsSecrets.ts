@@ -57,6 +57,9 @@ export function withDeviceSecrets<T>(_data: T, _deviceSettings: unknown): T {
       const webhook = { ...copy.brew_by_weight_webhook };
       fillEmpty(webhook, deviceWebhook, WEBHOOK_SECRET_FIELDS);
       copy.brew_by_weight_webhook = webhook;
+    } else if (isObject(deviceWebhook)) {
+      // Files from before the webhook hold none: the import would reset it.
+      copy.brew_by_weight_webhook = { ...deviceWebhook };
     }
     return copy;
   });

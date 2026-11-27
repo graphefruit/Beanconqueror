@@ -6,7 +6,7 @@ decides to ship it. This branch is never pushed without the maintainer.
 
 ## Patches
 
-All four protect against silent data loss when 8.8 runs on data that 9.0 has migrated.
+All of them protect against silent data loss when 8.8 runs on data that 9.0 has migrated.
 
 1. **Backup file before every import.** Before an import replaces the data, the current data is
    written to `pre-import/Beanconqueror_pre_import_<UTC>.zip` in the app data directory, the
@@ -27,9 +27,18 @@ All four protect against silent data loss when 8.8 runs on data that 9.0 has mig
 4. **`LAST_RESTORE` removed on start.** 8.8 changes entries without updating their change info,
    so 9.0 would take the data for an unchanged import and delete that backup first when rotating.
 
+5. **Last automatic backups kept.** 8.8 deleted at start-up every
+   `Beanconqueror_automatic_export_*` older than eight days, also the last ones 9.0 wrote when the
+   data was not changed for a while. As in 9.0, the eight newest are now kept however old they
+   are; files of a future day and other files are not touched.
+
+Also on import: a file without `brew_by_weight_webhook` (from before the webhook) keeps the
+webhook settings of the device instead of resetting them.
+
 Not changed (decided by the maintainer): `DEVICE`, the deletion journal and keys are not
 filtered from backups and exports, as in 8.8.2. 8.8 does not rotate the `pre-import/` files
-itself.
+itself: a backup is only deleted by 9.0, which knows which one it may drop. When the device is
+full, the backup fails and nothing is imported, but nothing is lost.
 
 Also: the `-weak_framework SwiftUICore` linker flag is dropped, as on the 9.0 branch, because
 Xcode 27 refuses it. The app links SwiftUI only.
