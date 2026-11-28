@@ -14,7 +14,9 @@ const path = require('node:path');
  * can be listed: the test build instruments nothing else.
  */
 const NEW_CODE = [
+  'src/app/graph-section/graph/graph-add/graph-add.component.ts',
   'src/app/graph-section/graph/graph-detail/**',
+  'src/app/graph-section/graph/graph-edit/graph-edit.component.ts',
   'src/app/graph-section/graph/graph.page.ts',
   'src/app/baristamode/barista/barista-graph-height.ts',
   'src/app/brew/brew-popover-cut/brew-popover-cut.component.ts',

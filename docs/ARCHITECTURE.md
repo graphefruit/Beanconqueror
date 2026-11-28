@@ -291,8 +291,9 @@ writes:
   that could not be saved, `saveSettings()`/`saveVersion()` store it with the
   next call (`StorageClass.storeOnlyEntry`).
 - The forms that add or edit a bean, green bean, mill, preparation, water or
-  roasting machine, the forms that add or edit a brew, the form that adds a
-  graph and the tool dialog of a preparation save through `storedOrReported()`
+  roasting machine, the forms that add or edit a brew, the forms that add or
+  edit a graph (`graphSavedOrReported()`, which also tells when the flow
+  profile file could not be written) and the tool dialog of a preparation save through `storedOrReported()`
   (`src/classes/storedOrReported.ts`). Only when the entry was stored they
   show their toast, delete the files of removed photos and close. Otherwise
   the form stays open with what was entered and the user gets one message:
@@ -560,8 +561,14 @@ new code ◀─signal── CollectionStore      entries
   graph library; the graph page (`src/app/graph-section/graph/graph.page.ts`)
   and its cards read it. The page splits and sorts a copy by name
   (`src/stores/graphs/graph-rules.ts`), so the list that `UIGraphStorage`
-  hands to legacy code keeps its stored order. Actions of the card hand the
-  legacy dialogs a changeable copy (`toLegacyGraph`).
+  hands to legacy code keeps its stored order. The edit form takes the entry
+  and edits a copy of its own. The graph library writes only through
+  `GraphCommands` (`src/stores/graphs/graph-commands.ts`): a new flow
+  profile goes to a file of its own first, then the graph gets its path with
+  one save, and the file it replaced is deleted only after that save; when
+  the save fails, the new file is deleted again. Deleting removes the entry
+  first, then its file. The browser build has no file system and stores no
+  profile file.
 
 ### Files on the file system
 

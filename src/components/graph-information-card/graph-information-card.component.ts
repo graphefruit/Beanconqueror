@@ -26,14 +26,11 @@ import { GRAPH_ACTION } from '../../enums/graph/graphAction';
 import { IGraph } from '../../interfaces/graph/iGraph';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIFileHelper } from '../../services/uiFileHelper';
 import { UIGraphHelper } from '../../services/uiGraphHelper';
-import { UIGraphStorage } from '../../services/uiGraphStorage.service';
 import { UIHelper } from '../../services/uiHelper';
-import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { DeepReadonly } from '../../stores/core/read-only';
-import { toLegacyGraph } from '../../stores/graphs/graph.store';
+import { GraphCommands } from '../../stores/graphs/graph-commands';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -61,14 +58,12 @@ import { GraphDisplayCardComponent } from '../graph-display-card/graph-display-c
 })
 export class GraphInformationCardComponent {
   private readonly modalController = inject(ModalController);
-  private readonly uiGraphStorage = inject(UIGraphStorage);
+  private readonly graphCommands = inject(GraphCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiGraphHelper = inject(UIGraphHelper);
-  private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiHelper = inject(UIHelper);
-  private readonly uiLog = inject(UILog);
 
   public readonly graph = input.required<DeepReadonly<IGraph>>();
 
@@ -153,9 +148,14 @@ export class GraphInformationCardComponent {
       GRAPH_TRACKING.TITLE,
       GRAPH_TRACKING.ACTIONS.ARCHIVE,
     );
-    const graph = toLegacyGraph(this.graph());
-    graph.finished = true;
-    await this.uiGraphStorage.update(graph);
+    const uuid = this.graph().config.uuid;
+    if (
+      !(await storedOrReported(this.uiAlert, () =>
+        this.graphCommands.archive(uuid),
+      ))
+    ) {
+      return;
+    }
     this.uiToast.showInfoToast('TOAST_GRAPH_ARCHIVED_SUCCESSFULLY');
   }
 
@@ -191,7 +191,7 @@ export class GraphInformationCardComponent {
   }
 
   public async edit(): Promise<void> {
-    await this.uiGraphHelper.editGraph(toLegacyGraph(this.graph()));
+    await this.uiGraphHelper.editGraph(this.graph());
   }
 
   public async detail(): Promise<void> {
@@ -216,37 +216,11 @@ export class GraphInformationCardComponent {
           GRAPH_TRACKING.TITLE,
           GRAPH_TRACKING.ACTIONS.DELETE,
         );
-        // A graph that a read collection no longer holds was already deleted,
-        // e.g. from a stale card after an import: that is no failure.
-        const removed =
-          (await this.uiGraphStorage.removeByObject(graph)) ||
-          (this.uiGraphStorage.isRead() &&
-            this.uiGraphStorage.getByUUID(graph.config.uuid) === undefined);
-        if (removed) {
-          await this.deleteFlowProfile(graph.flow_profile);
-        }
-        return removed;
+        return this.graphCommands.delete(graph);
       }),
     );
     if (deleted) {
       this.uiToast.showInfoToast('TOAST_GRAPH_DELETED_SUCCESSFULLY');
-    }
-  }
-
-  /**
-   * Runs only after the graph was deleted, so a failure leaves a file too
-   * many and never a graph without its file. Brews that use the graph as
-   * reference keep pointing to it, as before.
-   */
-  private async deleteFlowProfile(path: string): Promise<void> {
-    if (!path) {
-      return;
-    }
-    try {
-      await this.uiFileHelper.deleteInternalFile(path);
-    } catch (ex) {
-      // After an import the path can be stored without the file.
-      this.uiLog.warn('Graph - Delete - flow profile file not deleted', ex);
     }
   }
 }

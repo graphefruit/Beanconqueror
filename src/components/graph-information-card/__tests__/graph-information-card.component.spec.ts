@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -17,6 +17,8 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { DeepReadonly, freezeInDev } from '../../../stores/core/read-only';
+import { GraphCommands } from '../../../stores/graphs/graph-commands';
+import { GraphStore } from '../../../stores/graphs/graph.store';
 import {
   ActionsPopoverComponent,
   PopoverAction,
@@ -26,7 +28,7 @@ import { GraphInformationCardComponent } from '../graph-information-card.compone
 describe('deleting a graph on its card', () => {
   /** What happened, in order. */
   let steps: string[];
-  let removeByObject: jasmine.Spy;
+  let remove: jasmine.Spy;
   let deleteInternalFile: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
@@ -47,7 +49,7 @@ describe('deleting a graph on its card', () => {
         steps.push(name);
         return result;
       });
-    removeByObject = step('entry deleted', Promise.resolve(true));
+    remove = step('entry deleted', Promise.resolve(true));
     deleteInternalFile = step('file deleted', Promise.resolve());
     showMessage = step('message', Promise.resolve());
     showInfoToast = step('toast');
@@ -69,10 +71,10 @@ describe('deleting a graph on its card', () => {
       imports: [TranslateModule.forRoot()],
       providers: [
         { provide: UIAlert, useValue: alert },
+        { provide: GraphStore, useValue: { remove } },
         {
           provide: UIGraphStorage,
           useValue: {
-            removeByObject,
             isRead: () => storageRead,
             getByUUID: (uuid: string) => (stillStored ? { uuid } : undefined),
           },
@@ -81,10 +83,12 @@ describe('deleting a graph on its card', () => {
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UILog, useValue: { warn } },
         { provide: UIAnalytics, useValue: { trackEvent } },
-        ...[ModalController, UIGraphHelper, UIHelper].map((provide) => ({
-          provide,
-          useValue: {},
-        })),
+        ...[ModalController, UIGraphHelper, UIHelper, Platform].map(
+          (provide) => ({
+            provide,
+            useValue: {},
+          }),
+        ),
       ],
     });
     graph = new Graph();
@@ -111,7 +115,7 @@ describe('deleting a graph on its card', () => {
       GRAPH_TRACKING.TITLE,
       GRAPH_TRACKING.ACTIONS.DELETE,
     );
-    expect(removeByObject).toHaveBeenCalledOnceWith(graph);
+    expect(remove).toHaveBeenCalledOnceWith('graph-1');
     expect(deleteInternalFile).toHaveBeenCalledOnceWith(
       'importedGraphs/graph-1_flow_profile.json',
     );
@@ -121,7 +125,7 @@ describe('deleting a graph on its card', () => {
   });
 
   it('keeps the file and shows the error when the entry is not deleted', async () => {
-    removeByObject.and.callFake(() => {
+    remove.and.callFake(() => {
       steps.push('entry kept');
       return Promise.resolve(false);
     });
@@ -146,11 +150,11 @@ describe('deleting a graph on its card', () => {
   });
 
   it('treats a graph that is no longer stored as deleted', async () => {
-    removeByObject.and.resolveTo(false);
     stillStored = false;
 
     await component.delete();
 
+    expect(remove).not.toHaveBeenCalled();
     expect(deleteInternalFile).toHaveBeenCalledOnceWith(
       'importedGraphs/graph-1_flow_profile.json',
     );
@@ -161,7 +165,7 @@ describe('deleting a graph on its card', () => {
   });
 
   it('reports the failure while the graphs could not be read', async () => {
-    removeByObject.and.resolveTo(false);
+    remove.and.resolveTo(false);
     storageRead = false;
     stillStored = false;
 
@@ -192,7 +196,7 @@ describe('deleting a graph on its card', () => {
       'toast',
     ]);
     expect(warn).toHaveBeenCalledOnceWith(
-      'Graph - Delete - flow profile file not deleted',
+      'Graph - flow profile file not deleted',
       error,
     );
     expect(showMessage).not.toHaveBeenCalled();
@@ -203,7 +207,7 @@ describe('deleting a graph on its card', () => {
 
     await component.delete();
 
-    expect(removeByObject).toHaveBeenCalledOnceWith(graph);
+    expect(remove).toHaveBeenCalledOnceWith('graph-1');
     expect(deleteInternalFile).not.toHaveBeenCalled();
     expect(showInfoToast).toHaveBeenCalledOnceWith(
       'TOAST_GRAPH_DELETED_SUCCESSFULLY',
@@ -222,7 +226,7 @@ describe('deleting a graph on its card', () => {
 });
 
 describe('GraphInformationCardComponent - showing and acting on a graph', () => {
-  let storage: jasmine.SpyObj<Pick<UIGraphStorage, 'update'>>;
+  let commands: jasmine.SpyObj<Pick<GraphCommands, 'archive'>>;
   let helper: jasmine.SpyObj<
     Pick<UIGraphHelper, 'editGraph' | 'detailGraph' | 'readFlowProfile'>
   >;
@@ -248,8 +252,8 @@ describe('GraphInformationCardComponent - showing and acting on a graph', () => 
 
   beforeEach(() => {
     entry = stored({});
-    storage = jasmine.createSpyObj('UIGraphStorage', ['update']);
-    storage.update.and.resolveTo(true);
+    commands = jasmine.createSpyObj('GraphCommands', ['archive']);
+    commands.archive.and.resolveTo(true);
     helper = jasmine.createSpyObj('UIGraphHelper', [
       'editGraph',
       'detailGraph',
@@ -264,12 +268,12 @@ describe('GraphInformationCardComponent - showing and acting on a graph', () => 
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
-        { provide: UIGraphStorage, useValue: storage },
+        { provide: GraphCommands, useValue: commands },
         { provide: UIGraphHelper, useValue: helper },
         { provide: UIHelper, useValue: { exportJSON } },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        ...[ModalController, UIAlert, UIFileHelper, UILog].map((provide) => ({
+        ...[ModalController, UIAlert].map((provide) => ({
           provide,
           useValue: {},
         })),
@@ -296,29 +300,22 @@ describe('GraphInformationCardComponent - showing and acting on a graph', () => 
     expect(heading?.textContent).toBe('Blooming');
   });
 
-  it('archives a changeable copy and leaves the entry as it is', async () => {
+  it('archives the graph and tells of it', async () => {
     await card(entry).componentInstance.archive();
 
-    const saved = storage.update.calls.mostRecent().args[0] as Graph;
-    expect(saved).toBeInstanceOf(Graph);
-    expect(saved.finished).toBeTrue();
-    expect(saved.config.uuid).toBe('graph-1');
-    expect(entry.finished).toBeFalse();
+    expect(commands.archive).toHaveBeenCalledOnceWith('graph-1');
     expect(showInfoToast).toHaveBeenCalledOnceWith(
       'TOAST_GRAPH_ARCHIVED_SUCCESSFULLY',
     );
   });
 
-  it('hands the edit dialog a changeable copy and the detail the entry', async () => {
+  it('hands the edit dialog and the detail the entry', async () => {
     const component = card(entry).componentInstance;
 
     await component.edit();
     await component.show();
 
-    const edited = helper.editGraph.calls.mostRecent().args[0];
-    expect(edited).toBeInstanceOf(Graph);
-    expect(edited).not.toBe(entry as Graph);
-    expect(edited.name).toBe('Turbo');
+    expect(helper.editGraph).toHaveBeenCalledOnceWith(entry);
     expect(helper.detailGraph).toHaveBeenCalledOnceWith(entry);
   });
 

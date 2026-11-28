@@ -626,31 +626,13 @@
     }
   },
   "src/app/graph-section/graph/graph-add/graph-add.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "no-empty": {
       "count": 2
     }
   },
   "src/app/graph-section/graph/graph-edit/graph-edit.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
-      "count": 4
-    },
-    "no-empty": {
-      "count": 3
+      "count": 2
     }
   },
   "src/app/helper/helper-brew-ratio/helper-brew-ratio.component.ts": {

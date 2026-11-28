@@ -1,4 +1,4 @@
-import { graphLists } from '../graph-rules';
+import { flowProfileFromFile, graphLists } from '../graph-rules';
 
 describe('graphLists', () => {
   // Stored data may lack a name or have no boolean as `finished`.
@@ -43,5 +43,48 @@ describe('graphLists', () => {
     const lists = graphLists([graph('Turbo', false), graph(undefined, false)]);
 
     expect(lists.open.map((entry) => entry.name)).toEqual([undefined, 'Turbo']);
+  });
+});
+
+describe('flowProfileFromFile', () => {
+  it('takes the flow data of a brew', () => {
+    for (const flow of [
+      { weight: [] },
+      { pressureFlow: [{}] },
+      { temperatureFlow: [] },
+    ]) {
+      expect(flowProfileFromFile(flow)).toEqual({ flow } as never);
+    }
+  });
+
+  it('takes a shared graph with its name and note', () => {
+    const DATA = { pressureFlow: [] };
+
+    expect(flowProfileFromFile({ NAME: 'Turbo', NOTE: 'Fast', DATA })).toEqual({
+      flow: DATA,
+      name: 'Turbo',
+      note: 'Fast',
+    } as never);
+    expect(flowProfileFromFile({ NAME: '', DATA })).toEqual({
+      flow: DATA,
+      name: undefined,
+      note: undefined,
+    } as never);
+  });
+
+  it('takes nothing else', () => {
+    for (const data of [
+      undefined,
+      null,
+      'weight',
+      {},
+      { weight: null },
+      { NAME: 'Turbo' },
+      { NAME: 7, DATA: 'x' },
+      { DATA: {} },
+      { DATA: 'weight' },
+    ]) {
+      expect(flowProfileFromFile(data)).toBeUndefined();
+    }
   });
 });
