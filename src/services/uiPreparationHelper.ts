@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Service } from '@angular/core';
+import { inject, Injector, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
@@ -24,6 +24,10 @@ import { PreparationDevice } from '../classes/preparationDevice/preparationDevic
 import PREPARATION_TRACKING from '../data/tracking/preparationTracking';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
 import { DeepReadonly } from '../stores/core/read-only';
+import {
+  PreparationStore,
+  toLegacyPreparation,
+} from '../stores/preparations/preparation.store';
 import { UIAnalytics } from './uiAnalytics';
 import { UIBrewStorage } from './uiBrewStorage';
 import { UIHelper } from './uiHelper';
@@ -44,6 +48,7 @@ export class UIPreparationHelper {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiToast = inject(UIToast);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly injector = inject(Injector);
 
   private allStoredBrews: Array<Brew> = [];
 
@@ -105,7 +110,14 @@ export class UIPreparationHelper {
     await modal.present();
     await modal.onWillDismiss();
   }
-  public async connectDevice(_preparation: Preparation) {
+  /**
+   * The dialog stores the connection of the stored method. A `Preparation`
+   * passed in takes it on afterwards: the barista mode holds the one of its
+   * brew, which its machine reads.
+   */
+  public async connectDevice(
+    _preparation: DeepReadonly<IPreparation> | Preparation,
+  ) {
     this.uiAnalytics.trackEvent(
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.CONNECT_DEVICE,
@@ -117,6 +129,16 @@ export class UIPreparationHelper {
     });
     await modal.present();
     await modal.onWillDismiss();
+    if (_preparation instanceof Preparation) {
+      // Taken when needed: the store is created with its first use.
+      const stored = this.injector
+        .get(PreparationStore)
+        .entries()
+        .find((entry) => entry.config.uuid === _preparation.config.uuid);
+      if (stored) {
+        _preparation.initializeByObject(toLegacyPreparation(stored));
+      }
+    }
   }
 
   /** Resolves whether the dialog has stored the preparation. */

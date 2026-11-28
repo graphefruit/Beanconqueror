@@ -19,6 +19,7 @@ const NEW_CODE = [
   'src/app/brew/brew-popover-cut/brew-popover-cut.component.ts',
   'src/app/preparation/preparation-add/preparation-add.component.ts',
   'src/app/preparation/preparation-add-type/preparation-add-type.component.ts',
+  'src/app/preparation/preparation-connected-device/preparation-connected-device.component.ts',
   'src/app/preparation/preparation-custom-parameters/preparation-custom-parameters.component.ts',
   'src/app/preparation/preparation-detail/preparation-detail.component.ts',
   'src/app/preparation/preparation-edit/preparation-edit.component.ts',

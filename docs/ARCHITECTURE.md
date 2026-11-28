@@ -586,7 +586,14 @@ new code ◀─signal── CollectionStore      entries
   settings) store each change at once through
   `PreparationCommands.saveCustomParameters`, which takes only the custom
   parameter fields, so the brew form reads them from the stored method. The
-  connected device still saves through `UIPreparationStorage`.
+  device connection (`preparation-connected-device`) edits a copy of the
+  entry and stores each change at once through
+  `PreparationCommands.saveConnectedDevice`, which takes only the
+  connection; then it turns on the settings a machine needs through
+  `SettingsStore`. Address and defaults are completed by
+  `preparation-device-rules.ts`. A failed Bluetooth search or connection
+  check is reported. The barista mode still passes its `Preparation`, which
+  takes on the stored connection when the dialog closes.
 
 ### Files on the file system
 

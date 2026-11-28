@@ -333,7 +333,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     );
   });
 
-  it('opens the details, the edit form and the custom parameters with the entry and hands the other dialogs a changeable copy', async () => {
+  it('opens the details, the edit form, the device connection and the custom parameters with the entry and hands the photos a changeable copy', async () => {
     const component = render().componentInstance;
 
     await component.detail();
@@ -344,7 +344,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
 
     expect(helper.detailPreparation.calls.allArgs()).toEqual([[entry]]);
     expect(helper.editPreparation.calls.allArgs()).toEqual([[entry]]);
-    changeableCopy(helper.connectDevice.calls.mostRecent().args[0]);
+    expect(helper.connectDevice.calls.allArgs()).toEqual([[entry]]);
     changeableCopy(image.viewPhotos.calls.mostRecent().args[0]);
     const { componentProps } = modalController.create.calls.mostRecent()
       .args[0] as { componentProps: { preparation: unknown } };

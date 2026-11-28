@@ -116,6 +116,31 @@ test('preparation page and dialogs', async ({ page }) => {
   await shot(page, 'list-archive');
 });
 
+test('device connection dialog', async ({ page }) => {
+  await startWithPreparations(page);
+  await preparationAction(page, PREPARATIONS.espresso, 'Device connection');
+  const connection = page.locator('app-preparation-connected-device');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Device connection' }),
+  ).toBeVisible();
+  await shot(page, 'device-connection');
+  await connection.locator('ion-select').first().click();
+  await page.getByRole('radio', { name: 'Xenia' }).click();
+  await page.getByRole('button', { name: 'Choose' }).click();
+  // The connection fills in the address of the machine on its own.
+  await expect(connection.getByRole('textbox', { name: 'Url' })).toHaveValue(
+    'http://xenia.local',
+  );
+  await shot(page, 'device-connection-xenia');
+  await connection.locator('ion-select').first().click();
+  await page.getByRole('radio', { name: 'GaggiMate' }).click();
+  await page.getByRole('button', { name: 'Choose' }).click();
+  await expect(
+    connection.getByRole('switch', { name: /^When saving an imported brew/ }),
+  ).toBeVisible();
+  await shot(page, 'device-connection-gaggimate');
+});
+
 test('empty preparation page', async ({ page }) => {
   await startWithPreparations(page, {
     ...createPreparationDataSet(),

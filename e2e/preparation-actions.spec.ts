@@ -323,3 +323,47 @@ test('custom parameters are stored at once and shape the brew form of the method
     page.getByRole('textbox', { name: 'Grind Setting' }),
   ).toHaveCount(0);
 });
+
+test('a device connection is stored at once, with the address completed', async ({
+  page,
+}) => {
+  await startWithPreparations(page);
+
+  await preparationAction(page, PREPARATIONS.espresso, 'Device connection');
+  const connection = page.locator('app-preparation-connected-device');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Device connection' }),
+  ).toBeVisible();
+  await connection.locator('ion-select').first().click();
+  await page.getByRole('radio', { name: 'Gaggiuino' }).click();
+  await page.getByRole('button', { name: 'Choose' }).click();
+  const url = connection.getByRole('textbox', { name: 'Url' });
+  await url.fill(' 192.168.1.20/ ');
+  await url.blur();
+
+  await expect(url).toHaveValue('http://192.168.1.20');
+  await expect
+    .poll(
+      async () =>
+        (
+          (await storedPreparation(page, PREPARATIONS.espresso)) as unknown as {
+            connectedPreparationDevice?: object;
+          }
+        )?.connectedPreparationDevice,
+    )
+    .toMatchObject({ type: 'GAGGIUINO', url: 'http://192.168.1.20' });
+  // A connected machine keeps the scale connected and stops on its own.
+  const [settings] =
+    (await readStoredValue<Record<string, unknown>[]>(page, 'SETTINGS')) ?? [];
+  expect(settings).toMatchObject({
+    bluetooth_scale_espresso_stop_on_no_weight_change: true,
+    bluetooth_scale_stay_connected: true,
+    wake_lock: true,
+  });
+  await page.getByRole('button', { name: 'Back' }).click();
+  await dialogsClosed(page);
+  expect(await storedPreparation(page, PREPARATIONS.espresso)).toMatchObject({
+    name: PREPARATIONS.espresso,
+    type: 'PORTAFILTER',
+  });
+});

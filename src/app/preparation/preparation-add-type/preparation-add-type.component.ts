@@ -47,10 +47,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
-import {
-  PreparationStore,
-  toLegacyPreparation,
-} from '../../../stores/preparations/preparation.store';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
 
 @Component({
   selector: 'preparation-add-type',
@@ -165,9 +162,7 @@ export class PreparationAddTypeComponent implements OnInit {
         .entries()
         .find((preparation) => preparation.config.uuid === uuid);
       if (added) {
-        await this.uiPreparationHelper.connectDevice(
-          toLegacyPreparation(added),
-        );
+        await this.uiPreparationHelper.connectDevice(added);
       }
     }
 

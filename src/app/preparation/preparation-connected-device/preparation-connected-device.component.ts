@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   inject,
-  Input,
+  input,
+  OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -33,35 +35,35 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { BluetoothTypes } from '../../../classes/devices/types';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { GaggimateParams } from '../../../classes/preparationDevice/gaggimate/gaggimateDevice';
-import { MeticulousParams } from '../../../classes/preparationDevice/meticulous/meticulousDevice';
-import { Move2Params } from '../../../classes/preparationDevice/move2/move2Device';
-import { PreparationDevice } from '../../../classes/preparationDevice/preparationDevice';
-import { SanremoYOUParams } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
-import { XeniaParams } from '../../../classes/preparationDevice/xenia/xeniaDevice';
-import { Settings } from '../../../classes/settings/settings';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { SelectLabelDirective } from '../../../directive/select-label.directive';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { environment } from '../../../environments/environment';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { BluetoothDeviceChooserPopoverComponent } from '../../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { UIAlert } from '../../../services/uiAlert';
-import { UIHelper } from '../../../services/uiHelper';
+import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import {
+  completedConnection,
+  deviceParams,
+  initialConnection,
+  turnOnMachineSettings,
+} from '../../../stores/preparations/preparation-device-rules';
+import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
   selector: 'app-preparation-connected-device',
   templateUrl: './preparation-connected-device.component.html',
   styleUrls: ['./preparation-connected-device.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     TranslatePipe,
@@ -88,26 +90,29 @@ import { UIToast } from '../../../services/uiToast';
     IonToggle,
   ],
 })
-export class PreparationConnectedDeviceComponent {
+export class PreparationConnectedDeviceComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationCommands = inject(PreparationCommands);
+  private readonly settingsStore = inject(SettingsStore);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
-  readonly uiHelper = inject(UIHelper);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly uiLog = inject(UILog);
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
   public static readonly COMPONENT_ID = 'preparation-connected-device';
+  public readonly preparation = input.required<DeepReadonly<IPreparation>>();
+  /**
+   * A copy of the dialog's own, whose connection the form changes and
+   * stores; checking the connection needs the model.
+   */
   public data: Preparation = new Preparation();
-  public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  public segment: string = 'manage';
   public PREPARATION_DEVICE_TYPE = PreparationDeviceType;
-  @Input() public preparation: IPreparation;
 
   public ENVIRONMENT_PARAMS = environment;
 
-  public pinFormatter(value: any) {
-    const parsedFloat = parseFloat(value);
+  public pinFormatter(value: number): string {
+    const parsedFloat = parseFloat(String(value));
     if (isNaN(parsedFloat)) {
       return `${0}`;
     }
@@ -118,40 +123,12 @@ export class PreparationConnectedDeviceComponent {
     addIcons({ checkmarkCircleOutline });
   }
 
-  public ionViewWillEnter(): void {
-    if (this.preparation !== undefined) {
-      this.data.initializeByObject(this.preparation);
-    }
-    if (
-      this.data.connectedPreparationDevice.type === PreparationDeviceType.NONE
-    ) {
-      if (this.data.type === PREPARATION_TYPES.METICULOUS) {
-        this.data.connectedPreparationDevice.type =
-          PreparationDeviceType.METICULOUS;
-        this.data.connectedPreparationDevice.customParams =
-          new MeticulousParams();
-      }
-      if (this.data.type === PREPARATION_TYPES.XENIA) {
-        this.data.connectedPreparationDevice.type = PreparationDeviceType.XENIA;
-        this.data.connectedPreparationDevice.customParams = new XeniaParams();
-      }
-      if (this.data.type === PREPARATION_TYPES.SANREMO_YOU) {
-        this.data.connectedPreparationDevice.type =
-          PreparationDeviceType.SANREMO_YOU;
-        this.data.connectedPreparationDevice.customParams =
-          new SanremoYOUParams();
-      }
-      if (this.data.type === PREPARATION_TYPES.MOVE2) {
-        this.data.connectedPreparationDevice.type = PreparationDeviceType.MOVE2;
-        this.data.connectedPreparationDevice.customParams = new Move2Params();
-      }
-      if (this.data.type === PREPARATION_TYPES.GAGGIMATE) {
-        this.data.connectedPreparationDevice.type =
-          PreparationDeviceType.GAGGIMATE;
-        this.data.connectedPreparationDevice.customParams =
-          new GaggimateParams();
-      }
-    }
+  public ngOnInit(): void {
+    this.data = toLegacyPreparation(this.preparation());
+    Object.assign(
+      this.data.connectedPreparationDevice,
+      initialConnection(this.data.type, this.data.connectedPreparationDevice),
+    );
   }
 
   public dismiss(): void {
@@ -164,219 +141,98 @@ export class PreparationConnectedDeviceComponent {
     );
   }
 
-  public deviceTypeChanged() {
+  public deviceTypeChanged(): Promise<void> {
+    this.data.connectedPreparationDevice.customParams = deviceParams(
+      this.data.connectedPreparationDevice.type,
+    );
+    return this.save();
+  }
+
+  /**
+   * Stores the connection, with its address completed unless only the
+   * Bluetooth device changed, and turns on the settings a machine needs.
+   */
+  public async save(_checkURL: boolean = true): Promise<void> {
+    // The controls hand their value to the form only after their change event.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    if (_checkURL) {
+      Object.assign(
+        this.data.connectedPreparationDevice,
+        completedConnection(this.data.connectedPreparationDevice),
+      );
+      this.changeDetectorRef.markForCheck();
+    }
+    const saved = await storedOrReported(this.uiAlert, () =>
+      this.preparationCommands.saveConnectedDevice(this.data),
+    );
     if (
-      this.data.connectedPreparationDevice.type ===
-      PreparationDeviceType.METICULOUS
+      saved &&
+      this.data.connectedPreparationDevice.type !== PreparationDeviceType.NONE
     ) {
-      this.data.connectedPreparationDevice.customParams =
-        new MeticulousParams();
-    } else if (
-      this.data.connectedPreparationDevice.type === PreparationDeviceType.XENIA
-    ) {
-      this.data.connectedPreparationDevice.customParams = new XeniaParams();
-    } else if (
-      this.data.connectedPreparationDevice.type ===
-      PreparationDeviceType.SANREMO_YOU
-    ) {
-      this.data.connectedPreparationDevice.customParams =
-        new SanremoYOUParams();
-    } else if (
-      this.data.connectedPreparationDevice.type === PreparationDeviceType.MOVE2
-    ) {
-      this.data.connectedPreparationDevice.customParams = new Move2Params();
-    } else if (
-      this.data.connectedPreparationDevice.type ===
-      PreparationDeviceType.GAGGIMATE
-    ) {
-      this.data.connectedPreparationDevice.customParams = new GaggimateParams();
-    } else if (
-      this.data.connectedPreparationDevice.type ===
-        PreparationDeviceType.NONE ||
-      this.data.connectedPreparationDevice.type ===
-        PreparationDeviceType.GAGGIUINO
-    ) {
-      this.data.connectedPreparationDevice.customParams = {};
-    }
-    this.save();
-  }
-
-  public async save(_checkURL: boolean = true) {
-    setTimeout(async () => {
-      if (_checkURL === true) {
-        if (this.data.connectedPreparationDevice.url) {
-          this.data.connectedPreparationDevice.url =
-            this.data.connectedPreparationDevice.url.trim();
-        }
-        if (
-          this.data.connectedPreparationDevice.type ===
-          PreparationDeviceType.XENIA
-        ) {
-          if (this.data.connectedPreparationDevice.url === '') {
-            this.data.connectedPreparationDevice.url = 'http://xenia.local';
-          } else {
-            this.data.connectedPreparationDevice.url = this.normalizeUrl(
-              this.data.connectedPreparationDevice.url,
-            );
-          }
-          if (
-            this.data.connectedPreparationDevice.customParams.apiVersion ===
-            undefined
-          ) {
-            this.data.connectedPreparationDevice.customParams.apiVersion = 'V2';
-          }
-          if (
-            this.data.connectedPreparationDevice.customParams
-              .residualLagTime === undefined ||
-            this.data.connectedPreparationDevice.customParams
-              .residualLagTime === 0
-          ) {
-            this.data.connectedPreparationDevice.customParams.residualLagTime = 1.35;
-          }
-        }
-        if (
-          this.data.connectedPreparationDevice.type ===
-          PreparationDeviceType.METICULOUS
-        ) {
-          this.data.connectedPreparationDevice.url = this.normalizeUrl(
-            this.data.connectedPreparationDevice.url,
-          );
-        }
-        if (
-          this.data.connectedPreparationDevice.type ===
-          PreparationDeviceType.SANREMO_YOU
-        ) {
-          this.data.connectedPreparationDevice.url = this.normalizeUrl(
-            this.data.connectedPreparationDevice.url,
-          );
-        }
-        if (
-          this.data.connectedPreparationDevice.type ===
-          PreparationDeviceType.GAGGIUINO
-        ) {
-          this.data.connectedPreparationDevice.url = this.normalizeUrl(
-            this.data.connectedPreparationDevice.url,
-          );
-        }
-        if (
-          this.data.connectedPreparationDevice.type ===
-          PreparationDeviceType.MOVE2
-        ) {
-          if (
-            this.data.connectedPreparationDevice.customParams
-              .residualLagTime === undefined ||
-            this.data.connectedPreparationDevice.customParams
-              .residualLagTime === 0
-          ) {
-            this.data.connectedPreparationDevice.customParams.residualLagTime = 0.5;
-          }
-        }
-        if (
-          this.data.connectedPreparationDevice.type ===
-          PreparationDeviceType.GAGGIMATE
-        ) {
-          // Check the device url format
-          this.data.connectedPreparationDevice.url = this.normalizeUrl(
-            this.data.connectedPreparationDevice.url,
-          );
-          if (
-            this.data.connectedPreparationDevice.customParams
-              .latestShotsToImport === undefined ||
-            this.data.connectedPreparationDevice.customParams
-              .latestShotsToImport === 0
-          ) {
-            this.data.connectedPreparationDevice.customParams.latestShotsToImport = 1;
-          }
-        }
-      }
-      if (
-        this.data.connectedPreparationDevice.type !== PreparationDeviceType.NONE
-      ) {
-        /**
-         * Activiate the automatic stop when you connect a portafilter connection
-         */
-        const settings: Settings = this.uiSettingsStorage.getSettings();
-        settings.bluetooth_scale_espresso_stop_on_no_weight_change = true;
-        settings.bluetooth_scale_stay_connected = true;
-        settings.wake_lock = true;
-        await this.uiSettingsStorage.update(settings);
-      }
-      await this.uiPreparationStorage.update(this.data);
-      if (this.preparation) {
-        (this.preparation as Preparation).initializeByObject(this.data);
-      }
-    }, 150);
-  }
-
-  private normalizeUrl(inputUrl: string) {
-    // const inputUrl = this.data?.connectedPreparationDevice?.url;
-
-    const PROTOCOL_PATTERN = '(https?|wss?)';
-    const HAS_PROTOCOL = new RegExp(`^${PROTOCOL_PATTERN}:\\/\\/`, 'i');
-    const IS_INCOMPLETE = new RegExp(`^${PROTOCOL_PATTERN}:\\/*$`, 'i');
-
-    // if there's no url do nothing
-    if (!inputUrl) return '';
-
-    let url = inputUrl.trim();
-
-    // If incomplete (only protocol), clear it. This needs to happen before the
-    // protocol is prepended, else 'http:/' would become 'http://http:'
-    if (IS_INCOMPLETE.test(url)) {
-      return '';
-    }
-
-    // If missing protocol, default to http://
-    if (!HAS_PROTOCOL.test(url)) {
-      url = `http://${url}`;
-    }
-
-    // Strip trailing slashes from valid URLs
-    return url.replace(/\/+$/, '');
-  }
-
-  public checkURL(): void {
-    const connectedDevice: PreparationDevice =
-      this.uiPreparationHelper.getConnectedDevice(this.data);
-    if (connectedDevice) {
-      connectedDevice.deviceConnected().then(
-        () => {
-          this.uiToast.showInfoToastBottom(
-            'PREPARATION_DEVICE.CONNECTION.SUCCESFULLY',
-          );
-        },
-        () => {
-          this.uiAlert.showMessage(
-            'PREPARATION_DEVICE.CONNECTION.UNSUCCESFULLY',
-            undefined,
-            undefined,
-            true,
-          );
-        },
+      await storedOrReported(this.uiAlert, () =>
+        this.settingsStore.update(turnOnMachineSettings),
       );
     }
   }
 
-  public async searchMachineDevice() {
-    const modal = await this.modalController.create({
-      component: BluetoothDeviceChooserPopoverComponent,
-      id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: { bluetoothTypeSearch: BluetoothTypes.MACHINE },
-    });
-    await modal.present();
-    const { data } = await modal.onWillDismiss();
-    if (data?.device) {
-      this.data.connectedPreparationDevice.bluetoothId = data.device.id;
-      this.data.connectedPreparationDevice.bluetoothName = data.device.name;
-      this.save(false);
+  public async checkURL(): Promise<void> {
+    try {
+      const connectedDevice = this.uiPreparationHelper.getConnectedDevice(
+        this.data,
+      );
+      if (!connectedDevice) {
+        return;
+      }
+      await connectedDevice.deviceConnected();
+    } catch (error) {
+      this.uiLog.error('Preparation device - Check connection failed', error);
+      await this.uiAlert.showMessage(
+        'PREPARATION_DEVICE.CONNECTION.UNSUCCESFULLY',
+        undefined,
+        undefined,
+        true,
+      );
+      return;
+    }
+    await this.uiToast.showInfoToastBottom(
+      'PREPARATION_DEVICE.CONNECTION.SUCCESFULLY',
+    );
+  }
+
+  public async searchMachineDevice(): Promise<void> {
+    let device: { id: string; name: string } | undefined;
+    try {
+      const modal = await this.modalController.create({
+        component: BluetoothDeviceChooserPopoverComponent,
+        id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
+        componentProps: { bluetoothTypeSearch: BluetoothTypes.MACHINE },
+      });
+      await modal.present();
+      const { data } = await modal.onWillDismiss<{
+        device?: { id: string; name: string };
+      }>();
+      device = data?.device;
+    } catch (error) {
+      this.uiLog.error('Preparation device - Bluetooth search failed', error);
+      await this.uiAlert.showMessage(
+        'PREPARATION_DEVICE.CONNECTION.SEARCH_FAILED',
+        undefined,
+        undefined,
+        true,
+      );
+      return;
+    }
+    if (device) {
+      this.data.connectedPreparationDevice.bluetoothId = device.id;
+      this.data.connectedPreparationDevice.bluetoothName = device.name;
+      this.changeDetectorRef.markForCheck();
+      await this.save(false);
     }
   }
 
-  public async disconnectMachineDevice() {
+  public disconnectMachineDevice(): Promise<void> {
     this.data.connectedPreparationDevice.bluetoothId = '';
     this.data.connectedPreparationDevice.bluetoothName = '';
-    this.save(false);
+    return this.save(false);
   }
-
-  public ngOnInit() {}
 }

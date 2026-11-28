@@ -182,10 +182,13 @@ describe('Saving preparation methods', () => {
       const added = stored()[2];
       expect(added.style_type).toBe(PREPARATION_STYLE_TYPE.ESPRESSO);
       expect(showInfoToast).not.toHaveBeenCalled();
-      const connected = connectDevice.calls.mostRecent().args[0] as Preparation;
-      expect(connected).toBeInstanceOf(Preparation);
-      expect(connected.config.uuid).toBe(added.config.uuid);
-      expect(connected.manage_parameters.brew_beverage_quantity).toBeTrue();
+      // The dialog gets the stored entry.
+      expect(connectDevice).toHaveBeenCalledOnceWith(
+        TestBed.inject(PreparationStore)
+          .entries()
+          .find((entry) => entry.config.uuid === added.config.uuid),
+      );
+      expect(added.manage_parameters.brew_beverage_quantity).toBeTrue();
     });
 
     it('stores nothing and asks for the name when the form is not valid', async () => {

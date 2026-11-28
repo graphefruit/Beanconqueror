@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationTool } from '../../../classes/preparation/preparationTool';
+import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
@@ -184,6 +185,58 @@ describe('PreparationCommands', () => {
     const missing = new Preparation();
     missing.config.uuid = 'x';
     expect(await commands.saveCustomParameters(missing)).toBeFalse();
+  });
+
+  describe('with the connected device', () => {
+    function withDevice(uuid: string) {
+      const dialog = form(uuid);
+      dialog.name = 'Not from the dialog';
+      dialog.connectedPreparationDevice.type = PreparationDeviceType.XENIA;
+      dialog.connectedPreparationDevice.url = 'http://192.168.1.20';
+      dialog.connectedPreparationDevice.customParams = { apiVersion: 'V2' };
+      return dialog;
+    }
+
+    it('stores only the device, as a copy', async () => {
+      const writes = db.writes('PREPARATION');
+      const dialog = withDevice('a');
+
+      expect(await commands.saveConnectedDevice(dialog)).toBeTrue();
+
+      expect(db.writes('PREPARATION')).toBe(writes + 1);
+      const preparation = storedOne('a');
+      expect(preparation.connectedPreparationDevice).toEqual({
+        type: PreparationDeviceType.XENIA,
+        url: 'http://192.168.1.20',
+        bluetoothId: '',
+        bluetoothName: '',
+        customParams: { apiVersion: 'V2' },
+      });
+      expect(preparation.name).toBe('V60');
+      expect(preparation.config.rev).toBe(4);
+      dialog.connectedPreparationDevice.url = 'changed';
+      expect(
+        TestBed.inject(PreparationStore).entries()[0].connectedPreparationDevice
+          .url,
+      ).toBe('http://192.168.1.20');
+      // The legacy storage, which the brew form reads, has it too.
+      expect(storage.getByUUID('a').connectedPreparationDevice.type).toBe(
+        PreparationDeviceType.XENIA,
+      );
+    });
+
+    it('keeps the device as stored when it could not be saved', async () => {
+      db.failingWrites.add('PREPARATION');
+
+      expect(await commands.saveConnectedDevice(withDevice('a'))).toBeFalse();
+
+      expect(storedOne('a').connectedPreparationDevice.type).toBe(
+        PreparationDeviceType.NONE,
+      );
+      const missing = withDevice('a');
+      missing.config.uuid = 'x';
+      expect(await commands.saveConnectedDevice(missing)).toBeFalse();
+    });
   });
 
   describe('with the tools', () => {

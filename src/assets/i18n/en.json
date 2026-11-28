@@ -1020,7 +1020,8 @@
         "SHOT_STOP_FAILED": "The shot could not be stopped. Please stop it on the machine.",
         "CONNECTION": {
             "UNSUCCESFULLY": "Connection could not be established to machine",
-            "SUCCESFULLY": "Connection to machine was successful"
+            "SUCCESFULLY": "Connection to machine was successful",
+            "SEARCH_FAILED": "The search for Bluetooth devices could not be started. Please check that Bluetooth is turned on and try again."
         },
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",

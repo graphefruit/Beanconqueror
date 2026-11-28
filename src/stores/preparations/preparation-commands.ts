@@ -73,6 +73,21 @@ export class PreparationCommands {
     });
   }
 
+  /**
+   * Stores the connected device of the method, without anything else the
+   * caller holds of it.
+   */
+  public saveConnectedDevice(
+    preparation: Readonly<IPreparation>,
+  ): Promise<boolean> {
+    const device = JSON.parse(
+      JSON.stringify(preparation.connectedPreparationDevice),
+    ) as IPreparation['connectedPreparationDevice'];
+    return this.preparations.update(preparation.config.uuid, (stored) => {
+      stored.connectedPreparationDevice = device;
+    });
+  }
+
   public archive(uuid: string): Promise<boolean> {
     return this.preparations.update(uuid, (preparation) => {
       preparation.finished = true;

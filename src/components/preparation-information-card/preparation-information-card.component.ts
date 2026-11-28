@@ -385,9 +385,7 @@ export class PreparationInformationCardComponent {
   }
 
   public async connectDevice() {
-    await this.uiPreparationHelper.connectDevice(
-      toLegacyPreparation(this.preparation()),
-    );
+    await this.uiPreparationHelper.connectDevice(this.preparation());
   }
 
   public async longPressEditPreparation(event) {
