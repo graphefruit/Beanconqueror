@@ -556,6 +556,12 @@ new code ◀─signal── CollectionStore      entries
 - The bean card shows the stored bean with the uuid of its input, so it also
   follows changes its host has not passed on. Its actions hand the legacy
   dialogs a changeable copy (`toLegacyBean`), taken when the action starts.
+- `MillStore` (`src/stores/mills/mill.store.ts`) holds the grinders; the
+  grinder page (`src/app/mill/mill.page.ts`), its cards and the grinder
+  details read it. The page sorts a copy by name in the order of the language
+  (`src/stores/mills/mill-rules.ts`); the list that `UIMillStorage` hands to
+  legacy code keeps its stored order unless legacy code sorts it. Actions of
+  the card hand the legacy dialogs a changeable copy (`toLegacyMill`).
 
 ### Files on the file system
 

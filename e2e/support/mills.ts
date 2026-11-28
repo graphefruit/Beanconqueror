@@ -101,7 +101,7 @@ export function createMillDataSet(
 
 /**
  * Starts the app as an installation that holds the grinder data set, with the browser clock at
- * `BEAN_TEST_NOW`, and shows the grinder page. Returns the data the app started with.
+ * `BEAN_TEST_NOW`, and shows the grinder page.
  */
 export async function startWithMills(
   page: Page,

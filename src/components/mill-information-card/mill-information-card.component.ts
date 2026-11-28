@@ -2,10 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  EventEmitter,
   inject,
-  Input,
-  Output,
+  input,
 } from '@angular/core';
 
 import {
@@ -24,18 +22,15 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Brew } from '../../classes/brew/brew';
-import { Mill } from '../../classes/mill/mill';
 import { Settings } from '../../classes/settings/settings';
 import MILL_TRACKING from '../../data/tracking/millTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
 import { MILL_ACTION } from '../../enums/mills/millActions';
-import { MILL_FUNCTION_PIPE_ENUM } from '../../enums/mills/millFunctionPipe';
 import { IBrew } from '../../interfaces/brew/iBrew';
+import { IMill } from '../../interfaces/mill/iMill';
 import { FormatDatePipe } from '../../pipes/formatDate';
-import { MillFunction } from '../../pipes/mill/millFunction';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
@@ -43,9 +38,15 @@ import { UIMillHelper } from '../../services/uiMillHelper';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
+import { hasPhotos } from '../../stores/beans/bean-rules';
+import { BeanStore } from '../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
+import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteQuestion } from '../../stores/delete-rules';
+import { grindSetting } from '../../stores/mills/mill-rules';
+import { toLegacyMill } from '../../stores/mills/mill.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -57,13 +58,12 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
   selector: 'mill-information-card',
   templateUrl: './mill-information-card.component.html',
   styleUrls: ['./mill-information-card.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     LongPressDirective,
     AsyncImageComponent,
     TranslatePipe,
     FormatDatePipe,
-    MillFunction,
     IonCard,
     IonCardContent,
     IonGrid,
@@ -87,16 +87,14 @@ export class MillInformationCardComponent {
   private readonly uiImage = inject(UIImage);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiHelper = inject(UIHelper);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
+  private readonly beanStore = inject(BeanStore);
   private readonly brewUsageStore = inject(BrewUsageStore);
+  private readonly settings = inject(SettingsStore).settings;
 
-  @Input() public mill: Mill;
-
-  @Output() public millAction: EventEmitter<any> = new EventEmitter();
-  public settings: Settings;
+  public readonly mill = input.required<DeepReadonly<IMill>>();
 
   private readonly usage = computed(() =>
-    this.brewUsageStore.byMill().get(this.mill.config.uuid),
+    this.brewUsageStore.byMill().get(this.mill().config.uuid),
   );
   private readonly lastBrew = computed(() => {
     const stored = this.usage()?.lastBrew;
@@ -118,25 +116,14 @@ export class MillInformationCardComponent {
   );
   public readonly lastUsedGrindSizeForBrew = computed(() => {
     const brew = this.lastBrew();
-    if (!brew) {
-      return '-';
-    }
-    return brew.mill_speed > 0
-      ? brew.grind_size + ' @ ' + brew.mill_speed
-      : brew.grind_size;
+    return brew ? grindSetting(brew) : '-';
   });
   public readonly lastUsedBean = computed(() => {
     const brew = this.lastBrew();
-    // Brew.getBean() throws for a bean that no longer exists.
-    if (!brew || !this.uiBeanStorage.getByUUID(brew.bean)) {
-      return '-';
-    }
-    return brew.getBean().name;
+    return (brew && this.beanStore.byUuid().get(brew.bean)?.name) ?? '-';
   });
-
-  constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
-  }
+  protected readonly photos = computed(() => hasPhotos(this.mill()));
+  protected readonly dateFormat = computed(() => this.settings().date_format);
 
   public async show() {
     await this.detail();
@@ -153,7 +140,7 @@ export class MillInformationCardComponent {
       MILL_TRACKING.TITLE,
       MILL_TRACKING.ACTIONS.PHOTO_VIEW,
     );
-    await this.uiImage.viewPhotos(this.mill);
+    await this.uiImage.viewPhotos(toLegacyMill(this.mill()));
   }
 
   public async internalMillAction(action: MILL_ACTION) {
@@ -191,18 +178,20 @@ export class MillInformationCardComponent {
     event.stopPropagation();
     event.stopImmediatePropagation();
     await this.edit();
-    this.millAction.emit([MILL_ACTION.EDIT, this.mill]);
   }
   public async edit() {
-    await this.uiMillHelper.editMill(this.mill);
+    await this.uiMillHelper.editMill(toLegacyMill(this.mill()));
   }
 
   public async detail() {
-    await this.uiMillHelper.detailMill(this.mill);
+    await this.uiMillHelper.detailMill(this.mill());
   }
 
   public async delete(): Promise<void> {
-    const brews = this.deleteCommands.brewCount('mill', this.mill.config.uuid);
+    const brews = this.deleteCommands.brewCount(
+      'mill',
+      this.mill().config.uuid,
+    );
     const choice = await this.uiAlert.showConfirm(
       deleteQuestion('DELETE_MILL_QUESTION', brews),
       'SURE_QUESTION',
@@ -219,7 +208,7 @@ export class MillInformationCardComponent {
         MILL_TRACKING.ACTIONS.DELETE,
       );
       const result = await this.deleteCommands.deleteMill(
-        this.mill.config.uuid,
+        this.mill().config.uuid,
       );
       if (result === 'deleted') {
         this.uiToast.showInfoToast('TOAST_MILL_DELETED_SUCCESSFULLY');
@@ -238,8 +227,9 @@ export class MillInformationCardComponent {
       MILL_TRACKING.TITLE,
       MILL_TRACKING.ACTIONS.ARCHIVE,
     );
-    this.mill.finished = true;
-    await this.uiMillStorage.update(this.mill);
+    const mill = toLegacyMill(this.mill());
+    mill.finished = true;
+    await this.uiMillStorage.update(mill);
     this.uiToast.showInfoToast('TOAST_MILL_ARCHIVED_SUCCESSFULLY');
     await this.resetSettings();
   }
@@ -260,7 +250,6 @@ export class MillInformationCardComponent {
     });
     if (role !== undefined) {
       await this.internalMillAction(role as MILL_ACTION);
-      this.millAction.emit([role as MILL_ACTION, this.mill]);
     }
   }
 
@@ -285,13 +274,13 @@ export class MillInformationCardComponent {
         role: MILL_ACTION.ARCHIVE,
         translationKey: 'ARCHIVE',
         icon: 'beanconqueror-finished',
-        visible: this.mill.finished === false,
+        visible: this.mill().finished === false,
       }),
       popoverAction({
         role: MILL_ACTION.PHOTO_GALLERY,
         translationKey: 'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
         icon: 'beanconqueror-photo-gallery',
-        visible: this.mill.attachments.length > 0,
+        visible: this.photos(),
       }),
       popoverAction({
         role: MILL_ACTION.DELETE,
@@ -301,8 +290,9 @@ export class MillInformationCardComponent {
     ];
   }
   public async showBrews() {
-    await this.uiBrewHelper.showAssociatedBrews(this.mill.config.uuid, 'mill');
+    await this.uiBrewHelper.showAssociatedBrews(
+      this.mill().config.uuid,
+      'mill',
+    );
   }
-
-  protected readonly MILL_FUNCTION_PIPE_ENUM = MILL_FUNCTION_PIPE_ENUM;
 }
