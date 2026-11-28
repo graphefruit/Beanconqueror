@@ -560,7 +560,10 @@ new code ◀─signal── CollectionStore      entries
   water page (`src/app/water-section/water/water.page.ts`), its cards and the
   water details read it. The page sorts a copy by name
   (`src/stores/waters/water-rules.ts`), and the cards take brew count and
-  quantity from `BrewUsageStore`. Showing the photos hands legacy code a
+  quantity from `BrewUsageStore`. The water chooser (`water-modal-select`,
+  opened only by `water-overlay.directive.ts`) reads the store too, but keeps
+  the stored order, as it always has (`waterChoices`); several chosen waters
+  come back in stored order as well. Showing the photos hands legacy code a
   changeable copy (`toLegacyWater`); the edit form takes the entry and edits
   a copy of its own. The water area writes only through `WaterCommands`
   (`src/stores/waters/water-commands.ts`: add, edit, archive, delete); a

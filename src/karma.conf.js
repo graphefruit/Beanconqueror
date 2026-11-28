@@ -21,6 +21,7 @@ const NEW_CODE = [
   'src/app/water-section/water/water-add-type/water-add-type.component.ts',
   'src/app/water-section/water/water-detail/water-detail.component.ts',
   'src/app/water-section/water/water-edit/water-edit.component.ts',
+  'src/app/water-section/water/water-modal-select/water-modal-select.component.ts',
   'src/app/water-section/water/water.page.ts',
   'src/brew-session/**',
   'src/classes/changeTracking/**',

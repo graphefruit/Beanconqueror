@@ -1,7 +1,13 @@
 import { Water } from '../../../classes/water/water';
 import { WATER_TYPES } from '../../../enums/water/waterTypes';
 import { WATER_UNIT_TDS } from '../../../enums/water/waterUnitTds';
-import { tdsUnit, waterIcon, waterLists, waterSymbol } from '../water-rules';
+import {
+  tdsUnit,
+  waterChoices,
+  waterIcon,
+  waterLists,
+  waterSymbol,
+} from '../water-rules';
 
 describe('waterLists', () => {
   // Stored data may lack a name or have no boolean as `finished`.
@@ -46,6 +52,24 @@ describe('waterLists', () => {
     expect(lists.open[1]).toBe(first);
     expect(lists.open[2]).toBe(second);
     expect(lists.archiv.map((entry) => entry.name)).toEqual(['Odd']);
+  });
+});
+
+describe('waterChoices', () => {
+  it('splits current and archived waters in stored order, archived whenever finished is truthy', () => {
+    const water = (name: string, finished: unknown) =>
+      ({ name, finished }) as { name: string; finished: boolean };
+    const stored = [
+      water('Tap', false),
+      water('Old', 1),
+      water('Bottled', undefined),
+      water('Gone', true),
+    ];
+
+    const choices = waterChoices(stored);
+
+    expect(choices.open.map((entry) => entry.name)).toEqual(['Tap', 'Bottled']);
+    expect(choices.archive.map((entry) => entry.name)).toEqual(['Old', 'Gone']);
   });
 });
 

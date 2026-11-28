@@ -26,6 +26,19 @@ export function waterLists<W extends WaterFields<'name' | 'finished'>>(
   };
 }
 
+/**
+ * The current and the archived waters of the water chooser, in stored order:
+ * unlike the water page, the chooser has never sorted them.
+ */
+export function waterChoices<W extends WaterFields<'finished'>>(
+  waters: readonly W[],
+): Record<'open' | 'archive', W[]> {
+  return {
+    open: waters.filter((water) => !water.finished),
+    archive: waters.filter((water) => !!water.finished),
+  };
+}
+
 /** The name of the icon of a water type; custom water has the drop. */
 export function waterIcon(type: WATER_TYPES | undefined): string {
   switch (type) {

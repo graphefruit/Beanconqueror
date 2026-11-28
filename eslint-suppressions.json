@@ -1284,14 +1284,6 @@
       "count": 2
     }
   },
-  "src/app/water-section/water/water-modal-select/water-modal-select.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
   "src/assets/ts/sheetjs-index.d.ts": {
     "@typescript-eslint/consistent-indexed-object-style": {
       "count": 2

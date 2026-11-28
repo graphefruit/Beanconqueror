@@ -11,11 +11,9 @@ import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { MillModalSelectComponent } from '../mill/mill-modal-select/mill-modal-select.component';
 import { PreparationModalSelectComponent } from '../preparation/preparation-modal-select/preparation-modal-select.component';
 import { RoastingMachineModalSelectComponent } from '../roasting-section/roasting-machine/roasting-machine-modal-select/roasting-machine-modal-select.component';
-import { WaterModalSelectComponent } from '../water-section/water/water-modal-select/water-modal-select.component';
 
 interface Chooser {
   radioSelection: string;
@@ -34,7 +32,6 @@ const choosers: [string, Type<Chooser>][] = [
   ['grinder', MillModalSelectComponent],
   ['preparation method', PreparationModalSelectComponent],
   ['roasting machine', RoastingMachineModalSelectComponent],
-  ['water', WaterModalSelectComponent],
 ];
 
 for (const [name, component] of choosers) {
@@ -46,7 +43,6 @@ for (const [name, component] of choosers) {
           { provide: UIMillStorage, useValue: storage },
           { provide: UIPreparationStorage, useValue: storage },
           { provide: UIRoastingMachineStorage, useValue: storage },
-          { provide: UIWaterStorage, useValue: storage },
           { provide: UIMillHelper, useValue: {} },
           { provide: UIPreparationHelper, useValue: {} },
           {
