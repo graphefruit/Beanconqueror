@@ -35,13 +35,13 @@ describe('BrewBrewingGraphComponent without the brew time parameter', () => {
         platform: { is: () => false },
         settings: {},
         uiAlert: { showConfirm: () => Promise.resolve('YES') },
+        changeDetectorRef: { markForCheck: () => undefined },
       },
     );
     for (const method of [
       'deattachToWeightChange',
       'deattachToScaleEvents',
       'attachToFlowChange',
-      'checkChanges',
     ] as const) {
       spyOn(component, method).and.stub();
     }

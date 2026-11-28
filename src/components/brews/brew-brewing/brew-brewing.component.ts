@@ -680,7 +680,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     });
 
     await modal.present();
-    this.brewBrewingGraphEl.checkChanges();
     await modal.onWillDismiss();
     this.maximizeFlowGraphIsShown = false;
   }

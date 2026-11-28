@@ -29,7 +29,6 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
     pauseTimer: jasmine.Spy;
     initTimer: jasmine.Spy;
     startTimer: jasmine.Spy;
-    checkChanges: jasmine.Spy;
   };
   let prepDeviceEl: {
     preparationDevice: unknown;
@@ -80,7 +79,6 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
       pauseTimer: jasmine.createSpy('pauseTimer'),
       initTimer: jasmine.createSpy('initTimer'),
       startTimer: jasmine.createSpy('startTimer'),
-      checkChanges: jasmine.createSpy('checkChanges'),
     };
     prepDeviceEl = {
       preparationDevice: undefined,

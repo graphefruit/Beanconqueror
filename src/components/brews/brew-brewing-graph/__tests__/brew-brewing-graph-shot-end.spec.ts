@@ -43,7 +43,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
     pauseTimer: jasmine.Spy;
     startTimer: jasmine.Spy;
     initTimer: jasmine.Spy;
-    checkChanges: jasmine.Spy;
   };
   let prepDeviceEl: {
     preparationDevice: unknown;
@@ -111,7 +110,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         timer.running = true;
       }),
       initTimer: jasmine.createSpy('initTimer'),
-      checkChanges: jasmine.createSpy('checkChanges'),
     };
     prepDeviceEl = {
       preparationDevice: undefined,
@@ -183,7 +181,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
     );
     for (const method of [
       'updateChart',
-      'checkChanges',
       'setActualSmartInformation',
       'setActualPressureInformation',
       'setActualTemperatureInformation',

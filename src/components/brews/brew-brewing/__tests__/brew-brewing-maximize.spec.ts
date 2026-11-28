@@ -18,7 +18,7 @@ describe('BrewBrewingComponent maximized graph', () => {
       {
         modalController,
         maximizeFlowGraphIsShown: false,
-        brewBrewingGraphEl: { checkChanges: () => undefined },
+        brewBrewingGraphEl: {},
       },
     );
 

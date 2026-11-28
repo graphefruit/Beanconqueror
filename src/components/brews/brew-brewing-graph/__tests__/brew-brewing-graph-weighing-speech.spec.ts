@@ -48,6 +48,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
         platform: { is: () => true },
         translate: { instant: (key: string) => key },
         ngZone: { runOutsideAngular: (run: () => void) => run() } as NgZone,
+        changeDetectorRef: { markForCheck: () => undefined },
         uiAlert: jasmine.createSpyObj('UIAlert', {
           showLoadingSpinner: Promise.resolve(),
           hideLoadingSpinner: Promise.resolve(),
@@ -107,7 +108,6 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       tareEvent: new Subject(),
     });
     spyOn(component, 'deattachToScaleEvents').and.stub();
-    spyOn(component, 'checkChanges').and.stub();
 
     void component['__connectSmartScale'](false);
     tick(500);
@@ -122,7 +122,6 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       tareEvent: new Subject(),
     });
     spyOn(component, 'deattachToScaleEvents').and.stub();
-    spyOn(component, 'checkChanges').and.stub();
     scale.getWeight.and.returnValue(31.46);
     void component.timerStarted(undefined);
     timer.hasStarted = true;
@@ -154,7 +153,6 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       tareEvent: new Subject(),
     });
     spyOn(component, 'deattachToScaleEvents').and.stub();
-    spyOn(component, 'checkChanges').and.stub();
     void component['__connectSmartScale'](false);
     timer.hasStarted = true;
     timer.running = true;

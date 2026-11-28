@@ -237,7 +237,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       },
     });
     component.ngOnInit();
-    spyOn(component, 'checkChanges').and.stub();
   });
 
   afterEach(() => {

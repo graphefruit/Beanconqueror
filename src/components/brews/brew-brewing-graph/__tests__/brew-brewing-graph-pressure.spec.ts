@@ -33,11 +33,11 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
         brewComponent: {},
         settings: { pressure_threshold_active: false },
         uiLog: jasmine.createSpyObj('UILog', ['error']),
+        changeDetectorRef: { markForCheck: () => undefined },
       },
     );
     spyOn(component, 'deattachToPressureChange').and.stub();
-    spyOn(component, 'checkChanges').and.stub();
-    setUIParams = spyOn<any>(component, 'setUIParams').and.resolveTo();
+    setUIParams = spyOn<any>(component, 'setUIParams').and.stub();
   });
 
   it('switches to espresso without a pressure device', async () => {

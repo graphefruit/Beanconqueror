@@ -1,6 +1,5 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   inject,
@@ -59,7 +58,6 @@ import {
 export class BrewTimerComponent implements OnInit, OnDestroy {
   private readonly modalCtrl = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly platform = inject(Platform);
   private readonly zone = inject(NgZone);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
@@ -298,18 +296,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       this.startTimer();
     }
   }
-  /**
-   * The timer's own view follows its signals; this stays for the callers in
-   * the brew form until they no longer need it.
-   */
-  public checkChanges() {
-    // #507 Wrapping check changes in set timeout so all values get checked
-    setTimeout(() => {
-      this.changeDetectorRef.detectChanges();
-      window.getComputedStyle(window.document.getElementsByTagName('body')[0]);
-    }, 15);
-  }
-
   public startTimer(_resumed: boolean = false, _emit: boolean = true): void {
     if (_resumed === false) {
       const startingDate = moment().toDate();

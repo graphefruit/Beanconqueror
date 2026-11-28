@@ -155,6 +155,18 @@ const GRAPH_HEIGHT = 150;
  */
 export const SCALE_BUTTON = 'SCALE_BUTTON';
 
+/** The devices the tiles and chips of the graph are shown for. */
+interface ShownDevices {
+  readonly scale: boolean;
+  readonly scaleTaring: boolean | undefined;
+  readonly scaleTwoWeights: boolean | undefined;
+  readonly pressure: boolean;
+  readonly temperature: boolean;
+  readonly machine: boolean | undefined;
+  readonly machineType: PreparationDeviceType | undefined;
+  readonly customMetricsKeys: readonly string[];
+}
+
 @Component({
   selector: 'brew-brewing-graph',
   templateUrl: './brew-brewing-graph.component.html',
@@ -356,7 +368,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
 
   public textToSpeechWeightInterval: any = undefined;
 
-  public graphIconColSize = 2;
+  private readonly iconColSize = signal(2);
+  public get graphIconColSize(): number {
+    return this.iconColSize();
+  }
 
   public espressoJustOneCup = false;
 
@@ -502,9 +517,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         }
         // If scale disconnected, sometimes the timer run but the screen was not refreshed, so maybe it helpes to detect the change.
         setTimeout(() => {
-          this.graphIconColSize = this.getGraphIonColSize();
+          this.iconColSize.set(this.getGraphIonColSize());
           this.setUIParams();
-          this.checkChanges();
         }, 200);
         this.brewComponent?.brewBrewingPreparationDeviceEl?.checkChanges();
         this.brewComponent?.checkChanges();
@@ -561,35 +575,62 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
 
   // Known from the first render: the form swaps its header buttons once a
   // device counts as connected, and a swapped button loses the focus.
-  public uiSmartScaleConnected: boolean = this.smartScaleConnected();
-  public uiSmartScaleSupportsTaring: boolean = undefined;
-  public uiPressureConnected: boolean = this.pressureDeviceConnected();
-  public uiTemperatureConnected: boolean = this.temperatureDeviceConnected();
-  public uiPreparationDeviceConnected: boolean = undefined;
-  public uiPreparationDeviceType: PreparationDeviceType = undefined;
-  public uiSmartScaleConnectedSupportsTwoWeights: boolean = undefined;
-  public uiCustomMetricsKeys: string[] = [];
+  // Devices connect in Bluetooth callbacks, so the form and the tiles read
+  // this signal instead of waiting for a check by the zone.
+  private readonly shownDevices = signal<ShownDevices>({
+    scale: this.smartScaleConnected(),
+    scaleTaring: undefined,
+    scaleTwoWeights: undefined,
+    pressure: this.pressureDeviceConnected(),
+    temperature: this.temperatureDeviceConnected(),
+    machine: undefined,
+    machineType: undefined,
+    customMetricsKeys: [],
+  });
+  public get uiSmartScaleConnected(): boolean {
+    return this.shownDevices().scale;
+  }
+  public get uiSmartScaleSupportsTaring(): boolean | undefined {
+    return this.shownDevices().scaleTaring;
+  }
+  public get uiPressureConnected(): boolean {
+    return this.shownDevices().pressure;
+  }
+  public get uiTemperatureConnected(): boolean {
+    return this.shownDevices().temperature;
+  }
+  public get uiPreparationDeviceConnected(): boolean | undefined {
+    return this.shownDevices().machine;
+  }
+  public get uiPreparationDeviceType(): PreparationDeviceType | undefined {
+    return this.shownDevices().machineType;
+  }
+  public get uiSmartScaleConnectedSupportsTwoWeights(): boolean | undefined {
+    return this.shownDevices().scaleTwoWeights;
+  }
+  public get uiCustomMetricsKeys(): readonly string[] {
+    return this.shownDevices().customMetricsKeys;
+  }
 
-  private async setUIParams() {
-    this.uiSmartScaleConnected = this.smartScaleConnected();
-    this.uiCustomMetricsKeys = this.getCustomTraceKeys();
-    this.uiPressureConnected = this.pressureDeviceConnected();
-    this.uiTemperatureConnected = this.temperatureDeviceConnected();
-    this.uiPreparationDeviceConnected =
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected();
-    this.uiPreparationDeviceType =
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType();
-    this.uiSmartScaleConnectedSupportsTwoWeights =
-      this.smartScaleSupportsTwoWeight();
-    this.uiSmartScaleSupportsTaring = this.smartScaleSupportsTaring();
+  private setUIParams(): void {
+    const machineEl = this.brewComponent?.brewBrewingPreparationDeviceEl;
+    const shown: ShownDevices = {
+      scale: this.smartScaleConnected(),
+      scaleTaring: this.smartScaleSupportsTaring(),
+      scaleTwoWeights: this.smartScaleSupportsTwoWeight(),
+      pressure: this.pressureDeviceConnected(),
+      temperature: this.temperatureDeviceConnected(),
+      machine: machineEl?.preparationDeviceConnected(),
+      machineType: machineEl?.getPreparationDeviceType(),
+      customMetricsKeys: this.getCustomTraceKeys(),
+    };
+    this.shownDevices.set(shown);
     this.awaitedSeries = awaitedLiveSeries({
-      scale: this.uiSmartScaleConnected,
-      scaleTwoWeights: this.uiSmartScaleConnectedSupportsTwoWeights === true,
-      pressure: this.uiPressureConnected,
-      temperature: this.uiTemperatureConnected,
-      machine: this.uiPreparationDeviceConnected
-        ? this.uiPreparationDeviceType
-        : undefined,
+      scale: shown.scale,
+      scaleTwoWeights: shown.scaleTwoWeights === true,
+      pressure: shown.pressure,
+      temperature: shown.temperature,
+      machine: shown.machine ? shown.machineType : undefined,
       style: this.data?.getPreparation()?.style_type,
     });
     this.renderers().forEach((renderer) =>
@@ -623,14 +664,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     }
     this.reference_profile_raw = flow;
     return true;
-  }
-
-  public checkChanges() {
-    // #507 Wrapping check changes in set timeout so all values get checked
-    setTimeout(() => {
-      this.changeDetectorRef.detectChanges();
-      window.getComputedStyle(window.document.getElementsByTagName('body')[0]);
-    }, 15);
   }
 
   public smartScaleConnected() {
@@ -794,7 +827,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     this.hiddenSeries.set(hidden);
     // Hides or shows the reference line of the series too.
     this.renderers().forEach((renderer) => renderer.setVisible(id, visible));
-    this.checkChanges();
   }
 
   /** Keys of the custom metrics of the recorded brew. */
@@ -816,8 +848,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
    * was loaded or imported, a reference chosen or a device connected.
    */
   public redrawGraph(): void {
-    this.graphIconColSize = this.getGraphIonColSize();
-    void this.setUIParams();
+    this.iconColSize.set(this.getGraphIonColSize());
+    this.setUIParams();
     this.liveBuffer.load(this.flow_profile_raw);
     this.referenceBuffer.load(this.reference_profile_raw);
     this.setUpSeries();
@@ -862,7 +894,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     );
     this.seriesDefs.set(defs);
     this.hiddenSeries.set(hidden);
-    this.uiCustomMetricsKeys = this.getCustomTraceKeys();
+    this.shownDevices.update((shown) => ({
+      ...shown,
+      customMetricsKeys: this.getCustomTraceKeys(),
+    }));
     this.showSeries();
   }
 
@@ -1027,7 +1062,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         this.attachToPressureChange();
       }
 
-      this.checkChanges();
+      this.changeDetectorRef.markForCheck();
     }
   }
 
@@ -1048,7 +1083,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         this.attachToTemperatureChange();
       }
 
-      this.checkChanges();
+      this.changeDetectorRef.markForCheck();
     }
   }
 
@@ -1082,7 +1117,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
                 break;
               case SCALE_TIMER_COMMAND.STOP:
                 this.brewComponent.timer?.pauseTimer();
-                this.checkChanges();
                 break;
               case SCALE_TIMER_COMMAND.RESET:
                 // HACK: We don't handle the rejection case for this promise
@@ -1098,7 +1132,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
                   .then((choice) => {
                     if (choice === 'YES') {
                       this.brewComponent.timer?.reset();
-                      this.checkChanges();
+                      this.changeDetectorRef.markForCheck();
                     }
                   });
 
@@ -1111,7 +1145,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
               this.startFromScale();
             }
           }
-          this.checkChanges();
+          this.changeDetectorRef.markForCheck();
         });
       }
       if (scale && !this.scaleTareSubscription) {
@@ -1126,7 +1160,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
             this.data.brew_beverage_quantity = 0;
           }
 
-          this.checkChanges();
+          this.changeDetectorRef.markForCheck();
         });
       }
 
@@ -1162,7 +1196,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       this.attachToFlowChange();
       this.attachToTextToSpeechChange();
 
-      this.checkChanges();
+      this.changeDetectorRef.markForCheck();
     }
   }
 
@@ -1707,7 +1741,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
               this.brewComponent.timer?.startTimer(false, false);
 
               this.updateChart();
-              this.changeDetectorRef.detectChanges();
+              this.changeDetectorRef.markForCheck();
             } else if (shotData.statusPhase == 0 && hasShotStarted === true) {
               //The shot has been finished
               const smartScaleConnected: boolean = this.smartScaleConnected();
@@ -2049,7 +2083,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
             });
           }
           this.brewComponent.checkChanges();
-          this.checkChanges();
+          this.changeDetectorRef.markForCheck();
           await this.uiAlert.hideLoadingSpinner();
         }
       }
@@ -2410,8 +2444,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         await sleep(this.settings.bluetooth_command_delay + 500);
       }
 
-      this.brewComponent.timer?.checkChanges();
-      this.checkChanges();
+      this.changeDetectorRef.markForCheck();
 
       await this.uiAlert.hideLoadingSpinner();
 
@@ -2428,16 +2461,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
             weight >= this.settings.bluetooth_scale_listening_threshold_start
           ) {
             scaleThresholdWasHit = true;
-            this.ngZone.run(() => {
-              this.brewComponent.timerStartPressed('AUTO_LISTEN_SCALE');
-              // Deattach now directly.
-              this.deattachToScaleListening();
-              setTimeout(() => {
-                this.changeDetectorRef.markForCheck();
-                this.brewComponent.timer?.checkChanges();
-                this.checkChanges();
-              });
-            });
+            void this.autoStart('AUTO_LISTEN_SCALE');
+            // Deattach now directly.
+            this.deattachToScaleListening();
           }
         }
       });
@@ -2663,31 +2689,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
               _val.actual >= this.settings.pressure_threshold_bar
             ) {
               this.pressureThresholdWasHit = true;
-              this.ngZone.run(async () => {
-                if (
-                  this.settings.bluetooth_scale_tare_on_start_timer === true
-                ) {
-                  try {
-                    const scale: BluetoothScale = this.bleManager.getScale();
-                    if (scale) {
-                      if (scale.getWeight() !== 0) {
-                        //Just tare if the scale is not zero yet.
-                        scale.tare();
-                      }
+              if (this.settings.bluetooth_scale_tare_on_start_timer === true) {
+                try {
+                  const scale: BluetoothScale = this.bleManager.getScale();
+                  if (scale) {
+                    if (scale.getWeight() !== 0) {
+                      //Just tare if the scale is not zero yet.
+                      scale.tare();
                     }
-                  } catch (ex) {}
-                }
-                this.brewComponent.timerStartPressed('AUTO_START_PRESSURE');
+                  }
+                } catch (ex) {}
+              }
+              void this.autoStart('AUTO_START_PRESSURE');
 
-                //User can press both, so deattach to scale listening, because pressure will hit before then first drops normaly.
-                this.deattachToScaleListening();
-
-                setTimeout(() => {
-                  this.changeDetectorRef.markForCheck();
-                  this.brewComponent.timer?.checkChanges();
-                  this.checkChanges();
-                });
-              });
+              //User can press both, so deattach to scale listening, because pressure will hit before then first drops normaly.
+              this.deattachToScaleListening();
             }
           }
         },
@@ -2714,29 +2730,40 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
               _val.actual >= this.settings.temperature_threshold_temp
             ) {
               this.temperatureThresholdWasHit = true;
-              this.ngZone.run(async () => {
-                if (
-                  this.settings.bluetooth_scale_tare_on_start_timer === true
-                ) {
-                  try {
-                    const scale: BluetoothScale = this.bleManager.getScale();
-                    if (scale && scale.getWeight() !== 0) {
-                      scale.tare();
-                      await sleep(this.settings.bluetooth_command_delay);
-                    }
-                  } catch (ex) {}
-                }
-                this.brewComponent.timerStartPressed('AUTO_START_TEMPERATURE');
-
-                setTimeout(() => {
-                  this.changeDetectorRef.markForCheck();
-                  this.brewComponent.timer?.checkChanges();
-                  this.checkChanges();
-                });
-              });
+              void this.startOnTemperature();
             }
           }
         });
+    }
+  }
+
+  private async startOnTemperature(): Promise<void> {
+    if (this.settings.bluetooth_scale_tare_on_start_timer === true) {
+      try {
+        const scale: BluetoothScale = this.bleManager.getScale();
+        if (scale && scale.getWeight() !== 0) {
+          scale.tare();
+          await sleep(this.settings.bluetooth_command_delay);
+        }
+      } catch (ex) {}
+    }
+    await this.autoStart('AUTO_START_TEMPERATURE');
+  }
+
+  /**
+   * Starts the brew from a reading of a device. The reading arrives outside
+   * Angular's zone, so the form is marked to be checked once the start is done.
+   */
+  private async autoStart(
+    _event:
+      'AUTO_LISTEN_SCALE' | 'AUTO_START_PRESSURE' | 'AUTO_START_TEMPERATURE',
+  ): Promise<void> {
+    try {
+      await this.brewComponent.timerStartPressed(_event);
+    } catch (error) {
+      this.uiLog.error('Brew - Automatic start failed', error);
+    } finally {
+      this.changeDetectorRef.markForCheck();
     }
   }
 
@@ -3517,8 +3544,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       if (this.hasEspressoShotEndedWithPressure()) {
         this.brewComponent.timer?.pauseTimer('shot_ended');
         this.changeDetectorRef.markForCheck();
-        this.brewComponent.timer?.checkChanges();
-        this.checkChanges();
       }
     }
 
@@ -3891,7 +3916,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
 
           this.brewComponent.setCoffeeDripTime(undefined);
 
-          this.checkChanges();
+          this.changeDetectorRef.markForCheck();
         }
       }
     }
@@ -3945,8 +3970,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         this.__setScaleWeight(weight, false, false);
         this.brewComponent.timer?.pauseTimer('shot_ended');
         this.changeDetectorRef.markForCheck();
-        this.brewComponent.timer?.checkChanges();
-        this.checkChanges();
       }
     }
 
@@ -4102,7 +4125,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           1,
         );
       }
-      this.checkChanges();
     } else {
       // Pah. Shit here.
     }
@@ -4121,7 +4143,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         pressureDevice?.disableValueTransmission();
       }
     }
-    await this.setUIParams();
+    this.setUIParams();
   }
 
   private hasEspressoShotEnded(): boolean {

@@ -2212,7 +2212,7 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 60
+      "count": 54
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2

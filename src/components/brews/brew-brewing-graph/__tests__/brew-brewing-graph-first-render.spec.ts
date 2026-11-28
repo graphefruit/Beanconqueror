@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, signal } from '@angular/core';
+import { ChangeDetectorRef, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
@@ -90,6 +90,19 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     expect(component.uiTemperatureConnected).toBeFalse();
   });
 
+  it('lets the form follow a scale that connects later without a zone check', () => {
+    const component = create();
+    // A template reads the flags the same way: through the signal behind them.
+    const shown = computed(() => component.uiSmartScaleConnected);
+    expect(shown()).toBeFalse();
+
+    scale = { supportsTaring: true };
+    (component as unknown as { setUIParams(): void }).setUIParams();
+
+    expect(shown()).toBeTrue();
+    expect(component.uiSmartScaleSupportsTaring).toBeTrue();
+  });
+
   it('records a pressure reading of a timer started before the graph is mounted', () => {
     scale = {};
     const component = create();
@@ -122,9 +135,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       },
     });
 
-    await (
-      component as unknown as { setUIParams(): Promise<void> }
-    ).setUIParams();
+    (component as unknown as { setUIParams(): void }).setUIParams();
 
     expect(renderer.setAwaited).toHaveBeenCalledOnceWith(
       new Set(['weight', 'flowPerSecond', 'realtimeFlow']),

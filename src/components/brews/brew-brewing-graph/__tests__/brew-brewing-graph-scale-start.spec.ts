@@ -80,6 +80,7 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
       translate: { instant: (key: string) => key },
       uiAlert,
       webhookFired: true,
+      changeDetectorRef: { markForCheck: () => undefined },
     });
     Object.assign(brewing, { brewBrewingGraphEl: graph });
     spyOn(brewing, 'checkChanges').and.stub();
@@ -89,7 +90,6 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
       'attachToFlowChange',
       'attachToTextToSpeechChange',
       'updateChart',
-      'checkChanges',
     ] as const) {
       spyOn(graph, method).and.stub();
     }
