@@ -3207,7 +3207,7 @@
       "count": 2
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 12
+      "count": 11
     },
     "@typescript-eslint/prefer-string-starts-ends-with": {
       "count": 9
@@ -3226,7 +3226,7 @@
   },
   "src/services/nfcService/nfc-service.service.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 5
+      "count": 4
     }
   },
   "src/services/serverCommunication/server-communication.service.ts": {

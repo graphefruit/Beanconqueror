@@ -1132,12 +1132,16 @@ mutable fields. Counts at the time of writing:
 | -------------------------------------------- | --------------------- | ----- |
 | `detectChanges()`                            | 40                    | 34    |
 | `markForCheck()`                             | 6                     | 2     |
-| `ngZone.run(` / `zone.run(`                  | 5                     | 3     |
+| `ngZone.run(` / `zone.run(`                  | 4                     | 2     |
 | `runOutsideAngular`                          | 23                    | 6     |
 | `setTimeout(` (many used to defer an update) | 193                   | 79    |
 | `ChangeDetectionStrategy.OnPush`             | 2 of 163 components   | 2     |
 | `ChangeDetectionStrategy.Eager`              | 161 of 163 components | 161   |
 | `signal(` / `computed(`                      | 25                    | 6     |
+
+Links from the OS (`appUrlOpen`) and from NFC tags arrive in native callbacks outside
+Angular. `IntentHandlerService.openLink` queues them in a signal, and an effect handles them
+within the next change detection run, which works with zone.js and without it.
 
 Re-count with, for example:
 `grep -rE "detectChanges\(" src --include='*.ts' --exclude='*.spec.ts' | wc -l`.

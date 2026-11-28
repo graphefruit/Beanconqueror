@@ -40,19 +40,19 @@ describe('NfcService', () => {
   let service: NfcInternals;
   let nfc: FakeNfcPort;
   let log: jasmine.Spy;
-  let handleDeepLink: jasmine.Spy;
+  let openLink: jasmine.Spy;
   let showMessage: jasmine.Spy;
 
   beforeEach(() => {
     log = jasmine.createSpy('log');
-    handleDeepLink = jasmine.createSpy('handleDeepLink');
+    openLink = jasmine.createSpy('openLink');
     nfc = new FakeNfcPort();
     showMessage = jasmine.createSpy('showMessage');
     service = Object.assign(Object.create(NfcService.prototype), {
       nfc,
       uiLog: { log, error: jasmine.createSpy('error') },
       uiAlert: { showMessage },
-      intentHandler: { handleDeepLink },
+      intentHandler: { openLink },
       platform: { is: () => false },
     }) as NfcInternals;
   });
@@ -60,7 +60,7 @@ describe('NfcService', () => {
   it('opens the link of a tag without logging the tag and its serial number', () => {
     service.__handleNFCData({ id: SERIAL, ndefMessage: [uriRecord(LINK)] });
 
-    expect(handleDeepLink).toHaveBeenCalledOnceWith(LINK);
+    expect(openLink).toHaveBeenCalledOnceWith(LINK);
     expect(log.calls.allArgs()).toEqual([['We read NFC-Tag']]);
     expect(showMessage).not.toHaveBeenCalled();
   });
@@ -76,7 +76,7 @@ describe('NfcService', () => {
     it(`tells the user when ${name} holds no app link`, () => {
       service.__handleNFCData(tag);
 
-      expect(handleDeepLink).not.toHaveBeenCalled();
+      expect(openLink).not.toHaveBeenCalled();
       expect(showMessage).toHaveBeenCalledOnceWith(
         'NFC.TAG_WITHOUT_APP_LINK_DESCRIPTION',
         'NFC.TAG_WITHOUT_APP_LINK_TITLE',
@@ -178,7 +178,7 @@ describe('NfcService', () => {
     it('opens the link of a tag that started the app or reached it in the background', () => {
       nfc.present({ tag, opensApp: true });
 
-      expect(handleDeepLink).toHaveBeenCalledOnceWith(TAG_LINK);
+      expect(openLink).toHaveBeenCalledOnceWith(TAG_LINK);
       expect(next).not.toHaveBeenCalled();
     });
 
@@ -186,7 +186,7 @@ describe('NfcService', () => {
       nfc.present({ tag, opensApp: false });
 
       expect(next).toHaveBeenCalledOnceWith({ tag });
-      expect(handleDeepLink).not.toHaveBeenCalled();
+      expect(openLink).not.toHaveBeenCalled();
     });
   });
 
@@ -233,7 +233,7 @@ describe('NfcService', () => {
       tags.next({ tag: { ndefMessage: [uriRecord(TAG_LINK)] } });
       tags.next({ tag: { ndefMessage: [uriRecord(TAG_LINK)] } });
 
-      expect(handleDeepLink).toHaveBeenCalledOnceWith(TAG_LINK);
+      expect(openLink).toHaveBeenCalledOnceWith(TAG_LINK);
     });
 
     it('opens the link of the tag scanned on iOS', async () => {
@@ -244,7 +244,7 @@ describe('NfcService', () => {
 
       await service.readNFCTag();
 
-      expect(handleDeepLink).toHaveBeenCalledOnceWith(TAG_LINK);
+      expect(openLink).toHaveBeenCalledOnceWith(TAG_LINK);
     });
 
     it('logs a failed scan on iOS without an alert', async () => {
@@ -255,7 +255,7 @@ describe('NfcService', () => {
       expect(error).toHaveBeenCalledOnceWith(
         "We couldn't read NFC-Tag: Session invalidated",
       );
-      expect(handleDeepLink).not.toHaveBeenCalled();
+      expect(openLink).not.toHaveBeenCalled();
       expect(showMessage).not.toHaveBeenCalled();
     });
   });
@@ -275,7 +275,7 @@ describe('NfcService', () => {
           },
           { provide: NFC_PORT, useValue: nfc },
           { provide: UIAlert, useValue: { showMessage } },
-          { provide: IntentHandlerService, useValue: { handleDeepLink } },
+          { provide: IntentHandlerService, useValue: { openLink } },
           { provide: UIToast, useValue: {} },
           {
             provide: UILog,

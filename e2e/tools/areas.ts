@@ -57,6 +57,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/brew-values.spec.ts': ['@brew'],
   'e2e/brews-with-missing-references.spec.ts': ['@brew', '@data'],
   'e2e/change-info.spec.ts': ['@data'],
+  'e2e/deeplink.spec.ts': ['@app', '@mill', '@brew'],
   'e2e/delete-interrupted.spec.ts': ['@data', '@mill'],
   'e2e/delete-with-brews.spec.ts': ['@bean', '@data', '@mill'],
   'e2e/deletion-journal.spec.ts': ['@brew', '@data'],

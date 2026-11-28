@@ -1,4 +1,4 @@
-import { inject, NgZone, Service } from '@angular/core';
+import { effect, inject, Service, signal, untracked } from '@angular/core';
 
 import { App, URLOpenListenerEvent } from '@capacitor/app';
 import { TranslateService } from '@ngx-translate/core';
@@ -96,8 +96,30 @@ export class IntentHandlerService {
   private readonly translate = inject(TranslateService);
   private readonly visualizerService = inject(VisualizerService);
   private readonly brewImportService = inject(BrewImportService);
-  private readonly zone = inject(NgZone);
   private readonly quickActions = inject(QuickActionService);
+
+  /**
+   * Links from the OS and from NFC tags arrive in native callbacks, outside
+   * Angular. The effect handles them within a change detection run, so the
+   * pages and dialogs they open update with zone.js and without it. A queue
+   * rather than the last link, so two links before the next run both count.
+   */
+  private readonly openedLinks = signal<readonly string[]>([]);
+
+  constructor() {
+    effect(() => {
+      const links = this.openedLinks();
+      if (links.length === 0) {
+        return;
+      }
+      untracked(() => {
+        this.openedLinks.set([]);
+        for (const link of links) {
+          void this.handleDeepLink(link);
+        }
+      });
+    });
+  }
 
   public static SUPPORTED_INTENTS = {
     ADD_BEAN_ONLINE: 'ADD_BEAN_ONLINE',
@@ -108,22 +130,25 @@ export class IntentHandlerService {
 
   public attachOnHandleOpenUrl() {
     App.addListener('appUrlOpen', (event: URLOpenListenerEvent) => {
-      this.zone.run(() => {
-        const matchedHandoff = this.handoffIntentName(event.url);
-        if (matchedHandoff !== undefined) {
-          this.uiLog.log('Deeplink matched', {
-            intent: matchedHandoff,
-            length: event.url.length,
-          });
-        } else {
-          this.uiLog.log('Deeplink matched', event);
-        }
-        if (isWebsitePageWithoutData(event.url)) {
-          return;
-        }
-        this.handleDeepLink(event.url);
-      });
+      const matchedHandoff = this.handoffIntentName(event.url);
+      if (matchedHandoff !== undefined) {
+        this.uiLog.log('Deeplink matched', {
+          intent: matchedHandoff,
+          length: event.url.length,
+        });
+      } else {
+        this.uiLog.log('Deeplink matched', event);
+      }
+      if (isWebsitePageWithoutData(event.url)) {
+        return;
+      }
+      this.openLink(event.url);
     });
+  }
+
+  /** Opens a link that a native callback hands over, see `openedLinks`. */
+  public openLink(url: string): void {
+    this.openedLinks.update((links) => [...links, url]);
   }
 
   public async handleQRCodeLink(_url) {
