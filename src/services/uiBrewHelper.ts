@@ -29,6 +29,13 @@ import { IBrewPageSort } from '../interfaces/brew/iBrewPageSort';
 import { ICupping } from '../interfaces/cupping/iCupping';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
+import {
+  brewFieldOrder,
+  brewFieldVisible,
+  BrewSection,
+  brewSectionShown,
+  managedBrewParameters,
+} from '../stores/brews/brew-visibility-rules';
 import { sumUsedBeanWeight } from './beanUsage/used-bean-weight';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from './uiAlert';
@@ -138,7 +145,11 @@ export class UIBrewHelper {
     _preparationField: boolean,
     _useCustomPreparation: boolean,
   ) {
-    return _useCustomPreparation ? _preparationField : _settingsField;
+    return brewFieldVisible(
+      _settingsField,
+      _preparationField,
+      _useCustomPreparation,
+    );
   }
 
   public fieldOrder(
@@ -146,7 +157,11 @@ export class UIBrewHelper {
     _preparationOrder: number,
     _useCustomPreparation: boolean,
   ) {
-    return _useCustomPreparation ? _preparationOrder : _settingsOrder;
+    return brewFieldOrder(
+      _settingsOrder,
+      _preparationOrder,
+      _useCustomPreparation,
+    );
   }
 
   public canBrew(): boolean {
@@ -381,145 +396,103 @@ export class UIBrewHelper {
   }
 
   public cleanInvisibleBrewData(brew: Brew) {
-    const settingsObj: Settings = this.uiSettingsStorage.getSettings();
-    let checkData: Settings | Preparation;
-    if (brew.getPreparation().use_custom_parameters === true) {
-      checkData = brew.getPreparation();
-    } else {
-      checkData = settingsObj;
-    }
+    const parameters = managedBrewParameters(
+      brew.getPreparation(),
+      this.uiSettingsStorage.getSettings(),
+    );
 
     const mill: Mill = brew.getMill();
 
-    if (!checkData.manage_parameters.grind_size) {
+    if (!parameters.grind_size) {
       brew.grind_size = '';
     }
-    if (!checkData.manage_parameters.grind_weight) {
+    if (!parameters.grind_weight) {
       brew.grind_weight = 0;
     }
 
-    if (!mill.has_timer || !checkData.manage_parameters.mill_timer) {
+    if (!mill.has_timer || !parameters.mill_timer) {
       brew.mill_timer = 0;
       brew.mill_timer_milliseconds = 0;
     }
-    if (!mill.has_adjustable_speed || !checkData.manage_parameters.mill_speed) {
+    if (!mill.has_adjustable_speed || !parameters.mill_speed) {
       brew.mill_speed = 0;
     }
-    if (!checkData.manage_parameters.pressure_profile) {
+    if (!parameters.pressure_profile) {
       brew.pressure_profile = '';
     }
-    if (!checkData.manage_parameters.brew_temperature) {
+    if (!parameters.brew_temperature) {
       brew.brew_temperature = 0;
     }
-    if (!checkData.manage_parameters.brew_temperature_time) {
+    if (!parameters.brew_temperature_time) {
       brew.brew_temperature_time = 0;
       brew.brew_temperature_time_milliseconds = 0;
     }
-    if (!checkData.manage_parameters.brew_time) {
+    if (!parameters.brew_time) {
       brew.brew_time = 0;
       brew.brew_time_milliseconds = 0;
     }
 
-    if (!checkData.manage_parameters.brew_quantity) {
+    if (!parameters.brew_quantity) {
       brew.brew_quantity = 0;
     }
-    if (!checkData.manage_parameters.coffee_type) {
+    if (!parameters.coffee_type) {
       brew.coffee_type = '';
     }
-    if (!checkData.manage_parameters.coffee_concentration) {
+    if (!parameters.coffee_concentration) {
       brew.coffee_concentration = '';
     }
-    if (!checkData.manage_parameters.coffee_first_drip_time) {
+    if (!parameters.coffee_first_drip_time) {
       brew.coffee_first_drip_time = 0;
       brew.coffee_first_drip_time_milliseconds = 0;
     }
-    if (!checkData.manage_parameters.coffee_blooming_time) {
+    if (!parameters.coffee_blooming_time) {
       brew.coffee_blooming_time = 0;
       brew.coffee_blooming_time_milliseconds = 0;
     }
 
-    if (!checkData.manage_parameters.rating) {
+    if (!parameters.rating) {
       brew.rating = 0;
     }
-    if (!checkData.manage_parameters.note) {
+    if (!parameters.note) {
       brew.note = '';
     }
-    if (!checkData.manage_parameters.tds) {
+    if (!parameters.tds) {
       brew.tds = 0;
     }
-    if (!checkData.manage_parameters.brew_beverage_quantity) {
+    if (!parameters.brew_beverage_quantity) {
       brew.brew_beverage_quantity = 0;
     }
-    if (!checkData.manage_parameters.method_of_preparation_tool) {
+    if (!parameters.method_of_preparation_tool) {
       brew.method_of_preparation_tools = [];
     }
-    if (!checkData.manage_parameters.water) {
+    if (!parameters.water) {
       brew.water = '';
     }
-    if (!checkData.manage_parameters.bean_weight_in) {
+    if (!parameters.bean_weight_in) {
       brew.bean_weight_in = 0;
     }
-    if (!checkData.manage_parameters.vessel) {
+    if (!parameters.vessel) {
       brew.vessel_name = '';
       brew.vessel_weight = 0;
     }
   }
 
   public showSectionAfterBrew(_preparation: Preparation): boolean {
-    let checkData: Settings | Preparation;
-    if (_preparation.use_custom_parameters === true) {
-      checkData = _preparation;
-    } else {
-      checkData = this.settings;
-    }
-    return (
-      checkData.manage_parameters.brew_quantity ||
-      checkData.manage_parameters.coffee_type ||
-      checkData.manage_parameters.coffee_concentration ||
-      checkData.manage_parameters.rating ||
-      checkData.manage_parameters.note ||
-      checkData.manage_parameters.set_custom_brew_time ||
-      checkData.manage_parameters.attachments ||
-      checkData.manage_parameters.tds ||
-      checkData.manage_parameters.brew_beverage_quantity
-    );
+    return this.showSection('after', _preparation);
   }
 
   public showSectionWhileBrew(_preparation: Preparation): boolean {
-    let checkData: Settings | Preparation;
-    if (_preparation.use_custom_parameters === true) {
-      checkData = _preparation;
-    } else {
-      checkData = this.settings;
-    }
-    return (
-      checkData.manage_parameters.pressure_profile ||
-      checkData.manage_parameters.brew_temperature_time ||
-      checkData.manage_parameters.brew_time ||
-      checkData.manage_parameters.coffee_blooming_time ||
-      checkData.manage_parameters.coffee_first_drip_time
-    );
+    return this.showSection('while', _preparation);
   }
 
   public showSectionBeforeBrew(_preparation: Preparation): boolean {
-    let checkData: Settings | Preparation;
-    if (_preparation.use_custom_parameters === true) {
-      checkData = _preparation;
-    } else {
-      checkData = this.settings;
-    }
-    return (
-      checkData.manage_parameters.grind_size ||
-      checkData.manage_parameters.grind_weight ||
-      checkData.manage_parameters.brew_temperature ||
-      checkData.manage_parameters.method_of_preparation ||
-      checkData.manage_parameters.bean_type ||
-      checkData.manage_parameters.mill ||
-      checkData.manage_parameters.mill_speed ||
-      checkData.manage_parameters.mill_timer ||
-      checkData.manage_parameters.water ||
-      checkData.manage_parameters.bean_weight_in ||
-      checkData.manage_parameters.vessel
+    return this.showSection('before', _preparation);
+  }
+
+  private showSection(_section: BrewSection, _preparation: Preparation) {
+    return brewSectionShown(
+      _section,
+      managedBrewParameters(_preparation, this.settings),
     );
   }
 

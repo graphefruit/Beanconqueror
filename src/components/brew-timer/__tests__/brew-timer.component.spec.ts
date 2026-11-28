@@ -1,3 +1,4 @@
+import { NgZone, provideZonelessChangeDetection } from '@angular/core';
 import {
   ComponentFixture,
   discardPeriodicTasks,
@@ -11,6 +12,7 @@ import { ModalController, Platform } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 import { Subject } from 'rxjs';
 
 import en from '../../../assets/i18n/en.json';
@@ -18,6 +20,17 @@ import { Settings } from '../../../classes/settings/settings';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { BrewTimerComponent } from '../brew-timer.component';
+
+/**
+ * The name screen readers read; ion-button hands its aria-label on to the
+ * native button once it has rendered.
+ */
+function nameOf(button: HTMLElement): string {
+  return (
+    button.getAttribute('aria-label') ??
+    button.shadowRoot?.querySelector('button')?.getAttribute('aria-label')
+  );
+}
 
 /**
  * The brew timer of the brew form, in the web build without a device: the
@@ -99,17 +112,6 @@ describe('BrewTimerComponent', () => {
 
   function shownTime(): string {
     return element.querySelector('input').value;
-  }
-
-  /**
-   * The name screen readers read; ion-button hands its aria-label on to the
-   * native button once it has rendered.
-   */
-  function nameOf(button: HTMLElement): string {
-    return (
-      button.getAttribute('aria-label') ??
-      button.shadowRoot?.querySelector('button')?.getAttribute('aria-label')
-    );
   }
 
   /** The timer's buttons by their names, in the order of the field. */
@@ -218,4 +220,206 @@ describe('BrewTimerComponent', () => {
     expect(fixture.componentInstance.getSeconds()).toBe(30);
     stop();
   }));
+});
+
+/**
+ * The scale, a machine and the brew form start the timer from their own
+ * callbacks, and the timer counts in its own. Without zone.js nothing checks
+ * the page after such a callback, so the timer itself has to say what
+ * changed.
+ */
+describe('BrewTimerComponent without zone.js', () => {
+  let fixture: ComponentFixture<BrewTimerComponent>;
+  let component: BrewTimerComponent;
+  let element: HTMLElement;
+  let scaleEvents: Subject<unknown>;
+  let scale: { supportsTaring: boolean } | undefined;
+  let settings: Settings;
+  /** The time the user picks in the time dialog. */
+  let picked: string;
+
+  beforeAll(() => {
+    defineInput();
+  });
+
+  beforeEach(async () => {
+    scaleEvents = new Subject<unknown>();
+    scale = undefined;
+    settings = new Settings();
+    picked = undefined;
+    TestBed.configureTestingModule({
+      imports: [BrewTimerComponent, TranslateModule.forRoot()],
+      providers: [
+        provideZonelessChangeDetection(),
+        {
+          provide: ModalController,
+          useValue: {
+            create: async () => ({
+              present: async () => undefined,
+              onWillDismiss: async () => ({
+                data: { displayingTime: picked },
+              }),
+            }),
+          },
+        },
+        { provide: Platform, useValue: { is: () => false } },
+        {
+          provide: UISettingsStorage,
+          useValue: { getSettings: () => settings },
+        },
+        {
+          provide: CoffeeBluetoothDevicesService,
+          useValue: {
+            attachOnEvent: () => scaleEvents,
+            getScale: () => scale,
+          },
+        },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
+    await open();
+  });
+
+  async function open(): Promise<void> {
+    fixture?.destroy();
+    element?.remove();
+    fixture = TestBed.createComponent(BrewTimerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('bloomTimerVisible', false);
+    fixture.componentRef.setInput('dripTimerVisible', false);
+    element = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(element);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+  }
+
+  afterEach(() => {
+    fixture.destroy();
+    element.remove();
+  });
+
+  function buttons(): string[] {
+    return [...element.querySelectorAll<HTMLElement>('ion-button')].map(nameOf);
+  }
+
+  function outsideAngular(_run: () => void): Promise<void> {
+    TestBed.inject(NgZone).runOutsideAngular(_run);
+    return fixture.whenStable();
+  }
+
+  it('shows its buttons after a start and pause from a callback', async () => {
+    expect(buttons()).toEqual(['Start timer']);
+
+    await outsideAngular(() => component.startTimer());
+    expect(buttons()).toEqual(['Pause timer']);
+
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await outsideAngular(() => component.pauseTimer('scale'));
+    expect(buttons()).toEqual(['Reset timer', 'Resume timer']);
+    // The time field is written in the next frame.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(element.querySelector('input').value).toBe('00:01');
+  });
+
+  it('counts milliseconds outside Angular and resets without telling the form', async () => {
+    settings.brew_milliseconds = true;
+    settings.brew_milliseconds_leading_digits = 1;
+    await open();
+    const resets = jasmine.createSpy('timerReset');
+    component.timerReset.subscribe(resets);
+    const ticks = jasmine.createSpy('timerTicked');
+    component.timerTicked.subscribe(ticks);
+
+    await outsideAngular(() => component.startTimer());
+    expect(buttons()).toEqual(['Pause timer']);
+
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    // The millisecond ticks run every 10 ms and each tells the form.
+    expect(ticks.calls.count()).toBeGreaterThan(10);
+    await outsideAngular(() => component.pauseTimer('scale'));
+    expect(buttons()).toEqual(['Reset timer', 'Resume timer']);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(element.querySelector('input').value).toMatch(/^00:01\.\d$/);
+    expect(component.getSeconds()).toBe(1);
+
+    // The brew form resets the timer itself when a scale or machine resets.
+    await outsideAngular(() => component.resetWithoutEmit(false));
+    expect(resets).not.toHaveBeenCalled();
+    expect(component.getSeconds()).toBe(0);
+    expect(buttons()).toEqual(['Start timer']);
+  });
+
+  it('tells the form about a reset from the reset button', async () => {
+    const resets = jasmine.createSpy('timerReset');
+    component.timerReset.subscribe(resets);
+    await outsideAngular(() => component.startTimer());
+    await outsideAngular(() => component.pauseTimer('scale'));
+
+    await outsideAngular(() => component.reset());
+
+    expect(resets).toHaveBeenCalledTimes(1);
+    expect(buttons()).toEqual(['Start timer']);
+  });
+
+  it('keeps whether the brew form offers to ignore the scale weight', async () => {
+    fixture.componentRef.setInput('ignoreScaleWeightButtonVisible', true);
+    await fixture.whenStable();
+
+    expect(component.ignoreScaleWeightButtonVisible).toBeTrue();
+  });
+
+  it('shows the marks the brew form hides from outside of its events', async () => {
+    fixture.componentRef.setInput('bloomTimerVisible', true);
+    await outsideAngular(() => component.startTimer());
+    expect(buttons()).toEqual(['Set bloom time', 'Pause timer']);
+
+    await outsideAngular(() => component.bloomTime());
+    expect(buttons()).toEqual(['Pause timer']);
+  });
+
+  it('offers to tare once a scale that can tare connects', async () => {
+    expect(buttons()).not.toContain('Tare scale');
+
+    scale = { supportsTaring: true };
+    await outsideAngular(() => scaleEvents.next('CONNECTED_SCALE'));
+
+    expect(buttons()).toContain('Tare scale');
+  });
+
+  it('shows a time picked in the time dialog', async () => {
+    picked = moment().startOf('day').add(75, 'seconds').toISOString();
+
+    await component.showTimeOverlay(new MouseEvent('click'));
+    await fixture.whenStable();
+
+    expect(component.getSeconds()).toBe(75);
+    expect(buttons()).toEqual(['Reset timer', 'Start timer']);
+  });
+
+  it('switches between ignoring and using the scale weight', async () => {
+    settings.bluetooth_scale_ignore_weight_button_active = true;
+    await open();
+    await outsideAngular(() => component.startTimer());
+    expect(buttons()).toEqual(['Ignore scale weight', 'Pause timer']);
+
+    await outsideAngular(() => component.ignoreScaleWeight());
+    expect(component.ignoreWeightButtonActive).toBeFalse();
+    expect(component.unignoreWeightButtonActive).toBeTrue();
+    expect(buttons()).toEqual(['Resume scale weight', 'Pause timer']);
+
+    await outsideAngular(() => component.unignoreScaleWeight());
+    expect(buttons()).toEqual(['Ignore scale weight', 'Pause timer']);
+  });
+
+  it('hides the listening button once the brew flow starts listening', async () => {
+    settings.bluetooth_scale_listening_threshold_active = true;
+    await open();
+    expect(buttons()).toEqual(['Start listening to scale', 'Start timer']);
+
+    await outsideAngular(() => component.startListening());
+    expect(component.showListeningButton).toBeFalse();
+    expect(buttons()).toEqual([]);
+  });
 });

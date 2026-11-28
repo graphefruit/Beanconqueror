@@ -1,51 +1,52 @@
 <ion-item  class="no-bottom-border item" lines="none">
-  <ion-input pickerField #timerElement label-placement="stacked" label='{{label}}' readonly (click)="showTimeOverlay($event);" />
-  @if(baristamode === false) {
+  <ion-input pickerField #timerElement label-placement="stacked" label='{{label()}}' readonly (click)="showTimeOverlay($event);" />
+  @let s = status();
+  @if(baristamode() === false) {
 
 
-    @if (!timer.hasStarted && showListeningButton) {
+    @if (!s.started && showListeningButton) {
       <ion-button (click)="startListening($event)"
         [attr.aria-label]="'A11Y.START_LISTENING_TO_SCALE' | translate"
         class="big-icon-only" fill="clear" slot="end" tappable>
         <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-listening-start" slot="icon-only" />
       </ion-button>
     }
-    @if (timer.hasStarted && timer.runTimer && showIgnoreScaleWeightButtonVisible && ignoreWeightButtonActive === true) {
+    @if (s.started && s.running && showIgnoreScaleWeightButtonVisible() && ignoreWeightButtonActive === true) {
       <ion-button (click)="ignoreScaleWeight($event)"
         [attr.aria-label]="'A11Y.IGNORE_SCALE_WEIGHT' | translate"
         class="big-icon-only" fill="clear" slot="end" tappable>
         <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-scale-pause" slot="icon-only" />
       </ion-button>
     }
-    @if (timer.hasStarted  && timer.runTimer &&  showIgnoreScaleWeightButtonVisible && unignoreWeightButtonActive === true) {
+    @if (s.started && s.running && showIgnoreScaleWeightButtonVisible() && unignoreWeightButtonActive === true) {
       <ion-button (click)="unignoreScaleWeight($event)"
         [attr.aria-label]="'A11Y.RESUME_SCALE_WEIGHT' | translate"
         class="big-icon-only" fill="clear" slot="end" tappable>
         <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-scale-play" slot="icon-only" />
       </ion-button>
     }
-    @if (timer.runTimer && timer.hasStarted && !timer.hasFinished && showBloomTimer) {
+    @if (s.running && s.started && !s.finished && showBloomTimer) {
       <ion-button (click)="bloomTime($event)"
         [attr.aria-label]="'A11Y.SET_BLOOM_TIME' | translate"
         class="big-icon-only" fill="clear" slot="end" tappable>
         <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-blooming" slot="icon-only" />
       </ion-button>
     }
-    @if (timer.runTimer && timer.hasStarted && !timer.hasFinished && showDripTimer) {
+    @if (s.running && s.started && !s.finished && showDripTimer) {
       <ion-button (click)="dripTime($event)"
         [attr.aria-label]="'A11Y.SET_FIRST_DRIP_TIME' | translate"
         class="big-icon-only" fill="clear" slot="end" tappable>
         <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-water-drop" slot="icon-only" />
       </ion-button>
     }
-    @if (timer.runTimer && timer.hasStarted && !timer.hasFinished) {
+    @if (s.running && s.started && !s.finished) {
       <ion-button (click)="pauseTimer('click',$event)"
         [attr.aria-label]="'A11Y.PAUSE_TIMER' | translate"
         class="big-icon-only" fill="clear" slot="end" tappable>
         <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-pause" slot="icon-only" />
       </ion-button>
     }
-    @if ((!timer.hasStarted || !timer.runTimer && timer.hasStarted && !timer.hasFinished) && timer.seconds>0) {
+    @if ((!s.started || !s.running && s.started && !s.finished) && s.hasTime) {
       <ion-button (click)="reset(true,$event)"
         [attr.aria-label]="'A11Y.RESET_TIMER' | translate"
         class="big-icon-only" fill="clear" slot="end" tappable>
@@ -53,7 +54,7 @@
       </ion-button>
     }
 
-    @if (!timer.runTimer && timer.hasStarted && !timer.hasFinished) {
+    @if (!s.running && s.started && !s.finished) {
       <ion-button (click)="__resumeTimer($event)"
         [attr.aria-label]="'A11Y.RESUME_TIMER' | translate"
         class="big-icon-only" fill="clear" slot="end" tappable>
@@ -61,7 +62,7 @@
       </ion-button>
     }
 
-    @if ((showListeningButton === true && !timer.hasStarted) || ((settings.bluetooth_scale_listening_threshold_active === false || (uiSmartScaleConnected === false && settings.bluetooth_scale_listening_threshold_active === true)) && !timer.hasStarted)) {
+    @if ((showListeningButton === true && !s.started) || ((settings.bluetooth_scale_listening_threshold_active === false || (uiSmartScaleConnected() === false && settings.bluetooth_scale_listening_threshold_active === true)) && !s.started)) {
       <ion-button (click)="__startTimer($event)"
         [attr.aria-label]="'A11Y.START_TIMER' | translate"
         class="big-icon-only" fill="clear" slot="end" tappable>
@@ -69,7 +70,7 @@
       </ion-button>
     }
   }
-  @if (uiSmartScaleConnected && uiSmartScaleSupportsTaring) {
+  @if (uiSmartScaleConnected() && uiSmartScaleSupportsTaring()) {
     <ion-button (click)="__tareScale($event)"
       [attr.aria-label]="'A11Y.TARE_SCALE' | translate"
       class="big-icon-only" fill="clear" slot="end" tappable>

@@ -10,6 +10,7 @@ import {
   saveBrew,
   WATER,
 } from './support/brew-form';
+import { addCustomMethod } from './support/brew-methods';
 import { startWithFirstBrew, type FirstBrewData } from './support/first-brew';
 import { readStoredValue } from './support/stored-values';
 
@@ -100,15 +101,6 @@ function customParameters(data: FirstBrewData, method: Method): Parameters {
   return method.manage_parameters;
 }
 
-/** A second filter method, which sorts before the V60. */
-function addKalita(data: FirstBrewData): Method {
-  const kalita = structuredClone(data.PREPARATION[0]);
-  kalita.name = 'Kalita Wave';
-  kalita.config.uuid = '3d1c3f0e-5a5e-4b8e-9f43-2a1f6f0c7b11';
-  data.PREPARATION.push(kalita);
-  return kalita;
-}
-
 const heading = (page: Page, name: string) =>
   page.getByRole('heading', { name, exact: true, level: 2 });
 
@@ -175,7 +167,7 @@ test('a scale records a brew after the method the form opened with hid "While br
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
   await startWithFirstBrew(page, BREW_TEST_START, (data) => {
-    hide(customParameters(data, addKalita(data)), WHILE_PARAMETERS);
+    addCustomMethod(data, (parameters) => hide(parameters, WHILE_PARAMETERS));
   });
 
   // The form opens with the method that sorts first.

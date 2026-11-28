@@ -1,12 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   EventEmitter,
   inject,
-  Input,
+  input,
   OnDestroy,
   OnInit,
   Output,
+  signal,
 } from '@angular/core';
 
 import {
@@ -27,14 +29,19 @@ import { PickerFieldDirective } from '../../directive/picker-field.directive';
 import { TransformDateDirective } from '../../directive/transform-date';
 import { ITimer } from '../../interfaces/timer/iTimer';
 import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetime-popover.component';
-import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import {
+  NEW_TIMER_STATUS,
+  sameTimerStatus,
+  timerDisplayFormat,
+  timerStatus,
+} from './timer-status';
 
 @Component({
   selector: 'timer',
   templateUrl: './timer.component.html',
   styleUrls: ['./timer.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TransformDateDirective,
     TranslatePipe,
@@ -47,27 +54,35 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 })
 export class TimerComponent implements OnInit, OnDestroy {
   private readonly modalCtrl = inject(ModalController);
-  private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly platform = inject(Platform);
 
-  @Input() public label: string;
-  @Input('label-id') public labelId: string;
-  @Input('hide-control-buttons') public hideControlButtons: boolean = false;
+  public readonly label = input<string>();
+  public readonly hideControlButtons = input(false, {
+    alias: 'hide-control-buttons',
+  });
   /**
    * The time a new timer starts with, e.g. the stored time of a field that
    * is rendered again. It is only read when the timer is created; after that
    * the timer keeps its own time.
    */
-  @Input() public initialSeconds: number;
-  @Input() public initialMilliseconds: number;
+  public readonly initialSeconds = input<number>();
+  public readonly initialMilliseconds = input<number>();
   @Output() public timerStarted = new EventEmitter();
   @Output() public timerPaused = new EventEmitter();
   @Output() public timerReset = new EventEmitter();
   @Output() public timerResumed = new EventEmitter();
   @Output() public timerTicked = new EventEmitter();
 
-  public displayingTime: string = moment().startOf('day').toISOString();
+  // The timer counts outside of the template's events, so what it shows is
+  // held in signals.
+  private readonly shownTime = signal(moment().startOf('day').toISOString());
+  public get displayingTime(): string {
+    return this.shownTime();
+  }
+  public set displayingTime(value: string) {
+    this.shownTime.set(value);
+  }
 
   private startingDay;
   private startedTimer;
@@ -75,7 +90,13 @@ export class TimerComponent implements OnInit, OnDestroy {
   private startedOffset;
 
   public timer: ITimer;
+  protected readonly status = signal(NEW_TIMER_STATUS, {
+    equal: sameTimerStatus,
+  });
   public settings: Settings;
+  protected readonly displayFormat = computed(() =>
+    timerDisplayFormat(this.status().hours, this.settings),
+  );
   private isIos16 = false;
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
@@ -98,15 +119,9 @@ export class TimerComponent implements OnInit, OnDestroy {
     } catch (ex) {}
   }
 
-  public smartScaleConnected() {
-    try {
-      return this.bleManager.getScale() !== null;
-    } catch (ex) {}
-  }
-
   public ngOnInit(): void {
     this.initTimer();
-    this.setTime(this.initialSeconds ?? 0, this.initialMilliseconds ?? 0);
+    this.setTime(this.initialSeconds() ?? 0, this.initialMilliseconds() ?? 0);
   }
 
   public isTimerRunning() {
@@ -119,36 +134,6 @@ export class TimerComponent implements OnInit, OnDestroy {
 
   public hasFinished(): boolean {
     return this.timer.hasFinished;
-  }
-
-  public returnWantedDisplayFormat() {
-    const showMinutes: boolean = true;
-    let showHours: boolean = false;
-    let showMilliseconds: boolean = false;
-    if (this.timer.seconds >= 3600) {
-      showHours = true;
-    }
-    if (this.settings?.brew_milliseconds) {
-      showMilliseconds = true;
-    }
-
-    let returnStr: string = '';
-    if (showMilliseconds) {
-      if (this.settings.brew_milliseconds_leading_digits === 3) {
-        returnStr = '.SSS';
-      } else if (this.settings.brew_milliseconds_leading_digits === 2) {
-        returnStr = '.SS';
-      } else {
-        returnStr = '.S';
-      }
-    }
-    if (showHours) {
-      return 'H:mm:ss' + returnStr;
-    } else if (showMinutes) {
-      return 'mm:ss' + returnStr;
-    } else {
-      return 'ss' + returnStr;
-    }
   }
 
   public initTimer(): void {
@@ -165,6 +150,7 @@ export class TimerComponent implements OnInit, OnDestroy {
       .add('seconds', this.timer.seconds)
       .add('milliseconds', this.timer.milliseconds)
       .toISOString();
+    this.publish();
   }
 
   public startTimer(_resumed: boolean = false, _event = null) {
@@ -235,6 +221,7 @@ export class TimerComponent implements OnInit, OnDestroy {
         .add('seconds', this.timer.seconds)
         .add('milliseconds', this.timer.milliseconds)
         .toISOString();
+      this.publish();
       this.millisecondTick();
     }, 10);
   }
@@ -276,14 +263,12 @@ export class TimerComponent implements OnInit, OnDestroy {
     this.changeEvent();
   }
 
-  public formatSeconds(): string {
-    const secs = this.getSeconds();
-
-    const formatted = moment.utc(secs * 1000).format('mm:ss');
-    return formatted;
+  private publish(): void {
+    this.status.set(timerStatus(this.timer));
   }
 
   public changeEvent() {
+    this.publish();
     this.timerTicked.emit();
   }
   public setTime(seconds: number, milliseconds: number = 0): void {
@@ -296,6 +281,7 @@ export class TimerComponent implements OnInit, OnDestroy {
       .add('seconds', this.timer.seconds)
       .add('milliseconds', this.timer.milliseconds)
       .toISOString();
+    this.publish();
   }
 
   public changeDate(_event) {
