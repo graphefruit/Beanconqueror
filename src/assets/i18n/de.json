@@ -1937,6 +1937,7 @@
         "PREDICTIVE_MODE_TOOLTIP": "Anstatt exakt beim Zielgewicht auszulösen, feuert die App etwas früher, um den Nachlauf auszugleichen. Die Vorlaufzeit wird automatisch über die Brühungen hinweg gelernt – eingestellt auf 36 g, liefert der erste Schuss z.B. 38 g, der nächste Schuss etwa 37 g, bis sich das Gewicht auf 36 g einpendelt hat."
     },
     "A11Y": {
+        "BEAN_QR_CODE": "QR-Code von {{name}}: {{action}}",
         "SHARE_BACKUP_FILE": "{{name}} vom {{date}} teilen",
         "SHARE_LATEST_BACKUP_FILE": "{{name}} teilen, die letzte automatische Sicherung vom {{date}}",
         "CLOSE_DIALOG": "Dialog schließen",

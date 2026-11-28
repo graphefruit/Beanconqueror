@@ -1,4 +1,3 @@
-import { Bean } from '../../classes/bean/bean';
 import { GreenBean } from '../../classes/green-bean/green-bean';
 import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
@@ -8,8 +7,6 @@ import { storedOrReported } from '../../classes/storedOrReported';
 import { Water } from '../../classes/water/water';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import type { UIAlert } from '../../services/uiAlert';
-import { BeansAddComponent } from '../beans/beans-add/beans-add.component';
-import { BeansEditComponent } from '../beans/beans-edit/beans-edit.component';
 import { MillAddComponent } from '../mill/mill-add/mill-add.component';
 import { MillEditComponent } from '../mill/mill-edit/mill-edit.component';
 import { PreparationAddTypeComponent } from '../preparation/preparation-add-type/preparation-add-type.component';
@@ -88,24 +85,7 @@ describe('Saving a form', () => {
 
   type Tracking = Record<string, jasmine.Spy>;
 
-  const beanForm = () => ({
-    bean: new Bean(),
-    uiBeanHelper: jasmine.createSpyObj('UIBeanHelper', [
-      'generateFrozenId',
-      'logUsedBeanParameters',
-    ]),
-  });
-
   const forms: Form[] = [
-    {
-      name: 'bean edit',
-      component: BeansEditComponent,
-      storage: 'uiBeanStorage',
-      data: () => new Bean(),
-      extra: beanForm,
-      save: 'editBean',
-      toast: 'TOAST_BEAN_EDITED_SUCCESSFULLY',
-    },
     {
       name: 'green bean edit',
       component: GreenBeanEditComponent,
@@ -149,16 +129,6 @@ describe('Saving a form', () => {
       save: 'edit',
       saveArguments: [{ valid: true }],
       toast: 'TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY',
-    },
-    {
-      name: 'bean add',
-      component: BeansAddComponent,
-      storage: 'uiBeanStorage',
-      data: () => new Bean(),
-      extra: beanForm,
-      save: 'addBean',
-      toast: 'TOAST_BEAN_ADDED_SUCCESSFULLY',
-      dismissed: [{ dismissed: true }, 'saved'],
     },
     {
       name: 'green bean add',

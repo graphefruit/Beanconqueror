@@ -3,7 +3,12 @@ import { Brew } from '../../../classes/brew/brew';
 import { BEAN_ACTION } from '../../../enums/beans/beanAction';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { beanActions, pickRepeatBrew } from '../bean-action-rules';
+import {
+  beanActions,
+  newShareCode,
+  pickRepeatBrew,
+  randomShareCode,
+} from '../bean-action-rules';
 
 const A = BEAN_ACTION;
 const FROZEN_AT = '2026-01-10T10:00:00.000Z';
@@ -418,5 +423,29 @@ describe('bean action rules', () => {
         expect(choice.best).toBe(sorted.find((entry) => entry.best_brew));
       }
     });
+  });
+});
+
+describe('newShareCode', () => {
+  it('draws again until no bean has the code', () => {
+    const drawn = ['AAAAAA', 'BBBBBB', 'CCCCCC'];
+    const random = jasmine
+      .createSpy('random')
+      .and.callFake(() => drawn.shift());
+
+    const code = newShareCode(
+      [{ internal_share_code: 'AAAAAA' }, { internal_share_code: 'BBBBBB' }],
+      random,
+    );
+
+    expect(code).toBe('CCCCCC');
+    expect(random).toHaveBeenCalledTimes(3);
+  });
+
+  it('is six hex digits in upper case', () => {
+    for (let i = 0; i < 20; i++) {
+      expect(randomShareCode()).toMatch(/^[0-9A-F]{6}$/);
+    }
+    expect(newShareCode([])).toMatch(/^[0-9A-F]{6}$/);
   });
 });

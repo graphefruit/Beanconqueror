@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { Bean } from '../../../classes/bean/bean';
+import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
@@ -108,5 +109,186 @@ describe('BeanCommands', () => {
 
     expect(stored('a').finished).toBeFalse();
     expect(storage.getEntryByUUID('a').note).toBe('old');
+  });
+
+  /** The bean of a form: a `Bean` filled in from what is stored. */
+  function formBean(uuid: string, fields: Partial<IBean> = {}): Bean {
+    const bean = new Bean();
+    bean.initializeByObject(JSON.parse(JSON.stringify(stored(uuid))) as IBean);
+    return Object.assign(bean, fields);
+  }
+
+  describe('add', () => {
+    it('stores the bean as the bean storage did, with one save', async () => {
+      await storage.addAndConfirm(Object.assign(new Bean(), { name: 'Old' }));
+      const legacy = (db.values.get('BEANS') as IBean[]).at(-1);
+      const writes = db.writes('BEANS');
+      const bean = Object.assign(new Bean(), { name: 'New' });
+
+      expect(await commands.add(bean)).toBeTrue();
+
+      expect(db.writes('BEANS')).toBe(writes + 1);
+      const added = (db.values.get('BEANS') as IBean[]).at(-1);
+      const { config, ...fields } = added;
+      const { config: legacyConfig, ...legacyFields } = legacy;
+      expect(fields).toEqual({ ...legacyFields, name: 'New' });
+      expect(config.uuid).not.toBe(legacyConfig.uuid);
+      expect(config.rev).toBe(legacyConfig.rev);
+      expect(bean.config.uuid).toBe('');
+    });
+
+    it('gives a frozen bean an id of its own and leaves the form as it is', async () => {
+      spyOn(Math, 'random').and.returnValue(0.123456789);
+      const bean = Object.assign(new Bean(), {
+        name: 'Frozen',
+        frozenDate: '2026-03-01T10:00:00.000Z',
+      });
+
+      expect(await commands.add(bean)).toBeTrue();
+
+      const added = (db.values.get('BEANS') as IBean[]).at(-1);
+      expect(added.frozenId).toBe((0.123456789).toString(20).substring(2, 8));
+      expect(bean.frozenId).toBe('');
+    });
+
+    it('stores nothing when it could not be saved', async () => {
+      db.failingWrites.add('BEANS');
+
+      expect(await commands.add(new Bean())).toBeFalse();
+
+      expect(storage.getAllEntries().length).toBe(2);
+    });
+  });
+
+  describe('saveEdit', () => {
+    beforeEach(async () => {
+      db.values.set('BEANS', [
+        storedBean('a', { name: 'Alpha' }),
+        storedBean('f1', {
+          name: 'Frozen 1',
+          frozenDate: '2026-03-01T10:00:00.000Z',
+          frozenId: 'id1',
+          frozenGroupId: 'g',
+          frozenStorageType: BEAN_FREEZING_STORAGE_ENUM.ZIP_LOCK,
+        }),
+        storedBean('f2', {
+          name: 'Frozen 2',
+          frozenDate: '2026-03-01T10:00:00.000Z',
+          frozenId: 'id2',
+          frozenGroupId: 'g',
+        }),
+      ]);
+      await storage.reinitializeStorage();
+    });
+
+    it('stores the edited bean as the bean storage did, with one save', async () => {
+      await storage.update(formBean('a', { name: 'Legacy', weight: 250 }));
+      const legacy = stored('a');
+      await storage.update(formBean('a', { name: 'Alpha', weight: 0 }));
+      const writes = db.writes('BEANS');
+      const rev = stored('a').config.rev;
+      const bean = formBean('a', { name: 'Legacy', weight: 250 });
+
+      expect(await commands.saveEdit(bean)).toBeTrue();
+
+      expect(db.writes('BEANS')).toBe(writes + 1);
+      const { config, ...fields } = stored('a');
+      const { config: legacyConfig, ...legacyFields } = legacy;
+      expect(fields).toEqual(legacyFields);
+      expect(config.rev).toBe(rev + 1);
+      expect(config.created_at).toBe(legacyConfig.created_at);
+    });
+
+    it('takes the bean left alone out of the frozen group in the same save', async () => {
+      const writes = db.writes('BEANS');
+      const bean = formBean('f1', { frozenDate: '', unfrozenDate: '' });
+
+      expect(await commands.saveEdit(bean)).toBeTrue();
+
+      expect(db.writes('BEANS')).toBe(writes + 1);
+      const edited = stored('f1');
+      expect([
+        edited.frozenId,
+        edited.frozenGroupId,
+        edited.frozenStorageType,
+      ]).toEqual(['', '', BEAN_FREEZING_STORAGE_ENUM.UNKNOWN]);
+      expect(stored('f2').frozenGroupId).toBe('');
+      expect(stored('f2').frozenId).toBe('id2');
+      expect(bean.frozenGroupId).toBe('g');
+    });
+
+    it('leaves the group as it is while the bean stays in it', async () => {
+      expect(
+        await commands.saveEdit(formBean('f1', { name: 'Still frozen' })),
+      ).toBeTrue();
+
+      expect(stored('f1').frozenGroupId).toBe('g');
+      expect(stored('f2').frozenGroupId).toBe('g');
+    });
+
+    it('changes neither bean when it could not be saved', async () => {
+      db.failingWrites.add('BEANS');
+
+      expect(
+        await commands.saveEdit(formBean('f1', { frozenDate: '' })),
+      ).toBeFalse();
+
+      expect(stored('f1').frozenGroupId).toBe('g');
+      expect(stored('f2').frozenGroupId).toBe('g');
+      expect(storage.getEntryByUUID('f2').frozenGroupId).toBe('g');
+    });
+
+    it('stores nothing for a bean that is not stored', async () => {
+      const writes = db.writes('BEANS');
+
+      expect(await commands.saveEdit(formBean('a', { name: 'x' }))).toBeTrue();
+      const gone = formBean('a');
+      gone.config.uuid = 'x';
+      expect(await commands.saveEdit(gone)).toBeFalse();
+
+      expect(db.writes('BEANS')).toBe(writes + 1);
+    });
+  });
+
+  describe('shareCode', () => {
+    it('stores a new code once and keeps the rest of the bean', async () => {
+      const before = stored('a');
+      const writes = db.writes('BEANS');
+
+      const code = await commands.shareCode('a');
+
+      expect(code).toMatch(/^[0-9A-F]{6}$/);
+      expect(db.writes('BEANS')).toBe(writes + 1);
+      const { config, internal_share_code, ...fields } = stored('a');
+      const {
+        config: oldConfig,
+        internal_share_code: oldCode,
+        ...oldFields
+      } = before;
+      expect([oldCode, internal_share_code]).toEqual(['', code]);
+      expect(fields).toEqual(oldFields);
+      expect(config.unix_timestamp).toBe(oldConfig.unix_timestamp);
+
+      expect(await commands.shareCode('a')).toBe(code);
+      expect(db.writes('BEANS')).toBe(writes + 1);
+    });
+
+    it('gives the code a bean has without saving', async () => {
+      await commands.shareCode('a');
+      const code = stored('a').internal_share_code;
+      const writes = db.writes('BEANS');
+
+      expect(await commands.shareCode('a')).toBe(code);
+
+      expect(db.writes('BEANS')).toBe(writes);
+    });
+
+    it('gives no code when it could not be saved', async () => {
+      db.failingWrites.add('BEANS');
+
+      expect(await commands.shareCode('a')).toBeUndefined();
+
+      expect(stored('a').internal_share_code).toBe('');
+    });
   });
 });

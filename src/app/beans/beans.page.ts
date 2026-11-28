@@ -60,7 +60,6 @@ import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { BeanGroup } from '../../interfaces/bean/beanGroup';
-import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { AppleIntelligenceAIBeanImportService } from '../../services/aiBeanImport/apple-intelligence-ai-bean-import.service';
@@ -76,34 +75,16 @@ import { UIFileHelper } from '../../services/uiFileHelper';
 import { UIImage } from '../../services/uiImage';
 import { UILog } from '../../services/uiLog';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import {
+  beansByName,
+  BeanSegment,
+  countBySegment,
+  perSegment,
+} from '../../stores/beans/bean-list-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
-import { DeepReadonly } from '../../stores/core/read-only';
 import { BeansAddComponent } from './beans-add/beans-add.component';
 
-type BeanSegment = 'open' | 'archive' | 'frozen';
 type BeanRow = Bean | BeanGroup;
-
-function perSegment<T>(create: () => T): Record<BeanSegment, T> {
-  return { open: create(), archive: create(), frozen: create() };
-}
-
-/**
- * A `Bean` over a store entry, only to be read: its nested values are those of
- * the entry and are not frozen in production, so a change would alter the
- * store. The sort helper copies the beans before the cards get them.
- */
-function readOnlyBean(entry: DeepReadonly<IBean>): Bean {
-  const bean = new Bean();
-  bean.initializeByObject(entry as IBean);
-  return bean;
-}
-
-function segmentOf(bean: Bean): BeanSegment {
-  if (bean.finished) {
-    return 'archive';
-  }
-  return bean.isFrozen() ? 'frozen' : 'open';
-}
 
 /** One entry per frozen group that has more than one bean in `beans`. */
 function groupFrozenPortions(beans: Bean[]): BeanRow[] {
@@ -217,23 +198,10 @@ export class BeansPage {
   /** All beans by name, for the sort helper and the counts. */
   private readonly beans = computed(() => {
     this.reloads();
-    return this.beanStore
-      .entries()
-      .map(readOnlyBean)
-      .sort((a, b) => a.name.localeCompare(b.name));
+    return beansByName(this.beanStore.entries());
   });
 
-  public readonly beanCount = computed(() => {
-    const count: Record<BeanSegment, number> = {
-      open: 0,
-      archive: 0,
-      frozen: 0,
-    };
-    for (const bean of this.beans()) {
-      count[segmentOf(bean)]++;
-    }
-    return count;
-  });
+  public readonly beanCount = computed(() => countBySegment(this.beans()));
 
   /** The entries of each list after search, filter and sort. */
   public readonly rows: Record<BeanSegment, Signal<BeanRow[]>> = {

@@ -513,8 +513,12 @@ New code reads a collection through a store in `src/stores/`, not through the
 nothing on disk and only reads; writes still go through the `ui*Storage`
 services and come back to the store as events. `BeanStore`
 (`src/stores/beans/bean.store.ts`) is the first store; the bean list
-(`src/app/beans/beans.page.ts`) and the bean card
-(`src/components/bean-information/`) read it.
+(`src/app/beans/beans.page.ts`), the bean card
+(`src/components/bean-information/`), the bean details
+(`src/app/beans/beans-detail/`) and the filter sheet
+(`src/app/beans/bean-filter/`) read it. Reading the store leaves the cached
+instances of the `ui*Storage` services as they are; legacy code that sorted
+them in place changed the order for every other reader.
 
 ```
 legacy code ──▶ UIBeanStorage (StorageClass) ──▶ UIStorage
@@ -551,10 +555,11 @@ new code ◀─signal── CollectionStore      entries
   grinder and per preparation method for their cards: brew count, weights,
   different beans and the last brew.
 - Rules on store data are pure functions with the time as a parameter
-  (`src/stores/beans/bean-rules.ts`); each gives the result of the method of
-  the same name on `Bean`.
-- The bean card shows the stored bean with the uuid of its input, so it also
-  follows changes its host has not passed on. Its actions hand the legacy
+  (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
+  name, the rule gives its result.
+- The bean card and the bean details show the stored bean with the uuid of
+  their input, so they also follow changes their host has not passed on
+  (the details after an edit). Its actions hand the legacy
   dialogs a changeable copy (`toLegacyBean`), taken when the action starts.
 
 ### Files on the file system
@@ -998,6 +1003,10 @@ file maps them onto Ionic's variables at the end.
   A toggle keeps one name and tells its state with `aria-pressed`
   (`e2e/brew-list-toolbar.spec.ts`), one that shows or hides content with
   `aria-expanded` (bean group, barista graph; `e2e/bean-list.spec.ts`).
+  An `ion-item` that is a choice or such a switch gets both through
+  `ItemButtonDirective` (`src/directive/item-button.directive.ts`, the bean
+  sort; `e2e/a11y-bean-filter.spec.ts`), because Ionic's own `button` items
+  do not pass the state on to the button inside them.
   `ion-back-button` is named through a translated `aria-label` in each header;
   Ionic reads it once when the page opens (`e2e/language.spec.ts`).
 - Icons: `ion-icon` is an image to assistive technology. One that only

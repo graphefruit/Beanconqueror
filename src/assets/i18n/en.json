@@ -1937,6 +1937,7 @@
         "PREDICTIVE_MODE_TOOLTIP": "Instead of firing at exactly the target weight, the app fires slightly early to compensate for drip-through. The lead time is learned automatically across shots — set 36g, first shot delivers 38g, next shot ~37g, converging to 36g."
     },
     "A11Y": {
+        "BEAN_QR_CODE": "QR code of {{name}}: {{action}}",
         "SHARE_BACKUP_FILE": "Share {{name}} from {{date}}",
         "SHARE_LATEST_BACKUP_FILE": "Share {{name}}, the latest automatic backup, from {{date}}",
         "CLOSE_DIALOG": "Close dialog",

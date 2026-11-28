@@ -1,13 +1,13 @@
-@for (beanInformation of this.data.bean_information; track beanInformation; let first = $first; let i = $index; let last = $last) {
+@for (variety of form.controls; track variety; let first = $first; let i = $index) {
   <ion-card  style="padding-bottom:6px; display:flex; flex-direction: column;">
     <ion-item  class="ion-padding-top" lines="none" tappable="">
-      @if ((data | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_BLEND)) {
+      @if (blend()) {
         <span role="heading" aria-level="2" class="ion-title ion-no-padding-bottom" slot="start">{{i+1}}.&nbsp;{{"BEAN_SORT" | translate}}</span>
       }
-      @if (!(data | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_BLEND)) {
+      @if (!blend()) {
         <span role="heading" aria-level="2" class="ion-title ion-no-padding-bottom" slot="start">{{"BEAN_SORT_INFORMATION" | translate}}</span>
       }
-      @if ((data | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_BLEND)) {
+      @if (blend()) {
         <ion-button (click)="copyInformation(i);$event.stopPropagation()" [attr.aria-label]="'A11Y.COPY_VARIETY_INFORMATION' | translate" fill="clear" slot="end" tappable>
           <ion-icon aria-hidden="true" color="accent" name="copy-outline" slot="icon-only" />
         </ion-button>
@@ -19,109 +19,102 @@
       }
     </ion-item>
     <div>
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.country)) {
-        <suggestion-list (picked)="beanInformation.country = $event" [candidates]="storedValues.country">
+      @if (fields().country) {
+        <suggestion-list (picked)="variety.controls.country.setValue($event)" [candidates]="storedValues.country">
           <ion-item>
-            <ion-input label-placement="stacked" label='{{"BEAN_DATA_COUNTRY" | translate}}' #country="ngModel"
-              [(ngModel)]="beanInformation.country" autocapitalize="sentences"
+            <ion-input label-placement="stacked" label='{{"BEAN_DATA_COUNTRY" | translate}}' [formControl]="variety.controls.country" autocapitalize="sentences"
               name="country" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_COUNTRY' | translate}}" spellcheck="false"
               type="text" />
           </ion-item>
         </suggestion-list>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.region)) {
-        <suggestion-list (picked)="beanInformation.region = $event" [candidates]="storedValues.region">
+      @if (fields().region) {
+        <suggestion-list (picked)="variety.controls.region.setValue($event)" [candidates]="storedValues.region">
           <ion-item>
-            <ion-input label-placement="stacked" label='{{"BEAN_DATA_REGION" | translate}}' #region="ngModel"
-              [(ngModel)]="beanInformation.region" autocapitalize="sentences"
-              name="country" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_REGION' | translate}}" spellcheck="false"
+            <ion-input label-placement="stacked" label='{{"BEAN_DATA_REGION" | translate}}' [formControl]="variety.controls.region" autocapitalize="sentences"
+              name="region" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_REGION' | translate}}" spellcheck="false"
               type="text" />
           </ion-item>
         </suggestion-list>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.farm)) {
-        <suggestion-list (picked)="beanInformation.farm = $event" [candidates]="storedValues.farm">
+      @if (fields().farm) {
+        <suggestion-list (picked)="variety.controls.farm.setValue($event)" [candidates]="storedValues.farm">
           <ion-item>
-            <ion-input label-placement="stacked" label='{{"BEAN_DATA_FARM" | translate}}' #farm="ngModel"
-              [(ngModel)]="beanInformation.farm" autocapitalize="sentences"
-              name="country" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_FARM' | translate}}" spellcheck="false"
+            <ion-input label-placement="stacked" label='{{"BEAN_DATA_FARM" | translate}}' [formControl]="variety.controls.farm" autocapitalize="sentences"
+              name="farm" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_FARM' | translate}}" spellcheck="false"
               type="text" />
           </ion-item>
         </suggestion-list>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.farmer)) {
-        <suggestion-list (picked)="beanInformation.farmer = $event" [candidates]="storedValues.farmer">
+      @if (fields().farmer) {
+        <suggestion-list (picked)="variety.controls.farmer.setValue($event)" [candidates]="storedValues.farmer">
           <ion-item>
-            <ion-input label-placement="stacked" label='{{"BEAN_DATA_FARMER" | translate}}' #farmer="ngModel"
-              [(ngModel)]="beanInformation.farmer" autocapitalize="sentences"
-              name="country" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_FARMER' | translate}}" spellcheck="false"
+            <ion-input label-placement="stacked" label='{{"BEAN_DATA_FARMER" | translate}}' [formControl]="variety.controls.farmer" autocapitalize="sentences"
+              name="farmer" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_FARMER' | translate}}" spellcheck="false"
               type="text" />
           </ion-item>
         </suggestion-list>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.elevation)) {
+      @if (fields().elevation) {
         <ion-item>
-          <ion-input label-placement="stacked" label='{{"BEAN_DATA_ELEVATION" | translate}}' #elevation="ngModel" [(ngModel)]="beanInformation.elevation" autocapitalize="sentences"
-            name="country" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_ELEVATION' | translate}}" spellcheck="false"
+          <ion-input label-placement="stacked" label='{{"BEAN_DATA_ELEVATION" | translate}}' [formControl]="variety.controls.elevation" autocapitalize="sentences"
+            name="elevation" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_ELEVATION' | translate}}" spellcheck="false"
             type="text" />
         </ion-item>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.variety)) {
-        <suggestion-list (picked)="beanInformation.variety = $event" [candidates]="storedValues.variety">
+      @if (fields().variety) {
+        <suggestion-list (picked)="variety.controls.variety.setValue($event)" [candidates]="storedValues.variety">
           <ion-item>
-            <ion-input label-placement="stacked" label='{{"BEAN_DATA_VARIETY" | translate}}' #variety="ngModel"
-              [(ngModel)]="beanInformation.variety" autocapitalize="sentences"
+            <ion-input label-placement="stacked" label='{{"BEAN_DATA_VARIETY" | translate}}' [formControl]="variety.controls.variety" autocapitalize="sentences"
               name="variety" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_VARIETY' | translate}}" spellcheck="false"
               type="text" />
           </ion-item>
         </suggestion-list>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.processing)) {
-        <suggestion-list (picked)="beanInformation.processing = $event" [candidates]="storedValues.processing">
+      @if (fields().processing) {
+        <suggestion-list (picked)="variety.controls.processing.setValue($event)" [candidates]="storedValues.processing">
           <ion-item>
-            <ion-input label-placement="stacked" label='{{"BEAN_DATA_PROCESSING" | translate}}' #processing="ngModel"
-              [(ngModel)]="beanInformation.processing" autocapitalize="sentences"
+            <ion-input label-placement="stacked" label='{{"BEAN_DATA_PROCESSING" | translate}}' [formControl]="variety.controls.processing" autocapitalize="sentences"
               name="processing" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_PROCESSING' | translate}}" spellcheck="false"
               type="text" />
           </ion-item>
         </suggestion-list>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.harvest_time)) {
+      @if (fields().harvest_time) {
         <ion-item>
-          <ion-input label-placement="stacked" label='{{"BEAN_DATA_HARVEST_TIME" | translate}}' #harvestTime="ngModel" [(ngModel)]="beanInformation.harvest_time" autocapitalize="sentences"
-            name="country" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_HARVEST_TIME' | translate}}" spellcheck="false"
+          <ion-input label-placement="stacked" label='{{"BEAN_DATA_HARVEST_TIME" | translate}}' [formControl]="variety.controls.harvest_time" autocapitalize="sentences"
+            name="harvest_time" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_HARVEST_TIME' | translate}}" spellcheck="false"
             type="text" />
         </ion-item>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.percentage) && (data | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_BLEND)) {
+      @if (fields().percentage && blend()) {
         <ion-item>
-          <ion-input label-placement="stacked" label='{{"BEAN_DATA_PERCENTAGE" | translate}}' #percentage="ngModel" [(ngModel)]="beanInformation.percentage" inputmode="decimal"
+          <ion-input label-placement="stacked" label='{{"BEAN_DATA_PERCENTAGE" | translate}}' [formControl]="variety.controls.percentage" inputmode="decimal"
             placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_PERCENTAGE' | translate}}" prevent-characters
             remove-empty-number
           type="text" />
         </ion-item>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.certification)) {
-        <suggestion-list (picked)="beanInformation.certification = $event" [candidates]="storedValues.certification">
+      @if (fields().certification) {
+        <suggestion-list (picked)="variety.controls.certification.setValue($event)" [candidates]="storedValues.certification">
           <ion-item>
-            <ion-input label-placement="stacked" label='{{"BEAN_DATA_CERTIFICATION" | translate}}' #certification="ngModel"
-              [(ngModel)]="beanInformation.certification" autocapitalize="sentences"
-              name="country" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_CERTIFICATION' | translate}}" spellcheck="false"
+            <ion-input label-placement="stacked" label='{{"BEAN_DATA_CERTIFICATION" | translate}}' [formControl]="variety.controls.certification" autocapitalize="sentences"
+              name="certification" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_CERTIFICATION' | translate}}" spellcheck="false"
               type="text" />
           </ion-item>
         </suggestion-list>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.purchasing_price)) {
+      @if (fields().purchasing_price) {
         <ion-item>
-          <ion-input label-placement="stacked" label='{{"BEAN_DATA_PURCHASING_PRICE" | translate}}' #purchasingprice="ngModel" [(ngModel)]="beanInformation.purchasing_price" autocapitalize="off" inputmode="decimal"
+          <ion-input label-placement="stacked" label='{{"BEAN_DATA_PURCHASING_PRICE" | translate}}' [formControl]="variety.controls.purchasing_price" autocapitalize="off" inputmode="decimal"
             name="purchasingprice" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_PURCHASING_PRICE' | translate}}"
             prevent-characters remove-empty-number spellcheck="false"
             type="text" />
         </ion-item>
       }
-      @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.fob_price)) {
+      @if (fields().fob_price) {
         <ion-item  class="ion-margin-bottom">
-          <ion-input label-placement="stacked" label='{{"BEAN_DATA_FOB_PRICE" | translate}}' #fobprice="ngModel" [(ngModel)]="beanInformation.fob_price" autocapitalize="off" inputmode="decimal"
+          <ion-input label-placement="stacked" label='{{"BEAN_DATA_FOB_PRICE" | translate}}' [formControl]="variety.controls.fob_price" autocapitalize="off" inputmode="decimal"
             name="fobprice" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_FOB_PRICE' | translate}}"
             prevent-characters remove-empty-number spellcheck="false"
             type="text" />
@@ -130,7 +123,7 @@
     </div>
   </ion-card>
 }
-@if ((data | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_BLEND)) {
+@if (blend()) {
   <ion-button (click)="addAnotherSort()" add-next-sort color="accent" expand="block">
     <ion-icon aria-hidden="true" name="beanconqueror-dashboard-add-fill" size="large" slot="start" />
     <span class="ion-text-bold" slot="end">{{"BEAN_ADD_ANOTHER_SORT" | translate}}</span>

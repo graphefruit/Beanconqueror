@@ -1,14 +1,10 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
-  EventEmitter,
   inject,
-  Input,
-  OnInit,
-  Output,
+  input,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 
 import {
   IonCard,
@@ -21,29 +17,37 @@ import {
   Platform,
 } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import moment from 'moment';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { Bean } from '../../../classes/bean/bean';
-import { GreenBean } from '../../../classes/green-bean/green-bean';
-import { Settings } from '../../../classes/settings/settings';
 import { PickerFieldDirective } from '../../../directive/picker-field.directive';
 import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { TransformDateDirective } from '../../../directive/transform-date';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { KeysPipe } from '../../../pipes/keys';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import {
+  pickedDateValue,
+  VALUE_PICKER_PORT,
+} from '../../../services/ports/value-picker-port';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { mirroredFields } from '../bean-form-fields';
 
-declare var cordova;
+const FIELDS = [
+  'frozenDate',
+  'unfrozenDate',
+  'frozenStorageType',
+  'frozenNote',
+] as const satisfies readonly (keyof Bean)[];
+
+/** The freezing tab of the bean add and edit forms; it changes the bean it gets in place. */
 @Component({
   selector: 'bean-freeze-information',
   templateUrl: './bean-freeze-information.component.html',
   styleUrls: ['./bean-freeze-information.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ReactiveFormsModule,
     TransformDateDirective,
-    FormsModule,
     TranslatePipe,
     KeysPipe,
     IonCard,
@@ -57,63 +61,36 @@ declare var cordova;
     IonTextarea,
   ],
 })
-export class BeanFreezeInformationComponent implements OnInit {
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
-  readonly uiBeanHelper = inject(UIBeanHelper);
+export class BeanFreezeInformationComponent {
   private readonly platform = inject(Platform);
-  private readonly translate = inject(TranslateService);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
+  private readonly valuePicker = inject(VALUE_PICKER_PORT);
 
-  @Input() public data: Bean;
-  @Output() public dataChange = new EventEmitter<Bean>();
-  public settings: Settings = undefined;
-  public readonly beanFreezingStorageEnum = BEAN_FREEZING_STORAGE_ENUM;
+  public readonly data = input.required<Bean>();
 
-  public ngOnInit() {
-    this.settings = this.uiSettingsStorage.getSettings();
-  }
+  private readonly mirror = mirroredFields(() => this.data(), FIELDS);
+  public readonly form = this.mirror.form;
+  protected readonly value = this.mirror.value;
 
-  public chooseDate(_event, _type: string) {
-    _event.target.blur();
-    _event.cancelBubble = true;
-    _event.preventDefault();
-    _event.stopImmediatePropagation();
-    _event.stopPropagation();
+  protected readonly settings = inject(SettingsStore).settings;
+  protected readonly beanFreezingStorageEnum = BEAN_FREEZING_STORAGE_ENUM;
+
+  public async chooseDate(
+    event: Event,
+    field: 'frozenDate' | 'unfrozenDate',
+  ): Promise<void> {
+    (event.target as HTMLElement).blur();
+    event.preventDefault();
+    event.stopImmediatePropagation();
 
     if (this.platform.is('capacitor')) {
-      const myDate = new Date(); // From model.
-
-      cordova.plugins.DateTimePicker.show({
-        mode: 'date',
-        date: myDate,
-        okText: this.translate.instant('CHOOSE'),
-        todayText: this.translate.instant('TODAY'),
-        cancelText: this.translate.instant('CANCEL'),
-        clearText: this.translate.instant('DELETE'),
-        success: (newDate) => {
-          let choosenDate;
-          if (newDate === undefined) {
-            choosenDate = '';
-          } else {
-            choosenDate = moment(newDate).toISOString();
-          }
-
-          if (_type === 'freeze') {
-            this.data.frozenDate = choosenDate;
-          } else if (_type === 'unfreeze') {
-            this.data.unfrozenDate = choosenDate;
-          }
-
-          this.changeDetectorRef.detectChanges();
-        },
-        error: () => {},
-      });
-    } else {
-      if (_type === 'freeze') {
-        this.data.frozenDate = moment(new Date()).toISOString();
-      } else if (_type === 'unfreeze') {
-        this.data.unfrozenDate = moment(new Date()).toISOString();
+      const value = pickedDateValue(
+        await this.valuePicker.pickDate(new Date()),
+      );
+      if (value !== undefined) {
+        this.form.controls[field].setValue(value);
       }
+    } else {
+      this.form.controls[field].setValue(new Date().toISOString());
     }
   }
 }
