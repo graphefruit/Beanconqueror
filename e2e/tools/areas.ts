@@ -15,6 +15,7 @@ export type Area =
   | '@info'
   | '@layout'
   | '@mill'
+  | '@overlay'
   | '@preparation'
   | '@profile'
   | '@settings';
@@ -38,7 +39,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/bean-edit.spec.ts': ['@bean'],
   'e2e/bean-freeze.spec.ts': ['@bean'],
   'e2e/bean-list.spec.ts': ['@bean'],
-  'e2e/bean-photo.spec.ts': ['@bean'],
+  'e2e/bean-photo.spec.ts': ['@bean', '@overlay'],
   'e2e/bean-search-filter-sort.spec.ts': ['@bean'],
   'e2e/bean-select.spec.ts': ['@bean'],
   'e2e/bean-varieties.spec.ts': ['@bean'],
@@ -68,7 +69,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/graph-card.spec.ts': ['@brew'],
   'e2e/graph-detail.spec.ts': ['@brew'],
   'e2e/graph-library.spec.ts': ['@brew'],
-  'e2e/import-backup.spec.ts': ['@import'],
+  'e2e/import-backup.spec.ts': ['@import', '@overlay'],
   'e2e/keyboard-focus.spec.ts': ['@a11y', '@settings'],
   'e2e/language.spec.ts': ['@a11y', '@settings'],
   'e2e/list-add-button.spec.ts': ['@a11y', '@bean', '@brew'],
@@ -94,6 +95,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/profile.spec.ts': ['@profile'],
   'e2e/reading-order.spec.ts': ['@a11y', '@brew'],
   'e2e/sections.spec.ts': ['@profile', '@settings'],
+  'e2e/shared-overlays.spec.ts': ['@overlay', '@brew', '@settings'],
   'e2e/sheet-close.spec.ts': ['@a11y', '@bean', '@brew'],
   'e2e/share-bean-image.spec.ts': ['@bean'],
   'e2e/share-brew-image.spec.ts': ['@brew'],
@@ -147,6 +149,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/components/brew-ratio-card/': ['@brew'],
   'src/components/brew-timer/': ['@brew'],
   'src/components/brews/': ['@brew'],
+  'src/components/cloud-model-picker/': ['@overlay', '@settings'],
   'src/components/mill-information-card/': ['@mill'],
   'src/components/preparation-information-card/': ['@preparation'],
   'src/directive/bean-overlay.directive.ts': ['@bean'],
@@ -159,6 +162,16 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/pipes/mill/': ['@mill'],
   'src/pipes/preparation/': ['@preparation'],
   'src/pipes/setting/': ['@settings'],
+  // The dialogs that the start, the welcome and the devices open are left to the full suite.
+  'src/popover/data-corruption-found/': ['@overlay'],
+  'src/popover/datetime-popover/': ['@overlay', '@brew'],
+  'src/popover/filesystem-error-popover/': ['@overlay'],
+  'src/popover/meticulous-help-popover/': ['@overlay'],
+  'src/popover/photo-popover/': ['@overlay', '@bean'],
+  'src/popover/settings-choose-automatic-backup-to-import/': [
+    '@overlay',
+    '@import',
+  ],
   'src/services/a11y/': ['@a11y'],
   'src/services/changeTracking/': ['@data'],
   'src/services/deletionJournal/': ['@data'],

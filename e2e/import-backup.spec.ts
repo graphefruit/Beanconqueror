@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { createBackupZip } from './support/backup-file';
 import { startWithFirstBrew } from './support/first-brew';
+import { openAutomaticBackups } from './support/overlays';
 import { readStoredValue } from './support/stored-values';
 
 /**
@@ -241,6 +242,34 @@ test.describe('a file that is no backup', () => {
 
     await alert.getByRole('button', { name: 'Ok' }).click();
     await expect(alert).toBeHidden();
+    expect(await readStoredValue(page, 'BEANS')).toEqual(beansBefore);
+    expect(await readStoredValue(page, 'LAST_RESTORE')).toBeNull();
+  });
+});
+
+test.describe('the chooser of the automatic backups', () => {
+  // Known defect: in the browser the listing throws, uncaught, before the
+  // backups of the imports (none there) are listed.
+  test.use({
+    allowedConsoleErrors: [
+      /^ERROR Error: File system operations are only supported on native platforms\./,
+    ],
+  });
+
+  test('finds none in the browser and imports nothing', async ({ page }) => {
+    const beansBefore = await readStoredValue<StoredEntry[]>(page, 'BEANS');
+    await openAutomaticBackups(page);
+
+    await expect(
+      page.getByRole('heading', { name: 'No automatic backups found' }),
+    ).toBeVisible();
+    await expect(page.getByRole('radio')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Import', exact: true }),
+    ).toBeDisabled();
+
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(await readStoredValue(page, 'BEANS')).toEqual(beansBefore);
     expect(await readStoredValue(page, 'LAST_RESTORE')).toBeNull();
   });
