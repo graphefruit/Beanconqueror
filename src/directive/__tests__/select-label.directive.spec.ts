@@ -47,4 +47,38 @@ describe('SelectLabelDirective', () => {
       false,
     );
   });
+
+  it('hides a label that Ionic renders after the select is ready', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    const select = (fixture.nativeElement as HTMLElement).querySelector(
+      'test-select',
+    );
+    const root = select.attachShadow({ mode: 'open' });
+    await fixture.whenStable();
+
+    root.innerHTML =
+      '<label><div class="label-text-wrapper"><div class="label-text">Mühle</div></div></label>';
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(
+      root.querySelector('.label-text-wrapper').getAttribute('aria-hidden'),
+    ).toBe('true');
+  });
+
+  it('stops watching the select once it is gone', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    const select = (fixture.nativeElement as HTMLElement).querySelector(
+      'test-select',
+    );
+    const root = select.attachShadow({ mode: 'open' });
+    await fixture.whenStable();
+    fixture.destroy();
+
+    root.innerHTML = '<div class="label-text-wrapper"></div>';
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(
+      root.querySelector('.label-text-wrapper').hasAttribute('aria-hidden'),
+    ).toBe(false);
+  });
 });
