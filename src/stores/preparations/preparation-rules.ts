@@ -223,3 +223,68 @@ export function preparationChoices<
     ).map(choice),
   };
 }
+
+/** The tools of the tool chooser, of all the given methods, in stored order. */
+export function toolChoices<T extends { readonly archived: boolean }>(
+  preparations: readonly { readonly tools: readonly T[] }[],
+): { all: T[]; open: T[]; archive: T[] } {
+  const all = preparations.flatMap((preparation) => preparation.tools);
+  return {
+    all,
+    open: all.filter((tool) => !tool.archived),
+    archive: all.filter((tool) => tool.archived),
+  };
+}
+
+/** The tools whose name contains the search text, ignoring case. */
+export function toolsMatching<T extends { readonly name: string }>(
+  tools: readonly T[],
+  searchText: string,
+): readonly T[] {
+  const text = searchText.toLowerCase();
+  return text === ''
+    ? tools
+    : tools.filter((tool) => tool.name?.toLowerCase().includes(text));
+}
+
+/**
+ * The stored brews of the method that refer to the tool, as stored but
+ * without it; nothing else of them changes. A brew is replaced by its uuid,
+ * so brews that share one stay as they are: a copy of one would overwrite
+ * the other.
+ */
+export function brewsWithoutTool(
+  storedBrews: readonly unknown[],
+  preparationUuid: string,
+  toolUuid: string,
+): Record<string, unknown>[] {
+  const brews = storedBrews.filter(
+    (entry): entry is Record<string, unknown> =>
+      entry !== null && typeof entry === 'object',
+  );
+  const uuidOf = (brew: Record<string, unknown>): unknown =>
+    (field(brew, 'config', null) as { uuid?: unknown } | null)?.uuid;
+  const count = new Map<unknown, number>();
+  for (const brew of brews) {
+    count.set(uuidOf(brew), (count.get(uuidOf(brew)) ?? 0) + 1);
+  }
+  const changed: Record<string, unknown>[] = [];
+  for (const brew of brews) {
+    const uuid = uuidOf(brew);
+    const tools = field(brew, 'method_of_preparation_tools', []);
+    if (
+      field(brew, 'method_of_preparation', '') === preparationUuid &&
+      Array.isArray(tools) &&
+      tools.includes(toolUuid) &&
+      typeof uuid === 'string' &&
+      uuid !== '' &&
+      count.get(uuid) === 1
+    ) {
+      changed.push({
+        ...brew,
+        method_of_preparation_tools: tools.filter((tool) => tool !== toolUuid),
+      });
+    }
+  }
+  return changed;
+}

@@ -50,12 +50,14 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIImage } from '../../../services/uiImage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UIToast } from '../../../services/uiToast';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { offeredPreparationTypes } from '../../../stores/preparations/preparation-rules';
-import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
+import {
+  PreparationStore,
+  toLegacyPreparation,
+} from '../../../stores/preparations/preparation.store';
 
 @Component({
   selector: 'preparation-edit',
@@ -94,7 +96,7 @@ export class PreparationEditComponent implements OnInit {
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationStore = inject(PreparationStore);
   private readonly preparationCommands = inject(PreparationCommands);
   private readonly uiImage = inject(UIImage);
   private readonly uiToast = inject(UIToast);
@@ -194,16 +196,17 @@ export class PreparationEditComponent implements OnInit {
     if (await this.uiPreparationHelper.editPreparationTool(this.data, _tool)) {
       // Takes over only what the tool dialog stored; the other changes made
       // here stay unsaved.
-      const stored: IPreparation = this.uiPreparationStorage.getByUUID(
-        this.data.config.uuid,
-      );
-      const tool = stored?.tools.find(
-        (_stored) => _stored.config.uuid === _tool.config.uuid,
-      );
+      const tool = this.preparationStore
+        .entries()
+        .find((stored) => stored.config.uuid === this.data.config.uuid)
+        ?.tools.find((stored) => stored.config.uuid === _tool.config.uuid);
       if (tool === undefined) {
         this.data.deleteTool(_tool);
       } else {
-        this.data.updateTool(tool);
+        // A copy of its own: the form's tools are changed in place.
+        this.data.updateTool(
+          JSON.parse(JSON.stringify(tool)) as PreparationTool,
+        );
       }
     }
   }

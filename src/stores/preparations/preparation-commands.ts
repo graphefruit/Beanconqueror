@@ -1,6 +1,11 @@
 import { inject, Service } from '@angular/core';
 
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { IPreparationTool } from '../../interfaces/preparation/iPreparationTool';
+import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { UILog } from '../../services/uiLog';
+import { UIPreparationStorage } from '../../services/uiPreparationStorage';
+import { brewsWithoutTool } from './preparation-rules';
 import { PreparationStore } from './preparation.store';
 
 /**
@@ -12,6 +17,9 @@ import { PreparationStore } from './preparation.store';
 @Service()
 export class PreparationCommands {
   private readonly preparations = inject(PreparationStore);
+  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly uiLog = inject(UILog);
 
   /**
    * The storage gives the new method its uuid and time. Resolves the uuid,
@@ -40,5 +48,74 @@ export class PreparationCommands {
     return this.preparations.update(uuid, (preparation) => {
       preparation.finished = true;
     });
+  }
+
+  /**
+   * Stores the tool in the method as it is stored, without what the form
+   * changed: replaces the tool with its uuid, or adds it when the method
+   * does not have it yet, as a tool added in the form and not saved yet.
+   */
+  public saveTool(
+    preparationUuid: string,
+    tool: Readonly<IPreparationTool>,
+  ): Promise<boolean> {
+    const copy = JSON.parse(JSON.stringify(tool)) as IPreparationTool;
+    return this.preparations.update(preparationUuid, (preparation) => {
+      const index = preparation.tools.findIndex(
+        (stored) => stored.config.uuid === copy.config.uuid,
+      );
+      if (index < 0) {
+        preparation.tools.push(copy);
+      } else {
+        preparation.tools[index] = copy;
+      }
+    });
+  }
+
+  /**
+   * Takes the tool out of the brews of the method with one save, then out of
+   * the method. Resolves whether both are saved; true without a write when
+   * the stored method does not have the tool. Nothing changes when the
+   * methods take no writes or the brews could not be saved; only when the
+   * method could not be saved after them, it keeps the tool without brews.
+   */
+  public async deleteTool(
+    preparationUuid: string,
+    toolUuid: string,
+  ): Promise<boolean> {
+    try {
+      // An empty list removes nothing but tells whether the methods take
+      // writes, before the brews are changed.
+      if (!(await this.uiPreparationStorage.removeManyByUUID([]))) {
+        return false;
+      }
+      const stored = this.preparations
+        .entries()
+        .find((preparation) => preparation.config.uuid === preparationUuid);
+      if (!stored) {
+        return false;
+      }
+      if (!stored.tools.some((tool) => tool.config.uuid === toolUuid)) {
+        return true;
+      }
+      const brews = brewsWithoutTool(
+        this.uiBrewStorage.getRawEntries(),
+        preparationUuid,
+        toolUuid,
+      );
+      if (
+        !(await this.uiBrewStorage.applyChanges({ updateStored: brews })).saved
+      ) {
+        return false;
+      }
+      return await this.preparations.update(preparationUuid, (preparation) => {
+        preparation.tools = preparation.tools.filter(
+          (tool) => tool.config.uuid !== toolUuid,
+        );
+      });
+    } catch (ex) {
+      this.uiLog.error('Preparation tool - Delete - Unsuccessfully', ex);
+      return false;
+    }
   }
 }

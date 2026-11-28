@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationTool } from '../../../classes/preparation/preparationTool';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { PreparationCommands } from '../preparation-commands';
@@ -136,5 +137,133 @@ describe('PreparationCommands', () => {
     expect(storage.getAllEntries().length).toBe(2);
     expect(stored().length).toBe(2);
     expect(TestBed.inject(PreparationStore).entries()[0].name).toBe('V60');
+  });
+
+  describe('with the tools', () => {
+    let brews: UIBrewStorage;
+    const storedBrews = () =>
+      db.values.get('BREWS') as {
+        config: { uuid: string; rev?: number };
+        method_of_preparation_tools: string[];
+      }[];
+
+    beforeEach(async () => {
+      db.values.set('BREWS', [
+        {
+          config: { uuid: 'brew-1', unix_timestamp: 1, rev: 1 },
+          method_of_preparation: 'a',
+          method_of_preparation_tools: ['kettle', 'other'],
+          // Kept as stored, not converted as a brew instance would.
+          grind_size: '12',
+        },
+        {
+          config: { uuid: 'brew-2', unix_timestamp: 1, rev: 1 },
+          method_of_preparation: 'a',
+          method_of_preparation_tools: ['other'],
+        },
+      ]);
+      brews = TestBed.inject(UIBrewStorage);
+      await brews.initializeStorage();
+    });
+
+    it('stores a changed tool and nothing else of the method', async () => {
+      expect(
+        await commands.saveTool('a', {
+          name: 'Kettle 02',
+          archived: true,
+          config: { ...storedOne('a').tools[0].config },
+        }),
+      ).toBeTrue();
+
+      const preparation = storedOne('a');
+      expect(
+        preparation.tools.map((tool) => [tool.name, tool.archived]),
+      ).toEqual([['Kettle 02', true]]);
+      expect(preparation.name).toBe('V60');
+      expect(preparation.config.rev).toBe(4);
+    });
+
+    it('adds a tool the method does not have yet', async () => {
+      const scale = new PreparationTool();
+      scale.name = 'Scale';
+      scale.config.uuid = 'scale';
+
+      expect(await commands.saveTool('a', scale)).toBeTrue();
+
+      expect(storedOne('a').tools.map((tool) => tool.name)).toEqual([
+        'Kettle',
+        'Scale',
+      ]);
+    });
+
+    it('takes a deleted tool out of the brews with one save, then out of the method', async () => {
+      const writes = db.set.calls.count();
+
+      expect(await commands.deleteTool('a', 'kettle')).toBeTrue();
+
+      expect(
+        db.set.calls
+          .allArgs()
+          .slice(writes)
+          .map(([key]) => key as string),
+      ).toEqual(['BREWS', 'PREPARATION']);
+      expect(storedOne('a').tools).toEqual([]);
+      expect(storedOne('a').config.rev).toBe(4);
+      const [first, second] = storedBrews();
+      expect(first.method_of_preparation_tools).toEqual(['other']);
+      expect(first.config.rev).toBe(2);
+      expect((first as unknown as { grind_size: unknown }).grind_size).toBe(
+        '12',
+      );
+      expect(second.config.rev).toBe(1);
+    });
+
+    it('writes nothing for a tool the stored method does not have', async () => {
+      const writes = db.set.calls.count();
+
+      expect(await commands.deleteTool('a', 'scale')).toBeTrue();
+
+      expect(db.set.calls.count()).toBe(writes);
+    });
+
+    it('writes nothing for a method that is not stored', async () => {
+      const writes = db.set.calls.count();
+
+      expect(await commands.deleteTool('x', 'kettle')).toBeFalse();
+
+      expect(db.set.calls.count()).toBe(writes);
+    });
+
+    it('keeps the tool in brews and method when the brews could not be saved', async () => {
+      db.failingWrites.add('BREWS');
+
+      expect(await commands.deleteTool('a', 'kettle')).toBeFalse();
+
+      expect(storedOne('a').tools.length).toBe(1);
+      expect(storedBrews()[0].method_of_preparation_tools).toEqual([
+        'kettle',
+        'other',
+      ]);
+      expect(
+        brews.getEntryByUUID('brew-1').method_of_preparation_tools,
+      ).toEqual(['kettle', 'other']);
+    });
+
+    it('leaves the method with the tool when it could not be saved after the brews', async () => {
+      db.failingWrites.add('PREPARATION');
+
+      expect(await commands.deleteTool('a', 'kettle')).toBeFalse();
+
+      expect(storage.getByUUID('a').tools.length).toBe(1);
+      expect(storedBrews()[0].method_of_preparation_tools).toEqual(['other']);
+    });
+
+    it('resolves false when the brews cannot be read', async () => {
+      spyOn(brews, 'getRawEntries').and.throwError('broken');
+
+      expect(await commands.deleteTool('a', 'kettle')).toBeFalse();
+
+      expect(storedOne('a').tools.length).toBe(1);
+    });
   });
 });

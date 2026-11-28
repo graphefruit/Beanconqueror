@@ -4,6 +4,7 @@ import { PREPARATION_SORT_ORDER } from '../../../enums/preparations/preparationS
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparationPageSort } from '../../../interfaces/preparation/iPreparationPageSort';
 import {
+  brewsWithoutTool,
   hasDeviceConnection,
   isPreparationTypeOffered,
   isSortActive,
@@ -12,6 +13,8 @@ import {
   preparationCounts,
   preparationIcon,
   preparationView,
+  toolChoices,
+  toolsMatching,
   toolUses,
 } from '../preparation-rules';
 
@@ -360,5 +363,92 @@ describe('preparationChoices', () => {
       'Äthiopien',
     ]);
     expect(preparations[0].name).toBe('Zassenhaus');
+  });
+});
+
+describe('toolChoices', () => {
+  const tool = (name: string, archived = false) => ({ name, archived });
+
+  it('lists the tools of all methods in stored order, current and archived apart', () => {
+    const paper = tool('Paper');
+    const cloth = tool('Cloth', true);
+    const metal = tool('Metal');
+    const kettle = tool('Kettle');
+
+    expect(
+      toolChoices([{ tools: [paper, cloth, metal] }, { tools: [kettle] }]),
+    ).toEqual({
+      all: [paper, cloth, metal, kettle],
+      open: [paper, metal, kettle],
+      archive: [cloth],
+    });
+    expect(toolChoices([])).toEqual({ all: [], open: [], archive: [] });
+  });
+});
+
+describe('toolsMatching', () => {
+  const tools = [{ name: 'Paper filter' }, { name: 'Metal filter' }];
+
+  it('keeps the tools whose name contains the text, ignoring case', () => {
+    expect(toolsMatching(tools, 'METAL')).toEqual([tools[1]]);
+    expect(toolsMatching(tools, 'filter')).toEqual(tools);
+    expect(toolsMatching(tools, 'cloth')).toEqual([]);
+  });
+
+  it('keeps all tools without a search text', () => {
+    expect(toolsMatching(tools, '')).toBe(tools);
+  });
+});
+
+describe('brewsWithoutTool', () => {
+  const brew = (
+    uuid: unknown,
+    tools: unknown,
+    preparation = 'v60',
+  ): Record<string, unknown> => ({
+    config: { uuid, rev: 1 },
+    method_of_preparation: preparation,
+    method_of_preparation_tools: tools,
+    grind_size: '12',
+  });
+
+  it('returns the brews of the method with the tool, as stored but without it', () => {
+    const brews = [
+      brew('a', ['paper', 'kettle', 'paper']),
+      brew('b', ['kettle']),
+      brew('c', ['paper'], 'jebena'),
+    ];
+
+    expect(brewsWithoutTool(brews, 'v60', 'paper')).toEqual([
+      brew('a', ['kettle']),
+    ]);
+    // The stored brews stay as they are.
+    expect(brews[0].method_of_preparation_tools).toEqual([
+      'paper',
+      'kettle',
+      'paper',
+    ]);
+  });
+
+  it('leaves out what it cannot replace by its uuid', () => {
+    expect(
+      brewsWithoutTool(
+        [
+          null,
+          'text',
+          brew('', ['paper']),
+          brew(7, ['paper']),
+          brew('shared', ['paper']),
+          brew('shared', ['paper']),
+          brew('no-list', 'paper'),
+          {
+            method_of_preparation: 'v60',
+            method_of_preparation_tools: ['paper'],
+          },
+        ],
+        'v60',
+        'paper',
+      ),
+    ).toEqual([]);
   });
 });

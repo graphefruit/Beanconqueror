@@ -3,14 +3,14 @@
     <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
   </app-header>
 </ion-header>
-@if (data !== null || datas.length > 0) {
+@if (preparations().length > 0) {
   <ion-content>
-    <ion-segment [(ngModel)]="preparation_segment">
+    <ion-segment [(ngModel)]="segment">
       <ion-segment-button value="open">
         <ion-label>{{"CURRENT" | translate }}
         </ion-label>
       </ion-segment-button>
-      @if (showFinished===true) {
+      @if (showFinished() === true) {
         <ion-segment-button value="archive">
           <ion-label>{{"TAB_ARCHIVE" | translate }}
           </ion-label>
@@ -18,25 +18,25 @@
       }
     </ion-segment>
     <div appTabPanel>
-    @if (multiple) {
+    @if (multiple()) {
       <div >
         <div>
-          @switch (preparation_segment) {
+          @switch (segment()) {
             @case ('open') {
               <div>
                 <ion-card>
                   <div class="ion-justify-content-end container">
-                    <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" (ionChange)="research()" (ionInput)="research()" [(ngModel)]="activePreparationToolsText" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" search-icon="beanconqueror-detail" showCancelButton="never" />
+                    <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" [(ngModel)]="openSearch" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" search-icon="beanconqueror-detail" showCancelButton="never" />
                   </div>
                   <hr />
-                  @if (openTools.length > 0) {
-                    @for (prep of openTools; track prep) {
+                  @if (openTools().length > 0) {
+                    @for (prep of openTools(); track prep) {
                       <ion-item lines="none" tappable>
-                        <ion-checkbox [(ngModel)]="multipleSelection[prep.config.uuid]" justify="start" label-placement="end"><div class="choice-label">{{prep.name}}</div></ion-checkbox>
+                        <ion-checkbox [ngModel]="multipleSelection()[prep.config.uuid]" (ngModelChange)="tick(prep.config.uuid, $event)" justify="start" label-placement="end"><div class="choice-label">{{prep.name}}</div></ion-checkbox>
                       </ion-item>
                     }
                   }
-                  @if (openTools.length == 0) {
+                  @if (openTools().length === 0) {
                     <div class="ion-padding ion-text-center">
                       <div>
                         <ion-icon aria-hidden="true" color="inactive" size='large' name="eye-off-outline" />
@@ -53,15 +53,15 @@
               <div>
                 <ion-card>
                   <div class="ion-justify-content-end container">
-                    <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" (ionChange)="research()" (ionInput)="research()" [(ngModel)]="archivedPreparationToolsText" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" search-icon="beanconqueror-detail" showCancelButton="never" />
+                    <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" [(ngModel)]="archiveSearch" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" search-icon="beanconqueror-detail" showCancelButton="never" />
                   </div>
                   <hr />
-                  @for (prep of archivedTools; track prep) {
+                  @for (prep of archivedTools(); track prep) {
                     <ion-item lines="none" tappable>
-                      <ion-checkbox [(ngModel)]="multipleSelection[prep.config.uuid]" justify="start" label-placement="end"><div class="choice-label">{{prep.name}}</div></ion-checkbox>
+                      <ion-checkbox [ngModel]="multipleSelection()[prep.config.uuid]" (ngModelChange)="tick(prep.config.uuid, $event)" justify="start" label-placement="end"><div class="choice-label">{{prep.name}}</div></ion-checkbox>
                     </ion-item>
                   }
-                  @if (archivedTools.length == 0) {
+                  @if (archivedTools().length === 0) {
                     <div class="ion-padding ion-text-center">
                       <div>
                         <ion-icon aria-hidden="true" color="inactive" size='large' name="eye-off-outline" />
@@ -78,26 +78,26 @@
         </div>
       </div>
     }
-    @if (!multiple) {
+    @if (!multiple()) {
       <div >
           <div>
-            @switch (preparation_segment) {
+            @switch (segment()) {
               @case ('open') {
                 <ion-radio-group [(ngModel)]="radioSelection">
                 <div>
                   <ion-card>
                     <div class="ion-justify-content-end container">
-                      <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" (ionChange)="research()" (ionInput)="research()" [(ngModel)]="activePreparationToolsText" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" search-icon="beanconqueror-detail" showCancelButton="never" />
+                      <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" [(ngModel)]="openSearch" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" search-icon="beanconqueror-detail" showCancelButton="never" />
                     </div>
                     <hr />
-                    @if (openTools.length > 0) {
-                      @for (prep of openTools; track prep) {
+                    @if (openTools().length > 0) {
+                      @for (prep of openTools(); track prep) {
                         <ion-item lines="none" tappable>
                           <ion-radio justify="start" label-placement="end" value="{{prep.config.uuid}}"><div class="choice-label">{{prep.name}}</div></ion-radio>
                         </ion-item>
                       }
                     }
-                    @if (openTools.length == 0) {
+                    @if (openTools().length === 0) {
                       <div class="ion-padding ion-text-center">
                         <div>
                           <ion-icon aria-hidden="true" color="inactive" size='large' name="eye-off-outline" />
@@ -116,15 +116,15 @@
                 <div>
                   <ion-card>
                     <div class="ion-justify-content-end container">
-                      <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" (ionChange)="research()" (ionInput)="research()" [(ngModel)]="archivedPreparationToolsText" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" search-icon="beanconqueror-detail" showCancelButton="never" />
+                      <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" [(ngModel)]="archiveSearch" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" search-icon="beanconqueror-detail" showCancelButton="never" />
                     </div>
                     <hr />
-                    @for (prep of archivedTools; track prep) {
+                    @for (prep of archivedTools(); track prep) {
                       <ion-item lines="none" tappable>
                         <ion-radio justify="start" label-placement="end" value="{{prep.config.uuid}}"><div class="choice-label">{{prep.name}}</div></ion-radio>
                       </ion-item>
                     }
-                    @if (archivedTools.length == 0) {
+                    @if (archivedTools().length === 0) {
                       <div class="ion-padding ion-text-center">
                         <div>
                           <ion-icon aria-hidden="true" color="inactive" size='large' name="eye-off-outline" />

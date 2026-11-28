@@ -280,8 +280,7 @@ writes:
     caller changes inside them before `update()` is already in the stored
     entry and stays there after a failed save; the next save of the
     collection stores it without new change info. Callers that change
-    nested values work on a copy with a list of its own, as the tool dialog
-    of a preparation does (`preparation-edit-tool.component.ts`).
+    nested values work on a copy with a list of its own.
   - A caller of `add` that goes on without the answer works with an entry
     that is not stored. Whatever follows the add (files named after the
     entry, changes to other entries, a toast) uses `addAndConfirm`. The
@@ -366,8 +365,9 @@ writes:
   removed after they were saved, it is left with nothing naming it and can
   be deleted again. The cards show `ERROR_OCCURED` unless a collection has
   reported the failure. Deleting a tool of a preparation
-  (`preparation-edit-tool`) works the same way: one save of the brews, then
-  one of the preparation, and the dialog stays open when one of them fails.
+  (`PreparationCommands.deleteTool`) works the same way: one save of the
+  brews, then one of the preparation, and the tool dialog stays open when one
+  of them fails.
   - A refused write changes nothing. A save that fails for good ends in the
     iOS database dialog of `UIStorage.set`, which only reloads the app: the
     save does not return, the stored entries are the ones from before. Only
@@ -572,8 +572,16 @@ new code ◀─signal── CollectionStore      entries
   (`toLegacyPreparation`). Adding, editing, copying and archiving a method go
   through `PreparationCommands` (`src/stores/preparations/preparation-commands.ts`),
   deleting through `DeleteCommands`; a write that fails tells the user once
-  (`storedOrReported`) and shows no success. Tools, own parameters and the
-  connected device still save through `UIPreparationStorage`.
+  (`storedOrReported`) and shows no success. The tool dialog
+  (`preparation-edit-tool`) stores a changed tool at once through
+  `PreparationCommands.saveTool`, into the stored method and without the
+  form's other changes, and deletes one through `deleteTool`: the brews of
+  the method lose the tool as stored (`brewsWithoutTool`), nothing else of
+  them changes. Sorting the tools changes the form's copy, which its "Save"
+  stores. The tool chooser (`preparation-tool-modal-select`, opened only by
+  `preparation-tool-overlay.directive.ts`) reads the store and returns the
+  tools in their stored order. Own parameters and the connected device still
+  save through `UIPreparationStorage`.
 
 ### Files on the file system
 
