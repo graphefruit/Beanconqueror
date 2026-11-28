@@ -135,7 +135,11 @@ describe('BackupCommands importing a backup', () => {
         .and.resolveTo({ BACKUP: false }),
     });
 
-    expect(await run()).toEqual({ kind: 'imported', filesNotCopied: 0 });
+    expect(await run()).toEqual({
+      kind: 'imported',
+      filesNotCopied: 0,
+      finished: true,
+    });
     expect(brewReferences.addStandardMill).toHaveBeenCalledTimes(1);
     expect(settingsCommands.repairAfterImport).toHaveBeenCalledTimes(1);
     expect(uiLog.error).not.toHaveBeenCalled();
@@ -178,11 +182,43 @@ describe('BackupCommands importing a backup', () => {
       repaired: false,
     });
 
-    expect((await run()).kind).toBe('imported');
+    expect(await run()).toEqual({
+      kind: 'imported',
+      filesNotCopied: 0,
+      finished: false,
+    });
     expect(uiLog.error.calls.allArgs()).toEqual([
       ['Import - brews not pointed at the standard mill'],
       ['Import - imported settings not repaired'],
     ]);
+  });
+
+  for (const [step, failure] of [
+    [
+      'the brews were not pointed at the standard mill',
+      { addStandardMill: false },
+    ],
+    ['the settings were not repaired', { repaired: false }],
+  ] as const) {
+    it(`does not call the import finished when ${step}`, async () => {
+      const { run } = commandsWith({
+        importBackup: jasmine
+          .createSpy('importBackup')
+          .and.resolveTo({ BACKUP: false }),
+        ...failure,
+      });
+
+      expect(await run()).toEqual(
+        jasmine.objectContaining({ kind: 'imported', finished: false }),
+      );
+    });
+  }
+
+  it('says in English and German that the unfinished import is stored', () => {
+    expect(en.IMPORT_STORED_NOT_FINISHED).toContain('Your data is stored');
+    expect(de.IMPORT_STORED_NOT_FINISHED).toContain(
+      'Deine Daten sind gespeichert',
+    );
   });
 
   it('says that nothing was imported when the current data could not be saved, with the reason', async () => {

@@ -69,11 +69,17 @@ export type BackupReading =
 
 /**
  * How an import ended. `filesNotCopied` counts the photos and graphs of the
- * backup that are missing in the app; `messageKey` says what became of the
- * data, `cause` is the error.
+ * backup that are missing in the app; `finished` is false when the data is
+ * stored but the brews were not pointed at the standard mill or the settings
+ * not repaired. `messageKey` says what became of the data, `cause` is the
+ * error.
  */
 export type ImportOutcome =
-  | { readonly kind: 'imported'; readonly filesNotCopied: number }
+  | {
+      readonly kind: 'imported';
+      readonly filesNotCopied: number;
+      readonly finished: boolean;
+    }
   | {
       readonly kind: 'failed';
       readonly messageKey: string;
@@ -268,13 +274,19 @@ export class BackupCommands {
       }
       await afterReload();
       const filesNotCopied = await this.importFiles(folder);
-      if (!(await this.brewReferences.addStandardMill())) {
+      const millAdded = await this.brewReferences.addStandardMill();
+      if (!millAdded) {
         this.uiLog.error('Import - brews not pointed at the standard mill');
       }
-      if (!(await this.settingsCommands.repairAfterImport())) {
+      const repaired = await this.settingsCommands.repairAfterImport();
+      if (!repaired) {
         this.uiLog.error('Import - imported settings not repaired');
       }
-      return { kind: 'imported', filesNotCopied };
+      return {
+        kind: 'imported',
+        filesNotCopied,
+        finished: millAdded && repaired,
+      };
     } catch (error) {
       this.uiLog.error('Error during import', error);
       let messageKey = 'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED';

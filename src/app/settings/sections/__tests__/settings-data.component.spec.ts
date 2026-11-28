@@ -137,6 +137,7 @@ interface PageUnderTest {
   importFromDirectoryAndroid(): Promise<void>;
   importBeansExcel(_kind?: 'roasted' | 'green'): Promise<void>;
   exportBrewByWeight(_machine: string): Promise<void>;
+  excelExport(): Promise<void>;
   readAndImport(
     _mode: string,
     _file: string,
@@ -1413,6 +1414,27 @@ describe('SettingsDataComponent files of an export and an import', () => {
       expect(question).toHaveBeenCalledTimes(1);
     });
 
+    it('does not call the import a success when the settings were not repaired, and says the data is stored', async () => {
+      await open(['capacitor', 'ios']);
+      repairAfterImport.and.resolveTo(false);
+      const enableTracking = jasmine.createSpy('enableTracking');
+      assign({
+        uiAnalytics: { disableTracking: () => undefined, enableTracking },
+      });
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+
+      expect(showMessage.calls.allArgs()).toEqual([
+        ['IMPORT_STORED_NOT_FINISHED'],
+      ]);
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
+      expect(enableTracking).toHaveBeenCalledTimes(1);
+    });
+
     it('turns tracking on again when the imported settings tell', async () => {
       await open(['capacitor', 'ios']);
       const enableTracking = jasmine.createSpy('enableTracking');
@@ -2322,6 +2344,31 @@ describe('SettingsDataComponent files of an export and an import', () => {
       expect(showLoadingSpinner).toHaveBeenCalledTimes(1);
     });
 
+    it('tells when the brews cannot be exported and hides the spinner', async () => {
+      await open([]);
+      exportBrewByWeightsSmall.and.rejectWith(new Error('no workbook'));
+
+      await page.exportBrewByWeight('xenia');
+
+      expect(hideLoadingSpinner).toHaveBeenCalledTimes(1);
+      expect(showMessage.calls.allArgs()).toEqual([
+        ['ERROR_OCCURED', 'EXCEL_EXPORT', undefined, true],
+      ]);
+    });
+
+    it('tells when the Excel export fails', async () => {
+      await open([]);
+      assign({
+        uiExcel: { export: () => Promise.reject(new Error('no workbook')) },
+      });
+
+      await page.excelExport();
+
+      expect(showMessage.calls.allArgs()).toEqual([
+        ['ERROR_OCCURED', 'EXCEL_EXPORT', undefined, true],
+      ]);
+    });
+
     it('takes the Sanremo brews with a weight to stop at', async () => {
       await open([
         brew('s1', 'sanremo', { stopAtWeight: 36 }),
@@ -2376,16 +2423,6 @@ describe('SettingsDataComponent files of an export and an import', () => {
       await page.exportBrewByWeight('sanremo');
 
       expect(exportBrewByWeightsSmall.calls.allArgs()).toEqual([[[]]]);
-    });
-
-    it('known gap: hides the spinner and tells nothing when the export fails', async () => {
-      await open([]);
-      exportBrewByWeightsSmall.and.throwError('no memory');
-
-      await expectAsync(page.exportBrewByWeight('xenia')).toBeResolved();
-
-      expect(hideLoadingSpinner).toHaveBeenCalledTimes(1);
-      expect(showMessage).not.toHaveBeenCalled();
     });
   });
 });

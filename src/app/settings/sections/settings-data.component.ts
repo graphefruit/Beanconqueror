@@ -255,8 +255,12 @@ export class SettingsDataComponent {
     }
   }
 
-  protected excelExport(): void {
-    void this.uiExcel.export();
+  protected async excelExport(): Promise<void> {
+    try {
+      await this.uiExcel.export();
+    } catch (error) {
+      await this.reportExcelExportFailed(error);
+    }
   }
 
   protected async exportBrewByWeight(
@@ -267,10 +271,21 @@ export class SettingsDataComponent {
       await this.uiExcel.exportBrewByWeightsSmall(
         await this.backup.brewsByWeight(machine),
       );
-    } catch {
-      // Known gap of this temporary export: it tells nothing.
+    } catch (error) {
       await this.uiAlert.hideLoadingSpinner();
+      await this.reportExcelExportFailed(error);
     }
+  }
+
+  /** UIExcel reports its own failures; this is for what fails around it. */
+  private async reportExcelExportFailed(error: unknown): Promise<void> {
+    this.uiLog.error('Excel export failed', error);
+    await this.uiAlert.showMessage(
+      'ERROR_OCCURED',
+      'EXCEL_EXPORT',
+      undefined,
+      true,
+    );
   }
 
   protected downloadImportExcelTemplates(): void {
@@ -477,7 +492,11 @@ export class SettingsDataComponent {
       await this.themeService.adjustTheme();
       await this.uiAlert.hideLoadingSpinner();
       await this.uiAlert.showMessage(
-        this.translate.instant('IMPORT_SUCCESSFULLY'),
+        this.translate.instant(
+          outcome.finished
+            ? 'IMPORT_SUCCESSFULLY'
+            : 'IMPORT_STORED_NOT_FINISHED',
+        ),
       );
     } catch (error) {
       this.uiLog.error('Error after the import', error);
