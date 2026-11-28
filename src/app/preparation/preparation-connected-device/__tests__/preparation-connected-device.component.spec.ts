@@ -290,12 +290,55 @@ describe('PreparationConnectedDeviceComponent', () => {
     expect(dialog.pinFormatter(1.256)).toBe('1.26');
     expect(dialog.pinFormatter(Number.NaN)).toBe('0');
 
-    dialog.dismiss();
+    await dialog.dismiss();
 
     expect(dismiss).toHaveBeenCalledOnceWith(
       { dismissed: true },
       undefined,
       PreparationConnectedDeviceComponent.COMPONENT_ID,
     );
+  });
+
+  it('closes only after a save started before has been stored', async () => {
+    let stored: (value: boolean) => void = () => undefined;
+    saveConnectedDevice.and.returnValue(
+      new Promise<boolean>((resolve) => (stored = resolve)),
+    );
+    const { dialog } = await render(storedMethod(PREPARATION_TYPES.XENIA));
+
+    // A blur on the address saves while the close button is tapped.
+    const saving = dialog.save();
+    const closing = dialog.dismiss();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect(saveConnectedDevice).toHaveBeenCalledTimes(1);
+    expect(dismiss).not.toHaveBeenCalled();
+
+    stored(true);
+    await saving;
+    await closing;
+
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('still closes after a save that failed', async () => {
+    saveConnectedDevice.and.resolveTo(false);
+    const { dialog } = await render(storedMethod(PREPARATION_TYPES.XENIA));
+
+    void dialog.save();
+    await dialog.dismiss();
+
+    expect(showMessage).toHaveBeenCalledTimes(1);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('still closes after a save that threw', async () => {
+    saveConnectedDevice.and.rejectWith(new Error('broken'));
+    const { dialog } = await render(storedMethod(PREPARATION_TYPES.XENIA));
+
+    await expectAsync(dialog.save()).toBeRejectedWithError('broken');
+    await dialog.dismiss();
+
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 });

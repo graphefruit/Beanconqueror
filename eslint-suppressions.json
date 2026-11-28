@@ -887,11 +887,6 @@
       "count": 3
     }
   },
-  "src/app/preparation/preparation-connected-device/preparation-connected-device.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
   "src/app/preparation/preparation-custom-parameters/preparation-custom-parameters.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1

@@ -108,6 +108,11 @@ export class PreparationConnectedDeviceComponent implements OnInit {
    */
   public data: Preparation = new Preparation();
   public PREPARATION_DEVICE_TYPE = PreparationDeviceType;
+  /**
+   * The saves started so far. A blur saves after the dialog is already
+   * closing, and the barista mode reads the stored connection once it closes.
+   */
+  private pendingSaves: Promise<unknown> = Promise.resolve();
 
   public ENVIRONMENT_PARAMS = environment;
 
@@ -131,8 +136,9 @@ export class PreparationConnectedDeviceComponent implements OnInit {
     );
   }
 
-  public dismiss(): void {
-    this.modalController.dismiss(
+  public async dismiss(): Promise<void> {
+    await this.pendingSaves;
+    await this.modalController.dismiss(
       {
         dismissed: true,
       },
@@ -152,7 +158,17 @@ export class PreparationConnectedDeviceComponent implements OnInit {
    * Stores the connection, with its address completed unless only the
    * Bluetooth device changed, and turns on the settings a machine needs.
    */
-  public async save(_checkURL: boolean = true): Promise<void> {
+  public save(_checkURL: boolean = true): Promise<void> {
+    const saving = this.store(_checkURL);
+    // A save that throws still rejects to its caller; closing goes on.
+    this.pendingSaves = Promise.all([
+      this.pendingSaves,
+      saving.catch(() => undefined),
+    ]);
+    return saving;
+  }
+
+  private async store(_checkURL: boolean): Promise<void> {
     // The controls hand their value to the form only after their change event.
     await new Promise((resolve) => setTimeout(resolve, 150));
     if (_checkURL) {
