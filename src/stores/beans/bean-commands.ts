@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
 
 import { IBean } from '../../interfaces/bean/iBean';
+import { newShareCode } from './bean-action-rules';
 import {
   frozenFieldsOnEdit,
   leftAloneInFrozenGroup,
@@ -37,6 +38,24 @@ export class BeanCommands {
     return this.beans.update(uuid, (bean) => {
       bean.finished = false;
     });
+  }
+
+  /**
+   * The code of the bean's QR code and NFC tag: the one it has, or a new one
+   * that is stored first. Undefined when it could not be saved.
+   */
+  public async shareCode(uuid: string): Promise<string | undefined> {
+    const code = this.beans.byUuid().get(uuid)?.internal_share_code;
+    if (code) {
+      return code;
+    }
+    const newCode = newShareCode(this.beans.entries());
+    let stored = '';
+    const saved = await this.beans.update(uuid, (bean) => {
+      bean.internal_share_code ||= newCode;
+      stored = bean.internal_share_code;
+    });
+    return saved ? stored : undefined;
   }
 
   /** Stores the bean of the add form as a new bean; `bean` stays as it is. */

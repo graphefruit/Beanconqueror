@@ -141,3 +141,28 @@ export function pickRepeatBrew<T extends RepeatableBrew>(
       : undefined,
   };
 }
+
+/** Six random hex digits, upper case. */
+export function randomShareCode(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) =>
+    (byte % 16).toString(16),
+  )
+    .join('')
+    .toUpperCase();
+}
+
+/**
+ * The code a bean gets for its QR code and NFC tag: one that none of the
+ * `beans` has yet.
+ */
+export function newShareCode(
+  beans: readonly Pick<DeepReadonly<IBean>, 'internal_share_code'>[],
+  random: () => string = randomShareCode,
+): string {
+  const taken = new Set(beans.map((bean) => bean.internal_share_code));
+  let code: string;
+  do {
+    code = random();
+  } while (taken.has(code));
+  return code;
+}

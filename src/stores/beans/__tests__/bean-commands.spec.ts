@@ -249,4 +249,46 @@ describe('BeanCommands', () => {
       expect(db.writes('BEANS')).toBe(writes + 1);
     });
   });
+
+  describe('shareCode', () => {
+    it('stores a new code once and keeps the rest of the bean', async () => {
+      const before = stored('a');
+      const writes = db.writes('BEANS');
+
+      const code = await commands.shareCode('a');
+
+      expect(code).toMatch(/^[0-9A-F]{6}$/);
+      expect(db.writes('BEANS')).toBe(writes + 1);
+      const { config, internal_share_code, ...fields } = stored('a');
+      const {
+        config: oldConfig,
+        internal_share_code: oldCode,
+        ...oldFields
+      } = before;
+      expect([oldCode, internal_share_code]).toEqual(['', code]);
+      expect(fields).toEqual(oldFields);
+      expect(config.unix_timestamp).toBe(oldConfig.unix_timestamp);
+
+      expect(await commands.shareCode('a')).toBe(code);
+      expect(db.writes('BEANS')).toBe(writes + 1);
+    });
+
+    it('gives the code a bean has without saving', async () => {
+      await commands.shareCode('a');
+      const code = stored('a').internal_share_code;
+      const writes = db.writes('BEANS');
+
+      expect(await commands.shareCode('a')).toBe(code);
+
+      expect(db.writes('BEANS')).toBe(writes);
+    });
+
+    it('gives no code when it could not be saved', async () => {
+      db.failingWrites.add('BEANS');
+
+      expect(await commands.shareCode('a')).toBeUndefined();
+
+      expect(stored('a').internal_share_code).toBe('');
+    });
+  });
 });

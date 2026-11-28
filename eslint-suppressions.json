@@ -90,42 +90,6 @@
       "count": 1
     }
   },
-  "src/app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component.html": {
-    "@angular-eslint/template/alt-text": {
-      "count": 1
-    }
-  },
-  "src/app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 2
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 4
-    }
-  },
-  "src/app/beans/bean-modal-select/bean-modal-select.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 1
-    }
-  },
   "src/app/beans/bean-popover-freeze/__tests__/bean-popover-freeze.component.spec.ts": {
     "@typescript-eslint/no-unsafe-return": {
       "count": 1

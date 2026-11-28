@@ -1,10 +1,10 @@
 <ion-header translucent />
 <ion-content>
-  @if (bean?.internal_share_code) {
+  @if (code()) {
     <ion-card>
       <ion-item>
-        <ion-select label-placement="stacked" label='{{"BEAN_CODE_ACTION.TITLE" | translate}}*' #name="ngModel" [(ngModel)]="action" cancelText="{{'CANCEL'| translate }}"
-                    name="style_type" (ngModelChange)="generateQRCode()" okText="{{'CHOOSE'| translate }}">
+        <ion-select label-placement="stacked" label='{{"BEAN_CODE_ACTION.TITLE" | translate}}*' [(ngModel)]="action" cancelText="{{'CANCEL'| translate }}"
+                    name="style_type" okText="{{'CHOOSE'| translate }}">
           <ion-select-option value="{{BEAN_CODE_ACTION.START_BREW}}">{{"BEAN_CODE_ACTION.START_BREW" | translate}}</ion-select-option>
           <ion-select-option value="{{BEAN_CODE_ACTION.START_BREW_CHOOSE_PREPARATION}}">{{"BEAN_CODE_ACTION.START_BREW_CHOOSE_PREPARATION" | translate}}</ion-select-option>
           <ion-select-option value="{{BEAN_CODE_ACTION.REPEAT_LAST_BREW}}">{{"BEAN_CODE_ACTION.REPEAT_LAST_BREW" | translate}}</ion-select-option>
@@ -14,11 +14,13 @@
         </ion-select>
       </ion-item>
 
-      <div class="qrcodeImage center">
-        <img [src]="imageSrc" />
-      </div>
+      @if (imageSrc()) {
+        <div class="qrcodeImage center">
+          <img [src]="imageSrc()" [alt]="'A11Y.BEAN_QR_CODE' | translate: {name: bean().name, action: ('BEAN_CODE_ACTION.' + action() | translate)}" />
+        </div>
+      }
 
-      @if (qrData) {
+      @if (qrData()) {
         <ion-item (click)="download()">
           <ion-label>
             {{ 'DOWNLOAD_QR_CODE' | translate}}
@@ -29,7 +31,7 @@
           </ion-button>
         </ion-item>
       }
-      @if (qrData) {
+      @if (qrData()) {
         <ion-item (click)="writeNFC()">
           <ion-label>
             {{ 'NFC.WRITE_NFC_TAG' | translate}}
@@ -40,10 +42,10 @@
           </ion-button>
         </ion-item>
       }
-      @if (qrData) {
+      @if (qrData()) {
         <ion-item (click)='copyNotesToClipboard()'>
         <ion-label>
-          {{qrData}}
+          {{qrData()}}
         </ion-label>
         <ion-button [attr.aria-label]="'A11Y.COPY_TO_CLIPBOARD' | translate" class="big-icon-only" fill="clear" slot="end" tappable>
           <ion-icon aria-hidden="true" class="ion-color-accent" name="clipboard-outline" slot="icon-only" />

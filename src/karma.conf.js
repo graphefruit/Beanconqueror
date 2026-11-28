@@ -18,6 +18,8 @@ const NEW_CODE = [
   'src/app/baristamode/barista/barista-graph-height.ts',
   'src/app/beans/bean-archive-popover/bean-archive-popover.component.ts',
   'src/app/beans/bean-filter/bean-filter.component.ts',
+  'src/app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component.ts',
+  'src/app/beans/bean-modal-select/bean-modal-select.component.ts',
   'src/app/beans/bean-sort/bean-sort.component.ts',
   'src/app/beans/beans-add/beans-add.component.ts',
   'src/app/beans/beans-detail/beans-detail.component.ts',
