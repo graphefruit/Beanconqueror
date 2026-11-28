@@ -8,7 +8,7 @@ import {
   openAddBrew,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { tabKey } from './support/keyboard';
 import { openTab } from './support/layout';
 
@@ -180,8 +180,7 @@ async function expectTabGoesRound(
 test('Tab and Shift+Tab go round in a dialog above the page', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openTab(page, 'Beans');
   const addBean = page.getByRole('button', { name: 'Add bean' });
   await addBean.focus();
@@ -203,8 +202,7 @@ test('Tab and Shift+Tab go round in a dialog above the page', async ({
 test('Tab and Shift+Tab go round in a popover above a dialog', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openTab(page, 'Beans');
   await page.getByRole('button', { name: 'Add bean' }).click();
   const beanName = page.getByRole('textbox', {
@@ -250,8 +248,7 @@ test('Tab and Shift+Tab go round in a popover above a dialog', async ({
 test('a half-height sheet keeps the page and its tab bar out of reach', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openTab(page, 'Beans');
   const importBeans = page.getByRole('button', { name: 'Import beans' });
   await importBeans.focus();
@@ -450,8 +447,7 @@ async function presentAlert(page: Page, buttons: string[]): Promise<void> {
 test('TalkBack reaches title and message of an alert one by one', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   await presentAlert(page, ['OK']);
   const alert = page.getByRole('alertdialog', {

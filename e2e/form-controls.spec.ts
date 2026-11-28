@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { contrast, firstColour } from './support/colour';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 
 /**
  * The basic form controls stay operable by role and expose their state to
@@ -65,8 +65,7 @@ async function segmentColours(tab: Locator) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 });
 
 test('a choice list marks the picked option as checked', async ({ page }) => {

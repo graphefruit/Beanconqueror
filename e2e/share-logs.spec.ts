@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 
 /**
@@ -24,8 +24,7 @@ async function openLogs(page: Page): Promise<void> {
 }
 
 test('the log page asks before it shares the log', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openLogs(page);
   // The entries are a short list: thousands of them at once left VoiceOver
   // nothing to read or tap on this page.
@@ -75,8 +74,7 @@ test('the log page asks before it shares the log', async ({ page }) => {
 test('the question names what is shared and gives the focus back', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openLogs(page);
   const send = page.getByRole('button', { name: 'Send logs' });
 
@@ -98,8 +96,7 @@ test('the question names what is shared and gives the focus back', async ({
 test('the question to share the log lies above the loading dialog', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   // A loading dialog only offers its buttons once a step hangs; the browser
   // has no step that does, so the dialog is opened and its buttons shown

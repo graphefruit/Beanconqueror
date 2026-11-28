@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 import { BEANS } from './support/bean-data';
 import { beanAction, startWithBeans } from './support/beans';
 import { startWithFirstBrew } from './support/first-brew';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 
 /**
  * Text grows with the user's text size, but the app itself does not zoom:
@@ -21,8 +21,7 @@ async function fontSizesOf(fields: Locator): Promise<number[]> {
 }
 
 test('text fields in the add-bean form are at least 16px', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -53,8 +52,7 @@ test('text fields in the add-bean form are at least 16px', async ({ page }) => {
 });
 
 test('bar chrome is not cut off at 200 % text size', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   // The user's text size scales the root font; rem-based text follows it.
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
@@ -271,8 +269,7 @@ test.describe('screen text at 200 % text size', () => {
   }
 
   test('home overview cards', async ({ page }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await page.getByRole('tab', { name: 'Home' }).click();
     await expectTextToGrow(
       page,

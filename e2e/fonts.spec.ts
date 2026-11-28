@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 
 /**
@@ -39,8 +39,7 @@ async function openSettings(page: Page): Promise<void> {
 }
 
 test('English text is set in the bundled Inter font', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   const inter = await page.evaluate(async () => {
     await document.fonts.ready;
@@ -68,8 +67,7 @@ test('English text is set in the bundled Inter font', async ({ page }) => {
 });
 
 test('Japanese puts a Japanese system font first', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSettings(page);
   // The select's label wrapper intercepts pointer clicks; keyboard opens it.
   await page.getByRole('button', { name: /^Language Settings/ }).press('Enter');
