@@ -3,7 +3,7 @@
     <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
   </app-header>
 </ion-header>
-<ion-content [scrollEvents]="true" (ionScrollStart)="handleScrollStart()" (ionScroll)="handleScroll($any($event))"
+<ion-content [scrollEvents]="true" (ionScrollStart)="handleScrollStart()"
   (ionScrollEnd)="handleScrollEnd()">
   <ion-segment scrollable="true" [(ngModel)]="settings_segment" class="ion-padding-vertical" style="padding-top:0px;">
     <ion-segment-button value="general">
@@ -28,35 +28,35 @@
     </ion-segment-button>
   </ion-segment>
   <div appTabPanel>
-  @switch (settings_segment) {
+  @switch (settings_segment()) {
   @case ('general') {
   <app-settings-data />
 
-  <app-settings-general [scrolling]="isScrolling" />
+  <app-settings-general [scrolling]="isScrolling()" />
   <app-settings-features />
   <app-settings-archive />
   <app-settings-statistics />
   <app-settings-visualizer />
   <app-settings-webhook />
   @if (isTextToSpeechSectionAvailable) {
-  <app-settings-speech [scrolling]="isScrolling" />
+  <app-settings-speech [scrolling]="isScrolling()" />
   }
   <app-settings-haptic />
   <app-settings-ai />
   }
   @case ('bluetoothscale') {
-  <app-settings-scale [scrolling]="isScrolling" />
-  <app-settings-scale-graphs [scrolling]="isScrolling" />
+  <app-settings-scale [scrolling]="isScrolling()" />
+  <app-settings-scale-graphs [scrolling]="isScrolling()" />
   <app-settings-graph-colors />
   }
   @case ('bluetoothpressure') {
-  <app-settings-pressure [scrolling]="isScrolling" />
+  <app-settings-pressure [scrolling]="isScrolling()" />
   }
   @case ('bluetoothtemperature') {
-  <app-settings-temperature [scrolling]="isScrolling" />
+  <app-settings-temperature [scrolling]="isScrolling()" />
   }
   @case ('bluetoothrefractometer') {
-  <app-settings-refractometer [scrolling]="isScrolling" />
+  <app-settings-refractometer [scrolling]="isScrolling()" />
   }
   }
   </div>

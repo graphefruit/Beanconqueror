@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import {
@@ -45,6 +46,8 @@ import { VisualizerService } from '../../../services/visualizerService/visualize
 import { accessibleName } from '../../../test-utils';
 import { FakeHealthPort } from '../../../test-utils/fake-health-port';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
+import { SettingsGeneralComponent } from '../sections/settings-general.component';
+import { SettingsScaleComponent } from '../sections/settings-scale.component';
 import { SettingsPage } from '../settings.page';
 
 /** The rendered settings page with its sections. */
@@ -201,5 +204,82 @@ describe('SettingsPage rendered', () => {
         .map(nameOf)
         .filter((name) => /^Activate .* section$/.test(name)),
     ).toEqual([]);
+  });
+
+  it('shows the sections of the tab chosen', async () => {
+    const page = await render();
+
+    fixture.componentInstance.settings_segment.set('bluetoothscale');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(
+      [...page.querySelectorAll('ion-card-title')].map((each) =>
+        each.textContent.trim(),
+      ),
+    ).toContain(t('GRAPH_COLORS'));
+    expect(
+      fixture.debugElement.query(By.directive(SettingsScaleComponent)),
+    ).not.toBeNull();
+    expect(
+      fixture.debugElement.query(By.directive(SettingsGeneralComponent)),
+    ).toBeNull();
+  });
+
+  describe('while scrolling', () => {
+    function sectionScrolling(): boolean {
+      fixture.detectChanges();
+      return (
+        fixture.debugElement.query(By.directive(SettingsGeneralComponent))
+          .componentInstance as SettingsGeneralComponent
+      ).scrolling();
+    }
+
+    function scroll(event: 'ionScrollStart' | 'ionScrollEnd'): void {
+      fixture.debugElement
+        .query(By.css('ion-content'))
+        .triggerEventHandler(event, new CustomEvent(event));
+    }
+
+    beforeEach(async () => {
+      await render();
+      jasmine.clock().install();
+    });
+
+    afterEach(() => {
+      jasmine.clock().uninstall();
+    });
+
+    it('keeps the sliders still until a second after the scrolling', () => {
+      scroll('ionScrollStart');
+      expect(sectionScrolling()).toBeTrue();
+
+      scroll('ionScrollEnd');
+      jasmine.clock().tick(999);
+      expect(sectionScrolling()).toBeTrue();
+
+      jasmine.clock().tick(1);
+      expect(sectionScrolling()).toBeFalse();
+    });
+
+    it('stays still when scrolling starts again within that second', () => {
+      scroll('ionScrollStart');
+      scroll('ionScrollEnd');
+      jasmine.clock().tick(500);
+      scroll('ionScrollStart');
+      jasmine.clock().tick(1000);
+
+      expect(sectionScrolling()).toBeTrue();
+    });
+
+    it('stops waiting once the page has closed', () => {
+      const page = fixture.componentInstance;
+      scroll('ionScrollStart');
+      scroll('ionScrollEnd');
+      fixture.destroy();
+      jasmine.clock().tick(1000);
+
+      expect(page.isScrolling()).toBeTrue();
+    });
   });
 });

@@ -1,10 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   inject,
   input,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -27,6 +29,7 @@ import { informationOutline } from 'ionicons/icons';
 
 import { Geolocation } from '@capacitor/geolocation';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { timer } from 'rxjs';
 
 import { sleep } from '../../../classes/devices';
 import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
@@ -94,6 +97,7 @@ export class SettingsGeneralComponent {
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly modalCtrl = inject(ModalController);
   private readonly themeService = inject(ThemeService);
+  private readonly destroyRef = inject(DestroyRef);
   // A field, because the plugin proxy cannot be spied on and unit tests
   // replace it here.
   private readonly geolocation = Geolocation;
@@ -138,8 +142,15 @@ export class SettingsGeneralComponent {
     }
   }
 
+  /** Once the rating is stored; not after the page has closed. */
+  private afterRatingChange(hint: () => void): void {
+    timer(RATING_HINT_DELAY_MS)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(hint);
+  }
+
   protected warnAboutHiddenBrews(): void {
-    setTimeout(() => {
+    this.afterRatingChange(() => {
       const rating = this.settings().brew_rating;
       if (this.uiBrewStorage.getAllEntries().some((e) => e.rating > rating)) {
         void this.uiAlert.showMessage(
@@ -149,11 +160,11 @@ export class SettingsGeneralComponent {
           true,
         );
       }
-    }, RATING_HINT_DELAY_MS);
+    });
   }
 
   protected warnAboutHiddenBeans(): void {
-    setTimeout(() => {
+    this.afterRatingChange(() => {
       const rating = this.settings().bean_rating;
       if (this.uiBeanStorage.getAllEntries().some((e) => e.rating > rating)) {
         void this.uiAlert.showMessage(
@@ -163,7 +174,7 @@ export class SettingsGeneralComponent {
           true,
         );
       }
-    }, RATING_HINT_DELAY_MS);
+    });
   }
 
   /** Consent is given in the question, so a tap leaves the checkbox as stored. */

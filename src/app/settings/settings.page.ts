@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -8,7 +14,6 @@ import {
   IonLabel,
   IonSegment,
   IonSegmentButton,
-  ScrollDetail,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -36,7 +41,7 @@ import { SettingsWebhookComponent } from './sections/settings-webhook.component'
 @Component({
   selector: 'settings',
   templateUrl: './settings.page.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -71,21 +76,26 @@ export class SettingsPage {
 
   public readonly isTextToSpeechSectionAvailable = this.textToSpeech.available;
 
-  public settings_segment = 'general';
+  public readonly settings_segment = signal('general');
 
-  public isScrolling = false;
+  /** Sliders take no touch while the page scrolls and shortly after. */
+  public readonly isScrolling = signal(false);
 
-  public handleScrollStart() {
-    this.isScrolling = true;
+  private scrollEndTimer: ReturnType<typeof setTimeout> | undefined;
+
+  public constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.scrollEndTimer));
   }
 
-  public handleScroll(ev: CustomEvent<ScrollDetail>) {
-    this.isScrolling = true;
+  public handleScrollStart(): void {
+    clearTimeout(this.scrollEndTimer);
+    this.isScrolling.set(true);
   }
 
-  public handleScrollEnd() {
-    setTimeout(() => {
-      this.isScrolling = false;
+  public handleScrollEnd(): void {
+    clearTimeout(this.scrollEndTimer);
+    this.scrollEndTimer = setTimeout(() => {
+      this.isScrolling.set(false);
     }, 1000);
   }
 }

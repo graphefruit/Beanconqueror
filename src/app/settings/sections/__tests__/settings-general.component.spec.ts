@@ -224,6 +224,18 @@ describe('SettingsGeneralComponent', () => {
         true,
       ]);
     });
+
+    it('tells nothing once the page has closed', () => {
+      brews = [{ rating: 50 }];
+      beans = [{ rating: 50 }];
+
+      harness.call('warnAboutHiddenBrews');
+      harness.call('warnAboutHiddenBeans');
+      harness.fixture.destroy();
+      jasmine.clock().tick(500);
+
+      expect(harness.showMessage).not.toHaveBeenCalled();
+    });
   });
 
   describe('brew location', () => {
