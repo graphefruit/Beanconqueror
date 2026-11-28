@@ -15,6 +15,7 @@
     "e2e:affected": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON e2e/tools/affected.ts",
     "test:e2e-tools": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"e2e/*.check.ts\" \"e2e/tools/*.check.ts\"",
     "e2e:perf": "playwright test --config playwright.perf.config.ts",
+    "e2e:screens": "playwright test --config playwright.screens.config.ts",
     "e2e:device": "playwright test --config playwright.device.config.ts",
     "e2e:device:build": "ng build --configuration production && cap sync android && cd android && ./gradlew assembleDebug",
     "e2e:device:build:release": "ng build --configuration production && cap sync android && cd android && ./gradlew assembleMeasure",
