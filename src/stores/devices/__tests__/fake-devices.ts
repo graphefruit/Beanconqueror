@@ -15,31 +15,16 @@ function peripheral(id: string): PeripheralData {
   };
 }
 
-/** Sends weights through the emitters of a real scale. */
+/** Real devices without a radio. */
 export class FakeScale extends BluetoothScale {
   public constructor(id = 'scale') {
     super(peripheral(id), ScaleType.DECENT);
-    this.weight = {
-      actual: 0,
-      old: 0,
-      smoothed: 0,
-      oldSmoothed: 0,
-      notMutatedWeight: 0,
-    };
-  }
-
-  public send(weight: number, stable = false): void {
-    this.setWeight(weight, stable);
   }
 }
 
 export class FakePressure extends PressureDevice {
   public constructor(id = 'pressure') {
     super(peripheral(id));
-  }
-
-  public send(bar: number): void {
-    this.setPressure(bar, [], []);
   }
 
   public connect(): void {
@@ -64,10 +49,6 @@ export class FakeThermometer extends TemperatureDevice {
     super(peripheral(id));
   }
 
-  public send(celsius: number): void {
-    this.setTemperature(celsius, []);
-  }
-
   public connect(): void {
     // Nothing to do without a radio.
   }
@@ -79,13 +60,6 @@ export class FakeThermometer extends TemperatureDevice {
 export class FakeRefractometer extends RefractometerDevice {
   public constructor(id = 'refractometer') {
     super(peripheral(id));
-  }
-
-  /** Like the DiFluid R2: the values first, then an event without them. */
-  public send(tds: number, temp: number): void {
-    this.setTempReading(temp);
-    this.setTdsReading(tds);
-    this.resultEvent.emit(null);
   }
 
   public connect(): void {

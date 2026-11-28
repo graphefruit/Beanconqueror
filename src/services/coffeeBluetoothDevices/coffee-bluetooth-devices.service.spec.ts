@@ -264,9 +264,6 @@ describe('CoffeeBluetoothDevicesService devices', () => {
     expect(state.temperatureDevice()).toBe(thermometer);
     expect(state.refractometerDevice()).toBe(refractometer);
     expect(service.getScale()).toBe(scale);
-
-    scale.send(12.3);
-    expect(state.weight()?.actual).toBe(12.3);
   });
 
   it('drops a device it disconnected from the device state', async () => {
@@ -289,7 +286,7 @@ describe('CoffeeBluetoothDevicesService devices', () => {
     expect(state.scaleConnected()).toBeFalse();
     expect(state.pressureConnected()).toBeFalse();
     expect(state.temperatureConnected()).toBeFalse();
-    expect(state.refractometerConnected()).toBeFalse();
+    expect(state.refractometerDevice()).toBeNull();
     expect(toast).toHaveBeenCalledOnceWith(
       'REFRACTOMETER.DISCONNECTED_SUCCESSFULLY',
     );
@@ -319,7 +316,7 @@ describe('CoffeeBluetoothDevicesService devices', () => {
       ['REFRACTOMETER.DISCONNECT_FAILED'],
     ]);
     expect(state.scale()).toBe(scale);
-    expect(state.refractometerConnected()).toBeTrue();
+    expect(state.refractometerDevice()).not.toBeNull();
     expect(logs.some((log) => log.includes('Peripheral busy'))).toBeTrue();
   });
 

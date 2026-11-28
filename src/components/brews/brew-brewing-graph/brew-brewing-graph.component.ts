@@ -123,6 +123,7 @@ import {
   scaleShowsShotEnd,
   shotEndMinimumWeight,
 } from '../../../stores/brews/shot-end-rules';
+import { DeviceState } from '../../../stores/devices/device-state';
 import { BrewBrewingComponent } from '../brew-brewing/brew-brewing.component';
 import { FlowProfileReader } from '../graph/flow-profile-reader.service';
 import { FlowSeriesBuffer } from '../graph/flow-series-buffer';
@@ -157,11 +158,6 @@ export const SCALE_BUTTON = 'SCALE_BUTTON';
 
 /** The devices the tiles and chips of the graph are shown for. */
 interface ShownDevices {
-  readonly scale: boolean;
-  readonly scaleTaring: boolean | undefined;
-  readonly scaleTwoWeights: boolean | undefined;
-  readonly pressure: boolean;
-  readonly temperature: boolean;
   readonly machine: boolean | undefined;
   readonly machineType: PreparationDeviceType | undefined;
   readonly customMetricsKeys: readonly string[];
@@ -193,6 +189,7 @@ interface ShownDevices {
 export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   private readonly platform = inject(Platform);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
+  private readonly deviceState = inject(DeviceState);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly translate = inject(TranslateService);
   private readonly uiAlert = inject(UIAlert);
@@ -575,28 +572,40 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   // Known from the first render: the form swaps its header buttons once a
   // device counts as connected, and a swapped button loses the focus.
   // Devices connect in Bluetooth callbacks, so the form and the tiles read
-  // this signal instead of waiting for a check by the zone.
+  // signals instead of waiting for a check by the zone.
+  // The web build has no Bluetooth and shows every device.
+  private readonly allDevicesShown = !this.platform.is('capacitor');
+  private readonly scaleShown = computed(
+    () => this.allDevicesShown || this.deviceState.scaleConnected(),
+  );
+  private readonly pressureShown = computed(
+    () => this.allDevicesShown || this.deviceState.pressureConnected(),
+  );
+  private readonly temperatureShown = computed(
+    () => this.allDevicesShown || this.deviceState.temperatureConnected(),
+  );
+  private readonly scaleTaring = computed(
+    () => this.deviceState.scale()?.supportsTaring === true,
+  );
+  private readonly scaleTwoWeights = computed(
+    () => this.deviceState.scale()?.supportsTwoWeights === true,
+  );
   private readonly shownDevices = signal<ShownDevices>({
-    scale: this.smartScaleConnected(),
-    scaleTaring: undefined,
-    scaleTwoWeights: undefined,
-    pressure: this.pressureDeviceConnected(),
-    temperature: this.temperatureDeviceConnected(),
     machine: undefined,
     machineType: undefined,
     customMetricsKeys: [],
   });
   public get uiSmartScaleConnected(): boolean {
-    return this.shownDevices().scale;
+    return this.scaleShown();
   }
-  public get uiSmartScaleSupportsTaring(): boolean | undefined {
-    return this.shownDevices().scaleTaring;
+  public get uiSmartScaleSupportsTaring(): boolean {
+    return this.scaleTaring();
   }
   public get uiPressureConnected(): boolean {
-    return this.shownDevices().pressure;
+    return this.pressureShown();
   }
   public get uiTemperatureConnected(): boolean {
-    return this.shownDevices().temperature;
+    return this.temperatureShown();
   }
   public get uiPreparationDeviceConnected(): boolean | undefined {
     return this.shownDevices().machine;
@@ -604,8 +613,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   public get uiPreparationDeviceType(): PreparationDeviceType | undefined {
     return this.shownDevices().machineType;
   }
-  public get uiSmartScaleConnectedSupportsTwoWeights(): boolean | undefined {
-    return this.shownDevices().scaleTwoWeights;
+  public get uiSmartScaleConnectedSupportsTwoWeights(): boolean {
+    return this.scaleTwoWeights();
   }
   public get uiCustomMetricsKeys(): readonly string[] {
     return this.shownDevices().customMetricsKeys;
@@ -614,21 +623,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   private setUIParams(): void {
     const machineEl = this.brewComponent?.brewBrewingPreparationDeviceEl;
     const shown: ShownDevices = {
-      scale: this.smartScaleConnected(),
-      scaleTaring: this.smartScaleSupportsTaring(),
-      scaleTwoWeights: this.smartScaleSupportsTwoWeight(),
-      pressure: this.pressureDeviceConnected(),
-      temperature: this.temperatureDeviceConnected(),
       machine: machineEl?.preparationDeviceConnected(),
       machineType: machineEl?.getPreparationDeviceType(),
       customMetricsKeys: this.getCustomTraceKeys(),
     };
     this.shownDevices.set(shown);
     this.awaitedSeries = awaitedLiveSeries({
-      scale: shown.scale,
-      scaleTwoWeights: shown.scaleTwoWeights === true,
-      pressure: shown.pressure,
-      temperature: shown.temperature,
+      scale: this.scaleShown(),
+      scaleTwoWeights: this.scaleTwoWeights(),
+      pressure: this.pressureShown(),
+      temperature: this.temperatureShown(),
       machine: shown.machine ? shown.machineType : undefined,
       style: this.data?.getPreparation()?.style_type,
     });
@@ -672,14 +676,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
 
     const scale: BluetoothScale = this.bleManager.getScale();
     return !!scale;
-  }
-
-  public smartScaleSupportsTwoWeight() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale?.supportsTwoWeights === true) {
-      return true;
-    }
-    return false;
   }
 
   public temperatureDeviceConnected() {
@@ -2763,14 +2759,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       this.uiLog.error('Brew - Automatic start failed', error);
     } finally {
       this.changeDetectorRef.markForCheck();
-    }
-  }
-
-  public smartScaleSupportsTaring() {
-    try {
-      return this.bleManager.getScale().supportsTaring;
-    } catch (ex) {
-      return false;
     }
   }
 

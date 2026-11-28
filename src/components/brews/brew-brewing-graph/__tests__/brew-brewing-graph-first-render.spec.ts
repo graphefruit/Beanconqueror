@@ -21,6 +21,11 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import {
+  FakePressure,
+  FakeScale,
+} from '../../../../stores/devices/__tests__/fake-devices';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 /**
@@ -30,14 +35,15 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
  * keyboard or screen reader user with it.
  */
 describe('BrewBrewingGraphComponent devices on the first render', () => {
-  let scale: object | undefined;
+  let state: DeviceState;
+  let capacitor: boolean;
 
   function create(): BrewBrewingGraphComponent {
     return TestBed.runInInjectionContext(() => new BrewBrewingGraphComponent());
   }
 
   beforeEach(() => {
-    scale = undefined;
+    capacitor = true;
     const stubs = [
       Announcer,
       ChangeDetectorRef,
@@ -59,22 +65,23 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     TestBed.configureTestingModule({
       providers: [
         ...stubs,
-        { provide: Platform, useValue: { is: () => true } },
+        { provide: Platform, useValue: { is: () => capacitor } },
         { provide: ThemeService, useValue: { dark: signal(false) } },
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
-            getScale: () => scale,
-            getPressureDevice: () => undefined,
-            getTemperatureDevice: () => undefined,
+            getScale: () => state.scale(),
+            getPressureDevice: () => state.pressureDevice(),
+            getTemperatureDevice: () => state.temperatureDevice(),
           },
         },
       ],
     });
+    state = TestBed.inject(DeviceState);
   });
 
   it('shows the graph from the start when a scale is connected', () => {
-    scale = {};
+    state.setScale(new FakeScale());
 
     const component = create();
 
@@ -90,21 +97,39 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     expect(component.uiTemperatureConnected).toBeFalse();
   });
 
-  it('lets the form follow a scale that connects later without a zone check', () => {
+  it('lets the form follow devices that connect and go later without a zone check', () => {
     const component = create();
-    // A template reads the flags the same way: through the signal behind them.
-    const shown = computed(() => component.uiSmartScaleConnected);
-    expect(shown()).toBeFalse();
+    // A template reads the flags the same way: through the signals behind them.
+    const shown = computed(() => [
+      component.uiSmartScaleConnected,
+      component.uiSmartScaleSupportsTaring,
+      component.uiSmartScaleConnectedSupportsTwoWeights,
+      component.uiPressureConnected,
+    ]);
+    expect(shown()).toEqual([false, false, false, false]);
 
-    scale = { supportsTaring: true };
-    (component as unknown as { setUIParams(): void }).setUIParams();
+    state.setScale(new FakeScale());
+    state.setPressureDevice(new FakePressure());
 
-    expect(shown()).toBeTrue();
-    expect(component.uiSmartScaleSupportsTaring).toBeTrue();
+    expect(shown()).toEqual([true, true, false, true]);
+
+    state.setScale(null);
+
+    expect(shown()).toEqual([false, false, false, true]);
+  });
+
+  it('shows every device in the web build, which has no Bluetooth', () => {
+    capacitor = false;
+
+    const component = create();
+
+    expect(component.uiSmartScaleConnected).toBeTrue();
+    expect(component.uiPressureConnected).toBeTrue();
+    expect(component.uiTemperatureConnected).toBeTrue();
   });
 
   it('records a pressure reading of a timer started before the graph is mounted', () => {
-    scale = {};
+    state.setScale(new FakeScale());
     const component = create();
     Object.assign(component, {
       uiHelper: {
@@ -125,7 +150,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
   });
 
   it('hands the series of the connected scale to the graph before the start', async () => {
-    scale = {};
+    state.setScale(new FakeScale());
     const component = create();
     const renderer = jasmine.createSpyObj('UplotRenderer', ['setAwaited']);
     Object.assign(component, {
