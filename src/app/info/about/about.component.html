@@ -12,16 +12,20 @@
         GNU General Public License v3.0
       </div>
     </ion-item>
-    @if (analyticsEnabled) {
+    @if (analyticsEnabled()) {
       <ion-item>
         <ion-icon aria-hidden="true" name="analytics-outline" slot="start" />
-        <div [innerHTML]="'ANALYTICS_INFORMATION_ABOUT' | translate:{analyticsId: analyticsId}"></div>
+        <div [innerHTML]="'ANALYTICS_INFORMATION_ABOUT' | translate:{analyticsId: analyticsId()}"></div>
         <div></div>
       </ion-item>
     }
     <ion-item lines="none">
       <ion-icon aria-hidden="true" name="help-buoy-outline" slot="start" />
-      <div>{{versionStr}}</div>
+      @if (version()) {
+        <div>{{ 'PAGE_ABOUT_APP_VERSION' | translate }}: {{ version() }}</div>
+      } @else {
+        <div>{{ 'PAGE_ABOUT_NO_VERSION_AVAILABLE' | translate }}</div>
+      }
     </ion-item>
   </ion-card>
 </ion-content>
