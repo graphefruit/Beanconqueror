@@ -11,28 +11,27 @@
   </ion-toolbar>
   <ion-toolbar>
     <ion-searchbar [searchName]="'CLOUD_AI_SEARCH_MODELS' | translate" [(ngModel)]="searchTerm"
-      (ionInput)="filterModels()"
       [placeholder]="'CLOUD_AI_SEARCH_MODELS' | translate" />
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
-  @if (loading) {
+  @if (models.isLoading()) {
     <div class="ion-text-center ion-padding">
       <ion-spinner />
       <p>{{ 'CLOUD_AI_MODELS_LOADING' | translate }}</p>
     </div>
-  } @else if (error) {
+  } @else if (models.error()) {
     <div class="ion-text-center ion-padding">
       <p>{{ 'CLOUD_AI_MODELS_LOAD_FAILED' | translate }}</p>
     </div>
-  } @else if (filteredModels.length === 0) {
+  } @else if (filteredModels().length === 0) {
     <div class="ion-text-center ion-padding">
       <p>{{ 'CLOUD_AI_MODELS_NONE' | translate }}</p>
     </div>
   } @else {
     <ion-list>
-      @for (model of filteredModels; track model.id) {
+      @for (model of filteredModels(); track model.id) {
         <ion-item button (click)="selectModel(model)" style="--padding-start: 16px; --inner-padding-top: 2px; --inner-padding-bottom: 2px">
           <ion-label>
             <div class="field-label">{{ model.name }}</div>

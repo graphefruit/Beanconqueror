@@ -270,7 +270,9 @@ describe('A complete internal backup that did not get its name', () => {
     await start();
 
     expect(popover).toHaveBeenCalledTimes(1);
-    expect(popover.calls.mostRecent().args[1].BREWS).toEqual(data.BREWS);
+    expect(popover.calls.mostRecent().args[1].BREWS).toEqual(
+      data.BREWS as unknown[],
+    );
   });
 
   it('is not offered when it holds fewer brews than the database', async () => {
@@ -533,7 +535,9 @@ describe('The summary of the internal backup', () => {
 
     expect(backupRead).toBeTrue();
     expect(popover).toHaveBeenCalledTimes(1);
-    expect(popover.calls.mostRecent().args[1].BREWS).toEqual(data.BREWS);
+    expect(popover.calls.mostRecent().args[1].BREWS).toEqual(
+      data.BREWS as unknown[],
+    );
   });
 
   for (const key of ['BEANS', 'PREPARATION', 'MILL']) {

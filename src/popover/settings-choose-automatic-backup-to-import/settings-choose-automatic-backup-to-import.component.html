@@ -5,7 +5,7 @@
   <ion-card>
     <ion-card-content>
 
-      @if (foundBackupFiles.length <=0) {
+      @if (foundBackupFiles().length <=0) {
         <h2>{{'NO_AUTOMATIC_BACKUPS_FOUND' |translate}}</h2>
         <p>{{'NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION' |translate}}</p>
       }
@@ -13,7 +13,7 @@
 
       <ion-radio-group [(ngModel)]="importChoosenURI">
 
-        @for (entry of foundBackupFiles; track entry.file.uri) {
+        @for (entry of foundBackupFiles(); track entry.file.uri) {
           @let file = entry.file;
           @let title = entry.beforeDataUpdate ? ('BACKUP_BEFORE_DATA_UPDATE' | translate) : file.name;
           <ion-item tappable>
@@ -45,7 +45,7 @@
       <ion-button (click)="close()" fill="outline" color="accent" expand="block" tappable>{{"CLOSE" | translate}}</ion-button>
     </ion-col>
     <ion-col size="6">
-      <ion-button (click)="finish()" [disabled]='importChoosenURI === ""' color="accent" expand="block" tappable>{{"IMPORT" | translate}}</ion-button>
+      <ion-button (click)="finish()" [disabled]='importChoosenURI() === ""' color="accent" expand="block" tappable>{{"IMPORT" | translate}}</ion-button>
     </ion-col>
   </ion-row>
 

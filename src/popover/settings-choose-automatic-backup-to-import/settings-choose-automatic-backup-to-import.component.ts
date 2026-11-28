@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  OnInit,
+  resource,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -78,7 +80,7 @@ export function backupListEntry(
   selector: 'app-settings-choose-automatic-backup-to-import',
   templateUrl: './settings-choose-automatic-backup-to-import.component.html',
   styleUrls: ['./settings-choose-automatic-backup-to-import.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     TranslatePipe,
@@ -98,7 +100,7 @@ export function backupListEntry(
     IonIcon,
   ],
 })
-export class SettingsChooseAutomaticBackupToImportComponent implements OnInit {
+export class SettingsChooseAutomaticBackupToImportComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
@@ -109,30 +111,37 @@ export class SettingsChooseAutomaticBackupToImportComponent implements OnInit {
   public static POPOVER_ID: string =
     'choose-automatic-backup-to-import-popover';
 
-  public importChoosenURI: string = '';
+  public readonly importChoosenURI = signal('');
 
-  public foundBackupFiles: BackupListEntry[] = [];
-  public settings: Settings;
+  private readonly settings: Settings = this.uiSettingsStorage.getSettings();
+  private readonly backupFiles = resource({
+    loader: () => this.listBackupFiles(),
+  });
+  /** None while they are listed. */
+  public readonly foundBackupFiles = computed(() =>
+    this.backupFiles.hasValue() ? this.backupFiles.value() : [],
+  );
+
   constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
     addIcons({ shareSocialOutline });
   }
 
-  public async ngOnInit() {
+  private async listBackupFiles(): Promise<BackupListEntry[]> {
     // Replaced after every change, so normally the newest data comes first.
     const internalBackup =
       await this.uiFileHelper.statInternalFile('Beanconqueror.zip');
     const files = [
-      ...(await this.uiFileHelper.listAutomaticBackupFiles()),
+      // Logged by the file helper; the other backups are still offered.
+      ...(await this.uiFileHelper
+        .listAutomaticBackupFiles()
+        .catch((): FileInfo[] => [])),
       // Saved before each import. They are in the app data directory, which
       // the file picker of the import cannot open on Android.
       ...(await this.preImportBackup.list()),
     ].sort((a: FileInfo, b: FileInfo) => {
       return b.mtime - a.mtime;
     });
-    this.foundBackupFiles = (
-      internalBackup ? [internalBackup, ...files] : files
-    ).map((_file) =>
+    return (internalBackup ? [internalBackup, ...files] : files).map((_file) =>
       backupListEntry(
         _file,
         _file === internalBackup,
@@ -153,10 +162,8 @@ export class SettingsChooseAutomaticBackupToImportComponent implements OnInit {
     }
   }
 
-  public async saveSettings() {}
-
   public async close() {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         choosenURI: '',
       },
@@ -166,9 +173,9 @@ export class SettingsChooseAutomaticBackupToImportComponent implements OnInit {
   }
 
   public async finish() {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
-        choosenURI: this.importChoosenURI,
+        choosenURI: this.importChoosenURI(),
       },
       undefined,
       SettingsChooseAutomaticBackupToImportComponent.POPOVER_ID,

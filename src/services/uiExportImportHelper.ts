@@ -58,7 +58,11 @@ const INTERNAL_BACKUP_SUMMARY_PART = 'Beanconqueror.zip.meta.json.part';
 const INTERNAL_BACKUP_SUMMARY_VERSION = 1;
 /** The collections the check at start-up compares with the database. */
 const BACKUP_COUNTED = ['BEANS', 'BREWS', 'PREPARATION', 'MILL'] as const;
-type BackupCounts = Record<(typeof BACKUP_COUNTED)[number], number>;
+export type BackupCounts = Record<(typeof BACKUP_COUNTED)[number], number>;
+/** The counted collections of a backup file. */
+export type BackupEntries = Partial<
+  Record<keyof BackupCounts, readonly unknown[]>
+>;
 
 /**
  * What is stored beside Beanconqueror.zip. `size` and `mtime` are those of
@@ -680,7 +684,6 @@ export class UIExportImportHelper {
             importBackup = await this.showDataCorruptionPopover(
               dataObj,
               fileData,
-              isAutomaticBackup,
             );
           } else {
             this.uiLog.log(
@@ -725,9 +728,8 @@ export class UIExportImportHelper {
   }
 
   public async showDataCorruptionPopover(
-    _actualUIStorageDataObj: any,
-    _backupDataObj: any,
-    _isAutomaticBackup: boolean = false,
+    _actualUIStorageDataObj: BackupCounts | undefined,
+    _backupDataObj: BackupEntries,
   ) {
     const modal = await this.modalController.create({
       component: DataCorruptionFoundComponent,
@@ -735,7 +737,6 @@ export class UIExportImportHelper {
       componentProps: {
         actualUIStorageDataObj: _actualUIStorageDataObj,
         backupDataObj: _backupDataObj,
-        isAutomaticBackup: _isAutomaticBackup,
       },
     });
     await modal.present();
