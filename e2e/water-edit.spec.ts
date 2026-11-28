@@ -59,13 +59,19 @@ test('the dialog shows the water with its minerals and units', async ({
     MINERALS.map((name) => waterField(page, name).inputValue()),
   );
   expect(values).toEqual(['8.5', '5', '40', '12', '6', '2', '30', '20', '150']);
+  // Ionic moves the aria-label from the select to its inner button.
+  const unitButton = (field: string) =>
+    page.getByRole('button', { name: `Unit of ${field},` });
   const unit = (field: string) =>
-    page.locator(`app-water-edit ion-select[aria-label="Unit of ${field}"]`);
+    page
+      .locator('app-water-edit ion-select')
+      .filter({ has: unitButton(field) });
   await expect(unit('General hardness (GH)')).toHaveJSProperty('value', 'DH');
   await expect(unit('Calcium (Ca)')).toHaveJSProperty('value', 'MG_L');
   // TDS has only the one unit.
+  await expect(unitButton('Total dissolved solids (TDS)')).toBeDisabled();
   await expect(
-    page.locator('app-water-edit ion-select[disabled="true"]'),
+    page.getByRole('button', { name: /^Unit of /, disabled: true }),
   ).toHaveCount(1);
 });
 
@@ -90,8 +96,8 @@ test('saving an edited water stores the dialog values', async ({ page }) => {
     ...before,
     name: 'Tap water 2',
     note: 'Softened',
-    // A typed value is kept as text.
-    calcium: '42',
+    // Leaving the field turns the typed text into a number.
+    calcium: 42,
     config: {
       ...before.config,
       rev: 1,
