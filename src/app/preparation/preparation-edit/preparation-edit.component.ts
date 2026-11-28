@@ -3,7 +3,7 @@ import {
   Component,
   ElementRef,
   inject,
-  Input,
+  input,
   OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -43,19 +43,21 @@ import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { TooltipDirective } from '../../../directive/tooltip.directive';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { environment } from '../../../environments/environment';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
-import { KeysPipe } from '../../../pipes/keys';
 import { RequiredFields } from '../../../services/a11y/required-fields.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UIToast } from '../../../services/uiToast';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import { offeredPreparationTypes } from '../../../stores/preparations/preparation-rules';
+import {
+  PreparationStore,
+  toLegacyPreparation,
+} from '../../../stores/preparations/preparation.store';
 
 @Component({
   selector: 'preparation-edit',
@@ -67,7 +69,6 @@ import { UIToast } from '../../../services/uiToast';
     TooltipDirective,
     PhotoAddComponent,
     TranslatePipe,
-    KeysPipe,
     HeaderComponent,
     HeaderDismissButtonComponent,
     IonHeader,
@@ -95,35 +96,24 @@ export class PreparationEditComponent implements OnInit {
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationStore = inject(PreparationStore);
+  private readonly preparationCommands = inject(PreparationCommands);
   private readonly uiImage = inject(UIImage);
-  private readonly uiHelper = inject(UIHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiAnalytics = inject(UIAnalytics);
 
   public static COMPONENT_ID: string = 'preparation-edit';
   public data: Preparation = new Preparation();
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  @Input() private preparation: IPreparation;
-  public preparationTypeEnum = PREPARATION_TYPES;
+  public readonly preparation = input.required<DeepReadonly<IPreparation>>();
+  protected readonly types = offeredPreparationTypes(
+    environment.FEATURES_ACTIVE,
+  );
   public nextToolName: string = '';
-  public ENVIRONMENT = environment;
   constructor() {
     addIcons({ swapVerticalOutline, informationOutline });
-  }
-
-  public individualPreparationVisible(_key) {
-    if (_key === 'SANREMO_YOU' || _key === 'MOVE2') {
-      /** Fixed keys here, else we would check all**/
-      if (this.ENVIRONMENT.FEATURES_ACTIVE[_key] === true) {
-        return true;
-      }
-      return false;
-    }
-    return true;
   }
 
   public ionViewWillEnter(): void {
@@ -131,12 +121,6 @@ export class PreparationEditComponent implements OnInit {
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.EDIT,
     );
-    if (this.preparation !== undefined) {
-      this.data.initializeByObject(this.preparation);
-      // A list of the dialog's own: tools added, removed or sorted here stay
-      // out of the stored entry until saved.
-      this.data.tools = [...this.data.tools];
-    }
   }
 
   public getActiveTools() {
@@ -174,7 +158,7 @@ export class PreparationEditComponent implements OnInit {
 
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiPreparationStorage.update(this.data),
+        this.preparationCommands.edit(this.data),
       ))
     ) {
       return;
@@ -212,19 +196,24 @@ export class PreparationEditComponent implements OnInit {
     if (await this.uiPreparationHelper.editPreparationTool(this.data, _tool)) {
       // Takes over only what the tool dialog stored; the other changes made
       // here stay unsaved.
-      const stored: IPreparation = this.uiPreparationStorage.getByUUID(
-        this.data.config.uuid,
-      );
-      const tool = stored?.tools.find(
-        (_stored) => _stored.config.uuid === _tool.config.uuid,
-      );
+      const tool = this.preparationStore
+        .entries()
+        .find((stored) => stored.config.uuid === this.data.config.uuid)
+        ?.tools.find((stored) => stored.config.uuid === _tool.config.uuid);
       if (tool === undefined) {
         this.data.deleteTool(_tool);
       } else {
-        this.data.updateTool(tool);
+        // A copy of its own: the form's tools are changed in place.
+        this.data.updateTool(
+          JSON.parse(JSON.stringify(tool)) as PreparationTool,
+        );
       }
     }
   }
 
-  public ngOnInit() {}
+  public ngOnInit() {
+    // A copy of the form's own: what is changed here, tools included, stays
+    // out of the stored method until saved.
+    this.data = toLegacyPreparation(this.preparation());
+  }
 }

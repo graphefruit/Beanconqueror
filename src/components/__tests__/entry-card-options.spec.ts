@@ -32,6 +32,7 @@ import { BeanStore } from '../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { MillCommands } from '../../stores/mills/mill-commands';
+import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterCommands } from '../../stores/waters/water-commands';
 import { GraphInformationCardComponent } from '../graph-information-card/graph-information-card.component';
@@ -70,6 +71,7 @@ describe('the options button of a list entry', () => {
       UIMillStorage,
       UIPreparationHelper,
       UIPreparationStorage,
+      PreparationCommands,
       UIToast,
       UIWaterHelper,
       DeleteCommands,

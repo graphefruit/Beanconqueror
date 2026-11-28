@@ -710,54 +710,11 @@
     }
   },
   "src/app/preparation/preparation-add-type/preparation-add-type.component.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 3
     }
   },
-  "src/app/preparation/preparation-add/preparation-add.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
-  "src/app/preparation/preparation-connected-device/preparation-connected-device.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 6
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
   "src/app/preparation/preparation-custom-parameters/preparation-custom-parameters.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
@@ -767,91 +724,12 @@
       "count": 4
     }
   },
-  "src/app/preparation/preparation-detail/preparation-detail.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/preparation/preparation-edit-tool/preparation-edit-tool.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
   "src/app/preparation/preparation-edit/preparation-edit.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
-  "src/app/preparation/preparation-modal-select/preparation-modal-select.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 2
-    }
-  },
-  "src/app/preparation/preparation-sort-tools/preparation-sort-tools.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
-  "src/app/preparation/preparation-sort/preparation-sort.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
-  "src/app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 4
-    }
-  },
-  "src/app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 2
-    }
-  },
-  "src/app/preparation/preparation.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
     }
   },
   "src/app/profile/profile.page.ts": {
@@ -2243,7 +2121,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/parameter/list-view-custom-parameter/list-view-custom-parameter.component.ts": {
@@ -2257,7 +2135,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/parameter/manage-custom-parameter/manage-custom-parameter.component.ts": {
@@ -2274,7 +2152,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/parameter/repeat-custom-parameter/repeat-custom-parameter.component.html": {
@@ -2293,7 +2171,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/parameter/sort-custom-parameter/sort-custom-parameter.component.ts": {
@@ -2304,7 +2182,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "no-prototype-builtins": {
       "count": 1
@@ -2336,17 +2214,8 @@
     }
   },
   "src/components/preparation-information-card/preparation-information-card.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 9
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     }
   },
   "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {

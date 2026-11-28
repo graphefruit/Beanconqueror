@@ -1,4 +1,4 @@
-@let preparations = segment === 'open' ? openPreparationsView : archivePreparationsView;
+@let shown = preparations();
 <ion-header>
   <app-header [title]="'NAV_PREPARATION' | translate">
     <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
@@ -7,18 +7,18 @@
     <ion-segment (ionChange)="segmentChanged()" [(ngModel)]="segment" class="ion-padding-vertical tabs">
       <ion-segment-button value="open">
         <ion-label>
-          <app-segment-label [label]="'CURRENT' | translate" [shown]="openPreparationsView?.length" [total]="openPreparationsLength" />
+          <app-segment-label [label]="'CURRENT' | translate" [shown]="views.open().length" [total]="counts().open" />
         </ion-label>
       </ion-segment-button>
-      @if (settings?.show_archived_preparations) {
+      @if (showArchive()) {
         <ion-segment-button value="archive">
           <ion-label>
-            <app-segment-label [label]="'TAB_ARCHIVE' | translate" [shown]="archivePreparationsView?.length" [total]="archivePreparationsLength" />
+            <app-segment-label [label]="'TAB_ARCHIVE' | translate" [shown]="views.archive().length" [total]="counts().archive" />
           </ion-label>
         </ion-segment-button>
       }
     </ion-segment>
-    @if (preparations.length > 0 || uiShallBarBeDisplayed || uiIsTextSearchActive || uiIsSortActive) {
+    @if (showToolbar()) {
       <div class="ion-justify-content-end container" style="margin-left:10px;margin-right:10px;margin-bottom:20px;">
         <ng-container [ngTemplateOutlet]="preparationSearchToolbar" />
       </div>
@@ -26,14 +26,14 @@
   </div>
 </ion-header>
 <ion-content>
-  <app-virtual-list [items]="preparations" [itemKey]="preparationKey" [estimateSize]="186">
-    @if (preparations.length === 0) {
+  <app-virtual-list [items]="shown" [itemKey]="preparationKey" [estimateSize]="186">
+    @if (shown.length === 0) {
       <div class="ion-padding ion-text-center">
         <div>
           <ion-icon color="inactive" name="beanconqueror-preparation" size="large" aria-hidden="true" />
         </div>
         <div class="text-color-inactive ion-margin-top">
-          @if (segment === 'open') {
+          @if (segment() === 'open') {
             {{"PAGE_PREPARATION_LIST_NO_PREPARATION_EXISTING" | translate}}
           } @else {
             {{"PAGE_PREPARATION_LIST_NO_ARCHIVED_PREPARATION_EXISTING" | translate}}
@@ -41,8 +41,8 @@
         </div>
       </div>
     }
-    <ng-template [appVirtualRow]="preparations" let-preparation>
-      <preparation-information-card (preparationAction)="preparationAction($event[0],$event[1])" [preparation]="preparation" />
+    <ng-template [appVirtualRow]="shown" let-preparation>
+      <preparation-information-card [preparation]="preparation" />
     </ng-template>
   </app-virtual-list>
   <!-- Last in the page: it floats over the bottom right corner of the list. -->
@@ -57,8 +57,8 @@
   <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATIONS' | translate" (ionChange)="research()" (ionInput)='research()' [(ngModel)]="uiSearchText"
     class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}"
     search-icon="beanconqueror-detail" showCancelButton="never" />
-  <ion-button (click)="showSort()" [attr.aria-label]="(uiIsSortActive ? 'A11Y.SORT_PREPARATIONS_ACTIVE' : 'A11Y.SORT_PREPARATIONS') | translate" fill="clear" size="small" tappable>
-    @if (uiIsSortActive) {
+  <ion-button (click)="showSort()" [attr.aria-label]="(isSortActive() ? 'A11Y.SORT_PREPARATIONS_ACTIVE' : 'A11Y.SORT_PREPARATIONS') | translate" fill="clear" size="small" tappable>
+    @if (isSortActive()) {
     <ion-icon aria-hidden="true" name="beanconqueror-sort-active" slot="icon-only" />
     } @else {
     <ion-icon aria-hidden="true" name="beanconqueror-sort-inactive" slot="icon-only" />

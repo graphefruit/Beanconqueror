@@ -4,17 +4,17 @@
       <ion-grid class="no-padding-bottom">
         <ion-row>
           <ion-col size="11"><div role="heading" aria-level="2" class="ion-no-padding font-size-20 ion-title">
-            @if ((preparation | preparationFunctionPipe: PREPARATION_FUNCTION_PIPE_ENUM.HAS_DEVICE_CONNECTION)) {
+            @if (connected()) {
               <ion-icon [attr.aria-label]="'PREPARATION_DEVICE_CONNECTION' | translate" style="top: 3px;position: relative;margin-right:5px;" name="wifi-outline"
                />
             }
-          {{preparation.name}}</div>
-          @if (preparation.use_custom_parameters) {
+          {{preparation().name}}</div>
+          @if (preparation().use_custom_parameters) {
             <span class="ion-color-accent-secondary">{{"PREPARATION_PARAMETERS_CUSTOMIZED" | translate}}</span>
           }
         </ion-col>
         <ion-col size="1">
-          <ion-button (click)="showPreparationActions($event)" [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: preparation.name }" class="button-top-absolute" tappable
+          <ion-button (click)="showPreparationActions($event)" [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: preparation().name }" class="button-top-absolute" tappable
             color="accent" fill="clear">
             <ion-icon aria-hidden="true" name="beanconqueror-dots" slot="icon-only" />
           </ion-button>
@@ -52,15 +52,15 @@
             </ion-row>
           </ion-grid>
         </ion-col>
-        @if (!(preparation | preparationFunctionPipe: PREPARATION_FUNCTION_PIPE_ENUM.HAS_PHOTOS)) {
+        @if (!photos()) {
           <ion-col class="ion-justify-content-center ion-no-padding" size="3">
-            <ion-icon aria-hidden="true" class="full-sized-icon" name="{{(preparation | preparationFunctionPipe: PREPARATION_FUNCTION_PIPE_ENUM.GET_ICON)}}" />
+            <ion-icon aria-hidden="true" class="full-sized-icon" name="{{icon()}}" />
           </ion-col>
         }
-        @if ((preparation | preparationFunctionPipe: PREPARATION_FUNCTION_PIPE_ENUM.HAS_PHOTOS)) {
+        @if (photos()) {
           <ion-col class="ion-no-padding" size="3" (click)="showPhoto($event)">
             <div style="margin: 0 auto;height: 100%;display: flex;align-items: center;" tappable>
-              <async-image [filePath]="preparation.attachments[0]" class="bean-slider" />
+              <async-image [filePath]="preparation().attachments[0]" class="bean-slider" />
             </div>
           </ion-col>
         }

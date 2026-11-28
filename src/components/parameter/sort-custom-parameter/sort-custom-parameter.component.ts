@@ -20,11 +20,13 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
+import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import {
   ReorderButtonsComponent,
   ReorderMove,
@@ -48,7 +50,8 @@ import {
 })
 export class SortCustomParameterComponent implements OnInit {
   uiSettingsStorage = inject(UISettingsStorage);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationCommands = inject(PreparationCommands);
+  private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
@@ -80,7 +83,9 @@ export class SortCustomParameterComponent implements OnInit {
     if (this.data instanceof Settings) {
       await this.uiSettingsStorage.saveSettings(this.data as Settings);
     } else {
-      await this.uiPreparationStorage.update(this.data as Preparation);
+      await storedOrReported(this.uiAlert, () =>
+        this.preparationCommands.saveCustomParameters(this.data as Preparation),
+      );
     }
   }
 

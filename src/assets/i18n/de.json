@@ -1020,7 +1020,8 @@
         "SHOT_STOP_FAILED": "Der Bezug konnte nicht gestoppt werden. Bitte an der Maschine beenden.",
         "CONNECTION": {
             "UNSUCCESFULLY": "Verbindung zur Maschine konnte nicht hergestellt werden",
-            "SUCCESFULLY": "Verbindung zur Maschine konnte hergestellt werden"
+            "SUCCESFULLY": "Verbindung zur Maschine konnte hergestellt werden",
+            "SEARCH_FAILED": "Die Suche nach Bluetooth-Geräten konnte nicht gestartet werden. Bitte prüfe, ob Bluetooth eingeschaltet ist, und versuche es erneut."
         },
         "TYPE_XENIA": {
             "TITLE": "Xenia Maschine",

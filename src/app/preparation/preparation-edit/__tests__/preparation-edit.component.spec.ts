@@ -79,12 +79,11 @@ describe('PreparationEditComponent', () => {
       {
         data: new Preparation(),
         nextToolName: '',
-        preparation: storage.getAllEntries()[0],
-        uiAnalytics: jasmine.createSpyObj('UIAnalytics', ['trackEvent']),
+        preparation: () => storage.getAllEntries()[0],
         modalController: jasmine.createSpyObj('ModalController', ['dismiss']),
       },
     );
-    form.ionViewWillEnter();
+    form.ngOnInit();
     return form;
   }
 

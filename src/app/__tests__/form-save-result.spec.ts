@@ -1,11 +1,7 @@
 import { GreenBean } from '../../classes/green-bean/green-bean';
-import { Preparation } from '../../classes/preparation/preparation';
 import { StorageClass } from '../../classes/storageClass';
 import { storedOrReported } from '../../classes/storedOrReported';
-import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import type { UIAlert } from '../../services/uiAlert';
-import { PreparationAddTypeComponent } from '../preparation/preparation-add-type/preparation-add-type.component';
-import { PreparationEditComponent } from '../preparation/preparation-edit/preparation-edit.component';
 import { GreenBeanAddComponent } from '../roasting-section/green-beans/green-bean-add/green-bean-add.component';
 import { GreenBeanEditComponent } from '../roasting-section/green-beans/green-bean-edit/green-bean-edit.component';
 
@@ -57,8 +53,9 @@ describe('storedOrReported', () => {
 /**
  * A form tells of success and closes only when its entry was stored.
  * Otherwise it stays open and the user gets one message. The grinder, roasting
- * machine and water forms save through their stores, see mill-writes.spec.ts,
- * roasting-machine-writes.spec.ts and water-writes.spec.ts.
+ * machine, water and preparation forms save through their stores, see
+ * mill-writes.spec.ts, roasting-machine-writes.spec.ts, water-writes.spec.ts
+ * and preparation-writes.spec.ts.
  */
 describe('Saving a form', () => {
   interface Form {
@@ -88,38 +85,12 @@ describe('Saving a form', () => {
       toast: 'TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY',
     },
     {
-      name: 'preparation edit',
-      component: PreparationEditComponent,
-      storage: 'uiPreparationStorage',
-      data: () => new Preparation(),
-      extra: () => ({ nextToolName: '' }),
-      save: 'edit',
-      saveArguments: [{ valid: true }],
-      toast: 'TOAST_PREPARATION_EDITED_SUCCESSFULLY',
-    },
-    {
       name: 'green bean add',
       component: GreenBeanAddComponent,
       storage: 'uiGreenBeanStorage',
       data: () => new GreenBean(),
       save: 'addBean',
       toast: 'TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY',
-    },
-    {
-      name: 'preparation add',
-      component: PreparationAddTypeComponent,
-      storage: 'uiPreparationStorage',
-      data: () =>
-        Object.assign(new Preparation(), { type: PREPARATION_TYPES.XENIA }),
-      extra: () => ({
-        preparationForm: { valid: true },
-        uiPreparationHelper: jasmine.createSpyObj('UIPreparationHelper', [
-          'connectDevice',
-        ]),
-      }),
-      save: 'addPreparation',
-      toast: 'TOAST_PREPARATION_ADDED_SUCCESSFULLY',
-      dismissed: [{ dismissed: true, added: true }, undefined],
     },
   ];
 
@@ -229,35 +200,4 @@ describe('Saving a form', () => {
       });
     });
   }
-
-  it('connects the machine of the stored preparation', async () => {
-    const data = Object.assign(new Preparation(), {
-      type: PREPARATION_TYPES.XENIA,
-    });
-    const stored = new Preparation();
-    const uiPreparationHelper = jasmine.createSpyObj('UIPreparationHelper', [
-      'connectDevice',
-    ]);
-    const form = Object.assign(
-      Object.create(PreparationAddTypeComponent.prototype),
-      {
-        data,
-        preparationForm: { valid: true },
-        uiPreparationStorage: {
-          addAndConfirm: () => Promise.resolve({ entry: stored, saved: true }),
-        },
-        uiPreparationHelper,
-        uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
-        uiAnalytics: jasmine.createSpyObj('UIAnalytics', [
-          'trackEvent',
-          'trackContentImpression',
-        ]),
-        modalController: jasmine.createSpyObj('ModalController', ['dismiss']),
-      },
-    );
-
-    await form.addPreparation();
-
-    expect(uiPreparationHelper.connectDevice).toHaveBeenCalledOnceWith(stored);
-  });
 });

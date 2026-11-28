@@ -280,8 +280,7 @@ writes:
     caller changes inside them before `update()` is already in the stored
     entry and stays there after a failed save; the next save of the
     collection stores it without new change info. Callers that change
-    nested values work on a copy with a list of its own, as the tool dialog
-    of a preparation does (`preparation-edit-tool.component.ts`).
+    nested values work on a copy with a list of its own.
   - A caller of `add` that goes on without the answer works with an entry
     that is not stored. Whatever follows the add (files named after the
     entry, changes to other entries, a toast) uses `addAndConfirm`. The
@@ -366,8 +365,9 @@ writes:
   removed after they were saved, it is left with nothing naming it and can
   be deleted again. The cards show `ERROR_OCCURED` unless a collection has
   reported the failure. Deleting a tool of a preparation
-  (`preparation-edit-tool`) works the same way: one save of the brews, then
-  one of the preparation, and the dialog stays open when one of them fails.
+  (`PreparationCommands.deleteTool`) works the same way: one save of the
+  brews, then one of the preparation, and the tool dialog stays open when one
+  of them fails.
   - A refused write changes nothing. A save that fails for good ends in the
     iOS database dialog of `UIStorage.set`, which only reloads the app: the
     save does not return, the stored entries are the ones from before. Only
@@ -600,6 +600,44 @@ new code ◀─signal── CollectionStore      entries
   (`src/stores/waters/water-commands.ts`: add, edit, archive, delete); a
   write that fails tells the user once (`storedOrReported`) and shows no
   success.
+- `PreparationStore` (`src/stores/preparations/preparation.store.ts`) holds
+  the preparation methods; the method page
+  (`src/app/preparation/preparation.page.ts`), its cards and the method
+  details read it. Segment, sort and search of the page are pure rules
+  (`src/stores/preparations/preparation-rules.ts`) that
+  `PreparationSortFilterHelperService` uses as well; the page takes its sort
+  from `SettingsStore` and shows the stored order when no sort is chosen,
+  whatever order legacy code leaves in the list of `UIPreparationStorage`.
+  The method chooser (`preparation-modal-select`, opened only by
+  `preparation-overlay.directive.ts`) reads the store too, in the order of
+  the page for each segment (`preparationChoices`); several chosen methods
+  come back by name. The edit form takes the entry and edits a copy of its
+  own; the other dialogs of the card get a changeable copy
+  (`toLegacyPreparation`). Adding, editing, copying and archiving a method go
+  through `PreparationCommands` (`src/stores/preparations/preparation-commands.ts`),
+  deleting through `DeleteCommands`; a write that fails tells the user once
+  (`storedOrReported`) and shows no success. The tool dialog
+  (`preparation-edit-tool`) stores a changed tool at once through
+  `PreparationCommands.saveTool`, into the stored method and without the
+  form's other changes, and deletes one through `deleteTool`: the brews of
+  the method lose the tool as stored (`brewsWithoutTool`), nothing else of
+  them changes. Sorting the tools changes the form's copy, which its "Save"
+  stores. The tool chooser (`preparation-tool-modal-select`, opened only by
+  `preparation-tool-overlay.directive.ts`) reads the store and returns the
+  tools in their stored order. The custom parameters dialog
+  (`preparation-custom-parameters`) edits a copy of the entry; it and its
+  tabs (`src/components/parameter`, shared with the brew parameters of the
+  settings) store each change at once through
+  `PreparationCommands.saveCustomParameters`, which takes only the custom
+  parameter fields, so the brew form reads them from the stored method. The
+  device connection (`preparation-connected-device`) edits a copy of the
+  entry and stores each change at once through
+  `PreparationCommands.saveConnectedDevice`, which takes only the
+  connection; then it turns on the settings a machine needs through
+  `SettingsStore`. Address and defaults are completed by
+  `preparation-device-rules.ts`. A failed Bluetooth search or connection
+  check is reported. The barista mode still passes its `Preparation`, which
+  takes on the stored connection when the dialog closes.
 
 ### Files on the file system
 

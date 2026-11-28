@@ -1,14 +1,13 @@
-import { PreparationEditComponent } from '../../../app/preparation/preparation-edit/preparation-edit.component';
 import { GreenBeanEditComponent } from '../../../app/roasting-section/green-beans/green-bean-edit/green-bean-edit.component';
 import { GreenBean } from '../../../classes/green-bean/green-bean';
-import { Preparation } from '../../../classes/preparation/preparation';
 
 /**
  * The edit forms delete the files of the photos removed in them, and only
  * after the entry was stored without them. The brew form is covered next to
  * its graph file (brew-edit-flow-profile.spec.ts), the grinder form in
  * mill-writes.spec.ts, the roasting machine form in
- * roasting-machine-writes.spec.ts, the water form in water-writes.spec.ts.
+ * roasting-machine-writes.spec.ts, the water form in water-writes.spec.ts,
+ * the preparation form in preparation-writes.spec.ts.
  */
 describe('Photos removed in an edit form', () => {
   interface EditForm {
@@ -30,15 +29,6 @@ describe('Photos removed in an edit form', () => {
       storage: 'uiGreenBeanStorage',
       data: () => new GreenBean(),
       save: 'editBean',
-    },
-    {
-      name: 'preparation',
-      component: PreparationEditComponent,
-      storage: 'uiPreparationStorage',
-      data: () => new Preparation(),
-      extra: () => ({ nextToolName: '' }),
-      save: 'edit',
-      saveArguments: [{ valid: true }],
     },
   ];
 
