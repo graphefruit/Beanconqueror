@@ -2964,17 +2964,6 @@
       "count": 1
     }
   },
-  "src/popover/loading-popover/loading-popover.component.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 4
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
   "src/popover/meticulous-help-popover/meticulous-help-popover.component.html": {
     "@angular-eslint/template/alt-text": {
       "count": 1
