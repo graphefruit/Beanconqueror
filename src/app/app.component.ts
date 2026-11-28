@@ -52,7 +52,6 @@ import { environment } from '../environments/environment';
 import { beanconquerorIcons } from '../generated/icon-registry';
 import { QuickAction } from '../native/quick-action-plugin';
 import { AnalyticsPopoverComponent } from '../popover/analytics-popover/analytics-popover.component';
-import { MeticulousHelpPopoverComponent } from '../popover/meticulous-help-popover/meticulous-help-popover.component';
 import { PleaseActivateAnalyticsPopoverComponent } from '../popover/please-activate-analytics-popover/please-activate-analytics-popover.component';
 import { WelcomePopoverComponent } from '../popover/welcome-popover/welcome-popover.component';
 import { ChartTextAlternative } from '../services/a11y/chart-text-alternative.service';
@@ -203,15 +202,6 @@ export class AppComponent implements AfterViewInit {
 
     Chart.register(...registerables);
     this.__appReady();
-  }
-
-  public isAndroid() {
-    try {
-      const isAndroid: boolean = this.platform.is('android');
-      return isAndroid;
-    } catch (ex) {
-      return false;
-    }
   }
 
   private __appReady(): void {
@@ -431,21 +421,6 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  public showRoastingSection() {
-    const settings: Settings = this.uiSettingsStorage.getSettings();
-    return settings.show_roasting_section;
-  }
-
-  public showWaterSection() {
-    const settings: Settings = this.uiSettingsStorage.getSettings();
-    return settings.show_water_section;
-  }
-
-  public showGraphSection() {
-    const settings: Settings = this.uiSettingsStorage.getSettings();
-    return settings.show_graph_section;
-  }
-
   private async __setDeviceLanguage(): Promise<any> {
     return new Promise(async (resolve, _reject) => {
       const settings: Settings = this.uiSettingsStorage.getSettings();
@@ -590,8 +565,6 @@ export class AppComponent implements AfterViewInit {
     await this.__checkWelcomePage();
     await this.__checkAnalyticsInformationPage();
     await this.uiUpdate.checkUpdateScreen();
-
-    await this.__checkMeticulousHelpPage();
 
     await this.__checkPleaseActivateAnalyticsPage();
 
@@ -890,25 +863,6 @@ export class AppComponent implements AfterViewInit {
       });
       await modal.present();
       await modal.onWillDismiss();
-    }
-  }
-
-  private async __checkMeticulousHelpPage() {
-    return;
-    const settings = this.uiSettingsStorage.getSettings();
-
-    if (settings.meticulous_help_was_shown === false) {
-      if (
-        this.uiBrewStorage.getAllEntries().length > 10 ||
-        this.uiBeanStorage.getAllEntries().length > 5
-      ) {
-        const modal = await this.modalCtrl.create({
-          component: MeticulousHelpPopoverComponent,
-          id: MeticulousHelpPopoverComponent.POPOVER_ID,
-        });
-        await modal.present();
-        await modal.onWillDismiss();
-      }
     }
   }
 

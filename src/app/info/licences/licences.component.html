@@ -5,30 +5,28 @@
 </ion-header>
 <ion-content>
 
-  @for (key of licences | keys; track key) {
+  @for (licence of licences; track licence.title; let index = $index) {
     <ion-card>
       <!-- The heading wraps the button: VoiceOver ignores headings inside a button. -->
       <div role="heading" aria-level="2">
-        <ion-item (click)="openLink($event,licences[key].LINK)" button tappable>
-          <ion-title>{{ licences[key].TITLE }}</ion-title>
+        <ion-item (click)="openLink($event, licence.link)" button tappable>
+          <ion-title>{{ licence.title }}</ion-title>
           <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
         </ion-item>
       </div>
-      <ion-item (click)="licences[key].ACTIVE = !licences[key].ACTIVE" button lines="none" tappable>
-        @if (licences[key].ACTIVE != true) {
-          <ion-icon aria-hidden="true" name="chevron-down-outline" slot="start" />
-        }
-        @if (licences[key].ACTIVE === true) {
+      <ion-item (click)="toggle(index)" [itemExpanded]="opened()[index]" button lines="none" tappable>
+        @if (opened()[index]) {
           <ion-icon aria-hidden="true" name="chevron-up-outline" slot="start" />
+        } @else {
+          <ion-icon aria-hidden="true" name="chevron-down-outline" slot="start" />
         }
         <ion-label>{{"MORE_INFORMATION" | translate}}</ion-label>
       </ion-item>
-      @if (licences[key].ACTIVE === true) {
-        <ion-card-content [innerHTML]="licences[key].DESCRIPTION"
+      @if (opened()[index]) {
+        <ion-card-content [innerHTML]="licence.description"
           class="white-space-normal"
           style="border-top: 1px solid rgba(0, 0, 0, 0.3);padding-top: 10px;" />
       }
     </ion-card>
   }
 </ion-content>
-

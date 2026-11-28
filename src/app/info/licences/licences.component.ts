@@ -2,7 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
-  OnInit,
+  signal,
 } from '@angular/core';
 
 import {
@@ -26,17 +26,24 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
-import { KeysPipe } from '../../../pipes/keys';
+import { ItemExpandedDirective } from '../../../directive/item-expanded.directive';
 import { UIHelper } from '../../../services/uiHelper';
+
+interface Licence {
+  readonly title: string;
+  readonly link: string;
+  /** HTML; the text of the licence as its project publishes it. */
+  readonly description: string;
+}
 
 @Component({
   selector: 'licences',
   templateUrl: './licences.component.html',
   styleUrls: ['./licences.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    KeysPipe,
+    ItemExpandedDirective,
     IonHeader,
     IonBackButton,
     IonContent,
@@ -49,15 +56,14 @@ import { UIHelper } from '../../../services/uiHelper';
     IonTitle,
   ],
 })
-export class LicencesComponent implements OnInit {
+export class LicencesComponent {
   private readonly uiHelper = inject(UIHelper);
 
-  public licences: any = {
-    ionic: {
-      TITLE: 'Ionic Framework',
-      LINK: 'https://ionicframework.com/',
-      ACTIVE: false,
-      DESCRIPTION: `Copyright 2015-present Drifty Co.
+  protected readonly licences: readonly Licence[] = [
+    {
+      title: 'Ionic Framework',
+      link: 'https://ionicframework.com/',
+      description: `Copyright 2015-present Drifty Co.
 http://drifty.com/
 
 MIT License
@@ -81,11 +87,10 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`,
     },
-    chartjs: {
-      TITLE: 'Chart.js',
-      LINK: 'https://github.com/chartjs/Chart.js',
-      ACTIVE: false,
-      DESCRIPTION: `The MIT License (MIT)
+    {
+      title: 'Chart.js',
+      link: 'https://github.com/chartjs/Chart.js',
+      description: `The MIT License (MIT)
 
 Copyright (c) 2018 Chart.js Contributors
 
@@ -95,19 +100,17 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`,
     },
-    icons8: {
-      TITLE: 'Icons 8',
-      LINK: 'https://icons8.com/license',
-      ACTIVE: false,
-      DESCRIPTION: `For smartphone apps, please set a link to https://icons8.com in the About dialog or settings.
+    {
+      title: 'Icons 8',
+      link: 'https://icons8.com/license',
+      description: `For smartphone apps, please set a link to https://icons8.com in the About dialog or settings.
 
 Also, please credit our work in your App Store or Google Play description (something like "Icons by Icons8" is fine).`,
     },
-    font_inter_licence: {
-      TITLE: 'Font Inter',
-      LINK: 'https://github.com/rsms/inter',
-      ACTIVE: false,
-      DESCRIPTION: `Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+    {
+      title: 'Font Inter',
+      link: 'https://github.com/rsms/inter',
+      description: `Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
 This font is licensed under the SIL Open Font License, Version 1.1.
 
@@ -115,11 +118,10 @@ You can use it freely in your products & projects - print or digital, commercial
 
 This isn't legal advice, please consider consulting a lawyer and see the full license for all details.`,
     },
-    font_noto_sans_arabic_licence: {
-      TITLE: 'Font Noto Sans Arabic',
-      LINK: 'https://github.com/notofonts/arabic',
-      ACTIVE: false,
-      DESCRIPTION: `Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+    {
+      title: 'Font Noto Sans Arabic',
+      link: 'https://github.com/notofonts/arabic',
+      description: `Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
 
 This font is licensed under the SIL Open Font License, Version 1.1.
 
@@ -127,11 +129,10 @@ You can use it freely in your products & projects - print or digital, commercial
 
 This isn't legal advice, please consider consulting a lawyer and see the full license for all details.`,
     },
-    font_noto_sans_hebrew_licence: {
-      TITLE: 'Font Noto Sans Hebrew',
-      LINK: 'https://github.com/notofonts/hebrew',
-      ACTIVE: false,
-      DESCRIPTION: `Copyright 2022 The Noto Project Authors (https://github.com/notofonts/hebrew)
+    {
+      title: 'Font Noto Sans Hebrew',
+      link: 'https://github.com/notofonts/hebrew',
+      description: `Copyright 2022 The Noto Project Authors (https://github.com/notofonts/hebrew)
 
 This font is licensed under the SIL Open Font License, Version 1.1.
 
@@ -139,11 +140,10 @@ You can use it freely in your products & projects - print or digital, commercial
 
 This isn't legal advice, please consider consulting a lawyer and see the full license for all details.`,
     },
-    sheet_js: {
-      TITLE: 'SheetJS js-xlsx',
-      LINK: 'https://git.sheetjs.com/SheetJS/sheetjs',
-      ACTIVE: false,
-      DESCRIPTION: `        Apache License
+    {
+      title: 'SheetJS js-xlsx',
+      link: 'https://git.sheetjs.com/SheetJS/sheetjs',
+      description: `        Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
 
@@ -345,11 +345,10 @@ This isn't legal advice, please consider consulting a lawyer and see the full li
    See the License for the specific language governing permissions and
    limitations under the License.`,
     },
-    javascript_color_gradient: {
-      TITLE: 'Javascript-Color-Gradient',
-      LINK: 'https://github.com/Adrinlol/javascript-color-gradient#readme',
-      ACTIVE: false,
-      DESCRIPTION: `MIT License
+    {
+      title: 'Javascript-Color-Gradient',
+      link: 'https://github.com/Adrinlol/javascript-color-gradient#readme',
+      description: `MIT License
 
 Copyright (c) 2020 Lasha Kakabadze
 
@@ -371,11 +370,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`,
     },
-    moment: {
-      TITLE: 'Momentjs',
-      LINK: 'https://github.com/moment/moment',
-      ACTIVE: false,
-      DESCRIPTION: `Copyright (c) JS Foundation and other contributors
+    {
+      title: 'Momentjs',
+      link: 'https://github.com/moment/moment',
+      description: `Copyright (c) JS Foundation and other contributors
 
 Permission is hereby granted, free of charge, to any person
 obtaining a copy of this software and associated documentation
@@ -398,11 +396,10 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.`,
     },
-    ngx_stars: {
-      TITLE: 'ngx-stars',
-      LINK: 'https://github.com/hughjdavey/ngx-stars',
-      ACTIVE: false,
-      DESCRIPTION: `CC0 1.0 Universal
+    {
+      title: 'ngx-stars',
+      link: 'https://github.com/hughjdavey/ngx-stars',
+      description: `CC0 1.0 Universal
 
 Statement of Purpose
 
@@ -519,11 +516,10 @@ Affirmer's express Statement of Purpose.
 For more information, please see
 http://creativecommons.org/publicdomain/zero/1.0/`,
     },
-    tanstack_virtual: {
-      TITLE: 'TanStack Virtual',
-      LINK: 'https://github.com/TanStack/virtual/blob/main/LICENSE',
-      ACTIVE: false,
-      DESCRIPTION: `Copyright (c) 2021-present Tanner Linsley
+    {
+      title: 'TanStack Virtual',
+      link: 'https://github.com/TanStack/virtual/blob/main/LICENSE',
+      description: `Copyright (c) 2021-present Tanner Linsley
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -543,11 +539,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`,
     },
-    'currency-symbol-map': {
-      TITLE: 'currency-symbol-map',
-      LINK: 'https://github.com/bengourley/currency-symbol-map/blob/master/LICENSE.md',
-      ACTIVE: false,
-      DESCRIPTION: `Copyright (c) 2017, Ben Gourley
+    {
+      title: 'currency-symbol-map',
+      link: 'https://github.com/bengourley/currency-symbol-map/blob/master/LICENSE.md',
+      description: `Copyright (c) 2017, Ben Gourley
 
 All rights reserved.
 
@@ -560,11 +555,10 @@ Redistribution and use in source and binary forms, with or without modification,
   and/or other materials provided with the distribution.
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.`,
     },
-    uplot: {
-      TITLE: 'uPlot',
-      LINK: 'https://github.com/leeoniya/uPlot/blob/master/LICENSE',
-      ACTIVE: false,
-      DESCRIPTION: `The MIT License (MIT)
+    {
+      title: 'uPlot',
+      link: 'https://github.com/leeoniya/uPlot/blob/master/LICENSE',
+      description: `The MIT License (MIT)
 
 Copyright (c) 2022 Leon Sorokin
 
@@ -586,11 +580,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.`,
     },
-    htmltoimage: {
-      TITLE: 'Html-To-Image',
-      LINK: 'https://github.com/bubkoo/html-to-image/blob/master/LICENSE',
-      ACTIVE: false,
-      DESCRIPTION: `MIT License
+    {
+      title: 'Html-To-Image',
+      link: 'https://github.com/bubkoo/html-to-image/blob/master/LICENSE',
+      description: `MIT License
 
 Copyright (c) 2017-2023 W.Y.
 
@@ -612,11 +605,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`,
     },
-    socketio: {
-      TITLE: 'Socket.IO',
-      LINK: 'https://github.com/socketio/socket.io/blob/main/LICENSE',
-      ACTIVE: false,
-      DESCRIPTION: `(The MIT License)
+    {
+      title: 'Socket.IO',
+      link: 'https://github.com/socketio/socket.io/blob/main/LICENSE',
+      description: `(The MIT License)
 
 Copyright (c) 2014-2018 Automattic <dev@cloudup.com>
 
@@ -639,11 +631,10 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`,
     },
-    capacitor_text_to_speech: {
-      TITLE: 'Capacitor Text to Speech',
-      LINK: 'https://github.com/capacitor-community/text-to-speech/blob/main/LICENSE',
-      ACTIVE: false,
-      DESCRIPTION: `MIT License
+    {
+      title: 'Capacitor Text to Speech',
+      link: 'https://github.com/capacitor-community/text-to-speech/blob/main/LICENSE',
+      description: `MIT License
 
 Copyright (c) 2021 Robin Genz
 
@@ -665,16 +656,25 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`,
     },
-  };
+  ];
+  /** Which licence texts are open, by position in `licences`. */
+  protected readonly opened = signal<readonly boolean[]>(
+    this.licences.map(() => false),
+  );
+
   constructor() {
     addIcons({ chevronForwardOutline, chevronDownOutline, chevronUpOutline });
   }
 
-  public ngOnInit() {}
+  protected toggle(index: number): void {
+    this.opened.update((opened) =>
+      opened.map((open, position) => (position === index ? !open : open)),
+    );
+  }
 
-  public openLink(event, _link: string): void {
-    event.cancelBubble = true;
+  protected openLink(event: Event, link: string): void {
     event.preventDefault();
-    this.uiHelper.openExternalWebpage(_link);
+    event.stopPropagation();
+    this.uiHelper.openExternalWebpage(link);
   }
 }

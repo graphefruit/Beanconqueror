@@ -664,33 +664,6 @@
       "count": 1
     }
   },
-  "src/app/helper/helper-brew-ratio/helper-brew-ratio.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 2
-    }
-  },
-  "src/app/helper/helper-water-hardness/helper-water-hardness.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 2
-    }
-  },
-  "src/app/helper/helper.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
   "src/app/home/home.page.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -704,121 +677,12 @@
       "count": 1
     }
   },
-  "src/app/info/contact/contact.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
-  "src/app/info/cookie/cookie.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 2
-    }
-  },
-  "src/app/info/credits/credits.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 1
-    }
-  },
-  "src/app/info/credits/credits.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
-  "src/app/info/impressum/impressum.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 2
-    }
-  },
-  "src/app/info/info.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
-  "src/app/info/licences/licences.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 1
-    }
-  },
-  "src/app/info/licences/licences.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
   "src/app/info/log/log-text/log-text.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
-    }
-  },
-  "src/app/info/privacy/privacy.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 2
-    }
-  },
-  "src/app/info/terms/terms.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
-  "src/app/info/thanks/thanks.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 2
     }
   },
   "src/app/mill/mill-add/mill-add.component.ts": {

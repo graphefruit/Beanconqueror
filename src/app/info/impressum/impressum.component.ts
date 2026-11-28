@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 import { IonBackButton, IonCard, IonContent, IonHeader } from '@ionic/angular';
 
@@ -10,7 +10,7 @@ import { HeaderComponent } from '../../../components/header/header.component';
   selector: 'app-impressum',
   templateUrl: './impressum.component.html',
   styleUrls: ['./impressum.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonHeader,
@@ -20,8 +20,4 @@ import { HeaderComponent } from '../../../components/header/header.component';
     HeaderComponent,
   ],
 })
-export class ImpressumComponent implements OnInit {
-  constructor() {}
-
-  public ngOnInit() {}
-}
+export class ImpressumComponent {}

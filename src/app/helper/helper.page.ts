@@ -17,7 +17,7 @@ import { TranslatePipe } from '@ngx-translate/core';
   selector: 'helper',
   templateUrl: './helper.page.html',
   styleUrls: ['./helper.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonContent,

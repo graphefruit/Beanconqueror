@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 import { IonBackButton, IonContent, IonHeader } from '@ionic/angular';
 
@@ -10,7 +10,7 @@ import { HeaderComponent } from '../../../components/header/header.component';
   selector: 'thanks',
   templateUrl: './thanks.component.html',
   styleUrls: ['./thanks.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonHeader,
@@ -19,8 +19,4 @@ import { HeaderComponent } from '../../../components/header/header.component';
     HeaderComponent,
   ],
 })
-export class ThanksComponent implements OnInit {
-  constructor() {}
-
-  public ngOnInit() {}
-}
+export class ThanksComponent {}

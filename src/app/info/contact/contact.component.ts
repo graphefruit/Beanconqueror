@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  OnInit,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import {
   IonBackButton,
@@ -29,7 +24,7 @@ import { UIHelper } from '../../../services/uiHelper';
   selector: 'contact',
   templateUrl: './contact.component.html',
   styleUrls: ['./contact.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonHeader,
@@ -43,15 +38,13 @@ import { UIHelper } from '../../../services/uiHelper';
     HeaderComponent,
   ],
 })
-export class ContactComponent implements OnInit {
+export class ContactComponent {
   private readonly uiHelper = inject(UIHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
 
   constructor() {
     addIcons({ chevronForwardOutline, logoGithub });
   }
-
-  public ngOnInit() {}
 
   public openGithub() {
     this.uiAnalytics.trackEvent(

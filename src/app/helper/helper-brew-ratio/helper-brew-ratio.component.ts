@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 import { IonBackButton, IonContent, IonHeader } from '@ionic/angular';
 
@@ -11,7 +11,7 @@ import { HeaderComponent } from '../../../components/header/header.component';
   selector: 'helper-brew-ratio',
   templateUrl: './helper-brew-ratio.component.html',
   styleUrls: ['./helper-brew-ratio.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     BrewRatioCardComponent,
     TranslatePipe,
@@ -21,8 +21,4 @@ import { HeaderComponent } from '../../../components/header/header.component';
     HeaderComponent,
   ],
 })
-export class HelperBrewRatioComponent implements OnInit {
-  constructor() {}
-
-  public ngOnInit() {}
-}
+export class HelperBrewRatioComponent {}
