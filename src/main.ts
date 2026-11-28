@@ -7,7 +7,6 @@ import {
   enableProdMode,
   ErrorHandler,
   importProvidersFrom,
-  provideZoneChangeDetection,
 } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideRouter, RouteReuseStrategy } from '@angular/router';
@@ -24,6 +23,7 @@ import {
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
 import { BeanconquerorErrorHandler } from './classes/angular/BeanconquerorErrorHandler';
+import { changeDetectionProviders } from './classes/angular/check-no-changes';
 import { environment } from './environments/environment';
 import { NonEmptyTranslateLoader } from './services/translate/non-empty-translate-loader';
 
@@ -51,7 +51,7 @@ bootstrapApplication(AppComponent, {
       loader: provideTranslateLoader(NonEmptyTranslateLoader),
     }),
     provideRouter(routes),
-    provideZoneChangeDetection(),
+    ...changeDetectionProviders(environment),
     provideIonicAngular({
       mode: 'md',
       menuIcon: 'beanconqueror-menu',

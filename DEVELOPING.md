@@ -549,6 +549,32 @@ pnpm start
 After that, open http://localhost:4200/ in your browser.
 It is recommended to use the browser developer tools and select a phone preset to have a sensible layout to work with.
 
+#### Finding values that change without a signal
+
+On the way to zoneless change detection, a development build can list the template values
+that change without notifying Angular, that is, the plain fields zoneless change detection
+would miss. Set `CHECK_NO_CHANGES.enabled` to `true` and `CHECK_NO_CHANGES.intervalMs` to,
+for example, `2000` in `src/environments/environment.ts` (do not commit it) and run
+`pnpm start`. Each finding appears in the browser console as
+`NG0100: ExpressionChangedAfterItHasBeenCheckedError` with the component and the expression.
+
+With the switch on, the app runs **zoneless** (`provideZonelessChangeDetection()` instead of
+`provideZoneChangeDetection()`; zone.js stays loaded, hence the `NG0914` warning) and adds an
+exhaustive `checkNoChanges`. This is on purpose: under zone.js every patched timer, promise
+and event already runs a tick that refreshes the `Eager` views, so the check would stay
+silent for exactly the fields that break without zone.js. Expect the app to misbehave in
+the same places as without zone.js; that is what the list is for.
+
+- `intervalMs` checks every view periodically. It is what reports `Eager` views whose
+  fields change after an `await`, in a timer or in a native callback with no tick
+  following. Without it (`0`) only `OnPush` views that miss `markForCheck` are reported,
+  and only when some other change runs a tick.
+- A stale `Eager` field is still corrected silently by the next tick, so a finding appears
+  only if the interval fires first; walk through a screen slowly.
+
+The switch is off by default, so unit tests, E2E runs and screenshots are unchanged;
+production builds always keep zone.js (`src/classes/angular/check-no-changes.ts`).
+
 ### Mobile Apps
 
 For mobile devices you can use multiple workflows.

@@ -1142,6 +1142,13 @@ mutable fields. Counts at the time of writing:
 Re-count with, for example:
 `grep -rE "detectChanges\(" src --include='*.ts' --exclude='*.spec.ts' | wc -l`.
 
+Plain fields that zoneless change detection would miss are listed by a dev-only switch
+(`CHECK_NO_CHANGES` in `src/environments/environment.ts`, off by default). It runs the app
+zoneless with an exhaustive, periodic `checkNoChanges` and reports NG0100 in the console.
+It cannot stay on zone.js: there every patched timer, promise and event ticks and refreshes
+the `Eager` views before the check, so it would report only `OnPush` views missing
+`markForCheck`. See DEVELOPING.md, "Finding values that change without a signal".
+
 Since Angular 22, `OnPush` is the default. The update migration set
 `ChangeDetectionStrategy.Eager` (the former default) on every component that had no
 strategy, so their behaviour did not change. ESLint reports `Eager` as an error

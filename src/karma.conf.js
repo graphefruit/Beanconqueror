@@ -19,6 +19,7 @@ const NEW_CODE = [
   'src/app/brew/brew-popover-cut/brew-popover-cut.component.ts',
   'src/app/profile/**',
   'src/brew-session/**',
+  'src/classes/angular/check-no-changes.ts',
   'src/classes/changeTracking/**',
   'src/classes/log/**',
   'src/classes/preparationDevice/sanremo/sanremo-stop-rules.ts',
