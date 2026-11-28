@@ -52,6 +52,7 @@
           <div class="field-label">{{ "EXPORT" | translate }}</div>
           <p>{{ "EXPORT_CAUTION" | translate }}</p>
           <p>{{ "EXPORT_CAUTION_CREDENTIALS" | translate }}</p>
+          <p>{{ "EXPORT_PRIVACY_HINT" | translate }}</p>
           @if (platform.is('ios')) {
           <p>{{ "EXPORT_CAUTION_IOS" | translate }}</p>
           }
@@ -63,6 +64,17 @@
         <ion-label>
           <div class="field-label">{{ "FULL_EXPORT_TO_DIRECTORY" | translate }}</div>
           <p>{{ "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION" | translate }}</p>
+          <p>{{ "EXPORT_PRIVACY_HINT" | translate }}</p>
+        </ion-label>
+        <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
+      </ion-item>
+      }
+      @if (isIos) {
+      <ion-item (click)="exportToFolderIos()" button tappable>
+        <ion-label>
+          <div class="field-label">{{ "FULL_EXPORT_TO_DIRECTORY" | translate }}</div>
+          <p>{{ "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION_IOS" | translate }}</p>
+          <p>{{ "EXPORT_PRIVACY_HINT" | translate }}</p>
         </ion-label>
         <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
       </ion-item>

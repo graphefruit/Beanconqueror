@@ -220,6 +220,25 @@ describe('SettingsPage rendered', () => {
 
   for (const language of ['en', 'de'] as const) {
     describe(language, () => {
+      for (const platform of ['android', 'ios']) {
+        it(`on ${platform} says with each export that the file contains your data`, async () => {
+          platforms = ['capacitor', platform];
+          const page = await render(language);
+          const exports = [...page.querySelectorAll('ion-item')].filter(
+            (item) =>
+              [t('EXPORT'), t('FULL_EXPORT_TO_DIRECTORY')].includes(
+                item.querySelector('.field-label')?.textContent.trim(),
+              ),
+          );
+
+          expect(exports.length).toBe(2);
+          for (const item of exports) {
+            // Part of the item's name, so the screen reader reads it with the export.
+            expect(accessibleName(item)).toContain(t('EXPORT_PRIVACY_HINT'));
+          }
+        });
+      }
+
       it('makes analytics one checkbox that says it opens a question', async () => {
         const page = await render(language);
         const name = t('PAGE_SETTINGS_ANALYTICS_INFORMATION');
