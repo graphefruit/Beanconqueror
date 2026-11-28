@@ -148,19 +148,7 @@ interface PageUnderTest {
     _directory: string,
     _name: string,
   ): Promise<void>;
-  _importFiles(_entries: unknown[], _directory: string): Promise<void>;
-  _importFlowProfileFiles(
-    _entries: unknown[],
-    _directory: string,
-  ): Promise<void>;
-  _importGraphProfileFiles(
-    _entries: unknown[],
-    _directory: string,
-  ): Promise<void>;
-  _importBaristamodeFlowProfileFiles(
-    _entries: unknown[],
-    _directory: string,
-  ): Promise<void>;
+  _importAttachments(_directory: string): Promise<string[]>;
   __cleanupImportSettingsData(_settings: unknown): void;
   settings: unknown;
 }
@@ -171,6 +159,7 @@ describe('SettingsPage files of an export and an import', () => {
   let log: { error: jasmine.Spy; info: jasmine.Spy; log: jasmine.Spy };
   let showMessage: jasmine.Spy;
   let showMessageWithDetails: jasmine.Spy;
+  let showMessageWithList: jasmine.Spy;
   let hideLoadingSpinner: jasmine.Spy;
   let showLoadingSpinner: jasmine.Spy;
   let share: jasmine.Spy;
@@ -345,6 +334,9 @@ describe('SettingsPage files of an export and an import', () => {
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     showMessageWithDetails = jasmine
       .createSpy('showMessageWithDetails')
+      .and.resolveTo();
+    showMessageWithList = jasmine
+      .createSpy('showMessageWithList')
       .and.resolveTo();
     showLoadingSpinner = jasmine
       .createSpy('showLoadingSpinner')
@@ -790,117 +782,138 @@ describe('SettingsPage files of an export and an import', () => {
     });
   });
 
-  describe('importing the files of a backup on Android', () => {
+  describe('importing the files of a backup', () => {
     const IMPORT_DIR = '/CACHE/picked/folder';
     const inBackup = (_file: string) => `picked/folder/${_file}`;
+    let platforms: string[];
+
+    /** The same data and files on the other platform. */
+    function moveTo(_platform: 'android' | 'ios'): void {
+      platforms[1] = _platform;
+      Object.assign(page, {
+        isAndroid: _platform === 'android',
+        isIos: _platform === 'ios',
+      });
+    }
+
+    /** Texts with the values filled in, to tell the lines apart. */
+    function fillTexts(): void {
+      Object.assign(page, {
+        translate: {
+          instant: (_key: string, _values?: Record<string, string>) =>
+            _values ? `${_key}(${Object.values(_values).join('|')})` : _key,
+        },
+        uiHelper: { formateDate: (_unix: number) => `date ${_unix}` },
+      });
+    }
+
+    /** Replaces the entries of a collection after the page was made. */
+    async function store(
+      _storage: StorageClass,
+      _entries: object[],
+    ): Promise<void> {
+      database.values.set(_storage.getDBPath(), _entries);
+      await _storage.reinitializeStorage();
+    }
 
     beforeEach(async () => {
       seedDatabase();
-      await android();
+      platforms = ['capacitor', 'android'];
+      await createPage(platforms);
+      fillTexts();
       for (const file of SEEDED_FILES) {
         await write(inBackup(file), `imported ${file}`, Directory.Cache);
       }
     });
 
-    it('copies the photos of the entries into the app', async () => {
-      await page._importFiles(storages.beans.getAllEntries(), IMPORT_DIR);
-      await page._importFiles(storages.mills.getAllEntries(), IMPORT_DIR);
+    it('copies the photos and graphs of every collection into the app, and leaves the backup as it was', async () => {
+      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
 
-      expect(await filesIn('', Directory.Data)).toEqual([
-        'photo_bean.jpg',
-        'photo_bean2.png',
-        'photo_mill.jpg',
-      ]);
-      expect(await read('photo_bean2.png', Directory.Data)).toBe(
-        'imported photo_bean2.png',
-      );
-      // The files of the backup stay where they are.
+      expect(await filesIn('', Directory.Data)).toEqual(SEEDED_FILES);
+      for (const file of SEEDED_FILES) {
+        expect(await read(file, Directory.Data))
+          .withContext(file)
+          .toBe(`imported ${file}`);
+      }
       expect(await read(inBackup('photo_bean.jpg'), Directory.Cache)).toBe(
         'imported photo_bean.jpg',
       );
+      expect(log.error).not.toHaveBeenCalled();
     });
 
-    it('copies the graph of a brew and the graph it imported as a reference', async () => {
-      await page._importFlowProfileFiles(
-        storages.brews.getAllEntries(),
-        IMPORT_DIR,
-      );
-
-      expect(await filesIn('', Directory.Data)).toEqual([
-        'brews/brew-1_flow_profile.json',
-        'importedGraph/brew-2_flow_profile.json',
+    it('finds a graph that an export before the attachment list wrote under its uuid, and puts it where its entry says', async () => {
+      await store(storages.graphs, [
+        entry('graph-1', { flow_profile: 'graphs/another-name.json' }),
       ]);
-      expect(await read('brews/brew-1_flow_profile.json', Directory.Data)).toBe(
-        'imported brews/brew-1_flow_profile.json',
+
+      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
+
+      expect(await read('graphs/another-name.json', Directory.Data)).toBe(
+        'imported graphs/graph-1_flow_profile.json',
       );
+      expect(
+        await read('graphs/graph-1_flow_profile.json', Directory.Data),
+      ).toBeUndefined();
     });
 
-    it('copies the graphs of the graph section and of the barista mode', async () => {
-      await page._importGraphProfileFiles(
-        storages.graphs.getAllEntries(),
-        IMPORT_DIR,
-      );
-      await page._importBaristamodeFlowProfileFiles(
-        storages.baristaBrews.getAllEntries(),
-        IMPORT_DIR,
-      );
-
-      expect(await filesIn('', Directory.Data)).toEqual([
-        'baristamode/barista-1_flow_profile.json',
-        'graphs/graph-1_flow_profile.json',
+    it('takes a graph by the name its entry says before the one under its uuid', async () => {
+      await store(storages.brews, [
+        entry('brew-1', { flow_profile: 'brews/renamed.json' }),
       ]);
-    });
+      await write(inBackup('brews/renamed.json'), 'by name', Directory.Cache);
 
-    it('known gap: looks for a graph where its entry says, while the export wrote it under its uuid', async () => {
-      const graphs = storages.graphs.getAllEntries();
-      graphs[0].flow_profile = 'graphs/another-name.json';
-      await write(
-        inBackup('graphs/another-name.json'),
-        'by name',
-        Directory.Cache,
-      );
+      await page._importAttachments(IMPORT_DIR);
 
-      await page._importGraphProfileFiles(graphs, IMPORT_DIR);
-
-      expect(await filesIn('', Directory.Data)).toEqual([
-        'graphs/another-name.json',
-      ]);
+      expect(await read('brews/renamed.json', Directory.Data)).toBe('by name');
     });
 
     it('replaces a file the app already has', async () => {
       await write('photo_bean.jpg', 'from before the import', Directory.Data);
 
-      await page._importFiles(storages.beans.getAllEntries(), IMPORT_DIR);
+      await page._importAttachments(IMPORT_DIR);
 
       expect(await read('photo_bean.jpg', Directory.Data)).toBe(
         'imported photo_bean.jpg',
       );
     });
 
-    it('skips a file the backup does not have, logs it and goes on', async () => {
-      await Filesystem.deleteFile({
-        path: inBackup('photo_bean.jpg'),
-        directory: Directory.Cache,
-      });
-
-      await expectAsync(
-        page._importFiles(storages.beans.getAllEntries(), IMPORT_DIR),
-      ).toBeResolved();
-
-      expect(await filesIn('', Directory.Data)).toEqual(['photo_bean2.png']);
-      expect(log.error.calls.allArgs()).toEqual([
-        [
-          'File to import with internal path',
-          'photo_bean.jpg',
-          'does not exist at',
-          `${IMPORT_DIR}/photo_bean.jpg`,
-          '; Skipping import.',
-        ],
+    it('names each file neither the backup nor the app has, with its entry, and goes on', async () => {
+      await store(storages.beans, [
+        entry('bean-1', {
+          name: 'Kenya',
+          attachments: ['photo_bean.jpg', 'photo_bean2.png'],
+        }),
       ]);
-      expect(showMessage).not.toHaveBeenCalled();
+      await store(storages.brews, [
+        entry('brew-1', {
+          config: { uuid: 'brew-1', unix_timestamp: 1700000000 },
+          flow_profile: 'brews/brew-1_flow_profile.json',
+        }),
+      ]);
+      for (const file of ['photo_bean.jpg', 'brews/brew-1_flow_profile.json']) {
+        await Filesystem.deleteFile({
+          path: inBackup(file),
+          directory: Directory.Cache,
+        });
+      }
+
+      expect(await page._importAttachments(IMPORT_DIR)).toEqual([
+        'IMPORT_FILE_MISSING(IMPORT_FILE_OWNER.BEANS(Kenya)|photo_bean.jpg)',
+        'IMPORT_FILE_MISSING(IMPORT_FILE_OWNER.BREWS(date 1700000000)|brews/brew-1_flow_profile.json)',
+      ]);
+      expect(await read('photo_bean2.png', Directory.Data)).toBe(
+        'imported photo_bean2.png',
+      );
+      expect(log.error.calls.argsFor(0)).toEqual([
+        'File to import with internal path',
+        'photo_bean.jpg',
+        'does not exist at',
+        `${IMPORT_DIR}/photo_bean.jpg`,
+        '; Skipping import.',
+      ]);
     });
 
-    it('goes on with the next file when one cannot be copied', async () => {
+    it('names a file that cannot be copied and goes on with the next one', async () => {
       const copy = original('copy');
       spyOn(FilesystemWeb.prototype, 'copy').and.callFake(function (
         this: FilesystemWeb,
@@ -911,11 +924,13 @@ describe('SettingsPage files of an export and an import', () => {
           : copy(this, _options);
       });
 
-      await expectAsync(
-        page._importFiles(storages.beans.getAllEntries(), IMPORT_DIR),
-      ).toBeResolved();
+      expect(await page._importAttachments(IMPORT_DIR)).toEqual([
+        'IMPORT_FILE_MISSING(IMPORT_FILE_OWNER.BEANS(date undefined)|photo_bean.jpg)',
+      ]);
 
-      expect(await filesIn('', Directory.Data)).toEqual(['photo_bean2.png']);
+      expect(await filesIn('', Directory.Data)).toEqual(
+        SEEDED_FILES.filter((_file) => _file !== 'photo_bean.jpg'),
+      );
       expect(log.error.calls.argsFor(0).slice(0, 5)).toEqual([
         'Import file error for file',
         'photo_bean.jpg',
@@ -926,35 +941,135 @@ describe('SettingsPage files of an export and an import', () => {
     });
 
     it('finds the photo of an entry that names it with a leading slash', async () => {
-      const beans = storages.beans.getAllEntries();
-      beans[0].attachments = ['/photo_bean.jpg'];
+      await store(storages.beans, [
+        entry('bean-1', { attachments: ['/photo_bean.jpg'] }),
+      ]);
 
-      await page._importFiles(beans, IMPORT_DIR);
+      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
 
-      expect(await filesIn('', Directory.Data)).toEqual(['photo_bean.jpg']);
+      expect(await read('photo_bean.jpg', Directory.Data)).toBe(
+        'imported photo_bean.jpg',
+      );
+    });
+
+    it('names a file:// photo of early iOS versions as missing, without looking in the backup', async () => {
+      await store(storages.beans, [
+        entry('bean-1', {
+          name: 'Old',
+          attachments: ['file:///var/mobile/Documents/photo_bean.jpg'],
+        }),
+      ]);
+
+      expect(await page._importAttachments(IMPORT_DIR)).toEqual([
+        'IMPORT_FILE_MISSING(IMPORT_FILE_OWNER.BEANS(Old)|file:///var/mobile/Documents/photo_bean.jpg)',
+      ]);
+      expect(await read('photo_bean.jpg', Directory.Data)).toBeUndefined();
     });
 
     it('copies nothing for entries without photos or graphs', async () => {
-      await page._importFiles([], IMPORT_DIR);
-      await page._importFiles(
-        [entry('a'), entry('b', { attachments: [] })],
-        IMPORT_DIR,
-      );
-      await page._importFlowProfileFiles(
-        [storages.brews.getAllEntries()[2]],
-        IMPORT_DIR,
-      );
-      await page._importGraphProfileFiles(
-        [storages.graphs.getAllEntries()[1]],
-        IMPORT_DIR,
-      );
-      await page._importBaristamodeFlowProfileFiles(
-        [storages.baristaBrews.getAllEntries()[1]],
-        IMPORT_DIR,
-      );
+      for (const storage of Object.values(storages)) {
+        await store(storage, [entry('a'), entry('b', { attachments: [] })]);
+      }
+
+      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
 
       expect(await filesIn('', Directory.Data)).toEqual([]);
       expect(log.error).not.toHaveBeenCalled();
+    });
+
+    // A user brought the app folder of an iPhone, which early versions
+    // filled with photos named Cloud/…, to Android: half of nearly 500
+    // photos were not put back to their beans.
+    it('puts every one of 500 photos of an iOS app folder back to its bean, also the half named Cloud/…', async () => {
+      await clearFiles();
+      const beans = Array.from({ length: 500 }, (_, i) =>
+        entry(`bean-${i}`, {
+          attachments: [
+            i % 2 === 0
+              ? `Cloud/beanconqueror_image${i}.jpg`
+              : `photo_${i}.jpg`,
+          ],
+        }),
+      );
+      await store(storages.beans, beans);
+      for (const storage of Object.values(storages)) {
+        if (storage !== storages.beans) {
+          await store(storage, []);
+        }
+      }
+      // The iOS app keeps a photo named Cloud/… without that part.
+      for (let i = 0; i < 500; i++) {
+        await write(
+          inBackup(
+            i % 2 === 0 ? `beanconqueror_image${i}.jpg` : `photo_${i}.jpg`,
+          ),
+          `${i}`,
+          Directory.Cache,
+        );
+      }
+
+      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
+
+      expect((await filesIn('', Directory.Data)).length).toBe(500);
+      // Under the path the bean names, where the app looks first on Android.
+      expect(await read('Cloud/beanconqueror_image0.jpg', Directory.Data)).toBe(
+        '0',
+      );
+      expect(await read('photo_499.jpg', Directory.Data)).toBe('499');
+      expect(log.error).not.toHaveBeenCalled();
+    });
+
+    it('round trip: what an Android export wrote, copied into the app folder of an iPad, belongs to its entries there', async () => {
+      await clearFiles();
+      for (const file of SEEDED_FILES) {
+        await write(file, `content of ${file}`, Directory.Data);
+      }
+      await page.export();
+      moveTo('ios');
+      // The user copies the export folder into the app folder in the Files
+      // app; the zip is chosen from there, which hands the app a copy.
+      for (const file of SEEDED_FILES) {
+        await write(
+          file,
+          (await read(`${EXPORT_DIR}/${file}`, Directory.External)) ?? '',
+          Directory.Documents,
+        );
+      }
+      await Filesystem.deleteFile({
+        path: 'photo_water.jpg',
+        directory: Directory.Documents,
+      });
+
+      expect(await page._importAttachments('/CACHE/copy-of-the-zip')).toEqual([
+        'IMPORT_FILE_MISSING(IMPORT_FILE_OWNER.WATER(date undefined)|photo_water.jpg)',
+      ]);
+      expect(await read('photo_bean.jpg', Directory.Documents)).toBe(
+        'content of photo_bean.jpg',
+      );
+    });
+
+    it('round trip: the app folder of an iPad, picked on Android, belongs to its entries there', async () => {
+      await clearFiles();
+      moveTo('ios');
+      for (const file of SEEDED_FILES) {
+        await write(file, `content of ${file}`, Directory.Documents);
+      }
+      // The folder is copied to the Android device and picked for the import.
+      for (const file of SEEDED_FILES) {
+        await write(
+          inBackup(file),
+          (await read(file, Directory.Documents)) ?? '',
+          Directory.Cache,
+        );
+      }
+      moveTo('android');
+
+      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
+
+      expect(await filesIn('', Directory.Data)).toEqual(SEEDED_FILES);
+      expect(await read('photo_mill.jpg', Directory.Data)).toBe(
+        'content of photo_mill.jpg',
+      );
     });
   });
 
@@ -988,9 +1103,13 @@ describe('SettingsPage files of an export and an import', () => {
           showMessageWithDetails,
           showLoadingSpinner,
           hideLoadingSpinner,
+          showMessageWithList,
           showConfirm: () => Promise.resolve('YES'),
         },
-        uiHelper: { copyData: <T>(_value: T): T => structuredClone(_value) },
+        uiHelper: {
+          copyData: <T>(_value: T): T => structuredClone(_value),
+          formateDate: () => 'a date',
+        },
         uiExportImportHelper: {
           savesBackupBeforeImport: () => true,
           importBackup,
@@ -1039,9 +1158,8 @@ describe('SettingsPage files of an export and an import', () => {
       expect(log.error).not.toHaveBeenCalled();
     });
 
-    it('calls the import a success also when files of the backup are missing, and tells how many', async () => {
+    it('calls the import a success also when files of the backup are missing, and lists them after it', async () => {
       await open(['capacitor', 'android']);
-      const texts = watchTexts();
       await Filesystem.rmdir({
         path: 'picked/folder',
         directory: Directory.Cache,
@@ -1052,16 +1170,20 @@ describe('SettingsPage files of an export and an import', () => {
 
       expect(await filesIn('', Directory.Data)).toEqual([]);
       expect(log.error).toHaveBeenCalledTimes(SEEDED_FILES.length);
-      expect(showMessage.calls.allArgs()).toEqual([
-        ['IMPORT_SUCCESSFULLY'],
-        ['FILES_NOT_COPIED'],
-      ]);
-      expect(texts).toHaveBeenCalledWith('FILES_NOT_COPIED', {
-        count: SEEDED_FILES.length,
-      });
+      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(showMessageWithList).toHaveBeenCalledOnceWith(
+        'IMPORT_FILES_MISSING',
+        'IMPORT_FILES_MISSING_TITLE',
+        'IMPORT_FILES_MISSING_LIST',
+        jasmine.any(Array),
+      );
+      expect(showMessageWithList.calls.argsFor(0)[3].length).toBe(
+        SEEDED_FILES.length,
+      );
+      expect(showMessage).toHaveBeenCalledBefore(showMessageWithList);
     });
 
-    it('does not count a file the backup lacks while the app still has it, but counts one missing in both', async () => {
+    it('does not list a file the backup lacks while the app still has it, but lists one missing in both with its entry', async () => {
       await open(['capacitor', 'android']);
       const texts = watchTexts();
       // An automatic backup is only the ZIP: no photos or graphs next to it.
@@ -1090,11 +1212,17 @@ describe('SettingsPage files of an export and an import', () => {
           '; Skipping import.',
         ],
       ]);
-      expect(showMessage.calls.allArgs()).toEqual([
-        ['IMPORT_SUCCESSFULLY'],
-        ['FILES_NOT_COPIED'],
+      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(showMessageWithList.calls.argsFor(0)[3]).toEqual([
+        'IMPORT_FILE_MISSING',
       ]);
-      expect(texts).toHaveBeenCalledWith('FILES_NOT_COPIED', { count: 1 });
+      expect(texts).toHaveBeenCalledWith('IMPORT_FILE_OWNER.WATER', {
+        name: 'a date',
+      });
+      expect(texts).toHaveBeenCalledWith('IMPORT_FILE_MISSING', {
+        owner: 'IMPORT_FILE_OWNER.WATER',
+        file: 'photo_water.jpg',
+      });
     });
 
     it('says nothing about files when the backup lacks them all but the app has them', async () => {
@@ -1113,11 +1241,11 @@ describe('SettingsPage files of an export and an import', () => {
       expect(await filesIn('', Directory.Data)).toEqual(SEEDED_FILES);
       expect(log.error).not.toHaveBeenCalled();
       expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(showMessageWithList).not.toHaveBeenCalled();
     });
 
-    it('counts a file of the backup that cannot be copied', async () => {
+    it('lists a file of the backup that cannot be copied', async () => {
       await open(['capacitor', 'android']);
-      const texts = watchTexts();
       const copy = original('copy');
       spyOn(FilesystemWeb.prototype, 'copy').and.callFake(function (
         this: FilesystemWeb,
@@ -1133,26 +1261,56 @@ describe('SettingsPage files of an export and an import', () => {
       expect(await filesIn('', Directory.Data)).toEqual(
         SEEDED_FILES.filter((_file) => _file !== 'photo_water.jpg'),
       );
-      expect(showMessage.calls.allArgs()).toEqual([
-        ['IMPORT_SUCCESSFULLY'],
-        ['FILES_NOT_COPIED'],
+      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(showMessageWithList.calls.argsFor(0)[3]).toEqual([
+        'IMPORT_FILE_MISSING',
       ]);
-      expect(texts).toHaveBeenCalledWith('FILES_NOT_COPIED', { count: 1 });
     });
 
-    for (const platforms of [['capacitor', 'ios'], ['desktop']]) {
-      it(`copies no files on ${platforms.join(' ')}`, async () => {
-        await open(platforms);
+    it('copies the files of the folder of the backup into the folder of the app on iOS', async () => {
+      await open(['capacitor', 'ios']);
 
-        await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
 
-        expect(await filesIn('', Directory.Data)).toEqual([]);
-        expect(await filesIn('', Directory.Documents)).toEqual([]);
-        // It does not even try.
-        expect(log.error).not.toHaveBeenCalled();
-        expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(await filesIn('', Directory.Documents)).toEqual(SEEDED_FILES);
+      expect(log.error).not.toHaveBeenCalled();
+      expect(showMessageWithList).not.toHaveBeenCalled();
+    });
+
+    it('lists on iOS the files that are neither next to the backup nor in the folder of the app', async () => {
+      await open(['capacitor', 'ios']);
+      // The chosen zip reaches the app as a copy, without the files next to it.
+      await Filesystem.rmdir({
+        path: 'picked/folder',
+        directory: Directory.Cache,
+        recursive: true,
       });
-    }
+      for (const file of SEEDED_FILES) {
+        if (file !== 'photo_bean.jpg') {
+          await write(file, `copied ${file}`, Directory.Documents);
+        }
+      }
+
+      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+
+      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(showMessageWithList.calls.argsFor(0)[3]).toEqual([
+        'IMPORT_FILE_MISSING',
+      ]);
+    });
+
+    it('copies no files in the browser', async () => {
+      await open(['desktop']);
+
+      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+
+      expect(await filesIn('', Directory.Data)).toEqual([]);
+      expect(await filesIn('', Directory.Documents)).toEqual([]);
+      // It does not even try.
+      expect(log.error).not.toHaveBeenCalled();
+      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(showMessageWithList).not.toHaveBeenCalled();
+    });
 
     it('copies no files when the data was put back as it was', async () => {
       await open(['capacitor', 'android']);

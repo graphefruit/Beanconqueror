@@ -61,21 +61,14 @@ import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 
 import { RefractometerDevice } from 'src/classes/devices/refractometerBluetoothDevice';
 import { AppEvent } from '../../classes/appEvent/appEvent';
-import { Bean } from '../../classes/bean/bean';
-import BaristamodeBrew from '../../classes/brew/baristamodeBrew';
 import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
+import { resolveForStat } from '../../classes/changeTracking/attachmentRefs';
 import { BluetoothScale, BluetoothTypes, sleep } from '../../classes/devices';
 import { Logger } from '../../classes/devices/common/logger';
-import { Graph } from '../../classes/graph/graph';
-import { GreenBean } from '../../classes/green-bean/green-bean';
-import { Mill } from '../../classes/mill/mill';
-import { Preparation } from '../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
-import { RoastingMachine } from '../../classes/roasting-machine/roasting-machine';
 import { buildWebhookHeaders } from '../../classes/settings/brewByWeightWebhook';
 import { Settings } from '../../classes/settings/settings';
-import { Water } from '../../classes/water/water';
 import { CloudModelPickerComponent } from '../../components/cloud-model-picker/cloud-model-picker.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { DEFAULT_GRAPH_COLORS } from '../../data/defaultGraphColors';
@@ -87,8 +80,6 @@ import { TabPanelDirective } from '../../directive/tab-panel.directive';
 import { TooltipDirective } from '../../directive/tooltip.directive';
 import { AppEventType } from '../../enums/appEvent/appEvent';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../enums/brews/brewDisplayImageType';
-import { BREW_GRAPH_TYPE } from '../../enums/brews/brewGraphType';
-import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { BREW_VIEW_ENUM } from '../../enums/settings/brewView';
 import { TEST_TYPE_ENUM } from '../../enums/settings/refractometer';
@@ -113,6 +104,10 @@ import { AnalyticsPopoverComponent } from '../../popover/analytics-popover/analy
 import { BluetoothDeviceChooserPopoverComponent } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
 import { AttachmentExportService } from '../../services/attachmentManifest/attachment-export.service';
+import {
+  BackupAttachment,
+  backupAttachments,
+} from '../../services/attachmentManifest/backup-attachment-rules';
 import {
   backupFormatProblem,
   NotABackupError,
@@ -1174,7 +1169,7 @@ export class SettingsPage {
     }
   }
 
-  /** Tells how many photos and graph files the export or import could not copy. */
+  /** Tells how many photos and graph files the export could not copy. */
   private async __reportFilesNotCopied(): Promise<void> {
     if (this.filesNotCopied > 0) {
       await this.uiAlert.showMessage(
@@ -1413,136 +1408,121 @@ export class SettingsPage {
     }
   }
 
-  private async _importFiles(
-    _storedData:
-      | Bean[]
-      | Brew[]
-      | Preparation[]
-      | Mill[]
-      | GreenBean[]
-      | RoastingMachine[]
-      | Water[],
+  /**
+   * Copies the photos and flow profiles of the imported entries from the
+   * folder of the backup into the app, each to where its entry names it.
+   * Returns a line for every file that is neither in the backup nor in the
+   * app, with the entry it belongs to.
+   */
+  private async _importAttachments(
     _importDirectory: string,
-  ) {
-    for (const entry of _storedData) {
-      for (const attachment of entry.attachments) {
-        await this._importFile(attachment, _importDirectory);
-      }
-    }
-  }
-
-  private async _importFlowProfileFiles(
-    _storedData: Brew[],
-    _importDirectory: string,
-  ) {
-    for (const entry of _storedData) {
-      if (entry.flow_profile && entry.flow_profile.length) {
-        await this._importFile(entry.getGraphPath(), _importDirectory);
-      }
-      if (entry.reference_flow_profile) {
-        if (
-          entry.reference_flow_profile.type ===
-          REFERENCE_GRAPH_TYPE.IMPORTED_GRAPH
-        ) {
-          /*If we have an imported graph, the uuid, is used with the importedGraph folder, because else we would not been able to store those graphs coming from e.g. visualizer.*/
-          /** Making a new object for this seems to be like totaly overdrived **/
-          await this._importFile(
-            entry.getGraphPath(BREW_GRAPH_TYPE.IMPORTED_GRAPH),
-            _importDirectory,
-          );
+  ): Promise<string[]> {
+    const missing: string[] = [];
+    for (const storage of [
+      this.uiBeanStorage,
+      this.uiBrewStorage,
+      this.uiPreparationStorage,
+      this.uiMillStorage,
+      this.uiGreenBeanStorage,
+      this.uiRoastingMachineStorage,
+      this.uiWaterStorage,
+      this.uiGraphStorage,
+      this.uiBaristamodeBrewStorage,
+    ]) {
+      const collection = storage.getDBPath();
+      const entries: { name?: unknown; config: { unix_timestamp: number } }[] =
+        storage.getAllEntries();
+      for (const entry of entries) {
+        for (const file of backupAttachments(collection, entry)) {
+          if (!(await this._importFile(file, _importDirectory))) {
+            missing.push(
+              this.translate.instant('IMPORT_FILE_MISSING', {
+                owner: this.translate.instant(
+                  `IMPORT_FILE_OWNER.${collection}`,
+                  {
+                    name:
+                      typeof entry.name === 'string' && entry.name !== ''
+                        ? entry.name
+                        : this.uiHelper.formateDate(
+                            entry.config.unix_timestamp,
+                          ),
+                  },
+                ),
+                file: file.path,
+              }),
+            );
+          }
         }
       }
     }
+    return missing;
   }
 
-  private async _importGraphProfileFiles(
-    _storedData: Graph[],
-    _importDirectory: string,
-  ) {
-    for (const entry of _storedData) {
-      if (entry.flow_profile) {
-        await this._importFile(entry.flow_profile, _importDirectory);
-      }
-    }
-  }
-
-  private async _importBaristamodeFlowProfileFiles(
-    _storedData: BaristamodeBrew[],
-    _importDirectory: string,
-  ) {
-    for (const entry of _storedData) {
-      if (entry.flow_profile && entry.flow_profile.length) {
-        await this._importFile(entry.getGraphPath(), _importDirectory);
-      }
-    }
-  }
-
+  /**
+   * True when the file is in the app afterwards: copied from the first place
+   * of the backup that holds it, or, as after an automatic backup, which is
+   * only the zip, still there from before.
+   */
   private async _importFile(
-    internalPathToImportTo: string,
-    importDirectory: string,
-  ) {
+    _file: BackupAttachment,
+    _importDirectory: string,
+  ): Promise<boolean> {
+    const dataDirectory = this.uiFileHelper.getDataDirectory();
     try {
-      internalPathToImportTo = this.uiFileHelper.normalizeFileName(
-        internalPathToImportTo,
-      );
-
-      const fileToImport = importDirectory + '/' + internalPathToImportTo;
-      const fileToImportExists = await this.uiFileHelper.fileExists({
-        path: fileToImport,
-      });
-      if (!fileToImportExists) {
-        // An automatic backup holds only the ZIP: the photos it names are
-        // still in the app, and only a file missing there too is lost.
+      for (const candidate of _file.candidates) {
+        const fileToImport = _importDirectory + '/' + candidate;
+        if (!(await this.uiFileHelper.fileExists({ path: fileToImport }))) {
+          continue;
+        }
+        this.uiLog.info(
+          'Importing to internal path',
+          _file.target,
+          'from',
+          fileToImport,
+        );
+        await this.uiFileHelper.makeParentDirsInternal(_file.target);
+        await Filesystem.copy({
+          from: fileToImport,
+          to: _file.target,
+          toDirectory: dataDirectory,
+        });
+        return true;
+      }
+      const { paths, absolute } = resolveForStat(_file.path, this.isIos);
+      for (const path of paths) {
         if (
           await this.uiFileHelper.fileExists({
-            path: internalPathToImportTo,
-            directory: this.uiFileHelper.getDataDirectory(),
+            path,
+            directory: absolute ? undefined : dataDirectory,
           })
         ) {
           this.uiLog.info(
             'File to import with internal path',
-            internalPathToImportTo,
+            _file.target,
             'is not in the backup, the app still has it',
           );
-          return;
+          return true;
         }
-        this.uiLog.error(
-          'File to import with internal path',
-          internalPathToImportTo,
-          'does not exist at',
-          fileToImport,
-          '; Skipping import.',
-        );
-        this.filesNotCopied++;
-        // Just give up and try to import the other files
-        return;
       }
-
-      this.uiLog.info(
-        'Importing to internal path',
-        internalPathToImportTo,
-        'from',
-        fileToImport,
+      this.uiLog.error(
+        'File to import with internal path',
+        _file.target,
+        'does not exist at',
+        `${_importDirectory}/${_file.candidates[0] ?? _file.target}`,
+        '; Skipping import.',
       );
-      await this.uiFileHelper.makeParentDirsInternal(internalPathToImportTo);
-      await Filesystem.copy({
-        from: fileToImport,
-        to: internalPathToImportTo,
-        toDirectory: this.uiFileHelper.getDataDirectory(),
-      });
     } catch (error) {
-      // We never want to throw from this method. We always want to try importing
-      // all the other files, so this global catch is important
+      // One file must not stop the import of the others.
       this.uiLog.error(
         'Import file error for file',
-        internalPathToImportTo,
+        _file.target,
         'in path',
-        importDirectory,
+        _importDirectory,
         '; Error:',
         error,
       );
-      this.filesNotCopied++;
     }
+    return false;
   }
 
   /** Tells why the chosen file is not imported, before anything is asked. */
@@ -1572,7 +1552,6 @@ export class SettingsPage {
     try {
       const parsedContent = _parsedJSON;
       this.uiLog.log('Parsed import data successfully');
-      const isIOS: boolean = this.platform.is('ios');
       // Set empty arrays if not existing.
       if (!parsedContent[this.uiPreparationStorage.getDBPath()]) {
         parsedContent[this.uiPreparationStorage.getDBPath()] = [];
@@ -1656,35 +1635,11 @@ export class SettingsPage {
           this.uiAnalytics.disableTracking();
           this.__initializeSettings();
 
-          this.filesNotCopied = 0;
-          if (!isIOS && this.platform.is('capacitor')) {
-            const brewsData = this.uiBrewStorage.getAllEntries();
-            const importAttachmentCollections = [
-              brewsData,
-              this.uiBeanStorage.getAllEntries(),
-              this.uiPreparationStorage.getAllEntries(),
-              this.uiMillStorage.getAllEntries(),
-              this.uiGreenBeanStorage.getAllEntries(),
-              this.uiRoastingMachineStorage.getAllEntries(),
-              this.uiWaterStorage.getAllEntries(),
-            ];
-
-            for (const collection of importAttachmentCollections) {
-              await this._importFiles(collection, _importDirectory);
-            }
-
-            await this._importFlowProfileFiles(brewsData, _importDirectory);
-
-            const graphData = this.uiGraphStorage.getAllEntries();
-            await this._importGraphProfileFiles(graphData, _importDirectory);
-
-            const baristamodeBrewsData =
-              this.uiBaristamodeBrewStorage.getAllEntries();
-            await this._importBaristamodeFlowProfileFiles(
-              baristamodeBrewsData,
-              _importDirectory,
-            );
-          }
+          // On iOS the photos are in the folder of the app, which the user
+          // can fill in the Files app; the import tells what is not there.
+          const missingFiles = this.platform.is('capacitor')
+            ? await this._importAttachments(_importDirectory)
+            : [];
 
           await this.__addStandardMillAfterImport();
           this.setLanguage();
@@ -1713,7 +1668,14 @@ export class SettingsPage {
             this.translate.instant('IMPORT_SUCCESSFULLY'),
           );
           phase = 'reported';
-          await this.__reportFilesNotCopied();
+          if (missingFiles.length > 0) {
+            await this.uiAlert.showMessageWithList(
+              'IMPORT_FILES_MISSING',
+              'IMPORT_FILES_MISSING_TITLE',
+              'IMPORT_FILES_MISSING_LIST',
+              missingFiles,
+            );
+          }
           if (this.settings.matomo_analytics === undefined) {
             await this.showAnalyticsInformation();
           } else {
