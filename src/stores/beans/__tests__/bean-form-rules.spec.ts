@@ -5,6 +5,7 @@ import {
   hasBeanName,
   hasSortInformation,
   needsFrozenId,
+  varietiesForMix,
 } from '../bean-form-rules';
 
 describe('bean form rules', () => {
@@ -85,5 +86,28 @@ describe('bean form rules', () => {
         expect(hasSortInformation(sort)).toBe(expected);
       });
     }
+  });
+
+  describe('varietiesForMix', () => {
+    const varieties = ['Ethiopia', 'Brazil'];
+    const cases: [string | undefined, string[]][] = [
+      ['BLEND', ['Ethiopia', 'Brazil']],
+      // Saved with the name of the mix instead of its key.
+      ['Blend', ['Ethiopia', 'Brazil']],
+      ['SINGLE_ORIGIN', ['Ethiopia']],
+      ['UNKNOWN', ['Ethiopia']],
+      [undefined, ['Ethiopia']],
+    ];
+    for (const [beanMix, expected] of cases) {
+      it(`keeps ${expected.length} for ${String(beanMix)}`, () => {
+        expect(varietiesForMix(beanMix, varieties)).toEqual(expected);
+      });
+    }
+
+    it('leaves the varieties it gets as they are', () => {
+      const given = ['Ethiopia', 'Brazil'];
+      varietiesForMix('SINGLE_ORIGIN', given);
+      expect(given).toEqual(['Ethiopia', 'Brazil']);
+    });
   });
 });

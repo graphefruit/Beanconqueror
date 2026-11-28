@@ -111,6 +111,11 @@ export class BeansAddComponent implements OnInit {
   @Input() private greenBean: GreenBean;
 
   public bean_segment = 'general';
+  /**
+   * The tabs start from the bean once it is filled in from the template or
+   * the green bean; they do not follow later changes made from here.
+   */
+  public loaded = false;
   public settings: Settings = undefined;
 
   private initialBeanData: string = '';
@@ -156,7 +161,6 @@ export class BeansAddComponent implements OnInit {
     // TODO how to handle roasting beans which wil be repeated?
     if (this.bean_template) {
       await this.__loadBean(this.bean_template);
-      await this.checkIfInformationAreSetButNotDisplayed();
     }
 
     // Download images after loading the bean, else they would be copied :O
@@ -181,6 +185,10 @@ export class BeansAddComponent implements OnInit {
       this.loadGreenBeanInformation();
     }
     this.initialBeanData = JSON.stringify(this.data);
+    this.loaded = true;
+    if (this.bean_template) {
+      await this.checkIfInformationAreSetButNotDisplayed();
+    }
   }
 
   public async addBean() {

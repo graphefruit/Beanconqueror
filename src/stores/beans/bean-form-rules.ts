@@ -1,3 +1,4 @@
+import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { DeepReadonly } from '../core/read-only';
@@ -52,4 +53,17 @@ export function hasSortInformation(
     SORT_TEXTS.some((field) => !!sort[field]) ||
     SORT_NUMBERS.some((field) => !!sort[field] && sort[field] > 0)
   );
+}
+
+/**
+ * The varieties a bean keeps once its mix is chosen: a blend keeps all of
+ * them, any other mix only the first. The field holds the key of the mix
+ * (`BLEND`); a bean saved with the name of the mix (`Blend`) is a blend too.
+ */
+export function varietiesForMix<T>(
+  beanMix: string | undefined,
+  varieties: T[],
+): T[] {
+  const blend: readonly string[] = ['BLEND', BEAN_MIX_ENUM.BLEND];
+  return blend.includes(beanMix) ? varieties : [varieties[0]];
 }

@@ -28,6 +28,7 @@ const NEW_CODE = [
   'src/classes/preparationDevice/sanremo/sanremo-stop-rules.ts',
   'src/components/actions-popover/actions-popover.component.ts',
   'src/components/bean-information/bean-information.component.ts',
+  'src/components/beans/bean-general-information/bean-general-information.component.ts',
   'src/components/beans/detail/bean-detail-sort-information/bean-detail-sort-information.component.ts',
   'src/components/brew-share/**',
   'src/components/brews/brew-brewing-graph/live-series-state.ts',
