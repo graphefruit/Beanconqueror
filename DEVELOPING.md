@@ -86,6 +86,12 @@ pnpm exec eslint "src/**/*.ts" "src/**/*.html" --prune-suppressions
 
 Do not regenerate the file with `--suppress-all` to hide new errors.
 
+Every new component must be `OnPush`: `@angular-eslint/prefer-on-push-component-change-detection`
+fails a component with `ChangeDetectionStrategy.Eager`, and the existing ones are suppressed.
+`pnpm -s count:eager` prints how many are left (the sum of that rule's counts in
+`eslint-suppressions.json`); state the number in every report of a migration step. It falls
+only when a migrated component's suppression is pruned.
+
 `pnpm lint` also runs Stylelint on `src/**/*.scss`: `font`, `font-size` and `line-height` must not use `px`
 (use the `--bq-type-*` tokens, `rem` or `em`); an exception needs a
 `stylelint-disable-next-line … -- <reason>` comment.

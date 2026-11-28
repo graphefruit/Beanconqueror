@@ -1154,6 +1154,7 @@ Since Angular 22, `OnPush` is the default. The update migration set
 strategy, so their behaviour did not change. ESLint reports `Eager` as an error
 (`@angular-eslint/prefer-on-push-component-change-detection`); the existing components are
 recorded in `eslint-suppressions.json`, so only new components fail.
+`pnpm -s count:eager` prints how many `Eager` components are left.
 
 Angular 22 also changed optional chaining in templates: `a?.b` now yields `undefined`
 instead of `null` when `a` is missing. The update migration wrapped the existing
