@@ -2,24 +2,26 @@
 
   <!-- Swiping is off, so Swiper must not drop taps on a button while a slide moves in. -->
   <swiper-container  class='swiper' #slider allow-touch-move='false' prevent-clicks='false' prevent-clicks-propagation='false' [pagination]="{ draggable: false, clickable: false }" pager="true">
-    @for (version of versions; track version; let last = $last; let i = $index) {
+    @for (item of news(); track item.version; let last = $last; let i = $index) {
       <swiper-slide >
-        <div [style.display]="i+1===this.slide?'block':'none'" class="ion-padding-horizontal" style='text-align:center;'>
+        <div [style.display]="i + 1 === slide() ? 'block' : 'none'" class="ion-padding-horizontal" style='text-align:center;'>
           <div>
             <ion-title role="heading" aria-level="1">
-              {{"UPDATE_TEXT_TITLE_TITLE." + version + ".TITLE" | translate}}
+              {{"UPDATE_TEXT_TITLE_TITLE." + item.version + ".TITLE" | translate}}
             </ion-title>
             <ion-img src="assets/icon/beanconqueror_round.png" style="width:100%;height:50px;" />
             <ul>
-              @for (desc of getDescription(version); track desc) {
-                @if (desc != '' && !desc.startsWith('<b>') && canRenderDesc(desc)) {
-                  <li  [innerHTML]="this.getDesc(desc)"> </li>
-                }
-                @if (desc != '' && desc.startsWith('<b>') && canRenderDesc(desc)) {
-                  <li  style="list-style-type:none" [innerHTML]="this.getDesc(desc)"> </li>
-                }
-                @if (desc === '') {
-                  <li  style="list-style-type:none">&nbsp;</li>
+              @for (line of item.lines; track $index) {
+                @switch (line.kind) {
+                  @case ('point') {
+                    <li  [innerHTML]="line.html"> </li>
+                  }
+                  @case ('heading') {
+                    <li  style="list-style-type:none" [innerHTML]="line.html"> </li>
+                  }
+                  @case ('blank') {
+                    <li  style="list-style-type:none">&nbsp;</li>
+                  }
                 }
               }
             </ul>

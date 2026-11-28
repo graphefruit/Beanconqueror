@@ -1,20 +1,20 @@
 <ion-header>
-  @if (slide ===1) {
+  @if (slide() === 1) {
     <ion-title role="heading" aria-level="1" class="ion-text-center ion-margin-top">{{"WELCOME_PAGE_TITLE" | translate}}</ion-title>
   }
-  @if (slide ===2) {
+  @if (slide() === 2) {
     <ion-title role="heading" aria-level="1"
     class="ion-text-center ion-margin-top">{{"WELCOME_PAGE_BEAN_HEADLINE" | translate}}</ion-title>
   }
-  @if (slide ===3) {
+  @if (slide() === 3) {
     <ion-title role="heading" aria-level="1"
     class="ion-text-center ion-margin-top">{{"WELCOME_PAGE_PREPARATION_HEADLINE" | translate}}</ion-title>
   }
-  @if (slide === 4) {
+  @if (slide() === 4) {
     <ion-title role="heading" aria-level="1"
     class="ion-text-center ion-margin-top">{{"WELCOME_PAGE_MILL_HEADLINE" | translate}}</ion-title>
   }
-  @if (slide === 5) {
+  @if (slide() === 5) {
     <ion-title role="heading" aria-level="1"
     class="ion-text-center ion-margin-top">{{"WELCOME_PAGE_LETS_START_HEADLINE" | translate}}</ion-title>
   }
@@ -22,43 +22,43 @@
 </ion-header>
 <ion-content>
 
-  @if (slide === 1) {
+  @if (slide() === 1) {
     <div class="ion-text-center" style="padding-top:35px;height:100%;position:relative;">
       <ion-icon aria-hidden="true" name="beanconqueror-welcome-start" />
     </div>
   }
-  @if (slide === 2) {
+  @if (slide() === 2) {
     <div class="ion-text-center" style="padding-top:35px;height:100%;position:relative;">
       <ion-icon aria-hidden="true" name="beanconqueror-welcome-bean-package" />
     </div>
   }
-  @if (slide === 3) {
+  @if (slide() === 3) {
     <div class="ion-text-center" style="padding-top:35px;height:100%;position:relative;">
       <ion-icon aria-hidden="true" name="beanconqueror-welcome-preparation" />
     </div>
   }
-  @if (slide === 4) {
+  @if (slide() === 4) {
     <div class="ion-text-center" style="padding-top:35px;height:100%;position:relative;">
       <ion-icon aria-hidden="true" name="beanconqueror-welcome-grinder" />
     </div>
   }
-  @if (slide === 5) {
+  @if (slide() === 5) {
     <div class="ion-text-center" style="padding-top:35px;height:100%;position:relative;">
       <ion-icon aria-hidden="true" name="beanconqueror-welcome-start-last-page" />
     </div>
   }
 </ion-content>
 <!--We just add 50% height for first slide of analytics, else the image wouldn't be displayed -->
-<ion-footer  class="ion-no-border" [style.maxHeight]="slide===1 ? '50%' : 'inherit'" style="overflow:auto;">
+<ion-footer  class="ion-no-border" [style.maxHeight]="slide() === 1 ? '50%' : 'inherit'" style="overflow:auto;">
   <!-- Only the step being shown is there for screen readers and the keyboard;
        the steps are named here instead of by Swiper, which names them in English.
        The position is part of the heading, which takes the focus on each step:
        screen readers on phones do not say the name of a group entered that way.
        Swiping is off, so Swiper must not drop taps on a button while a slide moves in. -->
   <swiper-container  class='swiper' #slider allow-touch-move='false' prevent-clicks='false' prevent-clicks-propagation='false' a11y='false' [pagination]="{ draggable: false, clickable: false }"  pager="true">
-    <swiper-slide role="group" aria-labelledby="welcome-step-1" [inert]="slide !== 1" [attr.aria-hidden]="slide !== 1 ? 'true' : null">
+    <swiper-slide role="group" aria-labelledby="welcome-step-1" [inert]="slide() !== 1" [attr.aria-hidden]="slide() !== 1 ? 'true' : null">
       <!--Hide the long text, because else the slide would have a scrollable context -->
-      <div [hidden]="slide!=1"  class="ion-padding-top ion-margin-horizontal">
+      <div [hidden]="slide() !== 1"  class="ion-padding-top ion-margin-horizontal">
         <div class="welcome-content-text">
           <ion-title role="heading" aria-level="2" tabindex="-1">
             <span class="visually-hidden"><span id="welcome-step-1">{{ 'A11Y.STEP_OF' | translate: { step: 1, count: 5 } }}</span>, </span>
@@ -78,7 +78,7 @@
         </ion-row>
       </div>
     </swiper-slide>
-    <swiper-slide role="group" aria-labelledby="welcome-step-2" [inert]="slide !== 2" [attr.aria-hidden]="slide !== 2 ? 'true' : null">
+    <swiper-slide role="group" aria-labelledby="welcome-step-2" [inert]="slide() !== 2" [attr.aria-hidden]="slide() !== 2 ? 'true' : null">
       <div class="ion-padding-top ion-margin-horizontal">
         <div class="welcome-content-text">
           <ion-title role="heading" aria-level="2" tabindex="-1">
@@ -103,7 +103,7 @@
         </ion-row>
       </div>
     </swiper-slide>
-    <swiper-slide role="group" aria-labelledby="welcome-step-3" [inert]="slide !== 3" [attr.aria-hidden]="slide !== 3 ? 'true' : null">
+    <swiper-slide role="group" aria-labelledby="welcome-step-3" [inert]="slide() !== 3" [attr.aria-hidden]="slide() !== 3 ? 'true' : null">
       <div class="ion-padding-top ion-margin-horizontal">
         <div class="welcome-content-text">
           <ion-title role="heading" aria-level="2" tabindex="-1">
@@ -128,7 +128,7 @@
         </ion-row>
       </div>
     </swiper-slide>
-    <swiper-slide role="group" aria-labelledby="welcome-step-4" [inert]="slide !== 4" [attr.aria-hidden]="slide !== 4 ? 'true' : null">
+    <swiper-slide role="group" aria-labelledby="welcome-step-4" [inert]="slide() !== 4" [attr.aria-hidden]="slide() !== 4 ? 'true' : null">
       <div class="ion-padding-top ion-margin-horizontal">
         <div class="welcome-content-text">
           <ion-title role="heading" aria-level="2" tabindex="-1">
@@ -153,7 +153,7 @@
         </ion-row>
       </div>
     </swiper-slide>
-    <swiper-slide role="group" aria-labelledby="welcome-step-5" [inert]="slide !== 5" [attr.aria-hidden]="slide !== 5 ? 'true' : null">
+    <swiper-slide role="group" aria-labelledby="welcome-step-5" [inert]="slide() !== 5" [attr.aria-hidden]="slide() !== 5 ? 'true' : null">
       <div class="ion-padding-top ion-margin-horizontal">
         <div class="welcome-content-text">
           <ion-title role="heading" aria-level="2" tabindex="-1">

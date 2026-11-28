@@ -1,3 +1,4 @@
+import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
@@ -214,7 +215,7 @@ describe('WelcomePopoverComponent with Swiper', () => {
     button.click();
     await fixture.whenStable();
 
-    expect(fixture.componentInstance.slide).toBe(4);
+    expect(fixture.componentInstance.slide()).toBe(4);
     fixture.destroy();
     host.remove();
   });
@@ -251,15 +252,120 @@ describe('WelcomePopoverComponent after the form of a step', () => {
       swiper: { slideNext: () => undefined },
     });
     const welcome = fixture.componentInstance;
-    const step = welcome.slide;
+    const step = welcome.slide();
 
     // The form is told to close, but its closing animation still runs.
     const added = welcome.addBean();
     await closingStarted;
-    expect(welcome.slide).toBe(step);
+    expect(welcome.slide()).toBe(step);
 
     formClosed();
     await added;
-    expect(welcome.slide).toBe(step + 1);
+    expect(welcome.slide()).toBe(step + 1);
+  });
+});
+
+describe('WelcomePopoverComponent without zone.js', () => {
+  it('shows the next step once the answer is saved', async () => {
+    let saved: () => void = () => undefined;
+    TestBed.configureTestingModule({
+      imports: [WelcomePopoverComponent, TranslateModule.forRoot()],
+      providers: [
+        ...PROVIDERS,
+        provideZonelessChangeDetection(),
+        {
+          provide: UISettingsStorage,
+          useValue: {
+            getSettings: () => new Settings(),
+            saveSettings: () =>
+              new Promise<void>((resolve) => (saved = resolve)),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(WelcomePopoverComponent);
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    Object.assign(host.querySelector('swiper-container'), {
+      swiper: { slideNext: () => undefined },
+    });
+    const hidden = (step: number) =>
+      host.querySelectorAll('swiper-slide')[step - 1].hasAttribute('inert');
+
+    host.querySelector<HTMLElement>('swiper-slide ion-button').click();
+    await fixture.whenStable();
+    expect(hidden(1)).withContext('step 1 before saving').toBeFalse();
+
+    saved();
+    // Lets the saving step finish; nothing calls detectChanges.
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    expect(hidden(1)).withContext('step 1').toBeTrue();
+    expect(hidden(2)).withContext('step 2').toBeFalse();
+  });
+});
+
+describe('WelcomePopoverComponent answers', () => {
+  it('saves a yes to analytics and that the welcome was shown, then closes', async () => {
+    const saved: boolean[][] = [];
+    const dismiss = jasmine.createSpy('dismiss');
+    const enableTracking = jasmine.createSpy('enableTracking');
+    TestBed.configureTestingModule({
+      imports: [WelcomePopoverComponent, TranslateModule.forRoot()],
+      providers: [
+        ...PROVIDERS,
+        provideZonelessChangeDetection(),
+        {
+          provide: ModalController,
+          useValue: { dismiss, getTop: () => Promise.resolve(undefined) },
+        },
+        { provide: UIAnalytics, useValue: { enableTracking } },
+        {
+          provide: UIPreparationHelper,
+          useValue: { addPreparation: () => Promise.resolve() },
+        },
+        {
+          provide: UIMillHelper,
+          useValue: { addMill: () => Promise.resolve() },
+        },
+        {
+          provide: UISettingsStorage,
+          useValue: {
+            getSettings: () => new Settings(),
+            saveSettings: (settings: Settings) => {
+              saved.push([
+                settings.matomo_analytics,
+                settings.welcome_page_showed,
+              ]);
+              return Promise.resolve();
+            },
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(WelcomePopoverComponent);
+    await fixture.whenStable();
+    Object.assign(fixture.nativeElement.querySelector('swiper-container'), {
+      swiper: { slideNext: () => undefined },
+    });
+    const welcome = fixture.componentInstance;
+
+    await welcome.understoodAnalytics();
+    await welcome.skip();
+    await welcome.addPreparation();
+    await welcome.addMill();
+    expect(welcome.slide()).toBe(5);
+    await welcome.finish();
+
+    expect(enableTracking).toHaveBeenCalled();
+    expect(saved).toEqual([
+      [true, false],
+      [true, true],
+    ]);
+    expect(dismiss).toHaveBeenCalledWith(
+      { dismissed: true },
+      undefined,
+      'welcome-popover',
+    );
   });
 });

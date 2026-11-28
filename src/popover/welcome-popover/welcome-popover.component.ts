@@ -3,11 +3,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
   OnInit,
-  ViewChild,
+  signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -48,7 +50,7 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
     IonCol,
     IonButton,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class WelcomePopoverComponent implements OnInit {
@@ -61,16 +63,14 @@ export class WelcomePopoverComponent implements OnInit {
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly themeService = inject(ThemeService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  public slide: number = 1;
-  @ViewChild('slider', { static: false }) public welcomeSlider:
-    ElementRef | undefined;
+  public readonly slide = signal(1);
+  private readonly welcomeSlider = viewChild<ElementRef>('slider');
 
   private settings: Settings;
-
-  private disableHardwareBack;
 
   public ngOnInit() {
     this.themeService.setLightMode();
@@ -80,17 +80,17 @@ export class WelcomePopoverComponent implements OnInit {
           /** Somehow on android device, the swiper scrolled to the latest tile, and didn't show the first one.
                     This was repeatable on google pixel 4a5g, but not on pixel 2XL, and more funny,
                      this was just repeatable on a production build app **/
-          this.welcomeSlider?.nativeElement.swiper.slideTo(0);
-          this.welcomeSlider?.nativeElement.swiper.pagination.update(true);
+          this.welcomeSlider()?.nativeElement.swiper.slideTo(0);
+          this.welcomeSlider()?.nativeElement.swiper.pagination.update(true);
         } catch (ex) {}
       }, 500);
       this.settings = this.uiSettingsStorage.getSettings();
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
+      // Hardware back must not close the first start before it is finished.
+      const hardwareBack = this.platform.backButton.subscribeWithPriority(
         9999,
-        (processNextHandler) => {
-          // Don't do anything.
-        },
+        () => undefined,
       );
+      this.destroyRef.onDestroy(() => hardwareBack.unsubscribe());
     } catch (ex) {}
   }
 
@@ -130,8 +130,8 @@ export class WelcomePopoverComponent implements OnInit {
    * moves to the heading of the next step.
    */
   private showNextStep(): void {
-    this.slide++;
-    this.welcomeSlider?.nativeElement.swiper.slideNext();
+    this.slide.update((slide) => slide + 1);
+    this.welcomeSlider()?.nativeElement.swiper.slideNext();
     afterNextRender(
       () =>
         this.host
@@ -159,9 +159,6 @@ export class WelcomePopoverComponent implements OnInit {
   }
 
   public async finish() {
-    try {
-      this.disableHardwareBack.unsubscribe();
-    } catch (ex) {}
     this.settings.welcome_page_showed = true;
     await this.uiSettingsStorage.saveSettings(this.settings);
     this.modalController.dismiss(

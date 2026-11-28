@@ -1,8 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
+  DestroyRef,
   inject,
   OnInit,
+  signal,
 } from '@angular/core';
 
 import {
@@ -31,7 +34,7 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
   selector: 'app-please-activate-analytics-popover',
   templateUrl: './please-activate-analytics-popover.component.html',
   styleUrls: ['./please-activate-analytics-popover.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonHeader,
@@ -51,15 +54,18 @@ export class PleaseActivateAnalyticsPopoverComponent implements OnInit {
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiAlert = inject(UIAlert);
+  private readonly destroyRef = inject(DestroyRef);
 
   public static POPOVER_ID: string = 'please-activate-analytics-popover';
   private readonly settings: Settings;
 
-  private disableHardwareBack;
-  public finishButtonDisabled: boolean = true;
-  public delayCounter: number = 10;
-  public brewsCount: number = 0;
-  public beansCount: number = 0;
+  /** Seconds before declining is possible. */
+  public readonly delayCounter = signal(10);
+  public readonly finishButtonDisabled = computed(
+    () => this.delayCounter() > 0,
+  );
+  public readonly brewsCount: number;
+  public readonly beansCount: number;
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
     this.beansCount = this.uiBeanStorage.getAllEntries().length;
@@ -67,23 +73,21 @@ export class PleaseActivateAnalyticsPopoverComponent implements OnInit {
   }
 
   public ngOnInit() {
-    try {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
-        9999,
-        (processNextHandler) => {
-          // Don't do anything.
-        },
-      );
-
-      const delayIntv = setInterval(() => {
-        this.delayCounter = this.delayCounter - 1;
-        if (this.delayCounter <= 0) {
-          this.finishButtonDisabled = false;
-          clearInterval(delayIntv);
-        } else {
-        }
-      }, 1000);
-    } catch (ex) {}
+    // Hardware back must not skip the question.
+    const hardwareBack = this.platform.backButton.subscribeWithPriority(
+      9999,
+      () => undefined,
+    );
+    const countdown = setInterval(() => {
+      this.delayCounter.update((seconds) => seconds - 1);
+      if (!this.finishButtonDisabled()) {
+        clearInterval(countdown);
+      }
+    }, 1000);
+    this.destroyRef.onDestroy(() => {
+      hardwareBack.unsubscribe();
+      clearInterval(countdown);
+    });
   }
 
   public async dontActivateAnalytics() {
@@ -107,10 +111,6 @@ export class PleaseActivateAnalyticsPopoverComponent implements OnInit {
   }
 
   public async finish() {
-    try {
-      this.disableHardwareBack.unsubscribe();
-    } catch (ex) {}
-
     this.settings.matomo_analytics_last_question = moment().unix();
     await this.uiSettingsStorage.saveSettings(this.settings);
 
