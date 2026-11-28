@@ -1,22 +1,7 @@
 import { expect, test } from './fixtures';
 import { completeFirstRunWithBrew } from './support/first-brew';
 import { FIRST_BREW_DATA } from './support/first-brew-data';
-import { readStoredValue } from './support/stored-values';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const TIMES = ['unix_timestamp', 'created_at', 'updated_at'];
-
-/** Leaves out what differs between two first runs: ids and times. */
-function comparable(value: unknown): unknown {
-  return JSON.parse(
-    JSON.stringify(value, (key, field: unknown) => {
-      if (TIMES.includes(key)) {
-        return 0;
-      }
-      return typeof field === 'string' && UUID.test(field) ? 'uuid' : field;
-    }),
-  );
-}
+import { comparable, readStoredValue } from './support/stored-values';
 
 interface StoredEntry {
   config: {

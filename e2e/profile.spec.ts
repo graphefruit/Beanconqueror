@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 
 /**
  * The profile tab is a hub: everything that is not a tab of its own sits in
@@ -88,8 +88,7 @@ const ENTRY_NAMES = [
 test('graphs and roasting join the sections once switched on', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openProfile(page);
 
   await page.getByRole('link', { name: /^More sections/ }).click();
@@ -113,8 +112,7 @@ test('graphs and roasting join the sections once switched on', async ({
 test('the footer names the community links and opens the legal pages', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openProfile(page);
 
   const content = page.locator('app-profile ion-content');
@@ -147,8 +145,7 @@ test('the footer names the community links and opens the legal pages', async ({
 test('the grinder entry counts the active grinders in its name', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openProfile(page);
 
   await addGrinder(page, 'Comandante C40');
@@ -162,8 +159,7 @@ test('the grinder entry counts the active grinders in its name', async ({
 });
 
 test('archived grinders are left out of the count', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openProfile(page);
 
   await addGrinder(page, 'Comandante C40');
@@ -181,8 +177,7 @@ test('archived grinders are left out of the count', async ({ page }) => {
 test('the water entry counts the water recipes in its name', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openProfile(page);
   await switchOnWater(page);
 
@@ -231,8 +226,7 @@ for (const { entry, url, shows, back } of [
   test(`the entry ${String(entry)} opens its page and leads back`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await openProfile(page);
     if (String(entry).includes('Water')) {
       await switchOnWater(page);
@@ -257,8 +251,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`the groups sit on the card surface of the ${theme} theme`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await openProfile(page);
     await setTheme(page, theme);
 
@@ -289,8 +282,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 test('no entry is cut off at 200 % text size', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openProfile(page);
   await switchOnWater(page);
   await page.evaluate(() => {

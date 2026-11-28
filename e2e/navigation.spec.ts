@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import type { NativeBoundary } from './support/native';
 import { openFromProfile } from './support/profile';
 import { mainTabName } from './support/texts';
@@ -48,8 +48,7 @@ async function expectProfileTabSelected(page: Page): Promise<void> {
 test('preparation methods and grinders open from the profile and lead back', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   await openProfile(page);
   await page.getByRole('link', { name: /^Preparation methods/ }).click();
@@ -142,8 +141,7 @@ for (const target of FORMER_MENU_PAGES) {
   test(`${target.entry} opens in two taps from the profile and leads back`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     if ('switchOn' in target) {
       await openProfile(page);
       await switchOnSections(page, [target.switchOn]);
@@ -169,8 +167,7 @@ for (const target of FORMER_MENU_PAGES) {
 test('water is listed in the profile once the section is switched on', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   await openProfile(page);
   await expect(page.getByRole('link', { name: /^Water/ })).toHaveCount(0);
@@ -212,8 +209,7 @@ for (const { from, to, add } of [
   test(`the former tab link ${from} still opens its section`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
 
     await followInAppLink(page, from);
     await expect(page).toHaveURL(new RegExp(`${to}$`));
@@ -257,8 +253,7 @@ for (const { from, to, title } of [
   test(`the former menu link ${from} opens its page in the profile tab`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
 
     await followInAppLink(page, from);
     await expect(page).toHaveURL(new RegExp(`${to}$`));
@@ -272,8 +267,7 @@ for (const { from, to, title } of [
 test('the statistics card on Home opens the statistics in the Home tab', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   await page.getByText('without coffee').click();
   await expect(page).toHaveURL(/\/home\/dashboard\/statistic$/);
@@ -290,8 +284,7 @@ test('the statistics card on Home opens the statistics in the Home tab', async (
 test('the brewing parameters page still links to the preparation methods', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   await openFromProfile(page, 'Brewing Parameters');
   await page
@@ -342,8 +335,7 @@ for (const language of [
   test(`the preparation and grinder titles fit the header in ${language.name}`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await openProfile(page);
     if (language.name === 'German') {
       await switchToGermanFromProfile(page);
@@ -375,8 +367,7 @@ for (const language of [
 test('long German profile entries break at a syllable at 200 % text size', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openProfile(page);
   await switchToGermanFromProfile(page);
   await page.evaluate(() => {
@@ -451,8 +442,7 @@ async function addPreparationFromProfile(page: Page): Promise<void> {
 }
 
 test('the profile marks a missing grinder and names it', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   await expect(profileDot(page)).toBeVisible();
   await openProfile(page);
@@ -489,8 +479,7 @@ test.describe('the Android back key', () => {
     await native.mockCapacitor<AppPlugin>('App', {
       minimizeApp: () => undefined,
     });
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await openProfile(page);
   });
 
@@ -595,8 +584,7 @@ test.describe('the Android back key', () => {
 test('the barista mode is listed under equipment once a Sanremo YOU method exists', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openProfile(page);
   const baristaMode = page.getByRole('link', { name: /^Baristamode/ });
   await expect(baristaMode).toHaveCount(0);

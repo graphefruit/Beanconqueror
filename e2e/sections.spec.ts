@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 import { readStoredValue } from './support/stored-values';
 import { mainTabName } from './support/texts';
@@ -37,8 +37,7 @@ const SWITCHES = [
 test('the profile opens the section switches and leads back', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSections(page);
 
   const banner = page.getByRole('banner').filter({ hasText: 'More sections' });
@@ -65,8 +64,7 @@ test('the profile opens the section switches and leads back', async ({
 test('water switched on by keyboard joins the profile, records the water and stays on', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSections(page);
 
   const water = page.getByRole('switch', { name: 'Water' });
@@ -90,8 +88,7 @@ test('water switched on by keyboard joins the profile, records the water and sta
 });
 
 test('a section switched off leaves the profile again', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSections(page);
   const graphs = page.getByRole('switch', { name: 'Graphs' });
   await graphs.click();
@@ -105,8 +102,7 @@ test('a section switched off leaves the profile again', async ({ page }) => {
 });
 
 test('the switches are not cut off at 200 % text size', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSections(page);
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
