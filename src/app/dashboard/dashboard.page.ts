@@ -22,7 +22,6 @@ import { addIcons } from 'ionicons';
 import { giftOutline, snowOutline, thermometerOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import moment from 'moment/moment';
 
 import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
@@ -41,6 +40,7 @@ import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIStatistic } from '../../services/uiStatistic';
 import { UnwrappedService } from '../../services/unwrapped/unwrapped.service';
+import { showUnwrapped } from '../../stores/brews/unwrapped-visibility-rules';
 import { UnwrappedModalComponent } from '../unwrapped/unwrapped-modal.component';
 
 @Component({
@@ -115,23 +115,14 @@ export class DashboardPage implements OnInit {
   }
 
   public get showUnwrapped(): boolean {
-    if (
-      environment.SHOW_UNWRAPPED ??
-      environment.FEATURES_ACTIVE?.SHOW_UNWRAPPED
-    ) {
-      return true;
-    }
-
-    const now = moment();
-
-    if (
-      (now.year() === 2026 && now.month() === 11) ||
-      (now.year() === 2027 && now.month() === 0)
-    ) {
-      return this.unwrappedService.hasUnwrappedData(2026);
-    } else {
-      return false;
-    }
+    return showUnwrapped({
+      forced: !!(
+        environment.SHOW_UNWRAPPED ??
+        environment.FEATURES_ACTIVE?.SHOW_UNWRAPPED
+      ),
+      now: new Date(),
+      hasDataInYear: (year) => this.unwrappedService.hasUnwrappedData(year),
+    });
   }
 
   public ngOnInit() {
