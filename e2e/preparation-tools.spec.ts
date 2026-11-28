@@ -439,13 +439,13 @@ test('the brew filter chooses tools of the chosen methods', async ({
 
   await page.getByRole('button', { name: 'Apply filter' }).click();
   await dialogsClosed(page);
-  expect(
-    (await storedPreparationSettings(page)).brew_filter.OPEN,
-  ).toMatchObject({
-    method_of_preparation: [
-      seededPreparation(createPreparationDataSet(), PREPARATIONS.v60).config
-        .uuid,
-    ],
-    method_of_preparation_tools: [toolUuid(1)],
-  });
+  await expect
+    .poll(async () => (await storedPreparationSettings(page)).brew_filter.OPEN)
+    .toMatchObject({
+      method_of_preparation: [
+        seededPreparation(createPreparationDataSet(), PREPARATIONS.v60).config
+          .uuid,
+      ],
+      method_of_preparation_tools: [toolUuid(1)],
+    });
 });

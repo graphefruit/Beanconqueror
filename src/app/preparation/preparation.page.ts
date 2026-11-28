@@ -27,6 +27,7 @@ import { add } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderComponent } from '../../components/header/header.component';
 import { PreparationInformationCardComponent } from '../../components/preparation-information-card/preparation-information-card.component';
 import { SegmentLabelComponent } from '../../components/segment-label/segment-label.component';
@@ -38,6 +39,7 @@ import { SearchbarNameDirective } from '../../directive/searchbar-name.directive
 import { PREPARATION_SEGMENT } from '../../enums/preparations/preparationSegment';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { PreparationSortFilterHelperService } from '../../services/preparationSortFilterHelper/preparation-sort-filter-helper.service';
+import { UIAlert } from '../../services/uiAlert';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { DeepReadonly } from '../../stores/core/read-only';
 import {
@@ -88,6 +90,7 @@ export class PreparationPage {
   private readonly preparationStore = inject(PreparationStore);
   private readonly settingsStore = inject(SettingsStore);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
+  private readonly uiAlert = inject(UIAlert);
   private readonly preparationSortFilterHelper = inject(
     PreparationSortFilterHelperService,
   );
@@ -165,10 +168,14 @@ export class PreparationPage {
     const newSort = await this.preparationSortFilterHelper.showSort(
       this.sortOf(segment),
     );
-    if (newSort) {
-      await this.settingsStore.update((settings) => {
-        settings.preparation_sort[SORT_KEY[segment]] = newSort;
-      });
+    if (
+      newSort &&
+      (await storedOrReported(this.uiAlert, () =>
+        this.settingsStore.update((settings) => {
+          settings.preparation_sort[SORT_KEY[segment]] = newSort;
+        }),
+      ))
+    ) {
       this.list()?.scrollToTop();
     }
   }

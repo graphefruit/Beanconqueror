@@ -13,6 +13,7 @@ import { PREPARATION_SORT_ORDER } from '../../../enums/preparations/preparationS
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { PreparationSortFilterHelperService } from '../../../services/preparationSortFilterHelper/preparation-sort-filter-helper.service';
+import { UIAlert } from '../../../services/uiAlert';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { DeepReadonly, toPlainData } from '../../../stores/core/read-only';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
@@ -43,6 +44,7 @@ describe('PreparationPage', () => {
   let helper: jasmine.SpyObj<UIPreparationHelper>;
   let sortHelper: jasmine.SpyObj<PreparationSortFilterHelperService>;
   let update: jasmine.Spy;
+  let uiAlert: jasmine.SpyObj<UIAlert>;
 
   beforeEach(() => {
     entries.set([
@@ -67,12 +69,15 @@ describe('PreparationPage', () => {
         settings.set(draft);
         return Promise.resolve(true);
       });
+    uiAlert = jasmine.createSpyObj<UIAlert>('UIAlert', ['showMessage']);
+    uiAlert.showMessage.and.resolveTo();
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
         { provide: PreparationStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings, update } },
         { provide: UIPreparationHelper, useValue: helper },
+        { provide: UIAlert, useValue: uiAlert },
         { provide: PreparationSortFilterHelperService, useValue: sortHelper },
         { provide: ModalController, useValue: {} },
       ],
@@ -155,6 +160,20 @@ describe('PreparationPage', () => {
     expect(settings().preparation_sort.ARCHIVED.sort_after).toBe(
       PREPARATION_SORT_AFTER.UNKNOWN,
     );
+  });
+
+  it('reports a sort that could not be stored and keeps the old one', async () => {
+    const shown = page();
+    sortHelper.showSort.and.resolveTo(BY_NAME);
+    update.and.resolveTo(false);
+
+    await shown.showSort();
+
+    expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+      ['STORAGE_SAVE_FAILED', undefined, undefined, true],
+    ]);
+    expect(names(shown)).toEqual(['V60', 'Aeropress']);
+    expect(shown.isSortActive()).toBeFalse();
   });
 
   it('offers the archive only when the settings show archived methods', () => {

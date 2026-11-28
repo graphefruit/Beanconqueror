@@ -165,14 +165,18 @@ test('the brew filter chooses several methods and leaves them sorted by language
   await expect(chooser(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Apply filter' }).click();
   await dialogsClosed(page);
-  const [settings] =
-    (await readStoredValue<
-      { brew_filter: { OPEN: { method_of_preparation: string[] } } }[]
-    >(page, 'SETTINGS')) ?? [];
-  expect(settings.brew_filter.OPEN.method_of_preparation).toEqual([
-    seededPreparation(data, PREPARATIONS.jebena).config.uuid,
-    seededPreparation(data, PREPARATIONS.v60).config.uuid,
-  ]);
+  await expect
+    .poll(async () => {
+      const [settings] =
+        (await readStoredValue<
+          { brew_filter: { OPEN: { method_of_preparation: string[] } } }[]
+        >(page, 'SETTINGS')) ?? [];
+      return settings.brew_filter.OPEN.method_of_preparation;
+    })
+    .toEqual([
+      seededPreparation(data, PREPARATIONS.jebena).config.uuid,
+      seededPreparation(data, PREPARATIONS.v60).config.uuid,
+    ]);
 
   // The page reads the stored methods: unsorted, it keeps their stored order.
   await openPreparationPage(page);
