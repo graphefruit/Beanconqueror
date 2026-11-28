@@ -1,5 +1,11 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Component, CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import {
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  Directive,
+  forwardRef,
+  signal,
+} from '@angular/core';
 import {
   ComponentFixture,
   fakeAsync,
@@ -8,6 +14,11 @@ import {
   TestBed,
   tick,
 } from '@angular/core/testing';
+import {
+  ControlValueAccessor,
+  FormsModule,
+  NG_VALUE_ACCESSOR,
+} from '@angular/forms';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
@@ -657,5 +668,62 @@ describe('rangeValueText', () => {
 
   it('accepts the app’s language codes', () => {
     expect(rangeValueText(1234.5, 0.5, '', 'zh_TW')).toBe('1,234.5');
+  });
+});
+
+/** Keeps each value Forms writes to the range, in place of Ionic's accessor. */
+@Directive({
+  selector: 'test-range',
+  providers: [
+    {
+      provide: NG_VALUE_ACCESSOR,
+      useExisting: forwardRef(() => WrittenValues),
+      multi: true,
+    },
+  ],
+})
+class WrittenValues implements ControlValueAccessor {
+  public readonly written: unknown[] = [];
+
+  public writeValue(value: unknown): void {
+    this.written.push(value);
+  }
+
+  public registerOnChange(): void {
+    // The test writes values only.
+  }
+
+  public registerOnTouched(): void {
+    // The test writes values only.
+  }
+}
+
+@Component({
+  imports: [FormsModule, RangeNameDirective, WrittenValues],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  template: `<test-range [(ngModel)]="value" />`,
+})
+class BoundHostComponent {
+  public value = { lower: 1, upper: 4 };
+}
+
+describe('RangeNameDirective on a range bound with ngModel', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [BoundHostComponent, TranslateModule.forRoot()],
+      providers: [{ provide: LIVE_REGION, useValue: new FakeLiveRegion() }],
+    });
+    TestBed.overrideDirective(RangeNameDirective, {
+      set: { selector: 'test-range' },
+    });
+  });
+
+  it('brings RangeValueDirective along, so the first write is 0, not null', async () => {
+    const fixture = TestBed.createComponent(BoundHostComponent);
+    await fixture.whenStable();
+
+    expect(
+      fixture.debugElement.children[0].injector.get(WrittenValues).written,
+    ).toEqual([0, { lower: 1, upper: 4 }]);
   });
 });

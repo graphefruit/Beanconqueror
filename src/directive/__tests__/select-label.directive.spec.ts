@@ -65,20 +65,23 @@ describe('SelectLabelDirective', () => {
     ).toBe('true');
   });
 
-  it('stops watching the select once it is gone', async () => {
+  it('watches the label until the select is gone', async () => {
     const fixture = TestBed.createComponent(HostComponent);
     const select = (fixture.nativeElement as HTMLElement).querySelector(
       'test-select',
     );
     const root = select.attachShadow({ mode: 'open' });
     await fixture.whenStable();
+    const render = async () => {
+      root.innerHTML = '<div class="label-text-wrapper"></div>';
+      await new Promise((resolve) => setTimeout(resolve));
+      return root.querySelector('.label-text-wrapper');
+    };
+
+    expect((await render()).getAttribute('aria-hidden')).toBe('true');
+
     fixture.destroy();
 
-    root.innerHTML = '<div class="label-text-wrapper"></div>';
-    await new Promise((resolve) => setTimeout(resolve));
-
-    expect(
-      root.querySelector('.label-text-wrapper').hasAttribute('aria-hidden'),
-    ).toBe(false);
+    expect((await render()).hasAttribute('aria-hidden')).toBe(false);
   });
 });

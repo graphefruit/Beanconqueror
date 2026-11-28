@@ -33,8 +33,9 @@ export class SelectLabelDirective {
         return;
       }
       hideLabel(root);
-      // Without zone.js the select can be ready before its label is rendered,
-      // so the label is hidden whenever Ionic renders it.
+      // Assumed, not yet confirmed in a trace: without zone.js the select can
+      // be ready before its label is rendered. So the label is hidden
+      // whenever Ionic renders it, not only once.
       zone.runOutsideAngular(() => {
         observer = new MutationObserver(() => hideLabel(root));
         observer.observe(root, { subtree: true, childList: true });
