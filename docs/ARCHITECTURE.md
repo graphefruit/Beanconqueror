@@ -556,6 +556,16 @@ new code ◀─signal── CollectionStore      entries
 - The bean card shows the stored bean with the uuid of its input, so it also
   follows changes its host has not passed on. Its actions hand the legacy
   dialogs a changeable copy (`toLegacyBean`), taken when the action starts.
+- `PreparationStore` (`src/stores/preparations/preparation.store.ts`) holds
+  the preparation methods; the method page
+  (`src/app/preparation/preparation.page.ts`), its cards and the method
+  details read it. Segment, sort and search of the page are pure rules
+  (`src/stores/preparations/preparation-rules.ts`) that
+  `PreparationSortFilterHelperService` uses as well; the page takes its sort
+  from `SettingsStore` and shows the stored order when no sort is chosen,
+  whatever order legacy code leaves in the list of `UIPreparationStorage`.
+  Actions of the card hand the legacy dialogs a changeable copy
+  (`toLegacyPreparation`).
 
 ### Files on the file system
 

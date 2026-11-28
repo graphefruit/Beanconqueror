@@ -34,6 +34,8 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIWaterHelper } from '../../services/uiWaterHelper';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { BeanStore } from '../../stores/beans/bean.store';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
 import { BeansPage } from '../beans/beans.page';
 import { BrewPage } from '../brew/brew.page';
 import { MillPage } from '../mill/mill.page';
@@ -112,6 +114,8 @@ function providers() {
       provide: UIPreparationStorage,
       useValue: { attachOnEvent: none, getAllEntries: () => [] },
     },
+    { provide: PreparationStore, useValue: { entries: signal([]) } },
+    { provide: SettingsStore, useValue: { settings: signal(settings) } },
     { provide: UIMillStorage, useValue: { getAllEntries: () => [] } },
     { provide: UIWaterStorage, useValue: { getAllEntries: () => [] } },
     {

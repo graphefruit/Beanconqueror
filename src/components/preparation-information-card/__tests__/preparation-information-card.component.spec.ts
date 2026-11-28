@@ -3,22 +3,32 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Brew } from '../../../classes/brew/brew';
 import { Preparation } from '../../../classes/preparation/preparation';
+import { Settings } from '../../../classes/settings/settings';
+import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IBrew } from '../../../interfaces/brew/iBrew';
+import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
+import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { DeepReadonly, freezeInDev } from '../../../stores/core/read-only';
 import { DeleteCommands } from '../../../stores/delete-commands';
+import {
+  ActionsPopoverComponent,
+  PopoverAction,
+} from '../../actions-popover/actions-popover.component';
 import { PreparationInformationCardComponent } from '../preparation-information-card.component';
 
 function storedBrew(fields: Partial<IBrew>): object {
@@ -89,12 +99,13 @@ describe('PreparationInformationCardComponent - what the brews add up to', () =>
   let brews: BrewStorageFake;
 
   function card(uuid: string): PreparationInformationCardComponent {
-    const component = TestBed.runInInjectionContext(
-      () => new PreparationInformationCardComponent(),
+    const fixture = TestBed.createComponent(
+      PreparationInformationCardComponent,
     );
-    component.preparation = new Preparation();
-    component.preparation.config.uuid = uuid;
-    return component;
+    const preparation = new Preparation();
+    preparation.config.uuid = uuid;
+    fixture.componentRef.setInput('preparation', preparation);
+    return fixture.componentInstance;
   }
 
   function shown(component: PreparationInformationCardComponent) {
@@ -109,6 +120,7 @@ describe('PreparationInformationCardComponent - what the brews add up to', () =>
   beforeEach(() => {
     brews = new BrewStorageFake(stored);
     TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
       providers: [
         { provide: UIBrewStorage, useValue: brews },
         {
@@ -127,7 +139,6 @@ describe('PreparationInformationCardComponent - what the brews add up to', () =>
         { provide: UIAnalytics, useValue: {} },
         { provide: UIImage, useValue: {} },
         { provide: UIBrewHelper, useValue: {} },
-        { provide: TranslateService, useValue: {} },
         { provide: HttpClient, useValue: {} },
       ],
     });
@@ -187,5 +198,267 @@ describe('PreparationInformationCardComponent - what the brews add up to', () =>
     brews.change([...stored, storedBrew({ method_of_preparation: 'p2' })]);
 
     expect(component.brewsCount()).toBe(2);
+  });
+});
+
+describe('PreparationInformationCardComponent - actions on a stored method', () => {
+  let entry: DeepReadonly<IPreparation>;
+  let helper: jasmine.SpyObj<UIPreparationHelper>;
+  let storage: jasmine.SpyObj<UIPreparationStorage>;
+  let image: jasmine.SpyObj<UIImage>;
+  let showInfoToast: jasmine.Spy;
+  let modal: { present: jasmine.Spy; onWillDismiss: jasmine.Spy };
+  let modalController: { create: jasmine.Spy };
+  let showBrews: jasmine.Spy;
+
+  function stored(fields: Partial<IPreparation>): DeepReadonly<IPreparation> {
+    const preparation = new Preparation();
+    preparation.name = 'V60 at home';
+    preparation.type = PREPARATION_TYPES.V60;
+    preparation.config.uuid = 'p1';
+    Object.assign(preparation, fields);
+    // Store entries are frozen in dev mode.
+    return freezeInDev(JSON.parse(JSON.stringify(preparation)) as IPreparation);
+  }
+
+  function render(preparation = entry) {
+    const fixture = TestBed.createComponent(
+      PreparationInformationCardComponent,
+    );
+    fixture.componentRef.setInput('preparation', preparation);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function changeableCopy(value: unknown): Preparation {
+    expect(value).toBeInstanceOf(Preparation);
+    expect(value).not.toBe(entry);
+    const copy = value as Preparation;
+    expect(copy.name).toBe('V60 at home');
+    expect(Object.isFrozen(copy.attachments)).toBeFalse();
+    return copy;
+  }
+
+  beforeEach(() => {
+    entry = stored({ attachments: ['photo.jpg'] });
+    helper = jasmine.createSpyObj<UIPreparationHelper>('UIPreparationHelper', [
+      'editPreparation',
+      'detailPreparation',
+      'repeatPreparation',
+      'connectDevice',
+    ]);
+    helper.repeatPreparation.and.resolveTo(true);
+    storage = jasmine.createSpyObj<UIPreparationStorage>(
+      'UIPreparationStorage',
+      ['update'],
+    );
+    storage.update.and.resolveTo(true);
+    image = jasmine.createSpyObj<UIImage>('UIImage', ['viewPhotos']);
+    showInfoToast = jasmine.createSpy('showInfoToast');
+    modal = {
+      present: jasmine.createSpy('present').and.resolveTo(),
+      onWillDismiss: jasmine.createSpy('onWillDismiss').and.resolveTo({}),
+    };
+    modalController = {
+      create: jasmine.createSpy('create').and.resolveTo(modal),
+    };
+    showBrews = jasmine.createSpy('showAssociatedBrews').and.resolveTo();
+    const settings = new Settings();
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        { provide: UIPreparationHelper, useValue: helper },
+        { provide: UIPreparationStorage, useValue: storage },
+        { provide: UIImage, useValue: image },
+        { provide: UIToast, useValue: { showInfoToast } },
+        {
+          provide: UISettingsStorage,
+          useValue: {
+            getSettings: () => settings,
+            saveSettings: () => Promise.resolve(true),
+          },
+        },
+        { provide: UIBrewStorage, useValue: new BrewStorageFake([]) },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+        {
+          provide: UIHelper,
+          useValue: { toFixedIfNecessary: (value: number) => value },
+        },
+        { provide: ModalController, useValue: modalController },
+        { provide: UIAlert, useValue: {} },
+        { provide: DeleteCommands, useValue: {} },
+        { provide: UIBrewHelper, useValue: { showAssociatedBrews: showBrews } },
+        { provide: HttpClient, useValue: {} },
+      ],
+    });
+  });
+
+  it('shows the name as a heading, the type icon without photos and the marks', () => {
+    const fixture = render(
+      stored({
+        use_custom_parameters: true,
+        connectedPreparationDevice: {
+          type: 'XENIA',
+          url: 'http://xenia',
+          customParams: {},
+        } as never,
+      }),
+    );
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(
+      element
+        .querySelector('[role="heading"][aria-level="2"]')
+        ?.textContent?.trim(),
+    ).toBe('V60 at home');
+    expect(
+      element.querySelector('[role="heading"] ion-icon[name="wifi-outline"]'),
+    ).not.toBeNull();
+    expect(element.textContent).toContain('PREPARATION_PARAMETERS_CUSTOMIZED');
+    expect(
+      [...element.querySelectorAll<HTMLIonIconElement>('ion-icon')].map(
+        (icon) => icon.name,
+      ),
+    ).toContain('beanconqueror-preparation-v60');
+    expect(element.querySelector('async-image')).toBeNull();
+
+    fixture.componentRef.setInput('preparation', stored({}));
+    fixture.detectChanges();
+    expect(element.querySelector('ion-icon[name="wifi-outline"]')).toBeNull();
+    expect(element.textContent).not.toContain(
+      'PREPARATION_PARAMETERS_CUSTOMIZED',
+    );
+  });
+
+  it('opens the details with the entry and hands the dialogs a changeable copy', async () => {
+    const component = render().componentInstance;
+
+    await component.detail();
+    await component.editPreparation();
+    await component.connectDevice();
+    await component.showPhoto(new Event('click'));
+    await component.customParameters();
+
+    expect(helper.detailPreparation.calls.allArgs()).toEqual([[entry]]);
+    changeableCopy(helper.editPreparation.calls.mostRecent().args[0]);
+    changeableCopy(helper.connectDevice.calls.mostRecent().args[0]);
+    changeableCopy(image.viewPhotos.calls.mostRecent().args[0]);
+    const { componentProps } = modalController.create.calls.mostRecent()
+      .args[0] as { componentProps: { preparation: unknown } };
+    changeableCopy(componentProps.preparation);
+  });
+
+  it('repeats a copy and tells of it only when it was stored', async () => {
+    const component = render().componentInstance;
+
+    await component.repeatPreparation();
+    changeableCopy(helper.repeatPreparation.calls.mostRecent().args[0]);
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
+      'TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY',
+    );
+  });
+
+  it('archives a copy and leaves the entry as it is', async () => {
+    await render().componentInstance.archive();
+
+    const saved = changeableCopy(storage.update.calls.mostRecent().args[0]);
+    expect(saved.finished).toBeTrue();
+    expect(saved.config.uuid).toBe('p1');
+    expect(entry.finished).toBeFalse();
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
+      'TOAST_PREPARATION_ARCHIVED_SUCCESSFULLY',
+    );
+  });
+
+  it('tells of no archiving that was not stored', async () => {
+    storage.update.and.resolveTo(false);
+
+    await render().componentInstance.archive();
+
+    expect(showInfoToast).not.toHaveBeenCalled();
+  });
+
+  it('offers the actions that fit the method and runs the chosen one', async () => {
+    const offered: string[][] = [];
+    const pick = spyOn(ActionsPopoverComponent, 'pick').and.callFake(
+      (_controller, options) => {
+        offered.push(
+          options.items
+            .filter(
+              (item): item is PopoverAction =>
+                item.itemType === 'action' &&
+                (typeof item.visible === 'function'
+                  ? item.visible()
+                  : item.visible !== false),
+            )
+            .map((item) => item.role),
+        );
+        return Promise.resolve(PREPARATION_ACTION.EDIT);
+      },
+    );
+
+    await render().componentInstance.showPreparationActions(new Event('click'));
+    await render(
+      stored({ type: PREPARATION_TYPES.PORTAFILTER, finished: true }),
+    ).componentInstance.showPreparationActions(new Event('click'));
+
+    expect(offered).toEqual([
+      [
+        PREPARATION_ACTION.DETAIL,
+        PREPARATION_ACTION.CUSTOM_PARAMETERS,
+        PREPARATION_ACTION.REPEAT,
+        PREPARATION_ACTION.EDIT,
+        PREPARATION_ACTION.SHOW_BREWS,
+        PREPARATION_ACTION.ARCHIVE,
+        PREPARATION_ACTION.PHOTO_GALLERY,
+        PREPARATION_ACTION.DELETE,
+      ],
+      [
+        PREPARATION_ACTION.DETAIL,
+        PREPARATION_ACTION.CUSTOM_PARAMETERS,
+        PREPARATION_ACTION.REPEAT,
+        PREPARATION_ACTION.EDIT,
+        PREPARATION_ACTION.SHOW_BREWS,
+        PREPARATION_ACTION.CONNECT_DEVICE,
+        PREPARATION_ACTION.DELETE,
+      ],
+    ]);
+    expect(helper.editPreparation.calls.count()).toBe(2);
+
+    pick.and.resolveTo(undefined);
+    await render().componentInstance.showPreparationActions(new Event('click'));
+    expect(helper.editPreparation.calls.count()).toBe(2);
+  });
+
+  it('runs each action of the menu', async () => {
+    const component = render().componentInstance;
+    const del = spyOn(component, 'deletePreparation').and.resolveTo();
+
+    for (const action of [
+      PREPARATION_ACTION.DETAIL,
+      PREPARATION_ACTION.EDIT,
+      PREPARATION_ACTION.REPEAT,
+      PREPARATION_ACTION.ARCHIVE,
+      PREPARATION_ACTION.PHOTO_GALLERY,
+      PREPARATION_ACTION.CUSTOM_PARAMETERS,
+      PREPARATION_ACTION.CONNECT_DEVICE,
+      PREPARATION_ACTION.EDIT_DEVICE_CONNECTION,
+      PREPARATION_ACTION.SHOW_BREWS,
+      PREPARATION_ACTION.DELETE,
+    ]) {
+      await component.internalPreparationAction(action);
+    }
+    await component.show();
+    await component.longPressEditPreparation(new Event('touchend'));
+
+    expect(helper.detailPreparation.calls.count()).toBe(2);
+    expect(helper.editPreparation.calls.count()).toBe(2);
+    expect(helper.repeatPreparation.calls.count()).toBe(1);
+    expect(helper.connectDevice.calls.count()).toBe(2);
+    expect(storage.update.calls.count()).toBe(1);
+    expect(image.viewPhotos.calls.count()).toBe(1);
+    expect(modalController.create.calls.count()).toBe(1);
+    expect(showBrews.calls.allArgs()).toEqual([['p1', 'preparation']]);
+    expect(del.calls.count()).toBe(1);
   });
 });

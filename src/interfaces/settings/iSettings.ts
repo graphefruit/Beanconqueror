@@ -19,6 +19,7 @@ import { IConfig } from '../objectConfig/iObjectConfig';
 import { IBeanParameter } from '../parameter/iBeanParameter';
 import { IBrewParameter } from '../parameter/iBrewParameter';
 import { IOrderBrewParameter } from '../parameter/iOrderBrewParameter';
+import { IPreparationPageSort } from '../preparation/iPreparationPageSort';
 import { IGraphColors } from './iGraphColors';
 import { IStatisticsSettings } from './iStatisticsSettings';
 import { IUserProfile } from './iUserProfile';
@@ -121,6 +122,11 @@ export interface ISettings {
     OPEN: IBeanPageSort;
     ARCHIVED: IBeanPageSort;
     FROZEN: IBeanPageSort;
+  };
+
+  preparation_sort: {
+    OPEN: IPreparationPageSort;
+    ARCHIVED: IPreparationPageSort;
   };
 
   brew_sort: {

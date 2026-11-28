@@ -1,4 +1,4 @@
-import { Type } from '@angular/core';
+import { isSignal, signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -241,9 +241,13 @@ for (const card of CARDS) {
       const component = TestBed.runInInjectionContext(
         () => new card.component() as Record<string, unknown>,
       );
-      component[card.input] = (
-        storages[card.key].getAllEntries() as Entry[]
-      ).find((_entry) => _entry.config.uuid === 'doomed');
+      const doomed = (storages[card.key].getAllEntries() as Entry[]).find(
+        (_entry) => _entry.config.uuid === 'doomed',
+      );
+      // A signal input is read as a function, as the host would set it.
+      component[card.input] = isSignal(component[card.input])
+        ? signal(doomed)
+        : doomed;
       deleteEntry = (component[card.delete] as () => Promise<void>).bind(
         component,
       ) as () => Promise<void>;

@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Bean } from '../../classes/bean/bean';
 import { Graph } from '../../classes/graph/graph';
 import { Preparation } from '../../classes/preparation/preparation';
@@ -282,7 +284,7 @@ describe('Adding an entry outside the forms', () => {
       const preparation = new Preparation();
       preparation.name = 'V60';
       return create(PreparationInformationCardComponent, {
-        preparation,
+        preparation: signal(preparation),
         uiPreparationHelper: helper,
         uiAnalytics: jasmine.createSpyObj('UIAnalytics', ['trackEvent']),
         uiAlert,

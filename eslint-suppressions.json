@@ -940,23 +940,6 @@
       "count": 4
     }
   },
-  "src/app/preparation/preparation-detail/preparation-detail.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
   "src/app/preparation/preparation-edit-tool/preparation-edit-tool.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1020,11 +1003,6 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 2
-    }
-  },
-  "src/app/preparation/preparation.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
     }
   },
   "src/app/profile/profile.page.ts": {
@@ -2676,17 +2654,8 @@
     }
   },
   "src/components/preparation-information-card/preparation-information-card.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 9
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     }
   },
   "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {

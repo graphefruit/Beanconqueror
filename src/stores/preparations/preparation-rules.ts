@@ -1,0 +1,136 @@
+import { Preparation } from '../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { PREPARATION_SEGMENT } from '../../enums/preparations/preparationSegment';
+import { PREPARATION_SORT_AFTER } from '../../enums/preparations/preparationSortAfter';
+import { PREPARATION_SORT_ORDER } from '../../enums/preparations/preparationSortOrder';
+import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
+import { field } from '../beans/bean-usage.store';
+import { DeepReadonly } from '../core/read-only';
+
+/** Rules about preparation methods for new code, as pure functions of store data. */
+
+type PreparationFields<K extends keyof IPreparation> = Pick<
+  DeepReadonly<IPreparation>,
+  K
+>;
+
+type ListFields = PreparationFields<'name' | 'note' | 'type' | 'finished'>;
+
+/** Whether a sort is chosen: both its field and its order. */
+export function isSortActive(sort: Readonly<IPreparationPageSort>): boolean {
+  return (
+    sort.sort_order !== PREPARATION_SORT_ORDER.UNKNOWN &&
+    sort.sort_after !== PREPARATION_SORT_AFTER.UNKNOWN
+  );
+}
+
+/** How many methods are current and how many archived. */
+export function preparationCounts(
+  preparations: readonly PreparationFields<'finished'>[],
+): Record<PREPARATION_SEGMENT, number> {
+  let archive = 0;
+  for (const preparation of preparations) {
+    if (preparation.finished) {
+      archive++;
+    }
+  }
+  return { open: preparations.length - archive, archive };
+}
+
+/**
+ * The methods of a list: those of the segment, in stored order unless a sort
+ * is chosen, then those that match one of the comma-separated search terms
+ * in their name, note or type. The sort compares upper-case text by
+ * character code, and descending is the reverse of ascending.
+ */
+export function preparationView<P extends ListFields>(
+  segment: PREPARATION_SEGMENT,
+  preparations: readonly P[],
+  searchText: string,
+  sort: Readonly<IPreparationPageSort>,
+): P[] {
+  let view = preparations.filter((preparation) =>
+    segment === PREPARATION_SEGMENT.OPEN
+      ? !preparation.finished
+      : segment === PREPARATION_SEGMENT.ARCHIVE
+        ? preparation.finished
+        : true,
+  );
+  if (isSortActive(sort)) {
+    const key = (preparation: P): string =>
+      (sort.sort_after === PREPARATION_SORT_AFTER.TYPE
+        ? preparation.type
+        : preparation.name
+      ).toUpperCase();
+    if (
+      sort.sort_after === PREPARATION_SORT_AFTER.NAME ||
+      sort.sort_after === PREPARATION_SORT_AFTER.TYPE
+    ) {
+      view.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+    }
+    if (sort.sort_order === PREPARATION_SORT_ORDER.DESCENDING) {
+      view.reverse();
+    }
+  }
+  if (searchText) {
+    const terms = searchText
+      .toLowerCase()
+      .split(',')
+      .map((term) => term.trim());
+    view = view.filter((preparation) =>
+      terms.some(
+        (term) =>
+          preparation.note?.toLowerCase().includes(term) ||
+          preparation.name?.toLowerCase().includes(term) ||
+          preparation.type?.toLowerCase().includes(term),
+      ),
+    );
+  }
+  return view;
+}
+
+/** Whether a machine or device is connected to the method. */
+export function hasDeviceConnection(
+  preparation: PreparationFields<'connectedPreparationDevice'>,
+): boolean {
+  return (
+    preparation.connectedPreparationDevice?.type !== PreparationDeviceType.NONE
+  );
+}
+
+/** The icon of a type of method. */
+export function preparationIcon(type: PREPARATION_TYPES): string {
+  return new Preparation().getIcon(type);
+}
+
+/**
+ * For each tool of the method, the number of brews made with it, from the
+ * brews in their stored form.
+ */
+export function toolUses(
+  preparation: PreparationFields<'config' | 'tools'>,
+  storedBrews: readonly unknown[],
+): ReadonlyMap<string, number> {
+  const uses = new Map<string, number>(
+    preparation.tools.map((tool) => [tool.config.uuid, 0]),
+  );
+  for (const entry of storedBrews) {
+    const brew = entry as Record<string, unknown>;
+    if (field(brew, 'method_of_preparation', '') !== preparation.config.uuid) {
+      continue;
+    }
+    const tools = field(brew, 'method_of_preparation_tools', []);
+    if (!Array.isArray(tools)) {
+      continue;
+    }
+    for (const uuid of new Set(tools as unknown[])) {
+      const count = uses.get(uuid as string);
+      if (count !== undefined) {
+        uses.set(uuid as string, count + 1);
+      }
+    }
+  }
+  return uses;
+}

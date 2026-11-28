@@ -22,6 +22,8 @@ import {
 import { BluetoothPreparationDevice } from '../classes/preparationDevice/bluetoothPreparationDevice';
 import { PreparationDevice } from '../classes/preparationDevice/preparationDevice';
 import PREPARATION_TRACKING from '../data/tracking/preparationTracking';
+import { IPreparation } from '../interfaces/preparation/iPreparation';
+import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
 import { UIBrewStorage } from './uiBrewStorage';
 import { UIHelper } from './uiHelper';
@@ -149,7 +151,7 @@ export class UIPreparationHelper {
     await modal.onWillDismiss();
   }
 
-  public async detailPreparation(_preparation: Preparation) {
+  public async detailPreparation(_preparation: DeepReadonly<IPreparation>) {
     const modal = await this.modalController.create({
       component: PreparationDetailComponent,
       id: PreparationDetailComponent.COMPONENT_ID,

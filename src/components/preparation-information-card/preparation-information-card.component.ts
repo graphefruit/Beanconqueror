@@ -2,10 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  EventEmitter,
   inject,
-  Input,
-  Output,
+  input,
   Signal,
   signal,
 } from '@angular/core';
@@ -28,7 +26,6 @@ import { wifiOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { PreparationCustomParametersComponent } from '../../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component';
-import { Preparation } from '../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PreparationDevice } from '../../classes/preparationDevice/preparationDevice';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
@@ -38,9 +35,8 @@ import { storedOrReported } from '../../classes/storedOrReported';
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
 import { PREPARATION_ACTION } from '../../enums/preparations/preparationAction';
-import { PREPARATION_FUNCTION_PIPE_ENUM } from '../../enums/preparations/preparationFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
-import { PreparationFunction } from '../../pipes/preparation/preparationFunction';
+import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
@@ -50,9 +46,16 @@ import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
+import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
+import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteQuestion } from '../../stores/delete-rules';
+import {
+  hasDeviceConnection,
+  preparationIcon,
+} from '../../stores/preparations/preparation-rules';
+import { toLegacyPreparation } from '../../stores/preparations/preparation.store';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -66,12 +69,11 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
   selector: 'preparation-information-card',
   templateUrl: './preparation-information-card.component.html',
   styleUrls: ['./preparation-information-card.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     LongPressDirective,
     AsyncImageComponent,
     TranslatePipe,
-    PreparationFunction,
     IonCard,
     IonCardContent,
     IonGrid,
@@ -97,12 +99,10 @@ export class PreparationInformationCardComponent {
   private readonly uiHelper = inject(UIHelper);
   private readonly brewUsageStore = inject(BrewUsageStore);
 
-  @Input() public preparation: Preparation;
-
-  @Output() public preparationAction: EventEmitter<any> = new EventEmitter();
+  public readonly preparation = input.required<DeepReadonly<IPreparation>>();
 
   private readonly usage = computed(() =>
-    this.brewUsageStore.byPreparation().get(this.preparation.config.uuid),
+    this.brewUsageStore.byPreparation().get(this.preparation().config.uuid),
   );
   public readonly brewsCount = computed(() => this.usage()?.brews ?? 0);
   public readonly weightCount = computed((): number =>
@@ -112,6 +112,13 @@ export class PreparationInformationCardComponent {
     this.uiHelper.toFixedIfNecessary((this.usage()?.quantity ?? 0) / 1000, 2),
   );
   public readonly beansCount = computed(() => this.usage()?.beans.size ?? 0);
+  protected readonly photos = computed(() => hasPhotos(this.preparation()));
+  protected readonly icon = computed(() =>
+    preparationIcon(this.preparation().type),
+  );
+  protected readonly connected = computed(() =>
+    hasDeviceConnection(this.preparation()),
+  );
 
   constructor() {
     addIcons({ wifiOutline });
@@ -128,8 +135,9 @@ export class PreparationInformationCardComponent {
   }
 
   public async turnOnMachine() {
-    const device: PreparationDevice =
-      this.preparation.getConnectedDevice() as PreparationDevice;
+    const device: PreparationDevice = toLegacyPreparation(
+      this.preparation(),
+    ).getConnectedDevice();
     const result = await device.turnOnMachine();
     if (result) {
       this.uiToast.showInfoToast(
@@ -143,8 +151,9 @@ export class PreparationInformationCardComponent {
   }
 
   public async turnOffMachine() {
-    const device: PreparationDevice =
-      this.preparation.getConnectedDevice() as PreparationDevice;
+    const device: PreparationDevice = toLegacyPreparation(
+      this.preparation(),
+    ).getConnectedDevice();
 
     const result = await device.turnOffMachine();
     if (result) {
@@ -156,17 +165,8 @@ export class PreparationInformationCardComponent {
         'TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY',
       );
     }
-
-    //All events need to be canceled, else the detail page is shown
   }
-  public toggleTurnOnOffMachine(_event: any) {
-    _event.preventDefault();
-    _event.stopImmediatePropagation();
-    _event.stopPropagation();
 
-    this.preparation.getConnectedDevice();
-    //All events need to be canceled, else the detail page is shown
-  }
   public async showPreparationActions(event): Promise<void> {
     event.stopPropagation();
     event.stopImmediatePropagation();
@@ -186,10 +186,6 @@ export class PreparationInformationCardComponent {
     });
     if (role !== undefined) {
       await this.internalPreparationAction(role as PREPARATION_ACTION);
-      this.preparationAction.emit([
-        role as PREPARATION_ACTION,
-        this.preparation,
-      ]);
     }
   }
 
@@ -202,7 +198,7 @@ export class PreparationInformationCardComponent {
       isTurnedOn: false,
     };
 
-    const deviceType = this.preparation.connectedPreparationDevice?.type;
+    const deviceType = this.preparation().connectedPreparationDevice?.type;
     if (
       deviceType !== PreparationDeviceType.SANREMO_YOU &&
       deviceType !== PreparationDeviceType.XENIA
@@ -210,8 +206,9 @@ export class PreparationInformationCardComponent {
       return NOT_CONNECTED;
     }
 
-    const device = this.preparation.getConnectedDevice() as
-      SanremoYOUDevice | XeniaDevice;
+    const device = toLegacyPreparation(
+      this.preparation(),
+    ).getConnectedDevice() as SanremoYOUDevice | XeniaDevice;
     try {
       const connected = await device.deviceConnected();
       if (!connected) {
@@ -231,7 +228,8 @@ export class PreparationInformationCardComponent {
     machine: Signal<{ isConnected: boolean; isTurnedOn: boolean }>,
   ): PopoverItem[] {
     const isEspresso =
-      this.preparation.getPresetStyleType() === PREPARATION_STYLE_TYPE.ESPRESSO;
+      toLegacyPreparation(this.preparation()).getPresetStyleType() ===
+      PREPARATION_STYLE_TYPE.ESPRESSO;
 
     const isConnected = computed(() => machine().isConnected);
     const canTurnOn = computed(
@@ -293,7 +291,7 @@ export class PreparationInformationCardComponent {
         role: PREPARATION_ACTION.ARCHIVE,
         translationKey: 'ARCHIVE',
         icon: 'beanconqueror-finished',
-        visible: this.preparation.finished === false,
+        visible: this.preparation().finished === false,
       }),
       popoverAction({
         role: PREPARATION_ACTION.CONNECT_DEVICE,
@@ -305,7 +303,7 @@ export class PreparationInformationCardComponent {
         role: PREPARATION_ACTION.PHOTO_GALLERY,
         translationKey: 'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
         icon: 'beanconqueror-photo-gallery',
-        visible: this.preparation.attachments.length > 0,
+        visible: this.photos(),
       }),
       popoverAction({
         role: PREPARATION_ACTION.DELETE,
@@ -326,7 +324,7 @@ export class PreparationInformationCardComponent {
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.PHOTO_VIEW,
     );
-    await this.uiImage.viewPhotos(this.preparation);
+    await this.uiImage.viewPhotos(toLegacyPreparation(this.preparation()));
   }
 
   public async internalPreparationAction(action: PREPARATION_ACTION) {
@@ -379,7 +377,7 @@ export class PreparationInformationCardComponent {
     );
     const modal = await this.modalController.create({
       component: PreparationCustomParametersComponent,
-      componentProps: { preparation: this.preparation },
+      componentProps: { preparation: toLegacyPreparation(this.preparation()) },
       id: PreparationCustomParametersComponent.COMPONENT_ID,
     });
     await modal.present();
@@ -387,18 +385,21 @@ export class PreparationInformationCardComponent {
   }
 
   public async connectDevice() {
-    await this.uiPreparationHelper.connectDevice(this.preparation);
+    await this.uiPreparationHelper.connectDevice(
+      toLegacyPreparation(this.preparation()),
+    );
   }
 
   public async longPressEditPreparation(event) {
     event.stopPropagation();
     event.stopImmediatePropagation();
     await this.editPreparation();
-    this.preparationAction.emit([PREPARATION_ACTION.EDIT, this.preparation]);
   }
 
   public async editPreparation() {
-    await this.uiPreparationHelper.editPreparation(this.preparation);
+    await this.uiPreparationHelper.editPreparation(
+      toLegacyPreparation(this.preparation()),
+    );
   }
 
   public async repeatPreparation() {
@@ -408,7 +409,9 @@ export class PreparationInformationCardComponent {
     );
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiPreparationHelper.repeatPreparation(this.preparation),
+        this.uiPreparationHelper.repeatPreparation(
+          toLegacyPreparation(this.preparation()),
+        ),
       ))
     ) {
       return;
@@ -419,13 +422,13 @@ export class PreparationInformationCardComponent {
   }
 
   public async detail() {
-    await this.uiPreparationHelper.detailPreparation(this.preparation);
+    await this.uiPreparationHelper.detailPreparation(this.preparation());
   }
 
   public async deletePreparation(): Promise<void> {
     const brews = this.deleteCommands.brewCount(
       'preparation',
-      this.preparation.config.uuid,
+      this.preparation().config.uuid,
     );
     const choice = await this.uiAlert.showConfirm(
       deleteQuestion('DELETE_PREPARATION_METHOD_QUESTION', brews),
@@ -443,7 +446,7 @@ export class PreparationInformationCardComponent {
         PREPARATION_TRACKING.ACTIONS.DELETE,
       );
       const result = await this.deleteCommands.deletePreparation(
-        this.preparation.config.uuid,
+        this.preparation().config.uuid,
       );
       if (result === 'deleted') {
         this.uiToast.showInfoToast('TOAST_PREPARATION_DELETED_SUCCESSFULLY');
@@ -462,25 +465,20 @@ export class PreparationInformationCardComponent {
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.ARCHIVE,
     );
-    this.preparation.finished = true;
-    await this.uiPreparationStorage.update(this.preparation);
+    const preparation = toLegacyPreparation(this.preparation());
+    preparation.finished = true;
+    // A failed save has been reported by the storage.
+    if (!(await this.uiPreparationStorage.update(preparation))) {
+      return;
+    }
     this.uiToast.showInfoToast('TOAST_PREPARATION_ARCHIVED_SUCCESSFULLY');
     await this.resetSettings();
   }
 
-  public preparationHasDeviceConnection() {
-    return (
-      this.preparation?.connectedPreparationDevice.type !==
-      PreparationDeviceType.NONE
-    );
-  }
   public async showBrews() {
     await this.uiBrewHelper.showAssociatedBrews(
-      this.preparation.config.uuid,
+      this.preparation().config.uuid,
       'preparation',
     );
   }
-
-  protected readonly PREPARATION_FUNCTION_PIPE_ENUM =
-    PREPARATION_FUNCTION_PIPE_ENUM;
 }

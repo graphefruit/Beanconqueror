@@ -175,6 +175,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/stores/brews/': ['@brew'],
   'src/stores/core/': ['@data'],
   'src/stores/delete-commands.ts': ['@data'],
+  'src/stores/preparations/': ['@preparation'],
 };
 
 /** Paths that the browser E2E specs do not exercise. */

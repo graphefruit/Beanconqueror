@@ -17,7 +17,8 @@ import { readStoredValue } from './support/stored-values';
  * Characterization of choosing a preparation method as it works today: the chooser of the brew
  * form (one current method) and the one of the brew filter (several methods). Both list the
  * methods in the order of the page; the brew filter sorts the methods the app keeps in memory by
- * language, and that order stays until the methods are read again.
+ * language for its chooser, which the preparation page, reading the stored methods, does not
+ * follow.
  */
 
 const methodSelect = (page: Page) =>
@@ -173,12 +174,7 @@ test('the brew filter chooses several methods and leaves them sorted by language
     seededPreparation(data, PREPARATIONS.v60).config.uuid,
   ]);
 
-  // Until the methods are read again, the unsorted page shows them by language as well.
-  await openPreparationPage(page);
-  await expect
-    .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.jebena, PREPARATIONS.espresso, PREPARATIONS.v60]);
-  await page.goto('/');
+  // The page reads the stored methods: unsorted, it keeps their stored order.
   await openPreparationPage(page);
   await expect
     .poll(() => preparationNames(page))
