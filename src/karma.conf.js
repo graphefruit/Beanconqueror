@@ -15,6 +15,7 @@ const path = require('node:path');
  */
 const NEW_CODE = [
   'src/app/graph-section/graph/graph-detail/**',
+  'src/app/graph-section/graph/graph.page.ts',
   'src/app/baristamode/barista/barista-graph-height.ts',
   'src/app/brew/brew-popover-cut/brew-popover-cut.component.ts',
   'src/app/profile/**',
@@ -28,6 +29,7 @@ const NEW_CODE = [
   'src/components/brews/brew-brewing-graph/live-series-state.ts',
   'src/components/brews/graph/**',
   'src/components/graph-display-card/**',
+  'src/components/graph-information-card/graph-information-card.component.ts',
   'src/components/segment-label/**',
   'src/components/reorder-buttons/**',
   'src/components/virtual-list/**',

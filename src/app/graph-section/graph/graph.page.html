@@ -9,8 +9,8 @@
         <ion-label>{{"CURRENT" | translate}}
         </ion-label>
       </ion-segment-button>
-      @if (settings?.show_archived_graphs) {
-        <ion-segment-button value="archiv">
+      @if (showArchive()) {
+        <ion-segment-button value="archive">
           <ion-label>{{"TAB_ARCHIVE" | translate}}
           </ion-label>
         </ion-segment-button>
@@ -20,15 +20,15 @@
 </ion-header>
 
 <ion-content>
-  @let graphs = segment === 'open' ? openGraphs : settings?.show_archived_beans ? finishedGraphs : [];
-  <app-virtual-list [items]="graphs" [itemKey]="graphKey" [estimateSize]="165" [clearOfAddButton]="false">
-    @if (graphs.length === 0 && (segment === 'open' || settings?.show_archived_beans)) {
+  @let shown = graphs();
+  <app-virtual-list [items]="shown" [itemKey]="graphKey" [estimateSize]="165" [clearOfAddButton]="false">
+    @if (shown.length === 0) {
       <div class="ion-padding ion-text-center">
         <div>
           <ion-icon aria-hidden="true" color="inactive" name="analytics-outline" size="large" />
         </div>
         <div class="text-color-inactive ion-margin-top">
-          @if (segment === 'open') {
+          @if (segment() === 'open') {
             {{"GRAPH_SECTION.NO_ENTRIES" | translate}}
           } @else {
             {{"GRAPH_SECTION.NO_ARCHIVED_ENTRIES" | translate}}
@@ -36,8 +36,8 @@
         </div>
       </div>
     }
-    <ng-template [appVirtualRow]="graphs" let-graph>
-      <graph-information-card (graphAction)="triggerAction($event[0],$event[1])" [graph]="graph" />
+    <ng-template [appVirtualRow]="shown" let-graph>
+      <graph-information-card [graph]="graph" />
     </ng-template>
   </app-virtual-list>
 </ion-content>

@@ -653,17 +653,6 @@
       "count": 3
     }
   },
-  "src/app/graph-section/graph/graph.page.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
   "src/app/helper/helper-brew-ratio/helper-brew-ratio.component.ts": {
     "@angular-eslint/no-empty-lifecycle-method": {
       "count": 1
@@ -2505,17 +2494,8 @@
     }
   },
   "src/components/graph-information-card/graph-information-card.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
     },
     "no-empty": {
       "count": 2

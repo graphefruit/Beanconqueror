@@ -556,6 +556,12 @@ new code ◀─signal── CollectionStore      entries
 - The bean card shows the stored bean with the uuid of its input, so it also
   follows changes its host has not passed on. Its actions hand the legacy
   dialogs a changeable copy (`toLegacyBean`), taken when the action starts.
+- `GraphStore` (`src/stores/graphs/graph.store.ts`) holds the graphs of the
+  graph library; the graph page (`src/app/graph-section/graph/graph.page.ts`)
+  and its cards read it. The page splits and sorts a copy by name
+  (`src/stores/graphs/graph-rules.ts`), so the list that `UIGraphStorage`
+  hands to legacy code keeps its stored order. Actions of the card hand the
+  legacy dialogs a changeable copy (`toLegacyGraph`).
 
 ### Files on the file system
 

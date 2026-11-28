@@ -10,6 +10,8 @@ import { GraphDetailComponent } from '../app/graph-section/graph/graph-detail/gr
 import { GraphEditComponent } from '../app/graph-section/graph/graph-edit/graph-edit.component';
 import { Brew } from '../classes/brew/brew';
 import { Graph } from '../classes/graph/graph';
+import { IGraph } from '../interfaces/graph/iGraph';
+import { DeepReadonly } from '../stores/core/read-only';
 import { UIAlert } from './uiAlert';
 import { UIFileHelper } from './uiFileHelper';
 import { UILog } from './uiLog';
@@ -47,7 +49,7 @@ export class UIGraphHelper {
     await editModal.onWillDismiss();
   }
 
-  public async detailGraph(_graph: Graph) {
+  public async detailGraph(_graph: DeepReadonly<IGraph>) {
     const modal = await this.modalController.create({
       component: GraphDetailComponent,
       id: GraphDetailComponent.COMPONENT_ID,

@@ -133,10 +133,8 @@ test('an empty archive tab says that there are no archived entries', async ({
   ).toBeVisible();
 });
 
-// Bug: graph.page.html decides on settings.show_archived_beans (the setting of the bean list)
-// whether the archive tab lists anything, instead of on show_archived_graphs, which shows the
-// tab. With archived beans hidden the tab is shown but stays empty, without its empty text.
-test.fixme('the archive tab lists the archived graphs while archived beans are hidden', async ({
+// The setting of the bean list once decided whether the archive tab listed anything.
+test('the archive tab lists the archived graphs while archived beans are hidden', async ({
   page,
 }) => {
   await startWithGraphs(
