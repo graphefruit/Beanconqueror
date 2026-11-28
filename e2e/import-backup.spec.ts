@@ -186,6 +186,27 @@ test('an import runs the data updates that a backup of an older version has not 
   );
 });
 
+test('the open settings show the imported settings at once', async ({
+  page,
+}) => {
+  const { zip } = await backupOfStoredData(page, (_data) => {
+    const [settings] = _data.SETTINGS as Record<string, unknown>[];
+    settings.currency = 'USD';
+    settings.show_archived_beans = false;
+  });
+
+  await chooseFileToImport(page, zip);
+  await confirmImport(page);
+
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(
+    page.getByRole('button', { name: 'Currency, USD ($)', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('checkbox', { name: 'Show archived beans', exact: true }),
+  ).not.toBeChecked();
+});
+
 test.describe('a file that cannot be read', () => {
   // The cause is logged as well.
   test.use({ allowedConsoleErrors: [/^Error while importing ZIP on web:/] });
