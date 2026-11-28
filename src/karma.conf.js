@@ -20,6 +20,7 @@ const NEW_CODE = [
   'src/app/mill/mill-add/mill-add.component.ts',
   'src/app/mill/mill-detail/mill-detail.component.ts',
   'src/app/mill/mill-edit/mill-edit.component.ts',
+  'src/app/mill/mill-modal-select/mill-modal-select.component.ts',
   'src/app/mill/mill.page.ts',
   'src/app/profile/**',
   'src/brew-session/**',

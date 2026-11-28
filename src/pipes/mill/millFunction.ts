@@ -17,8 +17,6 @@ export class MillFunction implements PipeTransform {
         action = arg[0];
       }
       switch (action) {
-        case MILL_FUNCTION_PIPE_ENUM.HAS_PHOTOS:
-          return value.hasPhotos();
         case MILL_FUNCTION_PIPE_ENUM.HAS_ADJUSTABLE_SPEED:
           return value.has_adjustable_speed;
         case MILL_FUNCTION_PIPE_ENUM.HAS_TIMER:

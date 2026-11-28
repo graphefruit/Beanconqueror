@@ -560,7 +560,11 @@ new code ◀─signal── CollectionStore      entries
   grinder page (`src/app/mill/mill.page.ts`), its cards and the grinder
   details read it. The page sorts a copy by name in the order of the language
   (`src/stores/mills/mill-rules.ts`); the list that `UIMillStorage` hands to
-  legacy code keeps its stored order unless legacy code sorts it. Showing the
+  legacy code keeps its stored order unless legacy code sorts it. The grinder
+  chooser (`mill-modal-select`, opened only by `mill-overlay.directive.ts`)
+  reads the store too, but sorts by the character codes of the upper-case
+  name, as it always has (`millChoices`); several chosen grinders come back
+  in stored order. Showing the
   photos hands legacy code a changeable copy (`toLegacyMill`); the edit form
   takes the entry and edits a copy of its own. The grinder area writes only
   through `MillCommands` (`src/stores/mills/mill-commands.ts`: add, edit,
