@@ -370,6 +370,16 @@ test('a chosen AI provider asks for its key and model, which are stored', async 
 
   await choose(page, 'Provider', 'Disabled');
   await expect(textField(page, 'API Key')).toHaveCount(0);
+  // The key of a provider is not kept once no provider is used.
+  await expect
+    .poll(() =>
+      stored(page, ['cloud_ai_api_key', 'cloud_ai_model', 'cloud_ai_base_url']),
+    )
+    .toEqual({
+      cloud_ai_api_key: '',
+      cloud_ai_model: '',
+      cloud_ai_base_url: '',
+    });
 });
 
 test('a tab is reached with the keyboard', async ({ page }) => {
