@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { completeFirstRunWithBrew } from './support/first-brew';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 import { toast } from './support/toast';
 
@@ -155,8 +155,7 @@ test('a saved brew is announced once, from the live region only', async ({
 test('an export announces its loading message once and does not take focus', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSettings(page);
   const exportData = page.getByRole('button', { name: /^Export\b/ });
   await exportData.focus();
@@ -196,8 +195,7 @@ test('an export announces its loading message once and does not take focus', asy
 test('the live region stays above an open dialog, out of what it hides and out of sight', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
   const dialog = page.getByRole('dialog');

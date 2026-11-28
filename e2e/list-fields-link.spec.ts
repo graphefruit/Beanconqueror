@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { mainTabName } from './support/texts';
 
 /**
@@ -42,8 +42,7 @@ for (const list of LISTS) {
   test(`the gear on ${list.tab} opens the ${list.link} and leads back`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await tab(page, list.tab).click();
     await expect(page).toHaveURL(list.list);
 

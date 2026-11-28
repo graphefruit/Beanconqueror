@@ -1,12 +1,11 @@
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 
 test('the chosen app language is announced to assistive technology', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
   await openFromProfile(page, 'Settings');
@@ -45,8 +44,7 @@ test('a text not yet translated shows in English, not empty', async ({
       json: { ...texts, PAGE_SETTINGS_LANGUAGE: '' },
     });
   });
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   await openFromProfile(page, 'Settings');
   await page.getByRole('button', { name: /^Language Settings/ }).press('Enter');

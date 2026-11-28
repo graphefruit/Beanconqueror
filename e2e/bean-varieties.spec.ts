@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 import { suggestionField } from './support/beans';
 import { setParameter } from './support/brew-form';
 import { contrast, firstColour } from './support/colour';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 import { readStoredValue } from './support/stored-values';
 
@@ -82,8 +82,7 @@ async function saveBean(page: Page): Promise<void> {
 test('a suggestion picked in the second variety of a blend fills that variety', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await enableVarietyInformation(page);
 
   // The country suggestions come from the stored beans.
@@ -134,8 +133,7 @@ for (const dark of [false, true]) {
   test(`the icon of "Add another bean type" takes the label colour (${theme})`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await enableVarietyInformation(page);
     await openAddBean(page);
     await openMix(page);

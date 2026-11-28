@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import {
   measureLayout,
   measureSheet,
@@ -15,8 +15,7 @@ import {
 test('home keeps the phone layout instead of the tablet column', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
   await waitForAnimations(page);
 
@@ -29,8 +28,7 @@ test('home keeps the phone layout instead of the tablet column', async ({
 });
 
 test('a sheet spans the whole width', async ({ page }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openImportSheet(page);
 
   const panel = await measureSheet(page);

@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { tabKey } from './support/keyboard';
 import { openFromProfile } from './support/profile';
 import { mainTabName } from './support/texts';
@@ -147,8 +147,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`focus is visible when tabbing through home and settings (${theme})`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await setTheme(page, theme);
 
     await expectFocusRing(page, page.getByRole('button', { name: 'Add brew' }));
@@ -188,8 +187,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`focus is visible on add-bean fields and the coral save button (${theme})`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await setTheme(page, theme);
     await page.getByRole('tab', { name: 'Beans' }).click();
     await page.getByRole('button', { name: 'Add bean' }).click();
@@ -270,8 +268,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`focus is visible on every profile entry (${theme})`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await setTheme(page, theme);
     await page.getByRole('tab', { name: 'Profile' }).click();
     await expect(page).toHaveURL(/\/home\/profile$/);
@@ -315,8 +312,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`every tab in the tab bar can be reached and opened by keyboard (${theme})`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await setTheme(page, theme);
 
     // Lists also use tablists (segments), so pick the one holding the tabs.
@@ -364,8 +360,7 @@ for (const theme of ['light', 'dark'] as const) {
 test('tapping a settings slider does not draw the keyboard focus ring', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openFromProfile(page, 'Settings');
 
   const slider = page.getByRole('slider').first();

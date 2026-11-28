@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { startWithFirstBrew } from './support/first-brew';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import {
   measureLayout,
   measureSheet,
@@ -89,8 +89,7 @@ for (const area of areas) {
   test(`${area.name} keeps its content in the centred column`, async ({
     page,
   }) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await area.open(page);
 
     await expectTabletLayout(page);
@@ -100,8 +99,7 @@ for (const area of areas) {
 test('a sheet opens as a centred panel narrower than the screen', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openImportSheet(page);
 
   const panel = await measureSheet(page);
@@ -151,8 +149,7 @@ test('a single full-width action in a sheet stops at the button limit', async ({
 test('the column and the sheet panel stay while the keyboard shortens the viewport', async ({
   page,
 }) => {
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
   // An open on-screen keyboard shrinks the viewport height, not the screen. Ionic sizes
   // overlays only from a 600px tall viewport, so the panel width must come from the rule.

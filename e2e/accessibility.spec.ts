@@ -5,7 +5,7 @@ import type { Page, TestInfo } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { axe } from './support/axe';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 
 /**
@@ -232,8 +232,7 @@ for (const area of areas) {
   test(`${area.name} has no new accessibility violations`, async ({
     page,
   }, testInfo) => {
-    await page.goto('/');
-    await completeFirstRun(page);
+    await startWithSkippedFirstRun(page);
     await area.open(page);
 
     const found = {} as Record<Theme, string[]>;

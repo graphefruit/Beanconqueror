@@ -13,7 +13,7 @@ import {
   storedBean,
   storedBeans,
 } from './support/beans';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { NativeError } from './support/native';
 import { toast } from './support/toast';
 
@@ -27,8 +27,7 @@ test('a user is told when the camera refuses to take a bean photo', async ({
       throw new NativeError('User denied access to camera');
     },
   });
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
@@ -60,8 +59,7 @@ test('closing the camera without a photo shows no error', async ({
       throw new NativeError('User cancelled photos app');
     },
   });
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
@@ -88,8 +86,7 @@ test('closing the photo picker without a photo shows no error', async ({
       throw new NativeError('pickFiles canceled.');
     },
   });
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
@@ -116,8 +113,7 @@ test('a user is told when the photo picker fails', async ({ page, native }) => {
       throw new NativeError('Failed to open the photo library');
     },
   });
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();

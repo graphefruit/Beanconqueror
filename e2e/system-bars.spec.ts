@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { completeFirstRun } from './support/first-run';
+import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 
 /**
@@ -75,8 +75,7 @@ test('theme-color follows the page colour of the chosen mode', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await expectBarsMatchPage(page, CREAM);
 
   await openSettings(page);
@@ -97,8 +96,7 @@ test('theme-color follows the system scheme live in system mode', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/');
-  await completeFirstRun(page);
+  await startWithSkippedFirstRun(page);
   await openSettings(page);
   await chooseThemeMode(page, 'System default');
   await expectBarsMatchPage(page, CREAM);
