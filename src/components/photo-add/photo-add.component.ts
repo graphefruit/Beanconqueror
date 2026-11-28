@@ -95,6 +95,7 @@ export class PhotoAddComponent implements OnInit, OnDestroy {
     );
     this.addedPaths.add(fileUri.path);
     this.attachmentsToChange().push(fileUri.path);
+    void this.emitChanges();
   }
   public addImage(): void {
     this.uiImage.showOptionChooser().then((_option) => {

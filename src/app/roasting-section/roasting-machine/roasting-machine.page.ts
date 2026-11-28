@@ -1,9 +1,9 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  computed,
   inject,
-  OnInit,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -15,30 +15,28 @@ import {
   IonLabel,
   IonSegment,
   IonSegmentButton,
-  ModalController,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { RoastingMachine } from '../../../classes/roasting-machine/roasting-machine';
-import { Settings } from '../../../classes/settings/settings';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { RoastingMachineInformationCardComponent } from '../../../components/roasting-machine-information-card/roasting-machine-information-card.component';
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
-import { ROASTING_MACHINE_ACTION } from '../../../enums/roasting-machine/roastingMachineAction';
-import { UIAlert } from '../../../services/uiAlert';
-import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIRoastingMachineHelper } from '../../../services/uiRoastingMachineHelper';
-import { UIRoastingMachineStorage } from '../../../services/uiRoastingMachineStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import {
+  byArchive,
+  byName,
+  RoastingMachineSegment,
+} from '../../../stores/roasting-machines/roasting-machine-rules';
+import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
   selector: 'app-roasting-machine',
   templateUrl: './roasting-machine.page.html',
   styleUrls: ['./roasting-machine.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -55,55 +53,26 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
     IonIcon,
   ],
 })
-export class RoastingMachinePage implements OnInit {
-  modalCtrl = inject(ModalController);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
-  private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
-  private readonly uiAlert = inject(UIAlert);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly uiAnalytics = inject(UIAnalytics);
+export class RoastingMachinePage {
+  private readonly roastingMachineStore = inject(RoastingMachineStore);
+  private readonly settings = inject(SettingsStore).settings;
   private readonly uiRoastingMachineHelper = inject(UIRoastingMachineHelper);
 
-  public roastingMachines: RoastingMachine[] = [];
+  public readonly segment = signal<RoastingMachineSegment>('open');
+  // The archive follows the setting of the grinders, as it always has.
+  public readonly showArchive = computed(
+    () => this.settings().show_archived_mills,
+  );
+  private readonly lists = computed(() =>
+    byArchive(byName(this.roastingMachineStore.entries())),
+  );
+  /** The machines of the segment shown, by name. */
+  public readonly roastingMachines = computed(
+    () => this.lists()[this.segment()],
+  );
 
-  public settings: Settings;
-  public segment = 'open';
-
-  public ngOnInit(): void {}
-
-  public ionViewWillEnter(): void {
-    this.settings = this.uiSettingsStorage.getSettings();
-    this.loadRoastingMachines();
-  }
-
-  public getActiveRoastingMachines(): RoastingMachine[] {
-    return this.roastingMachines.filter((machine) => !machine.finished);
-  }
-
-  public getArchivedMRoastingMachines(): RoastingMachine[] {
-    return this.roastingMachines.filter((machine) => machine.finished);
-  }
-
-  public loadRoastingMachines(): void {
-    this.__initializeMills();
-    this.changeDetectorRef.detectChanges();
-  }
-
-  public async roastingMachineAction(
-    action: ROASTING_MACHINE_ACTION,
-    roastingMachine: RoastingMachine,
-  ): Promise<void> {
-    this.loadRoastingMachines();
-  }
-  private __initializeMills(): void {
-    this.roastingMachines = this.uiRoastingMachineStorage
-      .getAllEntries()
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }
-  public async add() {
+  public async add(): Promise<void> {
     await this.uiRoastingMachineHelper.addRoastingMachine();
-    this.loadRoastingMachines();
   }
 }
 

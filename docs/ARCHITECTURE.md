@@ -556,6 +556,17 @@ new code ◀─signal── CollectionStore      entries
 - The bean card shows the stored bean with the uuid of its input, so it also
   follows changes its host has not passed on. Its actions hand the legacy
   dialogs a changeable copy (`toLegacyBean`), taken when the action starts.
+- `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
+  holds the roasting machines; their page, cards, details, edit form and the
+  chooser (`roasting-machine-modal-select`, opened only by
+  `roasting-machine-overlay.directive.ts`) read it. The page sorts a copy by
+  name, the chooser keeps the stored order (`roasting-machine-rules.ts`). A
+  card counts the roasts from the `BeanStore`. The roasting machine area
+  writes only through `RoastingMachineCommands`
+  (`roasting-machine-commands.ts`: add, edit, archive, delete); deleting takes
+  the machine out of the beans roasted on it with one save, then removes it,
+  and leaves the beans. A write that fails tells the user once
+  (`storedOrReported`) and shows no success.
 
 ### Files on the file system
 

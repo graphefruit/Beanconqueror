@@ -2,11 +2,9 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { RoastingMachine } from '../../../classes/roasting-machine/roasting-machine';
 import { StorageClass } from '../../../classes/storageClass';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIImage } from '../../../services/uiImage';
 import { UIRoastingMachineHelper } from '../../../services/uiRoastingMachineHelper';
@@ -72,22 +70,14 @@ describe('RoastingMachineInformationCardComponent deleting a machine', () => {
         { provide: UIAlert, useValue: alert },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        {
-          provide: UIBeanHelper,
-          useValue: {
-            getAllRoastedBeansForRoastingMachine: (_uuid: string) =>
-              beans
-                .getAllEntries()
-                .filter(
-                  (_bean) =>
-                    _bean.bean_roast_information.roaster_machine === _uuid,
-                ),
-          },
-        },
         ...[ModalController, UIImage, UIRoastingMachineHelper].map(
           (service) => ({ provide: service, useValue: {} }),
         ),
       ],
+    });
+    // Not rendered: deleting does not go through the template.
+    TestBed.overrideComponent(RoastingMachineInformationCardComponent, {
+      set: { template: '', imports: [] },
     });
     database.values.set('BEANS', seed());
     database.values.set('ROASTING_MACHINES', [
@@ -98,13 +88,13 @@ describe('RoastingMachineInformationCardComponent deleting a machine', () => {
     machines = TestBed.inject(UIRoastingMachineStorage);
     await beans.initializeStorage();
     await machines.initializeStorage();
-    // Not rendered: deleting does not go through the template.
-    component = TestBed.runInInjectionContext(
-      () => new RoastingMachineInformationCardComponent(),
+    const fixture = TestBed.createComponent(
+      RoastingMachineInformationCardComponent,
     );
-    component.roastingMachine = Object.assign(new RoastingMachine(), {
+    fixture.componentRef.setInput('roastingMachine', {
       config: { uuid: 'doomed' },
     });
+    component = fixture.componentInstance;
   });
 
   it('takes the machine out of 40 beans with one save and deletes it', async () => {

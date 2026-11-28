@@ -2,7 +2,6 @@ import { Bean } from '../../classes/bean/bean';
 import { GreenBean } from '../../classes/green-bean/green-bean';
 import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
-import { RoastingMachine } from '../../classes/roasting-machine/roasting-machine';
 import { StorageClass } from '../../classes/storageClass';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { Water } from '../../classes/water/water';
@@ -16,8 +15,6 @@ import { PreparationAddTypeComponent } from '../preparation/preparation-add-type
 import { PreparationEditComponent } from '../preparation/preparation-edit/preparation-edit.component';
 import { GreenBeanAddComponent } from '../roasting-section/green-beans/green-bean-add/green-bean-add.component';
 import { GreenBeanEditComponent } from '../roasting-section/green-beans/green-bean-edit/green-bean-edit.component';
-import { RoastingMachineAddComponent } from '../roasting-section/roasting-machine/roasting-machine-add/roasting-machine-add.component';
-import { RoastingMachineEditComponent } from '../roasting-section/roasting-machine/roasting-machine-edit/roasting-machine-edit.component';
 import { WaterAddTypeComponent } from '../water-section/water/water-add-type/water-add-type.component';
 import { WaterEditComponent } from '../water-section/water/water-edit/water-edit.component';
 
@@ -68,7 +65,8 @@ describe('storedOrReported', () => {
 
 /**
  * A form tells of success and closes only when its entry was stored.
- * Otherwise it stays open and the user gets one message.
+ * Otherwise it stays open and the user gets one message. The roasting machine
+ * forms save through their store, see roasting-machine-writes.spec.ts.
  */
 describe('Saving a form', () => {
   interface Form {
@@ -142,15 +140,6 @@ describe('Saving a form', () => {
       toast: 'TOAST_WATER_EDITED_SUCCESSFULLY',
     },
     {
-      name: 'roasting machine edit',
-      component: RoastingMachineEditComponent,
-      storage: 'uiRoastingMachineStorage',
-      data: () => new RoastingMachine(),
-      save: 'edit',
-      saveArguments: [{ valid: true }],
-      toast: 'TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY',
-    },
-    {
       name: 'bean add',
       component: BeansAddComponent,
       storage: 'uiBeanStorage',
@@ -200,14 +189,6 @@ describe('Saving a form', () => {
       save: 'add',
       toast: 'TOAST_WATER_ADDED_SUCCESSFULLY',
       dismissed: [{ dismissed: true, added: true }, undefined],
-    },
-    {
-      name: 'roasting machine add',
-      component: RoastingMachineAddComponent,
-      storage: 'uiRoastingMachineStorage',
-      data: () => new RoastingMachine(),
-      save: 'add',
-      toast: 'TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY',
     },
   ];
 

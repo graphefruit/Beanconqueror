@@ -11,7 +11,7 @@
       <ion-label>{{"CURRENT" | translate }}
       </ion-label>
     </ion-segment-button>
-    @if (settings?.show_archived_mills) {
+    @if (showArchive()) {
       <ion-segment-button value="archive">
         <ion-label>{{"TAB_ARCHIVE" | translate }}
         </ion-label>
@@ -19,46 +19,27 @@
     }
   </ion-segment>
   <div appTabPanel>
-    @switch (segment) {
-      @case ('open') {
-        <div>
-          @if (getActiveRoastingMachines()?.length == 0) {
-            <div class="ion-padding ion-text-center">
-              <div>
-                <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-coffee-roaster" size="large" />
-              </div>
-              <div class="text-color-inactive ion-margin-top">
-                {{"PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING" | translate}}
-              </div>
-            </div>
-          }
-          @for (roastingMachine of getActiveRoastingMachines(); track roastingMachine) {
-            <div>
-              <roasting-machine-information-card (roastingMachineAction)="roastingMachineAction($event[0],$event[1])" [roastingMachine]="roastingMachine" />
-            </div>
-          }
+    <div>
+      @if (roastingMachines().length === 0) {
+        <div class="ion-padding ion-text-center">
+          <div>
+            <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-coffee-roaster" size="large" />
+          </div>
+          <div class="text-color-inactive ion-margin-top">
+            @if (segment() === 'open') {
+              {{"PAGE_ROASTING_MACHINE_LIST_NO_MACHINES_EXISTING" | translate}}
+            } @else {
+              {{"PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING" | translate}}
+            }
+          </div>
         </div>
       }
-      @case ('archive') {
+      @for (roastingMachine of roastingMachines(); track roastingMachine.config.uuid) {
         <div>
-          @if (getArchivedMRoastingMachines()?.length == 0) {
-            <div class="ion-padding ion-text-center">
-              <div>
-                <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-coffee-roaster" size="large" />
-              </div>
-              <div class="text-color-inactive ion-margin-top">
-                {{"PAGE_ROASTING_MACHINE_LIST_NO_ARCHIVED_MACHINES_EXISTING" | translate}}
-              </div>
-            </div>
-          }
-          @for (roastingMachine of getArchivedMRoastingMachines(); track roastingMachine) {
-            <div>
-              <roasting-machine-information-card (roastingMachineAction)="roastingMachineAction($event[0],$event[1])" [roastingMachine]="roastingMachine" />
-            </div>
-          }
+          <roasting-machine-information-card [roastingMachine]="roastingMachine" />
         </div>
       }
-    }
+    </div>
   </div>
 
 
