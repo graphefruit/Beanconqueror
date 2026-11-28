@@ -580,8 +580,13 @@ new code ◀─signal── CollectionStore      entries
   them changes. Sorting the tools changes the form's copy, which its "Save"
   stores. The tool chooser (`preparation-tool-modal-select`, opened only by
   `preparation-tool-overlay.directive.ts`) reads the store and returns the
-  tools in their stored order. Own parameters and the connected device still
-  save through `UIPreparationStorage`.
+  tools in their stored order. The custom parameters dialog
+  (`preparation-custom-parameters`) edits a copy of the entry; it and its
+  tabs (`src/components/parameter`, shared with the brew parameters of the
+  settings) store each change at once through
+  `PreparationCommands.saveCustomParameters`, which takes only the custom
+  parameter fields, so the brew form reads them from the stored method. The
+  connected device still saves through `UIPreparationStorage`.
 
 ### Files on the file system
 

@@ -8,6 +8,16 @@ import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { brewsWithoutTool } from './preparation-rules';
 import { PreparationStore } from './preparation.store';
 
+/** What the custom parameters dialog of a method changes. */
+const CUSTOM_PARAMETER_FIELDS = [
+  'use_custom_parameters',
+  'manage_parameters',
+  'default_last_coffee_parameters',
+  'brew_order',
+  'visible_list_view_parameters',
+  'repeat_coffee_parameters',
+] as const satisfies readonly (keyof IPreparation)[];
+
 /**
  * The writes of the preparation area. Each resolves whether it was saved;
  * when not, the stored method is as it was. Asking, toasts and tracking stay
@@ -39,6 +49,25 @@ export class PreparationCommands {
       JSON.stringify(preparation),
     ) as IPreparation;
     delete fields.config;
+    return this.preparations.update(preparation.config.uuid, (stored) => {
+      Object.assign(stored, fields);
+    });
+  }
+
+  /**
+   * Stores the custom parameters of the method, without anything else the
+   * caller holds of it.
+   */
+  public saveCustomParameters(
+    preparation: Readonly<IPreparation>,
+  ): Promise<boolean> {
+    const fields = JSON.parse(
+      JSON.stringify(
+        Object.fromEntries(
+          CUSTOM_PARAMETER_FIELDS.map((key) => [key, preparation[key]]),
+        ),
+      ),
+    ) as Partial<IPreparation>;
     return this.preparations.update(preparation.config.uuid, (stored) => {
       Object.assign(stored, fields);
     });

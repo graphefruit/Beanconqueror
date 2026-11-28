@@ -139,6 +139,53 @@ describe('PreparationCommands', () => {
     expect(TestBed.inject(PreparationStore).entries()[0].name).toBe('V60');
   });
 
+  it('stores the custom parameters and nothing else the dialog holds', async () => {
+    const dialog = form('a');
+    dialog.use_custom_parameters = true;
+    dialog.manage_parameters.grind_size = false;
+    dialog.default_last_coffee_parameters.brew_temperature = false;
+    dialog.visible_list_view_parameters.brew_time = false;
+    dialog.repeat_coffee_parameters.coffee_type = false;
+    dialog.brew_order.before.grind_size = 7;
+    dialog.name = 'Not stored';
+    dialog.tools = [];
+    const writes = db.writes('PREPARATION');
+
+    expect(await commands.saveCustomParameters(dialog)).toBeTrue();
+
+    expect(db.writes('PREPARATION')).toBe(writes + 1);
+    const preparation = storedOne('a');
+    expect(preparation.use_custom_parameters).toBeTrue();
+    expect(preparation.manage_parameters.grind_size).toBeFalse();
+    expect(preparation.manage_parameters.brew_time).toBeTrue();
+    expect(
+      preparation.default_last_coffee_parameters.brew_temperature,
+    ).toBeFalse();
+    expect(preparation.visible_list_view_parameters.brew_time).toBeFalse();
+    expect(preparation.repeat_coffee_parameters.coffee_type).toBeFalse();
+    expect(preparation.brew_order.before.grind_size).toBe(7);
+    expect(preparation.name).toBe('V60');
+    expect(preparation.tools.map((tool) => tool.name)).toEqual(['Kettle']);
+    expect(preparation.config.rev).toBe(4);
+    // The legacy storage, which the brew form reads, has them too.
+    expect(storage.getByUUID('a').manage_parameters.grind_size).toBeFalse();
+    expect(storage.getByUUID('a').use_custom_parameters).toBeTrue();
+  });
+
+  it('keeps the custom parameters as stored when they could not be saved', async () => {
+    const dialog = form('a');
+    dialog.use_custom_parameters = true;
+    db.failingWrites.add('PREPARATION');
+
+    expect(await commands.saveCustomParameters(dialog)).toBeFalse();
+
+    expect(storedOne('a').use_custom_parameters).toBeFalse();
+    expect(storage.getByUUID('a').use_custom_parameters).toBeFalse();
+    const missing = new Preparation();
+    missing.config.uuid = 'x';
+    expect(await commands.saveCustomParameters(missing)).toBeFalse();
+  });
+
   describe('with the tools', () => {
     let brews: UIBrewStorage;
     const storedBrews = () =>

@@ -333,7 +333,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     );
   });
 
-  it('opens the details and the edit form with the entry and hands the other dialogs a changeable copy', async () => {
+  it('opens the details, the edit form and the custom parameters with the entry and hands the other dialogs a changeable copy', async () => {
     const component = render().componentInstance;
 
     await component.detail();
@@ -348,7 +348,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     changeableCopy(image.viewPhotos.calls.mostRecent().args[0]);
     const { componentProps } = modalController.create.calls.mostRecent()
       .args[0] as { componentProps: { preparation: unknown } };
-    changeableCopy(componentProps.preparation);
+    expect(componentProps.preparation).toBe(entry);
   });
 
   it('adds the copy of a changeable copy and tells of it', async () => {

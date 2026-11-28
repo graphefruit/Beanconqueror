@@ -377,7 +377,7 @@ export class PreparationInformationCardComponent {
     );
     const modal = await this.modalController.create({
       component: PreparationCustomParametersComponent,
-      componentProps: { preparation: toLegacyPreparation(this.preparation()) },
+      componentProps: { preparation: this.preparation() },
       id: PreparationCustomParametersComponent.COMPONENT_ID,
     });
     await modal.present();

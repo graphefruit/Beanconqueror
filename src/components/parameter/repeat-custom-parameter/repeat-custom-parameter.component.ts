@@ -14,11 +14,13 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 
 @Component({
   selector: 'repeat-custom-parameter',
@@ -37,7 +39,8 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 })
 export class RepeatCustomParameterComponent implements OnInit {
   uiSettingsStorage = inject(UISettingsStorage);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationCommands = inject(PreparationCommands);
+  private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
@@ -61,7 +64,9 @@ export class RepeatCustomParameterComponent implements OnInit {
     if (this.data instanceof Settings) {
       await this.uiSettingsStorage.saveSettings(this.data as Settings);
     } else {
-      await this.uiPreparationStorage.update(this.data as Preparation);
+      await storedOrReported(this.uiAlert, () =>
+        this.preparationCommands.saveCustomParameters(this.data as Preparation),
+      );
     }
   }
 }
