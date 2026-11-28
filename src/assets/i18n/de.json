@@ -1431,6 +1431,7 @@
     "FULL_EXPORT_TO_DIRECTORY_FAILED": "Der Export konnte nicht abgeschlossen werden. Starte ihn im selben Ordner erneut, um fortzufahren; schon geschriebene Dateien werden dabei ersetzt.",
     "FULL_EXPORT_TO_DIRECTORY_MARKER_LEFT": "Der Export ist fertig, aber {{fileName}} ließ sich nicht aus dem Ordner löschen. Bitte lösche die Datei selbst, sonst überschreibt ein späterer Export in diesen Ordner diesen Export.",
     "EXPORT_COMPLETED": "Export wurde durchgeführt.",
+    "EXPORT_FAILED": "Der Export konnte nicht geschrieben werden. Deine Daten in der App sind unverändert; bitte versuche es erneut.",
     "BLUETOOTH_NOT_ENABLED": "Bluetooth nicht aktiviert, bitte aktivieren um ordnungsgemäß zu funktionieren.",
     "SEARCH_BLUETOOTH_DEVICES": "Bluetooth Geräte suchen",
     "CONNECT_SCALE": "Waage verbinden",
@@ -1441,6 +1442,7 @@
     "DISCONNECT_PRESSURE": "Druckgerät trennen",
     "DISCONNECT_TEMPERATURE": "Temperaturgerät trennen",
     "DISCONNECT_REFRACTOMETER": "Refraktometergerät trennen",
+    "BLUETOOTH_DISCONNECT_FAILED": "Das Gerät konnte nicht getrennt werden und bleibt gespeichert. Bitte versuche es erneut.",
     "NO_DEVICES_FOUND_PLEASE_TRY_AGAIN": "Wir haben keine unterstützten Bluetooth-Geräte gefunden. Prüfe, ob das Gerät eingeschaltet und in der Nähe ist, ob es nicht mit einer anderen App oder einem anderen Telefon verbunden ist und ob Bluetooth (unter Android auch der Standort) eingeschaltet ist. Suche dann erneut.",
     "HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN": "Wertkarten auf maximiertem Bildschirm ausblenden",
     "BLUETOOTH_REQUEST_PERMISSION": {
@@ -1557,6 +1559,7 @@
     "IMPORT_NOT_ROLLED_BACK": "Import nicht erfolgreich, und deine vorherigen Daten konnten nicht vollständig wiederhergestellt werden: Deine Daten können unvollständig sein. Die Sicherung von vor dem Import liegt im App-Ordner „pre-import“ und lässt sich in den Einstellungen über „Suchen und Importieren einer automatischen Sicherungsdatei“ importieren.",
     "IMPORT_NOT_ROLLED_BACK_NO_BACKUP": "Import nicht erfolgreich, und deine vorherigen Daten konnten nicht vollständig wiederhergestellt werden: Deine Daten können unvollständig sein. Vor dem Import wurde keine Sicherung davon angelegt.",
     "IMPORT_STORED_RELOAD_FAILED": "Import gespeichert, aber die App konnte die Daten nicht neu laden. Bitte beende die App vollständig und starte sie neu.",
+    "IMPORT_STORED_NOT_FINISHED": "Import gespeichert, aber die App konnte die importierten Daten nicht fertig anpassen. Deine Daten sind gespeichert. Bitte beende die App vollständig, starte sie neu und prüfe die Filter deiner Listen.",
     "DATABASE_NOT_READ_DESCRIPTION": "Deine Daten konnten nicht gelesen werden. Bitte beende die App vollständig und starte sie neu, das hilft meistens. Hilft das nicht, kannst du eine Sicherung zum Importieren auswählen. Die oberste, Beanconqueror.zip, enthält normalerweise den neuesten Stand. Die aktuellen Daten können nicht gelesen und deshalb nicht vorher gesichert werden.",
     "CHOOSE_BACKUP": "Sicherung auswählen",
     "STORAGE_NOT_READ_NOTHING_SAVED": "Deine Änderung wurde nicht gespeichert, weil deine Daten nicht geladen werden konnten. Bitte beende die App vollständig und starte sie neu.",

@@ -1431,6 +1431,7 @@
     "FULL_EXPORT_TO_DIRECTORY_FAILED": "The export could not be finished. Start it again in the same folder to go on; files it already wrote there are replaced.",
     "FULL_EXPORT_TO_DIRECTORY_MARKER_LEFT": "The export is complete, but {{fileName}} could not be deleted from the folder. Please delete it yourself, otherwise a later export into this folder writes over this one.",
     "EXPORT_COMPLETED": "Export was completed.",
+    "EXPORT_FAILED": "The export could not be written. Your data in the app is unchanged; please try again.",
     "BLUETOOTH_NOT_ENABLED": "Bluetooth not activated, please activate to work properly",
     "SEARCH_BLUETOOTH_DEVICES": "Search Bluetooth Devices",
     "CONNECT_SCALE": "Connect scale",
@@ -1441,6 +1442,7 @@
     "DISCONNECT_PRESSURE": "Disconnect pressure",
     "DISCONNECT_TEMPERATURE": "Disconnect temperature",
     "DISCONNECT_REFRACTOMETER": "Disconnect refractometer",
+    "BLUETOOTH_DISCONNECT_FAILED": "The device could not be disconnected and stays saved. Please try again.",
     "NO_DEVICES_FOUND_PLEASE_TRY_AGAIN": "We didn't find any supported Bluetooth devices. Check that the device is switched on and close by, that it is not connected to another app or phone, and that Bluetooth (on Android also the location) is turned on. Then search again.",
     "HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN": "Hide value cards on maximized screen",
     "BLUETOOTH_REQUEST_PERMISSION": {
@@ -1557,6 +1559,7 @@
     "IMPORT_NOT_ROLLED_BACK": "Import unsuccessful, and your previous data could not be restored completely: your data may be incomplete. The backup saved before the import is in the app folder \"pre-import\" and can be imported in the settings via \"Find and import an automatic backup file\".",
     "IMPORT_NOT_ROLLED_BACK_NO_BACKUP": "Import unsuccessful, and your previous data could not be restored completely: your data may be incomplete. No backup of it was saved before the import.",
     "IMPORT_STORED_RELOAD_FAILED": "Import saved, but the app could not load the data again. Please close the app completely and start it again.",
+    "IMPORT_STORED_NOT_FINISHED": "Import saved, but the app could not finish adjusting the imported data. Your data is stored. Please close the app completely, start it again and check the filters of your lists.",
     "DATABASE_NOT_READ_DESCRIPTION": "Your data could not be read. Please close the app completely and start it again, that usually helps. If it does not, you can choose a backup to import. Beanconqueror.zip at the top normally holds the newest data. The current data cannot be read and therefore cannot be backed up first.",
     "CHOOSE_BACKUP": "Choose backup",
     "STORAGE_NOT_READ_NOTHING_SAVED": "Your change was not saved because your data could not be loaded. Please close the app completely and start it again.",

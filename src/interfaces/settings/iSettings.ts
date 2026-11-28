@@ -7,7 +7,9 @@ import {
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../enums/brews/brewDisplayImageType';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { BREW_VIEW_ENUM } from '../../enums/settings/brewView';
+import { TEST_TYPE_ENUM } from '../../enums/settings/refractometer';
 import { STARTUP_VIEW_ENUM } from '../../enums/settings/startupView';
+import { THEME_MODE_ENUM } from '../../enums/settings/themeMode';
 import { VISUALIZER_SERVER_ENUM } from '../../enums/settings/visualizerServer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../enums/settings/webhookAuthType';
 import { IBeanPageFilter } from '../bean/iBeanPageFilter';
@@ -48,6 +50,7 @@ export interface ISettings {
   brew_view: BREW_VIEW_ENUM;
   startup_view: STARTUP_VIEW_ENUM;
   date_format: string;
+  theme_mode: THEME_MODE_ENUM;
   statistics: IStatisticsSettings;
   user: IUserProfile;
 
@@ -246,6 +249,9 @@ export interface ISettings {
   refractometer_type: RefractometerType;
   refractometer_stay_connected: boolean;
   refractometer_log: boolean;
+  refractometer_test_type: TEST_TYPE_ENUM;
+  refractometer_auto_test: boolean;
+  refractometer_test_number: number;
 
   currency: string;
   brew_display_image_type: BREW_DISPLAY_IMAGE_TYPE;
@@ -269,6 +275,7 @@ export interface ISettings {
   show_backup_issues: boolean;
 
   text_to_speech_active: boolean;
+  text_to_speech_interval_rate: number;
   text_to_speech_rate: number;
   text_to_speech_pitch: number;
   text_to_speech_weight: boolean;

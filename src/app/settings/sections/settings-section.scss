@@ -1,4 +1,8 @@
+// The sections of the settings page.
 :host {
+  // The cards lay out as if they were in the page itself.
+  display: contents;
+
   ion-accordion.accordion-expanded {
     div[slot='content'] {
       border: 1px solid var(--ion-color-accent-secondary);

@@ -1,0 +1,68 @@
+<ion-card>
+  <ion-card-content>
+    <ion-card-title>
+      {{ "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE" | translate }}
+    </ion-card-title>
+    <ion-list>
+      @if (settings().temperature_id === '') {
+      <ion-item lines="full" (click)="devices.connect(BluetoothTypes.TEMPERATURE)" tappable button>
+        <ion-label>
+          <div class="field-label">{{ "CONNECT" | translate }}</div>
+        </ion-label>
+        <ion-icon aria-hidden="true" name="bluetooth-outline" slot="end" />
+      </ion-item>
+      }
+      @if (settings().temperature_id !== '') {
+      <ion-item (click)="devices.disconnect(BluetoothTypes.TEMPERATURE)" tappable button>
+        <ion-label>
+          <div class="field-label">{{ "DISCONNECT" | translate }}</div>
+        </ion-label>
+        <ion-icon aria-hidden="true" name="beanconqueror-bluetooth-off" slot="end" />
+      </ion-item>
+      }
+      <ion-item>
+        <ion-checkbox label-placement='start'
+          [ngModel]="settings().temperature_stay_connected" (ngModelChange)="editor.change({ temperature_stay_connected: $event })">
+          <div class="ion-label" style="white-space: normal;">
+            <div class="field-label">{{ "TEMPERATURE.STAY_CONNECTED_ON_APP_MINIMIZE" | translate }}</div>
+          </div>
+        </ion-checkbox>
+      </ion-item>
+      <ion-item>
+        <ion-checkbox label-placement='start'
+          [ngModel]="settings().temperature_threshold_active" (ngModelChange)="editor.change({ temperature_threshold_active: $event })">
+          <div class='ion-label' style="white-space: normal;">
+            <div class="field-label">{{ "TEMPERATURE.THRESHOLD_ACTIVE" | translate }}</div>
+          </div>
+        </ion-checkbox>
+      </ion-item>
+      @if (settings().temperature_threshold_active) {
+      <ion-item>
+        <div class='ion-label' style="white-space: normal;">
+          <div class="field-label">{{ "TEMPERATURE.THRESHOLD_TEMP" | translate }}</div>
+        </div>
+        <ion-range [rangeLabel]="'TEMPERATURE.THRESHOLD_TEMP' | translate" [disabled]="scrolling()" style="padding-top:0;padding-bottom:0px;padding-right:0px;" min="60"
+          snaps="true" max="100" step="0.1"
+          [ngModel]="settings().temperature_threshold_temp" (ngModelChange)="editor.change({ temperature_threshold_temp: $event })">
+          <div class='ion-label' slot="end">{{ settings().temperature_threshold_temp| toFixed: 1 }}
+          </div>
+        </ion-range>
+      </ion-item>
+      }
+      <ion-item>
+        <ion-checkbox label-placement='start' [ngModel]="settings().temperature_log" (ngModelChange)="devices.changeLog({ temperature_log: $event })">
+          <div class="ion-label" style="white-space: normal;">
+            <div class="field-label">{{ "TEMPERATURE.LOG" | translate }}</div>
+          </div>
+        </ion-checkbox>
+      </ion-item>
+
+    </ion-list>
+
+    <ion-label>
+      <ion-icon aria-hidden="true" style="top: 3px; position: relative;" name="information-circle-outline" />
+      <p style="display: inline;">{{ "TEMPERATURE.INFORMATION_DESCRIPTION" | translate }}</p>
+    </ion-label>
+  </ion-card-content>
+
+</ion-card>

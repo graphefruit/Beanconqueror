@@ -11,27 +11,28 @@ import { ShareWeb } from '@capacitor/share/dist/esm/web';
 import { FilePickerWeb } from '@capawesome/capacitor-file-picker/dist/esm/web';
 import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
 
-import { ATTACHMENT_MANIFEST_STORAGE_KEY } from '../../../classes/changeTracking/localStorageKeys';
-import { Settings } from '../../../classes/settings/settings';
-import { StorageClass } from '../../../classes/storageClass';
-import { AttachmentManifestService } from '../../../services/attachmentManifest/attachment-manifest.service';
-import { NotABackupError } from '../../../services/backup-format-rules';
-import { UIAlert } from '../../../services/uiAlert';
-import { UIBaristamodeBrewStorage } from '../../../services/uiBaristamodeBrewStorage';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UIExportImportHelper } from '../../../services/uiExportImportHelper';
-import { UIFileHelper } from '../../../services/uiFileHelper';
-import { UIGraphStorage } from '../../../services/uiGraphStorage.service';
-import { UIGreenBeanStorage } from '../../../services/uiGreenBeanStorage';
-import { UILog } from '../../../services/uiLog';
-import { UIMillStorage } from '../../../services/uiMillStorage';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UIRoastingMachineStorage } from '../../../services/uiRoastingMachineStorage';
-import { UIWaterStorage } from '../../../services/uiWaterStorage';
-import { StoreHub } from '../../../stores/core/store-hub';
-import { MemoryDatabase } from '../../../test-utils/memory-database';
-import { SettingsPage } from '../settings.page';
+import { ATTACHMENT_MANIFEST_STORAGE_KEY } from '../../../../classes/changeTracking/localStorageKeys';
+import { Settings } from '../../../../classes/settings/settings';
+import { StorageClass } from '../../../../classes/storageClass';
+import { AttachmentManifestService } from '../../../../services/attachmentManifest/attachment-manifest.service';
+import { NotABackupError } from '../../../../services/backup-format-rules';
+import { UIAlert } from '../../../../services/uiAlert';
+import { UIBaristamodeBrewStorage } from '../../../../services/uiBaristamodeBrewStorage';
+import { UIBeanStorage } from '../../../../services/uiBeanStorage';
+import { UIBrewStorage } from '../../../../services/uiBrewStorage';
+import { UIExportImportHelper } from '../../../../services/uiExportImportHelper';
+import { UIFileHelper } from '../../../../services/uiFileHelper';
+import { UIGraphStorage } from '../../../../services/uiGraphStorage.service';
+import { UIGreenBeanStorage } from '../../../../services/uiGreenBeanStorage';
+import { UILog } from '../../../../services/uiLog';
+import { UIMillStorage } from '../../../../services/uiMillStorage';
+import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
+import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
+import { UIWaterStorage } from '../../../../services/uiWaterStorage';
+import { StoreHub } from '../../../../stores/core/store-hub';
+import { BackupCommands } from '../../../../stores/settings/backup-commands';
+import { MemoryDatabase } from '../../../../test-utils/memory-database';
+import { SettingsDataComponent } from '../settings-data.component';
 
 const EXPORT_DIR = 'Download/Beanconqueror_export';
 const ZIP = 'the zip with the data';
@@ -137,28 +138,32 @@ interface PageUnderTest {
   exportToSafDirectoryAndroid(): Promise<void>;
   exportToFolderIos(): Promise<void>;
   importFromDirectoryAndroid(): Promise<void>;
-  exportBrewByWeight(_type: string): Promise<void>;
-  doWeHaveBrewByWeights(_type: string): boolean;
-  pinFormatter(_value: unknown): string;
-  doImport(
+  importBeansExcel(_kind?: 'roasted' | 'green'): Promise<void>;
+  exportBrewByWeight(_machine: string): Promise<void>;
+  excelExport(): Promise<void>;
+  readAndImport(
     _mode: string,
     _file: string,
     _directory: string,
     _name: string,
   ): Promise<void>;
-  __importJSON(
-    _parsed: unknown,
+  importReading(
+    _reading: unknown,
     _directory: string,
     _name: string,
   ): Promise<void>;
-  _importAttachments(_directory: string): Promise<string[]>;
-  __cleanupImportSettingsData(_settings: unknown): void;
-  settings: unknown;
+  missingFileLines(_missing: readonly unknown[]): string[];
 }
 
-describe('SettingsPage files of an export and an import', () => {
+interface CommandsUnderTest {
+  prepare(_content: unknown): unknown;
+  importFiles(_directory: string): Promise<unknown[]>;
+}
+
+describe('SettingsDataComponent files of an export and an import', () => {
   let database: MemoryDatabase;
   let page: PageUnderTest;
+  let commands: CommandsUnderTest;
   let log: { error: jasmine.Spy; info: jasmine.Spy; log: jasmine.Spy };
   let showMessage: jasmine.Spy;
   let showMessageWithDetails: jasmine.Spy;
@@ -169,6 +174,8 @@ describe('SettingsPage files of an export and an import', () => {
   let buildExportZIP: jasmine.Spy;
   let exportBrewByWeightsSmall: jasmine.Spy;
   let manifest: AttachmentManifestService | undefined;
+  /** The component and its commands. */
+  let components: Record<string, unknown>[];
   let storages: {
     beans: UIBeanStorage;
     brews: UIBrewStorage;
@@ -276,20 +283,15 @@ describe('SettingsPage files of an export and an import', () => {
     for (const storage of Object.values(storages)) {
       await storage.initializeStorage();
     }
-    // Not created by Angular: the page injects some forty services, and
-    // only the ones that are set here take part in moving files.
-    const created = Object.create(SettingsPage.prototype) as Record<
+    // Not created by Angular: only the services that are set here take part
+    // in moving files.
+    const backup = Object.create(BackupCommands.prototype) as Record<
       string,
       unknown
     >;
-    Object.assign(created, {
+    Object.assign(backup, {
       platform,
-      isAndroid: _platforms.includes('android'),
-      isIos: _platforms.includes('ios'),
       uiLog: log,
-      uiAlert: alert,
-      uiAnalytics: { trackEvent: () => undefined },
-      translate: { instant: (_key: string) => _key },
       uiFileHelper: TestBed.inject(UIFileHelper),
       uiExportImportHelper: Object.assign(
         Object.create(UIExportImportHelper.prototype),
@@ -299,9 +301,11 @@ describe('SettingsPage files of an export and an import', () => {
         },
       ),
       storeHub: new StoreHub(),
-      uiExcel: { exportBrewByWeightsSmall },
-      // The standard grinder after an import has tests of its own.
+      settingsStore: { settings: () => new Settings() },
+      // The standard grinder and the settings after an import have tests of
+      // their own.
       brewReferences: { addStandardMill: () => Promise.resolve(true) },
+      settingsCommands: { repairAfterImport: () => Promise.resolve(true) },
       uiBeanStorage: storages.beans,
       uiBrewStorage: storages.brews,
       uiPreparationStorage: storages.preparations,
@@ -311,9 +315,35 @@ describe('SettingsPage files of an export and an import', () => {
       uiRoastingMachineStorage: storages.roastingMachines,
       uiGraphStorage: storages.graphs,
       uiBaristamodeBrewStorage: storages.baristaBrews,
+      uiSettingsStorage: { getDBPath: () => 'SETTINGS' },
+      uiVersionStorage: { getDBPath: () => 'VERSION' },
     });
+    const created = Object.create(SettingsDataComponent.prototype) as Record<
+      string,
+      unknown
+    >;
+    Object.assign(created, {
+      platform,
+      isAndroid: _platforms.includes('android'),
+      isIos: _platforms.includes('ios'),
+      backup,
+      uiLog: log,
+      uiAlert: alert,
+      uiAnalytics: { trackEvent: () => undefined },
+      translate: { instant: (_key: string) => _key },
+      uiExcel: { exportBrewByWeightsSmall },
+    });
+    commands = backup as unknown as CommandsUnderTest;
     page = created as unknown as PageUnderTest;
+    components = [created, backup];
     manifest = TestBed.inject(AttachmentManifestService);
+  }
+
+  /** Gives the component and its commands these fields. */
+  function assign(_fields: Record<string, unknown>): void {
+    for (const each of components) {
+      Object.assign(each, _fields);
+    }
   }
 
   const android = () => createPage(['capacitor', 'android']);
@@ -324,7 +354,7 @@ describe('SettingsPage files of an export and an import', () => {
     const instant = jasmine
       .createSpy('instant')
       .and.callFake((_key: string) => _key);
-    Object.assign(page, { translate: { instant } });
+    assign({ translate: { instant, use: () => undefined } });
     return instant;
   }
 
@@ -474,7 +504,7 @@ describe('SettingsPage files of an export and an import', () => {
       });
       share.and.rejectWith(new Error('Share canceled'));
 
-      await expectAsync(page.export()).toBeRejected();
+      await page.export();
 
       expect(showMessage.calls.allArgs()).toEqual([['FILES_NOT_COPIED']]);
       expect(texts).toHaveBeenCalledWith('FILES_NOT_COPIED', { count: 1 });
@@ -519,10 +549,14 @@ describe('SettingsPage files of an export and an import', () => {
     it('fails without copying anything when the zip cannot be built', async () => {
       buildExportZIP.and.rejectWith(new Error('no memory'));
 
-      await expectAsync(page.export()).toBeRejectedWithError('no memory');
+      await page.export();
 
       expect(await filesIn(EXPORT_DIR, Directory.External)).toEqual([]);
       expect(share).not.toHaveBeenCalled();
+      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+        'EXPORT_FAILED',
+        new Error('no memory'),
+      );
     });
 
     it('leaves no photos and graphs without the zip behind, and the earlier export as it was, when the zip cannot be written', async () => {
@@ -537,7 +571,11 @@ describe('SettingsPage files of an export and an import', () => {
           : writeFile(this, _options);
       });
 
-      await expectAsync(page.export()).toBeRejectedWithError('disk full');
+      await page.export();
+      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+        'EXPORT_FAILED',
+        new Error('disk full'),
+      );
 
       expect(await filesIn(EXPORT_DIR, Directory.External)).toEqual([
         'photo_bean.jpg',
@@ -651,7 +689,7 @@ describe('SettingsPage files of an export and an import', () => {
       await android();
       inFolder = [];
       moveToFolder = jasmine.createSpy('moveToFolder').and.resolveTo();
-      Object.assign(page, {
+      assign({
         androidNativeCalls: {
           pickDirectory: () => Promise.resolve({ safTreeUri: 'content://x' }),
           fileExistsSaf: (_options: { pathComponents: string[] }) =>
@@ -737,7 +775,7 @@ describe('SettingsPage files of an export and an import', () => {
     });
 
     it('does nothing when no folder is picked, for the export and the import', async () => {
-      Object.assign(page, {
+      assign({
         androidNativeCalls: {
           pickDirectory: () =>
             Promise.reject(new Error('Intent result was not OK, got result 0')),
@@ -756,7 +794,7 @@ describe('SettingsPage files of an export and an import', () => {
 
     it('tells when reading the picked folder for the import failed', async () => {
       const error = new Error('safTreeFile created from safTreeUri was null.');
-      Object.assign(page, {
+      assign({
         androidNativeCalls: {
           pickDirectory: () => Promise.resolve({ safTreeUri: 'content://x' }),
           fileExistsSaf: () => Promise.reject(error),
@@ -769,6 +807,39 @@ describe('SettingsPage files of an export and an import', () => {
         'ERROR_ON_FILE_READING',
         error,
       );
+    });
+
+    it('tells when the picked folder holds no Beanconqueror.zip, and imports nothing', async () => {
+      const copy = jasmine.createSpy('copySafDirectoryToFileDirectory');
+      assign({
+        androidNativeCalls: {
+          pickDirectory: () => Promise.resolve({ safTreeUri: 'content://x' }),
+          fileExistsSaf: () => Promise.resolve({ exists: false }),
+          copySafDirectoryToFileDirectory: copy,
+        },
+      });
+      const instant = watchTexts();
+      const steps: string[] = [];
+      hideLoadingSpinner.and.callFake(async () => {
+        steps.push('hide');
+      });
+      showMessage.and.callFake(async () => {
+        steps.push('message');
+      });
+
+      await page.importFromDirectoryAndroid();
+
+      expect(copy).not.toHaveBeenCalled();
+      expect(showMessage.calls.allArgs()).toEqual([
+        ['FULL_IMPORT_FROM_DIRECTORY_FILE_NOT_FOUND'],
+      ]);
+      expect(instant).toHaveBeenCalledWith(
+        'FULL_IMPORT_FROM_DIRECTORY_FILE_NOT_FOUND',
+        { fileName: 'Beanconqueror.zip' },
+      );
+      // The spinner does not cover the message.
+      expect(steps.slice(-3)).toEqual(['hide', 'message', 'hide']);
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
     });
 
     it('tells when writing into the folder failed', async () => {
@@ -820,9 +891,7 @@ describe('SettingsPage files of an export and an import', () => {
         .createSpy('startAccess')
         .and.resolveTo({ path: PICKED });
       stopAccess = jasmine.createSpy('stopAccess').and.resolveTo();
-      Object.assign(page, {
-        pickedFolder: { startAccess, stopAccess },
-      });
+      assign({ pickedFolder: { startAccess, stopAccess } });
       instant = watchTexts();
     });
 
@@ -1015,6 +1084,11 @@ describe('SettingsPage files of an export and an import', () => {
       });
     }
 
+    /** The lines the component lists for the files the import is missing. */
+    async function importAttachments(_directory: string): Promise<string[]> {
+      return page.missingFileLines(await commands.importFiles(_directory));
+    }
+
     /** Replaces the entries of a collection after the page was made. */
     async function store(
       _storage: StorageClass,
@@ -1035,7 +1109,7 @@ describe('SettingsPage files of an export and an import', () => {
     });
 
     it('copies the photos and graphs of every collection into the app, and leaves the backup as it was', async () => {
-      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
+      expect(await importAttachments(IMPORT_DIR)).toEqual([]);
 
       expect(await filesIn('', Directory.Data)).toEqual(SEEDED_FILES);
       for (const file of SEEDED_FILES) {
@@ -1054,7 +1128,7 @@ describe('SettingsPage files of an export and an import', () => {
         entry('graph-1', { flow_profile: 'graphs/another-name.json' }),
       ]);
 
-      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
+      expect(await importAttachments(IMPORT_DIR)).toEqual([]);
 
       expect(await read('graphs/another-name.json', Directory.Data)).toBe(
         'imported graphs/graph-1_flow_profile.json',
@@ -1070,7 +1144,7 @@ describe('SettingsPage files of an export and an import', () => {
       ]);
       await write(inBackup('brews/renamed.json'), 'by name', Directory.Cache);
 
-      await page._importAttachments(IMPORT_DIR);
+      await importAttachments(IMPORT_DIR);
 
       expect(await read('brews/renamed.json', Directory.Data)).toBe('by name');
     });
@@ -1078,7 +1152,7 @@ describe('SettingsPage files of an export and an import', () => {
     it('replaces a file the app already has', async () => {
       await write('photo_bean.jpg', 'from before the import', Directory.Data);
 
-      await page._importAttachments(IMPORT_DIR);
+      await importAttachments(IMPORT_DIR);
 
       expect(await read('photo_bean.jpg', Directory.Data)).toBe(
         'imported photo_bean.jpg',
@@ -1105,7 +1179,7 @@ describe('SettingsPage files of an export and an import', () => {
         });
       }
 
-      expect(await page._importAttachments(IMPORT_DIR)).toEqual([
+      expect(await importAttachments(IMPORT_DIR)).toEqual([
         'IMPORT_FILE_MISSING(IMPORT_FILE_OWNER.BEANS(Kenya)|photo_bean.jpg)',
         'IMPORT_FILE_MISSING(IMPORT_FILE_OWNER.BREWS(date 1700000000)|brews/brew-1_flow_profile.json)',
       ]);
@@ -1132,7 +1206,7 @@ describe('SettingsPage files of an export and an import', () => {
           : copy(this, _options);
       });
 
-      expect(await page._importAttachments(IMPORT_DIR)).toEqual([
+      expect(await importAttachments(IMPORT_DIR)).toEqual([
         'IMPORT_FILE_MISSING(IMPORT_FILE_OWNER.BEANS(date undefined)|photo_bean.jpg)',
       ]);
 
@@ -1153,7 +1227,7 @@ describe('SettingsPage files of an export and an import', () => {
         entry('bean-1', { attachments: ['/photo_bean.jpg'] }),
       ]);
 
-      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
+      expect(await importAttachments(IMPORT_DIR)).toEqual([]);
 
       expect(await read('photo_bean.jpg', Directory.Data)).toBe(
         'imported photo_bean.jpg',
@@ -1168,7 +1242,7 @@ describe('SettingsPage files of an export and an import', () => {
         }),
       ]);
 
-      expect(await page._importAttachments(IMPORT_DIR)).toEqual([
+      expect(await importAttachments(IMPORT_DIR)).toEqual([
         'IMPORT_FILE_MISSING(IMPORT_FILE_OWNER.BEANS(Old)|file:///var/mobile/Documents/photo_bean.jpg)',
       ]);
       expect(await read('photo_bean.jpg', Directory.Data)).toBeUndefined();
@@ -1179,7 +1253,7 @@ describe('SettingsPage files of an export and an import', () => {
         await store(storage, [entry('a'), entry('b', { attachments: [] })]);
       }
 
-      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
+      expect(await importAttachments(IMPORT_DIR)).toEqual([]);
 
       expect(await filesIn('', Directory.Data)).toEqual([]);
       expect(log.error).not.toHaveBeenCalled();
@@ -1216,7 +1290,7 @@ describe('SettingsPage files of an export and an import', () => {
         );
       }
 
-      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
+      expect(await importAttachments(IMPORT_DIR)).toEqual([]);
 
       expect((await filesIn('', Directory.Data)).length).toBe(500);
       // Under the path the bean names, where the app looks first on Android.
@@ -1248,7 +1322,7 @@ describe('SettingsPage files of an export and an import', () => {
         directory: Directory.Documents,
       });
 
-      expect(await page._importAttachments('/CACHE/copy-of-the-zip')).toEqual([
+      expect(await importAttachments('/CACHE/copy-of-the-zip')).toEqual([
         'IMPORT_FILE_MISSING(IMPORT_FILE_OWNER.WATER(date undefined)|photo_water.jpg)',
       ]);
       expect(await read('photo_bean.jpg', Directory.Documents)).toBe(
@@ -1272,7 +1346,7 @@ describe('SettingsPage files of an export and an import', () => {
       }
       moveTo('android');
 
-      expect(await page._importAttachments(IMPORT_DIR)).toEqual([]);
+      expect(await importAttachments(IMPORT_DIR)).toEqual([]);
 
       expect(await filesIn('', Directory.Data)).toEqual(SEEDED_FILES);
       expect(await read('photo_mill.jpg', Directory.Data)).toBe(
@@ -1284,7 +1358,7 @@ describe('SettingsPage files of an export and an import', () => {
   describe('importing the parsed data of a backup', () => {
     const IMPORT_DIR = '/CACHE/picked/folder';
     let importBackup: jasmine.Spy;
-    let saveSettings: jasmine.Spy;
+    let repairAfterImport: jasmine.Spy;
     let settings: Settings;
 
     /** The page after the question was answered with yes. */
@@ -1303,9 +1377,12 @@ describe('SettingsPage files of an export and an import', () => {
       importBackup = jasmine
         .createSpy('importBackup')
         .and.resolveTo({ BACKUP: false });
-      saveSettings = jasmine.createSpy('saveSettings').and.resolveTo();
-      Object.assign(page, {
-        settings: new Settings(),
+      repairAfterImport = jasmine
+        .createSpy('repairAfterImport')
+        .and.resolveTo(true);
+      assign({
+        settingsStore: { settings: () => settings },
+        settingsCommands: { repairAfterImport },
         uiAlert: {
           showMessage,
           showMessageWithDetails,
@@ -1315,27 +1392,21 @@ describe('SettingsPage files of an export and an import', () => {
           showConfirm: () => Promise.resolve('YES'),
         },
         uiHelper: {
-          copyData: <T>(_value: T): T => structuredClone(_value),
+          setMomentLocale: () => undefined,
           formateDate: () => 'a date',
         },
+        translate: { instant: (_key: string) => _key, use: () => undefined },
         uiExportImportHelper: {
           savesBackupBeforeImport: () => true,
           importBackup,
         },
-        uiSettingsStorage: {
-          getDBPath: () => 'SETTINGS',
-          getSettings: () => settings,
-          saveSettings,
-        },
-        uiVersionStorage: { getDBPath: () => 'VERSION' },
         uiAnalytics: {
           disableTracking: () => undefined,
           enableTracking: () => undefined,
         },
         themeService: { adjustTheme: () => Promise.resolve() },
         // Reading the collections again has tests of its own.
-        __reinitializeStorages: () => Promise.resolve(),
-        setLanguage: () => undefined,
+        reinitializeStorages: () => Promise.resolve(),
       });
     }
 
@@ -1356,7 +1427,11 @@ describe('SettingsPage files of an export and an import', () => {
     it('copies the photos and graphs of every collection into the app on Android', async () => {
       await open(['capacitor', 'android']);
 
-      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
       expect(await filesIn('', Directory.Data)).toEqual(SEEDED_FILES);
       expect(await read('photo_water.jpg', Directory.Data)).toBe(
@@ -1364,6 +1439,47 @@ describe('SettingsPage files of an export and an import', () => {
       );
       expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
       expect(log.error).not.toHaveBeenCalled();
+    });
+
+    it('shows the loading spinner again after reading the data hid it, until the import is finished', async () => {
+      await open(['capacitor', 'android']);
+      const steps: string[] = [];
+      showLoadingSpinner.and.callFake(async () => {
+        steps.push('show');
+      });
+      hideLoadingSpinner.and.callFake(async () => {
+        steps.push('hide');
+      });
+      repairAfterImport.and.callFake(async () => {
+        steps.push(
+          `repair, ${(await filesIn('', Directory.Data)).length} files`,
+        );
+        return true;
+      });
+      // Reading the data anew ends with the update check, which hides it.
+      assign({
+        reinitializeStorages: async () => {
+          steps.push('reload');
+          await hideLoadingSpinner();
+        },
+      });
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+
+      // Hidden while the question is open.
+      expect(steps).toEqual([
+        'hide',
+        'show',
+        'reload',
+        'hide',
+        'show',
+        `repair, ${SEEDED_FILES.length} files`,
+        'hide',
+      ]);
     });
 
     it('calls the import a success also when files of the backup are missing, and lists them after it', async () => {
@@ -1374,7 +1490,11 @@ describe('SettingsPage files of an export and an import', () => {
         recursive: true,
       });
 
-      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
       expect(await filesIn('', Directory.Data)).toEqual([]);
       expect(log.error).toHaveBeenCalledTimes(SEEDED_FILES.length);
@@ -1406,7 +1526,11 @@ describe('SettingsPage files of an export and an import', () => {
         }
       }
 
-      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
       expect(await read('photo_bean.jpg', Directory.Data)).toBe(
         'kept photo_bean.jpg',
@@ -1444,7 +1568,11 @@ describe('SettingsPage files of an export and an import', () => {
         await write(file, `kept ${file}`, Directory.Data);
       }
 
-      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
       expect(await filesIn('', Directory.Data)).toEqual(SEEDED_FILES);
       expect(log.error).not.toHaveBeenCalled();
@@ -1464,7 +1592,11 @@ describe('SettingsPage files of an export and an import', () => {
           : copy(this, _options);
       });
 
-      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
       expect(await filesIn('', Directory.Data)).toEqual(
         SEEDED_FILES.filter((_file) => _file !== 'photo_water.jpg'),
@@ -1478,7 +1610,11 @@ describe('SettingsPage files of an export and an import', () => {
     it('copies the files of the folder of the backup into the folder of the app on iOS', async () => {
       await open(['capacitor', 'ios']);
 
-      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
       expect(await filesIn('', Directory.Documents)).toEqual(SEEDED_FILES);
       expect(log.error).not.toHaveBeenCalled();
@@ -1499,7 +1635,11 @@ describe('SettingsPage files of an export and an import', () => {
         }
       }
 
-      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
       expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
       expect(showMessageWithList.calls.argsFor(0)[3]).toEqual([
@@ -1510,7 +1650,11 @@ describe('SettingsPage files of an export and an import', () => {
     it('copies no files in the browser', async () => {
       await open(['desktop']);
 
-      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
       expect(await filesIn('', Directory.Data)).toEqual([]);
       expect(await filesIn('', Directory.Documents)).toEqual([]);
@@ -1525,10 +1669,14 @@ describe('SettingsPage files of an export and an import', () => {
       const cause = new Error('quota exceeded');
       importBackup.and.resolveTo({ BACKUP: true, cause });
 
-      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
       expect(await filesIn('', Directory.Data)).toEqual([]);
-      expect(saveSettings).not.toHaveBeenCalled();
+      expect(repairAfterImport).not.toHaveBeenCalled();
       expect(showMessage).not.toHaveBeenCalled();
       expect(showMessageWithDetails.calls.allArgs()).toEqual([
         ['IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED', cause],
@@ -1538,8 +1686,8 @@ describe('SettingsPage files of an export and an import', () => {
     it('hands the settings on with the view as text', async () => {
       await open(['capacitor', 'ios']);
 
-      await page.__importJSON(
-        parsed({ brew_view: 1 }),
+      await page.importReading(
+        commands.prepare(parsed({ brew_view: 1 })),
         IMPORT_DIR,
         'Beanconqueror.zip',
       );
@@ -1551,7 +1699,11 @@ describe('SettingsPage files of an export and an import', () => {
       await open(['capacitor', 'ios']);
       const content = parsed({ brew_filter: { OPEN: { mill: ['gone'] } } });
 
-      await page.__importJSON(content, IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(content),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
       expect(importedSettings().brew_filter).toEqual({
         ARCHIVED: new Settings().GET_BREW_FILTER(),
@@ -1569,8 +1721,8 @@ describe('SettingsPage files of an export and an import', () => {
     it('gives settings without an order of the brew fields the one of this version', async () => {
       await open(['capacitor', 'ios']);
 
-      await page.__importJSON(
-        parsed({ brew_order: undefined }),
+      await page.importReading(
+        commands.prepare(parsed({ brew_order: undefined })),
         IMPORT_DIR,
         'Beanconqueror.zip',
       );
@@ -1583,8 +1735,10 @@ describe('SettingsPage files of an export and an import', () => {
     it('gives settings with an order of the brew fields in the old structure the one of this version', async () => {
       await open(['capacitor', 'ios']);
 
-      await page.__importJSON(
-        parsed({ brew_order: { grind_size: 1, grind_weight: 2 } }),
+      await page.importReading(
+        commands.prepare(
+          parsed({ brew_order: { grind_size: 1, grind_weight: 2 } }),
+        ),
         IMPORT_DIR,
         'Beanconqueror.zip',
       );
@@ -1598,8 +1752,8 @@ describe('SettingsPage files of an export and an import', () => {
       await open(['capacitor', 'ios']);
       const order = { before: { grind_size: 2 }, while: {}, after: {} };
 
-      await page.__importJSON(
-        parsed({ brew_order: order }),
+      await page.importReading(
+        commands.prepare(parsed({ brew_order: order })),
         IMPORT_DIR,
         'Beanconqueror.zip',
       );
@@ -1607,29 +1761,109 @@ describe('SettingsPage files of an export and an import', () => {
       expect(importedSettings().brew_order).toEqual(order);
     });
 
-    it('sets rating steps of 1 for settings that have none, resets the filters and saves', async () => {
+    it('repairs the imported settings, applies their language and theme, and asks about analytics when they do not tell', async () => {
       await open(['capacitor', 'ios']);
-      settings.brew_rating_steps = null;
-      settings.bean_rating_steps = undefined;
-      settings.bean_filter.OPEN.favourite = true;
+      settings.language = 'de';
+      settings.matomo_analytics = undefined;
+      const use = jasmine.createSpy('use');
+      const setMomentLocale = jasmine.createSpy('setMomentLocale');
+      const adjustTheme = jasmine.createSpy('adjustTheme').and.resolveTo();
+      const disableTracking = jasmine.createSpy('disableTracking');
+      assign({
+        translate: { instant: (_key: string) => _key, use },
+        uiHelper: { setMomentLocale },
+        themeService: { adjustTheme },
+        uiAnalytics: { disableTracking },
+      });
+      const question = spyOn(
+        page as unknown as { showAnalyticsInformation(): Promise<void> },
+        'showAnalyticsInformation',
+      ).and.resolveTo();
 
-      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
-      expect(settings.brew_rating_steps).toBe(1);
-      expect(settings.bean_rating_steps).toBe(1);
-      expect(settings.bean_filter.OPEN.favourite).toBeFalse();
-      expect(saveSettings.calls.allArgs()).toEqual([[settings]]);
+      expect(repairAfterImport).toHaveBeenCalledTimes(1);
+      expect(disableTracking).toHaveBeenCalledBefore(use);
+      expect(use).toHaveBeenCalledOnceWith('de');
+      expect(setMomentLocale).toHaveBeenCalledOnceWith('de');
+      expect(adjustTheme).toHaveBeenCalledTimes(1);
+      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(question).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the rating steps the settings have', async () => {
+    it('does not call the import a success when the settings were not repaired, and says the data is stored', async () => {
       await open(['capacitor', 'ios']);
-      settings.brew_rating_steps = 0.5;
-      settings.bean_rating_steps = 0.1;
+      repairAfterImport.and.resolveTo(false);
+      const enableTracking = jasmine.createSpy('enableTracking');
+      assign({
+        uiAnalytics: { disableTracking: () => undefined, enableTracking },
+      });
 
-      await page.__importJSON(parsed(), IMPORT_DIR, 'Beanconqueror.zip');
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
 
-      expect(settings.brew_rating_steps).toBe(0.5);
-      expect(settings.bean_rating_steps).toBe(0.1);
+      expect(showMessage.calls.allArgs()).toEqual([
+        ['IMPORT_STORED_NOT_FINISHED'],
+      ]);
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
+      expect(enableTracking).toHaveBeenCalledTimes(1);
+    });
+
+    it('turns tracking on again when the imported settings tell', async () => {
+      await open(['capacitor', 'ios']);
+      const enableTracking = jasmine.createSpy('enableTracking');
+      assign({
+        uiAnalytics: { disableTracking: () => undefined, enableTracking },
+      });
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+
+      expect(enableTracking).toHaveBeenCalledTimes(1);
+    });
+
+    it('says that the import was stored when the theme of the import cannot be applied', async () => {
+      await open(['capacitor', 'ios']);
+      const error = new Error('no theme');
+      assign({ themeService: { adjustTheme: () => Promise.reject(error) } });
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+
+      expect(showMessage).not.toHaveBeenCalled();
+      expect(showMessageWithDetails.calls.allArgs()).toEqual([
+        ['IMPORT_STORED_RELOAD_FAILED', error],
+      ]);
+    });
+
+    it('does not report a failure when a step after the success message fails', async () => {
+      await open(['capacitor', 'ios']);
+      spyOn(
+        page as unknown as { reportFilesNotCopied(): Promise<void> },
+        'reportFilesNotCopied',
+      ).and.rejectWith(new Error('alert not shown'));
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+
+      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
     });
 
     for (const [name, content, problem] of [
@@ -1648,7 +1882,11 @@ describe('SettingsPage files of an export and an import', () => {
         };
         const confirm = spyOn(uiAlert, 'showConfirm').and.resolveTo('YES');
 
-        await page.__importJSON(content, IMPORT_DIR, 'Beanconqueror.zip');
+        await page.importReading(
+          commands.prepare(content),
+          IMPORT_DIR,
+          'Beanconqueror.zip',
+        );
 
         expect(confirm).not.toHaveBeenCalled();
         expect(importBackup).not.toHaveBeenCalled();
@@ -1671,7 +1909,11 @@ describe('SettingsPage files of an export and an import', () => {
       it(`refuses ${name} before anything is asked or imported`, async () => {
         await open(['capacitor', 'android']);
 
-        await page.__importJSON(content, IMPORT_DIR, 'Beanconqueror.zip');
+        await page.importReading(
+          commands.prepare(content),
+          IMPORT_DIR,
+          'Beanconqueror.zip',
+        );
 
         expect(importBackup).not.toHaveBeenCalled();
         expect(showMessage).not.toHaveBeenCalled();
@@ -1686,10 +1928,17 @@ describe('SettingsPage files of an export and an import', () => {
   });
 
   describe('reading the chosen file', () => {
+    /** A backup read for the import with these lists. */
+    const backupWith = (_lists: object) =>
+      jasmine.objectContaining({
+        kind: 'backup',
+        content: jasmine.objectContaining(_lists),
+      });
+
     it('reports a file that cannot be read with the reason', async () => {
       await android();
 
-      await page.doImport(
+      await page.readAndImport(
         'zip',
         '/CACHE/picked/gone.zip',
         '/CACHE/picked',
@@ -1705,10 +1954,14 @@ describe('SettingsPage files of an export and an import', () => {
 
     it('imports a JSON file of an older export as a backup', async () => {
       await android();
-      await write('picked/Beanconqueror.json', '{"BREWS":[]}', Directory.Cache);
-      const importJSON = spyOn(page, '__importJSON').and.resolveTo();
+      await write(
+        'picked/Beanconqueror.json',
+        '{"SETTINGS":[{}],"BREWS":[]}',
+        Directory.Cache,
+      );
+      const importJSON = spyOn(page, 'importReading').and.resolveTo();
 
-      await page.doImport(
+      await page.readAndImport(
         'json',
         '/CACHE/picked/Beanconqueror.json',
         '/CACHE/picked',
@@ -1716,7 +1969,7 @@ describe('SettingsPage files of an export and an import', () => {
       );
 
       expect(importJSON.calls.allArgs()).toEqual([
-        [{ BREWS: [] }, '/CACHE/picked', 'Beanconqueror.json'],
+        [backupWith({ BREWS: [] }), '/CACHE/picked', 'Beanconqueror.json'],
       ]);
     });
 
@@ -1728,7 +1981,7 @@ describe('SettingsPage files of an export and an import', () => {
         Directory.Cache,
       );
 
-      await page.doImport(
+      await page.readAndImport(
         'json',
         '/CACHE/picked/brews.json',
         '/CACHE/picked',
@@ -1749,14 +2002,14 @@ describe('SettingsPage files of an export and an import', () => {
     it('refuses a zip without settings, beans and brews with the reason, without writing', async () => {
       await android();
       await write('picked/other.zip', 'zip of another app', Directory.Cache);
-      Object.assign(page, {
+      assign({
         uiExportImportHelper: {
           getJSONFromZIPArrayBufferContent: () =>
             Promise.resolve({ PHOTOS: [] }),
         },
       });
 
-      await page.doImport(
+      await page.readAndImport(
         'zip',
         '/CACHE/picked/other.zip',
         '/CACHE/picked',
@@ -1791,7 +2044,7 @@ describe('SettingsPage files of an export and an import', () => {
 
     /** The page reads zips with the helper of the app, not a stand-in. */
     function readZipsForReal(): void {
-      Object.assign(page, {
+      assign({
         uiExportImportHelper: Object.assign(
           Object.create(UIExportImportHelper.prototype) as object,
           { uiLog: log },
@@ -1812,7 +2065,7 @@ describe('SettingsPage files of an export and an import', () => {
         readZipsForReal();
         await writeZip('other.zip', files);
 
-        await page.doImport(
+        await page.readAndImport(
           'zip',
           '/CACHE/picked/other.zip',
           '/CACHE/picked',
@@ -1836,12 +2089,12 @@ describe('SettingsPage files of an export and an import', () => {
       await android();
       readZipsForReal();
       await writeZip('Beanconqueror.zip', {
-        'Beanconqueror.json': '{"BREWS":[{"a":1}]}',
+        'Beanconqueror.json': '{"SETTINGS":[{}],"BREWS":[{"a":1}]}',
         'Beanconqueror_Brews_1.json': '[{"a":2}]',
       });
-      const importJSON = spyOn(page, '__importJSON').and.resolveTo();
+      const importJSON = spyOn(page, 'importReading').and.resolveTo();
 
-      await page.doImport(
+      await page.readAndImport(
         'zip',
         '/CACHE/picked/Beanconqueror.zip',
         '/CACHE/picked',
@@ -1849,7 +2102,11 @@ describe('SettingsPage files of an export and an import', () => {
       );
 
       expect(importJSON.calls.allArgs()).toEqual([
-        [{ BREWS: [{ a: 1 }, { a: 2 }] }, '/CACHE/picked', 'Beanconqueror.zip'],
+        [
+          backupWith({ BREWS: [{ a: 1 }, { a: 2 }] }),
+          '/CACHE/picked',
+          'Beanconqueror.zip',
+        ],
       ]);
     });
 
@@ -1869,16 +2126,13 @@ describe('SettingsPage files of an export and an import', () => {
           JSON.stringify(content),
           Directory.Cache,
         );
-        const importJSON = spyOn(page, '__importJSON').and.resolveTo();
-
-        await page.doImport(
+        await page.readAndImport(
           'json',
           '/CACHE/picked/Beanconqueror.json',
           '/CACHE/picked',
           'Beanconqueror.json',
         );
 
-        expect(importJSON).not.toHaveBeenCalled();
         expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
           'IMPORT_ONLY_PART_OF_BACKUP',
           `The list ${list} holds ${size} entries, the size of the first part of an export split into several files`,
@@ -1890,15 +2144,18 @@ describe('SettingsPage files of an export and an import', () => {
 
     it('imports a JSON file with more brews than one part of a split export', async () => {
       await android();
-      const content = { BREWS: Array.from({ length: 501 }, (_, i) => ({ i })) };
+      const content = {
+        SETTINGS: [{}],
+        BREWS: Array.from({ length: 501 }, (_, i) => ({ i })),
+      };
       await write(
         'picked/Beanconqueror.json',
         JSON.stringify(content),
         Directory.Cache,
       );
-      const importJSON = spyOn(page, '__importJSON').and.resolveTo();
+      const importJSON = spyOn(page, 'importReading').and.resolveTo();
 
-      await page.doImport(
+      await page.readAndImport(
         'json',
         '/CACHE/picked/Beanconqueror.json',
         '/CACHE/picked',
@@ -1906,7 +2163,7 @@ describe('SettingsPage files of an export and an import', () => {
       );
 
       expect(importJSON).toHaveBeenCalledOnceWith(
-        content,
+        backupWith({ BREWS: content.BREWS }),
         '/CACHE/picked',
         'Beanconqueror.json',
       );
@@ -1917,7 +2174,7 @@ describe('SettingsPage files of an export and an import', () => {
       await android();
       await write('picked/Beanconqueror.json', '{"BREWS":', Directory.Cache);
 
-      await page.doImport(
+      await page.readAndImport(
         'json',
         '/CACHE/picked/Beanconqueror.json',
         '/CACHE/picked',
@@ -1931,13 +2188,164 @@ describe('SettingsPage files of an export and an import', () => {
     });
   });
 
+  describe('importing beans from an Excel file', () => {
+    const XLSX =
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    let importBeansByExcel: jasmine.Spy;
+    let importGreenBeansByExcel: jasmine.Spy;
+    let readFileAsUint8Array: jasmine.Spy;
+    let picked: { path?: string; mimeType: string; name: string }[];
+    let pickFiles: jasmine.Spy;
+
+    async function open(_platforms: string[]): Promise<void> {
+      await createPage(_platforms);
+      importBeansByExcel = jasmine.createSpy('importBeansByExcel');
+      importGreenBeansByExcel = jasmine.createSpy('importGreenBeansByExcel');
+      readFileAsUint8Array = jasmine
+        .createSpy('readFileAsUint8Array')
+        .and.resolveTo(new Uint8Array([1, 2, 3]));
+      assign({
+        uiExcel: { importBeansByExcel, importGreenBeansByExcel },
+        uiFileHelper: { readFileAsUint8Array },
+      });
+      picked = [{ path: 'file:///docs/beans.xlsx', mimeType: XLSX, name: 'b' }];
+      pickFiles = spyOn(FilePickerWeb.prototype, 'pickFiles').and.callFake(() =>
+        Promise.resolve({ files: picked } as Awaited<
+          ReturnType<FilePickerWeb['pickFiles']>
+        >),
+      );
+    }
+
+    /** The bytes the import was given. */
+    const bytesOf = (_spy: jasmine.Spy) =>
+      Array.from(new Uint8Array(_spy.calls.argsFor(0)[0] as ArrayBuffer));
+
+    for (const [kind, expected] of [
+      ['roasted', 'importBeansByExcel'],
+      ['green', 'importGreenBeansByExcel'],
+    ] as const) {
+      it(`imports the ${kind} beans of the chosen file on a device`, async () => {
+        await open(['capacitor', 'android']);
+
+        await page.importBeansExcel(kind);
+
+        const spies = { importBeansByExcel, importGreenBeansByExcel };
+        const other =
+          expected === 'importBeansByExcel'
+            ? importGreenBeansByExcel
+            : importBeansByExcel;
+        expect(readFileAsUint8Array).toHaveBeenCalledOnceWith(
+          'file:///docs/beans.xlsx',
+        );
+        expect(bytesOf(spies[expected])).toEqual([1, 2, 3]);
+        expect(other).not.toHaveBeenCalled();
+        expect(showMessage).not.toHaveBeenCalled();
+      });
+    }
+
+    it('imports roasted beans when no kind is given', async () => {
+      await open(['capacitor', 'ios']);
+
+      await page.importBeansExcel();
+
+      expect(importBeansByExcel).toHaveBeenCalledTimes(1);
+      expect(importGreenBeansByExcel).not.toHaveBeenCalled();
+    });
+
+    for (const [kind, expected] of [
+      ['roasted', 'importBeansByExcel'],
+      ['green', 'importGreenBeansByExcel'],
+    ] as const) {
+      it(`imports the ${kind} beans of the file chosen in the browser`, async () => {
+        await open([]);
+        const chosen = new File([new Uint8Array([4, 5])], 'beans.xlsx');
+        let accept: string | undefined;
+        spyOn(HTMLInputElement.prototype, 'click').and.callFake(function (
+          this: HTMLInputElement,
+        ) {
+          accept = this.accept;
+          Object.defineProperty(this, 'files', { value: [chosen] });
+          this.dispatchEvent(new Event('change'));
+        });
+
+        const spies = { importBeansByExcel, importGreenBeansByExcel };
+        const imported = new Promise<void>((_resolve) =>
+          spies[expected].and.callFake(() => _resolve()),
+        );
+
+        await page.importBeansExcel(kind);
+        await imported;
+
+        expect(accept).toBe('');
+        expect(bytesOf(spies[expected])).toEqual([4, 5]);
+        expect(pickFiles).not.toHaveBeenCalled();
+      });
+    }
+
+    it('imports nothing when the browser dialog is closed without a file', async () => {
+      await open([]);
+      spyOn(HTMLInputElement.prototype, 'click').and.callFake(function (
+        this: HTMLInputElement,
+      ) {
+        this.dispatchEvent(new Event('change'));
+      });
+
+      await page.importBeansExcel();
+      await new Promise((_resolve) => setTimeout(_resolve));
+
+      expect(importBeansByExcel).not.toHaveBeenCalled();
+    });
+
+    it('imports nothing when the picker is closed or gives no file', async () => {
+      await open(['capacitor', 'ios']);
+      picked = [];
+      await page.importBeansExcel();
+      pickFiles.and.rejectWith(new Error('pickFiles canceled.'));
+
+      await page.importBeansExcel();
+
+      expect(readFileAsUint8Array).not.toHaveBeenCalled();
+      expect(importBeansByExcel).not.toHaveBeenCalled();
+      expect(showMessage).not.toHaveBeenCalled();
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
+    });
+
+    for (const mimeType of ['application/zip', 'text/csv', '']) {
+      it(`refuses a file of the type "${mimeType}"`, async () => {
+        await open(['capacitor', 'android']);
+        picked = [{ path: 'file:///docs/a', mimeType, name: 'a' }];
+
+        await page.importBeansExcel('green');
+
+        expect(readFileAsUint8Array).not.toHaveBeenCalled();
+        expect(importGreenBeansByExcel).not.toHaveBeenCalled();
+        expect(showMessage.calls.allArgs()).toEqual([['INVALID_FILE_FORMAT']]);
+      });
+    }
+
+    it('tells when the chosen file could not be read, and imports nothing', async () => {
+      await open(['capacitor', 'android']);
+      const error = new Error('File does not exist');
+      readFileAsUint8Array.and.rejectWith(error);
+
+      await page.importBeansExcel();
+
+      expect(importBeansByExcel).not.toHaveBeenCalled();
+      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+        'ERROR_ON_FILE_READING',
+        error,
+      );
+      expect(log.error).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('choosing a file on a device', () => {
     let doImport: jasmine.Spy;
     let picked: { path?: string; mimeType: string; name: string }[];
 
     async function open(_platforms: string[]): Promise<void> {
       await createPage(_platforms);
-      doImport = spyOn(page, 'doImport').and.resolveTo();
+      doImport = spyOn(page, 'readAndImport').and.resolveTo();
       spyOn(FilePickerWeb.prototype, 'pickFiles').and.callFake(() =>
         Promise.resolve({ files: picked } as Awaited<
           ReturnType<FilePickerWeb['pickFiles']>
@@ -2031,6 +2439,87 @@ describe('SettingsPage files of an export and an import', () => {
       expect(doImport).not.toHaveBeenCalled();
       expect(showMessage).not.toHaveBeenCalled();
     });
+
+    it('does nothing when the picker is closed', async () => {
+      await open(['capacitor', 'ios']);
+      (FilePickerWeb.prototype.pickFiles as jasmine.Spy).and.rejectWith(
+        new Error('pickFiles canceled.'),
+      );
+
+      await page.import();
+
+      expect(doImport).not.toHaveBeenCalled();
+      expect(showMessage).not.toHaveBeenCalled();
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
+    });
+
+    it('tells when the folder of the photos and graphs is not found', async () => {
+      picked = [
+        {
+          path: 'content://downloads/Beanconqueror.zip',
+          mimeType: 'application/zip',
+          name: 'Beanconqueror.zip',
+        },
+      ];
+      await open(['capacitor', 'android']);
+      const error = new Error('no external storage');
+      spyOn(FilesystemWeb.prototype, 'getUri').and.rejectWith(error);
+
+      await page.import();
+
+      expect(doImport).not.toHaveBeenCalled();
+      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+        'ERROR_ON_FILE_READING',
+        error,
+      );
+    });
+
+    it('imports a file found with the automatic backups under its name', async () => {
+      const uri =
+        'file:///data/Download/Beanconqueror_export/Beanconqueror_automatic_export_12_11_2026.zip';
+      await open(['capacitor', 'ios']);
+      assign({
+        modalCtrl: {
+          create: () =>
+            Promise.resolve({
+              present: () => Promise.resolve(),
+              onWillDismiss: () =>
+                Promise.resolve({ data: { choosenURI: uri } }),
+            }),
+        },
+      });
+
+      await (
+        page as unknown as { findAndImportAutomaticBackupFile(): Promise<void> }
+      ).findAndImportAutomaticBackupFile();
+
+      expect(doImport).toHaveBeenCalledOnceWith(
+        'zip',
+        uri,
+        'file:///data/Download/Beanconqueror_export',
+        'Beanconqueror_automatic_export_12_11_2026.zip',
+      );
+    });
+
+    it('imports nothing when no automatic backup was chosen', async () => {
+      await open(['capacitor', 'ios']);
+      assign({
+        modalCtrl: {
+          create: () =>
+            Promise.resolve({
+              present: () => Promise.resolve(),
+              onWillDismiss: () =>
+                Promise.resolve({ data: { choosenURI: '' } }),
+            }),
+        },
+      });
+
+      await (
+        page as unknown as { findAndImportAutomaticBackupFile(): Promise<void> }
+      ).findAndImportAutomaticBackupFile();
+
+      expect(doImport).not.toHaveBeenCalled();
+    });
   });
 
   describe('choosing a file in the browser', () => {
@@ -2046,8 +2535,8 @@ describe('SettingsPage files of an export and an import', () => {
       done = new Promise((_resolve) => (finished = _resolve));
       parse = jasmine
         .createSpy('getJSONFromZIPArrayBufferContent')
-        .and.resolveTo({ BREWS: [] });
-      importJSON = spyOn(page, '__importJSON').and.callFake(() => {
+        .and.resolveTo({ SETTINGS: [{}], BREWS: [] });
+      importJSON = spyOn(page, 'importReading').and.callFake(() => {
         finished();
         return Promise.resolve();
       });
@@ -2057,7 +2546,7 @@ describe('SettingsPage files of an export and an import', () => {
           return Promise.resolve();
         });
       }
-      Object.assign(page, {
+      assign({
         uiExportImportHelper: { getJSONFromZIPArrayBufferContent: parse },
       });
       spyOn(HTMLInputElement.prototype, 'click').and.callFake(function (
@@ -2082,7 +2571,14 @@ describe('SettingsPage files of an export and an import', () => {
         Array.from(new Uint8Array(parse.calls.argsFor(0)[0] as ArrayBuffer)),
       ).toEqual([80, 75, 3, 4]);
       expect(importJSON.calls.allArgs()).toEqual([
-        [{ BREWS: [] }, '', 'My Backup.ZIP'],
+        [
+          jasmine.objectContaining({
+            kind: 'backup',
+            content: jasmine.objectContaining({ BREWS: [] }),
+          }),
+          '',
+          'My Backup.ZIP',
+        ],
       ]);
       expect(showLoadingSpinner).toHaveBeenCalledTimes(1);
       expect(showMessage).not.toHaveBeenCalled();
@@ -2121,6 +2617,8 @@ describe('SettingsPage files of an export and an import', () => {
 
     it('refuses a zip that is no backup, with the reason, and hides the spinner', async () => {
       await choose(new File(['zip'], 'Other.zip'));
+      // The refusal is part of the import of what was read.
+      importJSON.and.callThrough();
       parse.and.rejectWith(
         new NotABackupError('The zip file holds no Beanconqueror.json'),
       );
@@ -2130,7 +2628,7 @@ describe('SettingsPage files of an export and an import', () => {
         ['IMPORT_NOT_A_BACKUP', 'The zip file holds no Beanconqueror.json'],
       ]);
       expect(hideLoadingSpinner).toHaveBeenCalledTimes(1);
-      expect(importJSON).not.toHaveBeenCalled();
+      expect(showMessage).not.toHaveBeenCalled();
     });
 
     it('does nothing when the dialog is closed without a file', async () => {
@@ -2141,43 +2639,6 @@ describe('SettingsPage files of an export and an import', () => {
       expect(parse).not.toHaveBeenCalled();
       expect(importJSON).not.toHaveBeenCalled();
       expect(showMessage).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('the settings of an import', () => {
-    it('get the filters of this version instead of the imported ones', async () => {
-      await android();
-      const filter = {
-        GET_BREW_FILTER: () => ({}),
-        GET_BEAN_FILTER: () => ({}),
-      };
-      const brewFilter = { mill: [] as string[] };
-      const beanFilter = { favourite: false };
-      filter.GET_BREW_FILTER = () => ({ ...brewFilter });
-      filter.GET_BEAN_FILTER = () => ({ ...beanFilter });
-      page.settings = filter;
-      const imported = {
-        language: 'de',
-        brew_filter: { OPEN: { mill: ['gone'] }, OLD_KEY: {} },
-        bean_filter: { OPEN: { favourite: true }, FROZEN: {} },
-      };
-
-      page.__cleanupImportSettingsData(imported);
-
-      expect(imported).toEqual({
-        language: 'de',
-        brew_filter: { ARCHIVED: brewFilter, OPEN: brewFilter },
-        bean_filter: { OPEN: beanFilter, ARCHIVED: beanFilter },
-      } as unknown as typeof imported);
-      // Each view gets a filter of its own.
-      const filters = imported.brew_filter as Record<string, object>;
-      expect(filters.OPEN).not.toBe(filters.ARCHIVED);
-    });
-
-    it('are left alone when there are none', async () => {
-      await android();
-
-      expect(() => page.__cleanupImportSettingsData(undefined)).not.toThrow();
     });
   });
 
@@ -2207,32 +2668,6 @@ describe('SettingsPage files of an export and an import', () => {
       }[];
       return rows.map((_row) => _row.BREW.config.uuid);
     }
-
-    it('knows whether a machine of the kind exists', async () => {
-      await open([]);
-
-      expect(page.doWeHaveBrewByWeights('xenia')).toBeTrue();
-      expect(page.doWeHaveBrewByWeights('sanremo')).toBeTrue();
-      expect(page.doWeHaveBrewByWeights('other')).toBeUndefined();
-
-      database.values.set('PREPARATION', [prep('plain', 'NONE')]);
-      await storages.preparations.reinitializeStorage();
-      expect(page.doWeHaveBrewByWeights('xenia')).toBeUndefined();
-      expect(page.doWeHaveBrewByWeights('sanremo')).toBeUndefined();
-    });
-
-    it('tells the two kinds of machines apart', async () => {
-      await open([]);
-      database.values.set('PREPARATION', [prep('xenia', 'XENIA')]);
-      await storages.preparations.reinitializeStorage();
-      expect(page.doWeHaveBrewByWeights('xenia')).toBeTrue();
-      expect(page.doWeHaveBrewByWeights('sanremo')).toBeUndefined();
-
-      database.values.set('PREPARATION', [prep('sanremo', 'SANREMO_YOU')]);
-      await storages.preparations.reinitializeStorage();
-      expect(page.doWeHaveBrewByWeights('xenia')).toBeUndefined();
-      expect(page.doWeHaveBrewByWeights('sanremo')).toBeTrue();
-    });
 
     it('reads the graph under the uuid of the brew, whatever path the brew names', async () => {
       await open([
@@ -2290,6 +2725,31 @@ describe('SettingsPage files of an export and an import', () => {
       expect(showLoadingSpinner).toHaveBeenCalledTimes(1);
     });
 
+    it('tells when the brews cannot be exported and hides the spinner', async () => {
+      await open([]);
+      exportBrewByWeightsSmall.and.rejectWith(new Error('no workbook'));
+
+      await page.exportBrewByWeight('xenia');
+
+      expect(hideLoadingSpinner).toHaveBeenCalledTimes(1);
+      expect(showMessage.calls.allArgs()).toEqual([
+        ['ERROR_OCCURED', 'EXCEL_EXPORT', undefined, true],
+      ]);
+    });
+
+    it('tells when the Excel export fails', async () => {
+      await open([]);
+      assign({
+        uiExcel: { export: () => Promise.reject(new Error('no workbook')) },
+      });
+
+      await page.excelExport();
+
+      expect(showMessage.calls.allArgs()).toEqual([
+        ['ERROR_OCCURED', 'EXCEL_EXPORT', undefined, true],
+      ]);
+    });
+
     it('takes the Sanremo brews with a weight to stop at', async () => {
       await open([
         brew('s1', 'sanremo', { stopAtWeight: 36 }),
@@ -2338,34 +2798,136 @@ describe('SettingsPage files of an export and an import', () => {
       expect(exported()[0]).toBe('b0');
     });
 
-    it('exports an empty list for an unknown kind or without brews', async () => {
+    it('exports an empty list without brews of the kind', async () => {
       await open([brew('x1', 'xenia', { brew_by_weight_active: true })]);
 
-      await page.exportBrewByWeight('other');
+      await page.exportBrewByWeight('sanremo');
 
       expect(exportBrewByWeightsSmall.calls.allArgs()).toEqual([[[]]]);
     });
+  });
+});
 
-    it('known gap: hides the spinner and tells nothing when the export fails', async () => {
-      await open([]);
-      exportBrewByWeightsSmall.and.throwError('no memory');
-
-      await expectAsync(page.exportBrewByWeight('xenia')).toBeResolved();
-
-      expect(hideLoadingSpinner).toHaveBeenCalledTimes(1);
-      expect(showMessage).not.toHaveBeenCalled();
+describe('SettingsDataComponent asking before an import', () => {
+  function componentWith(_options: {
+    savesBackup: boolean;
+    choice: 'YES' | 'NO';
+    outcome?: unknown;
+  }) {
+    const uiAlert = jasmine.createSpyObj('UIAlert', {
+      showLoadingSpinner: Promise.resolve(),
+      hideLoadingSpinner: Promise.resolve(),
+      showMessage: Promise.resolve(),
+      showMessageWithDetails: Promise.resolve(),
+      showConfirm: Promise.resolve(_options.choice),
     });
+    const backup = {
+      savesBackupBeforeImport: () => _options.savesBackup,
+      importBackup: jasmine.createSpy('importBackup').and.resolveTo(
+        _options.outcome ?? {
+          kind: 'failed',
+          messageKey: 'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
+          cause: undefined,
+        },
+      ),
+    };
+    // Only what the import of a read file uses; it is not rendered.
+    const component = Object.create(SettingsDataComponent.prototype) as {
+      importReading(
+        _reading: unknown,
+        _folder: string,
+        _name: string,
+      ): Promise<void>;
+    };
+    Object.assign(component, {
+      uiAlert,
+      backup,
+      uiLog: { log: () => undefined, error: () => undefined },
+      translate: { instant: (_key: string) => _key },
+    });
+    const reading = { kind: 'backup', content: { SETTINGS: [{}] } };
+    const run = () =>
+      component.importReading(reading, '', 'Beanconqueror 2.zip');
+    return { run, uiAlert, importBackup: backup.importBackup, reading };
+  }
+
+  it('asks before the import and says where the current data is saved', async () => {
+    const { run, uiAlert, importBackup, reading } = componentWith({
+      savesBackup: true,
+      choice: 'YES',
+    });
+
+    await run();
+
+    expect(uiAlert.showConfirm).toHaveBeenCalledOnceWith(
+      'PRE_IMPORT_BACKUP_HINT',
+      'IMPORT_REPLACE_ALL_DATA_QUESTION',
+      true,
+    );
+    // No spinner while the question is open, the import starts after it.
+    expect(
+      uiAlert.hideLoadingSpinner.calls.first().invocationOrder,
+    ).toBeLessThan(uiAlert.showConfirm.calls.first().invocationOrder);
+    expect(uiAlert.showConfirm).toHaveBeenCalledBefore(importBackup);
+    expect(importBackup).toHaveBeenCalledOnceWith(
+      reading.content,
+      '',
+      'Beanconqueror 2.zip',
+      jasmine.any(Function),
+    );
   });
 
-  describe('the pin of a slider', () => {
-    it('shows at most two digits and 0 for what is no number', async () => {
-      await android();
-
-      expect(page.pinFormatter(0.1 + 0.2)).toBe('0.3');
-      expect(page.pinFormatter('1.256')).toBe('1.26');
-      expect(page.pinFormatter(4)).toBe('4');
-      expect(page.pinFormatter('abc')).toBe('0');
-      expect(page.pinFormatter(undefined)).toBe('0');
+  it('says that no backup file is written in the browser', async () => {
+    const { run, uiAlert, importBackup } = componentWith({
+      savesBackup: false,
+      choice: 'YES',
     });
+
+    await run();
+
+    expect(uiAlert.showConfirm).toHaveBeenCalledOnceWith(
+      'PRE_IMPORT_BACKUP_HINT_BROWSER',
+      'IMPORT_REPLACE_ALL_DATA_QUESTION',
+      true,
+    );
+    expect(importBackup).toHaveBeenCalledTimes(1);
+  });
+
+  it('imports nothing when the question is declined', async () => {
+    const { run, uiAlert, importBackup } = componentWith({
+      savesBackup: true,
+      choice: 'NO',
+    });
+
+    await run();
+
+    expect(importBackup).not.toHaveBeenCalled();
+    expect(uiAlert.showLoadingSpinner).not.toHaveBeenCalled();
+    expect(uiAlert.showMessage).not.toHaveBeenCalled();
+    expect(uiAlert.showMessageWithDetails).not.toHaveBeenCalled();
+  });
+
+  it('tells what became of the data when the import failed, with its error, and nothing of a success', async () => {
+    const cause = new Error('disk full');
+    const { run, uiAlert } = componentWith({
+      savesBackup: true,
+      choice: 'YES',
+      outcome: {
+        kind: 'failed',
+        messageKey: 'PRE_IMPORT_BACKUP_FAILED',
+        cause,
+      },
+    });
+
+    await run();
+
+    expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledBefore(
+      uiAlert.showMessageWithDetails,
+    );
+    expect(uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
+      'PRE_IMPORT_BACKUP_FAILED',
+      cause,
+    );
+    expect(uiAlert.showMessage).not.toHaveBeenCalled();
   });
 });
