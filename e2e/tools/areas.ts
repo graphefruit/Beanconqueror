@@ -17,7 +17,8 @@ export type Area =
   | '@mill'
   | '@preparation'
   | '@profile'
-  | '@settings';
+  | '@settings'
+  | '@water';
 
 export const SMOKE_SPEC = 'e2e/smoke.spec.ts';
 
@@ -106,6 +107,11 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/tablet.spec.ts': ['@layout'],
   'e2e/typography.spec.ts': ['@layout'],
   'e2e/update-from-8-8.spec.ts': ['@data', '@app'],
+  'e2e/water-actions.spec.ts': ['@water'],
+  'e2e/water-add.spec.ts': ['@water'],
+  'e2e/water-edit.spec.ts': ['@water'],
+  'e2e/water-list.spec.ts': ['@water', '@profile'],
+  'e2e/water-select.spec.ts': ['@water', '@brew'],
   'e2e/webview-unsupported.spec.ts': ['@app'],
 };
 
@@ -132,7 +138,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/app/settings/': ['@settings'],
   'src/app/statistic/': ['@app'],
   'src/app/unwrapped/': ['@app'],
-  'src/app/water-section/': ['@app', '@profile'],
+  'src/app/water-section/': ['@app', '@profile', '@water'],
   'src/brew-session/': ['@brew'],
   'src/classes/bean/': ['@bean'],
   'src/classes/brew/': ['@brew'],
@@ -141,6 +147,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/classes/preparation/': ['@preparation'],
   'src/classes/preparationDevice/': ['@preparation'],
   'src/classes/settings/': ['@settings'],
+  'src/classes/water/': ['@water'],
   'src/components/bean-information/': ['@bean'],
   'src/components/beans/': ['@bean'],
   'src/components/brew-information/': ['@brew'],
@@ -149,9 +156,11 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/components/brews/': ['@brew'],
   'src/components/mill-information-card/': ['@mill'],
   'src/components/preparation-information-card/': ['@preparation'],
+  'src/components/water-information-card/': ['@water'],
   'src/directive/bean-overlay.directive.ts': ['@bean'],
   'src/directive/mill-overlay.directive.ts': ['@mill'],
   'src/directive/preparation-overlay.directive.ts': ['@preparation'],
+  'src/directive/water-overlay.directive.ts': ['@water'],
   'src/mapper/bean/': ['@bean'],
   'src/models/bean/': ['@bean'],
   'src/pipes/bean/': ['@bean'],
