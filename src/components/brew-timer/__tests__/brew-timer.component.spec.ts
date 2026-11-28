@@ -323,6 +323,53 @@ describe('BrewTimerComponent without zone.js', () => {
     expect(element.querySelector('input').value).toBe('00:01');
   });
 
+  it('counts milliseconds outside Angular and resets without telling the form', async () => {
+    settings.brew_milliseconds = true;
+    settings.brew_milliseconds_leading_digits = 1;
+    await open();
+    const resets = jasmine.createSpy('timerReset');
+    component.timerReset.subscribe(resets);
+    const ticks = jasmine.createSpy('timerTicked');
+    component.timerTicked.subscribe(ticks);
+
+    await outsideAngular(() => component.startTimer());
+    expect(buttons()).toEqual(['Pause timer']);
+
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    // The millisecond ticks run every 10 ms and each tells the form.
+    expect(ticks.calls.count()).toBeGreaterThan(10);
+    await outsideAngular(() => component.pauseTimer('scale'));
+    expect(buttons()).toEqual(['Reset timer', 'Resume timer']);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(element.querySelector('input').value).toMatch(/^00:01\.\d$/);
+    expect(component.getSeconds()).toBe(1);
+
+    // The brew form resets the timer itself when a scale or machine resets.
+    await outsideAngular(() => component.resetWithoutEmit(false));
+    expect(resets).not.toHaveBeenCalled();
+    expect(component.getSeconds()).toBe(0);
+    expect(buttons()).toEqual(['Start timer']);
+  });
+
+  it('tells the form about a reset from the reset button', async () => {
+    const resets = jasmine.createSpy('timerReset');
+    component.timerReset.subscribe(resets);
+    await outsideAngular(() => component.startTimer());
+    await outsideAngular(() => component.pauseTimer('scale'));
+
+    await outsideAngular(() => component.reset());
+
+    expect(resets).toHaveBeenCalledTimes(1);
+    expect(buttons()).toEqual(['Start timer']);
+  });
+
+  it('keeps whether the brew form offers to ignore the scale weight', async () => {
+    fixture.componentRef.setInput('ignoreScaleWeightButtonVisible', true);
+    await fixture.whenStable();
+
+    expect(component.ignoreScaleWeightButtonVisible).toBeTrue();
+  });
+
   it('shows the marks the brew form hides from outside of its events', async () => {
     fixture.componentRef.setInput('bloomTimerVisible', true);
     await outsideAngular(() => component.startTimer());
