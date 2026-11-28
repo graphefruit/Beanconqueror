@@ -48,11 +48,11 @@ export async function graphSavedOrReported(
 }
 
 /**
- * The writes of the graph library. A graph never points to a profile file
- * that is not written yet: a new profile goes to a file of its own first and
- * the graph gets its path with one save. When that save fails, the stored
- * graph and its profile are as they were. Asking, toasts and tracking stay
- * with the caller.
+ * The writes of the graph library. The profile file of a graph is always
+ * `graphs/<uuid>_flow_profile.json` (`Graph.getGraphPath()`): brews that use
+ * the graph as reference and the import read it there, not from
+ * `flow_profile`. When a save fails, the stored graph and its profile are as
+ * they were. Asking, toasts and tracking stay with the caller.
  */
 @Service()
 export class GraphCommands {
@@ -63,49 +63,98 @@ export class GraphCommands {
   private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
 
-  /** The storage gives the new graph its uuid and time. */
+  /**
+   * The storage gives the new graph its uuid and time, and the file is named
+   * after that uuid: so the graph is added first and gets the path of its
+   * written profile with a second save. When the file or that save fails,
+   * the graph is taken back.
+   */
   public async add(graph: IGraph, flow: BrewFlow): Promise<GraphSave> {
-    let path: string | undefined;
-    try {
-      path = await this.writeProfile(flow);
-    } catch (ex) {
-      this.uiLog.error('Graph - Add - flow profile not saved', ex);
-      return 'profileNotSaved';
-    }
     const entry = toLegacyGraph(graph);
-    entry.flow_profile = path ?? '';
-    if ((await this.graphs.add(entry)) !== undefined) {
+    entry.flow_profile = '';
+    const uuid = await this.graphs.add(entry);
+    if (uuid === undefined) {
+      return 'notSaved';
+    }
+    // The browser build has no file system; its forms show a bundled profile.
+    if (!this.platform.is('capacitor')) {
       return 'saved';
     }
-    await this.deleteProfile(path);
+    let path: string;
+    try {
+      path = await this.uiGraphHelper.saveGraph(uuid, flow);
+    } catch (ex) {
+      this.uiLog.error('Graph - Add - flow profile not saved', ex);
+      await this.takeBack(uuid);
+      return 'profileNotSaved';
+    }
+    if (
+      await this.graphs.update(uuid, (stored) => {
+        stored.flow_profile = path;
+      })
+    ) {
+      return 'saved';
+    }
+    if (await this.takeBack(uuid)) {
+      await this.deleteProfile(path);
+    }
     return 'notSaved';
   }
 
   /**
-   * Stores name and note of the form, and `flow` as the new
-   * profile when given; the file of the profile replaced is deleted after.
-   * The change info stays the stored one and is counted up by the storage.
+   * Stores name and note of the form, and `flow` as the new profile when
+   * given. The file from before is kept beside it until the graph is saved
+   * and moved back when that save fails, so brews that use the graph as
+   * reference never lose their curve. The change info stays the stored one
+   * and is counted up by the storage.
    */
   public async edit(graph: IGraph, flow?: BrewFlow): Promise<GraphSave> {
-    let path: string | undefined;
-    if (flow !== undefined) {
-      try {
-        path = await this.writeProfile(flow);
-      } catch (ex) {
-        this.uiLog.error('Graph - Edit - flow profile not saved', ex);
-        return 'profileNotSaved';
-      }
-    }
     const { name, note } = graph;
-    let replaced: string | undefined;
-    const saved = await this.graphs.update(graph.config.uuid, (stored) => {
-      Object.assign(stored, { name, note });
-      if (path !== undefined) {
-        replaced = stored.flow_profile;
-        stored.flow_profile = path;
+    const uuid = graph.config.uuid;
+    if (flow === undefined || !this.platform.is('capacitor')) {
+      const saved = await this.graphs.update(uuid, (stored) => {
+        Object.assign(stored, { name, note });
+      });
+      return saved ? 'saved' : 'notSaved';
+    }
+    const path = toLegacyGraph(graph).getGraphPath();
+    const copyPath = path.replace(/\.json$/, '.before-edit.json');
+    let hadFile: boolean;
+    try {
+      hadFile = (await this.uiFileHelper.statInternalFile(path)) !== undefined;
+      if (hadFile) {
+        await this.uiFileHelper.replaceInternalFileKeepingCopy(
+          JSON.stringify(flow),
+          path,
+          copyPath,
+        );
+      } else {
+        await this.uiGraphHelper.saveGraph(uuid, flow);
       }
+    } catch (ex) {
+      this.uiLog.error('Graph - Edit - flow profile not saved', ex);
+      return 'profileNotSaved';
+    }
+    const saved = await this.graphs.update(uuid, (stored) => {
+      Object.assign(stored, { name, note, flow_profile: path });
     });
-    await this.deleteProfile(saved ? replaced : path);
+    try {
+      if (saved) {
+        if (hadFile) {
+          await this.uiFileHelper.deleteInternalFile(copyPath);
+        }
+      } else if (hadFile) {
+        // A move, not a copy: it needs no space on a full disk.
+        await this.uiFileHelper.renameInternalFile(copyPath, path);
+      } else {
+        await this.uiFileHelper.deleteInternalFile(path);
+      }
+    } catch (ex) {
+      this.uiLog.error(
+        'Graph - Edit - flow profile from before not restored',
+        ex,
+      );
+    }
     return saved ? 'saved' : 'notSaved';
   }
 
@@ -135,15 +184,13 @@ export class GraphCommands {
     return true;
   }
 
-  /**
-   * Resolves the path of the new file, or undefined in the browser build: it
-   * has no file system, and its forms show a bundled profile.
-   */
-  private async writeProfile(flow: BrewFlow): Promise<string | undefined> {
-    if (!this.platform.is('capacitor')) {
-      return undefined;
+  /** Removes a graph just added; resolves whether it is gone. */
+  private async takeBack(uuid: string): Promise<boolean> {
+    if (await this.graphs.remove(uuid)) {
+      return true;
     }
-    return this.uiGraphHelper.saveGraph(crypto.randomUUID(), flow);
+    this.uiLog.error('Graph - Add - graph without its profile not taken back');
+    return false;
   }
 
   private async deleteProfile(path: string | undefined): Promise<void> {

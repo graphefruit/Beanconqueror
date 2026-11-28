@@ -563,11 +563,14 @@ new code ◀─signal── CollectionStore      entries
   (`src/stores/graphs/graph-rules.ts`), so the list that `UIGraphStorage`
   hands to legacy code keeps its stored order. The edit form takes the entry
   and edits a copy of its own. The graph library writes only through
-  `GraphCommands` (`src/stores/graphs/graph-commands.ts`): a new flow
-  profile goes to a file of its own first, then the graph gets its path with
-  one save, and the file it replaced is deleted only after that save; when
-  the save fails, the new file is deleted again. Deleting removes the entry
-  first, then its file. The browser build has no file system and stores no
+  `GraphCommands` (`src/stores/graphs/graph-commands.ts`). The profile file
+  of a graph is always `graphs/<uuid>_flow_profile.json`
+  (`Graph.getGraphPath()`), because brews that use it as reference and the
+  import read it there. Adding stores the graph, writes the file under its
+  new uuid and saves the path; a failure takes the graph back. Editing
+  replaces the file in place and keeps the one from before beside it until
+  the graph is saved, and moves it back when that save fails. Deleting
+  removes the entry first, then its file. The browser build has no file system and stores no
   profile file.
 
 ### Files on the file system

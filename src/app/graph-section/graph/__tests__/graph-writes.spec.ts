@@ -44,6 +44,7 @@ describe('Saving graphs', () => {
   let dismiss: jasmine.Spy;
   let trackEvent: jasmine.Spy;
   let saveGraph: jasmine.Spy;
+  let replaceInternalFileKeepingCopy: jasmine.Spy;
   let chooseFlowProfile: jasmine.Spy;
   let readInternalJSONFile: jasmine.Spy;
 
@@ -68,6 +69,9 @@ describe('Saving graphs', () => {
       .and.callFake((id: string) =>
         Promise.resolve('graphs/' + id + '_flow_profile.json'),
       );
+    replaceInternalFileKeepingCopy = jasmine
+      .createSpy('replaceInternalFileKeepingCopy')
+      .and.resolveTo();
     chooseFlowProfile = jasmine
       .createSpy('chooseFlowProfile')
       .and.resolveTo({ flow: FLOW, name: 'Shared', note: 'From a friend' });
@@ -88,6 +92,8 @@ describe('Saving graphs', () => {
           useValue: {
             readInternalJSONFile,
             deleteInternalFile: () => Promise.resolve(),
+            statInternalFile: () => Promise.resolve({}),
+            replaceInternalFileKeepingCopy,
           },
         },
         { provide: UIHelper, useValue: {} },
@@ -234,7 +240,7 @@ describe('Saving graphs', () => {
       expect(dismiss).toHaveBeenCalledTimes(1);
     });
 
-    it('stores a replaced profile in a new file', async () => {
+    it('replaces the profile at the path of the graph', async () => {
       const edit = await form();
       edit.deleteGraph();
       expect(edit.saveDisabled()).toBeTrue();
@@ -242,9 +248,13 @@ describe('Saving graphs', () => {
 
       await edit.editGraph(valid);
 
-      expect(saveGraph).toHaveBeenCalledOnceWith(jasmine.any(String), FLOW);
+      expect(replaceInternalFileKeepingCopy).toHaveBeenCalledOnceWith(
+        JSON.stringify(FLOW),
+        'graphs/a_flow_profile.json',
+        'graphs/a_flow_profile.before-edit.json',
+      );
       expect(stored()[0].name).toBe('Shared');
-      expect(stored()[0].flow_profile).not.toBe('graphs/a_flow_profile.json');
+      expect(stored()[0].flow_profile).toBe('graphs/a_flow_profile.json');
     });
 
     it('keeps the graph, tells once and stays open when it is not saved', async () => {
@@ -261,7 +271,7 @@ describe('Saving graphs', () => {
     });
 
     it('keeps the graph, tells once and stays open when the new profile is not written', async () => {
-      saveGraph.and.rejectWith(new Error('disk full'));
+      replaceInternalFileKeepingCopy.and.rejectWith(new Error('disk full'));
       const edit = await form();
       await edit.uploadGraph();
 
