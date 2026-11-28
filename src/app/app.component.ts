@@ -42,6 +42,7 @@ import {
 import { Mill } from '../classes/mill/mill';
 import { Preparation } from '../classes/preparation/preparation';
 import { Settings } from '../classes/settings/settings';
+import { storedOrReported } from '../classes/storedOrReported';
 import { Water } from '../classes/water/water';
 import CustomDimensionsTracking from '../data/tracking/customDimensions/customDimensionsTracking';
 import SettingsTracking from '../data/tracking/settingsTracking';
@@ -96,6 +97,7 @@ import { UIUpdate } from '../services/uiUpdate';
 import { UiVersionStorage } from '../services/uiVersionStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
 import { DeleteCommands } from '../stores/delete-commands';
+import { SettingsStore } from '../stores/settings/settings.store';
 
 declare var window;
 
@@ -151,6 +153,7 @@ export class AppComponent implements AfterViewInit {
   private readonly iosPlatformService = inject(IosPlatformService);
   private readonly themeService = inject(ThemeService);
   private readonly deleteCommands = inject(DeleteCommands);
+  private readonly settingsStore = inject(SettingsStore);
   // Created at start so a tag that opens the app is handled before the beans tab is visited.
   private readonly nfcService = inject(NfcService);
 
@@ -477,10 +480,9 @@ export class AppComponent implements AfterViewInit {
                 settingLanguage = 'en';
               }
               this.uiLog.log(`Setting language: ${settingLanguage}`);
-              settings.language = settingLanguage;
-              await this.uiSettingsStorage.saveSettings(settings);
               await this._translate.use(settingLanguage).toPromise();
               this.uiHelper.setMomentLocale(settingLanguage);
+              await this.__saveLanguage(settingLanguage);
               resolve(undefined);
             } catch (ex) {
               this.uiLog.error('Exception occured when setting language', ex);
@@ -498,10 +500,9 @@ export class AppComponent implements AfterViewInit {
           }
         } catch (ex) {
           this.uiLog.error('Exception occured when setting language', ex);
-          settings.language = 'en';
-          await this.uiSettingsStorage.saveSettings(settings);
           await this._translate.use('en').toPromise();
           moment.locale('en');
+          await this.__saveLanguage('en');
           resolve(undefined);
         }
       } else {
@@ -521,14 +522,25 @@ export class AppComponent implements AfterViewInit {
           this.uiLog.info(
             `Set default language from settings, because no settings set: en `,
           );
-          settings.language = 'en';
-          await this.uiSettingsStorage.saveSettings(settings);
           await this._translate.use('en').toPromise();
-          this.uiHelper.setMomentLocale(settings.language);
+          this.uiHelper.setMomentLocale('en');
+          await this.__saveLanguage('en');
           resolve(undefined);
         }
       }
     });
+  }
+
+  /**
+   * After the language is in use, so that a message on a failure is in it.
+   * Not saved, the language is looked up again at the next start.
+   */
+  private __saveLanguage(_language: string): Promise<boolean> {
+    return storedOrReported(this.uiAlert, () =>
+      this.settingsStore.update((draft) => {
+        draft.language = _language;
+      }),
+    );
   }
 
   private async __checkStartupView() {
@@ -957,6 +969,7 @@ export class AppComponent implements AfterViewInit {
       settings.matomo_analytics === true &&
       settings.matomo_initial_data_tracked === false
     ) {
+      let tracked = false;
       try {
         await this.uiAlert.showLoadingSpinner();
 
@@ -1016,26 +1029,24 @@ export class AppComponent implements AfterViewInit {
           contentPiece: beansCountFromStorage.toString(),
         });
 
-        if (impressionsToTrack.length > 0) {
-          const didTrack =
-            await this.uiAnalytics.trackBulkContentImpressions(
-              impressionsToTrack,
-            );
-          if (didTrack) {
-            const currentSettings = this.uiSettingsStorage.getSettings();
-            currentSettings.matomo_initial_data_tracked = true;
-            await this.uiSettingsStorage.update(currentSettings);
-          }
-        } else {
-          // If there's nothing to track, still mark as tracked
-          const currentSettings = this.uiSettingsStorage.getSettings();
-          currentSettings.matomo_initial_data_tracked = true;
-          await this.uiSettingsStorage.update(currentSettings);
-        }
+        // With nothing to track it is marked as tracked as well.
+        tracked =
+          impressionsToTrack.length === 0 ||
+          (await this.uiAnalytics.trackBulkContentImpressions(
+            impressionsToTrack,
+          )) === true;
       } catch (ex) {
         this.uiLog.error('Error during initial bulk data trackings: ', ex);
       } finally {
         await this.uiAlert.hideLoadingSpinner();
+      }
+      if (tracked) {
+        // Not saved, the data is tracked again at the next start.
+        await storedOrReported(this.uiAlert, () =>
+          this.settingsStore.update((draft) => {
+            draft.matomo_initial_data_tracked = true;
+          }),
+        );
       }
     } else if (settings.matomo_analytics === true) {
       setTimeout(() => {

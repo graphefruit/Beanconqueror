@@ -2761,17 +2761,6 @@
       "count": 1
     }
   },
-  "src/popover/analytics-popover/analytics-popover.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "no-empty": {
-      "count": 3
-    }
-  },
   "src/popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -2861,11 +2850,6 @@
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
-    }
-  },
-  "src/popover/please-activate-analytics-popover/please-activate-analytics-popover.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 5
     }
   },
   "src/popover/qr-code-scanner-popover/qr-code-scanner-popover.component.ts": {

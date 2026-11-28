@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   inject,
   OnInit,
 } from '@angular/core';
@@ -20,15 +21,17 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment/moment';
 
-import { Settings } from '../../classes/settings/settings';
+import { storedOrReported } from '../../classes/storedOrReported';
+import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { analyticsAnswer } from '../../stores/settings/analytics-rules';
+import { SettingsStore } from '../../stores/settings/settings.store';
 
 @Component({
   selector: 'analytics-popover',
   templateUrl: './analytics-popover.component.html',
   styleUrls: ['./analytics-popover.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonHeader,
@@ -43,59 +46,51 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 export class AnalyticsPopoverComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settingsStore = inject(SettingsStore);
+  private readonly uiAlert = inject(UIAlert);
   private readonly platform = inject(Platform);
+  private readonly destroyRef = inject(DestroyRef);
 
   public static POPOVER_ID: string = 'analytics-popover';
-  private readonly settings: Settings;
-
-  private disableHardwareBack;
-  constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
-  }
 
   public ngOnInit() {
-    try {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
-        9999,
-        (processNextHandler) => {
-          // Don't do anything.
-        },
-      );
-    } catch (ex) {}
+    // Hardware back must not skip the question.
+    const hardwareBack = this.platform.backButton.subscribeWithPriority(
+      9999,
+      () => undefined,
+    );
+    this.destroyRef.onDestroy(() => hardwareBack.unsubscribe());
   }
 
   public async dontActivate() {
-    try {
-      this.disableHardwareBack.unsubscribe();
-    } catch (ex) {}
-    this.settings.matomo_analytics = false;
-    this.settings.matomo_analytics_last_question = moment().unix();
-    await this.uiSettingsStorage.saveSettings(this.settings);
     this.uiAnalytics.disableTracking();
-    this.modalController.dismiss(
-      {
-        dismissed: true,
-      },
-      undefined,
-      AnalyticsPopoverComponent.POPOVER_ID,
-    );
+    await this.answer(false);
   }
 
+  /** Tracks only once the consent is stored. */
   public async finish() {
-    try {
-      this.disableHardwareBack.unsubscribe();
-    } catch (ex) {}
-    this.settings.matomo_analytics = true;
-    this.settings.matomo_analytics_last_question = moment().unix();
-    await this.uiSettingsStorage.saveSettings(this.settings);
-    this.uiAnalytics.enableTracking();
-    this.modalController.dismiss(
+    if (await this.answer(true)) {
+      await this.uiAnalytics.enableTracking();
+    }
+  }
+
+  /**
+   * Closes also when the answer could not be saved: the user is told, and the
+   * question is asked again at the next start.
+   */
+  private async answer(consent: boolean): Promise<boolean> {
+    const saved = await storedOrReported(this.uiAlert, () =>
+      this.settingsStore.update((draft) =>
+        Object.assign(draft, analyticsAnswer(consent, moment().unix())),
+      ),
+    );
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },
       undefined,
       AnalyticsPopoverComponent.POPOVER_ID,
     );
+    return saved;
   }
 }

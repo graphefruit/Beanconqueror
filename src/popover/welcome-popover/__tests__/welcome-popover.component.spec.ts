@@ -8,13 +8,14 @@ import { register } from 'swiper/element/bundle';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
-import { Settings } from '../../../classes/settings/settings';
 import { ThemeService } from '../../../services/theme/theme.service';
+import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { FakeSettingsStore } from '../../../test-utils/fake-settings-store';
 import { WelcomePopoverComponent } from '../welcome-popover.component';
 
 interface Heading {
@@ -39,13 +40,8 @@ const PROVIDERS = [
       },
     },
   },
-  {
-    provide: UISettingsStorage,
-    useValue: {
-      getSettings: () => new Settings(),
-      saveSettings: () => Promise.resolve(),
-    },
-  },
+  { provide: SettingsStore, useFactory: () => new FakeSettingsStore() },
+  { provide: UIAlert, useValue: { showMessage: () => Promise.resolve() } },
   {
     provide: UIAnalytics,
     useValue: {
@@ -274,11 +270,10 @@ describe('WelcomePopoverComponent without zone.js', () => {
         ...PROVIDERS,
         provideZonelessChangeDetection(),
         {
-          provide: UISettingsStorage,
+          provide: SettingsStore,
           useValue: {
-            getSettings: () => new Settings(),
-            saveSettings: () =>
-              new Promise<void>((resolve) => (saved = resolve)),
+            update: () =>
+              new Promise<boolean>((resolve) => (saved = () => resolve(true))),
           },
         },
       ],
@@ -306,10 +301,19 @@ describe('WelcomePopoverComponent without zone.js', () => {
 });
 
 describe('WelcomePopoverComponent answers', () => {
-  it('saves a yes to analytics and that the welcome was shown, then closes', async () => {
-    const saved: boolean[][] = [];
-    const dismiss = jasmine.createSpy('dismiss');
-    const enableTracking = jasmine.createSpy('enableTracking');
+  let store: FakeSettingsStore;
+  let dismiss: jasmine.Spy;
+  let enableTracking: jasmine.Spy;
+  let disableTracking: jasmine.Spy;
+  let showMessage: jasmine.Spy;
+  let welcome: WelcomePopoverComponent;
+
+  beforeEach(async () => {
+    store = new FakeSettingsStore();
+    dismiss = jasmine.createSpy('dismiss');
+    enableTracking = jasmine.createSpy('enableTracking');
+    disableTracking = jasmine.createSpy('disableTracking');
+    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     TestBed.configureTestingModule({
       imports: [WelcomePopoverComponent, TranslateModule.forRoot()],
       providers: [
@@ -319,7 +323,9 @@ describe('WelcomePopoverComponent answers', () => {
           provide: ModalController,
           useValue: { dismiss, getTop: () => Promise.resolve(undefined) },
         },
-        { provide: UIAnalytics, useValue: { enableTracking } },
+        { provide: UIAnalytics, useValue: { enableTracking, disableTracking } },
+        { provide: UIAlert, useValue: { showMessage } },
+        { provide: SettingsStore, useValue: store },
         {
           provide: UIPreparationHelper,
           useValue: { addPreparation: () => Promise.resolve() },
@@ -328,19 +334,6 @@ describe('WelcomePopoverComponent answers', () => {
           provide: UIMillHelper,
           useValue: { addMill: () => Promise.resolve() },
         },
-        {
-          provide: UISettingsStorage,
-          useValue: {
-            getSettings: () => new Settings(),
-            saveSettings: (settings: Settings) => {
-              saved.push([
-                settings.matomo_analytics,
-                settings.welcome_page_showed,
-              ]);
-              return Promise.resolve();
-            },
-          },
-        },
       ],
     });
     const fixture = TestBed.createComponent(WelcomePopoverComponent);
@@ -348,8 +341,10 @@ describe('WelcomePopoverComponent answers', () => {
     Object.assign(fixture.nativeElement.querySelector('swiper-container'), {
       swiper: { slideNext: () => undefined },
     });
-    const welcome = fixture.componentInstance;
+    welcome = fixture.componentInstance;
+  });
 
+  it('saves a yes to analytics and that the welcome was shown, then closes', async () => {
     await welcome.understoodAnalytics();
     await welcome.skip();
     await welcome.addPreparation();
@@ -358,14 +353,48 @@ describe('WelcomePopoverComponent answers', () => {
     await welcome.finish();
 
     expect(enableTracking).toHaveBeenCalled();
-    expect(saved).toEqual([
-      [true, false],
-      [true, true],
+    expect(store.writes).toEqual([
+      { matomo_analytics: true },
+      { welcome_page_showed: true },
     ]);
+    expect(showMessage).not.toHaveBeenCalled();
     expect(dismiss).toHaveBeenCalledWith(
       { dismissed: true },
       undefined,
       'welcome-popover',
     );
+  });
+
+  it('saves a no and stops tracking', async () => {
+    await welcome.dontActivateAnalytics();
+
+    expect(disableTracking).toHaveBeenCalled();
+    expect(enableTracking).not.toHaveBeenCalled();
+    expect(store.writes).toEqual([{ matomo_analytics: false }]);
+    expect(welcome.slide()).toBe(2);
+  });
+
+  it('does not track a yes that was not saved, tells so once and leads on', async () => {
+    store.fail = true;
+
+    await welcome.understoodAnalytics();
+
+    expect(enableTracking).not.toHaveBeenCalled();
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'STORAGE_SAVE_FAILED',
+      undefined,
+      undefined,
+      true,
+    );
+    expect(welcome.slide()).toBe(2);
+  });
+
+  it('tells when the end of the welcome was not saved and closes all the same', async () => {
+    store.fail = true;
+
+    await welcome.finish();
+
+    expect(showMessage).toHaveBeenCalledTimes(1);
+    expect(dismiss).toHaveBeenCalled();
   });
 });

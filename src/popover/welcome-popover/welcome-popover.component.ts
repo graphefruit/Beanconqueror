@@ -27,13 +27,15 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Settings } from '../../classes/settings/settings';
+import { storedOrReported } from '../../classes/storedOrReported';
 import { ThemeService } from '../../services/theme/theme.service';
+import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIMillHelper } from '../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { analyticsAnswer } from '../../stores/settings/analytics-rules';
+import { SettingsStore } from '../../stores/settings/settings.store';
 
 @Component({
   selector: 'welcome-popover',
@@ -56,7 +58,8 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 export class WelcomePopoverComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settingsStore = inject(SettingsStore);
+  private readonly uiAlert = inject(UIAlert);
   private readonly platform = inject(Platform);
   private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly uiMillHelper = inject(UIMillHelper);
@@ -70,8 +73,6 @@ export class WelcomePopoverComponent implements OnInit {
   public readonly slide = signal(1);
   private readonly welcomeSlider = viewChild<ElementRef>('slider');
 
-  private settings: Settings;
-
   public ngOnInit() {
     this.themeService.setLightMode();
     try {
@@ -84,7 +85,6 @@ export class WelcomePopoverComponent implements OnInit {
           this.welcomeSlider()?.nativeElement.swiper.pagination.update(true);
         } catch (ex) {}
       }, 500);
-      this.settings = this.uiSettingsStorage.getSettings();
       // Hardware back must not close the first start before it is finished.
       const hardwareBack = this.platform.backButton.subscribeWithPriority(
         9999,
@@ -95,17 +95,29 @@ export class WelcomePopoverComponent implements OnInit {
   }
 
   public async dontActivateAnalytics() {
-    this.settings.matomo_analytics = false;
     this.uiAnalytics.disableTracking();
-    await this.uiSettingsStorage.saveSettings(this.settings);
+    await this.answerAnalytics(false);
     this.showNextStep();
   }
 
+  /** Tracks only once the consent is stored. */
   public async understoodAnalytics() {
-    this.settings.matomo_analytics = true;
-    this.uiAnalytics.enableTracking();
-    await this.uiSettingsStorage.saveSettings(this.settings);
+    if (await this.answerAnalytics(true)) {
+      this.uiAnalytics.enableTracking();
+    }
     this.showNextStep();
+  }
+
+  /**
+   * When the answer could not be saved, the user is told and the welcome
+   * leads on: the question is asked again at the next start.
+   */
+  private answerAnalytics(consent: boolean): Promise<boolean> {
+    return storedOrReported(this.uiAlert, () =>
+      this.settingsStore.update((draft) =>
+        Object.assign(draft, analyticsAnswer(consent)),
+      ),
+    );
   }
 
   public async skip() {
@@ -158,9 +170,13 @@ export class WelcomePopoverComponent implements OnInit {
     await this.next();
   }
 
+  /** Closes also when it was not saved; the welcome then shows again. */
   public async finish() {
-    this.settings.welcome_page_showed = true;
-    await this.uiSettingsStorage.saveSettings(this.settings);
+    await storedOrReported(this.uiAlert, () =>
+      this.settingsStore.update((draft) => {
+        draft.welcome_page_showed = true;
+      }),
+    );
     this.modalController.dismiss(
       {
         dismissed: true,
