@@ -1,4 +1,3 @@
-import { provideZoneChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, provideIonicAngular } from '@ionic/angular';
@@ -203,7 +202,6 @@ describe('Sharing a backup file from the list', () => {
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     TestBed.configureTestingModule({
       providers: [
-        provideZoneChangeDetection(),
         provideIonicAngular(),
         provideTranslateService(),
         { provide: ModalController, useValue: {} },
@@ -249,7 +247,8 @@ describe('Sharing a backup file from the list', () => {
     );
     component = fixture.componentInstance;
     await component.ngOnInit();
-    fixture.detectChanges();
+    // Loaded before the first render: zoneless, a later change to the plain
+    // field would not show.
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }

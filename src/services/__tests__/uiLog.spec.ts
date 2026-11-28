@@ -1,4 +1,4 @@
-import { NgZone, provideZoneChangeDetection } from '@angular/core';
+import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { App } from '@capacitor/app';
@@ -85,10 +85,6 @@ describe('UILog', () => {
   let native: jasmine.Spy;
 
   beforeEach(async () => {
-    // As in the app: the log runs beside the change detection of zone.js.
-    TestBed.configureTestingModule({
-      providers: [provideZoneChangeDetection()],
-    });
     await clearFiles();
     native = spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
     // The interval of the file log runs on the mocked clock.
@@ -193,6 +189,10 @@ describe('UILog', () => {
   });
 
   it('writes outside Angular, so it runs no change detection', async () => {
+    // The test bed runs zoneless; the app still runs zone.js.
+    TestBed.configureTestingModule({
+      providers: [{ provide: NgZone, useFactory: () => new NgZone({}) }],
+    });
     const zone = TestBed.inject(NgZone);
     const uiLog = quietLog();
     const inAngular: boolean[] = [];
@@ -427,6 +427,8 @@ describe('UILog', () => {
   });
 
   it('starts a new file when the current one cannot be appended to', async () => {
+    // A new file within the same millisecond would get the name of the first.
+    jasmine.clock().mockDate(new Date(2026, 10, 25, 10));
     const uiLog = quietLog();
     await uiLog.startFileLog();
     uiLog.log('First');
@@ -436,6 +438,7 @@ describe('UILog', () => {
     );
     uiLog.log('Lost');
     await uiLog.writeToFile();
+    jasmine.clock().tick(1);
     uiLog.log('In a new file');
 
     await uiLog.writeToFile();

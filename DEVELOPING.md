@@ -68,6 +68,12 @@ re-exports or an `export default` value without functions) are skipped.
 An entry that matches no file fails as well, so rename or remove entries together with their
 folders. The rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#coverage-of-new-code).
 
+Unit tests run zoneless (the TestBed default), although the app still runs zone.js. Do not add
+`provideZoneChangeDetection()` to a spec; the brew form's Meticulous import still needs it until
+the brew form moves. Render with `await fixture.whenStable()` instead of
+`fixture.detectChanges()`, so a value that changes without a signal or `markForCheck` fails in the
+test, as it would in the app without zone.js.
+
 In a git worktree, Angular keeps the build cache in the main checkout, so all worktrees share it.
 Its entries are keyed by file content, but code instrumented for coverage contains the file path:
 another worktree with the same file would report coverage under its own path, and new code would
