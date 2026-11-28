@@ -38,7 +38,7 @@ import { UIWaterHelper } from '../../services/uiWaterHelper';
 import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
-import { Deletion } from '../../stores/delete-commands';
+import { DeleteCommands, Deletion } from '../../stores/delete-commands';
 import { WaterCommands } from '../../stores/waters/water-commands';
 import { waterSymbol } from '../../stores/waters/water-rules';
 import { toLegacyWater } from '../../stores/waters/water.store';
@@ -73,6 +73,7 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
 export class WaterInformationCardComponent {
   private readonly modalController = inject(ModalController);
   private readonly waterCommands = inject(WaterCommands);
+  private readonly deleteCommands = inject(DeleteCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiAlert = inject(UIAlert);
@@ -252,7 +253,7 @@ export class WaterInformationCardComponent {
           WATER_TRACKING.TITLE,
           WATER_TRACKING.ACTIONS.DELETE,
         );
-        const result = await this.waterCommands.delete(
+        const result = await this.deleteCommands.deleteWater(
           this.water().config.uuid,
         );
         if (result === 'deleted') {

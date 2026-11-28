@@ -20,6 +20,7 @@ import {
   EquipmentUsage,
 } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly, freezeInDev } from '../../../stores/core/read-only';
+import { DeleteCommands } from '../../../stores/delete-commands';
 import { WaterCommands } from '../../../stores/waters/water-commands';
 import {
   ActionsPopoverComponent,
@@ -80,10 +81,9 @@ describe('WaterInformationCardComponent', () => {
         { provide: UIImage, useValue: image },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        ...[ModalController, UIAlert, UIBrewHelper].map((provide) => ({
-          provide,
-          useValue: {},
-        })),
+        ...[ModalController, DeleteCommands, UIAlert, UIBrewHelper].map(
+          (provide) => ({ provide, useValue: {} }),
+        ),
       ],
     });
   });
