@@ -23,6 +23,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { Settings } from '../../classes/settings/settings';
+import { storedOrReported } from '../../classes/storedOrReported';
 import MILL_TRACKING from '../../data/tracking/millTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
 import { MILL_ACTION } from '../../enums/mills/millActions';
@@ -35,7 +36,6 @@ import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
 import { UIMillHelper } from '../../services/uiMillHelper';
-import { UIMillStorage } from '../../services/uiMillStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
 import { hasPhotos } from '../../stores/beans/bean-rules';
@@ -44,6 +44,7 @@ import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteQuestion } from '../../stores/delete-rules';
+import { MillCommands } from '../../stores/mills/mill-commands';
 import { grindSetting } from '../../stores/mills/mill-rules';
 import { toLegacyMill } from '../../stores/mills/mill.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -81,7 +82,7 @@ export class MillInformationCardComponent {
   private readonly uiMillHelper = inject(UIMillHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
-  private readonly uiMillStorage = inject(UIMillStorage);
+  private readonly millCommands = inject(MillCommands);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiImage = inject(UIImage);
@@ -180,7 +181,7 @@ export class MillInformationCardComponent {
     await this.edit();
   }
   public async edit() {
-    await this.uiMillHelper.editMill(toLegacyMill(this.mill()));
+    await this.uiMillHelper.editMill(this.mill());
   }
 
   public async detail() {
@@ -227,9 +228,14 @@ export class MillInformationCardComponent {
       MILL_TRACKING.TITLE,
       MILL_TRACKING.ACTIONS.ARCHIVE,
     );
-    const mill = toLegacyMill(this.mill());
-    mill.finished = true;
-    await this.uiMillStorage.update(mill);
+    const uuid = this.mill().config.uuid;
+    if (
+      !(await storedOrReported(this.uiAlert, () =>
+        this.millCommands.archive(uuid),
+      ))
+    ) {
+      return;
+    }
     this.uiToast.showInfoToast('TOAST_MILL_ARCHIVED_SUCCESSFULLY');
     await this.resetSettings();
   }

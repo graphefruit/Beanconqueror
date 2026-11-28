@@ -19,12 +19,12 @@ import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIMillHelper } from '../../../services/uiMillHelper';
-import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { DeepReadonly, freezeInDev } from '../../../stores/core/read-only';
 import { DeleteCommands } from '../../../stores/delete-commands';
+import { MillCommands } from '../../../stores/mills/mill-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
@@ -155,7 +155,7 @@ describe('MillInformationCardComponent - what the brews add up to', () => {
         { provide: ModalController, useValue: {} },
         { provide: UIToast, useValue: {} },
         { provide: UIAlert, useValue: {} },
-        { provide: UIMillStorage, useValue: {} },
+        { provide: MillCommands, useValue: {} },
         { provide: DeleteCommands, useValue: {} },
         { provide: UIAnalytics, useValue: {} },
         { provide: UIImage, useValue: {} },
@@ -238,7 +238,7 @@ describe('MillInformationCardComponent - what the brews add up to', () => {
 describe('MillInformationCardComponent - actions on a stored grinder', () => {
   let entry: DeepReadonly<IMill>;
   let helper: jasmine.SpyObj<UIMillHelper>;
-  let storage: jasmine.SpyObj<UIMillStorage>;
+  let commands: jasmine.SpyObj<MillCommands>;
   let image: jasmine.SpyObj<UIImage>;
 
   function card(): MillInformationCardComponent {
@@ -258,15 +258,15 @@ describe('MillInformationCardComponent - actions on a stored grinder', () => {
       'editMill',
       'detailMill',
     ]);
-    storage = jasmine.createSpyObj<UIMillStorage>('UIMillStorage', ['update']);
-    storage.update.and.resolveTo(true);
+    commands = jasmine.createSpyObj<MillCommands>('MillCommands', ['archive']);
+    commands.archive.and.resolveTo(true);
     image = jasmine.createSpyObj<UIImage>('UIImage', ['viewPhotos']);
     const settings = new Settings();
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
         { provide: UIMillHelper, useValue: helper },
-        { provide: UIMillStorage, useValue: storage },
+        { provide: MillCommands, useValue: commands },
         { provide: UIImage, useValue: image },
         {
           provide: UISettingsStorage,
@@ -298,26 +298,20 @@ describe('MillInformationCardComponent - actions on a stored grinder', () => {
     });
   });
 
-  it('opens the details with the entry and edits a changeable copy', async () => {
+  it('opens the details and the edit form with the entry', async () => {
     const component = card();
 
     await component.detail();
     await component.edit();
 
     expect(helper.detailMill.calls.allArgs()).toEqual([[entry]]);
-    const edited = helper.editMill.calls.mostRecent().args[0];
-    expect(edited).toBeInstanceOf(Mill);
-    expect(edited).not.toBe(entry as unknown as Mill);
-    expect(edited.name).toBe('Hand grinder');
-    expect(Object.isFrozen(edited.attachments)).toBeFalse();
+    expect(helper.editMill.calls.allArgs()).toEqual([[entry]]);
   });
 
-  it('archives a copy and leaves the entry as it is', async () => {
+  it('archives the grinder by its uuid', async () => {
     await card().archive();
 
-    const saved = storage.update.calls.mostRecent().args[0] as Mill;
-    expect(saved.finished).toBeTrue();
-    expect(saved.config.uuid).toBe('m1');
+    expect(commands.archive.calls.allArgs()).toEqual([['m1']]);
     expect(entry.finished).toBeFalse();
   });
 
@@ -390,7 +384,7 @@ describe('MillInformationCardComponent - actions on a stored grinder', () => {
 
     expect(helper.detailMill.calls.count()).toBe(2);
     expect(helper.editMill.calls.count()).toBe(2);
-    expect(storage.update.calls.count()).toBe(1);
+    expect(commands.archive.calls.count()).toBe(1);
     expect(image.viewPhotos.calls.count()).toBe(1);
     expect(brews.showAssociatedBrews.calls.allArgs()).toEqual([['m1', 'mill']]);
     expect(del.calls.count()).toBe(1);

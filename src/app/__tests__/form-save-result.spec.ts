@@ -1,6 +1,5 @@
 import { Bean } from '../../classes/bean/bean';
 import { GreenBean } from '../../classes/green-bean/green-bean';
-import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { RoastingMachine } from '../../classes/roasting-machine/roasting-machine';
 import { StorageClass } from '../../classes/storageClass';
@@ -10,8 +9,6 @@ import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import type { UIAlert } from '../../services/uiAlert';
 import { BeansAddComponent } from '../beans/beans-add/beans-add.component';
 import { BeansEditComponent } from '../beans/beans-edit/beans-edit.component';
-import { MillAddComponent } from '../mill/mill-add/mill-add.component';
-import { MillEditComponent } from '../mill/mill-edit/mill-edit.component';
 import { PreparationAddTypeComponent } from '../preparation/preparation-add-type/preparation-add-type.component';
 import { PreparationEditComponent } from '../preparation/preparation-edit/preparation-edit.component';
 import { GreenBeanAddComponent } from '../roasting-section/green-beans/green-bean-add/green-bean-add.component';
@@ -68,7 +65,8 @@ describe('storedOrReported', () => {
 
 /**
  * A form tells of success and closes only when its entry was stored.
- * Otherwise it stays open and the user gets one message.
+ * Otherwise it stays open and the user gets one message. The grinder forms
+ * save through the grinder store, see mill-writes.spec.ts.
  */
 describe('Saving a form', () => {
   interface Form {
@@ -115,15 +113,6 @@ describe('Saving a form', () => {
       toast: 'TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY',
     },
     {
-      name: 'mill edit',
-      component: MillEditComponent,
-      storage: 'uiMillStorage',
-      data: () => new Mill(),
-      save: 'editMill',
-      saveArguments: [{ valid: true }],
-      toast: 'TOAST_MILL_EDITED_SUCCESSFULLY',
-    },
-    {
       name: 'preparation edit',
       component: PreparationEditComponent,
       storage: 'uiPreparationStorage',
@@ -167,14 +156,6 @@ describe('Saving a form', () => {
       data: () => new GreenBean(),
       save: 'addBean',
       toast: 'TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY',
-    },
-    {
-      name: 'mill add',
-      component: MillAddComponent,
-      storage: 'uiMillStorage',
-      data: () => new Mill(),
-      save: 'addMill',
-      toast: 'TOAST_MILL_ADDED_SUCCESSFULLY',
     },
     {
       name: 'preparation add',

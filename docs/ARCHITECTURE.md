@@ -560,8 +560,12 @@ new code ◀─signal── CollectionStore      entries
   grinder page (`src/app/mill/mill.page.ts`), its cards and the grinder
   details read it. The page sorts a copy by name in the order of the language
   (`src/stores/mills/mill-rules.ts`); the list that `UIMillStorage` hands to
-  legacy code keeps its stored order unless legacy code sorts it. Actions of
-  the card hand the legacy dialogs a changeable copy (`toLegacyMill`).
+  legacy code keeps its stored order unless legacy code sorts it. Showing the
+  photos hands legacy code a changeable copy (`toLegacyMill`); the edit form
+  takes the entry and edits a copy of its own. The grinder area writes only
+  through `MillCommands` (`src/stores/mills/mill-commands.ts`: add, edit,
+  archive) and deletes through `DeleteCommands`; a write that fails tells
+  the user once (`storedOrReported`) and shows no success.
 
 ### Files on the file system
 
