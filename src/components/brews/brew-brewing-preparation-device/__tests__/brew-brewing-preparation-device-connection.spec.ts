@@ -14,6 +14,7 @@ import { Move2Device } from '../../../../classes/preparationDevice/move2/move2De
 import { PreparationDevice } from '../../../../classes/preparationDevice/preparationDevice';
 import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaDevice } from '../../../../classes/preparationDevice/xenia/xeniaDevice';
+import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { EventQueueService } from '../../../../services/queueService/queue-service.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
@@ -284,6 +285,132 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     );
     expect(component.preparationDevice).toBeUndefined();
     expect(component.uiPreparationDeviceConnected).toBeFalse();
+  });
+
+  describe('target values', () => {
+    type Target =
+      | 'chosenProfileId'
+      | 'scriptStartId'
+      | 'scriptAtFirstDripId'
+      | 'scriptAtWeightReachedId'
+      | 'preinfusionPauseStart'
+      | 'preinfusionPauseTime'
+      | 'stopAtWeight';
+    const shownTargets = () =>
+      TestBed.runInInjectionContext(() => {
+        const targets = (
+          component as unknown as {
+            targets: () => Partial<Record<Target, unknown>> | undefined;
+          }
+        ).targets;
+        return computed(() => ({ ...targets() }));
+      });
+
+    it('shows a Meticulous profile that no longer exists as none, read without a change detection', async () => {
+      const shown = shownTargets();
+      const meticulous = machine(MeticulousDevice, {
+        connectToSocket: () => Promise.resolve(true),
+        loadProfiles: () => Promise.resolve(),
+        getProfiles: () => [{ id: 'kept', name: 'Kept' }],
+      });
+      device = meticulous;
+      component.data = {
+        getPreparation: () =>
+          ({
+            connectedPreparationDevice: {
+              type: PreparationDeviceType.METICULOUS,
+              customParams: {},
+            },
+          }) as unknown as Preparation,
+        preparationDeviceBrew: Object.assign(new PreparationDeviceBrew(), {
+          type: PreparationDeviceType.METICULOUS,
+          params: { chosenProfileId: 'deleted' },
+        }),
+      } as unknown as Brew;
+      expect(shown().chosenProfileId).toBe('deleted');
+
+      await component.instancePreparationDevice();
+
+      expect(shown().chosenProfileId).toBe('');
+    });
+
+    it('resets the Xenia scripts after the start script was cleared', async () => {
+      jasmine.clock().install();
+      try {
+        const params = {
+          scriptStartId: 0,
+          scriptAtFirstDripId: 5,
+          scriptAtWeightReachedId: 6,
+        };
+        component.data = {
+          preparationDeviceBrew: { params },
+        } as unknown as Brew;
+        const shown = shownTargets();
+        expect(shown().scriptAtFirstDripId).toBe(5);
+
+        component.checkXeniaScripts();
+        jasmine.clock().tick(50);
+
+        expect(shown()).toEqual({
+          scriptStartId: 0,
+          scriptAtFirstDripId: 0,
+          scriptAtWeightReachedId: 0,
+        });
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
+    it('clamps the Move 2 preinfusion values when the field is left', () => {
+      const params = {
+        preinfusionPauseStart: '2,98',
+        preinfusionPauseTime: 99,
+      };
+      component.data = {
+        preparationDeviceBrew: { params },
+      } as unknown as Brew;
+      const shown = shownTargets();
+      expect(shown().preinfusionPauseTime).toBe(99);
+
+      component.preinfusionPauseStartBlur();
+      component.preinfusionPauseTimeBlur();
+
+      expect(shown().preinfusionPauseStart).toBe(2.9);
+      expect(shown().preinfusionPauseTime).toBe(30);
+    });
+
+    it('clears the Sanremo YOU target weight when only listening', () => {
+      const selected = jasmine.createSpy('sanremoYOUModeSelected');
+      component.brewComponent = {
+        brewBrewingGraphEl: { sanremoYOUModeSelected: selected },
+      } as unknown as BrewBrewingComponent;
+      component.data = {
+        preparationDeviceBrew: {
+          params: { selectedMode: SanremoYOUMode.LISTENING, stopAtWeight: 36 },
+        },
+      } as unknown as Brew;
+      const shown = shownTargets();
+      expect(shown().stopAtWeight).toBe(36);
+
+      component.sanremoSelectedModeChange();
+
+      expect(shown().stopAtWeight).toBe(0);
+      expect(selected).toHaveBeenCalled();
+    });
+
+    it('follows a brew that is handed in anew', () => {
+      component.data = {
+        preparationDeviceBrew: { params: { stopAtWeight: 1 } },
+      } as unknown as Brew;
+      const shown = shownTargets();
+      expect(shown().stopAtWeight).toBe(1);
+
+      component.data = {
+        preparationDeviceBrew: { params: { stopAtWeight: 2 } },
+      } as unknown as Brew;
+
+      expect(shown().stopAtWeight).toBe(2);
+    });
   });
 
   it('shows no machine for a method without one', async () => {

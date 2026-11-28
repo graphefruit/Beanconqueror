@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Bean } from '../../classes/bean/bean';
 import { Graph } from '../../classes/graph/graph';
 import { Preparation } from '../../classes/preparation/preparation';
@@ -238,6 +240,8 @@ describe('Adding an entry outside the forms', () => {
           data: brew,
           brewBrewingGraphEl: { showShot: () => undefined },
         },
+        // The form's brew is a signal field, which Object.create leaves out
+        brew: signal(undefined),
         data: { preparationDeviceBrew: { params: {} } },
         settings: { bluetooth_scale_first_drip_threshold: 1000 },
         uiBeanStorage: storage,

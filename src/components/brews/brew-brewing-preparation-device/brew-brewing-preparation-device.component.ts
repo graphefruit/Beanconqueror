@@ -111,6 +111,15 @@ type ConnectedMachine =
   | GaggimateDevice
   | Move2Device;
 
+/** The target values of the machines the form shows; each uses its own. */
+type MachineTargets = XeniaParams &
+  MeticulousParams &
+  SanremoYOUParams &
+  Move2Params & {
+    // Stored with Xenia brews, but not declared in XeniaParams
+    brew_by_weight_active?: boolean;
+  };
+
 /** What the form shows of the machine, taken when it has been connected. */
 interface ShownMachine {
   connected: boolean | undefined;
@@ -172,7 +181,13 @@ export class BrewBrewingPreparationDeviceComponent
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly modalController = inject(ModalController);
   readonly uiBrewHelper = inject(UIBrewHelper);
-  @Input() public data: Brew;
+  private readonly brew = signal<Brew | undefined>(undefined);
+  @Input() public set data(value: Brew) {
+    this.brew.set(value);
+  }
+  public get data(): Brew {
+    return this.brew();
+  }
   @Input() public isEdit = false;
   @Output() public dataChange = new EventEmitter<Brew>();
   @Input() public brewComponent: BrewBrewingComponent;
@@ -185,6 +200,21 @@ export class BrewBrewingPreparationDeviceComponent
     type: undefined,
     deviceSet: undefined,
   });
+
+  private readonly targetsVersion = signal(0);
+  /**
+   * The machine's target values of the brew. It is the brew's own object, so
+   * that the form writes into the brew; code that changes it outside a
+   * template event publishes it again with publishTargets().
+   */
+  protected readonly targets = computed(
+    () => {
+      this.targetsVersion();
+      return this.brew()?.preparationDeviceBrew?.params as
+        MachineTargets | undefined;
+    },
+    { equal: () => false },
+  );
 
   /** The connected machine; undefined while none is connected. */
   public get preparationDevice(): ConnectedMachine | undefined {
@@ -280,7 +310,12 @@ export class BrewBrewingPreparationDeviceComponent
     await this.uiPreparationStorage.update(this.preparation);
   }
 
+  private publishTargets(): void {
+    this.targetsVersion.update((version) => version + 1);
+  }
+
   private setUIParams(): void {
+    this.publishTargets();
     this.shownMachine.set({
       connected: this.preparationDeviceConnected(),
       type: this.getDataPreparationDeviceType(),
@@ -299,6 +334,7 @@ export class BrewBrewingPreparationDeviceComponent
     this.settings = this.uiSettingsStorage.getSettings();
     if (!this.data.preparationDeviceBrew) {
       this.data.preparationDeviceBrew = new PreparationDeviceBrew();
+      this.publishTargets();
     }
   }
 
@@ -330,6 +366,7 @@ export class BrewBrewingPreparationDeviceComponent
       (
         this.data.preparationDeviceBrew?.params as SanremoYOUParams
       ).stopAtWeight = 0;
+      this.publishTargets();
     }
     this.sanremoYOUModeSelected();
   }
@@ -1426,6 +1463,7 @@ export class BrewBrewingPreparationDeviceComponent
       } else {
         params.preinfusionPauseStart = 0.1;
       }
+      this.publishTargets();
     }
   }
 
@@ -1452,6 +1490,7 @@ export class BrewBrewingPreparationDeviceComponent
       } else {
         params.preinfusionPauseTime = 0.1;
       }
+      this.publishTargets();
     }
   }
 
@@ -1460,6 +1499,7 @@ export class BrewBrewingPreparationDeviceComponent
       if (this.data.preparationDeviceBrew.params.scriptStartId === 0) {
         this.data.preparationDeviceBrew.params.scriptAtFirstDripId = 0;
         this.data.preparationDeviceBrew.params.scriptAtWeightReachedId = 0;
+        this.publishTargets();
       }
     }, 50);
   }
