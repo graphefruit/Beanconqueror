@@ -1143,6 +1143,29 @@ Links from the OS (`appUrlOpen`) and from NFC tags arrive in native callbacks ou
 Angular. `IntentHandlerService.openLink` queues them in a signal, and an effect handles them
 within the next change detection run, which works with zone.js and without it.
 
+The other native callbacks and event sources, and whether what they change reaches a
+template. Without zone.js only a signal, `markForCheck`, a view being added or removed, a
+template event or a navigation schedules change detection; a callback that only logs,
+stores, toggles a class on the document or talks to a device needs none of them.
+
+| Source                                                                                       | What runs                                                                                                         | Template fields it sets                                                                                                                        |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `QuickAction` `quickAction` (`AppComponent`, iOS)                                            | `QuickActionService.open`: opens a form as a modal and navigates                                                  | none; the new modal view and the navigation schedule change detection                                                                          |
+| `App` `pause` (`AppComponent`)                                                               | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                                         | none; the app state is read only by `CoffeeBluetoothDevicesService`                                                                            |
+| `App` `resume` (`AppComponent`)                                                              | app state on, reconnects devices, wakes IndexedDB on iOS                                                          | none here; device events: see the brew form below                                                                                              |
+| `platform.backButton`, priority 0 (`AppComponent`)                                           | pops the outlet, goes one level up or minimizes the app                                                           | none; navigates only                                                                                                                           |
+| `setTimeout` 3 s after the start (`AppComponent`)                                            | enables Bluetooth on iOS, connects the saved devices                                                              | none here; as `resume`                                                                                                                         |
+| `setTimeout` 5 s (`AppComponent.initialDataTrackings`)                                       | sends counts to analytics                                                                                         | none                                                                                                                                           |
+| `LLM` `textFromAi`, `aiFinished`, time limit (`sendLLMPrompt`)                               | resolve the returned promise                                                                                      | none; the callers set the spinner message (queue below) and open the bean form                                                                 |
+| `App` `pause`, `appStateChange` (`AutomaticBackupService`, `WidgetSnapshotService`, `UILog`) | write a waiting backup, widget snapshot or log file                                                               | none                                                                                                                                           |
+| `window` `resize` (`TabletLayoutService`)                                                    | toggles `bq-tablet` on the document element; CSS does the rest                                                    | none                                                                                                                                           |
+| `colorScheme` `change` (`ThemeService`)                                                      | applies the theme                                                                                                 | signal `dark`                                                                                                                                  |
+| `stateChange`, `Platform.resume` (`ScreenReaderState`)                                       | reads whether a screen reader is on                                                                               | signal `on`                                                                                                                                    |
+| `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                        | storage changed (backup, widget), spinner message, preparation changed, automatic save and close of the brew form | plain fields in the loading popover (`message`), the brew filter and the brew form; they become signals when those components move to `OnPush` |
+
+`EventQueueService` stays an event bus: a signal keeps only the last value, so two
+events in one task, as two storage changes, would arrive as one.
+
 Re-count with, for example:
 `grep -rE "detectChanges\(" src --include='*.ts' --exclude='*.spec.ts' | wc -l`.
 
