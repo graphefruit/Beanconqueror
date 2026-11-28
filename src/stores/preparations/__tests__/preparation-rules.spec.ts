@@ -139,6 +139,20 @@ describe('preparationView', () => {
     expect(preparationView(OPEN, METHODS, 'nothing', UNSORTED)).toEqual([]);
   });
 
+  it('ignores empty terms of the search', () => {
+    expect(names(preparationView(OPEN, METHODS, 'v60,', UNSORTED))).toEqual([
+      'V60 at home',
+    ]);
+    expect(names(preparationView(OPEN, METHODS, 'v60, ', UNSORTED))).toEqual([
+      'V60 at home',
+    ]);
+    expect(names(preparationView(OPEN, METHODS, ', ', UNSORTED))).toEqual([
+      'V60 at home',
+      'Äthiopien',
+      'espresso',
+    ]);
+  });
+
   it('searches the sorted list', () => {
     expect(
       names(

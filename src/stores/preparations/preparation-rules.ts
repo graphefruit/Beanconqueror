@@ -74,11 +74,13 @@ export function preparationView<P extends ListFields>(
       view.reverse();
     }
   }
-  if (searchText) {
-    const terms = searchText
-      .toLowerCase()
-      .split(',')
-      .map((term) => term.trim());
+  // An empty term ("v60," or ", ") would match every method.
+  const terms = searchText
+    .toLowerCase()
+    .split(',')
+    .map((term) => term.trim())
+    .filter((term) => term !== '');
+  if (terms.length > 0) {
     view = view.filter((preparation) =>
       terms.some(
         (term) =>
