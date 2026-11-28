@@ -2194,9 +2194,6 @@
     }
   },
   "src/components/brew-timer/brew-timer.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/adjacent-overload-signatures": {
       "count": 1
     },
@@ -2525,23 +2522,15 @@
       "count": 2
     }
   },
-  "src/components/timer/timer.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 4
-    }
-  },
   "src/components/timer/timer.component.ts": {
     "@angular-eslint/no-input-rename": {
-      "count": 2
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
     "no-empty": {
-      "count": 3
+      "count": 2
     }
   },
   "src/components/water-information-card/water-information-card.component.ts": {
