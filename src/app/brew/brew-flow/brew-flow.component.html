@@ -67,7 +67,7 @@
                   @if(brewComponent.timer?.status()?.running) {
                     <span class="smartScaleRatio" #smartScaleBrewRatio></span>
                   } @else {
-                    <span class="smartScaleRatio" >({{brewComponent.brewBrewingGraphEl.data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO,brewComponent.brewBrewingGraphEl.data.brew_beverage_quantity,brewComponent.brewBrewingGraphEl.data.brew_quantity]}})</span>
+                    <span class="smartScaleRatio" >({{brewComponent.brewRatio()}})</span>
                   }
 
                 </ion-card-header>

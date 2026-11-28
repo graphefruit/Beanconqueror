@@ -1,6 +1,7 @@
 import { Subject } from 'rxjs';
 
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
@@ -9,6 +10,9 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
   let brewing: BrewBrewingComponent;
   let timerEvent: Subject<unknown>;
   let scale: { timerEvent: Subject<unknown>; setTimer: jasmine.Spy };
+  let tareEvent: Subject<void>;
+  let styleType: PREPARATION_STYLE_TYPE;
+  let publishRatio: jasmine.Spy;
   let timer: {
     timer: { hasStarted: boolean };
     running: boolean;
@@ -34,7 +38,9 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
       timerEvent,
       setTimer: jasmine.createSpy('setTimer'),
     };
-    Object.assign(scale, { tareEvent: new Subject(), tare: () => undefined });
+    tareEvent = new Subject();
+    styleType = PREPARATION_STYLE_TYPE.ESPRESSO;
+    Object.assign(scale, { tareEvent, tare: () => undefined });
     timer = {
       timer: { hasStarted: false },
       running: false,
@@ -73,8 +79,14 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
         getPressureDevice: () => null,
         getTemperatureDevice: () => null,
       },
-      data: { brew_beverage_quantity: 0, brew_time: 0 },
+      data: {
+        brew_beverage_quantity: 0,
+        brew_quantity: 0,
+        brew_time: 0,
+        getPreparation: () => ({ style_type: styleType }),
+      },
       settings,
+      uiHelper: { toFixedIfNecessary: (value: number) => value },
       platform: { is: () => true },
       textToSpeech: { speakInFull: speech },
       translate: { instant: (key: string) => key },
@@ -84,6 +96,7 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
     });
     Object.assign(brewing, { brewBrewingGraphEl: graph });
     spyOn(brewing, 'checkChanges').and.stub();
+    publishRatio = spyOn(brewing, 'publishBrewRatio').and.stub();
     for (const method of [
       'deattachToWeightChange',
       'deattachToScaleEvents',
@@ -166,6 +179,24 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
     expect(appTaring).toHaveBeenCalledTimes(1);
     expect(timer.startTimer).toHaveBeenCalledTimes(1);
     expect(recording).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes the ratio when the scale is tared before the start', () => {
+    graph.data.brew_beverage_quantity = 36;
+
+    tareEvent.next();
+
+    expect(graph.data.brew_beverage_quantity).toBe(0);
+    expect(publishRatio).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes the ratio of the second weight of a filter brew', () => {
+    styleType = PREPARATION_STYLE_TYPE.POUR_OVER;
+
+    graph['__setScaleSecondWeight'](250);
+
+    expect(graph.data.brew_beverage_quantity).toBe(250);
+    expect(publishRatio).toHaveBeenCalledTimes(1);
   });
 
   it('can start again once a start has finished', async () => {

@@ -15,7 +15,6 @@ import {
   TimerStatus,
 } from '../../../../components/timer/timer-status';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
-import { BrewFunction } from '../../../../pipes/brew/brewFunction';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
@@ -39,6 +38,7 @@ describe('BrewFlowComponent from signals', () => {
   let shown: ReturnType<typeof signal<Shown>>;
   let machine: ReturnType<typeof signal<Machine>>;
   let status: ReturnType<typeof signal<TimerStatus>>;
+  let ratio: ReturnType<typeof signal<string>>;
   let backButton: Subscription;
   let backHandler: () => void;
   let dismiss: jasmine.Spy;
@@ -48,6 +48,7 @@ describe('BrewFlowComponent from signals', () => {
     shown = signal({ scale: false, pressure: false, temperature: false });
     machine = signal({ connected: false, type: PreparationDeviceType.NONE });
     status = signal(NEW_TIMER_STATUS);
+    ratio = signal('1 / 2.00');
     backButton = new Subscription();
     dismiss = jasmine.createSpy('dismiss');
     error = jasmine.createSpy('error');
@@ -93,7 +94,7 @@ describe('BrewFlowComponent from signals', () => {
     // Plain elements instead of the Ionic components, which would load icons.
     TestBed.overrideComponent(BrewFlowComponent, {
       set: {
-        imports: [TranslatePipe, BrewFunction],
+        imports: [TranslatePipe],
         schemas: [CUSTOM_ELEMENTS_SCHEMA],
       },
     });
@@ -134,6 +135,7 @@ describe('BrewFlowComponent from signals', () => {
         },
       },
       choosenPreparation: { style_type: PREPARATION_STYLE_TYPE.ESPRESSO },
+      brewRatio: ratio,
       timer: {
         status,
         showListeningButton: false,
@@ -173,6 +175,21 @@ describe('BrewFlowComponent from signals', () => {
     fixture.detectChanges();
 
     expect(tileSizes()).toEqual([3, 3, 3, 3]);
+  });
+
+  it('shows the ratio the scale or the machine changes while the timer stands', () => {
+    shown.set({ scale: true, pressure: false, temperature: false });
+    fixture.detectChanges();
+    const ratioText = (): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('.smartScaleRatio')
+        .textContent;
+    expect(ratioText()).toBe('(1 / 2.00)');
+
+    // A tare before the start sets the yield to 0 outside the flow's view.
+    ratio.set('1 / ?');
+    fixture.detectChanges();
+
+    expect(ratioText()).toBe('(1 / ?)');
   });
 
   it('gives the Meticulous its own tiles', () => {

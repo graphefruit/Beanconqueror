@@ -55,9 +55,7 @@ import { Settings } from '../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { timerDisplayFormat } from '../../../components/timer/timer-status';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
-import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import { BrewFunction } from '../../../pipes/brew/brewFunction';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 
@@ -68,7 +66,6 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    BrewFunction,
     IonHeader,
     IonGrid,
     IonRow,
@@ -510,6 +507,4 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
       BrewFlowComponent.COMPONENT_ID,
     );
   }
-
-  protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;
 }

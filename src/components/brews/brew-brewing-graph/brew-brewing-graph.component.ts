@@ -1158,7 +1158,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           } else {
             this.data.brew_beverage_quantity = 0;
           }
-
+          this.brewComponent.publishBrewRatio();
           this.changeDetectorRef.markForCheck();
         });
       }
@@ -4123,6 +4123,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           _weight,
           1,
         );
+        this.brewComponent.publishBrewRatio();
       }
     } else {
       // Pah. Shit here.
