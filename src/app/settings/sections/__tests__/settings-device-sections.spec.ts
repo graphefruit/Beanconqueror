@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+
 import { BluetoothScale, BluetoothTypes } from '../../../../classes/devices';
 import { Logger } from '../../../../classes/devices/common/logger';
 import { RefractometerDevice } from '../../../../classes/devices/refractometerBluetoothDevice';
@@ -7,6 +9,7 @@ import { TEST_TYPE_ENUM } from '../../../../enums/settings/refractometer';
 import { UIHelper } from '../../../../services/uiHelper';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
 import { SettingsDevices } from '../../settings-devices';
+import { SettingsEditor } from '../../settings-editor';
 import { SettingsGraphColorsComponent } from '../settings-graph-colors.component';
 import { SettingsPressureComponent } from '../settings-pressure.component';
 import { SettingsRefractometerComponent } from '../settings-refractometer.component';
@@ -187,6 +190,32 @@ describe('settings sections of the Bluetooth tabs', () => {
     await harness.settle();
 
     expect(title()).toBeDefined();
+  });
+
+  it('hides the graphs of the second weight once the scale is disconnected here', async () => {
+    const harness = new SectionHarness(SettingsScaleGraphsComponent);
+    harness.configure();
+    harness.given({ scale_id: 'scale-1' });
+    harness.bluetooth.getScale.and.returnValue({
+      supportsTwoWeights: true,
+    } as BluetoothScale);
+    await harness.render();
+    const title = () => harness.checkbox(harness.t('BREW_FLOW_WEIGHT_SECOND'));
+    expect(title()).toBeDefined();
+    // Like the service: the scale is gone, and no device event is sent.
+    harness.bluetooth.disconnect.and.callFake(() => {
+      harness.bluetooth.getScale.and.returnValue(undefined);
+      return Promise.resolve(true);
+    });
+
+    await TestBed.runInInjectionContext(() =>
+      new SettingsDevices(new SettingsEditor()).disconnect(
+        BluetoothTypes.SCALE,
+      ),
+    );
+    await harness.settle();
+
+    expect(title()).toBeUndefined();
   });
 
   describe('graph colors', () => {

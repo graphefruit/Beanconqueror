@@ -61,9 +61,14 @@ export class SettingsScaleGraphsComponent {
   protected readonly settings = this.editor.settings;
 
   private readonly devicesChanged = toSignal(this.bluetooth.attachOnEvent());
-  /** Only such a scale has the graphs of the second weight. */
+  private readonly scaleId = computed(() => this.settings().scale_id);
+  /**
+   * Only such a scale has the graphs of the second weight. Disconnecting on
+   * this page sends no device event but forgets the scale.
+   */
   protected readonly scaleWeighsTwice = computed(() => {
     this.devicesChanged();
+    this.scaleId();
     return this.bluetooth.getScale()?.supportsTwoWeights === true;
   });
 }
