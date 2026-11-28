@@ -1,13 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  EventEmitter,
+  computed,
   inject,
-  Input,
-  OnInit,
-  Output,
+  input,
+  signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ReactiveFormsModule } from '@angular/forms';
 
 import {
   IonButton,
@@ -21,26 +21,50 @@ import {
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import moment from 'moment';
 
 import { Bean } from '../../../classes/bean/bean';
-import { BluetoothScale } from '../../../classes/devices';
 import { PickerFieldDirective } from '../../../directive/picker-field.directive';
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-number.directive';
 import { RoastingMachineOverlayDirective } from '../../../directive/roasting-machine-overlay.directive';
 import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { TransformDateDirective } from '../../../directive/transform-date';
+import { IBeanRoastInformation } from '../../../interfaces/bean/iBeanRoastInformation';
 import { DatetimePopoverComponent } from '../../../popover/datetime-popover/datetime-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import {
+  roastSeconds,
+  roastTimeOfDay,
+} from '../../../stores/beans/bean-form-rules';
+import { roastWeightLoss } from '../../../stores/beans/bean-rules';
+import { mirroredFields } from '../bean-form-fields';
 
+const FIELDS = [
+  'drop_temperature',
+  'roast_length',
+  'roaster_machine',
+  'green_bean_weight',
+  'first_crack_minute',
+  'first_crack_temperature',
+  'second_crack_minute',
+  'second_crack_temperature',
+  'outside_temperature',
+  'humidity',
+] as const satisfies readonly (keyof IBeanRoastInformation)[];
+
+type TimeField = 'roast_length' | 'first_crack_minute' | 'second_crack_minute';
+
+/**
+ * The roast tab of the bean add and edit forms. It changes the roast
+ * information and the roasted weight of the bean it gets in place.
+ */
 @Component({
   selector: 'bean-roast-information',
   templateUrl: './bean-roast-information.component.html',
   styleUrls: ['./bean-roast-information.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
+    ReactiveFormsModule,
     PreventCharacterDirective,
     RemoveEmptyNumberDirective,
     TransformDateDirective,
@@ -56,58 +80,67 @@ import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetooth
     IonIcon,
   ],
 })
-export class BeanRoastInformationComponent implements OnInit {
+export class BeanRoastInformationComponent {
   private readonly platform = inject(Platform);
   private readonly modalCtrl = inject(ModalController);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
 
-  @Input() public data: Bean;
-  @Output() public dataChange = new EventEmitter<Bean>();
-  public displayingTime: string = '';
-  public displayingFirstCrack: string = '';
-  public displayingSecondCrack: string = '';
+  public readonly data = input.required<Bean>();
 
-  public ngOnInit() {
-    this.displayingTime = moment()
-      .startOf('day')
-      .add('seconds', this.data.bean_roast_information.roast_length)
-      .toISOString();
-    this.displayingFirstCrack = moment()
-      .startOf('day')
-      .add('seconds', this.data.bean_roast_information.first_crack_minute || 0)
-      .toISOString();
-    this.displayingSecondCrack = moment()
-      .startOf('day')
-      .add('seconds', this.data.bean_roast_information.second_crack_minute || 0)
-      .toISOString();
-  }
-  public smartScaleConnected() {
-    if (!this.platform.is('capacitor')) {
-      return true;
-    }
+  private readonly roast = mirroredFields(
+    () => this.data().bean_roast_information,
+    FIELDS,
+  );
+  private readonly roasted = mirroredFields(() => this.data(), ['weight']);
+  public readonly form = this.roast.form;
+  public readonly weight = this.roasted.form.controls.weight;
 
-    const scale: BluetoothScale = this.bleManager.getScale();
-    return !!scale;
+  protected readonly weightLoss = computed(() =>
+    roastWeightLoss(
+      this.roast.value().green_bean_weight,
+      this.roasted.value().weight,
+    ),
+  );
+  /** The times as times of today, which the time field and picker show. */
+  protected readonly times = computed(() => {
+    const value = this.roast.value();
+    const now = new Date();
+    return {
+      roast_length: roastTimeOfDay(value.roast_length, now),
+      first_crack_minute: roastTimeOfDay(value.first_crack_minute, now),
+      second_crack_minute: roastTimeOfDay(value.second_crack_minute, now),
+    };
+  });
+  /** In the browser there is no scale to connect, so the buttons always show. */
+  protected readonly scaleConnected = signal(this.hasScale());
+
+  /** On devices a tap can arrive two or three times; only the first opens the picker. */
+  private timePickerShown = false;
+
+  constructor() {
+    this.bleManager
+      .attachOnEvent()
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.scaleConnected.set(this.hasScale()));
   }
 
-  public bluetoothScaleSetGreenBeanWeight() {
-    this.data.bean_roast_information.green_bean_weight =
-      this.bleManager.getScaleWeight();
-  }
-  public bluetoothScaleSetRoastBeanWeight() {
-    this.data.weight = this.bleManager.getScaleWeight();
+  public bluetoothScaleSetGreenBeanWeight(): void {
+    this.form.controls.green_bean_weight.setValue(
+      this.bleManager.getScaleWeight(),
+    );
   }
 
-  /**Somehow on devices an double/tripple click is triggered, and we can't fix this somehow, so we check if the popover is already shown and else ignore the triple tap**/
-  private _overLaytimeShown: boolean = false;
-  public async showTimeOverlay(_event) {
-    if (this._overLaytimeShown === true) {
+  public bluetoothScaleSetRoastBeanWeight(): void {
+    this.weight.setValue(this.bleManager.getScaleWeight());
+  }
+
+  public async chooseTime(event: Event, field: TimeField): Promise<void> {
+    if (this.timePickerShown) {
       return;
     }
-    this._overLaytimeShown = true;
-
-    _event.stopPropagation();
-    _event.stopImmediatePropagation();
+    this.timePickerShown = true;
+    event.stopPropagation();
+    event.stopImmediatePropagation();
 
     try {
       const modal = await this.modalCtrl.create({
@@ -117,119 +150,19 @@ export class BeanRoastInformationComponent implements OnInit {
         animated: false,
         breakpoints: [0, 0.5, 0.75, 1],
         initialBreakpoint: 0.75,
-        componentProps: { displayingTime: this.displayingTime },
+        componentProps: { displayingTime: this.times()[field] },
       });
       await modal.present();
-      const modalData = await modal.onWillDismiss();
-      if (
-        modalData !== undefined &&
-        modalData.data &&
-        modalData.data.displayingTime !== undefined
-      ) {
-        this.displayingTime = modalData.data.displayingTime;
-        this.data.bean_roast_information.roast_length = moment
-          .duration(
-            moment(modalData.data.displayingTime).diff(
-              moment(modalData.data.displayingTime).startOf('day'),
-            ),
-          )
-          .asSeconds();
+      const { data } = await modal.onWillDismiss<{ displayingTime?: string }>();
+      if (data?.displayingTime !== undefined) {
+        this.form.controls[field].setValue(roastSeconds(data.displayingTime));
       }
     } finally {
-      this._overLaytimeShown = false;
+      this.timePickerShown = false;
     }
   }
 
-  private _overLayFirstCrackShown: boolean = false;
-  public async showFirstCrackOverlay(_event) {
-    if (this._overLayFirstCrackShown === true) {
-      return;
-    }
-    this._overLayFirstCrackShown = true;
-
-    _event.stopPropagation();
-    _event.stopImmediatePropagation();
-
-    try {
-      const modal = await this.modalCtrl.create({
-        component: DatetimePopoverComponent,
-        id: 'datetime-popover',
-        cssClass: 'popover-actions',
-        animated: false,
-        breakpoints: [0, 0.5, 0.75, 1],
-        initialBreakpoint: 0.75,
-        componentProps: { displayingTime: this.displayingFirstCrack },
-      });
-      await modal.present();
-      const modalData = await modal.onWillDismiss();
-      if (
-        modalData !== undefined &&
-        modalData.data &&
-        modalData.data.displayingTime !== undefined
-      ) {
-        this.displayingFirstCrack = modalData.data.displayingTime;
-        this.data.bean_roast_information.first_crack_minute = moment
-          .duration(
-            moment(modalData.data.displayingTime).diff(
-              moment(modalData.data.displayingTime).startOf('day'),
-            ),
-          )
-          .asSeconds();
-      }
-    } finally {
-      this._overLayFirstCrackShown = false;
-    }
-  }
-
-  private _overLaySecondCrackShown: boolean = false;
-  public async showSecondCrackOverlay(_event) {
-    if (this._overLaySecondCrackShown === true) {
-      return;
-    }
-    this._overLaySecondCrackShown = true;
-
-    _event.stopPropagation();
-    _event.stopImmediatePropagation();
-
-    try {
-      const modal = await this.modalCtrl.create({
-        component: DatetimePopoverComponent,
-        id: 'datetime-popover',
-        cssClass: 'popover-actions',
-        animated: false,
-        breakpoints: [0, 0.5, 0.75, 1],
-        initialBreakpoint: 0.75,
-        componentProps: { displayingTime: this.displayingSecondCrack },
-      });
-      await modal.present();
-      const modalData = await modal.onWillDismiss();
-      if (
-        modalData !== undefined &&
-        modalData.data &&
-        modalData.data.displayingTime !== undefined
-      ) {
-        this.displayingSecondCrack = modalData.data.displayingTime;
-        this.data.bean_roast_information.second_crack_minute = moment
-          .duration(
-            moment(modalData.data.displayingTime).diff(
-              moment(modalData.data.displayingTime).startOf('day'),
-            ),
-          )
-          .asSeconds();
-      }
-    } finally {
-      this._overLaySecondCrackShown = false;
-    }
-  }
-
-  public getWeightLoss(): string {
-    const green = Number(this.data?.bean_roast_information?.green_bean_weight);
-    const roasted = Number(this.data?.weight);
-    if (green > 0 && roasted > 0 && green >= roasted) {
-      const loss = green - roasted;
-      const pct = (loss / green) * 100;
-      return `${pct.toFixed(2)}% (${loss.toFixed(1)}g)`;
-    }
-    return '-';
+  private hasScale(): boolean {
+    return !this.platform.is('capacitor') || !!this.bleManager.getScale();
   }
 }

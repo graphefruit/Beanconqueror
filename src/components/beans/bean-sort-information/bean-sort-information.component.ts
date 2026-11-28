@@ -1,13 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  EventEmitter,
+  computed,
+  DestroyRef,
+  effect,
   inject,
-  Input,
-  OnInit,
-  Output,
+  input,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormArray, ReactiveFormsModule } from '@angular/forms';
 
 import { IonButton, IonCard, IonIcon, IonInput, IonItem } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -17,17 +17,30 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Bean } from '../../../classes/bean/bean';
 import { GreenBean } from '../../../classes/green-bean/green-bean';
-import { Settings } from '../../../classes/settings/settings';
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-number.directive';
-import { BEAN_FUNCTION_PIPE_ENUM } from '../../../enums/beans/beanFunctionPipe';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
-import { BeanFunction } from '../../../pipes/bean/beanFunction';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
-import { UIHelper } from '../../../services/uiHelper';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { storedVarietyValues } from '../../../stores/beans/bean-form-rules';
+import { isBlend } from '../../../stores/beans/bean-rules';
+import { BeanStore } from '../../../stores/beans/bean.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
+import { FieldsForm, mirroredForm } from '../bean-form-fields';
+
+const FIELDS = [
+  'country',
+  'region',
+  'farm',
+  'farmer',
+  'elevation',
+  'harvest_time',
+  'variety',
+  'processing',
+  'certification',
+  'percentage',
+  'purchasing_price',
+  'fob_price',
+] as const satisfies readonly (keyof IBeanInformation)[];
 
 /** The fields that suggest the values of the stored beans. */
 const SUGGESTED_FIELDS = [
@@ -40,18 +53,23 @@ const SUGGESTED_FIELDS = [
   'certification',
 ] as const;
 type SuggestedField = (typeof SUGGESTED_FIELDS)[number];
+type VarietyForm = FieldsForm<IBeanInformation, (typeof FIELDS)[number]>;
 
+/**
+ * The varieties tab of the bean and green bean forms: a card per variety,
+ * and for a blend the tools to add, copy and delete them. It changes the
+ * varieties of the bean it gets in place.
+ */
 @Component({
   selector: 'bean-sort-information',
   templateUrl: './bean-sort-information.component.html',
   styleUrls: ['./bean-sort-information.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
+    ReactiveFormsModule,
     PreventCharacterDirective,
     RemoveEmptyNumberDirective,
     TranslatePipe,
-    BeanFunction,
     IonCard,
     IonItem,
     IonButton,
@@ -60,65 +78,66 @@ type SuggestedField = (typeof SUGGESTED_FIELDS)[number];
     SuggestionListComponent,
   ],
 })
-export class BeanSortInformationComponent implements OnInit {
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
-  readonly uiBeanHelper = inject(UIBeanHelper);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
-  private readonly uiHelper = inject(UIHelper);
+export class BeanSortInformationComponent {
+  private readonly beanStore = inject(BeanStore);
+  private readonly destroyRef = inject(DestroyRef);
 
-  @Input() public data: Bean | GreenBean;
-  @Output() public dataChange = new EventEmitter<Bean | GreenBean>();
-  public settings: Settings = undefined;
-  public BEAN_FUNCTION_PIPE_ENUM = BEAN_FUNCTION_PIPE_ENUM;
+  public readonly data = input.required<Bean | GreenBean>();
+
+  /** A form per variety, in the order of the varieties of the bean. */
+  public readonly form = new FormArray<VarietyForm>([]);
+
+  private readonly settings = inject(SettingsStore).settings;
+  protected readonly fields = computed(
+    () => this.settings().bean_manage_parameters,
+  );
+  /** A green bean has no mix, so it is never a blend. */
+  protected readonly blend = computed(() => {
+    const data = this.data();
+    return 'beanMix' in data && isBlend(data);
+  });
 
   public readonly storedValues = Object.fromEntries(
     SUGGESTED_FIELDS.map((field) => [
       field,
-      () => this.valuesOfStoredBeans(field),
+      () => storedVarietyValues(this.beanStore.entries(), field),
     ]),
   ) as Record<SuggestedField, () => string[]>;
 
   constructor() {
     addIcons({ copyOutline, closeOutline });
-  }
-
-  public ngOnInit() {
-    this.settings = this.uiSettingsStorage.getSettings();
-  }
-
-  public addAnotherSort() {
-    const beanInformation: IBeanInformation = {} as IBeanInformation;
-    this.data.bean_information.push(beanInformation);
-  }
-
-  public deleteSortInformation(_index: number) {
-    this.data.bean_information.splice(_index, 1);
-  }
-
-  public copyInformation(_index: number) {
-    const clonedData = this.uiHelper.cloneData(
-      this.data.bean_information[_index],
-    );
-    this.data.bean_information.push(clonedData);
-    // this.data.bean_information.splice(_index, 1);
-  }
-
-  /** The values of a field in all stored beans, a list like "Bourbon, Typica" split up. */
-  private valuesOfStoredBeans(field: SuggestedField): string[] {
-    const values: string[] = [];
-    for (const bean of this.uiBeanStorage.getAllEntries()) {
-      for (const information of bean.bean_information ?? []) {
-        const value: unknown = information?.[field];
-        if (typeof value === 'string') {
-          values.push(
-            ...value
-              .split(/(?:,|; )+/)
-              .map((part) => part.trim())
-              .filter((part) => part !== ''),
-          );
-        }
+    effect(() => {
+      this.form.clear({ emitEvent: false });
+      for (const information of this.data().bean_information ?? []) {
+        this.form.push(this.varietyForm(information), { emitEvent: false });
       }
-    }
-    return values;
+    });
+  }
+
+  public addAnotherSort(): void {
+    this.add({} as IBeanInformation);
+  }
+
+  public deleteSortInformation(index: number): void {
+    this.data().bean_information.splice(index, 1);
+    this.form.removeAt(index);
+  }
+
+  public copyInformation(index: number): void {
+    this.add(structuredClone(this.data().bean_information[index]));
+  }
+
+  private add(information: IBeanInformation): void {
+    this.data().bean_information.push(information);
+    this.form.push(this.varietyForm(information));
+  }
+
+  private varietyForm(information: IBeanInformation): VarietyForm {
+    return mirroredForm(
+      () => information,
+      FIELDS,
+      this.destroyRef,
+      information,
+    );
   }
 }

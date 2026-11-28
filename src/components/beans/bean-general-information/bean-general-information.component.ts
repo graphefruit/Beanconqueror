@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   input,
@@ -10,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 
 import {
   IonBadge,
@@ -55,6 +54,7 @@ import { BeanStore } from '../../../stores/beans/bean.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
+import { mirroredFields } from '../bean-form-fields';
 
 /** The fields of the bean this tab edits. */
 const FIELDS = [
@@ -82,17 +82,7 @@ const FIELDS = [
   'note',
 ] as const satisfies readonly (keyof Bean)[];
 
-type Field = (typeof FIELDS)[number];
 type DateField = 'buyDate' | 'bestDate' | 'openDate' | 'roastingDate';
-type GeneralControls = { [K in Field]: FormControl<Bean[K] | null> };
-
-function generalForm(): FormGroup<GeneralControls> {
-  return new FormGroup(
-    Object.fromEntries(
-      FIELDS.map((field) => [field, new FormControl(null)]),
-    ) as unknown as GeneralControls,
-  );
-}
 
 /**
  * The general tab of the bean add and edit forms. Its form starts from the
@@ -138,14 +128,14 @@ export class BeanGeneralInformationComponent {
   private readonly beanStore = inject(BeanStore);
   private readonly valuePicker = inject(VALUE_PICKER_PORT);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
-  private readonly destroyRef = inject(DestroyRef);
 
   /** The bean being added or edited; the tab changes it in place. */
   public readonly data = input.required<Bean>();
 
-  public readonly form = generalForm();
+  private readonly mirror = mirroredFields(() => this.data(), FIELDS);
+  public readonly form = this.mirror.form;
   /** The values of the form, for what the template derives from them. */
-  protected readonly value = signal(this.form.getRawValue());
+  protected readonly value = this.mirror.value;
 
   protected readonly settings = inject(SettingsStore).settings;
   protected readonly fields = computed(
@@ -184,20 +174,6 @@ export class BeanGeneralInformationComponent {
   });
 
   constructor() {
-    effect(() => {
-      const bean = this.data();
-      this.form.reset(
-        Object.fromEntries(FIELDS.map((field) => [field, bean[field]])),
-        { emitEvent: false },
-      );
-      this.value.set(this.form.getRawValue());
-    });
-    for (const field of FIELDS) {
-      this.writeBack(field);
-    }
-    this.form.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.value.set(this.form.getRawValue()));
     this.bleManager
       .attachOnEvent()
       .pipe(takeUntilDestroyed())
@@ -247,14 +223,5 @@ export class BeanGeneralInformationComponent {
 
   private hasScale(): boolean {
     return !this.platform.is('capacitor') || !!this.bleManager.getScale();
-  }
-
-  /** A field the person changes goes into the bean; the others stay as they are. */
-  private writeBack<K extends Field>(field: K): void {
-    this.form.controls[field].valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) => {
-        this.data()[field] = value;
-      });
   }
 }

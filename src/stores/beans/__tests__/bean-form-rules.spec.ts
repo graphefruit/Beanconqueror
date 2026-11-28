@@ -5,6 +5,9 @@ import {
   hasBeanName,
   hasSortInformation,
   needsFrozenId,
+  roastSeconds,
+  roastTimeOfDay,
+  storedVarietyValues,
   varietiesForMix,
 } from '../bean-form-rules';
 
@@ -108,6 +111,55 @@ describe('bean form rules', () => {
       const given = ['Ethiopia', 'Brazil'];
       varietiesForMix('SINGLE_ORIGIN', given);
       expect(given).toEqual(['Ethiopia', 'Brazil']);
+    });
+  });
+
+  describe('roast times', () => {
+    const NOW = new Date(2026, 10, 28, 15, 30);
+
+    it('shows seconds as that time of the day', () => {
+      expect(new Date(roastTimeOfDay(610, NOW))).toEqual(
+        new Date(2026, 10, 28, 0, 10, 10),
+      );
+    });
+
+    for (const none of [undefined, null, 0]) {
+      it(`shows ${none} as midnight`, () => {
+        expect(new Date(roastTimeOfDay(none, NOW))).toEqual(
+          new Date(2026, 10, 28),
+        );
+      });
+    }
+
+    it('reads the seconds back from the time the picker gives', () => {
+      expect(roastSeconds(roastTimeOfDay(610, NOW))).toBe(610);
+      expect(roastSeconds(new Date(2026, 10, 28, 1, 2, 3).toISOString())).toBe(
+        3723,
+      );
+    });
+  });
+
+  describe('storedVarietyValues', () => {
+    it('splits lists, drops empty parts and skips what is no text', () => {
+      const beans = [
+        {
+          bean_information: [
+            { country: 'Kenya, Ethiopia; Rwanda' },
+            { country: ' ,Peru,, ' },
+            { region: 'Nyeri' },
+            null,
+          ],
+        },
+        { bean_information: [{ country: 12 as unknown as string }] },
+        {},
+      ];
+
+      expect(storedVarietyValues(beans, 'country')).toEqual([
+        'Kenya',
+        'Ethiopia',
+        'Rwanda',
+        'Peru',
+      ]);
     });
   });
 });

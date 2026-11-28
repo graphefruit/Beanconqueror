@@ -1,3 +1,5 @@
+import moment from 'moment';
+
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
@@ -66,4 +68,52 @@ export function varietiesForMix<T>(
 ): T[] {
   const blend: readonly string[] = ['BLEND', BEAN_MIX_ENUM.BLEND];
   return blend.includes(beanMix) ? varieties : [varieties[0]];
+}
+
+/**
+ * A roast time in seconds as that time of the day `now` falls on, which is
+ * how the time picker takes and gives it. No time is midnight.
+ */
+export function roastTimeOfDay(
+  seconds: number | null | undefined,
+  now: Date,
+): string {
+  return moment(now)
+    .startOf('day')
+    .add(seconds || 0, 'seconds')
+    .toISOString();
+}
+
+/** The seconds since midnight of a time the time picker gave. */
+export function roastSeconds(timeOfDay: string): number {
+  const time = moment(timeOfDay);
+  return moment.duration(time.diff(time.clone().startOf('day'))).asSeconds();
+}
+
+/**
+ * The values of a variety field across `beans`, a list like
+ * "Bourbon, Typica; Geisha" split into its parts, for the suggestions.
+ */
+export function storedVarietyValues(
+  beans: readonly {
+    readonly bean_information?: readonly Readonly<Partial<IBeanInformation>>[];
+  }[],
+  field: keyof IBeanInformation,
+): string[] {
+  const values: string[] = [];
+  for (const bean of beans) {
+    for (const information of bean.bean_information ?? []) {
+      // Old backups can hold a missing variety or a number in a text field.
+      const value: unknown = information?.[field];
+      if (typeof value === 'string') {
+        values.push(
+          ...value
+            .split(/(?:,|; )+/)
+            .map((part) => part.trim())
+            .filter((part) => part !== ''),
+        );
+      }
+    }
+  }
+  return values;
 }

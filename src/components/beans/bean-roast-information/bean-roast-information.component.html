@@ -1,24 +1,24 @@
 <ion-card class="popover" style="display:flex; flex-direction: column;">
   <ion-item>
-    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.DROP_TEMPERATURE" | translate}}' #drop_temperature="ngModel" [(ngModel)]="data.bean_roast_information.drop_temperature" autocapitalize="off" inputmode="decimal"
+    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.DROP_TEMPERATURE" | translate}}' [formControl]="form.controls.drop_temperature" autocapitalize="off" inputmode="decimal"
       name="drop_temperature" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.DROP_TEMPERATURE' | translate}}"
       prevent-characters remove-empty-number spellcheck="false"
       type="text" />
   </ion-item>
   <ion-item>
-    <ion-input pickerField label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.ROAST_LENGTH" | translate}}' readonly (click)="showTimeOverlay($event);" [(data)]="displayingTime"  [transform-date] displayFormat="H:mm:ss"  />
+    <ion-input pickerField label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.ROAST_LENGTH" | translate}}' readonly (click)="chooseTime($event,'roast_length');" [data]="times().roast_length"  [transform-date] displayFormat="H:mm:ss"  />
   </ion-item>
   <ion-item>
-    <ion-select label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.ROASTER_MACHINE" | translate}}' [(ngModel)]="data.bean_roast_information.roaster_machine" roasting-machine-overlay
+    <ion-select label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.ROASTER_MACHINE" | translate}}' [formControl]="form.controls.roaster_machine" roasting-machine-overlay
     [show-finished]="true" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.ROASTER_MACHINE' | translate}}" />
 
   </ion-item>
   <ion-item>
-    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT" | translate}}' #green_bean_weight="ngModel" [(ngModel)]="data.bean_roast_information.green_bean_weight" autocapitalize="off" inputmode="decimal"
+    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT" | translate}}' [formControl]="form.controls.green_bean_weight" autocapitalize="off" inputmode="decimal"
       name="green_bean_weight" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.GREEN_BEAN_WEIGHT' | translate}}"
       prevent-characters remove-empty-number spellcheck="false"
       type="text" />
-    @if (smartScaleConnected()) {
+    @if (scaleConnected()) {
       <ion-button style="margin-left:0px;" (click)="bluetoothScaleSetGreenBeanWeight()" [attr.aria-label]="'A11Y.SET_GREEN_BEAN_WEIGHT_FROM_SCALE' | translate"
         class="big-icon-only" fill="clear" slot="end" tappable>
         <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
@@ -26,11 +26,11 @@
     }
   </ion-item>
   <ion-item>
-    <ion-input label-placement="stacked" label='{{"BEAN_DATA_WEIGHT_AFTER_ROASTING" | translate}}' #weightRoast="ngModel" [(ngModel)]="data.weight" autocapitalize="off" inputmode="decimal"
+    <ion-input label-placement="stacked" label='{{"BEAN_DATA_WEIGHT_AFTER_ROASTING" | translate}}' [formControl]="weight" autocapitalize="off" inputmode="decimal"
       name="weightRoast" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_WEIGHT' | translate}}"
       prevent-characters remove-empty-number spellcheck="false"
       type="text" />
-    @if (smartScaleConnected()) {
+    @if (scaleConnected()) {
       <ion-button style="margin-left:0px;" (click)="bluetoothScaleSetRoastBeanWeight()" [attr.aria-label]="'A11Y.SET_ROASTED_BEAN_WEIGHT_FROM_SCALE' | translate"
         class="big-icon-only" fill="clear" slot="end" tappable>
         <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
@@ -38,34 +38,34 @@
     }
   </ion-item>
   <ion-item>
-    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.WEIGHT_LOSS" | translate}}' readonly [value]="getWeightLoss()" />
+    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.WEIGHT_LOSS" | translate}}' readonly [value]="weightLoss()" />
   </ion-item>
   <ion-item>
-    <ion-input pickerField label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.FIRST_CRACK_MINUTE" | translate}}' readonly (click)="showFirstCrackOverlay($event);" [(data)]="displayingFirstCrack" [transform-date] displayFormat="H:mm:ss" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.FIRST_CRACK_MINUTE' | translate}}" />
+    <ion-input pickerField label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.FIRST_CRACK_MINUTE" | translate}}' readonly (click)="chooseTime($event,'first_crack_minute');" [data]="times().first_crack_minute" [transform-date] displayFormat="H:mm:ss" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.FIRST_CRACK_MINUTE' | translate}}" />
   </ion-item>
   <ion-item>
-    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.FIRST_CRACK_TEMPERATURE" | translate}}' #first_crack_temperature="ngModel" [(ngModel)]="data.bean_roast_information.first_crack_temperature" autocapitalize="off" inputmode="decimal"
+    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.FIRST_CRACK_TEMPERATURE" | translate}}' [formControl]="form.controls.first_crack_temperature" autocapitalize="off" inputmode="decimal"
       name="first_crack_temperature" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.FIRST_CRACK_TEMPERATURE' | translate}}"
       prevent-characters remove-empty-number spellcheck="false"
       type="text" />
   </ion-item>
   <ion-item>
-    <ion-input pickerField label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.SECOND_CRACK_MINUTE" | translate}}' readonly (click)="showSecondCrackOverlay($event);" [(data)]="displayingSecondCrack" [transform-date] displayFormat="H:mm:ss" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.SECOND_CRACK_MINUTE' | translate}}" />
+    <ion-input pickerField label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.SECOND_CRACK_MINUTE" | translate}}' readonly (click)="chooseTime($event,'second_crack_minute');" [data]="times().second_crack_minute" [transform-date] displayFormat="H:mm:ss" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.SECOND_CRACK_MINUTE' | translate}}" />
   </ion-item>
   <ion-item>
-    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.SECOND_CRACK_TEMPERATURE" | translate}}' #second_crack_temperature="ngModel" [(ngModel)]="data.bean_roast_information.second_crack_temperature" autocapitalize="off" inputmode="decimal"
+    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.SECOND_CRACK_TEMPERATURE" | translate}}' [formControl]="form.controls.second_crack_temperature" autocapitalize="off" inputmode="decimal"
       name="second_crack_temperature" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.SECOND_CRACK_TEMPERATURE' | translate}}"
       prevent-characters remove-empty-number spellcheck="false"
       type="text" />
   </ion-item>
   <ion-item>
-    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.OUTSIDE_TEMPERATURE" | translate}}' #outside_temperature="ngModel" [(ngModel)]="data.bean_roast_information.outside_temperature" autocapitalize="off" inputmode="decimal"
+    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.OUTSIDE_TEMPERATURE" | translate}}' [formControl]="form.controls.outside_temperature" autocapitalize="off" inputmode="decimal"
       name="outside_temperature" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.OUTSIDE_TEMPERATURE' | translate}}"
       prevent-characters remove-empty-number spellcheck="false"
       type="text" />
   </ion-item>
   <ion-item>
-    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.HUMIDITY" | translate}}' #humidity="ngModel" [(ngModel)]="data.bean_roast_information.humidity" autocapitalize="off" inputmode="decimal"
+    <ion-input label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.HUMIDITY" | translate}}' [formControl]="form.controls.humidity" autocapitalize="off" inputmode="decimal"
       name="humidity" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.HUMIDITY' | translate}}"
       prevent-characters remove-empty-number spellcheck="false"
       type="text" />

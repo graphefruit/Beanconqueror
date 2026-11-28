@@ -2201,21 +2201,6 @@
       "count": 1
     }
   },
-  "src/components/beans/bean-freeze-information/bean-freeze-information.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
-  "src/components/beans/bean-roast-information/bean-roast-information.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
-  "src/components/beans/bean-sort-information/bean-sort-information.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
   "src/components/beans/green-bean-general-information/green-bean-general-information.component.ts": {
     "@angular-eslint/no-empty-lifecycle-method": {
       "count": 1
