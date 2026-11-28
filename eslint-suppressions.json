@@ -2697,17 +2697,6 @@
       "count": 1
     }
   },
-  "src/directive/choose-date.directive.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 1
-    }
-  },
   "src/directive/long-press.directive.ts": {
     "@angular-eslint/no-input-rename": {
       "count": 1

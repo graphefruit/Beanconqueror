@@ -1,60 +1,67 @@
-import {
-  Directive,
-  EventEmitter,
-  HostListener,
-  inject,
-  Input,
-  Output,
-} from '@angular/core';
+import { Directive, inject, model } from '@angular/core';
 
 import { Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
-declare var cordova;
-@Directive({ selector: '[choose-date-overlay]' })
+declare const cordova: {
+  plugins: {
+    DateTimePicker: {
+      show(_options: {
+        mode: 'date';
+        date: Date;
+        okText: string;
+        todayText: string;
+        cancelText: string;
+        clearText: string;
+        success: (_newDate?: Date) => void;
+        error: () => void;
+      }): void;
+    };
+  };
+};
+
+@Directive({
+  selector: '[choose-date-overlay]',
+  host: { '(click)': 'click($event)' },
+})
 export class ChooseDateOverlayDirective {
   private readonly platform = inject(Platform);
   private readonly translate = inject(TranslateService);
 
-  @Input('data') public data: string;
-  @Output() public dataChange = new EventEmitter<any>();
+  /** The chosen date as ISO string, '' once the picker deleted it; bound with `[(data)]`. */
+  public readonly data = model<string>();
 
-  @HostListener('click', ['$event', '$event.target'])
-  public async click(_event, _target) {
-    _event.target.blur();
-    _event.cancelBubble = true;
+  public click(_event: Event) {
+    (_event.target as HTMLElement).blur();
     _event.preventDefault();
     _event.stopImmediatePropagation();
-    _event.stopPropagation();
 
     this.chooseDate();
   }
+
   public chooseDate() {
     if (this.platform.is('capacitor')) {
-      const myDate = new Date(); // From model.
-
       cordova.plugins.DateTimePicker.show({
         mode: 'date',
-        date: myDate,
+        date: new Date(),
         okText: this.translate.instant('CHOOSE'),
         todayText: this.translate.instant('TODAY'),
         cancelText: this.translate.instant('CANCEL'),
         clearText: this.translate.instant('DELETE'),
-        success: (newDate) => {
-          if (newDate === undefined) {
-            this.data = '';
-          } else {
-            this.data = moment(newDate).toISOString();
-          }
-          this.dataChange.emit(this.data);
+        // The native picker answers outside the Angular zone. The host's
+        // dataChange listener marks its view for checking, zone or not.
+        success: (_newDate) => {
+          this.data.set(
+            _newDate === undefined ? '' : moment(_newDate).toISOString(),
+          );
         },
-        error: () => {},
+        // Only invalid options fail; the date then stays as it was.
+        error: () => undefined,
       });
     } else {
-      this.data = moment(new Date()).subtract('day', 1).toISOString();
-      this.dataChange.emit(this.data);
+      this.data.set(moment().subtract(1, 'day').toISOString());
     }
   }
 }

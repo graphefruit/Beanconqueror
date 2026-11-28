@@ -39,6 +39,7 @@ const NEW_CODE = [
   'src/classes/settings/importedUserProfile.ts',
   'src/classes/settings/settingsSecrets.ts',
   'src/directive/chip-button.directive.ts',
+  'src/directive/choose-date.directive.ts',
   'src/directive/control-description.directive.ts',
   'src/directive/datetime-button-label.directive.ts',
   'src/directive/icon-button.directive.ts',
