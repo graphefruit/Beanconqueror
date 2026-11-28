@@ -55,6 +55,10 @@ test('the log page asks before it shares the log', async ({ page }) => {
   // to copy instead.
   const logText = page.locator('log-text');
   await expect(logText.getByText(HINT)).toBeVisible();
+  // The text holds the log entries, the earlier ones read from the device included.
+  await expect(logText.getByRole('textbox')).toHaveValue(
+    /^\[.*App finished loading.*\]$/s,
+  );
   await logText.getByRole('button', { name: 'Close' }).click();
   await expect(logText).toHaveCount(0);
 
