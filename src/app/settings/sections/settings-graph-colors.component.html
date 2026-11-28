@@ -5,7 +5,7 @@
     </ion-card-title>
     <ion-accordion-group>
       @for (graph of graphs; track graph.key) {
-      <ion-accordion [value]="graph.key">
+      <ion-accordion [attr.value]="graph.key">
         <ion-item slot="header" color="light">
           <ion-label>{{ graph.title | translate }}</ion-label>
           <ion-button fill="clear" slot="end"

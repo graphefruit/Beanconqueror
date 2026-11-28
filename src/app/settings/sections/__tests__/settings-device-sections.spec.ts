@@ -276,6 +276,17 @@ describe('settings sections of the Bluetooth tabs', () => {
       );
     });
 
+    it('names each accordion after its graph in the markup', () => {
+      // Ionic does not reflect the value; tests and styles find it by attribute.
+      const accordion = harness.element.querySelector(
+        'ion-accordion[value="weight"]',
+      );
+
+      expect(
+        accordion?.querySelectorAll('ion-input[type="color"]').length,
+      ).toBe(4);
+    });
+
     it('names the reset of each graph after the graph', () => {
       // Ionic hands the name on to the button in its shadow root.
       const names = [...harness.element.querySelectorAll('ion-button')].map(
