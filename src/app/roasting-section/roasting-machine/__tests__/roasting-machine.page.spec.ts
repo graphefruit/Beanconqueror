@@ -17,6 +17,7 @@ import { UIRoastingMachineHelper } from '../../../../services/uiRoastingMachineH
 import { UIToast } from '../../../../services/uiToast';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { DeleteCommands } from '../../../../stores/delete-commands';
 import { RoastingMachineCommands } from '../../../../stores/roasting-machines/roasting-machine-commands';
 import { RoastingMachineStore } from '../../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -56,6 +57,7 @@ describe('RoastingMachinePage', () => {
         ...[
           ModalController,
           RoastingMachineCommands,
+          DeleteCommands,
           UIAlert,
           UIAnalytics,
           UIImage,

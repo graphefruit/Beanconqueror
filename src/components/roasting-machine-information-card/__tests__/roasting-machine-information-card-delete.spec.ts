@@ -6,6 +6,7 @@ import { StorageClass } from '../../../classes/storageClass';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
+import { UIExportImportHelper } from '../../../services/uiExportImportHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIRoastingMachineHelper } from '../../../services/uiRoastingMachineHelper';
 import { UIRoastingMachineStorage } from '../../../services/uiRoastingMachineStorage';
@@ -69,6 +70,10 @@ describe('RoastingMachineInformationCardComponent deleting a machine', () => {
         ...providers,
         { provide: UIAlert, useValue: alert },
         { provide: UIToast, useValue: { showInfoToast } },
+        {
+          provide: UIExportImportHelper,
+          useValue: { restoreAtStartFailed: () => false },
+        },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         ...[ModalController, UIImage, UIRoastingMachineHelper].map(
           (service) => ({ provide: service, useValue: {} }),
@@ -101,10 +106,12 @@ describe('RoastingMachineInformationCardComponent deleting a machine', () => {
     await component.delete();
 
     expect(database.written()).toEqual([
+      'PENDING_DELETION',
       'BEANS',
       'ROASTING_MACHINES',
       'DELETION_JOURNAL',
     ]);
+    expect(database.values.has('PENDING_DELETION')).toBeFalse();
     expect(machinesOf(storedBeans())).toEqual([
       'kept',
       ...Array.from({ length: 40 }, () => ''),
@@ -146,7 +153,8 @@ describe('RoastingMachineInformationCardComponent deleting a machine', () => {
 
     await component.delete();
 
-    expect(database.written()).toEqual(['BEANS']);
+    expect(database.written()).toEqual(['PENDING_DELETION', 'BEANS']);
+    expect(database.values.has('PENDING_DELETION')).toBeFalse();
     expect(machinesOf(storedBeans())).toEqual(machinesOf(seed()));
     expect(machinesOf(beans.getRawEntries())).toEqual(machinesOf(seed()));
     expect(machinesOf(beans.getAllEntries())).toEqual(machinesOf(seed()));
@@ -163,15 +171,11 @@ describe('RoastingMachineInformationCardComponent deleting a machine', () => {
     await machines.reinitializeStorage().catch(() => undefined);
 
     await component.delete();
-    // The collection tells it only once; then the card does.
-    await component.delete();
 
+    // Unread, the machine is unknown, as with the other deletions.
     expect(database.set).not.toHaveBeenCalled();
     expect(showInfoToast).not.toHaveBeenCalled();
-    expect(showMessage.calls.allArgs()).toEqual([
-      ['STORAGE_NOT_READ_NOTHING_SAVED', undefined, undefined, true],
-      ERROR_MESSAGE,
-    ]);
+    expect(showMessage.calls.allArgs()).toEqual([ERROR_MESSAGE]);
   });
 
   it('reports a machine that could not be deleted after its beans were saved', async () => {
@@ -183,7 +187,9 @@ describe('RoastingMachineInformationCardComponent deleting a machine', () => {
     expect(machinesOf(storedBeans())).not.toContain('doomed');
     expect(database.uuids('ROASTING_MACHINES')).toEqual(['kept', 'doomed']);
     expect(machines.getByUUID('doomed')).toBeDefined();
+    expect(database.values.has('PENDING_DELETION')).toBeFalse();
     expect(showInfoToast).not.toHaveBeenCalled();
     expect(showMessage).toHaveBeenCalledTimes(1);
+    expect(showMessage).not.toHaveBeenCalledWith(...ERROR_MESSAGE);
   });
 });

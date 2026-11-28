@@ -120,11 +120,4 @@ describe('RoastingMachineCommands', () => {
     expect(storage.getAllEntries().length).toBe(2);
     expect(stored().length).toBe(2);
   });
-
-  it('reports a deletion that failed without a message of the storage', async () => {
-    spyOn(storage, 'removeManyByUUID').and.rejectWith(new Error('gone'));
-
-    expect(await commands.delete('a')).toBe('failed');
-    expect(stored().length).toBe(2);
-  });
 });

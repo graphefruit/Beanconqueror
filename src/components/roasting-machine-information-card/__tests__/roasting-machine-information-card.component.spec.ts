@@ -15,6 +15,7 @@ import { UIRoastingMachineHelper } from '../../../services/uiRoastingMachineHelp
 import { UIToast } from '../../../services/uiToast';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { DeepReadonly, freezeInDev } from '../../../stores/core/read-only';
+import { DeleteCommands } from '../../../stores/delete-commands';
 import { RoastingMachineCommands } from '../../../stores/roasting-machines/roasting-machine-commands';
 import {
   ActionsPopoverComponent,
@@ -72,9 +73,13 @@ describe('RoastingMachineInformationCardComponent', () => {
         },
         { provide: UIImage, useValue: { viewPhotos } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        ...[ModalController, RoastingMachineCommands, UIAlert, UIToast].map(
-          (provide) => ({ provide, useValue: {} }),
-        ),
+        ...[
+          ModalController,
+          RoastingMachineCommands,
+          DeleteCommands,
+          UIAlert,
+          UIToast,
+        ].map((provide) => ({ provide, useValue: {} })),
       ],
     });
     TestBed.overrideComponent(RoastingMachineInformationCardComponent, {

@@ -35,7 +35,7 @@ import { UIToast } from '../../services/uiToast';
 import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { DeepReadonly } from '../../stores/core/read-only';
-import { Deletion } from '../../stores/delete-commands';
+import { DeleteCommands, Deletion } from '../../stores/delete-commands';
 import { RoastingMachineCommands } from '../../stores/roasting-machines/roasting-machine-commands';
 import { roastTotals } from '../../stores/roasting-machines/roasting-machine-rules';
 import { toLegacyRoastingMachine } from '../../stores/roasting-machines/roasting-machine.store';
@@ -70,6 +70,7 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
 export class RoastingMachineInformationCardComponent {
   private readonly modalController = inject(ModalController);
   private readonly roastingMachineCommands = inject(RoastingMachineCommands);
+  private readonly deleteCommands = inject(DeleteCommands);
   private readonly beanStore = inject(BeanStore);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -230,7 +231,7 @@ export class RoastingMachineInformationCardComponent {
           ROASTING_MACHINE_TRACKING.TITLE,
           ROASTING_MACHINE_TRACKING.ACTIONS.DELETE,
         );
-        const result = await this.roastingMachineCommands.delete(uuid);
+        const result = await this.deleteCommands.deleteRoastingMachine(uuid);
         if (result === 'deleted') {
           this.uiToast.showInfoToast(
             'TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY',
