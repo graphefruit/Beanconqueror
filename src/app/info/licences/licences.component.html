@@ -14,7 +14,7 @@
           <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
         </ion-item>
       </div>
-      <ion-item (click)="toggle(index)" [itemExpanded]="opened()[index]" button lines="none" tappable>
+      <ion-item (click)="toggle(index)" button lines="none" tappable>
         @if (opened()[index]) {
           <ion-icon aria-hidden="true" name="chevron-up-outline" slot="start" />
         } @else {

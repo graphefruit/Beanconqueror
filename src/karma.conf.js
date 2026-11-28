@@ -39,7 +39,6 @@ const NEW_CODE = [
   'src/directive/control-description.directive.ts',
   'src/directive/datetime-button-label.directive.ts',
   'src/directive/icon-button.directive.ts',
-  'src/directive/item-expanded.directive.ts',
   'src/directive/long-press.directive.ts',
   'src/directive/picker-field.directive.ts',
   'src/directive/range-name.directive.ts',

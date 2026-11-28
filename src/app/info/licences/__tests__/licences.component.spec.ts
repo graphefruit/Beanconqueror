@@ -6,7 +6,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TranslateModule } from '@ngx-translate/core';
 
-import { ItemExpandedDirective } from '../../../../directive/item-expanded.directive';
 import { UIHelper } from '../../../../services/uiHelper';
 import { LicencesComponent } from '../licences.component';
 
@@ -23,9 +22,7 @@ describe('LicencesComponent', () => {
         { provide: UIHelper, useValue: { openExternalWebpage } },
       ],
     });
-    // Ionic's items do not render in unit tests; the directive has its own.
     TestBed.overrideComponent(LicencesComponent, {
-      remove: { imports: [ItemExpandedDirective] },
       add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
     fixture = TestBed.createComponent(LicencesComponent);

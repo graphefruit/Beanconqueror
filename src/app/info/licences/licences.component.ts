@@ -26,7 +26,6 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
-import { ItemExpandedDirective } from '../../../directive/item-expanded.directive';
 import { UIHelper } from '../../../services/uiHelper';
 
 interface Licence {
@@ -43,7 +42,6 @@ interface Licence {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    ItemExpandedDirective,
     IonHeader,
     IonBackButton,
     IonContent,
