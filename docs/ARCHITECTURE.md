@@ -1125,19 +1125,32 @@ flowchart LR
 ### zone.js and change detection workarounds
 
 The app depends on zone.js for change detection (`src/polyfills.ts`,
-`provideZoneChangeDetection()` in `src/main.ts`); almost all state is plain
-mutable fields. Counts at the time of writing:
+`provideZoneChangeDetection()` in `src/main.ts`); most state is still plain mutable
+fields. Angular 22 is zoneless by default: `bootstrapApplication` and `TestBed` provide
+zoneless change detection themselves, and only `provideZoneChangeDetection()` switches an
+app or a test back to zone.js. Ionic 9 supports it; `zone.js` is an optional peer dependency of
+`@ionic/angular`. The app keeps zone.js until the plain fields have a signal.
 
-| Pattern                                      | Occurrences           | Files |
-| -------------------------------------------- | --------------------- | ----- |
-| `detectChanges()`                            | 40                    | 34    |
-| `markForCheck()`                             | 6                     | 2     |
-| `ngZone.run(` / `zone.run(`                  | 4                     | 2     |
-| `runOutsideAngular`                          | 23                    | 6     |
-| `setTimeout(` (many used to defer an update) | 193                   | 79    |
-| `ChangeDetectionStrategy.OnPush`             | 2 of 163 components   | 2     |
-| `ChangeDetectionStrategy.Eager`              | 161 of 163 components | 161   |
-| `signal(` / `computed(`                      | 25                    | 6     |
+Counts on 2026-11-28, in `src`, `*.ts` without `*.spec.ts`:
+
+| Pattern (`grep -E`)                              | Lines                 | Files |
+| ------------------------------------------------ | --------------------- | ----- |
+| `detectChanges\(`                                | 36                    | 32    |
+| `markForCheck\(`                                 | 9                     | 3     |
+| `[zZ]one\.run\(` (brew graph, Bluetooth chooser) | 4                     | 2     |
+| `runOutsideAngular`                              | 31                    | 14    |
+| `inject\(NgZone\)\|: NgZone`                     | 17                    | 16    |
+| `setTimeout\(` (many used to defer an update)    | 142                   | 66    |
+| `ChangeDetectionStrategy\.OnPush`                | 18 of 170 components  | 18    |
+| `ChangeDetectionStrategy\.Eager`                 | 152 of 170 components | 152   |
+| `\b(signal\|computed)(<.*>)?\(`                  | 161                   | 36    |
+
+Components are counted with `@Component\(`; every one names its strategy.
+`pnpm -s count:eager` prints 153: it also counts a test component in a spec.
+
+Re-count a row with, for example:
+`grep -rE 'detectChanges\(' src --include='*.ts' --exclude='*.spec.ts' | wc -l`
+(files: `grep -rlE`).
 
 Links from the OS (`appUrlOpen`) and from NFC tags arrive in native callbacks outside
 Angular. `IntentHandlerService.openLink` queues them in a signal, and an effect handles them
@@ -1171,9 +1184,6 @@ please activate analytics, QR code scanner, welcome and Meticulous help.
 
 `EventQueueService` stays an event bus: a signal keeps only the last value, so two
 events in one task, as two storage changes, would arrive as one.
-
-Re-count with, for example:
-`grep -rE "detectChanges\(" src --include='*.ts' --exclude='*.spec.ts' | wc -l`.
 
 Plain fields that zoneless change detection would miss are listed by a dev-only switch
 (`CHECK_NO_CHANGES` in `src/environments/environment.ts`, off by default). It runs the app
