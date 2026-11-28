@@ -27,7 +27,6 @@ import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
 import { UIBrewStorage } from './uiBrewStorage';
 import { UIHelper } from './uiHelper';
-import { UIPreparationStorage } from './uiPreparationStorage';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIToast } from './uiToast';
 
@@ -41,7 +40,6 @@ export class UIPreparationHelper {
   private readonly modalController = inject(ModalController);
   private readonly uiHelper = inject(UIHelper);
   private readonly translate = inject(TranslateService);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly httpClient = inject(HttpClient);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiToast = inject(UIToast);
@@ -98,7 +96,7 @@ export class UIPreparationHelper {
     await modal.onWillDismiss();
   }
 
-  public async editPreparation(_preparation: Preparation) {
+  public async editPreparation(_preparation: DeepReadonly<IPreparation>) {
     const modal = await this.modalController.create({
       component: PreparationEditComponent,
       componentProps: { preparation: _preparation },
@@ -161,8 +159,8 @@ export class UIPreparationHelper {
     await modal.onWillDismiss();
   }
 
-  /** Resolves whether the copy was stored. */
-  public async repeatPreparation(_preparation: Preparation): Promise<boolean> {
+  /** A copy of the method to add as a new one: new ids, no photos. */
+  public copyPreparation(_preparation: Preparation): Preparation {
     const clonedPreparation: Preparation =
       this.uiHelper.cloneData(_preparation);
     // Reset the id and the timestamp, so we'll create a new one
@@ -181,9 +179,7 @@ export class UIPreparationHelper {
 
     // No attachments.
     clonedPreparation.attachments = [];
-    const added =
-      await this.uiPreparationStorage.addAndConfirm(clonedPreparation);
-    return added.saved;
+    return clonedPreparation;
   }
 
   public getConnectedDevice(_preparation: Preparation): PreparationDevice {

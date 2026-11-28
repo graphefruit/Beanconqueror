@@ -24,11 +24,6 @@ export class PreparationFunction implements PipeTransform {
           return value.hasPhotos();
         case PREPARATION_FUNCTION_PIPE_ENUM.GET_ICON:
           return value.getIcon();
-        case PREPARATION_FUNCTION_PIPE_ENUM.HAS_DEVICE_CONNECTION:
-          return (
-            value.connectedPreparationDevice?.type !==
-            PreparationDeviceType.NONE
-          );
         case PREPARATION_FUNCTION_PIPE_ENUM.IS_SANREMO_CONNECTION:
           return (
             value.connectedPreparationDevice?.type ===

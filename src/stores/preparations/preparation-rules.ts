@@ -6,7 +6,9 @@ import { PREPARATION_SORT_ORDER } from '../../enums/preparations/preparationSort
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
+import { hasPhotos } from '../beans/bean-rules';
 import { field } from '../beans/bean-usage.store';
+import { EquipmentUsage } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
 
 /** Rules about preparation methods for new code, as pure functions of store data. */
@@ -135,4 +137,89 @@ export function toolUses(
     }
   }
   return uses;
+}
+
+/** The types behind a feature switch, offered only while it is on. */
+const SWITCHED_TYPES: readonly string[] = [
+  PREPARATION_TYPES.SANREMO_YOU,
+  PREPARATION_TYPES.MOVE2,
+];
+
+/**
+ * Whether a method of this type can be added or chosen in the edit form:
+ * always, unless it is behind a feature switch that is not on.
+ */
+export function isPreparationTypeOffered(
+  type: string,
+  features: Readonly<Record<string, boolean>>,
+): boolean {
+  return !SWITCHED_TYPES.includes(type) || features[type] === true;
+}
+
+/** The types the add dialog offers, in the order of the enum, with their icons. */
+export function offeredPreparationTypes(
+  features: Readonly<Record<string, boolean>>,
+): { readonly type: PREPARATION_TYPES; readonly icon: string }[] {
+  return Object.values(PREPARATION_TYPES)
+    .filter((type) => isPreparationTypeOffered(type, features))
+    .map((type) => ({ type, icon: preparationIcon(type) }));
+}
+
+/** A method in the preparation chooser with what it shows. */
+export interface PreparationChoice<P> {
+  readonly preparation: P;
+  /** Time of the last brew, undefined when the method has no brews. */
+  readonly lastUsed: number | undefined;
+  readonly photos: boolean;
+  readonly icon: string;
+  readonly connected: boolean;
+}
+
+/**
+ * The current and the archived methods of the preparation chooser, each in
+ * the order the preparation page uses for that segment, without its search.
+ * `byName` starts from the order by name in the language instead of the
+ * stored one, as the brew filter, which chooses several methods, has always
+ * sorted them before. `usage` is keyed by method uuid.
+ */
+export function preparationChoices<
+  P extends ListFields &
+    PreparationFields<'attachments' | 'connectedPreparationDevice'> & {
+      readonly config: { readonly uuid: string };
+    },
+>(
+  preparations: readonly P[],
+  usage: ReadonlyMap<string, Pick<EquipmentUsage, 'lastBrew'>>,
+  sorts: Readonly<Record<'OPEN' | 'ARCHIVED', Readonly<IPreparationPageSort>>>,
+  byName: boolean,
+): Record<PREPARATION_SEGMENT, PreparationChoice<P>[]> {
+  const base = byName
+    ? [...preparations].sort((a, b) => a.name.localeCompare(b.name))
+    : preparations;
+  const choice = (preparation: P): PreparationChoice<P> => {
+    const lastBrew = usage.get(preparation.config.uuid)?.lastBrew;
+    const config = lastBrew
+      ? (field(lastBrew, 'config', null) as {
+          unix_timestamp?: number;
+        } | null)
+      : undefined;
+    return {
+      preparation,
+      lastUsed: lastBrew ? (config?.unix_timestamp ?? 0) : undefined,
+      photos: hasPhotos(preparation),
+      icon: preparationIcon(preparation.type),
+      connected: hasDeviceConnection(preparation),
+    };
+  };
+  return {
+    open: preparationView(PREPARATION_SEGMENT.OPEN, base, '', sorts.OPEN).map(
+      choice,
+    ),
+    archive: preparationView(
+      PREPARATION_SEGMENT.ARCHIVE,
+      base,
+      '',
+      sorts.ARCHIVED,
+    ).map(choice),
+  };
 }

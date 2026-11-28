@@ -43,7 +43,6 @@ import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
 import { hasPhotos } from '../../stores/beans/bean-rules';
@@ -51,6 +50,7 @@ import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteQuestion } from '../../stores/delete-rules';
+import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import {
   hasDeviceConnection,
   preparationIcon,
@@ -92,7 +92,7 @@ export class PreparationInformationCardComponent {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiToast = inject(UIToast);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationCommands = inject(PreparationCommands);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly uiImage = inject(UIImage);
   private readonly uiBrewHelper = inject(UIBrewHelper);
@@ -397,9 +397,7 @@ export class PreparationInformationCardComponent {
   }
 
   public async editPreparation() {
-    await this.uiPreparationHelper.editPreparation(
-      toLegacyPreparation(this.preparation()),
-    );
+    await this.uiPreparationHelper.editPreparation(this.preparation());
   }
 
   public async repeatPreparation() {
@@ -408,10 +406,14 @@ export class PreparationInformationCardComponent {
       PREPARATION_TRACKING.ACTIONS.REPEAT,
     );
     if (
-      !(await storedOrReported(this.uiAlert, () =>
-        this.uiPreparationHelper.repeatPreparation(
-          toLegacyPreparation(this.preparation()),
-        ),
+      !(await storedOrReported(
+        this.uiAlert,
+        async () =>
+          (await this.preparationCommands.add(
+            this.uiPreparationHelper.copyPreparation(
+              toLegacyPreparation(this.preparation()),
+            ),
+          )) !== undefined,
       ))
     ) {
       return;
@@ -465,10 +467,12 @@ export class PreparationInformationCardComponent {
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.ARCHIVE,
     );
-    const preparation = toLegacyPreparation(this.preparation());
-    preparation.finished = true;
-    // A failed save has been reported by the storage.
-    if (!(await this.uiPreparationStorage.update(preparation))) {
+    const uuid = this.preparation().config.uuid;
+    if (
+      !(await storedOrReported(this.uiAlert, () =>
+        this.preparationCommands.archive(uuid),
+      ))
+    ) {
       return;
     }
     this.uiToast.showInfoToast('TOAST_PREPARATION_ARCHIVED_SUCCESSFULLY');

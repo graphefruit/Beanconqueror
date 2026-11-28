@@ -3,7 +3,7 @@ import {
   Component,
   ElementRef,
   inject,
-  Input,
+  input,
   OnInit,
   ViewChild,
 } from '@angular/core';
@@ -45,14 +45,18 @@ import { RequiredFields } from '../../../services/a11y/required-fields.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UIToast } from '../../../services/uiToast';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import {
+  PreparationStore,
+  toLegacyPreparation,
+} from '../../../stores/preparations/preparation.store';
 
 @Component({
   selector: 'preparation-add-type',
   templateUrl: './preparation-add-type.component.html',
   styleUrls: ['./preparation-add-type.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     TooltipDirective,
@@ -80,7 +84,8 @@ export class PreparationAddTypeComponent implements OnInit {
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationCommands = inject(PreparationCommands);
+  private readonly preparationStore = inject(PreparationStore);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly translate = inject(TranslateService);
@@ -93,11 +98,11 @@ export class PreparationAddTypeComponent implements OnInit {
   public PREPARATION_TYPES = PREPARATION_TYPES;
   @ViewChild('addPreparationForm', { static: false })
   public preparationForm: NgForm;
-  @Input() private hide_toast_message: boolean;
+  public readonly hide_toast_message = input(false);
 
   public nextToolName: string = '';
 
-  @Input('type') public type: any;
+  public readonly type = input.required<PREPARATION_TYPES>();
 
   constructor() {
     addIcons({ informationOutline, close });
@@ -129,12 +134,11 @@ export class PreparationAddTypeComponent implements OnInit {
       this.data.manage_parameters.coffee_first_drip_time = false;
       this.data.default_last_coffee_parameters.coffee_first_drip_time = false;
     }
-    let newPreparation: Preparation;
+    let uuid: string | undefined;
     if (
       !(await storedOrReported(this.uiAlert, async () => {
-        const added = await this.uiPreparationStorage.addAndConfirm(this.data);
-        newPreparation = added.entry;
-        return added.saved;
+        uuid = await this.preparationCommands.add(this.data);
+        return uuid !== undefined;
       }))
     ) {
       return;
@@ -145,7 +149,7 @@ export class PreparationAddTypeComponent implements OnInit {
       TrackContentImpression.STATISTICS_PREPARATION_NAME,
       this.data.name,
     );
-    if (!this.hide_toast_message) {
+    if (!this.hide_toast_message()) {
       this.uiToast.showInfoToast('TOAST_PREPARATION_ADDED_SUCCESSFULLY');
     }
 
@@ -157,7 +161,14 @@ export class PreparationAddTypeComponent implements OnInit {
       this.data.type === PREPARATION_TYPES.MOVE2 ||
       this.data.type === PREPARATION_TYPES.GAGGIMATE
     ) {
-      await this.uiPreparationHelper.connectDevice(newPreparation);
+      const added = this.preparationStore
+        .entries()
+        .find((preparation) => preparation.config.uuid === uuid);
+      if (added) {
+        await this.uiPreparationHelper.connectDevice(
+          toLegacyPreparation(added),
+        );
+      }
     }
 
     this.uiAnalytics.trackEvent(
@@ -184,7 +195,7 @@ export class PreparationAddTypeComponent implements OnInit {
   }
 
   public ngOnInit() {
-    this.data.type = this.type;
+    this.data.type = this.type();
 
     if (this.data.type !== PREPARATION_TYPES.CUSTOM_PREPARATION) {
       this.data.name = this.translate.instant(

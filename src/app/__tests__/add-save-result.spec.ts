@@ -1,12 +1,7 @@
-import { signal } from '@angular/core';
-
 import { Bean } from '../../classes/bean/bean';
 import { Graph } from '../../classes/graph/graph';
-import { Preparation } from '../../classes/preparation/preparation';
 import { StorageClass } from '../../classes/storageClass';
 import { BrewBrewingPreparationDeviceComponent } from '../../components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component';
-import { PreparationInformationCardComponent } from '../../components/preparation-information-card/preparation-information-card.component';
-import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { BaristaPage } from '../baristamode/barista/barista.page';
 import { BeanPopoverUnfreezeComponent } from '../beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
 import { GraphAddComponent } from '../graph-section/graph/graph-add/graph-add.component';
@@ -269,46 +264,6 @@ describe('Adding an entry outside the forms', () => {
 
       expect(brew.bean).toBe('chosen-before');
       expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('copying a preparation', () => {
-    const copy = () => {
-      const helper = create(UIPreparationHelper, {
-        uiHelper: {
-          cloneData: (_value: unknown) => StorageClass.cloneData(_value),
-        },
-        translate: { instant: (_key: string) => _key },
-        uiPreparationStorage: storage,
-      });
-      const preparation = new Preparation();
-      preparation.name = 'V60';
-      return create(PreparationInformationCardComponent, {
-        preparation: signal(preparation),
-        uiPreparationHelper: helper,
-        uiAnalytics: jasmine.createSpyObj('UIAnalytics', ['trackEvent']),
-        uiAlert,
-        uiToast,
-      }).repeatPreparation();
-    };
-
-    it('tells of success when the copy was stored', async () => {
-      saved = true;
-
-      await copy();
-
-      expect(storage.addAndConfirm.calls.mostRecent().args[0].name).toBe(
-        'COPY V60',
-      );
-      expect(uiToast.showInfoToast).toHaveBeenCalledTimes(1);
-      expect(uiAlert.showMessage).not.toHaveBeenCalled();
-    });
-
-    it('shows one message and no success when the copy was not stored', async () => {
-      await copy();
-
-      expect(uiToast.showInfoToast).not.toHaveBeenCalled();
-      expect(uiAlert.showMessage).toHaveBeenCalledTimes(1);
     });
   });
 });

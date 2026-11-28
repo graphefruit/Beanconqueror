@@ -519,8 +519,7 @@ describe('PreparationEditToolComponent opened from a form with unsaved changes',
       {
         data: new Preparation(),
         nextToolName: '',
-        preparation: app.preparationStorage.getAllEntries()[0],
-        uiAnalytics: TestBed.inject(UIAnalytics),
+        preparation: () => app.preparationStorage.getAllEntries()[0],
         uiPreparationStorage: app.preparationStorage,
         uiPreparationHelper: {
           editPreparationTool: async (
@@ -539,7 +538,7 @@ describe('PreparationEditToolComponent opened from a form with unsaved changes',
         },
       },
     );
-    form.ionViewWillEnter();
+    form.ngOnInit();
     form.data.name = 'V60 typed by user';
     form.nextToolName = 'Grinder';
     form.addTool();

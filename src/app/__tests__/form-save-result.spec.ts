@@ -1,19 +1,15 @@
 import { Bean } from '../../classes/bean/bean';
 import { GreenBean } from '../../classes/green-bean/green-bean';
 import { Mill } from '../../classes/mill/mill';
-import { Preparation } from '../../classes/preparation/preparation';
 import { RoastingMachine } from '../../classes/roasting-machine/roasting-machine';
 import { StorageClass } from '../../classes/storageClass';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { Water } from '../../classes/water/water';
-import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import type { UIAlert } from '../../services/uiAlert';
 import { BeansAddComponent } from '../beans/beans-add/beans-add.component';
 import { BeansEditComponent } from '../beans/beans-edit/beans-edit.component';
 import { MillAddComponent } from '../mill/mill-add/mill-add.component';
 import { MillEditComponent } from '../mill/mill-edit/mill-edit.component';
-import { PreparationAddTypeComponent } from '../preparation/preparation-add-type/preparation-add-type.component';
-import { PreparationEditComponent } from '../preparation/preparation-edit/preparation-edit.component';
 import { GreenBeanAddComponent } from '../roasting-section/green-beans/green-bean-add/green-bean-add.component';
 import { GreenBeanEditComponent } from '../roasting-section/green-beans/green-bean-edit/green-bean-edit.component';
 import { RoastingMachineAddComponent } from '../roasting-section/roasting-machine/roasting-machine-add/roasting-machine-add.component';
@@ -68,7 +64,8 @@ describe('storedOrReported', () => {
 
 /**
  * A form tells of success and closes only when its entry was stored.
- * Otherwise it stays open and the user gets one message.
+ * Otherwise it stays open and the user gets one message. The preparation
+ * forms save through the preparation store, see preparation-writes.spec.ts.
  */
 describe('Saving a form', () => {
   interface Form {
@@ -124,16 +121,6 @@ describe('Saving a form', () => {
       toast: 'TOAST_MILL_EDITED_SUCCESSFULLY',
     },
     {
-      name: 'preparation edit',
-      component: PreparationEditComponent,
-      storage: 'uiPreparationStorage',
-      data: () => new Preparation(),
-      extra: () => ({ nextToolName: '' }),
-      save: 'edit',
-      saveArguments: [{ valid: true }],
-      toast: 'TOAST_PREPARATION_EDITED_SUCCESSFULLY',
-    },
-    {
       name: 'water edit',
       component: WaterEditComponent,
       storage: 'uiWaterStorage',
@@ -175,22 +162,6 @@ describe('Saving a form', () => {
       data: () => new Mill(),
       save: 'addMill',
       toast: 'TOAST_MILL_ADDED_SUCCESSFULLY',
-    },
-    {
-      name: 'preparation add',
-      component: PreparationAddTypeComponent,
-      storage: 'uiPreparationStorage',
-      data: () =>
-        Object.assign(new Preparation(), { type: PREPARATION_TYPES.XENIA }),
-      extra: () => ({
-        preparationForm: { valid: true },
-        uiPreparationHelper: jasmine.createSpyObj('UIPreparationHelper', [
-          'connectDevice',
-        ]),
-      }),
-      save: 'addPreparation',
-      toast: 'TOAST_PREPARATION_ADDED_SUCCESSFULLY',
-      dismissed: [{ dismissed: true, added: true }, undefined],
     },
     {
       name: 'water add',
@@ -317,35 +288,4 @@ describe('Saving a form', () => {
       });
     });
   }
-
-  it('connects the machine of the stored preparation', async () => {
-    const data = Object.assign(new Preparation(), {
-      type: PREPARATION_TYPES.XENIA,
-    });
-    const stored = new Preparation();
-    const uiPreparationHelper = jasmine.createSpyObj('UIPreparationHelper', [
-      'connectDevice',
-    ]);
-    const form = Object.assign(
-      Object.create(PreparationAddTypeComponent.prototype),
-      {
-        data,
-        preparationForm: { valid: true },
-        uiPreparationStorage: {
-          addAndConfirm: () => Promise.resolve({ entry: stored, saved: true }),
-        },
-        uiPreparationHelper,
-        uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
-        uiAnalytics: jasmine.createSpyObj('UIAnalytics', [
-          'trackEvent',
-          'trackContentImpression',
-        ]),
-        modalController: jasmine.createSpyObj('ModalController', ['dismiss']),
-      },
-    );
-
-    await form.addPreparation();
-
-    expect(uiPreparationHelper.connectDevice).toHaveBeenCalledOnceWith(stored);
-  });
 });

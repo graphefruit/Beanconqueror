@@ -564,8 +564,16 @@ new code ◀─signal── CollectionStore      entries
   `PreparationSortFilterHelperService` uses as well; the page takes its sort
   from `SettingsStore` and shows the stored order when no sort is chosen,
   whatever order legacy code leaves in the list of `UIPreparationStorage`.
-  Actions of the card hand the legacy dialogs a changeable copy
-  (`toLegacyPreparation`).
+  The method chooser (`preparation-modal-select`, opened only by
+  `preparation-overlay.directive.ts`) reads the store too, in the order of
+  the page for each segment (`preparationChoices`); several chosen methods
+  come back by name. The edit form takes the entry and edits a copy of its
+  own; the other dialogs of the card get a changeable copy
+  (`toLegacyPreparation`). Adding, editing, copying and archiving a method go
+  through `PreparationCommands` (`src/stores/preparations/preparation-commands.ts`),
+  deleting through `DeleteCommands`; a write that fails tells the user once
+  (`storedOrReported`) and shows no success. Tools, own parameters and the
+  connected device still save through `UIPreparationStorage`.
 
 ### Files on the file system
 

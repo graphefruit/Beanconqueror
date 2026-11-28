@@ -20,11 +20,11 @@ import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { DeepReadonly, freezeInDev } from '../../../stores/core/read-only';
 import { DeleteCommands } from '../../../stores/delete-commands';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import {
   ActionsPopoverComponent,
   PopoverAction,
@@ -134,7 +134,7 @@ describe('PreparationInformationCardComponent - what the brews add up to', () =>
         { provide: ModalController, useValue: {} },
         { provide: UIToast, useValue: {} },
         { provide: UIAlert, useValue: {} },
-        { provide: UIPreparationStorage, useValue: {} },
+        { provide: PreparationCommands, useValue: {} },
         { provide: DeleteCommands, useValue: {} },
         { provide: UIAnalytics, useValue: {} },
         { provide: UIImage, useValue: {} },
@@ -204,7 +204,8 @@ describe('PreparationInformationCardComponent - what the brews add up to', () =>
 describe('PreparationInformationCardComponent - actions on a stored method', () => {
   let entry: DeepReadonly<IPreparation>;
   let helper: jasmine.SpyObj<UIPreparationHelper>;
-  let storage: jasmine.SpyObj<UIPreparationStorage>;
+  let commands: jasmine.SpyObj<PreparationCommands>;
+  let copy: Preparation;
   let image: jasmine.SpyObj<UIImage>;
   let showInfoToast: jasmine.Spy;
   let modal: { present: jasmine.Spy; onWillDismiss: jasmine.Spy };
@@ -244,15 +245,17 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     helper = jasmine.createSpyObj<UIPreparationHelper>('UIPreparationHelper', [
       'editPreparation',
       'detailPreparation',
-      'repeatPreparation',
+      'copyPreparation',
       'connectDevice',
     ]);
-    helper.repeatPreparation.and.resolveTo(true);
-    storage = jasmine.createSpyObj<UIPreparationStorage>(
-      'UIPreparationStorage',
-      ['update'],
+    copy = new Preparation();
+    helper.copyPreparation.and.returnValue(copy);
+    commands = jasmine.createSpyObj<PreparationCommands>(
+      'PreparationCommands',
+      ['add', 'archive'],
     );
-    storage.update.and.resolveTo(true);
+    commands.add.and.resolveTo('p2');
+    commands.archive.and.resolveTo(true);
     image = jasmine.createSpyObj<UIImage>('UIImage', ['viewPhotos']);
     showInfoToast = jasmine.createSpy('showInfoToast');
     modal = {
@@ -268,7 +271,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
       imports: [TranslateModule.forRoot()],
       providers: [
         { provide: UIPreparationHelper, useValue: helper },
-        { provide: UIPreparationStorage, useValue: storage },
+        { provide: PreparationCommands, useValue: commands },
         { provide: UIImage, useValue: image },
         { provide: UIToast, useValue: { showInfoToast } },
         {
@@ -330,7 +333,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     );
   });
 
-  it('opens the details with the entry and hands the dialogs a changeable copy', async () => {
+  it('opens the details and the edit form with the entry and hands the other dialogs a changeable copy', async () => {
     const component = render().componentInstance;
 
     await component.detail();
@@ -340,7 +343,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     await component.customParameters();
 
     expect(helper.detailPreparation.calls.allArgs()).toEqual([[entry]]);
-    changeableCopy(helper.editPreparation.calls.mostRecent().args[0]);
+    expect(helper.editPreparation.calls.allArgs()).toEqual([[entry]]);
     changeableCopy(helper.connectDevice.calls.mostRecent().args[0]);
     changeableCopy(image.viewPhotos.calls.mostRecent().args[0]);
     const { componentProps } = modalController.create.calls.mostRecent()
@@ -348,34 +351,26 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     changeableCopy(componentProps.preparation);
   });
 
-  it('repeats a copy and tells of it only when it was stored', async () => {
+  it('adds the copy of a changeable copy and tells of it', async () => {
     const component = render().componentInstance;
 
     await component.repeatPreparation();
-    changeableCopy(helper.repeatPreparation.calls.mostRecent().args[0]);
+
+    changeableCopy(helper.copyPreparation.calls.mostRecent().args[0]);
+    expect(commands.add.calls.allArgs()).toEqual([[copy]]);
     expect(showInfoToast).toHaveBeenCalledOnceWith(
       'TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY',
     );
   });
 
-  it('archives a copy and leaves the entry as it is', async () => {
+  it('archives the method by its uuid', async () => {
     await render().componentInstance.archive();
 
-    const saved = changeableCopy(storage.update.calls.mostRecent().args[0]);
-    expect(saved.finished).toBeTrue();
-    expect(saved.config.uuid).toBe('p1');
+    expect(commands.archive.calls.allArgs()).toEqual([['p1']]);
     expect(entry.finished).toBeFalse();
     expect(showInfoToast).toHaveBeenCalledOnceWith(
       'TOAST_PREPARATION_ARCHIVED_SUCCESSFULLY',
     );
-  });
-
-  it('tells of no archiving that was not stored', async () => {
-    storage.update.and.resolveTo(false);
-
-    await render().componentInstance.archive();
-
-    expect(showInfoToast).not.toHaveBeenCalled();
   });
 
   it('offers the actions that fit the method and runs the chosen one', async () => {
@@ -453,9 +448,9 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
 
     expect(helper.detailPreparation.calls.count()).toBe(2);
     expect(helper.editPreparation.calls.count()).toBe(2);
-    expect(helper.repeatPreparation.calls.count()).toBe(1);
+    expect(commands.add.calls.count()).toBe(1);
     expect(helper.connectDevice.calls.count()).toBe(2);
-    expect(storage.update.calls.count()).toBe(1);
+    expect(commands.archive.calls.count()).toBe(1);
     expect(image.viewPhotos.calls.count()).toBe(1);
     expect(modalController.create.calls.count()).toBe(1);
     expect(showBrews.calls.allArgs()).toEqual([['p1', 'preparation']]);

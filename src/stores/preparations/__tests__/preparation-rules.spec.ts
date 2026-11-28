@@ -5,7 +5,10 @@ import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes'
 import { IPreparationPageSort } from '../../../interfaces/preparation/iPreparationPageSort';
 import {
   hasDeviceConnection,
+  isPreparationTypeOffered,
   isSortActive,
+  offeredPreparationTypes,
+  preparationChoices,
   preparationCounts,
   preparationIcon,
   preparationView,
@@ -222,5 +225,140 @@ describe('toolUses', () => {
       ['t2', 1],
       ['t3', 0],
     ]);
+  });
+});
+
+describe('isPreparationTypeOffered', () => {
+  it('offers a type behind a feature switch only while it is on', () => {
+    expect(isPreparationTypeOffered('V60', {})).toBeTrue();
+    expect(isPreparationTypeOffered('SANREMO_YOU', {})).toBeFalse();
+    expect(isPreparationTypeOffered('MOVE2', { MOVE2: false })).toBeFalse();
+    expect(isPreparationTypeOffered('MOVE2', { MOVE2: true })).toBeTrue();
+  });
+});
+
+describe('offeredPreparationTypes', () => {
+  it('lists the types in the order of the enum with their icons', () => {
+    const types = offeredPreparationTypes({ SANREMO_YOU: true });
+
+    expect(types.map((offered) => offered.type)).toEqual(
+      Object.values(PREPARATION_TYPES).filter(
+        (type) => type !== PREPARATION_TYPES.MOVE2,
+      ),
+    );
+    expect(
+      types.find((offered) => offered.type === PREPARATION_TYPES.V60)?.icon,
+    ).toBe(preparationIcon(PREPARATION_TYPES.V60));
+  });
+});
+
+describe('preparationChoices', () => {
+  const choice = (
+    name: string,
+    finished: boolean,
+    fields: Record<string, unknown> = {},
+  ) => ({
+    ...method(name, 'V60', { finished }),
+    attachments: [] as string[],
+    connectedPreparationDevice: { type: 'NONE' },
+    config: { uuid: name },
+    ...fields,
+  });
+  const byName = sort(
+    PREPARATION_SORT_AFTER.NAME,
+    PREPARATION_SORT_ORDER.ASCENDING,
+  );
+
+  it('orders each segment by the sort of the page and shows the last use', () => {
+    const preparations = [
+      choice('V60', false, {
+        attachments: ['photo.jpg'],
+        connectedPreparationDevice: { type: 'XENIA' },
+      }),
+      choice('Aeropress', false),
+      choice('Jebena', true),
+      choice('Chemex', true),
+    ];
+    const usage = new Map([
+      ['V60', { lastBrew: { config: { unix_timestamp: 1772280000 } } }],
+      // A stored brew lacks fields the model fills in.
+      ['Aeropress', { lastBrew: {} }],
+    ]);
+
+    const choices = preparationChoices(
+      preparations as never,
+      usage,
+      { OPEN: UNSORTED, ARCHIVED: byName },
+      false,
+    );
+
+    expect(choices.open.map((open) => open.preparation.name)).toEqual([
+      'V60',
+      'Aeropress',
+    ]);
+    expect(
+      choices.archive.map((archived) => archived.preparation.name),
+    ).toEqual(['Chemex', 'Jebena']);
+    expect(
+      choices.open.map(({ lastUsed, photos, icon, connected }) => ({
+        lastUsed,
+        photos,
+        icon,
+        connected,
+      })),
+    ).toEqual([
+      {
+        lastUsed: 1772280000,
+        photos: true,
+        icon: preparationIcon(PREPARATION_TYPES.V60),
+        connected: true,
+      },
+      {
+        lastUsed: 0,
+        photos: false,
+        icon: preparationIcon(PREPARATION_TYPES.V60),
+        connected: false,
+      },
+    ]);
+    expect(choices.archive[0].lastUsed).toBeUndefined();
+  });
+
+  it('starts from the order by name in the language when asked to', () => {
+    const preparations = [
+      choice('Zassenhaus', false),
+      choice('Äthiopien', false),
+      choice('aeropress', false),
+    ];
+    const typeSort = sort(
+      PREPARATION_SORT_AFTER.TYPE,
+      PREPARATION_SORT_ORDER.ASCENDING,
+    );
+
+    const names = (sorts: { OPEN: IPreparationPageSort }) =>
+      preparationChoices(
+        preparations as never,
+        new Map(),
+        { ...sorts, ARCHIVED: UNSORTED },
+        true,
+      ).open.map((open) => open.preparation.name);
+
+    expect(names({ OPEN: UNSORTED })).toEqual([
+      'aeropress',
+      'Äthiopien',
+      'Zassenhaus',
+    ]);
+    // Equal types keep the order by name.
+    expect(names({ OPEN: typeSort })).toEqual([
+      'aeropress',
+      'Äthiopien',
+      'Zassenhaus',
+    ]);
+    // A sort by name compares character codes, as on the page.
+    expect(names({ OPEN: byName })).toEqual([
+      'aeropress',
+      'Zassenhaus',
+      'Äthiopien',
+    ]);
+    expect(preparations[0].name).toBe('Zassenhaus');
   });
 });
