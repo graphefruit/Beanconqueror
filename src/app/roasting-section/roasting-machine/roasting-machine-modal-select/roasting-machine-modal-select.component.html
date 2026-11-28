@@ -1,5 +1,5 @@
 <ion-header>
-  <app-header [title]="(multiple ? 'CHOOSE_ROASTING_MACHINES' : 'CHOOSE_ROASTING_MACHINE') | translate">
+  <app-header [title]="(multiple() ? 'CHOOSE_ROASTING_MACHINES' : 'CHOOSE_ROASTING_MACHINE') | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
   </app-header>
 </ion-header>
@@ -10,7 +10,7 @@
       <ion-label>{{"CURRENT" | translate }}
       </ion-label>
     </ion-segment-button>
-    @if (showFinished===true && getArchivedEntries().length > 0) {
+    @if (showArchive()) {
       <ion-segment-button value="archive">
         <ion-label>{{"TAB_ARCHIVE" | translate }}
         </ion-label>
@@ -18,13 +18,13 @@
     }
   </ion-segment>
   <div appTabPanel>
-  @if (multiple) {
+  @if (multiple()) {
     <div >
       <div>
-        @switch (segment) {
+        @switch (segment()) {
           @case ('open') {
             <div>
-              @if (getOpenEntries()?.length == 0) {
+              @if (openEntries().length === 0) {
                 <div class="ion-padding ion-text-center">
                   <div>
                     <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-coffee-roaster" size="large" />
@@ -34,11 +34,11 @@
                   </div>
                 </div>
               }
-              @if (getOpenEntries().length > 0) {
+              @if (openEntries().length > 0) {
                 <ion-card>
-                  @for (data of getOpenEntries(); track data) {
+                  @for (data of openEntries(); track data.config.uuid) {
                     <ion-item lines="none" tappable>
-                      <ion-checkbox [(ngModel)]="multipleSelection[data.config.uuid]" justify="start" label-placement="end"><div class="choice-label">{{data.name}}</div></ion-checkbox>
+                      <ion-checkbox [ngModel]="multipleSelection()[data.config.uuid]" (ngModelChange)="tick(data.config.uuid, $event)" justify="start" label-placement="end"><div class="choice-label">{{data.name}}</div></ion-checkbox>
                     </ion-item>
                   }
                 </ion-card>
@@ -47,7 +47,7 @@
           }
           @case ('archive') {
             <div>
-              @if (getArchivedEntries()?.length == 0) {
+              @if (archivedEntries().length === 0) {
                 <div class="ion-padding ion-text-center">
                   <div>
                     <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-coffee-roaster" size="large" />
@@ -57,11 +57,11 @@
                   </div>
                 </div>
               }
-              @if (getArchivedEntries().length > 0) {
+              @if (archivedEntries().length > 0) {
                 <ion-card>
-                  @for (data of getArchivedEntries(); track data) {
+                  @for (data of archivedEntries(); track data.config.uuid) {
                     <ion-item lines="none" tappable>
-                      <ion-checkbox [(ngModel)]="multipleSelection[data.config.uuid]" justify="start" label-placement="end"><div class="choice-label">{{data.name}}</div></ion-checkbox>
+                      <ion-checkbox [ngModel]="multipleSelection()[data.config.uuid]" (ngModelChange)="tick(data.config.uuid, $event)" justify="start" label-placement="end"><div class="choice-label">{{data.name}}</div></ion-checkbox>
                     </ion-item>
                   }
                 </ion-card>
@@ -72,14 +72,14 @@
       </div>
     </div>
   }
-  @if (!multiple) {
+  @if (!multiple()) {
     <div >
         <div>
-          @switch (segment) {
+          @switch (segment()) {
             @case ('open') {
               <ion-radio-group [(ngModel)]="radioSelection">
               <div>
-                @if (getOpenEntries()?.length == 0) {
+                @if (openEntries().length === 0) {
                   <div class="ion-padding ion-text-center">
                     <div>
                       <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-coffee-roaster" size="large" />
@@ -89,11 +89,11 @@
                     </div>
                   </div>
                 }
-                @if (getOpenEntries().length > 0) {
+                @if (openEntries().length > 0) {
                   <ion-card>
-                    @for (data of getOpenEntries(); track data) {
+                    @for (data of openEntries(); track data.config.uuid) {
                       <ion-item lines="none" tappable>
-                        <ion-radio justify="start" label-placement="end" value="{{data.config.uuid}}"><div class="choice-label">{{data.name}}</div></ion-radio>
+                        <ion-radio justify="start" label-placement="end" [value]="data.config.uuid"><div class="choice-label">{{data.name}}</div></ion-radio>
                       </ion-item>
                     }
                   </ion-card>
@@ -104,7 +104,7 @@
             @case ('archive') {
               <ion-radio-group [(ngModel)]="radioSelection">
               <div>
-                @if (getArchivedEntries()?.length == 0) {
+                @if (archivedEntries().length === 0) {
                   <div class="ion-padding ion-text-center">
                     <div>
                       <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-coffee-roaster" size="large" />
@@ -114,11 +114,11 @@
                     </div>
                   </div>
                 }
-                @if (getArchivedEntries().length > 0) {
+                @if (archivedEntries().length > 0) {
                   <ion-card>
-                    @for (data of getArchivedEntries(); track data) {
+                    @for (data of archivedEntries(); track data.config.uuid) {
                       <ion-item lines="none" tappable>
-                        <ion-radio justify="start" label-placement="end" value="{{data.config.uuid}}"><div class="choice-label">{{data.name}}</div></ion-radio>
+                        <ion-radio justify="start" label-placement="end" [value]="data.config.uuid"><div class="choice-label">{{data.name}}</div></ion-radio>
                       </ion-item>
                     }
                   </ion-card>

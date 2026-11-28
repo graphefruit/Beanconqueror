@@ -2,10 +2,9 @@ import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  EventEmitter,
+  computed,
   inject,
-  Input,
-  Output,
+  input,
 } from '@angular/core';
 
 import {
@@ -23,22 +22,23 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Bean } from '../../classes/bean/bean';
-import { RoastingMachine } from '../../classes/roasting-machine/roasting-machine';
-import { StorageClass } from '../../classes/storageClass';
+import { storedOrReported } from '../../classes/storedOrReported';
 import ROASTING_MACHINE_TRACKING from '../../data/tracking/roastingMachineTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
 import { ROASTING_MACHINE_ACTION } from '../../enums/roasting-machine/roastingMachineAction';
+import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMachine';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBeanHelper } from '../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIImage } from '../../services/uiImage';
-import { UILog } from '../../services/uiLog';
 import { UIRoastingMachineHelper } from '../../services/uiRoastingMachineHelper';
-import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { UIToast } from '../../services/uiToast';
-import { Deletion } from '../../stores/delete-commands';
+import { hasPhotos } from '../../stores/beans/bean-rules';
+import { BeanStore } from '../../stores/beans/bean.store';
+import { DeepReadonly } from '../../stores/core/read-only';
+import { DeleteCommands, Deletion } from '../../stores/delete-commands';
+import { RoastingMachineCommands } from '../../stores/roasting-machines/roasting-machine-commands';
+import { roastTotals } from '../../stores/roasting-machines/roasting-machine-rules';
+import { toLegacyRoastingMachine } from '../../stores/roasting-machines/roasting-machine.store';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -50,7 +50,7 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
   selector: 'roasting-machine-information-card',
   templateUrl: './roasting-machine-information-card.component.html',
   styleUrls: ['./roasting-machine-information-card.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     LongPressDirective,
     AsyncImageComponent,
@@ -69,26 +69,30 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
 })
 export class RoastingMachineInformationCardComponent {
   private readonly modalController = inject(ModalController);
-  private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
+  private readonly roastingMachineCommands = inject(RoastingMachineCommands);
+  private readonly deleteCommands = inject(DeleteCommands);
+  private readonly beanStore = inject(BeanStore);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiImage = inject(UIImage);
-  private readonly modalCtrl = inject(ModalController);
-  private readonly uiBeanHelper = inject(UIBeanHelper);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiRoastingMachineHelper = inject(UIRoastingMachineHelper);
-  private readonly uiLog = inject(UILog);
 
-  @Input() public roastingMachine: RoastingMachine;
-  @Output() public roastingMachineAction: EventEmitter<any> =
-    new EventEmitter();
+  public readonly roastingMachine =
+    input.required<DeepReadonly<IRoastingMachine>>();
+
+  private readonly roasts = computed(() =>
+    roastTotals(this.beanStore.entries(), this.roastingMachine().config.uuid),
+  );
+  protected readonly roastCount = computed(() => this.roasts().count);
+  protected readonly roastQuantity = computed(() => this.roasts().quantity);
+  protected readonly photos = computed(() => hasPhotos(this.roastingMachine()));
 
   public async show() {
     await this.detail();
   }
 
-  public async showActions(event): Promise<void> {
+  public async showActions(event: Event): Promise<void> {
     event.stopPropagation();
     event.stopImmediatePropagation();
     this.uiAnalytics.trackEvent(
@@ -104,10 +108,6 @@ export class RoastingMachineInformationCardComponent {
     });
     if (role !== undefined) {
       await this.internalAction(role as ROASTING_MACHINE_ACTION);
-      this.roastingMachineAction.emit([
-        role as ROASTING_MACHINE_ACTION,
-        this.roastingMachine,
-      ]);
     }
   }
 
@@ -127,13 +127,13 @@ export class RoastingMachineInformationCardComponent {
         role: ROASTING_MACHINE_ACTION.ARCHIVE,
         translationKey: 'ARCHIVE',
         icon: 'beanconqueror-finished',
-        visible: this.roastingMachine.finished === false,
+        visible: this.roastingMachine().finished === false,
       }),
       popoverAction({
         role: ROASTING_MACHINE_ACTION.PHOTO_GALLERY,
         translationKey: 'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
         icon: 'beanconqueror-photo-gallery',
-        visible: this.hasPhotos(),
+        visible: this.photos(),
       }),
       popoverAction({
         role: ROASTING_MACHINE_ACTION.DELETE,
@@ -164,49 +164,55 @@ export class RoastingMachineInformationCardComponent {
         break;
     }
   }
-  public async archive() {
+
+  public async archive(): Promise<void> {
     this.uiAnalytics.trackEvent(
       ROASTING_MACHINE_TRACKING.TITLE,
       ROASTING_MACHINE_TRACKING.ACTIONS.ARCHIVE,
     );
-    this.roastingMachine.finished = true;
-    await this.uiRoastingMachineStorage.update(this.roastingMachine);
+    const uuid = this.roastingMachine().config.uuid;
+    if (
+      !(await storedOrReported(this.uiAlert, () =>
+        this.roastingMachineCommands.archive(uuid),
+      ))
+    ) {
+      return;
+    }
     this.uiToast.showInfoToast('TOAST_ROASTING_MACHINE_ARCHIVED_SUCCESSFULLY');
   }
 
-  public async longPressEditRoastingMachine(event) {
+  public async longPressEditRoastingMachine(event: Event) {
     event.stopPropagation();
     event.stopImmediatePropagation();
     await this.edit();
-    this.roastingMachineAction.emit([
-      ROASTING_MACHINE_ACTION.EDIT,
-      this.roastingMachine,
-    ]);
   }
 
   public async edit() {
     await this.uiRoastingMachineHelper.editRoastingMachine(
-      this.roastingMachine,
+      this.roastingMachine(),
     );
   }
 
   public async detail() {
     await this.uiRoastingMachineHelper.detailRoastingMachine(
-      this.roastingMachine,
+      this.roastingMachine(),
     );
   }
 
-  public async showPhoto(event) {
+  public async showPhoto(event: Event) {
     event.stopPropagation();
     event.stopImmediatePropagation();
     await this.viewPhotos();
   }
+
   public async viewPhotos() {
     this.uiAnalytics.trackEvent(
       ROASTING_MACHINE_TRACKING.TITLE,
       ROASTING_MACHINE_TRACKING.ACTIONS.PHOTO_VIEW,
     );
-    await this.uiImage.viewPhotos(this.roastingMachine);
+    await this.uiImage.viewPhotos(
+      toLegacyRoastingMachine(this.roastingMachine()),
+    );
   }
 
   public async delete(): Promise<void> {
@@ -218,89 +224,25 @@ export class RoastingMachineInformationCardComponent {
     if (choice !== 'YES') {
       return;
     }
-
+    const uuid = this.roastingMachine().config.uuid;
     const deletion = await this.uiAlert.withLoadingSpinner(
       async (): Promise<Deletion> => {
         this.uiAnalytics.trackEvent(
           ROASTING_MACHINE_TRACKING.TITLE,
           ROASTING_MACHINE_TRACKING.ACTIONS.DELETE,
         );
-        const shown = StorageClass.getMessagesShown();
-        if (await this.__delete()) {
+        const result = await this.deleteCommands.deleteRoastingMachine(uuid);
+        if (result === 'deleted') {
           this.uiToast.showInfoToast(
             'TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY',
           );
-          return 'deleted';
         }
-        return StorageClass.getMessagesShown() === shown
-          ? 'failed'
-          : 'reported';
+        return result;
       },
     );
     // After 'reported' the user has been told already.
     if (deletion === 'failed') {
       await this.uiAlert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
     }
-  }
-
-  /**
-   * Takes the machine out of all beans with one save, then deletes it.
-   * Resolves whether the machine is gone. The beans keep it when they could
-   * not be saved; only when the machine could not be deleted after them, it
-   * is left without beans and can be deleted again.
-   */
-  private async __delete(): Promise<boolean> {
-    try {
-      // An empty list removes nothing but tells whether the machines take
-      // writes, before the beans are changed.
-      if (!(await this.uiRoastingMachineStorage.removeManyByUUID([]))) {
-        return false;
-      }
-      // Copies: the beans of the storage stay as they are when the save
-      // fails.
-      const beans = this.uiBeanHelper
-        .getAllRoastedBeansForRoastingMachine(this.roastingMachine.config.uuid)
-        .map((bean) => {
-          const changed = new Bean();
-          changed.initializeByObject(bean);
-          changed.bean_roast_information.roaster_machine = '';
-          return changed;
-        });
-      return (
-        (await this.uiBeanStorage.updateMany(beans)) &&
-        (await this.uiRoastingMachineStorage.removeManyByUUID([
-          this.roastingMachine.config.uuid,
-        ]))
-      );
-    } catch (ex) {
-      this.uiLog.error('Roasting machine - Delete - Unsuccessfully', ex);
-      return false;
-    }
-  }
-
-  public getRoastQuantity(): number {
-    const beans: Array<Bean> =
-      this.uiBeanHelper.getAllRoastedBeansForRoastingMachine(
-        this.roastingMachine.config.uuid,
-      );
-    let quantity: number = 0;
-    for (const bean of beans) {
-      quantity += bean.weight;
-    }
-    return quantity;
-  }
-  public getRoastCount(): number {
-    const beans: Array<Bean> =
-      this.uiBeanHelper.getAllRoastedBeansForRoastingMachine(
-        this.roastingMachine.config.uuid,
-      );
-    return beans.length;
-  }
-
-  public hasPhotos() {
-    return (
-      this.roastingMachine.attachments &&
-      this.roastingMachine.attachments.length > 0
-    );
   }
 }

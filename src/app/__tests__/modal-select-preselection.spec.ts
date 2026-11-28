@@ -7,11 +7,9 @@ import { Settings } from '../../classes/settings/settings';
 import { PreparationSortFilterHelperService } from '../../services/preparationSortFilterHelper/preparation-sort-filter-helper.service';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
-import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { PreparationModalSelectComponent } from '../preparation/preparation-modal-select/preparation-modal-select.component';
-import { RoastingMachineModalSelectComponent } from '../roasting-section/roasting-machine/roasting-machine-modal-select/roasting-machine-modal-select.component';
 import { WaterModalSelectComponent } from '../water-section/water/water-modal-select/water-modal-select.component';
 
 interface Chooser {
@@ -29,7 +27,6 @@ const storage = { getAllEntries: () => entries };
 
 const choosers: [string, Type<Chooser>][] = [
   ['preparation method', PreparationModalSelectComponent],
-  ['roasting machine', RoastingMachineModalSelectComponent],
   ['water', WaterModalSelectComponent],
 ];
 
@@ -40,7 +37,6 @@ for (const [name, component] of choosers) {
         providers: [
           { provide: ModalController, useValue: {} },
           { provide: UIPreparationStorage, useValue: storage },
-          { provide: UIRoastingMachineStorage, useValue: storage },
           { provide: UIWaterStorage, useValue: storage },
           { provide: UIPreparationHelper, useValue: {} },
           {

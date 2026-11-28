@@ -1,0 +1,439 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+
+import {
+  BEANS,
+  createBeanDataSet,
+  PORTION_GROUP_ID,
+  type BeanDataSet,
+} from './bean-data';
+import { BEAN_TEST_NOW, type StoredBean } from './beans';
+import { openFromProfile } from './profile';
+import { seedDatabase } from './seed';
+import { readStoredValue } from './stored-values';
+import type { SyntheticBeanInformation } from './synthetic-data';
+
+/**
+ * Data and helpers for the tests of the roasting section: its roasting machines and green beans.
+ * The data set is the one of the bean tests, with some of its beans roasted from the green beans
+ * below on the machines below.
+ */
+
+export const MACHINES = {
+  /** Never used, with a note of two lines; first in the stored order. */
+  gene: 'Gene Café',
+  /** Roasted "Alpha Filter" (250 g) and "Gamma Blend" (1000 g). */
+  aillio: 'Aillio Bullet',
+  /** Never used, without a note. */
+  ikawa: 'Ikawa Home',
+  /** Archived; roasted "Iota Archiv". */
+  behmor: 'Behmor',
+} as const;
+
+export const GENE_NOTE = 'Bought used\nnew chaff collector';
+
+export const GREEN_BEANS = {
+  /** Added first; no buy date, no cost, no rating, nothing roasted from it. */
+  ethiopia: 'Ethiopia Guji',
+  /** Added second, bought 10 days ago; the frozen portions of "Zeta" were roasted from it. */
+  kenya: 'Kenya AA',
+  /** Added last, bought 30 days ago, rated 4; "Alpha Filter" and "Gamma Blend" come from it. */
+  brazil: 'Brazil Cerrado',
+  /** Archived. */
+  sumatra: 'Sumatra Mandheling',
+} as const;
+
+/** `src/classes/roasting-machine/roasting-machine.ts`. */
+export interface StoredRoastingMachine {
+  name: string;
+  note: string;
+  finished: boolean;
+  attachments: string[];
+  config: StoredBean['config'];
+}
+
+/** `src/classes/green-bean/green-bean.ts`. */
+export interface StoredGreenBean {
+  name: string;
+  note: string;
+  date: string;
+  config: StoredBean['config'];
+  aromatics: string;
+  weight: number;
+  finished: boolean;
+  cost: number;
+  attachments: string[];
+  cupping_points: string;
+  decaffeinated: boolean;
+  url: string;
+  ean_article_number: string;
+  rating: number;
+  bean_information: SyntheticBeanInformation[];
+}
+
+export interface RoastingTestSettings {
+  show_roasting_section: boolean;
+  show_archived_mills: boolean;
+  show_archived_green_beans: boolean;
+  green_bean_sort?: Record<
+    'OPEN' | 'ARCHIVED',
+    { sort_after: string; sort_order: string }
+  >;
+}
+
+export type RoastingDataSet = Omit<
+  BeanDataSet,
+  'SETTINGS' | 'GREEN_BEANS' | 'ROASTING_MACHINES'
+> & {
+  SETTINGS: (BeanDataSet['SETTINGS'][number] & RoastingTestSettings)[];
+  GREEN_BEANS: StoredGreenBean[];
+  ROASTING_MACHINES: StoredRoastingMachine[];
+};
+
+const DAY_MS = 86_400_000;
+
+function uuid(kind: string, index: number): string {
+  return `${kind}-0000-4000-8000-${String(index).padStart(12, '0')}`;
+}
+
+export function createRoastingDataSet(
+  settings: Partial<RoastingTestSettings> = {},
+): RoastingDataSet {
+  const base = createBeanDataSet({ now: BEAN_TEST_NOW });
+  const now = BEAN_TEST_NOW.getTime();
+  const daysAgo = (days: number) => new Date(now - days * DAY_MS).toISOString();
+  const config = (kind: string, index: number) => {
+    const created = Math.floor((now - 200 * DAY_MS) / 1000) + index;
+    return {
+      uuid: uuid(kind, index),
+      unix_timestamp: created,
+      created_at: created * 1000,
+      updated_at: 0,
+      rev: 0,
+      updated_by: '',
+    };
+  };
+
+  const machine = (
+    index: number,
+    name: string,
+    values: Partial<StoredRoastingMachine> = {},
+  ): StoredRoastingMachine => ({
+    name,
+    note: '',
+    finished: false,
+    attachments: [],
+    config: config('roaster', index),
+    ...values,
+  });
+  const gene = machine(1, MACHINES.gene, { note: GENE_NOTE });
+  const aillio = machine(2, MACHINES.aillio);
+  const ikawa = machine(3, MACHINES.ikawa);
+  const behmor = machine(4, MACHINES.behmor, { finished: true });
+
+  const greenBean = (
+    index: number,
+    name: string,
+    values: Partial<StoredGreenBean> = {},
+  ): StoredGreenBean => ({
+    name,
+    note: '',
+    date: '',
+    config: config('green', index),
+    aromatics: '',
+    weight: 1000,
+    finished: false,
+    cost: 0,
+    attachments: [],
+    cupping_points: '',
+    decaffeinated: false,
+    url: '',
+    ean_article_number: '',
+    rating: 0,
+    bean_information: [],
+    ...values,
+  });
+  const origin = (country: string): SyntheticBeanInformation => ({
+    country,
+    region: '',
+    farm: '',
+    farmer: '',
+    elevation: '',
+    harvest_time: '',
+    variety: '',
+    processing: '',
+    certification: '',
+    percentage: 100,
+    purchasing_price: 0,
+    fob_price: 0,
+  });
+  const ethiopia = greenBean(1, GREEN_BEANS.ethiopia, {
+    aromatics: 'Jasmine',
+  });
+  const kenya = greenBean(2, GREEN_BEANS.kenya, {
+    date: daysAgo(10),
+    cost: 30,
+    weight: 2000,
+    bean_information: [origin('Kenya')],
+  });
+  const brazil = greenBean(3, GREEN_BEANS.brazil, {
+    date: daysAgo(30),
+    cost: 45,
+    weight: 5000,
+    rating: 4,
+    aromatics: 'Nutty',
+    note: 'Natural\nfrom the cooperative',
+    cupping_points: '86',
+    url: 'https://example.com/brazil',
+    ean_article_number: '4006381333931',
+    bean_information: [origin('Brazil')],
+  });
+  const sumatra = greenBean(4, GREEN_BEANS.sumatra, {
+    finished: true,
+    date: daysAgo(90),
+  });
+
+  const roasted = (
+    bean: BeanDataSet['BEANS'][number],
+    roasterMachine: string,
+    greenBeanUuid: string,
+    greenBeanWeight: number,
+  ) => ({
+    ...bean,
+    bean_roast_information: {
+      ...bean.bean_roast_information,
+      roaster_machine: roasterMachine,
+      bean_uuid: greenBeanUuid,
+      green_bean_weight: greenBeanWeight,
+    },
+  });
+  const beans = base.BEANS.map((bean) => {
+    if (bean.name === BEANS.alpha) {
+      return roasted(bean, aillio.config.uuid, brazil.config.uuid, 300);
+    }
+    if (bean.name === BEANS.blend) {
+      return roasted(bean, aillio.config.uuid, brazil.config.uuid, 1200);
+    }
+    if (bean.name === BEANS.archived) {
+      return roasted(bean, behmor.config.uuid, '', 0);
+    }
+    if (bean.frozenGroupId === PORTION_GROUP_ID) {
+      return roasted(bean, '', kenya.config.uuid, 100);
+    }
+    return bean;
+  });
+
+  return {
+    ...base,
+    BEANS: beans,
+    GREEN_BEANS: [ethiopia, kenya, brazil, sumatra],
+    ROASTING_MACHINES: [gene, aillio, ikawa, behmor],
+    SETTINGS: [
+      {
+        ...base.SETTINGS[0],
+        show_roasting_section: true,
+        show_archived_mills: true,
+        show_archived_green_beans: true,
+        ...settings,
+      },
+    ],
+  };
+}
+
+/**
+ * Starts the app as an installation that holds the roasting data set, with the browser clock at
+ * `BEAN_TEST_NOW`, and shows the green bean page, the first page of the roasting section.
+ */
+export async function startWithGreenBeans(
+  page: Page,
+  data: object = createRoastingDataSet(),
+): Promise<void> {
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, data);
+  await page.goto('/');
+  await openFromProfile(page, 'Bean Roasting');
+  await expect(
+    page.getByRole('button', { name: 'Add green bean' }),
+  ).toBeVisible();
+}
+
+/** Like `startWithGreenBeans`, then shows the roasting machine page through its tab. */
+export async function startWithRoastingMachines(
+  page: Page,
+  data: object = createRoastingDataSet(),
+): Promise<void> {
+  await startWithGreenBeans(page, data);
+  await openRoastingMachinePage(page);
+}
+
+/** The tabs at the bottom of the roasting section. */
+export function sectionTab(
+  page: Page,
+  name: 'Green Beans' | 'Roasting Machines',
+): Locator {
+  return page.locator('app-roasting-section ion-tab-bar').getByRole('tab', {
+    name,
+  });
+}
+
+export async function openRoastingMachinePage(page: Page): Promise<void> {
+  await sectionTab(page, 'Roasting Machines').click();
+  await expect(
+    page.getByRole('button', { name: 'Add roasting machine' }),
+  ).toBeVisible();
+}
+
+// Roasting machines ----------------------------------------------------------------------------
+
+/** The cards of the machine page. A card has neither a role nor a name, so it is found by its element. */
+export function machineCards(page: Page): Locator {
+  return page
+    .locator('roasting-machine-information-card')
+    .filter({ visible: true });
+}
+
+export function machineCard(page: Page, name: string): Locator {
+  return machineCards(page).filter({
+    has: page.getByRole('heading', { level: 2, name, exact: true }),
+  });
+}
+
+/** The names of the machine cards on screen, from top to bottom. */
+export async function machineNames(page: Page): Promise<string[]> {
+  return (await machineCards(page).getByRole('heading').allInnerTexts()).map(
+    (name) => name.trim(),
+  );
+}
+
+/** One of the tabs "Current" and "Archive" above the machine list. */
+export function machineSegment(
+  page: Page,
+  name: 'Current' | 'Archive',
+): Locator {
+  return page
+    .locator('app-roasting-machine')
+    .getByRole('tab', { name, exact: true });
+}
+
+/** Opens the menu of a card ("Options for …") of either page. */
+export async function openCardMenu(card: Locator, name: string): Promise<void> {
+  await card.getByRole('button', { name: `Options for ${name}` }).click();
+}
+
+/** Opens the menu of a machine card and picks an entry. */
+export async function machineAction(
+  page: Page,
+  name: string,
+  action: string,
+): Promise<void> {
+  await openCardMenu(machineCard(page, name), name);
+  await page.getByRole('button', { name: action, exact: true }).click();
+}
+
+/** The entries of the menu of a card, which is closed again. */
+export async function menuEntries(
+  page: Page,
+  card: Locator,
+  name: string,
+): Promise<string[]> {
+  await openCardMenu(card, name);
+  // Ionic puts the content of a sheet into its dialog through a slot, so it is found by element.
+  const entries = page.locator('actions-popover ion-item');
+  await expect(entries.first()).toBeVisible();
+  const texts = await entries.allInnerTexts();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('ion-modal')).toHaveCount(0);
+  return texts.map((entry) => entry.trim());
+}
+
+/** A text field of a dialog; Ionic's scroll assist briefly shows a disabled copy of it. */
+export function textField(page: Page, name: string | RegExp): Locator {
+  return page.getByRole('textbox', {
+    name,
+    exact: typeof name === 'string',
+    disabled: false,
+  });
+}
+
+/** What a bean stores about its roast; only the fields the tests read. */
+export interface StoredRoast {
+  roaster_machine: string;
+  bean_uuid: string;
+}
+
+/** The stored beans with this name, with their roast and their origins. */
+export async function storedRoastedBeans(
+  page: Page,
+  name: string,
+): Promise<(StoredBean & { bean_roast_information: StoredRoast })[]> {
+  const beans =
+    (await readStoredValue<
+      (StoredBean & { bean_roast_information: StoredRoast })[]
+    >(page, 'BEANS')) ?? [];
+  return beans.filter((bean) => bean.name === name);
+}
+
+export async function storedMachines(
+  page: Page,
+): Promise<StoredRoastingMachine[]> {
+  return (
+    (await readStoredValue<StoredRoastingMachine[]>(
+      page,
+      'ROASTING_MACHINES',
+    )) ?? []
+  );
+}
+
+export async function storedMachine(
+  page: Page,
+  name: string,
+): Promise<StoredRoastingMachine | undefined> {
+  return (await storedMachines(page)).find((machine) => machine.name === name);
+}
+
+// Green beans ----------------------------------------------------------------------------------
+
+export function greenBeanCards(page: Page): Locator {
+  return page.locator('green-bean-information').filter({ visible: true });
+}
+
+export function greenBeanCard(page: Page, name: string): Locator {
+  return greenBeanCards(page).filter({
+    has: page.getByRole('heading', { level: 2, name, exact: true }),
+  });
+}
+
+export async function greenBeanNames(page: Page): Promise<string[]> {
+  return (await greenBeanCards(page).getByRole('heading').allInnerTexts()).map(
+    (name) => name.trim(),
+  );
+}
+
+/** One of the tabs "Roastable" and "Archive" above the green bean list. */
+export function greenBeanSegment(
+  page: Page,
+  name: 'Roastable' | 'Archive',
+): Locator {
+  return page
+    .locator('app-green-beans')
+    .getByRole('tab', { name, exact: true });
+}
+
+export async function greenBeanAction(
+  page: Page,
+  name: string,
+  action: string,
+): Promise<void> {
+  await openCardMenu(greenBeanCard(page, name), name);
+  await page.getByRole('button', { name: action, exact: true }).click();
+}
+
+export async function storedGreenBeans(page: Page): Promise<StoredGreenBean[]> {
+  return (await readStoredValue<StoredGreenBean[]>(page, 'GREEN_BEANS')) ?? [];
+}
+
+export async function storedGreenBean(
+  page: Page,
+  name: string,
+): Promise<StoredGreenBean | undefined> {
+  return (await storedGreenBeans(page)).find((bean) => bean.name === name);
+}

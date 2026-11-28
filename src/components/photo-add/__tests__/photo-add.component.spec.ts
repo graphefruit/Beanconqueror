@@ -508,8 +508,8 @@ describe('PhotoAddComponent', () => {
         'photo-1.png',
       );
       expect(component.data.attachments).toEqual(['stored/photo-1.png']);
-      // The form is not told about a photo from the clipboard.
-      expect(emitted).toEqual([]);
+      // Told like the other ways of adding, so a form with OnPush shows it.
+      expect(emitted).toEqual([component.data]);
     });
 
     it('stores any other image as a JPEG photo', async () => {

@@ -3,7 +3,7 @@ import {
   Component,
   ElementRef,
   inject,
-  Input,
+  input,
   OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -36,16 +36,17 @@ import { IRoastingMachine } from '../../../../interfaces/roasting-machine/iRoast
 import { RequiredFields } from '../../../../services/a11y/required-fields.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIHelper } from '../../../../services/uiHelper';
 import { UIImage } from '../../../../services/uiImage';
-import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { RoastingMachineCommands } from '../../../../stores/roasting-machines/roasting-machine-commands';
+import { toLegacyRoastingMachine } from '../../../../stores/roasting-machines/roasting-machine.store';
 
 @Component({
   selector: 'app-roasting-machine-edit',
   templateUrl: './roasting-machine-edit.component.html',
   styleUrls: ['./roasting-machine-edit.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     PhotoAddComponent,
@@ -71,9 +72,8 @@ export class RoastingMachineEditComponent implements OnInit {
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
+  private readonly roastingMachineCommands = inject(RoastingMachineCommands);
   private readonly uiImage = inject(UIImage);
-  private readonly uiHelper = inject(UIHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -82,17 +82,17 @@ export class RoastingMachineEditComponent implements OnInit {
 
   public data: RoastingMachine = new RoastingMachine();
 
-  @Input() private roastingMachine: IRoastingMachine;
+  public readonly roastingMachine =
+    input.required<DeepReadonly<IRoastingMachine>>();
 
   public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(
       ROASTING_MACHINE_TRACKING.TITLE,
       ROASTING_MACHINE_TRACKING.ACTIONS.EDIT,
     );
-    this.data = this.uiHelper.copyData(this.roastingMachine);
   }
 
-  public async edit(form) {
+  public async edit(form: { valid: boolean | null }) {
     if (form.valid) {
       await this.__edit();
     } else {
@@ -103,7 +103,7 @@ export class RoastingMachineEditComponent implements OnInit {
   public async __edit() {
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiRoastingMachineStorage.update(this.data),
+        this.roastingMachineCommands.edit(this.data),
       ))
     ) {
       return;
@@ -118,7 +118,7 @@ export class RoastingMachineEditComponent implements OnInit {
   }
 
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },
@@ -126,5 +126,7 @@ export class RoastingMachineEditComponent implements OnInit {
       RoastingMachineEditComponent.COMPONENT_ID,
     );
   }
-  public ngOnInit() {}
+  public ngOnInit(): void {
+    this.data = toLegacyRoastingMachine(this.roastingMachine());
+  }
 }

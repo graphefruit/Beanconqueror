@@ -17,6 +17,7 @@ export type Area =
   | '@mill'
   | '@preparation'
   | '@profile'
+  | '@roasting'
   | '@settings';
 
 export const SMOKE_SPEC = 'e2e/smoke.spec.ts';
@@ -58,7 +59,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/brews-with-missing-references.spec.ts': ['@brew', '@data'],
   'e2e/change-info.spec.ts': ['@data'],
   'e2e/delete-interrupted.spec.ts': ['@data', '@mill'],
-  'e2e/delete-with-brews.spec.ts': ['@bean', '@data', '@mill'],
+  'e2e/delete-with-brews.spec.ts': ['@bean', '@data', '@mill', '@roasting'],
   'e2e/deletion-journal.spec.ts': ['@brew', '@data'],
   'e2e/device-identity.spec.ts': ['@data'],
   'e2e/duplicate-entries.spec.ts': ['@brew', '@data'],
@@ -68,6 +69,9 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/graph-card.spec.ts': ['@brew'],
   'e2e/graph-detail.spec.ts': ['@brew'],
   'e2e/graph-library.spec.ts': ['@brew'],
+  'e2e/green-bean-actions.spec.ts': ['@roasting', '@bean'],
+  'e2e/green-bean-edit.spec.ts': ['@roasting'],
+  'e2e/green-bean-list.spec.ts': ['@roasting'],
   'e2e/import-backup.spec.ts': ['@import'],
   'e2e/keyboard-focus.spec.ts': ['@a11y', '@settings'],
   'e2e/language.spec.ts': ['@a11y', '@settings'],
@@ -93,6 +97,10 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/preparation-tools.spec.ts': ['@preparation', '@data'],
   'e2e/profile.spec.ts': ['@profile'],
   'e2e/reading-order.spec.ts': ['@a11y', '@brew'],
+  'e2e/roasting-machine-actions.spec.ts': ['@roasting', '@bean'],
+  'e2e/roasting-machine-edit.spec.ts': ['@roasting'],
+  'e2e/roasting-machine-list.spec.ts': ['@roasting'],
+  'e2e/roasting-machine-select.spec.ts': ['@roasting', '@bean'],
   'e2e/sections.spec.ts': ['@profile', '@settings'],
   'e2e/sheet-close.spec.ts': ['@a11y', '@bean', '@brew'],
   'e2e/share-bean-image.spec.ts': ['@bean'],
@@ -128,7 +136,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/app/mill/': ['@mill'],
   'src/app/preparation/': ['@preparation'],
   'src/app/profile/': ['@profile'],
-  'src/app/roasting-section/': ['@app', '@bean'],
+  'src/app/roasting-section/': ['@app', '@bean', '@roasting'],
   'src/app/settings/': ['@settings'],
   'src/app/statistic/': ['@app'],
   'src/app/unwrapped/': ['@app'],
@@ -137,9 +145,11 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/classes/bean/': ['@bean'],
   'src/classes/brew/': ['@brew'],
   'src/classes/changeTracking/': ['@data'],
+  'src/classes/green-bean/': ['@roasting', '@bean'],
   'src/classes/mill/': ['@mill'],
   'src/classes/preparation/': ['@preparation'],
   'src/classes/preparationDevice/': ['@preparation'],
+  'src/classes/roasting-machine/': ['@roasting', '@bean'],
   'src/classes/settings/': ['@settings'],
   'src/components/bean-information/': ['@bean'],
   'src/components/beans/': ['@bean'],
@@ -147,11 +157,14 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/components/brew-ratio-card/': ['@brew'],
   'src/components/brew-timer/': ['@brew'],
   'src/components/brews/': ['@brew'],
+  'src/components/green-bean-information/': ['@roasting'],
   'src/components/mill-information-card/': ['@mill'],
   'src/components/preparation-information-card/': ['@preparation'],
+  'src/components/roasting-machine-information-card/': ['@roasting'],
   'src/directive/bean-overlay.directive.ts': ['@bean'],
   'src/directive/mill-overlay.directive.ts': ['@mill'],
   'src/directive/preparation-overlay.directive.ts': ['@preparation'],
+  'src/directive/roasting-machine-overlay.directive.ts': ['@roasting', '@bean'],
   'src/mapper/bean/': ['@bean'],
   'src/models/bean/': ['@bean'],
   'src/pipes/bean/': ['@bean'],
