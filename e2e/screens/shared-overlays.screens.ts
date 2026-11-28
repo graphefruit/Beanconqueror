@@ -138,7 +138,10 @@ test('brew ratio calculator of the brew form', async ({ page }) => {
   await brewField(page, WATER).fill('250');
   await page.getByRole('button', { name: 'Brew ratio calculator' }).click();
   await expect(page.getByText('1 / 13.89', { exact: true })).toBeVisible();
-  await shot(page, 'brew-ratio-calculator');
+  // Only the sheet: how far the form behind it is scrolled depends on the fields filled.
+  await expect(page.locator('app-brew-ratio-calculator')).toHaveScreenshot(
+    'brew-ratio-calculator.png',
+  );
 });
 
 test('brew ratio page', async ({ page }) => {
