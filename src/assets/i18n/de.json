@@ -1439,6 +1439,7 @@
     "DISCONNECT_PRESSURE": "Druckgerät trennen",
     "DISCONNECT_TEMPERATURE": "Temperaturgerät trennen",
     "DISCONNECT_REFRACTOMETER": "Refraktometergerät trennen",
+    "BLUETOOTH_DISCONNECT_FAILED": "Das Gerät konnte nicht getrennt werden und bleibt gespeichert. Bitte versuche es erneut.",
     "NO_DEVICES_FOUND_PLEASE_TRY_AGAIN": "Wir haben keine unterstützten Bluetooth-Geräte gefunden. Prüfe, ob das Gerät eingeschaltet und in der Nähe ist, ob es nicht mit einer anderen App oder einem anderen Telefon verbunden ist und ob Bluetooth (unter Android auch der Standort) eingeschaltet ist. Suche dann erneut.",
     "HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN": "Wertkarten auf maximiertem Bildschirm ausblenden",
     "BLUETOOTH_REQUEST_PERMISSION": {

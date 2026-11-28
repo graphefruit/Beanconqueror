@@ -10,6 +10,8 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { BluetoothDeviceChooserPopoverComponent } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { EventQueueService } from '../../services/queueService/queue-service.service';
+import { UIAlert } from '../../services/uiAlert';
+import { UILog } from '../../services/uiLog';
 import {
   forgottenDevice,
   isDeviceLogWanted,
@@ -62,12 +64,15 @@ const DEVICES: Record<DeviceType, Device> = {
 
 /**
  * Connecting, disconnecting and the log of the Bluetooth devices, for the
- * device sections of the settings page. Built in their injection context.
+ * device sections of the settings page and the device menu. Built in their
+ * injection context.
  */
 export class SettingsDevices {
   private readonly modalCtrl = inject(ModalController);
   private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
   private readonly eventQueue = inject(EventQueueService);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly uiLog = inject(UILog);
 
   public constructor(private readonly editor: SettingsEditor) {}
 
@@ -82,17 +87,32 @@ export class SettingsDevices {
     await modal.onWillDismiss();
   }
 
-  /** A device that cannot be disconnected is still forgotten. */
+  /**
+   * A device that is not connected is forgotten at once; a connected one
+   * only once it was disconnected, else the user is told and it is kept.
+   */
   public async disconnect(type: DeviceType): Promise<void> {
     const device = DEVICES[type];
     this.eventQueue.dispatch(new AppEvent(device.disconnecting, undefined));
     const id = this.editor.settings()[device.id] as string;
     let disconnected = true;
     if (id !== '' && device.connected(this.bluetooth)) {
-      disconnected = await device.disconnect(this.bluetooth, id);
+      disconnected = await device
+        .disconnect(this.bluetooth, id)
+        .catch((error: unknown) => {
+          this.uiLog.error('Bluetooth disconnect failed', error);
+          return false;
+        });
     }
     if (disconnected) {
       await this.editor.change(forgottenDevice(type));
+    } else {
+      await this.uiAlert.showMessage(
+        'BLUETOOTH_DISCONNECT_FAILED',
+        undefined,
+        undefined,
+        true,
+      );
     }
   }
 

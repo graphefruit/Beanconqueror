@@ -1439,6 +1439,7 @@
     "DISCONNECT_PRESSURE": "Disconnect pressure",
     "DISCONNECT_TEMPERATURE": "Disconnect temperature",
     "DISCONNECT_REFRACTOMETER": "Disconnect refractometer",
+    "BLUETOOTH_DISCONNECT_FAILED": "The device could not be disconnected and stays saved. Please try again.",
     "NO_DEVICES_FOUND_PLEASE_TRY_AGAIN": "We didn't find any supported Bluetooth devices. Check that the device is switched on and close by, that it is not connected to another app or phone, and that Bluetooth (on Android also the location) is turned on. Then search again.",
     "HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN": "Hide value cards on maximized screen",
     "BLUETOOTH_REQUEST_PERMISSION": {

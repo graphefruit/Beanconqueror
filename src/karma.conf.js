@@ -21,6 +21,7 @@ const NEW_CODE = [
   'src/app/settings/sections/**',
   'src/app/settings/settings-devices.ts',
   'src/app/settings/settings-editor.ts',
+  'src/app/settings/settings-popover-bluetooth-actions/*.ts',
   'src/brew-session/**',
   'src/classes/changeTracking/**',
   'src/classes/log/**',
