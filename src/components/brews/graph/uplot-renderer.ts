@@ -170,11 +170,19 @@ const TIME_INCRS = [
 ];
 
 /**
- * Whether an axis shows its values: the live graph keeps temperature and
- * water bare, so few columns stand in its small plot.
+ * Whether an axis shows its values: the live graph keeps water bare, so few
+ * columns stand in its small plot; a picture in one ink colour keeps
+ * temperature bare as well, since its columns could not be told apart.
  */
-export function axisShown(axisId: AxisId, bare: boolean): boolean {
-  return !(bare && (axisId === 'temperature' || axisId === 'water'));
+export function axisShown(
+  axisId: AxisId,
+  live: boolean,
+  ink: boolean,
+): boolean {
+  if (axisId === 'water') {
+    return !(live || ink);
+  }
+  return !(ink && axisId === 'temperature');
 }
 
 interface Layout {
@@ -227,6 +235,7 @@ export class UplotRenderer implements BrewChartPort {
   private stopWatching: Array<() => void> = [];
   private viewport: Viewport = { mode: 'fitAll' };
   private readonly hidden = new Set<SeriesId>();
+  private awaited: ReadonlySet<SeriesId> = new Set();
   private cursor: number | null = null;
   private cut: readonly [number, number] | null = null;
   private annotations: readonly ChartAnnotation[] = [];
@@ -319,6 +328,12 @@ export class UplotRenderer implements BrewChartPort {
     this.markState();
   }
 
+  /** Live series a connected device delivers; their axes show before the first sample. */
+  public setAwaited(seriesIds: ReadonlySet<SeriesId>): void {
+    this.awaited = seriesIds;
+    this.markState();
+  }
+
   public setDark(dark: boolean): void {
     if (dark !== this.dark) {
       this.dark = dark;
@@ -388,10 +403,7 @@ export class UplotRenderer implements BrewChartPort {
         ];
         chart = new lib(opts, this.buildData(), host);
         // Values in one ink colour cannot be told apart: keep the columns few.
-        this.applyVisibility(
-          chart,
-          this.opts?.mode === 'live' || options.ink !== undefined,
-        );
+        this.applyVisibility(chart, options.ink !== undefined);
       });
       await drawn;
       const source = chart.ctx.canvas;
@@ -753,32 +765,35 @@ export class UplotRenderer implements BrewChartPort {
 
   /**
    * An axis shows when a shown series on it has data. The live graph shows
-   * its first axis with a shown series before the first sample too, so grid
-   * and range stand from the start, as the brew form always showed them.
+   * the axes of the series a device delivers before the first sample too,
+   * and its first axis with a shown series in any case, so grid and range
+   * stand from the start, as the brew form always showed them.
    */
-  private axisVisible(axisId: AxisId, bare: boolean): boolean {
+  private axisVisible(axisId: AxisId, ink: boolean): boolean {
+    const live = this.opts?.mode === 'live';
     const shownOn = (id: AxisId): SeriesDef[] =>
-      axisShown(id, bare)
+      axisShown(id, live, ink)
         ? this.layout.drawn.filter(
             (d) => d.axisId === id && !this.hidden.has(d.id),
           )
         : [];
-    const awaited =
-      this.opts?.mode === 'live' &&
-      this.layout.axes.find((id) => shownOn(id).length > 0) === axisId;
-    return shownOn(axisId).some((d) => awaited || this.hasData(d));
+    const first =
+      live && this.layout.axes.find((id) => shownOn(id).length > 0) === axisId;
+    return shownOn(axisId).some(
+      (d) =>
+        first ||
+        this.hasData(d) ||
+        (live && d.kind === 'live' && this.awaited.has(d.id)),
+    );
   }
 
   /** Shows the series and axes that have something to show; true when an axis changed. */
-  private applyVisibility(
-    u: uPlot,
-    bare = this.opts?.mode === 'live',
-  ): boolean {
+  private applyVisibility(u: uPlot, ink = false): boolean {
     let axesChanged = false;
     let gridDrawn = false;
     this.layout.axes.forEach((axisId, i) => {
       const axis = u.axes[i + 1];
-      const show = this.axisVisible(axisId, bare);
+      const show = this.axisVisible(axisId, ink);
       // The first axis shown draws the grid, so hiding weight keeps it.
       const grid = show && !gridDrawn;
       gridDrawn ||= grid;
