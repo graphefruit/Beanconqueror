@@ -2,6 +2,7 @@ import { WATER_TYPES } from '../../enums/water/waterTypes';
 import { WATER_UNIT } from '../../enums/water/waterUnit';
 import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IWater } from '../../interfaces/water/iWater';
+import { waterIcon } from '../../stores/waters/water-rules';
 import { Config } from '../objectConfig/objectConfig';
 
 export class Water implements IWater {
@@ -76,28 +77,6 @@ export class Water implements IWater {
   }
 
   public getIcon(_key?: WATER_TYPES): string {
-    if (_key === undefined) {
-      _key = this.type;
-    }
-    switch (_key) {
-      case WATER_TYPES.CUSTOM_WATER:
-        return 'water-outline';
-      case WATER_TYPES.THIRD_WAVE_WATER_CLASSIC_LIGHT_ROAST_PROFILE:
-        return 'beanconqueror-third-wave-water-classic-light-roast-profile';
-      case WATER_TYPES.THIRD_WAVE_WATER_MEDIUM_ROAST_PROFILE:
-        return 'beanconqueror-third-wave-water-medium-roast-profile';
-      case WATER_TYPES.THIRD_WAVE_WATER_DARK_ROAST_PROFILE:
-        return 'beanconqueror-third-wave-water-dark-roast-profile';
-      case WATER_TYPES.THIRD_WAVE_WATER_ESPRESSO_MACHINE_PROFILE:
-        return 'beanconqueror-third-wave-water-espresso-machine-profile';
-      case WATER_TYPES.THIRD_WAVE_WATER_COLD_BREW_PROFILE:
-        return 'beanconqueror-third-wave-water-cold-brew-profile';
-      case WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE:
-        return 'beanconqueror-third-wave-water-low-acid-profile';
-      case WATER_TYPES.PURE_COFFEE_WATER:
-        return 'beanconqueror-pure-coffee-water';
-      default:
-        return 'water-outline';
-    }
+    return waterIcon(_key ?? this.type);
   }
 }

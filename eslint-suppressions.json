@@ -1282,20 +1282,6 @@
       "count": 1
     }
   },
-  "src/app/water-section/water/water-detail/water-detail.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
   "src/app/water-section/water/water-edit/water-edit.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1310,17 +1296,6 @@
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
-    }
-  },
-  "src/app/water-section/water/water.page.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
     }
   },
   "src/assets/ts/sheetjs-index.d.ts": {
@@ -2720,18 +2695,6 @@
     }
   },
   "src/components/water-information-card/water-information-card.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
     }

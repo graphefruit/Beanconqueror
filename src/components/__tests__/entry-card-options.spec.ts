@@ -90,7 +90,11 @@ describe('the options button of a list entry', () => {
         },
         {
           provide: BrewUsageStore,
-          useValue: { byPreparation: () => new Map(), byMill: () => new Map() },
+          useValue: {
+            byPreparation: () => new Map(),
+            byMill: () => new Map(),
+            byWater: () => new Map(),
+          },
         },
       ],
     });

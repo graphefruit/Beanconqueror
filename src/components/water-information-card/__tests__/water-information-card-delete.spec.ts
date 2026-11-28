@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -84,12 +85,13 @@ describe('WaterInformationCardComponent deleting a water', () => {
     waters = TestBed.inject(UIWaterStorage);
     await brews.initializeStorage();
     await waters.initializeStorage().catch(() => undefined);
-    // Not rendered: deleting does not go through the template.
+    // Not rendered: deleting does not go through the template. The input
+    // is set as the host would, as a signal.
     component = TestBed.runInInjectionContext(
       () => new WaterInformationCardComponent(),
     );
-    component.water = Object.assign(new Water(), {
-      config: { uuid: 'doomed' },
+    Object.assign(component, {
+      water: signal(Object.assign(new Water(), { config: { uuid: 'doomed' } })),
     });
   });
 

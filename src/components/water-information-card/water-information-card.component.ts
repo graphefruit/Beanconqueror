@@ -2,11 +2,9 @@ import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  EventEmitter,
+  computed,
   inject,
-  Input,
-  OnInit,
-  Output,
+  input,
 } from '@angular/core';
 
 import {
@@ -28,11 +26,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { StorageClass } from '../../classes/storageClass';
-import { Water } from '../../classes/water/water';
 import WATER_TRACKING from '../../data/tracking/waterTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
 import { WATER_ACTION } from '../../enums/water/waterActions';
-import { WATER_TYPES } from '../../enums/water/waterTypes';
+import { IWater } from '../../interfaces/water/iWater';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
@@ -42,7 +39,12 @@ import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { UIWaterHelper } from '../../services/uiWaterHelper';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
+import { hasPhotos } from '../../stores/beans/bean-rules';
+import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
+import { DeepReadonly } from '../../stores/core/read-only';
 import { Deletion } from '../../stores/delete-commands';
+import { waterSymbol } from '../../stores/waters/water-rules';
+import { toLegacyWater } from '../../stores/waters/water.store';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -54,7 +56,7 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
   selector: 'water-information-card',
   templateUrl: './water-information-card.component.html',
   styleUrls: ['./water-information-card.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     LongPressDirective,
     AsyncImageComponent,
@@ -71,32 +73,38 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
     IonText,
   ],
 })
-export class WaterInformationCardComponent implements OnInit {
+export class WaterInformationCardComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiWaterStorage = inject(UIWaterStorage);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiImage = inject(UIImage);
-  private readonly modalCtrl = inject(ModalController);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiWaterHelper = inject(UIWaterHelper);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiLog = inject(UILog);
+  private readonly brewUsageStore = inject(BrewUsageStore);
 
-  @Input() public water: Water;
-  @Output() public waterAction: EventEmitter<any> = new EventEmitter();
-  public readonly WATER_TYPES = WATER_TYPES;
+  public readonly water = input.required<DeepReadonly<IWater>>();
+
+  private readonly usage = computed(() =>
+    this.brewUsageStore.byWater().get(this.water().config.uuid),
+  );
+  /** How many brews were made with the water. */
+  public readonly usedTimes = computed(() => this.usage()?.brews ?? 0);
+  /** The beverage quantity of its brews, the brew quantity where there is none. */
+  public readonly amount = computed(() => this.usage()?.quantity ?? 0);
+  protected readonly photos = computed(() => hasPhotos(this.water()));
+  protected readonly symbol = computed(() => waterSymbol(this.water().type));
 
   constructor() {
     addIcons({
-      // water.getIcon() can return 'water-outline' if no custom icon is set.
-      // Therefore, we need to register this icon here.
+      // The symbol of a recipe can be 'water-outline', so it is registered
+      // here.
       waterOutline,
     });
   }
-
-  public ngOnInit() {}
 
   public async show() {
     await this.detail();
@@ -118,7 +126,6 @@ export class WaterInformationCardComponent implements OnInit {
     });
     if (role !== undefined) {
       await this.internalAction(role as WATER_ACTION);
-      this.waterAction.emit([role as WATER_ACTION, this.water]);
     }
   }
 
@@ -138,7 +145,7 @@ export class WaterInformationCardComponent implements OnInit {
         role: WATER_ACTION.ARCHIVE,
         translationKey: 'ARCHIVE',
         icon: 'beanconqueror-finished',
-        visible: this.water.finished === false,
+        visible: this.water().finished === false,
       }),
       popoverAction({
         role: WATER_ACTION.SHOW_BREWS,
@@ -149,7 +156,7 @@ export class WaterInformationCardComponent implements OnInit {
         role: WATER_ACTION.PHOTO_GALLERY,
         translationKey: 'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
         icon: 'beanconqueror-photo-gallery',
-        visible: this.hasPhotos(),
+        visible: this.photos(),
       }),
       popoverAction({
         role: WATER_ACTION.DELETE,
@@ -186,7 +193,7 @@ export class WaterInformationCardComponent implements OnInit {
 
   public async showBrews() {
     await this.uiBrewHelper.showAssociatedBrews(
-      this.water.config.uuid,
+      this.water().config.uuid,
       'water',
     );
   }
@@ -196,8 +203,9 @@ export class WaterInformationCardComponent implements OnInit {
       WATER_TRACKING.TITLE,
       WATER_TRACKING.ACTIONS.ARCHIVE,
     );
-    this.water.finished = true;
-    await this.uiWaterStorage.update(this.water);
+    const water = toLegacyWater(this.water());
+    water.finished = true;
+    await this.uiWaterStorage.update(water);
     this.uiToast.showInfoToast('TOAST_WATER_ARCHIVED_SUCCESSFULLY');
   }
 
@@ -205,15 +213,14 @@ export class WaterInformationCardComponent implements OnInit {
     event.stopPropagation();
     event.stopImmediatePropagation();
     await this.edit();
-    this.waterAction.emit([WATER_ACTION.EDIT, this.water]);
   }
 
   public async edit() {
-    await this.uiWaterHelper.editWater(this.water);
+    await this.uiWaterHelper.editWater(toLegacyWater(this.water()));
   }
 
   public async detail() {
-    await this.uiWaterHelper.detailWater(this.water);
+    await this.uiWaterHelper.detailWater(this.water());
   }
 
   public async showPhoto(event) {
@@ -226,7 +233,7 @@ export class WaterInformationCardComponent implements OnInit {
       WATER_TRACKING.TITLE,
       WATER_TRACKING.ACTIONS.PHOTO_VIEW,
     );
-    await this.uiImage.viewPhotos(this.water);
+    await this.uiImage.viewPhotos(toLegacyWater(this.water()));
   }
 
   public async delete(): Promise<void> {
@@ -261,16 +268,6 @@ export class WaterInformationCardComponent implements OnInit {
     }
   }
 
-  private getAllRelatedBrews(): Array<Brew> {
-    // Remove all references in brews
-    const brews: Array<Brew> = this.uiBrewStorage
-      .getAllEntries()
-      .filter((e) => e.water === this.water.config.uuid);
-    if (brews && brews.length > 0) {
-      return brews;
-    }
-    return [];
-  }
   /**
    * Takes the water out of all brews with one save, then deletes it.
    * Resolves whether the water is gone. The brews keep it when they could
@@ -286,42 +283,23 @@ export class WaterInformationCardComponent implements OnInit {
       }
       // Copies: the brews of the storage stay as they are when the save
       // fails.
-      const brews = this.getAllRelatedBrews().map((brew) => {
-        const changed = new Brew();
-        changed.initializeByObject(brew);
-        changed.water = '';
-        return changed;
-      });
+      const uuid = this.water().config.uuid;
+      const brews = this.uiBrewStorage
+        .getAllEntries()
+        .filter((brew) => brew.water === uuid)
+        .map((brew) => {
+          const changed = new Brew();
+          changed.initializeByObject(brew);
+          changed.water = '';
+          return changed;
+        });
       return (
         (await this.uiBrewStorage.updateMany(brews)) &&
-        (await this.uiWaterStorage.removeManyByUUID([this.water.config.uuid]))
+        (await this.uiWaterStorage.removeManyByUUID([uuid]))
       );
     } catch (ex) {
       this.uiLog.error('Water - Delete - Unsuccessfully', ex);
       return false;
     }
-  }
-
-  public getUsedTimes() {
-    const brews: Array<Brew> = this.getAllRelatedBrews();
-    return brews.length;
-  }
-  public getAmount() {
-    const brews: Array<Brew> = this.getAllRelatedBrews();
-    let amount: number = 0;
-    if (brews && brews.length > 0) {
-      for (const brew of brews) {
-        if (brew.brew_beverage_quantity) {
-          amount += brew.brew_beverage_quantity;
-        } else if (brew.brew_quantity) {
-          amount += brew.brew_quantity;
-        }
-      }
-    }
-    return amount;
-  }
-
-  public hasPhotos() {
-    return this.water.attachments && this.water.attachments.length > 0;
   }
 }

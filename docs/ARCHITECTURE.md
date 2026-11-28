@@ -548,7 +548,7 @@ new code ◀─signal── CollectionStore      entries
   each change and gives brew count, grams used and last brew per bean, by the
   rule of `src/services/beanUsage/used-bean-weight.ts`.
   `BrewUsageStore` (`src/stores/brews/brew-usage.store.ts`) does the same per
-  grinder and per preparation method for their cards: brew count, weights,
+  grinder, preparation method and water for their cards: brew count, weights,
   different beans and the last brew.
 - Rules on store data are pure functions with the time as a parameter
   (`src/stores/beans/bean-rules.ts`); each gives the result of the method of
@@ -556,6 +556,12 @@ new code ◀─signal── CollectionStore      entries
 - The bean card shows the stored bean with the uuid of its input, so it also
   follows changes its host has not passed on. Its actions hand the legacy
   dialogs a changeable copy (`toLegacyBean`), taken when the action starts.
+- `WaterStore` (`src/stores/waters/water.store.ts`) holds the waters; the
+  water page (`src/app/water-section/water/water.page.ts`), its cards and the
+  water details read it. The page sorts a copy by name
+  (`src/stores/waters/water-rules.ts`), and the cards take brew count and
+  quantity from `BrewUsageStore`. Actions of the card hand the legacy dialogs
+  a changeable copy (`toLegacyWater`).
 
 ### Files on the file system
 
