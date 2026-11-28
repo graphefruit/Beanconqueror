@@ -28,42 +28,43 @@
 
             <!-- Without the brew time parameter the form has no timer to control. -->
             @if(brewComponent.timer; as brewTimer) {
-              @if(brewTimer.timer.runTimer && brewTimer.timer.hasStarted && !brewTimer.timer.hasFinished && brewTimer.showBloomTimer) {
+              @let s = brewTimer.status();
+              @if(s.running && s.started && !s.finished && brewTimer.showBloomTimer) {
                 <ion-button (click)="brewTimer.bloomTime()"
                             [attr.aria-label]="'A11Y.SET_BLOOM_TIME' | translate"
                             class="big-control-icon" fill="clear" tappable>
                   <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-blooming" slot="icon-only" />
                 </ion-button>
               }
-              @if(brewTimer.timer.runTimer && brewTimer.timer.hasStarted && !brewTimer.timer.hasFinished && brewTimer.showDripTimer) {
+              @if(s.running && s.started && !s.finished && brewTimer.showDripTimer) {
                 <ion-button (click)="brewTimer.dripTime()"
                             [attr.aria-label]="'A11Y.SET_FIRST_DRIP_TIME' | translate"
                             class="big-control-icon" fill="clear" tappable>
                   <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-water-drop" slot="icon-only" />
                 </ion-button>
               }
-              @if(brewTimer.timer.runTimer && brewTimer.timer.hasStarted && !brewTimer.timer.hasFinished) {
+              @if(s.running && s.started && !s.finished) {
                 <ion-button (click)="pauseTimer()"
                             [attr.aria-label]="'A11Y.PAUSE_TIMER' | translate"
                             class="big-control-icon" fill="clear" tappable>
                   <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-pause" slot="icon-only" />
                 </ion-button>
               }
-              @if((!brewTimer.timer.hasStarted || !brewTimer.timer.runTimer && brewTimer.timer.hasStarted && !brewTimer.timer.hasFinished) && brewTimer.getSeconds()>0) {
+              @if((!s.started || !s.running && s.started && !s.finished) && s.hasTime) {
                 <ion-button (click)="resetTimer()"
                             [attr.aria-label]="'A11Y.RESET_TIMER' | translate"
                             class="big-control-icon" fill="clear" tappable>
                   <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-full-reset" slot="icon-only" />
                 </ion-button>
               }
-              @if(!brewTimer.timer.runTimer && brewTimer.timer.hasStarted && !brewTimer.timer.hasFinished) {
+              @if(!s.running && s.started && !s.finished) {
                 <ion-button (click)="resumeTimer()"
                             [attr.aria-label]="'A11Y.RESUME_TIMER' | translate"
                             class="big-control-icon" fill="clear" tappable>
                   <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-play" slot="icon-only" />
                 </ion-button>
               }
-              @if(!brewTimer.timer.hasStarted) {
+              @if(!s.started) {
                 <ion-button (click)="startTimer()"
                             [attr.aria-label]="'A11Y.START_TIMER' | translate"
                             class="big-control-icon" fill="clear"

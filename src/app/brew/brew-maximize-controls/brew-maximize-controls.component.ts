@@ -1,15 +1,15 @@
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   EventEmitter,
   inject,
   Input,
-  OnDestroy,
   OnInit,
   ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   IonButton,
@@ -34,6 +34,7 @@ import { Subscription } from 'rxjs';
 import { Brew } from '../../../classes/brew/brew';
 import { Settings } from '../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
+import { timerDisplayFormat } from '../../../components/timer/timer-status';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { UIHelper } from '../../../services/uiHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
@@ -42,7 +43,7 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
   selector: 'app-brew-maximize-controls',
   templateUrl: './brew-maximize-controls.component.html',
   styleUrls: ['./brew-maximize-controls.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IonHeader,
     IonGrid,
@@ -57,25 +58,24 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
     TranslatePipe,
   ],
 })
-export class BrewMaximizeControlsComponent
-  implements AfterViewInit, OnDestroy, OnInit
-{
+export class BrewMaximizeControlsComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   readonly uiHelper = inject(UIHelper);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly platform = inject(Platform);
+  private readonly destroyRef = inject(DestroyRef);
 
   public static COMPONENT_ID: string = 'brew-maximize-controls';
 
+  // Ionic's modal sets these as properties, not as signal inputs.
   @Input() public brew: Brew;
   @Input() public brewComponent: BrewBrewingComponent;
-  @Input() private brewTimerTickedEvent: EventEmitter<any>;
+  @Input() private brewTimerTickedEvent: EventEmitter<void>;
   public settings: Settings;
 
-  private disableHardwareBack;
   protected readonly PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
+  private backButton: Subscription | undefined;
 
-  private brewTimerTickedSubscription: Subscription;
   @ViewChild('timerElement', { static: false })
   public timerElement: ElementRef;
 
@@ -86,26 +86,28 @@ export class BrewMaximizeControlsComponent
     this.settings = this.uiSettingsStorage.getSettings();
 
     try {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
+      this.backButton = this.platform.backButton.subscribeWithPriority(
         9999,
-        (processNextHandler) => {
-          this.dismiss();
-        },
+        () => this.dismiss(),
       );
+      this.destroyRef.onDestroy(() => this.backButton?.unsubscribe());
     } catch (ex) {}
   }
 
   public ionViewDidEnter() {
-    const wantedDisplayFormat = this.returnWantedDisplayFormat();
-    this.__writeTimeNative(wantedDisplayFormat);
-    this.brewTimerTickedSubscription = this.brewTimerTickedEvent.subscribe(
-      (_val) => {
-        this.__writeTimeNative(wantedDisplayFormat);
-      },
+    const wantedDisplayFormat = timerDisplayFormat(
+      this.brew.brew_time >= 3600,
+      this.settings,
     );
+    this.__writeTimeNative(wantedDisplayFormat);
+    // The time changes with every tick of the timer; it is written into the
+    // element directly so that the ticks need no change detection.
+    this.brewTimerTickedEvent
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.__writeTimeNative(wantedDisplayFormat));
   }
 
-  private __writeTimeNative(_wantedDisplayFormat) {
+  private __writeTimeNative(_wantedDisplayFormat: string) {
     let writingVal = '';
     if (this.settings.brew_milliseconds === false) {
       writingVal = String(
@@ -128,39 +130,6 @@ export class BrewMaximizeControlsComponent
     }
   }
 
-  public returnWantedDisplayFormat() {
-    const showMinutes: boolean = true;
-    let showHours: boolean = false;
-    let showMilliseconds: boolean = false;
-    if (this.brew.brew_time >= 3600) {
-      showHours = true;
-    }
-
-    if (this.settings?.brew_milliseconds) {
-      showMilliseconds = true;
-    }
-
-    let returnStr: string = '';
-    if (showMilliseconds) {
-      if (this.settings.brew_milliseconds_leading_digits === 3) {
-        returnStr = '.SSS';
-      } else if (this.settings.brew_milliseconds_leading_digits === 2) {
-        returnStr = '.SS';
-      } else {
-        returnStr = '.S';
-      }
-    }
-    if (showHours) {
-      return 'H:mm:ss' + returnStr;
-    } else if (showMinutes) {
-      return 'mm:ss' + returnStr;
-    } else {
-      return 'ss' + returnStr;
-    }
-  }
-
-  public async ngAfterViewInit() {}
-
   public async startTimer() {
     await this.brewComponent.timerStartPressed(undefined);
   }
@@ -174,17 +143,8 @@ export class BrewMaximizeControlsComponent
     this.brewComponent.timerResumedPressed(undefined);
   }
 
-  public async ngOnDestroy() {
-    if (this.brewTimerTickedSubscription) {
-      this.brewTimerTickedSubscription.unsubscribe();
-      this.brewTimerTickedSubscription = undefined;
-    }
-  }
-
   public dismiss() {
-    try {
-      this.disableHardwareBack.unsubscribe();
-    } catch (ex) {}
+    this.backButton?.unsubscribe();
     this.modalController.dismiss(
       {
         dismissed: true,

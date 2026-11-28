@@ -181,9 +181,11 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   public timer: ITimer;
-  protected readonly status = signal(NEW_TIMER_STATUS, {
+  private readonly shownStatus = signal(NEW_TIMER_STATUS, {
     equal: sameTimerStatus,
   });
+  /** The maximized controls and the brew flow show their buttons from it. */
+  public readonly status = this.shownStatus.asReadonly();
   public settings: Settings;
   private isIos16 = false;
 
@@ -468,7 +470,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   private publish(): void {
-    this.status.set(timerStatus(this.timer));
+    this.shownStatus.set(timerStatus(this.timer));
   }
 
   public changeEvent() {

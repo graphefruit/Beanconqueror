@@ -5,6 +5,7 @@ import {
   inject,
   Input,
   OnInit,
+  signal,
   ViewChild,
 } from '@angular/core';
 
@@ -106,7 +107,8 @@ export class BrewEditComponent implements OnInit {
   public brewBrewing: BrewBrewingComponent;
   public data: Brew = new Brew();
   public settings: Settings;
-  public showFooter: boolean = true;
+  /** The keyboard covers the footer, so it goes while the keyboard is shown. */
+  public readonly showFooter = signal(true);
   private formStart: BrewFormState | undefined;
   private enteredWhileLoading = false;
   private readonly discardGuard = injectDiscardGuard({
@@ -124,13 +126,11 @@ export class BrewEditComponent implements OnInit {
 
   @HostListener('window:keyboardWillShow')
   public hideFooter() {
-    // Describe your logic which will be run each time when keyboard is about to be shown.
-    this.showFooter = false;
+    this.showFooter.set(false);
   }
   @HostListener('window:keyboardWillHide')
   public showFooterAgain() {
-    // Describe your logic which will be run each time when keyboard is about to be closed.
-    this.showFooter = true;
+    this.showFooter.set(true);
   }
 
   public ionViewDidEnter(): void {

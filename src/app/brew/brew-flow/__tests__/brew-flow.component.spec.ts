@@ -1,6 +1,4 @@
-import { EventEmitter } from '@angular/core';
-
-import { NEVER } from 'rxjs';
+import { EventEmitter, signal } from '@angular/core';
 
 import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { BrewFlowComponent } from '../brew-flow.component';
@@ -31,12 +29,11 @@ describe('BrewFlowComponent', () => {
       const component: BrewFlowComponent = Object.assign(
         Object.create(BrewFlowComponent.prototype),
         {
-          cameraIsVisible: false,
+          cameraVisible: signal(false),
           uiToast: { showInfoToast },
           uiLog: { error },
         },
       );
-      spyOn(component, 'checkChanges').and.stub();
 
       // The column of the camera is not there, as when the view went away.
       await component.toggleCamera();
@@ -48,7 +45,7 @@ describe('BrewFlowComponent', () => {
       expect(showInfoToast).toHaveBeenCalledOnceWith(
         'CAMERA_COULD_NOT_BE_STARTED',
       );
-      expect(component.cameraIsVisible).toBeFalse();
+      expect(component.cameraVisible()).toBeFalse();
     } finally {
       jasmine.clock().uninstall();
     }
@@ -97,17 +94,16 @@ describe('BrewFlowComponent', () => {
         brewPressureGraphEvent: new EventEmitter(),
         brewTemperatureGraphEvent: new EventEmitter(),
         brewTimerTickedEvent: new EventEmitter(),
-        bleManager: { attachOnEvent: () => NEVER, getScale: () => undefined },
+        bleManager: { getScale: () => undefined },
         uiHelper: { formatSeconds: () => '00:00' },
         modalController: jasmine.createSpyObj('modal', ['dismiss']),
-        disableHardwareBack: { unsubscribe: () => undefined },
-        cameraIsVisible: false,
+        destroyRef: { onDestroy: () => () => undefined },
+        cameraVisible: signal(false),
       });
-      spyOn(component, 'getGraphIonColSize').and.returnValue(3);
     });
 
     afterEach(() => {
-      void component.ngOnDestroy();
+      component.ngOnDestroy();
       content.remove();
     });
 
@@ -127,6 +123,26 @@ describe('BrewFlowComponent', () => {
       await observed();
 
       expect(resizeMaximized).toHaveBeenCalledWith(175, 600);
+    });
+
+    it('writes the readings and the time into their tiles', async () => {
+      const scale = spyOn(component, 'setActualScaleInformation');
+      const pressure = spyOn(component, 'setActualPressureInformation');
+      const temperature = spyOn(component, 'setActualTemperatureInformation');
+      await component.ionViewDidEnter();
+
+      const events = component as unknown as Record<
+        string,
+        EventEmitter<unknown>
+      >;
+      events['brewFlowGraphEvent'].emit({ scaleWeight: 1 });
+      events['brewPressureGraphEvent'].emit({ pressure: 2 });
+      events['brewTemperatureGraphEvent'].emit({ temperature: 3 });
+      events['brewTimerTickedEvent'].emit();
+
+      expect(scale).toHaveBeenCalledOnceWith({ scaleWeight: 1 });
+      expect(pressure).toHaveBeenCalledOnceWith({ pressure: 2 });
+      expect(temperature).toHaveBeenCalledOnceWith({ temperature: 3 });
     });
 
     it('lets go of its graph when closed and sizes nothing after', async () => {

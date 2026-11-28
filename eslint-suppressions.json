@@ -380,37 +380,19 @@
     }
   },
   "src/app/brew/brew-flow/brew-flow.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
-      "count": 4
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
+      "count": 3
     },
     "no-empty": {
-      "count": 3
+      "count": 2
     }
   },
   "src/app/brew/brew-maximize-controls/brew-maximize-controls.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
     },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    },
     "no-empty": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/brew/brew-modal-import-shot-gaggimate/brew-modal-import-shot-gaggimate.component.ts": {

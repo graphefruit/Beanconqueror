@@ -1,22 +1,29 @@
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, EventEmitter, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewTimerComponent } from '../../../../components/brew-timer/brew-timer.component';
 import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
+import { NEW_TIMER_STATUS } from '../../../../components/timer/timer-status';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { BrewMaximizeControlsComponent } from '../brew-maximize-controls.component';
 
 describe('BrewMaximizeControlsComponent', () => {
   let fixture: ComponentFixture<BrewMaximizeControlsComponent>;
+  let backButton: Subscription;
+  let backHandler: () => void;
+  let dismiss: jasmine.Spy;
 
   beforeEach(() => {
+    backButton = new Subscription();
+    dismiss = jasmine.createSpy('dismiss');
     const settingsStorage = jasmine.createSpyObj('UISettingsStorage', [
       'getSettings',
     ]);
@@ -26,7 +33,7 @@ describe('BrewMaximizeControlsComponent', () => {
       providers: [
         {
           provide: ModalController,
-          useValue: jasmine.createSpyObj('ModalController', ['dismiss']),
+          useValue: { dismiss },
         },
         {
           provide: UIHelper,
@@ -35,7 +42,17 @@ describe('BrewMaximizeControlsComponent', () => {
         { provide: UISettingsStorage, useValue: settingsStorage },
         {
           provide: Platform,
-          useValue: { backButton: { subscribeWithPriority: () => undefined } },
+          useValue: {
+            backButton: {
+              subscribeWithPriority: (
+                _priority: number,
+                handler: () => void,
+              ) => {
+                backHandler = handler;
+                return backButton;
+              },
+            },
+          },
         },
       ],
     });
@@ -66,17 +83,78 @@ describe('BrewMaximizeControlsComponent', () => {
     expect(controlNames()).toEqual([]);
   });
 
-  it('offers to start a timer that has not started yet', () => {
+  it('follows the timer as it starts, pauses and resets', () => {
+    const status = signal(NEW_TIMER_STATUS);
     const timer = {
-      timer: { runTimer: false, hasStarted: false, hasFinished: false },
-      getSeconds: () => 0,
+      status,
+      showBloomTimer: true,
+      showDripTimer: false,
     } as unknown as BrewTimerComponent;
     fixture.componentInstance.brewComponent = {
       timer,
     } as BrewBrewingComponent;
 
     fixture.detectChanges();
-
     expect(controlNames()).toEqual(['A11Y.START_TIMER']);
+
+    // The timer ticks outside of the zone; only its status renders again.
+    status.set({ ...NEW_TIMER_STATUS, running: true, started: true });
+    fixture.detectChanges();
+    expect(controlNames()).toEqual(['A11Y.SET_BLOOM_TIME', 'A11Y.PAUSE_TIMER']);
+
+    status.set({ ...NEW_TIMER_STATUS, started: true, hasTime: true });
+    fixture.detectChanges();
+    expect(controlNames()).toEqual(['A11Y.RESET_TIMER', 'A11Y.RESUME_TIMER']);
+  });
+
+  it('lets go of the back button when it closes or goes', () => {
+    fixture.componentInstance.brewComponent = {
+      timer: undefined,
+    } as BrewBrewingComponent;
+    fixture.detectChanges();
+
+    const modal = TestBed.inject(
+      ModalController,
+    ) as jasmine.SpyObj<ModalController>;
+    backHandler();
+    expect(dismiss).toHaveBeenCalled();
+    expect(backButton.closed).toBeTrue();
+
+    backButton = new Subscription();
+    const other = TestBed.createComponent(BrewMaximizeControlsComponent);
+    other.componentInstance.brew = new Brew();
+    other.componentInstance.brewComponent = {
+      timer: undefined,
+    } as BrewBrewingComponent;
+    other.detectChanges();
+    other.destroy();
+    expect(backButton.closed).toBeTrue();
+  });
+
+  it('writes the time of every tick into its element', async () => {
+    fixture.componentInstance.brewComponent = {
+      timer: undefined,
+    } as BrewBrewingComponent;
+    const ticked = new EventEmitter<void>();
+    Object.assign(fixture.componentInstance, {
+      brewTimerTickedEvent: ticked,
+    });
+    const helper = TestBed.inject(UIHelper) as jasmine.SpyObj<UIHelper>;
+    helper.formatSeconds.and.returnValue('00:00');
+    fixture.detectChanges();
+    fixture.componentInstance.ionViewDidEnter();
+
+    fixture.componentInstance.brew.brew_time = 7;
+    helper.formatSeconds.and.returnValue('00:07');
+    ticked.emit();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    const time: HTMLElement = fixture.nativeElement.querySelector(
+      '.information-tile-no-overflow',
+    );
+    expect(time.textContent).toBe('00:07');
+
+    fixture.destroy();
+    expect(ticked.observed).toBeFalse();
   });
 });
