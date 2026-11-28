@@ -8,7 +8,7 @@
         <ion-label>{{"CURRENT" | translate}}
         </ion-label>
       </ion-segment-button>
-      @if (settings?.show_archived_waters) {
+      @if (showArchive()) {
         <ion-segment-button value="archiv">
           <ion-label>{{"TAB_ARCHIVE" | translate}}
           </ion-label>
@@ -19,15 +19,15 @@
 </ion-header>
 
 <ion-content>
-  @let waters = segment === 'open' ? openWaters : settings?.show_archived_beans ? finishedWaters : [];
-  <app-virtual-list [items]="waters" [itemKey]="waterKey" [estimateSize]="165">
-    @if (waters.length === 0 && (segment === 'open' || settings?.show_archived_beans)) {
+  @let shown = waters();
+  <app-virtual-list [items]="shown" [itemKey]="waterKey" [estimateSize]="165">
+    @if (shown.length === 0 && showsSegment()) {
       <div class="ion-padding ion-text-center">
         <div>
           <ion-icon aria-hidden="true" color="inactive" name="water-outline" size="large" />
         </div>
         <div class="text-color-inactive ion-margin-top">
-          @if (segment === 'open') {
+          @if (segment() === 'open') {
             {{"WATER_SECTION.YOU_GOT_NO_WATER" | translate}}
           } @else {
             {{"WATER_SECTION.YOU_GOT_NO_ARCHIVED_WATER" | translate}}
@@ -35,8 +35,8 @@
         </div>
       </div>
     }
-    <ng-template [appVirtualRow]="waters" let-water>
-      <water-information-card (waterAction)="triggerAction($event[0],$event[1])" [water]="water" />
+    <ng-template [appVirtualRow]="shown" let-water>
+      <water-information-card [water]="water" />
     </ng-template>
   </app-virtual-list>
   <!-- Last in the page: it floats over the bottom right corner of the list. -->

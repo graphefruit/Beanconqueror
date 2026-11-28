@@ -8,58 +8,58 @@
     <ion-item  class="ion-margin-bottom">
       <ion-label>
         <div class="field-label">{{"NAME" | translate}}:</div>
-        <div class="field-value">{{data.name}}</div>
+        <div class="field-value">{{water().name}}</div>
       </ion-label>
     </ion-item>
     <ion-item>
       <ion-label>
         <div class="field-label">{{"WATER_SECTION.WATER.GENERAL_HARDNESS" | translate}}:</div>
-        <div class="field-value">{{data.general_hardness}} {{"WATER_SECTION.WATER.WATER_UNIT." + data.general_hardness_type | translate}}</div>
+        <div class="field-value">{{water().general_hardness}} {{"WATER_SECTION.WATER.WATER_UNIT." + water().general_hardness_type | translate}}</div>
       </ion-label>
     </ion-item>
     <ion-item>
       <ion-label>
         <div class="field-label">{{"WATER_SECTION.WATER.TOTAL_ALKALINITY" | translate}}:</div>
-        <div class="field-value">{{data.total_alkalinity}} {{"WATER_SECTION.WATER.WATER_UNIT." + data.total_alkalinity_type | translate}}</div>
+        <div class="field-value">{{water().total_alkalinity}} {{"WATER_SECTION.WATER.WATER_UNIT." + water().total_alkalinity_type | translate}}</div>
       </ion-label>
     </ion-item>
     <ion-item>
       <ion-label>
         <div class="field-label">{{"WATER_SECTION.WATER.CALCIUM" | translate}}:</div>
-        <div class="field-value">{{data.calcium}} {{"WATER_SECTION.WATER.WATER_UNIT." + data.calcium_type | translate}}</div>
+        <div class="field-value">{{water().calcium}} {{"WATER_SECTION.WATER.WATER_UNIT." + water().calcium_type | translate}}</div>
       </ion-label>
     </ion-item>
     <ion-item>
       <ion-label>
         <div class="field-label">{{"WATER_SECTION.WATER.MAGNESIUM" | translate}}:</div>
-        <div class="field-value">{{data.magnesium}} {{"WATER_SECTION.WATER.WATER_UNIT." + data.magnesium_type | translate}}</div>
+        <div class="field-value">{{water().magnesium}} {{"WATER_SECTION.WATER.WATER_UNIT." + water().magnesium_type | translate}}</div>
       </ion-label>
     </ion-item>
     <ion-item>
       <ion-label>
         <div class="field-label">{{"WATER_SECTION.WATER.SODIUM" | translate}}:</div>
-        <div class="field-value">{{data.sodium}} {{"WATER_SECTION.WATER.WATER_UNIT." + data.sodium_type | translate}}</div>
+        <div class="field-value">{{water().sodium}} {{"WATER_SECTION.WATER.WATER_UNIT." + water().sodium_type | translate}}</div>
       </ion-label>
     </ion-item>
     <ion-item>
       <ion-label>
         <div class="field-label">{{"WATER_SECTION.WATER.POTASSIUM" | translate}}:</div>
-        <div class="field-value">{{data.potassium}} {{"WATER_SECTION.WATER.WATER_UNIT." + data.potassium_type | translate}}</div>
+        <div class="field-value">{{water().potassium}} {{"WATER_SECTION.WATER.WATER_UNIT." + water().potassium_type | translate}}</div>
       </ion-label>
     </ion-item>
     <ion-item>
       <ion-label>
         <div class="field-label">{{"WATER_SECTION.WATER.TDS" | translate}}:</div>
-        <div class="field-value">{{data.tds}} {{waterPropertyTdsEnum[data.tds_type]}}</div>
+        <div class="field-value">{{water().tds}} {{tdsUnit()}}</div>
       </ion-label>
     </ion-item>
     <ion-item>
-      <ion-checkbox justify="start" label-placement="start" [(ngModel)]="data.finished" disabled="true">{{"FINISHED" | translate}}?:</ion-checkbox>
+      <ion-checkbox justify="start" label-placement="start" [checked]="water().finished" disabled="true">{{"FINISHED" | translate}}?:</ion-checkbox>
     </ion-item>
     <ion-item  class="ion-margin-bottom">
       <ion-label>
         <div class="field-label">{{"NOTES" | translate}}?:</div>
-        <pre>{{data.note}}</pre>
+        <pre>{{water().note}}</pre>
       </ion-label>
     </ion-item>
   </ion-card>

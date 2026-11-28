@@ -3,7 +3,7 @@ import {
   Component,
   ElementRef,
   inject,
-  Input,
+  input,
   OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -33,13 +33,13 @@ import { RequiredFields } from '../../../../services/a11y/required-fields.servic
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIToast } from '../../../../services/uiToast';
-import { UIWaterStorage } from '../../../../services/uiWaterStorage';
+import { WaterCommands } from '../../../../stores/waters/water-commands';
 
 @Component({
   selector: 'water-add-type',
   templateUrl: './water-add-type.component.html',
   styleUrls: ['./water-add-type.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     DisableDoubleClickDirective,
@@ -58,7 +58,7 @@ export class WaterAddTypeComponent implements OnInit {
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiWaterStorage = inject(UIWaterStorage);
+  private readonly waterCommands = inject(WaterCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -68,10 +68,10 @@ export class WaterAddTypeComponent implements OnInit {
   public WATER_TYPES = WATER_TYPES;
   public data: Water = new Water();
 
-  @Input('type') public type: any;
+  public readonly type = input.required<WATER_TYPES>();
 
   public ngOnInit() {
-    this.data.type = this.type;
+    this.data.type = this.type();
     if (this.data.type !== WATER_TYPES.CUSTOM_WATER) {
       this.data.name = this.translate.instant('WATER_TYPE_' + this.data.type);
     }
@@ -404,7 +404,7 @@ export class WaterAddTypeComponent implements OnInit {
   public async __add() {
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiWaterStorage.addAndConfirm(this.data),
+        this.waterCommands.add(this.data),
       ))
     ) {
       return;

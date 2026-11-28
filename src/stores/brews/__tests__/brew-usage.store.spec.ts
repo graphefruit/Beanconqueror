@@ -17,7 +17,7 @@ function storedBrew(fields: Partial<IBrew>, at = 0): object {
 /** What the cards computed from brew instances before. */
 function legacyUsage(
   stored: readonly object[],
-  key: 'mill' | 'method_of_preparation',
+  key: 'mill' | 'method_of_preparation' | 'water',
   uuid: string,
 ) {
   const brews = stored
@@ -50,7 +50,10 @@ function legacyUsage(
 
 describe('buildEquipmentUsage', () => {
   const stored = [
-    storedBrew({ mill: 'm1', method_of_preparation: 'p1', bean: 'a' }, 300),
+    storedBrew(
+      { mill: 'm1', method_of_preparation: 'p1', bean: 'a', water: 'w1' },
+      300,
+    ),
     storedBrew(
       {
         mill: 'm2',
@@ -58,6 +61,7 @@ describe('buildEquipmentUsage', () => {
         bean: 'b',
         grind_weight: 0.1,
         brew_quantity: 250,
+        water: 'w1',
       },
       100,
     ),
@@ -69,6 +73,7 @@ describe('buildEquipmentUsage', () => {
         grind_weight: 0.2,
         brew_quantity: 300,
         brew_beverage_quantity: 36.4,
+        water: 'w2',
       },
       500,
     ),
@@ -90,6 +95,7 @@ describe('buildEquipmentUsage', () => {
   for (const [key, uuids] of [
     ['mill', ['m1', 'm2', 'm3', '']],
     ['method_of_preparation', ['p1', 'p2', 'p3', '']],
+    ['water', ['w1', 'w2', '']],
   ] as const) {
     for (const uuid of uuids) {
       it(`matches the cards of before for ${key} "${uuid}"`, () => {
@@ -150,7 +156,8 @@ describe('BrewUsageStore', () => {
     expect(store.byMill().get('m')?.brews).toBe(2);
     expect(store.byMill().get('m')?.brews).toBe(2);
     expect(store.byPreparation().get('q')?.brews).toBe(1);
-    expect(read).toHaveBeenCalledTimes(2);
+    expect(store.byWater().get('')?.brews).toBe(2);
+    expect(read).toHaveBeenCalledTimes(3);
   });
 
   it('reads the brews again when they could not be read at first', async () => {

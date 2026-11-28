@@ -2,15 +2,12 @@ import { GreenBean } from '../../classes/green-bean/green-bean';
 import { Preparation } from '../../classes/preparation/preparation';
 import { StorageClass } from '../../classes/storageClass';
 import { storedOrReported } from '../../classes/storedOrReported';
-import { Water } from '../../classes/water/water';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import type { UIAlert } from '../../services/uiAlert';
 import { PreparationAddTypeComponent } from '../preparation/preparation-add-type/preparation-add-type.component';
 import { PreparationEditComponent } from '../preparation/preparation-edit/preparation-edit.component';
 import { GreenBeanAddComponent } from '../roasting-section/green-beans/green-bean-add/green-bean-add.component';
 import { GreenBeanEditComponent } from '../roasting-section/green-beans/green-bean-edit/green-bean-edit.component';
-import { WaterAddTypeComponent } from '../water-section/water/water-add-type/water-add-type.component';
-import { WaterEditComponent } from '../water-section/water/water-edit/water-edit.component';
 
 describe('storedOrReported', () => {
   let uiAlert: jasmine.SpyObj<Pick<UIAlert, 'showMessage'>>;
@@ -59,9 +56,9 @@ describe('storedOrReported', () => {
 
 /**
  * A form tells of success and closes only when its entry was stored.
- * Otherwise it stays open and the user gets one message. The grinder and
- * roasting machine forms save through their stores, see mill-writes.spec.ts
- * and roasting-machine-writes.spec.ts.
+ * Otherwise it stays open and the user gets one message. The grinder, roasting
+ * machine and water forms save through their stores, see mill-writes.spec.ts,
+ * roasting-machine-writes.spec.ts and water-writes.spec.ts.
  */
 describe('Saving a form', () => {
   interface Form {
@@ -101,14 +98,6 @@ describe('Saving a form', () => {
       toast: 'TOAST_PREPARATION_EDITED_SUCCESSFULLY',
     },
     {
-      name: 'water edit',
-      component: WaterEditComponent,
-      storage: 'uiWaterStorage',
-      data: () => new Water(),
-      save: 'edit',
-      toast: 'TOAST_WATER_EDITED_SUCCESSFULLY',
-    },
-    {
       name: 'green bean add',
       component: GreenBeanAddComponent,
       storage: 'uiGreenBeanStorage',
@@ -130,15 +119,6 @@ describe('Saving a form', () => {
       }),
       save: 'addPreparation',
       toast: 'TOAST_PREPARATION_ADDED_SUCCESSFULLY',
-      dismissed: [{ dismissed: true, added: true }, undefined],
-    },
-    {
-      name: 'water add',
-      component: WaterAddTypeComponent,
-      storage: 'uiWaterStorage',
-      data: () => new Water(),
-      save: 'add',
-      toast: 'TOAST_WATER_ADDED_SUCCESSFULLY',
       dismissed: [{ dismissed: true, added: true }, undefined],
     },
   ];

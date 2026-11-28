@@ -357,9 +357,9 @@ writes:
   exists and all collections take writes, each collection is saved once, the
   brews first and the entry last. A command resolves false when nothing or
   not all was deleted, and the card then shows a message instead of the
-  toast. A water and a roasting machine take nothing along. Their cards
-  (`water-information-card`, `roasting-machine-information-card`) first
-  check that the collection of the entry takes writes, take the entry out
+  toast. A water and a roasting machine take nothing along.
+  `WaterCommands.delete` (`src/stores/waters/water-commands.ts`) and the
+  card `roasting-machine-information-card` first check that the collection of the entry takes writes, take the entry out
   of all brews or beans naming it with one `updateMany`, then remove it.
   Brews or beans that could not be saved keep naming it, in memory as well,
   since the cards hand over changed copies. Only when the entry cannot be
@@ -552,7 +552,7 @@ new code ◀─signal── CollectionStore      entries
   each change and gives brew count, grams used and last brew per bean, by the
   rule of `src/services/beanUsage/used-bean-weight.ts`.
   `BrewUsageStore` (`src/stores/brews/brew-usage.store.ts`) does the same per
-  grinder and per preparation method for their cards: brew count, weights,
+  grinder, preparation method and water for their cards: brew count, weights,
   different beans and the last brew.
 - Rules on store data are pure functions with the time as a parameter
   (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
@@ -586,6 +586,20 @@ new code ◀─signal── CollectionStore      entries
   the machine out of the beans roasted on it with one save, then removes it,
   and leaves the beans. A write that fails tells the user once
   (`storedOrReported`) and shows no success.
+- `WaterStore` (`src/stores/waters/water.store.ts`) holds the waters; the
+  water page (`src/app/water-section/water/water.page.ts`), its cards and the
+  water details read it. The page sorts a copy by name
+  (`src/stores/waters/water-rules.ts`), and the cards take brew count and
+  quantity from `BrewUsageStore`. The water chooser (`water-modal-select`,
+  opened only by `water-overlay.directive.ts`) reads the store too and lists
+  the waters by name like the page (`waterLists`), as users saw once the page
+  had sorted the shared legacy list; several chosen waters come back by name
+  as well. Showing the photos hands legacy code a
+  changeable copy (`toLegacyWater`); the edit form takes the entry and edits
+  a copy of its own. The water area writes only through `WaterCommands`
+  (`src/stores/waters/water-commands.ts`: add, edit, archive, delete); a
+  write that fails tells the user once (`storedOrReported`) and shows no
+  success.
 
 ### Files on the file system
 

@@ -8,9 +8,7 @@ import { PreparationSortFilterHelperService } from '../../services/preparationSo
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { PreparationModalSelectComponent } from '../preparation/preparation-modal-select/preparation-modal-select.component';
-import { WaterModalSelectComponent } from '../water-section/water/water-modal-select/water-modal-select.component';
 
 interface Chooser {
   radioSelection: string;
@@ -27,7 +25,6 @@ const storage = { getAllEntries: () => entries };
 
 const choosers: [string, Type<Chooser>][] = [
   ['preparation method', PreparationModalSelectComponent],
-  ['water', WaterModalSelectComponent],
 ];
 
 for (const [name, component] of choosers) {
@@ -37,7 +34,6 @@ for (const [name, component] of choosers) {
         providers: [
           { provide: ModalController, useValue: {} },
           { provide: UIPreparationStorage, useValue: storage },
-          { provide: UIWaterStorage, useValue: storage },
           { provide: UIPreparationHelper, useValue: {} },
           {
             provide: UISettingsStorage,
