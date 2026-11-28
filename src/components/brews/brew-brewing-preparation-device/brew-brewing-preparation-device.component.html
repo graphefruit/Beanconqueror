@@ -1,5 +1,5 @@
 @if (uiPreparationDeviceConnected) {
-  @if (isXeniaDevice(preparationDevice)) {
+  @if (xenia(); as xenia) {
       <ion-card class="popover" style="display:flex; flex-direction: column;">
         <ion-item lines="none">
     <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_XENIA.TITLE" | translate }}&nbsp;-&nbsp;{{
@@ -23,7 +23,7 @@
             <ion-select-option [value]="2">
               {{ "PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_2" | translate }}
             </ion-select-option>
-            @for (script of preparationDevice.scriptList; track script.INDEX) {
+            @for (script of xenia.scriptList; track script.INDEX) {
               <ion-select-option [value]='script.INDEX'>
                 {{ script.TITLE }}
               </ion-select-option>
@@ -47,7 +47,7 @@
             <ion-select-option [value]="2">
               {{ "PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_2" | translate }}
             </ion-select-option>
-            @for (script of preparationDevice.scriptList; track script.INDEX) {
+            @for (script of xenia.scriptList; track script.INDEX) {
               <ion-select-option [value]='script.INDEX'>
                 {{ script.TITLE }}
               </ion-select-option>
@@ -73,7 +73,7 @@
             <ion-select-option [value]="0">
               {{ "PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_STOP" | translate }}
             </ion-select-option>
-            @for (script of preparationDevice.scriptList; track script.INDEX) {
+            @for (script of xenia.scriptList; track script.INDEX) {
               <ion-select-option [value]='script.INDEX'>
                 {{ script.TITLE }}
               </ion-select-option>
@@ -89,7 +89,7 @@
           </ion-checkbox>
         </ion-item>
       </ion-card>
-  } @else if (isMeticulousDevice(preparationDevice)) {
+  } @else if (meticulous(); as meticulous) {
       <ion-card class="popover" style="display:flex; flex-direction: column;">
         <ion-item lines="none">
           <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_METICULOUS.TITLE" | translate }}</span>
@@ -110,7 +110,7 @@
             <ion-select-option [value]="''">
               {{ "PREPARATION_DEVICE.TYPE_METICULOUS.NO_PROFILE" | translate }}
             </ion-select-option>
-            @for (profiles of preparationDevice.getProfiles(); track profiles.id) {
+            @for (profiles of meticulous.getProfiles(); track profiles.id) {
               <ion-select-option [value]='profiles.id'>
                 {{ profiles.name }}
               </ion-select-option>
@@ -118,7 +118,7 @@
           </ion-select>
         </ion-item>
       </ion-card>
-  } @else if (isSanremoYOUDevice(preparationDevice)) {
+  } @else if (sanremoYOU()) {
       <ion-card class="popover" style="display:flex; flex-direction: column;" [style.border]="baristamode?'0px!important':''">
         <ion-item lines="none">
           <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_SANREMO_YOU.TITLE" | translate }}</span>
@@ -274,7 +274,7 @@
           }
         }
       </ion-card>
-  } @else if (isGaggiuinoDevice(preparationDevice)) {
+  } @else if (gaggiuino()) {
       <ion-card class="popover" style="display:flex; flex-direction: column;">
         <ion-item lines="none">
           <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_GAGGIUINO.TITLE" | translate }}</span>
@@ -284,7 +284,7 @@
           <span>{{ "IMPORT_SHOT_FROM_GAGGIUINO" | translate }}</span>
         </ion-item>
       </ion-card>
-  } @else if (isGaggimateDevice(preparationDevice)) {
+  } @else if (gaggimate()) {
     <ion-card class="popover" style="display:flex; flex-direction: column;">
       <ion-item lines="none">
         <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_GAGGIMATE.TITLE" | translate }}</span>
@@ -294,7 +294,7 @@
         <span>{{ "IMPORT_SHOT_FROM_GAGGIMATE" | translate }}</span>
       </ion-item>
     </ion-card>
-  } @else if (isMove2Device(preparationDevice)) {
+  } @else if (move2()) {
       <ion-card class="popover" style="display:flex; flex-direction: column;">
         <ion-item lines="none">
           <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_MOVE2.TITLE" | translate }}</span>

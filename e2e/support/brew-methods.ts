@@ -84,11 +84,46 @@ export function globalParameters(data: FirstBrewData): Parameters {
   return data.SETTINGS[0].manage_parameters;
 }
 
-/** Answers the Sanremo YOU's connection check, so the brew form counts it as connected. */
-export async function connectSanremo(page: Page): Promise<void> {
-  await page.route(`${SANREMO_URL}/**`, (route) =>
-    route.fulfill({ status: 200, json: { status: 0 } }),
-  );
+/** What a switched-off Sanremo YOU answers on `/api/runtime`; `status` is 1 while it is on. */
+const SANREMO_OFF = {
+  status: 0,
+  description: 'OFF',
+  statusPhase: 0,
+  alarms: 0,
+  warnings: 0,
+  tempBoilerCoffe: 77.1,
+  tempBolierServices: 91.9,
+  pumpServicesPress: 0,
+  pumpPress: 0,
+  counterVol: 0,
+  realtimeFlow: 0,
+  setPressPaddle: 0.0,
+  inetTime: { YY: 26, MM: 11, DD: 28, h: 20, m: 24 },
+};
+
+/**
+ * How the simulated Sanremo YOU answers: switched off, with an HTTP error, or not at all as on
+ * another network.
+ */
+export type SanremoAnswer = 'off' | 'http-error' | 'unreachable';
+
+/**
+ * Answers the Sanremo YOU's connection check; switched off by default, which the brew form
+ * counts as connected. A later call replaces the answer.
+ */
+export async function connectSanremo(
+  page: Page,
+  answer: SanremoAnswer = 'off',
+): Promise<void> {
+  await page.unroute(`${SANREMO_URL}/**`);
+  await page.route(`${SANREMO_URL}/**`, (route) => {
+    if (answer === 'unreachable') {
+      return route.abort('connectionrefused');
+    }
+    return answer === 'off'
+      ? route.fulfill({ status: 200, json: SANREMO_OFF })
+      : route.fulfill({ status: 503, body: '' });
+  });
 }
 
 /**

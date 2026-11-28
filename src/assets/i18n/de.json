@@ -1049,6 +1049,7 @@
         "RESIDUAL_LAG_TIME": "Restverzögerungszeit",
         "RESIDUAL_LAG_TIME_DESCRIPTION": "Stelle die Zeit so ein, dass sie zum verbleibenden Wasser passt. Mit einem Bodenlosen Siebträger benötigst du eine kürzere Zeit, mit einem Auslass ausgestatteten eine längere. Je langsamer deine Waage das Gewicht anzeigt, desto mehr Zeitänderung benötigst du.",
         "TYPE_METICULOUS": {
+            "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zur Meticulous Maschine konnte nicht hergestellt werden. Bitte stelle sicher, dass du im richtigen Netzwerk (LAN) bist, die richtige Adresse eingegeben hast, usw.",
             "TITLE": "Meticulous Maschine",
             "NO_PROFILE": "Kein Profil",
             "CHOOSE_PROFILE": "Profil wählen",

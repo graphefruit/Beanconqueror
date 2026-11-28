@@ -2256,13 +2256,10 @@
       "count": 2
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 6
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "no-empty": {
-      "count": 2
     }
   },
   "src/components/brews/brew-brewing/__tests__/brew-brewing-field-order.spec.ts": {

@@ -520,7 +520,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           this.iconColSize.set(this.getGraphIonColSize());
           this.setUIParams();
         }, 200);
-        this.brewComponent?.brewBrewingPreparationDeviceEl?.checkChanges();
         this.brewComponent?.checkChanges();
       });
   }

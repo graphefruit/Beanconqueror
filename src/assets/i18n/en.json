@@ -1049,6 +1049,7 @@
         "RESIDUAL_LAG_TIME": "Residual lag time",
         "RESIDUAL_LAG_TIME_DESCRIPTION": "Set the time to match the remaining water. With a naked portafilter you'd need a lower time, with a spouted one a higher one. As slower your scale reports the weight, as more time change you need",
         "TYPE_METICULOUS": {
+            "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "The connection to the Meticulous machine could not be established. Please make sure you're on the right network (LAN), if you entered the right address, etc.",
             "TITLE": "Meticulous Machine",
             "NO_PROFILE": "No Profile",
             "CHOOSE_PROFILE": "Choose profile",
