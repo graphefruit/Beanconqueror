@@ -117,8 +117,11 @@ export class MillModalSelectComponent {
     let chosen: typeof mills;
     if (this.multiple()) {
       const selection = this.multipleSelection();
-      // In stored order, not in the order of the taps.
-      chosen = mills.filter((mill) => selection[mill.config.uuid] === true);
+      // By name, as the brew filter used to leave the shared legacy list
+      // sorted; never in the order of the taps.
+      chosen = mills
+        .filter((mill) => selection[mill.config.uuid] === true)
+        .sort((a, b) => a.name.localeCompare(b.name));
     } else {
       const uuid = this.radioSelection();
       chosen = mills.filter((mill) => mill.config.uuid === uuid);

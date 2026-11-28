@@ -147,7 +147,7 @@ describe('MillModalSelectComponent', () => {
     expect(dismiss).not.toHaveBeenCalled();
   });
 
-  it('chooses several grinders in stored order and drops ones no longer stored', async () => {
+  it('chooses several grinders by name and drops ones no longer stored', async () => {
     const fixture = await render({
       multiple: true,
       selectedValues: ['old', 'deleted'],
@@ -168,8 +168,8 @@ describe('MillModalSelectComponent', () => {
 
     expect(dismiss).toHaveBeenCalledOnceWith(
       {
-        selected_values: ['zassenhaus', 'hand'],
-        selected_text: 'Zassenhaus, Hand',
+        selected_values: ['hand', 'zassenhaus'],
+        selected_text: 'Hand, Zassenhaus',
       },
       undefined,
       MillModalSelectComponent.COMPONENT_ID,
