@@ -131,6 +131,16 @@ export async function connectSanremo(
  * icon in its entry, and its radio has no name then, so it is found by its text.
  */
 export async function chooseMethod(page: Page, name: string): Promise<void> {
+  await pickMethod(page, name);
+  await expectMethodChosen(page, name);
+}
+
+/**
+ * Picks a method like chooseMethod without waiting for the form. When the form reports the
+ * method's machine at once, its alert hides the form from the accessibility tree; the caller
+ * closes it and then expects the method chosen.
+ */
+export async function pickMethod(page: Page, name: string): Promise<void> {
   const select = page.getByRole('button', { name: /^Preparation method, / });
   const radio = page.getByRole('radio').filter({ hasText: name });
   // While the form is still settling a tap can get lost (see chooseInBrewSelect).
@@ -142,6 +152,12 @@ export async function chooseMethod(page: Page, name: string): Promise<void> {
   }).toPass({ timeout: 20_000 });
   await radio.click();
   await page.getByRole('button', { name: 'Choose', exact: true }).click();
+}
+
+export async function expectMethodChosen(
+  page: Page,
+  name: string,
+): Promise<void> {
   await expect(
     page.getByRole('button', { name: `Preparation method, ${name}` }),
   ).toBeVisible();
