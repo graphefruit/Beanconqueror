@@ -1,10 +1,14 @@
+import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import {
   aloneInFrozenGroup,
+  frozenFieldsOnEdit,
   hasBeanName,
   hasSortInformation,
+  leftAloneInFrozenGroup,
   needsFrozenId,
+  newFrozenId,
   roastSeconds,
   roastTimeOfDay,
   storedVarietyValues,
@@ -64,6 +68,77 @@ describe('bean form rules', () => {
         expect(aloneInFrozenGroup(beans, 'g', 'a')?.config.uuid).toBe(expected);
       });
     }
+  });
+
+  describe('newFrozenId', () => {
+    it('takes six characters of the random number in base 20', () => {
+      expect(newFrozenId(() => 0.5)).toBe('a');
+      expect(newFrozenId(() => 0.123456789)).toBe(
+        (0.123456789).toString(20).substring(2, 8),
+      );
+      expect(newFrozenId().length).toBeLessThanOrEqual(6);
+    });
+  });
+
+  describe('frozenFieldsOnEdit', () => {
+    const ZIP = BEAN_FREEZING_STORAGE_ENUM.ZIP_LOCK;
+    const UNKNOWN = BEAN_FREEZING_STORAGE_ENUM.UNKNOWN;
+    const fields = (
+      frozenDate: string,
+      unfrozenDate: string,
+      frozenId: string,
+    ) => ({
+      frozenDate,
+      unfrozenDate,
+      frozenId,
+      frozenGroupId: 'g',
+      frozenStorageType: ZIP,
+    });
+
+    const cases: [string, ReturnType<typeof fields>, string[]][] = [
+      ['no freeze dates', fields('', '', 'id'), ['', '', UNKNOWN]],
+      ['a frozen date and an id', fields('d', '', 'id'), ['id', 'g', ZIP]],
+      ['a frozen date without an id', fields('d', '', ''), ['new', 'g', ZIP]],
+      ['only an unfrozen date', fields('', 'd', ''), ['', 'g', ZIP]],
+    ];
+    for (const [name, bean, expected] of cases) {
+      it(`keeps ${JSON.stringify(expected)} with ${name}`, () => {
+        const result = frozenFieldsOnEdit(bean, () => 'new');
+        expect([
+          result.frozenId,
+          result.frozenGroupId,
+          result.frozenStorageType,
+        ]).toEqual(expected);
+      });
+    }
+  });
+
+  describe('leftAloneInFrozenGroup', () => {
+    const bean = (uuid: string, frozenGroupId: string) => ({
+      frozenGroupId,
+      config: { uuid } as IBean['config'],
+    });
+    const stored = [bean('a', 'g'), bean('b', 'g'), bean('c', 'h')];
+
+    const cases: [string, ReturnType<typeof bean>, string | undefined][] = [
+      ['leaves its group', bean('a', ''), 'b'],
+      ['stays in its group', bean('a', 'g'), undefined],
+      ['was in no group', bean('c', ''), undefined],
+      ['is not stored', bean('x', ''), undefined],
+    ];
+    for (const [name, edited, expected] of cases) {
+      it(`gives ${expected ?? 'nothing'} when the bean ${name}`, () => {
+        expect(leftAloneInFrozenGroup(edited, stored)?.config.uuid).toBe(
+          expected,
+        );
+      });
+    }
+
+    it('gives nothing when two beans stay in the group', () => {
+      expect(
+        leftAloneInFrozenGroup(bean('a', ''), [...stored, bean('d', 'g')]),
+      ).toBeUndefined();
+    });
   });
 
   describe('hasSortInformation', () => {

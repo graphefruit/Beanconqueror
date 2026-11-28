@@ -205,35 +205,6 @@
       "count": 2
     }
   },
-  "src/app/beans/beans-add/beans-add.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 1
-    }
-  },
-  "src/app/beans/beans-add/beans-add.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 4
-    },
-    "no-empty": {
-      "count": 2
-    }
-  },
-  "src/app/beans/beans-edit/beans-edit.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 1
-    }
-  },
-  "src/app/beans/beans-edit/beans-edit.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
   "src/app/beans/beans.page.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1

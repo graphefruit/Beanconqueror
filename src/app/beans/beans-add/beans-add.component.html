@@ -4,8 +4,8 @@
   </app-header>
 </ion-header>
 <ion-content>
-  <ion-segment scrollable="true" [(ngModel)]="bean_segment" class="ion-padding-vertical" style="width:100%;padding-top:0px;">
-    @if (data?.bean_roast_information?.bean_uuid != '') {
+  <ion-segment scrollable="true" [ngModel]="segment()" (ngModelChange)="segment.set($event)" class="ion-padding-vertical" style="width:100%;padding-top:0px;">
+    @if (showRoast()) {
       <ion-segment-button value="roastinformation">
         <ion-label>{{"BEAN_TAB_ROAST_INFORMATION" | translate }}
         </ion-label>
@@ -15,13 +15,13 @@
       <ion-label>{{"BEAN_TAB_GENERAL_INFORMATION" | translate }}
       </ion-label>
     </ion-segment-button>
-    @if (settings.freeze_coffee_beans) {
+    @if (showFrozen()) {
       <ion-segment-button value="frozen">
         <ion-label>{{"BEAN_TAB_FROZEN_INFORMATION" | translate }}
         </ion-label>
       </ion-segment-button>
     }
-    @if (uiBeanHelper.fieldVisible(settings.bean_manage_parameters.bean_information)) {
+    @if (showSorts()) {
       <ion-segment-button value="sortinformation">
         <ion-label>{{"BEAN_TAB_SORT_INFORMATION" | translate }}
         </ion-label>
@@ -29,31 +29,31 @@
     }
   </ion-segment>
   <div appTabPanel>
-    @switch (bean_segment) {
+    @switch (segment()) {
       @case ('roastinformation') {
         <div>
-          @if (loaded) {
+          @if (loaded()) {
             <bean-roast-information [data]="data" />
           }
         </div>
       }
       @case ('general') {
         <div>
-          @if (loaded) {
+          @if (loaded()) {
             <bean-general-information [data]="data" />
           }
         </div>
       }
       @case ('frozen') {
         <div>
-          @if (loaded) {
+          @if (loaded()) {
             <bean-freeze-information [data]="data" />
           }
         </div>
       }
       @case ('sortinformation') {
         <div>
-          @if (loaded) {
+          @if (loaded()) {
             <bean-sort-information [data]="data" />
           }
         </div>
