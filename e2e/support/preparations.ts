@@ -1,0 +1,335 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+
+import { BEANS, createBeanDataSet, type BeanDataSet } from './bean-data';
+import { BEAN_TEST_NOW, dialogsClosed } from './beans';
+import { openFromProfile } from './profile';
+import { seedDatabase } from './seed';
+import { readStoredValue } from './stored-values';
+import type {
+  SyntheticBrew,
+  SyntheticPreparation,
+  SyntheticPreparationTool,
+} from './synthetic-data';
+
+/**
+ * Data and helpers for the tests of the preparation methods. The data set is the one of the bean
+ * tests with four methods instead of one. Their stored order, their names and their types sort
+ * three different ways, so each order the page knows (none, by name, by type) and the one of the
+ * brew filter (by language) shows another list.
+ */
+
+export const PREPARATIONS = {
+  /** Stored first; most brews, two current tools and an archived one. */
+  v60: 'V60',
+  /** An espresso machine with a note; the latest brew. */
+  espresso: 'Espresso machine',
+  /** A method of its own, never used, with custom parameters. */
+  jebena: 'Äthiopische Jebena',
+  /** Archived, with one old brew. */
+  archived: 'Chemex',
+} as const;
+
+export const TOOLS = {
+  paper: 'Paper filter',
+  metal: 'Metal filter',
+  /** Archived. */
+  cloth: 'Cloth filter',
+} as const;
+
+export const ESPRESSO_NOTE = 'Dialed in\nfor dark roasts';
+
+export interface PreparationTestSettings {
+  show_archived_preparations: boolean;
+  preparation_sort?: Record<
+    'OPEN' | 'ARCHIVED',
+    { sort_after: string; sort_order: string }
+  >;
+  manage_parameters?: Record<string, boolean>;
+}
+
+export type PreparationDataSet = Omit<BeanDataSet, 'SETTINGS'> & {
+  SETTINGS: (BeanDataSet['SETTINGS'][number] & PreparationTestSettings)[];
+};
+
+export function preparationUuid(index: number): string {
+  return `prep-0000-4000-8000-${String(index).padStart(12, '0')}`;
+}
+
+export function toolUuid(index: number): string {
+  return `tool-0000-4000-8000-${String(index).padStart(12, '0')}`;
+}
+
+export function createPreparationDataSet(
+  settings: Partial<PreparationTestSettings> = {},
+): PreparationDataSet {
+  const base = createBeanDataSet({ now: BEAN_TEST_NOW });
+  const [template] = base.PREPARATION;
+  const preparation = (
+    index: number,
+    name: string,
+    values: Partial<SyntheticPreparation> = {},
+  ): SyntheticPreparation => ({
+    ...template,
+    name,
+    note: '',
+    finished: false,
+    use_custom_parameters: false,
+    tools: [],
+    attachments: [],
+    config: {
+      ...template.config,
+      uuid: preparationUuid(index),
+      unix_timestamp: template.config.unix_timestamp + index,
+    },
+    ...values,
+  });
+  const tool = (
+    index: number,
+    name: string,
+    archived = false,
+  ): SyntheticPreparationTool => ({
+    name,
+    archived,
+    config: {
+      uuid: toolUuid(index),
+      unix_timestamp: template.config.unix_timestamp + index,
+    },
+  });
+  const [paper, metal, cloth] = [
+    tool(1, TOOLS.paper),
+    tool(2, TOOLS.metal),
+    tool(3, TOOLS.cloth, true),
+  ];
+  const v60 = preparation(1, PREPARATIONS.v60, {
+    type: 'V60',
+    style_type: 'POUR OVER',
+    tools: [paper, metal, cloth],
+  });
+  const espresso = preparation(2, PREPARATIONS.espresso, {
+    type: 'PORTAFILTER',
+    style_type: 'ESPRESSO',
+    note: ESPRESSO_NOTE,
+  });
+  const jebena = preparation(3, PREPARATIONS.jebena, {
+    type: 'CUSTOM_PREPARATION',
+    style_type: 'FULL_IMMERSION',
+    use_custom_parameters: true,
+  });
+  const archived = preparation(4, PREPARATIONS.archived, {
+    type: 'CHEMEX',
+    style_type: 'POUR OVER',
+    finished: true,
+  });
+
+  const archivedBean = base.BEANS.find((bean) => bean.name === BEANS.archived)!
+    .config.uuid;
+  const byAge = [...base.BREWS].sort(
+    (a, b) => b.config.unix_timestamp - a.config.unix_timestamp,
+  );
+  const latest = byAge[0];
+  // The three brews of "Delta Minus", 6, 5 and 4 days old.
+  const withTools: Record<string, string[]> = {
+    [byAge[2].config.uuid]: [cloth.config.uuid],
+    [byAge[3].config.uuid]: [paper.config.uuid, metal.config.uuid],
+    [byAge[4].config.uuid]: [paper.config.uuid],
+  };
+  const brews = base.BREWS.map((brew): SyntheticBrew => {
+    const quantities = { brew_quantity: 250, brew_beverage_quantity: 0 };
+    if (brew === latest) {
+      return {
+        ...brew,
+        method_of_preparation: espresso.config.uuid,
+        brew_quantity: 0,
+        brew_beverage_quantity: 36,
+      };
+    }
+    if (brew.bean === archivedBean) {
+      return {
+        ...brew,
+        ...quantities,
+        method_of_preparation: archived.config.uuid,
+      };
+    }
+    return {
+      ...brew,
+      ...quantities,
+      method_of_preparation: v60.config.uuid,
+      method_of_preparation_tools: withTools[brew.config.uuid] ?? [],
+    };
+  });
+
+  return {
+    ...base,
+    BREWS: brews,
+    PREPARATION: [v60, espresso, jebena, archived],
+    SETTINGS: [
+      { ...base.SETTINGS[0], show_archived_preparations: true, ...settings },
+    ],
+  };
+}
+
+/** The data set with the preparation tools shown in the brew form. */
+export function createPreparationDataSetWithTools(): PreparationDataSet {
+  return createPreparationDataSet({
+    manage_parameters: { method_of_preparation_tool: true },
+  });
+}
+
+export function seededPreparation(
+  data: PreparationDataSet,
+  name: string,
+): SyntheticPreparation {
+  const found = data.PREPARATION.find((entry) => entry.name === name);
+  if (!found) {
+    throw new Error(`No preparation method "${name}" in the data set`);
+  }
+  return found;
+}
+
+/**
+ * Starts the app as an installation that holds the data set, with the browser clock at
+ * `BEAN_TEST_NOW`, and shows the page of the preparation methods.
+ */
+export async function startWithPreparations(
+  page: Page,
+  data: object = createPreparationDataSet(),
+): Promise<void> {
+  await startAppWith(page, data);
+  await openPreparationPage(page);
+}
+
+/** Starts the app as an installation that holds the data set and stays on the start page. */
+export async function startAppWith(
+  page: Page,
+  data: object = createPreparationDataSet(),
+): Promise<void> {
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, data);
+  await page.goto('/');
+}
+
+export async function openPreparationPage(page: Page): Promise<void> {
+  await openFromProfile(page, 'Preparation methods');
+  await expect(
+    page.getByRole('button', { name: 'Add preparation method' }),
+  ).toBeVisible();
+}
+
+/** The cards of the page. A card has neither a role nor a name, so it is found by its element. */
+export function preparationCards(page: Page): Locator {
+  return page.locator('preparation-information-card').filter({ visible: true });
+}
+
+export function preparationCard(page: Page, name: string): Locator {
+  return preparationCards(page).filter({
+    has: page.getByRole('heading', { level: 2, name, exact: true }),
+  });
+}
+
+/** The names of the cards on screen, from top to bottom. */
+export async function preparationNames(page: Page): Promise<string[]> {
+  return (
+    await preparationCards(page).getByRole('heading').allInnerTexts()
+  ).map((name) => name.trim());
+}
+
+/** One of the tabs "Current" and "Archive" above the list. */
+export function preparationSegment(
+  page: Page,
+  name: 'Current' | 'Archive',
+): Locator {
+  return page
+    .locator('preparation')
+    .getByRole('tab', { name: new RegExp(`^${name}\\b`) });
+}
+
+/** Opens the menu of a card. */
+export async function openPreparationMenu(
+  page: Page,
+  name: string,
+): Promise<void> {
+  await preparationCard(page, name)
+    .getByRole('button', { name: `Options for ${name}` })
+    .click();
+}
+
+/** Opens the menu of a card and picks an entry. */
+export async function preparationAction(
+  page: Page,
+  name: string,
+  action: string,
+): Promise<void> {
+  await openPreparationMenu(page, name);
+  await page.getByRole('button', { name: action, exact: true }).click();
+}
+
+/** The entries of the menu of a card. */
+export async function preparationMenuEntries(
+  page: Page,
+  name: string,
+): Promise<string[]> {
+  await openPreparationMenu(page, name);
+  // Ionic puts the content of a sheet into its dialog through a slot, so it is found by element.
+  const entries = page.locator('actions-popover ion-item');
+  await expect(entries.first()).toBeVisible();
+  const texts = await entries.allInnerTexts();
+  await page.keyboard.press('Escape');
+  await dialogsClosed(page);
+  return texts.map((entry) => entry.trim());
+}
+
+/** A text field of a preparation dialog; see `beanField` for the disabled copy. */
+export function preparationField(page: Page, name: string | RegExp): Locator {
+  return page.getByRole('textbox', {
+    name,
+    exact: typeof name === 'string',
+    disabled: false,
+  });
+}
+
+/** The field for the name of the next tool; it is named after its label "Preparation tools". */
+export function toolField(page: Page): Locator {
+  return preparationField(page, 'Preparation tools');
+}
+
+/** The chips of the tools in a preparation dialog, from left to right. */
+export async function toolChips(page: Page, scope: string): Promise<string[]> {
+  return (await page.locator(`${scope} ion-chip`).allInnerTexts()).map((chip) =>
+    chip.trim(),
+  );
+}
+
+export async function storedPreparations(
+  page: Page,
+): Promise<SyntheticPreparation[]> {
+  return (
+    (await readStoredValue<SyntheticPreparation[]>(page, 'PREPARATION')) ?? []
+  );
+}
+
+export async function storedPreparation(
+  page: Page,
+  name: string,
+): Promise<SyntheticPreparation | undefined> {
+  return (await storedPreparations(page)).find((entry) => entry.name === name);
+}
+
+export interface StoredPreparationSettings {
+  preparation_sort: Record<
+    'OPEN' | 'ARCHIVED',
+    { sort_after: string; sort_order: string }
+  >;
+  brew_filter: Record<
+    'OPEN' | 'ARCHIVED',
+    { method_of_preparation: string[]; method_of_preparation_tools: string[] }
+  >;
+}
+
+export async function storedPreparationSettings(
+  page: Page,
+): Promise<StoredPreparationSettings> {
+  const [settings] =
+    (await readStoredValue<StoredPreparationSettings[]>(page, 'SETTINGS')) ??
+    [];
+  return settings;
+}
