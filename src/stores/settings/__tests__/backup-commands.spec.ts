@@ -69,6 +69,8 @@ function commandsWith(_options: {
       .createSpy('addStandardMill')
       .and.resolveTo(_options.addStandardMill ?? true),
   };
+  // Reading the data anew ends with it, and it hides the loading spinner.
+  const checkUpdate = jasmine.createSpy('checkUpdate').and.resolveTo();
   const commands = Object.create(BackupCommands.prototype) as BackupCommands;
   Object.assign(commands, {
     uiExportImportHelper,
@@ -89,13 +91,16 @@ function commandsWith(_options: {
     uiGraphStorage: storage('GRAPH'),
     uiMillStorage: storage('MILL'),
     uiBaristamodeBrewStorage: storage('BARISTAMODE_BREWS'),
-    uiUpdate: { checkUpdate: () => Promise.resolve() },
+    uiUpdate: { checkUpdate },
   });
+  const afterReload = jasmine.createSpy('afterReload').and.resolveTo();
   const run = () =>
-    commands.importBackup(prepared(), '', 'Beanconqueror 2.zip');
+    commands.importBackup(prepared(), '', 'Beanconqueror 2.zip', afterReload);
   return {
     commands,
     run,
+    afterReload,
+    checkUpdate,
     uiLog,
     settingsCommands,
     brewReferences,
@@ -134,6 +139,34 @@ describe('BackupCommands importing a backup', () => {
     expect(brewReferences.addStandardMill).toHaveBeenCalledTimes(1);
     expect(settingsCommands.repairAfterImport).toHaveBeenCalledTimes(1);
     expect(uiLog.error).not.toHaveBeenCalled();
+  });
+
+  it('runs the step after the reload once the data was read anew, before the files and the settings', async () => {
+    const { commands, run, afterReload, checkUpdate, brewReferences } =
+      commandsWith({
+        importBackup: jasmine
+          .createSpy('importBackup')
+          .and.resolveTo({ BACKUP: false }),
+      });
+    const importFiles = spyOn(
+      commands as unknown as { importFiles(_folder: string): Promise<number> },
+      'importFiles',
+    ).and.resolveTo(0);
+
+    await run();
+
+    expect(afterReload).toHaveBeenCalledTimes(1);
+    expect(checkUpdate).toHaveBeenCalledBefore(afterReload);
+    expect(afterReload).toHaveBeenCalledBefore(importFiles);
+    expect(afterReload).toHaveBeenCalledBefore(brewReferences.addStandardMill);
+  });
+
+  it('runs no step after the reload when the import was rolled back', async () => {
+    const { run, afterReload } = commandsWith({});
+
+    await run();
+
+    expect(afterReload).not.toHaveBeenCalled();
   });
 
   it('logs when the brews or the mill were not stored, or the settings not repaired', async () => {

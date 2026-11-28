@@ -135,6 +135,7 @@ interface PageUnderTest {
   import(): Promise<void>;
   exportToSafDirectoryAndroid(): Promise<void>;
   importFromDirectoryAndroid(): Promise<void>;
+  importBeansExcel(_kind?: 'roasted' | 'green'): Promise<void>;
   exportBrewByWeight(_machine: string): Promise<void>;
   readAndImport(
     _mode: string,
@@ -802,6 +803,39 @@ describe('SettingsDataComponent files of an export and an import', () => {
       );
     });
 
+    it('tells when the picked folder holds no Beanconqueror.zip, and imports nothing', async () => {
+      const copy = jasmine.createSpy('copySafDirectoryToFileDirectory');
+      assign({
+        androidNativeCalls: {
+          pickDirectory: () => Promise.resolve({ safTreeUri: 'content://x' }),
+          fileExistsSaf: () => Promise.resolve({ exists: false }),
+          copySafDirectoryToFileDirectory: copy,
+        },
+      });
+      const instant = watchTexts();
+      const steps: string[] = [];
+      hideLoadingSpinner.and.callFake(async () => {
+        steps.push('hide');
+      });
+      showMessage.and.callFake(async () => {
+        steps.push('message');
+      });
+
+      await page.importFromDirectoryAndroid();
+
+      expect(copy).not.toHaveBeenCalled();
+      expect(showMessage.calls.allArgs()).toEqual([
+        ['FULL_IMPORT_FROM_DIRECTORY_FILE_NOT_FOUND'],
+      ]);
+      expect(instant).toHaveBeenCalledWith(
+        'FULL_IMPORT_FROM_DIRECTORY_FILE_NOT_FOUND',
+        { fileName: 'Beanconqueror.zip' },
+      );
+      // The spinner does not cover the message.
+      expect(steps.slice(-3)).toEqual(['hide', 'message', 'hide']);
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
+    });
+
     it('tells when writing into the folder failed', async () => {
       const error = new Error('The storage provider did not open the file');
       moveToFolder.and.rejectWith(error);
@@ -1070,6 +1104,47 @@ describe('SettingsDataComponent files of an export and an import', () => {
       );
       expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
       expect(log.error).not.toHaveBeenCalled();
+    });
+
+    it('shows the loading spinner again after reading the data hid it, until the import is finished', async () => {
+      await open(['capacitor', 'android']);
+      const steps: string[] = [];
+      showLoadingSpinner.and.callFake(async () => {
+        steps.push('show');
+      });
+      hideLoadingSpinner.and.callFake(async () => {
+        steps.push('hide');
+      });
+      repairAfterImport.and.callFake(async () => {
+        steps.push(
+          `repair, ${(await filesIn('', Directory.Data)).length} files`,
+        );
+        return true;
+      });
+      // Reading the data anew ends with the update check, which hides it.
+      assign({
+        reinitializeStorages: async () => {
+          steps.push('reload');
+          await hideLoadingSpinner();
+        },
+      });
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+
+      // Hidden while the question is open.
+      expect(steps).toEqual([
+        'hide',
+        'show',
+        'reload',
+        'hide',
+        'show',
+        `repair, ${SEEDED_FILES.length} files`,
+        'hide',
+      ]);
     });
 
     it('calls the import a success also when files of the backup are missing, and tells how many', async () => {
@@ -1710,6 +1785,157 @@ describe('SettingsDataComponent files of an export and an import', () => {
     });
   });
 
+  describe('importing beans from an Excel file', () => {
+    const XLSX =
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    let importBeansByExcel: jasmine.Spy;
+    let importGreenBeansByExcel: jasmine.Spy;
+    let readFileAsUint8Array: jasmine.Spy;
+    let picked: { path?: string; mimeType: string; name: string }[];
+    let pickFiles: jasmine.Spy;
+
+    async function open(_platforms: string[]): Promise<void> {
+      await createPage(_platforms);
+      importBeansByExcel = jasmine.createSpy('importBeansByExcel');
+      importGreenBeansByExcel = jasmine.createSpy('importGreenBeansByExcel');
+      readFileAsUint8Array = jasmine
+        .createSpy('readFileAsUint8Array')
+        .and.resolveTo(new Uint8Array([1, 2, 3]));
+      assign({
+        uiExcel: { importBeansByExcel, importGreenBeansByExcel },
+        uiFileHelper: { readFileAsUint8Array },
+      });
+      picked = [{ path: 'file:///docs/beans.xlsx', mimeType: XLSX, name: 'b' }];
+      pickFiles = spyOn(FilePickerWeb.prototype, 'pickFiles').and.callFake(() =>
+        Promise.resolve({ files: picked } as Awaited<
+          ReturnType<FilePickerWeb['pickFiles']>
+        >),
+      );
+    }
+
+    /** The bytes the import was given. */
+    const bytesOf = (_spy: jasmine.Spy) =>
+      Array.from(new Uint8Array(_spy.calls.argsFor(0)[0] as ArrayBuffer));
+
+    for (const [kind, expected] of [
+      ['roasted', 'importBeansByExcel'],
+      ['green', 'importGreenBeansByExcel'],
+    ] as const) {
+      it(`imports the ${kind} beans of the chosen file on a device`, async () => {
+        await open(['capacitor', 'android']);
+
+        await page.importBeansExcel(kind);
+
+        const spies = { importBeansByExcel, importGreenBeansByExcel };
+        const other =
+          expected === 'importBeansByExcel'
+            ? importGreenBeansByExcel
+            : importBeansByExcel;
+        expect(readFileAsUint8Array).toHaveBeenCalledOnceWith(
+          'file:///docs/beans.xlsx',
+        );
+        expect(bytesOf(spies[expected])).toEqual([1, 2, 3]);
+        expect(other).not.toHaveBeenCalled();
+        expect(showMessage).not.toHaveBeenCalled();
+      });
+    }
+
+    it('imports roasted beans when no kind is given', async () => {
+      await open(['capacitor', 'ios']);
+
+      await page.importBeansExcel();
+
+      expect(importBeansByExcel).toHaveBeenCalledTimes(1);
+      expect(importGreenBeansByExcel).not.toHaveBeenCalled();
+    });
+
+    for (const [kind, expected] of [
+      ['roasted', 'importBeansByExcel'],
+      ['green', 'importGreenBeansByExcel'],
+    ] as const) {
+      it(`imports the ${kind} beans of the file chosen in the browser`, async () => {
+        await open([]);
+        const chosen = new File([new Uint8Array([4, 5])], 'beans.xlsx');
+        let accept: string | undefined;
+        spyOn(HTMLInputElement.prototype, 'click').and.callFake(function (
+          this: HTMLInputElement,
+        ) {
+          accept = this.accept;
+          Object.defineProperty(this, 'files', { value: [chosen] });
+          this.dispatchEvent(new Event('change'));
+        });
+
+        const spies = { importBeansByExcel, importGreenBeansByExcel };
+        const imported = new Promise<void>((_resolve) =>
+          spies[expected].and.callFake(() => _resolve()),
+        );
+
+        await page.importBeansExcel(kind);
+        await imported;
+
+        expect(accept).toBe('');
+        expect(bytesOf(spies[expected])).toEqual([4, 5]);
+        expect(pickFiles).not.toHaveBeenCalled();
+      });
+    }
+
+    it('imports nothing when the browser dialog is closed without a file', async () => {
+      await open([]);
+      spyOn(HTMLInputElement.prototype, 'click').and.callFake(function (
+        this: HTMLInputElement,
+      ) {
+        this.dispatchEvent(new Event('change'));
+      });
+
+      await page.importBeansExcel();
+      await new Promise((_resolve) => setTimeout(_resolve));
+
+      expect(importBeansByExcel).not.toHaveBeenCalled();
+    });
+
+    it('imports nothing when the picker is closed or gives no file', async () => {
+      await open(['capacitor', 'ios']);
+      picked = [];
+      await page.importBeansExcel();
+      pickFiles.and.rejectWith(new Error('pickFiles canceled.'));
+
+      await page.importBeansExcel();
+
+      expect(readFileAsUint8Array).not.toHaveBeenCalled();
+      expect(importBeansByExcel).not.toHaveBeenCalled();
+      expect(showMessage).not.toHaveBeenCalled();
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
+    });
+
+    for (const mimeType of ['application/zip', 'text/csv', '']) {
+      it(`refuses a file of the type "${mimeType}"`, async () => {
+        await open(['capacitor', 'android']);
+        picked = [{ path: 'file:///docs/a', mimeType, name: 'a' }];
+
+        await page.importBeansExcel('green');
+
+        expect(readFileAsUint8Array).not.toHaveBeenCalled();
+        expect(importGreenBeansByExcel).not.toHaveBeenCalled();
+        expect(showMessage.calls.allArgs()).toEqual([['INVALID_FILE_FORMAT']]);
+      });
+    }
+
+    it('tells when the chosen file could not be read, and imports nothing', async () => {
+      await open(['capacitor', 'android']);
+      const error = new Error('File does not exist');
+      readFileAsUint8Array.and.rejectWith(error);
+
+      await page.importBeansExcel();
+
+      expect(importBeansByExcel).not.toHaveBeenCalled();
+      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+        'ERROR_ON_FILE_READING',
+        error,
+      );
+      expect(log.error).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('choosing a file on a device', () => {
     let doImport: jasmine.Spy;
     let picked: { path?: string; mimeType: string; name: string }[];
@@ -2229,6 +2455,7 @@ describe('SettingsDataComponent asking before an import', () => {
       reading.content,
       '',
       'Beanconqueror 2.zip',
+      jasmine.any(Function),
     );
   });
 

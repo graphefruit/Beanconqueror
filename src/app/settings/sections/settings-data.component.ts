@@ -457,6 +457,7 @@ export class SettingsDataComponent {
       reading.content,
       folder,
       fileName,
+      () => this.uiAlert.showLoadingSpinner(),
     );
     if (outcome.kind === 'failed') {
       await this.uiAlert.hideLoadingSpinner();

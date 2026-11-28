@@ -236,12 +236,16 @@ export class BackupCommands {
    * The photos and graphs of the backup are copied from `folder`, imported
    * brews get the standard grinder and the imported settings are repaired
    * (`repairImportedSettings`). `fileName` is the name of the chosen file,
-   * which the note about the import keeps. Never rejects.
+   * which the note about the import keeps. `afterReload` runs once the data
+   * was read anew, before the files are copied: reading the data hides the
+   * loading spinner (`UIUpdate.checkUpdate`), which must block the app until
+   * the import is finished. Never rejects.
    */
   public async importBackup(
     content: BackupContent,
     folder: string,
     fileName: string,
+    afterReload: () => Promise<void>,
   ): Promise<ImportOutcome> {
     // A failure after the data was stored must not say that no data was
     // changed, or the file may be imported again.
@@ -262,6 +266,7 @@ export class BackupCommands {
       if (imported.BACKUP !== false) {
         return failed('IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED', imported.cause);
       }
+      await afterReload();
       const filesNotCopied = await this.importFiles(folder);
       if (!(await this.brewReferences.addStandardMill())) {
         this.uiLog.error('Import - brews not pointed at the standard mill');
