@@ -1178,11 +1178,6 @@
       "count": 2
     }
   },
-  "src/app/settings/settings.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
   "src/app/statistic/__tests__/statistic.page.spec.ts": {
     "@typescript-eslint/no-unsafe-return": {
       "count": 2
