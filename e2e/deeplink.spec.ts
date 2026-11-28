@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
 import {
@@ -6,31 +8,37 @@ import {
   startWithMills,
   storedMills,
 } from './support/mills';
-import type { NativeBoundary } from './support/native';
 import { mainTabName } from './support/texts';
 import { toast } from './support/toast';
 
 /**
  * Links the OS opens in the app (website, roaster codes, NFC tags, other apps)
- * reach it through the App plugin's `appUrlOpen` event in a native callback,
- * outside Angular. The test sends that event the same way, so the pages and
- * dialogs a link opens must update without help from the caller.
+ * reach it in a native callback, outside Angular. Only the native app listens
+ * for them, so the test hands the link over from outside Angular the same way
+ * those callbacks do; the pages and dialogs a link opens must update without
+ * help from the caller.
  */
 
-function openLink(native: NativeBoundary, url: string): Promise<void> {
-  return native.emit('App', 'appUrlOpen', { url });
+function openLink(page: Page, url: string): Promise<void> {
+  return page.evaluate((link) => {
+    const ng = (
+      window as unknown as { ng: { getComponent(e: Element): unknown } }
+    ).ng;
+    const app = ng.getComponent(document.querySelector('app-root')!) as {
+      intentHandlerService: { openLink(url: string): void };
+    };
+    app.intentHandlerService.openLink(link);
+  }, url);
 }
 
-test.beforeEach(async ({ page, native }) => {
-  await native.mockCapacitor('App', {});
+test.beforeEach(async ({ page }) => {
   await startWithMills(page, createMillDataSet());
 });
 
 test('a link opens the grinder sheet and the grinder is saved', async ({
   page,
-  native,
 }) => {
-  await openLink(native, 'beanconqueror://NEW_MILL');
+  await openLink(page, 'beanconqueror://NEW_MILL');
 
   const name = millField(page, 'Name*');
   await expect(name).toBeVisible();
@@ -48,8 +56,8 @@ test('a link opens the grinder sheet and the grinder is saved', async ({
   });
 });
 
-test('a link opens the brew list', async ({ page, native }) => {
-  await openLink(native, 'beanconqueror://OPEN_BREWS');
+test('a link opens the brew list', async ({ page }) => {
+  await openLink(page, 'beanconqueror://OPEN_BREWS');
 
   await expect(page).toHaveURL(/\/home\/brews$/);
   await expect(

@@ -1,5 +1,7 @@
 import { effect, inject, Service, signal, untracked } from '@angular/core';
 
+import { Platform } from '@ionic/angular';
+
 import { App, URLOpenListenerEvent } from '@capacitor/app';
 import { TranslateService } from '@ngx-translate/core';
 
@@ -97,6 +99,7 @@ export class IntentHandlerService {
   private readonly visualizerService = inject(VisualizerService);
   private readonly brewImportService = inject(BrewImportService);
   private readonly quickActions = inject(QuickActionService);
+  private readonly platform = inject(Platform);
 
   /**
    * Links from the OS and from NFC tags arrive in native callbacks, outside
@@ -129,6 +132,10 @@ export class IntentHandlerService {
   };
 
   public attachOnHandleOpenUrl() {
+    // Only the native apps receive links from the OS.
+    if (!this.platform.is('capacitor')) {
+      return;
+    }
     App.addListener('appUrlOpen', (event: URLOpenListenerEvent) => {
       const matchedHandoff = this.handoffIntentName(event.url);
       if (matchedHandoff !== undefined) {

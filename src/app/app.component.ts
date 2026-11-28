@@ -171,7 +171,6 @@ export class AppComponent implements AfterViewInit {
       const _db = window.indexedDB;
     } catch (ex) {}
 
-    // The web build never receives a link; listening there lets E2E send one.
     this.intentHandlerService.attachOnHandleOpenUrl();
 
     // We do want to add all the paths to the custom icons though
