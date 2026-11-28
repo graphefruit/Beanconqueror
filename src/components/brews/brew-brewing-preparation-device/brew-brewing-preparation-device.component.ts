@@ -96,6 +96,10 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import {
+  hasPreparationDevice,
+  preparationDeviceConnected,
+} from '../../../stores/brews/brew-visibility-rules';
 import { BrewBrewingComponent } from '../brew-brewing/brew-brewing.component';
 
 @Component({
@@ -293,9 +297,8 @@ export class BrewBrewingPreparationDeviceComponent
     this.brewComponent.brewBrewingGraphEl?.sanremoYOUModeSelected();
   }
   public hasAPreparationDeviceSet() {
-    return (
-      this.preparation?.connectedPreparationDevice.type !==
-      PreparationDeviceType.NONE
+    return hasPreparationDevice(
+      this.preparation?.connectedPreparationDevice.type,
     );
   }
 
@@ -1377,13 +1380,10 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   public preparationDeviceConnected(): boolean {
-    if (
-      this.preparationDevice &&
-      this.data.preparationDeviceBrew.type !== PreparationDeviceType.NONE
-    ) {
-      return true;
-    }
-    return false;
+    return preparationDeviceConnected(
+      this.preparationDevice,
+      this.data.preparationDeviceBrew.type,
+    );
   }
 
   public preinfusionPauseStartBlur() {

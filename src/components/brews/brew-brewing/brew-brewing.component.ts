@@ -138,6 +138,10 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
+import {
+  hasActivePreparationTools,
+  hasChoosableWater,
+} from '../../../stores/brews/brew-visibility-rules';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
@@ -358,8 +362,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.uiShowSectionWhileBrew = _uiShowSectionWhileBrew;
     this.uiShowSectionBeforeBrew = _uiShowSectionBeforeBrew;
     this.uiHasWaterEntries = this.hasWaterEntries();
-    this.uiHasActivePreparationTools =
-      this.getActivePreparationTools().length > 0;
+    this.uiHasActivePreparationTools = hasActivePreparationTools(
+      this.choosenPreparation.tools,
+    );
     this.uiRefractometerConnected = this.refractometerConnected();
   }
   public pinFormatter(value: any) {
@@ -369,10 +374,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     const newValue = +parsedFloat.toFixed(2);
     return `${newValue}`;
-  }
-
-  public getActivePreparationTools() {
-    return this.choosenPreparation.tools.filter((e) => e.archived === false);
   }
 
   private async _waiUntilGraphAndPreparationElementIsThere() {
@@ -1436,13 +1437,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public hasWaterEntries(): boolean {
-    if (this.isEdit) {
-      // When its edit, it doesn't matter when we don't have any active water
-      return this.uiWaterStorage.getAllEntries().length > 0;
-    }
-    return (
-      this.uiWaterStorage.getAllEntries().filter((e) => !e.finished).length > 0
-    );
+    return hasChoosableWater(this.uiWaterStorage.getAllEntries(), this.isEdit);
   }
 
   public async brewRatioCalculator() {
