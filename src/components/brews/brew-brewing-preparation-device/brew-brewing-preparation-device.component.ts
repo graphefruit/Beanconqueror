@@ -81,6 +81,7 @@ import {
   XeniaParams,
 } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../../classes/settings/settings';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-number.directive';
 import { AppEventType } from '../../../enums/appEvent/appEvent';
@@ -275,7 +276,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.preparation.connectedPreparationDevice.customParams.stopAtWeightM =
         this.data.preparationDeviceBrew?.params.stopAtWeightM;
     }
-    await this.uiPreparationStorage.update(this.preparation);
+    await this.savePreparation();
   }
 
   /**
@@ -302,12 +303,18 @@ export class BrewBrewingPreparationDeviceComponent
           value;
         break;
     }
-    await this.uiPreparationStorage.update(this.preparation);
+    await this.savePreparation();
   }
 
   public async setBaristaHintHasBeenShown() {
     this.preparation.connectedPreparationDevice.customParams.showHintForBaristaMode = false;
-    await this.uiPreparationStorage.update(this.preparation);
+    await this.savePreparation();
+  }
+
+  private async savePreparation(): Promise<void> {
+    await storedOrReported(this.uiAlert, () =>
+      this.uiPreparationStorage.update(this.preparation),
+    );
   }
 
   private publishTargets(): void {
