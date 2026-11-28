@@ -200,46 +200,56 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
   await expectMethodView(page, 'espresso', 'edit');
 });
 
-test('a Sanremo YOU counts as connected when it answers, and is reported when it cannot be reached', async ({
-  page,
-}) => {
-  await page.clock.install({ time: BREW_TEST_START });
-  await connectSanremo(page, 'off');
-  await startWithFirstBrew(page, BREW_TEST_START, (data) => {
-    addSanremo(data);
+test.describe('the Sanremo YOU check', () => {
+  // The browser logs the failed requests, and the app the unreachable machine.
+  test.use({
+    // One pattern: Playwright reads a second entry as the option's settings.
+    allowedConsoleErrors: [
+      /^(Failed to load resource: .*(503|ERR_CONNECTION_REFUSED)|SanremoYOUDevice: Error in deviceConnected\(\):)/,
+    ],
   });
-  const machine = heading(page, 'Sanremo YOU Machine');
 
-  // Switched off it still answers, and the form shows the machine.
-  await openAdd(page);
-  await chooseMethod(page, 'Sanremo');
-  await expect(machine).toBeVisible();
-  await expect(deviceChip(page)).toHaveAccessibleName(
-    'Device connection: Connected',
-  );
+  test('a Sanremo YOU counts as connected when it answers, and is reported when it cannot be reached', async ({
+    page,
+  }) => {
+    await page.clock.install({ time: BREW_TEST_START });
+    await connectSanremo(page, 'off');
+    await startWithFirstBrew(page, BREW_TEST_START, (data) => {
+      addSanremo(data);
+    });
+    const machine = heading(page, 'Sanremo YOU Machine');
 
-  // Today an HTTP error answer counts as connected as well.
-  await chooseMethod(page, 'V60');
-  await connectSanremo(page, 'http-error');
-  await chooseMethod(page, 'Sanremo');
-  await expect(machine).toBeVisible();
-  await expect(deviceChip(page)).toHaveAccessibleName(
-    'Device connection: Connected',
-  );
+    // Switched off it still answers, and the form shows the machine.
+    await openAdd(page);
+    await chooseMethod(page, 'Sanremo');
+    await expect(machine).toBeVisible();
+    await expect(deviceChip(page)).toHaveAccessibleName(
+      'Device connection: Connected',
+    );
 
-  // Without an answer the form says so and leaves the machine out.
-  await chooseMethod(page, 'V60');
-  await connectSanremo(page, 'unreachable');
-  await chooseMethod(page, 'Sanremo');
-  const alert = page.getByRole('alertdialog', { name: /^Care/ });
-  await expect(alert).toContainText(
-    'The connection to the Sanremo YOU machine could not be established.',
-  );
-  await alert.getByRole('button', { name: 'Ok' }).click();
-  await expect(machine).toHaveCount(0);
-  await expect(deviceChip(page)).toHaveAccessibleName(
-    'Device connection: Disconnected',
-  );
+    // Today an HTTP error answer counts as connected as well.
+    await chooseMethod(page, 'V60');
+    await connectSanremo(page, 'http-error');
+    await chooseMethod(page, 'Sanremo');
+    await expect(machine).toBeVisible();
+    await expect(deviceChip(page)).toHaveAccessibleName(
+      'Device connection: Connected',
+    );
+
+    // Without an answer the form says so and leaves the machine out.
+    await chooseMethod(page, 'V60');
+    await connectSanremo(page, 'unreachable');
+    await chooseMethod(page, 'Sanremo');
+    const alert = page.getByRole('alertdialog', { name: /^Care/ });
+    await expect(alert).toContainText(
+      'The connection to the Sanremo YOU machine could not be established.',
+    );
+    await alert.getByRole('button', { name: 'Ok' }).click();
+    await expect(machine).toHaveCount(0);
+    await expect(deviceChip(page)).toHaveAccessibleName(
+      'Device connection: Disconnected',
+    );
+  });
 });
 
 test('the parameters of a method hide its sections and suggestion fields until another method is chosen', async ({
