@@ -61,4 +61,17 @@ describe('SettingsCommands', () => {
     expect(legacy.getSettings().wake_lock).toBeFalse();
     expect(TestBed.inject(SettingsStore).settings().wake_lock).toBeFalse();
   });
+
+  it('stores the settings repaired after an import in the settings legacy code holds', async () => {
+    const settings = legacy.getSettings();
+    settings.brew_rating_steps = null;
+    settings.brew_filter.OPEN.favourite = true;
+
+    expect(await commands.repairAfterImport()).toBeTrue();
+
+    expect(settings.brew_rating_steps).toBe(1);
+    expect(settings.brew_filter.OPEN.favourite).toBeFalse();
+    expect(stored().brew_rating_steps).toBe(1);
+    expect(stored().brew_filter.OPEN.favourite).toBeFalse();
+  });
 });

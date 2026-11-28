@@ -1428,6 +1428,7 @@
     "FULL_EXPORT_TO_DIRECTORY_FAILED": "Der Export konnte nicht abgeschlossen werden. Starte ihn im selben Ordner erneut, um fortzufahren; schon geschriebene Dateien werden dabei ersetzt.",
     "FULL_EXPORT_TO_DIRECTORY_MARKER_LEFT": "Der Export ist fertig, aber {{fileName}} ließ sich nicht aus dem Ordner löschen. Bitte lösche die Datei selbst, sonst überschreibt ein späterer Export in diesen Ordner diesen Export.",
     "EXPORT_COMPLETED": "Export wurde durchgeführt.",
+    "EXPORT_FAILED": "Der Export konnte nicht geschrieben werden. Deine Daten in der App sind unverändert; bitte versuche es erneut.",
     "BLUETOOTH_NOT_ENABLED": "Bluetooth nicht aktiviert, bitte aktivieren um ordnungsgemäß zu funktionieren.",
     "SEARCH_BLUETOOTH_DEVICES": "Bluetooth Geräte suchen",
     "CONNECT_SCALE": "Waage verbinden",

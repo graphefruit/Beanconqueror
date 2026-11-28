@@ -1428,6 +1428,7 @@
     "FULL_EXPORT_TO_DIRECTORY_FAILED": "The export could not be finished. Start it again in the same folder to go on; files it already wrote there are replaced.",
     "FULL_EXPORT_TO_DIRECTORY_MARKER_LEFT": "The export is complete, but {{fileName}} could not be deleted from the folder. Please delete it yourself, otherwise a later export into this folder writes over this one.",
     "EXPORT_COMPLETED": "Export was completed.",
+    "EXPORT_FAILED": "The export could not be written. Your data in the app is unchanged; please try again.",
     "BLUETOOTH_NOT_ENABLED": "Bluetooth not activated, please activate to work properly",
     "SEARCH_BLUETOOTH_DEVICES": "Search Bluetooth Devices",
     "CONNECT_SCALE": "Connect scale",

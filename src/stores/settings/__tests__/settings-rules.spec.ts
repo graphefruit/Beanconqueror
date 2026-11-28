@@ -17,6 +17,7 @@ import {
   normalizedVisualizerUrl,
   notUploadedToVisualizer,
   rangePin,
+  repairImportedSettings,
   visualizerServerChange,
   webhookUrlWithScheme,
   withPatch,
@@ -265,5 +266,36 @@ describe('settings rules', () => {
     ];
 
     expect(notUploadedToVisualizer(brews)).toEqual([brews[0]]);
+  });
+
+  describe('repairImportedSettings', () => {
+    it('sets rating steps of 1 where there are none and resets the filters', () => {
+      const settings = filtered();
+      settings.brew_rating_steps = null;
+      settings.bean_rating_steps = undefined;
+
+      repairImportedSettings(settings);
+
+      expect(settings.brew_rating_steps).toBe(1);
+      expect(settings.bean_rating_steps).toBe(1);
+      expect(settings.brew_filter.OPEN.favourite).toBeFalse();
+      expect(settings.brew_filter.OPEN.rating.upper).toBe(10);
+      expect(settings.bean_filter.OPEN.favourite).toBeFalse();
+      expect(settings.bean_filter_selection.OPEN.favourite).toBeFalse();
+      // Only bean freezing resets the sort.
+      expect(settings.bean_sort.OPEN.sort_after).toBe(BEAN_SORT_AFTER.NAME);
+    });
+
+    it('keeps the rating steps the settings have', () => {
+      const settings = plain({
+        brew_rating_steps: 0.5,
+        bean_rating_steps: 0.1,
+      });
+
+      repairImportedSettings(settings);
+
+      expect(settings.brew_rating_steps).toBe(0.5);
+      expect(settings.bean_rating_steps).toBe(0.1);
+    });
   });
 });

@@ -33,49 +33,15 @@ import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-sourc
 import { CollectionStore } from '../../../stores/core/collection-store';
 import { StoreHub } from '../../../stores/core/store-hub';
 import { createLegacyData } from '../../../test-utils/legacy-data-fixture';
-import { SettingsPage } from '../settings.page';
+import { BackupCommands } from '../backup-commands';
 
-describe('SettingsPage standard mill after an import', () => {
-  function pageWith(_done: boolean) {
-    const brewReferences = {
-      addStandardMill: jasmine
-        .createSpy('addStandardMill')
-        .and.resolveTo(_done),
-    };
-    const uiLog = jasmine.createSpyObj('UILog', ['error']);
-    // Only the service is needed; the page itself is not rendered.
-    const page = Object.create(SettingsPage.prototype);
-    page.brewReferences = brewReferences;
-    page.uiLog = uiLog;
-    return { page, brewReferences, uiLog };
-  }
-
-  it('points imported brews at the standard mill', async () => {
-    const { page, brewReferences, uiLog } = pageWith(true);
-
-    await page.__addStandardMillAfterImport();
-
-    expect(brewReferences.addStandardMill).toHaveBeenCalledTimes(1);
-    expect(uiLog.error).not.toHaveBeenCalled();
-  });
-
-  it('logs when the brews or the mill were not stored', async () => {
-    const { page, uiLog } = pageWith(false);
-
-    await page.__addStandardMillAfterImport();
-
-    expect(uiLog.error).toHaveBeenCalledOnceWith(
-      'Import - brews not pointed at the standard mill',
-    );
-  });
-});
-
-function pageWith(_options: {
-  savesBackup: boolean;
-  choice: 'YES' | 'NO';
+/** What an import of a prepared backup uses; the commands are not injected. */
+function commandsWith(_options: {
   importBackup?: jasmine.Spy;
   reinitializeStorage?: (_path: string) => Promise<void>;
   storeHub?: StoreHub;
+  addStandardMill?: boolean;
+  repaired?: boolean;
 }) {
   const storage = (_path: string) => ({
     getDBPath: () => _path,
@@ -84,31 +50,34 @@ function pageWith(_options: {
     storageReady: () => Promise.resolve(),
     getAllEntries: () => [],
   });
-  const uiAlert = jasmine.createSpyObj('UIAlert', {
-    showLoadingSpinner: Promise.resolve(),
-    hideLoadingSpinner: Promise.resolve(),
-    showMessage: Promise.resolve(),
-    showMessageWithDetails: Promise.resolve(),
-    showConfirm: Promise.resolve(_options.choice),
-  });
   const uiExportImportHelper = {
-    savesBackupBeforeImport: () => _options.savesBackup,
+    savesBackupBeforeImport: () => true,
+    allCollectionsRead: () => undefined,
     // A rolled back import ends the import without reloading the storages.
     importBackup:
       _options.importBackup ??
       jasmine.createSpy('importBackup').and.resolveTo({ BACKUP: true }),
   };
-  // Only what the import of a parsed file uses; the page is not rendered.
-  const page = Object.create(SettingsPage.prototype);
-  Object.assign(page, {
-    uiAlert,
+  const uiLog = jasmine.createSpyObj('UILog', ['log', 'info', 'error']);
+  const settingsCommands = {
+    repairAfterImport: jasmine
+      .createSpy('repairAfterImport')
+      .and.resolveTo(_options.repaired ?? true),
+  };
+  const brewReferences = {
+    addStandardMill: jasmine
+      .createSpy('addStandardMill')
+      .and.resolveTo(_options.addStandardMill ?? true),
+  };
+  const commands = Object.create(BackupCommands.prototype) as BackupCommands;
+  Object.assign(commands, {
     uiExportImportHelper,
     storeHub: _options.storeHub ?? new StoreHub(),
-    uiLog: { log: () => undefined, error: () => undefined },
+    uiLog,
     platform: { is: () => false },
-    translate: { instant: (_key: string) => _key },
-    uiHelper: { copyData: <T>(_value: T): T => structuredClone(_value) },
-    settings: new Settings(),
+    settingsStore: { settings: () => new Settings() },
+    settingsCommands,
+    brewReferences,
     uiPreparationStorage: storage('PREPARATION'),
     uiBeanStorage: storage('BEANS'),
     uiBrewStorage: storage('BREWS'),
@@ -122,110 +91,96 @@ function pageWith(_options: {
     uiBaristamodeBrewStorage: storage('BARISTAMODE_BREWS'),
     uiUpdate: { checkUpdate: () => Promise.resolve() },
   });
-  return { page, uiAlert, importBackup: uiExportImportHelper.importBackup };
+  const run = () =>
+    commands.importBackup(prepared(), '', 'Beanconqueror 2.zip');
+  return {
+    commands,
+    run,
+    uiLog,
+    settingsCommands,
+    brewReferences,
+    importBackup: uiExportImportHelper.importBackup,
+  };
 }
 
-function parsedBackup() {
+function prepared() {
   return {
-    SETTINGS: [{ brew_view: 0, brew_order: { before: {} } }],
+    SETTINGS: [{ brew_view: '0', brew_order: { before: {} } }],
     BREWS: [],
   };
 }
 
-describe('SettingsPage importing a backup file', () => {
-  it('asks before the import and says where the current data is saved', async () => {
-    const { page, uiAlert, importBackup } = pageWith({
-      savesBackup: true,
-      choice: 'YES',
-    });
-    const backup = parsedBackup();
+describe('BackupCommands importing a backup', () => {
+  it('imports the content under the name of the file', async () => {
+    const { run, importBackup } = commandsWith({});
 
-    await page.__importJSON(backup, '', 'Beanconqueror 2.zip');
+    await run();
 
-    expect(uiAlert.showConfirm).toHaveBeenCalledOnceWith(
-      'PRE_IMPORT_BACKUP_HINT',
-      'IMPORT_REPLACE_ALL_DATA_QUESTION',
-      true,
-    );
-    // No spinner while the question is open, the import starts after it.
-    expect(
-      uiAlert.hideLoadingSpinner.calls.first().invocationOrder,
-    ).toBeLessThan(uiAlert.showConfirm.calls.first().invocationOrder);
-    expect(uiAlert.showConfirm).toHaveBeenCalledBefore(importBackup);
     expect(importBackup).toHaveBeenCalledOnceWith(
-      backup,
+      prepared(),
       'import',
       'Beanconqueror 2.zip',
     );
   });
 
-  it('says that no backup file is written in the browser', async () => {
-    const { page, uiAlert, importBackup } = pageWith({
-      savesBackup: false,
-      choice: 'YES',
+  it('points imported brews at the standard mill and repairs the settings', async () => {
+    const { run, uiLog, settingsCommands, brewReferences } = commandsWith({
+      importBackup: jasmine
+        .createSpy('importBackup')
+        .and.resolveTo({ BACKUP: false }),
     });
 
-    await page.__importJSON(parsedBackup(), '');
-
-    expect(uiAlert.showConfirm).toHaveBeenCalledOnceWith(
-      'PRE_IMPORT_BACKUP_HINT_BROWSER',
-      'IMPORT_REPLACE_ALL_DATA_QUESTION',
-      true,
-    );
-    expect(importBackup).toHaveBeenCalledTimes(1);
+    expect(await run()).toEqual({ kind: 'imported', filesNotCopied: 0 });
+    expect(brewReferences.addStandardMill).toHaveBeenCalledTimes(1);
+    expect(settingsCommands.repairAfterImport).toHaveBeenCalledTimes(1);
+    expect(uiLog.error).not.toHaveBeenCalled();
   });
 
-  it('imports nothing when the question is declined', async () => {
-    const { page, uiAlert, importBackup } = pageWith({
-      savesBackup: true,
-      choice: 'NO',
+  it('logs when the brews or the mill were not stored, or the settings not repaired', async () => {
+    const { run, uiLog } = commandsWith({
+      importBackup: jasmine
+        .createSpy('importBackup')
+        .and.resolveTo({ BACKUP: false }),
+      addStandardMill: false,
+      repaired: false,
     });
 
-    await page.__importJSON(parsedBackup(), '');
-
-    expect(importBackup).not.toHaveBeenCalled();
-    expect(uiAlert.showLoadingSpinner).not.toHaveBeenCalled();
-    expect(uiAlert.showMessage).not.toHaveBeenCalled();
-    expect(uiAlert.showMessageWithDetails).not.toHaveBeenCalled();
+    expect((await run()).kind).toBe('imported');
+    expect(uiLog.error.calls.allArgs()).toEqual([
+      ['Import - brews not pointed at the standard mill'],
+      ['Import - imported settings not repaired'],
+    ]);
   });
 
   it('says that nothing was imported when the current data could not be saved, with the reason', async () => {
     const reason = new Error('disk full');
-    const { page, uiAlert } = pageWith({
-      savesBackup: true,
-      choice: 'YES',
+    const { run } = commandsWith({
       importBackup: jasmine
         .createSpy('importBackup')
         .and.rejectWith(new PreImportBackupError(reason)),
     });
 
-    await page.__importJSON(parsedBackup(), '');
-
-    expect(uiAlert.hideLoadingSpinner).toHaveBeenCalled();
-    expect(uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
-      'PRE_IMPORT_BACKUP_FAILED',
-      reason,
-    );
+    expect(await run()).toEqual({
+      kind: 'failed',
+      messageKey: 'PRE_IMPORT_BACKUP_FAILED',
+      cause: reason,
+    });
   });
 
   it('says that no data was changed when the import was rolled back, with the error of the import', async () => {
     const cause = new TypeError('x is null');
-    const { page, uiAlert } = pageWith({
-      savesBackup: true,
-      choice: 'YES',
+    const { run, settingsCommands } = commandsWith({
       importBackup: jasmine
         .createSpy('importBackup')
         .and.resolveTo({ BACKUP: true, cause }),
     });
 
-    await page.__importJSON(parsedBackup(), '');
-
-    expect(uiAlert.hideLoadingSpinner).toHaveBeenCalled();
-    expect(uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
-      'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
+    expect(await run()).toEqual({
+      kind: 'failed',
+      messageKey: 'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
       cause,
-    );
-    expect(uiAlert.showMessage).not.toHaveBeenCalled();
+    });
+    expect(settingsCommands.repairAfterImport).not.toHaveBeenCalled();
   });
 
   for (const [backup, written, message] of [
@@ -238,21 +193,17 @@ describe('SettingsPage importing a backup file', () => {
   ] as const) {
     it(`says that the data can be incomplete and ${backup} when the import could not be rolled back, with the error of the import`, async () => {
       const cause = new Error('quota exceeded');
-      const { page, uiAlert } = pageWith({
-        savesBackup: written,
-        choice: 'YES',
+      const { run } = commandsWith({
         importBackup: jasmine
           .createSpy('importBackup')
           .and.rejectWith(new ImportNotRolledBackError(written, cause)),
       });
 
-      await page.__importJSON(parsedBackup(), '');
-
-      expect(uiAlert.hideLoadingSpinner).toHaveBeenCalled();
-      expect(uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
-        message,
+      expect(await run()).toEqual({
+        kind: 'failed',
+        messageKey: message,
         cause,
-      );
+      });
     });
   }
 
@@ -270,51 +221,38 @@ describe('SettingsPage importing a backup file', () => {
 
   it('says that the import was stored when loading the data again fails, with the error', async () => {
     const error = new Error('BEANS could not be read');
-    const { page, uiAlert } = pageWith({
-      savesBackup: true,
-      choice: 'YES',
+    const { commands, run } = commandsWith({
       importBackup: jasmine
         .createSpy('importBackup')
         .and.resolveTo({ BACKUP: false }),
     });
-    spyOn(page, '__reinitializeStorages').and.rejectWith(error);
-
-    await page.__importJSON(parsedBackup(), '');
+    spyOn(
+      commands as unknown as { reinitializeStorages(): Promise<void> },
+      'reinitializeStorages',
+    ).and.rejectWith(error);
 
     // Not "no data changed": the user would import the file again.
-    expect(uiAlert.hideLoadingSpinner).toHaveBeenCalled();
-    expect(uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
-      'IMPORT_STORED_RELOAD_FAILED',
-      error,
-    );
-    expect(uiAlert.showMessage).not.toHaveBeenCalled();
+    expect(await run()).toEqual({
+      kind: 'failed',
+      messageKey: 'IMPORT_STORED_RELOAD_FAILED',
+      cause: error,
+    });
   });
 
-  it('does not report a failed reload when a step after the success message fails', async () => {
-    const { page, uiAlert } = pageWith({
-      savesBackup: true,
-      choice: 'YES',
+  it('says that the import was stored when a step after loading the data fails', async () => {
+    const error = new Error('mill not read');
+    const { run, brewReferences } = commandsWith({
       importBackup: jasmine
         .createSpy('importBackup')
         .and.resolveTo({ BACKUP: false }),
     });
-    spyOn(page, '__reinitializeStorages').and.resolveTo();
-    spyOn(page, '__initializeSettings');
-    spyOn(page, '__addStandardMillAfterImport').and.resolveTo();
-    spyOn(page, 'setLanguage');
-    spyOn(page, '__reportFilesNotCopied').and.rejectWith(
-      new Error('alert not shown'),
-    );
-    Object.assign(page, {
-      uiAnalytics: { disableTracking: () => undefined },
-      themeService: { adjustTheme: () => Promise.resolve() },
+    brewReferences.addStandardMill.and.rejectWith(error);
+
+    expect(await run()).toEqual({
+      kind: 'failed',
+      messageKey: 'IMPORT_STORED_RELOAD_FAILED',
+      cause: error,
     });
-    page.uiSettingsStorage.saveSettings = () => Promise.resolve();
-
-    await page.__importJSON(parsedBackup(), '');
-
-    expect(uiAlert.showMessage).toHaveBeenCalledOnceWith('IMPORT_SUCCESSFULLY');
-    expect(uiAlert.showMessageWithDetails).not.toHaveBeenCalled();
   });
 
   it('says in English and German that the import was stored and to start the app again', () => {
@@ -326,22 +264,60 @@ describe('SettingsPage importing a backup file', () => {
 
   it('keeps the message for other failures of the import, with their error', async () => {
     const error = new Error('current data not readable');
-    const { page, uiAlert } = pageWith({
-      savesBackup: true,
-      choice: 'YES',
+    const { run } = commandsWith({
       importBackup: jasmine.createSpy('importBackup').and.rejectWith(error),
     });
 
-    await page.__importJSON(parsedBackup(), '');
-
-    expect(uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
-      'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
-      error,
-    );
+    expect(await run()).toEqual({
+      kind: 'failed',
+      messageKey: 'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
+      cause: error,
+    });
   });
 });
 
-describe('SettingsPage keeping the stores while it imports', () => {
+describe('BackupCommands reading a backup', () => {
+  it('fills in the lists the file lacks and takes the filters for the current ratings', () => {
+    const { commands } = commandsWith({});
+
+    const reading = commands.prepare({ SETTINGS: [{ brew_view: 2 }] });
+
+    expect(reading.kind).toBe('backup');
+    const content = (reading as { content: Record<string, unknown> }).content;
+    for (const list of [
+      'PREPARATION',
+      'BEANS',
+      'BREWS',
+      'ROASTING_MACHINES',
+      'GREEN_BEANS',
+      'WATER',
+      'VERSION',
+      'GRAPH',
+    ]) {
+      expect(content[list]).withContext(list).toEqual([]);
+    }
+    expect((content.SETTINGS as { brew_view: string }[])[0].brew_view).toBe(
+      '2',
+    );
+  });
+
+  it('refuses a file that is no backup, and one without settings', () => {
+    const { commands } = commandsWith({});
+
+    expect(commands.prepare([])).toEqual({
+      kind: 'refused',
+      messageKey: 'IMPORT_NOT_A_BACKUP',
+      problem: 'The file holds no JSON object',
+    });
+    expect(commands.prepare({ SETTINGS: [] })).toEqual({
+      kind: 'refused',
+      messageKey: 'INVALID_FILE_DATA',
+      problem: jasmine.any(TypeError),
+    });
+  });
+});
+
+describe('BackupCommands keeping the stores while it imports', () => {
   interface Entry {
     config: { uuid: string };
   }
@@ -379,9 +355,7 @@ describe('SettingsPage keeping the stores while it imports', () => {
         ? Promise.reject(_result)
         : Promise.resolve(_result);
     });
-    return pageWith({
-      savesBackup: true,
-      choice: 'YES',
+    return commandsWith({
       importBackup,
       storeHub: hub,
       reinitializeStorage: (_path) => {
@@ -398,26 +372,11 @@ describe('SettingsPage keeping the stores while it imports', () => {
   }
 
   it('shows the beans from before while the import runs, and the imported ones after it', async () => {
-    const { page } = importing({ BACKUP: false }, () =>
+    const { run } = importing({ BACKUP: false }, () =>
       beans.reread([stored('imported')]),
     );
-    // What follows the reload has tests of its own.
-    spyOn(page, '__initializeSettings');
-    spyOn(page, '__addStandardMillAfterImport').and.resolveTo();
-    spyOn(page, 'setLanguage');
-    spyOn(page, '__reportFilesNotCopied').and.resolveTo();
-    spyOn(page, 'showAnalyticsInformation').and.resolveTo();
-    Object.assign(page, {
-      uiAnalytics: { disableTracking: () => undefined },
-      themeService: { adjustTheme: () => Promise.resolve() },
-      uiExportImportHelper: {
-        ...page.uiExportImportHelper,
-        allCollectionsRead: () => undefined,
-      },
-    });
-    page.uiSettingsStorage.saveSettings = () => Promise.resolve();
 
-    await page.__importJSON(parsedBackup(), '');
+    await run();
 
     expect(seenDuring).toEqual(['reloading', 'old', 'old']);
     expect(hub.loadState()).toBe('ready');
@@ -425,24 +384,23 @@ describe('SettingsPage keeping the stores while it imports', () => {
   });
 
   it('keeps showing the beans when they cannot be read after the import', async () => {
-    const { page, uiAlert } = importing({ BACKUP: false }, () =>
+    const { run } = importing({ BACKUP: false }, () =>
       beans.reread('unreadable'),
     );
 
-    await page.__importJSON(parsedBackup(), '');
-
-    expect(uiAlert.showMessageWithDetails).toHaveBeenCalledWith(
-      'IMPORT_STORED_RELOAD_FAILED',
-      jasmine.any(Error),
-    );
+    expect(await run()).toEqual({
+      kind: 'failed',
+      messageKey: 'IMPORT_STORED_RELOAD_FAILED',
+      cause: jasmine.any(Error),
+    });
     expect(hub.loadState()).toBe('ready');
     expect(shown()).toEqual(['old']);
   });
 
   it('keeps showing the beans when the import was rolled back', async () => {
-    const { page } = importing({ BACKUP: true });
+    const { run } = importing({ BACKUP: true });
 
-    await page.__importJSON(parsedBackup(), '');
+    await run();
 
     expect(seenDuring).toEqual(['reloading', 'old']);
     expect(hub.loadState()).toBe('ready');
@@ -450,16 +408,16 @@ describe('SettingsPage keeping the stores while it imports', () => {
   });
 
   it('ends the reload when the import fails', async () => {
-    const { page } = importing(new Error('current data not readable'));
+    const { run } = importing(new Error('current data not readable'));
 
-    await page.__importJSON(parsedBackup(), '');
+    await run();
 
     expect(hub.loadState()).toBe('ready');
     expect(shown()).toEqual(['old']);
   });
 });
 
-describe('SettingsPage loading the collections again after an import', () => {
+describe('BackupCommands loading the collections again after an import', () => {
   class TestStorage extends StorageClass {
     public constructor(_path: string) {
       super(_path);
@@ -485,7 +443,7 @@ describe('SettingsPage loading the collections again after an import', () => {
   };
 
   /**
-   * The page with real collections over one database. Every collection was
+   * The commands with real collections over one database. Every collection was
    * read with an entry from before the import; `unreadable` lists the keys
    * that cannot be read from then on.
    */
@@ -527,7 +485,7 @@ describe('SettingsPage loading the collections again after an import', () => {
     } as any);
     const checkUpdate = jasmine.createSpy('checkUpdate').and.resolveTo();
     const allCollectionsRead = jasmine.createSpy('allCollectionsRead');
-    const page = Object.create(SettingsPage.prototype);
+    const page = Object.create(BackupCommands.prototype);
     page.uiUpdate = { checkUpdate };
     page.uiExportImportHelper = { allCollectionsRead };
     page.uiLog = TestBed.inject(UILog);
@@ -566,7 +524,7 @@ describe('SettingsPage loading the collections again after an import', () => {
       await pageAfterStart();
     importData();
 
-    await page.__reinitializeStorages();
+    await page.reinitializeStorages();
 
     for (const [path, storage] of Object.entries(storages)) {
       expect(uuids(storage.getAllEntries())).toEqual([`imported-${path}`]);
@@ -591,7 +549,7 @@ describe('SettingsPage loading the collections again after an import', () => {
     importData();
     unreadable.add('BEANS');
 
-    await expectAsync(page.__reinitializeStorages()).toBeRejected();
+    await expectAsync(page.reinitializeStorages()).toBeRejected();
     expect(allCollectionsRead).not.toHaveBeenCalled();
 
     for (const [path, storage] of Object.entries(storages)) {
@@ -617,7 +575,7 @@ describe('SettingsPage loading the collections again after an import', () => {
     unreadable.add('BEANS');
     unreadable.add('WATER');
 
-    await expectAsync(page.__reinitializeStorages()).toBeRejectedWithError(
+    await expectAsync(page.reinitializeStorages()).toBeRejectedWithError(
       /BEANS, WATER/,
     );
     expect((await storages.BEANS.addAndConfirm({ config: {} })).saved).toBe(
@@ -627,7 +585,7 @@ describe('SettingsPage loading the collections again after an import', () => {
   });
 });
 
-describe('SettingsPage importing a backup of an older version', () => {
+describe('BackupCommands importing a backup of an older version', () => {
   class TestStorage extends StorageClass {
     public constructor(_path: string) {
       super(_path);
@@ -658,7 +616,7 @@ describe('SettingsPage importing a backup of an older version', () => {
   });
 
   /**
-   * The page after a start with current data, with real collections, real
+   * The commands after a start with current data, with real collections, real
    * settings, version and data updates over one database. The migrations
    * of UPDATE_16 to UPDATE_19 have their own tests and only report done.
    */
@@ -730,7 +688,7 @@ describe('SettingsPage importing a backup of an older version', () => {
     spyOn(UIAlert, 'getInstance').and.returnValue({
       showMessage: () => Promise.resolve(),
     } as any);
-    const page = Object.create(SettingsPage.prototype);
+    const page = Object.create(BackupCommands.prototype);
     for (const [field, path] of Object.entries(COLLECTIONS)) {
       const storage = TestBed.runInInjectionContext(
         () => new TestStorage(path),
@@ -746,7 +704,7 @@ describe('SettingsPage importing a backup of an older version', () => {
     page.uiUpdate = TestBed.inject(UIUpdate);
     page.uiExportImportHelper = uiExportImportHelper;
     page.uiLog = TestBed.inject(UILog);
-    return page as { __reinitializeStorages(): Promise<void> };
+    return page as { reinitializeStorages(): Promise<void> };
   }
 
   it('runs the data updates the backup has not done', async () => {
@@ -762,7 +720,7 @@ describe('SettingsPage importing a backup of an older version', () => {
     settings.bluetooth_ignore_negative_values = true;
     Object.assign(database, structuredClone(backup));
 
-    await page.__reinitializeStorages();
+    await page.reinitializeStorages();
 
     const [storedSettings] = database.SETTINGS as Settings[];
     expect(storedSettings.bluetooth_ignore_anomaly_values).toBeFalse();
@@ -773,63 +731,5 @@ describe('SettingsPage importing a backup of an older version', () => {
         .withContext(`UPDATE_${i}`)
         .toContain(`UPDATE_${i}`);
     }
-  });
-});
-
-describe('SettingsPage naming the file of an import', () => {
-  // Whether the backup before the next import counts as one of an
-  // unchanged import depends on the name (canBeImportedAgain).
-
-  it('imports a chosen file under its name', async () => {
-    const parsed = { SETTINGS: [{}], BREWS: [] };
-    const page = Object.create(SettingsPage.prototype);
-    Object.assign(page, {
-      uiFileHelper: {
-        readFileAsUint8Array: () => Promise.resolve(new Uint8Array([1])),
-      },
-      uiExportImportHelper: {
-        getJSONFromZIPArrayBufferContent: () => Promise.resolve(parsed),
-      },
-    });
-    const importJSON = spyOn(page, '__importJSON').and.resolveTo();
-
-    await page.doImport(
-      'zip',
-      'file:///picked/Beanconqueror 2.zip',
-      'file:///picked',
-      'Beanconqueror 2.zip',
-    );
-
-    expect(importJSON).toHaveBeenCalledOnceWith(
-      parsed,
-      'file:///picked',
-      'Beanconqueror 2.zip',
-    );
-  });
-
-  it('imports a file found with the automatic backups under its name', async () => {
-    const uri =
-      'file:///data/Download/Beanconqueror_export/Beanconqueror_automatic_export_12_11_2026.zip';
-    const page = Object.create(SettingsPage.prototype);
-    Object.assign(page, {
-      modalCtrl: {
-        create: () =>
-          Promise.resolve({
-            present: () => Promise.resolve(),
-            onWillDismiss: () => Promise.resolve({ data: { choosenURI: uri } }),
-          }),
-      },
-      platform: { is: () => false },
-    });
-    const doImport = spyOn(page, 'doImport').and.resolveTo();
-
-    await page.findAndImportAutomaticBackupFile();
-
-    expect(doImport).toHaveBeenCalledOnceWith(
-      'zip',
-      uri,
-      'file:///data/Download/Beanconqueror_export',
-      'Beanconqueror_automatic_export_12_11_2026.zip',
-    );
   });
 });

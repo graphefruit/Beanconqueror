@@ -67,19 +67,35 @@ export function applyPatch(draft: ISettings, patch: SettingsPatch): void {
     'bean_rating' in patch ||
     'best_brew' in patch
   ) {
-    const fresh = new Settings();
-    fresh.brew_rating = draft.brew_rating;
-    fresh.bean_rating = draft.bean_rating;
-    fresh.resetFilter();
-    fresh.resetBeanSort();
-    draft.brew_filter = toPlainData(fresh.brew_filter);
-    draft.bean_filter = toPlainData(fresh.bean_filter);
-    draft.bean_filter_selection = toPlainData(fresh.bean_filter_selection);
+    const fresh = resetFilters(draft);
     if (freezing) {
+      fresh.resetBeanSort();
       draft.bean_sort = toPlainData(fresh.bean_sort);
       draft.bean_sort_selection = toPlainData(fresh.bean_sort_selection);
     }
   }
+}
+
+/** Empties the brew and bean filters of `draft` for its highest ratings. */
+function resetFilters(draft: ISettings): Settings {
+  const fresh = new Settings();
+  fresh.brew_rating = draft.brew_rating;
+  fresh.bean_rating = draft.bean_rating;
+  fresh.resetFilter();
+  draft.brew_filter = toPlainData(fresh.brew_filter);
+  draft.bean_filter = toPlainData(fresh.bean_filter);
+  draft.bean_filter_selection = toPlainData(fresh.bean_filter_selection);
+  return fresh;
+}
+
+/**
+ * Settings just imported: rating steps of 1 where the backup has none, and
+ * the brew and bean lists not filtered.
+ */
+export function repairImportedSettings(draft: ISettings): void {
+  draft.brew_rating_steps ??= 1;
+  draft.bean_rating_steps ??= 1;
+  resetFilters(draft);
 }
 
 /** Another provider needs its own key, model and address. */

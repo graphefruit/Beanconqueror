@@ -1,6 +1,10 @@
 import { inject, Service } from '@angular/core';
 
-import { applyPatch, SettingsPatch } from './settings-rules';
+import {
+  applyPatch,
+  repairImportedSettings,
+  SettingsPatch,
+} from './settings-rules';
 import { SettingsStore } from './settings.store';
 
 /**
@@ -15,5 +19,10 @@ export class SettingsCommands {
   /** Stores the fields of `patch` and what follows from them (`applyPatch`). */
   public change(patch: SettingsPatch): Promise<boolean> {
     return this.settings.update((draft) => applyPatch(draft, patch));
+  }
+
+  /** After an import, see `repairImportedSettings`. */
+  public repairAfterImport(): Promise<boolean> {
+    return this.settings.update(repairImportedSettings);
   }
 }

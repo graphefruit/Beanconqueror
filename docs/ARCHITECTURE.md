@@ -222,7 +222,7 @@ UIStorage                            (src/services/uiStorage.ts)
     being read and before it was read for the first time. Every write stores
     the whole array, so a write on a list that was not read would replace
     the stored entries.
-  - After an import, `SettingsPage.__reinitializeStorages` reads every
+  - After an import, `BackupCommands.reinitializeStorages` reads every
     collection again, also after one that could not be read, and then
     rejects naming those. A collection left with the entries from before
     the import would store them over the imported ones with its next write.
@@ -793,7 +793,7 @@ stored. Barista mode brews carry no tools.
   saved, nothing is recorded and the next start runs it again. After a
   failed save the brews and the filters are the ones from before.
 - It runs on every backup imported in the settings as well: after such an
-  import `SettingsPage.__reinitializeStorages` calls `checkUpdate(true)`,
+  import `BackupCommands.reinitializeStorages` calls `checkUpdate(true)`,
   which stores `UPDATE_18` as not run before the migrations run, also when
   the `VERSION` entry of the backup lists it. A run that fails after an
   import is therefore repeated at the next start. A backup restored at the
@@ -806,7 +806,7 @@ stored. Barista mode brews carry no tools.
 `UPDATE_1` adds the grinder "Standard" when there are brews but no grinder
 and points every brew at it (`BrewReferencesService.addStandardMill()`); an
 import in the settings does the same afterwards
-(`SettingsPage.__addStandardMillAfterImport`). Up to now both stored the brews
+(`BackupCommands.importBackup`). Up to now both stored the brews
 with an empty grinder instead of its uuid: `add()` stores a copy, and the uuid
 was read from the object passed in. The brews are now written first, in one
 save and without touching their change info, with the uuid the grinder then
