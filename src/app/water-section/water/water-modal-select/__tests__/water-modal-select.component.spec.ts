@@ -62,18 +62,18 @@ describe('WaterModalSelectComponent', () => {
       label.textContent?.trim(),
     );
 
-  it('lists the current waters in stored order, following the store', async () => {
+  it('lists the current waters by name, following the store', async () => {
     const fixture = await render({ selectedValues: ['bottled'] });
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('app-header')?.textContent).toContain(
       'Select water',
     );
-    expect(labels(element)).toEqual(['Tap', 'Bottled']);
+    expect(labels(element)).toEqual(['Bottled', 'Tap']);
     expect(element.querySelectorAll('ion-radio').length).toBe(2);
     expect(fixture.componentInstance.radioSelection()).toBe('bottled');
 
-    entries.set([water('Spring'), water('Tap')]);
+    entries.set([water('Tap'), water('Spring')]);
     await fixture.whenStable();
     expect(labels(element)).toEqual(['Spring', 'Tap']);
   });
@@ -118,7 +118,7 @@ describe('WaterModalSelectComponent', () => {
     expect(dismiss).not.toHaveBeenCalled();
   });
 
-  it('chooses several waters in stored order and drops ones no longer stored', async () => {
+  it('chooses several waters by name and drops ones no longer stored', async () => {
     const fixture = await render({
       multiple: true,
       selectedValues: ['old', 'deleted'],
@@ -143,7 +143,7 @@ describe('WaterModalSelectComponent', () => {
     fixture.componentInstance.choose();
 
     expect(dismiss).toHaveBeenCalledOnceWith(
-      { selected_values: ['tap', 'bottled'], selected_text: 'Tap, Bottled' },
+      { selected_values: ['bottled', 'tap'], selected_text: 'Bottled, Tap' },
       undefined,
       WaterModalSelectComponent.COMPONENT_ID,
     );

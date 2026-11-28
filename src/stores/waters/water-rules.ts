@@ -9,33 +9,27 @@ type WaterFields<K extends keyof IWater> = Pick<DeepReadonly<IWater>, K>;
 
 export type WaterSegment = 'open' | 'archiv';
 
+/** A copy of the waters by name in the order of the language. */
+export function watersByName<W extends WaterFields<'name'>>(
+  waters: readonly W[],
+): W[] {
+  return [...waters].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
+}
+
 /**
- * The current and the archived waters of the water page, each by name in the
- * order of the language. Unlike the grinders, a water counts as archived
- * whenever `finished` is truthy, as the page has always done.
+ * The current and the archived waters, each by name in the order of the
+ * language, for the water page and the water chooser. The chooser used to
+ * show the shared legacy list, which the water page sorted in place. Unlike
+ * the grinders, a water counts as archived whenever `finished` is truthy, as
+ * the page has always done.
  */
 export function waterLists<W extends WaterFields<'name' | 'finished'>>(
   waters: readonly W[],
 ): Record<WaterSegment, W[]> {
-  const byName = [...waters].sort((a, b) =>
-    (a.name ?? '').localeCompare(b.name ?? ''),
-  );
+  const byName = watersByName(waters);
   return {
     open: byName.filter((water) => !water.finished),
     archiv: byName.filter((water) => !!water.finished),
-  };
-}
-
-/**
- * The current and the archived waters of the water chooser, in stored order:
- * unlike the water page, the chooser has never sorted them.
- */
-export function waterChoices<W extends WaterFields<'finished'>>(
-  waters: readonly W[],
-): Record<'open' | 'archive', W[]> {
-  return {
-    open: waters.filter((water) => !water.finished),
-    archive: waters.filter((water) => !!water.finished),
   };
 }
 

@@ -32,7 +32,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderDismissButtonComponent } from '../../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../../components/header/header.component';
 import { TabPanelDirective } from '../../../../directive/tab-panel.directive';
-import { waterChoices } from '../../../../stores/waters/water-rules';
+import {
+  waterLists,
+  watersByName,
+} from '../../../../stores/waters/water-rules';
 import { WaterStore } from '../../../../stores/waters/water.store';
 
 @Component({
@@ -84,10 +87,10 @@ export class WaterModalSelectComponent {
   );
 
   private readonly choices = computed(() =>
-    waterChoices(this.waterStore.entries()),
+    waterLists(this.waterStore.entries()),
   );
   public readonly openWaters = computed(() => this.choices().open);
-  public readonly archivedWaters = computed(() => this.choices().archive);
+  public readonly archivedWaters = computed(() => this.choices().archiv);
   public readonly showArchive = computed(
     () => this.showFinished() === true && this.archivedWaters().length > 0,
   );
@@ -104,8 +107,10 @@ export class WaterModalSelectComponent {
     let chosen: typeof waters;
     if (this.multiple()) {
       const selection = this.multipleSelection();
-      // In stored order, never in the order of the taps.
-      chosen = waters.filter((water) => selection[water.config.uuid] === true);
+      // By name like the list, never in the order of the taps.
+      chosen = watersByName(
+        waters.filter((water) => selection[water.config.uuid] === true),
+      );
     } else {
       const uuid = this.radioSelection();
       chosen = waters.filter((water) => water.config.uuid === uuid);

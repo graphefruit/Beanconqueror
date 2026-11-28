@@ -5,7 +5,7 @@ import { BEAN_TEST_NOW, dialogsClosed } from './support/beans';
 import { chooseInBrewSelect, openAddBrew, saveBrew } from './support/brew-form';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
-import { createWaterDataSet, WATERS } from './support/waters';
+import { createWaterDataSet, openWaterPage, WATERS } from './support/waters';
 
 /**
  * Characterization of choosing a water as it works today: the chooser of the brew form (one
@@ -15,10 +15,19 @@ import { createWaterDataSet, WATERS } from './support/waters';
 const waterSelect = (page: Page) =>
   page.getByRole('button', { name: /^Water, / });
 
-async function startInBrewForm(page: Page, data: object): Promise<void> {
+async function startInBrewForm(
+  page: Page,
+  data: object,
+  throughWaterPage = false,
+): Promise<void> {
   await page.clock.install({ time: BEAN_TEST_NOW });
   await seedDatabase(page, data);
   await page.goto('/');
+  if (throughWaterPage) {
+    // The legacy water page sorted the list it shared with the chooser.
+    await openWaterPage(page);
+    await page.getByRole('tab', { name: /^Brews/ }).click();
+  }
   await openAddBrew(page);
 }
 
@@ -33,11 +42,11 @@ async function openWaterChooser(page: Page): Promise<void> {
   }).toPass();
 }
 
-test('the brew form offers the current waters in their stored order', async ({
+test('the brew form offers the current waters by name after the water page', async ({
   page,
 }) => {
   const data = createWaterDataSet();
-  await startInBrewForm(page, data);
+  await startInBrewForm(page, data, true);
   // Without "use last water" the field starts empty.
   await expect(waterSelect(page)).not.toHaveAccessibleName(
     new RegExp(`${WATERS.tap}|${WATERS.bottled}`),
@@ -52,11 +61,11 @@ test('the brew form offers the current waters in their stored order', async ({
   // No archive tab: the brew form leaves the archived waters out.
   await expect(chooser.getByRole('tab')).toHaveCount(1);
   await expect(chooser.getByRole('tab')).toHaveAccessibleName('Current');
-  // Not sorted: the water page shows "Bottled water" first.
+  // By name like the water page; stored first is "Tap water".
   await expect(chooser.locator('.choice-label')).toHaveText([
-    WATERS.tap,
     WATERS.bottled,
     WATERS.spring,
+    WATERS.tap,
   ]);
   await expect(chooser.getByRole('radio', { checked: true })).toHaveCount(0);
 
@@ -116,13 +125,19 @@ test('the brew filter chooses several waters', async ({ page }) => {
   // The filter of the current brews leaves the archived waters out as well.
   await expect(chooser.getByRole('tab')).toHaveCount(1);
   await expect(chooser.getByRole('checkbox')).toHaveCount(3);
-  await chooser.getByRole('checkbox', { name: WATERS.bottled }).click();
+  await expect(chooser.locator('.choice-label')).toHaveText([
+    WATERS.bottled,
+    WATERS.spring,
+    WATERS.tap,
+  ]);
   await chooser.getByRole('checkbox', { name: WATERS.tap }).click();
+  await chooser.getByRole('checkbox', { name: WATERS.bottled }).click();
   await chooser.getByRole('button', { name: 'Choose', exact: true }).click();
   await expect(chooser).toHaveCount(0);
 
-  // The names follow the list, not the order of the taps.
-  await expect(select).toContainText(`${WATERS.tap}, ${WATERS.bottled}`);
+  // By name like the list, also without a visit to the water page, never in the order of the
+  // taps.
+  await expect(select).toContainText(`${WATERS.bottled}, ${WATERS.tap}`);
   await select.click();
   await expect(
     chooser.getByRole('checkbox', { name: WATERS.bottled }),

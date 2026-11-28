@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { BEAN_TEST_NOW, dialogsClosed, showTab } from '../support/beans';
+import { dialogsClosed, showTab } from '../support/beans';
 import { openAddBrew } from '../support/brew-form';
-import { seedDatabase } from '../support/seed';
 import {
   createWaterDataSet,
   openWaterMenu,
@@ -92,9 +91,9 @@ test('empty water page', async ({ page }) => {
 });
 
 test('water chooser of the brew form', async ({ page }) => {
-  await page.clock.install({ time: BEAN_TEST_NOW });
-  await seedDatabase(page, createWaterDataSet());
-  await page.goto('/');
+  // After the water page, which sorted the list the legacy chooser shared.
+  await startWithWaters(page);
+  await page.getByRole('tab', { name: /^Brews/ }).click();
   await openAddBrew(page);
   const select = page.getByRole('button', { name: /^Water, / });
   await expect(async () => {
