@@ -162,3 +162,44 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     import: 5_300, // 3,420 / 4,009
   },
 };
+
+/**
+ * Upper limits for the live graph while a brew runs (e2e/perf/live-graph.perf.ts), per 30 s window
+ * at 4x CPU throttling, in milliseconds.
+ *
+ * From three runs of each test on an Apple M2 Max (2026-11-28, uPlot renderer before the brew
+ * signal changes), machine 24 to 34 % busy; the maximized run at 46 % is left out (`BUSY_LIMIT`).
+ * The values of the third run, made with these budgets, are within them. The comments give the
+ * maximum of the early (0–30 s) and the late window (30–60 s, 300 to 600 values per line), which
+ * are each checked. Each budget is that maximum plus 30 %, but at least plus 50 ms, rounded up to
+ * 10 ms, as for `BUDGETS`; `p95Frame` is the maximum plus 30 % rounded up to whole milliseconds,
+ * as the 50 ms minimum does not fit a value this small (it would allow 14 fps). The maximized
+ * graph costs more the longer the brew runs: its late window had frames of 47 ms (p95) and long
+ * tasks, the early one had none, and the busy run had 1,869 ms of long tasks there. That growth is
+ * what the graph relief has to bring down; lower the budgets then.
+ */
+export interface LiveGraphBudget {
+  /** 95th percentile of the frame intervals. */
+  p95Frame: number;
+  longestFrame: number;
+  /** Sum of the long tasks in the window. */
+  longTasksTotal: number;
+  /** Longest time the graph showed old values; the simulation sends a value every 100 ms. */
+  longestPaintGap: number;
+}
+
+export const LIVE_GRAPH_BUDGETS: Record<'form' | 'maximized', LiveGraphBudget> =
+  {
+    form: {
+      p95Frame: 25, // 19
+      longestFrame: 90, // 33
+      longTasksTotal: 50, // 0
+      longestPaintGap: 170, // 118
+    },
+    maximized: {
+      p95Frame: 62, // 47
+      longestFrame: 110, // 55
+      longTasksTotal: 470, // 359
+      longestPaintGap: 170, // 120
+    },
+  };
