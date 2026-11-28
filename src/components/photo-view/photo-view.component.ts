@@ -2,12 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
+  DoCheck,
   ElementRef,
-  EventEmitter,
-  Input,
+  model,
   OnInit,
-  Output,
-  ViewChild,
+  signal,
+  viewChild,
 } from '@angular/core';
 
 import { Bean } from '../../classes/bean/bean';
@@ -17,36 +17,46 @@ import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { AsyncImageComponent } from '../async-image/async-image.component';
 
+const NO_PHOTOS: readonly string[] = [];
+
+/** A swiper element; `swiper` is set once the element has started. */
+interface SwiperElement extends HTMLElement {
+  swiper?: { update(): void };
+}
+
 @Component({
   selector: 'photo-view',
   templateUrl: './photo-view.component.html',
   styleUrls: ['./photo-view.component.scss'],
   imports: [AsyncImageComponent],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
-export class PhotoViewComponent implements OnInit {
-  @Input() public data: Brew | Bean | GreenBean | Mill | Preparation;
-  @Output() public dataChange = new EventEmitter<
-    Brew | Bean | GreenBean | Mill | Preparation
+export class PhotoViewComponent implements OnInit, DoCheck {
+  /** A model, as the details bind it with `[(data)]`; the photos are only shown. */
+  public readonly data = model<
+    Brew | Bean | GreenBean | Mill | Preparation | undefined
   >();
-  @ViewChild('photoSlides', { static: false }) public photoSlides:
-    ElementRef | undefined;
+  protected readonly attachments = signal(NO_PHOTOS);
+  private readonly photoSlides =
+    viewChild<ElementRef<SwiperElement>>('photoSlides');
 
-  constructor() {}
-
-  public ngOnInit() {
-    setTimeout(() => {
-      // iOS Issue, update slider component
-      this.updateSlider();
-    }, 250);
+  /**
+   * The details refill the same object after an edit (initializeByObject), so the input does not
+   * change; the photos are compared on every check of the details instead.
+   */
+  public ngDoCheck(): void {
+    this.attachments.set(this.data()?.attachments ?? NO_PHOTOS);
   }
 
-  private async updateSlider() {
-    if (this.photoSlides) {
-      setTimeout(() => {
-        this.photoSlides.nativeElement.swiper.update();
-      }, 250);
-    }
+  public ngOnInit(): void {
+    // iOS lays the slider out wrongly until it is updated after the start.
+    setTimeout(() => {
+      if (this.photoSlides()) {
+        setTimeout(() => {
+          this.photoSlides()?.nativeElement.swiper?.update();
+        }, 250);
+      }
+    }, 250);
   }
 }

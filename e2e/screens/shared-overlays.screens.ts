@@ -1,7 +1,13 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { BREW_TEST_START, openAddBrew } from '../support/brew-form';
+import { BEANS } from '../support/bean-data';
+import {
+  BREW_TEST_START,
+  brewField,
+  openAddBrew,
+  WATER,
+} from '../support/brew-form';
 import { startWithFirstBrew } from '../support/first-brew';
 import {
   MODELS_URL,
@@ -15,10 +21,12 @@ import {
   startWithBeanPhotos,
   timeInput,
 } from '../support/overlays';
+import { openFromProfile } from '../support/profile';
 
 /**
- * The shared dialogs, for `pnpm e2e:screens` (see playwright.screens.config.ts). The loading
- * dialog belongs to another change; the meticulous help is never shown.
+ * The shared dialogs and display parts (photos, brew ratio), for `pnpm e2e:screens` (see
+ * playwright.screens.config.ts). The loading dialog belongs to another change; the meticulous help
+ * is never shown.
  */
 
 const shot = (page: Page, name: string) =>
@@ -104,4 +112,43 @@ test('photo gallery', async ({ page, baseURL }) => {
   await expect(photoSlides(page)).toHaveCount(2);
   await expect(photoSlides(page).first().getByRole('img')).toBeVisible();
   await shot(page, 'photo-gallery');
+});
+
+test('photos in the bean details', async ({ page, baseURL }) => {
+  const { card } = await startWithBeanPhotos(page, [
+    `${baseURL}/assets/img/empirical_water_spring.png`,
+    `${baseURL}/assets/img/empirical_water_glacial.png`,
+  ]);
+  await card.getByText(BEANS.blend).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Bean details' }),
+  ).toBeVisible();
+  const photos = page.locator('photo-view');
+  await photos.scrollIntoViewIfNeeded();
+  await expect(photoSlides(page)).toHaveCount(2);
+  await expect(photoSlides(page).first().getByRole('img')).toBeVisible();
+  await shot(page, 'bean-details-photos');
+});
+
+test('brew ratio calculator of the brew form', async ({ page }) => {
+  await fixClock(page);
+  await startWithFirstBrew(page, BREW_TEST_START);
+  await openAddBrew(page);
+  await brewField(page, 'Ground Coffee (gr)').fill('18');
+  await brewField(page, WATER).fill('250');
+  await page.getByRole('button', { name: 'Brew ratio calculator' }).click();
+  await expect(page.getByText('1 / 13.89', { exact: true })).toBeVisible();
+  await shot(page, 'brew-ratio-calculator');
+});
+
+test('brew ratio page', async ({ page }) => {
+  await fixClock(page);
+  await startWithFirstBrew(page, BREW_TEST_START);
+  await openFromProfile(page, 'Calculations');
+  await expect(page.getByText('1 / ?')).toBeVisible();
+  await shot(page, 'brew-ratio-empty');
+  await page.getByRole('textbox', { name: 'Ground Coffee (gr)' }).fill('15');
+  await page.getByRole('textbox', { name: 'Liquid (g/mL)' }).fill('240');
+  await expect(page.getByText('1 / 16.00')).toBeVisible();
+  await shot(page, 'brew-ratio');
 });
