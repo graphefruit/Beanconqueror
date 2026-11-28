@@ -11,6 +11,7 @@ export type Area =
   | '@bean'
   | '@brew'
   | '@data'
+  | '@graph'
   | '@import'
   | '@info'
   | '@layout'
@@ -65,9 +66,13 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/extraction-chart.spec.ts': ['@brew'],
   'e2e/fonts.spec.ts': ['@layout'],
   'e2e/form-controls.spec.ts': ['@a11y', '@bean', '@settings'],
-  'e2e/graph-card.spec.ts': ['@brew'],
-  'e2e/graph-detail.spec.ts': ['@brew'],
+  'e2e/graph-actions.spec.ts': ['@graph'],
+  'e2e/graph-add.spec.ts': ['@graph'],
+  'e2e/graph-card.spec.ts': ['@brew', '@graph'],
+  'e2e/graph-detail.spec.ts': ['@brew', '@graph'],
+  'e2e/graph-edit.spec.ts': ['@graph'],
   'e2e/graph-library.spec.ts': ['@brew'],
+  'e2e/graph-list.spec.ts': ['@graph', '@profile'],
   'e2e/import-backup.spec.ts': ['@import'],
   'e2e/keyboard-focus.spec.ts': ['@a11y', '@settings'],
   'e2e/language.spec.ts': ['@a11y', '@settings'],
@@ -121,7 +126,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/app/brew-parameter/': ['@brew'],
   'src/app/brew/': ['@brew'],
   'src/app/dashboard/': ['@app'],
-  'src/app/graph-section/': ['@app'],
+  'src/app/graph-section/': ['@graph'],
   'src/app/helper/': ['@app'],
   'src/app/home/': ['@app'],
   'src/app/info/': ['@info'],
@@ -147,6 +152,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/components/brew-ratio-card/': ['@brew'],
   'src/components/brew-timer/': ['@brew'],
   'src/components/brews/': ['@brew'],
+  'src/components/graph-information-card/': ['@graph'],
   'src/components/mill-information-card/': ['@mill'],
   'src/components/preparation-information-card/': ['@preparation'],
   'src/directive/bean-overlay.directive.ts': ['@bean'],
