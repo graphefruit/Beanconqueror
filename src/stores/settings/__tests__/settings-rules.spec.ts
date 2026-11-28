@@ -1,0 +1,269 @@
+import { BluetoothTypes } from '../../../classes/devices';
+import { Settings } from '../../../classes/settings/settings';
+import { DEFAULT_GRAPH_COLORS } from '../../../data/defaultGraphColors';
+import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
+import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
+import { VISUALIZER_SERVER_ENUM } from '../../../enums/settings/visualizerServer';
+import { ISettings } from '../../../interfaces/settings/iSettings';
+import { DeepReadonly } from '../../core/read-only';
+import {
+  aiProviderChange,
+  applyPatch,
+  forgottenDevice,
+  graphColorReset,
+  isDeviceLogWanted,
+  isPlainHttpUrl,
+  modelPlaceholder,
+  normalizedVisualizerUrl,
+  notUploadedToVisualizer,
+  rangePin,
+  visualizerServerChange,
+  webhookUrlWithScheme,
+  withPatch,
+} from '../settings-rules';
+
+function plain(fields: Partial<ISettings> = {}): ISettings {
+  return JSON.parse(
+    JSON.stringify(Object.assign(new Settings(), fields)),
+  ) as ISettings;
+}
+
+function filtered(): ISettings {
+  const settings = plain({ brew_rating: 10, bean_rating: 8 });
+  settings.brew_filter.OPEN.favourite = true;
+  settings.bean_filter.OPEN.favourite = true;
+  settings.bean_filter_selection.OPEN.favourite = true;
+  settings.bean_sort.OPEN.sort_after = BEAN_SORT_AFTER.NAME;
+  return settings;
+}
+
+describe('settings rules', () => {
+  describe('withPatch', () => {
+    it('merges nested fields and keeps the objects the patch leaves out', () => {
+      const settings = plain() as DeepReadonly<ISettings>;
+
+      const shown = withPatch(settings, {
+        wake_lock: true,
+        graph: { FILTER: { weight: false } },
+      });
+
+      expect(shown.wake_lock).toBeTrue();
+      expect(shown.graph.FILTER.weight).toBeFalse();
+      expect(shown.graph.FILTER.calc_flow).toBe(
+        settings.graph.FILTER.calc_flow,
+      );
+      expect(shown.graph.ESPRESSO).toBe(settings.graph.ESPRESSO);
+      expect(shown.statistics).toBe(settings.statistics);
+      expect(settings.graph.FILTER.weight).toBeTrue();
+    });
+
+    it('replaces a range as a whole', () => {
+      const shown = withPatch(plain() as DeepReadonly<ISettings>, {
+        graph_pressure: { lower: 1, upper: 9 },
+      });
+
+      expect(shown.graph_pressure).toEqual({ lower: 1, upper: 9 });
+    });
+  });
+
+  describe('applyPatch', () => {
+    it('writes nested fields into the settings', () => {
+      const draft = plain();
+      const statistics = draft.statistics;
+
+      applyPatch(draft, { statistics: { show_archived_mills: true } });
+
+      expect(draft.statistics).toBe(statistics);
+      expect(draft.statistics.show_archived_mills).toBeTrue();
+    });
+
+    for (const patch of [
+      { brew_rating: 20 },
+      { bean_rating: 20 },
+      { best_brew: true },
+    ]) {
+      it(`shows all brews and beans again after ${Object.keys(patch)[0]} changed`, () => {
+        const draft = filtered();
+
+        applyPatch(draft, patch);
+
+        expect(draft.brew_filter.OPEN.favourite).toBeFalse();
+        expect(draft.bean_filter.OPEN.favourite).toBeFalse();
+        expect(draft.bean_filter_selection.OPEN.favourite).toBeFalse();
+        expect(draft.brew_filter.OPEN.rating.upper).toBe(draft.brew_rating);
+        expect(draft.bean_filter.OPEN.rating.upper).toBe(draft.bean_rating);
+        expect(draft.bean_sort.OPEN.sort_after).toBe(BEAN_SORT_AFTER.NAME);
+      });
+    }
+
+    it('also resets the bean sort when bean freezing is switched', () => {
+      const draft = filtered();
+
+      applyPatch(draft, { freeze_coffee_beans: true });
+
+      expect(draft.freeze_coffee_beans).toBeTrue();
+      expect(draft.bean_filter.OPEN.favourite).toBeFalse();
+      expect(draft.bean_sort.OPEN.sort_after).toBe(BEAN_SORT_AFTER.UNKOWN);
+      expect(draft.bean_sort_selection.OPEN.sort_after).toBe(
+        BEAN_SORT_AFTER.UNKOWN,
+      );
+    });
+
+    it('leaves the filters for other settings', () => {
+      const draft = filtered();
+
+      applyPatch(draft, { wake_lock: true });
+
+      expect(draft.brew_filter.OPEN.favourite).toBeTrue();
+    });
+  });
+
+  it('empties key, model and address for another AI provider', () => {
+    expect(aiProviderChange(AI_PROVIDER_ENUM.OPENAI)).toEqual({
+      ai_provider: AI_PROVIDER_ENUM.OPENAI,
+      cloud_ai_api_key: '',
+      cloud_ai_model: '',
+      cloud_ai_base_url: '',
+    });
+  });
+
+  it('suggests a model of each provider', () => {
+    expect(modelPlaceholder(AI_PROVIDER_ENUM.OPENAI)).toBe('gpt-4o-mini');
+    expect(modelPlaceholder(AI_PROVIDER_ENUM.GOOGLE)).toBe('gemini-2.0-flash');
+    expect(modelPlaceholder(AI_PROVIDER_ENUM.ANTHROPIC)).toBe(
+      'claude-sonnet-4-20250514',
+    );
+    expect(modelPlaceholder(AI_PROVIDER_ENUM.MISTRAL)).toBe(
+      'mistral-small-latest',
+    );
+    expect(modelPlaceholder(AI_PROVIDER_ENUM.OPENROUTER)).toBe(
+      'openai/gpt-4o-mini',
+    );
+    expect(modelPlaceholder(AI_PROVIDER_ENUM.CUSTOM)).toBe('model-name');
+    expect(modelPlaceholder(AI_PROVIDER_ENUM.NO_PROVIDER)).toBe('');
+  });
+
+  describe('visualizer address', () => {
+    it('is the one of visualizer.coffee for that server', () => {
+      expect(
+        visualizerServerChange(VISUALIZER_SERVER_ENUM.VISUALIZER, 'http://x'),
+      ).toEqual({
+        visualizer_server: VISUALIZER_SERVER_ENUM.VISUALIZER,
+        visualizer_url: 'https://visualizer.coffee/',
+      });
+    });
+
+    it('stays for another server and ends with a slash', () => {
+      expect(
+        visualizerServerChange(VISUALIZER_SERVER_ENUM.CUSTOM, 'http://x'),
+      ).toEqual({
+        visualizer_server: VISUALIZER_SERVER_ENUM.CUSTOM,
+        visualizer_url: 'http://x/',
+      });
+    });
+
+    it('is visualizer.coffee when emptied', () => {
+      expect(normalizedVisualizerUrl('')).toBe('https://visualizer.coffee/');
+      expect(normalizedVisualizerUrl('http://x/')).toBe('http://x/');
+      expect(normalizedVisualizerUrl('http://x')).toBe('http://x/');
+    });
+  });
+
+  describe('webhook address', () => {
+    it('gets http:// when the scheme is left out', () => {
+      expect(webhookUrlWithScheme(' 192.168.1.50/relay ')).toBe(
+        'http://192.168.1.50/relay',
+      );
+    });
+
+    it('stays when it has a scheme or is empty', () => {
+      expect(webhookUrlWithScheme('https://plug/off')).toBeUndefined();
+      expect(webhookUrlWithScheme('  ')).toBeUndefined();
+      expect(webhookUrlWithScheme(undefined)).toBeUndefined();
+    });
+
+    it('is plain http only with http://', () => {
+      expect(isPlainHttpUrl(' http://plug')).toBeTrue();
+      expect(isPlainHttpUrl('https://plug')).toBeFalse();
+      expect(isPlainHttpUrl(undefined)).toBeFalse();
+    });
+  });
+
+  describe('graph colors', () => {
+    it('resets one graph', () => {
+      const colors = plain().graph_colors;
+
+      expect(graphColorReset(colors, 'pressure')).toEqual({
+        graph_colors: { pressure: DEFAULT_GRAPH_COLORS.pressure },
+      });
+    });
+
+    it('sets all defaults when none were stored', () => {
+      expect(graphColorReset(undefined, 'pressure')).toEqual({
+        graph_colors: JSON.parse(
+          JSON.stringify(DEFAULT_GRAPH_COLORS),
+        ) as ISettings['graph_colors'],
+      });
+    });
+  });
+
+  it('forgets each kind of device', () => {
+    expect(forgottenDevice(BluetoothTypes.SCALE)).toEqual({
+      scale_id: '',
+      scale_type: null,
+    });
+    expect(forgottenDevice(BluetoothTypes.PRESSURE)).toEqual({
+      pressure_id: '',
+      pressure_type: null,
+    });
+    expect(forgottenDevice(BluetoothTypes.TEMPERATURE)).toEqual({
+      temperature_id: '',
+      temperature_type: null,
+    });
+    expect(forgottenDevice(BluetoothTypes.TDS)).toEqual({
+      refractometer_id: '',
+      refractometer_type: null,
+    });
+    expect(forgottenDevice(BluetoothTypes.MACHINE)).toEqual({});
+  });
+
+  it('writes the device log while any device asks for it', () => {
+    const none = plain({
+      scale_log: false,
+      pressure_log: false,
+      temperature_log: false,
+      refractometer_log: false,
+    }) as DeepReadonly<ISettings>;
+
+    expect(isDeviceLogWanted(none)).toBeFalse();
+    for (const key of [
+      'scale_log',
+      'pressure_log',
+      'temperature_log',
+      'refractometer_log',
+    ] as const) {
+      expect(isDeviceLogWanted({ ...none, [key]: true }))
+        .withContext(key)
+        .toBeTrue();
+    }
+  });
+
+  it('shows a slider value with at most two decimals and 0 for what is no number', () => {
+    expect(rangePin(0.1 + 0.2)).toBe('0.3');
+    expect(rangePin(0.60000001)).toBe('0.6');
+    expect(rangePin('1.256')).toBe('1.26');
+    expect(rangePin(4)).toBe('4');
+    expect(rangePin('abc')).toBe('0');
+    expect(rangePin(undefined)).toBe('0');
+  });
+
+  it('uploads the brews with a graph that visualizer.coffee does not have', () => {
+    const brews = [
+      { flow_profile: 'a', customInformation: { visualizer_id: '' } },
+      { flow_profile: 'b', customInformation: { visualizer_id: 'v1' } },
+      { flow_profile: '', customInformation: { visualizer_id: '' } },
+    ];
+
+    expect(notUploadedToVisualizer(brews)).toEqual([brews[0]]);
+  });
+});

@@ -1,0 +1,214 @@
+import { BluetoothTypes } from '../../classes/devices';
+import { Settings } from '../../classes/settings/settings';
+import { DEFAULT_GRAPH_COLORS } from '../../data/defaultGraphColors';
+import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
+import { VISUALIZER_SERVER_ENUM } from '../../enums/settings/visualizerServer';
+import { IGraphColors } from '../../interfaces/settings/iGraphColors';
+import { ISettings } from '../../interfaces/settings/iSettings';
+import { DeepReadonly, toPlainData } from '../core/read-only';
+
+/** Some fields of `T`; a nested object names only the fields that change. */
+export type Patch<T> = {
+  [K in keyof T]?: T[K] extends readonly unknown[]
+    ? T[K]
+    : T[K] extends object
+      ? Patch<T[K]>
+      : T[K];
+};
+
+export type SettingsPatch = Patch<ISettings>;
+
+type Fields = Record<string, unknown>;
+
+function isObject(value: unknown): value is Fields {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * `settings` with the fields of `patch`: nested objects are merged, anything
+ * else is replaced. What the patch leaves out keeps its object.
+ */
+export function withPatch<T>(
+  settings: DeepReadonly<T>,
+  patch: Patch<T>,
+): DeepReadonly<T> {
+  const result: Fields = { ...(settings as Fields) };
+  for (const [key, value] of Object.entries(patch as Fields)) {
+    result[key] =
+      isObject(value) && isObject(result[key])
+        ? withPatch(result[key], value)
+        : value;
+  }
+  return result as DeepReadonly<T>;
+}
+
+function mergeInto(target: Fields, patch: Fields): void {
+  for (const [key, value] of Object.entries(patch)) {
+    if (isObject(value) && isObject(target[key])) {
+      mergeInto(target[key], value);
+    } else {
+      target[key] = toPlainData(value);
+    }
+  }
+}
+
+/**
+ * Writes `patch` into `draft` with what follows from it: the brew and bean
+ * lists are no longer filtered after the highest rating or the best brew
+ * changed or bean freezing was switched, and switching bean freezing also
+ * resets the bean sort.
+ */
+export function applyPatch(draft: ISettings, patch: SettingsPatch): void {
+  mergeInto(draft as unknown as Fields, patch);
+  const freezing = 'freeze_coffee_beans' in patch;
+  if (
+    freezing ||
+    'brew_rating' in patch ||
+    'bean_rating' in patch ||
+    'best_brew' in patch
+  ) {
+    const fresh = new Settings();
+    fresh.brew_rating = draft.brew_rating;
+    fresh.bean_rating = draft.bean_rating;
+    fresh.resetFilter();
+    fresh.resetBeanSort();
+    draft.brew_filter = toPlainData(fresh.brew_filter);
+    draft.bean_filter = toPlainData(fresh.bean_filter);
+    draft.bean_filter_selection = toPlainData(fresh.bean_filter_selection);
+    if (freezing) {
+      draft.bean_sort = toPlainData(fresh.bean_sort);
+      draft.bean_sort_selection = toPlainData(fresh.bean_sort_selection);
+    }
+  }
+}
+
+/** Another provider needs its own key, model and address. */
+export function aiProviderChange(provider: AI_PROVIDER_ENUM): SettingsPatch {
+  return {
+    ai_provider: provider,
+    cloud_ai_api_key: '',
+    cloud_ai_model: '',
+    cloud_ai_base_url: '',
+  };
+}
+
+/** A model name of the provider, as an example in the empty field. */
+export function modelPlaceholder(provider: AI_PROVIDER_ENUM): string {
+  switch (provider) {
+    case AI_PROVIDER_ENUM.OPENAI:
+      return 'gpt-4o-mini';
+    case AI_PROVIDER_ENUM.GOOGLE:
+      return 'gemini-2.0-flash';
+    case AI_PROVIDER_ENUM.ANTHROPIC:
+      return 'claude-sonnet-4-20250514';
+    case AI_PROVIDER_ENUM.MISTRAL:
+      return 'mistral-small-latest';
+    case AI_PROVIDER_ENUM.OPENROUTER:
+      return 'openai/gpt-4o-mini';
+    case AI_PROVIDER_ENUM.CUSTOM:
+      return 'model-name';
+    default:
+      return '';
+  }
+}
+
+const VISUALIZER_URL = 'https://visualizer.coffee/';
+
+/** visualizer.coffee has its address; another server keeps the typed one. */
+export function visualizerServerChange(
+  server: VISUALIZER_SERVER_ENUM,
+  url: string,
+): SettingsPatch {
+  return {
+    visualizer_server: server,
+    visualizer_url:
+      server === VISUALIZER_SERVER_ENUM.VISUALIZER
+        ? VISUALIZER_URL
+        : withTrailingSlash(url),
+  };
+}
+
+/** An empty address is visualizer.coffee; an address ends with a slash. */
+export function normalizedVisualizerUrl(url: string): string {
+  return withTrailingSlash(url === '' ? VISUALIZER_URL : url);
+}
+
+function withTrailingSlash(url: string): string {
+  return url.endsWith('/') ? url : url + '/';
+}
+
+/**
+ * Users routinely omit the scheme when typing a LAN address like
+ * "192.168.1.50/relay/0?turn=off", and the request needs an absolute URL.
+ * http:// is the default because the webhook targets local smart plugs and
+ * relays, which rarely serve https. Undefined when nothing is to be added.
+ */
+export function webhookUrlWithScheme(
+  url: string | undefined,
+): string | undefined {
+  const trimmed = url?.trim();
+  if (!trimmed || trimmed.includes('://')) {
+    return undefined;
+  }
+  return `http://${trimmed}`;
+}
+
+export function isPlainHttpUrl(url: string | undefined): boolean {
+  return url?.trim().startsWith('http://') ?? false;
+}
+
+/** The default colors of one graph; all defaults when none were stored. */
+export function graphColorReset(
+  colors: DeepReadonly<IGraphColors> | undefined,
+  graph: keyof IGraphColors,
+): SettingsPatch {
+  return {
+    graph_colors: toPlainData(
+      colors ? { [graph]: DEFAULT_GRAPH_COLORS[graph] } : DEFAULT_GRAPH_COLORS,
+    ),
+  };
+}
+
+/** The settings of a device that is no longer used. */
+export function forgottenDevice(type: BluetoothTypes): SettingsPatch {
+  switch (type) {
+    case BluetoothTypes.SCALE:
+      return { scale_id: '', scale_type: null };
+    case BluetoothTypes.PRESSURE:
+      return { pressure_id: '', pressure_type: null };
+    case BluetoothTypes.TEMPERATURE:
+      return { temperature_id: '', temperature_type: null };
+    case BluetoothTypes.TDS:
+      return { refractometer_id: '', refractometer_type: null };
+    default:
+      return {};
+  }
+}
+
+/** The device log is written while any device asks for it. */
+export function isDeviceLogWanted(settings: DeepReadonly<ISettings>): boolean {
+  return (
+    settings.scale_log === true ||
+    settings.pressure_log === true ||
+    settings.temperature_log === true ||
+    settings.refractometer_log === true
+  );
+}
+
+/** The value on the knob of a slider, with at most two decimals. */
+export function rangePin(value: unknown): string {
+  const parsed = parseFloat(value as string);
+  return isNaN(parsed) ? '0' : `${+parsed.toFixed(2)}`;
+}
+
+/** Brews with a graph that visualizer.coffee does not have yet. */
+export function notUploadedToVisualizer<
+  B extends {
+    readonly flow_profile?: string;
+    readonly customInformation?: { readonly visualizer_id?: string };
+  },
+>(brews: readonly B[]): B[] {
+  return brews.filter(
+    (brew) => brew.flow_profile && !brew.customInformation.visualizer_id,
+  );
+}

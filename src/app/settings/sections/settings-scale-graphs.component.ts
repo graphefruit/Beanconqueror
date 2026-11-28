@@ -1,0 +1,69 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+
+import {
+  IonBadge,
+  IonCard,
+  IonCardContent,
+  IonCardTitle,
+  IonCheckbox,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonRange,
+} from '@ionic/angular';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
+import { RangeNameDirective } from '../../../directive/range-name.directive';
+import { ToFixedPipe } from '../../../pipes/toFixed';
+import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { SettingsEditor } from '../settings-editor';
+
+/** Which graphs of the scale are shown and the ranges of their axes. */
+@Component({
+  selector: 'app-settings-scale-graphs',
+  templateUrl: './settings-scale-graphs.component.html',
+  styleUrl: './settings-section.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    FormsModule,
+    TranslatePipe,
+    ToFixedPipe,
+    ControlDescriptionDirective,
+    RangeNameDirective,
+    IonCard,
+    IonCardContent,
+    IonCardTitle,
+    IonList,
+    IonItem,
+    IonLabel,
+    IonBadge,
+    IonCheckbox,
+    IonRange,
+  ],
+})
+export class SettingsScaleGraphsComponent {
+  private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
+
+  /** Sliders take no touch while the page scrolls. */
+  public readonly scrolling = input(false);
+
+  protected readonly editor = new SettingsEditor();
+  protected readonly settings = this.editor.settings;
+
+  private readonly devicesChanged = toSignal(this.bluetooth.attachOnEvent());
+  /** Only such a scale has the graphs of the second weight. */
+  protected readonly scaleWeighsTwice = computed(() => {
+    this.devicesChanged();
+    return this.bluetooth.getScale()?.supportsTwoWeights === true;
+  });
+}

@@ -1,116 +1,56 @@
-import { DecimalPipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  inject,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
-  AlertController,
-  CheckboxCustomEvent,
-  IonAccordion,
-  IonAccordionGroup,
   IonBackButton,
-  IonBadge,
-  IonButton,
   IonCard,
   IonCardContent,
   IonCardTitle,
-  IonCheckbox,
   IonContent,
   IonHeader,
   IonIcon,
-  IonInput,
   IonItem,
   IonLabel,
-  IonList,
-  IonNote,
-  IonRange,
   IonSegment,
   IonSegmentButton,
-  IonSelect,
-  IonSelectOption,
-  IonTextarea,
   ModalController,
   Platform,
   ScrollDetail,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  bluetoothOutline,
-  checkmarkCircleOutline,
-  chevronForwardOutline,
-  cloudUploadOutline,
-  flashOutline,
-  informationCircleOutline,
-  informationOutline,
-  listOutline,
-  refreshOutline,
-} from 'ionicons/icons';
+import { chevronForwardOutline } from 'ionicons/icons';
 
-import { CapacitorHttp } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
-import { Geolocation } from '@capacitor/geolocation';
 import { Share } from '@capacitor/share';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 
-import { RefractometerDevice } from 'src/classes/devices/refractometerBluetoothDevice';
-import { AppEvent } from '../../classes/appEvent/appEvent';
 import { Bean } from '../../classes/bean/bean';
 import BaristamodeBrew from '../../classes/brew/baristamodeBrew';
 import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
-import { BluetoothScale, BluetoothTypes, sleep } from '../../classes/devices';
-import { Logger } from '../../classes/devices/common/logger';
 import { Graph } from '../../classes/graph/graph';
 import { GreenBean } from '../../classes/green-bean/green-bean';
 import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { RoastingMachine } from '../../classes/roasting-machine/roasting-machine';
-import { buildWebhookHeaders } from '../../classes/settings/brewByWeightWebhook';
 import { Settings } from '../../classes/settings/settings';
 import { Water } from '../../classes/water/water';
-import { CloudModelPickerComponent } from '../../components/cloud-model-picker/cloud-model-picker.component';
 import { HeaderComponent } from '../../components/header/header.component';
-import { DEFAULT_GRAPH_COLORS } from '../../data/defaultGraphColors';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
-import { ControlDescriptionDirective } from '../../directive/control-description.directive';
-import { RangeNameDirective } from '../../directive/range-name.directive';
-import { SelectLabelDirective } from '../../directive/select-label.directive';
 import { TabPanelDirective } from '../../directive/tab-panel.directive';
-import { TooltipDirective } from '../../directive/tooltip.directive';
-import { AppEventType } from '../../enums/appEvent/appEvent';
-import { BREW_DISPLAY_IMAGE_TYPE } from '../../enums/brews/brewDisplayImageType';
 import { BREW_GRAPH_TYPE } from '../../enums/brews/brewGraphType';
 import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
-import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
-import { BREW_VIEW_ENUM } from '../../enums/settings/brewView';
-import { TEST_TYPE_ENUM } from '../../enums/settings/refractometer';
-import { STARTUP_VIEW_ENUM } from '../../enums/settings/startupView';
-import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../enums/settings/statisticBeanDateField';
-import { THEME_MODE_ENUM } from '../../enums/settings/themeMode';
-import { VISUALIZER_SERVER_ENUM } from '../../enums/settings/visualizerServer';
-import { WEBHOOK_AUTH_TYPE_ENUM } from '../../enums/settings/webhookAuthType';
-import { environment } from '../../environments/environment';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { IMill } from '../../interfaces/mill/iMill';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMachine';
-import { IGraphColors } from '../../interfaces/settings/iGraphColors';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { AndroidNativeCalls } from '../../native/android-native-calls-plugin';
-import { KeysPipe } from '../../pipes/keys';
-import { ToFixedPipe } from '../../pipes/toFixed';
 import { AnalyticsPopoverComponent } from '../../popover/analytics-popover/analytics-popover.component';
-import { BluetoothDeviceChooserPopoverComponent } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
 import { AttachmentExportService } from '../../services/attachmentManifest/attachment-export.service';
 import {
@@ -119,10 +59,7 @@ import {
   splitExportPartProblem,
 } from '../../services/backup-format-rules';
 import { BrewReferencesService } from '../../services/brewReferences/brew-references.service';
-import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { CurrencyService } from '../../services/currencyService/currency.service';
 import { PreImportBackupError } from '../../services/preImportBackup/pre-import-backup.service';
-import { EventQueueService } from '../../services/queueService/queue-service.service';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UIAlert } from '../../services/uiAlert';
@@ -142,33 +79,40 @@ import {
 } from '../../services/uiFileHelper';
 import { UIGraphStorage } from '../../services/uiGraphStorage.service';
 import { UIGreenBeanStorage } from '../../services/uiGreenBeanStorage';
-import { UIHealthKit } from '../../services/uiHealthKit';
 import { UIHelper } from '../../services/uiHelper';
 import { UILog } from '../../services/uiLog';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { UIToast } from '../../services/uiToast';
 import { UIUpdate } from '../../services/uiUpdate';
 import { UiVersionStorage } from '../../services/uiVersionStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
-import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
 import { StoreHub } from '../../stores/core/store-hub';
+import { SettingsAiComponent } from './sections/settings-ai.component';
+import { SettingsArchiveComponent } from './sections/settings-archive.component';
+import { SettingsFeaturesComponent } from './sections/settings-features.component';
+import { SettingsGeneralComponent } from './sections/settings-general.component';
+import { SettingsGraphColorsComponent } from './sections/settings-graph-colors.component';
+import { SettingsHapticComponent } from './sections/settings-haptic.component';
+import { SettingsPressureComponent } from './sections/settings-pressure.component';
+import { SettingsRefractometerComponent } from './sections/settings-refractometer.component';
+import { SettingsScaleGraphsComponent } from './sections/settings-scale-graphs.component';
+import { SettingsScaleComponent } from './sections/settings-scale.component';
+import { SettingsSpeechComponent } from './sections/settings-speech.component';
+import { SettingsStatisticsComponent } from './sections/settings-statistics.component';
+import { SettingsTemperatureComponent } from './sections/settings-temperature.component';
+import { SettingsVisualizerComponent } from './sections/settings-visualizer.component';
+import { SettingsWebhookComponent } from './sections/settings-webhook.component';
 
 @Component({
   selector: 'settings',
   templateUrl: './settings.page.html',
-  styleUrls: ['./settings.page.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TabPanelDirective,
     FormsModule,
-    TooltipDirective,
-    DecimalPipe,
     TranslatePipe,
-    KeysPipe,
-    ToFixedPipe,
     HeaderComponent,
     IonHeader,
     IonBackButton,
@@ -181,28 +125,27 @@ import { StoreHub } from '../../stores/core/store-hub';
     IonCardTitle,
     IonItem,
     IonIcon,
-    IonSelect,
-    SelectLabelDirective,
-    IonSelectOption,
-    IonRange,
-    RangeNameDirective,
-    IonCheckbox,
-    ControlDescriptionDirective,
-    IonInput,
-    IonTextarea,
-    IonButton,
-    IonNote,
-    IonList,
-    IonBadge,
-    IonAccordionGroup,
-    IonAccordion,
+    SettingsGeneralComponent,
+    SettingsFeaturesComponent,
+    SettingsArchiveComponent,
+    SettingsStatisticsComponent,
+    SettingsVisualizerComponent,
+    SettingsWebhookComponent,
+    SettingsSpeechComponent,
+    SettingsHapticComponent,
+    SettingsAiComponent,
+    SettingsScaleComponent,
+    SettingsScaleGraphsComponent,
+    SettingsGraphColorsComponent,
+    SettingsPressureComponent,
+    SettingsTemperatureComponent,
+    SettingsRefractometerComponent,
   ],
 })
 export class SettingsPage {
   protected readonly platform = inject(Platform);
   uiSettingsStorage = inject(UISettingsStorage);
   uiHelper = inject(UIHelper);
-  private readonly alertCtrl = inject(AlertController);
   private readonly uiAlert = inject(UIAlert);
   // A field, because the plugin proxy cannot be spied on and unit tests
   // replace it here.
@@ -215,52 +158,28 @@ export class SettingsPage {
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly uiLog = inject(UILog);
   private readonly translate = inject(TranslateService);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiUpdate = inject(UIUpdate);
   private readonly brewReferences = inject(BrewReferencesService);
   private readonly uiVersionStorage = inject(UiVersionStorage);
   private readonly uiExcel = inject(UIExcel);
-  private readonly uiHealthKit = inject(UIHealthKit);
   private readonly modalCtrl = inject(ModalController);
   private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
   private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
-  private readonly bleManager = inject(CoffeeBluetoothDevicesService);
-  private readonly uiToast = inject(UIToast);
-  private readonly currencyService = inject(CurrencyService);
-  private readonly eventQueue = inject(EventQueueService);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
   private readonly storeHub = inject(StoreHub);
-  private readonly visualizerService = inject(VisualizerService);
   private readonly textToSpeech = inject(TextToSpeechService);
   private readonly themeService = inject(ThemeService);
 
   public settings: Settings;
 
-  public BREW_VIEWS = BREW_VIEW_ENUM;
-  public STARTUP_VIEW = STARTUP_VIEW_ENUM;
-  public debounceLanguageFilter: Subject<string> = new Subject<string>();
-  public THEME_MODE = THEME_MODE_ENUM;
-
-  public isHealthSectionAvailable = false;
   public readonly isTextToSpeechSectionAvailable = this.textToSpeech.available;
-  /** The Android voice service takes about a second for every announcement. */
-  public readonly isAndroidSpeechHintShown = this.platform.is('android');
-  /** Development builds keep pitch and rate to try the voice without a screen reader. */
-  public readonly isSpeechVoiceAdjustable = !environment.production;
-
-  public currencies = {};
 
   public settings_segment = 'general';
 
-  public visualizerServerEnum = VISUALIZER_SERVER_ENUM;
-  public webhookAuthTypeEnum = WEBHOOK_AUTH_TYPE_ENUM;
-
-  public aiProviderEnum = AI_PROVIDER_ENUM;
-
-  public isScrolling: boolean = false;
+  public isScrolling = false;
 
   public readonly isAndroid: boolean;
   public readonly isIos: boolean;
@@ -295,37 +214,10 @@ export class SettingsPage {
 
   constructor() {
     this.__initializeSettings();
-    this.debounceLanguageFilter
-      .pipe(debounceTime(500), distinctUntilChanged())
-      .subscribe(() => {
-        this.setLanguage();
-      });
-
-    this.currencies = this.currencyService.getCurrencies();
-
-    this.uiHealthKit.isAvailable().then(
-      () => {
-        this.isHealthSectionAvailable = true;
-      },
-      () => {
-        this.isHealthSectionAvailable = false;
-      },
-    );
-
     this.isAndroid =
       this.platform.is('capacitor') && this.platform.is('android');
     this.isIos = this.platform.is('capacitor') && this.platform.is('ios');
-    addIcons({
-      bluetoothOutline,
-      checkmarkCircleOutline,
-      chevronForwardOutline,
-      cloudUploadOutline,
-      flashOutline,
-      informationCircleOutline,
-      informationOutline,
-      listOutline,
-      refreshOutline,
-    });
+    addIcons({ chevronForwardOutline });
   }
 
   public handleScrollStart() {
@@ -342,403 +234,6 @@ export class SettingsPage {
     }, 1000);
   }
 
-  private async showBluetoothPopover(_type: BluetoothTypes) {
-    const modal = await this.modalCtrl.create({
-      component: BluetoothDeviceChooserPopoverComponent,
-      id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: { bluetoothTypeSearch: _type },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
-    this.settings = this.uiSettingsStorage.getSettings();
-  }
-
-  public async findAndConnectRefractometerDevice(_retry = false) {
-    this.showBluetoothPopover(BluetoothTypes.TDS);
-  }
-
-  public async findAndConnectTemperatureDevice(_retry = false) {
-    this.showBluetoothPopover(BluetoothTypes.TEMPERATURE);
-  }
-
-  public async findAndConnectPressureDevice(_retry = false) {
-    this.showBluetoothPopover(BluetoothTypes.PRESSURE);
-  }
-
-  public async findAndConnectScale(_retry = false) {
-    this.showBluetoothPopover(BluetoothTypes.SCALE);
-  }
-
-  public async disconnectDevice(_type: BluetoothTypes) {
-    /** Its true, because we try to disconnect, and if this is not possible, we just still forgot the device**/
-    let disconnected = true;
-
-    if (_type === BluetoothTypes.SCALE) {
-      this.eventQueue.dispatch(
-        new AppEvent(AppEventType.BLUETOOTH_SCALE_DISCONNECT, undefined),
-      );
-      if (this.settings.scale_id !== '' && this.bleManager.getScale()) {
-        disconnected = await this.bleManager.disconnect(this.settings.scale_id);
-      }
-      if (disconnected) {
-        this.settings.scale_id = '';
-        this.settings.scale_type = null;
-      }
-    } else if (_type === BluetoothTypes.PRESSURE) {
-      this.eventQueue.dispatch(
-        new AppEvent(
-          AppEventType.BLUETOOTH_PRESSURE_DEVICE_DISCONNECT,
-          undefined,
-        ),
-      );
-      if (
-        this.settings.pressure_id !== '' &&
-        this.bleManager.getPressureDevice()
-      ) {
-        disconnected = await this.bleManager.disconnectPressureDevice(
-          this.settings.pressure_id,
-        );
-      }
-
-      if (disconnected) {
-        this.settings.pressure_id = '';
-        this.settings.pressure_type = null;
-      }
-    } else if (_type === BluetoothTypes.TEMPERATURE) {
-      this.eventQueue.dispatch(
-        new AppEvent(
-          AppEventType.BLUETOOTH_TEMPERATURE_DEVICE_DISCONNECT,
-          undefined,
-        ),
-      );
-      if (
-        this.settings.temperature_id !== '' &&
-        this.bleManager.getTemperatureDevice()
-      ) {
-        disconnected = await this.bleManager.disconnectTemperatureDevice(
-          this.settings.temperature_id,
-        );
-      }
-
-      if (disconnected) {
-        this.settings.temperature_id = '';
-        this.settings.temperature_type = null;
-      }
-    } else if (_type === BluetoothTypes.TDS) {
-      this.eventQueue.dispatch(
-        new AppEvent(
-          AppEventType.BLUETOOTH_REFRACTOMETER_DEVICE_DISCONNECT,
-          undefined,
-        ),
-      );
-
-      if (
-        this.settings.refractometer_id !== '' &&
-        this.bleManager.getRefractometerDevice()
-      ) {
-        disconnected = await this.bleManager.disconnectRefractometerDevice(
-          this.settings.refractometer_id,
-        );
-      }
-
-      if (disconnected) {
-        this.settings.refractometer_id = '';
-        this.settings.refractometer_type = null;
-      }
-    }
-
-    if (disconnected) {
-      await this.saveSettings();
-    }
-  }
-
-  public async checkHealthPlugin() {
-    // #200 - Didn't save the settings
-    if (this.settings.track_caffeine_consumption) {
-      return;
-    }
-
-    const choice = await this.uiAlert.showConfirm(
-      'HEALTH_KIT_QUESTION_MESSAGE',
-      'HEALTH_KIT_QUESTION_TITLE',
-      true,
-    );
-    if (choice === 'YES') {
-      this.uiHealthKit.requestAuthorization().then(
-        async () => {
-          // Allowed
-          this.settings.track_caffeine_consumption = true;
-          await this.saveSettings();
-        },
-        async () => {
-          // Forbidden
-          this.settings.track_caffeine_consumption = false;
-          await this.saveSettings();
-        },
-      );
-    } else {
-      // choice === NO, disable again
-      this.settings.track_caffeine_consumption = false;
-      await this.saveSettings();
-    }
-  }
-
-  public async checkCoordinates() {
-    // Only ask for permissions when the geolocation feature is turned on and
-    // the current platform is android.
-    if (!this.settings.track_brew_coordinates || !this.platform.is('android')) {
-      return;
-    }
-
-    try {
-      const currentPermissions = await Geolocation.checkPermissions();
-      if (currentPermissions.location === 'granted') {
-        this.uiLog.info('Location permission is already granted.');
-        return;
-      }
-      // TODO Capacitor migration: We should also handle the other possible
-      // outcomes, see https://capacitorjs.com/docs/plugins/web#aliases
-      // At the very least, we should display a message to the user.
-
-      const requestResult = await Geolocation.requestPermissions({
-        permissions: ['location'],
-      });
-      if (requestResult.location !== 'granted') {
-        throw new Error(
-          'Permission request did not work, maybe the user declined?',
-        );
-      }
-    } catch (error) {
-      this.uiLog.warn('Error obtaining location permission:', error);
-    }
-  }
-
-  public async changeBrewRating() {
-    // #379 - First save then reset filter ;)
-    await this.saveSettings();
-    this.settings.resetFilter();
-  }
-
-  public async changedBrewRatingBlur() {
-    setTimeout(() => {
-      const newRating = this.settings.brew_rating;
-
-      const allBrewEntries = this.uiBrewStorage.getAllEntries();
-      if (allBrewEntries.filter((e) => e.rating > newRating).length > 0) {
-        // We have brews which have a higher rating and would be not displayed.
-        this.uiAlert.showMessage(
-          'PAGE_SETTINGS_BREW_RATING_CHANGED_BREWS_NOT_VISIBLE',
-          'CARE',
-          'CLOSE',
-          true,
-        );
-      }
-    }, 500);
-  }
-
-  public async changeBeanRating() {
-    await this.saveSettings();
-    this.settings.resetFilter();
-  }
-
-  public async changeBeanRatingBlur() {
-    setTimeout(() => {
-      const newRating = this.settings.bean_rating;
-
-      const allBeanEntries = this.uiBeanStorage.getAllEntries();
-      if (allBeanEntries.filter((e) => e.rating > newRating).length > 0) {
-        // We have brews which have a higher rating and would be not displayed.
-        this.uiAlert.showMessage(
-          'PAGE_SETTINGS_BEAN_RATING_CHANGED_BEANS_NOT_VISIBLE',
-          'CARE',
-          'CLOSE',
-          true,
-        );
-      }
-    }, 500);
-  }
-
-  /**
-   * @remarks
-   * calls {@link saveSettings()}, then will attempt to update a connected device.
-   *
-   * @param update - the setting to update on the refractometer
-   */
-  public async attemptRefractometerUpdate(update: string) {
-    await this.saveSettings();
-
-    const refractometer: RefractometerDevice =
-      this.bleManager.getRefractometerDevice();
-
-    if (refractometer) {
-      switch (update) {
-        case 'test_type':
-          refractometer.setTestType(this.settings.refractometer_test_type);
-          break;
-        case 'auto_test':
-          refractometer.setAutoTest(this.settings.refractometer_auto_test);
-          break;
-        case 'test_number':
-          refractometer.setTestNumber(this.settings.refractometer_test_number);
-          break;
-      }
-    }
-  }
-
-  public async saveSettings() {
-    this.changeDetectorRef.detectChanges();
-    await this.uiSettingsStorage.saveSettings(this.settings);
-  }
-
-  public isAppleIntelligenceAvailable(): boolean {
-    return this.platform.is('ios') && this.platform.is('capacitor');
-  }
-
-  public onAiProviderChanged(): void {
-    this.settings.cloud_ai_api_key = '';
-    this.settings.cloud_ai_model = '';
-    this.settings.cloud_ai_base_url = '';
-    this.saveSettings();
-  }
-
-  public getModelPlaceholder(): string {
-    switch (this.settings.ai_provider) {
-      case AI_PROVIDER_ENUM.OPENAI:
-        return 'gpt-4o-mini';
-      case AI_PROVIDER_ENUM.GOOGLE:
-        return 'gemini-2.0-flash';
-      case AI_PROVIDER_ENUM.ANTHROPIC:
-        return 'claude-sonnet-4-20250514';
-      case AI_PROVIDER_ENUM.MISTRAL:
-        return 'mistral-small-latest';
-      case AI_PROVIDER_ENUM.OPENROUTER:
-        return 'openai/gpt-4o-mini';
-      case AI_PROVIDER_ENUM.CUSTOM:
-        return 'model-name';
-      default:
-        return '';
-    }
-  }
-
-  public async openModelPicker() {
-    const modal = await this.modalCtrl.create({
-      component: CloudModelPickerComponent,
-      id: CloudModelPickerComponent.COMPONENT_ID,
-      componentProps: {
-        provider: this.settings.ai_provider,
-        apiKey: this.settings.cloud_ai_api_key,
-        baseUrl: this.settings.cloud_ai_base_url,
-      },
-    });
-    await modal.present();
-    const { data } = await modal.onWillDismiss();
-    if (data?.modelId) {
-      this.settings.cloud_ai_model = data.modelId;
-      this.saveSettings();
-    }
-  }
-
-  public async visualizerServerHasChanged() {
-    if (this.settings.visualizer_server === VISUALIZER_SERVER_ENUM.VISUALIZER) {
-      this.settings.visualizer_url = 'https://visualizer.coffee/';
-    } else {
-      if (!this.settings.visualizer_url.endsWith('/')) {
-        this.settings.visualizer_url = this.settings.visualizer_url + '/';
-      }
-    }
-  }
-
-  public async checkVisualizerURL() {
-    if (this.settings.visualizer_url === '') {
-      this.settings.visualizer_url = 'https://visualizer.coffee/';
-    }
-    if (!this.settings.visualizer_url.endsWith('/')) {
-      this.settings.visualizer_url = this.settings.visualizer_url + '/';
-    }
-  }
-
-  public testSpeak() {
-    this.textToSpeech.speakInFull('182.5', '28', '1072', '1.2', '0.1', '203.5');
-  }
-
-  public async uploadBrewsToVisualizer() {
-    const brewEntries = this.uiBrewStorage.getAllEntries();
-    const uploadShots = brewEntries.filter(
-      (b) => b.flow_profile && !b.customInformation.visualizer_id,
-    );
-    let couldABrewNotBeUploaded = false;
-    await this.uiAlert.showLoadingSpinner();
-    for (const shot of uploadShots) {
-      try {
-        await this.visualizerService.uploadToVisualizer(shot, false);
-      } catch (ex) {
-        couldABrewNotBeUploaded = true;
-      }
-    }
-
-    await this.uiAlert.hideLoadingSpinner();
-
-    if (couldABrewNotBeUploaded) {
-      this.uiAlert.showMessage(
-        'VISUALIZER.NOT_ALL_SHOTS_UPLOADED',
-        undefined,
-        undefined,
-        true,
-      );
-    } else {
-      this.uiAlert.showMessage(
-        'VISUALIZER.ALL_SHOTS_UPLOADED',
-        undefined,
-        undefined,
-        true,
-      );
-    }
-  }
-
-  public howManyBrewsAreNotUploadedToVisualizer() {
-    const brewEntries = this.uiBrewStorage.getAllEntries();
-    return brewEntries.filter(
-      (b) => b.flow_profile && !b.customInformation.visualizer_id,
-    ).length;
-  }
-
-  public async resetFilter() {
-    this.settings.resetFilter();
-  }
-  public async resetBeanSort() {
-    this.settings.resetBeanSort();
-  }
-
-  public async fixWeightChangeMinFlowNumber() {
-    //We need to trigger this, because the slider sometimes procudes values like 0.60000001, and we need to fix this before saving
-    this.settings.bluetooth_scale_espresso_stop_on_no_weight_change_min_flow =
-      this.uiHelper.toFixedIfNecessary(
-        this.settings
-          .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
-        2,
-      );
-  }
-
-  public async toggleLog() {
-    if (
-      this.settings.scale_log === true ||
-      this.settings.pressure_log === true ||
-      this.settings.temperature_log === true ||
-      this.settings.refractometer_log === true
-    ) {
-      Logger.enableLog();
-    } else {
-      Logger.disableLog();
-    }
-    await this.uiSettingsStorage.saveSettings(this.settings);
-  }
-
-  /** Consent is given in the question, so a tap leaves the checkbox as stored. */
-  public async askAboutAnalytics(_event: CheckboxCustomEvent): Promise<void> {
-    _event.target.checked = this.settings.matomo_analytics === true;
-    await this.showAnalyticsInformation();
-  }
-
   public async showAnalyticsInformation() {
     const modal = await this.modalCtrl.create({
       component: AnalyticsPopoverComponent,
@@ -746,28 +241,6 @@ export class SettingsPage {
     });
     await modal.present();
     await modal.onWillDismiss();
-  }
-
-  public smartScaleConnected() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    return !!scale;
-  }
-  public smartScaleSupportsTwoWeight() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale?.supportsTwoWeights === true) {
-      return true;
-    }
-    return false;
-  }
-
-  public languageChanged(_query): void {
-    this.debounceLanguageFilter.next(_query);
-  }
-
-  public async themeModeChanged(event: any) {
-    await sleep(150);
-    await this.saveSettings();
-    this.themeService.adjustTheme();
   }
 
   public setLanguage(): void {
@@ -1235,15 +708,6 @@ export class SettingsPage {
 
   public excelExport(): void {
     this.uiExcel.export();
-  }
-
-  public pinFormatter(value: any) {
-    const parsedFloat = parseFloat(value);
-    if (isNaN(parsedFloat)) {
-      return `${0}`;
-    }
-    const newValue = +parsedFloat.toFixed(2);
-    return `${newValue}`;
   }
 
   public doWeHaveBrewByWeights(_type: string): boolean {
@@ -1851,94 +1315,6 @@ export class SettingsPage {
       baristamodeBrewStorageCallback,
     ]);
     await this.uiUpdate.checkUpdate(true);
-  }
-
-  public async checkVisualizerConnection() {
-    if (await this.visualizerService.checkConnection()) {
-      this.uiToast.showInfoToastBottom('VISUALIZER.CONNECTION.SUCCESSFULLY');
-    } else {
-      this.uiAlert.showMessage(
-        'VISUALIZER.CONNECTION.UNSUCCESSFULLY',
-        undefined,
-        undefined,
-        true,
-      );
-    }
-  }
-
-  /**
-   * Users routinely omit the scheme when typing a LAN address like
-   * "192.168.1.50/relay/0?turn=off". CapacitorHttp requires an absolute URL,
-   * so normalise on blur. http:// is the correct default here because this
-   * feature targets local smart plugs and relays, which rarely serve https.
-   */
-  public normalizeWebhookUrl(): void {
-    const cfg = this.settings.brew_by_weight_webhook;
-    const url = cfg?.url?.trim();
-    if (!url || url.includes('://')) {
-      return;
-    }
-    cfg.url = `http://${url}`;
-    this.saveSettings();
-  }
-
-  public isWebhookUrlHttp(): boolean {
-    return (
-      this.settings.brew_by_weight_webhook?.url?.trim().startsWith('http://') ??
-      false
-    );
-  }
-
-  public async testBrewByWeightWebhook() {
-    const url = this.settings.brew_by_weight_webhook?.url?.trim();
-    if (!url) {
-      return;
-    }
-    try {
-      await CapacitorHttp.get({
-        url,
-        headers: buildWebhookHeaders(this.settings.brew_by_weight_webhook),
-      });
-      this.uiToast.showInfoToastBottom('BREW_BY_WEIGHT_WEBHOOK.TEST_SUCCESS');
-    } catch (_err) {
-      this.uiAlert.showMessage(
-        'BREW_BY_WEIGHT_WEBHOOK.TEST_FAILED',
-        undefined,
-        undefined,
-        true,
-      );
-    }
-  }
-
-  protected readonly BluetoothTypes = BluetoothTypes;
-  protected readonly BREW_DISPLAY_IMAGE_TYPE = BREW_DISPLAY_IMAGE_TYPE;
-  protected readonly TEST_TYPE_ENUM = TEST_TYPE_ENUM;
-  protected readonly THEME_MODE_ENUM = THEME_MODE_ENUM;
-  protected readonly STATISTIC_BEAN_DATE_FIELD_ENUM =
-    STATISTIC_BEAN_DATE_FIELD_ENUM;
-
-  public async resetGraphColor(graphType: keyof IGraphColors) {
-    const choice = await this.uiAlert.showConfirm(
-      'SURE_QUESTION',
-      undefined,
-      true,
-    );
-    if (choice !== 'YES') {
-      return;
-    }
-
-    if (!this.settings.graph_colors) {
-      this.settings.graph_colors = JSON.parse(
-        JSON.stringify(DEFAULT_GRAPH_COLORS),
-      );
-    }
-
-    if (DEFAULT_GRAPH_COLORS[graphType]) {
-      this.settings.graph_colors[graphType] = JSON.parse(
-        JSON.stringify(DEFAULT_GRAPH_COLORS[graphType]),
-      );
-      await this.saveSettings();
-    }
   }
 }
 

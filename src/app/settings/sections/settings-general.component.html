@@ -1,0 +1,329 @@
+<ion-card class="margin-top-20">
+  <ion-card-content>
+    <ion-card-title>{{ "PAGE_SETTINGS_GENERAL" | translate }}</ion-card-title>
+    <ion-item>
+      <ion-select [ngModel]="settings().language" (ngModelChange)="changeLanguage($event)"
+        cancelText="{{'CANCEL'| translate }}" cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}"
+        okText="{{'CHOOSE'| translate }}">
+        <div slot="label">{{ "PAGE_SETTINGS_LANGUAGE" | translate }}</div>
+        <ion-select-option value="de">{{ "PAGE_SETTINGS_LANGUAGE_GERMAN" | translate }}</ion-select-option>
+        <ion-select-option value="en">{{ "PAGE_SETTINGS_LANGUAGE_ENGLISH" | translate }}</ion-select-option>
+        <ion-select-option value="it">{{ "PAGE_SETTINGS_LANGUAGE_ITALIAN" | translate }}</ion-select-option>
+        <ion-select-option value="es">{{ "PAGE_SETTINGS_LANGUAGE_SPANISH" | translate }}</ion-select-option>
+        <ion-select-option value="tr">{{ "PAGE_SETTINGS_LANGUAGE_TURKISH" | translate }}</ion-select-option>
+        <ion-select-option value="zh">{{ "PAGE_SETTINGS_LANGUAGE_CHINESE" | translate }}</ion-select-option>
+        <ion-select-option value="zh_TW">{{ "PAGE_SETTINGS_LANGUAGE_CHINESE_TRADITIONAL" | translate }}</ion-select-option>
+        <ion-select-option value="fr">{{ "PAGE_SETTINGS_LANGUAGE_FRANCE" | translate }}</ion-select-option>
+        <ion-select-option value="id">{{ "PAGE_SETTINGS_LANGUAGE_INDONESIA" | translate }}</ion-select-option>
+        <ion-select-option value="pl">{{ "PAGE_SETTINGS_LANGUAGE_POLISH" | translate }}</ion-select-option>
+        <ion-select-option value="nl">{{ "PAGE_SETTINGS_LANGUAGE_DUTCH" | translate }}</ion-select-option>
+        <ion-select-option value="no">{{ "PAGE_SETTINGS_LANGUAGE_NORWEGIAN" | translate }}</ion-select-option>
+        <ion-select-option value="pt">{{ "PAGE_SETTINGS_LANGUAGE_PORTUGUESE" | translate }}</ion-select-option>
+        <ion-select-option value="el">{{ "PAGE_SETTINGS_LANGUAGE_GREEK" | translate }}</ion-select-option>
+        <ion-select-option value="cs">{{ "PAGE_SETTINGS_LANGUAGE_CZECH" | translate }}</ion-select-option>
+        <ion-select-option value="ja">{{ "PAGE_SETTINGS_LANGUAGE_JAPANESE" | translate }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-select [ngModel]="settings().theme_mode" (ngModelChange)="changeTheme($event)"
+        cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}">
+        <div slot="label">{{ "PAGE_SETTINGS_THEME_MODE" | translate }}</div>
+        <ion-select-option value="{{THEME_MODE_ENUM.LIGHT}}">{{ "PAGE_SETTINGS_THEME_MODE_LIGHT" | translate
+          }}</ion-select-option>
+        <ion-select-option value="{{THEME_MODE_ENUM.DARK}}">{{ "PAGE_SETTINGS_THEME_MODE_DARK" | translate
+          }}</ion-select-option>
+        <ion-select-option value="{{THEME_MODE_ENUM.DEVICE}}">{{ "PAGE_SETTINGS_THEME_MODE_DEVICE" | translate
+          }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-select [ngModel]="settings().startup_view" (ngModelChange)="editor.change({ startup_view: $event })"
+        cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}">
+        <div slot="label">{{ "PAGE_SETTINGS_STARTUP_VIEW" | translate }}</div>
+        <ion-select-option value="{{STARTUP_VIEW.HOME_PAGE}}">{{ "NAV_HOME" | translate }}</ion-select-option>
+        <ion-select-option value="{{STARTUP_VIEW.BREW_PAGE}}">{{ "NAV_BREWS" | translate }}</ion-select-option>
+        <ion-select-option value="{{STARTUP_VIEW.ADD_BREW}}">{{ "ADD_BREW" | translate }}</ion-select-option>
+        <ion-select-option value="{{STARTUP_VIEW.BEANS_PAGE}}">{{ "NAV_BEANS" | translate }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-select [ngModel]="settings().date_format" (ngModelChange)="editor.change({ date_format: $event })"
+        cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}">
+        <div slot="label">{{ "PAGE_SETTINGS_DATE_FORMAT" | translate }}</div>
+        <ion-select-option value="DD.MM.YYYY">DD.MM.YYYY</ion-select-option>
+        <ion-select-option value="DD/MM/YYYY">DD/MM/YYYY</ion-select-option>
+        <ion-select-option value="MM-DD-YYYY">MM-DD-YYYY</ion-select-option>
+        <ion-select-option value="MM/DD/YYYY">MM/DD/YYYY</ion-select-option>
+        <ion-select-option value="YYYY-MM-DD">YYYY-MM-DD</ion-select-option>
+        <ion-select-option value="YYYY/MM/DD">YYYY/MM/DD</ion-select-option>
+
+      </ion-select>
+    </ion-item>
+    <ion-item lines="none">
+      <ion-label>
+        <div class="field-label">{{ "PAGE_SETTINGS_IMAGE_QUALITY" | translate }}</div>
+      </ion-label>
+      <ion-icon name="information-outline" slot="end"
+        tooltip='{{"PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP" | translate}}'
+        [tooltipTopic]="'PAGE_SETTINGS_IMAGE_QUALITY' | translate" />
+    </ion-item>
+    <ion-item style="top:-10px;">
+      <ion-range [rangeLabel]="'PAGE_SETTINGS_IMAGE_QUALITY' | translate" rangeUnit="%" [disabled]="scrolling()"
+        style="padding-left:20px;padding-top:0;padding-bottom:15px;padding-right:0px;" min="50" snaps="true" max="100"
+        step="1" [ngModel]="settings().image_quality" (ngModelChange)="editor.change({ image_quality: $event })">
+        <div class='ion-label' slot="end">{{ settings().image_quality }}%</div>
+      </ion-range>
+    </ion-item>
+    <ion-item lines="none">
+      <ion-label>
+        <div class="field-label">{{ "PAGE_SETTINGS_BREW_RATING" | translate }}</div>
+      </ion-label>
+      <ion-icon name="information-outline" slot="end"
+        tooltip='{{"PAGE_SETTINGS_BREW_RATING_TOOLTIP" | translate}}'
+        [tooltipTopic]="'PAGE_SETTINGS_BREW_RATING' | translate" />
+    </ion-item>
+    <ion-item style="top:-10px;" lines="none">
+      <ion-range [rangeLabel]="'PAGE_SETTINGS_BREW_RATING' | translate" [disabled]="scrolling()"
+        style="padding-left:20px;padding-top:0;padding-bottom:15px;padding-right:0px;" min="5" snaps="true" max="100"
+        step="1" (ionBlur)="warnAboutHiddenBrews()"
+        [ngModel]="settings().brew_rating" (ngModelChange)="editor.change({ brew_rating: $event })">
+        <div class='ion-label' slot="end">{{ settings().brew_rating }}</div>
+      </ion-range>
+
+    </ion-item>
+    <ion-item style="margin-top:-25px;">
+      <ion-select [ngModel]="settings().brew_rating_steps" (ngModelChange)="editor.change({ brew_rating_steps: $event })"
+        cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}">
+        <div slot="label">{{ "PAGE_SETTINGS_BREW_RATING_STEPS" | translate }}</div>
+        <ion-select-option [value]="1">
+          1
+        </ion-select-option>
+        <ion-select-option [value]="0.75">
+          0.75
+        </ion-select-option>
+        <ion-select-option [value]="0.5">
+          0.5
+        </ion-select-option>
+        <ion-select-option [value]="0.25">
+          0.25
+        </ion-select-option>
+        <ion-select-option [value]="0.1">
+          0.1
+        </ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item lines="none">
+      <ion-label>
+        <div class="field-label">{{ "PAGE_SETTINGS_BEAN_RATING" | translate }}</div>
+      </ion-label>
+      <ion-icon name="information-outline" slot="end"
+        tooltip='{{"PAGE_SETTINGS_BEAN_RATING_TOOLTIP" | translate}}'
+        [tooltipTopic]="'PAGE_SETTINGS_BEAN_RATING' | translate" />
+    </ion-item>
+    <ion-item style="top:-10px;" lines="none">
+      <ion-range [rangeLabel]="'PAGE_SETTINGS_BEAN_RATING' | translate" [disabled]="scrolling()"
+        style="padding-left:20px;padding-top:0;padding-bottom:15px;padding-right:0px;" min="5" snaps="true" max="100"
+        step="1" (ionBlur)="warnAboutHiddenBeans()"
+        [ngModel]="settings().bean_rating" (ngModelChange)="editor.change({ bean_rating: $event })">
+        <div class='ion-label' slot="end">{{ settings().bean_rating }}</div>
+      </ion-range>
+
+    </ion-item>
+
+    <ion-item style="margin-top:-25px;">
+      <ion-select [ngModel]="settings().bean_rating_steps" (ngModelChange)="editor.change({ bean_rating_steps: $event })"
+        cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}">
+        <div slot="label">{{ "PAGE_SETTINGS_BEAN_RATING_STEPS" | translate }}</div>
+        <ion-select-option [value]="1">
+          1
+        </ion-select-option>
+        <ion-select-option [value]="0.75">
+          0.75
+        </ion-select-option>
+        <ion-select-option [value]="0.5">
+          0.5
+        </ion-select-option>
+        <ion-select-option [value]="0.25">
+          0.25
+        </ion-select-option>
+        <ion-select-option [value]="0.1">
+          0.1
+        </ion-select-option>
+      </ion-select>
+    </ion-item>
+
+    <!-- One control: the checkbox only opens the question; the choice made there is what is stored.
+      That it opens a question is its description: aria-haspopup is not allowed on a checkbox and TalkBack does not say it. -->
+    <ion-item tappable>
+      <ion-checkbox label-placement='start' [checked]="settings().matomo_analytics === true"
+        (ionChange)="askAboutAnalytics($event)">
+        <div class='ion-label'>
+          <div class="field-label">{{ "PAGE_SETTINGS_ANALYTICS_INFORMATION" | translate }}</div>
+          <p class="visually-hidden">{{ "A11Y.OPENS_QUESTION" | translate }}</p>
+        </div>
+      </ion-checkbox>
+    </ion-item>
+    <ion-item>
+      <ion-checkbox label-placement='start' [ngModel]="settings().wake_lock" (ngModelChange)="editor.change({ wake_lock: $event })">
+        <div class='ion-label'>{{ "PAGE_SETTINGS_WAKE_LOCK" | translate }}</div>
+      </ion-checkbox>
+    </ion-item>
+    <ion-item>
+      <ion-checkbox label-placement='start'
+        [ngModel]="settings().track_brew_coordinates" (ngModelChange)="changeCoordinates($event)">
+        <div class="ion-label">
+          <div class="field-label">{{ "PAGE_SETTINGS_TRACK_BREW_COORDINATES" | translate }}</div>
+          <p>{{ "PAGE_SETTINGS_TRACK_BREW_COORDINATES_DESCRIPTION" | translate }}</p>
+        </div>
+      </ion-checkbox>
+    </ion-item>
+    <ion-item>
+      <ion-checkbox label-placement='start' [ngModel]="settings().fast_brew_repeat" (ngModelChange)="editor.change({ fast_brew_repeat: $event })">
+        <div class="ion-label">
+          <div class="field-label">{{ "PAGE_SETTINGS_FAST_REPEAT" | translate }}</div>
+          <p>{{ "PAGE_SETTINGS_FAST_REPEAT_DESCRIPTION" | translate }}</p>
+        </div>
+      </ion-checkbox>
+    </ion-item>
+    <ion-item [lines]="settings().brew_milliseconds?'none':'full'">
+      <ion-checkbox label-placement='start'
+        [ngModel]="settings().brew_milliseconds" (ngModelChange)="editor.change({ brew_milliseconds: $event })">
+        <div class="ion-label">
+          <div class="field-label">{{ "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS" | translate }}</div>
+          <p>{{ "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS_DESCRIPTION" | translate }}</p>
+        </div>
+      </ion-checkbox>
+    </ion-item>
+    @if (settings().brew_milliseconds === true) {
+    <ion-item>
+      <ion-select [ngModel]="settings().brew_milliseconds_leading_digits" (ngModelChange)="editor.change({ brew_milliseconds_leading_digits: $event })"
+        cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}">
+        <div slot="label">{{ "PAGE_SETTINGS_BREW_MILLISECONDS_DECIMAL_PLACES_DESCRIPTION" | translate }}</div>
+        <ion-select-option [value]="3">
+          3
+        </ion-select-option>
+        <ion-select-option [value]="2">
+          2
+        </ion-select-option>
+        <ion-select-option [value]="1">
+          1
+        </ion-select-option>
+      </ion-select>
+    </ion-item>
+    }
+    <ion-item>
+      <ion-select [ngModel]="settings().brew_display_image_type" (ngModelChange)="editor.change({ brew_display_image_type: $event })"
+        cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}" label-placement="stacked"
+        label='{{"PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_TITLE" | translate}}'>
+        <ion-select-option value="{{BREW_DISPLAY_IMAGE_TYPE.PREPARATION}}">{{
+          "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_PREPARATION" | translate }}
+        </ion-select-option>
+        <ion-select-option value="{{BREW_DISPLAY_IMAGE_TYPE.BEAN}}">{{ "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_BEAN" |
+          translate }}
+        </ion-select-option>
+        <ion-select-option value="{{BREW_DISPLAY_IMAGE_TYPE.BREW}}">{{ "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_BREW" |
+          translate }}
+        </ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-checkbox [ngModel]="settings().use_numeric_keyboard_for_grind_size" (ngModelChange)="editor.change({ use_numeric_keyboard_for_grind_size: $event })">
+        <div class="ion-label">
+          <div class="field-label">{{ "PAGE_SETTINGS_USE_NUERMIC_KEYBOARD_FOR_GRIND_SIZE" | translate }}</div>
+          <p>{{ "PAGE_SETTINGS_USE_NUERMIC_KEYBOARD_FOR_GRIND_SIZE_DESCRIPTION" | translate }}</p>
+        </div>
+      </ion-checkbox>
+    </ion-item>
+    <ion-item>
+      <ion-select [ngModel]="settings().currency" (ngModelChange)="editor.change({ currency: $event })"
+        cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}">
+        <div slot="label">{{ "PAGE_SETTINGS_CURRENCY" | translate }}</div>
+        @for (key of currencies | keys; track key) {
+        <ion-select-option value="{{key}}">
+          {{ key }} ({{ currencies[key] }})
+        </ion-select-option>
+        }
+      </ion-select>
+    </ion-item>
+    @if (isHealthSectionAvailable()) {
+    <ion-item lines="none">
+      <ion-checkbox label-placement='start' [checked]="settings().track_caffeine_consumption === true"
+        (ionChange)="changeCaffeineTracking($event)">
+        <div class="ion-label">
+          <div class="field-label">{{ "PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION" | translate }}</div>
+          <p>{{ "PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION_DESCRIPTION" | translate }}</p>
+        </div>
+      </ion-checkbox>
+    </ion-item>
+    }
+    <ion-item>
+      <ion-checkbox label-placement='start'
+        [ngModel]="settings().best_brew" (ngModelChange)="editor.change({ best_brew: $event })">
+        <div class="ion-label">
+          <div class="field-label">{{ "PAGE_SETTINGS_BEST_BREW" | translate }}</div>
+          <p>{{ "PAGE_SETTINGS_BEST_BREW_DESCRIPTION" | translate }}</p>
+        </div>
+      </ion-checkbox>
+    </ion-item>
+    <ion-item>
+      <ion-checkbox label-placement='start'
+        [ngModel]="settings().show_backup_issues" (ngModelChange)="editor.change({ show_backup_issues: $event })">
+        <div class="ion-label">
+          <div class="field-label">{{ "PAGE_SETTINGS_SHOW_BACKUP_ISSUES" | translate }}</div>
+          <p>{{ "PAGE_SETTINGS_SHOW_BACKUP_ISSUES_DESCRIPTION" | translate }}</p>
+        </div>
+      </ion-checkbox>
+    </ion-item>
+    <ion-item [lines]="settings().brew_timer_start_delay_active?'none':'full'">
+      <ion-checkbox label-placement='start'
+        [ngModel]="settings().brew_timer_start_delay_active" (ngModelChange)="editor.change({ brew_timer_start_delay_active: $event })">
+        <div class='ion-label' style="white-space: normal;">
+          <div class="field-label">{{ "PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE" | translate }}</div>
+        </div>
+      </ion-checkbox>
+    </ion-item>
+    @if (settings().brew_timer_start_delay_active) {
+    <ion-item lines='none'>
+      <ion-label class="ion-margin-end">
+        <p>{{ "PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE_DESCRIPTION" | translate }}</p>
+      </ion-label>
+    </ion-item>
+    }
+    @if (settings().brew_timer_start_delay_active) {
+    <ion-item>
+      <ion-range [rangeLabel]="'PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE' | translate" rangeUnit="s" [disabled]="scrolling()"
+        style="padding-left:20px;padding-top:0;padding-bottom:15px;padding-right:0px;" min="1" snaps="true" max="10"
+        step="1" [ngModel]="settings().brew_timer_start_delay_time" (ngModelChange)="editor.change({ brew_timer_start_delay_time: $event })">
+        <div class='ion-label' slot="end">{{ settings().brew_timer_start_delay_time | toFixed: 1 }}
+        </div>
+      </ion-range>
+    </ion-item>
+    }
+
+    <ion-item [lines]="settings().brew_save_automatic_active?'none':'full'">
+      <ion-checkbox label-placement='start'
+        [ngModel]="settings().brew_save_automatic_active" (ngModelChange)="editor.change({ brew_save_automatic_active: $event })">
+        <div class='ion-label' style="white-space: normal;">
+          <div class="field-label">{{ "PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_TITLE" | translate }}</div>
+        </div>
+      </ion-checkbox>
+    </ion-item>
+    @if (settings().brew_save_automatic_active) {
+    <ion-item lines='none'>
+      <ion-label class="ion-margin-end">
+        <p>{{ "PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_DESCRIPTION" | translate }}</p>
+      </ion-label>
+    </ion-item>
+    }
+    @if (settings().brew_save_automatic_active) {
+    <ion-item>
+      <ion-range [rangeLabel]="'PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_TITLE' | translate" rangeUnit="s" [disabled]="scrolling()"
+        style="padding-left:20px;padding-top:0;padding-bottom:15px;padding-right:0px;" min="1" snaps="true" max="20"
+        step="1" [ngModel]="settings().brew_save_automatic_active_delay" (ngModelChange)="editor.change({ brew_save_automatic_active_delay: $event })">
+        <div class='ion-label' slot="end">{{ settings().brew_save_automatic_active_delay | toFixed: 1 }}s
+        </div>
+      </ion-range>
+    </ion-item>
+    }
+  </ion-card-content>
+</ion-card>

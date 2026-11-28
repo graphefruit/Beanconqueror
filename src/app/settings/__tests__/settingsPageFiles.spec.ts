@@ -1990,16 +1990,4 @@ describe('SettingsPage files of an export and an import', () => {
       expect(showMessage).not.toHaveBeenCalled();
     });
   });
-
-  describe('the pin of a slider', () => {
-    it('shows at most two digits and 0 for what is no number', async () => {
-      await android();
-
-      expect(page.pinFormatter(0.1 + 0.2)).toBe('0.3');
-      expect(page.pinFormatter('1.256')).toBe('1.26');
-      expect(page.pinFormatter(4)).toBe('4');
-      expect(page.pinFormatter('abc')).toBe('0');
-      expect(page.pinFormatter(undefined)).toBe('0');
-    });
-  });
 });
