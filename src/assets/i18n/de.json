@@ -1424,6 +1424,7 @@
     "FULL_IMPORT_FROM_DIRECTORY_FILE_NOT_FOUND": "Die Datei {{fileName}} konnte im ausgewählten Ordner nicht gefunden werden. Bitte wähle einen anderen Ordner.",
     "FULL_EXPORT_TO_DIRECTORY": "Vollständiger Export in Ordner",
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Exportiert alle Daten (inklusive Bilder und Flow-Profile) in den ausgewählten Ordner.",
+    "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION_IOS": "Exportiert alle Daten (inklusive Bilder und Flow-Profile) in einen Ordner der Dateien-App, auch in iCloud Drive.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} existiert bereits im ausgewählten Ordner. Bitte räume den Zielordner auf und versuche es erneut.",
     "FULL_EXPORT_TO_DIRECTORY_FAILED": "Der Export konnte nicht abgeschlossen werden. Starte ihn im selben Ordner erneut, um fortzufahren; schon geschriebene Dateien werden dabei ersetzt.",
     "FULL_EXPORT_TO_DIRECTORY_MARKER_LEFT": "Der Export ist fertig, aber {{fileName}} ließ sich nicht aus dem Ordner löschen. Bitte lösche die Datei selbst, sonst überschreibt ein späterer Export in diesen Ordner diesen Export.",

@@ -35,6 +35,7 @@ import {
   AttachmentExportService,
   ExportFolder,
   FullExportResult,
+  PickedFolderResult,
 } from './attachmentManifest/attachment-export.service';
 import { EXPORT_CHUNKING_CONFIG, NotABackupError } from './backup-format-rules';
 import {
@@ -457,6 +458,16 @@ export class UIExportImportHelper {
     return this.injector
       .get(AttachmentExportService)
       .writeExport(_folder, await this.buildExportZIP());
+  }
+
+  /** See AttachmentExportService.moveToPickedFolder(). */
+  public moveToPickedFolder(
+    _from: string,
+    _to: string,
+  ): Promise<PickedFolderResult> {
+    return this.injector
+      .get(AttachmentExportService)
+      .moveToPickedFolder(_from, _to);
   }
 
   /**

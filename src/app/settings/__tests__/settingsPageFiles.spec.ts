@@ -37,7 +37,9 @@ const EXPORT_DIR = 'Download/Beanconqueror_export';
 const ZIP = 'the zip with the data';
 
 /** A method of the web implementation, to call it from its replacement. */
-function original(_name: 'mkdir' | 'writeFile' | 'copy') {
+function original(
+  _name: 'mkdir' | 'writeFile' | 'copy' | 'rename' | 'deleteFile',
+) {
   const method = Object.getOwnPropertyDescriptor(FilesystemWeb.prototype, _name)
     .value as (this: FilesystemWeb, _options: unknown) => Promise<never>;
   // Whatever it resolves to is handed on untouched.
@@ -133,6 +135,7 @@ interface PageUnderTest {
   export(): Promise<void>;
   import(): Promise<void>;
   exportToSafDirectoryAndroid(): Promise<void>;
+  exportToFolderIos(): Promise<void>;
   importFromDirectoryAndroid(): Promise<void>;
   exportBrewByWeight(_type: string): Promise<void>;
   doWeHaveBrewByWeights(_type: string): boolean;
@@ -778,6 +781,211 @@ describe('SettingsPage files of an export and an import', () => {
         'FULL_EXPORT_TO_DIRECTORY_FAILED',
         error,
       );
+      expect(log.error).toHaveBeenCalled();
+    });
+  });
+
+  describe('the export into a picked folder on iOS', () => {
+    const PICKED = '/ICLOUD/picked';
+    const UNFINISHED = 'Beanconqueror_unfinished_export.txt';
+    let pickDirectory: jasmine.Spy;
+    let startAccess: jasmine.Spy;
+    let stopAccess: jasmine.Spy;
+    let instant: jasmine.Spy;
+
+    /** The zip as the export wrote it, or undefined. */
+    async function zipIn(_folder: string): Promise<string | undefined> {
+      try {
+        const { data } = await Filesystem.readFile({
+          path: `${_folder}/Beanconqueror.zip`,
+        });
+        return atob(data as string);
+      } catch {
+        return undefined;
+      }
+    }
+
+    beforeEach(async () => {
+      seedDatabase();
+      for (const file of SEEDED_FILES) {
+        await write(file, `content of ${file}`, Directory.Documents);
+      }
+      await Filesystem.mkdir({ path: PICKED, recursive: true });
+      await ios();
+      pickDirectory = spyOn(
+        FilePickerWeb.prototype,
+        'pickDirectory',
+      ).and.resolveTo({ path: 'file:///picked/', bookmark: 'Ym9va21hcms=' });
+      startAccess = jasmine
+        .createSpy('startAccess')
+        .and.resolveTo({ path: PICKED });
+      stopAccess = jasmine.createSpy('stopAccess').and.resolveTo();
+      Object.assign(page, {
+        pickedFolder: { startAccess, stopAccess },
+      });
+      instant = watchTexts();
+    });
+
+    it('writes the zip and every photo and graph into the folder, under the path it has in the app', async () => {
+      await page.exportToFolderIos();
+
+      expect(startAccess).toHaveBeenCalledWith({ bookmark: 'Ym9va21hcms=' });
+      expect(await filesIn(PICKED)).toEqual(
+        [...SEEDED_FILES, 'Beanconqueror.zip'].sort(),
+      );
+      for (const file of SEEDED_FILES) {
+        expect(await read(`${PICKED}/${file}`))
+          .withContext(file)
+          .toBe(`content of ${file}`);
+      }
+      expect(await zipIn(PICKED)).toBe(ZIP);
+      expect(showMessage.calls.allArgs()).toEqual([['EXPORT_COMPLETED']]);
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
+      expect(stopAccess).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the files of the app where they are and no copy in the cache', async () => {
+      await page.exportToFolderIos();
+
+      expect(await filesIn('', Directory.Documents)).toEqual(SEEDED_FILES);
+      expect(await filesIn('', Directory.Cache)).toEqual([]);
+    });
+
+    it('tells how many photos and graphs it could not copy', async () => {
+      await Filesystem.deleteFile({
+        path: 'photo_bean.jpg',
+        directory: Directory.Documents,
+      });
+
+      await page.exportToFolderIos();
+
+      expect(await zipIn(PICKED)).toBe(ZIP);
+      expect(instant).toHaveBeenCalledWith('FILES_NOT_COPIED', { count: 1 });
+      expect(showMessage.calls.allArgs()).toEqual([['FILES_NOT_COPIED']]);
+    });
+
+    it('writes nothing into a folder that holds a file of the user with the name of one of the export', async () => {
+      await write(`${PICKED}/photo_brew.jpg`, 'a photo of the user');
+      await write(`${PICKED}/Beanconqueror.zip`, 'an earlier export');
+
+      await page.exportToFolderIos();
+
+      expect(await filesIn(PICKED)).toEqual([
+        'Beanconqueror.zip',
+        'photo_brew.jpg',
+      ]);
+      expect(await read(`${PICKED}/photo_brew.jpg`)).toBe(
+        'a photo of the user',
+      );
+      expect(instant).toHaveBeenCalledWith(
+        'FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS',
+        { fileName: 'Beanconqueror.zip' },
+      );
+      expect(stopAccess).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes on with an export that did not finish and writes over the files it marked', async () => {
+      await write(`${PICKED}/photo_brew.jpg`, 'half a photo');
+      await write(
+        `${PICKED}/${UNFINISHED}`,
+        'Beanconqueror.zip\nphoto_brew.jpg',
+      );
+
+      await page.exportToFolderIos();
+
+      expect(await read(`${PICKED}/photo_brew.jpg`)).toBe(
+        'content of photo_brew.jpg',
+      );
+      expect(await zipIn(PICKED)).toBe(ZIP);
+      expect(await read(`${PICKED}/${UNFINISHED}`)).toBeUndefined();
+      expect(showMessage.calls.allArgs()).toEqual([['EXPORT_COMPLETED']]);
+    });
+
+    it('lists every file in the marker before it writes the first one', async () => {
+      let markedFirst: string | undefined;
+      const rename = original('rename');
+      spyOn(FilesystemWeb.prototype, 'rename').and.callFake(async function (
+        this: FilesystemWeb,
+        _options,
+      ) {
+        markedFirst ??= await read(`${PICKED}/${UNFINISHED}`);
+        return rename(this, _options);
+      });
+
+      await page.exportToFolderIos();
+
+      expect(markedFirst?.split('\n')).toEqual(
+        [...SEEDED_FILES, 'Beanconqueror.zip'].sort(),
+      );
+    });
+
+    it('asks the user to delete the marker it could not delete', async () => {
+      const deleteFile = original('deleteFile');
+      spyOn(FilesystemWeb.prototype, 'deleteFile').and.callFake(function (
+        this: FilesystemWeb,
+        _options: { path: string },
+      ) {
+        return _options.path.endsWith(UNFINISHED)
+          ? Promise.reject(new Error('The file is locked'))
+          : deleteFile(this, _options);
+      });
+
+      await page.exportToFolderIos();
+      await new Promise((_resolve) => setTimeout(_resolve));
+
+      expect(await zipIn(PICKED)).toBe(ZIP);
+      expect(instant).toHaveBeenCalledWith(
+        'FULL_EXPORT_TO_DIRECTORY_MARKER_LEFT',
+        { fileName: UNFINISHED },
+      );
+    });
+
+    it('tells when writing into the folder failed, and gives the access up', async () => {
+      const error = new Error('No space left on device');
+      spyOn(FilesystemWeb.prototype, 'rename').and.rejectWith(error);
+
+      await page.exportToFolderIos();
+
+      expect(showMessageWithDetails).toHaveBeenCalledWith(
+        'FULL_EXPORT_TO_DIRECTORY_FAILED',
+        error,
+      );
+      expect(log.error).toHaveBeenCalled();
+      expect(stopAccess).toHaveBeenCalledTimes(1);
+      expect(await filesIn('', Directory.Cache)).toEqual([]);
+    });
+
+    it('tells when the folder cannot be opened', async () => {
+      const error = new Error('No bookmark of the folder');
+      startAccess.and.rejectWith(error);
+
+      await page.exportToFolderIos();
+
+      expect(showMessageWithDetails).toHaveBeenCalledWith(
+        'FULL_EXPORT_TO_DIRECTORY_FAILED',
+        error,
+      );
+      expect(stopAccess).not.toHaveBeenCalled();
+      expect(buildExportZIP).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when no folder is picked', async () => {
+      pickDirectory.and.rejectWith(new Error('pickDirectory canceled.'));
+
+      await page.exportToFolderIos();
+
+      expect(startAccess).not.toHaveBeenCalled();
+      expect(showLoadingSpinner).not.toHaveBeenCalled();
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
+      expect(log.error).not.toHaveBeenCalled();
+    });
+
+    it('still tells the result when the access cannot be given up', async () => {
+      stopAccess.and.rejectWith(new Error('gone'));
+
+      await page.exportToFolderIos();
+
+      expect(showMessage.calls.allArgs()).toEqual([['EXPORT_COMPLETED']]);
       expect(log.error).toHaveBeenCalled();
     });
   });

@@ -1,14 +1,25 @@
 import { inject, Service } from '@angular/core';
 
-import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 
 import { UIFileHelper } from '../uiFileHelper';
 import { UILog } from '../uiLog';
 import { AttachmentManifestService } from './attachment-manifest.service';
+import {
+  planFolderExport,
+  UNFINISHED_EXPORT_MARKER,
+} from './folder-export-plan';
 
 export interface ExportFolder {
   path: string;
   directory: Directory;
+}
+
+export interface PickedFolderResult {
+  /** A file of the folder the export would have written over. */
+  conflict?: string;
+  /** All files are there, but the marker could not be removed. */
+  markerLeft?: boolean;
 }
 
 export interface FullExportResult {
@@ -98,6 +109,80 @@ export class AttachmentExportService {
     return { missing, aborted: false };
   }
 
+  /**
+   * Moves the files of a written export into a folder the user picked, as
+   * planFolderExport() says; both are absolute paths. A file of that folder
+   * that no unfinished export of the app wrote is never written over.
+   */
+  public async moveToPickedFolder(
+    _from: string,
+    _to: string,
+  ): Promise<PickedFolderResult> {
+    const files = await this.__listFiles(_from);
+    const marker = `${_to}/${UNFINISHED_EXPORT_MARKER}`;
+    let marked: string[] = [];
+    if (await this.uiFileHelper.fileExists({ path: marker })) {
+      const { data } = await Filesystem.readFile({
+        path: marker,
+        encoding: Encoding.UTF8,
+      });
+      marked = (data as string).split('\n').filter((_line) => _line !== '');
+    }
+    const taken: string[] = [];
+    for (const path of files) {
+      if (await this.uiFileHelper.fileExists({ path: `${_to}/${path}` })) {
+        taken.push(path);
+      }
+    }
+    const plan = planFolderExport(
+      files,
+      taken,
+      marked,
+      AttachmentExportService.ZIP_NAME,
+    );
+    if ('conflict' in plan) {
+      return { conflict: plan.conflict };
+    }
+    if (plan.writeMarker) {
+      await Filesystem.writeFile({
+        path: marker,
+        data: plan.marked.join('\n'),
+        encoding: Encoding.UTF8,
+        recursive: true,
+      });
+    }
+    const made = new Set<string>();
+    for (const path of plan.order) {
+      await this.__makeParent({ path: _to }, path, made);
+      await Filesystem.rename({
+        from: `${_from}/${path}`,
+        to: `${_to}/${path}`,
+      });
+    }
+    try {
+      await Filesystem.deleteFile({ path: marker });
+    } catch (error) {
+      this.uiLog.error('Could not delete the marker of the export', error);
+      return { markerLeft: true };
+    }
+    return {};
+  }
+
+  /** Every file below `_folder`, with its path from there. */
+  private async __listFiles(_folder: string, _prefix = ''): Promise<string[]> {
+    const { files } = await Filesystem.readdir({ path: _folder + _prefix });
+    const found: string[] = [];
+    for (const file of files) {
+      const path = `${_prefix}/${file.name}`;
+      if (file.type === 'directory') {
+        found.push(...(await this.__listFiles(_folder, path)));
+      } else {
+        found.push(path.substring(1));
+      }
+    }
+    return found;
+  }
+
   private async __copyAll(
     _paths: string[],
     _staging: ExportFolder,
@@ -182,7 +267,7 @@ export class AttachmentExportService {
   }
 
   private async __makeParent(
-    _folder: ExportFolder,
+    _folder: { path: string; directory?: Directory },
     _path: string,
     _made: Set<string>,
   ): Promise<void> {
