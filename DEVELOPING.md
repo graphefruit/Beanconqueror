@@ -429,6 +429,12 @@ run deletes the app's data.
    adb uninstall com.beanconqueror.app
    ```
 
+`pnpm e2e:device live-graph` (`e2e/device/live-graph.device.ts`) takes the measurement of
+`e2e/perf/live-graph.perf.ts` on the phone: the live graph in the brew form and maximized while
+the browser's simulation feeds it (the test hides Capacitor from Ionic's platform detection for
+this, so no scale is needed), two 30 s windows each, `DEVICE_RUNS` runs (default 3) after a
+warm-up run. It measures only; the `DEVICE` lines are the baseline for changes to the graph.
+
 Two more specs check what only a phone shows; they pass or fail instead of measuring:
 
 - `pnpm e2e:device keyboard` (`e2e/device/keyboard.device.ts`): a field in the lower part of the

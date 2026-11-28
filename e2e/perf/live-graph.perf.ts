@@ -8,11 +8,13 @@ import {
   busyNote,
   CPU_THROTTLING,
   installPerfObserver,
+  LIVE_GRAPH,
   measureMachineLoad,
   measureStream,
   report,
   seedDatabase,
   throttleCpu,
+  type LiveGraphView,
   type StreamResult,
 } from './perf';
 
@@ -20,14 +22,14 @@ import {
  * The live graph while a brew runs, in the brew form and maximized (brew-flow). The browser build
  * feeds simulated weight, flow, pressure and temperature every 100 ms while the timer runs, so no
  * device is needed. Run alone with `pnpm e2e:perf e2e/perf/live-graph.perf.ts` (the path, as a bare
- * `live-graph` also matches every spec in a worktree named after it).
+ * `live-graph` also matches every spec in a worktree named after it). The same measurement on a
+ * phone: e2e/device/live-graph.device.ts.
  *
- * Two windows of `WINDOW_MS` one after the other: the graph redraws all of its points, so the
- * second window, with 300 to 600 values per line, is the costlier one. A small data set, as the
- * graph does not depend on the number of brews.
+ * Two windows of `LIVE_GRAPH.windowMs` one after the other. A small data set, as the graph does
+ * not depend on the number of brews.
  */
 
-const WINDOW_MS = 30_000;
+const WINDOW_MS = LIVE_GRAPH.windowMs;
 const BREWS = 3;
 
 async function startBrew(page: Page, testInfo: TestInfo) {
@@ -41,9 +43,9 @@ async function startBrew(page: Page, testInfo: TestInfo) {
   await expect(page).toHaveURL(/\/home\/dashboard$/);
   await showBrewsTab(page);
   await openAddBrew(page);
-  await expect(
-    page.locator('brew-brewing-graph .uplot canvas').first(),
-  ).toBeAttached({ timeout: 10_000 });
+  await expect(page.locator(LIVE_GRAPH.canvases.form).first()).toBeAttached({
+    timeout: 10_000,
+  });
   // Only the running brew is measured, so the start is not throttled.
   await throttleCpu(page);
   await page.getByRole('button', { name: 'Start timer' }).click();
@@ -53,9 +55,9 @@ async function startBrew(page: Page, testInfo: TestInfo) {
 async function measureWindows(
   page: Page,
   testInfo: TestInfo,
-  selector: string,
-  view: keyof typeof LIVE_GRAPH_BUDGETS,
+  view: LiveGraphView,
 ) {
+  const selector = LIVE_GRAPH.canvases[view];
   const name = view === 'form' ? 'live graph' : 'live graph maximized';
   const early = await measureStream(page, selector, WINDOW_MS);
   const late = await measureStream(page, selector, WINDOW_MS);
@@ -91,12 +93,7 @@ test('live graph in the brew form while values stream in', async ({
   page,
 }, testInfo) => {
   await startBrew(page, testInfo);
-  await measureWindows(
-    page,
-    testInfo,
-    'brew-brewing-graph .uplot canvas',
-    'form',
-  );
+  await measureWindows(page, testInfo, 'form');
 });
 
 test('maximized live graph while values stream in', async ({
@@ -104,9 +101,8 @@ test('maximized live graph while values stream in', async ({
 }, testInfo) => {
   await startBrew(page, testInfo);
   await page.getByRole('button', { name: 'Maximize flow graph' }).click();
-  const selector = 'brew-flow .uplot canvas';
-  await expect(page.locator(selector).first()).toBeVisible({
-    timeout: 10_000,
-  });
-  await measureWindows(page, testInfo, selector, 'maximized');
+  await expect(page.locator(LIVE_GRAPH.canvases.maximized).first()).toBeVisible(
+    { timeout: 10_000 },
+  );
+  await measureWindows(page, testInfo, 'maximized');
 });

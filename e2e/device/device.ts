@@ -547,6 +547,16 @@ export async function thermal(): Promise<{
 /** The build of the app (DEVELOPING.md, "Device tests"). */
 export type Build = 'debug' | 'release';
 
+/** The builds to measure, from `DEVICE_BUILDS` (comma-separated, default `debug`). */
+export const BUILDS: Build[] = (process.env.DEVICE_BUILDS ?? 'debug')
+  .split(',')
+  .map((name) => {
+    if (name !== 'debug' && name !== 'release') {
+      throw new Error(`DEVICE_BUILDS: unknown build ${name}`);
+    }
+    return name;
+  });
+
 /** APK of each build; `DEVICE_APK_DEBUG` and `DEVICE_APK_RELEASE` point to other files. */
 export const APKS: Record<Build, string> = {
   debug:

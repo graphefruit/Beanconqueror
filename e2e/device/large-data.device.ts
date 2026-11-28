@@ -17,6 +17,7 @@ import { VIRTUAL_LIST } from '../support/virtual-list';
 import {
   APKS,
   brewSaved,
+  BUILDS,
   clearAppData,
   closeApp,
   coldStart,
@@ -52,12 +53,6 @@ const TIERS = (process.env.DEVICE_TIERS ?? '0,7000,15000')
   .split(',')
   .map(Number);
 const RUNS = Number(process.env.DEVICE_RUNS ?? 5);
-const BUILDS = (process.env.DEVICE_BUILDS ?? 'debug').split(',').map((name) => {
-  if (name !== 'debug' && name !== 'release') {
-    throw new Error(`DEVICE_BUILDS: unknown build ${name}`);
-  }
-  return name;
-});
 
 // As in the browser measurements: the data ends at the start of today (UTC).
 const END_DATE = new Date(new Date().setUTCHours(0, 0, 0, 0));

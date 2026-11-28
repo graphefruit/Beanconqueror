@@ -461,6 +461,22 @@ export function report(
   });
 }
 
+/**
+ * The live graph while a brew runs, in the browser (e2e/perf/live-graph.perf.ts) and on a phone
+ * (e2e/device/live-graph.device.ts): its canvases in the brew form and maximized (brew-flow), and
+ * the length of each of the two windows measured one after the other. The graph redraws all of its
+ * points, so the second window, with 300 to 600 values per line, is the costlier one.
+ */
+export const LIVE_GRAPH = {
+  windowMs: 30_000,
+  canvases: {
+    form: 'brew-brewing-graph .uplot canvas',
+    maximized: 'brew-flow .uplot canvas',
+  },
+} as const;
+
+export type LiveGraphView = keyof typeof LIVE_GRAPH.canvases;
+
 export interface StreamResult {
   /** Measured time, from the first to the last frame. */
   duration: number;
