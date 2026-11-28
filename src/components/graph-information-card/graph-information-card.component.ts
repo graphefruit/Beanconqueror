@@ -28,6 +28,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { Graph } from '../../classes/graph/graph';
 import { Settings } from '../../classes/settings/settings';
+import { storedOrReported } from '../../classes/storedOrReported';
 import GRAPH_TRACKING from '../../data/tracking/graphTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
 import { GRAPH_ACTION } from '../../enums/graph/graphAction';
@@ -38,6 +39,7 @@ import { UIFileHelper } from '../../services/uiFileHelper';
 import { UIGraphHelper } from '../../services/uiGraphHelper';
 import { UIGraphStorage } from '../../services/uiGraphStorage.service';
 import { UIHelper } from '../../services/uiHelper';
+import { UILog } from '../../services/uiLog';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
 import {
@@ -78,6 +80,7 @@ export class GraphInformationCardComponent implements OnInit {
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   protected readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiHelper = inject(UIHelper);
+  private readonly uiLog = inject(UILog);
 
   @Input() public graph: Graph;
   @Output() public graphAction: EventEmitter<any> = new EventEmitter();
@@ -226,23 +229,38 @@ export class GraphInformationCardComponent implements OnInit {
       return;
     }
 
-    await this.uiAlert.withLoadingSpinner(async () => {
-      this.uiAnalytics.trackEvent(
-        GRAPH_TRACKING.TITLE,
-        GRAPH_TRACKING.ACTIONS.DELETE,
-      );
-      await this.__delete();
+    const deleted = await storedOrReported(this.uiAlert, () =>
+      this.uiAlert.withLoadingSpinner(async () => {
+        this.uiAnalytics.trackEvent(
+          GRAPH_TRACKING.TITLE,
+          GRAPH_TRACKING.ACTIONS.DELETE,
+        );
+        const removed = await this.uiGraphStorage.removeByObject(this.graph);
+        if (removed) {
+          await this.deleteFlowProfile();
+        }
+        return removed;
+      }),
+    );
+    if (deleted) {
       this.uiToast.showInfoToast('TOAST_GRAPH_DELETED_SUCCESSFULLY');
-    });
+    }
   }
 
-  private async __delete() {
-    if (this.graph.flow_profile) {
-      try {
-        // Could be after importing that the storage path is given, but the file is not existing.
-        await this.uiFileHelper.deleteInternalFile(this.graph.flow_profile);
-      } catch (ex) {}
+  /**
+   * Runs only after the graph was deleted, so a failure leaves a file too
+   * many and never a graph without its file. Brews that use the graph as
+   * reference keep pointing to it, as before.
+   */
+  private async deleteFlowProfile(): Promise<void> {
+    if (!this.graph.flow_profile) {
+      return;
     }
-    await this.uiGraphStorage.removeByObject(this.graph);
+    try {
+      await this.uiFileHelper.deleteInternalFile(this.graph.flow_profile);
+    } catch (ex) {
+      // After an import the path can be stored without the file.
+      this.uiLog.warn('Graph - Delete - flow profile file not deleted', ex);
+    }
   }
 }
