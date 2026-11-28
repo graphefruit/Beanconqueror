@@ -1172,7 +1172,7 @@ export class UIExportImportHelper {
   private async __saveAutomaticBeanconquerorDump(_blob: Blob) {
     const settings = this.uiSettingsStorage.getSettings();
     const welcomePagedShowed: boolean = settings.welcome_page_showed;
-    const brewsAdded: boolean = this.uiBrewStorage.getAllEntries().length > 0;
+    const brewsAdded: boolean = this.uiBrewStorage.getRawEntries().length > 0;
     if (welcomePagedShowed === true && brewsAdded === true) {
       this.uiLog.log('Start to export automatic ZIP file');
       try {

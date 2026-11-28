@@ -317,7 +317,7 @@ async function startDevice(
       },
       {
         provide: UIBrewStorage,
-        useValue: { getAllEntries: () => device.data.get('BREWS') ?? [] },
+        useValue: { getRawEntries: () => device.data.get('BREWS') ?? [] },
       },
       { provide: ModalController, useValue: {} },
       ...(_options.providers ?? []),

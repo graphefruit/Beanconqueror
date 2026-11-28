@@ -612,11 +612,6 @@
       "count": 2
     }
   },
-  "src/app/dashboard/__tests__/dashboard.page.spec.ts": {
-    "@typescript-eslint/unbound-method": {
-      "count": 5
-    }
-  },
   "src/app/dashboard/dashboard.page.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1

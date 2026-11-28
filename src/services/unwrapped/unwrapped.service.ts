@@ -41,12 +41,9 @@ export class UnwrappedService {
     const allBeans = this.uiBeanStorage.getAllEntries();
     const years = new Set<number>();
     for (const bean of allBeans) {
-      const dateStr = bean.buyDate || bean.roastingDate;
-      if (dateStr) {
-        const year = this.localYear(dateStr);
-        if (!Number.isNaN(year)) {
-          years.add(year);
-        }
+      const year = this.beanYear(bean);
+      if (!Number.isNaN(year)) {
+        years.add(year);
       }
     }
     return Array.from(years).sort((a, b) => b - a);
@@ -61,18 +58,26 @@ export class UnwrappedService {
     return new Date(isoDate).getFullYear();
   }
 
+  /**
+   * Whether getUnwrappedData(year) has a recap, without building it: the
+   * recap reads every brew, the dashboard asks on every change.
+   */
+  public hasUnwrappedData(year: number): boolean {
+    return this.uiBeanStorage
+      .getAllEntries()
+      .some((bean) => this.beanYear(bean) === year);
+  }
+
+  /** NaN for a bean without a readable buy or roasting date. */
+  private beanYear(bean: Bean): number {
+    const dateStr = bean.buyDate || bean.roastingDate;
+    return dateStr ? this.localYear(dateStr) : NaN;
+  }
+
   public getUnwrappedData(year: number): UnwrappedStats | null {
     const allBeans = this.uiBeanStorage.getAllEntries();
 
-    const beansInYear = allBeans.filter((bean) => {
-      let dateStr = bean.buyDate;
-      if (!dateStr) {
-        dateStr = bean.roastingDate;
-      }
-      if (!dateStr) return false;
-
-      return this.localYear(dateStr) === year;
-    });
+    const beansInYear = allBeans.filter((bean) => this.beanYear(bean) === year);
 
     if (beansInYear.length === 0) {
       return null;

@@ -86,6 +86,35 @@ describe('UnwrappedService', () => {
     });
   });
 
+  describe('hasUnwrappedData', () => {
+    it('should find a bean of the year by buy or roasting date without reading brews', () => {
+      const roasted = new Bean();
+      roasted.roastingDate = '2026-05-01';
+      const bought = new Bean();
+      bought.buyDate = '2025-12-01';
+      bought.roastingDate = '2026-11-20';
+      beanStorage.getAllEntries.and.returnValue([new Bean(), bought, roasted]);
+
+      expect(service.hasUnwrappedData(2026)).toBeTrue();
+      expect(service.hasUnwrappedData(2025)).toBeTrue();
+      expect(service.hasUnwrappedData(2024)).toBeFalse();
+      expect(brewStorage.getAllEntries.calls.count()).toBe(0);
+    });
+
+    it('should agree with getUnwrappedData', () => {
+      const bean = new Bean();
+      bean.buyDate = '2026-03-01';
+      beanStorage.getAllEntries.and.returnValue([bean]);
+      brewStorage.getAllEntries.and.returnValue([]);
+
+      for (const year of [2025, 2026]) {
+        expect(service.hasUnwrappedData(year)).toBe(
+          service.getUnwrappedData(year) !== null,
+        );
+      }
+    });
+  });
+
   describe('getUnwrappedData with frozen beans', () => {
     it('should deduplicate frozen beans with the same frozenGroupId for totalBeans and metadata', () => {
       // Bean 1: normal, unfrozen

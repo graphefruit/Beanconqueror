@@ -128,7 +128,7 @@ export class DashboardPage implements OnInit {
       (now.year() === 2026 && now.month() === 11) ||
       (now.year() === 2027 && now.month() === 0)
     ) {
-      return !!this.unwrappedService.getUnwrappedData(2026);
+      return this.unwrappedService.hasUnwrappedData(2026);
     } else {
       return false;
     }
