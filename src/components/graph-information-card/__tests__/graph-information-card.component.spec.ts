@@ -30,8 +30,13 @@ describe('deleting a graph on its card', () => {
   let graph: Graph;
   let component: GraphInformationCardComponent;
 
+  let storageRead: boolean;
+  let stillStored: boolean;
+
   beforeEach(() => {
     steps = [];
+    storageRead = true;
+    stillStored = true;
     const step = (name: string, result?: unknown) =>
       jasmine.createSpy(name).and.callFake(() => {
         steps.push(name);
@@ -58,7 +63,14 @@ describe('deleting a graph on its card', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: UIAlert, useValue: alert },
-        { provide: UIGraphStorage, useValue: { removeByObject } },
+        {
+          provide: UIGraphStorage,
+          useValue: {
+            removeByObject,
+            isRead: () => storageRead,
+            getByUUID: (uuid: string) => (stillStored ? { uuid } : undefined),
+          },
+        },
         { provide: UIFileHelper, useValue: { deleteInternalFile } },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UILog, useValue: { warn } },
@@ -131,6 +143,33 @@ describe('deleting a graph on its card', () => {
       true,
     );
     expect(showInfoToast).not.toHaveBeenCalled();
+  });
+
+  it('treats a graph that is no longer stored as deleted', async () => {
+    removeByObject.and.resolveTo(false);
+    stillStored = false;
+
+    await component.delete();
+
+    expect(deleteInternalFile).toHaveBeenCalledOnceWith(
+      'importedGraphs/graph-1_flow_profile.json',
+    );
+    expect(showMessage).not.toHaveBeenCalled();
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
+      'TOAST_GRAPH_DELETED_SUCCESSFULLY',
+    );
+  });
+
+  it('reports the failure while the graphs could not be read', async () => {
+    removeByObject.and.resolveTo(false);
+    storageRead = false;
+    stillStored = false;
+
+    await component.delete();
+
+    expect(deleteInternalFile).not.toHaveBeenCalled();
+    expect(showInfoToast).not.toHaveBeenCalled();
+    expect(showMessage).toHaveBeenCalledTimes(1);
   });
 
   it('logs a file left behind once the entry is deleted', async () => {

@@ -235,7 +235,13 @@ export class GraphInformationCardComponent implements OnInit {
           GRAPH_TRACKING.TITLE,
           GRAPH_TRACKING.ACTIONS.DELETE,
         );
-        const removed = await this.uiGraphStorage.removeByObject(this.graph);
+        // A graph that a read collection no longer holds was already deleted,
+        // e.g. from a stale card after an import: that is no failure.
+        const removed =
+          (await this.uiGraphStorage.removeByObject(this.graph)) ||
+          (this.uiGraphStorage.isRead() &&
+            this.uiGraphStorage.getByUUID(this.graph.config.uuid) ===
+              undefined);
         if (removed) {
           await this.deleteFlowProfile();
         }
