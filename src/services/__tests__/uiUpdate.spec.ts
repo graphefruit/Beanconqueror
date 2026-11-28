@@ -324,7 +324,10 @@ describe('UIUpdate running a data update again at the next start', () => {
       providers: [
         ...database.providers(),
         UIUpdate,
-        { provide: UIBrewStorage, useValue: { getAllEntries: () => [] } },
+        {
+          provide: UIBrewStorage,
+          useValue: { getAllEntries: () => [], getRawEntries: () => [] },
+        },
         { provide: UIMillStorage, useValue: { getAllEntries: () => [] } },
         {
           provide: UIPreparationStorage,
