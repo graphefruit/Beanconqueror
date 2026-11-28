@@ -40,7 +40,10 @@ import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIStatistic } from '../../services/uiStatistic';
 import { UnwrappedService } from '../../services/unwrapped/unwrapped.service';
-import { showUnwrapped } from '../../stores/brews/unwrapped-visibility-rules';
+import {
+  showUnwrapped,
+  UNWRAPPED_YEAR,
+} from '../../stores/brews/unwrapped-visibility-rules';
 import { UnwrappedModalComponent } from '../unwrapped/unwrapped-modal.component';
 
 @Component({
@@ -81,6 +84,7 @@ export class DashboardPage implements OnInit {
   public brews: Brew[] = [];
   public beans: Bean[] = [];
   public showUnwrappedButton = false;
+  protected readonly unwrappedYear = UNWRAPPED_YEAR;
   public leftOverBeansWeight: string = undefined;
   public leftOverFrozenBeansWeight: string = undefined;
   public getBeansCount: number = undefined;
