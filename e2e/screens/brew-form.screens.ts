@@ -18,10 +18,6 @@ import { startWithFirstBrew } from '../support/first-brew';
  * YOU and one whose own parameters hide "While brewing" and "After brewing".
  */
 
-test.use({
-  allowedConsoleErrors: [/NG0100: ExpressionChangedAfterItHasBeenChecked/],
-});
-
 const heading = (page: Page, name: string) =>
   page.getByRole('heading', { name, exact: true, level: 2 });
 

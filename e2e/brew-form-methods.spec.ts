@@ -200,96 +200,87 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
   await expectMethodView(page, 'espresso', 'edit');
 });
 
-test.describe(() => {
-  // Choosing a method that hides "While brewing" in the open form removes the graph, which the
-  // scale buttons of "Before brewing" read, after they were checked: a development build reports
-  // it as an ExpressionChangedAfterItHasBeenCheckedError. The view is right after the next check.
-  test.use({
-    allowedConsoleErrors: [/NG0100: ExpressionChangedAfterItHasBeenChecked/],
-  });
-
-  test('the parameters of a method hide its sections and suggestion fields until another method is chosen', async ({
-    page,
-  }) => {
-    await page.clock.install({ time: BREW_TEST_START });
-    await startWithFirstBrew(page, BREW_TEST_START, (data) => {
-      const global = globalParameters(data);
-      global.pressure_profile = true;
-      global.coffee_type = true;
-      global.vessel = true;
-      addCustomMethod(data, (parameters) => {
-        for (const name of [
-          'pressure_profile',
-          'brew_temperature_time',
-          'brew_time',
-          'coffee_blooming_time',
-          'coffee_first_drip_time',
-          'brew_quantity',
-          'coffee_type',
-          'coffee_concentration',
-          'rating',
-          'note',
-          'set_custom_brew_time',
-          'attachments',
-          'tds',
-          'brew_beverage_quantity',
-          'vessel',
-        ] as const) {
-          parameters[name] = false;
-        }
-      });
-    });
-
-    const expectOwnParameters = async () => {
-      await expect(heading(page, 'Before brewing')).toBeVisible();
-      await expect(heading(page, 'While brewing')).toHaveCount(0);
-      await expect(heading(page, 'After brewing')).toHaveCount(0);
-      for (const name of ['Profile', 'Vessel name', 'Coffee Type']) {
-        await expect(brewField(page, name), name).toHaveCount(0);
+test('the parameters of a method hide its sections and suggestion fields until another method is chosen', async ({
+  page,
+}) => {
+  await page.clock.install({ time: BREW_TEST_START });
+  await startWithFirstBrew(page, BREW_TEST_START, (data) => {
+    const global = globalParameters(data);
+    global.pressure_profile = true;
+    global.coffee_type = true;
+    global.vessel = true;
+    addCustomMethod(data, (parameters) => {
+      for (const name of [
+        'pressure_profile',
+        'brew_temperature_time',
+        'brew_time',
+        'coffee_blooming_time',
+        'coffee_first_drip_time',
+        'brew_quantity',
+        'coffee_type',
+        'coffee_concentration',
+        'rating',
+        'note',
+        'set_custom_brew_time',
+        'attachments',
+        'tds',
+        'brew_beverage_quantity',
+        'vessel',
+      ] as const) {
+        parameters[name] = false;
       }
-      // Without "While brewing" there is no graph and no timer.
-      await expect(button(page, 'Start timer')).toHaveCount(0);
-      await expect(button(page, 'Choose reference graph')).toHaveCount(0);
-      await expect(button(page, 'Brew options')).toBeVisible();
-    };
-    const expectGlobalParameters = async () => {
-      await expect(heading(page, 'While brewing')).toBeVisible();
-      await expect(heading(page, 'After brewing')).toBeVisible();
-      await expect(button(page, 'Start timer')).toBeVisible();
-      // The suggestion fields: profile and vessel before brewing, coffee type after it.
-      await expectInSection(page, brewField(page, 'Profile'), 'Before brewing');
-      await expectInSection(
-        page,
-        brewField(page, 'Vessel name'),
-        'Before brewing',
-      );
-      await expect(brewField(page, 'Vessel weight')).toBeVisible();
-      await expectInSection(
-        page,
-        brewField(page, 'Coffee Type'),
-        'After brewing',
-      );
-    };
-
-    // Kalita Wave sorts before the V60, so a new brew opens with it.
-    await openAdd(page);
-    await expect(
-      page.getByRole('button', { name: 'Preparation method, Kalita Wave' }),
-    ).toBeVisible();
-    await expectOwnParameters();
-    await chooseMethod(page, 'V60');
-    await expectGlobalParameters();
-    await chooseMethod(page, 'Kalita Wave');
-    await expectOwnParameters();
-    await cancelForm(page, false);
-
-    await openForm(page, () => brewAction(page, 'Edit'));
-    await expectGlobalParameters();
-    await chooseMethod(page, 'Kalita Wave');
-    await expectOwnParameters();
-    await chooseMethod(page, 'V60');
-    await expectGlobalParameters();
+    });
   });
+
+  const expectOwnParameters = async () => {
+    await expect(heading(page, 'Before brewing')).toBeVisible();
+    await expect(heading(page, 'While brewing')).toHaveCount(0);
+    await expect(heading(page, 'After brewing')).toHaveCount(0);
+    for (const name of ['Profile', 'Vessel name', 'Coffee Type']) {
+      await expect(brewField(page, name), name).toHaveCount(0);
+    }
+    // Without "While brewing" there is no graph and no timer.
+    await expect(button(page, 'Start timer')).toHaveCount(0);
+    await expect(button(page, 'Choose reference graph')).toHaveCount(0);
+    await expect(button(page, 'Brew options')).toBeVisible();
+  };
+  const expectGlobalParameters = async () => {
+    await expect(heading(page, 'While brewing')).toBeVisible();
+    await expect(heading(page, 'After brewing')).toBeVisible();
+    await expect(button(page, 'Start timer')).toBeVisible();
+    // The suggestion fields: profile and vessel before brewing, coffee type after it.
+    await expectInSection(page, brewField(page, 'Profile'), 'Before brewing');
+    await expectInSection(
+      page,
+      brewField(page, 'Vessel name'),
+      'Before brewing',
+    );
+    await expect(brewField(page, 'Vessel weight')).toBeVisible();
+    await expectInSection(
+      page,
+      brewField(page, 'Coffee Type'),
+      'After brewing',
+    );
+  };
+
+  // Kalita Wave sorts before the V60, so a new brew opens with it.
+  await openAdd(page);
+  await expect(
+    page.getByRole('button', { name: 'Preparation method, Kalita Wave' }),
+  ).toBeVisible();
+  await expectOwnParameters();
+  await chooseMethod(page, 'V60');
+  await expectGlobalParameters();
+  await chooseMethod(page, 'Kalita Wave');
+  await expectOwnParameters();
+  await cancelForm(page, false);
+
+  await openForm(page, () => brewAction(page, 'Edit'));
+  await expectGlobalParameters();
+  await chooseMethod(page, 'Kalita Wave');
+  await expectOwnParameters();
+  await chooseMethod(page, 'V60');
+  await expectGlobalParameters();
 });
 
 test('the profile alone shows "While brewing", though its field is laid out before brewing', async ({

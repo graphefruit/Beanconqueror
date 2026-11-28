@@ -1,10 +1,13 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { IManageBrewParameter } from '../../../interfaces/parameter/iManageBrewParameter';
 import {
+  bloomTimerShown,
   brewFieldOrder,
   brewFieldVisible,
   BrewSection,
   brewSectionShown,
+  dripTimerShown,
   hasActivePreparationTools,
   hasChoosableWater,
   hasPreparationDevice,
@@ -151,6 +154,54 @@ describe('brew visibility rules', () => {
       expect(brewFieldOrder(1, 2, false)).toBe(1);
       expect(brewFieldOrder(1, 2, true)).toBe(2);
     });
+  });
+
+  describe('brew timer buttons', () => {
+    const settingsWith = (...on: Parameter[]) => ({
+      manage_parameters: only(...on),
+    });
+    const method = (
+      useCustom: boolean,
+      style: PREPARATION_STYLE_TYPE,
+      ...on: Parameter[]
+    ) => ({
+      use_custom_parameters: useCustom,
+      style_type: style,
+      manage_parameters: only(...on),
+    });
+    const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
+
+    it('takes the blooming time when the managed parameters switch it on', () => {
+      const settings = settingsWith('coffee_blooming_time');
+      expect(bloomTimerShown(method(false, POUR_OVER), settings)).toBeTrue();
+      expect(bloomTimerShown(method(true, POUR_OVER), settings)).toBeFalse();
+      expect(
+        bloomTimerShown(
+          method(true, POUR_OVER, 'coffee_blooming_time'),
+          settingsWith(),
+        ),
+      ).toBeTrue();
+    });
+
+    const dripCases: [
+      ReturnType<typeof method>,
+      ReturnType<typeof settingsWith>,
+      boolean,
+    ][] = [
+      // The global first drip shows the button for espresso only.
+      [method(false, ESPRESSO), settingsWith('coffee_first_drip_time'), true],
+      [method(false, POUR_OVER), settingsWith('coffee_first_drip_time'), false],
+      [method(false, ESPRESSO), settingsWith(), false],
+      // A method's own first drip shows it for every style.
+      [method(true, POUR_OVER, 'coffee_first_drip_time'), settingsWith(), true],
+      [method(true, ESPRESSO, 'coffee_first_drip_time'), settingsWith(), true],
+      [method(true, ESPRESSO), settingsWith('coffee_first_drip_time'), false],
+    ];
+    for (const [preparation, settings, expected] of dripCases) {
+      it(`first drip for ${preparation.style_type} custom=${preparation.use_custom_parameters} own=${preparation.manage_parameters.coffee_first_drip_time} global=${settings.manage_parameters.coffee_first_drip_time} -> ${expected}`, () => {
+        expect(dripTimerShown(preparation, settings)).toBe(expected);
+      });
+    }
   });
 
   describe('preparation device', () => {

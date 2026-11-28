@@ -1,4 +1,5 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 
 /**
@@ -82,6 +83,40 @@ const SECTION_PARAMETERS = {
     'brew_beverage_quantity',
   ],
 } as const satisfies Record<string, readonly BrewParameter[]>;
+
+/** Whether the brew timer offers a button that takes the blooming time. */
+export function bloomTimerShown(
+  _preparation: BrewPreparation,
+  _settings: ManagesBrewParameters,
+): boolean {
+  return brewFieldVisible(
+    _settings.manage_parameters.coffee_blooming_time,
+    _preparation.manage_parameters.coffee_blooming_time,
+    _preparation.use_custom_parameters,
+  );
+}
+
+/**
+ * Whether the brew timer offers a button that takes the first drip: with an
+ * espresso method, and whenever a method switches the first drip on itself.
+ */
+export function dripTimerShown(
+  _preparation: BrewPreparation & {
+    readonly style_type: PREPARATION_STYLE_TYPE;
+  },
+  _settings: ManagesBrewParameters,
+): boolean {
+  const ownFirstDrip = _preparation.manage_parameters.coffee_first_drip_time;
+  return (
+    (brewFieldVisible(
+      _settings.manage_parameters.coffee_first_drip_time,
+      ownFirstDrip,
+      _preparation.use_custom_parameters,
+    ) &&
+      _preparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO) ||
+    (_preparation.use_custom_parameters && ownFirstDrip)
+  );
+}
 
 export type BrewSection = keyof typeof SECTION_PARAMETERS;
 
