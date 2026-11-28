@@ -6,7 +6,6 @@ import { WaterAddComponent } from '../app/water-section/water/water-add/water-ad
 import { WaterDetailComponent } from '../app/water-section/water/water-detail/water-detail.component';
 import { WaterEditComponent } from '../app/water-section/water/water-edit/water-edit.component';
 import { Brew } from '../classes/brew/brew';
-import { Water } from '../classes/water/water';
 import { IWater } from '../interfaces/water/iWater';
 import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
@@ -39,7 +38,7 @@ export class UIWaterHelper {
     await modal.onWillDismiss();
   }
 
-  public async editWater(_water: Water) {
+  public async editWater(_water: DeepReadonly<IWater>) {
     const modal = await this.modalController.create({
       component: WaterEditComponent,
       id: WaterEditComponent.COMPONENT_ID,

@@ -12,17 +12,15 @@ import { IWater } from '../../../interfaces/water/iWater';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIImage } from '../../../services/uiImage';
-import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { UIWaterHelper } from '../../../services/uiWaterHelper';
-import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import {
   BrewUsageStore,
   EquipmentUsage,
 } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly, freezeInDev } from '../../../stores/core/read-only';
+import { WaterCommands } from '../../../stores/waters/water-commands';
 import {
   ActionsPopoverComponent,
   PopoverAction,
@@ -49,7 +47,7 @@ function usage(brews: number, quantity: number): EquipmentUsage {
 describe('WaterInformationCardComponent', () => {
   const byWater = signal<ReadonlyMap<string, EquipmentUsage>>(new Map());
   let helper: jasmine.SpyObj<UIWaterHelper>;
-  let storage: jasmine.SpyObj<UIWaterStorage>;
+  let commands: jasmine.SpyObj<WaterCommands>;
   let image: jasmine.SpyObj<UIImage>;
   let showInfoToast: jasmine.Spy;
   const tap = entry({
@@ -66,10 +64,10 @@ describe('WaterInformationCardComponent', () => {
     ]);
     helper.editWater.and.resolveTo();
     helper.detailWater.and.resolveTo();
-    storage = jasmine.createSpyObj<UIWaterStorage>('UIWaterStorage', [
-      'update',
+    commands = jasmine.createSpyObj<WaterCommands>('WaterCommands', [
+      'archive',
     ]);
-    storage.update.and.resolveTo(true);
+    commands.archive.and.resolveTo(true);
     image = jasmine.createSpyObj<UIImage>('UIImage', ['viewPhotos']);
     image.viewPhotos.and.resolveTo();
     showInfoToast = jasmine.createSpy('showInfoToast');
@@ -78,13 +76,14 @@ describe('WaterInformationCardComponent', () => {
       providers: [
         { provide: BrewUsageStore, useValue: { byWater } },
         { provide: UIWaterHelper, useValue: helper },
-        { provide: UIWaterStorage, useValue: storage },
+        { provide: WaterCommands, useValue: commands },
         { provide: UIImage, useValue: image },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        ...[ModalController, UIAlert, UIBrewHelper, UIBrewStorage, UILog].map(
-          (provide) => ({ provide, useValue: {} }),
-        ),
+        ...[ModalController, UIAlert, UIBrewHelper].map((provide) => ({
+          provide,
+          useValue: {},
+        })),
       ],
     });
   });
@@ -164,26 +163,20 @@ describe('WaterInformationCardComponent', () => {
     });
   });
 
-  it('opens the details with the entry and edits a changeable copy', async () => {
+  it('opens the details and the edit form with the entry', async () => {
     const { component } = render(tap);
 
     await component.show();
     await component.edit();
 
     expect(helper.detailWater.calls.allArgs()).toEqual([[tap]]);
-    const edited = helper.editWater.calls.mostRecent().args[0];
-    expect(edited).toBeInstanceOf(Water);
-    expect(edited).not.toBe(tap as unknown as Water);
-    expect(edited.name).toBe('Tap water');
-    expect(Object.isFrozen(edited.attachments)).toBeFalse();
+    expect(helper.editWater.calls.allArgs()).toEqual([[tap]]);
   });
 
-  it('archives a copy and leaves the entry as it is', async () => {
+  it('archives the water by its uuid', async () => {
     await render(tap).component.archive();
 
-    const saved = storage.update.calls.mostRecent().args[0] as Water;
-    expect(saved.finished).toBeTrue();
-    expect(saved.config.uuid).toBe('w1');
+    expect(commands.archive.calls.allArgs()).toEqual([['w1']]);
     expect(tap.finished).toBeFalse();
     expect(showInfoToast).toHaveBeenCalledOnceWith(
       'TOAST_WATER_ARCHIVED_SUCCESSFULLY',
@@ -270,7 +263,7 @@ describe('WaterInformationCardComponent', () => {
 
     expect(helper.detailWater.calls.count()).toBe(1);
     expect(helper.editWater.calls.count()).toBe(2);
-    expect(storage.update.calls.count()).toBe(1);
+    expect(commands.archive.calls.count()).toBe(1);
     expect(image.viewPhotos.calls.count()).toBe(1);
     expect(brews.showAssociatedBrews.calls.allArgs()).toEqual([
       ['w1', 'water'],

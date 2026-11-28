@@ -1255,12 +1255,6 @@
     }
   },
   "src/app/water-section/water/water-add-type/water-add-type.component.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
     }

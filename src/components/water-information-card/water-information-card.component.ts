@@ -24,8 +24,7 @@ import { waterOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Brew } from '../../classes/brew/brew';
-import { StorageClass } from '../../classes/storageClass';
+import { storedOrReported } from '../../classes/storedOrReported';
 import WATER_TRACKING from '../../data/tracking/waterTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
 import { WATER_ACTION } from '../../enums/water/waterActions';
@@ -33,16 +32,14 @@ import { IWater } from '../../interfaces/water/iWater';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIImage } from '../../services/uiImage';
-import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { UIWaterHelper } from '../../services/uiWaterHelper';
-import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { Deletion } from '../../stores/delete-commands';
+import { WaterCommands } from '../../stores/waters/water-commands';
 import { waterSymbol } from '../../stores/waters/water-rules';
 import { toLegacyWater } from '../../stores/waters/water.store';
 import {
@@ -75,15 +72,13 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
 })
 export class WaterInformationCardComponent {
   private readonly modalController = inject(ModalController);
-  private readonly uiWaterStorage = inject(UIWaterStorage);
+  private readonly waterCommands = inject(WaterCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiImage = inject(UIImage);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiWaterHelper = inject(UIWaterHelper);
   private readonly uiBrewHelper = inject(UIBrewHelper);
-  private readonly uiLog = inject(UILog);
   private readonly brewUsageStore = inject(BrewUsageStore);
 
   public readonly water = input.required<DeepReadonly<IWater>>();
@@ -203,9 +198,14 @@ export class WaterInformationCardComponent {
       WATER_TRACKING.TITLE,
       WATER_TRACKING.ACTIONS.ARCHIVE,
     );
-    const water = toLegacyWater(this.water());
-    water.finished = true;
-    await this.uiWaterStorage.update(water);
+    const uuid = this.water().config.uuid;
+    if (
+      !(await storedOrReported(this.uiAlert, () =>
+        this.waterCommands.archive(uuid),
+      ))
+    ) {
+      return;
+    }
     this.uiToast.showInfoToast('TOAST_WATER_ARCHIVED_SUCCESSFULLY');
   }
 
@@ -216,7 +216,7 @@ export class WaterInformationCardComponent {
   }
 
   public async edit() {
-    await this.uiWaterHelper.editWater(toLegacyWater(this.water()));
+    await this.uiWaterHelper.editWater(this.water());
   }
 
   public async detail() {
@@ -252,54 +252,18 @@ export class WaterInformationCardComponent {
           WATER_TRACKING.TITLE,
           WATER_TRACKING.ACTIONS.DELETE,
         );
-        const shown = StorageClass.getMessagesShown();
-        if (await this.__delete()) {
+        const result = await this.waterCommands.delete(
+          this.water().config.uuid,
+        );
+        if (result === 'deleted') {
           this.uiToast.showInfoToast('TOAST_WATER_DELETED_SUCCESSFULLY');
-          return 'deleted';
         }
-        return StorageClass.getMessagesShown() === shown
-          ? 'failed'
-          : 'reported';
+        return result;
       },
     );
     // After 'reported' the user has been told already.
     if (deletion === 'failed') {
       await this.uiAlert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
-    }
-  }
-
-  /**
-   * Takes the water out of all brews with one save, then deletes it.
-   * Resolves whether the water is gone. The brews keep it when they could
-   * not be saved; only when the water could not be deleted after them, it is
-   * left without brews and can be deleted again.
-   */
-  private async __delete(): Promise<boolean> {
-    try {
-      // An empty list removes nothing but tells whether the waters take
-      // writes, before the brews are changed.
-      if (!(await this.uiWaterStorage.removeManyByUUID([]))) {
-        return false;
-      }
-      // Copies: the brews of the storage stay as they are when the save
-      // fails.
-      const uuid = this.water().config.uuid;
-      const brews = this.uiBrewStorage
-        .getAllEntries()
-        .filter((brew) => brew.water === uuid)
-        .map((brew) => {
-          const changed = new Brew();
-          changed.initializeByObject(brew);
-          changed.water = '';
-          return changed;
-        });
-      return (
-        (await this.uiBrewStorage.updateMany(brews)) &&
-        (await this.uiWaterStorage.removeManyByUUID([uuid]))
-      );
-    } catch (ex) {
-      this.uiLog.error('Water - Delete - Unsuccessfully', ex);
-      return false;
     }
   }
 }

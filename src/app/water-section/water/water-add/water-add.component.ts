@@ -31,7 +31,6 @@ import { WATER_TYPES } from '../../../../enums/water/waterTypes';
 import { KeysPipe } from '../../../../pipes/keys';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIToast } from '../../../../services/uiToast';
-import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { WaterAddTypeComponent } from '../water-add-type/water-add-type.component';
 
 @Component({
@@ -57,7 +56,6 @@ import { WaterAddTypeComponent } from '../water-add-type/water-add-type.componen
 })
 export class WaterAddComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly uiWaterStorage = inject(UIWaterStorage);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
 
