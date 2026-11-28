@@ -310,6 +310,19 @@ handles missing files. Without `--end-date` the data ends at the current full ho
 The command runs the TypeScript file directly in Node. That needs Node 22.18 or later (23.6 or
 later in the 23 line), such as the Node 24 from `.nvmrc`; older versions cannot load the file.
 
+### Screenshot comparison
+
+A rebuild that must not change how a screen looks is checked with pictures taken before and after
+it (`e2e/screens/*.screens.ts`, `playwright.screens.config.ts`). The pictures depend on the
+machine's fonts and graphics, so they stay outside the repository and outside CI; take both sets
+on the same machine and build type:
+
+```shell
+pnpm run build
+SCREENS_DIR=/tmp/screens pnpm e2e:screens --update-snapshots   # before the change
+SCREENS_DIR=/tmp/screens pnpm e2e:screens                      # after it: fails on any pixel
+```
+
 ### Performance budgets
 
 `pnpm e2e:perf` measures the app with 7,000, 15,000 and 30,000 brews

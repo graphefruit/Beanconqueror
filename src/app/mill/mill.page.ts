@@ -1,12 +1,11 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  computed,
   inject,
-  OnInit,
+  signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -19,34 +18,32 @@ import {
   IonLabel,
   IonSegment,
   IonSegmentButton,
-  ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { add } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Mill } from '../../classes/mill/mill';
-import { Settings } from '../../classes/settings/settings';
 import { HeaderComponent } from '../../components/header/header.component';
 import { MillInformationCardComponent } from '../../components/mill-information-card/mill-information-card.component';
 import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
-import { MILL_ACTION } from '../../enums/mills/millActions';
-import { UIAlert } from '../../services/uiAlert';
-import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { IMill } from '../../interfaces/mill/iMill';
 import { UIMillHelper } from '../../services/uiMillHelper';
-import { UIMillStorage } from '../../services/uiMillStorage';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { DeepReadonly } from '../../stores/core/read-only';
+import { millLists, MillSegment } from '../../stores/mills/mill-rules';
+import { MillStore } from '../../stores/mills/mill.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
+
+type MillEntry = DeepReadonly<IMill>;
 
 @Component({
   selector: 'mill',
   templateUrl: './mill.page.html',
   styleUrls: ['./mill.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     VirtualListComponent,
@@ -65,78 +62,33 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
     IonIcon,
   ],
 })
-export class MillPage implements OnInit {
-  modalCtrl = inject(ModalController);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
-  private readonly uiMillStorage = inject(UIMillStorage);
-  private readonly uiAlert = inject(UIAlert);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly uiAnalytics = inject(UIAnalytics);
+export class MillPage {
+  private readonly millStore = inject(MillStore);
+  private readonly settings = inject(SettingsStore).settings;
   private readonly uiMillHelper = inject(UIMillHelper);
 
-  public mills: Mill[] = [];
-
-  public openMillsView: Mill[] = [];
-  public archiveMillsView: Mill[] = [];
-
   private readonly list =
-    viewChild<VirtualListComponent<Mill>>(VirtualListComponent);
-  public readonly millKey = (mill: Mill): string => mill.config.uuid;
+    viewChild<VirtualListComponent<MillEntry>>(VirtualListComponent);
+  public readonly millKey = (mill: MillEntry): string => mill.config.uuid;
 
-  public settings: Settings;
-  public segment = 'open';
+  public readonly segment = signal<MillSegment>('open');
+  public readonly showArchive = computed(
+    () => this.settings().show_archived_mills,
+  );
+  private readonly lists = computed(() => millLists(this.millStore.entries()));
+  /** The grinders of the segment shown, by name. */
+  public readonly mills = computed(() => this.lists()[this.segment()]);
 
   public constructor() {
     addIcons({ add });
-    this.uiBrewStorage
-      .attachOnEvent()
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.loadMills());
   }
 
-  public ngOnInit(): void {}
-
-  public segmentChanged() {
+  public segmentChanged(): void {
     this.list()?.scrollToTop();
   }
 
-  public ionViewWillEnter(): void {
-    this.settings = this.uiSettingsStorage.getSettings();
-    this.__initializeMills();
-  }
-
-  public getActiveMills(): Mill[] {
-    return this.openMillsView;
-  }
-
-  public getArchivedMills(): Mill[] {
-    return this.archiveMillsView;
-  }
-
-  public loadMills(): void {
-    this.__initializeMills();
-    this.changeDetectorRef.detectChanges();
-  }
-
-  public async millAction(action: MILL_ACTION, mill: Mill): Promise<void> {
-    this.loadMills();
-  }
-
-  public async add() {
+  public async add(): Promise<void> {
     await this.uiMillHelper.addMill();
-    this.loadMills();
-  }
-
-  private __initializeMills(): void {
-    this.openMillsView = [];
-    this.archiveMillsView = [];
-    this.mills = this.uiMillStorage
-      .getAllEntries()
-      .sort((a, b) => a.name.localeCompare(b.name));
-
-    this.openMillsView = this.mills.filter((e) => e.finished === false);
-    this.archiveMillsView = this.mills.filter((e) => e.finished === true);
   }
 }
 

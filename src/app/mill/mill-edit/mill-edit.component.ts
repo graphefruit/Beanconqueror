@@ -3,7 +3,7 @@ import {
   Component,
   ElementRef,
   inject,
-  Input,
+  input,
   OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -36,10 +36,11 @@ import { IMill } from '../../../interfaces/mill/iMill';
 import { RequiredFields } from '../../../services/a11y/required-fields.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
-import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIToast } from '../../../services/uiToast';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { MillCommands } from '../../../stores/mills/mill-commands';
+import { toLegacyMill } from '../../../stores/mills/mill.store';
 
 @Component({
   selector: 'mill-edit',
@@ -71,9 +72,8 @@ export class MillEditComponent implements OnInit {
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiMillStorage = inject(UIMillStorage);
+  private readonly millCommands = inject(MillCommands);
   private readonly uiImage = inject(UIImage);
-  private readonly uiHelper = inject(UIHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -81,14 +81,13 @@ export class MillEditComponent implements OnInit {
   public static COMPONENT_ID: string = 'mill-edit';
   public data: Mill = new Mill();
 
-  @Input() private mill: IMill;
+  public readonly mill = input.required<DeepReadonly<IMill>>();
 
   public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(
       MILL_TRACKING.TITLE,
       MILL_TRACKING.ACTIONS.EDIT,
     );
-    this.data = this.uiHelper.copyData(this.mill);
   }
 
   public async editMill(form) {
@@ -102,7 +101,7 @@ export class MillEditComponent implements OnInit {
   public async __editMill() {
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiMillStorage.update(this.data),
+        this.millCommands.edit(this.data),
       ))
     ) {
       return;
@@ -125,5 +124,7 @@ export class MillEditComponent implements OnInit {
       MillEditComponent.COMPONENT_ID,
     );
   }
-  public ngOnInit() {}
+  public ngOnInit() {
+    this.data = toLegacyMill(this.mill());
+  }
 }

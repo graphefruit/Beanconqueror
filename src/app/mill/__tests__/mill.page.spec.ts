@@ -1,74 +1,106 @@
-import {
-  ChangeDetectorRef,
-  createEnvironmentInjector,
-  EnvironmentInjector,
-  runInInjectionContext,
-} from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { Subject } from 'rxjs';
+import { TranslateModule } from '@ngx-translate/core';
 
+import { Mill } from '../../../classes/mill/mill';
 import { Settings } from '../../../classes/settings/settings';
-import { UIAlert } from '../../../services/uiAlert';
-import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { IMill } from '../../../interfaces/mill/iMill';
+import { ISettings } from '../../../interfaces/settings/iSettings';
 import { UIMillHelper } from '../../../services/uiMillHelper';
-import { UIMillStorage } from '../../../services/uiMillStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { MillStore } from '../../../stores/mills/mill.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MillPage } from '../mill.page';
 
-describe('MillPage - changes of the brews', () => {
-  let brewEvents: Subject<unknown>;
+function mill(name: string, finished = false): DeepReadonly<IMill> {
+  const entry = new Mill();
+  entry.name = name;
+  entry.finished = finished;
+  entry.config.uuid = name;
+  return JSON.parse(JSON.stringify(entry)) as IMill;
+}
+
+describe('MillPage', () => {
+  const entries = signal<readonly DeepReadonly<IMill>[]>([]);
+  const settings = signal<DeepReadonly<ISettings>>(new Settings());
+  let helper: jasmine.SpyObj<UIMillHelper>;
 
   beforeEach(() => {
-    brewEvents = new Subject();
+    entries.set([]);
+    settings.set(new Settings());
+    helper = jasmine.createSpyObj<UIMillHelper>('UIMillHelper', ['addMill']);
+    helper.addMill.and.resolveTo();
     TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
       providers: [
-        {
-          provide: UIBrewStorage,
-          useValue: { attachOnEvent: () => brewEvents.asObservable() },
-        },
-        { provide: UIMillStorage, useValue: { getAllEntries: () => [] } },
-        {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => new Settings() },
-        },
-        {
-          provide: ChangeDetectorRef,
-          useValue: { detectChanges: () => undefined },
-        },
+        { provide: MillStore, useValue: { entries } },
+        { provide: SettingsStore, useValue: { settings } },
+        { provide: UIMillHelper, useValue: helper },
         { provide: ModalController, useValue: {} },
-        { provide: UIAlert, useValue: {} },
-        { provide: UIAnalytics, useValue: {} },
-        { provide: UIMillHelper, useValue: {} },
       ],
     });
   });
 
-  it('builds the list once per change, however often the page was entered', () => {
-    const page = TestBed.runInInjectionContext(() => new MillPage());
-    const load = spyOn(page, 'loadMills').and.stub();
+  function page(): MillPage {
+    return TestBed.runInInjectionContext(() => new MillPage());
+  }
 
-    page.ionViewWillEnter();
-    page.ionViewWillEnter();
-    page.ionViewWillEnter();
-    brewEvents.next({ type: 'UPDATE' });
+  it('lists the current and the archived grinders by name, following the store', () => {
+    const shown = page();
+    entries.set([
+      mill('Zassenhaus', true),
+      mill('Öl-Mühle'),
+      mill('Hand grinder'),
+      mill('Comandante', true),
+    ]);
 
-    expect(load).toHaveBeenCalledTimes(1);
+    expect(shown.mills().map((entry) => entry.name)).toEqual([
+      'Hand grinder',
+      'Öl-Mühle',
+    ]);
+    shown.segment.set('archive');
+    expect(shown.mills().map((entry) => entry.name)).toEqual([
+      'Comandante',
+      'Zassenhaus',
+    ]);
+
+    entries.set([mill('Zassenhaus', false)]);
+    expect(shown.mills()).toEqual([]);
+    shown.segment.set('open');
+    expect(shown.mills().map((entry) => entry.name)).toEqual(['Zassenhaus']);
   });
 
-  it('stops listening when the page is destroyed', () => {
-    const injector = createEnvironmentInjector(
-      [],
-      TestBed.inject(EnvironmentInjector),
+  it('offers the archive only when the settings show archived grinders', () => {
+    const shown = page();
+    settings.set({ ...new Settings(), show_archived_mills: false });
+    expect(shown.showArchive()).toBeFalse();
+
+    settings.set({ ...new Settings(), show_archived_mills: true });
+    expect(shown.showArchive()).toBeTrue();
+  });
+
+  it('adds a grinder through the grinder dialogs', async () => {
+    await page().add();
+
+    expect(helper.addMill.calls.allArgs()).toEqual([[]]);
+  });
+
+  it('says which segment has no grinder', () => {
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('PAGE_MILL_LIST_NO_MILL_EXISTING');
+
+    fixture.componentInstance.segment.set('archive');
+    fixture.detectChanges();
+    expect(element.textContent).toContain(
+      'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING',
     );
-    runInInjectionContext(injector, () => new MillPage());
-    expect(brewEvents.observed).toBeTrue();
-
-    injector.destroy();
-
-    expect(brewEvents.observed).toBeFalse();
+    expect(element.textContent).not.toContain(
+      'PAGE_MILL_LIST_NO_MILL_EXISTING',
+    );
   });
 });

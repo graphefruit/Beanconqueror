@@ -2,10 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
-  Input,
-  OnInit,
+  input,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
@@ -23,21 +21,19 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Mill } from '../../../classes/mill/mill';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import MILL_TRACKING from '../../../data/tracking/millTracking';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIHelper } from '../../../services/uiHelper';
+import { DeepReadonly } from '../../../stores/core/read-only';
 
 @Component({
   selector: 'app-mill-detail',
   templateUrl: './mill-detail.component.html',
   styleUrls: ['./mill-detail.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
     TranslatePipe,
     HeaderComponent,
     HeaderDismissButtonComponent,
@@ -53,30 +49,22 @@ import { UIHelper } from '../../../services/uiHelper';
     IonCol,
   ],
 })
-export class MillDetailComponent implements OnInit {
+export class MillDetailComponent {
   private readonly modalController = inject(ModalController);
-  uiHelper = inject(UIHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
 
-  public static COMPONENT_ID: string = 'mill-detail';
-  @Input('mill') public mill: IMill;
-  public data: Mill = new Mill();
+  public static readonly COMPONENT_ID: string = 'mill-detail';
+  public readonly mill = input.required<DeepReadonly<IMill>>();
 
-  public ionViewWillEnter() {
+  public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(
       MILL_TRACKING.TITLE,
       MILL_TRACKING.ACTIONS.DETAIL,
     );
-
-    if (this.mill) {
-      const copy: IMill = this.uiHelper.copyData(this.mill);
-      this.data.initializeByObject(copy);
-    }
   }
 
-  public ngOnInit() {}
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },

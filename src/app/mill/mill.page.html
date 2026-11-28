@@ -9,7 +9,7 @@
           {{"CURRENT" | translate }}
         </ion-label>
       </ion-segment-button>
-      @if (settings?.show_archived_mills) {
+      @if (showArchive()) {
         <ion-segment-button value="archive">
           <ion-label>
             {{"TAB_ARCHIVE" | translate }}
@@ -21,15 +21,15 @@
 </ion-header>
 
 <ion-content>
-  @let mills = segment === 'open' ? openMillsView : archiveMillsView;
-  <app-virtual-list [items]="mills" [itemKey]="millKey" [estimateSize]="263">
-    @if (mills.length === 0) {
+  @let shown = mills();
+  <app-virtual-list [items]="shown" [itemKey]="millKey" [estimateSize]="263">
+    @if (shown.length === 0) {
       <div class="ion-padding ion-text-center">
         <div>
           <ion-icon color="inactive" name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
         </div>
         <div class="text-color-inactive ion-margin-top">
-          @if (segment === 'open') {
+          @if (segment() === 'open') {
             {{"PAGE_MILL_LIST_NO_MILL_EXISTING" | translate}}
           } @else {
             {{"PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING" | translate}}
@@ -37,8 +37,8 @@
         </div>
       </div>
     }
-    <ng-template [appVirtualRow]="mills" let-mill>
-      <mill-information-card (millAction)="millAction($event[0],$event[1])" [mill]="mill" />
+    <ng-template [appVirtualRow]="shown" let-mill>
+      <mill-information-card [mill]="mill" />
     </ng-template>
   </app-virtual-list>
   <!-- Last in the page: it floats over the bottom right corner of the list. -->
