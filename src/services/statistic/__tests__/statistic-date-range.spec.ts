@@ -1,23 +1,15 @@
 import moment from 'moment';
 
 import { Bean } from '../../../classes/bean/bean';
-import { Brew } from '../../../classes/brew/brew';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
 import {
   filterBeansByRange,
-  filterByConfigTimestamp,
   getDefaultStatisticDateRange,
   IStatisticDateRange,
   isUnixInRange,
   resolveBeanRangeDate,
   resolveQuickRange,
 } from '../statistic-date-range';
-
-function brewAt(unixSeconds: number): Brew {
-  const brew = new Brew();
-  brew.config.unix_timestamp = unixSeconds;
-  return brew;
-}
 
 describe('statistic-date-range', () => {
   // 2024-06-15 12:00:00 UTC as a stable "now".
@@ -83,26 +75,6 @@ describe('statistic-date-range', () => {
       expect(
         isUnixInRange(5000, { mode: 'CUSTOM', start: 100, end: null }),
       ).toBe(true);
-    });
-  });
-
-  describe('filterByConfigTimestamp', () => {
-    const brews = [brewAt(50), brewAt(150), brewAt(250)];
-
-    it('returns all entries when mode is ALL', () => {
-      const range: IStatisticDateRange = { mode: 'ALL', start: 100, end: 200 };
-      expect(filterByConfigTimestamp(brews, range).length).toBe(3);
-    });
-
-    it('filters by config.unix_timestamp for a bounded range', () => {
-      const range: IStatisticDateRange = {
-        mode: 'CUSTOM',
-        start: 100,
-        end: 200,
-      };
-      const result = filterByConfigTimestamp(brews, range);
-      expect(result.length).toBe(1);
-      expect(result[0].config.unix_timestamp).toBe(150);
     });
   });
 

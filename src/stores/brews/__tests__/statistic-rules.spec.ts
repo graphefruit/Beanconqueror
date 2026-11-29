@@ -4,8 +4,8 @@ import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import {
-  filterByConfigTimestamp,
   IStatisticDateRange,
+  isUnixInRange,
 } from '../../../services/statistic/statistic-date-range';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import {
@@ -15,7 +15,6 @@ import {
   equipmentName,
   factsInPeriod,
   groupByPeriod,
-  latestEntry,
   photosInPeriod,
   ratingsByBean,
   shownEquipment,
@@ -26,6 +25,18 @@ import {
   usageHistory,
   usedNewestFirst,
 } from '../statistic-rules';
+
+/** The period filter of the removed legacy statistics service. */
+function filterByConfigTimestamp<
+  T extends { config: { unix_timestamp: number } },
+>(entries: T[], range: IStatisticDateRange): T[] {
+  if (range.mode === 'ALL') {
+    return entries;
+  }
+  return entries.filter((entry) =>
+    isUnixInRange(entry.config.unix_timestamp, range),
+  );
+}
 
 function storedBrew(at: string | number, fields: Partial<IBrew> = {}): object {
   const brew = new Brew();
@@ -393,45 +404,6 @@ describe('statistic rules', () => {
       ['b', { sum: 2, count: 1 }],
       ['a', { sum: 9, count: 2 }],
     ]);
-  });
-
-  describe('latestEntry', () => {
-    it('finds the brew legacy code took after sorting by time', () => {
-      const brews = legacyBrews(stored);
-      const sorted = UIBrewHelper.sortBrewsASC([...brews]);
-
-      expect(latestEntry(brews)).toBe(sorted[sorted.length - 1]);
-    });
-
-    it('takes the last one of several at the latest time', () => {
-      const first = { config: { unix_timestamp: 5 } };
-      const second = { config: { unix_timestamp: 5 } };
-
-      expect(
-        latestEntry([first, { config: { unix_timestamp: 1 } }, second]),
-      ).toBe(second);
-    });
-
-    it('passes over entries without a time, unless no entry has one', () => {
-      const undated = { config: { unix_timestamp: undefined as number } };
-      const newest = { config: { unix_timestamp: 9 } };
-      const older = { config: { unix_timestamp: 3 } };
-      const text = { config: { unix_timestamp: 'x' as unknown as number } };
-
-      expect(latestEntry([undated, newest, older])).toBe(newest);
-      expect(latestEntry([older, undated, newest, text])).toBe(newest);
-      expect(latestEntry([undated, text])).toBe(text);
-    });
-
-    it('changes the order of nothing and is undefined without entries', () => {
-      const brews = legacyBrews(stored);
-      const order = [...brews];
-
-      latestEntry(brews);
-
-      expect(brews).toEqual(order);
-      expect(latestEntry([])).toBeUndefined();
-    });
   });
 
   const period: IStatisticDateRange = { mode: 'CUSTOM', start: 100, end: 500 };

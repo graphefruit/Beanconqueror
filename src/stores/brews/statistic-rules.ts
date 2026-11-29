@@ -272,28 +272,6 @@ export function ratingsByBean(
   return ratings;
 }
 
-/**
- * The entry with the latest time, of several the last one, as at the end of
- * a stable sort by time; entries without a usable time only when no entry
- * has one, then the last. Undefined without entries. It changes nothing.
- */
-export function latestEntry<
-  T extends { readonly config: { readonly unix_timestamp: number } },
->(entries: readonly T[]): T | undefined {
-  let latest: T | undefined;
-  let latestAt = -Infinity;
-  for (const entry of entries) {
-    const at = Number(entry.config.unix_timestamp);
-    if (Number.isFinite(at) ? at >= latestAt : latestAt === -Infinity) {
-      latest = entry;
-      if (Number.isFinite(at)) {
-        latestAt = at;
-      }
-    }
-  }
-  return latest;
-}
-
 interface DatedEntry {
   readonly config: { readonly unix_timestamp: number };
 }

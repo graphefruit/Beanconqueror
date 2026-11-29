@@ -62,17 +62,6 @@ export function isUnixInRange(
   return true;
 }
 
-export function filterByConfigTimestamp<
-  T extends { config: { unix_timestamp: number } },
->(entries: Array<T>, range: IStatisticDateRange): Array<T> {
-  if (range.mode === 'ALL') {
-    return entries;
-  }
-  return entries.filter((entry) =>
-    isUnixInRange(entry.config.unix_timestamp, range),
-  );
-}
-
 /** What the statistics read of a bean to place it in a period. */
 export interface DatedBean {
   readonly roastingDate: string;

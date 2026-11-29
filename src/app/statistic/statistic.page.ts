@@ -355,6 +355,8 @@ export class StatisticPage implements OnInit {
   }
 
   public ionViewWillEnter(): void {
+    // On the first entry ngOnInit has just reset the range; doing it again
+    // would lengthen the opening of the page.
     if (this.enteredOnInit) {
       this.enteredOnInit = false;
       return;
