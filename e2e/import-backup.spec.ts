@@ -269,14 +269,6 @@ test.describe('a file that is no backup', () => {
 });
 
 test.describe('the chooser of the automatic backups', () => {
-  // Known defect: in the browser the listing throws, uncaught, before the
-  // backups of the imports (none there) are listed.
-  test.use({
-    allowedConsoleErrors: [
-      /^ERROR Error: File system operations are only supported on native platforms\./,
-    ],
-  });
-
   test('finds none in the browser and imports nothing', async ({ page }) => {
     const beansBefore = await readStoredValue<StoredEntry[]>(page, 'BEANS');
     await openAutomaticBackups(page);

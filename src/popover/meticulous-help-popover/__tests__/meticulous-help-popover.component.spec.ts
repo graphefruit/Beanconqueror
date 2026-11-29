@@ -81,6 +81,10 @@ describe('MeticulousHelpPopoverComponent', () => {
   });
 
   it('remembers that the help was shown before it closes', async () => {
+    change.and.callFake(async () => {
+      expect(dismiss).not.toHaveBeenCalled();
+      return true;
+    });
     const fixture = TestBed.createComponent(MeticulousHelpPopoverComponent);
 
     await fixture.componentInstance.finish();
