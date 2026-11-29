@@ -9,7 +9,7 @@ import type { SwiperContainer } from 'swiper/element/bundle';
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
 import { CurrencyService } from '../../../services/currencyService/currency.service';
-import { UnwrappedStats } from '../../../services/unwrapped/unwrapped.service';
+import { UnwrappedStats } from '../../../stores/brews/unwrapped-rules';
 import { UnwrappedModalComponent } from '../unwrapped-modal.component';
 
 const STATS: UnwrappedStats = {
@@ -40,12 +40,20 @@ const STATS: UnwrappedStats = {
 };
 
 describe('UnwrappedModalComponent', () => {
+  let modal: jasmine.SpyObj<ModalController>;
+
+  beforeEach(() => {
+    modal = jasmine.createSpyObj<ModalController>('ModalController', {
+      dismiss: Promise.resolve(true),
+    });
+  });
+
   async function render(language: 'en' | 'de') {
     TestBed.configureTestingModule({
       imports: [UnwrappedModalComponent, TranslateModule.forRoot()],
       providers: [
         provideZonelessChangeDetection(),
-        { provide: ModalController, useValue: { dismiss: () => undefined } },
+        { provide: ModalController, useValue: modal },
         {
           provide: CurrencyService,
           useValue: { getActualCurrencySymbol: () => '€' },
@@ -56,7 +64,7 @@ describe('UnwrappedModalComponent', () => {
     translate.setTranslation(language, language === 'de' ? de : en);
     translate.use(language);
     const fixture = TestBed.createComponent(UnwrappedModalComponent);
-    fixture.componentInstance.stats = STATS;
+    fixture.componentRef.setInput('stats', STATS);
     document.body.appendChild(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
@@ -112,5 +120,25 @@ describe('UnwrappedModalComponent', () => {
     )) {
       expect(shown.getAttribute('aria-hidden')).toBe('true');
     }
+  });
+
+  it('draws each ranking bar in proportion to the first', async () => {
+    const element = await render('en');
+    const widths = Array.from(
+      element.querySelectorAll<HTMLElement>('.bar'),
+      (bar) => bar.style.width,
+    );
+    expect(widths).toEqual(Array.from({ length: 6 }, () => '100%'));
+  });
+
+  it('closes from the button and from the last slide', async () => {
+    const element = await render('en');
+
+    element
+      .querySelector<HTMLElement>('.close-button')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    element.querySelector<HTMLElement>('.slide-summary ion-button')?.click();
+
+    expect(modal.dismiss.calls.count()).toBe(2);
   });
 });

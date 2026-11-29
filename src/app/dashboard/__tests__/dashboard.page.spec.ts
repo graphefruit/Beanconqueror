@@ -11,10 +11,7 @@ import { Brew } from '../../../classes/brew/brew';
 import { Settings } from '../../../classes/settings/settings';
 import { environment } from '../../../environments/environment';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import {
-  UnwrappedService,
-  UnwrappedStats,
-} from '../../../services/unwrapped/unwrapped.service';
+import { UnwrappedService } from '../../../services/unwrapped/unwrapped.service';
 import {
   BeanUsage,
   BeanUsageStore,
@@ -26,6 +23,7 @@ import {
   BrewOverview,
   BrewOverviewStore,
 } from '../../../stores/brews/brew-overview.store';
+import { UnwrappedStats } from '../../../stores/brews/unwrapped-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -94,7 +92,11 @@ function setUp(
     .and.returnValue(null);
   const unwrapped = {
     getUnwrappedData,
-    hasUnwrappedData: (year: number) => !!getUnwrappedData(year),
+    // As the service, it reads the beans through their signal.
+    hasUnwrappedData: (year: number) => {
+      beans();
+      return !!getUnwrappedData(year);
+    },
     getAvailableYears: () => [],
   };
 
@@ -326,14 +328,14 @@ describe('DashboardPage', () => {
       });
     }
 
-    it('appears once there are 2026 brews', () => {
+    it('appears once there are 2026 beans', () => {
       const t = setUp();
       jasmine.clock().mockDate(new Date(2026, 11, 15));
       const page = t.page();
       expect(page.showUnwrappedButton()).toBeFalse();
 
       t.getUnwrappedData.and.returnValue(stats);
-      t.overview.set({ count: 1, lastBrewAt: 5, recent: [] });
+      t.beans.set([...t.beans()]);
       expect(page.showUnwrappedButton()).toBeTrue();
     });
 
