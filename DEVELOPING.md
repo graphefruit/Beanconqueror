@@ -349,8 +349,8 @@ statistics, start-up or backups.
   nothing has painted on them for one second: the empty canvases are in the document long before
   their charts. The run records the painting calls on canvases for this (`brewChartsFirstDraw`,
   `brewChartsLastDraw` in the `PERF` line).
-- Fixed waits of the app (the search field's 750 ms debounce, 250 ms before the brew charts and
-  before the export download) are taken off before a value is compared with its budget
+- Fixed waits of the app (the search field's 750 ms debounce and 250 ms before the export
+  download) are taken off before a value is compared with its budget
   (`FIXED_DELAYS` in `budgets.ts`), so budgets and their reserve cover the app's work. The
   `PERF` lines show both, e.g. `settled` and `work` for the search.
 - Times come from the page's own clock: from navigation start, the tap or the file input's
@@ -402,11 +402,10 @@ Measure the same flows there:
    - Settings > Export.
 6. Read the long tasks (red corners in the Main track), the Frames track (dropped frames) and the
    time until the screen is complete. Note app version, data set and values together with the
-   `pnpm e2e:perf` values of the same commit. Search and brew charts on the phone include the
-   app's fixed waits (`FIXED_DELAYS`), so compare them with the totals in the `PERF` lines:
-   `settled` in the `search` line and `brewCharts` in the `statistics` line, not `work` and
-   `brewChartsWork`. The 250 ms before the export download only exists in the web build, so
-   compare the export with `work` in the `export` line.
+   `pnpm e2e:perf` values of the same commit. The search on the phone includes the app's fixed
+   wait (`FIXED_DELAYS`), so compare it with `settled` in the `search` line, not `work`. The
+   250 ms before the export download only exists in the web build, so compare the export with
+   `work` in the `export` line.
 
 ### Device tests
 

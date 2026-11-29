@@ -81,7 +81,7 @@ export interface Budget {
   statisticsOpen: number;
   /**
    * The "Brews" segment until all of its charts are painted, nothing paints on them any more and
-   * the main thread is quiet, after the delay before drawing.
+   * the main thread is quiet.
    */
   statisticsBrewCharts: number;
   /**
@@ -103,8 +103,6 @@ export interface Budget {
 export const FIXED_DELAYS = {
   /** `debounce="750"` of the brew list's search field (src/app/brew/brew.page.html). */
   search: 750,
-  /** `setTimeout(…, 250)` in `StatisticPage.loadBrewCharts()`. */
-  statisticsBrewCharts: 250,
   /** `setTimeout(…, 250)` in `UIFileHelper.exportFileInBrowser()`. */
   export: 250,
 } as const satisfies Partial<Record<keyof Budget, number>>;

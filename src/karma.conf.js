@@ -48,6 +48,7 @@ const NEW_CODE = [
   'src/app/settings/settings-devices.ts',
   'src/app/settings/settings-editor.ts',
   'src/app/settings/settings-popover-bluetooth-actions/*.ts',
+  'src/app/statistic/statistic.page.ts',
   'src/app/water-section/water/water-add-type/water-add-type.component.ts',
   'src/app/water-section/water/water-detail/water-detail.component.ts',
   'src/app/water-section/water/water-edit/water-edit.component.ts',

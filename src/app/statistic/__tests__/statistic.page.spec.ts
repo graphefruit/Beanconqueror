@@ -16,25 +16,21 @@ import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIStatistic } from '../../../services/uiStatistic';
 import { BrewStatsStore } from '../../../stores/brews/brew-stats.store';
 import { BrewFact, toBrewFacts } from '../../../stores/brews/statistic-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
   createBean,
   createEmptyBeanInformation,
 } from '../../../test-utils/bean-test-helpers';
-import {
-  createMockTranslateService,
-  createMockUISettingsStorage,
-} from '../../../test-utils/mock-services';
-import { StatisticPage } from '../statistic.page';
+import { createMockTranslateService } from '../../../test-utils/mock-services';
+import { ChartName, StatisticPage, StatisticTab } from '../statistic.page';
 
 describe('StatisticPage - Beans Average Rating by Country', () => {
   let component: StatisticPage;
   let beanStorageSpy: jasmine.SpyObj<UIBeanStorage>;
   let brewStorageSpy: jasmine.SpyObj<UIBrewStorage>;
-  let settingsStorageSpy: jasmine.SpyObj<UISettingsStorage>;
   let canvas: HTMLCanvasElement;
   let settings: Settings;
   const facts = signal<readonly BrewFact[]>([]);
@@ -56,8 +52,6 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     ]);
     beanStorageSpy.attachOnEvent.and.returnValue(EMPTY);
     brewStorageSpy.attachOnEvent.and.returnValue(EMPTY);
-    settingsStorageSpy = createMockUISettingsStorage();
-    settingsStorageSpy.getSettings.and.returnValue(settings);
 
     const translateSpy = createMockTranslateService({
       PAGE_STATISTICS_AVG_RATING: 'Average Rating',
@@ -111,7 +105,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
         { provide: UIHelper, useValue: helperSpy },
         { provide: UIBeanStorage, useValue: beanStorageSpy },
         { provide: UIBrewStorage, useValue: brewStorageSpy },
-        { provide: UISettingsStorage, useValue: settingsStorageSpy },
+        { provide: SettingsStore, useValue: { settings: () => settings } },
         { provide: TranslateService, useValue: translateSpy },
         { provide: CurrencyService, useValue: currencySpy },
         { provide: UIStatistic, useValue: statisticSpy },
@@ -122,8 +116,16 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     });
 
     component = TestBed.inject(StatisticPage);
-    component.beansAvgRatingByCountryChart = { nativeElement: canvas };
   });
+
+  /** Opens `tab` and draws its charts on the given canvases. */
+  function draw(
+    tab: StatisticTab,
+    canvases: Partial<Record<ChartName, HTMLCanvasElement>>,
+  ): void {
+    component.segment.set(tab);
+    component.drawCharts(component.charts(), canvases);
+  }
 
   afterEach(() => {
     const existingChart = Chart.getChart(canvas);
@@ -155,7 +157,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     beanStorageSpy.getAllEntries.and.returnValue([bean1, bean2, bean3]);
     facts.set(toBrewFacts([]));
 
-    component['__loadAvgBeanRatingByCountryChart']();
+    draw('BEANS', { beansAvgRatingByCountryChart: canvas });
 
     const chart = Chart.getChart(canvas);
     expect(chart).toBeDefined();
@@ -178,7 +180,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     beanStorageSpy.getAllEntries.and.returnValue([bean]);
     facts.set(toBrewFacts([brew1, brew2]));
 
-    component['__loadAvgBeanRatingByCountryChart']();
+    draw('BEANS', { beansAvgRatingByCountryChart: canvas });
 
     const chart = Chart.getChart(canvas);
     expect(chart).toBeDefined();
@@ -202,7 +204,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     beanStorageSpy.getAllEntries.and.returnValue([bean]);
     facts.set(toBrewFacts([brew1, brewUnrated]));
 
-    component['__loadAvgBeanRatingByCountryChart']();
+    draw('BEANS', { beansAvgRatingByCountryChart: canvas });
 
     const chart = Chart.getChart(canvas);
     expect(chart).toBeDefined();
@@ -228,7 +230,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     beanStorageSpy.getAllEntries.and.returnValue([beanRated, beanUnrated]);
     facts.set(toBrewFacts([]));
 
-    component['__loadAvgBeanRatingByCountryChart']();
+    draw('BEANS', { beansAvgRatingByCountryChart: canvas });
 
     const chart = Chart.getChart(canvas);
     expect(chart).toBeDefined();
@@ -239,7 +241,6 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
 
   it('should set radial scale with min: 0 and suggestedMax based on bean_rating settings', () => {
     settings.bean_rating = 10;
-    settingsStorageSpy.getSettings.and.returnValue(settings);
 
     const bean = createBean({
       rating: 8.5,
@@ -251,7 +252,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     beanStorageSpy.getAllEntries.and.returnValue([bean]);
     facts.set(toBrewFacts([]));
 
-    component['__loadAvgBeanRatingByCountryChart']();
+    draw('BEANS', { beansAvgRatingByCountryChart: canvas });
 
     const chart = Chart.getChart(canvas);
     const rScale = (chart.config.options as any).scales.r;
@@ -264,7 +265,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     beanStorageSpy.getAllEntries.and.returnValue([]);
     facts.set(toBrewFacts([]));
 
-    component['__loadAvgBeanRatingByCountryChart']();
+    draw('BEANS', { beansAvgRatingByCountryChart: canvas });
 
     expect(Chart.getChart(canvas).options.animation).toBeFalse();
   });
@@ -280,13 +281,13 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     beanStorageSpy.getAllEntries.and.returnValue([bean]);
     facts.set(toBrewFacts([]));
 
-    component['__loadAvgBeanRatingByCountryChart']();
+    draw('BEANS', { beansAvgRatingByCountryChart: canvas });
     const firstChart = Chart.getChart(canvas);
     expect(firstChart).toBeDefined();
 
     spyOn(firstChart, 'destroy').and.callThrough();
 
-    component['__loadAvgBeanRatingByCountryChart']();
+    draw('BEANS', { beansAvgRatingByCountryChart: canvas });
     expect(firstChart.destroy).toHaveBeenCalled();
 
     const secondChart = Chart.getChart(canvas);
@@ -297,15 +298,15 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     it('should switch to CUSTOM mode and apply range on onRangeModeChange("CUSTOM")', () => {
       const uiStatistic = TestBed.inject(UIStatistic);
 
-      component.customStart = '2026-05-01';
-      component.customEnd = '2026-05-31';
+      component.customStart.set('2026-05-01');
+      component.customEnd.set('2026-05-31');
 
       component.onRangeModeChange('CUSTOM');
 
-      expect(component.rangeMode).toBe('CUSTOM');
-      expect(component.dateRange.mode).toBe('CUSTOM');
+      expect(component.rangeMode()).toBe('CUSTOM');
+      expect(component.dateRange().mode).toBe('CUSTOM');
       expect(uiStatistic.setDateRange).toHaveBeenCalledWith(
-        component.dateRange,
+        component.dateRange(),
       );
     });
 
@@ -313,18 +314,18 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       const uiStatistic = TestBed.inject(UIStatistic);
       const popoverSpy = jasmine.createSpyObj('IonPopover', ['dismiss']);
 
-      component.customStart = '2026-10-01';
-      component.customEnd = '2026-10-31';
+      component.customStart.set('2026-10-01');
+      component.customEnd.set('2026-10-31');
 
       component.onCustomStartChanged(
         { detail: { value: '2026-08-15' } },
         popoverSpy,
       );
 
-      expect(component.customStart).toBe('2026-08-15');
-      expect(component.dateRange.mode).toBe('CUSTOM');
+      expect(component.customStart()).toBe('2026-08-15');
+      expect(component.dateRange().mode).toBe('CUSTOM');
       expect(uiStatistic.setDateRange).toHaveBeenCalledWith(
-        component.dateRange,
+        component.dateRange(),
       );
       expect(popoverSpy.dismiss).toHaveBeenCalled();
     });
@@ -333,29 +334,31 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       const uiStatistic = TestBed.inject(UIStatistic);
       const popoverSpy = jasmine.createSpyObj('IonPopover', ['dismiss']);
 
-      component.customStart = '2026-10-01';
-      component.customEnd = '2026-10-31';
+      component.customStart.set('2026-10-01');
+      component.customEnd.set('2026-10-31');
 
       component.onCustomEndChanged(
         { detail: { value: '2026-11-15' } },
         popoverSpy,
       );
 
-      expect(component.customEnd).toBe('2026-11-15');
-      expect(component.dateRange.mode).toBe('CUSTOM');
+      expect(component.customEnd()).toBe('2026-11-15');
+      expect(component.dateRange().mode).toBe('CUSTOM');
       expect(uiStatistic.setDateRange).toHaveBeenCalledWith(
-        component.dateRange,
+        component.dateRange(),
       );
       expect(popoverSpy.dismiss).toHaveBeenCalled();
     });
 
     it('should swap start and end if customStart is after customEnd', () => {
-      component.customStart = '2026-10-31';
-      component.customEnd = '2026-10-01';
+      component.customStart.set('2026-10-31');
+      component.customEnd.set('2026-10-01');
 
       component.__applyCustomRange();
 
-      expect(component.dateRange.start).toBeLessThan(component.dateRange.end);
+      expect(component.dateRange().start).toBeLessThan(
+        component.dateRange().end,
+      );
     });
   });
 
@@ -374,14 +377,6 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       prepCanvas = document.createElement('canvas');
       prepTimelineCanvas = document.createElement('canvas');
       grinderTimelineCanvas = document.createElement('canvas');
-
-      component.preparationUsageChart = { nativeElement: prepCanvas };
-      component.preparationUsageTimelineChart = {
-        nativeElement: prepTimelineCanvas,
-      };
-      component.grinderUsageTimelineChart = {
-        nativeElement: grinderTimelineCanvas,
-      };
 
       prep1 = new Preparation();
       prep1.config.uuid = 'p1';
@@ -440,7 +435,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     it('should include archived preparations in preparation usage pie chart when show_archived_preparations is true', () => {
       settings.statistics.show_archived_preparations = true;
 
-      (component as any).__loadPreparationUsageChart();
+      draw('PREPARATIONS', { preparationUsageChart: prepCanvas });
 
       const chart = Chart.getChart(prepCanvas);
       expect(chart).toBeDefined();
@@ -451,7 +446,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     it('should exclude archived preparations from preparation usage pie chart when show_archived_preparations is false', () => {
       settings.statistics.show_archived_preparations = false;
 
-      (component as any).__loadPreparationUsageChart();
+      draw('PREPARATIONS', { preparationUsageChart: prepCanvas });
 
       const chart = Chart.getChart(prepCanvas);
       expect(chart).toBeDefined();
@@ -462,7 +457,9 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     it('should include archived preparations in preparation usage timeline when show_archived_preparations is true', () => {
       settings.statistics.show_archived_preparations = true;
 
-      (component as any).__loadPreparationUsageTimelineChart();
+      draw('PREPARATIONS', {
+        preparationUsageTimelineChart: prepTimelineCanvas,
+      });
 
       const chart = Chart.getChart(prepTimelineCanvas);
       expect(chart).toBeDefined();
@@ -476,7 +473,9 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     it('should exclude archived preparations from preparation usage timeline when show_archived_preparations is false', () => {
       settings.statistics.show_archived_preparations = false;
 
-      (component as any).__loadPreparationUsageTimelineChart();
+      draw('PREPARATIONS', {
+        preparationUsageTimelineChart: prepTimelineCanvas,
+      });
 
       const chart = Chart.getChart(prepTimelineCanvas);
       expect(chart).toBeDefined();
@@ -487,7 +486,9 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     it('should include archived grinders in grinder usage timeline when show_archived_mills is true', () => {
       settings.statistics.show_archived_mills = true;
 
-      (component as any).__loadGrinderUsageTimelineChart();
+      draw('GRINDERS', {
+        grinderUsageTimelineChart: grinderTimelineCanvas,
+      });
 
       const chart = Chart.getChart(grinderTimelineCanvas);
       expect(chart).toBeDefined();
@@ -501,7 +502,9 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     it('should exclude archived grinders from grinder usage timeline when show_archived_mills is false', () => {
       settings.statistics.show_archived_mills = false;
 
-      (component as any).__loadGrinderUsageTimelineChart();
+      draw('GRINDERS', {
+        grinderUsageTimelineChart: grinderTimelineCanvas,
+      });
 
       const chart = Chart.getChart(grinderTimelineCanvas);
       expect(chart).toBeDefined();

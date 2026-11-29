@@ -7,7 +7,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 
 import { TranslateService } from '@ngx-translate/core';
-import { Chart } from 'chart.js';
+import { Chart, registerables } from 'chart.js';
 import moment from 'moment';
 import { Subject } from 'rxjs';
 
@@ -19,12 +19,12 @@ import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIStatistic } from '../../../services/uiStatistic';
 import { BrewStatsStore } from '../../../stores/brews/brew-stats.store';
 import { BrewFact, toBrewFacts } from '../../../stores/brews/statistic-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { createMockTranslateService } from '../../../test-utils/mock-services';
-import { StatisticPage } from '../statistic.page';
+import { StatisticPage, StatisticTab } from '../statistic.page';
 
 function brew(date: string, fields: Partial<Brew>): Brew {
   const entry = new Brew();
@@ -131,8 +131,8 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
           },
         },
         {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => new Settings() },
+          provide: SettingsStore,
+          useValue: { settings: signal(new Settings()) },
         },
         {
           provide: UIMillStorage,
@@ -153,6 +153,17 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
         },
       ],
     });
+    // The canvases of the Brews tab only, for drawing after render.
+    TestBed.overrideComponent(StatisticPage, {
+      set: {
+        template: `@if (segment() === 'BREWS') {
+          <canvas #brewChart></canvas>
+          <canvas #brewsPerDayChart></canvas>
+          <canvas #drinkingChart></canvas>
+        }`,
+        imports: [],
+      },
+    });
     page = TestBed.inject(StatisticPage);
 
     canvases = {};
@@ -164,9 +175,14 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       'grinderUsageTimelineChart',
     ] as const) {
       canvases[name] = document.createElement('canvas');
-      page[name] = { nativeElement: canvases[name] };
     }
   });
+
+  /** Opens `tab` and draws its charts as the page does after rendering it. */
+  function draw(tab: StatisticTab): void {
+    page.segment.set(tab);
+    page.drawCharts(page.charts(), canvases);
+  }
 
   afterEach(() => {
     jasmine.clock().uninstall();
@@ -177,8 +193,7 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
 
   describe('charts', () => {
     it('draws the brew charts by month and by day', () => {
-      page.loadBrewCharts();
-      jasmine.clock().tick(250);
+      draw('BREWS');
 
       expect(chartData('drinkingChart')).toEqual({
         labels: ['February - 2026', 'March - 2026'],
@@ -195,8 +210,7 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
     });
 
     it('draws the grinder charts by month', () => {
-      page.loadGrinderCharts();
-      jasmine.clock().tick(250);
+      draw('GRINDERS');
 
       expect(chartData('grindingChart')).toEqual({
         labels: ['February - 2026', 'March - 2026'],
@@ -218,8 +232,7 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
     it('draws the grinders in the same order whatever the stored order', () => {
       facts.set(toBrewFacts([...storedBrews].reverse()));
 
-      page.loadGrinderCharts();
-      jasmine.clock().tick(250);
+      draw('GRINDERS');
 
       expect(chartData('grinderUsageTimelineChart').data).toEqual([
         [1, 1],
@@ -227,19 +240,122 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       ]);
     });
 
-    it('groups the brews by month once for the charts of a segment', () => {
-      const byMonth = spyOn(
-        page as unknown as { __getBrewsSortedForMonth(): unknown },
-        '__getBrewsSortedForMonth',
+    it('works the charts of a tab out once until the data changes', () => {
+      page.segment.set('BREWS');
+      const brews = page.charts();
+      page.segment.set('GRINDERS');
+      page.charts();
+      page.segment.set('BREWS');
+
+      expect(page.charts()).toBe(brews);
+
+      facts.set(toBrewFacts(storedBrews.slice(1)));
+      expect(page.charts()).not.toBe(brews);
+      expect(page.charts().brewChart.data.datasets[0].data).toEqual([1, 2]);
+    });
+
+    it('works the charts out again for another range', () => {
+      draw('BREWS');
+
+      page.onRangeModeChange('LAST_MONTH');
+      page.drawCharts(page.charts(), canvases);
+
+      expect(chartData('brewChart')).toEqual({
+        labels: ['February - 2026'],
+        data: [[1]],
+      });
+    });
+
+    it('has no charts on the General tab and destroys those of the tab before', () => {
+      draw('BREWS');
+      expect(Chart.getChart(canvases.brewChart)).toBeDefined();
+
+      draw('GENERAL');
+
+      expect(page.charts()).toEqual({});
+      expect(Chart.getChart(canvases.brewChart)).toBeUndefined();
+    });
+
+    it('skips a chart whose canvas is not in the document', () => {
+      page.segment.set('BREWS');
+      page.drawCharts(page.charts(), { brewChart: canvases.brewChart });
+
+      expect(Chart.getChart(canvases.brewChart)).toBeDefined();
+      expect(Chart.getChart(canvases.drinkingChart)).toBeUndefined();
+    });
+
+    it('destroys its charts with the page', () => {
+      const injector = createEnvironmentInjector(
+        [StatisticPage],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const other = injector.get(StatisticPage);
+      other.segment.set('BREWS');
+      other.drawCharts(other.charts(), canvases);
+      expect(Chart.getChart(canvases.brewChart)).toBeDefined();
+
+      injector.destroy();
+
+      expect(Chart.getChart(canvases.brewChart)).toBeUndefined();
+    });
+  });
+
+  describe('drawing after render', () => {
+    // The app registers them at start; a drawn chart needs them.
+    beforeAll(() => Chart.register(...registerables));
+
+    function render() {
+      const fixture = TestBed.createComponent(StatisticPage);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      const show = async (tab: StatisticTab) => {
+        fixture.componentInstance.segment.set(tab);
+        fixture.detectChanges();
+        await fixture.whenStable();
+      };
+      return { fixture, element, show };
+    }
+
+    it('draws a tab once its canvases are rendered, without a fixed wait', async () => {
+      const { fixture, element, show } = render();
+      expect(element.querySelector('canvas')).toBeNull();
+
+      await show('BREWS');
+
+      const shown = Array.from(element.querySelectorAll('canvas'));
+      expect(shown.length).toBe(3);
+      expect(
+        shown.map((canvas) => Chart.getChart(canvas)?.data.labels),
+      ).toEqual([
+        ['February - 2026', 'March - 2026'],
+        ['10.02.26', '02.03.26', '20.03.26'],
+        ['February - 2026', 'March - 2026'],
+      ]);
+
+      await show('GENERAL');
+      expect(shown.map((canvas) => Chart.getChart(canvas))).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      fixture.destroy();
+    });
+
+    it('does not draw a tab that was left before its cards were ready', async () => {
+      const { fixture, element, show } = render();
+      await fixture.whenStable();
+      const draws = spyOn(
+        fixture.componentInstance,
+        'drawCharts',
       ).and.callThrough();
+      fixture.componentInstance.segment.set('BREWS');
+      fixture.detectChanges();
+      expect(element.querySelectorAll('canvas').length).toBe(3);
 
-      page.loadBrewCharts();
-      jasmine.clock().tick(250);
-      expect(byMonth).toHaveBeenCalledTimes(1);
+      await show('GENERAL');
 
-      page.loadGrinderCharts();
-      jasmine.clock().tick(250);
-      expect(byMonth).toHaveBeenCalledTimes(2);
+      expect(draws.calls.allArgs().map(([charts]) => charts)).toEqual([{}]);
+      fixture.destroy();
     });
   });
 
@@ -266,7 +382,8 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
     it('are worked out once when the page is entered, for all time', () => {
       page.ionViewWillEnter();
 
-      expect(page.general).toEqual(numbers);
+      expect(page.general()).toEqual(numbers);
+      expect(page.general()).toEqual(numbers);
       for (const name of GENERAL_NUMBERS) {
         expect(statistic[name].calls.count()).withContext(name).toBe(1);
       }
@@ -275,7 +392,7 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
     it('are there for the first render, before the page is entered', () => {
       page.ngOnInit();
 
-      expect(page.general).toEqual(numbers);
+      expect(page.general()).toEqual(numbers);
     });
 
     it('are worked out again for another range, after the range is set', () => {
@@ -291,7 +408,7 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
 
       page.onRangeModeChange('THIS_MONTH');
 
-      expect(page.general).toEqual({ ...thisMonth, mills: 1 });
+      expect(page.general()).toEqual({ ...thisMonth, mills: 1 });
       expect(calls).toEqual(['range THIS_MONTH', 'mills']);
     });
 
@@ -301,7 +418,7 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
 
       page.ionViewWillEnter();
 
-      expect(page.general).toEqual({ ...numbers, mills: 6 });
+      expect(page.general()).toEqual({ ...numbers, mills: 6 });
     });
 
     for (const storage of ['brew', 'bean', 'mill', 'preparation'] as const) {
@@ -310,11 +427,12 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
         page.onRangeModeChange('THIS_MONTH');
         statistic.getMillsCount.and.returnValue(6);
         statistic.setDateRange.calls.reset();
+        page.general();
 
         events[storage].next();
 
-        expect(page.general).toEqual({ ...thisMonth, mills: 6 });
-        expect(page.rangeMode).toBe('THIS_MONTH');
+        expect(page.general()).toEqual({ ...thisMonth, mills: 6 });
+        expect(page.rangeMode()).toBe('THIS_MONTH');
         expect(statistic.setDateRange.calls.count()).toBe(0);
       });
     }
@@ -324,16 +442,18 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
         [StatisticPage],
         TestBed.inject(EnvironmentInjector),
       );
-      injector.get(StatisticPage);
+      const other = injector.get(StatisticPage);
+      other.general();
       events.brew.next();
+      other.general();
       expect(statistic.getMillsCount.calls.count()).toBe(2);
 
-      // The page of the test module goes on listening.
       injector.destroy();
       statistic.getMillsCount.calls.reset();
       events.brew.next();
+      other.general();
 
-      expect(statistic.getMillsCount.calls.count()).toBe(1);
+      expect(statistic.getMillsCount.calls.count()).toBe(0);
     });
   });
 });
