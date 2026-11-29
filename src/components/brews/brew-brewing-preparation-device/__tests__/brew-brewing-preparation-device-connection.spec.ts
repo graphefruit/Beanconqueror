@@ -123,6 +123,11 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       set: true,
       device: sanremo,
     });
+    expect(component.machine()).toEqual({
+      connected: true,
+      type: PreparationDeviceType.SANREMO_YOU,
+      deviceSet: true,
+    });
     expect(showMessage).not.toHaveBeenCalled();
   });
 

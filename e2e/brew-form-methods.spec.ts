@@ -122,6 +122,10 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
       await top(heading(page, 'While brewing')),
     );
   }
+  // The graph shows the water of a connected Sanremo YOU, also when it connects after the graph
+  // was drawn, as on choosing it in the open form.
+  await shown(button(page, 'Water dispensed'), sanremo);
+  await shown(button(page, 'Water dispensed flow'), sanremo);
   if (sanremo) {
     // The simulated machine is switched off.
     await expect(deviceChip(page)).toHaveAccessibleName(

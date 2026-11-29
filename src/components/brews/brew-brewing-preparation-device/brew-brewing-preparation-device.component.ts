@@ -201,6 +201,8 @@ export class BrewBrewingPreparationDeviceComponent
     type: undefined,
     deviceSet: undefined,
   });
+  /** The machine as the form shows it, once its connection was tried. */
+  public readonly machine = this.shownMachine.asReadonly();
 
   private readonly targetsVersion = signal(0);
   /**
@@ -743,11 +745,6 @@ export class BrewBrewingPreparationDeviceComponent
 
     if (connected) {
       this.device.set(connectedDevice);
-      // Re-initialize the flow chart so the graph component picks up the MOVE2
-      // device and renders the pressure / temperature chips and axes.
-      // This is needed when the preparation is switched mid-brew (the graph's
-      // instance() already ran without MOVE2, so it missed the MOVE2 setup).
-      this.brewComponent.brewBrewingGraphEl?.redrawGraph();
     } else {
       this.uiAlert.showMessage(
         'PREPARATION_DEVICE.TYPE_MOVE2.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
