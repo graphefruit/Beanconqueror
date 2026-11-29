@@ -43,7 +43,6 @@ import { Mill } from '../classes/mill/mill';
 import { Preparation } from '../classes/preparation/preparation';
 import { Settings } from '../classes/settings/settings';
 import { Water } from '../classes/water/water';
-import CustomDimensionsTracking from '../data/tracking/customDimensions/customDimensionsTracking';
 import SettingsTracking from '../data/tracking/settingsTracking';
 import STARTUP_TRACKING from '../data/tracking/startupTracking';
 import TrackContentImpression from '../data/tracking/trackContentImpression/trackContentImpression';
