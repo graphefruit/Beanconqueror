@@ -1,13 +1,13 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  provideZonelessChangeDetection,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
 
+import { withMockClock } from '../../test-utils/mock-clock';
 import {
   DisableDoubleClickDirective,
   DOUBLE_CLICK_LOCK_MS,
@@ -35,6 +35,9 @@ describe('DisableDoubleClickDirective', () => {
   let button: HTMLButtonElement;
 
   beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection()],
+    });
     fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
     button = (fixture.nativeElement as HTMLElement).querySelector('button');
@@ -43,27 +46,33 @@ describe('DisableDoubleClickDirective', () => {
 
   afterEach(() => (fixture.nativeElement as HTMLElement).remove());
 
-  it('keeps the button enabled and focused after a click', fakeAsync(() => {
-    button.focus();
-    button.click();
+  it(
+    'keeps the button enabled and focused after a click',
+    withMockClock(() => {
+      button.focus();
+      button.click();
 
-    expect(button.disabled).toBeFalse();
-    expect(document.activeElement).toBe(button);
-    expect(button.getAttribute('aria-disabled')).toBe('true');
-    tick(DOUBLE_CLICK_LOCK_MS);
-    expect(button.hasAttribute('aria-disabled')).toBeFalse();
-  }));
+      expect(button.disabled).toBeFalse();
+      expect(document.activeElement).toBe(button);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      jasmine.clock().tick(DOUBLE_CLICK_LOCK_MS);
+      expect(button.hasAttribute('aria-disabled')).toBeFalse();
+    }),
+  );
 
-  it('runs the action of a double click once', fakeAsync(() => {
-    button.click();
-    button.click();
-    expect(fixture.componentInstance.saves).toBe(1);
+  it(
+    'runs the action of a double click once',
+    withMockClock(() => {
+      button.click();
+      button.click();
+      expect(fixture.componentInstance.saves).toBe(1);
 
-    tick(DOUBLE_CLICK_LOCK_MS);
-    button.click();
-    expect(fixture.componentInstance.saves).toBe(2);
-    tick(DOUBLE_CLICK_LOCK_MS);
-  }));
+      jasmine.clock().tick(DOUBLE_CLICK_LOCK_MS);
+      button.click();
+      expect(fixture.componentInstance.saves).toBe(2);
+      jasmine.clock().tick(DOUBLE_CLICK_LOCK_MS);
+    }),
+  );
 
   // Save in the forms is an ion-button: the role sits on its native button.
   it('marks the native button of an ion-button and leaves the host enabled', async () => {

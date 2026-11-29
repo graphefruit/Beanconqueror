@@ -1,10 +1,9 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  provideZonelessChangeDetection,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { IonInput } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
@@ -16,6 +15,7 @@ import {
   LIVE_REGION,
   LiveRegion,
 } from '../../../services/a11y/live-region';
+import { withMockClock } from '../../../test-utils/mock-clock';
 import {
   matchSuggestions,
   splitAtMatch,
@@ -100,7 +100,10 @@ describe('SuggestionListComponent', () => {
     liveRegion = new FakeLiveRegion();
     TestBed.configureTestingModule({
       imports: [HostComponent, TranslateModule.forRoot()],
-      providers: [{ provide: LIVE_REGION, useValue: liveRegion }],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: LIVE_REGION, useValue: liveRegion },
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
@@ -287,37 +290,43 @@ describe('SuggestionListComponent', () => {
     expect(listbox()).toBeNull();
   });
 
-  it('should close the list shortly after the field is left', fakeAsync(() => {
-    focus();
-    type('rös');
-    field().dispatchEvent(new CustomEvent('ionBlur', { bubbles: true }));
-    tick(100);
-    fixture.detectChanges();
-    expect(listbox()).not.toBeNull();
+  it(
+    'should close the list shortly after the field is left',
+    withMockClock(() => {
+      focus();
+      type('rös');
+      field().dispatchEvent(new CustomEvent('ionBlur', { bubbles: true }));
+      jasmine.clock().tick(100);
+      fixture.detectChanges();
+      expect(listbox()).not.toBeNull();
 
-    tick(50);
-    fixture.detectChanges();
-    expect(listbox()).toBeNull();
-  }));
+      jasmine.clock().tick(50);
+      fixture.detectChanges();
+      expect(listbox()).toBeNull();
+    }),
+  );
 
-  it('should announce the number of suggestions when it changes', fakeAsync(() => {
-    focus();
-    type('rös');
-    type('röst');
-    expect(liveRegion.messages).toEqual(['3 suggestions']);
+  it(
+    'should announce the number of suggestions when it changes',
+    withMockClock(() => {
+      focus();
+      type('rös');
+      type('röst');
+      expect(liveRegion.messages).toEqual(['3 suggestions']);
 
-    type('nord');
-    tick(3000);
-    expect(liveRegion.messages).toEqual(['3 suggestions', '2 suggestions']);
+      type('nord');
+      jasmine.clock().tick(3000);
+      expect(liveRegion.messages).toEqual(['3 suggestions', '2 suggestions']);
 
-    type('');
-    type('süd');
-    expect(liveRegion.messages).toEqual([
-      '3 suggestions',
-      '2 suggestions',
-      '1 suggestion',
-    ]);
-  }));
+      type('');
+      type('süd');
+      expect(liveRegion.messages).toEqual([
+        '3 suggestions',
+        '2 suggestions',
+        '1 suggestion',
+      ]);
+    }),
+  );
 });
 
 interface Vessel {
@@ -356,7 +365,10 @@ describe('SuggestionListComponent with a name and a weight field', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [PairHostComponent, TranslateModule.forRoot()],
-      providers: [{ provide: LIVE_REGION, useValue: new FakeLiveRegion() }],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: LIVE_REGION, useValue: new FakeLiveRegion() },
+      ],
     });
     fixture = TestBed.createComponent(PairHostComponent);
     fixture.detectChanges();
@@ -403,16 +415,19 @@ describe('SuggestionListComponent with a name and a weight field', () => {
     expect(options()).toEqual([]);
   });
 
-  it('closes the list when the focus moves on to the other field', fakeAsync(() => {
-    send('name', 'ionFocus');
-    send('name', 'ionInput', 'car');
-    send('name', 'ionBlur');
-    send('weight', 'ionFocus');
-    tick(150);
-    fixture.detectChanges();
+  it(
+    'closes the list when the focus moves on to the other field',
+    withMockClock(() => {
+      send('name', 'ionFocus');
+      send('name', 'ionInput', 'car');
+      send('name', 'ionBlur');
+      send('weight', 'ionFocus');
+      jasmine.clock().tick(150);
+      fixture.detectChanges();
 
-    expect(options()).toEqual([]);
-  }));
+      expect(options()).toEqual([]);
+    }),
+  );
 
   it('leaves the keys of the other field alone', () => {
     send('name', 'ionFocus');
@@ -453,7 +468,10 @@ describe('SuggestionListComponent around an Ionic text field', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [IonicHostComponent, TranslateModule.forRoot()],
-      providers: [{ provide: LIVE_REGION, useValue: new FakeLiveRegion() }],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: LIVE_REGION, useValue: new FakeLiveRegion() },
+      ],
     });
     fixture = TestBed.createComponent(IonicHostComponent);
     fixture.detectChanges();

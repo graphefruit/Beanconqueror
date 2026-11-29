@@ -1,10 +1,5 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
-import {
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform, provideIonicAngular } from '@ionic/angular';
 
@@ -25,6 +20,11 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import {
+  advance,
+  drainMicrotasks,
+  withMockClock,
+} from '../../../test-utils/mock-clock';
 import { BluetoothDeviceChooserPopoverComponent } from '../bluetooth-device-chooser-popover.component';
 
 describe('BluetoothDeviceChooserPopoverComponent', () => {
@@ -119,59 +119,68 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     return chooser;
   }
 
-  function openChooser(
+  async function openChooser(
     type?: BluetoothTypes,
-  ): BluetoothDeviceChooserPopoverComponent {
+  ): Promise<BluetoothDeviceChooserPopoverComponent> {
     const chooser = chooserFor(type);
     chooser.ngOnInit();
-    flushMicrotasks();
+    await drainMicrotasks();
     return chooser;
   }
 
-  it('keeps the search of a reopened chooser running when the closed one times out', fakeAsync(() => {
-    const closed = openChooser();
-    tick(SCAN_TIMEOUT / 2);
-    closed.ngOnDestroy();
-    flushMicrotasks();
+  it(
+    'keeps the search of a reopened chooser running when the closed one times out',
+    withMockClock(async () => {
+      const closed = await openChooser();
+      await advance(SCAN_TIMEOUT / 2);
+      closed.ngOnDestroy();
+      await drainMicrotasks();
 
-    const reopened = openChooser();
-    const stopsBefore = stopScan.calls.count();
-    tick(SCAN_TIMEOUT - 1);
+      const reopened = await openChooser();
+      const stopsBefore = stopScan.calls.count();
+      await advance(SCAN_TIMEOUT - 1);
 
-    expect(stopScan.calls.count()).toBe(stopsBefore);
-    expect(reopened.searchRunning()).toBeTrue();
+      expect(stopScan.calls.count()).toBe(stopsBefore);
+      expect(reopened.searchRunning()).toBeTrue();
 
-    tick(1);
-    expect(stopScan.calls.count()).toBe(stopsBefore + 1);
-    expect(reopened.searchRunning()).toBeFalse();
-    reopened.ngOnDestroy();
-    flushMicrotasks();
-  }));
+      await advance(1);
+      expect(stopScan.calls.count()).toBe(stopsBefore + 1);
+      expect(reopened.searchRunning()).toBeFalse();
+      reopened.ngOnDestroy();
+      await drainMicrotasks();
+    }),
+  );
 
-  it('leaves no search timer behind when it is closed', fakeAsync(() => {
-    const chooser = openChooser();
-    chooser.ngOnDestroy();
-    flushMicrotasks();
-    const stopsAfterClose = stopScan.calls.count();
+  it(
+    'leaves no search timer behind when it is closed',
+    withMockClock(async () => {
+      const chooser = await openChooser();
+      chooser.ngOnDestroy();
+      await drainMicrotasks();
+      const stopsAfterClose = stopScan.calls.count();
 
-    tick(SCAN_TIMEOUT);
+      await advance(SCAN_TIMEOUT);
 
-    expect(stopScan.calls.count()).toBe(stopsAfterClose);
-  }));
+      expect(stopScan.calls.count()).toBe(stopsAfterClose);
+    }),
+  );
 
-  it('lets the start scan finish when the chooser closes during it', fakeAsync(() => {
-    const chooser = openChooser();
-    let found: boolean | undefined;
-    void bleManager
-      .findDeviceWithDirectIds(['aa'], 8000)
-      .then((result) => (found = result));
-    tick(1000);
+  it(
+    'lets the start scan finish when the chooser closes during it',
+    withMockClock(async () => {
+      const chooser = await openChooser();
+      let found: boolean | undefined;
+      void bleManager
+        .findDeviceWithDirectIds(['aa'], 8000)
+        .then((result) => (found = result));
+      await advance(1000);
 
-    chooser.ngOnDestroy();
-    tick(SCAN_TIMEOUT + 10_000);
+      chooser.ngOnDestroy();
+      await advance(SCAN_TIMEOUT + 10_000);
 
-    expect(found).toBeFalse();
-  }));
+      expect(found).toBeFalse();
+    }),
+  );
 
   describe('hint why no device is found', () => {
     const PERMISSION_MISSING =
@@ -229,83 +238,98 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     ];
 
     for (const { name, location, bluetooth, enabled, hint } of cases) {
-      it(`is ${name}`, fakeAsync(() => {
-        (bleManager.hasLocationPermission as jasmine.Spy).and.resolveTo(
-          location[0],
-        );
-        spyOn(bleManager, 'requestLocationPermissions').and.resolveTo(
-          location[1],
-        );
-        (bleManager.hasBluetoothPermission as jasmine.Spy).and.resolveTo(
-          bluetooth[0],
-        );
-        spyOn(bleManager, 'requestBluetoothPermissions').and.resolveTo(
-          bluetooth[1],
-        );
-        (bleManager.isBleEnabled as jasmine.Spy).and.resolveTo(enabled);
+      it(
+        `is ${name}`,
+        withMockClock(async () => {
+          (bleManager.hasLocationPermission as jasmine.Spy).and.resolveTo(
+            location[0],
+          );
+          spyOn(bleManager, 'requestLocationPermissions').and.resolveTo(
+            location[1],
+          );
+          (bleManager.hasBluetoothPermission as jasmine.Spy).and.resolveTo(
+            bluetooth[0],
+          );
+          spyOn(bleManager, 'requestBluetoothPermissions').and.resolveTo(
+            bluetooth[1],
+          );
+          (bleManager.isBleEnabled as jasmine.Spy).and.resolveTo(enabled);
 
-        const chooser = openChooser();
+          const chooser = await openChooser();
 
-        expect(chooser.searchHint()).toBe(hint);
-        if (hint) {
-          expect(announce).toHaveBeenCalledWith(`text of ${hint}`);
-        } else {
-          expect(announce).not.toHaveBeenCalled();
-        }
-        chooser.ngOnDestroy();
-        flushMicrotasks();
-      }));
+          expect(chooser.searchHint()).toBe(hint);
+          if (hint) {
+            expect(announce).toHaveBeenCalledWith(`text of ${hint}`);
+          } else {
+            expect(announce).not.toHaveBeenCalled();
+          }
+          chooser.ngOnDestroy();
+          await drainMicrotasks();
+        }),
+      );
     }
 
-    it('stays until a search again finds everything allowed', fakeAsync(() => {
-      (bleManager.hasLocationPermission as jasmine.Spy).and.resolveTo(false);
-      spyOn(bleManager, 'requestLocationPermissions').and.resolveTo(false);
-      const chooser = openChooser();
-      expect(chooser.searchHint()).toBe(PERMISSION_MISSING);
+    it(
+      'stays until a search again finds everything allowed',
+      withMockClock(async () => {
+        (bleManager.hasLocationPermission as jasmine.Spy).and.resolveTo(false);
+        spyOn(bleManager, 'requestLocationPermissions').and.resolveTo(false);
+        const chooser = await openChooser();
+        expect(chooser.searchHint()).toBe(PERMISSION_MISSING);
 
-      (bleManager.hasLocationPermission as jasmine.Spy).and.resolveTo(true);
-      chooser.research();
-      flushMicrotasks();
+        (bleManager.hasLocationPermission as jasmine.Spy).and.resolveTo(true);
+        chooser.research();
+        await drainMicrotasks();
 
-      expect(chooser.searchHint()).toBeUndefined();
-      chooser.ngOnDestroy();
-      flushMicrotasks();
-    }));
+        expect(chooser.searchHint()).toBeUndefined();
+        chooser.ngOnDestroy();
+        await drainMicrotasks();
+      }),
+    );
   });
 
   describe('no devices found', () => {
     const NO_DEVICES = 'text of NO_DEVICES_FOUND_PLEASE_TRY_AGAIN';
 
-    it('is announced when the search ends without a device', fakeAsync(() => {
-      const chooser = openChooser();
-      tick(SCAN_TIMEOUT);
+    it(
+      'is announced when the search ends without a device',
+      withMockClock(async () => {
+        const chooser = await openChooser();
+        await advance(SCAN_TIMEOUT);
 
-      expect(chooser.searchRunning()).toBeFalse();
-      expect(announce).toHaveBeenCalledOnceWith(NO_DEVICES);
-      chooser.ngOnDestroy();
-      flushMicrotasks();
-    }));
+        expect(chooser.searchRunning()).toBeFalse();
+        expect(announce).toHaveBeenCalledOnceWith(NO_DEVICES);
+        chooser.ngOnDestroy();
+        await drainMicrotasks();
+      }),
+    );
 
-    it('is not announced when the search ends with a device', fakeAsync(() => {
-      const chooser = openChooser();
-      chooser.foundDevices.set([{ id: 'aa', type: 'LUNAR' }]);
-      tick(SCAN_TIMEOUT);
+    it(
+      'is not announced when the search ends with a device',
+      withMockClock(async () => {
+        const chooser = await openChooser();
+        chooser.foundDevices.set([{ id: 'aa', type: 'LUNAR' }]);
+        await advance(SCAN_TIMEOUT);
 
-      expect(announce).not.toHaveBeenCalled();
-      chooser.ngOnDestroy();
-      flushMicrotasks();
-    }));
+        expect(announce).not.toHaveBeenCalled();
+        chooser.ngOnDestroy();
+        await drainMicrotasks();
+      }),
+    );
 
-    it('is not announced when the chooser closes or searches again', fakeAsync(() => {
-      const chooser = openChooser();
-      chooser.research();
-      flushMicrotasks();
-      chooser.ngOnDestroy();
-      flushMicrotasks();
-      tick(SCAN_TIMEOUT);
+    it(
+      'is not announced when the chooser closes or searches again',
+      withMockClock(async () => {
+        const chooser = await openChooser();
+        chooser.research();
+        await drainMicrotasks();
+        chooser.ngOnDestroy();
+        await drainMicrotasks();
+        await advance(SCAN_TIMEOUT);
 
-      expect(announce).not.toHaveBeenCalled();
-    }));
+        expect(announce).not.toHaveBeenCalled();
+      }),
+    );
   });
 
   describe('connecting a device', () => {
@@ -495,18 +519,21 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
       [BluetoothTypes.TDS, 'refractometer_id'],
     ];
     for (const [type, idField] of kinds) {
-      it(`for a ${type} search`, fakeAsync(() => {
-        settings.set({ ...new Settings(), [idField]: 'aa' });
-        spyOn(bleManager, 'scanForDevicesAndReport').and.returnValue(
-          of({ id: 'aa', type: 'X' }, { id: 'bb', type: 'X' }),
-        );
+      it(
+        `for a ${type} search`,
+        withMockClock(async () => {
+          settings.set({ ...new Settings(), [idField]: 'aa' });
+          spyOn(bleManager, 'scanForDevicesAndReport').and.returnValue(
+            of({ id: 'aa', type: 'X' }, { id: 'bb', type: 'X' }),
+          );
 
-        const chooser = openChooser(type);
+          const chooser = await openChooser(type);
 
-        expect(chooser.foundDevices()).toEqual([{ id: 'bb', type: 'X' }]);
-        chooser.ngOnDestroy();
-        flushMicrotasks();
-      }));
+          expect(chooser.foundDevices()).toEqual([{ id: 'bb', type: 'X' }]);
+          chooser.ngOnDestroy();
+          await drainMicrotasks();
+        }),
+      );
     }
   });
 });
@@ -570,13 +597,24 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     return fixture;
   }
 
-  /** Native Bluetooth callbacks arrive outside the Angular zone. */
+  /**
+   * Native Bluetooth callbacks arrive outside the Angular zone. Without
+   * zone.js every callback does.
+   */
+  function outsideTheZone(callback: () => void): void {
+    if (typeof Zone === 'undefined') {
+      callback();
+    } else {
+      Zone.root.run(callback);
+    }
+  }
+
   function reportOutsideTheZone(_device: {
     id: string;
     type: string;
     name?: string;
   }) {
-    Zone.root.run(() => scan.next(_device));
+    outsideTheZone(() => scan.next(_device));
   }
 
   function shownDevices(_element: HTMLElement): string[] {
@@ -597,7 +635,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
 
     expect(shownDevices(element)).toEqual(['LUNAR-2 aa', '? DECENT bb']);
 
-    Zone.root.run(() => scan.complete());
+    outsideTheZone(() => scan.complete());
     await fixture.whenStable();
     expect(element.querySelector('ion-spinner')).toBeNull();
     fixture.destroy();
@@ -610,7 +648,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       'NO_DEVICES_FOUND_PLEASE_TRY_AGAIN',
     );
 
-    Zone.root.run(() => scan.complete());
+    outsideTheZone(() => scan.complete());
     await fixture.whenStable();
 
     expect(element.textContent).toContain('NO_DEVICES_FOUND_PLEASE_TRY_AGAIN');

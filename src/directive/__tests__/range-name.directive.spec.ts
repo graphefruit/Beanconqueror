@@ -4,16 +4,10 @@ import {
   CUSTOM_ELEMENTS_SCHEMA,
   Directive,
   forwardRef,
+  provideZonelessChangeDetection,
   signal,
 } from '@angular/core';
-import {
-  ComponentFixture,
-  fakeAsync,
-  flush,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ControlValueAccessor,
   FormsModule,
@@ -23,6 +17,11 @@ import {
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { LIVE_REGION, LiveRegion } from '../../services/a11y/live-region';
+import {
+  advance,
+  drainMicrotasks,
+  withMockClock,
+} from '../../test-utils/mock-clock';
 import {
   DRAG_ANNOUNCE_INTERVAL_MS,
   DRAG_SETTLE_MS,
@@ -124,7 +123,10 @@ describe('RangeNameDirective', () => {
     liveRegion = new FakeLiveRegion();
     TestBed.configureTestingModule({
       imports: [HostComponent, TranslateModule.forRoot()],
-      providers: [{ provide: LIVE_REGION, useValue: liveRegion }],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: LIVE_REGION, useValue: liveRegion },
+      ],
     });
     TestBed.overrideDirective(RangeNameDirective, {
       set: { selector: 'test-range' },
@@ -558,55 +560,60 @@ describe('RangeNameDirective with a screen reader speaking', () => {
     }
   }
 
-  it('says the value of a dragged knob in real time, not values passed by', fakeAsync(() => {
-    const screenReader = new ScreenReader();
-    TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
-      providers: [
-        {
-          provide: LiveAnnouncer,
-          useValue: {
-            announce: (message: string, politeness: string) =>
-              new Promise<void>((done) =>
-                setTimeout(() => {
-                  screenReader.hear(message, politeness);
-                  done();
-                }, CDK_WRITE_MS),
-              ),
+  it(
+    'says the value of a dragged knob in real time, not values passed by',
+    withMockClock(async () => {
+      const screenReader = new ScreenReader();
+      TestBed.configureTestingModule({
+        imports: [HostComponent, TranslateModule.forRoot()],
+        providers: [
+          provideZonelessChangeDetection(),
+          {
+            provide: LiveAnnouncer,
+            useValue: {
+              announce: (message: string, politeness: string) =>
+                new Promise<void>((done) =>
+                  setTimeout(() => {
+                    screenReader.hear(message, politeness);
+                    done();
+                  }, CDK_WRITE_MS),
+                ),
+            },
           },
-        },
-      ],
-    });
-    TestBed.overrideDirective(RangeNameDirective, {
-      set: { selector: 'test-range' },
-    });
-    TestBed.inject(TranslateService).use('de');
-    const fixture = TestBed.createComponent(HostComponent);
-    const range = (fixture.nativeElement as HTMLElement).querySelector(
-      'test-range',
-    );
-    range.attachShadow({ mode: 'open' }).innerHTML = knob(10);
-    fixture.detectChanges();
-    flushMicrotasks();
-    const fire = (type: string, value: number) =>
-      range.dispatchEvent(new CustomEvent(type, { detail: { value } }));
+        ],
+      });
+      TestBed.overrideDirective(RangeNameDirective, {
+        set: { selector: 'test-range' },
+      });
+      TestBed.inject(TranslateService).use('de');
+      const fixture = TestBed.createComponent(HostComponent);
+      const range = (fixture.nativeElement as HTMLElement).querySelector(
+        'test-range',
+      );
+      range.attachShadow({ mode: 'open' }).innerHTML = knob(10);
+      fixture.detectChanges();
+      await drainMicrotasks();
+      const fire = (type: string, value: number) =>
+        range.dispatchEvent(new CustomEvent(type, { detail: { value } }));
 
-    // A finger drags the knob for 6 s, one step every 100 ms.
-    fire('ionKnobMoveStart', 10);
-    flushMicrotasks();
-    for (let value = 11; value <= 70; value++) {
-      fire('ionInput', value);
-      tick(100);
-    }
-    const letGoAt = Date.now();
-    fire('ionKnobMoveEnd', 70);
-    flush();
+      // A finger drags the knob for 6 s, one step every 100 ms.
+      fire('ionKnobMoveStart', 10);
+      await drainMicrotasks();
+      for (let value = 11; value <= 70; value++) {
+        fire('ionInput', value);
+        await advance(100);
+      }
+      const letGoAt = Date.now();
+      fire('ionKnobMoveEnd', 70);
+      // Like flush of fakeAsync: until the screen reader has said everything.
+      await advance(20_000);
 
-    const said = screenReader.said;
-    expect(said.at(-1)?.message).toBe('70 %');
-    expect(said.at(-1)?.at - letGoAt).toBeLessThan(1000);
-    expect(said.length).toBeLessThanOrEqual(8);
-  }));
+      const said = screenReader.said;
+      expect(said.at(-1)?.message).toBe('70 %');
+      expect(said.at(-1)?.at - letGoAt).toBeLessThan(1000);
+      expect(said.length).toBeLessThanOrEqual(8);
+    }),
+  );
 });
 
 describe('movedKnob', () => {
@@ -711,7 +718,10 @@ describe('RangeNameDirective on a range bound with ngModel', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [BoundHostComponent, TranslateModule.forRoot()],
-      providers: [{ provide: LIVE_REGION, useValue: new FakeLiveRegion() }],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: LIVE_REGION, useValue: new FakeLiveRegion() },
+      ],
     });
     TestBed.overrideDirective(RangeNameDirective, {
       set: { selector: 'test-range' },

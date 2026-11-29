@@ -1,10 +1,5 @@
-import { signal } from '@angular/core';
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TranslateModule } from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
@@ -16,6 +11,7 @@ import {
   ingestShot,
 } from '../../../../stores/baristamode/baristamode-brew.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { withMockClock } from '../../../../test-utils/mock-clock';
 import { BaristamodeStatisticsPage } from '../baristamode-statistics.page';
 
 type Shot = DeepReadonly<IBaristamodeBrew>;
@@ -72,7 +68,7 @@ describe('BaristamodeStatisticsPage', () => {
   function enter(): void {
     page.ionViewWillEnter();
     fixture.detectChanges();
-    tick(150);
+    jasmine.clock().tick(150);
   }
 
   // The app registers the chart types at start.
@@ -84,7 +80,10 @@ describe('BaristamodeStatisticsPage', () => {
     entries.set([shot(moment()), shot(moment().subtract(18, 'months'), 'M')]);
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
-      providers: [{ provide: BaristamodeBrewStore, useValue: { entries } }],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: BaristamodeBrewStore, useValue: { entries } },
+      ],
     });
     fixture = TestBed.createComponent(BaristamodeStatisticsPage);
     page = fixture.componentInstance;
@@ -107,60 +106,69 @@ describe('BaristamodeStatisticsPage', () => {
     expect(text()).toContain('25.0s');
   });
 
-  it('includes old shots in every All Time chart and its numbers', fakeAsync(() => {
-    page.segment.set('ALL_TIME');
-    enter();
+  it(
+    'includes old shots in every All Time chart and its numbers',
+    withMockClock(() => {
+      page.segment.set('ALL_TIME');
+      enter();
 
-    expect(page.window().totals.count).toBe(2);
-    expect(chart('accuracy').data.datasets[0].data).toEqual([2, 0, 0, 0]);
-    const timeline = chart('timeline');
-    expect(timeline.data.labels?.length).toBe(19);
-    expect(timeline.data.labels?.[0]).toBe(
-      moment().subtract(18, 'months').format('MMM YY'),
-    );
-    expect(timeline.data.datasets.map((dataset) => dataset.label)).toEqual([
-      'P1',
-      'M',
-    ]);
-    expect(timeline.data.datasets[1].data[0]).toBe(1);
-    expect(timeline.data.datasets[0].data[18]).toBe(1);
-    expect(chart('water').data.labels).toEqual(['P1', 'M']);
-  }));
+      expect(page.window().totals.count).toBe(2);
+      expect(chart('accuracy').data.datasets[0].data).toEqual([2, 0, 0, 0]);
+      const timeline = chart('timeline');
+      expect(timeline.data.labels?.length).toBe(19);
+      expect(timeline.data.labels?.[0]).toBe(
+        moment().subtract(18, 'months').format('MMM YY'),
+      );
+      expect(timeline.data.datasets.map((dataset) => dataset.label)).toEqual([
+        'P1',
+        'M',
+      ]);
+      expect(timeline.data.datasets[1].data[0]).toBe(1);
+      expect(timeline.data.datasets[0].data[18]).toBe(1);
+      expect(chart('water').data.labels).toEqual(['P1', 'M']);
+    }),
+  );
 
   for (const [period, buckets] of [
     ['DAILY', 14],
     ['WEEKLY', 8],
     ['MONTHLY', 6],
   ] as const) {
-    it(`keeps the ${period} window after switching from All Time`, fakeAsync(() => {
-      page.segment.set('ALL_TIME');
-      enter();
-      page.segment.set(period);
-      fixture.detectChanges();
-      tick(150);
+    it(
+      `keeps the ${period} window after switching from All Time`,
+      withMockClock(() => {
+        page.segment.set('ALL_TIME');
+        enter();
+        page.segment.set(period);
+        fixture.detectChanges();
+        jasmine.clock().tick(150);
 
-      expect(page.window().totals.count).toBe(1);
-      expect(chart('timeline').data.labels?.length).toBe(buckets);
-      expect(chart('water').data.labels).toEqual(['P1']);
-    }));
+        expect(page.window().totals.count).toBe(1);
+        expect(chart('timeline').data.labels?.length).toBe(buckets);
+        expect(chart('water').data.labels).toEqual(['P1']);
+      }),
+    );
   }
 
   for (const color of ['#282013', '#d3d3d3']) {
-    it(`uses the resolved theme colour ${color} for all chart text`, fakeAsync(() => {
-      document.body.style.setProperty('--ion-text-color', color);
-      enter();
+    it(
+      `uses the resolved theme colour ${color} for all chart text`,
+      withMockClock(() => {
+        document.body.style.setProperty('--ion-text-color', color);
+        enter();
 
-      for (const name of CHARTS) {
-        const options = chart(name).options;
-        expect(options.plugins?.legend?.labels?.color).toBe(color);
-        for (const scale of Object.values(options.scales ?? {})) {
-          expect(scale?.ticks?.color).toBe(color);
-          if (scale && 'title' in scale && scale.title?.display) {
-            expect(scale.title.color).toBe(color);
+        for (const name of CHARTS) {
+          const options = chart(name).options;
+          expect(options.plugins?.legend?.labels?.color).toBe(color);
+          for (const scale of Object.values(options.scales ?? {})) {
+            expect(scale?.ticks?.color).toBe(color);
+            if (scale && 'title' in scale && scale.title?.display) {
+              expect(scale.title.color).toBe(color);
+            }
           }
         }
-      }
-    }));
+      }),
+    );
   }
 
   it('draws the charts again when the theme changes while open', async () => {
@@ -177,36 +185,42 @@ describe('BaristamodeStatisticsPage', () => {
     document.documentElement.classList.toggle('barista-statistics-theme-test');
   });
 
-  it('follows a new shot and shows no charts once there are no shots', fakeAsync(() => {
-    page.segment.set('ALL_TIME');
-    enter();
-    entries.set([...entries(), shot(moment(), 'P2')]);
-    fixture.detectChanges();
-    tick(150);
-    expect(chart('water').data.labels).toEqual(['P1', 'P2', 'M']);
+  it(
+    'follows a new shot and shows no charts once there are no shots',
+    withMockClock(() => {
+      page.segment.set('ALL_TIME');
+      enter();
+      entries.set([...entries(), shot(moment(), 'P2')]);
+      fixture.detectChanges();
+      jasmine.clock().tick(150);
+      expect(chart('water').data.labels).toEqual(['P1', 'P2', 'M']);
 
-    entries.set([]);
-    fixture.detectChanges();
-    tick(150);
+      entries.set([]);
+      fixture.detectChanges();
+      jasmine.clock().tick(150);
 
-    expect(page.totals().count).toBe(0);
-    expect(page.window().totals.count).toBe(0);
-    expect(canvas('accuracy')).toBeUndefined();
-    expect(text()).toContain('NO_BREWS_FOUND');
-  }));
+      expect(page.totals().count).toBe(0);
+      expect(page.window().totals.count).toBe(0);
+      expect(canvas('accuracy')).toBeUndefined();
+      expect(text()).toContain('NO_BREWS_FOUND');
+    }),
+  );
 
-  it('draws nothing after leaving, also not for a new shot', fakeAsync(() => {
-    page.ionViewWillEnter();
-    fixture.detectChanges();
-    page.ionViewWillLeave();
-    tick(150);
-    expect(drawn('accuracy')).toBeFalse();
+  it(
+    'draws nothing after leaving, also not for a new shot',
+    withMockClock(() => {
+      page.ionViewWillEnter();
+      fixture.detectChanges();
+      page.ionViewWillLeave();
+      jasmine.clock().tick(150);
+      expect(drawn('accuracy')).toBeFalse();
 
-    entries.set([...entries(), shot(moment(), 'P3')]);
-    fixture.detectChanges();
-    tick(150);
-    expect(drawn('accuracy')).toBeFalse();
-  }));
+      entries.set([...entries(), shot(moment(), 'P3')]);
+      fixture.detectChanges();
+      jasmine.clock().tick(150);
+      expect(drawn('accuracy')).toBeFalse();
+    }),
+  );
 
   it('ends the time windows when the page is shown again', () => {
     entries.set([shot(moment())]);
