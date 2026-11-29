@@ -1,5 +1,7 @@
 import { computed, inject, Service, Signal, signal } from '@angular/core';
 
+import { Brew } from '../../classes/brew/brew';
+import { IBrew } from '../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { BeanStore } from '../beans/bean.store';
 import { readSettled, StoreHub } from '../core/store-hub';
@@ -44,6 +46,16 @@ export function buildBrewOverview(
     lastBrewAt,
     recent: recentBrews(brews, keep),
   };
+}
+
+/**
+ * A deep copy of a stored brew as a `Brew`, for legacy code that changes and
+ * saves it, so that it never changes the stored entry.
+ */
+export function toLegacyBrew(stored: StoredBrew): Brew {
+  const brew = new Brew();
+  brew.initializeByObject(JSON.parse(JSON.stringify(stored)) as IBrew);
+  return brew;
 }
 
 const EMPTY: BrewOverview = { count: 0, lastBrewAt: undefined, recent: [] };

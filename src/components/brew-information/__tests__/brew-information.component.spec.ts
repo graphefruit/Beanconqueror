@@ -1,6 +1,12 @@
 import { DecimalPipe, NgClass, NgTemplateOutlet } from '@angular/common';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ChangeDetectorRef, NO_ERRORS_SCHEMA } from '@angular/core';
+import {
+  ComponentFixture,
+  fakeAsync,
+  TestBed,
+  tick,
+  waitForAsync,
+} from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
@@ -440,6 +446,28 @@ describe('BrewInformationComponent', () => {
     expect(card.classList.contains('best-brew')).toBeTrue();
     expect(card.classList.contains('favourite-brew')).toBeTrue();
   });
+
+  it('marks itself for a check once the graph has its size, for OnPush pages', fakeAsync(() => {
+    const brew = makeBrew();
+    brew.flow_profile = 'flow.json';
+    // Every view ref shares the prototype of the one the component injects.
+    const markForCheck = spyOn(
+      Object.getPrototypeOf(fixture.changeDetectorRef) as ChangeDetectorRef,
+      'markForCheck',
+    ).and.callThrough();
+    render(brew);
+    markForCheck.calls.reset();
+
+    tick(350);
+
+    expect(markForCheck).toHaveBeenCalled();
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'graph-display-card',
+      ),
+    ).not.toBeNull();
+  }));
 
   it('applies best-brew and favourite-brew classes on the card for dashboard layout', () => {
     fixture.componentRef.setInput('layout', 'dashboard');

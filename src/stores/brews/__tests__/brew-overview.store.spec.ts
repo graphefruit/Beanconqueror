@@ -9,7 +9,11 @@ import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
 import { SettingsStore } from '../../settings/settings.store';
-import { BrewOverviewStore, buildBrewOverview } from '../brew-overview.store';
+import {
+  BrewOverviewStore,
+  buildBrewOverview,
+  toLegacyBrew,
+} from '../brew-overview.store';
 
 function storedBrew(
   uuid: string,
@@ -87,6 +91,22 @@ describe('buildBrewOverview', () => {
     expect(overview.lastBrewAt).toBe(1_600_000_000 + 29999 * 600);
     expect(instances).not.toHaveBeenCalled();
     expect(took).toBeLessThan(100);
+  });
+});
+
+describe('toLegacyBrew', () => {
+  it('builds a brew from a deep copy of the stored brew', () => {
+    const stored = storedBrew('a', 5);
+
+    const brew = toLegacyBrew(stored);
+    brew.config.unix_timestamp = 9;
+
+    expect(brew).toBeInstanceOf(Brew);
+    expect(brew.config.uuid).toBe('a');
+    expect(brew.bean).toBe('bean');
+    expect(stored.config.unix_timestamp).toBe(5);
+    // What older brews lack is filled in as for legacy code.
+    expect(brew.cupping.body).toBe(0);
   });
 });
 

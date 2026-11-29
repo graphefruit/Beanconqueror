@@ -1,87 +1,146 @@
-import { ChangeDetectorRef } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
+import moment from 'moment';
 
+import { Brew } from '../../../classes/brew/brew';
 import { Settings } from '../../../classes/settings/settings';
 import { environment } from '../../../environments/environment';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
+import {
+  getDefaultStatisticDateRange,
+  IStatisticDateRange,
+} from '../../../services/statistic/statistic-date-range';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UIMillStorage } from '../../../services/uiMillStorage';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIStatistic } from '../../../services/uiStatistic';
 import {
   UnwrappedService,
   UnwrappedStats,
 } from '../../../services/unwrapped/unwrapped.service';
+import {
+  BeanUsage,
+  BeanUsageStore,
+  NO_USAGE,
+} from '../../../stores/beans/bean-usage.store';
+import { BeanStore } from '../../../stores/beans/bean.store';
+import { StoredBrew } from '../../../stores/brews/brew-overview-rules';
+import {
+  BrewOverview,
+  BrewOverviewStore,
+} from '../../../stores/brews/brew-overview.store';
+import { MillStore } from '../../../stores/mills/mill.store';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { DashboardPage } from '../dashboard.page';
 
-describe('DashboardPage - Unwrapped visibility', () => {
-  let component: DashboardPage;
-  let unwrappedService: jasmine.SpyObj<UnwrappedService>;
-  let originalFlag: boolean;
+interface FakeBean {
+  finished: boolean;
+  weight: number;
+  frozenDate: string;
+  unfrozenDate: string;
+  frozenGroupId: string;
+  config: { uuid: string };
+}
 
-  const stats: UnwrappedStats = {
-    year: 2026,
-    totalBeans: 1,
-    totalWeight: 250,
-    topCountries: [],
-    topRoasters: [],
-    favoriteRoast: '',
-    averageRating: 0,
-    mostExpensiveBean: null,
-    topProcessingMethods: [],
-    topVarieties: [],
-    topPreparations: [],
-    topGrinders: [],
-    totalCost: 0,
-    totalBrews: 0,
-    totalCaffeine: 0,
-    averageBrewsPerDay: 0,
-    mostActiveDay: { date: '', count: 0 },
-    mostActiveHour: { hour: 0, count: 0 },
-    mostUsedBean: null,
-    bestRatedBean: null,
+function bean(
+  uuid: string,
+  weight: number,
+  extra: Partial<FakeBean> = {},
+): FakeBean {
+  return {
+    finished: false,
+    weight,
+    frozenDate: '',
+    unfrozenDate: '',
+    frozenGroupId: '',
+    config: { uuid },
+    ...extra,
   };
+}
+
+function storedBrew(uuid: string, at: number): StoredBrew {
+  return { bean: 'open', config: { uuid, unix_timestamp: at }, rating: 3 };
+}
+
+const used = (grams: number): BeanUsage => ({ ...NO_USAGE, grams });
+
+const NOW = new Date(2026, 2, 1, 12, 0, 0);
+const nowUnix = () => moment(NOW).unix();
+
+const freezing = () =>
+  Object.assign(new Settings(), { freeze_coffee_beans: true });
+
+/** The page on top of stores whose signals the tests set. */
+function setUp(
+  providers: { provide: unknown; useValue: unknown }[] = [],
+  imports: unknown[] = [],
+) {
+  const overview = signal<BrewOverview>({
+    count: 0,
+    lastBrewAt: undefined,
+    recent: [],
+  });
+  const beans = signal<readonly FakeBean[]>([]);
+  const usage = signal<ReadonlyMap<string, BeanUsage>>(new Map());
+  const mills = signal<readonly unknown[]>([]);
+  const preparations = signal<readonly unknown[]>([]);
+  const settings = signal(new Settings());
+  const range: { value: IStatisticDateRange } = {
+    value: getDefaultStatisticDateRange(),
+  };
+  const statistic = {
+    getDateRange: () => range.value,
+    getBrewsDrunk: jasmine.createSpy('getBrewsDrunk').and.returnValue(2),
+    getBeansCount: jasmine.createSpy('getBeansCount').and.returnValue(1),
+  };
+  const getUnwrappedData = jasmine
+    .createSpy('getUnwrappedData')
+    .and.returnValue(null);
+  const unwrapped = { getUnwrappedData, getAvailableYears: () => [] };
+
+  TestBed.configureTestingModule({
+    imports: [TranslateModule.forRoot(), ...imports],
+    providers: [
+      provideRouter([]),
+      DashboardPage,
+      { provide: BrewOverviewStore, useValue: { overview } },
+      { provide: BeanStore, useValue: { entries: beans } },
+      { provide: BeanUsageStore, useValue: { usage } },
+      { provide: MillStore, useValue: { entries: mills } },
+      { provide: PreparationStore, useValue: { entries: preparations } },
+      { provide: SettingsStore, useValue: { settings } },
+      { provide: UIStatistic, useValue: statistic },
+      { provide: UnwrappedService, useValue: unwrapped },
+      { provide: UIBrewHelper, useValue: {} },
+      { provide: ModalController, useValue: {} },
+      ...providers,
+    ],
+  });
+  return {
+    overview,
+    beans,
+    usage,
+    mills,
+    preparations,
+    settings,
+    range,
+    statistic,
+    getUnwrappedData,
+    page: () => TestBed.inject(DashboardPage),
+  };
+}
+
+describe('DashboardPage', () => {
+  let originalFlag: boolean;
 
   beforeEach(() => {
     originalFlag = environment.SHOW_UNWRAPPED;
     environment.SHOW_UNWRAPPED = false;
     jasmine.clock().install();
-
-    unwrappedService = jasmine.createSpyObj<UnwrappedService>(
-      'UnwrappedService',
-      ['getUnwrappedData'],
-    );
-    unwrappedService.getUnwrappedData.and.returnValue(stats);
-
-    TestBed.configureTestingModule({
-      providers: [
-        DashboardPage,
-        { provide: UnwrappedService, useValue: unwrappedService },
-        ...[
-          UIStatistic,
-          UIBrewStorage,
-          UIBrewHelper,
-          ChangeDetectorRef,
-          Router,
-          UIBeanStorage,
-          UIBeanHelper,
-          UISettingsStorage,
-          UIPreparationStorage,
-          UIMillStorage,
-          ModalController,
-        ].map((provide) => ({ provide, useValue: {} })),
-      ],
-    });
-    component = TestBed.inject(DashboardPage);
+    jasmine.clock().mockDate(NOW);
   });
 
   afterEach(() => {
@@ -89,119 +148,279 @@ describe('DashboardPage - Unwrapped visibility', () => {
     jasmine.clock().uninstall();
   });
 
-  for (let month = 0; month < 11; month++) {
-    it(`should hide Unwrapped in month ${month + 1} even with 2026 data`, () => {
-      jasmine.clock().mockDate(new Date(2026, month, 15));
+  describe('counters', () => {
+    it('counts all brews and the beans explored without the statistics', () => {
+      const t = setUp();
+      t.overview.set({ count: 14, lastBrewAt: undefined, recent: [] });
+      t.beans.set([
+        bean('a', 0),
+        bean('b', 0, { frozenGroupId: 'g' }),
+        bean('c', 0, { frozenGroupId: 'g' }),
+      ]);
+      const page = t.page();
+      page.ionViewWillEnter();
 
-      expect(component.showUnwrapped).toBeFalse();
-      expect(unwrappedService.getUnwrappedData).not.toHaveBeenCalled();
+      expect(page.brewCount()).toBe(14);
+      expect(page.beanCount()).toBe(2);
+      expect(t.statistic.getBrewsDrunk).not.toHaveBeenCalled();
+      expect(t.statistic.getBeansCount).not.toHaveBeenCalled();
     });
-  }
 
-  it('should show Unwrapped from the start of December with 2026 data', () => {
-    jasmine.clock().mockDate(new Date(2026, 11, 1));
+    it('follows a brew added or removed', () => {
+      const t = setUp();
+      const page = t.page();
 
-    expect(component.showUnwrapped).toBeTrue();
-    expect(unwrappedService.getUnwrappedData).toHaveBeenCalledWith(2026);
+      expect(page.brewCount()).toBe(0);
+      t.overview.set({ count: 1, lastBrewAt: 5, recent: [] });
+      expect(page.brewCount()).toBe(1);
+    });
+
+    it('takes the period chosen in the statistics on the next visit', () => {
+      const t = setUp();
+      t.overview.set({ count: 14, lastBrewAt: undefined, recent: [] });
+      const page = t.page();
+      page.ionViewWillEnter();
+      t.range.value = { mode: 'LAST_MONTH', start: 1, end: 2 };
+
+      expect(page.brewCount()).toBe(14);
+
+      page.ionViewWillEnter();
+      expect(page.brewCount()).toBe(2);
+      expect(page.beanCount()).toBe(1);
+
+      // Later changes count in the period as well.
+      t.statistic.getBrewsDrunk.and.returnValue(3);
+      t.overview.set({ count: 15, lastBrewAt: undefined, recent: [] });
+      expect(page.brewCount()).toBe(3);
+      t.statistic.getBeansCount.and.returnValue(4);
+      t.settings.set(new Settings());
+      expect(page.beanCount()).toBe(4);
+    });
+
+    it('gives the time without coffee from the last brew', () => {
+      const t = setUp();
+      const page = t.page();
+
+      expect(page.withoutCoffee()).toEqual({ amount: 0, unit: 'DAYS' });
+
+      t.overview.set({
+        count: 1,
+        lastBrewAt: nowUnix() - 3 * 3600,
+        recent: [],
+      });
+      expect(page.withoutCoffee()).toEqual({ amount: 3, unit: 'HOURS' });
+    });
+
+    it('reads the clock again on each visit', () => {
+      const t = setUp();
+      t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
+      const page = t.page();
+
+      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+
+      jasmine.clock().tick(2 * 3600 * 1000);
+      page.ionViewWillEnter();
+      expect(page.withoutCoffee()).toEqual({ amount: 2, unit: 'HOURS' });
+    });
+
+    it('sums what is left of the open and of the frozen beans', () => {
+      const t = setUp();
+      t.beans.set([
+        bean('open', 250),
+        bean('blend', 1000),
+        bean('frozen', 40, { frozenDate: '2026-01-01' }),
+        bean('finished', 500, { finished: true }),
+      ]);
+      t.usage.set(
+        new Map([
+          ['open', used(53.5)],
+          ['frozen', used(15)],
+          ['finished', used(18)],
+        ]),
+      );
+      const page = t.page();
+
+      expect(page.beansLeft()).toBe('1.2 kg');
+      expect(page.frozenBeansLeft()).toBe('25 g');
+
+      t.beans.update((beans) =>
+        beans.filter((entry) => entry.config.uuid !== 'blend'),
+      );
+      expect(page.beansLeft()).toBe('196.5 g');
+      t.usage.set(new Map());
+      expect(page.beansLeft()).toBe('250 g');
+    });
+
+    it('knows whether beans are frozen', () => {
+      const t = setUp();
+      const page = t.page();
+      expect(page.freezing()).toBeFalse();
+
+      t.settings.set(freezing());
+      expect(page.freezing()).toBeTrue();
+    });
   });
 
-  it('should hide Unwrapped in December without 2026 data', () => {
-    jasmine.clock().mockDate(new Date(2026, 11, 15));
-    unwrappedService.getUnwrappedData.and.returnValue(null);
+  describe('newest brews', () => {
+    it('gives a copy of each stored brew as a brew instance', () => {
+      const t = setUp();
+      const stored = storedBrew('a', 5);
+      t.overview.set({ count: 1, lastBrewAt: 5, recent: [stored] });
+      const page = t.page();
 
-    expect(component.showUnwrapped).toBeFalse();
+      const [brew] = page.brews();
+
+      expect(brew).toBeInstanceOf(Brew);
+      expect(brew.config.uuid).toBe('a');
+      expect(brew.rating).toBe(3);
+      brew.config.unix_timestamp = 9;
+      expect((stored.config as { unix_timestamp: number }).unix_timestamp).toBe(
+        5,
+      );
+    });
+
+    it('builds new instances when a bean, grinder or method changes', () => {
+      const t = setUp();
+      t.overview.set({ count: 1, lastBrewAt: 5, recent: [storedBrew('a', 5)] });
+      const page = t.page();
+      const before = page.brews()[0];
+
+      t.beans.set([bean('open', 0, { finished: true })]);
+      const afterBean = page.brews()[0];
+      t.mills.set([{}]);
+      const afterMill = page.brews()[0];
+      t.preparations.set([{}]);
+
+      expect(afterBean).not.toBe(before);
+      expect(afterMill).not.toBe(afterBean);
+      expect(page.brews()[0]).not.toBe(afterMill);
+    });
   });
 
-  it('should show the 2026 recap at the start of January 2027', () => {
-    jasmine.clock().mockDate(new Date(2027, 0, 1));
+  describe('Unwrapped', () => {
+    const stats = { year: 2026 } as UnwrappedStats;
 
-    expect(component.showUnwrapped).toBeTrue();
-    expect(unwrappedService.getUnwrappedData).toHaveBeenCalledWith(2026);
+    for (let month = 0; month < 11; month++) {
+      it(`is hidden in month ${month + 1} even with 2026 data`, () => {
+        const t = setUp();
+        t.getUnwrappedData.and.returnValue(stats);
+        jasmine.clock().mockDate(new Date(2026, month, 15));
+
+        expect(t.page().showUnwrappedButton()).toBeFalse();
+        expect(t.getUnwrappedData).not.toHaveBeenCalled();
+      });
+    }
+
+    for (const date of [
+      new Date(2026, 11, 1),
+      new Date(2027, 0, 1),
+      new Date(2027, 0, 31, 23, 59, 59),
+    ]) {
+      it(`is shown on ${date.toISOString()} with 2026 data`, () => {
+        const t = setUp();
+        t.getUnwrappedData.and.returnValue(stats);
+        jasmine.clock().mockDate(date);
+
+        expect(t.page().showUnwrappedButton()).toBeTrue();
+        expect(t.getUnwrappedData).toHaveBeenCalledWith(2026);
+      });
+    }
+
+    for (const date of [new Date(2026, 11, 15), new Date(2027, 0, 15)]) {
+      it(`is hidden on ${date.toISOString()} without 2026 data`, () => {
+        const t = setUp();
+        jasmine.clock().mockDate(date);
+
+        expect(t.page().showUnwrappedButton()).toBeFalse();
+      });
+    }
+
+    for (const date of [new Date(2027, 1, 1), new Date(2027, 11, 1)]) {
+      it(`is hidden on ${date.toISOString()}`, () => {
+        const t = setUp();
+        t.getUnwrappedData.and.returnValue(stats);
+        jasmine.clock().mockDate(date);
+
+        expect(t.page().showUnwrappedButton()).toBeFalse();
+      });
+    }
+
+    it('appears once there are 2026 brews', () => {
+      const t = setUp();
+      jasmine.clock().mockDate(new Date(2026, 11, 15));
+      const page = t.page();
+      expect(page.showUnwrappedButton()).toBeFalse();
+
+      t.getUnwrappedData.and.returnValue(stats);
+      t.overview.set({ count: 1, lastBrewAt: 5, recent: [] });
+      expect(page.showUnwrappedButton()).toBeTrue();
+    });
+
+    it('appears on the first visit in December', () => {
+      const t = setUp();
+      t.getUnwrappedData.and.returnValue(stats);
+      jasmine.clock().mockDate(new Date(2026, 10, 30, 23, 59));
+      const page = t.page();
+      expect(page.showUnwrappedButton()).toBeFalse();
+
+      jasmine.clock().tick(2 * 60 * 1000);
+      page.ionViewWillEnter();
+      expect(page.showUnwrappedButton()).toBeTrue();
+    });
+
+    it('is shown with the flag whatever the date and data', () => {
+      const t = setUp();
+      jasmine.clock().mockDate(new Date(2026, 9, 26));
+      environment.SHOW_UNWRAPPED = true;
+
+      expect(t.page().showUnwrappedButton()).toBeTrue();
+      expect(t.getUnwrappedData).not.toHaveBeenCalled();
+    });
   });
 
-  it('should show the 2026 recap through the end of January 2027', () => {
-    jasmine.clock().mockDate(new Date(2027, 0, 31, 23, 59, 59));
+  describe('adding a brew', () => {
+    let addBrew: jasmine.Spy;
+    let longPressAddBrew: jasmine.Spy;
+    let navigate: jasmine.Spy;
 
-    expect(component.showUnwrapped).toBeTrue();
-    expect(unwrappedService.getUnwrappedData).toHaveBeenCalledWith(2026);
-  });
+    beforeEach(() => {
+      addBrew = jasmine.createSpy('addBrew');
+      longPressAddBrew = jasmine.createSpy('longPressAddBrew').and.resolveTo();
+      navigate = jasmine.createSpy('navigate').and.resolveTo(true);
+    });
 
-  it('should hide Unwrapped in January without 2026 data', () => {
-    jasmine.clock().mockDate(new Date(2027, 0, 15));
-    unwrappedService.getUnwrappedData.and.returnValue(null);
-
-    expect(component.showUnwrapped).toBeFalse();
-  });
-
-  it('should hide Unwrapped again at the start of February 2027', () => {
-    jasmine.clock().mockDate(new Date(2027, 1, 1));
-
-    expect(component.showUnwrapped).toBeFalse();
-  });
-
-  it('should not show the 2026 recap in December of another year', () => {
-    jasmine.clock().mockDate(new Date(2027, 11, 1));
-
-    expect(component.showUnwrapped).toBeFalse();
-  });
-
-  it('should allow the flag to override the date and missing data', () => {
-    jasmine.clock().mockDate(new Date(2026, 9, 26));
-    environment.SHOW_UNWRAPPED = true;
-    unwrappedService.getUnwrappedData.and.returnValue(null);
-
-    expect(component.showUnwrapped).toBeTrue();
-    expect(unwrappedService.getUnwrappedData).not.toHaveBeenCalled();
-  });
-});
-
-describe('DashboardPage - adding a brew', () => {
-  let component: DashboardPage;
-  let addBrew: jasmine.Spy;
-  let navigate: jasmine.Spy;
-  let loadBrews: jasmine.Spy;
-
-  beforeEach(() => {
-    addBrew = jasmine.createSpy('addBrew');
-    navigate = jasmine.createSpy('navigate');
-    TestBed.configureTestingModule({
-      providers: [
-        DashboardPage,
-        { provide: UIBrewHelper, useValue: { addBrew } },
+    function page() {
+      return setUp([
+        { provide: UIBrewHelper, useValue: { addBrew, longPressAddBrew } },
         { provide: Router, useValue: { navigate } },
-        ...[
-          UnwrappedService,
-          UIStatistic,
-          UIBrewStorage,
-          ChangeDetectorRef,
-          UIBeanStorage,
-          UIBeanHelper,
-          UISettingsStorage,
-          UIPreparationStorage,
-          UIMillStorage,
-          ModalController,
-        ].map((provide) => ({ provide, useValue: {} })),
-      ],
+      ]).page();
+    }
+
+    it('shows the brews once the brew form is closed', async () => {
+      addBrew.and.resolveTo(true);
+
+      await page().addBrew();
+
+      expect(navigate).toHaveBeenCalledOnceWith(['/home/brews']);
     });
-    component = TestBed.inject(DashboardPage);
-    loadBrews = spyOn(component, 'loadBrews');
-  });
 
-  it('shows the brews once the brew form is closed', async () => {
-    addBrew.and.resolveTo(true);
+    it('stays on the dashboard when the brew form was not opened', async () => {
+      addBrew.and.resolveTo(false);
 
-    await component.addBrew();
+      await page().addBrew();
 
-    expect(loadBrews).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledOnceWith(['/home/brews']);
-  });
+      expect(navigate).not.toHaveBeenCalled();
+    });
 
-  it('stays on the dashboard when the brew form was not opened', async () => {
-    addBrew.and.resolveTo(false);
+    it('opens the long press choice and then the brews', async () => {
+      const event = new Event('long-press', { cancelable: true });
 
-    await component.addBrew();
+      await page().longPressAdd(event);
 
-    expect(navigate).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBeTrue();
+      expect(longPressAddBrew).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledOnceWith(['/home/brews']);
+    });
   });
 });
 
@@ -214,51 +433,34 @@ function headings(root: HTMLElement): HTMLElement[] {
   ].filter((heading) => heading.getAttribute('role') !== 'none');
 }
 
-describe('DashboardPage - headings', () => {
-  it('has "Last brews" as a level-2 heading and no figure as a heading', () => {
-    const none = () => new Subject<unknown>();
-    TestBed.configureTestingModule({
-      imports: [DashboardPage, TranslateModule.forRoot()],
-      providers: [
-        provideRouter([]),
-        {
-          provide: UIStatistic,
-          useValue: {
-            getBeansCount: () => 4,
-            getBrewsDrunk: () => 12,
-            getTimePassedSinceLastBrew: () => '3',
-            getTimePassedSinceLastBrewMessage: () => 'DAYS',
-          },
-        },
-        {
-          provide: UIBrewStorage,
-          useValue: { getAllEntries: () => [], attachOnEvent: none },
-        },
-        {
-          provide: UIBeanStorage,
-          useValue: { getAllEntries: () => [], attachOnEvent: none },
-        },
-        { provide: UIPreparationStorage, useValue: { attachOnEvent: none } },
-        { provide: UIMillStorage, useValue: { attachOnEvent: none } },
-        {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => new Settings() },
-        },
-        {
-          provide: UnwrappedService,
-          useValue: { getUnwrappedData: () => null },
-        },
-        ...[UIBrewHelper, UIBeanHelper, ModalController].map((provide) => ({
-          provide,
-          useValue: {},
-        })),
-      ],
-    });
+describe('DashboardPage - rendering', () => {
+  let originalFlag: boolean;
+
+  beforeEach(() => {
+    originalFlag = environment.SHOW_UNWRAPPED;
+    environment.SHOW_UNWRAPPED = false;
+  });
+
+  afterEach(() => {
+    environment.SHOW_UNWRAPPED = originalFlag;
+  });
+
+  function render() {
+    const t = setUp([], [DashboardPage]);
     const fixture = TestBed.createComponent(DashboardPage);
     fixture.detectChanges();
     const content = (fixture.nativeElement as HTMLElement).querySelector(
       'ion-content',
     );
+    const titles = () =>
+      [...content.querySelectorAll('.card-title-text')].map((title) =>
+        title.textContent.replace(/\s+/g, ' ').trim(),
+      );
+    return { ...t, fixture, content, titles };
+  }
+
+  it('has "Last brews" as a level-2 heading and no figure as a heading', () => {
+    const { content } = render();
 
     expect(
       headings(content).map((heading) => [
@@ -269,5 +471,27 @@ describe('DashboardPage - headings', () => {
     // The figures are shown, as text.
     expect(content.textContent).toContain('PAGE_HOME_TOTAL_BREWS');
     expect(content.textContent).toContain('PAGE_HOME_BEANS_EXPLORED');
+    expect(content.textContent).toContain('PAGE_BREWS_NO_ENTRIES');
+  });
+
+  it('shows a change of the stores on the next check', () => {
+    const t = render();
+    expect(t.titles()).toEqual(['0', '0', '0', '0 g']);
+
+    t.overview.set({ count: 1, lastBrewAt: undefined, recent: [] });
+    t.beans.set([bean('a', 250)]);
+    t.fixture.detectChanges();
+
+    expect(t.titles()).toEqual(['1', '0', '1', '250 g']);
+    expect(t.content.textContent).toMatch(/PAGE_HOME_TOTAL_BREW(?!S)/);
+    expect(t.content.textContent).toMatch(/PAGE_HOME_BEAN_EXPLORED(?!S)/);
+  });
+
+  it('shows the frozen beans apart when freezing is on', () => {
+    const t = render();
+    t.settings.set(freezing());
+    t.fixture.detectChanges();
+
+    expect(t.titles()[3]).toBe('0 g 0 g');
   });
 });

@@ -1,9 +1,9 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  computed,
   inject,
-  OnInit,
+  signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -24,30 +24,36 @@ import { giftOutline, snowOutline, thermometerOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment/moment';
 
-import { Bean } from '../../classes/bean/bean';
-import { Brew } from '../../classes/brew/brew';
-import { Settings } from '../../classes/settings/settings';
 import { BrewInformationComponent } from '../../components/brew-information/brew-information.component';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
-import { BREW_ACTION } from '../../enums/brews/brewAction';
 import { environment } from '../../environments/environment';
-import { UIBeanHelper } from '../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../services/uiBeanStorage';
+import { getDefaultStatisticDateRange } from '../../services/statistic/statistic-date-range';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../services/uiBrewStorage';
-import { UIMillStorage } from '../../services/uiMillStorage';
-import { UIPreparationStorage } from '../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIStatistic } from '../../services/uiStatistic';
 import { UnwrappedService } from '../../services/unwrapped/unwrapped.service';
+import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
+import { BeanStore } from '../../stores/beans/bean.store';
+import {
+  beansExplored,
+  formatWeight,
+  leftOverWeight,
+  timeSinceLastBrew,
+} from '../../stores/brews/brew-overview-rules';
+import {
+  BrewOverviewStore,
+  toLegacyBrew,
+} from '../../stores/brews/brew-overview.store';
+import { MillStore } from '../../stores/mills/mill.store';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
 import { UnwrappedModalComponent } from '../unwrapped/unwrapped-modal.component';
 
 @Component({
   selector: 'dashboard',
   templateUrl: './dashboard.page.html',
   styleUrls: ['./dashboard.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
     BrewInformationComponent,
@@ -64,33 +70,100 @@ import { UnwrappedModalComponent } from '../unwrapped/unwrapped-modal.component'
     IonIcon,
   ],
 })
-export class DashboardPage implements OnInit {
-  uiStatistic = inject(UIStatistic);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+export class DashboardPage {
+  private readonly uiStatistic = inject(UIStatistic);
   private readonly uiBrewHelper = inject(UIBrewHelper);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly router = inject(Router);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
-  private readonly uiBeanHelper = inject(UIBeanHelper);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
-  private readonly uiMillStorage = inject(UIMillStorage);
   private readonly unwrappedService = inject(UnwrappedService);
   private readonly modalController = inject(ModalController);
+  private readonly overview = inject(BrewOverviewStore).overview;
+  private readonly beans = inject(BeanStore).entries;
+  private readonly usage = inject(BeanUsageStore).usage;
+  private readonly mills = inject(MillStore).entries;
+  private readonly preparations = inject(PreparationStore).entries;
+  private readonly settings = inject(SettingsStore).settings;
 
-  public brews: Brew[] = [];
-  public beans: Bean[] = [];
-  public showUnwrappedButton = false;
-  public leftOverBeansWeight: string = undefined;
-  public leftOverFrozenBeansWeight: string = undefined;
-  public getBeansCount: number = undefined;
-  public getBrewsDrunk: number = undefined;
-  public getTimePassedSinceLastBrew: string = undefined;
-  public getTimePassedSinceLastBrewMessage: string = undefined;
-  public settings: Settings;
+  /** Counts up on each visit, for what depends on the clock. */
+  private readonly visits = signal(0);
+  /**
+   * The period last chosen in the statistics, read on each visit: the counts
+   * of brews and beans follow it, as they did before.
+   */
+  private readonly period = signal(getDefaultStatisticDateRange());
 
-  constructor() {
+  public readonly freezing = computed(
+    () => this.settings().freeze_coffee_beans,
+  );
+
+  public readonly brewCount = computed(() => {
+    const { count } = this.overview();
+    return this.period().mode === 'ALL'
+      ? count
+      : this.uiStatistic.getBrewsDrunk();
+  });
+
+  public readonly beanCount = computed(() => {
+    const beans = this.beans();
+    if (this.period().mode === 'ALL') {
+      return beansExplored(beans);
+    }
+    // The statistics place a bean in the period by the date field set there.
+    this.settings();
+    return this.uiStatistic.getBeansCount();
+  });
+
+  public readonly withoutCoffee = computed(() => {
+    this.visits();
+    return timeSinceLastBrew(this.overview().lastBrewAt, moment().unix());
+  });
+
+  public readonly beansLeft = computed(() =>
+    formatWeight(leftOverWeight(this.beans(), this.usage(), false)),
+  );
+
+  public readonly frozenBeansLeft = computed(() =>
+    formatWeight(leftOverWeight(this.beans(), this.usage(), true)),
+  );
+
+  /**
+   * New brew instances after every change of the brews, beans, grinders and
+   * preparation methods, so that each card starts anew with their current
+   * state.
+   */
+  public readonly brews = computed(() => {
+    this.beans();
+    this.mills();
+    this.preparations();
+    return this.overview().recent.map(toLegacyBrew);
+  });
+
+  public readonly showUnwrappedButton = computed(() => {
+    if (
+      environment.SHOW_UNWRAPPED ??
+      environment.FEATURES_ACTIVE?.SHOW_UNWRAPPED
+    ) {
+      return true;
+    }
+    this.visits();
+    const now = moment();
+    if (
+      (now.year() === 2026 && now.month() === 11) ||
+      (now.year() === 2027 && now.month() === 0)
+    ) {
+      this.overview();
+      this.beans();
+      return !!this.unwrappedService.getUnwrappedData(2026);
+    }
+    return false;
+  });
+
+  public constructor() {
     addIcons({ giftOutline, thermometerOutline, snowOutline });
+  }
+
+  public ionViewWillEnter(): void {
+    this.period.set(this.uiStatistic.getDateRange());
+    this.visits.update((visits) => visits + 1);
   }
 
   public async openUnwrapped(year: number) {
@@ -114,97 +187,9 @@ export class DashboardPage implements OnInit {
     }
   }
 
-  public get showUnwrapped(): boolean {
-    if (
-      environment.SHOW_UNWRAPPED ??
-      environment.FEATURES_ACTIVE?.SHOW_UNWRAPPED
-    ) {
-      return true;
-    }
-
-    const now = moment();
-
-    if (
-      (now.year() === 2026 && now.month() === 11) ||
-      (now.year() === 2027 && now.month() === 0)
-    ) {
-      return !!this.unwrappedService.getUnwrappedData(2026);
-    } else {
-      return false;
-    }
-  }
-
-  public ngOnInit() {
-    this.settings = this.uiSettingsStorage.getSettings();
-
-    this.uiBrewStorage.attachOnEvent().subscribe((_val) => {
-      this.reloadBrews();
-    });
-
-    this.uiBeanStorage.attachOnEvent().subscribe((_val) => {
-      this.reloadBrews();
-    });
-    // Mills and preparations do not change the used bean weight.
-    this.uiPreparationStorage.attachOnEvent().subscribe((_val) => {
-      this.reloadBrews(false);
-    });
-    this.uiMillStorage.attachOnEvent().subscribe((_val) => {
-      this.reloadBrews(false);
-    });
-
-    this.showUnwrappedButton = this.showUnwrapped;
-  }
-
-  private reloadBrews(recalculateLeftOver = true) {
-    this.loadBeans();
-    if (recalculateLeftOver) {
-      const usedWeightPerBean = this.uiBeanHelper.getUsedWeightPerBean();
-      this.setOpenFrozenBeansLeftOverCount(usedWeightPerBean);
-      this.setOpenBeansLeftOverCount(usedWeightPerBean);
-    }
-    this.getBeansCount = this.uiStatistic.getBeansCount();
-    this.getBrewsDrunk = this.uiStatistic.getBrewsDrunk();
-    this.getTimePassedSinceLastBrew =
-      this.uiStatistic.getTimePassedSinceLastBrew();
-    this.getTimePassedSinceLastBrewMessage =
-      this.uiStatistic.getTimePassedSinceLastBrewMessage();
-    this.showUnwrappedButton = this.showUnwrapped;
-
-    this.brews = [];
-    /**Short timeout needed, else the filter pipe is not working correctly**/
-    setTimeout(() => {
-      this.loadBrews();
-    }, 50);
-  }
-
-  public async ionViewWillEnter() {
-    this.loadBeans();
-    this.reloadBrews();
-  }
-  public loadBeans() {
-    this.beans = this.uiBeanStorage.getAllEntries();
-  }
-
-  public loadBrews() {
-    this.brews = this.uiBrewStorage.getAllEntries();
-    this.brews = UIBrewHelper.sortBrews(this.brews);
-    const settings = this.uiSettingsStorage.getSettings();
-    if (settings.show_archived_brews_on_dashboard === false) {
-      this.brews = this.brews.filter(
-        (e) =>
-          e.getBean().finished === false &&
-          e.getMill().finished === false &&
-          e.getPreparation().finished === false,
-      );
-    }
-    this.brews = this.brews.slice(0, 10);
-    this.changeDetectorRef.detectChanges();
-  }
-
   public async addBrew() {
     if (await this.uiBrewHelper.addBrew()) {
-      this.loadBrews();
-      this.router.navigate(['/home/brews']);
+      await this.router.navigate(['/home/brews']);
     }
   }
 
@@ -215,61 +200,7 @@ export class DashboardPage implements OnInit {
     event.stopPropagation();
     event.stopImmediatePropagation();
     await this.uiBrewHelper.longPressAddBrew();
-    this.loadBrews();
-    this.router.navigate(['/home/brews']);
-  }
-
-  public getBrews() {
-    return this.brews;
-  }
-
-  public async brewAction(action: BREW_ACTION, brew: Brew): Promise<void> {
-    this.loadBrews();
-  }
-
-  public setOpenBeansLeftOverCount(usedWeightPerBean: Map<string, number>) {
-    // #183
-    let leftOverCount = 0;
-    const openBeans: Bean[] = this.beans.filter(
-      (bean) => !bean.finished && bean.isFrozen() === false,
-    );
-    for (const bean of openBeans) {
-      if (bean.weight > 0) {
-        leftOverCount +=
-          bean.weight - (usedWeightPerBean.get(bean.config.uuid) ?? 0);
-      }
-    }
-
-    if (leftOverCount < 1000) {
-      this.leftOverBeansWeight = Math.round(leftOverCount * 100) / 100 + ' g';
-    } else {
-      this.leftOverBeansWeight =
-        Math.round((leftOverCount / 1000) * 100) / 100 + ' kg';
-    }
-  }
-
-  public setOpenFrozenBeansLeftOverCount(
-    usedWeightPerBean: Map<string, number>,
-  ) {
-    // #183
-
-    let leftOverCount = 0;
-    const openBeans: Bean[] = this.beans.filter(
-      (bean) => !bean.finished && bean.isFrozen() === true,
-    );
-    for (const bean of openBeans) {
-      if (bean.weight > 0) {
-        leftOverCount +=
-          bean.weight - (usedWeightPerBean.get(bean.config.uuid) ?? 0);
-      }
-    }
-    if (leftOverCount < 1000) {
-      this.leftOverFrozenBeansWeight =
-        Math.round(leftOverCount * 100) / 100 + ' g';
-    } else {
-      this.leftOverFrozenBeansWeight =
-        Math.round((leftOverCount / 1000) * 100) / 100 + ' kg';
-    }
+    await this.router.navigate(['/home/brews']);
   }
 }
 

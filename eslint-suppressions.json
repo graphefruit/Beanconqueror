@@ -487,19 +487,6 @@
       "count": 2
     }
   },
-  "src/app/dashboard/__tests__/dashboard.page.spec.ts": {
-    "@typescript-eslint/unbound-method": {
-      "count": 5
-    }
-  },
-  "src/app/dashboard/dashboard.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
   "src/app/graph-section/graph/graph-add/graph-add.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1

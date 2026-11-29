@@ -43,6 +43,10 @@ export class UIStatistic {
     this.activeDateRange = range;
   }
 
+  public getDateRange(): IStatisticDateRange {
+    return this.activeDateRange;
+  }
+
   private getBrewsInRange(): Array<IBrew> {
     return filterByConfigTimestamp(
       this.uiBrewStorage.getAllEntries(),

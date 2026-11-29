@@ -1,6 +1,7 @@
 import { DecimalPipe, NgClass, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   ElementRef,
@@ -137,6 +138,7 @@ declare let window;
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class BrewInformationComponent implements OnInit, OnChanges {
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiBrewStorage = inject(UIBrewStorage);
@@ -224,6 +226,8 @@ export class BrewInformationComponent implements OnInit, OnChanges {
       this.brewInformationContainer?.nativeElement?.offsetHeight - 50;
     this.informationContainerWidth =
       this.brewInformationContainer?.nativeElement?.offsetWidth - 50;
+    // Runs in a timeout, which does not refresh the card in an OnPush page.
+    this.changeDetectorRef.markForCheck();
   }
   public ngOnInit() {
     if (this.brew) {
