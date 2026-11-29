@@ -1,15 +1,22 @@
+import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateService } from '@ngx-translate/core';
+import { ModalController } from '@ionic/angular';
+
+import { TranslateModule } from '@ngx-translate/core';
 
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationTool } from '../../../../classes/preparation/preparationTool';
 import { DeviceIdentityService } from '../../../../services/deviceIdentity/device-identity.service';
 import { UIAlert } from '../../../../services/uiAlert';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIFileHelper } from '../../../../services/uiFileHelper';
+import { UIImage } from '../../../../services/uiImage';
 import { UILog } from '../../../../services/uiLog';
+import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UIStorage } from '../../../../services/uiStorage';
-import { createMockTranslateService } from '../../../../test-utils';
+import { UIToast } from '../../../../services/uiToast';
 import { PreparationEditComponent } from '../preparation-edit.component';
 
 function storedPreparation(_uuid: string, _toolNames: string[]): Preparation {
@@ -28,8 +35,10 @@ function storedPreparation(_uuid: string, _toolNames: string[]): Preparation {
 describe('PreparationEditComponent', () => {
   let disk: Map<string, unknown>;
   let storage: UIPreparationStorage;
+  let editPreparationTool: jasmine.Spy;
 
   beforeEach(async () => {
+    editPreparationTool = jasmine.createSpy('editPreparationTool');
     spyOn(UIAlert, 'getInstance').and.returnValue(undefined);
     disk = new Map<string, unknown>([
       [
@@ -45,7 +54,15 @@ describe('PreparationEditComponent', () => {
       Promise.resolve(structuredClone(disk.get(_key)));
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
+      imports: [PreparationEditComponent, TranslateModule.forRoot()],
       providers: [
+        provideZonelessChangeDetection(),
+        { provide: ModalController, useValue: { dismiss: () => undefined } },
+        { provide: UIPreparationHelper, useValue: { editPreparationTool } },
+        { provide: UIAnalytics, useValue: {} },
+        { provide: UIImage, useValue: {} },
+        { provide: UIToast, useValue: {} },
+        { provide: UIFileHelper, useValue: {} },
         {
           provide: UIStorage,
           useValue: {
@@ -61,7 +78,6 @@ describe('PreparationEditComponent', () => {
           provide: UILog,
           useValue: jasmine.createSpyObj('UILog', ['log', 'info', 'error']),
         },
-        { provide: TranslateService, useValue: createMockTranslateService() },
         {
           provide: DeviceIdentityService,
           useValue: { getDeviceId: () => 'device-a' },
@@ -73,29 +89,26 @@ describe('PreparationEditComponent', () => {
   });
 
   /** The edit dialog, opened from the list like the app does. */
-  function openForm(): PreparationEditComponent {
-    const form: PreparationEditComponent = Object.assign(
-      Object.create(PreparationEditComponent.prototype),
-      {
-        data: new Preparation(),
-        nextToolName: '',
-        preparation: () => storage.getAllEntries()[0],
-        modalController: jasmine.createSpyObj('ModalController', ['dismiss']),
-      },
-    );
-    form.ngOnInit();
-    return form;
+  async function open() {
+    const fixture = TestBed.createComponent(PreparationEditComponent);
+    fixture.componentRef.setInput('preparation', storage.getAllEntries()[0]);
+    await fixture.whenStable();
+    return fixture;
   }
 
   const toolNames = (_preparation: { tools: PreparationTool[] }) =>
     _preparation.tools.map((_tool) => _tool.name);
 
   it('keeps a tool added and then cancelled out of the stored preparation', async () => {
-    const form = openForm();
+    const form = (await open()).componentInstance;
     form.nextToolName = 'Grinder';
     form.addTool();
 
-    expect(toolNames(form.data)).toEqual(['Paper filter', 'Kettle', 'Grinder']);
+    expect(toolNames(form.data())).toEqual([
+      'Paper filter',
+      'Kettle',
+      'Grinder',
+    ]);
     form.dismiss();
 
     expect(toolNames(storage.getByUUID('v60'))).toEqual([
@@ -116,5 +129,27 @@ describe('PreparationEditComponent', () => {
     const [v60, aeropress] = disk.get('PREPARATION') as Preparation[];
     expect(toolNames(v60)).toEqual(['Paper filter', 'Kettle']);
     expect(aeropress.name).toBe('AeroPress Go');
+  });
+
+  it('shows the tools as the tool dialog left them', async () => {
+    const fixture = await open();
+    const chips = () =>
+      [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-chip'),
+      ].map((chip) => chip.textContent?.trim());
+    expect(chips()).toEqual(['Paper filter', 'Kettle']);
+
+    // The dialog renamed the filter and deleted the kettle.
+    const [v60, aeropress] = disk.get('PREPARATION') as Preparation[];
+    v60.tools = [{ ...v60.tools[0], name: 'Paper filter 02' }];
+    disk.set('PREPARATION', [v60, aeropress]);
+    await storage.initializeStorage();
+    editPreparationTool.and.resolveTo(true);
+    const [filter, kettle] = fixture.componentInstance.data().tools;
+    await fixture.componentInstance.editTool(filter);
+    await fixture.componentInstance.editTool(kettle);
+    await fixture.whenStable();
+
+    expect(chips()).toEqual(['Paper filter 02']);
   });
 });

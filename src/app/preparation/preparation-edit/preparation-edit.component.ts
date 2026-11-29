@@ -1,10 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
   input,
-  OnInit,
+  linkedSignal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -63,7 +64,7 @@ import {
   selector: 'preparation-edit',
   templateUrl: './preparation-edit.component.html',
   styleUrls: ['./preparation-edit.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     TooltipDirective,
@@ -91,7 +92,7 @@ import {
     IonCol,
   ],
 })
-export class PreparationEditComponent implements OnInit {
+export class PreparationEditComponent {
   private readonly requiredFields = inject(RequiredFields);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -105,9 +106,24 @@ export class PreparationEditComponent implements OnInit {
   private readonly uiAnalytics = inject(UIAnalytics);
 
   public static COMPONENT_ID: string = 'preparation-edit';
-  public data: Preparation = new Preparation();
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
+  /**
+   * A copy of the form's own: what is changed here, tools included, stays
+   * out of the stored method until saved.
+   */
+  public readonly data = linkedSignal<Preparation>(() =>
+    toLegacyPreparation(this.preparation()),
+  );
+  /** The tools are changed in place: this copy of the list tells the view. */
+  private readonly tools = linkedSignal(() => [...this.data().tools]);
+  protected readonly hasTools = computed(() => this.tools().length > 0);
+  public readonly activeTools = computed(() =>
+    this.tools().filter((e) => e.archived === false),
+  );
+  public readonly archivedTools = computed(() =>
+    this.tools().filter((e) => e.archived === true),
+  );
   protected readonly types = offeredPreparationTypes(
     environment.FEATURES_ACTIVE,
   );
@@ -123,14 +139,8 @@ export class PreparationEditComponent implements OnInit {
     );
   }
 
-  public getActiveTools() {
-    return this.data.tools.filter((e) => e.archived === false);
-  }
-  public getArchivedTools() {
-    return this.data.tools.filter((e) => e.archived === true);
-  }
   public typeChanged(): void {
-    this.data.style_type = this.data.getPresetStyleType();
+    this.data().style_type = this.data().getPresetStyleType();
   }
 
   public async edit(form) {
@@ -144,12 +154,13 @@ export class PreparationEditComponent implements OnInit {
   }
 
   public async __edit() {
-    if (this.data.style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
-      this.data.manage_parameters.brew_beverage_quantity = true;
-      this.data.default_last_coffee_parameters.brew_beverage_quantity = true;
+    const data = this.data();
+    if (data.style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
+      data.manage_parameters.brew_beverage_quantity = true;
+      data.default_last_coffee_parameters.brew_beverage_quantity = true;
 
-      this.data.manage_parameters.brew_quantity = false;
-      this.data.default_last_coffee_parameters.brew_quantity = false;
+      data.manage_parameters.brew_quantity = false;
+      data.default_last_coffee_parameters.brew_quantity = false;
     } else {
       // #598 - We don't need to reset here
       //  this.data.manage_parameters.coffee_first_drip_time = false;
@@ -158,12 +169,12 @@ export class PreparationEditComponent implements OnInit {
 
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.preparationCommands.edit(this.data),
+        this.preparationCommands.edit(data),
       ))
     ) {
       return;
     }
-    await this.uiImage.deleteRemovedPhotos(this.data);
+    await this.uiImage.deleteRemovedPhotos(data);
     this.uiToast.showInfoToast('TOAST_PREPARATION_EDITED_SUCCESSFULLY');
     this.uiAnalytics.trackEvent(
       PREPARATION_TRACKING.TITLE,
@@ -182,38 +193,38 @@ export class PreparationEditComponent implements OnInit {
     );
   }
   public addTool() {
-    const added: boolean = this.data.addTool(this.nextToolName);
+    const added: boolean = this.data().addTool(this.nextToolName);
     if (added) {
       this.nextToolName = '';
+      this.showTools();
     }
   }
 
   public async sortPreparationTools() {
-    await this.uiPreparationHelper.sortPreparationTools(this.data);
+    await this.uiPreparationHelper.sortPreparationTools(this.data());
+    this.showTools();
   }
 
   public async editTool(_tool: PreparationTool) {
-    if (await this.uiPreparationHelper.editPreparationTool(this.data, _tool)) {
+    const data = this.data();
+    if (await this.uiPreparationHelper.editPreparationTool(data, _tool)) {
       // Takes over only what the tool dialog stored; the other changes made
       // here stay unsaved.
       const tool = this.preparationStore
         .entries()
-        .find((stored) => stored.config.uuid === this.data.config.uuid)
+        .find((stored) => stored.config.uuid === data.config.uuid)
         ?.tools.find((stored) => stored.config.uuid === _tool.config.uuid);
       if (tool === undefined) {
-        this.data.deleteTool(_tool);
+        data.deleteTool(_tool);
       } else {
         // A copy of its own: the form's tools are changed in place.
-        this.data.updateTool(
-          JSON.parse(JSON.stringify(tool)) as PreparationTool,
-        );
+        data.updateTool(JSON.parse(JSON.stringify(tool)) as PreparationTool);
       }
+      this.showTools();
     }
   }
 
-  public ngOnInit() {
-    // A copy of the form's own: what is changed here, tools included, stays
-    // out of the stored method until saved.
-    this.data = toLegacyPreparation(this.preparation());
+  private showTools(): void {
+    this.tools.set([...this.data().tools]);
   }
 }

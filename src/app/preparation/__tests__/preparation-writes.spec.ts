@@ -229,18 +229,18 @@ describe('Saving preparation methods', () => {
 
     it('edits a copy of the method and stores it', async () => {
       const edit = editForm('a');
-      edit.data.name = 'V60 02';
+      edit.data().name = 'V60 02';
       edit.nextToolName = 'Scale';
 
       expect(entry('a').name).toBe('V60');
-      expect(edit.data).toBeInstanceOf(Preparation);
+      expect(edit.data()).toBeInstanceOf(Preparation);
 
       await edit.edit({ valid: true });
 
       expect(stored()[0].name).toBe('V60 02');
       expect(stored()[0].note).toBe('old');
       expect(stored()[0].tools.map((tool) => tool.name)).toEqual(['Scale']);
-      expect(deleteRemovedPhotos).toHaveBeenCalledOnceWith(edit.data);
+      expect(deleteRemovedPhotos).toHaveBeenCalledOnceWith(edit.data());
       expect(showInfoToast).toHaveBeenCalledOnceWith(
         'TOAST_PREPARATION_EDITED_SUCCESSFULLY',
       );
@@ -259,7 +259,7 @@ describe('Saving preparation methods', () => {
 
     it('stays open with one message and keeps the photos when the method could not be saved', async () => {
       const edit = editForm('a');
-      edit.data.name = 'Lost';
+      edit.data().name = 'Lost';
       db.failingWrites.add('PREPARATION');
 
       await edit.edit({ valid: true });
@@ -271,12 +271,12 @@ describe('Saving preparation methods', () => {
       expect(deleteRemovedPhotos).not.toHaveBeenCalled();
       expect(showInfoToast).not.toHaveBeenCalled();
       expect(dismiss).not.toHaveBeenCalled();
-      expect(edit.data.name).toBe('Lost');
+      expect(edit.data().name).toBe('Lost');
     });
 
     it('stores an espresso method with the beverage quantity instead of the brew quantity', async () => {
       const edit = editForm('a');
-      edit.data.type = PREPARATION_TYPES.PORTAFILTER;
+      edit.data().type = PREPARATION_TYPES.PORTAFILTER;
       edit.typeChanged();
 
       await edit.edit({ valid: true });
@@ -293,12 +293,10 @@ describe('Saving preparation methods', () => {
       edit.addTool();
       edit.nextToolName = 'Old filter';
       edit.addTool();
-      edit.data.tools[1].archived = true;
+      edit.data().tools[1].archived = true;
 
-      expect(edit.getActiveTools().map((tool) => tool.name)).toEqual([
-        'Kettle',
-      ]);
-      expect(edit.getArchivedTools().map((tool) => tool.name)).toEqual([
+      expect(edit.activeTools().map((tool) => tool.name)).toEqual(['Kettle']);
+      expect(edit.archivedTools().map((tool) => tool.name)).toEqual([
         'Old filter',
       ]);
       expect(entry('a').tools).toEqual([]);
