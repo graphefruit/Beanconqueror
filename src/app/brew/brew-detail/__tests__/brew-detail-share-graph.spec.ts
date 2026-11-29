@@ -13,7 +13,6 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIExcel } from '../../../../services/uiExcel';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIGraphHelper } from '../../../../services/uiGraphHelper';
@@ -23,6 +22,7 @@ import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { BrewDetailComponent } from '../brew-detail.component';
 
 const IMAGE = 'data:image/png;base64,AAEC';
@@ -72,7 +72,7 @@ describe('BrewDetailComponent sharing the graph', () => {
         { provide: UIPreparationHelper, useValue: {} },
         { provide: UIMillHelper, useValue: {} },
         { provide: UIFileHelper, useValue: {} },
-        { provide: UIBrewStorage, useValue: {} },
+        { provide: BrewCommands, useValue: {} },
         { provide: FlowProfileReader, useValue: {} },
         { provide: UIGraphHelper, useValue: {} },
       ],

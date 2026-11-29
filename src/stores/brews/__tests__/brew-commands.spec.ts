@@ -1,0 +1,184 @@
+import { TestBed } from '@angular/core/testing';
+
+import { Brew } from '../../../classes/brew/brew';
+import { BrewFlow } from '../../../classes/brew/brewFlow';
+import { IBrew } from '../../../interfaces/brew/iBrew';
+import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { MemoryDatabase } from '../../../test-utils/memory-database';
+import { BrewCommands } from '../brew-commands';
+import { BrewOverviewStore } from '../brew-overview.store';
+
+const NOW = Date.parse('2026-04-01T09:00:00.000Z');
+
+function storedBrew(uuid: string, fields: Partial<IBrew> = {}): IBrew {
+  const brew = new Brew();
+  Object.assign(brew, fields);
+  brew.config.uuid = uuid;
+  brew.config.unix_timestamp = 1_700_000_000;
+  brew.config.rev = 3;
+  return JSON.parse(JSON.stringify(brew)) as IBrew;
+}
+
+describe('BrewCommands', () => {
+  let db: MemoryDatabase;
+  let storage: UIBrewStorage;
+  let commands: BrewCommands;
+
+  const stored = () => db.values.get('BREWS') as IBrew[];
+  const storedOne = (uuid: string) =>
+    stored().find((brew) => brew.config.uuid === uuid);
+
+  beforeEach(async () => {
+    spyOn(Date, 'now').and.returnValue(NOW);
+    db = new MemoryDatabase();
+    TestBed.configureTestingModule({ providers: db.providers() });
+    db.values.set('BREWS', [
+      storedBrew('a', { bean: 'bean', note: 'old', rating: 2 }),
+      storedBrew('former', { bean: 'bean', best_brew: true }),
+      storedBrew('other-bean', { bean: 'other', best_brew: true }),
+    ]);
+    storage = TestBed.inject(UIBrewStorage);
+    await storage.initializeStorage();
+    commands = TestBed.inject(BrewCommands);
+  });
+
+  it('marks a favourite and takes the mark off again, counting the change up', async () => {
+    expect(await commands.setFavourite('a', true)).toBeTrue();
+    expect(storedOne('a').favourite).toBeTrue();
+    expect(storedOne('a').config.rev).toBe(4);
+    expect(storedOne('a').config.updated_at).toBe(NOW);
+    expect(storedOne('a').note).toBe('old');
+
+    expect(await commands.setFavourite('a', false)).toBeTrue();
+    expect(storedOne('a').favourite).toBeFalse();
+  });
+
+  it('is shown on the Home tab without anyone telling it', async () => {
+    const overview = TestBed.inject(BrewOverviewStore);
+    await storage.storageReady();
+    const shown = () =>
+      overview
+        .overview()
+        .recent.find(
+          (brew) =>
+            brew['config'] && (brew['config'] as { uuid: string }).uuid === 'a',
+        );
+    expect(shown()?.['favourite']).toBeFalse();
+
+    await commands.setFavourite('a', true);
+
+    expect(shown()?.['favourite']).toBeTrue();
+  });
+
+  it('runs quick writes one after the other, each from what the one before saved', async () => {
+    const writes = db.writes('BREWS');
+
+    const both = await Promise.all([
+      commands.setFavourite('a', true),
+      commands.rate('a', 4, 'nice'),
+    ]);
+
+    expect(both).toEqual([true, true]);
+    expect(db.writes('BREWS')).toBe(writes + 2);
+    expect(storedOne('a').favourite).toBeTrue();
+    expect([storedOne('a').rating, storedOne('a').note]).toEqual([4, 'nice']);
+  });
+
+  it('marks the best brew and takes the mark off the former one of its bean with one save', async () => {
+    const writes = db.writes('BREWS');
+
+    expect(await commands.setBestBrew('a', true)).toBeTrue();
+
+    expect(db.writes('BREWS')).toBe(writes + 1);
+    expect(storedOne('a').best_brew).toBeTrue();
+    expect(storedOne('former').best_brew).toBeFalse();
+    expect(storedOne('other-bean').best_brew).toBeTrue();
+  });
+
+  it('takes the best brew mark off without touching other brews', async () => {
+    expect(await commands.setBestBrew('former', false)).toBeTrue();
+
+    expect(storedOne('former').best_brew).toBeFalse();
+    expect(storedOne('a').config.rev).toBe(3);
+    expect(storedOne('other-bean').best_brew).toBeTrue();
+  });
+
+  it('stores the rating and note, and the visualizer id', async () => {
+    expect(await commands.rate('a', 4.5, 'sweet')).toBeTrue();
+    expect(await commands.setVisualizerId('a', 'shot-1')).toBeTrue();
+
+    expect(storedOne('a').rating).toBe(4.5);
+    expect(storedOne('a').note).toBe('sweet');
+    expect(storedOne('a').customInformation.visualizer_id).toBe('shot-1');
+  });
+
+  it('stores the times and weight of a cut flow profile', async () => {
+    db.values.set('BREWS', [storedBrew('a', { brew_beverage_quantity: 40 })]);
+    await storage.initializeStorage();
+
+    expect(
+      await commands.cutFlow('a', {
+        flowProfile: new BrewFlow(),
+        brew_time: 25,
+        brew_time_milliseconds: 300,
+        finalWeight: 36,
+      }),
+    ).toBeTrue();
+
+    expect(storedOne('a').brew_time).toBe(25);
+    expect(storedOne('a').brew_time_milliseconds).toBe(300);
+    expect(storedOne('a').brew_beverage_quantity).toBe(36);
+  });
+
+  it('stores a repeated brew as a new one', async () => {
+    const copy = new Brew();
+    copy.bean = 'bean';
+
+    expect(await commands.repeat(copy)).toBeTrue();
+
+    expect(stored().length).toBe(4);
+    expect(stored()[3].bean).toBe('bean');
+    expect(stored()[3].config.uuid).toMatch(/.+/);
+  });
+
+  it('stores nothing for a brew that is not stored', async () => {
+    const writes = db.writes('BREWS');
+
+    expect(await commands.setFavourite('x', true)).toBeFalse();
+    expect(await commands.setBestBrew('x', true)).toBeFalse();
+    expect(await commands.rate('x', 1, '')).toBeFalse();
+
+    expect(db.writes('BREWS')).toBe(writes);
+  });
+
+  it('leaves the brews as they were when they could not be saved', async () => {
+    db.failingWrites.add('BREWS');
+
+    expect(await commands.setFavourite('a', true)).toBeFalse();
+    expect(await commands.setBestBrew('a', true)).toBeFalse();
+    expect(await commands.rate('a', 5, 'lost')).toBeFalse();
+    expect(await commands.setVisualizerId('a', 'lost')).toBeFalse();
+    expect(await commands.repeat(new Brew())).toBeFalse();
+
+    const a = storage.getByUUID('a') as IBrew;
+    expect([a.favourite, a.best_brew, a.rating, a.note]).toEqual([
+      false,
+      false,
+      2,
+      'old',
+    ]);
+    expect(a.customInformation.visualizer_id).toBeFalsy();
+    expect((storage.getByUUID('former') as IBrew).best_brew).toBeTrue();
+    expect(storage.getRawEntries().length).toBe(3);
+  });
+
+  it('resolves false instead of rejecting when the write throws, and goes on with the next', async () => {
+    spyOn(storage, 'applyChanges').and.returnValues(
+      Promise.reject(new Error('unexpected')),
+      Promise.resolve({ saved: true, added: [] }),
+    );
+
+    expect(await commands.setFavourite('a', true)).toBeFalse();
+    expect(await commands.setFavourite('a', true)).toBeTrue();
+  });
+});

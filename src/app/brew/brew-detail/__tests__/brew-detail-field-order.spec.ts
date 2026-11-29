@@ -41,7 +41,6 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIExcel } from '../../../../services/uiExcel';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHelper } from '../../../../services/uiHelper';
@@ -50,6 +49,7 @@ import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { BrewDetailComponent } from '../brew-detail.component';
 
@@ -205,8 +205,8 @@ describe('BrewDetailComponent field order', () => {
           },
         },
         {
-          provide: UIBrewStorage,
-          useValue: jasmine.createSpyObj('UIBrewStorage', ['update']),
+          provide: BrewCommands,
+          useValue: jasmine.createSpyObj('BrewCommands', ['cutFlow']),
         },
         {
           provide: ModalController,

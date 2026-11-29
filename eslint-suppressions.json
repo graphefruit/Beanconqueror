@@ -324,17 +324,11 @@
     }
   },
   "src/app/brew/brew-detail/brew-detail.component.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "no-empty": {
       "count": 2
@@ -435,9 +429,6 @@
     }
   },
   "src/app/brew/brew-rating/brew-rating.component.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
@@ -1834,7 +1825,7 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 4
+      "count": 3
     },
     "no-empty": {
       "count": 1

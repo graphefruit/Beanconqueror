@@ -26,10 +26,8 @@ import { ToFixedPipe } from '../../../pipes/toFixed';
 import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIGraphHelper } from '../../../services/uiGraphHelper';
 import { UIHealthKit } from '../../../services/uiHealthKit';
@@ -40,6 +38,8 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { DeleteCommands } from '../../../stores/delete-commands';
 import { ActionsPopoverComponent } from '../../actions-popover/actions-popover.component';
 import { BrewShareComponent } from '../../brew-share/brew-share.component';
 import { BrewInformationComponent } from '../brew-information.component';
@@ -100,12 +100,16 @@ describe('BrewInformationComponent', () => {
           ]),
         },
         {
-          provide: UIBrewStorage,
-          useValue: jasmine.createSpyObj('UIBrewStorage', [
-            'update',
-            'updateMany',
-            'addAndConfirm',
+          provide: BrewCommands,
+          useValue: jasmine.createSpyObj('BrewCommands', [
+            'repeat',
+            'setFavourite',
+            'setBestBrew',
           ]),
+        },
+        {
+          provide: DeleteCommands,
+          useValue: jasmine.createSpyObj('DeleteCommands', ['deleteBrew']),
         },
         {
           provide: UIToast,
@@ -147,12 +151,6 @@ describe('BrewInformationComponent', () => {
           provide: UIFileHelper,
           useValue: jasmine.createSpyObj('UIFileHelper', [
             'readInternalJSONFile',
-          ]),
-        },
-        {
-          provide: UIBeanHelper,
-          useValue: jasmine.createSpyObj('UIBeanHelper', [
-            'getAllBrewsForThisBean',
           ]),
         },
         {
@@ -521,107 +519,167 @@ describe('BrewInformationComponent', () => {
     expect(card.classList.contains('favourite-brew')).toBeTrue();
   });
 
-  describe('best brew', () => {
+  describe('writes', () => {
     type Spies = Record<string, jasmine.Spy>;
-    let brewStorage: Spies;
+    let commands: Spies;
+    let deletes: Spies;
     let alert: Spies;
+    let toast: Spies;
     let brew: Brew;
-    let formerBest: Brew;
-    let ordinary: Brew;
-    /** The brews as they were handed to the storage. */
-    let handedOver: { uuid: string; best_brew: boolean }[];
-
-    function sibling(uuid: string, best: boolean): Brew {
-      const other = makeBrew();
-      other.config.uuid = uuid;
-      other.best_brew = best;
-      return other;
-    }
 
     beforeEach(() => {
-      brewStorage = TestBed.inject(UIBrewStorage) as unknown as Spies;
+      commands = TestBed.inject(BrewCommands) as unknown as Spies;
+      deletes = TestBed.inject(DeleteCommands) as unknown as Spies;
       alert = TestBed.inject(UIAlert) as unknown as Spies;
+      toast = TestBed.inject(UIToast) as unknown as Spies;
       brew = makeBrew();
-      formerBest = sibling('former-best', true);
-      ordinary = sibling('ordinary', false);
-      (
-        TestBed.inject(UIBeanHelper) as unknown as Spies
-      ).getAllBrewsForThisBean.and.returnValue([formerBest, brew, ordinary]);
-      handedOver = [];
-      brewStorage.updateMany.and.callFake((brews: Brew[]) => {
-        handedOver = brews.map((_brew) => ({
-          uuid: _brew.config.uuid,
-          best_brew: _brew.best_brew,
-        }));
-        // What is on the screen is not changed before it is saved.
-        expect(brews).not.toContain(brew);
-        expect(brews).not.toContain(formerBest);
-        return Promise.resolve(true);
-      });
       render(brew);
     });
 
-    it('marks the brew and takes the mark off the former best one with one save', async () => {
-      await fixture.componentInstance.toggleBestBrew();
+    describe('favourite', () => {
+      it('marks the stored brew and reports it once saved, leaving the shown one to be read anew', async () => {
+        commands.setFavourite.and.resolveTo(true);
 
-      expect(brewStorage.updateMany).toHaveBeenCalledTimes(1);
-      expect(brewStorage.update).not.toHaveBeenCalled();
-      expect(handedOver).toEqual([
-        { uuid: 'brew-1', best_brew: true },
-        { uuid: 'former-best', best_brew: false },
-      ]);
-      expect(brew.best_brew).toBeTrue();
-      expect(formerBest.best_brew).toBeFalse();
-      expect(alert.showMessage).not.toHaveBeenCalled();
+        await fixture.componentInstance.toggleFavourite();
+
+        expect(commands.setFavourite).toHaveBeenCalledOnceWith('brew-1', true);
+        expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+          'TOAST_BREW_FAVOURITE_ADDED',
+        );
+        expect(brew.favourite).toBeFalse();
+      });
+
+      it('takes the mark off', async () => {
+        brew.favourite = true;
+        commands.setFavourite.and.resolveTo(true);
+
+        await fixture.componentInstance.toggleFavourite();
+
+        expect(commands.setFavourite).toHaveBeenCalledOnceWith('brew-1', false);
+        expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+          'TOAST_BREW_FAVOURITE_REMOVED',
+        );
+      });
+
+      it('tells the user and shows no success when nothing was saved', async () => {
+        commands.setFavourite.and.resolveTo(false);
+
+        await fixture.componentInstance.toggleFavourite();
+
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+        expect(alert.showMessage).toHaveBeenCalledOnceWith(
+          'STORAGE_SAVE_FAILED',
+          undefined,
+          undefined,
+          true,
+        );
+      });
     });
 
-    it('takes the mark off again without touching other brews', async () => {
-      brew.best_brew = true;
-      formerBest.best_brew = false;
+    describe('best brew', () => {
+      it('marks the brew with one command', async () => {
+        commands.setBestBrew.and.resolveTo(true);
 
-      await fixture.componentInstance.toggleBestBrew();
+        await fixture.componentInstance.toggleBestBrew();
 
-      expect(handedOver).toEqual([{ uuid: 'brew-1', best_brew: false }]);
-      expect(brew.best_brew).toBeFalse();
+        expect(commands.setBestBrew).toHaveBeenCalledOnceWith('brew-1', true);
+        expect(alert.showMessage).not.toHaveBeenCalled();
+      });
+
+      it('takes the mark off again', async () => {
+        brew.best_brew = true;
+        commands.setBestBrew.and.resolveTo(true);
+
+        await fixture.componentInstance.toggleBestBrew();
+
+        expect(commands.setBestBrew).toHaveBeenCalledOnceWith('brew-1', false);
+      });
+
+      it('tells the user when nothing was saved', async () => {
+        commands.setBestBrew.and.resolveTo(false);
+
+        await fixture.componentInstance.toggleBestBrew();
+
+        expect(brew.best_brew).toBeFalse();
+        expect(alert.showMessage).toHaveBeenCalledOnceWith(
+          'STORAGE_SAVE_FAILED',
+          undefined,
+          undefined,
+          true,
+        );
+      });
+
+      it('adds no message of its own when the storage has told the user', async () => {
+        commands.setBestBrew.and.resolveTo(false);
+        spyOn(StorageClass, 'getMessagesShown').and.returnValues(3, 4);
+
+        await fixture.componentInstance.toggleBestBrew();
+
+        expect(alert.showMessage).not.toHaveBeenCalled();
+      });
     });
 
-    it('leaves the marks as they are and tells the user when nothing was saved', async () => {
-      brewStorage.updateMany.and.resolveTo(false);
+    describe('delete', () => {
+      beforeEach(() => {
+        alert.showConfirm.and.resolveTo('YES');
+      });
 
-      await fixture.componentInstance.toggleBestBrew();
+      it('deletes the brew after asking and reports it', async () => {
+        deletes.deleteBrew.and.resolveTo('deleted');
 
-      expect(brew.best_brew).toBeFalse();
-      expect(formerBest.best_brew).toBeTrue();
-      expect(alert.showMessage).toHaveBeenCalledOnceWith(
-        'ERROR_OCCURED',
-        'CARE',
-        undefined,
-        true,
-      );
-    });
+        await fixture.componentInstance.deleteBrew();
 
-    it('adds no message of its own when the storage has told the user', async () => {
-      brewStorage.updateMany.and.resolveTo(false);
-      spyOn(StorageClass, 'getMessagesShown').and.returnValues(3, 4);
+        expect(deletes.deleteBrew).toHaveBeenCalledOnceWith('brew-1');
+        expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+          'TOAST_BREW_DELETED_SUCCESSFULLY',
+        );
+        expect(alert.showMessage).not.toHaveBeenCalled();
+      });
 
-      await fixture.componentInstance.toggleBestBrew();
+      it('deletes nothing when the user does not confirm', async () => {
+        alert.showConfirm.and.resolveTo('NO');
 
-      expect(brew.best_brew).toBeFalse();
-      expect(alert.showMessage).not.toHaveBeenCalled();
+        await fixture.componentInstance.deleteBrew();
+
+        expect(deletes.deleteBrew).not.toHaveBeenCalled();
+      });
+
+      it('tells the user and shows no success when it was not deleted', async () => {
+        deletes.deleteBrew.and.resolveTo('failed');
+
+        await fixture.componentInstance.deleteBrew();
+
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+        expect(alert.showMessage).toHaveBeenCalledOnceWith(
+          'ERROR_OCCURED',
+          'CARE',
+          undefined,
+          true,
+        );
+      });
+
+      it('adds no message of its own when the storage has told the user', async () => {
+        deletes.deleteBrew.and.resolveTo('reported');
+
+        await fixture.componentInstance.deleteBrew();
+
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+        expect(alert.showMessage).not.toHaveBeenCalled();
+      });
     });
   });
 
   describe('fast repeat', () => {
     type Spies = Record<string, jasmine.Spy>;
     let brewHelper: Spies;
-    let brewStorage: Spies;
+    let commands: Spies;
     let alert: Spies;
     let toast: Spies;
     let tracking: Spies;
 
     beforeEach(() => {
       brewHelper = TestBed.inject(UIBrewHelper) as unknown as Spies;
-      brewStorage = TestBed.inject(UIBrewStorage) as unknown as Spies;
+      commands = TestBed.inject(BrewCommands) as unknown as Spies;
       alert = TestBed.inject(UIAlert) as unknown as Spies;
       toast = TestBed.inject(UIToast) as unknown as Spies;
       tracking = TestBed.inject(BrewTrackingService) as unknown as Spies;
@@ -632,11 +690,11 @@ describe('BrewInformationComponent', () => {
       const copy = makeBrew();
       render(makeBrew());
       brewHelper.copyBrewToRepeat.and.returnValue(copy);
-      brewStorage.addAndConfirm.and.resolveTo({ entry: copy, saved: true });
+      commands.repeat.and.resolveTo(true);
 
       await fixture.componentInstance.fastRepeatBrew();
 
-      expect(brewStorage.addAndConfirm).toHaveBeenCalledOnceWith(copy);
+      expect(commands.repeat).toHaveBeenCalledOnceWith(copy);
       expect(tracking.trackBrew).toHaveBeenCalledOnceWith(copy);
       expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
         'TOAST_BREW_REPEATED_SUCCESSFULLY',
@@ -656,7 +714,7 @@ describe('BrewInformationComponent', () => {
         undefined,
         true,
       );
-      expect(brewStorage.addAndConfirm).not.toHaveBeenCalled();
+      expect(commands.repeat).not.toHaveBeenCalled();
       expect(toast.showInfoToast).not.toHaveBeenCalled();
     });
 
@@ -664,7 +722,7 @@ describe('BrewInformationComponent', () => {
       const copy = makeBrew();
       render(makeBrew());
       brewHelper.copyBrewToRepeat.and.returnValue(copy);
-      brewStorage.addAndConfirm.and.resolveTo({ entry: copy, saved: false });
+      commands.repeat.and.resolveTo(false);
       spyOn(StorageClass, 'getMessagesShown').and.returnValues(3, 4);
 
       await fixture.componentInstance.fastRepeatBrew();
@@ -678,15 +736,15 @@ describe('BrewInformationComponent', () => {
       const copy = makeBrew();
       render(makeBrew());
       brewHelper.copyBrewToRepeat.and.returnValue(copy);
-      brewStorage.addAndConfirm.and.resolveTo({ entry: copy, saved: false });
+      commands.repeat.and.resolveTo(false);
       // A collection that was not read reports its refused writes only once
       spyOn(StorageClass, 'getMessagesShown').and.returnValue(4);
 
       await fixture.componentInstance.fastRepeatBrew();
 
       expect(alert.showMessage).toHaveBeenCalledOnceWith(
-        'ERROR_OCCURED',
-        'CARE',
+        'STORAGE_SAVE_FAILED',
+        undefined,
         undefined,
         true,
       );

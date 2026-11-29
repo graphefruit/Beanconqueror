@@ -83,7 +83,6 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIExcel } from '../../../services/uiExcel';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIGraphHelper } from '../../../services/uiGraphHelper';
@@ -93,6 +92,7 @@ import { UIMillHelper } from '../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
 import {
   applyFlowCut,
   beforeCutPathOf,
@@ -157,7 +157,7 @@ export class BrewDetailComponent {
   private readonly uiLog = inject(UILog);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly shareService = inject(ShareService);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly brewCommands = inject(BrewCommands);
   private readonly destroyRef = inject(DestroyRef);
   private readonly flowProfileReader = inject(FlowProfileReader);
   private readonly uiGraphHelper = inject(UIGraphHelper);
@@ -168,8 +168,8 @@ export class BrewDetailComponent {
   public settings: Settings;
 
   @ViewChild('cuppingChart', { static: false }) public cuppingChart;
-  @Input('brew') public brew: IBrew;
-  public loaded: boolean = false;
+  @Input() public brew: IBrew;
+  public loaded = false;
 
   /** The graph of the brew as read from its file; undefined while it is read. */
   protected readonly flow = signal<BrewFlow | null | undefined>(undefined);
@@ -183,10 +183,10 @@ export class BrewDetailComponent {
   public choosenPreparation: Preparation;
   public mill: Mill;
 
-  public uiShowSectionAfterBrew: boolean = false;
-  public uiShowSectionWhileBrew: boolean = false;
-  public uiShowSectionBeforeBrew: boolean = false;
-  public uiShowCupping: boolean = false;
+  public uiShowSectionAfterBrew = false;
+  public uiShowSectionWhileBrew = false;
+  public uiShowSectionBeforeBrew = false;
+  public uiShowCupping = false;
 
   /**
    * The settings and the preparation of the brew the fields are laid out by,
@@ -341,7 +341,7 @@ export class BrewDetailComponent {
   }
   public formatSeconds(seconds: number, milliseconds) {
     const secs = seconds;
-    let formattingStr: string = 'mm:ss';
+    let formattingStr = 'mm:ss';
     const millisecondsEnabled: boolean = this.settings.brew_milliseconds;
     if (millisecondsEnabled) {
       formattingStr = 'mm:ss.SSS';
@@ -544,7 +544,7 @@ export class BrewDetailComponent {
     const updatedData = new Brew();
     updatedData.initializeByObject(this.data);
     applyFlowCut(updatedData, cut);
-    if (!(await this.uiBrewStorage.update(updatedData))) {
+    if (!(await this.brewCommands.cutFlow(updatedData.config.uuid, cut))) {
       if (writesFile) {
         try {
           // A move, not a copy: it needs no space on a full disk, where
@@ -562,7 +562,7 @@ export class BrewDetailComponent {
     this.data = updatedData;
     if (this.brew) {
       const updatedBrew = new Brew();
-      updatedBrew.initializeByObject(this.brew as Brew);
+      updatedBrew.initializeByObject(this.brew);
       applyFlowCut(updatedBrew, cut);
       this.brew = updatedBrew;
     }

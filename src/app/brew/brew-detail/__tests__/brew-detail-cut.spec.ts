@@ -14,7 +14,6 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIExcel } from '../../../../services/uiExcel';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIGraphHelper } from '../../../../services/uiGraphHelper';
@@ -24,6 +23,7 @@ import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { FlowCutSave } from '../../../../stores/brews/flow-cut-rules';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { BrewDetailComponent } from '../brew-detail.component';
@@ -56,7 +56,7 @@ describe('BrewDetailComponent cut flow profile', () => {
     replaceFile.and.resolveTo();
     restoreFile = jasmine.createSpy('renameInternalFile');
     restoreFile.and.resolveTo();
-    update = jasmine.createSpy('update');
+    update = jasmine.createSpy('cutFlow');
     update.and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage');
     showMessage.and.resolveTo();
@@ -107,7 +107,7 @@ describe('BrewDetailComponent cut flow profile', () => {
             renameInternalFile: restoreFile,
           },
         },
-        { provide: UIBrewStorage, useValue: { update } },
+        { provide: BrewCommands, useValue: { cutFlow: update } },
         { provide: UIAlert, useValue: { showMessage } },
         {
           provide: Platform,
@@ -159,10 +159,9 @@ describe('BrewDetailComponent cut flow profile', () => {
       PATH,
       BEFORE_CUT,
     );
-    const saved = update.calls.mostRecent().args[0] as Brew;
-    expect(saved.brew_time).toBe(20);
-    expect(saved.brew_beverage_quantity).toBe(36);
-    expect(component.data).toBe(saved);
+    expect(update).toHaveBeenCalledOnceWith('abc', cut);
+    expect(component.data.brew_time).toBe(20);
+    expect(component.data.brew_beverage_quantity).toBe(36);
     expect(component.brew.brew_time).toBe(20);
     expect(component.brew.coffee_first_drip_time).toBe(2);
     expect(shownFlow()).toBe(cut.flowProfile);

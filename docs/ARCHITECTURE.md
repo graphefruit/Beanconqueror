@@ -343,8 +343,8 @@ writes:
   the bean of the dialog is the one from before, the user gets one message
   (`storedOrReported()`) and the dialog stays open; unfreezing the whole bag
   does the same with its single write. Marking a best brew
-  (`brew-information`) saves the brew and the one that loses the mark with
-  one `updateMany`. The Excel import (`uiExcel.ts`) stores the beans of a
+  (`BrewCommands.setBestBrew`) saves the brew and the one that loses the mark
+  with one `applyChanges`. The Excel import (`uiExcel.ts`) stores the beans of a
   file with one `addMany`: all of them or none, so no import is partly
   stored, and it shows its own message only when the collection stayed
   silent.
@@ -352,7 +352,7 @@ writes:
   `DELETE` event and one journal write. `DeleteCommands`
   (`src/stores/delete-commands.ts`) deletes with it what takes other entries
   along: a bean, a mill or a preparation with its brews, and a green bean with
-  the beans roasted from it and their brews. After checking that the entry
+  the beans roasted from it and their brews, and a single brew. After checking that the entry
   exists and all collections take writes, each collection is saved once, the
   brews first and the entry last. A command resolves false when nothing or
   not all was deleted, and the card then shows a message instead of the
@@ -559,6 +559,15 @@ new code ◀─signal── CollectionStore      entries
   split into current and archived by the rules of
   `src/stores/brews/brew-list-rules.ts`. A card builds its `Brew` from the
   stored entry of its row only when it is shown (`brewOfRow` pipe).
+  The brew card, the rating dialog, the cut in the brew details and the
+  Visualizer upload write through `BrewCommands`
+  (`src/stores/brews/brew-commands.ts`: repeat, favourite, best brew,
+  rating, Visualizer id, cut flow profile). Each command changes a copy of
+  the brew as it is stored when it runs, never the brew on the screen, and
+  resolves whether it was saved; the callers show their toast only then.
+  The list and the Home tab follow the change through the storage event, not
+  through `brewAction`; the brews of a bean (`associated-brews`) still read
+  their brews again on `brewAction`.
 - Rules on store data are pure functions with the time as a parameter
   (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
   name, the rule gives its result.
