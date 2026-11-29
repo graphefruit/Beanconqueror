@@ -56,6 +56,7 @@ const NEW_CODE = [
   'src/app/water-section/water/water-modal-select/water-modal-select.component.ts',
   'src/app/water-section/water/water.page.ts',
   'src/brew-session/**',
+  'src/classes/angular/check-no-changes.ts',
   'src/classes/changeTracking/**',
   'src/classes/log/**',
   'src/classes/preparationDevice/sanremo/sanremo-stop-rules.ts',

@@ -3,11 +3,7 @@ import {
   withInterceptorsFromDi,
   withXhr,
 } from '@angular/common/http';
-import {
-  enableProdMode,
-  importProvidersFrom,
-  provideZoneChangeDetection,
-} from '@angular/core';
+import { enableProdMode, importProvidersFrom } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideRouter, RouteReuseStrategy } from '@angular/router';
 
@@ -22,6 +18,7 @@ import {
 
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
+import { changeDetectionProviders } from './classes/angular/check-no-changes';
 import { provideErrorReporting } from './classes/angular/error-reporting';
 import { environment } from './environments/environment';
 import { NonEmptyTranslateLoader } from './services/translate/non-empty-translate-loader';
@@ -50,7 +47,7 @@ bootstrapApplication(AppComponent, {
       loader: provideTranslateLoader(NonEmptyTranslateLoader),
     }),
     provideRouter(routes),
-    provideZoneChangeDetection(),
+    ...changeDetectionProviders(environment),
     provideIonicAngular({
       mode: 'md',
       menuIcon: 'beanconqueror-menu',

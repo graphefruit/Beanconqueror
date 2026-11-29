@@ -173,10 +173,7 @@ export class AppComponent implements AfterViewInit {
       const _db = window.indexedDB;
     } catch (ex) {}
 
-    if (this.platform.is('capacitor')) {
-      // Just support deeplinks on devices.
-      this.intentHandlerService.attachOnHandleOpenUrl();
-    }
+    this.intentHandlerService.attachOnHandleOpenUrl();
 
     // We do want to add all the paths to the custom icons though
     this.addAllCustomIcons();

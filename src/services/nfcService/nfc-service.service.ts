@@ -97,7 +97,7 @@ export class NfcService {
     this.uiLog.log('We read NFC-Tag');
     const link = appLinkFromNdefMessage(_tag?.ndefMessage);
     if (link) {
-      this.intentHandler.handleDeepLink(link);
+      this.intentHandler.openLink(link);
     } else {
       this.uiLog.error('No Beanconqueror link found on NFC-Tag');
       void this.uiAlert.showMessage(

@@ -100,11 +100,12 @@ test('the question names what is shared and gives the focus back', async ({
 test('the question to share the log lies above the loading dialog', async ({
   page,
 }) => {
+  await page.clock.install();
   await startWithSkippedFirstRun(page);
 
-  // A loading dialog only offers its buttons once a step hangs; the browser
-  // has no step that does, so the dialog is opened and its buttons shown
-  // through Angular's development hooks.
+  // A loading dialog only offers its buttons once a step hangs. The browser
+  // has no step that does, so the dialog is opened through Angular's
+  // development hooks and the fake clock lets the wait for its buttons pass.
   await page.evaluate(() => {
     const ng = (window as unknown as { ng: AngularDevHooks }).ng;
     const app = ng.getComponent(document.querySelector('app-root')!) as {
@@ -114,14 +115,8 @@ test('the question to share the log lies above the loading dialog', async ({
     };
     void app.uiAlert.showLoadingMessage('PLEASE_WAIT', true, true);
   });
-  const loading = page.locator('loading-popover');
-  await expect(loading).toBeAttached();
-  await loading.evaluate((element) => {
-    const ng = (window as unknown as { ng: AngularDevHooks }).ng;
-    const popover = ng.getComponent(element) as { showDismissButton(): void };
-    popover.showDismissButton();
-    ng.applyChanges(element);
-  });
+  await expect(page.locator('loading-popover')).toBeAttached();
+  await page.clock.fastForward(10_000);
 
   const send = page.getByRole('button', { name: 'Send logs' });
   await send.click();
@@ -146,5 +141,4 @@ test('the question to share the log lies above the loading dialog', async ({
 
 interface AngularDevHooks {
   getComponent(element: Element): unknown;
-  applyChanges(component: unknown): void;
 }

@@ -1,7 +1,6 @@
-import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { ModalController, Platform } from '@ionic/angular';
 
 import { App, type URLOpenListenerEvent } from '@capacitor/app';
 import { AppWeb } from '@capacitor/app/dist/esm/web';
@@ -175,6 +174,7 @@ describe('IntentHandlerService', () => {
   let brewStorage: jasmine.SpyObj<UIBrewStorage>;
   let settingsStorage: jasmine.SpyObj<UISettingsStorage>;
   let quickActions: jasmine.SpyObj<QuickActionService>;
+  let platform: jasmine.SpyObj<Platform>;
   let envelope: IHandoffEnvelope;
   let url: string;
 
@@ -206,6 +206,8 @@ describe('IntentHandlerService', () => {
       'presentCustomPopover',
     ]);
     uiAnalytics = jasmine.createSpyObj('UIAnalytics', ['trackEvent']);
+    platform = jasmine.createSpyObj<Platform>('Platform', ['is']);
+    platform.is.and.callFake((name) => name === 'capacitor');
     quickActions = jasmine.createSpyObj<QuickActionService>(
       'QuickActionService',
       ['open'],
@@ -359,13 +361,7 @@ describe('IntentHandlerService', () => {
           useValue: {},
         },
         { provide: QuickActionService, useValue: quickActions },
-        {
-          provide: NgZone,
-          useValue: jasmine.createSpyObj('NgZone', {
-            run: (fn: () => unknown) => fn(),
-            runOutsideAngular: undefined,
-          }),
-        },
+        { provide: Platform, useValue: platform },
       ],
     });
 
@@ -578,26 +574,66 @@ describe('IntentHandlerService', () => {
           return Promise.resolve({ remove: () => Promise.resolve() });
         },
       );
-      (TestBed.inject(NgZone).run as jasmine.Spy).and.callFake(
-        (fn: () => unknown) => fn(),
-      );
       handleDeepLink = spyOn(service, 'handleDeepLink').and.resolveTo();
       service.attachOnHandleOpenUrl();
       await new Promise((resolve) => setTimeout(resolve));
     });
 
+    it('listens for the links of the OS in the native app', () => {
+      expect(openUrl).toBeDefined();
+    });
+
+    it('does not listen in the browser, which receives no links from the OS', async () => {
+      openUrl = undefined;
+      platform.is.and.returnValue(false);
+
+      service.attachOnHandleOpenUrl();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(openUrl).toBeUndefined();
+    });
+
     it('only opens the app for a website page without data', () => {
       openUrl({ url: 'https://beanconqueror.com/app/userbean/' });
+      TestBed.tick();
 
       expect(handleDeepLink).not.toHaveBeenCalled();
     });
 
-    it('hands a link with data to the import', () => {
+    it('hands a link with data to the import in the next change detection run', () => {
       const link = 'https://beanconqueror.com/app/userbean/?shareUserBean0=AAA';
 
       openUrl({ url: link });
+      expect(handleDeepLink).not.toHaveBeenCalled();
+      TestBed.tick();
 
       expect(handleDeepLink).toHaveBeenCalledOnceWith(link);
+    });
+
+    it('handles every link that arrives before the next run, also a repeated one', () => {
+      openUrl({ url: 'beanconqueror://NEW_MILL' });
+      openUrl({ url: 'beanconqueror://NEW_BEAN' });
+      openUrl({ url: 'beanconqueror://NEW_BEAN' });
+      TestBed.tick();
+
+      expect(handleDeepLink.calls.allArgs()).toEqual([
+        ['beanconqueror://NEW_MILL'],
+        ['beanconqueror://NEW_BEAN'],
+        ['beanconqueror://NEW_BEAN'],
+      ]);
+    });
+
+    it('handles a link only once', () => {
+      openUrl({ url: 'beanconqueror://NEW_MILL' });
+      TestBed.tick();
+      TestBed.tick();
+      openUrl({ url: 'beanconqueror://NEW_BEAN' });
+      TestBed.tick();
+
+      expect(handleDeepLink.calls.allArgs()).toEqual([
+        ['beanconqueror://NEW_MILL'],
+        ['beanconqueror://NEW_BEAN'],
+      ]);
     });
   });
 

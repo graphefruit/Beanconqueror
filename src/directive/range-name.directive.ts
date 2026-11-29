@@ -14,6 +14,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 
 import { Announcer } from '../services/a11y/announcer.service';
+import { RangeValueDirective } from './range-value.directive';
 
 type RangeElement = HTMLElement & {
   value?: RangeValue;
@@ -141,7 +142,8 @@ export function rangeValueText(
  * waiting behind it. When the knob is let go, its value is announced unless
  * it was the last one spoken.
  */
-@Directive({ selector: 'ion-range' })
+// Every ion-range of the app has this directive, so it brings the value fix along.
+@Directive({ selector: 'ion-range', hostDirectives: [RangeValueDirective] })
 export class RangeNameDirective {
   private readonly host =
     inject<ElementRef<RangeElement>>(ElementRef).nativeElement;

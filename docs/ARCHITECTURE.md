@@ -1218,28 +1218,79 @@ flowchart LR
 ### zone.js and change detection workarounds
 
 The app depends on zone.js for change detection (`src/polyfills.ts`,
-`provideZoneChangeDetection()` in `src/main.ts`); almost all state is plain
-mutable fields. Counts at the time of writing:
+`provideZoneChangeDetection()` in `src/main.ts`); most state is still plain mutable
+fields. Angular 22 is zoneless by default: `bootstrapApplication` and `TestBed` provide
+zoneless change detection themselves, and only `provideZoneChangeDetection()` switches an
+app or a test back to zone.js. Ionic 9 supports it; `zone.js` is an optional peer dependency of
+`@ionic/angular`. The app keeps zone.js until the plain fields have a signal.
 
-| Pattern                                      | Occurrences           | Files |
-| -------------------------------------------- | --------------------- | ----- |
-| `detectChanges()`                            | 40                    | 34    |
-| `markForCheck()`                             | 6                     | 2     |
-| `ngZone.run(` / `zone.run(`                  | 5                     | 3     |
-| `runOutsideAngular`                          | 23                    | 6     |
-| `setTimeout(` (many used to defer an update) | 193                   | 79    |
-| `ChangeDetectionStrategy.OnPush`             | 2 of 163 components   | 2     |
-| `ChangeDetectionStrategy.Eager`              | 161 of 163 components | 161   |
-| `signal(` / `computed(`                      | 25                    | 6     |
+Counts on 2026-11-28, in `src`, `*.ts` without `*.spec.ts`:
 
-Re-count with, for example:
-`grep -rE "detectChanges\(" src --include='*.ts' --exclude='*.spec.ts' | wc -l`.
+| Pattern (`grep -E`)                              | Lines                 | Files |
+| ------------------------------------------------ | --------------------- | ----- |
+| `detectChanges\(`                                | 36                    | 32    |
+| `markForCheck\(`                                 | 9                     | 3     |
+| `[zZ]one\.run\(` (brew graph, Bluetooth chooser) | 4                     | 2     |
+| `runOutsideAngular`                              | 31                    | 14    |
+| `inject\(NgZone\)\|: NgZone`                     | 17                    | 16    |
+| `setTimeout\(` (many used to defer an update)    | 142                   | 66    |
+| `ChangeDetectionStrategy\.OnPush`                | 18 of 170 components  | 18    |
+| `ChangeDetectionStrategy\.Eager`                 | 152 of 170 components | 152   |
+| `\b(signal\|computed)(<.*>)?\(`                  | 161                   | 36    |
+
+Components are counted with `@Component\(`; every one names its strategy.
+`pnpm -s count:eager` prints 153: it also counts a test component in a spec.
+
+Re-count a row with, for example:
+`grep -rE 'detectChanges\(' src --include='*.ts' --exclude='*.spec.ts' | wc -l`
+(files: `grep -rlE`).
+
+Links from the OS (`appUrlOpen`) and from NFC tags arrive in native callbacks outside
+Angular. `IntentHandlerService.openLink` queues them in a signal, and an effect handles them
+within the next change detection run, which works with zone.js and without it.
+
+The other native callbacks and event sources, and whether what they change reaches a
+template. Without zone.js only a signal, `markForCheck`, a view being added or removed, a
+template event or a navigation schedules change detection; a callback that only logs,
+stores, toggles a class on the document or talks to a device needs none of them.
+
+| Source                                                                                        | What runs                                                                                                         | Template fields it sets                                                                                     |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `QuickAction` `quickAction` (`AppComponent`, iOS)                                             | `QuickActionService.open`: opens a form as a modal and navigates                                                  | none; the new modal view and the navigation schedule change detection                                       |
+| `App` `pause` (`AppComponent`)                                                                | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                                         | none; the app state is read only by `CoffeeBluetoothDevicesService`                                         |
+| `App` `resume` (`AppComponent`)                                                               | app state on, reconnects devices, wakes IndexedDB on iOS                                                          | none here; device events: see the brew form below                                                           |
+| `platform.backButton`, priority 0 (`AppComponent`)                                            | pops the outlet, goes one level up or minimizes the app                                                           | none; navigates only                                                                                        |
+| `platform.backButton`, priority 101 (`DiscardGuard.ask`)                                      | answers "no" to the open discard question: dismisses the top alert                                                | none; closes the alert only, the form keeps its values                                                      |
+| `platform.backButton`, priority 9999 (six popovers, below)                                    | empty; keeps back from closing the popover                                                                        | none; released by the popover's own buttons, not when it is destroyed                                       |
+| `platform.backButton` in the brew form (`BrewFlowComponent`, `BrewMaximizeControlsComponent`) | dismisses the full-screen view                                                                                    | moved with the brew form                                                                                    |
+| `setTimeout` 3 s after the start (`AppComponent`)                                             | enables Bluetooth on iOS, connects the saved devices                                                              | none here; as `resume`                                                                                      |
+| `setTimeout` 5 s (`AppComponent.initialDataTrackings`)                                        | sends counts to analytics                                                                                         | none                                                                                                        |
+| `LLM` `textFromAi`, `aiFinished`, time limit (`sendLLMPrompt`)                                | resolve the returned promise                                                                                      | none; the callers set the spinner message (queue below) and open the bean form                              |
+| `App` `pause`, `appStateChange` (`AutomaticBackupService`, `WidgetSnapshotService`, `UILog`)  | write a waiting backup, widget snapshot or log file                                                               | none                                                                                                        |
+| `window` `resize` (`TabletLayoutService`)                                                     | toggles `bq-tablet` on the document element; CSS does the rest                                                    | none                                                                                                        |
+| `colorScheme` `change` (`ThemeService`)                                                       | applies the theme                                                                                                 | signal `dark`                                                                                               |
+| `stateChange`, `Platform.resume` (`ScreenReaderState`)                                        | reads whether a screen reader is on                                                                               | signal `on`                                                                                                 |
+| `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message, preparation changed, automatic save and close of the brew form | loading popover: signal (`shownMessage`); brew filter and brew form: plain fields, moved with the brew form |
+
+The six popovers with an empty back handler are data corruption found, analytics,
+please activate analytics, QR code scanner, welcome and Meticulous help.
+
+`EventQueueService` stays an event bus: a signal keeps only the last value, so two
+events in one task, as two storage changes, would arrive as one.
+
+Plain fields that zoneless change detection would miss are listed by a dev-only switch
+(`CHECK_NO_CHANGES` in `src/environments/environment.ts`, off by default). It runs the app
+zoneless with an exhaustive, periodic `checkNoChanges` and reports NG0100 in the console.
+It cannot stay on zone.js: there every patched timer, promise and event ticks and refreshes
+the `Eager` views before the check, so it would report only `OnPush` views missing
+`markForCheck`. See DEVELOPING.md, "Finding values that change without a signal".
 
 Since Angular 22, `OnPush` is the default. The update migration set
 `ChangeDetectionStrategy.Eager` (the former default) on every component that had no
 strategy, so their behaviour did not change. ESLint reports `Eager` as an error
 (`@angular-eslint/prefer-on-push-component-change-detection`); the existing components are
 recorded in `eslint-suppressions.json`, so only new components fail.
+`pnpm -s count:eager` prints how many `Eager` components are left.
 
 Angular 22 also changed optional chaining in templates: `a?.b` now yields `undefined`
 instead of `null` when `a` is missing. The update migration wrapped the existing
