@@ -506,5 +506,14 @@ describe('statistic rules', () => {
       expect(spentOnBeans(beans, all)).toBe(21.5);
       expect(spentOnBeans([], all)).toBe(0);
     });
+
+    it('reads no buying date of all time', () => {
+      const read = jasmine.createSpy('buyDate').and.returnValue(bought);
+      const withDate = bean(4, 900);
+      Object.defineProperty(withDate, 'buyDate', { get: read });
+
+      expect(spentOnBeans([withDate], all)).toBe(4);
+      expect(read).not.toHaveBeenCalled();
+    });
   });
 });

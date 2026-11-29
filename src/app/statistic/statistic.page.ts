@@ -365,15 +365,29 @@ export class StatisticPage implements OnInit {
     inject(DestroyRef).onDestroy(() => this.drawCharts({}, {}));
   }
 
+  /** Ionic enters a new page right after creating it. */
+  private enteredOnInit = false;
+
   public ngOnInit() {
     // The first render comes before the page is entered and shows the numbers.
-    this.ionViewWillEnter();
+    this.__resetRange();
+    this.enteredOnInit = true;
   }
 
   public ionViewWillEnter(): void {
+    // On the first entry the numbers are fresh; working them out again
+    // would lengthen the opening of the page.
+    if (this.enteredOnInit) {
+      this.enteredOnInit = false;
+      return;
+    }
+    this.__resetRange();
+    this.__changed();
+  }
+
+  private __resetRange(): void {
     this.rangeMode.set('ALL');
     this.__setDateRange(getDefaultStatisticDateRange());
-    this.__changed();
   }
 
   public onRangeModeChange(mode: STATISTIC_RANGE_MODE): void {
