@@ -66,8 +66,8 @@ describe('PleaseActivateAnalyticsPopoverComponent', () => {
             showMessage,
           },
         },
-        { provide: UIBeanStorage, useValue: { getAllEntries: () => [{}] } },
-        { provide: UIBrewStorage, useValue: { getAllEntries: () => [{}, {}] } },
+        { provide: UIBeanStorage, useValue: { getRawEntries: () => [{}] } },
+        { provide: UIBrewStorage, useValue: { getRawEntries: () => [{}, {}] } },
       ],
     });
     const translate = TestBed.inject(TranslateService);

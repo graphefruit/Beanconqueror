@@ -20,7 +20,7 @@ function start(
   const showMessage = jasmine
     .createSpy('showMessage')
     .and.callFake(() => steps.push('message'));
-  const empty = { getAllEntries: () => [] };
+  const empty = { getAllEntries: () => [], getRawEntries: () => [] };
   const component = Object.assign(Object.create(AppComponent.prototype), {
     settingsStore: store,
     uiSettingsStorage: { getSettings: () => settings },

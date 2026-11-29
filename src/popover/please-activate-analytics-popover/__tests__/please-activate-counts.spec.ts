@@ -2,12 +2,12 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { Settings } from '../../../classes/settings/settings';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { FakeSettingsStore } from '../../../test-utils/fake-settings-store';
 import { PleaseActivateAnalyticsPopoverComponent } from '../please-activate-analytics-popover.component';
 
 /** A storage that only counts: building the instances is not allowed. */
@@ -30,10 +30,7 @@ describe('PleaseActivateAnalyticsPopoverComponent counts', () => {
         { provide: Platform, useValue: {} },
         { provide: UIAlert, useValue: {} },
         { provide: UIAnalytics, useValue: {} },
-        {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => new Settings() },
-        },
+        { provide: SettingsStore, useValue: new FakeSettingsStore() },
         { provide: UIBeanStorage, useValue: beans },
         { provide: UIBrewStorage, useValue: brews },
       ],

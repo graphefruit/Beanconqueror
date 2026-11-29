@@ -9,7 +9,8 @@ import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { SettingsStore } from '../../stores/settings/settings.store';
+import { FakeSettingsStore } from '../../test-utils/fake-settings-store';
 import { AppComponent } from '../app.component';
 
 /** Brews counted from the stored entries; building the instances fails. */
@@ -35,7 +36,7 @@ function appComponent(_settings: Settings, _brews: number) {
   const trackBulkContentImpressions = jasmine
     .createSpy('trackBulkContentImpressions')
     .and.resolveTo(false);
-  const none = { getAllEntries: () => [] };
+  const none = { getAllEntries: () => [], getRawEntries: () => [] };
   const component = Object.assign(Object.create(AppComponent.prototype), {
     uiSettingsStorage: { getSettings: () => _settings },
     uiBrewStorage: brewStorage(_brews),
@@ -112,11 +113,8 @@ describe('Brew count at the start', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: UIBrewStorage, useValue: brewStorage(42) },
-        { provide: UIBeanStorage, useValue: { getAllEntries: () => [{}] } },
-        {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => new Settings() },
-        },
+        { provide: UIBeanStorage, useValue: { getRawEntries: () => [{}] } },
+        { provide: SettingsStore, useValue: new FakeSettingsStore() },
         ...[ModalController, Platform, UIAnalytics, UIAlert].map((provide) => ({
           provide,
           useValue: {},
