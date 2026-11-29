@@ -9,6 +9,7 @@ import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
 import { SettingsStore } from '../../settings/settings.store';
+import { StatisticRangeStore } from '../../statistics/statistic-range.store';
 import {
   BrewOverviewStore,
   buildBrewOverview,
@@ -202,6 +203,22 @@ describe('BrewOverviewStore', () => {
     ]);
 
     expect(uuids(store.overview().recent)).toEqual(['gone', 'oldBean']);
+  });
+
+  it('counts the brews in the period chosen in the statistics', async () => {
+    const store = TestBed.inject(BrewOverviewStore);
+    await brews.load(stored);
+    expect(store.countInPeriod()).toBe(5);
+
+    TestBed.inject(StatisticRangeStore).set({
+      mode: 'CUSTOM',
+      start: 2,
+      end: 4,
+    });
+    expect(store.countInPeriod()).toBe(3);
+
+    brews.change([...stored, storedBrew('new', 3)]);
+    expect(store.countInPeriod()).toBe(4);
   });
 
   it('reads the brews once per change', async () => {

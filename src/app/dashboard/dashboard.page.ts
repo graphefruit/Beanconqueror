@@ -28,14 +28,12 @@ import { BrewInformationComponent } from '../../components/brew-information/brew
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { environment } from '../../environments/environment';
-import { getDefaultStatisticDateRange } from '../../services/statistic/statistic-date-range';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
-import { UIStatistic } from '../../services/uiStatistic';
 import { UnwrappedService } from '../../services/unwrapped/unwrapped.service';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../stores/beans/bean.store';
 import {
-  beansExplored,
+  beansExploredInPeriod,
   formatWeight,
   leftOverWeight,
   timeSinceLastBrew,
@@ -47,6 +45,7 @@ import {
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { StatisticRangeStore } from '../../stores/statistics/statistic-range.store';
 import { UnwrappedModalComponent } from '../unwrapped/unwrapped-modal.component';
 
 @Component({
@@ -71,46 +70,36 @@ import { UnwrappedModalComponent } from '../unwrapped/unwrapped-modal.component'
   ],
 })
 export class DashboardPage {
-  private readonly uiStatistic = inject(UIStatistic);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly router = inject(Router);
   private readonly unwrappedService = inject(UnwrappedService);
   private readonly modalController = inject(ModalController);
-  private readonly overview = inject(BrewOverviewStore).overview;
+  private readonly overviewStore = inject(BrewOverviewStore);
+  private readonly overview = this.overviewStore.overview;
   private readonly beans = inject(BeanStore).entries;
   private readonly usage = inject(BeanUsageStore).usage;
   private readonly mills = inject(MillStore).entries;
   private readonly preparations = inject(PreparationStore).entries;
   private readonly settings = inject(SettingsStore).settings;
+  private readonly range = inject(StatisticRangeStore).range;
 
   /** Counts up on each visit, for what depends on the clock. */
   private readonly visits = signal(0);
-  /**
-   * The period last chosen in the statistics, read on each visit: the counts
-   * of brews and beans follow it, as they did before.
-   */
-  private readonly period = signal(getDefaultStatisticDateRange());
 
   public readonly freezing = computed(
     () => this.settings().freeze_coffee_beans,
   );
 
-  public readonly brewCount = computed(() => {
-    const { count } = this.overview();
-    return this.period().mode === 'ALL'
-      ? count
-      : this.uiStatistic.getBrewsDrunk();
-  });
+  /** The counts of brews and beans follow the period of the statistics. */
+  public readonly brewCount = this.overviewStore.countInPeriod;
 
-  public readonly beanCount = computed(() => {
-    const beans = this.beans();
-    if (this.period().mode === 'ALL') {
-      return beansExplored(beans);
-    }
-    // The statistics place a bean in the period by the date field set there.
-    this.settings();
-    return this.uiStatistic.getBeansCount();
-  });
+  public readonly beanCount = computed(() =>
+    beansExploredInPeriod(
+      this.beans(),
+      this.range(),
+      this.settings().statistics.bean_date_field,
+    ),
+  );
 
   public readonly withoutCoffee = computed(() => {
     this.visits();
@@ -162,7 +151,6 @@ export class DashboardPage {
   }
 
   public ionViewWillEnter(): void {
-    this.period.set(this.uiStatistic.getDateRange());
     this.visits.update((visits) => visits + 1);
   }
 

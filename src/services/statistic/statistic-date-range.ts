@@ -2,13 +2,10 @@ import moment from 'moment';
 
 import { Bean } from '../../classes/bean/bean';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../enums/settings/statisticBeanDateField';
+import { IBean } from '../../interfaces/bean/iBean';
 
 export type STATISTIC_RANGE_MODE =
-  | 'ALL'
-  | 'THIS_MONTH'
-  | 'LAST_MONTH'
-  | 'THIS_YEAR'
-  | 'CUSTOM';
+  'ALL' | 'THIS_MONTH' | 'LAST_MONTH' | 'THIS_YEAR' | 'CUSTOM';
 
 export interface IStatisticDateRange {
   mode: STATISTIC_RANGE_MODE;
@@ -81,7 +78,9 @@ export function filterByConfigTimestamp<
 // Resolve the unix-second date used to place a bean on the timeline,
 // honoring the user's chosen field with fallback to the added date.
 export function resolveBeanRangeDate(
-  bean: Bean,
+  bean: Pick<IBean, 'roastingDate' | 'buyDate' | 'openDate'> & {
+    readonly config: { readonly unix_timestamp: number };
+  },
   field: STATISTIC_BEAN_DATE_FIELD_ENUM,
 ): number {
   let isoField = '';

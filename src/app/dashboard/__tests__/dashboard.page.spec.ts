@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
@@ -9,13 +9,13 @@ import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
 import { Settings } from '../../../classes/settings/settings';
+import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
 import { environment } from '../../../environments/environment';
 import {
   getDefaultStatisticDateRange,
   IStatisticDateRange,
 } from '../../../services/statistic/statistic-date-range';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIStatistic } from '../../../services/uiStatistic';
 import {
   UnwrappedService,
   UnwrappedStats,
@@ -34,6 +34,7 @@ import {
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { StatisticRangeStore } from '../../../stores/statistics/statistic-range.store';
 import { DashboardPage } from '../dashboard.page';
 
 interface FakeBean {
@@ -42,7 +43,10 @@ interface FakeBean {
   frozenDate: string;
   unfrozenDate: string;
   frozenGroupId: string;
-  config: { uuid: string };
+  roastingDate: string;
+  buyDate: string;
+  openDate: string;
+  config: { uuid: string; unix_timestamp: number };
 }
 
 function bean(
@@ -56,7 +60,10 @@ function bean(
     frozenDate: '',
     unfrozenDate: '',
     frozenGroupId: '',
-    config: { uuid },
+    roastingDate: '',
+    buyDate: '',
+    openDate: '',
+    config: { uuid, unix_timestamp: 0 },
     ...extra,
   };
 }
@@ -88,14 +95,8 @@ function setUp(
   const mills = signal<readonly unknown[]>([]);
   const preparations = signal<readonly unknown[]>([]);
   const settings = signal(new Settings());
-  const range: { value: IStatisticDateRange } = {
-    value: getDefaultStatisticDateRange(),
-  };
-  const statistic = {
-    getDateRange: () => range.value,
-    getBrewsDrunk: jasmine.createSpy('getBrewsDrunk').and.returnValue(2),
-    getBeansCount: jasmine.createSpy('getBeansCount').and.returnValue(1),
-  };
+  const range = signal<IStatisticDateRange>(getDefaultStatisticDateRange());
+  const countInPeriod = computed(() => overview().count);
   const getUnwrappedData = jasmine
     .createSpy('getUnwrappedData')
     .and.returnValue(null);
@@ -106,13 +107,13 @@ function setUp(
     providers: [
       provideRouter([]),
       DashboardPage,
-      { provide: BrewOverviewStore, useValue: { overview } },
+      { provide: BrewOverviewStore, useValue: { overview, countInPeriod } },
       { provide: BeanStore, useValue: { entries: beans } },
       { provide: BeanUsageStore, useValue: { usage } },
       { provide: MillStore, useValue: { entries: mills } },
       { provide: PreparationStore, useValue: { entries: preparations } },
       { provide: SettingsStore, useValue: { settings } },
-      { provide: UIStatistic, useValue: statistic },
+      { provide: StatisticRangeStore, useValue: { range } },
       { provide: UnwrappedService, useValue: unwrapped },
       { provide: UIBrewHelper, useValue: {} },
       { provide: ModalController, useValue: {} },
@@ -127,7 +128,7 @@ function setUp(
     preparations,
     settings,
     range,
-    statistic,
+    countInPeriod,
     getUnwrappedData,
     page: () => TestBed.inject(DashboardPage),
   };
@@ -149,7 +150,7 @@ describe('DashboardPage', () => {
   });
 
   describe('counters', () => {
-    it('counts all brews and the beans explored without the statistics', () => {
+    it('counts all brews and the beans explored', () => {
       const t = setUp();
       t.overview.set({ count: 14, lastBrewAt: undefined, recent: [] });
       t.beans.set([
@@ -162,8 +163,6 @@ describe('DashboardPage', () => {
 
       expect(page.brewCount()).toBe(14);
       expect(page.beanCount()).toBe(2);
-      expect(t.statistic.getBrewsDrunk).not.toHaveBeenCalled();
-      expect(t.statistic.getBeansCount).not.toHaveBeenCalled();
     });
 
     it('follows a brew added or removed', () => {
@@ -175,26 +174,34 @@ describe('DashboardPage', () => {
       expect(page.brewCount()).toBe(1);
     });
 
-    it('takes the period chosen in the statistics on the next visit', () => {
+    it('counts the brews in the period chosen in the statistics', () => {
       const t = setUp();
-      t.overview.set({ count: 14, lastBrewAt: undefined, recent: [] });
       const page = t.page();
-      page.ionViewWillEnter();
-      t.range.value = { mode: 'LAST_MONTH', start: 1, end: 2 };
 
-      expect(page.brewCount()).toBe(14);
+      expect(page.brewCount).toBe(t.countInPeriod);
+    });
 
-      page.ionViewWillEnter();
-      expect(page.brewCount()).toBe(2);
+    it('counts the beans by the date field of the statistics in the period', () => {
+      const t = setUp();
+      t.beans.set([
+        bean('added', 0, { config: { uuid: 'added', unix_timestamp: 15 } }),
+        bean('roasted', 0, { roastingDate: '2026-02-10T10:00:00.000Z' }),
+        bean('old', 0, { config: { uuid: 'old', unix_timestamp: 5 } }),
+      ]);
+      const page = t.page();
+      expect(page.beanCount()).toBe(3);
+
+      t.range.set({ mode: 'CUSTOM', start: 10, end: 20 });
       expect(page.beanCount()).toBe(1);
 
-      // Later changes count in the period as well.
-      t.statistic.getBrewsDrunk.and.returnValue(3);
-      t.overview.set({ count: 15, lastBrewAt: undefined, recent: [] });
-      expect(page.brewCount()).toBe(3);
-      t.statistic.getBeansCount.and.returnValue(4);
-      t.settings.set(new Settings());
-      expect(page.beanCount()).toBe(4);
+      const roasted = moment('2026-02-10T10:00:00.000Z').unix();
+      t.range.set({ mode: 'CUSTOM', start: roasted, end: roasted });
+      expect(page.beanCount()).toBe(0);
+      const settings = new Settings();
+      settings.statistics.bean_date_field =
+        STATISTIC_BEAN_DATE_FIELD_ENUM.ROAST;
+      t.settings.set(settings);
+      expect(page.beanCount()).toBe(1);
     });
 
     it('gives the time without coffee from the last brew', () => {

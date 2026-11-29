@@ -1,6 +1,12 @@
 import moment from 'moment';
 
+import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../enums/settings/statisticBeanDateField';
 import { IBean } from '../../interfaces/bean/iBean';
+import {
+  IStatisticDateRange,
+  isUnixInRange,
+  resolveBeanRangeDate,
+} from '../../services/statistic/statistic-date-range';
 import { field } from '../beans/bean-usage.store';
 import { DeepReadonly } from '../core/read-only';
 
@@ -55,6 +61,54 @@ export function beansExplored(
     }
   }
   return single + groups.size;
+}
+
+type PeriodBean = Pick<
+  DeepReadonly<IBean>,
+  'frozenGroupId' | 'roastingDate' | 'buyDate' | 'openDate'
+> & { readonly config: { readonly unix_timestamp: number } };
+
+/**
+ * The beans explored whose date in `field` lies in the period chosen in the
+ * statistics, as the statistics count them.
+ */
+export function beansExploredInPeriod(
+  beans: readonly PeriodBean[],
+  range: IStatisticDateRange,
+  field: STATISTIC_BEAN_DATE_FIELD_ENUM,
+): number {
+  return beansExplored(
+    range.mode === 'ALL'
+      ? beans
+      : beans.filter((bean) =>
+          isUnixInRange(resolveBeanRangeDate(bean, field), range),
+        ),
+  );
+}
+
+/**
+ * The stored brews whose time lies in the period chosen in the statistics;
+ * an entry that is no object has time 0, as the empty brew legacy code
+ * builds from it.
+ */
+export function brewsInPeriod(
+  storedBrews: readonly unknown[],
+  range: IStatisticDateRange,
+): number {
+  if (range.mode === 'ALL') {
+    return storedBrews.length;
+  }
+  let count = 0;
+  for (const entry of storedBrews) {
+    const at =
+      entry !== null && typeof entry === 'object'
+        ? brewTime(entry as StoredBrew)
+        : 0;
+    if (isUnixInRange(at, range)) {
+      count++;
+    }
+  }
+  return count;
 }
 
 export type TimeSinceUnit =
