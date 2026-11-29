@@ -517,6 +517,64 @@ describe('UIBrewHelper brew data', () => {
       expect(repeat.method_of_preparation).toBe('preparation-1');
     });
 
+    describe('of several beans', () => {
+      let other: Bean;
+
+      function mixed(): Brew {
+        const source = link(recordedBrew());
+        source.bean = 'bean-1';
+        source.grind_weight = 18;
+        source.bean_weight_in = 0;
+        source.bean_parts = [
+          { bean: 'bean-1', grind_weight: 9 },
+          { bean: 'bean-2', grind_weight: 9 },
+        ];
+        return source;
+      }
+
+      beforeEach(() => {
+        other = withUuid(new Bean(), 'bean-2');
+        beans.entries = [bean, other];
+      });
+
+      it('takes over each bean with its share', () => {
+        const source = mixed();
+
+        const repeat = helper.copyBrewToRepeat(source);
+
+        expect(repeat.bean).toBe('bean-1');
+        expect(repeat.grind_weight).toBe(18);
+        expect(repeat.bean_parts).toEqual(source.bean_parts);
+        expect(repeat.bean_parts).not.toBe(source.bean_parts);
+      });
+
+      it('keeps the whole dose with an empty place for an archived bean', () => {
+        other.finished = true;
+
+        const repeat = helper.copyBrewToRepeat(mixed());
+
+        expect(repeat.bean).toBe('bean-1');
+        expect(repeat.grind_weight).toBe(18);
+        expect(repeat.bean_parts).toEqual([
+          { bean: 'bean-1', grind_weight: 9 },
+          { bean: '', grind_weight: 9 },
+        ]);
+      });
+
+      it('moves the open bean first when the first one is archived', () => {
+        bean.finished = true;
+
+        const repeat = helper.copyBrewToRepeat(mixed());
+
+        expect(repeat.bean).toBe('bean-2');
+        expect(repeat.grind_weight).toBe(18);
+        expect(repeat.bean_parts).toEqual([
+          { bean: 'bean-2', grind_weight: 9 },
+          { bean: '', grind_weight: 9 },
+        ]);
+      });
+    });
+
     it('leaves out an archived mill but keeps its grind time and speed', () => {
       mill.finished = true;
 

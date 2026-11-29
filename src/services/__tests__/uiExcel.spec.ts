@@ -251,6 +251,65 @@ describe('UIExcel', () => {
     true,
   ];
 
+  describe('exporting brews', () => {
+    /** The brew sheet as rows, from a brew of `parts`. */
+    function exportedRows(parts?: Brew['bean_parts']): unknown[][] {
+      const beans: Record<string, Bean> = {};
+      for (const [uuid, name] of [
+        ['A', 'Ethiopia'],
+        ['B', 'Brazil'],
+      ]) {
+        beans[uuid] = new Bean();
+        beans[uuid].config.uuid = uuid;
+        beans[uuid].name = name;
+      }
+      const brew = new Brew();
+      brew.bean = 'A';
+      brew.grind_weight = 18;
+      brew.bean_parts = parts;
+      spyOn(brew, 'getBean').and.returnValue(beans.A);
+      spyOn(brew, 'storedBean').and.callFake((uuid) => beans[uuid]);
+      spyOn(brew, 'getPreparation').and.returnValue(new Preparation());
+      spyOn(brew, 'getMill').and.returnValue(new Mill());
+      spyOn(brew, 'getExtractionYield').and.returnValue('0');
+      spyOn(brew, 'getBrewRatio').and.returnValue('');
+      spyOn(brew, 'getCalculatedBeanAge').and.returnValue(0);
+      brewStorage.entries = [brew];
+      (excel as unknown as { settings: Settings }).settings = settings;
+      const workbook = XLSX.utils.book_new();
+      (
+        excel as unknown as { exportBrews(wb: XLSX.WorkBook): void }
+      ).exportBrews(workbook);
+      return XLSX.utils.sheet_to_json(workbook.Sheets.NAV_BREWS, {
+        header: 1,
+        defval: '',
+      });
+    }
+
+    it('keeps the columns and adds the share of each bean as the last one', () => {
+      settings.show_water_section = true;
+      const single = exportedRows();
+      const mixed = exportedRows([
+        { bean: 'A', grind_weight: 10 },
+        { bean: 'B', grind_weight: 8 },
+      ]);
+
+      const header = single[0];
+      expect(header.slice(0, 5)).toEqual([
+        'BREW_DATA_GRIND_SIZE',
+        'BREW_DATA_GRIND_WEIGHT',
+        'BREW_DATA_BREW_TEMPERATURE',
+        'BREW_DATA_PREPARATION_METHOD',
+        'BREW_DATA_BEAN_TYPE',
+      ]);
+      expect(header.slice(-2)).toEqual(['BREW_DATA_WATER', 'BREW_BEAN_SHARES']);
+      expect(single[1].length).toBe(header.length);
+      expect(single[1].at(-1)).toBe('');
+      expect(mixed[1].slice(0, -1)).toEqual(single[1].slice(0, -1));
+      expect(mixed[1].at(-1)).toBe('Ethiopia 10 g, Brazil 8 g');
+    });
+  });
+
   describe('importing roasted beans', () => {
     it('takes every plain column of a row over into the bean', async () => {
       const [bean] = await importBeans([
@@ -1542,9 +1601,11 @@ describe('UIExcel', () => {
       await excel.export();
 
       const [header, row] = (await exportedFile()).rows('NAV_BREWS');
-      expect(header.length).toBe(29);
+      expect(header.length).toBe(30);
       expect(header[0]).toBe('BREW_DATA_GRIND_SIZE');
       expect(header[28]).toBe('EXCEL.GRINDER.ID');
+      // New columns come last, so the ones before stay where they were.
+      expect(header[29]).toBe('BREW_BEAN_SHARES');
       expect(row).toEqual([
         '22',
         15,
@@ -1575,6 +1636,7 @@ describe('UIExcel', () => {
         'bean-1',
         'preparation-1',
         'mill-1',
+        '',
       ]);
     });
 
@@ -1623,8 +1685,9 @@ describe('UIExcel', () => {
       const withWater = (await exportedFile()).rows('NAV_BREWS');
 
       expect(withoutWater[0]).not.toContain('BREW_DATA_WATER');
-      expect(withoutWater[1].length).toBe(29);
+      expect(withoutWater[0].length).toBe(30);
       expect(withWater[0][29]).toBe('BREW_DATA_WATER');
+      expect(withWater[0][30]).toBe('BREW_BEAN_SHARES');
       expect(withWater[1][29]).toBe('Soft water');
       // A brew without water gets an empty cell.
       expect(withWater[2][29]).toBe('');

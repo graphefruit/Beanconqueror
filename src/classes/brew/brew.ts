@@ -26,6 +26,7 @@ import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import {
+  beanPartsOfBrew,
   beansArchiveMark,
   beanUuidsOfBrew,
   hasBeanParts,
@@ -282,6 +283,12 @@ export class Brew implements IBrew {
     return uuids.length > 0
       ? uuids.map((_uuid) => this.beanOf(_uuid))
       : [this.getBean()];
+  }
+
+  /** The bean of `uuid` while it is stored; undefined when it is gone. */
+  public storedBean(uuid: string): Bean | undefined {
+    const bean = uuid === '' ? undefined : this.beanOf(uuid);
+    return bean?.config.uuid === uuid ? bean : undefined;
   }
 
   private beanOf(uuid: string): Bean {
@@ -721,6 +728,19 @@ export class Brew implements IBrew {
    */
   public getCaffeineAmount(): number {
     return this.grind_weight * 0.008;
+  }
+
+  /** The caffeine of the brew, without the share of decaffeinated beans. */
+  public getCaffeinatedAmount(): number {
+    if (!hasBeanParts(this)) {
+      return this.getBean().decaffeinated || !(this.grind_weight > 0)
+        ? 0
+        : this.getCaffeineAmount();
+    }
+    const grams = beanPartsOfBrew(this)
+      .filter((_part) => !this.beanOf(_part.bean).decaffeinated)
+      .reduce((_sum, _part) => _sum + _part.grind_weight, 0);
+    return grams * 0.008;
   }
 
   public getFormattedCoffeeBrewTime(): string {

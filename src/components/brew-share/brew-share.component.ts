@@ -25,6 +25,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { FormatDatePipe } from '../../pipes/formatDate';
+import { BrewBeanNames } from '../../services/brewBeanNames/brew-bean-names';
 import { GraphHelperService } from '../../services/graphHelper/graph-helper.service';
 import { ShareService } from '../../services/shareService/share-service.service';
 import { ThemeService } from '../../services/theme/theme.service';
@@ -83,6 +84,7 @@ export class BrewShareComponent implements OnInit {
   private readonly shareService = inject(ShareService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
+  private readonly beanNames = inject(BrewBeanNames);
   private readonly decimal = new DecimalPipe(inject(LOCALE_ID));
   private readonly formatDate = new FormatDatePipe();
 
@@ -222,9 +224,18 @@ export class BrewShareComponent implements OnInit {
       }
     };
     const timestamp = brew.config.unix_timestamp;
+    const beans = this.beanNames.view(brew);
     return {
       brew,
-      bean: brew.getBean(),
+      ...(beans.shares.length > 0
+        ? {
+            beans: {
+              name: beans.name,
+              roaster: beans.roaster,
+              shares: beans.sharesText,
+            },
+          }
+        : { bean: brew.getBean() }),
       preparation: brew.getPreparation(),
       millName: text(() => brew.getMill().name),
       listParameters: settings.visible_list_view_parameters,

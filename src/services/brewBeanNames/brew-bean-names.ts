@@ -1,0 +1,50 @@
+import { formatNumber } from '@angular/common';
+import { inject, Injector, LOCALE_ID, Service } from '@angular/core';
+
+import { TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
+
+import { Brew } from '../../classes/brew/brew';
+import {
+  BrewBeansView,
+  brewBeansView,
+  singleBeanView,
+} from '../../stores/brews/brew-bean-names';
+import { hasBeanParts } from '../../stores/brews/brew-bean-rules';
+import { UISettingsStorage } from '../uiSettingsStorage';
+
+/**
+ * The names and shares of the beans of a brew, in the language and formats
+ * of the app. A single bean is read as the brew reads it, as before.
+ */
+@Service()
+export class BrewBeanNames {
+  private readonly translate = inject(TranslateService);
+  private readonly locale = inject(LOCALE_ID);
+  // Only beans of the same name need the date format.
+  private readonly injector = inject(Injector);
+
+  public view(brew: Brew): BrewBeansView {
+    if (!hasBeanParts(brew)) {
+      return singleBeanView(brew.getBean());
+    }
+    const t = (_key: string, _params?: object): string =>
+      this.translate.instant(_key, _params) as string;
+    return brewBeansView(brew, (_uuid) => brew.storedBean(_uuid), {
+      none: () => t('BREW_BEAN_PART_NONE'),
+      numbered: (_number) => t('BREW_BEAN_PART_NUMBER', { number: _number }),
+      date: (_date) =>
+        moment(_date).format(
+          this.injector.get(UISettingsStorage).getSettings().date_format,
+        ),
+      andMore: (_bean, _count) =>
+        t('BREW_BEANS_AND_MORE', { bean: _bean, count: _count }),
+      grams: (_grams) => this.grams(_grams),
+    });
+  }
+
+  /** Grams as the brew card shows them, e.g. "9 g". */
+  public grams(grams: number): string {
+    return `${formatNumber(grams, this.locale, '.0-2')} g`;
+  }
+}

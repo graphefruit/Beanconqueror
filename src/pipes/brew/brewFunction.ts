@@ -43,8 +43,6 @@ export class BrewFunction implements PipeTransform {
           return value.getFormattedTotalCoffeeBrewTime();
         case BREW_FUNCTION_PIPE_ENUM.GET_PREPARATION_TOOL_NAME:
           return value.getPreparationToolName(arg[1]);
-        case BREW_FUNCTION_PIPE_ENUM.GET_BEAN_NAME:
-          return value.getBean().name;
         case BREW_FUNCTION_PIPE_ENUM.GET_MILL_NAME:
           return value.getMill().name;
         case BREW_FUNCTION_PIPE_ENUM.GET_PREPARATION_NAME:

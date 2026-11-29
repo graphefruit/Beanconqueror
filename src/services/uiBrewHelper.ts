@@ -32,6 +32,10 @@ import { IPreparation } from '../interfaces/preparation/iPreparation';
 import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
 import {
+  normalizeBeanParts,
+  partsFromPreviousBrew,
+} from '../stores/brews/brew-bean-rules';
+import {
   brewFieldOrder,
   brewFieldVisible,
   BrewSection,
@@ -333,6 +337,20 @@ export class UIBrewHelper {
     repeatBrew.vessel_weight = _brewToCopy.vessel_weight;
     repeatBrew.vessel_name = _brewToCopy.vessel_name;
     repeatBrew.flow_profile = '';
+
+    // Several beans: a bean no longer open leaves an empty place with its
+    // grams, so the dose stays as it was.
+    const parts = partsFromPreviousBrew(
+      _brewToCopy,
+      { bean_type: true, grind_weight: true, bean_weight_in: true },
+      (_uuid) => {
+        const bean: IBean = this.uiBeanStorage.getByUUID(_uuid);
+        return !!bean && !bean.finished;
+      },
+    );
+    if (parts) {
+      Object.assign(repeatBrew, normalizeBeanParts(parts));
+    }
 
     if (
       _brewToCopy.preparationDeviceBrew &&

@@ -1,6 +1,8 @@
 @let settings = this.settings();
 @let brew = this.brew();
 @let bean = this.bean();
+@let beans = this.beans();
+@let singleBean = this.singleBean();
 @let preparation = this.preparation();
 @let mill = this.mill();
 @let importedProvenanceChip = this.importedProvenanceChip();
@@ -69,14 +71,14 @@
                             <ion-icon [attr.aria-label]="'A11Y.HAS_GRAPH' | translate" name='analytics-outline'
                             style='top: 3px;position: relative;margin-right:5px;' />
                           }
-                          @if ((bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_FROZEN)) {
+                          @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_FROZEN)) {
                             <ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" style='top: 3px;position: relative;margin-right:5px;' name='snow-outline'
                              />
                           }
-                          @if ((bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_UNFROZEN)) {
+                          @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_UNFROZEN)) {
                             (<ion-icon [attr.aria-label]="'A11Y.UNFROZEN' | translate" style='top: 3px;position: relative;' name='snow-outline' />)
                           }
-                          {{ bean?.name }}
+                          {{ beans.name }}
                         </ion-col>
                       </ion-item>
                       <ion-item lines='none'>
@@ -94,7 +96,7 @@
                   <ion-col size='2'>
                     @if ((brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.IS_ARCHIVED)===false) {
                       <ion-button (click)='showBrewActions($event)'
-                        [attr.aria-label]="(bean?.name ? 'A11Y.BREW_OPTIONS_FOR_BEAN' : 'A11Y.BREW_OPTIONS_FOR') | translate: { date: (brew.config.unix_timestamp | formatDate: [settings?.date_format + ' HH:mm']), bean: bean?.name }"
+                        [attr.aria-label]="(beans.fullName ? 'A11Y.BREW_OPTIONS_FOR_BEAN' : 'A11Y.BREW_OPTIONS_FOR') | translate: { date: (brew.config.unix_timestamp | formatDate: [settings?.date_format + ' HH:mm']), bean: beans.fullName }"
                         class='button-top-absolute' color='accent'
                         fill='clear' tappable>
                         <ion-icon aria-hidden="true" name='beanconqueror-dots' slot='icon-only' />
@@ -174,7 +176,7 @@
                     </span></ion-title>
                 </ion-col>
                 <ion-col size='2'>
-                  <ion-button (click)='showBrewActions($event)' [attr.aria-label]="(bean?.name ? 'A11Y.BREW_OPTIONS_FOR_BEAN' : 'A11Y.BREW_OPTIONS_FOR') | translate: { date: (brew.config.unix_timestamp | formatDate: [settings?.date_format + ' HH:mm']), bean: bean?.name }" class='button-top-absolute' color='accent' fill='clear'>
+                  <ion-button (click)='showBrewActions($event)' [attr.aria-label]="(beans.fullName ? 'A11Y.BREW_OPTIONS_FOR_BEAN' : 'A11Y.BREW_OPTIONS_FOR') | translate: { date: (brew.config.unix_timestamp | formatDate: [settings?.date_format + ' HH:mm']), bean: beans.fullName }" class='button-top-absolute' color='accent' fill='clear'>
                     <ion-icon aria-hidden="true" name='beanconqueror-dots' slot='icon-only' />
                   </ion-button>
                 </ion-col>
@@ -182,15 +184,15 @@
               <ion-row>
                 <ion-col [size]='brew?.rating>0 ? (customRatingRange() ? 10:8) :12'>
                   <div class='ion-no-padding font-size-20 ion-title brew-title'>
-                    @if ((bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_FROZEN)) {
+                    @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_FROZEN)) {
                       <ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" style='top: 3px;position: relative;margin-right:5px;' name='snow-outline'
                        />
                     }
-                    @if ((bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_UNFROZEN)) {
+                    @if ((singleBean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_UNFROZEN)) {
                       (<ion-icon [attr.aria-label]="'A11Y.UNFROZEN' | translate" style='top: 3px;position: relative;' name='snow-outline' />)
                     }
-                    {{ bean?.name }}@if (bean?.roaster) {
-                    <span class='font-size-16'>&nbsp;({{ bean?.roaster }})</span>
+                    {{ beans.name }}@if (beans.roaster) {
+                    <span class='font-size-16'>&nbsp;({{ beans.roaster }})</span>
                   }
                 </div>
               </ion-col>
@@ -296,6 +298,10 @@
                 {{ $safeNavigationMigration(brew?.grind_weight) | number : '.0-2' }}gr
                 / {{ brew.brew_beverage_quantity | number : '.0-2' }}{{ brewQuantityEnum[brew?.brew_beverage_quantity_type] }}&nbsp;({{brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO}})
               </ion-text>
+            }
+            @if (beanDose()) {
+              <br />
+              <ion-text>{{ beanDose() }}</ion-text>
             }
           </ion-col>
           @if (brew?.brew_time && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.brew_time,
@@ -432,7 +438,7 @@
               <ion-text>{{ brew?.coffee_concentration }}</ion-text>
             </ion-col>
           }
-          @if (bean?.roastingDate && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.bean_age_by_brew_date,
+          @if (singleBean?.roastingDate && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.bean_age_by_brew_date,
             $safeNavigationMigration(preparation?.visible_list_view_parameters.bean_age_by_brew_date),
             $safeNavigationMigration(preparation?.use_custom_parameters)])) {
             <ion-col size='6'>

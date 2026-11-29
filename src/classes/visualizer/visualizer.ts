@@ -53,6 +53,14 @@ export class Visualizer implements IVisualizer {
       this.bean[_key] = bean[_key];
     });
   }
+  /** The shares of several beans, at the end of the note of the brew. */
+  public mapBeanShares(sharesText: string) {
+    if (sharesText !== '') {
+      this.brew.note = this.brew.note
+        ? `${this.brew.note}\n${sharesText}`
+        : sharesText;
+    }
+  }
   public mapMill(mill: Mill) {
     Object.keys(this.mill).map((_key) => {
       this.mill[_key] = mill[_key];

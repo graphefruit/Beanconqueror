@@ -1222,4 +1222,54 @@ describe('BrewInformationComponent', () => {
       ).toEqual(['Archived brew']);
     });
   });
+  describe('with several beans', () => {
+    function mixedBrew(): Brew {
+      const brew = makeBrew();
+      const beans: Record<string, Bean> = {};
+      for (const [uuid, name] of [
+        ['bean-1', 'Filter roast'],
+        ['bean-2', 'Espresso roast'],
+      ]) {
+        beans[uuid] = new Bean();
+        beans[uuid].config.uuid = uuid;
+        beans[uuid].name = name;
+        beans[uuid].roaster = 'Roastery ' + uuid;
+        beans[uuid].frozenDate = '2026-01-01';
+      }
+      (UIBeanStorage as any).instance = {
+        getByUUID: (uuid: string) => beans[uuid],
+      };
+      brew.bean_parts = [
+        { bean: 'bean-1', grind_weight: 10 },
+        { bean: 'bean-2', grind_weight: 8 },
+      ];
+      return brew;
+    }
+
+    it('names both beans with their shares, no roaster or frozen mark of one', () => {
+      render(mixedBrew());
+
+      const text = fixture.nativeElement.textContent;
+      expect(text).toContain('Filter roast + Espresso roast');
+      expect(text).toContain('Filter roast 10 g, Espresso roast 8 g');
+      expect(text).not.toContain('Roastery');
+      expect(
+        fixture.nativeElement.querySelector('ion-icon[name="snow-outline"]'),
+      ).toBeNull();
+    });
+
+    it('shows the share of the listed bean in the brews of that bean', () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', {
+        BREW_DOSE_OF_TOTAL: '{{part}} of {{total}}',
+      });
+      translate.use('en');
+      fixture.componentRef.setInput('forBean', 'bean-2');
+      render(mixedBrew());
+
+      const text = fixture.nativeElement.textContent;
+      expect(text).toContain('8 g of 18 g');
+      expect(text).not.toContain('Filter roast 10 g');
+    });
+  });
 });

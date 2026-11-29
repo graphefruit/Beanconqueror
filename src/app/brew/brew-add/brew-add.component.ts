@@ -643,11 +643,10 @@ export class BrewAddComponent implements OnDestroy {
     this.uiLog.log('Brew add - Step 7');
     if (
       this.settings.track_caffeine_consumption &&
-      this.data.grind_weight > 0 &&
-      this.data.getBean().decaffeinated === false
+      this.data.getCaffeinatedAmount() > 0
     ) {
       this.uiHealthKit.trackCaffeineConsumption(
-        this.data.getCaffeineAmount(),
+        this.data.getCaffeinatedAmount(),
         moment(this.brewBrewing.customCreationDate).toDate(),
       );
     }
@@ -657,15 +656,16 @@ export class BrewAddComponent implements OnDestroy {
     //#825
     try {
       this.uiLog.log('Brew add - Step OpenDateForBean');
-      const bean = this.data.getBean();
-      if (bean && !bean.openDate) {
-        if (this.settings.bean_manage_parameters.openDate === true) {
-          if (this.brewBrewing.customCreationDate) {
-            bean.openDate = this.brewBrewing.customCreationDate;
-          } else {
-            bean.openDate = moment(new Date()).toISOString();
+      for (const bean of this.data.getBeans()) {
+        if (bean && !bean.openDate) {
+          if (this.settings.bean_manage_parameters.openDate === true) {
+            if (this.brewBrewing.customCreationDate) {
+              bean.openDate = this.brewBrewing.customCreationDate;
+            } else {
+              bean.openDate = moment(new Date()).toISOString();
+            }
+            await this.uiBeanStorage.update(bean);
           }
-          await this.uiBeanStorage.update(bean);
         }
       }
     } catch (ex) {}

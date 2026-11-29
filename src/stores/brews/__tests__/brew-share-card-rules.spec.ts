@@ -127,6 +127,34 @@ describe('brew share card rules', () => {
     ]);
   });
 
+  it('names several beans with their shares, without frozen mark or bean age', () => {
+    bean.frozenDate = '2027-01-01';
+    bean.roastingDate = '2027-01-01';
+    settings.visible_list_view_parameters.bean_age_by_brew_date = true;
+
+    const card = brewShareCard(
+      source({
+        bean: undefined,
+        beans: {
+          name: 'Yirgacheffe + Brazil',
+          roaster: '',
+          shares: 'Yirgacheffe 9 g, Brazil 9 g',
+        },
+      }),
+    );
+
+    expect(card.bean).toBe('Yirgacheffe + Brazil');
+    expect(card.roaster).toBe('');
+    expect(card.frozen).toBeUndefined();
+    expect(rows(card)).toEqual([
+      ['BREW_DATA_PREPARATION_METHOD', 'V60'],
+      ['BREW_DATA_MILL', 'Comandante'],
+      ['BREW_DATA_IN_OUT_BR', '18gr / 300gr (1 / 16.67)'],
+      ['BREW_BEAN_SHARES', 'Yirgacheffe 9 g, Brazil 9 g'],
+      ['BREW_DATA_TIME', '02:47'],
+    ]);
+  });
+
   it('shows the beverage of an espresso and the unit the brew was entered in', () => {
     preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
     brew.brew_beverage_quantity = 36.5;

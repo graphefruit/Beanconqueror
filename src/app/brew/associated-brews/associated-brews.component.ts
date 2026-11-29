@@ -82,6 +82,10 @@ export class AssociatedBrewsComponent {
     ),
   );
   protected readonly shownWith = brewCardsShownWith();
+  /** Brews of a bean show its share of a dose of several beans. */
+  protected readonly forBean = computed(() =>
+    (REF_OF_TYPE[this.type()] ?? 'bean') === 'bean' ? this.uuid() : '',
+  );
   protected readonly rowKey = (row: BrewListRow): string => row.key;
 
   public ionViewWillEnter(): void {
