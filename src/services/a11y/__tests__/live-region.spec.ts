@@ -2,7 +2,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { tick, useFakeClock } from '../../../test-utils/fake-clock';
+import { advance, useFakeClock } from '../../../test-utils/fake-clock';
 import { UILog } from '../../uiLog';
 import {
   LIVE_REGION,
@@ -37,18 +37,18 @@ describe('LIVE_REGION', () => {
     );
 
     liveRegion.announce('Scale disconnected', 'assertive');
-    await tick(CDK_WRITE_DELAY_MS);
+    await advance(CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Scale disconnected');
     expect(region.getAttribute('aria-live')).toBe('assertive');
 
     liveRegion.announce('Brew added successfully', 'polite');
-    await tick(LIVE_REGION_NEXT_MESSAGE_AFTER_MS + CDK_WRITE_DELAY_MS);
+    await advance(LIVE_REGION_NEXT_MESSAGE_AFTER_MS + CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Brew added successfully');
     expect(region.getAttribute('aria-live')).toBe('polite');
 
-    await tick(LIVE_REGION_CLEAR_AFTER_MS - 1);
+    await advance(LIVE_REGION_CLEAR_AFTER_MS - 1);
     expect(region.textContent).toBe('Brew added successfully');
-    await tick(1);
+    await advance(1);
     expect(region.textContent).toBe('');
   });
 
@@ -68,13 +68,13 @@ describe('LIVE_REGION', () => {
 
     liveRegion.announce('Scale disconnected', 'assertive');
     liveRegion.announce('Brew added successfully', 'polite');
-    await tick(CDK_WRITE_DELAY_MS);
+    await advance(CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Brew added successfully');
     expect(uiLog).toHaveBeenCalledOnceWith(
       'Live region: announcement failed',
       jasmine.any(Error),
     );
-    await tick(LIVE_REGION_CLEAR_AFTER_MS);
+    await advance(LIVE_REGION_CLEAR_AFTER_MS);
   });
 
   it('writes each of two messages passed on at once', async () => {
@@ -85,13 +85,13 @@ describe('LIVE_REGION', () => {
 
     liveRegion.announce('Bean archived', 'polite');
     liveRegion.announce('Bean saved', 'polite');
-    await tick(CDK_WRITE_DELAY_MS);
+    await advance(CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Bean archived');
-    await tick(LIVE_REGION_NEXT_MESSAGE_AFTER_MS - 1);
+    await advance(LIVE_REGION_NEXT_MESSAGE_AFTER_MS - 1);
     expect(region.textContent).toBe('Bean archived');
-    await tick(1 + CDK_WRITE_DELAY_MS);
+    await advance(1 + CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Bean saved');
-    await tick(LIVE_REGION_CLEAR_AFTER_MS);
+    await advance(LIVE_REGION_CLEAR_AFTER_MS);
   });
 
   it('writes only the newest value of a key, and every other message', async () => {
@@ -102,7 +102,7 @@ describe('LIVE_REGION', () => {
     const next = LIVE_REGION_NEXT_MESSAGE_AFTER_MS + CDK_WRITE_DELAY_MS;
 
     liveRegion.announce('Time 1', 'assertive', 'time');
-    await tick(CDK_WRITE_DELAY_MS);
+    await advance(CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Time 1');
     liveRegion.announce('Time 1.25', 'assertive', 'time');
     liveRegion.announce('Bean saved', 'polite');
@@ -112,7 +112,7 @@ describe('LIVE_REGION', () => {
     // One more turn than messages: no outdated time follows the newest.
     const written: string[] = [];
     for (let turn = 0; turn < 4; turn++) {
-      await tick(next);
+      await advance(next);
       written.push(region.textContent);
     }
 
@@ -122,7 +122,7 @@ describe('LIVE_REGION', () => {
       'Time 1.75',
       'Time 1.75',
     ]);
-    await tick(LIVE_REGION_CLEAR_AFTER_MS);
+    await advance(LIVE_REGION_CLEAR_AFTER_MS);
   });
 
   describe('while an overlay closes', () => {
@@ -140,15 +140,15 @@ describe('LIVE_REGION', () => {
 
       overlayEvent('ionModalWillDismiss');
       liveRegion.announce('Favourite added', 'polite');
-      await tick(1_000);
+      await advance(1_000);
       expect(region.textContent).toBe('');
 
       overlayEvent('ionModalDidDismiss');
-      await tick(OVERLAY_CLOSED_SETTLE_MS - 100);
+      await advance(OVERLAY_CLOSED_SETTLE_MS - 100);
       expect(region.textContent).toBe('');
-      await tick(100 + 50 + CDK_WRITE_DELAY_MS);
+      await advance(100 + 50 + CDK_WRITE_DELAY_MS);
       expect(region.textContent).toBe('Favourite added');
-      await tick(LIVE_REGION_CLEAR_AFTER_MS);
+      await advance(LIVE_REGION_CLEAR_AFTER_MS);
     });
 
     it('keeps the order of the messages it holds', async () => {
@@ -161,13 +161,13 @@ describe('LIVE_REGION', () => {
       liveRegion.announce('Bean archived', 'polite');
       liveRegion.announce('Bean saved', 'polite');
       overlayEvent('ionAlertDidDismiss');
-      await tick(OVERLAY_CLOSED_SETTLE_MS + CDK_WRITE_DELAY_MS - 1);
+      await advance(OVERLAY_CLOSED_SETTLE_MS + CDK_WRITE_DELAY_MS - 1);
       expect(region.textContent).toBe('');
-      await tick(1);
+      await advance(1);
       expect(region.textContent).toBe('Bean archived');
-      await tick(LIVE_REGION_NEXT_MESSAGE_AFTER_MS + CDK_WRITE_DELAY_MS);
+      await advance(LIVE_REGION_NEXT_MESSAGE_AFTER_MS + CDK_WRITE_DELAY_MS);
       expect(region.textContent).toBe('Bean saved');
-      await tick(LIVE_REGION_CLEAR_AFTER_MS);
+      await advance(LIVE_REGION_CLEAR_AFTER_MS);
     });
 
     it('does not hold a message for ever when the closing event is lost', async () => {
@@ -178,12 +178,12 @@ describe('LIVE_REGION', () => {
 
       overlayEvent('ionPopoverWillDismiss');
       liveRegion.announce('Scale disconnected', 'assertive');
-      await tick(OVERLAY_CLOSING_MAX_HOLD_MS - 100);
+      await advance(OVERLAY_CLOSING_MAX_HOLD_MS - 100);
       expect(region.textContent).toBe('');
-      await tick(100 + 50 + CDK_WRITE_DELAY_MS);
+      await advance(100 + 50 + CDK_WRITE_DELAY_MS);
       expect(region.textContent).toBe('Scale disconnected');
       overlayEvent('ionPopoverDidDismiss');
-      await tick(LIVE_REGION_CLEAR_AFTER_MS);
+      await advance(LIVE_REGION_CLEAR_AFTER_MS);
     });
 
     it('holds no later message once a closing event was lost', async () => {
@@ -193,11 +193,11 @@ describe('LIVE_REGION', () => {
       );
 
       overlayEvent('ionPopoverWillDismiss');
-      await tick(OVERLAY_CLOSING_MAX_HOLD_MS);
+      await advance(OVERLAY_CLOSING_MAX_HOLD_MS);
       liveRegion.announce('Scale disconnected', 'assertive');
-      await tick(CDK_WRITE_DELAY_MS);
+      await advance(CDK_WRITE_DELAY_MS);
       expect(region.textContent).toBe('Scale disconnected');
-      await tick(LIVE_REGION_CLEAR_AFTER_MS);
+      await advance(LIVE_REGION_CLEAR_AFTER_MS);
     });
   });
 });

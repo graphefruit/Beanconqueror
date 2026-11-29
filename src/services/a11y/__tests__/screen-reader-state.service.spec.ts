@@ -6,7 +6,7 @@ import { Capacitor } from '@capacitor/core';
 import { ScreenReader, StateChangeListener } from '@capacitor/screen-reader';
 import { Subject } from 'rxjs';
 
-import { flushMicrotasks } from '../../../test-utils/fake-clock';
+import { drainMicrotasks } from '../../../test-utils/fake-clock';
 import { UILog } from '../../uiLog';
 import {
   SCREEN_READER,
@@ -50,7 +50,7 @@ describe('ScreenReaderState', () => {
   it('reads the state once', async () => {
     const screenReader = plugin(Promise.resolve({ value: true }));
     const state = create(screenReader);
-    await flushMicrotasks();
+    await drainMicrotasks();
 
     expect(state.on()).toBeTrue();
     expect(state.on()).toBeTrue();
@@ -59,7 +59,7 @@ describe('ScreenReaderState', () => {
 
   it('follows the screen reader being turned on and off', async () => {
     const state = create(plugin(Promise.resolve({ value: false })));
-    await flushMicrotasks();
+    await drainMicrotasks();
     expect(state.on()).toBeFalse();
 
     stateChange({ value: true });
@@ -72,24 +72,24 @@ describe('ScreenReaderState', () => {
   it('reads the state again when the app comes back to the foreground', async () => {
     const screenReader = plugin(Promise.resolve({ value: false }));
     const state = create(screenReader);
-    await flushMicrotasks();
+    await drainMicrotasks();
 
     // VoiceOver switched on in the Settings app; the event got lost meanwhile.
     screenReader.isEnabled.and.resolveTo({ value: true });
     resume.next();
-    await flushMicrotasks();
+    await drainMicrotasks();
     expect(state.on()).toBeTrue();
 
     screenReader.isEnabled.and.resolveTo({ value: false });
     resume.next();
-    await flushMicrotasks();
+    await drainMicrotasks();
     expect(state.on()).toBeFalse();
   });
 
   it('stays off and logs when the state cannot be read', async () => {
     const state = create(plugin(Promise.reject(new Error('unavailable'))));
     const warn = spyOn(TestBed.inject(UILog), 'warn');
-    await flushMicrotasks();
+    await drainMicrotasks();
 
     expect(warn).toHaveBeenCalledTimes(1);
     expect(state.on()).toBeFalse();

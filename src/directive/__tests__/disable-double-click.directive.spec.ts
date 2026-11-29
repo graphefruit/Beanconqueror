@@ -7,7 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
 
-import { withMockClock } from '../../test-utils/mock-clock';
+import { withMockClock } from '../../test-utils/fake-clock';
 import {
   DisableDoubleClickDirective,
   DOUBLE_CLICK_LOCK_MS,

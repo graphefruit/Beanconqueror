@@ -14,13 +14,13 @@ import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
 import {
+  advance,
   createMockModalController,
   createMockUIAlert,
   createMockUIFileHelper,
   createMockUIImage,
   createMockUILog,
   drainMicrotasks,
-  FakeClock,
   installFakeClock,
 } from '../../../test-utils';
 import { AiImportPhotoGalleryComponent } from '../ai-import-photo-gallery.component';
@@ -100,11 +100,9 @@ describe('AiImportPhotoGalleryComponent', () => {
   describe('adding a photo with the camera or from the library', () => {
     let update: jasmine.Spy;
     let slideTo: jasmine.Spy;
-    let clock: FakeClock | undefined;
 
     afterEach(() => {
-      clock?.uninstall();
-      clock = undefined;
+      jasmine.clock().uninstall();
     });
 
     /** The slider of the view; the test page has no swiper of its own. */
@@ -131,7 +129,7 @@ describe('AiImportPhotoGalleryComponent', () => {
       ['CHOOSE', 'PHOTOS'],
     ]) {
       it(`stores the photo as a JPEG and slides to it (${option})`, async () => {
-        clock = installFakeClock();
+        installFakeClock();
         const getPhoto = spyOn(CameraWeb.prototype, 'getPhoto').and.resolveTo({
           base64String: 'AAAA',
           format: 'jpeg',
@@ -144,7 +142,7 @@ describe('AiImportPhotoGalleryComponent', () => {
         void component.addPhoto();
         await drainMicrotasks();
         withSwiper();
-        await clock.tick(300);
+        await advance(300);
 
         expect(getPhoto.calls.mostRecent().args[0].source as string).toBe(
           source,
@@ -195,7 +193,7 @@ describe('AiImportPhotoGalleryComponent', () => {
     });
 
     it('slides to the photo before a removed last one', async () => {
-      clock = installFakeClock();
+      installFakeClock();
       mockUIFileHelper.deleteInternalFile.and.resolveTo();
       component.photoPaths.set(['a.jpg', 'b.jpg', 'c.jpg']);
       withSwiper();
@@ -203,7 +201,7 @@ describe('AiImportPhotoGalleryComponent', () => {
       void component.removePhoto(2);
       await drainMicrotasks();
       withSwiper();
-      await clock.tick(300);
+      await advance(300);
 
       expect(component.photoPaths()).toEqual(['a.jpg', 'b.jpg']);
       expect(slideTo).toHaveBeenCalledOnceWith(1);

@@ -4,8 +4,11 @@ import { AlertController, ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { drainMicrotasks } from '../../test-utils/drain-microtasks';
-import { FakeClock, installFakeClock } from '../../test-utils/fake-clock';
+import {
+  advance,
+  drainMicrotasks,
+  installFakeClock,
+} from '../../test-utils/fake-clock';
 import { createMockTranslateService } from '../../test-utils/mock-services';
 import { PROGRESS_INTERVAL_MS } from '../a11y/announcer.service';
 import { LIVE_REGION, LiveRegion } from '../a11y/live-region';
@@ -54,14 +57,12 @@ describe('UIAlert loading spinner', () => {
   let heldCreates: (() => void)[];
   let uiAlert: UIAlert;
 
-  let clock: FakeClock;
-
   beforeEach(() => {
-    clock = installFakeClock();
+    installFakeClock();
   });
 
   afterEach(() => {
-    clock.uninstall();
+    jasmine.clock().uninstall();
   });
 
   beforeEach(() => {
@@ -119,7 +120,7 @@ describe('UIAlert loading spinner', () => {
   it('announces its message once when it opens', async () => {
     void uiAlert.showLoadingSpinner();
     await drainMicrotasks();
-    await clock.tick(PROGRESS_INTERVAL_MS);
+    await advance(PROGRESS_INTERVAL_MS);
 
     expect(liveRegion.heard).toEqual(['Please wait...']);
   });
@@ -128,13 +129,13 @@ describe('UIAlert loading spinner', () => {
     void uiAlert.showLoadingSpinner('Reading the photo', false);
     await drainMicrotasks();
 
-    await clock.tick(1000);
+    await advance(1000);
     uiAlert.setLoadingSpinnerMessage('Reading the roaster');
-    await clock.tick(1000);
+    await advance(1000);
     uiAlert.setLoadingSpinnerMessage('Reading the origin');
     expect(liveRegion.heard).toEqual(['Reading the photo']);
 
-    await clock.tick(PROGRESS_INTERVAL_MS - 2000);
+    await advance(PROGRESS_INTERVAL_MS - 2000);
     expect(liveRegion.heard).toEqual([
       'Reading the photo',
       'Reading the origin',
@@ -146,12 +147,12 @@ describe('UIAlert loading spinner', () => {
   it('says nothing when it closes and drops a message update still waiting', async () => {
     void uiAlert.showLoadingSpinner();
     await drainMicrotasks();
-    await clock.tick(1000);
+    await advance(1000);
     uiAlert.setLoadingSpinnerMessage('Almost done');
 
     void uiAlert.hideLoadingSpinner();
     await drainMicrotasks();
-    await clock.tick(PROGRESS_INTERVAL_MS);
+    await advance(PROGRESS_INTERVAL_MS);
 
     expect(liveRegion.heard).toEqual(['Please wait...']);
     expect(uiAlert.isLoadingSpinnerShown()).toBeFalse();
@@ -160,7 +161,7 @@ describe('UIAlert loading spinner', () => {
   it('drops a waiting message update at once when hidden while it is still opening', async () => {
     void uiAlert.showLoadingSpinner();
     await drainMicrotasks();
-    await clock.tick(1000);
+    await advance(1000);
     uiAlert.setLoadingSpinnerMessage('Almost done');
     // Ionic does not start to close an overlay that is still opening.
     let finishOpening: () => void;
@@ -175,7 +176,7 @@ describe('UIAlert loading spinner', () => {
     void uiAlert.hideLoadingSpinner();
     await drainMicrotasks();
     uiAlert.setLoadingSpinnerMessage('Done');
-    await clock.tick(PROGRESS_INTERVAL_MS);
+    await advance(PROGRESS_INTERVAL_MS);
 
     expect(liveRegion.heard).toEqual(['Please wait...']);
     finishOpening();
@@ -192,11 +193,11 @@ describe('UIAlert loading spinner', () => {
 
     heldCreates[0]();
     await drainMicrotasks();
-    await clock.tick(1000);
+    await advance(1000);
     uiAlert.setLoadingSpinnerMessage('Connected');
     heldCreates[1]();
     await drainMicrotasks();
-    await clock.tick(PROGRESS_INTERVAL_MS);
+    await advance(PROGRESS_INTERVAL_MS);
 
     // 'Connected' was meant for the first one, which is no longer on top.
     expect(liveRegion.heard).toEqual(['Connecting', 'Reading the scale']);
@@ -207,14 +208,14 @@ describe('UIAlert loading spinner', () => {
   it('stops announcing once it is closed with its own cancel button', async () => {
     void uiAlert.showLoadingSpinner();
     await drainMicrotasks();
-    await clock.tick(1000);
+    await advance(1000);
     uiAlert.setLoadingSpinnerMessage('Still connecting');
 
     void modals[0].dismiss({ dismissed: true });
     await drainMicrotasks();
-    await clock.tick(PROGRESS_INTERVAL_MS);
+    await advance(PROGRESS_INTERVAL_MS);
     uiAlert.setLoadingSpinnerMessage('Giving up');
-    await clock.tick(PROGRESS_INTERVAL_MS);
+    await advance(PROGRESS_INTERVAL_MS);
 
     expect(liveRegion.heard).toEqual(['Please wait...']);
     void uiAlert.hideLoadingSpinner();
@@ -226,7 +227,7 @@ describe('UIAlert loading spinner', () => {
     await drainMicrotasks();
     void uiAlert.showLoadingSpinner();
     await drainMicrotasks();
-    await clock.tick(PROGRESS_INTERVAL_MS);
+    await advance(PROGRESS_INTERVAL_MS);
 
     expect(modals.length).toBe(2);
     expect(liveRegion.heard).toEqual(['Please wait...']);
@@ -272,7 +273,7 @@ describe('UIAlert loading spinner', () => {
       .withLoadingSpinner(() => Promise.resolve('exported'))
       .then(() => (done = true));
     await drainMicrotasks();
-    await clock.tick(PROGRESS_INTERVAL_MS);
+    await advance(PROGRESS_INTERVAL_MS);
 
     expect(done).toBeTrue();
     expect(liveRegion.heard).toEqual(['Please wait...']);
@@ -284,14 +285,12 @@ describe('UIAlert database dialog', () => {
   let alerts: { options: Record<string, any>; dismiss: () => void }[];
   let uiAlert: UIAlert;
 
-  let clock: FakeClock;
-
   beforeEach(() => {
-    clock = installFakeClock();
+    installFakeClock();
   });
 
   afterEach(() => {
-    clock.uninstall();
+    jasmine.clock().uninstall();
   });
 
   beforeEach(() => {
@@ -361,14 +360,12 @@ describe('UIAlert message with technical details', () => {
   let dismiss: () => void;
   let uiAlert: UIAlert;
 
-  let clock: FakeClock;
-
   beforeEach(() => {
-    clock = installFakeClock();
+    installFakeClock();
   });
 
   afterEach(() => {
-    clock.uninstall();
+    jasmine.clock().uninstall();
   });
 
   beforeEach(() => {

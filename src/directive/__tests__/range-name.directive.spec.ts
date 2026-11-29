@@ -21,7 +21,7 @@ import {
   advance,
   drainMicrotasks,
   withMockClock,
-} from '../../test-utils/mock-clock';
+} from '../../test-utils/fake-clock';
 import {
   DRAG_ANNOUNCE_INTERVAL_MS,
   DRAG_SETTLE_MS,

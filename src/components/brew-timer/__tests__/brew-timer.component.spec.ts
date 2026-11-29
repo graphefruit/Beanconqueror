@@ -96,15 +96,24 @@ describe('BrewTimerComponent', () => {
   /** Moves the clock by `seconds` and renders what the timer shows then. */
   async function settle(seconds: number): Promise<void> {
     await advance(seconds * 1000);
-    // The time field is written in the next frame.
-    await advance(20);
+    await nextFrame();
     fixture.detectChanges();
   }
 
   /** The time field is written half a second after a reset. */
   async function afterReset(): Promise<void> {
     await advance(600);
+    await nextFrame();
     fixture.detectChanges();
+  }
+
+  /**
+   * The time field is written in the next animation frame. Frames stay real:
+   * Ionic renders in them too, and a frame dropped with the mock clock would
+   * stop its rendering for all later specs.
+   */
+  function nextFrame(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
   }
 
   function shownTime(): string {

@@ -14,10 +14,10 @@ import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIToast } from '../../../services/uiToast';
 import {
+  advance,
   createMockUIAlert,
   createMockUIFileHelper,
   drainMicrotasks,
-  FakeClock,
   installFakeClock,
 } from '../../../test-utils';
 import { AsyncImageComponent } from '../../async-image/async-image.component';
@@ -46,7 +46,6 @@ describe('PhotoAddComponent', () => {
   let swiper: jasmine.SpyObj<any>;
   /** Ends the deletion of a file; one entry per file that is being deleted. */
   let fileDeletions: { done: () => void; fail: (error: Error) => void }[];
-  let clock: FakeClock;
 
   beforeEach(async () => {
     uiImage = jasmine.createSpyObj('UIImage', [
@@ -83,11 +82,11 @@ describe('PhotoAddComponent', () => {
         remove: { imports: [AsyncImageComponent] },
       })
       .compileComponents();
-    clock = installFakeClock();
+    installFakeClock();
   });
 
   afterEach(() => {
-    clock.uninstall();
+    jasmine.clock().uninstall();
   });
 
   /**
@@ -124,7 +123,7 @@ describe('PhotoAddComponent', () => {
 
   /** Lets the refreshes pass that the opening of the form starts. */
   async function settle(): Promise<void> {
-    await clock.tick(2 * SLIDER_REFRESH_DELAY);
+    await advance(2 * SLIDER_REFRESH_DELAY);
     swiper.update.calls.reset();
   }
 
@@ -164,16 +163,16 @@ describe('PhotoAddComponent', () => {
     it('refreshes the slider once the photos are shown', async () => {
       open(['a.jpg']);
 
-      await clock.tick(2 * SLIDER_REFRESH_DELAY - 1);
+      await advance(2 * SLIDER_REFRESH_DELAY - 1);
       expect(swiper.update).not.toHaveBeenCalled();
-      await clock.tick(1);
+      await advance(1);
       expect(swiper.update).toHaveBeenCalledTimes(1);
     });
 
     it('shows no slider without photos', async () => {
       open([]);
 
-      await clock.tick(2 * SLIDER_REFRESH_DELAY);
+      await advance(2 * SLIDER_REFRESH_DELAY);
       expect(
         fixture.nativeElement.querySelector('swiper-container'),
       ).toBeNull();
@@ -187,7 +186,7 @@ describe('PhotoAddComponent', () => {
 
       await tapDelete(0);
       await fileDeleted();
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       expect(component.data().attachments).toEqual(['b.jpg']);
       expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith('a.jpg');
@@ -202,7 +201,7 @@ describe('PhotoAddComponent', () => {
 
       await tapDelete(0);
       await fileNotDeleted();
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       expect(component.data().attachments).toEqual([]);
       expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith(
@@ -216,12 +215,12 @@ describe('PhotoAddComponent', () => {
 
     it('removes the last photo while the form still refreshes the slider after opening', async () => {
       open(['a.jpg']);
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       await tapDelete(0);
       await fileDeleted();
 
-      await expectAsync(clock.tick(SLIDER_REFRESH_DELAY)).toBeResolved();
+      await expectAsync(advance(SLIDER_REFRESH_DELAY)).toBeResolved();
       expect(component.data().attachments).toEqual([]);
       expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith('a.jpg');
       expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith('IMAGE_DELETED');
@@ -231,13 +230,13 @@ describe('PhotoAddComponent', () => {
 
     it('removes the last photo long after opening', async () => {
       open(['a.jpg']);
-      await clock.tick(60_000);
+      await advance(60_000);
       swiper.update.calls.reset();
 
       await tapDelete(0);
       await fileDeleted();
 
-      await expectAsync(clock.tick(SLIDER_REFRESH_DELAY)).toBeResolved();
+      await expectAsync(advance(SLIDER_REFRESH_DELAY)).toBeResolved();
       expect(component.data().attachments).toEqual([]);
       expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith('a.jpg');
       expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith('IMAGE_DELETED');
@@ -254,7 +253,7 @@ describe('PhotoAddComponent', () => {
       await tapDelete(0);
       await fileDeleted();
 
-      await expectAsync(clock.tick(SLIDER_REFRESH_DELAY)).toBeResolved();
+      await expectAsync(advance(SLIDER_REFRESH_DELAY)).toBeResolved();
       expect(component.data().attachments).toEqual([]);
       expect(uiFileHelper.deleteInternalFile.calls.allArgs()).toEqual([
         ['a.jpg'],
@@ -273,7 +272,7 @@ describe('PhotoAddComponent', () => {
       await fileDeleted();
       await tapDelete(0);
 
-      await expectAsync(clock.tick(SLIDER_REFRESH_DELAY)).toBeResolved();
+      await expectAsync(advance(SLIDER_REFRESH_DELAY)).toBeResolved();
       expect(component.data().attachments).toEqual([]);
     });
   });
@@ -284,7 +283,7 @@ describe('PhotoAddComponent', () => {
       await settle();
 
       await tapDelete(0);
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       expect(component.data().attachments).toEqual(['b.jpg']);
       expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
@@ -328,7 +327,7 @@ describe('PhotoAddComponent', () => {
         expect(component.data().attachments).toEqual(['a.jpg', 'added.jpg']);
         await tapDelete(1);
         await fileDeleted();
-        await clock.tick(SLIDER_REFRESH_DELAY);
+        await advance(SLIDER_REFRESH_DELAY);
 
         expect(component.data().attachments).toEqual(['a.jpg']);
         expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith(
@@ -347,7 +346,7 @@ describe('PhotoAddComponent', () => {
 
       slideButtons(0)[1].click();
       render();
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       expect(component.data().attachments).toEqual(['b.jpg', 'a.jpg']);
       expect(stored).toEqual(['a.jpg', 'b.jpg']);
@@ -364,7 +363,7 @@ describe('PhotoAddComponent', () => {
       await tapDelete(0);
       await fileDeleted();
       await choose('TAKE');
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       expect(shared).toEqual(['b.jpg', 'taken.jpg']);
       expect(component.data().attachments).toBe(shared);
@@ -375,7 +374,7 @@ describe('PhotoAddComponent', () => {
     it('shows the photos a form copied after it opened', async () => {
       const form = TestBed.createComponent(OnPushFormComponent);
       form.detectChanges();
-      await clock.tick(2 * SLIDER_REFRESH_DELAY);
+      await advance(2 * SLIDER_REFRESH_DELAY);
 
       // The green bean form copies the photos of its template after opening.
       form.componentInstance.entry.attachments = ['copied.jpg'];
@@ -426,7 +425,7 @@ describe('PhotoAddComponent', () => {
       expect(form.nativeElement.querySelectorAll('swiper-slide').length).toBe(
         1,
       );
-      await clock.tick(2 * SLIDER_REFRESH_DELAY);
+      await advance(2 * SLIDER_REFRESH_DELAY);
     });
   });
 
@@ -437,7 +436,7 @@ describe('PhotoAddComponent', () => {
 
       slideButtons(0)[1].click();
       render();
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       expect(component.data().attachments).toEqual(['b.jpg', 'a.jpg', 'c.jpg']);
       expect(swiper.slideTo).toHaveBeenCalledOnceWith(1, 200, false);
@@ -451,7 +450,7 @@ describe('PhotoAddComponent', () => {
 
       slideButtons(2)[0].click();
       render();
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       expect(component.data().attachments).toEqual(['a.jpg', 'c.jpg', 'b.jpg']);
       expect(swiper.slideTo).toHaveBeenCalledOnceWith(1, 200, false);
@@ -479,7 +478,7 @@ describe('PhotoAddComponent', () => {
       await settle();
 
       await choose('TAKE');
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       expect(component.data().attachments).toEqual(['a.jpg', 'taken.jpg']);
       expect(shown()).toEqual(component.data().attachments);
@@ -492,7 +491,7 @@ describe('PhotoAddComponent', () => {
       await settle();
 
       await choose('TAKE');
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       expect(component.data().attachments).toEqual(['taken.jpg']);
       expect(shown()).toEqual(component.data().attachments);
@@ -520,7 +519,7 @@ describe('PhotoAddComponent', () => {
       await settle();
 
       await choose('CHOOSE');
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       expect(component.data().attachments).toEqual([
         'a.jpg',
@@ -536,7 +535,7 @@ describe('PhotoAddComponent', () => {
       await settle();
 
       await choose('CHOOSE');
-      await clock.tick(SLIDER_REFRESH_DELAY);
+      await advance(SLIDER_REFRESH_DELAY);
 
       expect(component.data().attachments).toEqual(['a.jpg']);
       expect(shown()).toEqual(component.data().attachments);

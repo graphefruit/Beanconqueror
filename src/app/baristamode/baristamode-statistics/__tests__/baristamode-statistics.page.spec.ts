@@ -11,7 +11,7 @@ import {
   ingestShot,
 } from '../../../../stores/baristamode/baristamode-brew.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
-import { withMockClock } from '../../../../test-utils/mock-clock';
+import { withMockClock } from '../../../../test-utils/fake-clock';
 import { BaristamodeStatisticsPage } from '../baristamode-statistics.page';
 
 type Shot = DeepReadonly<IBaristamodeBrew>;

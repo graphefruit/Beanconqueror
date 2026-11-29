@@ -5,8 +5,11 @@ import { ToastButton, ToastController } from '@ionic/angular';
 import { StateChangeListener } from '@capacitor/screen-reader';
 import { TranslateService } from '@ngx-translate/core';
 
-import { drainMicrotasks } from '../../test-utils/drain-microtasks';
-import { FakeClock, installFakeClock } from '../../test-utils/fake-clock';
+import {
+  advance,
+  drainMicrotasks,
+  installFakeClock,
+} from '../../test-utils/fake-clock';
 import {
   AnnouncementPoliteness,
   LIVE_REGION,
@@ -81,14 +84,12 @@ describe('UIToast', () => {
   let toasts: FakeToast[];
   let withShadowRoot: boolean;
 
-  let clock: FakeClock;
-
   beforeEach(() => {
-    clock = installFakeClock();
+    installFakeClock();
   });
 
   afterEach(() => {
-    clock.uninstall();
+    jasmine.clock().uninstall();
   });
 
   function createService(
@@ -217,9 +218,9 @@ describe('UIToast', () => {
     const [toast] = toasts;
     expect(toast.liveWhenPresented).toBe('off');
 
-    await clock.tick(1000);
+    await advance(1000);
     expect(toast.message).toBe('Saving brew in 2');
-    await clock.tick(2000);
+    await advance(2000);
     expect(toast.message).toBe('Saving brew in 0');
     toast.close('timeout');
     await drainMicrotasks();
@@ -311,7 +312,7 @@ describe('UIToast', () => {
 
       expect(toasts[0].duration).toBe(3000);
       toasts[0].close('cancel');
-      await clock.tick(3000);
+      await advance(3000);
     });
   });
 });

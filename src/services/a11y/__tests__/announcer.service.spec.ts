@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { tick, useFakeClock } from '../../../test-utils/fake-clock';
+import { advance, useFakeClock } from '../../../test-utils/fake-clock';
 import {
   Announcer,
   PROGRESS_INTERVAL_MS,
@@ -94,10 +94,10 @@ describe('Announcer', () => {
       const announcer = createAnnouncer();
 
       announcer.announce('Scale connected');
-      await tick(REPEAT_WINDOW_MS - 1);
+      await advance(REPEAT_WINDOW_MS - 1);
       expect(announcer.announce('Scale connected')).toBeFalse();
       expect(announcer.announce(' Scale  connected ', 'assertive')).toBeFalse();
-      await tick(1);
+      await advance(1);
       expect(announcer.announce('Scale connected')).toBeTrue();
 
       expect(liveRegion.messages()).toEqual([
@@ -136,7 +136,7 @@ describe('Announcer', () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Starting in 5');
 
-      await tick(PROGRESS_INTERVAL_MS);
+      await advance(PROGRESS_INTERVAL_MS);
       progress.update('Starting in 2');
 
       expect(liveRegion.messages()).toEqual(['Starting in 5', 'Starting in 2']);
@@ -147,14 +147,14 @@ describe('Announcer', () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Starting in 5');
 
-      await tick(1000);
+      await advance(1000);
       progress.update('Starting in 4');
-      await tick(1000);
+      await advance(1000);
       progress.update('Starting in 3');
-      await tick(PROGRESS_INTERVAL_MS - 2001);
+      await advance(PROGRESS_INTERVAL_MS - 2001);
       expect(liveRegion.messages()).toEqual(['Starting in 5']);
 
-      await tick(1);
+      await advance(1);
       expect(liveRegion.messages()).toEqual(['Starting in 5', 'Starting in 3']);
       progress.end();
     });
@@ -163,17 +163,17 @@ describe('Announcer', () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Reading the label');
 
-      await tick(100);
+      await advance(100);
       progress.update('Reading the roaster');
-      await tick(PROGRESS_INTERVAL_MS);
+      await advance(PROGRESS_INTERVAL_MS);
       progress.update('Reading the origin');
-      await tick(PROGRESS_INTERVAL_MS - 101);
+      await advance(PROGRESS_INTERVAL_MS - 101);
       expect(liveRegion.messages()).toEqual([
         'Reading the label',
         'Reading the roaster',
       ]);
 
-      await tick(1);
+      await advance(1);
       expect(liveRegion.messages()).toEqual([
         'Reading the label',
         'Reading the roaster',
@@ -186,9 +186,9 @@ describe('Announcer', () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Please wait...');
 
-      await tick(PROGRESS_INTERVAL_MS);
+      await advance(PROGRESS_INTERVAL_MS);
       progress.update(' Please wait... ');
-      await tick(PROGRESS_INTERVAL_MS);
+      await advance(PROGRESS_INTERVAL_MS);
 
       expect(liveRegion.messages()).toEqual(['Please wait...']);
       progress.end();
@@ -198,11 +198,11 @@ describe('Announcer', () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Connecting');
 
-      await tick(1000);
+      await advance(1000);
       progress.update('Connecting again');
-      await tick(1000);
+      await advance(1000);
       progress.update('Connecting');
-      await tick(PROGRESS_INTERVAL_MS);
+      await advance(PROGRESS_INTERVAL_MS);
 
       expect(liveRegion.messages()).toEqual(['Connecting']);
       progress.end();
@@ -212,7 +212,7 @@ describe('Announcer', () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Please wait...');
 
-      await tick(PROGRESS_INTERVAL_MS);
+      await advance(PROGRESS_INTERVAL_MS);
       progress.update('');
       progress.update('  ');
 
@@ -224,13 +224,13 @@ describe('Announcer', () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Importing');
 
-      await tick(1000);
+      await advance(1000);
       progress.update('Importing brews');
       progress.end();
       progress.end();
-      await tick(PROGRESS_INTERVAL_MS);
+      await advance(PROGRESS_INTERVAL_MS);
       progress.update('Importing beans');
-      await tick(PROGRESS_INTERVAL_MS);
+      await advance(PROGRESS_INTERVAL_MS);
 
       expect(liveRegion.messages()).toEqual(['Importing']);
     });
@@ -241,10 +241,10 @@ describe('Announcer', () => {
       first.end();
       const second = announcer.startProgress('Reading');
 
-      await tick(1000);
+      await advance(1000);
       first.update('Connected');
       second.update('Read');
-      await tick(PROGRESS_INTERVAL_MS);
+      await advance(PROGRESS_INTERVAL_MS);
 
       expect(liveRegion.messages()).toEqual(['Connecting', 'Reading', 'Read']);
       second.end();

@@ -9,8 +9,8 @@ import { Subject } from 'rxjs';
 
 import { Settings } from '../../../classes/settings/settings';
 import {
-  flushMicrotasks,
-  tick,
+  advance,
+  drainMicrotasks,
   useFakeClock,
 } from '../../../test-utils/fake-clock';
 import { Announcer } from '../../a11y/announcer.service';
@@ -110,7 +110,7 @@ describe('TextToSpeechService', () => {
       ],
     });
     const service = TestBed.inject(TextToSpeechService);
-    await flushMicrotasks();
+    await drainMicrotasks();
     return service;
   }
 
@@ -133,9 +133,9 @@ describe('TextToSpeechService', () => {
         const service = await create({ platform, nativeSpeak: slowVoice });
         for (const value of ['182.5', '28', '1072', '1.2', '0.1', '203.5']) {
           service.speak(value);
-          await tick(250);
+          await advance(250);
         }
-        await tick(5000);
+        await advance(5000);
 
         // 182.5 is done after 1 s, when 1.2 is the newest; then 203.5.
         expect(spokenNatively()).toEqual(['182.5', '1.2', '203.5']);
@@ -152,9 +152,9 @@ describe('TextToSpeechService', () => {
       });
       for (const value of ['182.5', '28', '0.1', '203.5']) {
         service.speak(value);
-        await tick(250);
+        await advance(250);
       }
-      await tick(5000);
+      await advance(5000);
 
       expect(spokenNatively()).toEqual(['182.5', '203.5']);
     });
@@ -162,11 +162,11 @@ describe('TextToSpeechService', () => {
     it('does not repeat an unchanged value', async () => {
       const service = await create({ nativeSpeak: slowVoice });
       service.speak('18');
-      await tick(1100);
+      await advance(1100);
       service.speak('18');
-      await tick(1100);
+      await advance(1100);
       service.speak('19');
-      await tick(1100);
+      await advance(1100);
 
       expect(spokenNatively()).toEqual(['18', '19']);
     });
@@ -174,10 +174,10 @@ describe('TextToSpeechService', () => {
     it('says the time in full before the next weight', async () => {
       const service = await create({ nativeSpeak: slowVoice });
       service.speak('20');
-      await tick(100);
+      await advance(100);
       service.speakInFull('Time 5');
       service.speak('21');
-      await tick(5000);
+      await advance(5000);
 
       expect(spokenNatively()).toEqual(['20', 'Time 5', '21']);
     });
@@ -186,12 +186,12 @@ describe('TextToSpeechService', () => {
       const service = await create({ nativeSpeak: slowVoice });
       service.speakTime('Time 1');
       for (const time of ['1.25', '1.5', '1.75']) {
-        await tick(250);
+        await advance(250);
         service.speakTime(`Time ${time}`);
         service.speak(time);
       }
       service.speakInFull('Brew started');
-      await tick(5000);
+      await advance(5000);
 
       expect(spokenNatively()).toEqual([
         'Time 1',
@@ -204,7 +204,7 @@ describe('TextToSpeechService', () => {
     it('says every test number in order', async () => {
       const service = await create({ nativeSpeak: slowVoice });
       service.speakInFull('182.5', '28', '0.1');
-      await tick(5000);
+      await advance(5000);
 
       expect(spokenNatively()).toEqual(['182.5', '28', '0.1']);
     });
@@ -214,16 +214,16 @@ describe('TextToSpeechService', () => {
         nativeSpeak: () => new Promise<void>(() => undefined),
       });
       service.speak('18');
-      await tick(100);
+      await advance(100);
       service.speak('19');
-      await tick(nativeSpeakingLimitMs('18', 1.5) - 101);
+      await advance(nativeSpeakingLimitMs('18', 1.5) - 101);
 
       expect(spokenNatively()).toEqual(['18']);
 
-      await tick(1);
+      await advance(1);
       expect(spokenNatively()).toEqual(['18', '19']);
       expect(uiLog.warn.calls.count()).toBe(1);
-      await tick(nativeSpeakingLimitMs('19', 1.5));
+      await advance(nativeSpeakingLimitMs('19', 1.5));
     });
   });
 
@@ -260,9 +260,9 @@ describe('TextToSpeechService', () => {
       for (let ms = 250; ms <= 6000; ms += 250) {
         service.speakTime(`Time ${ms / 1000}`);
         service.speak(String(18 + ms / 1000));
-        await tick(250);
+        await advance(250);
       }
-      await tick(10_000);
+      await advance(10_000);
       return start;
     }
 
@@ -354,7 +354,7 @@ describe('TextToSpeechService', () => {
       const service = await create();
 
       service.speak('18.5');
-      await flushMicrotasks();
+      await drainMicrotasks();
 
       expect(native.speak).toHaveBeenCalledOnceWith({
         text: '18.5',
@@ -376,7 +376,7 @@ describe('TextToSpeechService', () => {
       settings.text_to_speech_pitch = 3;
 
       service.speak('18.5');
-      await flushMicrotasks();
+      await drainMicrotasks();
 
       expect(native.speak).toHaveBeenCalledOnceWith({
         text: '18.5',
@@ -392,9 +392,9 @@ describe('TextToSpeechService', () => {
       const service = await create();
 
       service.speak('1');
-      await flushMicrotasks();
+      await drainMicrotasks();
       service.speak('2');
-      await flushMicrotasks();
+      await drainMicrotasks();
 
       expect(native.isLanguageSupported).toHaveBeenCalledTimes(1);
       expect(spokenNatively()).toEqual(['1', '2']);
@@ -406,7 +406,7 @@ describe('TextToSpeechService', () => {
       });
 
       service.speak('18.5');
-      await flushMicrotasks();
+      await drainMicrotasks();
 
       expect(native.speak.calls.mostRecent().args[0].lang).toBe(
         navigator.language,
@@ -419,7 +419,7 @@ describe('TextToSpeechService', () => {
       });
 
       service.speak('18.5');
-      await flushMicrotasks();
+      await drainMicrotasks();
 
       expect(native.speak.calls.mostRecent().args[0].lang).toBe(
         navigator.language,
@@ -436,7 +436,7 @@ describe('TextToSpeechService', () => {
         service.speak('1');
         service.speak('2');
       }).not.toThrow();
-      await flushMicrotasks();
+      await drainMicrotasks();
 
       expect(native.speak).toHaveBeenCalledTimes(2);
       expect(uiLog.warn.calls.allArgs()).toEqual([
@@ -449,7 +449,7 @@ describe('TextToSpeechService', () => {
 
       service.speak('18.5');
       service.end();
-      await flushMicrotasks();
+      await drainMicrotasks();
 
       expect(native.stop).toHaveBeenCalledTimes(1);
       expect(native.speak).not.toHaveBeenCalled();
@@ -459,7 +459,7 @@ describe('TextToSpeechService', () => {
       const service = await create();
 
       service.speak('Brew end', true);
-      await flushMicrotasks();
+      await drainMicrotasks();
 
       expect(native.stop).toHaveBeenCalledTimes(1);
       expect(spokenNatively()).toEqual(['Brew end']);
@@ -470,7 +470,7 @@ describe('TextToSpeechService', () => {
       native.stop.and.rejectWith(new Error('Not yet initialized'));
 
       expect(() => service.end()).not.toThrow();
-      await flushMicrotasks();
+      await drainMicrotasks();
     });
 
     it('falls back to speech synthesis in the browser', async () => {
@@ -493,7 +493,7 @@ describe('TextToSpeechService', () => {
 
     service.speak('18.5');
     service.speak('Brew end', true);
-    await flushMicrotasks();
+    await drainMicrotasks();
 
     expect(screenReader.speak.calls.allArgs()).toEqual([
       [{ value: '18.5' }],
@@ -507,7 +507,7 @@ describe('TextToSpeechService', () => {
     const service = await create({ screenReaderOn: true, platform: 'android' });
 
     service.speak('18.5');
-    await flushMicrotasks();
+    await drainMicrotasks();
 
     expect(announcer.announce.calls.allArgs()).toEqual([
       ['18.5', 'assertive', 'weight'],
@@ -526,13 +526,13 @@ describe('TextToSpeechService', () => {
 
       service.speakInFull('Time 83');
       service.speak('18.5');
-      await tick(screenReaderSpeakingMs('Time 83') - 1);
+      await advance(screenReaderSpeakingMs('Time 83') - 1);
       service.speak('18.6');
 
       expect(heard()).toEqual(['Time 83']);
-      await tick(1);
+      await advance(1);
       expect(heard()).toEqual(['Time 83', '18.6']);
-      await tick(screenReaderSpeakingMs('18.6'));
+      await advance(screenReaderSpeakingMs('18.6'));
     });
   }
 
@@ -542,17 +542,17 @@ describe('TextToSpeechService', () => {
     service.speakTime('Time 5');
     service.speakTime('Time 5.25');
     service.speakTime('Time 5.5');
-    await flushMicrotasks();
+    await drainMicrotasks();
 
     expect(announcer.announce.calls.allArgs()).toEqual([
       ['Time 5', 'assertive', 'time'],
     ]);
-    await tick(screenReaderSpeakingMs('Time 5'));
+    await advance(screenReaderSpeakingMs('Time 5'));
     expect(announcer.announce.calls.allArgs()).toEqual([
       ['Time 5', 'assertive', 'time'],
       ['Time 5.5', 'assertive', 'time'],
     ]);
-    await tick(screenReaderSpeakingMs('Time 5.5'));
+    await advance(screenReaderSpeakingMs('Time 5.5'));
   });
 
   it('speaks the time with its own voice while no screen reader is on', async () => {
@@ -560,7 +560,7 @@ describe('TextToSpeechService', () => {
 
     service.speakInFull('Time 83');
     service.speak('18.5');
-    await flushMicrotasks();
+    await drainMicrotasks();
 
     expect(spokenNatively()).toEqual(['Time 83', '18.5']);
   });
@@ -570,7 +570,7 @@ describe('TextToSpeechService', () => {
     screenReader.speak.and.rejectWith(new Error('No value provided'));
 
     expect(() => service.speak('18.5')).not.toThrow();
-    await flushMicrotasks();
+    await drainMicrotasks();
 
     expect(screenReader.speak).toHaveBeenCalledTimes(1);
     expect(native.speak).not.toHaveBeenCalled();
@@ -580,13 +580,13 @@ describe('TextToSpeechService', () => {
     it(`follows the screen reader being turned on and off during a brew on ${platform}`, async () => {
       const service = await create({ platform });
       service.speak('10');
-      await flushMicrotasks();
+      await drainMicrotasks();
 
       stateChange({ value: true });
       service.speak('11');
       stateChange({ value: false });
       service.speak('12');
-      await tick(screenReaderSpeakingMs('11'));
+      await advance(screenReaderSpeakingMs('11'));
 
       expect(spokenNatively()).toEqual(['10', '12']);
       // What its own voice still had to say stops once the screen reader takes over.
@@ -607,7 +607,7 @@ describe('TextToSpeechService', () => {
     service.speak('18.5');
     service.speakInFull('Time 83');
     service.end();
-    await flushMicrotasks();
+    await drainMicrotasks();
 
     expect(service.available).toBeFalse();
     expect(speakSynthesis).not.toHaveBeenCalled();

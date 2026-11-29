@@ -9,10 +9,11 @@ let due = new Map<number, number>();
 const MAX_FLUSH_TURNS = 1000;
 
 /**
- * Installs jasmine's mock clock for the current spec, moving Date and
- * animation frames with it as fakeAsync did, and keeps track of the pending
- * timers for advance() and flushTimers(). Remove it with
- * jasmine.clock().uninstall(); jasmine removes the frame spy itself.
+ * Installs jasmine's mock clock for the current spec, Date included as under
+ * fakeAsync, and keeps track of the pending timers for advance() and
+ * flushTimers(). Remove it with jasmine.clock().uninstall(). Animation frames
+ * stay real: Ionic renders in them, and a frame the clock drops would stop its
+ * rendering for all later specs.
  */
 export function installFakeClock(): void {
   jasmine.clock().install().mockDate();
@@ -56,10 +57,6 @@ export function installFakeClock(): void {
     timers.delete(id);
     clearInterval(id);
   };
-  spyOn(window, 'requestAnimationFrame').and.callFake(
-    (frame: FrameRequestCallback) =>
-      window.setTimeout(() => frame(Date.now()), 16),
-  );
 }
 
 /** Installs the fake clock for each spec of the surrounding describe. */

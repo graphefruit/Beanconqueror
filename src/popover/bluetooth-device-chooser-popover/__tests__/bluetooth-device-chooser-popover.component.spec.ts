@@ -24,7 +24,7 @@ import {
   advance,
   drainMicrotasks,
   withMockClock,
-} from '../../../test-utils/mock-clock';
+} from '../../../test-utils/fake-clock';
 import { BluetoothDeviceChooserPopoverComponent } from '../bluetooth-device-chooser-popover.component';
 
 describe('BluetoothDeviceChooserPopoverComponent', () => {

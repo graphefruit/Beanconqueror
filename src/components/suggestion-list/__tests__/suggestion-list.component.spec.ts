@@ -15,7 +15,7 @@ import {
   LIVE_REGION,
   LiveRegion,
 } from '../../../services/a11y/live-region';
-import { withMockClock } from '../../../test-utils/mock-clock';
+import { withMockClock } from '../../../test-utils/fake-clock';
 import {
   matchSuggestions,
   splitAtMatch,

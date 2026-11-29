@@ -9,7 +9,7 @@ import { ICupping } from '../../../interfaces/cupping/iCupping';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { withMockClock } from '../../../test-utils/mock-clock';
+import { withMockClock } from '../../../test-utils/fake-clock';
 import { CuppingRadarComponent } from '../cupping-radar.component';
 
 const CUPPING: ICupping = {

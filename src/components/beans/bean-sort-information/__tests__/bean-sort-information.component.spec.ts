@@ -15,7 +15,7 @@ import { BEAN_MIX_ENUM } from '../../../../enums/beans/mix';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
-import { FakeClock, installFakeClock } from '../../../../test-utils/fake-clock';
+import { advance, installFakeClock } from '../../../../test-utils/fake-clock';
 import { BeanSortInformationComponent } from '../bean-sort-information.component';
 
 describe('BeanSortInformationComponent', () => {
@@ -83,11 +83,8 @@ describe('BeanSortInformationComponent', () => {
   });
 
   describe('type-ahead suggestions of a blend', () => {
-    let clock: FakeClock | undefined;
-
     afterEach(() => {
-      clock?.uninstall();
-      clock = undefined;
+      jasmine.clock().uninstall();
     });
 
     beforeEach(() => {
@@ -150,13 +147,13 @@ describe('BeanSortInformationComponent', () => {
     });
 
     it('should keep suggesting in a sort after the same field of another sort was left', async () => {
-      clock = installFakeClock();
+      installFakeClock();
       const first = countryField(0);
       first.dispatchEvent(new CustomEvent('ionFocus', { bubbles: true }));
       first.dispatchEvent(new CustomEvent('ionBlur', { bubbles: true }));
       const second = countryField(1);
       second.dispatchEvent(new CustomEvent('ionFocus', { bubbles: true }));
-      await clock.tick(150);
+      await advance(150);
 
       typeInto(second, 'eth');
 

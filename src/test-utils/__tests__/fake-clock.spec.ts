@@ -1,15 +1,14 @@
-import { FakeClock, installFakeClock } from '../fake-clock';
+import {
+  advance,
+  drainMicrotasks,
+  flushTimers,
+  settle,
+  useFakeClock,
+  withMockClock,
+} from '../fake-clock';
 
-describe('installFakeClock', () => {
-  let clock: FakeClock;
-
-  beforeEach(() => {
-    clock = installFakeClock();
-  });
-
-  afterEach(() => {
-    clock.uninstall();
-  });
+describe('fake clock', () => {
+  useFakeClock();
 
   /** Waits for a timer after a promise step, and starts one after that. */
   async function twoSteps(log: string[]): Promise<void> {
@@ -21,14 +20,14 @@ describe('installFakeClock', () => {
     log.push('second');
   }
 
-  it('runs a timer that a promise callback starts within the same tick', async () => {
+  it('runs a timer that a promise callback starts within the same advance', async () => {
     const log: string[] = [];
     void twoSteps(log);
 
-    await clock.tick(199);
+    await advance(199);
     expect(log).toEqual(['first']);
 
-    await clock.tick(1);
+    await advance(1);
     expect(log).toEqual(['first', 'second']);
   });
 
@@ -37,7 +36,7 @@ describe('installFakeClock', () => {
     let seenAt = 0;
     setTimeout(() => (seenAt = Date.now()), 300);
 
-    await clock.tick(1000);
+    await advance(1000);
 
     expect(seenAt - start).toBe(300);
     expect(Date.now() - start).toBe(1000);
@@ -49,7 +48,7 @@ describe('installFakeClock', () => {
     const interval = setInterval(timer, 10);
     clearInterval(interval);
 
-    await clock.flush();
+    await flushTimers();
 
     expect(timer).not.toHaveBeenCalled();
   });
@@ -63,7 +62,7 @@ describe('installFakeClock', () => {
       }
     }, 1000);
 
-    await clock.flush();
+    await flushTimers();
 
     expect(runs).toBe(3);
   });
@@ -72,22 +71,78 @@ describe('installFakeClock', () => {
     const log: string[] = [];
     void twoSteps(log);
 
-    await clock.flush();
+    await flushTimers();
 
     expect(log).toEqual(['first', 'second']);
   });
 
-  it('fails a tick in which a timer throws', async () => {
+  it('fails an advance in which a timer throws', async () => {
     setTimeout(() => {
       throw new Error('broken timer');
     }, 10);
 
-    await expectAsync(clock.tick(10)).toBeRejectedWithError('broken timer');
+    await expectAsync(advance(10)).toBeRejectedWithError('broken timer');
   });
 
   it('stops flushing a timer that never ends', async () => {
     setInterval(() => undefined, 1);
 
-    await expectAsync(clock.flush()).toBeRejectedWithError(/still pending/);
+    await expectAsync(flushTimers()).toBeRejectedWithError(/still pending/);
+  });
+
+  it('settles a promise that waits for timers', async () => {
+    const log: string[] = [];
+
+    await settle(twoSteps(log));
+
+    expect(log).toEqual(['first', 'second']);
+  });
+
+  it('gives up on a promise that never settles', async () => {
+    await expectAsync(
+      settle(new Promise(() => undefined), 5),
+    ).toBeRejectedWithError(/Still pending/);
+  });
+
+  it('runs no timer while it drains the microtasks', async () => {
+    const steps: number[] = [];
+    const timer = jasmine.createSpy('timer');
+    setTimeout(timer);
+    void Promise.resolve()
+      .then(() => steps.push(1))
+      .then(() => Promise.resolve())
+      .then(() => steps.push(2));
+
+    await drainMicrotasks();
+
+    expect(steps).toEqual([1, 2]);
+    expect(timer).not.toHaveBeenCalled();
+  });
+});
+
+describe('withMockClock', () => {
+  it(
+    'runs timers only when the clock advances',
+    withMockClock(async () => {
+      const fired = jasmine.createSpy('fired');
+      setTimeout(fired, 100);
+
+      await advance(99);
+      expect(fired).not.toHaveBeenCalled();
+      await advance(1);
+      expect(fired).toHaveBeenCalled();
+    }),
+  );
+
+  it('uninstalls the clock also when the test fails', async () => {
+    await expectAsync(
+      withMockClock(() => {
+        throw new Error('failed');
+      })(),
+    ).toBeRejectedWithError('failed');
+
+    await expectAsync(
+      new Promise((resolve) => setTimeout(resolve, 0)),
+    ).toBeResolved();
   });
 });
