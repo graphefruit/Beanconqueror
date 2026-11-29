@@ -187,6 +187,52 @@ describe('PreparationCommands', () => {
     expect(await commands.saveCustomParameters(missing)).toBeFalse();
   });
 
+  describe('showing TDS everywhere', () => {
+    const shown = () =>
+      stored().map((preparation) => preparation.manage_parameters.tds);
+
+    it('shows it in every method with one save, and nothing else changes', async () => {
+      const before = storedOne('a');
+      const writes = db.writes('PREPARATION');
+
+      expect(await commands.showTdsEverywhere()).toBeTrue();
+
+      expect(db.writes('PREPARATION')).toBe(writes + 1);
+      expect(shown()).toEqual([true, true]);
+      expect(storedOne('a').name).toBe(before.name);
+      expect(storedOne('a').tools).toEqual(before.tools);
+      expect(storage.getByUUID('b').manage_parameters.tds).toBeTrue();
+    });
+
+    it('writes nothing when every method shows it', async () => {
+      await commands.showTdsEverywhere();
+      const writes = db.writes('PREPARATION');
+
+      expect(await commands.showTdsEverywhere()).toBeTrue();
+
+      expect(db.writes('PREPARATION')).toBe(writes);
+    });
+
+    it('leaves every method as it was when they could not be saved', async () => {
+      db.failingWrites.add('PREPARATION');
+
+      expect(await commands.showTdsEverywhere()).toBeFalse();
+
+      expect(shown()).toEqual([false, false]);
+      expect(storage.getByUUID('a').manage_parameters.tds).toBeFalse();
+    });
+
+    it('resolves false when the methods cannot be read', async () => {
+      spyOn(TestBed.inject(PreparationStore), 'entries').and.throwError(
+        'broken',
+      );
+
+      expect(await commands.showTdsEverywhere()).toBeFalse();
+
+      expect(shown()).toEqual([false, false]);
+    });
+  });
+
   describe('with the connected device', () => {
     function withDevice(uuid: string) {
       const dialog = form(uuid);

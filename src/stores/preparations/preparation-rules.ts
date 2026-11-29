@@ -288,3 +288,19 @@ export function brewsWithoutTool(
   }
   return changed;
 }
+
+/**
+ * The methods that hide the TDS parameter, each as a copy that shows it;
+ * nothing else of them changes.
+ */
+export function preparationsShowingTds(
+  preparations: readonly DeepReadonly<IPreparation>[],
+): IPreparation[] {
+  return preparations
+    .filter((preparation) => preparation.manage_parameters.tds === false)
+    .map((preparation) => {
+      const copy = JSON.parse(JSON.stringify(preparation)) as IPreparation;
+      copy.manage_parameters.tds = true;
+      return copy;
+    });
+}

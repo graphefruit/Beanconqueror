@@ -5,7 +5,7 @@ import { IPreparationTool } from '../../interfaces/preparation/iPreparationTool'
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UILog } from '../../services/uiLog';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
-import { brewsWithoutTool } from './preparation-rules';
+import { brewsWithoutTool, preparationsShowingTds } from './preparation-rules';
 import { PreparationStore } from './preparation.store';
 
 /** What the custom parameters dialog of a method changes. */
@@ -86,6 +86,19 @@ export class PreparationCommands {
     return this.preparations.update(preparation.config.uuid, (stored) => {
       stored.connectedPreparationDevice = device;
     });
+  }
+
+  /**
+   * Shows the TDS parameter in every method, with one save; true without a
+   * write when all show it. When not saved, every method is as it was.
+   */
+  public async showTdsEverywhere(): Promise<boolean> {
+    try {
+      return await this.preparations.replace(preparationsShowingTds);
+    } catch (ex) {
+      this.uiLog.error('Preparation - Show TDS - Unsuccessfully', ex);
+      return false;
+    }
   }
 
   public archive(uuid: string): Promise<boolean> {

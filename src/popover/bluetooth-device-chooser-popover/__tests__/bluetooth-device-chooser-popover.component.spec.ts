@@ -19,10 +19,10 @@ import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetooth
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHelper } from '../../../services/uiHelper';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BluetoothDeviceChooserPopoverComponent } from '../bluetooth-device-chooser-popover.component';
@@ -36,14 +36,21 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
   let change: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let dismiss: jasmine.Spy;
-  let updatePreparation: jasmine.Spy;
+  let showTdsEverywhere: jasmine.Spy;
+  let spinner: string[];
 
   beforeEach(() => {
     settings = signal<DeepReadonly<ISettings>>(new Settings());
     change = jasmine.createSpy('change').and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
-    updatePreparation = jasmine.createSpy('update').and.resolveTo();
+    showTdsEverywhere = jasmine
+      .createSpy('showTdsEverywhere')
+      .and.callFake(() => {
+        spinner.push('write');
+        return Promise.resolve(true);
+      });
+    spinner = [];
     stopScan = jasmine.createSpy('stopScan').and.resolveTo();
     announce = jasmine.createSpy('announce');
     (window as unknown as { ble: unknown }).ble = {
@@ -62,6 +69,14 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
             showMessage,
             showLoadingSpinner: () => Promise.resolve(),
             hideLoadingSpinner: () => Promise.resolve(),
+            withLoadingSpinner: async <T>(action: () => Promise<T>) => {
+              spinner.push('show');
+              try {
+                return await action();
+              } finally {
+                spinner.push('hide');
+              }
+            },
           },
         },
         { provide: Announcer, useValue: { announce } },
@@ -72,13 +87,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
           provide: TranslateService,
           useValue: { instant: (key: string) => `text of ${key}` },
         },
-        {
-          provide: UIPreparationStorage,
-          useValue: {
-            getAllEntries: () => [],
-            update: updatePreparation,
-          },
-        },
+        { provide: PreparationCommands, useValue: { showTdsEverywhere } },
         // For the Bluetooth service, not the chooser.
         {
           provide: UISettingsStorage,
@@ -367,6 +376,31 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
         [{ refractometer_id: 'dd', refractometer_type: 'R2' }],
         [{ manage_parameters: { tds: true } }],
       ]);
+      expect(showTdsEverywhere).toHaveBeenCalledTimes(1);
+      expect(spinner).toEqual(['show', 'write', 'hide']);
+      expect(showMessage).not.toHaveBeenCalled();
+    });
+
+    it('tells after the spinner when the methods were not changed to show TDS', async () => {
+      showTdsEverywhere.and.callFake(() => {
+        spinner.push('write');
+        return Promise.resolve(false);
+      });
+      showMessage.and.callFake(() => {
+        spinner.push('message');
+        return Promise.resolve();
+      });
+
+      await connect(BluetoothTypes.TDS, { id: 'dd', type: 'R2' });
+
+      expect(spinner).toEqual(['show', 'write', 'hide', 'message']);
+      expect(showMessage).toHaveBeenCalledOnceWith(
+        'STORAGE_SAVE_FAILED',
+        undefined,
+        undefined,
+        true,
+      );
+      expect(dismiss).toHaveBeenCalledTimes(1);
     });
 
     it('leaves the TDS parameter alone when it is on', async () => {

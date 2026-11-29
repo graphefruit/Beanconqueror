@@ -33,7 +33,6 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize, Subscription, tap } from 'rxjs';
 
 import { BluetoothTypes, ScaleType, sleep } from '../../classes/devices';
-import { Preparation } from '../../classes/preparation/preparation';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
@@ -43,7 +42,7 @@ import { Announcer } from '../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIPreparationStorage } from '../../services/uiPreparationStorage';
+import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsPatch } from '../../stores/settings/settings-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -83,7 +82,7 @@ export class BluetoothDeviceChooserPopoverComponent
   private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly changeDetector = inject(ChangeDetectorRef);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationCommands = inject(PreparationCommands);
   private ngZone = inject(NgZone);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
@@ -508,26 +507,16 @@ export class BluetoothDeviceChooserPopoverComponent
     }
   }
 
+  /** Each write that fails is reported; the device stays connected. */
   private async enableTdsParameter() {
-    await this.uiAlert.showLoadingSpinner();
-    try {
-      if (this.settings().manage_parameters.tds === false) {
-        await this.storeSettings({ manage_parameters: { tds: true } });
-      }
-
-      const preps: Array<Preparation> =
-        this.uiPreparationStorage.getAllEntries();
-      if (preps.length > 0) {
-        for (const prep of preps) {
-          if (prep.manage_parameters.tds === false) {
-            prep.manage_parameters.tds = true;
-            await this.uiPreparationStorage.update(prep);
-          }
-        }
-      }
-    } catch (ex) {}
-
-    await this.uiAlert.hideLoadingSpinner();
+    if (this.settings().manage_parameters.tds === false) {
+      await this.storeSettings({ manage_parameters: { tds: true } });
+    }
+    await storedOrReported(this.uiAlert, () =>
+      this.uiAlert.withLoadingSpinner(() =>
+        this.preparationCommands.showTdsEverywhere(),
+      ),
+    );
   }
 
   /** The device stays connected when its settings could not be saved. */
