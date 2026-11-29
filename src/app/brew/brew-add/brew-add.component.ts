@@ -18,6 +18,7 @@ import {
   IonFooter,
   IonHeader,
   IonIcon,
+  IonLabel,
   IonRow,
   ModalController,
 } from '@ionic/angular';
@@ -113,6 +114,7 @@ interface IEventPayload {
     IonButton,
     IonIcon,
     IonChip,
+    IonLabel,
     IonContent,
     IonFooter,
     IonRow,

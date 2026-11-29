@@ -52,6 +52,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   public lastRunnedProgramm: number = 0;
   /** sanremoShotData still holds the status from before a reconnect until this is set. */
   private statusSinceOpen = false;
+  private turnedOff = false;
   private stopRequest:
     | {
         requestedAt: number;
@@ -100,6 +101,11 @@ export class SanremoYOUDevice extends PreparationDevice {
     return this.sanremoShotData;
   }
 
+  /** Whether the last connection check found the machine reachable but switched off. */
+  public isTurnedOff(): boolean {
+    return this.turnedOff;
+  }
+
   public async deviceConnected(): Promise<boolean> {
     try {
       const options = {
@@ -111,6 +117,7 @@ export class SanremoYOUDevice extends PreparationDevice {
       if (response.status !== 200) {
         throw new Error(`Unexpected HTTP status ${response.status}`);
       }
+      this.turnedOff = response.data?.status === 0;
       return true;
     } catch (error) {
       this.logError('Error in deviceConnected():', error);

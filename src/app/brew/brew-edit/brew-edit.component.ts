@@ -17,6 +17,7 @@ import {
   IonFooter,
   IonHeader,
   IonIcon,
+  IonLabel,
   IonRow,
   ModalController,
 } from '@ionic/angular';
@@ -76,6 +77,7 @@ declare var window;
     IonButton,
     IonIcon,
     IonChip,
+    IonLabel,
     IonContent,
     IonFooter,
     IonRow,

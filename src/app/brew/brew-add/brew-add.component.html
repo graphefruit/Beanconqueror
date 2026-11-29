@@ -4,7 +4,7 @@
     <ng-content header-slot="end">
     @if(brewBrewing?.brewBrewingPreparationDeviceEl?.uiHasAPreparationDeviceSet) {
       @if (brewBrewing?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceConnected) {
-        <ion-chip header-slot="end" role="img" [attr.aria-label]="('PREPARATION_DEVICE_CONNECTION' | translate) + ': ' + ('CONNECTED' | translate)" outline='true' class='machine-connected'>
+        <ion-chip header-slot="end" role="img" [attr.aria-label]="('PREPARATION_DEVICE_CONNECTION' | translate) + ': ' + ('CONNECTED' | translate) + (brewBrewing?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceTurnedOff ? ', ' + ('PREPARATION_DEVICE_TURNED_OFF' | translate) : '')" outline='true' class='machine-connected'>
         @switch ($safeNavigationMigration(brewBrewing?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceType)) {
           @case (PreparationDeviceType.METICULOUS) {
               <ion-icon aria-hidden="true" name="beanconqueror-meticulous-logo" size='large' />
@@ -13,6 +13,9 @@
           @case (PreparationDeviceType.SANREMO_YOU) {
               <ion-icon aria-hidden="true" name="beanconqueror-sanremo-you-logo" size='large' />
               <ion-icon aria-hidden="true" style='margin-left: 0px;' color="dark" name="beanconqueror-wifi" />
+              @if (brewBrewing?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceTurnedOff) {
+                <ion-label style='margin-left: 4px;'>{{ 'PREPARATION_DEVICE_TURNED_OFF' | translate }}</ion-label>
+              }
           }
           @case (PreparationDeviceType.XENIA) {
             <ion-icon aria-hidden="true" name="beanconqueror-xenia-logo" size='large' />

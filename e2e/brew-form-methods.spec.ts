@@ -127,8 +127,9 @@ async function expectMethodView(
     );
   }
   if (sanremo && form === 'add') {
+    // The simulated machine is switched off.
     await expect(deviceChip(page)).toHaveAccessibleName(
-      'Device connection: Connected',
+      'Device connection: Connected, off',
     );
   } else {
     // Today the edit form never shows the chip, also for a connected machine.
@@ -221,16 +222,18 @@ test.describe('the Sanremo YOU check', () => {
     });
     const machine = heading(page, 'Sanremo YOU Machine');
 
-    // Switched on or off it answers, and the form shows the machine.
+    // Switched on or off it answers, and the form shows the machine; the chip says when it is off.
     await openAdd(page);
-    for (const answer of ['on', 'off'] as const) {
+    for (const [answer, chip, offShown] of [
+      ['on', 'Device connection: Connected', false],
+      ['off', 'Device connection: Connected, off', true],
+    ] as const) {
       await chooseMethod(page, 'V60');
       await connectSanremo(page, answer);
       await chooseMethod(page, 'Sanremo');
       await expect(machine).toBeVisible();
-      await expect(deviceChip(page)).toHaveAccessibleName(
-        'Device connection: Connected',
-      );
+      await expect(deviceChip(page)).toHaveAccessibleName(chip);
+      await shown(deviceChip(page).getByText('off', { exact: true }), offShown);
     }
 
     // An error answer or none at all: the form says so and leaves the machine out.

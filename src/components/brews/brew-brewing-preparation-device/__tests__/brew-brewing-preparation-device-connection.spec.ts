@@ -126,6 +126,23 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     expect(showMessage).not.toHaveBeenCalled();
   });
 
+  it('shows a reachable Sanremo YOU that is switched off as connected and off', async () => {
+    for (const turnedOff of [true, false]) {
+      await connect(
+        PreparationDeviceType.SANREMO_YOU,
+        machine(SanremoYOUDevice, {
+          deviceConnected: () => Promise.resolve(true),
+          isTurnedOff: () => turnedOff,
+          disconnectSocket: () => undefined,
+        }),
+      );
+
+      expect(component.uiPreparationDeviceConnected).toBeTrue();
+      expect(component.uiPreparationDeviceTurnedOff).toBe(turnedOff);
+    }
+    expect(showMessage).not.toHaveBeenCalled();
+  });
+
   it('shows the section of the connected kind of machine only', async () => {
     const sanremo = machine(SanremoYOUDevice, {
       deviceConnected: () => Promise.resolve(true),

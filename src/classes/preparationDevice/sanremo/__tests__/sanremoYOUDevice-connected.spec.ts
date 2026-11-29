@@ -7,9 +7,9 @@ describe('SanremoYOUDevice connection check', () => {
   let fetch: jasmine.Spy;
 
   // CapacitorHttp is a plugin proxy that a spy cannot replace; on the web it goes through fetch.
-  function answer(status: number) {
+  function answer(status: number, machineStatus = 0) {
     fetch.and.callFake(() =>
-      Promise.resolve(Response.json({ status: 0 }, { status })),
+      Promise.resolve(Response.json({ status: machineStatus }, { status })),
     );
   }
 
@@ -30,6 +30,18 @@ describe('SanremoYOUDevice connection check', () => {
     expect(String(fetch.calls.mostRecent().args[0])).toContain(
       'http://192.168.1.20/api/runtime',
     );
+  });
+
+  it('tells a reachable machine that is switched off from one that is on', async () => {
+    expect(device.isTurnedOff()).toBeFalse();
+
+    answer(200, 0);
+    await device.deviceConnected();
+    expect(device.isTurnedOff()).toBeTrue();
+
+    answer(200, 1);
+    await device.deviceConnected();
+    expect(device.isTurnedOff()).toBeFalse();
   });
 
   it('rejects an HTTP error answer like an unreachable machine', async () => {
