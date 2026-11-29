@@ -1,6 +1,12 @@
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  provideZonelessChangeDetection,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
+
+import { TranslateModule } from '@ngx-translate/core';
 
 import { LogLevel } from '../../../../enums/logs/log-level';
 import { LogEntry } from '../../../../interfaces/log/log-entry';
@@ -66,7 +72,7 @@ describe('Opening the log', () => {
     await settled();
 
     expect(
-      (JSON.parse(component.logString) as LogEntry[]).map(
+      (JSON.parse(component.logString()) as LogEntry[]).map(
         (_entry) => _entry.message,
       ),
     ).toEqual(['Yesterday', 'Now']);
@@ -78,7 +84,7 @@ describe('Opening the log', () => {
     component.ngOnInit();
 
     expect(
-      (JSON.parse(component.logString) as LogEntry[]).map(
+      (JSON.parse(component.logString()) as LogEntry[]).map(
         (_entry) => _entry.message,
       ),
     ).toEqual(['Now']);
@@ -127,5 +133,48 @@ describe('Opening the log', () => {
         color: 'var(--ion-color-danger)',
       },
     ]);
+  });
+});
+
+describe('LogTextComponent', () => {
+  it('shows the entries of earlier sessions in the text field once they are read', async () => {
+    let read: () => void;
+    const logs = [entry('Now')];
+    TestBed.configureTestingModule({
+      imports: [LogTextComponent, TranslateModule.forRoot()],
+      providers: [
+        provideZonelessChangeDetection(),
+        {
+          provide: UILog,
+          useValue: {
+            getLogs: () => logs,
+            loadEarlier: () =>
+              new Promise<void>((resolve) => (read = resolve)).then(() => {
+                logs.unshift(entry('Yesterday'));
+              }),
+          },
+        },
+        { provide: ModalController, useValue: {} },
+      ],
+    });
+    TestBed.overrideComponent(LogTextComponent, {
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    const fixture = TestBed.createComponent(LogTextComponent);
+    const shown = () =>
+      (
+        JSON.parse(
+          (fixture.nativeElement as HTMLElement).querySelector('textarea')
+            .value,
+        ) as LogEntry[]
+      ).map((_entry) => _entry.message);
+    await fixture.whenStable();
+    expect(shown()).toEqual(['Now']);
+
+    read();
+    await settled();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual(['Yesterday', 'Now']);
   });
 });

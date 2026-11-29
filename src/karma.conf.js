@@ -42,6 +42,8 @@ const NEW_CODE = [
   'src/app/preparation/preparation-sort-tools/preparation-sort-tools.component.ts',
   'src/app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component.ts',
   'src/app/preparation/preparation.page.ts',
+  'src/app/helper/helper-water-hardness/**',
+  'src/app/info/licences/**',
   'src/app/profile/**',
   'src/app/roasting-section/roasting-machine/**',
   'src/app/settings/sections/**',

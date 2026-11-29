@@ -1,8 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
+  DestroyRef,
   inject,
   OnInit,
+  signal,
 } from '@angular/core';
 
 import {
@@ -20,18 +23,19 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment/moment';
 
-import { Settings } from '../../classes/settings/settings';
+import { storedOrReported } from '../../classes/storedOrReported';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { analyticsAnswer } from '../../stores/settings/analytics-rules';
+import { SettingsStore } from '../../stores/settings/settings.store';
 
 @Component({
   selector: 'app-please-activate-analytics-popover',
   templateUrl: './please-activate-analytics-popover.component.html',
   styleUrls: ['./please-activate-analytics-popover.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonHeader,
@@ -45,81 +49,79 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 })
 export class PleaseActivateAnalyticsPopoverComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settingsStore = inject(SettingsStore);
   private readonly platform = inject(Platform);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiAlert = inject(UIAlert);
+  private readonly destroyRef = inject(DestroyRef);
 
   public static POPOVER_ID: string = 'please-activate-analytics-popover';
-  private readonly settings: Settings;
 
-  private disableHardwareBack;
-  public finishButtonDisabled: boolean = true;
-  public delayCounter: number = 10;
-  public brewsCount: number = 0;
-  public beansCount: number = 0;
+  /** Seconds before declining is possible. */
+  public readonly delayCounter = signal(10);
+  public readonly finishButtonDisabled = computed(
+    () => this.delayCounter() > 0,
+  );
+  public readonly brewsCount: number;
+  public readonly beansCount: number;
   constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
     this.beansCount = this.uiBeanStorage.getAllEntries().length;
     this.brewsCount = this.uiBrewStorage.getRawEntries().length;
   }
 
   public ngOnInit() {
-    try {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
-        9999,
-        (processNextHandler) => {
-          // Don't do anything.
-        },
-      );
-
-      const delayIntv = setInterval(() => {
-        this.delayCounter = this.delayCounter - 1;
-        if (this.delayCounter <= 0) {
-          this.finishButtonDisabled = false;
-          clearInterval(delayIntv);
-        } else {
-        }
-      }, 1000);
-    } catch (ex) {}
+    // Hardware back must not skip the question.
+    const hardwareBack = this.platform.backButton.subscribeWithPriority(
+      9999,
+      () => undefined,
+    );
+    const countdown = setInterval(() => {
+      this.delayCounter.update((seconds) => seconds - 1);
+      if (!this.finishButtonDisabled()) {
+        clearInterval(countdown);
+      }
+    }, 1000);
+    this.destroyRef.onDestroy(() => {
+      hardwareBack.unsubscribe();
+      clearInterval(countdown);
+    });
   }
 
   public async dontActivateAnalytics() {
-    await this.uiAlert.showLoadingSpinner();
-    this.settings.matomo_analytics = false;
     this.uiAnalytics.disableTracking();
-    await this.uiSettingsStorage.saveSettings(this.settings);
-    this.uiAlert.hideLoadingSpinner();
-    this.finish();
+    await this.answer(false);
   }
 
+  /** Tracks only once the consent is stored. */
   public async understoodAnalytics() {
-    await this.uiAlert.showLoadingSpinner();
-    await this.uiAnalytics.enableTracking();
-    /**Enable link tracking will generate a new tracking id, thats why we need to get the settings here again and set the matomo analtics to true**/
-    const tmpSettings = this.uiSettingsStorage.getSettings();
-    tmpSettings.matomo_analytics = true;
-    await this.uiSettingsStorage.saveSettings(tmpSettings);
-    this.uiAlert.hideLoadingSpinner();
-    this.finish();
+    if (await this.answer(true)) {
+      await this.uiAnalytics.enableTracking();
+    }
   }
 
-  public async finish() {
-    try {
-      this.disableHardwareBack.unsubscribe();
-    } catch (ex) {}
-
-    this.settings.matomo_analytics_last_question = moment().unix();
-    await this.uiSettingsStorage.saveSettings(this.settings);
-
-    this.modalController.dismiss(
+  /**
+   * The answer and when it was given are saved together. Closes also when
+   * that failed: the user is told, and the question comes again.
+   */
+  private async answer(consent: boolean): Promise<boolean> {
+    await this.uiAlert.showLoadingSpinner();
+    const saved = await storedOrReported(this.uiAlert, () =>
+      this.settingsStore
+        .update((draft) =>
+          Object.assign(draft, analyticsAnswer(consent, moment().unix())),
+        )
+        // Before a message on a failure, which the spinner would cover.
+        .finally(() => this.uiAlert.hideLoadingSpinner()),
+    );
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },
       undefined,
       PleaseActivateAnalyticsPopoverComponent.POPOVER_ID,
     );
+    return saved;
   }
 }

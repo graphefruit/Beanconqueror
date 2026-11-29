@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -20,12 +25,17 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-number.directive';
+import {
+  germanHardness,
+  MineralContent,
+  totalHardness,
+} from './water-hardness';
 
 @Component({
   selector: 'helper-water-hardness',
   templateUrl: './helper-water-hardness.component.html',
   styleUrls: ['./helper-water-hardness.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     PreventCharacterDirective,
@@ -45,35 +55,14 @@ import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-numb
     HeaderComponent,
   ],
 })
-export class HelperWaterHardnessComponent implements OnInit {
-  public waterhardness: any = {
-    ca: 0,
-    mg: 0,
-  };
+export class HelperWaterHardnessComponent {
+  public readonly calcium = signal<MineralContent>(0);
+  public readonly magnesium = signal<MineralContent>(0);
 
-  constructor() {}
-
-  public ngOnInit() {}
-
-  public getTotalHardness() {
-    //  GH = 0.02495*[Ca] + 0.04114*[Mg]
-    try {
-      const hardness: number =
-        0.02495 * this.waterhardness.ca + 0.04114 * this.waterhardness.mg;
-      return hardness.toFixed(2);
-    } catch (ex) {
-      return 0;
-    }
-  }
-
-  public getGermanHardness(): string {
-    //  °dH = 0.1402*[Ca] + 0.2307*[Mg],
-    try {
-      const hardness: number =
-        (this.waterhardness.ca * 1.4 + this.waterhardness.mg * 2.307) / 10;
-      return hardness.toFixed(2);
-    } catch (ex) {
-      return '0';
-    }
-  }
+  public readonly germanHardness = computed(() =>
+    germanHardness(this.calcium(), this.magnesium()),
+  );
+  public readonly totalHardness = computed(() =>
+    totalHardness(this.calcium(), this.magnesium()),
+  );
 }

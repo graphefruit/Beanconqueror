@@ -16,7 +16,6 @@ async function initApp(_dataUpdate: DataUpdateSignal | undefined) {
     __registerBack: stub(),
     __checkWelcomePage: stub(),
     __checkAnalyticsInformationPage: stub(),
-    __checkMeticulousHelpPage: stub(),
     __checkPleaseActivateAnalyticsPage: stub(),
     __checkStartupView: stub(),
     __attachOnDevicePause: stub(),

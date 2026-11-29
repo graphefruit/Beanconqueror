@@ -1,10 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  OnInit,
-} from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   IonBackButton,
@@ -26,7 +21,7 @@ import { HeaderComponent } from '../../components/header/header.component';
   selector: 'info',
   templateUrl: './info.component.html',
   styleUrls: ['./info.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
     TranslatePipe,
@@ -40,14 +35,10 @@ import { HeaderComponent } from '../../components/header/header.component';
     HeaderComponent,
   ],
 })
-export class InfoComponent implements OnInit {
-  private readonly router = inject(Router);
-
+export class InfoComponent {
   constructor() {
     addIcons({ chevronForwardOutline });
   }
-
-  public ngOnInit() {}
 }
 
 export default InfoComponent;

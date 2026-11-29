@@ -11,7 +11,7 @@
       <ion-col size="5">
         <ion-card class="small-card ion-text-center" style="height: 100%;">
           <ion-card-header class="card-background" style="font-size: 2em;">
-            {{getGermanHardness()}}
+            {{ germanHardness() }}
           </ion-card-header>
           <ion-card-content>
             {{"PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS" | translate}}
@@ -21,7 +21,7 @@
       <ion-col size="5">
         <ion-card class="small-card ion-text-center" style="height: 100%;">
           <ion-card-header class="card-background" style="font-size: 2em;">
-            {{getTotalHardness()}}
+            {{ totalHardness() }}
           </ion-card-header>
           <ion-card-content>
             {{"PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS" | translate}}
@@ -39,11 +39,11 @@
 
 
       <ion-item>
-        <ion-input label-placement="stacked" label='{{"PAGE_HELPER_WATER_HARDNESS_CA_CONTENTS" | translate}}'  [(ngModel)]="waterhardness.ca" inputmode="decimal" prevent-characters remove-empty-number
+        <ion-input label-placement="stacked" label='{{"PAGE_HELPER_WATER_HARDNESS_CA_CONTENTS" | translate}}'  [(ngModel)]="calcium" inputmode="decimal" prevent-characters remove-empty-number
                    type="text" />
       </ion-item>
       <ion-item lines="none">
-        <ion-input label-placement="stacked" label='{{"PAGE_HELPER_WATER_HARDNESS_MG_CONTENTS" | translate}}'  [(ngModel)]="waterhardness.mg" inputmode="decimal" prevent-characters remove-empty-number
+        <ion-input label-placement="stacked" label='{{"PAGE_HELPER_WATER_HARDNESS_MG_CONTENTS" | translate}}'  [(ngModel)]="magnesium" inputmode="decimal" prevent-characters remove-empty-number
                    type="text" />
       </ion-item>
 

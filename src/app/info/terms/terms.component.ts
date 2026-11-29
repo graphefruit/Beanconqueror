@@ -1,22 +1,16 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  OnInit,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 import { IonBackButton, IonCard, IonContent, IonHeader } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
-import { UIHelper } from '../../../services/uiHelper';
 
 @Component({
   selector: 'terms',
   templateUrl: './terms.component.html',
   styleUrls: ['./terms.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonHeader,
@@ -26,14 +20,4 @@ import { UIHelper } from '../../../services/uiHelper';
     HeaderComponent,
   ],
 })
-export class TermsComponent implements OnInit {
-  private readonly uiHelper = inject(UIHelper);
-
-  public ngOnInit() {}
-
-  public openLink(event, _link: string): void {
-    event.cancelBubble = true;
-    event.preventDefault();
-    this.uiHelper.openExternalWebpage(_link);
-  }
-}
+export class TermsComponent {}

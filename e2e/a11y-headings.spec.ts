@@ -48,8 +48,6 @@ const ROUTES = [
   '/home/profile/info',
   '/home/profile/info/contact',
   '/home/profile/info/about',
-  '/home/profile/info/credits',
-  '/home/profile/info/thanks',
   '/home/profile/info/logs',
   '/home/profile/info/licences',
   '/home/profile/info/privacy',

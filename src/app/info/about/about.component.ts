@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   OnInit,
+  signal,
 } from '@angular/core';
 
 import {
@@ -22,16 +24,17 @@ import {
 } from 'ionicons/icons';
 
 import { App } from '@capacitor/app';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { UILog } from '../../../services/uiLog';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
   selector: 'about',
   templateUrl: './about.component.html',
   styleUrls: ['./about.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonHeader,
@@ -44,31 +47,31 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
   ],
 })
 export class AboutComponent implements OnInit {
-  platform = inject(Platform);
-  private readonly translate = inject(TranslateService);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly platform = inject(Platform);
+  private readonly uiLog = inject(UILog);
+  private readonly settings = inject(SettingsStore).settings;
 
-  public versionStr: string = '';
+  /** Empty while no version is known, as in the browser. */
+  public readonly version = signal('');
+  public readonly analyticsEnabled = computed(
+    () => this.settings().matomo_analytics,
+  );
+  public readonly analyticsId = computed(
+    () => this.settings().matomo_analytics_id,
+  );
 
-  public analyticsEnabled: boolean = false;
-  public analyticsId: string = '';
   constructor() {
     addIcons({ informationCircleOutline, analyticsOutline, helpBuoyOutline });
   }
 
-  public async ngOnInit() {
-    await this.setAppVersion();
-    const settings = this.uiSettingsStorage.getSettings();
-    this.analyticsEnabled = settings.matomo_analytics;
-    this.analyticsId = settings.matomo_analytics_id;
-  }
-
-  public async setAppVersion() {
-    this.versionStr = this.translate.instant('PAGE_ABOUT_NO_VERSION_AVAILABLE');
-    if (this.platform.is('capacitor')) {
-      const versionCode = (await App.getInfo()).version;
-      this.versionStr =
-        this.translate.instant('PAGE_ABOUT_APP_VERSION') + ': ' + versionCode;
+  public async ngOnInit(): Promise<void> {
+    if (!this.platform.is('capacitor')) {
+      return;
+    }
+    try {
+      this.version.set((await App.getInfo()).version);
+    } catch (error) {
+      this.uiLog.error('About: reading the app version failed', error);
     }
   }
 }
