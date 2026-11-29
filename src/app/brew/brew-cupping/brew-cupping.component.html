@@ -5,7 +5,7 @@
 </ion-header>
 <ion-content class="ion-padding-top">
 
-  <ion-segment (ionChange)="segmentChanged()" scrollable="true" [(ngModel)]="segment" class="ion-padding-vertical" style="width:100%;padding-top:0px;">
+  <ion-segment scrollable="true" [(ngModel)]="segment" class="ion-padding-vertical" style="width:100%;padding-top:0px;">
     <ion-segment-button value="flavor">
       <ion-label>{{"CUPPING_BREW_TAB_AROMA" | translate }}</ion-label>
     </ion-segment-button>
@@ -44,7 +44,7 @@
       </ion-card>
     }
     @case ('cupping') {
-      <cupping-radar (cuppingChanged)="saveCuppingValues()" #radar />
+      <cupping-radar [cupping]="data.cupping" (cuppingChange)="data.cupping = $event" />
     }
   }
   </div>

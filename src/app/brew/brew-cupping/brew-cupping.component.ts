@@ -4,7 +4,6 @@ import {
   Component,
   inject,
   Input,
-  ViewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -46,7 +45,10 @@ import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHelper } from '../../../services/uiHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
-import { BrewFlavorPickerComponent } from '../brew-flavor-picker/brew-flavor-picker.component';
+import {
+  BrewFlavorPickerComponent,
+  FlavorPickerResult,
+} from '../brew-flavor-picker/brew-flavor-picker.component';
 
 @Component({
   selector: 'brew-cupping',
@@ -92,7 +94,6 @@ export class BrewCuppingComponent {
 
   public settings: Settings;
 
-  @ViewChild('radar', { static: false }) public radar: CuppingRadarComponent;
   @Input('brew') public brew: IBrew;
   @Input('bean') public bean: IBean;
 
@@ -101,22 +102,6 @@ export class BrewCuppingComponent {
 
     // Moved from ionViewDidEnter, because of Ionic issues with ion-range
     addIcons({ addOutline, trashOutline });
-  }
-
-  public segmentChanged() {
-    // Timeout else the viewchilds are not ready.
-    setTimeout(() => {
-      if (this.segment === 'cupping') {
-        this.loadCupping();
-      }
-    }, 50);
-  }
-  public saveCuppingValues() {
-    this.data.cupping = this.radar.getCuppingValues();
-  }
-
-  public loadCupping() {
-    this.radar.setCuppingValues(this.data.cupping);
   }
 
   public deleteCustomFlavor(_index) {
@@ -133,8 +118,10 @@ export class BrewCuppingComponent {
       componentProps: { flavor: this.data.cupped_flavor },
     });
     await modal.present();
-    const { data } = await modal.onWillDismiss();
-    if (data !== undefined && data.hasOwnProperty('customFlavors')) {
+    const { data } = await modal.onWillDismiss<
+      FlavorPickerResult | { dismissed: true }
+    >();
+    if (data !== undefined && 'customFlavors' in data) {
       this.data.cupped_flavor.custom_flavors = data.customFlavors;
       this.data.cupped_flavor.predefined_flavors = data.selectedFlavors;
     }

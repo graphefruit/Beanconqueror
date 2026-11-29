@@ -29,6 +29,7 @@ import { IBrewPageSort } from '../interfaces/brew/iBrewPageSort';
 import { ICupping } from '../interfaces/cupping/iCupping';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
+import { cuppingChartValues } from '../stores/cupping/cupping-rules';
 import { sumUsedBeanWeight } from './beanUsage/used-bean-weight';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from './uiAlert';
@@ -539,12 +540,7 @@ export class UIBrewHelper {
   }
 
   public getCuppingChartData(_data: Brew | ICupping) {
-    let data: any;
-    if (_data instanceof Brew) {
-      data = _data.cupping;
-    } else {
-      data = _data;
-    }
+    const data: ICupping = _data instanceof Brew ? _data.cupping : _data;
     const cuppingData = {
       labels: [
         this.translate.instant('CUPPING_SCORE_DRY_FRAGRANCE'),
@@ -564,18 +560,7 @@ export class UIBrewHelper {
           strokeColor: 'rgba(220,220,220,1)',
           pointColor: 'rgba(220,220,220,1)',
           pointStrokeColor: '#fff',
-          data: [
-            data.dry_fragrance,
-            data.wet_aroma,
-            data.brightness,
-            data.flavor,
-            data.body,
-            data.finish,
-            data.sweetness,
-            data.clean_cup,
-            data.complexity,
-            data.uniformity,
-          ],
+          data: cuppingChartValues(data),
         },
       ],
     };

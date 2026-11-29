@@ -572,6 +572,12 @@ new code ◀─signal── CollectionStore      entries
   the graph is saved, and moves it back when that save fails. Deleting
   removes the entry first, then its file. The browser build has no file system and stores no
   profile file.
+- The tasting dialog of a brew or bean (`brew-cupping`) hands its cupping and
+  aromas to `cupping-radar`, `cupping-flavors` and the aroma picker as inputs
+  and takes changes back from their outputs. Score, radar axes, the aroma
+  search and what the picker hands back are pure rules
+  (`src/stores/cupping/cupping-rules.ts`). Saving still goes through the
+  legacy storages.
 
 ### Files on the file system
 
