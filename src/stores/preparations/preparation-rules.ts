@@ -288,3 +288,19 @@ export function brewsWithoutTool(
   }
   return changed;
 }
+
+/**
+ * Copies of the methods that do not record the water yet, with the water
+ * field switched on; the others need no write.
+ */
+export function withWaterRecorded(
+  preparations: readonly DeepReadonly<IPreparation>[],
+): IPreparation[] {
+  return preparations
+    .filter((preparation) => !preparation.manage_parameters.water)
+    .map((preparation) => {
+      const copy = JSON.parse(JSON.stringify(preparation)) as IPreparation;
+      copy.manage_parameters.water = true;
+      return copy;
+    });
+}

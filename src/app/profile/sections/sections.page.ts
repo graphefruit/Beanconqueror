@@ -11,14 +11,13 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { UIAlert } from '../../../services/uiAlert';
 import { UILog } from '../../../services/uiLog';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-
-type SectionField =
-  'show_roasting_section' | 'show_water_section' | 'show_graph_section';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import { SectionField, sectionSwitch } from '../../../stores/profile-hub-rules';
+import { SettingsEditor } from '../../settings/settings-editor';
 
 /** A section that can be switched on; title and description are translation keys. */
 interface Section {
@@ -66,41 +65,38 @@ const SECTIONS: Section[] = [
   ],
 })
 export class SectionsPage {
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationCommands = inject(PreparationCommands);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
+  private readonly editor = new SettingsEditor();
 
   public readonly sections = SECTIONS;
-  public readonly settings = this.uiSettingsStorage.getSettings();
-
-  public async toggle(field: SectionField, on: boolean): Promise<void> {
-    this.settings[field] = on;
-    if (field === 'show_water_section' && on) {
-      await this.recordWater();
-    }
-    await this.uiSettingsStorage.saveSettings(this.settings);
-  }
+  public readonly settings = this.editor.settings;
 
   /**
    * With the water section on, brews record their water: in the general
-   * parameters and in those of every preparation method.
+   * parameters, saved with the switch, and in those of every preparation
+   * method. A failed save is reported and shows the stored state again.
    */
-  private async recordWater(): Promise<void> {
+  public async toggle(field: SectionField, on: boolean): Promise<void> {
+    if (field !== 'show_water_section' || !on) {
+      await this.editor.change(sectionSwitch(field, on));
+      return;
+    }
     await this.uiAlert.showLoadingSpinner();
     try {
-      this.settings.manage_parameters.water = true;
-      await this.uiSettingsStorage.saveSettings(this.settings);
-      for (const preparation of this.uiPreparationStorage.getAllEntries()) {
-        preparation.manage_parameters.water = true;
-        await this.uiPreparationStorage.update(preparation);
+      if (await this.editor.change(sectionSwitch(field, on))) {
+        // The section stays on when a method fails; its water field can still
+        // be switched on per method.
+        await storedOrReported(this.uiAlert, () =>
+          this.preparationCommands.recordWater(),
+        );
       }
     } catch (error) {
-      // The section is switched on all the same; the water field can still be
-      // switched on per method.
       this.uiLog.error('Could not record the water for all methods', error);
+    } finally {
+      await this.uiAlert.hideLoadingSpinner();
     }
-    await this.uiAlert.hideLoadingSpinner();
   }
 }
 

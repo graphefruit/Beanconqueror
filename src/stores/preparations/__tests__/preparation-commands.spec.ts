@@ -105,6 +105,51 @@ describe('PreparationCommands', () => {
     expect(storedOne('b').name).toBe('Jebena');
   });
 
+  it('lets every method record the water with one save, without touching those that do', async () => {
+    db.values.set(
+      'PREPARATION',
+      stored().map((preparation, index) => ({
+        ...preparation,
+        manage_parameters: {
+          ...preparation.manage_parameters,
+          water: index === 1,
+        },
+      })),
+    );
+    await storage.reinitializeStorage();
+    const writes = db.writes('PREPARATION');
+
+    expect(await commands.recordWater()).toBeTrue();
+
+    expect(db.writes('PREPARATION')).toBe(writes + 1);
+    expect(stored().map((each) => each.manage_parameters.water)).toEqual([
+      true,
+      true,
+    ]);
+    expect(storedOne('a').config.rev).toBe(4);
+    expect(storedOne('b').config.rev).toBe(3);
+  });
+
+  it('records the water in no method when the methods could not be saved', async () => {
+    db.values.set(
+      'PREPARATION',
+      stored().map((preparation) => ({
+        ...preparation,
+        manage_parameters: { ...preparation.manage_parameters, water: false },
+      })),
+    );
+    await storage.reinitializeStorage();
+    db.failingWrites.add('PREPARATION');
+
+    expect(await commands.recordWater()).toBeFalse();
+
+    expect(stored().map((each) => each.manage_parameters.water)).toEqual([
+      false,
+      false,
+    ]);
+    expect(storage.getByUUID('a').manage_parameters.water).toBeFalse();
+  });
+
   it('archives a method and keeps the rest', async () => {
     expect(await commands.archive('a')).toBeTrue();
 
