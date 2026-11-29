@@ -209,7 +209,7 @@
     "DELETE_PREPARATION_METHOD_QUESTION_NONE": "Brühmethode löschen? Es werden keine Brühungen gelöscht.",
     "DELETE_PREPARATION_METHOD_QUESTION_ONE": "Brühmethode löschen? {{count}} Brühung mit dieser Brühmethode wird ebenfalls gelöscht.",
     "DELETE_PREPARATION_METHOD_QUESTION_OTHER": "Brühmethode löschen? {{count}} Brühungen mit dieser Brühmethode werden ebenfalls gelöscht.",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Zubereitungstool löschen? Alle zugehörigen Brühungen mit diesem Tool werden überarbeitet.",
+    "DELETE_PREPARATION_TOOL_QUESTION": "Zubereitungstool löschen? Alle Brühungen mit diesem Tool werden angepasst und nicht gelöscht.",
     "CARE": "Achtung",
     "ERROR_OCCURED": "Fehler aufgetreten",
     "TECHNICAL_DETAILS": "Technische Details:",
