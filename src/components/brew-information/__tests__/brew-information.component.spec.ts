@@ -424,7 +424,7 @@ describe('BrewInformationComponent', () => {
     expect(chip.querySelector('.brew-imported-chip-label')).not.toBeNull();
   });
 
-  it('reads the grinder again for a new brew of the card', () => {
+  it('reads the bean, grinder and method again for a new copy of the brew', () => {
     const millName = () =>
       Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll('ion-col'),
@@ -433,23 +433,8 @@ describe('BrewInformationComponent', () => {
         ?.querySelector('ion-text')
         .textContent.trim();
     render(makeBrew());
-    expect(millName()).toBe('Hand grinder');
-
-    const renamed = new Mill();
-    renamed.config.uuid = 'mill-1';
-    renamed.name = 'Renamed grinder';
-    const brew = makeBrew();
-    (UIMillStorage as any).instance = { getByUUID: () => renamed };
-    // As the mill storage does on a change (BrewInstanceHelper.forgetOnChange).
-    BrewInstanceHelper.setEntryAmountBackToZero();
-    render(brew);
-
-    expect(millName()).toBe('Renamed grinder');
-  });
-
-  it('reads the bean, grinder and method again for a new copy of the brew', () => {
-    render(makeBrew());
     expect(fixture.componentInstance.bean.name).toBe('Filter roast');
+    expect(millName()).toBe('Hand grinder');
 
     // A change of the storages empties the cache of the brew instances.
     BrewInstanceHelper.setEntryAmountBackToZero();
@@ -464,6 +449,7 @@ describe('BrewInformationComponent', () => {
     expect(card.bean.name).toBe('Espresso roast');
     expect(card.mill.name).toBe('Electric grinder');
     expect(card.preparation.name).toBe('Espresso');
+    expect(millName()).toBe('Electric grinder');
   });
 
   it('applies best-brew and favourite-brew classes on the card for brew layout', () => {
