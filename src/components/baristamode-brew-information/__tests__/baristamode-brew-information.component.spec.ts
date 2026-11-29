@@ -203,6 +203,32 @@ describe('BaristamodeBrewInformationComponent', () => {
     ).toBeNull();
   });
 
+  it('shows the graph of a shot that gets its flow profile after it is on screen', async () => {
+    const fixture = TestBed.createComponent(OnPushHostComponent);
+    fixture.componentInstance.shot.set(
+      shotWith({ flow_profile: '', brew_time: 27 }),
+    );
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    expect(resized).toBeUndefined();
+
+    fixture.componentInstance.shot.set(
+      shotWith({ flow_profile: 'baristamode/shot.json', brew_time: 27 }),
+    );
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const content = element.querySelector('ion-card-content') as HTMLElement;
+    const height = content.offsetHeight;
+    resized();
+    await fixture.whenStable();
+
+    const graph = fixture.debugElement.query(
+      By.directive(GraphDisplayCardStubComponent),
+    ).componentInstance as GraphDisplayCardStubComponent;
+    expect(graph.chartHeight()).toBe(height - 20);
+    expect(graph.flowProfilePath()).toBe('baristamode/shot.json');
+  });
+
   it('formats the brew time with the settings and follows them', async () => {
     const fixture = await render();
     expect(text(fixture)).toContain('00:27');

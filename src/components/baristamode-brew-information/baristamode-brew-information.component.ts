@@ -1,11 +1,10 @@
 import { DecimalPipe, NgClass, NgTemplateOutlet } from '@angular/common';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
-  DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -110,12 +109,16 @@ export class BaristamodeBrewInformationComponent {
   /** Undefined until the card on the first slide has been measured. */
   public readonly graphHeight = signal<number | undefined>(undefined);
 
+  private readonly hasGraph = computed(() => !!this.brew().flow_profile);
+
   constructor() {
     addIcons({ analyticsOutline });
-    const destroyRef = inject(DestroyRef);
-    afterNextRender(() => {
+    // Runs again when a shot gets its graph after it is on screen (a freshly
+    // recorded shot is added first and gets its flow profile afterwards),
+    // because the card then moves onto the first slide.
+    effect((onCleanup) => {
       const content = this.brewCardContent()?.nativeElement;
-      if (!this.brew().flow_profile || !content) {
+      if (!this.hasGraph() || !content) {
         return;
       }
       // Measured on the content of the first card: the slides stretch only
@@ -126,7 +129,7 @@ export class BaristamodeBrewInformationComponent {
         this.graphHeight.set(content.offsetHeight - 20),
       );
       sizes.observe(content);
-      destroyRef.onDestroy(() => sizes.disconnect());
+      onCleanup(() => sizes.disconnect());
     });
   }
 
