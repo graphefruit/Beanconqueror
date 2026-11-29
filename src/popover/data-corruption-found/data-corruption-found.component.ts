@@ -1,9 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   inject,
-  Input,
-  OnInit,
+  input,
 } from '@angular/core';
 
 import {
@@ -25,11 +25,16 @@ import { alertCircleOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import type {
+  BackupCounts,
+  BackupEntries,
+} from '../../services/uiExportImportHelper';
+
 @Component({
   selector: 'app-data-corruption-found',
   templateUrl: './data-corruption-found.component.html',
   styleUrls: ['./data-corruption-found.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonHeader,
@@ -44,39 +49,33 @@ import { TranslatePipe } from '@ngx-translate/core';
     IonButton,
   ],
 })
-export class DataCorruptionFoundComponent implements OnInit {
+export class DataCorruptionFoundComponent {
   private readonly modalController = inject(ModalController);
-  private readonly platform = inject(Platform);
 
   public static POPOVER_ID: string = 'data-corruption-found-popover';
 
-  @Input() public actualUIStorageDataObj: any = undefined;
-  @Input() public backupDataObj: any = undefined;
-  @Input() public isAutomaticBackup: boolean = false;
-
-  private disableHardwareBack;
+  // Set by UIExportImportHelper.showDataCorruptionPopover through the modal's componentProps.
+  /** The entries stored on the device. */
+  public readonly actualUIStorageDataObj = input<BackupCounts>();
+  /** The entries of the backup file. */
+  public readonly backupDataObj = input<BackupEntries>();
 
   constructor() {
     addIcons({ alertCircleOutline });
-  }
-
-  public ngOnInit() {
     try {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
+      // Only the buttons answer the question.
+      const hardwareBack = inject(Platform).backButton.subscribeWithPriority(
         9999,
-        (processNextHandler) => {
-          // Don't do anything.
-        },
+        () => undefined,
       );
-    } catch (ex) {}
+      inject(DestroyRef).onDestroy(() => hardwareBack.unsubscribe());
+    } catch {
+      // Without a back button there is nothing to hold back.
+    }
   }
 
   public async dismiss() {
-    try {
-      this.disableHardwareBack.unsubscribe();
-    } catch (ex) {}
-
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },
@@ -86,11 +85,7 @@ export class DataCorruptionFoundComponent implements OnInit {
   }
 
   public async import() {
-    try {
-      this.disableHardwareBack.unsubscribe();
-    } catch (ex) {}
-
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
         import: true,

@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
+  DestroyRef,
   inject,
-  OnInit,
+  signal,
 } from '@angular/core';
 
 import {
@@ -20,14 +22,13 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Settings } from '../../classes/settings/settings';
-import { UIAnalytics } from '../../services/uiAnalytics';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 
 @Component({
   selector: 'app-meticulous-help-popover',
   templateUrl: './meticulous-help-popover.component.html',
   styleUrls: ['./meticulous-help-popover.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonHeader,
@@ -39,50 +40,46 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
     IonButton,
   ],
 })
-export class MeticulousHelpPopoverComponent implements OnInit {
+export class MeticulousHelpPopoverComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly platform = inject(Platform);
 
-  public static POPOVER_ID: string = 'meticulous-help-popover';
-  private readonly settings: Settings;
+  public static POPOVER_ID = 'meticulous-help-popover';
+  private readonly settings: Settings = this.uiSettingsStorage.getSettings();
 
-  private disableHardwareBack;
-  public finishButtonDisabled: boolean = true;
-  public delayCounter: number = 15;
+  /** Seconds until the help can be closed. */
+  protected readonly delayCounter = signal(15);
+  protected readonly finishButtonDisabled = computed(
+    () => this.delayCounter() > 0,
+  );
+
   constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
-  }
-
-  public ngOnInit() {
+    const destroyRef = inject(DestroyRef);
     try {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
+      // The help is read to its end, the back button does not close it.
+      const hardwareBack = inject(Platform).backButton.subscribeWithPriority(
         9999,
-        (processNextHandler) => {
-          // Don't do anything.
-        },
+        () => undefined,
       );
+      destroyRef.onDestroy(() => hardwareBack.unsubscribe());
+    } catch {
+      // Without a back button there is nothing to hold back.
+    }
 
-      const delayIntv = setInterval(() => {
-        this.delayCounter = this.delayCounter - 1;
-        if (this.delayCounter <= 0) {
-          this.finishButtonDisabled = false;
-          clearInterval(delayIntv);
-        } else {
-        }
-      }, 1000);
-    } catch (ex) {}
+    const delay = setInterval(() => {
+      this.delayCounter.update((_seconds) => _seconds - 1);
+      if (this.delayCounter() <= 0) {
+        clearInterval(delay);
+      }
+    }, 1000);
+    destroyRef.onDestroy(() => clearInterval(delay));
   }
 
   public async finish() {
-    try {
-      this.disableHardwareBack.unsubscribe();
-    } catch (ex) {}
-
     this.settings.meticulous_help_was_shown = true;
     await this.uiSettingsStorage.saveSettings(this.settings);
 
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },

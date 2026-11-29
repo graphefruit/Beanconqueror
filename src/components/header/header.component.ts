@@ -17,7 +17,7 @@ import { IonButtons, IonTitle, IonToolbar } from '@ionic/angular';
       margin-top: 12px;
     }**/
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ion-toolbar>
       <ion-buttons slot="start">

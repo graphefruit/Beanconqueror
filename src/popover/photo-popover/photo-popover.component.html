@@ -4,10 +4,10 @@
   </app-header>
 </ion-header>
 <ion-content>
-  @if (data?.attachments && data.attachments.length > 0) {
+  @if (attachments().length > 0) {
     <div>
-      <swiper-container  class='swiper'  [pagination]="{ clickable: true, dragable:true }"   #photoSlides pager="true">
-        @for (attachment of data.attachments; track attachment; let i = $index) {
+      <swiper-container  class='swiper'  [pagination]="{ clickable: true, dragable:true }"   pager="true">
+        @for (attachment of attachments(); track attachment; let i = $index) {
           <swiper-slide>
             <async-image class="brew-image" filePath="{{attachment}}" />
           </swiper-slide>
