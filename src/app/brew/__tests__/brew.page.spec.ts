@@ -31,6 +31,7 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
+import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { toPlainData } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -98,12 +99,14 @@ describe('BrewPage', () => {
   let showSort: jasmine.Spy;
   let addBrew: jasmine.Spy;
   let modalCtrl: jasmine.SpyObj<ModalController>;
+  let waters: FakeStoreSource;
 
   beforeEach(async () => {
     brews = new FakeBrews();
     const beans = new FakeStoreSource();
     const mills = new FakeStoreSource();
     const preparations = new FakeStoreSource();
+    waters = new FakeStoreSource();
     settings = signal(toPlainData(new Settings()) as ISettings);
     saved = true;
     showSort = jasmine.createSpy('showSort');
@@ -123,6 +126,7 @@ describe('BrewPage', () => {
         { provide: UIBeanStorage, useValue: beans },
         { provide: UIMillStorage, useValue: mills },
         { provide: UIPreparationStorage, useValue: preparations },
+        { provide: UIWaterStorage, useValue: waters },
         {
           provide: SettingsStore,
           useValue: {
@@ -151,6 +155,7 @@ describe('BrewPage', () => {
     ]);
     await mills.load([{ name: 'Mill', config: { uuid: 'mill' } }]);
     await preparations.load([{ name: 'V60', config: { uuid: 'prep' } }]);
+    await waters.load([{ name: 'Tap', config: { uuid: 'water' } }]);
   });
 
   function useLanguage(language: 'en' | 'de'): void {
@@ -256,6 +261,24 @@ describe('BrewPage', () => {
     fixture.componentInstance.brewAction([BREW_ACTION.DELETE, new Brew()]);
     brews.change([storedBrew('a', 1)], 'gone');
     expect(scrollToKey).not.toHaveBeenCalled();
+  });
+
+  // A new value builds the brews of the cards shown again (BrewOfRowPipe).
+  it('tells the cards when settings or names they show change', () => {
+    const shown = page();
+    const first = shown.shownWith();
+    expect(shown.shownWith()).toBe(first);
+
+    const visible = settings().visible_list_view_parameters;
+    settings.set({
+      ...settings(),
+      visible_list_view_parameters: { ...visible, mill: !visible.mill },
+    });
+    const second = shown.shownWith();
+    expect(second).not.toBe(first);
+
+    waters.change([{ name: 'Spring', config: { uuid: 'water' } }]);
+    expect(shown.shownWith()).not.toBe(second);
   });
 
   it('stops listening when the page is destroyed', () => {

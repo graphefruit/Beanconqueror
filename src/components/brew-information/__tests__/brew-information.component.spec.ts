@@ -425,6 +425,29 @@ describe('BrewInformationComponent', () => {
     expect(chip.querySelector('.brew-imported-chip-label')).not.toBeNull();
   });
 
+  it('reads the grinder again for a new brew of the card', () => {
+    const millName = () =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('ion-col'),
+      )
+        .find((col) => col.textContent.includes('BREW_DATA_MILL'))
+        ?.querySelector('ion-text')
+        .textContent.trim();
+    render(makeBrew());
+    expect(millName()).toBe('Hand grinder');
+
+    const renamed = new Mill();
+    renamed.config.uuid = 'mill-1';
+    renamed.name = 'Renamed grinder';
+    const brew = makeBrew();
+    (UIMillStorage as any).instance = { getByUUID: () => renamed };
+    // As the mill storage does on a change (BrewInstanceHelper.forgetOnChange).
+    BrewInstanceHelper.setEntryAmountBackToZero();
+    render(brew);
+
+    expect(millName()).toBe('Renamed grinder');
+  });
+
   it('applies best-brew and favourite-brew classes on the card for brew layout', () => {
     const brew = makeBrew();
     brew.best_brew = true;

@@ -45,7 +45,7 @@
     }
     <ng-template [appVirtualRow]="shownRows()" let-row>
       <brew-information [id]="'brew-' + row.uuid" [collapsed]="isCollapseActive()" (brewAction)="brewAction($event)"
-                        [brew]="row | brewOfRow" />
+                        [brew]="row | brewOfRow: shownWith()" />
     </ng-template>
   </app-virtual-list>
   <!-- Last in the page: it floats over the bottom right corner of the list. -->

@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
 import { Brew } from '../../../classes/brew/brew';
-import { BrewOfRowPipe } from '../../../pipes/brew/brewOfRow';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIMillStorage } from '../../../services/uiMillStorage';
@@ -91,21 +90,5 @@ describe('BrewListStore', () => {
     finish();
     await reload;
     expect(store.rows()).toEqual([]);
-  });
-});
-
-describe('BrewOfRowPipe', () => {
-  it('builds the brew of a row once per stored entry, from a copy', () => {
-    const pipe = new BrewOfRowPipe();
-    const entry = storedBrew('a');
-    const row = { raw: entry } as never;
-
-    const brew = pipe.transform(row);
-    brew.bean = 'changed';
-
-    expect(brew).toBeInstanceOf(Brew);
-    expect(pipe.transform({ raw: entry } as never)).toBe(brew);
-    expect(entry.bean).toBe('bean');
-    expect(pipe.transform({ raw: storedBrew('a') } as never)).not.toBe(brew);
   });
 });

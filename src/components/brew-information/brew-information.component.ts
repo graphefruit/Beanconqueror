@@ -228,21 +228,19 @@ export class BrewInformationComponent implements OnInit, OnChanges {
     );
   }
   public ngOnInit() {
-    if (this.brew) {
-      this.settings = this.uiSettingsStorage.getSettings();
-      this.bean = this.brew.getBean();
-      this.preparation = this.brew.getPreparation();
-      this.mill = this.brew.getMill();
-
-      this.uiHasCustomRatingRange = this.getHasCustomRatingRange();
-      this.uiCuppedBrewFlavors = this.getCuppedBrewFlavors();
-      this.importedProvenanceChip = buildBrewImportProvenanceChip(
-        this.brew.customInformation?.imported,
-      );
-      if (this.brew.flow_profile) {
-        this.observeGraphRoom();
-      }
+    if (this.brew?.flow_profile) {
+      this.observeGraphRoom();
     }
+  }
+
+  /** What the card shows of its brew, read again for each new brew. */
+  private readBrew(): void {
+    this.settings = this.uiSettingsStorage.getSettings();
+    this.bean = this.brew.getBean();
+    this.preparation = this.brew.getPreparation();
+    this.mill = this.brew.getMill();
+    this.uiHasCustomRatingRange = this.getHasCustomRatingRange();
+    this.uiCuppedBrewFlavors = this.getCuppedBrewFlavors();
   }
 
   public getHasCustomRatingRange(): boolean {
@@ -265,8 +263,9 @@ export class BrewInformationComponent implements OnInit, OnChanges {
   }
 
   public ngOnChanges(changes: SimpleChanges): void {
-    // changes.prop contains the old and the new value...
-
+    if (changes['brew'] && this.brew) {
+      this.readBrew();
+    }
     this.importedProvenanceChip = buildBrewImportProvenanceChip(
       this.brew?.customInformation?.imported,
     );
