@@ -1,16 +1,19 @@
 import { DecimalPipe, NgClass, NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
+  DestroyRef,
   ElementRef,
   EventEmitter,
   inject,
+  Injector,
   Input,
   OnChanges,
   OnInit,
   Output,
+  signal,
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
@@ -30,7 +33,6 @@ import {
   IonText,
   IonTitle,
   ModalController,
-  Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -50,7 +52,7 @@ import { BrewFlow } from '../../classes/brew/brewFlow';
 import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
-import { StorageClass } from '../../classes/storageClass';
+import { storedOrReported } from '../../classes/storedOrReported';
 import BREW_TRACKING from '../../data/tracking/brewTracking';
 import { ChipButtonDirective } from '../../directive/chip-button.directive';
 import { LongPressDirective } from '../../directive/long-press.directive';
@@ -75,9 +77,7 @@ import {
 import { BrewTrackingService } from '../../services/brewTracking/brew-tracking.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIFileHelper } from '../../services/uiFileHelper';
 import { UIGraphHelper } from '../../services/uiGraphHelper';
 import { UIHealthKit } from '../../services/uiHealthKit';
@@ -86,6 +86,8 @@ import { UIImage } from '../../services/uiImage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
 import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
+import { BrewCommands } from '../../stores/brews/brew-commands';
+import { DeleteCommands } from '../../stores/delete-commands';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -138,10 +140,12 @@ declare let window;
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class BrewInformationComponent implements OnInit, OnChanges {
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   readonly uiBrewHelper = inject(UIBrewHelper);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly brewCommands = inject(BrewCommands);
+  private readonly deleteCommands = inject(DeleteCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiAlert = inject(UIAlert);
@@ -151,9 +155,7 @@ export class BrewInformationComponent implements OnInit, OnChanges {
   private readonly translate = inject(TranslateService);
   private readonly brewTracking = inject(BrewTrackingService);
   private readonly uiHealthKit = inject(UIHealthKit);
-  private readonly platform = inject(Platform);
   private readonly uiFileHelper = inject(UIFileHelper);
-  private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly visualizerService = inject(VisualizerService);
   private readonly uiGraphHelper = inject(UIGraphHelper);
 
@@ -168,7 +170,6 @@ export class BrewInformationComponent implements OnInit, OnChanges {
   }
 
   @Input() public brew: Brew;
-  public _collapsed: boolean = undefined;
   @Input() public layout = 'brew';
   public slideOpts = {
     allowTouchMove: false,
@@ -192,71 +193,54 @@ export class BrewInformationComponent implements OnInit, OnChanges {
 
   public settings: Settings = null;
 
-  public informationContainerHeight: number = undefined;
-  public informationContainerWidth: number = undefined;
+  /** The room of the graph slide, 0 until it is measured. */
+  public readonly informationContainerHeight = signal(0);
+  public readonly informationContainerWidth = signal(0);
 
   public uiHasCustomRatingRange: boolean = undefined;
   public uiCuppedBrewFlavors: string[] = [];
   public importedProvenanceChip: BrewImportProvenanceChip;
 
-  @Input() set collapsed(value: boolean) {
-    let retrigger = false;
-    if (value !== this._collapsed && this._collapsed !== undefined) {
-      //Retrigger
-      retrigger = true;
-    }
-    this._collapsed = value;
+  @Input() public collapsed: boolean;
 
-    if (retrigger && this.brew.flow_profile) {
-      //When setting the container to undefined, the *ngIf removes the graph, and setting after that the new height, the element will be spawned correctly.
-      this.informationContainerWidth = undefined;
-      setTimeout(() => {
-        this.calculcationInformationContainer();
-      }, 50);
-    }
-  }
-
-  get collapsed(): boolean {
-    return this._collapsed;
-  }
-
-  private calculcationInformationContainer() {
-    /**We calculcate the information here, to avoid expression-changed in angular, because it always triggered while scrolling cause of calucation functions**/
-    this.informationContainerHeight =
-      this.brewInformationContainer?.nativeElement?.offsetHeight - 50;
-    this.informationContainerWidth =
-      this.brewInformationContainer?.nativeElement?.offsetWidth - 50;
-    // Runs in a timeout, which does not refresh the card in an OnPush page.
-    this.changeDetectorRef.markForCheck();
+  /**
+   * The graph takes the height of the card on the first slide, measured
+   * again whenever the card changes its size (styles applied, collapsed). The
+   * graph slide is lower than that card, so it never changes the size it is
+   * measured from.
+   */
+  private observeGraphRoom(): void {
+    afterNextRender(
+      () => {
+        const container: HTMLElement | undefined =
+          this.brewInformationContainer?.nativeElement;
+        if (!container) {
+          return;
+        }
+        const sizes = new ResizeObserver(() => {
+          this.informationContainerHeight.set(container.offsetHeight - 50);
+          this.informationContainerWidth.set(container.offsetWidth - 50);
+        });
+        sizes.observe(container);
+        this.destroyRef.onDestroy(() => sizes.disconnect());
+      },
+      { injector: this.injector },
+    );
   }
   public ngOnInit() {
-    this.readBrew();
+    if (this.brew?.flow_profile) {
+      this.observeGraphRoom();
+    }
   }
 
-  /** Reads what the card shows besides the brew; again for each new brew. */
+  /** What the card shows of its brew, read again for each new brew. */
   private readBrew(): void {
-    if (this.brew) {
-      this.settings = this.uiSettingsStorage.getSettings();
-      this.bean = this.brew.getBean();
-      this.preparation = this.brew.getPreparation();
-      this.mill = this.brew.getMill();
-
-      this.uiHasCustomRatingRange = this.getHasCustomRatingRange();
-      this.uiCuppedBrewFlavors = this.getCuppedBrewFlavors();
-      this.importedProvenanceChip = buildBrewImportProvenanceChip(
-        this.brew.customInformation?.imported,
-      );
-      /**On Android we somehow need a bit more ms for the calc... specific on older once**/
-      let timeoutMS = 350;
-      if (this.platform.is('ios')) {
-        timeoutMS = 150;
-      }
-      if (this.brew.flow_profile) {
-        setTimeout(() => {
-          this.calculcationInformationContainer();
-        }, timeoutMS);
-      }
-    }
+    this.settings = this.uiSettingsStorage.getSettings();
+    this.bean = this.brew.getBean();
+    this.preparation = this.brew.getPreparation();
+    this.mill = this.brew.getMill();
+    this.uiHasCustomRatingRange = this.getHasCustomRatingRange();
+    this.uiCuppedBrewFlavors = this.getCuppedBrewFlavors();
   }
 
   public getHasCustomRatingRange(): boolean {
@@ -279,11 +263,9 @@ export class BrewInformationComponent implements OnInit, OnChanges {
   }
 
   public ngOnChanges(changes: SimpleChanges): void {
-    // Home keeps the card of a brew and hands it a new copy after a change.
-    if (changes['brew'] && !changes['brew'].firstChange) {
+    if (changes.brew && this.brew) {
       this.readBrew();
     }
-
     this.importedProvenanceChip = buildBrewImportProvenanceChip(
       this.brew?.customInformation?.imported,
     );
@@ -449,9 +431,13 @@ export class BrewInformationComponent implements OnInit, OnChanges {
     );
   }
   public async shareToVisualizer() {
-    await this.uiAlert.showLoadingSpinner();
-    await this.visualizerService.uploadToVisualizer(this.brew);
-    await this.uiAlert.hideLoadingSpinner();
+    try {
+      await this.uiAlert.withLoadingSpinner(() =>
+        this.visualizerService.uploadToVisualizer(this.brew),
+      );
+    } catch {
+      // The service has logged the failure and told the user.
+    }
     /** const vS: Visualizer = new Visualizer();
 
         vS.mapBrew(this.brew);
@@ -488,18 +474,10 @@ export class BrewInformationComponent implements OnInit, OnChanges {
         );
         return;
       }
-      const shown = StorageClass.getMessagesShown();
-      const added = await this.uiBrewStorage.addAndConfirm(repeatBrew);
-      if (!added.saved) {
-        // The storage does not report every write it turns down
-        if (StorageClass.getMessagesShown() === shown) {
-          await this.uiAlert.showMessage(
-            'ERROR_OCCURED',
-            'CARE',
-            undefined,
-            true,
-          );
-        }
+      const saved = await storedOrReported(this.uiAlert, () =>
+        this.brewCommands.repeat(repeatBrew),
+      );
+      if (!saved) {
         return;
       }
 
@@ -546,64 +524,37 @@ export class BrewInformationComponent implements OnInit, OnChanges {
     }
   }
 
-  public async toggleFavourite() {
-    if (!this.brew.favourite) {
-      this.uiAnalytics.trackEvent(
-        BREW_TRACKING.TITLE,
-        BREW_TRACKING.ACTIONS.ADD_FAVOURITE,
-      );
-      this.uiToast.showInfoToast('TOAST_BREW_FAVOURITE_ADDED');
-      this.brew.favourite = true;
-    } else {
-      this.uiAnalytics.trackEvent(
-        BREW_TRACKING.TITLE,
-        BREW_TRACKING.ACTIONS.REMOVE_FAVOURITE,
-      );
-      this.brew.favourite = false;
-      this.uiToast.showInfoToast('TOAST_BREW_FAVOURITE_REMOVED');
-    }
-    await this.uiBrewStorage.update(this.brew);
-  }
-
   /**
-   * Saves the brew and the brews that lose the mark together: all of them
-   * are stored, or none is changed.
+   * The card shows the change with the brew it gets anew once it is saved,
+   * as do the other places that show the brew.
    */
-  public async toggleBestBrew() {
-    const toggled = new Map<Brew, boolean>([[this.brew, !this.brew.best_brew]]);
-    if (!this.brew.best_brew) {
-      // A bean has one best brew: the others lose the mark.
-      const brewsForBeans = this.uiBeanHelper.getAllBrewsForThisBean(
-        this.brew.getBean().config.uuid,
-      );
-      for (const iterateBrew of brewsForBeans) {
-        if (
-          iterateBrew.best_brew === true &&
-          iterateBrew.config.uuid !== this.brew.config.uuid
-        ) {
-          toggled.set(iterateBrew, false);
-        }
-      }
-    }
-
-    const shown = StorageClass.getMessagesShown();
-    // Copies: the brews on the screen change only once they are saved.
-    const saved = await this.uiBrewStorage.updateMany(
-      Array.from(toggled, ([brew, bestBrew]) => {
-        const changed = new Brew();
-        changed.initializeByObject(brew);
-        changed.best_brew = bestBrew;
-        return changed;
-      }),
+  public async toggleFavourite() {
+    const favourite = !this.brew.favourite;
+    this.uiAnalytics.trackEvent(
+      BREW_TRACKING.TITLE,
+      favourite
+        ? BREW_TRACKING.ACTIONS.ADD_FAVOURITE
+        : BREW_TRACKING.ACTIONS.REMOVE_FAVOURITE,
+    );
+    const saved = await storedOrReported(this.uiAlert, () =>
+      this.brewCommands.setFavourite(this.brew.config.uuid, favourite),
     );
     if (saved) {
-      for (const [brew, bestBrew] of toggled) {
-        brew.best_brew = bestBrew;
-      }
-    } else if (StorageClass.getMessagesShown() === shown) {
-      // The storage does not report every write it turns down
-      await this.uiAlert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
+      this.uiToast.showInfoToast(
+        favourite
+          ? 'TOAST_BREW_FAVOURITE_ADDED'
+          : 'TOAST_BREW_FAVOURITE_REMOVED',
+      );
     }
+  }
+
+  public async toggleBestBrew() {
+    await storedOrReported(this.uiAlert, () =>
+      this.brewCommands.setBestBrew(
+        this.brew.config.uuid,
+        !this.brew.best_brew,
+      ),
+    );
   }
 
   public async detailBrew() {
@@ -748,12 +699,15 @@ export class BrewInformationComponent implements OnInit, OnChanges {
       BREW_TRACKING.TITLE,
       BREW_TRACKING.ACTIONS.DELETE,
     );
-    await this.__deleteBrew();
-    this.uiToast.showInfoToast('TOAST_BREW_DELETED_SUCCESSFULLY');
-  }
-
-  private async __deleteBrew() {
-    await this.uiBrewStorage.removeByObject(this.brew);
+    const deletion = await this.deleteCommands.deleteBrew(
+      this.brew.config.uuid,
+    );
+    if (deletion === 'deleted') {
+      this.uiToast.showInfoToast('TOAST_BREW_DELETED_SUCCESSFULLY');
+    } else if (deletion === 'failed') {
+      // After 'reported' the user has been told already.
+      await this.uiAlert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
+    }
   }
 
   protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;

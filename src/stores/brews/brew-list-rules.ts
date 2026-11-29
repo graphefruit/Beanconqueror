@@ -1,0 +1,458 @@
+import { Brew } from '../../classes/brew/brew';
+import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
+import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
+import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
+import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
+import { field } from '../beans/bean-usage.store';
+import { DeepReadonly } from '../core/read-only';
+import { StoredBrew } from './brew-overview-rules';
+
+/** Rules of the brew list, as pure functions of store data. */
+
+export type BrewSegment = 'open' | 'archive';
+
+/**
+ * A brew of the list with what filter, sort and search need, without a brew
+ * instance. `raw` is the stored entry it was built from.
+ */
+export interface BrewListRow {
+  /** Unique in the list, also for stored brews that share a uuid. */
+  readonly key: string;
+  readonly uuid: string;
+  readonly raw: StoredBrew;
+  readonly at: unknown;
+  readonly bean: unknown;
+  readonly mill: unknown;
+  readonly method_of_preparation: unknown;
+  readonly method_of_preparation_tools: readonly unknown[];
+  readonly water: unknown;
+  readonly pressure_profile: unknown;
+  readonly favourite: unknown;
+  readonly best_brew: unknown;
+  readonly rating: unknown;
+  readonly hasFlow: boolean;
+  /** Note and coffee type in lower case, for the search. */
+  readonly note: string;
+  readonly coffeeType: string;
+}
+
+/** What the list needs of a bean, grinder or preparation method. */
+export interface BrewReference {
+  readonly finished: unknown;
+  /** The name in upper case, for the sort. */
+  readonly sortName: string;
+  /** The texts the search looks in, in lower case. */
+  readonly search: readonly string[];
+}
+
+export interface BrewReferences {
+  readonly beans: ReadonlyMap<string, BrewReference>;
+  readonly mills: ReadonlyMap<string, BrewReference>;
+  readonly preparations: ReadonlyMap<string, BrewReference>;
+}
+
+interface StoredReference {
+  readonly config: { readonly uuid: string };
+  readonly finished?: unknown;
+  readonly name?: unknown;
+}
+
+interface StoredBean extends StoredReference {
+  readonly roaster?: unknown;
+  readonly bean_information?: readonly (Readonly<
+    Record<string, unknown>
+  > | null)[];
+}
+
+const BEAN_INFORMATION_SEARCHED = [
+  'variety',
+  'country',
+  'region',
+  'farm',
+  'farmer',
+  'processing',
+] as const;
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function lower(values: readonly unknown[]): string[] {
+  return values
+    .filter((value): value is string => typeof value === 'string')
+    .map((value) => value.toLowerCase());
+}
+
+/**
+ * Of several entries with one uuid the first, as the getters of `Brew` find
+ * it.
+ */
+function firstByUuid<T extends StoredReference>(
+  entries: readonly T[],
+  describe: (entry: T) => BrewReference,
+): Map<string, BrewReference> {
+  const byUuid = new Map<string, BrewReference>();
+  for (const entry of entries) {
+    if (!byUuid.has(entry.config.uuid)) {
+      byUuid.set(entry.config.uuid, describe(entry));
+    }
+  }
+  return byUuid;
+}
+
+function beanInformation(
+  bean: StoredBean,
+): NonNullable<StoredBean['bean_information']> {
+  const information: unknown = bean.bean_information;
+  return Array.isArray(information)
+    ? (information as NonNullable<StoredBean['bean_information']>)
+    : [];
+}
+
+function describeEquipment(entry: StoredReference): BrewReference {
+  return {
+    finished: entry.finished,
+    sortName: text(entry.name).toUpperCase(),
+    search: lower([entry.name]),
+  };
+}
+
+export function brewReferences(
+  beans: readonly StoredBean[],
+  mills: readonly StoredReference[],
+  preparations: readonly StoredReference[],
+): BrewReferences {
+  return {
+    beans: firstByUuid(beans, (bean) => ({
+      finished: bean.finished,
+      sortName: text(bean.name).toUpperCase(),
+      search: lower([
+        bean.name,
+        bean.roaster,
+        ...beanInformation(bean).flatMap((information) =>
+          BEAN_INFORMATION_SEARCHED.map((key) => information?.[key]),
+        ),
+      ]),
+    })),
+    mills: firstByUuid(mills, describeEquipment),
+    preparations: firstByUuid(preparations, describeEquipment),
+  };
+}
+
+/**
+ * One row per stored brew, in their stored order. A field a stored brew does
+ * not have counts with its default in `new Brew()`. An entry that is no
+ * object (damaged import) has no row.
+ */
+export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
+  const defaults = new Brew() as unknown as Record<string, unknown>;
+  const seen = new Map<string, number>();
+  const rows: BrewListRow[] = [];
+  for (const entry of storedBrews) {
+    if (entry === null || typeof entry !== 'object') {
+      continue;
+    }
+    const brew = entry as Record<string, unknown>;
+    const value = (key: string) => field(brew, key, defaults[key]);
+    const config = value('config') as {
+      uuid?: unknown;
+      unix_timestamp?: unknown;
+    } | null;
+    const uuid = text(config?.uuid);
+    const before = seen.get(uuid) ?? 0;
+    seen.set(uuid, before + 1);
+    const tools = value('method_of_preparation_tools');
+    const flow = value('flow_profile');
+    rows.push({
+      key: before === 0 ? uuid : `${uuid}#${before}`,
+      uuid,
+      raw: brew,
+      at: config?.unix_timestamp,
+      bean: value('bean'),
+      mill: value('mill'),
+      method_of_preparation: value('method_of_preparation'),
+      method_of_preparation_tools: Array.isArray(tools) ? tools : [],
+      water: value('water'),
+      pressure_profile: value('pressure_profile'),
+      favourite: value('favourite'),
+      best_brew: value('best_brew'),
+      rating: value('rating'),
+      hasFlow: flow !== '' && flow !== undefined,
+      note: text(value('note')).toLowerCase(),
+      coffeeType: text(value('coffee_type')).toLowerCase(),
+    });
+  }
+  return rows;
+}
+
+function finishedOf(
+  references: ReadonlyMap<string, BrewReference>,
+  uuid: unknown,
+): unknown {
+  const reference = references.get(uuid as string);
+  // A brew whose bean, grinder or method is gone counts as current.
+  return reference ? reference.finished : false;
+}
+
+/**
+ * Current when bean, grinder and preparation method are all not finished,
+ * archived when one of them is. A mark that is neither `true` nor `false`
+ * (damaged import) puts the brew in neither segment.
+ */
+export function segmentOf(
+  row: Pick<BrewListRow, 'bean' | 'mill' | 'method_of_preparation'>,
+  references: BrewReferences,
+): BrewSegment | undefined {
+  const marks = [
+    finishedOf(references.beans, row.bean),
+    finishedOf(references.mills, row.mill),
+    finishedOf(references.preparations, row.method_of_preparation),
+  ];
+  if (marks.every((mark) => mark === false)) {
+    return 'open';
+  }
+  return marks.some((mark) => mark === true) ? 'archive' : undefined;
+}
+
+export interface SegmentedRows {
+  readonly open: readonly BrewListRow[];
+  readonly archive: readonly BrewListRow[];
+  /**
+   * The archive counts every brew that is not current, also those in
+   * neither segment.
+   */
+  readonly count: Readonly<Record<BrewSegment, number>>;
+}
+
+export function bySegment(
+  rows: readonly BrewListRow[],
+  references: BrewReferences,
+): SegmentedRows {
+  const open: BrewListRow[] = [];
+  const archive: BrewListRow[] = [];
+  for (const row of rows) {
+    const segment = segmentOf(row, references);
+    if (segment === 'open') {
+      open.push(row);
+    } else if (segment === 'archive') {
+      archive.push(row);
+    }
+  }
+  return {
+    open,
+    archive,
+    count: { open: open.length, archive: rows.length - open.length },
+  };
+}
+
+function includes(values: readonly unknown[] | undefined, value: unknown) {
+  return values?.includes(value) ?? false;
+}
+
+export function matchesFilter(
+  row: BrewListRow,
+  filter: DeepReadonly<IBrewPageFilter>,
+): boolean {
+  if (filter.mill.length > 0 && !includes(filter.mill, row.mill)) {
+    return false;
+  }
+  if (filter.bean.length > 0 && !includes(filter.bean, row.bean)) {
+    return false;
+  }
+  if (
+    filter.profiles?.length > 0 &&
+    !includes(filter.profiles, row.pressure_profile)
+  ) {
+    return false;
+  }
+  if (filter.method_of_preparation.length > 0) {
+    if (!includes(filter.method_of_preparation, row.method_of_preparation)) {
+      return false;
+    }
+    // Tools can only be chosen with a preparation method.
+    if (
+      filter.method_of_preparation_tools.length > 0 &&
+      !filter.method_of_preparation_tools.some((tool) =>
+        row.method_of_preparation_tools.includes(tool),
+      )
+    ) {
+      return false;
+    }
+  }
+  if (filter.favourite && row.favourite !== true) {
+    return false;
+  }
+  if (filter.best_brew && row.best_brew !== true) {
+    return false;
+  }
+  if (filter.chart_data && !row.hasFlow) {
+    return false;
+  }
+  if (
+    filter.rating &&
+    !(
+      (row.rating as number) >= filter.rating.lower &&
+      (row.rating as number) <= filter.rating.upper
+    )
+  ) {
+    return false;
+  }
+  return !(filter.water?.length > 0 && !includes(filter.water, row.water));
+}
+
+function compareValues(a: unknown, b: unknown): number {
+  if ((a as number) > (b as number)) {
+    return 1;
+  }
+  return (a as number) < (b as number) ? -1 : 0;
+}
+
+function sortKey(
+  sortAfter: BREW_SORT_AFTER,
+  references: BrewReferences,
+): ((row: BrewListRow) => unknown) | undefined {
+  const nameOf =
+    (byUuid: ReadonlyMap<string, BrewReference>, key: keyof BrewListRow) =>
+    (row: BrewListRow) =>
+      byUuid.get(row[key] as string)?.sortName ?? '';
+  switch (sortAfter) {
+    case BREW_SORT_AFTER.BREW_DATE:
+      return (row) => row.at;
+    case BREW_SORT_AFTER.RATING:
+      return (row) => row.rating;
+    case BREW_SORT_AFTER.GRINDER:
+      return nameOf(references.mills, 'mill');
+    case BREW_SORT_AFTER.BEAN_NAME:
+      return nameOf(references.beans, 'bean');
+    case BREW_SORT_AFTER.PREPARATION:
+      return nameOf(references.preparations, 'method_of_preparation');
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * The rows that pass the filter, in the chosen order. The sort is stable;
+ * descending reverses the ascending order, so brews of the same value come
+ * last stored first. Without a known order no brew is listed.
+ */
+export function filterAndSort(
+  rows: readonly BrewListRow[],
+  filter: DeepReadonly<IBrewPageFilter>,
+  sort: DeepReadonly<IBrewPageSort>,
+  references: BrewReferences,
+): BrewListRow[] {
+  const key = sortKey(sort.sort_after, references);
+  if (sort.sort_order === BREW_SORT_ORDER.UNKOWN || key === undefined) {
+    return [];
+  }
+  const sorted = rows
+    .filter((row) => matchesFilter(row, filter))
+    .sort((a, b) => compareValues(key(a), key(b)));
+  return sort.sort_order === BREW_SORT_ORDER.DESCENDING
+    ? sorted.reverse()
+    : sorted;
+}
+
+/**
+ * The rows whose note, coffee type, preparation method, bean name, roaster
+ * or bean origin contains `searchText`, which is in lower case.
+ */
+export function search(
+  rows: readonly BrewListRow[],
+  searchText: string,
+  references: BrewReferences,
+): readonly BrewListRow[] {
+  if (!searchText) {
+    return rows;
+  }
+  const found = (texts: readonly string[] | undefined) =>
+    texts?.some((value) => value.includes(searchText)) ?? false;
+  return rows.filter(
+    (row) =>
+      row.note.includes(searchText) ||
+      found(
+        references.preparations.get(row.method_of_preparation as string)
+          ?.search,
+      ) ||
+      found(references.beans.get(row.bean as string)?.search) ||
+      row.coffeeType.includes(searchText),
+  );
+}
+
+/** Whether filter or search leave out brews. */
+export function isFilterActive(
+  filter: DeepReadonly<IBrewPageFilter>,
+  searchText: string,
+  maxRating: number,
+): boolean {
+  const ratingChanged =
+    !!filter.rating &&
+    (filter.rating.upper !== maxRating || filter.rating.lower !== -1);
+  return (
+    filter.bean.length > 0 ||
+    filter.water?.length > 0 ||
+    filter.method_of_preparation.length > 0 ||
+    filter.mill.length > 0 ||
+    filter.favourite ||
+    filter.chart_data ||
+    filter.best_brew ||
+    filter.profiles?.length > 0 ||
+    ratingChanged ||
+    searchText !== ''
+  );
+}
+
+/** Whether the order is another than the newest first. */
+export function isSortActive(sort: DeepReadonly<IBrewPageSort>): boolean {
+  return !(
+    sort.sort_order === BREW_SORT_ORDER.DESCENDING &&
+    sort.sort_after === BREW_SORT_AFTER.BREW_DATE
+  );
+}
+
+/**
+ * The top of the rating range in the filter of `segment`: the highest rating
+ * of its brews, at least the top of the rating scale. Any segment but `open`
+ * looks at the archived brews.
+ */
+export function filterRatingMax(
+  segments: Pick<SegmentedRows, 'open' | 'archive'>,
+  segment: string,
+  scaleMax: number,
+): number {
+  const rows = segment === 'open' ? segments.open : segments.archive;
+  return rows.reduce(
+    (max, row) =>
+      typeof row.rating === 'number' && row.rating > max ? row.rating : max,
+    scaleMax,
+  );
+}
+
+/** The pressure profiles of all brews, each once and sorted, for the filter. */
+export function filterPressureProfiles(
+  rows: readonly Pick<BrewListRow, 'pressure_profile'>[],
+): string[] {
+  const profiles = new Set<string>();
+  for (const row of rows) {
+    if (typeof row.pressure_profile === 'string' && row.pressure_profile) {
+      profiles.add(row.pressure_profile);
+    }
+  }
+  return [...profiles].sort();
+}
+
+/** Whether one of the chosen preparation methods has tools to filter by. */
+export function hasPreparationTools(
+  chosen: readonly string[],
+  preparations: readonly {
+    readonly config: { readonly uuid: string };
+    readonly tools?: readonly unknown[];
+  }[],
+): boolean {
+  return preparations.some(
+    (preparation) =>
+      chosen.includes(preparation.config.uuid) &&
+      (preparation.tools?.length ?? 0) > 0,
+  );
+}

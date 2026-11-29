@@ -406,6 +406,20 @@ describe('VisualizerService', () => {
       expect(showInfoToastBottom).not.toHaveBeenCalled();
     });
 
+    it('stores the id on the brew as stored, keeping what was saved since', async () => {
+      const brew = await storedBrew();
+      const later = new Brew();
+      later.initializeByObject(brew);
+      later.note = 'changed meanwhile';
+      await brews.update(later);
+
+      await service.uploadToVisualizer(brew);
+
+      const stored = storedBrews()[1] as unknown as { note: string };
+      expect(stored.note).toBe('changed meanwhile');
+      expect(storedBrews()[1].customInformation.visualizer_id).toBe('shot-1');
+    });
+
     for (const flow of ['', undefined, null]) {
       it(`does nothing for a brew without a graph (${JSON.stringify(flow)})`, async () => {
         const brew = await storedBrew({ flow_profile: flow });
@@ -541,16 +555,16 @@ describe('VisualizerService', () => {
       ]);
     });
 
-    it('known gap: claims success when the id of the shot could not be stored', async () => {
+    it('reports no success when the id of the shot could not be stored', async () => {
       const brew = await storedBrew();
       database.failingWrites.add('BREWS');
 
-      await expectAsync(service.uploadToVisualizer(brew)).toBeResolved();
+      await expectAsync(service.uploadToVisualizer(brew)).toBeRejected();
 
       expect(storedBrews()[1].customInformation.visualizer_id).toBe('');
       expect(showMessage.calls.allArgs()).toEqual([SAVE_FAILED_MESSAGE]);
       expect(showInfoToastBottom.calls.allArgs()).toEqual([
-        ['VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY'],
+        ['VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY'],
       ]);
     });
 

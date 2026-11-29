@@ -10,8 +10,8 @@
           <!--Z-index -1 to let it scroll all good-->
           <ion-card class='long-card brew-layout' [class.best-brew]="brew.best_brew" [class.favourite-brew]="brew.favourite" style='z-index:-1'>
             <ion-card-content class='no-ion-col-vertical-padding ion-padding-top' >
-              @if (informationContainerWidth) {
-                <graph-display-card [chartHeight]='informationContainerHeight' [flowProfilePath]='brew.flow_profile' />
+              @if (informationContainerWidth()) {
+                <graph-display-card [chartHeight]='informationContainerHeight()' [flowProfilePath]='brew.flow_profile' />
               }
             </ion-card-content>
           </ion-card>

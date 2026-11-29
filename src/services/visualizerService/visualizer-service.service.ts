@@ -8,10 +8,10 @@ import { BrewFlow } from '../../classes/brew/brewFlow';
 import { errorSummary } from '../../classes/log/logSummary';
 import { Settings } from '../../classes/settings/settings';
 import { Visualizer } from '../../classes/visualizer/visualizer';
+import { BrewCommands } from '../../stores/brews/brew-commands';
 import { UIAlert } from '../uiAlert';
 import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
 import { UIBrewHelper } from '../uiBrewHelper';
-import { UIBrewStorage } from '../uiBrewStorage';
 import { UIFileHelper } from '../uiFileHelper';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
@@ -21,7 +21,7 @@ import { UIToast } from '../uiToast';
 export class VisualizerService {
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiToast = inject(UIToast);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly brewCommands = inject(BrewCommands);
   private readonly uiBaristamodeBrewStorage = inject(UIBaristamodeBrewStorage);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiLog = inject(UILog);
@@ -54,7 +54,7 @@ export class VisualizerService {
   }
 
   public async importShotWithSharedCode(_shareCode: string): Promise<void> {
-    let errorOccured: boolean = true;
+    let errorOccured = true;
     try {
       const url =
         'https://visualizer.coffee/api/shots/shared?' +
@@ -73,9 +73,9 @@ export class VisualizerService {
       ) {
         let visualizerRespData;
         if (isArrayResp) {
-          visualizerRespData = responseJSON[0]['brewdata'];
+          visualizerRespData = responseJSON[0].brewdata;
         } else {
-          visualizerRespData = responseJSON['brewdata'];
+          visualizerRespData = responseJSON.brewdata;
         }
         if (
           visualizerRespData.application === 'BEANCONQUEROR' &&
@@ -101,7 +101,7 @@ export class VisualizerService {
 
   public async uploadToVisualizer(
     _brew: Brew,
-    _showToast: boolean = true,
+    _showToast = true,
   ): Promise<void> {
     if (!_brew.flow_profile) {
       return;
@@ -161,8 +161,16 @@ export class VisualizerService {
             JSON.stringify(responseJson),
         );
       }
+      // Also on the brew at hand: a caller that saves it later keeps the id.
       _brew.customInformation.visualizer_id = visualizerId;
-      await this.uiBrewStorage.update(_brew);
+      if (
+        !(await this.brewCommands.setVisualizerId(
+          _brew.config.uuid,
+          visualizerId,
+        ))
+      ) {
+        throw new Error('Visualizer id not saved');
+      }
 
       if (_showToast === true) {
         this.uiToast.showInfoToastBottom('VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY');
@@ -185,7 +193,7 @@ export class VisualizerService {
 
   public async uploadBaristamodeBrewToVisualizer(
     _brew: BaristamodeBrew,
-    _showToast: boolean = true,
+    _showToast = true,
   ): Promise<void> {
     if (!_brew.flow_profile) {
       return;

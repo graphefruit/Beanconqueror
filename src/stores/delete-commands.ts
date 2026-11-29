@@ -57,7 +57,8 @@ const PENDING_DELETION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
  * save per collection: the dependent entries first, so an entry never
  * disappears while others still point to it, then the entry. A roasting
  * machine and a water take no entries along: the beans roasted on the
- * machine and the brews made with the water are kept without them.
+ * machine and the brews made with the water are kept without them, and a
+ * brew has nothing depending on it.
  *
  * Every command resolves what became of it and never rejects: `deleted`
  * only when all of it is gone. Nothing is deleted when the entry is unknown,
@@ -121,6 +122,11 @@ export class DeleteCommands {
     return this.delete(this.uiWaterStorage, _uuid);
   }
 
+  /** The brew; nothing depends on it. */
+  public deleteBrew(_uuid: string): Promise<Deletion> {
+    return this.delete(this.uiBrewStorage, _uuid);
+  }
+
   /**
    * Called once when the app starts, and only after every collection was
    * read completely, as it decides by the entries in memory: finishes a
@@ -153,6 +159,7 @@ export class DeleteCommands {
         ...this.owners.keys(),
         this.uiRoastingMachineStorage,
         this.uiWaterStorage,
+        this.uiBrewStorage,
       ].find((_storage) => _storage.DB_PATH === collection);
       if (
         !storage ||
@@ -199,6 +206,9 @@ export class DeleteCommands {
 
   /** What goes along with an entry of the collection, or changes with it. */
   private dependents(_storage: StorageClass, _uuid: string): Change[] {
+    if (_storage === this.uiBrewStorage) {
+      return [];
+    }
     if (_storage === this.uiRoastingMachineStorage) {
       // Copies: the beans in memory stay as they are when the save fails.
       const beans = roastedOn(this.uiBeanStorage.getAllEntries(), _uuid).map(

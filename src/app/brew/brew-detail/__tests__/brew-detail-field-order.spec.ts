@@ -17,7 +17,6 @@ import { By } from '@angular/platform-browser';
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 
 import {
   BREW_DETAIL_FIELDS,
@@ -41,15 +40,16 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIExcel } from '../../../../services/uiExcel';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
 import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { BrewCommands } from '../../../../stores/brews/brew-commands';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { BrewDetailComponent } from '../brew-detail.component';
 
@@ -85,8 +85,9 @@ describe('BrewDetailComponent field order', () => {
   let fixture: ComponentFixture<BrewDetailComponent>;
   let settings: Settings;
   let preparation: Preparation;
-  let settingsEvents: Subject<unknown>;
-  let preparationEvents: Subject<unknown>;
+  /** Stand in for the stores; a set tells that the objects changed in place. */
+  let storedSettings: WritableSignal<Settings>;
+  let preparations: WritableSignal<Preparation[]>;
   let uiBrewHelper: jasmine.SpyObj<UIBrewHelper>;
   /** The layout a test sets in place of the one of the settings. */
   let layout: WritableSignal<BrewFieldLayout | undefined>;
@@ -99,15 +100,15 @@ describe('BrewDetailComponent field order', () => {
     Object.assign(settings.brew_order.before, { brew_temperature: 0 });
     Object.assign(settings.brew_order.while, { brew_temperature_time: 5 });
     preparation = new Preparation();
+    preparation.config.uuid = 'pour-over';
     preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
     BrewGraphViewStubComponent.created = 0;
     BrewGraphViewStubComponent.destroyed = 0;
 
-    settingsEvents = new Subject();
-    preparationEvents = new Subject();
+    storedSettings = signal(settings, { equal: () => false });
+    preparations = signal([preparation], { equal: () => false });
     const mockUISettingsStorage = createMockUISettingsStorage();
     mockUISettingsStorage.getSettings.and.returnValue(settings);
-    mockUISettingsStorage.attachOnEvent.and.returnValue(settingsEvents);
     // Brews format their times with the settings of the storage instance.
     spyOn(UISettingsStorage, 'getInstance').and.returnValue(
       mockUISettingsStorage,
@@ -148,12 +149,8 @@ describe('BrewDetailComponent field order', () => {
       imports: [BrewDetailComponent, TranslateModule.forRoot()],
       providers: [
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
-        {
-          provide: UIPreparationStorage,
-          useValue: jasmine.createSpyObj('UIPreparationStorage', {
-            attachOnEvent: preparationEvents,
-          }),
-        },
+        { provide: SettingsStore, useValue: { settings: storedSettings } },
+        { provide: PreparationStore, useValue: { entries: preparations } },
         { provide: UIBrewHelper, useValue: uiBrewHelper },
         { provide: UIHelper, useValue: uiHelper },
         {
@@ -205,8 +202,8 @@ describe('BrewDetailComponent field order', () => {
           },
         },
         {
-          provide: UIBrewStorage,
-          useValue: jasmine.createSpyObj('UIBrewStorage', ['update']),
+          provide: BrewCommands,
+          useValue: jasmine.createSpyObj('BrewCommands', ['cutFlow']),
         },
         {
           provide: ModalController,
@@ -242,6 +239,7 @@ describe('BrewDetailComponent field order', () => {
 
     const brew = new Brew();
     brew.flow_profile = 'brews/brew_flow_profile.json';
+    brew.method_of_preparation = 'pour-over';
     component.brew = brew;
     await component.ionViewDidEnter();
     fixture.detectChanges();
@@ -325,7 +323,7 @@ describe('BrewDetailComponent field order', () => {
 
     settings.brew_order.while.brew_temperature_time = 0;
     settings.manage_parameters.coffee_blooming_time = false;
-    settingsEvents.next({ type: 'UPDATE' });
+    storedSettings.set(settings);
     fixture.detectChanges();
 
     expect(labels('BREW_HEADER_WHILE_BREW')).toEqual([
@@ -342,7 +340,7 @@ describe('BrewDetailComponent field order', () => {
   it('lays out the fields again when the preparation is saved', () => {
     preparation.use_custom_parameters = true;
     preparation.manage_parameters.brew_temperature = false;
-    preparationEvents.next({ type: 'UPDATE' });
+    preparations.set([preparation]);
     fixture.detectChanges();
 
     expect(labels('BREW_HEADER_BEFORE_BREW')).not.toContain(
@@ -350,12 +348,25 @@ describe('BrewDetailComponent field order', () => {
     );
   });
 
+  it('lays out a brew whose preparation is gone with the settings', () => {
+    preparations.set([]);
+    fixture.detectChanges();
+
+    expect(labels('BREW_HEADER_BEFORE_BREW')).toContain(
+      'BREW_DATA_BREW_TEMPERATURE:',
+    );
+  });
+
   it('lays out the fields of the preparation of an edited brew', async () => {
     const espresso = new Preparation();
+    espresso.config.uuid = 'espresso';
     espresso.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+    preparations.set([preparation, espresso]);
     uiBrewHelper.editBrew.and.callFake(() => {
       preparation = espresso;
-      return Promise.resolve(new Brew());
+      const edited = new Brew();
+      edited.method_of_preparation = 'espresso';
+      return Promise.resolve(edited);
     });
 
     await component.edit();
@@ -374,8 +385,8 @@ describe('BrewDetailComponent field order', () => {
     // Some fields only show what the brew has: besides its flow profile it
     // gets a bean with an age and a photo.
     component.bean.roastingDate = '2026-03-01';
-    component.data.config.unix_timestamp = Date.UTC(2026, 2, 8) / 1000;
-    component.data.attachments = ['brew.jpg'];
+    component.data().config.unix_timestamp = Date.UTC(2026, 2, 8) / 1000;
+    component.data().attachments = ['brew.jpg'];
     const titles = {
       before: 'BREW_HEADER_BEFORE_BREW',
       while: 'BREW_HEADER_WHILE_BREW',

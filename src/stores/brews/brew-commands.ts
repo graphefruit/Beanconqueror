@@ -1,0 +1,114 @@
+import { inject, Service } from '@angular/core';
+
+import { Brew } from '../../classes/brew/brew';
+import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { UILog } from '../../services/uiLog';
+import { formerBestBrews } from './brew-command-rules';
+import { StoredBrew } from './brew-overview-rules';
+import { toLegacyBrew } from './brew-overview.store';
+import { applyFlowCut, FlowCutSave } from './flow-cut-rules';
+
+/**
+ * The writes of the brew list, its cards and the brew detail. Each changes
+ * the brew as it is stored when the write runs, not a brew on the screen,
+ * and resolves whether it was saved; when not, the stored brews are as they
+ * were. Asking, toasts and tracking stay with the caller. Deleting goes
+ * through `DeleteCommands`.
+ */
+@Service()
+export class BrewCommands {
+  private readonly brews = inject(UIBrewStorage);
+  private readonly uiLog = inject(UILog);
+  private lastWrite: Promise<unknown> = Promise.resolve();
+
+  /** Stores the copy of a brew to repeat as a new brew. */
+  public async repeat(copy: Brew): Promise<boolean> {
+    return (await this.brews.addAndConfirm(copy)).saved;
+  }
+
+  public setFavourite(uuid: string, favourite: boolean): Promise<boolean> {
+    return this.change(uuid, (brew) => {
+      brew.favourite = favourite;
+    });
+  }
+
+  /**
+   * With one save: the other brews of its bean lose the mark when the brew
+   * gets it.
+   */
+  public setBestBrew(uuid: string, best: boolean): Promise<boolean> {
+    return this.change(
+      uuid,
+      (brew) => {
+        brew.best_brew = best;
+      },
+      (brew) =>
+        best
+          ? formerBestBrews(this.brews.getRawEntries(), brew.bean, uuid).map(
+              (other) => {
+                const former = this.copyOf(other);
+                former.best_brew = false;
+                return former;
+              },
+            )
+          : [],
+    );
+  }
+
+  /** The rating and note the user gave in the rating dialog. */
+  public rate(uuid: string, rating: number, note: string): Promise<boolean> {
+    return this.change(uuid, (brew) => {
+      brew.rating = rating;
+      brew.note = note;
+    });
+  }
+
+  /** The id of the shot the brew was uploaded as to Visualizer. */
+  public setVisualizerId(uuid: string, visualizerId: string): Promise<boolean> {
+    return this.change(uuid, (brew) => {
+      brew.customInformation.visualizer_id = visualizerId;
+    });
+  }
+
+  /** The times and weight of a cut flow profile; the file is the caller's. */
+  public cutFlow(uuid: string, cut: FlowCutSave): Promise<boolean> {
+    return this.change(uuid, (brew) => {
+      applyFlowCut(brew, cut);
+    });
+  }
+
+  /**
+   * Changes a copy of the stored brew and saves it, with the brews `along`
+   * returns for it, in one save. Writes run one after the other, so each one
+   * starts from what the one before saved.
+   */
+  private change(
+    uuid: string,
+    edit: (brew: Brew) => void,
+    along: (brew: Brew) => Brew[] = () => [],
+  ): Promise<boolean> {
+    const result = this.lastWrite.then(async () => {
+      try {
+        if (this.brews.getByUUID(uuid) === undefined) {
+          this.uiLog.error(`BrewCommands - ${uuid} not found, nothing saved`);
+          return false;
+        }
+        const brew = this.copyOf(uuid);
+        edit(brew);
+        const { saved } = await this.brews.applyChanges({
+          update: [brew, ...along(brew)],
+        });
+        return saved;
+      } catch (ex) {
+        this.uiLog.error('BrewCommands - Unsuccessfully', ex);
+        return false;
+      }
+    });
+    this.lastWrite = result;
+    return result;
+  }
+
+  private copyOf(uuid: string): Brew {
+    return toLegacyBrew(this.brews.getByUUID(uuid) as StoredBrew);
+  }
+}

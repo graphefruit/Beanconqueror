@@ -19,9 +19,7 @@ type AfterParameter = keyof OrderBrewParameter['after'];
 
 /** A brew parameter with a place in the sort order of its section. */
 export type BrewParameterKey =
-  | BeforeParameter
-  | WhileParameter
-  | AfterParameter;
+  BeforeParameter | WhileParameter | AfterParameter;
 
 /**
  * An entry of a section: a brew parameter, or a block without a sort order
@@ -37,8 +35,14 @@ export type BrewFieldKey =
 
 /** What the layout reads from the settings. */
 export interface BrewFieldSettings {
-  manage_parameters: IManageBrewParameter;
-  brew_order: Pick<OrderBrewParameter, 'before' | 'while' | 'after'>;
+  /** A switch that is not there counts as off. */
+  manage_parameters: Readonly<Partial<IManageBrewParameter>>;
+  /** A missing sort order counts as 0. */
+  brew_order: {
+    readonly [S in 'before' | 'while' | 'after']: Readonly<
+      Partial<OrderBrewParameter[S]>
+    >;
+  };
 }
 
 /** What the layout reads from the chosen preparation. */
@@ -53,7 +57,7 @@ interface VisibilityInput {
    * The parameters that are switched on: those of the preparation when it
    * uses custom parameters, the global ones otherwise.
    */
-  parameters: IManageBrewParameter;
+  parameters: Readonly<Partial<IManageBrewParameter>>;
   customParameters: boolean;
   espresso: boolean;
 }
@@ -258,7 +262,7 @@ export function brewFieldLayout(
 
 function layoutSection<P extends BrewParameterKey>(
   _entries: readonly BrewFieldEntry<P>[],
-  _order: Record<P, number>,
+  _order: Readonly<Partial<Record<P, number>>>,
   _input: VisibilityInput,
 ): BrewFieldKey[] {
   return _entries

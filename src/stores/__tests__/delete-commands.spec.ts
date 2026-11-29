@@ -74,6 +74,7 @@ describe('DeleteCommands', () => {
       'deleteGreenBean',
       'deleteRoastingMachine',
       'deleteWater',
+      'deleteBrew',
     ] as const) {
       const command: (uuid: string) => Promise<Deletion> =
         commands[name].bind(commands);
@@ -1263,6 +1264,88 @@ describe('DeleteCommands', () => {
     });
   });
 
+  describe('a brew, on which nothing depends', () => {
+    const seed = (): Record<string, Stored[]> => ({
+      BREWS: [stored('kept'), stored('doomed', { grind_weight: 18 }, 4)],
+    });
+    const run = (uuid: string) => commands.deleteBrew(uuid);
+
+    it('deletes it with one save, under a note', async () => {
+      await start(seed());
+      const during: unknown[] = [];
+      const brews = storages.BREWS;
+      const remove: (uuids: readonly string[]) => Promise<boolean> =
+        brews.removeManyByUUID.bind(brews);
+      spyOn(brews, 'removeManyByUUID').and.callFake((uuids) => {
+        if (uuids.length > 0) {
+          during.push(database.values.get(NOTE));
+        }
+        return remove(uuids);
+      });
+
+      expect(await run('doomed')).toBe('deleted');
+
+      expect(during).toEqual([
+        {
+          collection: 'BREWS',
+          uuid: 'doomed',
+          started_at: jasmine.any(Number),
+        },
+      ]);
+      expect(database.written()).toEqual([NOTE, 'BREWS', 'DELETION_JOURNAL']);
+      expect(database.uuids('BREWS')).toEqual(['kept']);
+      expect(inMemory('BREWS')).toEqual(['kept']);
+      expect(noted()).toEqual(['doomed']);
+      expect(database.values.has(NOTE)).toBeFalse();
+    });
+
+    it('writes nothing for an unknown one', async () => {
+      await start(seed());
+
+      expect(await run('unknown')).toBe('failed');
+      expect(await run('')).toBe('failed');
+
+      expect(database.set).not.toHaveBeenCalled();
+    });
+
+    it('deletes nothing when the note cannot be stored', async () => {
+      await start(seed());
+      database.failingWrites.add(NOTE);
+
+      expect(await run('doomed')).toBe('failed');
+
+      expect(database.written()).toEqual([NOTE]);
+      expect(database.uuids('BREWS')).toEqual(['kept', 'doomed']);
+    });
+
+    it('keeps it when the brews cannot be saved', async () => {
+      await start(seed());
+      database.failingWrites.add('BREWS');
+
+      expect(await run('doomed')).toBe('reported');
+
+      expect(database.uuids('BREWS')).toEqual(['kept', 'doomed']);
+      expect(inMemory('BREWS')).toEqual(['kept', 'doomed']);
+      expect(database.values.has(NOTE)).toBeFalse();
+      expect(database.values.has('DELETION_JOURNAL')).toBeFalse();
+    });
+
+    it('is deleted at the next start when the app did not return', async () => {
+      database.values.set(NOTE, {
+        collection: 'BREWS',
+        uuid: 'doomed',
+        started_at: Date.now() - 60_000,
+      });
+      await start(seed());
+
+      await commands.finishInterrupted();
+
+      expect(database.uuids('BREWS')).toEqual(['kept']);
+      expect(noted()).toEqual(['doomed']);
+      expect(database.values.has(NOTE)).toBeFalse();
+    });
+  });
+
   describe('a deletion the app did not return from, at the next start', () => {
     const KINDS: {
       key: string;
@@ -1486,7 +1569,7 @@ describe('DeleteCommands', () => {
       7,
       [],
       {},
-      { ...pending('BREWS') },
+      { ...pending('SETTINGS') },
       { ...pending('UNKNOWN') },
       { ...pending('BEANS'), uuid: 7 },
       { ...pending('BEANS'), uuid: undefined },

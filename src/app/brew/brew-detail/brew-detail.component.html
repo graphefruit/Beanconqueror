@@ -19,7 +19,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_GRIND_SIZE" | translate}}:</div>
-                <div class="field-value">{{data.grind_size}}</div>
+                <div class="field-value">{{data().grind_size}}</div>
               </ion-label>
             </ion-item>
           }
@@ -27,7 +27,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_GRIND_WEIGHT" | translate}}:</div>
-                <div class="field-value">{{data.grind_weight}}</div>
+                <div class="field-value">{{data().grind_weight}}</div>
               </ion-label>
             </ion-item>
           }
@@ -35,7 +35,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_BREW_TEMPERATURE" | translate}}:</div>
-                <div class="field-value">{{data.brew_temperature}}</div>
+                <div class="field-value">{{data().brew_temperature}}</div>
               </ion-label>
             </ion-item>
           }
@@ -51,16 +51,16 @@
             <ion-item detail="true" (click)="detailBean()">
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_BEAN_TYPE" | translate}}:</div>
-                <div class="field-value">{{data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BEAN_NAME}}</div>
+                <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BEAN_NAME}}</div>
               </ion-label>
             </ion-item>
           }
           @case ('bean_age') {
-            @if((data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_CALCULATED_BEAN_AGE)>-1) {
+            @if((data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_CALCULATED_BEAN_AGE)>-1) {
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BREW_INFORMATION_BEAN_AGE" | translate}}:</div>
-                  <div class="field-value">{{data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_CALCULATED_BEAN_AGE}}</div>
+                  <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_CALCULATED_BEAN_AGE}}</div>
                 </ion-label>
               </ion-item>
             }
@@ -69,7 +69,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_INFORMATION_BREW_RATIO" | translate}}:</div>
-                <div class="field-value">{{data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO}}</div>
+                <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO}}</div>
               </ion-label>
             </ion-item>
           }
@@ -77,7 +77,7 @@
             <ion-item detail="true" (click)="detailMill()">
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_MILL" | translate}}:</div>
-                <div class="field-value">{{data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_MILL_NAME}}</div>
+                <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_MILL_NAME}}</div>
               </ion-label>
             </ion-item>
           }
@@ -86,7 +86,7 @@
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BREW_DATA_MILL_SPEED" | translate}}:</div>
-                  <div class="field-value">{{data.mill_speed}}</div>
+                  <div class="field-value">{{data().mill_speed}}</div>
                 </ion-label>
               </ion-item>
             }
@@ -96,7 +96,7 @@
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BREW_DATA_MILL_TIMER" | translate}}:</div>
-                  <div class="field-value">{{data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_MILL_TIME}}</div>
+                  <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_MILL_TIME}}</div>
                 </ion-label>
               </ion-item>
             }
@@ -105,10 +105,10 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_PRESSURE_PROFILE" | translate}}:</div>
-                <div class="field-value">{{data.pressure_profile}}</div>
+                <div class="field-value">{{data().pressure_profile}}</div>
               </ion-label>
-              @if((data | brewFunctionPipe : BREW_FUNCTION_PIPE_ENUM.IS_PRESSURE_PARAMETER_URL)) {
-                <ion-button style="margin-left:0px;" (click)="openURL(data.pressure_profile)"
+              @if((data() | brewFunctionPipe : BREW_FUNCTION_PIPE_ENUM.IS_PRESSURE_PARAMETER_URL)) {
+                <ion-button style="margin-left:0px;" (click)="openURL(data().pressure_profile)"
                             [attr.aria-label]="'A11Y.OPEN_PRESSURE_PROFILE_URL' | translate"
                             class="big-icon-only" fill="clear" slot="end" tappable>
                   <ion-icon aria-hidden="true" class="ion-color-accent" name="globe-outline" slot="icon-only" />
@@ -121,8 +121,8 @@
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_PREPARATION_METHOD_TOOL" | translate}}:</div>
                 <div class="break-whitespaces">
-                  @for(uuid of data.method_of_preparation_tools; track uuid) {
-                    <ion-chip>{{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_PREPARATION_TOOL_NAME,uuid] }}</ion-chip>
+                  @for(uuid of data().method_of_preparation_tools; track uuid) {
+                    <ion-chip>{{data() | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_PREPARATION_TOOL_NAME,uuid] }}</ion-chip>
                   }
                 </div>
               </ion-label>
@@ -132,7 +132,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_BEAN_WEIGHT_IN" | translate}}:</div>
-                <div class="field-value">{{data.bean_weight_in}}</div>
+                <div class="field-value">{{data().bean_weight_in}}</div>
               </ion-label>
             </ion-item>
           }
@@ -140,15 +140,15 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_VESSEL_NAME" | translate}}:</div>
-                @if(data.vessel_name !== '') {
-                  <div class="field-value">{{data.vessel_name}}</div>
+                @if(data().vessel_name !== '') {
+                  <div class="field-value">{{data().vessel_name}}</div>
                 } @else {
                   <div class="field-value">-</div>
                 }
               </ion-label>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_VESSEL_WEIGHT" | translate}}:</div>
-                <div class="field-value">{{data.vessel_weight}}</div>
+                <div class="field-value">{{data().vessel_weight}}</div>
               </ion-label>
             </ion-item>
           }
@@ -156,7 +156,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_WATER" | translate}}:</div>
-                <div class="field-value">{{data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_WATER_NAME}}</div>
+                <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_WATER_NAME}}</div>
               </ion-label>
             </ion-item>
           }
@@ -165,7 +165,7 @@
       <div class="last-item"></div>
     </ion-card>
   }
-  @if(data?.preparationDeviceBrew?.type === PreparationDeviceType.SANREMO_YOU) {
+  @if(data()?.preparationDeviceBrew?.type === PreparationDeviceType.SANREMO_YOU) {
     <ion-card class="popover" style="display:flex; flex-direction: column;">
       <ion-item lines="none">
         <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{"PREPARATION_DEVICE.TYPE_SANREMO_YOU.TITLE" | translate }}</span>
@@ -173,7 +173,7 @@
       <ion-item>
         <ion-label>
           <div class="field-value">{{"PREPARATION_DEVICE.TYPE_SANREMO_YOU.SELECT_MODE" | translate}}</div>
-          @switch($safeNavigationMigration(data?.preparationDeviceBrew?.params.selectedMode)) {
+          @switch($safeNavigationMigration(data()?.preparationDeviceBrew?.params.selectedMode)) {
             @case (SanremoYOUMode.LISTENING) {
               <span>{{"PREPARATION_DEVICE.TYPE_SANREMO_YOU.MODE_LISTENING" | translate}}</span>
             }
@@ -192,11 +192,11 @@
           }
         </ion-label>
       </ion-item>
-      @if(data?.preparationDeviceBrew?.params.selectedMode !== SanremoYOUMode.LISTENING) {
+      @if(data()?.preparationDeviceBrew?.params.selectedMode !== SanremoYOUMode.LISTENING) {
         <ion-item lines="none">
           <ion-label>
             <div class="field-value">{{"PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT" | translate}}</div>
-            <span>{{data?.preparationDeviceBrew?.params.stopAtWeight}}</span>
+            <span>{{data()?.preparationDeviceBrew?.params.stopAtWeight}}</span>
           </ion-label>
         </ion-item>
       }
@@ -214,12 +214,12 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{'BREW_DATA_TEMPERATURE_TIME' | translate}} / {{'BREW_DATA_SURF_TIME' | translate}}:</div>
-                <div class="field-value">{{data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_TEMPERATURE_TIME}}</div>
+                <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_TEMPERATURE_TIME}}</div>
               </ion-label>
             </ion-item>
           }
           @case ('graph') {
-            @if(data.flow_profile) {
+            @if(data().flow_profile) {
               <ion-item lines="none">
                 <ion-grid class="ion-text-center" style="padding-left: 0px; padding-right: 0px; padding-top: 0px;">
                   <ion-row class="ion-no-padding">
@@ -272,7 +272,7 @@
                 </ion-grid>
               </ion-item>
             }
-            @if(data.flow_profile && flow() !== undefined) {
+            @if(data().flow_profile && flow() !== undefined) {
               <app-brew-graph-view [flow]="flow()" [reference]="reference()" />
             }
           }
@@ -280,7 +280,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{'BREW_DATA_TIME' | translate}}:</div>
-                <div class="field-value">{{data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_BREW_TIME}}</div>
+                <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_BREW_TIME}}</div>
               </ion-label>
             </ion-item>
           }
@@ -288,7 +288,7 @@
             <ion-item lines="full">
               <ion-label>
                 <div class="field-label">{{'BREW_DATA_CALCULATED_COFFEE_BREW_TIME' | translate}}:</div>
-                <div class="field-value">{{data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_COFFEE_BREW_TIME}}</div>
+                <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_COFFEE_BREW_TIME}}</div>
               </ion-label>
             </ion-item>
           }
@@ -296,7 +296,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_COFFEE_BLOOMING_TIME" | translate}}:</div>
-                <div class="field-value">{{data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_BLOOMING_TIME}}</div>
+                <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_BLOOMING_TIME}}</div>
               </ion-label>
             </ion-item>
           }
@@ -304,7 +304,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_COFFEE_FIRST_DRIP_TIME" | translate}}:</div>
-                <div class="field-value">{{data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_FIRST_DRIP_TIME}}</div>
+                <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_FIRST_DRIP_TIME}}</div>
               </ion-label>
             </ion-item>
           }
@@ -325,7 +325,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_BREW_QUANTITY" | translate}}:</div>
-                <div class="field-value">{{data.brew_quantity}} ({{data.getBrewQuantityTypeName()}})</div>
+                <div class="field-value">{{data().brew_quantity}} ({{data().getBrewQuantityTypeName()}})</div>
               </ion-label>
             </ion-item>
           }
@@ -333,7 +333,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_COFFEE_TYPE" | translate}}:</div>
-                <div class="field-value">{{data.coffee_type}}</div>
+                <div class="field-value">{{data().coffee_type}}</div>
               </ion-label>
             </ion-item>
           }
@@ -341,7 +341,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_COFFEE_CONCENTRATION" | translate}}:</div>
-                <div class="field-value">{{data.coffee_concentration}}</div>
+                <div class="field-value">{{data().coffee_concentration}}</div>
               </ion-label>
             </ion-item>
           }
@@ -349,7 +349,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_RATING" | translate }}:</div>
-                <div class="field-value">{{data.rating | number : '.0-2'}}</div>
+                <div class="field-value">{{data().rating | number : '.0-2'}}</div>
               </ion-label>
             </ion-item>
           }
@@ -357,7 +357,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_BREW_BEVERAGE_QUANTITY" | translate }}:</div>
-                <div class="field-value">{{data.brew_beverage_quantity}}&nbsp;({{data.getBrewBeverageQuantityTypeName()}})</div>
+                <div class="field-value">{{data().brew_beverage_quantity}}&nbsp;({{data().getBrewBeverageQuantityTypeName()}})</div>
               </ion-label>
             </ion-item>
           }
@@ -365,7 +365,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_TDS" | translate }}:</div>
-                <div class="field-value">{{data.tds}}</div>
+                <div class="field-value">{{data().tds}}</div>
               </ion-label>
             </ion-item>
           }
@@ -373,9 +373,9 @@
             <ion-item lines="inset">
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_CALCULATED_EXTRACTION_YIELD" | translate }}:</div>
-                <div class="field-value">{{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_EXTRACTION_YIELD,data.tds,data.grind_weight,data.brew_beverage_quantity,data.brew_quantity]}}</div>
+                <div class="field-value">{{data() | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_EXTRACTION_YIELD,data().tds,data().grind_weight,data().brew_beverage_quantity,data().brew_quantity]}}</div>
               </ion-label>
-              @if((data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_EXTRACTION_YIELD,data.tds,data.grind_weight,data.brew_beverage_quantity,data.brew_quantity])) {
+              @if((data() | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_EXTRACTION_YIELD,data().tds,data().grind_weight,data().brew_beverage_quantity,data().brew_quantity])) {
                 <ion-button style="margin-left:0px;"
                             (click)="showExtractionChart($event)" [attr.aria-label]="'A11Y.SHOW_EXTRACTION_CHART' | translate" class="big-icon-only" fill="clear" slot="end"
                             tappable>
@@ -388,9 +388,9 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_NOTES" | translate }}:</div>
-                <pre>{{data.note}}</pre>
+                <pre>{{data().note}}</pre>
               </ion-label>
-              @if(data.note) {
+              @if(data().note) {
                 <ion-button (click)='copyNotesToClipboard()'
                             [attr.aria-label]="'A11Y.COPY_NOTES_TO_CLIPBOARD' | translate"
                             class="big-icon-only" fill="clear" slot="end" tappable>
@@ -400,9 +400,9 @@
             </ion-item>
           }
           @case ('attachments') {
-            @if(data?.attachments?.length>0) {
+            @if(data()?.attachments?.length>0) {
               <div>
-                <photo-view [(data)]="data" />
+                <photo-view [data]="data()" />
               </div>
             }
           }
@@ -423,22 +423,22 @@
       <div class="ion-margin-horizontal" style="display: block">
         <canvas #cuppingChart></canvas>
       </div>
-      @if(data.cupping.notes !== '') {
+      @if(data().cupping.notes !== '') {
         <ion-item lines="none">
           <ion-label position="stacked">{{"BREW_DATA_NOTES" | translate }}</ion-label>
-          <pre>{{data.cupping.notes}}</pre>
+          <pre>{{data().cupping.notes}}</pre>
         </ion-item>
       }
       <div class="last-item"></div>
     </ion-card>
   }
-  @if((data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.HAS_CUSTOM_FLAVORS)) {
+  @if((data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.HAS_CUSTOM_FLAVORS)) {
     <ion-card class="ion-margin-horizontal popover"
               style="display:flex; flex-direction: column;">
       <ion-item lines="none">
         <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{"CUSTOM_FLAVORS_AROMAS" | translate }}</span>
       </ion-item>
-      @for(customFlavor of this.data.cupped_flavor.custom_flavors; track customFlavor; let i = $index; let last = $last) {
+      @for(customFlavor of data().cupped_flavor.custom_flavors; track customFlavor; let i = $index; let last = $last) {
         <ion-item
           lines="{{last?'none':'inset'}}">
           <ion-label>{{customFlavor}}</ion-label>
@@ -446,13 +446,13 @@
       }
     </ion-card>
   }
-  @if((data | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.HAS_PREDEFINED_FLAVORS)) {
+  @if((data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.HAS_PREDEFINED_FLAVORS)) {
     <ion-card class="ion-margin-horizontal popover"
               style="display:flex; flex-direction: column;">
       <ion-item lines="none">
         <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{"PREDEFINED_FLAVORS_AROMAS" | translate }}</span>
       </ion-item>
-      @for(item of this.data.cupped_flavor.predefined_flavors | keyvalue; track item.key; let last = $last) {
+      @for(item of data().cupped_flavor.predefined_flavors | keyvalue; track item.key; let last = $last) {
         <ion-item
           lines="{{last?'none':'inset'}}">
           <ion-label>{{'CUPPING_' + item.key | translate}}</ion-label>

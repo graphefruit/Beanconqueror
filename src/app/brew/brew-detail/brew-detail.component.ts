@@ -1,17 +1,14 @@
 import { DecimalPipe, KeyValuePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   computed,
-  DestroyRef,
   inject,
   Input,
   signal,
   ViewChild,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   AlertController,
@@ -52,7 +49,6 @@ import moment from 'moment';
 import {
   BREW_DETAIL_FIELDS,
   brewFieldLayout,
-  EMPTY_BREW_FIELD_LAYOUT,
 } from '../../../brew-session/rules/brewFieldLayout';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -83,7 +79,6 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIExcel } from '../../../services/uiExcel';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIGraphHelper } from '../../../services/uiGraphHelper';
@@ -91,16 +86,21 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
 import {
   applyFlowCut,
   beforeCutPathOf,
   FlowCutSave,
 } from '../../../stores/brews/flow-cut-rules';
 import { averageFlow, peakFlow } from '../../../stores/brews/flow-stats-rules';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
+
+/** Lays out a brew whose preparation method is gone, as `getPreparation()` does. */
+const NO_PREPARATION = new Preparation();
 
 @Component({
   selector: 'brew-detail',
@@ -142,7 +142,6 @@ export class BrewDetailComponent {
   private readonly modalController = inject(ModalController);
   uiHelper = inject(UIHelper);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
   readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiExcel = inject(UIExcel);
@@ -155,21 +154,20 @@ export class BrewDetailComponent {
   private readonly platform = inject(Platform);
   private readonly alertCtrl = inject(AlertController);
   private readonly uiLog = inject(UILog);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly shareService = inject(ShareService);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly brewCommands = inject(BrewCommands);
   private readonly flowProfileReader = inject(FlowProfileReader);
   private readonly uiGraphHelper = inject(UIGraphHelper);
 
   public static readonly COMPONENT_ID = 'brew-detail';
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  public data: Brew = new Brew();
+  /** The shown brew; a new instance after each change. */
+  public readonly data = signal(new Brew());
   public settings: Settings;
 
   @ViewChild('cuppingChart', { static: false }) public cuppingChart;
-  @Input('brew') public brew: IBrew;
-  public loaded: boolean = false;
+  @Input() public brew: IBrew;
+  public loaded = false;
 
   /** The graph of the brew as read from its file; undefined while it is read. */
   protected readonly flow = signal<BrewFlow | null | undefined>(undefined);
@@ -183,46 +181,32 @@ export class BrewDetailComponent {
   public choosenPreparation: Preparation;
   public mill: Mill;
 
-  public uiShowSectionAfterBrew: boolean = false;
-  public uiShowSectionWhileBrew: boolean = false;
-  public uiShowSectionBeforeBrew: boolean = false;
-  public uiShowCupping: boolean = false;
+  public uiShowSectionAfterBrew = false;
+  public uiShowSectionWhileBrew = false;
+  public uiShowSectionBeforeBrew = false;
+  public uiShowCupping = false;
 
+  private readonly shownSettings = inject(SettingsStore).settings;
+  private readonly preparations = inject(PreparationStore).entries;
   /**
-   * The settings and the preparation of the brew the fields are laid out by,
-   * until the settings are available as a signal. Both are changed in place,
-   * so setting the same object again counts as a change as well.
+   * The shown fields of each section, in the configured order. They follow
+   * changes of settings and preparation while the details are open, e.g. when
+   * the brew is edited from here.
    */
-  private readonly layoutSettings = signal<Settings>(undefined, {
-    equal: () => false,
-  });
-  private readonly layoutPreparation = signal<Preparation>(undefined, {
-    equal: () => false,
-  });
-  /** The shown fields of each section, in the configured order. */
   protected readonly brewFields = computed(() => {
-    const settings = this.layoutSettings();
-    const preparation = this.layoutPreparation();
-    if (!settings || !preparation) {
-      return EMPTY_BREW_FIELD_LAYOUT;
-    }
-    return brewFieldLayout(BREW_DETAIL_FIELDS, settings, preparation);
+    const uuid = this.data().method_of_preparation;
+    const preparation =
+      this.preparations().find((entry) => entry.config.uuid === uuid) ??
+      NO_PREPARATION;
+    return brewFieldLayout(
+      BREW_DETAIL_FIELDS,
+      this.shownSettings(),
+      preparation,
+    );
   });
 
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
-    this.layoutSettings.set(this.settings);
-    // Parameters can change while the details are open, e.g. when the brew
-    // is edited from here. Settings and preparations are changed in place, so
-    // the fields are laid out again with the objects at hand.
-    this.uiSettingsStorage
-      .attachOnEvent()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.layoutSettings.set(this.settings));
-    this.uiPreparationStorage
-      .attachOnEvent()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.layoutPreparation.set(this.choosenPreparation));
     addIcons({
       create,
       globeOutline,
@@ -233,6 +217,14 @@ export class BrewDetailComponent {
       cutOutline,
     });
   }
+  private show(data: Brew): void {
+    this.data.set(data);
+    this.bean = data.getBean();
+    this.choosenPreparation = data.getPreparation();
+    this.mill = data.getMill();
+    this.setUIParams();
+  }
+
   public setUIParams() {
     this.uiShowSectionAfterBrew = this.showSectionAfterBrew();
     this.uiShowSectionWhileBrew = this.showSectionWhileBrew();
@@ -252,13 +244,9 @@ export class BrewDetailComponent {
     );
     if (this.brew) {
       const copy: IBrew = this.uiHelper.copyData(this.brew);
-      this.data.initializeByObject(copy);
-
-      this.bean = this.data.getBean();
-      this.choosenPreparation = this.data.getPreparation();
-      this.layoutPreparation.set(this.choosenPreparation);
-      this.mill = this.data.getMill();
-      this.setUIParams();
+      const data = new Brew();
+      data.initializeByObject(copy);
+      this.show(data);
     }
     if (this.showCupping()) {
       // Set timeout else element wont be visible
@@ -272,32 +260,32 @@ export class BrewDetailComponent {
 
   /** Reads the graph of the brew with the reference it was made against. */
   private async loadFlow(): Promise<void> {
-    if (!this.data.flow_profile) {
+    if (!this.data().flow_profile) {
       this.flow.set(null);
       this.reference.set(null);
       return;
     }
     const [flow, reference] = await Promise.all([
-      this.flowProfileReader.read(this.data.flow_profile),
-      this.flowProfileReader.readReference(this.data),
+      this.flowProfileReader.read(this.data().flow_profile),
+      this.flowProfileReader.readReference(this.data()),
     ]);
     this.flow.set(flow);
     this.reference.set(reference.flow);
   }
 
   public copyNotesToClipboard() {
-    this.uiHelper.copyToClipboard(this.data.note);
+    this.uiHelper.copyToClipboard(this.data().note);
   }
   public async detailBean() {
-    await this.uiBeanHelper.detailBean(this.data.getBean());
+    await this.uiBeanHelper.detailBean(this.data().getBean());
   }
   public async detailPreparation() {
     await this.uiPreparationHelper.detailPreparation(
-      this.data.getPreparation(),
+      this.data().getPreparation(),
     );
   }
   public async detailMill() {
-    await this.uiMillHelper.detailMill(this.data.getMill());
+    await this.uiMillHelper.detailMill(this.data().getMill());
   }
 
   public getPreparation(): Preparation {
@@ -324,24 +312,19 @@ export class BrewDetailComponent {
   }
 
   public async repeat() {
-    await this.uiBrewHelper.repeatBrew(this.data);
+    await this.uiBrewHelper.repeatBrew(this.data());
   }
   public async edit() {
-    const returningBrew: Brew = await this.uiBrewHelper.editBrew(this.data);
+    const returningBrew: Brew = await this.uiBrewHelper.editBrew(this.data());
     if (returningBrew) {
-      this.data = returningBrew;
-      this.bean = this.data.getBean();
-      this.choosenPreparation = this.data.getPreparation();
-      this.layoutPreparation.set(this.choosenPreparation);
-      this.mill = this.data.getMill();
-      this.setUIParams();
+      this.show(returningBrew);
       // Editing can replace the graph or its reference.
       await this.loadFlow();
     }
   }
   public formatSeconds(seconds: number, milliseconds) {
     const secs = seconds;
-    let formattingStr: string = 'mm:ss';
+    let formattingStr = 'mm:ss';
     const millisecondsEnabled: boolean = this.settings.brew_milliseconds;
     if (millisecondsEnabled) {
       formattingStr = 'mm:ss.SSS';
@@ -353,19 +336,19 @@ export class BrewDetailComponent {
     return formatted;
   }
   public showCupping(): boolean {
-    return this.uiBrewHelper.showCupping(this.data);
+    return this.uiBrewHelper.showCupping(this.data());
   }
 
   private __loadCuppingChart(): void {
     new Chart(
       this.cuppingChart.nativeElement,
-      this.uiBrewHelper.getCuppingChartData(this.data) as any,
+      this.uiBrewHelper.getCuppingChartData(this.data()) as any,
     );
   }
 
   /** Shows the graph large, with its chips and the time slider. */
   public async maximizeFlowGraph() {
-    await this.uiGraphHelper.detailBrewGraph(this.data);
+    await this.uiGraphHelper.detailBrewGraph(this.data());
   }
 
   public async shareFlowProfile() {
@@ -394,17 +377,17 @@ export class BrewDetailComponent {
   public async downloadVisualizerProfile() {
     const vS: Visualizer = new Visualizer();
 
-    vS.mapBrew(this.data);
+    vS.mapBrew(this.data());
     try {
-      if (this.data.tds > 0) {
-        vS.brew.ey = Number(this.data.getExtractionYield());
+      if (this.data().tds > 0) {
+        vS.brew.ey = Number(this.data().getExtractionYield());
       }
     } catch (ex) {}
 
-    vS.mapBean(this.data.getBean());
-    vS.mapWater(this.data.getWater());
-    vS.mapPreparation(this.data.getPreparation());
-    vS.mapMill(this.data.getMill());
+    vS.mapBean(this.data().getBean());
+    vS.mapWater(this.data().getWater());
+    vS.mapPreparation(this.data().getPreparation());
+    vS.mapMill(this.data().getMill());
     vS.brewFlow = this.flow() ?? new BrewFlow();
 
     try {
@@ -417,9 +400,9 @@ export class BrewDetailComponent {
   }
 
   public async downloadJSONProfile() {
-    if (this.data.flow_profile !== '') {
+    if (this.data().flow_profile !== '') {
       const jsonParsed = await this.uiFileHelper.readInternalJSONFile(
-        this.data.flow_profile,
+        this.data().flow_profile,
       );
       const filename: string =
         'Beanconqueror_Flowprofile_JSON_' +
@@ -457,7 +440,7 @@ export class BrewDetailComponent {
     const popover = await this.modalController.create({
       component: BrewPopoverExtractionComponent,
       animated: true,
-      componentProps: { brew: this.data },
+      componentProps: { brew: this.data() },
       id: BrewPopoverExtractionComponent.COMPONENT_ID,
       cssClass: 'popover-extraction',
       initialBreakpoint: 1,
@@ -475,7 +458,7 @@ export class BrewDetailComponent {
   public async cutFlowProfile(event): Promise<void> {
     event.stopPropagation();
     event.stopImmediatePropagation();
-    if (!this.data.flow_profile) {
+    if (!this.data().flow_profile) {
       return;
     }
 
@@ -485,7 +468,7 @@ export class BrewDetailComponent {
         flowProfile = await this.readDummyFlowProfile();
       } else {
         flowProfile = await this.uiFileHelper.readInternalJSONFile(
-          this.data.flow_profile,
+          this.data().flow_profile,
         );
       }
     } catch (ex) {
@@ -501,7 +484,7 @@ export class BrewDetailComponent {
       component: BrewPopoverCutComponent,
       animated: true,
       componentProps: {
-        brew: this.data,
+        brew: this.data(),
         flowProfile: flowProfile,
       },
       id: BrewPopoverCutComponent.COMPONENT_ID,
@@ -523,7 +506,7 @@ export class BrewDetailComponent {
    * so export, sync and the attachment manifest leave it out.
    */
   private async saveFlowCut(cut: FlowCutSave): Promise<void> {
-    const path = this.data.flow_profile;
+    const path = this.data().flow_profile;
     const beforeCutPath = beforeCutPathOf(path);
     // The browser shows a sample profile and has no file to write.
     const writesFile = this.platform.is('capacitor');
@@ -542,9 +525,9 @@ export class BrewDetailComponent {
     }
 
     const updatedData = new Brew();
-    updatedData.initializeByObject(this.data);
+    updatedData.initializeByObject(this.data());
     applyFlowCut(updatedData, cut);
-    if (!(await this.uiBrewStorage.update(updatedData))) {
+    if (!(await this.brewCommands.cutFlow(updatedData.config.uuid, cut))) {
       if (writesFile) {
         try {
           // A move, not a copy: it needs no space on a full disk, where
@@ -559,15 +542,14 @@ export class BrewDetailComponent {
       await this.showFlowCutFailed();
       return;
     }
-    this.data = updatedData;
+    this.data.set(updatedData);
     if (this.brew) {
       const updatedBrew = new Brew();
-      updatedBrew.initializeByObject(this.brew as Brew);
+      updatedBrew.initializeByObject(this.brew);
       applyFlowCut(updatedBrew, cut);
       this.brew = updatedBrew;
     }
     this.flow.set(cut.flowProfile);
-    this.cdr.detectChanges();
   }
 
   private showFlowCutFailed(): Promise<void> {
