@@ -46,6 +46,17 @@ describe('SettingsStore', () => {
     expect(stored().bean_rating).toBe(5);
   });
 
+  it('hands out the same object once the settings that were already read are read again', async () => {
+    const later = TestBed.runInInjectionContext(() => new SettingsStore());
+    const first = later.settings();
+
+    await legacy.storageReady();
+    await Promise.resolve();
+
+    expect(later.settings()).toBe(first);
+    expect(first.bean_rating).toBe(5);
+  });
+
   it('follows what legacy code saves and keeps the values that did not change', async () => {
     const before = store.settings();
     const live = legacy.getSettings();

@@ -36,8 +36,11 @@ import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BeanCommands } from '../../../stores/beans/bean-commands';
 import { suggestedBeanRating } from '../../../stores/beans/bean-sheet-rules';
-import { field } from '../../../stores/beans/bean-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import {
+  field,
+  isStoredObject,
+} from '../../../stores/core/stored-entry-fields';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
@@ -86,7 +89,7 @@ export class BeanArchivePopoverComponent {
     const uuid = this.bean().config.uuid;
     const ratings = this.brews
       .getRawEntries()
-      .map((entry) => entry as Record<string, unknown>)
+      .filter(isStoredObject)
       .filter((brew) => field(brew, 'bean', '') === uuid)
       .map((brew) => Number(field(brew, 'rating', 0)));
     return suggestedBeanRating(this.bean().rating, ratings, this.settings());

@@ -7,7 +7,7 @@ import {
   isUnixInRange,
   resolveBeanRangeDate,
 } from '../../services/statistic/statistic-date-range';
-import { field } from '../beans/bean-usage.store';
+import { field } from '../core/stored-entry-fields';
 
 /** What the statistics need of one brew. */
 export interface BrewFact {
@@ -345,14 +345,17 @@ export function spentOnBeans(
   beans: readonly Bean[],
   range: IStatisticDateRange,
 ): number {
+  // Of all time every bean counts; reading its buying date is the slow part.
+  const bounded = range.start !== null || range.end !== null;
   let spent = 0;
   for (const bean of beans) {
     if (
       bean.cost > 0 &&
-      isUnixInRange(
-        resolveBeanRangeDate(bean, STATISTIC_BEAN_DATE_FIELD_ENUM.BUY),
-        range,
-      )
+      (!bounded ||
+        isUnixInRange(
+          resolveBeanRangeDate(bean, STATISTIC_BEAN_DATE_FIELD_ENUM.BUY),
+          range,
+        ))
     ) {
       spent += bean.cost;
     }

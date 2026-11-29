@@ -437,6 +437,20 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       expect(page.general()).toEqual(numbers);
     });
 
+    it('are worked out once when the page is created and entered, and again on the next entry', () => {
+      page.ngOnInit();
+      page.general();
+      page.ionViewWillEnter();
+
+      expect(page.general()).toEqual(numbers);
+      expect(roastingMachines.calls.count()).toBe(1);
+
+      mills.push(...marchMills(4));
+      page.ionViewWillEnter();
+
+      expect(page.general()).toEqual({ ...numbers, mills: 6 });
+    });
+
     it('are worked out again for another range, in the range store', () => {
       page.ionViewWillEnter();
       page.general();

@@ -2,7 +2,7 @@ import moment from 'moment';
 
 import { IBean } from '../../interfaces/bean/iBean';
 import { isFrozen } from '../beans/bean-rules';
-import { field } from '../beans/bean-usage.store';
+import { field, isStoredObject } from '../core/stored-entry-fields';
 
 /**
  * What the home screen widgets show. Only counts and the time of the last
@@ -43,7 +43,10 @@ export function buildWidgetSnapshot(
   const nowSeconds = Math.floor(now / 1000);
   let lastBrewAt: number | null = null;
   for (const entry of storedBrews) {
-    const config = field(entry as Record<string, unknown>, 'config', null) as {
+    if (!isStoredObject(entry)) {
+      continue;
+    }
+    const config = field(entry, 'config', null) as {
       unix_timestamp?: unknown;
     } | null;
     const at = config?.unix_timestamp;
@@ -64,6 +67,9 @@ export function buildWidgetSnapshot(
   }
   let openBeans = 0;
   for (const entry of storedBeans) {
+    if (!isStoredObject(entry)) {
+      continue;
+    }
     // Beans of older versions may miss these fields; a missing one counts
     // as not set.
     const bean = entry as Pick<

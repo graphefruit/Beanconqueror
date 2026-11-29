@@ -49,7 +49,6 @@ import { TransformDateDirective } from '../../../directive/transform-date';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { KeysPipe } from '../../../pipes/keys';
 import { ToFixedPipe } from '../../../pipes/toFixed';
-import { sumUsedBeanWeight } from '../../../services/beanUsage/used-bean-weight';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
@@ -59,6 +58,11 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import {
+  BeanUsage,
+  BeanUsageStore,
+  NO_USAGE,
+} from '../../../stores/beans/bean-usage.store';
 import { BeanPopoverFrozenListComponent } from '../bean-popover-frozen-list/bean-popover-frozen-list.component';
 
 declare var cordova;
@@ -105,6 +109,7 @@ export class BeanPopoverFreezeComponent implements OnInit {
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly platform = inject(Platform);
   private readonly uiBeanHelper = inject(UIBeanHelper);
+  private readonly beanUsage = inject(BeanUsageStore);
   readonly uiHelper = inject(UIHelper);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiAlert = inject(UIAlert);
@@ -163,9 +168,7 @@ export class BeanPopoverFreezeComponent implements OnInit {
   }
 
   public getUsedWeightCount(): number {
-    return sumUsedBeanWeight(
-      this.uiBeanHelper.getAllBrewsForThisBean(this.bean.config.uuid),
-    );
+    return this.__usage().grams;
   }
 
   public async dismiss(): Promise<void> {
@@ -265,9 +268,11 @@ export class BeanPopoverFreezeComponent implements OnInit {
   }
 
   private __hasBrews(): boolean {
-    return (
-      this.uiBeanHelper.getAllBrewsForThisBean(this.bean.config.uuid).length > 0
-    );
+    return this.__usage().brews > 0;
+  }
+
+  private __usage(): BeanUsage {
+    return this.beanUsage.usage().get(this.bean.config.uuid) ?? NO_USAGE;
   }
 
   /**

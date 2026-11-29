@@ -9,6 +9,7 @@ import type {
 import type { UILog } from '../../services/uiLog';
 import { DeepReadonly, freezeInDev } from './read-only';
 import { readSettled, StoreHub } from './store-hub';
+import { isStoredObject } from './stored-entry-fields';
 
 /** What a store reads from a legacy collection; every `StorageClass` has it. */
 export interface StoreSource {
@@ -189,9 +190,7 @@ export class CollectionStore<T extends StoredEntry> {
    */
   private storedObjects(): readonly unknown[] {
     const raw = this.source.getRawEntries();
-    const objects = raw.filter(
-      (entry) => entry !== null && typeof entry === 'object',
-    );
+    const objects = raw.filter(isStoredObject);
     const skipped = raw.length - objects.length;
     // Only when the number changes, not with every read. The entries
     // themselves are user data and stay out of the log.
