@@ -169,7 +169,9 @@ export class SectionHarness<T> {
         (each) => each.getAttribute('role') === 'checkbox',
       ),
     );
-    // The names are set once Ionic has rendered.
+    // Ionic writes a changed control, e.g. a checkbox set back after a failed
+    // write, in the next animation frame, and the names once it has rendered.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     await new Promise((resolve) => setTimeout(resolve));
     this.fixture.detectChanges();
   }
