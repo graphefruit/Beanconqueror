@@ -407,11 +407,16 @@ describe('brew bean rules', () => {
     const run = (
       brews: readonly (Record<string, unknown> | null)[],
       deleted: string[],
-    ) => brewsAfterDeletedBeans(brews, deleted);
+      stored: readonly string[] = ['A', 'B', 'C'],
+    ) => brewsAfterDeletedBeans(brews, deleted, new Set(stored));
 
     /** The stored brews after the deletion is applied. */
-    function apply(brews: Record<string, unknown>[], deleted: string[]) {
-      const { deleteBrews, rewriteBrews } = run(brews, deleted);
+    function apply(
+      brews: Record<string, unknown>[],
+      deleted: string[],
+      stored?: readonly string[],
+    ) {
+      const { deleteBrews, rewriteBrews } = run(brews, deleted, stored);
       return brews
         .filter(
           (_b) => !deleteBrews.includes((_b.config as { uuid: string }).uuid),
@@ -462,6 +467,29 @@ describe('brew bean rules', () => {
       expect(afterA.length).toBe(1);
       expect(run(afterA, ['B']).deleteBrews).toEqual(['brew']);
       expect(apply(afterA, ['B'])).toEqual([]);
+    });
+
+    it('deletes the brew when its other bean is already missing from the stored beans', () => {
+      // B was deleted by an older version, which keeps the brew of A.
+      expect(run([mixed()], ['A'], ['A'])).toEqual({
+        deleteBrews: ['brew'],
+        rewriteBrews: [],
+      });
+    });
+
+    it('never moves a missing bean up into the main bean', () => {
+      const brew = mixed({
+        bean_parts: [
+          { bean: 'A', grind_weight: 6 },
+          { bean: 'B', grind_weight: 6 },
+          { bean: 'C', grind_weight: 6 },
+        ],
+      });
+      const [after] = apply([brew], ['A'], ['A', 'C']);
+
+      expect(after.bean).toBe('C');
+      expect(after.grind_weight).toBe(18);
+      expect(beanUuidsOfBrew(after)).toEqual(['C']);
     });
 
     it('deletes a single bean brew with its bean, as always', () => {

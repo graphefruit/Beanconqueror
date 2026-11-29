@@ -2,6 +2,7 @@ import {
   beanPartsOfBrew,
   BrewBeanFields,
   BrewBeans,
+  KnownBeans,
   normalizeBeanParts,
 } from './brews/brew-bean-rules';
 
@@ -76,13 +77,18 @@ export interface BrewsAfterDeletedBeans {
  * with them, as always. A brew with another bean stays with its dose; the
  * part of a deleted bean becomes one without a bean, and the next bean moves
  * to the front when the first one is deleted. For a green bean, pass the
- * beans roasted from it.
+ * beans roasted from it. A part whose bean is not in `_storedBeans` counts as
+ * gone too (deleted by an older app version or missing from a restored
+ * backup), so such a uuid never moves up into `brew.bean`.
  */
 export function brewsAfterDeletedBeans(
   _brews: Entries,
   _deletedBeans: readonly string[],
+  _storedBeans: KnownBeans,
 ): BrewsAfterDeletedBeans {
   const deleted = new Set(_deletedBeans);
+  const remains = (_uuid: string) =>
+    !deleted.has(_uuid) && _storedBeans.has(_uuid);
   const result: BrewsAfterDeletedBeans = { deleteBrews: [], rewriteBrews: [] };
   for (const brew of _brews) {
     const uuid = brew?.config?.uuid;
@@ -94,7 +100,7 @@ export function brewsAfterDeletedBeans(
       continue;
     }
     const left = parts.map((_part) =>
-      deleted.has(_part.bean) ? { ..._part, bean: '' } : _part,
+      remains(_part.bean) ? _part : { ..._part, bean: '' },
     );
     if (left.every((_part) => _part.bean === '')) {
       result.deleteBrews.push(uuid);
