@@ -32,6 +32,7 @@ import { BrewCuppingComponent } from '../../app/brew/brew-cupping/brew-cupping.c
 import de from '../../assets/i18n/de.json';
 import en from '../../assets/i18n/en.json';
 import { Bean } from '../../classes/bean/bean';
+import { Brew } from '../../classes/brew/brew';
 import { GreenBean } from '../../classes/green-bean/green-bean';
 import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
@@ -241,15 +242,31 @@ describe('UIBeanHelper', () => {
       expect(helper.getUsedWeightPerBean()).toEqual(new Map());
     });
 
-    it('reads the brews once for several questions', async () => {
-      await seed([storedBean('a')], [storedBrew('1', 'a')]);
-      const read = spyOn(brews, 'getAllEntries').and.callThrough();
+    it('builds only the brews of the bean asked for', async () => {
+      await seed(
+        [storedBean('a')],
+        [storedBrew('1', 'a'), storedBrew('2', 'b'), storedBrew('3', 'b')],
+      );
+      const all = spyOn(brews, 'getAllEntries').and.callThrough();
+      const built = spyOn(
+        Brew.prototype,
+        'initializeByObject',
+      ).and.callThrough();
 
       helper.getAllBrewsForThisBean('a');
-      helper.getAllBrewsForThisBean('b');
       helper.getUsedWeightPerBean();
 
-      expect(read).toHaveBeenCalledTimes(1);
+      expect(all).not.toHaveBeenCalled();
+      expect(built).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands out new brews that the caller may change', async () => {
+      await seed([storedBean('a')], [storedBrew('1', 'a')]);
+
+      helper.getAllBrewsForThisBean('a')[0].bean = 'b';
+
+      expect(helper.getAllBrewsForThisBean('a').length).toBe(1);
+      expect(helper.getAllBrewsForThisBean('b')).toEqual([]);
     });
 
     it('sees a brew that was stored after the first question', async () => {

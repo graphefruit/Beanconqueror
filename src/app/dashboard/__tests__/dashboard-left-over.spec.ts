@@ -18,6 +18,7 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIStatistic } from '../../../services/uiStatistic';
 import { UnwrappedService } from '../../../services/unwrapped/unwrapped.service';
+import { buildBeanUsage } from '../../../stores/beans/bean-usage.store';
 import { DashboardPage } from '../dashboard.page';
 
 function bean(uuid: string, weight: number, extra: Partial<Bean> = {}): Bean {
@@ -89,8 +90,7 @@ describe('DashboardPage - left over bean weight', () => {
     };
     // The real helper logic on top of the fake storage.
     const beanHelper = Object.create(UIBeanHelper.prototype);
-    beanHelper.allStoredBrews = [];
-    beanHelper.uiBrewStorage = brewStorage;
+    beanHelper.beanUsage = { usage: () => buildBeanUsage(brews) };
 
     TestBed.configureTestingModule({
       providers: [

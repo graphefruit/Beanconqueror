@@ -8,9 +8,9 @@ import { MillEditComponent } from '../app/mill/mill-edit/mill-edit.component';
 import { Brew } from '../classes/brew/brew';
 import MILL_TRACKING from '../data/tracking/millTracking';
 import { IMill } from '../interfaces/mill/iMill';
+import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
-import { UIBrewStorage } from './uiBrewStorage';
 
 /**
  * Handles every helping functionalities
@@ -18,34 +18,12 @@ import { UIBrewStorage } from './uiBrewStorage';
 
 @Service()
 export class UIMillHelper {
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly brewUsage = inject(BrewUsageStore);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
 
-  private allStoredBrews: Array<Brew> = [];
-  constructor() {
-    this.uiBrewStorage.attachOnEvent().subscribe((_val) => {
-      // If an brew is deleted, we need to reset our array for the next call.
-      this.allStoredBrews = [];
-    });
-  }
-
   public getAllBrewsForThisMill(_uuid: string): Array<Brew> {
-    if (this.allStoredBrews.length <= 0) {
-      // Load just if needed, performance reasons
-      this.allStoredBrews = this.uiBrewStorage.getAllEntries();
-    }
-
-    const brewsForMill: Array<Brew> = [];
-    const brews: Array<Brew> = this.allStoredBrews;
-
-    const millUUID: string = _uuid;
-    for (const brew of brews) {
-      if (brew.mill === millUUID) {
-        brewsForMill.push(brew);
-      }
-    }
-    return brewsForMill;
+    return this.brewUsage.brewsOf('mill', _uuid);
   }
 
   public async addMill(_hideToastMessage: boolean = false) {

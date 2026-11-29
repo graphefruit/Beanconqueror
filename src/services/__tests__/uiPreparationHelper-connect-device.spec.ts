@@ -4,16 +4,15 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 
 import { PreparationConnectedDeviceComponent } from '../../app/preparation/preparation-connected-device/preparation-connected-device.component';
 import { Preparation } from '../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { UIAnalytics } from '../uiAnalytics';
-import { UIBrewStorage } from '../uiBrewStorage';
 import { UIHelper } from '../uiHelper';
 import { UIPreparationHelper } from '../uiPreparationHelper';
 import { UISettingsStorage } from '../uiSettingsStorage';
@@ -49,10 +48,7 @@ describe('UIPreparationHelper.connectDevice', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ModalController, useValue: { create } },
-        {
-          provide: UIBrewStorage,
-          useValue: { attachOnEvent: () => new Subject() },
-        },
+        { provide: BrewUsageStore, useValue: {} },
         { provide: UIHelper, useValue: {} },
         { provide: TranslateService, useValue: {} },
         { provide: HttpClient, useValue: {} },

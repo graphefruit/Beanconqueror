@@ -35,11 +35,11 @@ import { BeanMapper } from '../mapper/bean/beanMapper';
 import { ServerBean } from '../models/bean/serverBean';
 import { QrCodeScannerPopoverComponent } from '../popover/qr-code-scanner-popover/qr-code-scanner-popover.component';
 import { newFrozenId } from '../stores/beans/bean-form-rules';
-import { getUsedBeanWeightPerBean } from './beanUsage/used-bean-weight';
+import { BeanUsageStore } from '../stores/beans/bean-usage.store';
+import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { UIAlert } from './uiAlert';
 import { UIAnalytics } from './uiAnalytics';
 import { UIBeanStorage } from './uiBeanStorage';
-import { UIBrewStorage } from './uiBrewStorage';
 import { UIFileHelper } from './uiFileHelper';
 import { UIHelper } from './uiHelper';
 import { UILog } from './uiLog';
@@ -52,7 +52,8 @@ import { UIToast } from './uiToast';
 
 @Service()
 export class UIBeanHelper {
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly brewUsage = inject(BrewUsageStore);
+  private readonly beanUsage = inject(BeanUsageStore);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
@@ -67,15 +68,9 @@ export class UIBeanHelper {
   private readonly http = inject(HttpClient);
 
   private static instance: UIBeanHelper;
-  private allStoredBrews: Array<Brew> = [];
   private allStoredBeans: Array<Bean> = [];
 
   constructor() {
-    this.uiBrewStorage.attachOnEvent().subscribe((_val) => {
-      // If an brew is deleted, we need to reset our array for the next call.
-      this.allStoredBrews = [];
-    });
-
     this.uiBeanStorage.attachOnEvent().subscribe((_val) => {
       // If an brew is deleted, we need to reset our array for the next call.
       this.allStoredBeans = [];
@@ -101,28 +96,16 @@ export class UIBeanHelper {
     return false;
   }
 
-  private getAllStoredBrews(): Brew[] {
-    if (this.allStoredBrews.length <= 0) {
-      // Load just if needed, performance reasons
-      this.allStoredBrews = this.uiBrewStorage.getAllEntries();
-    }
-    return this.allStoredBrews;
-  }
-
   public getAllBrewsForThisBean(_uuid: string): Array<Brew> {
-    const brewsForBean: Array<Brew> = [];
-    const brews: Array<Brew> = this.getAllStoredBrews();
-    const beanUUID: string = _uuid;
-    for (const brew of brews) {
-      if (brew.bean === beanUUID) {
-        brewsForBean.push(brew);
-      }
-    }
-    return brewsForBean;
+    return this.brewUsage.brewsOf('bean', _uuid);
   }
 
   public getUsedWeightPerBean(): Map<string, number> {
-    return getUsedBeanWeightPerBean(this.getAllStoredBrews());
+    const used = new Map<string, number>();
+    for (const [bean, usage] of this.beanUsage.usage()) {
+      used.set(bean, usage.grams);
+    }
+    return used;
   }
 
   public getAllRoastedBeansForThisGreenBean(_uuid: string): Array<Bean> {
