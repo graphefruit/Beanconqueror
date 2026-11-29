@@ -122,10 +122,14 @@ describe('CameraOcrService', () => {
     });
 
     it('drops rotated passes without text and logs failed ones', async () => {
+      const failure = Promise.reject(new Error('native failure'));
+      // The service awaits it only after the other passes; until then the
+      // browser would report it as unhandled.
+      failure.catch(() => undefined);
       detectText.and.returnValues(
         Promise.resolve({ text: 'front', blocks: [] }),
         Promise.resolve({ text: ' ', blocks: [] }),
-        Promise.reject(new Error('native failure')),
+        failure,
       );
 
       const result = await service.ocrFromPhotoPaths(['photo.jpg']);

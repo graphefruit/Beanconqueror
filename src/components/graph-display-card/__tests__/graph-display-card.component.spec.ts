@@ -294,8 +294,12 @@ describe('GraphDisplayCardComponent', () => {
   });
 
   it('stays empty when the chart library cannot load, and tries again', async () => {
+    const failedLoad = Promise.reject(new Error('chunk failed'));
+    // The component awaits it only once it draws; until then the browser
+    // would report it as unhandled.
+    failedLoad.catch(() => undefined);
     const mount = spyOn(UplotRenderer.prototype, 'mount').and.returnValues(
-      Promise.reject(new Error('chunk failed')),
+      failedLoad,
       Promise.resolve(),
     );
     create((h) => h.data.set(flow()));

@@ -597,26 +597,6 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     return fixture;
   }
 
-  /**
-   * Native Bluetooth callbacks arrive outside the Angular zone. Without
-   * zone.js every callback does.
-   */
-  function outsideTheZone(callback: () => void): void {
-    if (typeof Zone === 'undefined') {
-      callback();
-    } else {
-      Zone.root.run(callback);
-    }
-  }
-
-  function reportOutsideTheZone(_device: {
-    id: string;
-    type: string;
-    name?: string;
-  }) {
-    outsideTheZone(() => scan.next(_device));
-  }
-
   function shownDevices(_element: HTMLElement): string[] {
     return [..._element.querySelectorAll('ion-radio')].map((_radio) =>
       (_radio.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -628,14 +608,14 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('ion-spinner')).not.toBeNull();
 
-    reportOutsideTheZone({ id: 'connected', type: 'LUNAR', name: 'LUNAR-1' });
-    reportOutsideTheZone({ id: 'aa', type: 'LUNAR', name: 'LUNAR-2' });
-    reportOutsideTheZone({ id: 'bb', type: 'DECENT' });
+    scan.next({ id: 'connected', type: 'LUNAR', name: 'LUNAR-1' });
+    scan.next({ id: 'aa', type: 'LUNAR', name: 'LUNAR-2' });
+    scan.next({ id: 'bb', type: 'DECENT' });
     await fixture.whenStable();
 
     expect(shownDevices(element)).toEqual(['LUNAR-2 aa', '? DECENT bb']);
 
-    outsideTheZone(() => scan.complete());
+    scan.complete();
     await fixture.whenStable();
     expect(element.querySelector('ion-spinner')).toBeNull();
     fixture.destroy();
@@ -648,7 +628,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       'NO_DEVICES_FOUND_PLEASE_TRY_AGAIN',
     );
 
-    outsideTheZone(() => scan.complete());
+    scan.complete();
     await fixture.whenStable();
 
     expect(element.textContent).toContain('NO_DEVICES_FOUND_PLEASE_TRY_AGAIN');
@@ -659,7 +639,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     const fixture = await render(BluetoothTypes.MACHINE);
     const element = fixture.nativeElement as HTMLElement;
     const machine = { id: 'cc', type: 'METICULOUS', name: 'Meticulous' };
-    reportOutsideTheZone(machine);
+    scan.next(machine);
     await fixture.whenStable();
     const connectButton = element.querySelectorAll<HTMLIonButtonElement>(
       'ion-footer ion-button',
@@ -681,7 +661,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
 
   it('starts over when the user searches again', async () => {
     const fixture = await render(BluetoothTypes.SCALE);
-    reportOutsideTheZone({ id: 'aa', type: 'LUNAR', name: 'LUNAR-2' });
+    scan.next({ id: 'aa', type: 'LUNAR', name: 'LUNAR-2' });
     fixture.componentInstance.deviceSelection.set('aa');
     await fixture.whenStable();
 

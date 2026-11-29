@@ -103,11 +103,6 @@ describe('ChooseDateOverlayDirective without a zone', () => {
     (_fixture.nativeElement as HTMLElement).querySelector('button').click();
   }
 
-  /** The native picker answers outside the Angular zone. */
-  function answerOutsideTheZone(_date: Date | undefined): void {
-    Zone.root.run(() => shown[0].success(_date));
-  }
-
   for (const host of [EagerHostComponent, OnPushHostComponent]) {
     describe(`in a ${host.name}`, () => {
       it('shows the date the native picker chose', async () => {
@@ -117,7 +112,7 @@ describe('ChooseDateOverlayDirective without a zone', () => {
         expect(shown[0].mode).toBe('date');
 
         const chosen = new Date('2026-03-04T10:00:00.000Z');
-        answerOutsideTheZone(chosen);
+        shown[0].success(chosen);
         await fixture.whenStable();
 
         expect(shownText(fixture)).toBe(chosen.toISOString());
@@ -126,11 +121,11 @@ describe('ChooseDateOverlayDirective without a zone', () => {
       it('clears the date when the picker deletes it', async () => {
         const fixture = await render(host);
         pick(fixture);
-        answerOutsideTheZone(new Date('2026-03-04T10:00:00.000Z'));
+        shown[0].success(new Date('2026-03-04T10:00:00.000Z'));
         await fixture.whenStable();
 
         pick(fixture);
-        Zone.root.run(() => shown[1].success(undefined));
+        shown[1].success(undefined);
         await fixture.whenStable();
 
         expect(shownText(fixture)).toBe('');
@@ -151,7 +146,7 @@ describe('ChooseDateOverlayDirective without a zone', () => {
     expect(document.activeElement).not.toBe(field);
     expect(shown[0].okText).toBe('CHOOSE');
 
-    answerOutsideTheZone(new Date(2026, 2, 4, 12));
+    shown[0].success(new Date(2026, 2, 4, 12));
     await fixture.whenStable();
 
     expect(field.value).toBe('04.03.2026');
