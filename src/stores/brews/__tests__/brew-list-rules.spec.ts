@@ -1,0 +1,398 @@
+import { Brew } from '../../../classes/brew/brew';
+import { Settings } from '../../../classes/settings/settings';
+import { BREW_SORT_AFTER } from '../../../enums/brews/brewSortAfter';
+import { BREW_SORT_ORDER } from '../../../enums/brews/brewSortOrder';
+import { IBrewPageFilter } from '../../../interfaces/brew/iBrewPageFilter';
+import {
+  BrewListRow,
+  brewReferences,
+  BrewReferences,
+  bySegment,
+  filterAndSort,
+  isFilterActive,
+  isSortActive,
+  matchesFilter,
+  search,
+  segmentOf,
+  toListRows,
+} from '../brew-list-rules';
+
+function stored(
+  uuid: string,
+  fields: { at?: number } & Record<string, unknown> = {},
+) {
+  return {
+    bean: 'bean',
+    mill: 'mill',
+    method_of_preparation: 'prep',
+    ...fields,
+    config: { uuid, unix_timestamp: fields.at ?? 0 },
+  };
+}
+
+function row(uuid: string, fields: Record<string, unknown> = {}): BrewListRow {
+  return toListRows([stored(uuid, fields)])[0];
+}
+
+const references: BrewReferences = brewReferences(
+  [
+    {
+      config: { uuid: 'bean' },
+      name: 'Kenia',
+      roaster: 'Nordbahn',
+      finished: false,
+      bean_information: [{ country: 'Kenya', farm: 'Gatomboya' }, null],
+    },
+    { config: { uuid: 'other' }, name: 'abc', roaster: '', finished: false },
+    { config: { uuid: 'done' }, name: 'Done', finished: true },
+  ],
+  [
+    { config: { uuid: 'mill' }, name: 'Comandante', finished: false },
+    { config: { uuid: 'mill2' }, name: 'aergrind', finished: false },
+  ],
+  [
+    { config: { uuid: 'prep' }, name: 'V60', finished: false },
+    { config: { uuid: 'prep2' }, name: 'Aeropress', finished: false },
+  ],
+);
+
+const uuids = (rows: readonly BrewListRow[]) => rows.map((entry) => entry.uuid);
+
+function noFilter(): IBrewPageFilter {
+  return new Settings().GET_BREW_FILTER();
+}
+
+describe('toListRows', () => {
+  it('takes what the list needs, with the defaults of a new brew', () => {
+    const [first] = toListRows([
+      { config: { uuid: 'a', unix_timestamp: 5 }, note: 'Fruity NOTE' },
+    ]);
+    const defaults = new Brew();
+
+    expect(first.uuid).toBe('a');
+    expect(first.key).toBe('a');
+    expect(first.at).toBe(5);
+    expect(first.note).toBe('fruity note');
+    expect(first.bean).toBe(defaults.bean);
+    expect(first.rating).toBe(defaults.rating);
+    expect(first.favourite).toBeFalse();
+    expect(first.method_of_preparation_tools).toEqual([]);
+    expect(first.hasFlow).toBeFalse();
+    expect(first.coffeeType).toBe('');
+  });
+
+  it('keeps the stored entry and leaves out entries that are no objects', () => {
+    const entry = stored('a', { flow_profile: 'a.json' });
+    const rows = toListRows([null, entry, 'damaged', 7]);
+
+    expect(rows.length).toBe(1);
+    expect(rows[0].raw).toBe(entry);
+    expect(rows[0].hasFlow).toBeTrue();
+  });
+
+  it('gives every stored brew its own key, also brews of one uuid', () => {
+    const rows = toListRows([stored('a'), stored('b'), stored('a')]);
+
+    expect(rows.map((entry) => entry.key)).toEqual(['a', 'b', 'a#1']);
+    expect(uuids(rows)).toEqual(['a', 'b', 'a']);
+  });
+
+  it('reads brews without config or with texts that are none', () => {
+    const [first] = toListRows([
+      {
+        config: null,
+        note: 5,
+        coffee_type: null,
+        method_of_preparation_tools: 'x',
+      },
+    ]);
+
+    expect(first.uuid).toBe('');
+    expect(first.at).toBeUndefined();
+    expect(first.note).toBe('');
+    expect(first.coffeeType).toBe('');
+    expect(first.method_of_preparation_tools).toEqual([]);
+  });
+});
+
+describe('segmentOf', () => {
+  const marks = (bean: unknown, mill: unknown, prep: unknown) =>
+    brewReferences(
+      [{ config: { uuid: 'bean' }, finished: bean }],
+      [{ config: { uuid: 'mill' }, finished: mill }],
+      [{ config: { uuid: 'prep' }, finished: prep }],
+    );
+  const brew = { bean: 'bean', mill: 'mill', method_of_preparation: 'prep' };
+
+  it('is current when nothing is finished and archived when one is', () => {
+    expect(segmentOf(brew, marks(false, false, false))).toBe('open');
+    expect(segmentOf(brew, marks(true, false, false))).toBe('archive');
+    expect(segmentOf(brew, marks(false, true, false))).toBe('archive');
+    expect(segmentOf(brew, marks(false, false, true))).toBe('archive');
+  });
+
+  it('counts bean, grinder or method that are gone as current', () => {
+    expect(
+      segmentOf(
+        { bean: 'x', mill: undefined, method_of_preparation: '' },
+        marks(true, true, true),
+      ),
+    ).toBe('open');
+  });
+
+  it('puts a brew with a mark that is no yes or no in neither segment', () => {
+    expect(segmentOf(brew, marks(null, false, false))).toBeUndefined();
+    expect(segmentOf(brew, marks('false', false, false))).toBeUndefined();
+    expect(segmentOf(brew, marks(null, true, false))).toBe('archive');
+  });
+
+  it('takes the first stored of several with one uuid', () => {
+    const twice = brewReferences(
+      [
+        { config: { uuid: 'bean' }, finished: false },
+        { config: { uuid: 'bean' }, finished: true },
+      ],
+      [],
+      [],
+    );
+
+    expect(segmentOf(brew, twice)).toBe('open');
+  });
+});
+
+describe('bySegment', () => {
+  it('splits the rows and counts every brew not current in the archive', () => {
+    const rows = toListRows([
+      stored('a'),
+      stored('b', { bean: 'done' }),
+      stored('c'),
+    ]);
+    const marks = brewReferences(
+      [
+        { config: { uuid: 'bean' }, finished: false },
+        { config: { uuid: 'done' }, finished: true },
+      ],
+      [{ config: { uuid: 'mill' }, finished: false }],
+      [{ config: { uuid: 'prep' }, finished: null }],
+    );
+
+    const segments = bySegment(rows, marks);
+
+    expect(uuids(segments.open)).toEqual([]);
+    expect(uuids(segments.archive)).toEqual(['b']);
+    expect(segments.count).toEqual({ open: 0, archive: 3 });
+    expect(bySegment(rows, references).count).toEqual({
+      open: 2,
+      archive: 1,
+    });
+  });
+});
+
+describe('matchesFilter', () => {
+  it('lets every brew pass without a filter', () => {
+    expect(matchesFilter(row('a'), noFilter())).toBeTrue();
+  });
+
+  it('filters by bean, grinder, method, water and profile', () => {
+    const brew = row('a', { water: 'w', pressure_profile: 'Flat' });
+    const filtered = (change: Partial<IBrewPageFilter>) =>
+      matchesFilter(brew, { ...noFilter(), ...change });
+
+    expect(filtered({ bean: ['bean', 'x'] })).toBeTrue();
+    expect(filtered({ bean: ['x'] })).toBeFalse();
+    expect(filtered({ mill: ['mill'] })).toBeTrue();
+    expect(filtered({ mill: ['x'] })).toBeFalse();
+    expect(filtered({ method_of_preparation: ['prep'] })).toBeTrue();
+    expect(filtered({ method_of_preparation: ['x'] })).toBeFalse();
+    expect(filtered({ water: ['w'] })).toBeTrue();
+    expect(filtered({ water: ['x'] })).toBeFalse();
+    expect(filtered({ profiles: ['Flat'] })).toBeTrue();
+    expect(filtered({ profiles: ['x'] })).toBeFalse();
+    // Filters stored by older versions may lack these.
+    expect(filtered({ profiles: undefined, water: undefined })).toBeTrue();
+  });
+
+  it('filters by tools only with a method chosen', () => {
+    const brew = row('a', { method_of_preparation_tools: ['t1', 't2'] });
+    const filtered = (change: Partial<IBrewPageFilter>) =>
+      matchesFilter(brew, { ...noFilter(), ...change });
+
+    expect(filtered({ method_of_preparation_tools: ['x'] })).toBeTrue();
+    expect(
+      filtered({
+        method_of_preparation: ['prep'],
+        method_of_preparation_tools: ['x', 't2'],
+      }),
+    ).toBeTrue();
+    expect(
+      filtered({
+        method_of_preparation: ['prep'],
+        method_of_preparation_tools: ['x'],
+      }),
+    ).toBeFalse();
+  });
+
+  it('filters by favourite, best brew, graph and rating', () => {
+    const plain = row('a', { rating: 3 });
+    const marked = row('b', {
+      favourite: true,
+      best_brew: true,
+      flow_profile: 'b.json',
+      rating: 5,
+    });
+    const both = (change: Partial<IBrewPageFilter>) =>
+      [plain, marked].map((brew) =>
+        matchesFilter(brew, { ...noFilter(), ...change }),
+      );
+
+    expect(both({ favourite: true })).toEqual([false, true]);
+    expect(both({ best_brew: true })).toEqual([false, true]);
+    expect(both({ chart_data: true })).toEqual([false, true]);
+    expect(both({ rating: { lower: 2, upper: 4 } })).toEqual([true, false]);
+    expect(both({ rating: undefined })).toEqual([true, true]);
+  });
+});
+
+describe('filterAndSort', () => {
+  const rows = toListRows([
+    stored('a', { at: 2, rating: 4, bean: 'other', mill: 'mill2' }),
+    stored('b', { at: 3, rating: 2, method_of_preparation: 'prep2' }),
+    stored('c', { at: 1, rating: 4, bean: 'gone' }),
+  ]);
+  const sorted = (sortAfter: BREW_SORT_AFTER, order: BREW_SORT_ORDER) =>
+    uuids(
+      filterAndSort(
+        rows,
+        noFilter(),
+        { sort_after: sortAfter, sort_order: order },
+        references,
+      ),
+    );
+
+  it('sorts by date, newest first', () => {
+    expect(
+      sorted(BREW_SORT_AFTER.BREW_DATE, BREW_SORT_ORDER.DESCENDING),
+    ).toEqual(['b', 'a', 'c']);
+    expect(
+      sorted(BREW_SORT_AFTER.BREW_DATE, BREW_SORT_ORDER.ASCENDING),
+    ).toEqual(['c', 'a', 'b']);
+  });
+
+  it('keeps the stored order for the same value and reverses it descending', () => {
+    expect(sorted(BREW_SORT_AFTER.RATING, BREW_SORT_ORDER.ASCENDING)).toEqual([
+      'b',
+      'a',
+      'c',
+    ]);
+    expect(sorted(BREW_SORT_AFTER.RATING, BREW_SORT_ORDER.DESCENDING)).toEqual([
+      'c',
+      'a',
+      'b',
+    ]);
+  });
+
+  it('sorts by the names of grinder, bean and method in upper case', () => {
+    expect(sorted(BREW_SORT_AFTER.GRINDER, BREW_SORT_ORDER.ASCENDING)).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
+    // A bean that is gone has no name.
+    expect(
+      sorted(BREW_SORT_AFTER.BEAN_NAME, BREW_SORT_ORDER.ASCENDING),
+    ).toEqual(['c', 'a', 'b']);
+    expect(
+      sorted(BREW_SORT_AFTER.PREPARATION, BREW_SORT_ORDER.ASCENDING),
+    ).toEqual(['b', 'a', 'c']);
+  });
+
+  it('lists no brew without a known order', () => {
+    expect(sorted(BREW_SORT_AFTER.UNKOWN, BREW_SORT_ORDER.DESCENDING)).toEqual(
+      [],
+    );
+    expect(sorted(BREW_SORT_AFTER.BREW_DATE, BREW_SORT_ORDER.UNKOWN)).toEqual(
+      [],
+    );
+  });
+
+  it('leaves out what the filter does not let pass', () => {
+    expect(
+      uuids(
+        filterAndSort(
+          rows,
+          { ...noFilter(), bean: ['bean'] },
+          {
+            sort_after: BREW_SORT_AFTER.BREW_DATE,
+            sort_order: BREW_SORT_ORDER.DESCENDING,
+          },
+          references,
+        ),
+      ),
+    ).toEqual(['b']);
+  });
+});
+
+describe('search', () => {
+  const rows = toListRows([
+    stored('note', { note: 'Very JUICY', bean: 'other' }),
+    stored('type', { coffee_type: 'Espresso', bean: 'other' }),
+    stored('bean'),
+    stored('prep', { bean: 'other', method_of_preparation: 'prep2' }),
+    stored('gone', { bean: 'gone', method_of_preparation: 'gone' }),
+  ]);
+  const found = (text: string) => uuids(search(rows, text, references));
+
+  it('finds notes, coffee types and preparation methods', () => {
+    expect(found('juicy')).toEqual(['note']);
+    expect(found('espresso')).toEqual(['type']);
+    expect(found('aero')).toEqual(['prep']);
+  });
+
+  it('finds bean names, roasters and origins', () => {
+    expect(found('kenia')).toEqual(['bean']);
+    expect(found('nordbahn')).toEqual(['bean']);
+    expect(found('gatomboya')).toEqual(['bean']);
+  });
+
+  it('lists all rows without a text', () => {
+    expect(search(rows, '', references)).toBe(rows);
+  });
+});
+
+describe('isFilterActive', () => {
+  it('is active for each criterion and for a search text', () => {
+    const active = (change: Partial<IBrewPageFilter>, text = '') =>
+      isFilterActive({ ...noFilter(), ...change }, text, 5);
+
+    expect(active({})).toBeFalse();
+    expect(active({}, 'x')).toBeTrue();
+    expect(active({ bean: ['b'] })).toBeTrue();
+    expect(active({ water: ['w'] })).toBeTrue();
+    expect(active({ method_of_preparation: ['p'] })).toBeTrue();
+    expect(active({ mill: ['m'] })).toBeTrue();
+    expect(active({ favourite: true })).toBeTrue();
+    expect(active({ chart_data: true })).toBeTrue();
+    expect(active({ best_brew: true })).toBeTrue();
+    expect(active({ profiles: ['p'] })).toBeTrue();
+    expect(active({ rating: { lower: 1, upper: 5 } })).toBeTrue();
+    expect(active({ rating: { lower: -1, upper: 4 } })).toBeTrue();
+    expect(active({ rating: undefined })).toBeFalse();
+  });
+});
+
+describe('isSortActive', () => {
+  it('is inactive only for the newest first', () => {
+    expect(
+      isSortActive({
+        sort_after: BREW_SORT_AFTER.BREW_DATE,
+        sort_order: BREW_SORT_ORDER.DESCENDING,
+      }),
+    ).toBeFalse();
+    expect(
+      isSortActive({
+        sort_after: BREW_SORT_AFTER.BREW_DATE,
+        sort_order: BREW_SORT_ORDER.ASCENDING,
+      }),
+    ).toBeTrue();
+  });
+});

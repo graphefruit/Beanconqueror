@@ -554,6 +554,11 @@ new code ◀─signal── CollectionStore      entries
   `BrewUsageStore` (`src/stores/brews/brew-usage.store.ts`) does the same per
   grinder, preparation method and water for their cards: brew count, weights,
   different beans and the last brew.
+  `BrewListStore` (`src/stores/brews/brew-list.store.ts`) gives the brew
+  list one row per stored brew with the fields filter, sort and search need,
+  split into current and archived by the rules of
+  `src/stores/brews/brew-list-rules.ts`. A card builds its `Brew` from the
+  stored entry of its row only when it is shown (`brewOfRow` pipe).
 - Rules on store data are pure functions with the time as a parameter
   (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
   name, the rule gives its result.

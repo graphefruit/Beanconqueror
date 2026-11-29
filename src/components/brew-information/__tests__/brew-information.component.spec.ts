@@ -1,14 +1,8 @@
 import { DecimalPipe, NgClass, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectorRef, NO_ERRORS_SCHEMA } from '@angular/core';
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-  waitForAsync,
-} from '@angular/core/testing';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 
-import { ModalController, Platform } from '@ionic/angular';
+import { ModalController } from '@ionic/angular';
 
 import {
   TranslateModule,
@@ -148,10 +142,6 @@ describe('BrewInformationComponent', () => {
           useValue: jasmine.createSpyObj('UIHealthKit', [
             'trackCaffeineConsumption',
           ]),
-        },
-        {
-          provide: Platform,
-          useValue: jasmine.createSpyObj('Platform', ['is']),
         },
         {
           provide: UIFileHelper,
@@ -447,27 +437,51 @@ describe('BrewInformationComponent', () => {
     expect(card.classList.contains('favourite-brew')).toBeTrue();
   });
 
-  it('marks itself for a check once the graph has its size, for OnPush pages', fakeAsync(() => {
+  // Two frames: the observer reports a size after the layout of a frame.
+  const nextFrames = () =>
+    new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+
+  it('gives the graph the height of the card once measured, without a timer, and follows its size', async () => {
     const brew = makeBrew();
     brew.flow_profile = 'flow.json';
-    // Every view ref shares the prototype of the one the component injects.
-    const markForCheck = spyOn(
-      Object.getPrototypeOf(fixture.changeDetectorRef) as ChangeDetectorRef,
-      'markForCheck',
-    ).and.callThrough();
     render(brew);
-    markForCheck.calls.reset();
-
-    tick(350);
-
-    expect(markForCheck).toHaveBeenCalled();
-    fixture.detectChanges();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector(
+    const element = fixture.nativeElement as HTMLElement;
+    const graph = () =>
+      element.querySelector<HTMLElement & { chartHeight: number }>(
         'graph-display-card',
-      ),
-    ).not.toBeNull();
-  }));
+      );
+    expect(graph()).toBeNull();
+
+    await nextFrames();
+    fixture.detectChanges();
+
+    const container = element.querySelector<HTMLElement>('div');
+    expect(graph()).not.toBeNull();
+    expect(graph().chartHeight).toBe(container.offsetHeight - 50);
+
+    container.style.height = `${container.offsetHeight + 40}px`;
+    await nextFrames();
+    fixture.detectChanges();
+
+    expect(graph().chartHeight).toBe(container.offsetHeight - 50);
+  });
+
+  it('stops measuring once the card is gone', async () => {
+    const disconnect = spyOn(
+      ResizeObserver.prototype,
+      'disconnect',
+    ).and.callThrough();
+    const brew = makeBrew();
+    brew.flow_profile = 'flow.json';
+    render(brew);
+    await nextFrames();
+
+    fixture.destroy();
+
+    expect(disconnect).toHaveBeenCalled();
+  });
 
   it('applies best-brew and favourite-brew classes on the card for dashboard layout', () => {
     fixture.componentRef.setInput('layout', 'dashboard');

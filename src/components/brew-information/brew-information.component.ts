@@ -1,16 +1,19 @@
 import { DecimalPipe, NgClass, NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
+  DestroyRef,
   ElementRef,
   EventEmitter,
   inject,
+  Injector,
   Input,
   OnChanges,
   OnInit,
   Output,
+  signal,
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
@@ -30,7 +33,6 @@ import {
   IonText,
   IonTitle,
   ModalController,
-  Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -138,7 +140,8 @@ declare let window;
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class BrewInformationComponent implements OnInit, OnChanges {
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiBrewStorage = inject(UIBrewStorage);
@@ -151,7 +154,6 @@ export class BrewInformationComponent implements OnInit, OnChanges {
   private readonly translate = inject(TranslateService);
   private readonly brewTracking = inject(BrewTrackingService);
   private readonly uiHealthKit = inject(UIHealthKit);
-  private readonly platform = inject(Platform);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly visualizerService = inject(VisualizerService);
@@ -168,7 +170,6 @@ export class BrewInformationComponent implements OnInit, OnChanges {
   }
 
   @Input() public brew: Brew;
-  public _collapsed: boolean = undefined;
   @Input() public layout = 'brew';
   public slideOpts = {
     allowTouchMove: false,
@@ -192,42 +193,39 @@ export class BrewInformationComponent implements OnInit, OnChanges {
 
   public settings: Settings = null;
 
-  public informationContainerHeight: number = undefined;
-  public informationContainerWidth: number = undefined;
+  /** The room of the graph slide, 0 until it is measured. */
+  public readonly informationContainerHeight = signal(0);
+  public readonly informationContainerWidth = signal(0);
 
   public uiHasCustomRatingRange: boolean = undefined;
   public uiCuppedBrewFlavors: string[] = [];
   public importedProvenanceChip: BrewImportProvenanceChip;
 
-  @Input() set collapsed(value: boolean) {
-    let retrigger = false;
-    if (value !== this._collapsed && this._collapsed !== undefined) {
-      //Retrigger
-      retrigger = true;
-    }
-    this._collapsed = value;
+  @Input() public collapsed: boolean;
 
-    if (retrigger && this.brew.flow_profile) {
-      //When setting the container to undefined, the *ngIf removes the graph, and setting after that the new height, the element will be spawned correctly.
-      this.informationContainerWidth = undefined;
-      setTimeout(() => {
-        this.calculcationInformationContainer();
-      }, 50);
-    }
-  }
-
-  get collapsed(): boolean {
-    return this._collapsed;
-  }
-
-  private calculcationInformationContainer() {
-    /**We calculcate the information here, to avoid expression-changed in angular, because it always triggered while scrolling cause of calucation functions**/
-    this.informationContainerHeight =
-      this.brewInformationContainer?.nativeElement?.offsetHeight - 50;
-    this.informationContainerWidth =
-      this.brewInformationContainer?.nativeElement?.offsetWidth - 50;
-    // Runs in a timeout, which does not refresh the card in an OnPush page.
-    this.changeDetectorRef.markForCheck();
+  /**
+   * The graph takes the height of the card on the first slide, measured
+   * again whenever the card changes its size (styles applied, collapsed). The
+   * graph slide is lower than that card, so it never changes the size it is
+   * measured from.
+   */
+  private observeGraphRoom(): void {
+    afterNextRender(
+      () => {
+        const container: HTMLElement | undefined =
+          this.brewInformationContainer?.nativeElement;
+        if (!container) {
+          return;
+        }
+        const sizes = new ResizeObserver(() => {
+          this.informationContainerHeight.set(container.offsetHeight - 50);
+          this.informationContainerWidth.set(container.offsetWidth - 50);
+        });
+        sizes.observe(container);
+        this.destroyRef.onDestroy(() => sizes.disconnect());
+      },
+      { injector: this.injector },
+    );
   }
   public ngOnInit() {
     if (this.brew) {
@@ -241,15 +239,8 @@ export class BrewInformationComponent implements OnInit, OnChanges {
       this.importedProvenanceChip = buildBrewImportProvenanceChip(
         this.brew.customInformation?.imported,
       );
-      /**On Android we somehow need a bit more ms for the calc... specific on older once**/
-      let timeoutMS = 350;
-      if (this.platform.is('ios')) {
-        timeoutMS = 150;
-      }
       if (this.brew.flow_profile) {
-        setTimeout(() => {
-          this.calculcationInformationContainer();
-        }, timeoutMS);
+        this.observeGraphRoom();
       }
     }
   }
