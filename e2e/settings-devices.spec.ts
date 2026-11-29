@@ -381,9 +381,10 @@ test('the known scales come first, picking one only selects it, and one not foun
     .getByRole('button', { name: 'Switch device', exact: true })
     .click();
 
-  await expect(
-    page.getByRole('dialog', { name: 'Search Bluetooth Devices' }),
-  ).toBeVisible();
+  const chooser = page.getByRole('dialog', {
+    name: 'Search Bluetooth Devices',
+  });
+  await expect(chooser).toBeVisible();
   const known = page.getByRole('radiogroup', { name: 'Known devices' });
   const scales = known.getByRole('radio');
   await expect(scales).toHaveCount(2);
@@ -409,7 +410,12 @@ test('the known scales come first, picking one only selects it, and one not foun
   expect(await storedSetting(page, 'scale_id')()).toBe('AA:BB:CC:DD:EE:01');
 
   await switchTo.click();
-  await expect(page.getByText('Searching for LUNAR-123 …')).toBeVisible();
+  // Scoped to the dialog: the live announcer repeats the same text for screen readers.
+  await expect(
+    page
+      .locator('app-bluetooth-device-chooser-popover')
+      .getByText('Searching for LUNAR-123 …'),
+  ).toBeVisible();
   await page.clock.fastForward(20_000);
 
   const offline = page.getByRole('alertdialog', {
