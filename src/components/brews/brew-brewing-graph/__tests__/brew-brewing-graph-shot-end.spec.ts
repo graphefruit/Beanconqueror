@@ -141,6 +141,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         webhookFired: false,
         webhookTargetWeight: 0,
         flow_profile_raw: new BrewFlow(),
+        flowProfileShown: signal(false),
         liveBuffer: new FlowSeriesBuffer(),
         flowProfileArr: [],
         flowProfileArrObjs: [],

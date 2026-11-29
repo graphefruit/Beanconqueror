@@ -273,6 +273,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   public scaleFlowSecondSubscription: Subscription = undefined;
 
   public flow_profile_raw: BrewFlow = new BrewFlow();
+  private readonly flowProfileShown = signal(false);
+  /**
+   * Whether flow_profile_raw holds a weight, pressure or temperature curve.
+   * It is set where the profile changes, also after reading the stored one,
+   * so the form shows its download without waiting for a check by the zone.
+   */
+  public readonly hasFlowProfile = this.flowProfileShown.asReadonly();
   public reference_profile_raw: BrewFlow = new BrewFlow();
 
   public pressureDeviceSubscription: Subscription = undefined;
@@ -727,6 +734,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     }
   }
 
+  private noteFlowProfile(): void {
+    const flow = this.flow_profile_raw;
+    this.flowProfileShown.set(
+      flow.weight.length > 0 ||
+        flow.pressureFlow.length > 0 ||
+        flow.temperatureFlow.length > 0,
+    );
+  }
+
   public getPreparation(): Preparation {
     return this.data.getPreparation();
   }
@@ -835,6 +851,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   /** Shows a shot imported from a machine in place of what was recorded. */
   public showShot(flow: BrewFlow): void {
     this.flow_profile_raw = flow;
+    this.noteFlowProfile();
     this.redrawGraph();
   }
 
@@ -1455,6 +1472,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       }
 
       this.flow_profile_raw = new BrewFlow();
+      this.noteFlowProfile();
       this.flowProfileTempAll = [];
       this.espressoWeightJump = undefined;
       this.flowProfileSecondTempAll = [];
@@ -1481,6 +1499,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       await this.uiAlert.showLoadingSpinner();
       // The pressure or weight went down and we need to reset the graph now still
       this.flow_profile_raw = new BrewFlow();
+      this.noteFlowProfile();
       this.flowProfileTempAll = [];
       this.espressoWeightJump = undefined;
       this.flowProfileSecondTempAll = [];
@@ -3484,6 +3503,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     );
     if (flow) {
       this.flow_profile_raw = flow;
+      this.noteFlowProfile();
     } else {
       void this.uiToast.showInfoToast('BREW_GRAPH_NOT_READ');
     }
@@ -4215,6 +4235,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     brewFlow.old_smoothed_weight = _oldSmoothedWeight;
     brewFlow.not_mutated_weight = _notMutatedWeight;
     this.flow_profile_raw.weight.push(brewFlow);
+    this.noteFlowProfile();
     this.liveBuffer.appendSample('weight', brewFlow, _actualWeight);
   }
 
@@ -4295,6 +4316,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     pressureFlow.old_pressure = _oldPressure;
 
     this.flow_profile_raw.pressureFlow.push(pressureFlow);
+    this.noteFlowProfile();
     this.liveBuffer.appendSample('pressure', pressureFlow, _actualPressure);
   }
 
@@ -4340,6 +4362,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     temperatureFlow.old_temperature = _oldTemperature;
 
     this.flow_profile_raw.temperatureFlow.push(temperatureFlow);
+    this.noteFlowProfile();
     this.liveBuffer.appendSample(
       'temperature',
       temperatureFlow,

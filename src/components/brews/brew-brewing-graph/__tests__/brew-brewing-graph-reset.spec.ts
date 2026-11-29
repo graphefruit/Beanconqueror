@@ -1,3 +1,5 @@
+import { signal, type WritableSignal } from '@angular/core';
+
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
@@ -10,6 +12,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
   let scale: jasmine.SpyObj<any>;
   let readReference: jasmine.Spy;
   let redrawGraph: jasmine.Spy;
+  let flowProfileShown: WritableSignal<boolean>;
 
   function recordedFlow(): BrewFlow {
     const flow = new BrewFlow();
@@ -33,6 +36,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     bleManager.getTemperatureDevice.and.returnValue(null);
     scale = jasmine.createSpyObj('BluetoothScale', ['tare', 'setTimer']);
 
+    flowProfileShown = signal(true);
     const data = new Brew();
     data.config.uuid = 'brew-1';
     data.flow_profile = STORED_PATH;
@@ -43,6 +47,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
         isEdit: true,
         data,
         flow_profile_raw: recordedFlow(),
+        flowProfileShown,
         uiFileHelper,
         bleManager,
         brewComponent: {},
@@ -79,6 +84,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     expect(component.data.flow_profile).toBe('');
     expect(component.flow_profile_raw).toEqual(new BrewFlow());
     expect(redrawGraph).toHaveBeenCalledOnceWith();
+    expect(flowProfileShown()).toBeFalse();
   });
 
   it('keeps file and reference when nothing is connected', async () => {

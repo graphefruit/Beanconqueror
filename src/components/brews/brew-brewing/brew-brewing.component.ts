@@ -249,6 +249,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    */
   public readonly graph =
     viewChild<BrewBrewingGraphComponent>('brewBrewingGraphEl');
+  protected readonly flowProfileDownloadable = computed(
+    () => this.graph()?.hasFlowProfile() === true,
+  );
   @ViewChild('brewBrewingPreparationDeviceEl', { static: false })
   public brewBrewingPreparationDeviceEl: BrewBrewingPreparationDeviceComponent;
 

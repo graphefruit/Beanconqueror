@@ -315,6 +315,8 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
       expect(component.flow_profile_raw.pressureFlow.length).toBe(1);
       expect(Array.from(attached().view('pressure').y)).toEqual([9]);
+      // The form offers the download while the brew is still running.
+      expect(component.hasFlowProfile()).toBeTrue();
     });
 
     it('draws an imported shot in place of what was drawn', async () => {
@@ -402,6 +404,16 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         expect(JSON.stringify(component.flow_profile_raw)).toBe(file);
       });
     }
+
+    it('reports the curve of the stored brew once it is read', async () => {
+      readInternalJSONFile.and.resolveTo(flowWithMetric());
+      component.isEdit = true;
+      expect(component.hasFlowProfile()).toBeFalse();
+
+      await component.readFlowProfile();
+
+      expect(component.hasFlowProfile()).toBeTrue();
+    });
   });
 
   it('reports a stored graph that cannot be read and keeps it out of the save', async () => {
@@ -412,6 +424,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     expect(showInfoToast).toHaveBeenCalledOnceWith('BREW_GRAPH_NOT_READ');
     expect(component.flow_profile_raw).toEqual(new BrewFlow());
+    expect(component.hasFlowProfile()).toBeFalse();
   });
 
   describe('reference', () => {

@@ -1,4 +1,4 @@
-import { NgZone } from '@angular/core';
+import { NgZone, signal } from '@angular/core';
 import { discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 
 import { Subject } from 'rxjs';
@@ -39,6 +39,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       {
         textToSpeech,
         bleManager,
+        flowProfileShown: signal(false),
         brewComponent: {
           timer: {
             timer,
