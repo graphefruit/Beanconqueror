@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { ModalController } from '@ionic/angular';
+import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
 import moment from 'moment';
@@ -204,6 +204,58 @@ describe('DashboardPage', () => {
       jasmine.clock().tick(2 * 3600 * 1000);
       page.ionViewWillEnter();
       expect(page.withoutCoffee()).toEqual({ amount: 2, unit: 'HOURS' });
+    });
+
+    it('reads the clock again when the app comes back from the background', () => {
+      const t = setUp();
+      t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
+      const page = t.page();
+      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+
+      jasmine.clock().tick(2 * 3600 * 1000);
+      TestBed.inject(Platform).resume.next();
+      expect(page.withoutCoffee()).toEqual({ amount: 2, unit: 'HOURS' });
+    });
+
+    it('reads the clock once a minute while the page is shown', () => {
+      const t = setUp();
+      t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
+      const page = t.page();
+      page.ionViewWillEnter();
+      page.ionViewDidEnter();
+      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+
+      jasmine.clock().tick(60 * 1000);
+      expect(page.withoutCoffee()).toEqual({ amount: 2, unit: 'MINUTES' });
+
+      page.ionViewWillLeave();
+      jasmine.clock().tick(5 * 60 * 1000);
+      expect(page.withoutCoffee()).toEqual({ amount: 2, unit: 'MINUTES' });
+    });
+
+    it('keeps a single minute timer over repeated visits', () => {
+      const t = setUp();
+      t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
+      const page = t.page();
+      page.ionViewDidEnter();
+      page.ionViewDidEnter();
+      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+
+      page.ionViewWillLeave();
+      jasmine.clock().tick(5 * 60 * 1000);
+      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+    });
+
+    it('stops the minute timer with the page', () => {
+      const t = setUp();
+      t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
+      const page = t.page();
+      page.ionViewDidEnter();
+      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+
+      TestBed.resetTestingModule();
+      jasmine.clock().tick(5 * 60 * 1000);
+      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
     });
 
     it('sums what is left of the open and of the frozen beans', () => {

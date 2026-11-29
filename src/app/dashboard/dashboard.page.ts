@@ -2,9 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -17,6 +19,7 @@ import {
   IonIcon,
   IonRow,
   ModalController,
+  Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { giftOutline, snowOutline, thermometerOutline } from 'ionicons/icons';
@@ -84,8 +87,12 @@ export class DashboardPage {
   private readonly preparations = inject(PreparationStore).entries;
   private readonly settings = inject(SettingsStore).settings;
 
-  /** Counts up on each visit, for what depends on the clock. */
-  private readonly visits = signal(0);
+  /**
+   * Counts up on each visit, on each return of the app from the background and
+   * once a minute while the page is shown, for what depends on the clock.
+   */
+  private readonly clock = signal(0);
+  private minuteTimer: ReturnType<typeof setInterval> | undefined;
   protected readonly unwrappedYear = UNWRAPPED_YEAR;
 
   public readonly freezing = computed(
@@ -98,7 +105,7 @@ export class DashboardPage {
   public readonly beanCount = computed(() => beansExplored(this.beans()));
 
   public readonly withoutCoffee = computed(() => {
-    this.visits();
+    this.clock();
     return timeSinceLastBrew(this.overview().lastBrewAt, moment().unix());
   });
 
@@ -122,7 +129,7 @@ export class DashboardPage {
   });
 
   public readonly showUnwrappedButton = computed(() => {
-    this.visits();
+    this.clock();
     return showUnwrapped({
       forced: !!(
         environment.SHOW_UNWRAPPED ??
@@ -135,10 +142,32 @@ export class DashboardPage {
 
   public constructor() {
     addIcons({ giftOutline, thermometerOutline, snowOutline });
+    inject(Platform)
+      .resume.pipe(takeUntilDestroyed())
+      .subscribe(() => this.tick());
+    inject(DestroyRef).onDestroy(() => this.stopMinuteTimer());
   }
 
   public ionViewWillEnter(): void {
-    this.visits.update((visits) => visits + 1);
+    this.tick();
+  }
+
+  public ionViewDidEnter(): void {
+    this.stopMinuteTimer();
+    this.minuteTimer = setInterval(() => this.tick(), 60_000);
+  }
+
+  public ionViewWillLeave(): void {
+    this.stopMinuteTimer();
+  }
+
+  private tick(): void {
+    this.clock.update((ticks) => ticks + 1);
+  }
+
+  private stopMinuteTimer(): void {
+    clearInterval(this.minuteTimer);
+    this.minuteTimer = undefined;
   }
 
   public async openUnwrapped(year: number) {
