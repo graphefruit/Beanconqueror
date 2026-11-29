@@ -124,6 +124,7 @@ describe('BrewInformationComponent', () => {
           useValue: jasmine.createSpyObj('UIAlert', [
             'showLoadingSpinner',
             'hideLoadingSpinner',
+            'withLoadingSpinner',
             'showConfirm',
             'showMessage',
           ]),
@@ -750,6 +751,47 @@ describe('BrewInformationComponent', () => {
       );
       expect(tracking.trackBrew).not.toHaveBeenCalled();
       expect(toast.showInfoToast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Visualizer upload', () => {
+    type Spies = Record<string, jasmine.Spy>;
+    let alert: Spies;
+    let visualizer: Spies;
+
+    beforeEach(() => {
+      alert = TestBed.inject(UIAlert) as unknown as Spies;
+      visualizer = TestBed.inject(VisualizerService) as unknown as Spies;
+      alert.withLoadingSpinner.and.callFake(
+        UIAlert.prototype.withLoadingSpinner.bind(alert) as (
+          action: () => Promise<unknown>,
+        ) => Promise<unknown>,
+      );
+      render(makeBrew());
+    });
+
+    it('uploads the brew under the spinner', async () => {
+      visualizer.uploadToVisualizer.and.resolveTo();
+
+      await fixture.componentInstance.shareToVisualizer();
+
+      expect(visualizer.uploadToVisualizer).toHaveBeenCalledOnceWith(
+        fixture.componentInstance.brew,
+      );
+      expect(alert.showLoadingSpinner).toHaveBeenCalledTimes(1);
+      expect(alert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the spinner and settles when the upload or its save fails', async () => {
+      visualizer.uploadToVisualizer.and.rejectWith(
+        new Error('Visualizer id not saved'),
+      );
+
+      await expectAsync(
+        fixture.componentInstance.shareToVisualizer(),
+      ).toBeResolved();
+
+      expect(alert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
     });
   });
 

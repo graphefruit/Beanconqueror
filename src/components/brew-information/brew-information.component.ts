@@ -431,9 +431,13 @@ export class BrewInformationComponent implements OnInit, OnChanges {
     );
   }
   public async shareToVisualizer() {
-    await this.uiAlert.showLoadingSpinner();
-    await this.visualizerService.uploadToVisualizer(this.brew);
-    await this.uiAlert.hideLoadingSpinner();
+    try {
+      await this.uiAlert.withLoadingSpinner(() =>
+        this.visualizerService.uploadToVisualizer(this.brew),
+      );
+    } catch {
+      // The service has logged the failure and told the user.
+    }
     /** const vS: Visualizer = new Visualizer();
 
         vS.mapBrew(this.brew);
