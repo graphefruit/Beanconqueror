@@ -1,8 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  Input,
+  input,
 } from '@angular/core';
 
 import {
@@ -15,8 +16,6 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Bean } from '../../../classes/bean/bean';
-import { Brew } from '../../../classes/brew/brew';
 import { BrewInformationComponent } from '../../../components/brew-information/brew-information.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
@@ -25,23 +24,35 @@ import {
   VirtualRowDirective,
 } from '../../../components/virtual-list/virtual-list.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
-import { UIAlert } from '../../../services/uiAlert';
+import {
+  brewCardsShownWith,
+  BrewOfRowPipe,
+} from '../../../pipes/brew/brewOfRow';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
-import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIMillHelper } from '../../../services/uiMillHelper';
-import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UIWaterHelper } from '../../../services/uiWaterHelper';
+import {
+  BrewListRow,
+  BrewRowRef,
+  rowsOf,
+} from '../../../stores/brews/brew-list-rules';
+import { BrewListStore } from '../../../stores/brews/brew-list.store';
+
+/** The field of a brew that names an entry of each `type`; bean otherwise. */
+const REF_OF_TYPE: Readonly<Record<string, BrewRowRef>> = {
+  preparation: 'method_of_preparation',
+  mill: 'mill',
+  water: 'water',
+};
 
 @Component({
   selector: 'app-bean-associated-brews',
   templateUrl: './associated-brews.component.html',
   styleUrls: ['./associated-brews.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     VirtualListComponent,
     VirtualRowDirective,
     BrewInformationComponent,
+    BrewOfRowPipe,
     TranslatePipe,
     IonHeader,
     IonContent,
@@ -53,57 +64,35 @@ import { UIWaterHelper } from '../../../services/uiWaterHelper';
 })
 export class AssociatedBrewsComponent {
   private readonly modalController = inject(ModalController);
-  private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly uiMillHelper = inject(UIMillHelper);
-  private readonly uiAlert = inject(UIAlert);
-  private readonly uiWaterHelper = inject(UIWaterHelper);
+  private readonly brewList = inject(BrewListStore);
 
   public static readonly COMPONENT_ID = 'associated-brews';
-  public data: Bean = new Bean();
 
-  @Input() private readonly uuid: string;
-  @Input() private readonly type: string;
+  public readonly uuid = input.required<string>();
+  /** Whose brews: `bean`, `mill`, `preparation` or `water`. */
+  public readonly type = input.required<string>();
 
-  public associatedBrews: Brew[] = [];
-  public readonly brewKey = (brew: Brew): string => brew.config.uuid;
+  /** Follows the brews, so a card action shows its change at once. */
+  protected readonly rows = computed(() =>
+    rowsOf(
+      this.brewList.rows(),
+      REF_OF_TYPE[this.type()] ?? 'bean',
+      this.uuid(),
+    ),
+  );
+  protected readonly shownWith = brewCardsShownWith();
+  protected readonly rowKey = (row: BrewListRow): string => row.key;
 
-  public isCollapsed = false;
-
-  public async ionViewWillEnter() {
+  public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.SHOW_BREWS,
     );
-
-    this.loadBrews();
-  }
-
-  public async loadBrews() {
-    let relatedBrews: Brew[];
-
-    if (this.type === 'preparation') {
-      relatedBrews = this.uiPreparationHelper.getAllBrewsForThisPreparation(
-        this.uuid,
-      );
-    } else if (this.type === 'mill') {
-      relatedBrews = this.uiMillHelper.getAllBrewsForThisMill(this.uuid);
-    } else if (this.type === 'water') {
-      relatedBrews = this.uiWaterHelper.getAllBrewsForThisWater(this.uuid);
-    } else {
-      relatedBrews = this.uiBeanHelper.getAllBrewsForThisBean(this.uuid);
-    }
-
-    this.associatedBrews = UIBrewHelper.sortBrews(relatedBrews);
-  }
-
-  public async brewAction(): Promise<void> {
-    this.loadBrews();
   }
 
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },

@@ -133,8 +133,6 @@ describe('BrewDetailComponent cut flow profile', () => {
     brew.brew_time = 30;
     brew.brew_beverage_quantity = 40;
     component.data.set(brew);
-    component.brew = new Brew();
-    Object.assign(component.brew, brew);
   });
 
   /** The graph the details show. */
@@ -153,8 +151,7 @@ describe('BrewDetailComponent cut flow profile', () => {
     expect(update).toHaveBeenCalledOnceWith('abc', cut);
     expect(component.data().brew_time).toBe(20);
     expect(component.data().brew_beverage_quantity).toBe(36);
-    expect(component.brew.brew_time).toBe(20);
-    expect(component.brew.coffee_first_drip_time).toBe(2);
+    expect(component.data().coffee_first_drip_time).toBe(2);
     expect(shownFlow()).toBe(cut.flowProfile);
     expect(showMessage).not.toHaveBeenCalled();
   });
@@ -169,7 +166,6 @@ describe('BrewDetailComponent cut flow profile', () => {
     expect(component.data()).toBe(before);
     expect(component.data().brew_time).toBe(30);
     expect(component.data().brew_beverage_quantity).toBe(40);
-    expect(component.brew.brew_time).toBe(30);
     expect(shownFlow()).toBeUndefined();
     expect(showMessage).toHaveBeenCalledOnceWith(
       'CUT_FLOW_PROFILE_SAVE_FAILED',
@@ -188,7 +184,6 @@ describe('BrewDetailComponent cut flow profile', () => {
     expect(restoreFile).toHaveBeenCalledOnceWith(BEFORE_CUT, PATH);
     expect(component.data()).toBe(before);
     expect(component.data().brew_time).toBe(30);
-    expect(component.brew.brew_time).toBe(30);
     expect(showMessage).toHaveBeenCalledTimes(1);
   });
 

@@ -6,16 +6,16 @@
     <span role="heading" aria-level="1" class="ion-title ion-padding-top">{{"PRESET_BREW_TITLE" | translate }}</span>
   </ion-item>
 
-  @for(prep of preparationMethods; track prep.config.uuid; let last = $last) {
-    <ion-item detail="true" (click)="choosePreparation(prep)" lines="{{last?'none':''}}" tappable>
-      @if(prep.hasDeviceConnection()) {
+  @for(choice of choices(); track choice.preparation.config.uuid; let last = $last) {
+    <ion-item itemButton detail="true" (click)="choosePreparation(choice.preparation)" lines="{{last?'none':''}}" tappable>
+      @if(choice.hasDeviceConnection) {
         <ion-icon [attr.aria-label]="'PREPARATION_DEVICE_CONNECTION' | translate" style="position: relative;margin-right:5px;" name="wifi-outline" />
       }
-      {{prep.name}}<span style='font-size: 12px; margin-top: 2px;'>&nbsp;({{"LAST_USE" | translate}}:
-      @if(getBrewsCount(prep)> 0) {
-        <span>{{lastUsed(prep) | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</span>
+      {{choice.preparation.name}}<span style='font-size: 12px; margin-top: 2px;'>&nbsp;({{"LAST_USE" | translate}}:
+      @if(choice.lastUsed !== undefined) {
+        <span>{{choice.lastUsed | formatDate:[dateFormat()]}}</span>
       } @else {
-        <span>-</span>
+        <span aria-hidden="true">-</span><span class="visually-hidden">{{"A11Y.NEVER_USED" | translate}}</span>
       }
       )
     </span>

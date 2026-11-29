@@ -5,9 +5,9 @@
     <app-header-button header-slot="end" icon="create" buttonClass="big-icon-only" [ariaLabel]="'EDIT_BREW' | translate" (clicked)="edit()" />
   </app-header>
 </ion-header>
-@if(loaded) {
+@if(loaded()) {
 <ion-content>
-  @if(uiShowSectionBeforeBrew) {
+  @if(uiShowSectionBeforeBrew()) {
     <ion-card class="popover"
               style="display:flex; flex-direction: column;">
       <ion-item lines="none">
@@ -40,15 +40,15 @@
             </ion-item>
           }
           @case ('method_of_preparation') {
-            <ion-item detail="true" (click)="detailPreparation()">
+            <ion-item itemButton detail="true" (click)="detailPreparation()">
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_PREPARATION_METHOD" | translate}}:</div>
-                <div class="field-value">{{choosenPreparation.name}}</div>
+                <div class="field-value">{{choosenPreparation().name}}</div>
               </ion-label>
             </ion-item>
           }
           @case ('bean_type') {
-            <ion-item detail="true" (click)="detailBean()">
+            <ion-item itemButton detail="true" (click)="detailBean()">
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_BEAN_TYPE" | translate}}:</div>
                 <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BEAN_NAME}}</div>
@@ -74,7 +74,7 @@
             </ion-item>
           }
           @case ('mill') {
-            <ion-item detail="true" (click)="detailMill()">
+            <ion-item itemButton detail="true" (click)="detailMill()">
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_MILL" | translate}}:</div>
                 <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_MILL_NAME}}</div>
@@ -82,7 +82,7 @@
             </ion-item>
           }
           @case ('mill_speed') {
-            @if(!(mill) || (mill | millFunctionPipe: MILL_FUNCTION_PIPE_ENUM.HAS_ADJUSTABLE_SPEED)) {
+            @if(!mill() || (mill() | millFunctionPipe: MILL_FUNCTION_PIPE_ENUM.HAS_ADJUSTABLE_SPEED)) {
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BREW_DATA_MILL_SPEED" | translate}}:</div>
@@ -92,7 +92,7 @@
             }
           }
           @case ('mill_timer') {
-            @if(!(mill) || (mill | millFunctionPipe: MILL_FUNCTION_PIPE_ENUM.HAS_TIMER)) {
+            @if(!mill() || (mill() | millFunctionPipe: MILL_FUNCTION_PIPE_ENUM.HAS_TIMER)) {
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BREW_DATA_MILL_TIMER" | translate}}:</div>
@@ -202,7 +202,7 @@
       }
     </ion-card>
   }
-  @if(uiShowSectionWhileBrew) {
+  @if(uiShowSectionWhileBrew()) {
     <ion-card class="popover"
               style="display:flex; flex-direction: column;">
       <ion-item lines="none">
@@ -313,7 +313,7 @@
       <div class="last-item"></div>
     </ion-card>
   }
-  @if(uiShowSectionAfterBrew) {
+  @if(uiShowSectionAfterBrew()) {
     <ion-card class="popover"
               style="display:flex; flex-direction: column;">
       <ion-item lines="none">
@@ -410,12 +410,12 @@
       }
       <!-- The creation date has no sort order of its own and always comes last. -->
       <ion-item lines="none">
-        <ion-label><div class="field-label">{{"BREW_CREATION_DATE" | translate}}</div><div class="field-value">{{ brew.config.unix_timestamp | formatDate:[$safeNavigationMigration(settings?.date_format)] }}&nbsp;{{ brew.config.unix_timestamp | formatDate:["HH:mm"] }}</div></ion-label>
+        <ion-label><div class="field-label">{{"BREW_CREATION_DATE" | translate}}</div><div class="field-value">{{ data().config.unix_timestamp | formatDate:[dateFormat()] }}&nbsp;{{ data().config.unix_timestamp | formatDate:["HH:mm"] }}</div></ion-label>
       </ion-item>
       <div class="last-item"></div>
     </ion-card>
   }
-  @if(uiShowCupping) {
+  @if(uiShowCupping()) {
     <ion-card class="popover" style="display:flex; flex-direction: column;">
       <ion-item lines="none">
         <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{"BREW_HEADER_CUPPING" | translate }}</span>

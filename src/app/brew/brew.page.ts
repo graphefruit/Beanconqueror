@@ -46,7 +46,7 @@ import { SearchbarNameDirective } from '../../directive/searchbar-name.directive
 import { BREW_ACTION } from '../../enums/brews/brewAction';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
-import { BrewOfRowPipe } from '../../pipes/brew/brewOfRow';
+import { brewCardsShownWith, BrewOfRowPipe } from '../../pipes/brew/brewOfRow';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import {
@@ -60,7 +60,6 @@ import {
 import { BrewListStore } from '../../stores/brews/brew-list.store';
 import { DeepReadonly, toPlainData } from '../../stores/core/read-only';
 import { SettingsStore } from '../../stores/settings/settings.store';
-import { WaterStore } from '../../stores/waters/water.store';
 import { BrewFilterComponent } from './brew-filter/brew-filter.component';
 
 /** The key of each segment in the settings. */
@@ -103,7 +102,6 @@ export class BrewPage {
   private readonly brewList = inject(BrewListStore);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settings = this.settingsStore.settings;
-  private readonly waters = inject(WaterStore);
 
   private readonly list =
     viewChild<VirtualListComponent<BrewListRow>>(VirtualListComponent);
@@ -117,16 +115,7 @@ export class BrewPage {
     archive: signal(''),
   };
 
-  /**
-   * What a card shows besides its stored brew: the settings and the names of
-   * beans, grinders, preparation methods and waters. A change gives the
-   * cards shown new brews, so that they show it.
-   */
-  public readonly shownWith = computed(() => ({
-    settings: this.settings(),
-    references: this.brewList.references(),
-    waters: this.waters.entries(),
-  }));
+  public readonly shownWith = brewCardsShownWith();
 
   public readonly showArchive = computed(
     () => !!this.settings().show_archived_brews,

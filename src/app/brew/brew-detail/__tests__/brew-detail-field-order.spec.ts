@@ -18,6 +18,7 @@ import { By } from '@angular/platform-browser';
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+import { Chart, registerables } from 'chart.js';
 
 import {
   BREW_DETAIL_FIELDS,
@@ -31,6 +32,7 @@ import { Mill } from '../../../../classes/mill/mill';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
+import { ItemButtonDirective } from '../../../../directive/item-button.directive';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewFunction } from '../../../../pipes/brew/brewFunction';
 import { FormatDatePipe } from '../../../../pipes/formatDate';
@@ -141,6 +143,7 @@ describe('BrewDetailComponent field order', () => {
           ToFixedPipe,
           BrewFunction,
           MillFunction,
+          ItemButtonDirective,
         ],
         schemas: [NO_ERRORS_SCHEMA],
       },
@@ -242,7 +245,7 @@ describe('BrewDetailComponent field order', () => {
     const brew = new Brew();
     brew.flow_profile = 'brews/brew_flow_profile.json';
     brew.method_of_preparation = 'pour-over';
-    component.brew = brew;
+    fixture.componentRef.setInput('brew', brew);
     await component.ionViewDidEnter();
     fixture.detectChanges();
   });
@@ -310,6 +313,32 @@ describe('BrewDetailComponent field order', () => {
     expect(graph().flow()).toBe(flow);
   });
 
+  it('opens bean, grinder and method as buttons, also with the keyboard', () => {
+    const items = rows('BREW_HEADER_BEFORE_BREW').filter(
+      (row) => row.getAttribute('role') === 'button',
+    );
+    expect(
+      items.map((row) => row.querySelector('.field-label')?.textContent.trim()),
+    ).toEqual([
+      'BREW_DATA_BEAN_TYPE:',
+      'BREW_DATA_MILL:',
+      'BREW_DATA_PREPARATION_METHOD:',
+    ]);
+    expect(items.every((row) => row.getAttribute('tabindex') === '0')).toBe(
+      true,
+    );
+
+    for (const item of items) {
+      item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    }
+
+    const calls = <T>(token: new (...args: never[]) => T, method: keyof T) =>
+      (TestBed.inject(token)[method] as jasmine.Spy).calls.count();
+    expect(calls(UIBeanHelper, 'detailBean')).toBe(1);
+    expect(calls(UIMillHelper, 'detailMill')).toBe(1);
+    expect(calls(UIPreparationHelper, 'detailPreparation')).toBe(1);
+  });
+
   it('ends the coffee type label with a colon like its neighbours', () => {
     layOut({ after: ['coffee_type', 'coffee_concentration'] });
 
@@ -372,7 +401,8 @@ describe('BrewDetailComponent field order', () => {
     });
 
     await component.edit();
-    fixture.detectChanges();
+    // Shown without a change detection of the test, as in the zoneless app.
+    await fixture.whenStable();
 
     // Espresso has no amount of water.
     expect(labels('BREW_HEADER_AFTER_BREW')).not.toContain(
@@ -386,7 +416,7 @@ describe('BrewDetailComponent field order', () => {
   it('renders every field that can be laid out', () => {
     // Some fields only show what the brew has: besides its flow profile it
     // gets a bean with an age and a photo.
-    component.bean.roastingDate = '2026-03-01';
+    component.data().getBean().roastingDate = '2026-03-01';
     component.data().config.unix_timestamp = Date.UTC(2026, 2, 8) / 1000;
     component.data().attachments = ['brew.jpg'];
     const titles = {
@@ -407,5 +437,34 @@ describe('BrewDetailComponent field order', () => {
           .toBeGreaterThan(withoutField);
       }
     }
+  });
+  it('draws the tasting chart once it is shown, anew for an edited brew', async () => {
+    Chart.register(...registerables);
+    const config = () => ({
+      type: 'radar',
+      data: { labels: ['A', 'B', 'C'], datasets: [{ data: [1, 2, 3] }] },
+      options: { animation: false },
+    });
+    uiBrewHelper.showCupping.and.returnValue(true);
+    const chartData = jasmine
+      .createSpy('getCuppingChartData')
+      .and.callFake(config);
+    uiBrewHelper.getCuppingChartData = chartData;
+    uiBrewHelper.editBrew.and.callFake(() => Promise.resolve(new Brew()));
+    const canvas = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('canvas');
+
+    // No timer: the chart is there with the first render of its canvas.
+    await component.edit();
+    await fixture.whenStable();
+    const first = Chart.getChart(canvas());
+    expect(first).toBeDefined();
+
+    await component.edit();
+    await fixture.whenStable();
+    const second = Chart.getChart(canvas());
+    expect(second).toBeDefined();
+    expect(second).not.toBe(first);
+    expect(chartData).toHaveBeenCalledTimes(2);
   });
 });

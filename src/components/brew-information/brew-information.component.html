@@ -1,4 +1,10 @@
-@if(layout === 'brew') {
+@let settings = this.settings();
+@let brew = this.brew();
+@let bean = this.bean();
+@let preparation = this.preparation();
+@let mill = this.mill();
+@let importedProvenanceChip = this.importedProvenanceChip();
+@if(layout() === 'brew') {
   <div style="margin-left:10px;margin-right:10px;" #brewInformationContainer>
 
     @if (brew.flow_profile) {
@@ -174,7 +180,7 @@
                 </ion-col>
               </ion-row>
               <ion-row>
-                <ion-col [size]='brew?.rating>0 ? (uiHasCustomRatingRange? 10:8) :12'>
+                <ion-col [size]='brew?.rating>0 ? (customRatingRange() ? 10:8) :12'>
                   <div class='ion-no-padding font-size-20 ion-title brew-title'>
                     @if ((bean | beanFunctionPipe: BEAN_FUNCTION_PIPE_ENUM.IS_FROZEN)) {
                       <ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" style='top: 3px;position: relative;margin-right:5px;' name='snow-outline'
@@ -190,7 +196,7 @@
               </ion-col>
               @if ((settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.rating,
                 $safeNavigationMigration(preparation?.visible_list_view_parameters.rating),
-                $safeNavigationMigration(preparation?.use_custom_parameters)]) && (brew?.rating > 0 && uiHasCustomRatingRange === false)) {
+                $safeNavigationMigration(preparation?.use_custom_parameters)]) && (brew?.rating > 0 && customRatingRange() === false)) {
                 <ion-col
                   size='4'>
                   <ngx-stars #brewStars [color]="'#BFB9B0'" [initialStars]='brew.rating' [maxStars]='5'
@@ -199,7 +205,7 @@
               }
               @if ((settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.rating,
                 $safeNavigationMigration(preparation?.visible_list_view_parameters.rating),
-                $safeNavigationMigration(preparation?.use_custom_parameters)]) && (brew?.rating > 0  && uiHasCustomRatingRange === true)) {
+                $safeNavigationMigration(preparation?.use_custom_parameters)]) && (brew?.rating > 0  && customRatingRange() === true)) {
                 <ion-col
                   size='2' class='ion-text-right'>
                   <ion-badge>{{ brew.rating | toFixed: 2 }}</ion-badge>
@@ -209,10 +215,10 @@
           </ion-grid>
         </ion-col>
       </ion-row>
-      @if (collapsed) {
+      @if (collapsed()) {
         <div style='height:10px;'></div>
       }
-      @if (!collapsed) {
+      @if (!collapsed()) {
         <ion-row>
           <ion-col>
             <hr />
@@ -255,7 +261,7 @@
         }
       }
     </ion-grid>
-    @if (!collapsed) {
+    @if (!collapsed()) {
       <ion-grid class='no-ion-col-vertical-padding limit-grid-overflow'>
         <ion-row class='ion-padding-bottom-half'>
           @if ((settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.method_of_preparation,
@@ -453,7 +459,7 @@
             <ion-col size='12'>
               <ion-label class='card-headline'>{{ 'BREW_DATA_FLAVOR' | translate }}</ion-label>
               <br />
-              <ion-text class='ion-text-wrap'>{{ uiCuppedBrewFlavors }}</ion-text>
+              <ion-text class='ion-text-wrap'>{{ cuppedFlavors() }}</ion-text>
             </ion-col>
           }
           @if (brew?.note != '' && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.note,

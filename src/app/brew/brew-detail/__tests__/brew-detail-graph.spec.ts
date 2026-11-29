@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
@@ -46,6 +46,7 @@ function recordedFlow(): BrewFlow {
 /** The graph of the brew details: read once, shown, downloaded and maximized. */
 describe('BrewDetailComponent graph', () => {
   let component: BrewDetailComponent;
+  let fixture: ComponentFixture<BrewDetailComponent>;
   let read: jasmine.Spy;
   let readReference: jasmine.Spy;
   let exportBrewFlowProfile: jasmine.Spy;
@@ -143,8 +144,13 @@ describe('BrewDetailComponent graph', () => {
         { provide: ShareService, useValue: {} },
       ],
     });
-    component = TestBed.inject(BrewDetailComponent);
-    component.brew = brew();
+    // The graph and the files are under test here, not the template.
+    TestBed.overrideComponent(BrewDetailComponent, {
+      set: { template: '', imports: [] },
+    });
+    fixture = TestBed.createComponent(BrewDetailComponent);
+    fixture.componentRef.setInput('brew', brew());
+    component = fixture.componentInstance;
   });
 
   it('reads the graph and its reference once and shows them', async () => {
@@ -153,7 +159,7 @@ describe('BrewDetailComponent graph', () => {
 
     const entered = component.ionViewDidEnter();
     // The details show at once; the graph follows once its file is read.
-    expect(component.loaded).toBeTrue();
+    expect(component.loaded()).toBeTrue();
     expect(shown().flow).toBeUndefined();
     await entered;
 
@@ -173,7 +179,7 @@ describe('BrewDetailComponent graph', () => {
   });
 
   it('reads nothing for a brew without graph', async () => {
-    component.brew = brew('');
+    fixture.componentRef.setInput('brew', brew(''));
 
     await component.ionViewDidEnter();
 

@@ -19,7 +19,10 @@ import { IBrewPageFilter } from '../brew/iBrewPageFilter';
 import { IBrewPageSort } from '../brew/iBrewPageSort';
 import { IConfig } from '../objectConfig/iObjectConfig';
 import { IBeanParameter } from '../parameter/iBeanParameter';
-import { IBrewParameter } from '../parameter/iBrewParameter';
+import {
+  IBrewParameter,
+  IListViewBrewParameter,
+} from '../parameter/iBrewParameter';
 import { IOrderBrewParameter } from '../parameter/iOrderBrewParameter';
 import { IPreparationPageSort } from '../preparation/iPreparationPageSort';
 import { IGraphColors } from './iGraphColors';
@@ -58,7 +61,7 @@ export interface ISettings {
   manage_parameters: IBrewParameter;
   default_last_coffee_parameters: IBrewParameter;
   repeat_coffee_parameters: IBrewParameter;
-  visible_list_view_parameters: IBrewParameter;
+  visible_list_view_parameters: IListViewBrewParameter;
   brew_order: IOrderBrewParameter;
 
   bean_manage_parameters: IBeanParameter;

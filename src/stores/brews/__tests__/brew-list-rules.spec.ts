@@ -8,6 +8,8 @@ import {
   brewReferences,
   BrewReferences,
   bySegment,
+  chooseSortAfter,
+  chooseSortOrder,
   filterAndSort,
   filterPressureProfiles,
   filterRatingMax,
@@ -15,6 +17,7 @@ import {
   isFilterActive,
   isSortActive,
   matchesFilter,
+  rowsOf,
   search,
   segmentOf,
   toListRows,
@@ -443,5 +446,68 @@ describe('brew filter options', () => {
     // A method that is gone has no tools.
     expect(hasPreparationTools(['gone'], preparations)).toBeFalse();
     expect(hasPreparationTools([], preparations)).toBeFalse();
+  });
+});
+
+describe('sort sheet of the brew list', () => {
+  const unset = {
+    sort_after: BREW_SORT_AFTER.UNKOWN,
+    sort_order: BREW_SORT_ORDER.UNKOWN,
+  };
+
+  it('sorts the newest first when only a criterion is chosen', () => {
+    expect(chooseSortAfter(unset, BREW_SORT_AFTER.RATING)).toEqual({
+      sort_after: BREW_SORT_AFTER.RATING,
+      sort_order: BREW_SORT_ORDER.DESCENDING,
+    });
+  });
+
+  it('sorts by time when only a direction is chosen', () => {
+    expect(chooseSortOrder(unset, BREW_SORT_ORDER.ASCENDING)).toEqual({
+      sort_after: BREW_SORT_AFTER.BREW_DATE,
+      sort_order: BREW_SORT_ORDER.ASCENDING,
+    });
+  });
+
+  it('keeps the other half of a chosen sort', () => {
+    const sort = {
+      sort_after: BREW_SORT_AFTER.GRINDER,
+      sort_order: BREW_SORT_ORDER.ASCENDING,
+    };
+    expect(chooseSortAfter(sort, BREW_SORT_AFTER.BEAN_NAME)).toEqual({
+      sort_after: BREW_SORT_AFTER.BEAN_NAME,
+      sort_order: BREW_SORT_ORDER.ASCENDING,
+    });
+    expect(chooseSortOrder(sort, BREW_SORT_ORDER.DESCENDING)).toEqual({
+      sort_after: BREW_SORT_AFTER.GRINDER,
+      sort_order: BREW_SORT_ORDER.DESCENDING,
+    });
+  });
+});
+
+describe('rowsOf', () => {
+  const rows = toListRows([
+    stored('old', { at: 1, water: 'w' }),
+    stored('new', { at: 3 }),
+    stored('other', { at: 2, bean: 'other', mill: 'other' }),
+    stored('tie-first', { at: 2 }),
+    stored('tie-second', { at: 2 }),
+  ]);
+  const uuids = (found: readonly BrewListRow[]) => found.map((r) => r.uuid);
+
+  it('gives the brews of a bean the newest first, ties in stored order', () => {
+    expect(uuids(rowsOf(rows, 'bean', 'bean'))).toEqual([
+      'new',
+      'tie-first',
+      'tie-second',
+      'old',
+    ]);
+  });
+
+  it('finds the brews of a grinder, method or water', () => {
+    expect(uuids(rowsOf(rows, 'mill', 'other'))).toEqual(['other']);
+    expect(uuids(rowsOf(rows, 'method_of_preparation', 'prep')).length).toBe(5);
+    expect(uuids(rowsOf(rows, 'water', 'w'))).toEqual(['old']);
+    expect(rowsOf(rows, 'water', 'none')).toEqual([]);
   });
 });

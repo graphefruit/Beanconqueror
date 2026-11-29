@@ -1,4 +1,4 @@
-import { inject, Service } from '@angular/core';
+import { inject, Injector, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
@@ -29,6 +29,7 @@ import { IBrewPageSort } from '../interfaces/brew/iBrewPageSort';
 import { ICupping } from '../interfaces/cupping/iCupping';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
+import { BeanStore } from '../stores/beans/bean.store';
 import {
   brewFieldOrder,
   brewFieldVisible,
@@ -37,6 +38,9 @@ import {
   managedBrewParameters,
 } from '../stores/brews/brew-visibility-rules';
 import { cuppingChartValues } from '../stores/cupping/cupping-rules';
+import { MillStore } from '../stores/mills/mill.store';
+import { PreparationStore } from '../stores/preparations/preparation.store';
+import { WaterStore } from '../stores/waters/water.store';
 import { sumUsedBeanWeight } from './beanUsage/used-bean-weight';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from './uiAlert';
@@ -67,6 +71,7 @@ export class UIBrewHelper {
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly injector = inject(Injector);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly translate = inject(TranslateService);
@@ -749,25 +754,17 @@ export class UIBrewHelper {
     });
     return promise;
   }
-  public async rateBrew(_brew: Brew): Promise<Brew> {
-    const promise: Promise<Brew> = new Promise(async (resolve, reject) => {
-      const modal = await this.modalController.create({
-        cssClass: 'popover-actions',
-        component: BrewRatingComponent,
-        id: BrewRatingComponent.COMPONENT_ID,
-        componentProps: { brew: _brew },
-        breakpoints: [0, 0.75, 1],
-        initialBreakpoint: 0.75,
-      });
-      await modal.present();
-      await modal.onWillDismiss();
-
-      const iBrew: IBrew = this.uiBrewStorage.getByUUID(_brew.config.uuid);
-      const returningBrew: Brew = new Brew();
-      returningBrew.initializeByObject(iBrew);
-      resolve(returningBrew);
+  public async rateBrew(_brew: Brew): Promise<void> {
+    const modal = await this.modalController.create({
+      cssClass: 'popover-actions',
+      component: BrewRatingComponent,
+      id: BrewRatingComponent.COMPONENT_ID,
+      componentProps: { brew: _brew },
+      breakpoints: [0, 0.75, 1],
+      initialBreakpoint: 0.75,
     });
-    return promise;
+    await modal.present();
+    await modal.onWillDismiss();
   }
   public async detailBrew(_brew: Brew) {
     const modal = await this.modalController.create({
@@ -815,6 +812,9 @@ export class UIBrewHelper {
    * @param type - bean, preparation, mill
    */
   public async showAssociatedBrews(_uuid: string, _type: string) {
+    const name = this.entriesOf(_type)().find(
+      (entry) => entry.config.uuid === _uuid,
+    )?.name;
     const modal = await this.modalController.create({
       component: AssociatedBrewsComponent,
       id: AssociatedBrewsComponent.COMPONENT_ID,
@@ -822,8 +822,35 @@ export class UIBrewHelper {
         uuid: _uuid,
         type: _type,
       },
+      // The title only says "Brews"; a screen reader tells whose they are.
+      htmlAttributes:
+        typeof name === 'string' && name !== ''
+          ? {
+              'aria-label': this.translate.instant('A11Y.BREWS_OF', { name }),
+            }
+          : undefined,
     });
     await modal.present();
     await modal.onWillDismiss();
+  }
+
+  /**
+   * The stored beans, mills, methods or waters named by `_type`. Each store
+   * is created with its first use, not with this helper at app start.
+   */
+  private entriesOf(_type: string): () => readonly {
+    readonly config: { readonly uuid: string };
+    readonly name: string;
+  }[] {
+    switch (_type) {
+      case 'preparation':
+        return this.injector.get(PreparationStore).entries;
+      case 'mill':
+        return this.injector.get(MillStore).entries;
+      case 'water':
+        return this.injector.get(WaterStore).entries;
+      default:
+        return this.injector.get(BeanStore).entries;
+    }
   }
 }

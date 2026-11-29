@@ -19,6 +19,10 @@ import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { BeanStore } from '../../stores/beans/bean.store';
+import { MillStore } from '../../stores/mills/mill.store';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { WaterStore } from '../../stores/waters/water.store';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
@@ -31,6 +35,7 @@ import { UIMillStorage } from '../uiMillStorage';
 import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIToast } from '../uiToast';
+import { UIWaterStorage } from '../uiWaterStorage';
 
 interface IEntry {
   config: { uuid: string };
@@ -63,6 +68,7 @@ class FakeStorage<T extends IEntry> {
 interface IModalOptions {
   component: unknown;
   componentProps?: Record<string, unknown>;
+  htmlAttributes?: Record<string, string>;
 }
 
 /** Every modal closes right after it was presented. */
@@ -186,6 +192,7 @@ describe('UIBrewHelper brew data', () => {
   let connectedScale: { device_name: string } | null;
   let connectedPressureDevice: { device_name: string } | null;
 
+  let waters: { name: string; config: { uuid: string } }[];
   let bean: Bean;
   let mill: Mill;
   let preparation: Preparation;
@@ -220,6 +227,7 @@ describe('UIBrewHelper brew data', () => {
     preparations = new FakeStorage<Preparation>();
     preparations.entries = [preparation];
     brews = new FakeStorage<Brew>();
+    waters = [];
 
     modalController = new ClosingModalController();
     presentCustomPopover = jasmine.createSpy('presentCustomPopover');
@@ -237,6 +245,14 @@ describe('UIBrewHelper brew data', () => {
         { provide: UIMillStorage, useValue: mills },
         { provide: UIPreparationStorage, useValue: preparations },
         { provide: UIBrewStorage, useValue: brews },
+        { provide: UIWaterStorage, useValue: { getByUUID: () => undefined } },
+        { provide: BeanStore, useValue: { entries: () => beans.entries } },
+        { provide: MillStore, useValue: { entries: () => mills.entries } },
+        {
+          provide: PreparationStore,
+          useValue: { entries: () => preparations.entries },
+        },
+        { provide: WaterStore, useValue: { entries: () => waters } },
         {
           provide: UISettingsStorage,
           useValue: {
@@ -1116,12 +1132,22 @@ describe('UIBrewHelper brew data', () => {
         component: BrewEditComponent,
         open: (brew: Brew) => helper.editBrew(brew),
       },
-      {
-        name: 'rating',
-        component: BrewRatingComponent,
-        open: (brew: Brew) => helper.rateBrew(brew),
-      },
     ];
+
+    it('opens the rating sheet with the brew and reads no stored brew after it', async () => {
+      const handedIn = recordedBrew();
+      const read = spyOn(brews, 'getByUUID').and.callThrough();
+
+      await helper.rateBrew(handedIn);
+
+      expect(modalController.opened).toEqual([
+        jasmine.objectContaining({
+          component: BrewRatingComponent,
+          componentProps: { brew: handedIn },
+        }),
+      ]);
+      expect(read).not.toHaveBeenCalled();
+    });
 
     for (const dialog of dialogs) {
       it(`returns the stored brew after ${dialog.name}, not the one handed in`, async () => {
@@ -1155,6 +1181,44 @@ describe('UIBrewHelper brew data', () => {
         expect(stored(returned)).toEqual(stored(new Brew()));
       });
     }
+  });
+
+  describe('showing the brews of an entry', () => {
+    let instant: jasmine.Spy;
+
+    beforeEach(() => {
+      instant = spyOn(TestBed.inject(TranslateService), 'instant').and.callFake(
+        ((key: string, params: { name: string }) =>
+          `${key}: ${params.name}`) as never,
+      );
+    });
+
+    const nameOf = async (uuid: string, type: string) => {
+      await helper.showAssociatedBrews(uuid, type);
+      return modalController.opened.at(-1).htmlAttributes?.['aria-label'];
+    };
+
+    it('names the dialog after the bean, grinder, method or water', async () => {
+      waters = [{ name: 'Tap', config: { uuid: 'water-1' } }];
+      bean.name = 'Kenya';
+      mill.name = 'Comandante';
+
+      expect(await nameOf('bean-1', 'bean')).toBe('A11Y.BREWS_OF: Kenya');
+      expect(await nameOf('mill-1', 'mill')).toBe('A11Y.BREWS_OF: Comandante');
+      expect(await nameOf('preparation-1', 'preparation')).toBe(
+        'A11Y.BREWS_OF: V60',
+      );
+      expect(await nameOf('water-1', 'water')).toBe('A11Y.BREWS_OF: Tap');
+      expect(modalController.opened.at(-1).componentProps).toEqual({
+        uuid: 'water-1',
+        type: 'water',
+      });
+    });
+
+    it('leaves the dialog named by its title for an entry that is gone', async () => {
+      expect(await nameOf('gone', 'bean')).toBeUndefined();
+      expect(instant).not.toHaveBeenCalled();
+    });
   });
 
   describe('choosing the brew sorting', () => {
