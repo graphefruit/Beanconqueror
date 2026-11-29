@@ -7,6 +7,7 @@ import {
   inject,
   linkedSignal,
   model,
+  OnDestroy,
   OnInit,
   viewChild,
 } from '@angular/core';
@@ -51,7 +52,7 @@ interface PhotoSlides {
   changeDetection: ChangeDetectionStrategy.OnPush,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
-export class PhotoAddComponent implements OnInit, DoCheck {
+export class PhotoAddComponent implements OnInit, DoCheck, OnDestroy {
   private readonly uiImage = inject(UIImage);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiToast = inject(UIToast);
@@ -73,16 +74,19 @@ export class PhotoAddComponent implements OnInit, DoCheck {
     viewChild<ElementRef<PhotoSlides>>('photoSlides');
   /** Photos added here: no stored entry refers to their files yet. */
   private readonly addedPaths = new Set<string>();
+  private readonly sliderRefreshes = new Set<ReturnType<typeof setTimeout>>();
 
   constructor() {
     addIcons({ arrowBackOutline, arrowForwardOutline, trash });
   }
 
   public ngOnInit() {
-    setTimeout(() => {
-      // iOS Issue, update slider component
-      this.updateSlider();
-    }, 250);
+    // iOS Issue, update slider component
+    this.later(() => this.updateSlider());
+  }
+
+  public ngOnDestroy(): void {
+    this.sliderRefreshes.forEach(clearTimeout);
   }
 
   /**
@@ -213,10 +217,18 @@ export class PhotoAddComponent implements OnInit, DoCheck {
 
   private updateSlider(): void {
     if (this.photoSlides()) {
-      setTimeout(() => {
+      this.later(() =>
         // The slider is gone when the last photo was deleted in the meantime.
-        this.photoSlides()?.nativeElement.swiper.update();
-      }, 250);
+        this.photoSlides()?.nativeElement.swiper.update(),
+      );
     }
+  }
+
+  private later(refresh: () => void): void {
+    const id = setTimeout(() => {
+      this.sliderRefreshes.delete(id);
+      refresh();
+    }, 250);
+    this.sliderRefreshes.add(id);
   }
 }

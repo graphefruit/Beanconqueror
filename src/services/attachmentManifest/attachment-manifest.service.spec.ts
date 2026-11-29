@@ -13,6 +13,7 @@ import {
   advance,
   flushTimers,
   installFakeClock,
+  uninstallFakeClock,
 } from '../../test-utils/fake-clock';
 import { DeletionJournalService } from '../deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../deviceIdentity/device-identity.service';
@@ -224,7 +225,7 @@ async function startAndBuild(_service: AttachmentManifestService) {
 
 describe('AttachmentManifestService', () => {
   afterEach(() => {
-    jasmine.clock().uninstall();
+    uninstallFakeClock();
   });
 
   it('lists path, size, type and owner of every referenced file', async () => {

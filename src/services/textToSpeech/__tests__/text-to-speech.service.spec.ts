@@ -11,6 +11,7 @@ import { Settings } from '../../../classes/settings/settings';
 import {
   advance,
   drainMicrotasks,
+  flushTimers,
   useFakeClock,
 } from '../../../test-utils/fake-clock';
 import { Announcer } from '../../a11y/announcer.service';
@@ -501,6 +502,7 @@ describe('TextToSpeechService', () => {
     ]);
     expect(native.speak).not.toHaveBeenCalled();
     expect(announcer.announce.calls.count()).toBe(0);
+    await flushTimers();
   });
 
   it('lets TalkBack read the values from the live region, the latest first', async () => {
@@ -514,6 +516,7 @@ describe('TextToSpeechService', () => {
     ]);
     expect(screenReader.speak).not.toHaveBeenCalled();
     expect(native.speak).not.toHaveBeenCalled();
+    await flushTimers();
   });
 
   for (const platform of ['ios', 'android']) {
@@ -574,6 +577,7 @@ describe('TextToSpeechService', () => {
 
     expect(screenReader.speak).toHaveBeenCalledTimes(1);
     expect(native.speak).not.toHaveBeenCalled();
+    await flushTimers();
   });
 
   for (const platform of ['ios', 'android']) {

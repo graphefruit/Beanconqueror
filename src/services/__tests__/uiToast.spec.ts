@@ -9,6 +9,7 @@ import {
   advance,
   drainMicrotasks,
   installFakeClock,
+  uninstallFakeClock,
 } from '../../test-utils/fake-clock';
 import {
   AnnouncementPoliteness,
@@ -89,7 +90,7 @@ describe('UIToast', () => {
   });
 
   afterEach(() => {
-    jasmine.clock().uninstall();
+    uninstallFakeClock();
   });
 
   function createService(

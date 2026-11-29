@@ -19,6 +19,7 @@ import {
   createMockUIFileHelper,
   drainMicrotasks,
   installFakeClock,
+  uninstallFakeClock,
 } from '../../../test-utils';
 import { AsyncImageComponent } from '../../async-image/async-image.component';
 import { PhotoAddComponent } from '../photo-add.component';
@@ -85,8 +86,12 @@ describe('PhotoAddComponent', () => {
     installFakeClock();
   });
 
-  afterEach(() => {
-    jasmine.clock().uninstall();
+  afterEach(async () => {
+    // A closed form leaves no slider refresh behind, only the change
+    // detection Angular still scheduled.
+    fixture?.destroy();
+    await advance();
+    uninstallFakeClock();
   });
 
   /**

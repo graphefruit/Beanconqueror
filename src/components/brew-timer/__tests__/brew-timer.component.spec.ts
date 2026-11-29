@@ -12,7 +12,11 @@ import en from '../../../assets/i18n/en.json';
 import { Settings } from '../../../classes/settings/settings';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import { advance, installFakeClock } from '../../../test-utils/fake-clock';
+import {
+  advance,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../../test-utils/fake-clock';
 import { BrewTimerComponent } from '../brew-timer.component';
 
 /**
@@ -68,7 +72,7 @@ describe('BrewTimerComponent', () => {
 
   afterEach(() => {
     element?.remove();
-    jasmine.clock().uninstall();
+    uninstallFakeClock();
   });
 
   /** Opens the timer and lets the time field show its first value. */

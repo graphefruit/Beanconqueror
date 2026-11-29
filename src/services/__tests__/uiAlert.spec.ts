@@ -8,6 +8,7 @@ import {
   advance,
   drainMicrotasks,
   installFakeClock,
+  uninstallFakeClock,
 } from '../../test-utils/fake-clock';
 import { createMockTranslateService } from '../../test-utils/mock-services';
 import { PROGRESS_INTERVAL_MS } from '../a11y/announcer.service';
@@ -62,7 +63,7 @@ describe('UIAlert loading spinner', () => {
   });
 
   afterEach(() => {
-    jasmine.clock().uninstall();
+    uninstallFakeClock();
   });
 
   beforeEach(() => {
@@ -290,7 +291,7 @@ describe('UIAlert database dialog', () => {
   });
 
   afterEach(() => {
-    jasmine.clock().uninstall();
+    uninstallFakeClock();
   });
 
   beforeEach(() => {
@@ -365,7 +366,7 @@ describe('UIAlert message with technical details', () => {
   });
 
   afterEach(() => {
-    jasmine.clock().uninstall();
+    uninstallFakeClock();
   });
 
   beforeEach(() => {

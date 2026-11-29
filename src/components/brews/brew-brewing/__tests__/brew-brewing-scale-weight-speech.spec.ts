@@ -18,13 +18,17 @@ import {
 } from '../../../../services/textToSpeech/text-to-speech.service';
 import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import { advance, installFakeClock } from '../../../../test-utils/fake-clock';
+import {
+  advance,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../../../test-utils/fake-clock';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 describe('BrewBrewingComponent weight taken from the scale', () => {
   beforeEach(() => installFakeClock());
 
-  afterEach(() => jasmine.clock().uninstall());
+  afterEach(() => uninstallFakeClock());
 
   function component(
     language: string,

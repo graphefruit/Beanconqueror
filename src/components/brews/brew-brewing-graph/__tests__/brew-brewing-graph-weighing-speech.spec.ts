@@ -4,7 +4,11 @@ import { Subject } from 'rxjs';
 
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
-import { advance, installFakeClock } from '../../../../test-utils/fake-clock';
+import {
+  advance,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 describe('BrewBrewingGraphComponent spoken scale weight', () => {
@@ -92,7 +96,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   afterEach(() => {
     component.deattachToTextToSpeedChange();
-    jasmine.clock().uninstall();
+    uninstallFakeClock();
   });
 
   it('says the scale weight with tenths in the app language', async () => {

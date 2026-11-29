@@ -5,7 +5,11 @@ import { Subject } from 'rxjs';
 import { DEVICE_SILENCE_MS } from '../../../../brew-session/rules/deviceSilenceHint';
 import { ScaleType } from '../../../../classes/devices';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
-import { advance, installFakeClock } from '../../../../test-utils/fake-clock';
+import {
+  advance,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 describe('BrewBrewingGraphComponent hint on a silent device', () => {
@@ -63,7 +67,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
     spyOn(component, 'setActualSmartInformation').and.stub();
   });
 
-  afterEach(() => jasmine.clock().uninstall());
+  afterEach(() => uninstallFakeClock());
 
   const hints = () => [
     component['silenceHints'].scale(),

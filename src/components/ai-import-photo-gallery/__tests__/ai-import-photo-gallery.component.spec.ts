@@ -22,6 +22,7 @@ import {
   createMockUILog,
   drainMicrotasks,
   installFakeClock,
+  uninstallFakeClock,
 } from '../../../test-utils';
 import { AiImportPhotoGalleryComponent } from '../ai-import-photo-gallery.component';
 
@@ -102,7 +103,7 @@ describe('AiImportPhotoGalleryComponent', () => {
     let slideTo: jasmine.Spy;
 
     afterEach(() => {
-      jasmine.clock().uninstall();
+      uninstallFakeClock();
     });
 
     /** The slider of the view; the test page has no swiper of its own. */

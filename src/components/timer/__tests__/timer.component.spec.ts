@@ -9,7 +9,11 @@ import moment from 'moment';
 import { Settings } from '../../../classes/settings/settings';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { createMockUISettingsStorage } from '../../../test-utils';
-import { advance, installFakeClock } from '../../../test-utils/fake-clock';
+import {
+  advance,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../../test-utils/fake-clock';
 import { TimerComponent } from '../timer.component';
 
 /**
@@ -47,7 +51,7 @@ describe('TimerComponent', () => {
   });
 
   // Only the test that moves time installs the mock clock.
-  afterEach(() => jasmine.clock().uninstall());
+  afterEach(() => uninstallFakeClock());
 
   /** Creates a timer, with start values if given, and renders it. */
   function createTimer(_start?: {

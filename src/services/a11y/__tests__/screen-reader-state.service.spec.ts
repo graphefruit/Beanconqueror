@@ -125,10 +125,7 @@ describe('SCREEN_READER', () => {
     };
     try {
       TestBed.resetTestingModule();
-      await Promise.race([
-        rejected,
-        new Promise((resolve) => setTimeout(resolve, 100)),
-      ]);
+      await rejected;
     } finally {
       window.onerror = report;
     }

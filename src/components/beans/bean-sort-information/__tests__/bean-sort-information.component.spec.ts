@@ -15,7 +15,12 @@ import { BEAN_MIX_ENUM } from '../../../../enums/beans/mix';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
-import { advance, installFakeClock } from '../../../../test-utils/fake-clock';
+import {
+  advance,
+  flushTimers,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../../../test-utils/fake-clock';
 import { BeanSortInformationComponent } from '../bean-sort-information.component';
 
 describe('BeanSortInformationComponent', () => {
@@ -84,7 +89,7 @@ describe('BeanSortInformationComponent', () => {
 
   describe('type-ahead suggestions of a blend', () => {
     afterEach(() => {
-      jasmine.clock().uninstall();
+      uninstallFakeClock();
     });
 
     beforeEach(() => {
@@ -158,6 +163,8 @@ describe('BeanSortInformationComponent', () => {
       typeInto(second, 'eth');
 
       expect(suggestions(1)).toEqual(['Ethiopia']);
+      // Lets the live region finish what it announces.
+      await flushTimers();
     });
 
     it('should suggest each value of a list once, at most eight', () => {

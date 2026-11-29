@@ -9,7 +9,7 @@ import { ICupping } from '../../../interfaces/cupping/iCupping';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { withMockClock } from '../../../test-utils/fake-clock';
+import { advance, withMockClock } from '../../../test-utils/fake-clock';
 import { CuppingRadarComponent } from '../cupping-radar.component';
 
 const CUPPING: ICupping = {
@@ -91,6 +91,8 @@ describe('CuppingRadarComponent', () => {
     (fixture.nativeElement as HTMLElement).querySelector('canvas');
   const chart = () => Chart.getChart(canvas());
   const ranges = () => fixture.debugElement.queryAll(By.css('ion-range'));
+  /** Runs the change detection that ngModel still scheduled. */
+  const settleView = () => advance();
 
   it('shows each value, the correction and the score of the cupping', () => {
     open(CUPPING);
@@ -152,7 +154,7 @@ describe('CuppingRadarComponent', () => {
 
   it(
     'draws the radar and follows the values once the sliders rest',
-    withMockClock(() => {
+    withMockClock(async () => {
       open(CUPPING);
       expect(chartData).toHaveBeenCalledOnceWith(CUPPING);
       expect(chart().data.datasets[0].data[4]).toBe(6);
@@ -165,12 +167,13 @@ describe('CuppingRadarComponent', () => {
       expect(chart().data.datasets[0].data[4]).toBe(9);
 
       fixture.destroy();
+      await settleView();
     }),
   );
 
   it(
     'updates the chart once after it is drawn, then only for changed axes',
-    withMockClock(() => {
+    withMockClock(async () => {
       open(CUPPING);
       const update = spyOn(chart(), 'update');
       jasmine.clock().tick(1000);
@@ -186,12 +189,13 @@ describe('CuppingRadarComponent', () => {
       jasmine.clock().tick(1000);
       expect(update).not.toHaveBeenCalled();
       fixture.destroy();
+      await settleView();
     }),
   );
 
   it(
     'destroys the chart and stops following with the component',
-    withMockClock(() => {
+    withMockClock(async () => {
       open(CUPPING);
       const drawn = chart();
       const update = spyOn(drawn, 'update').and.callThrough();
@@ -203,6 +207,7 @@ describe('CuppingRadarComponent', () => {
 
       expect(Chart.getChart(element)).toBeUndefined();
       expect(update).not.toHaveBeenCalled();
+      await settleView();
     }),
   );
 });

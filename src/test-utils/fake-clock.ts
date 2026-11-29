@@ -11,7 +11,7 @@ const MAX_FLUSH_TURNS = 1000;
 /**
  * Installs jasmine's mock clock for the current spec, Date included as under
  * fakeAsync, and keeps track of the pending timers for advance() and
- * flushTimers(). Remove it with jasmine.clock().uninstall(). Animation frames
+ * flushTimers(). Remove it with uninstallFakeClock(). Animation frames
  * stay real: Ionic renders in them, and a frame the clock drops would stop its
  * rendering for all later specs.
  */
@@ -59,13 +59,45 @@ export function installFakeClock(): void {
   };
 }
 
+/**
+ * Drops the pending timers without running them, like fakeAsync's
+ * discardPeriodicTasks(), for a spec that leaves timers behind on purpose.
+ */
+export function discardPendingTimers(): void {
+  for (const id of due.keys()) {
+    window.clearTimeout(id);
+    window.clearInterval(id);
+  }
+  due.clear();
+}
+
+/**
+ * Uninstalls the fake clock and fails, as fakeAsync did, when timers are still
+ * pending: a timer the code under test forgets to clear would otherwise go
+ * unnoticed. Call discardPendingTimers() first where that is intended.
+ */
+export function uninstallFakeClock(): void {
+  const dueIn = [...due.values()].map((at) => `${at - Date.now()} ms`);
+  due = new Map();
+  jasmine.clock().uninstall();
+  if (dueIn.length > 0) {
+    throw new Error(
+      `${dueIn.length} timer(s) still pending when the fake clock was ` +
+        `uninstalled, due in ${dueIn.join(', ')}`,
+    );
+  }
+}
+
 /** Installs the fake clock for each spec of the surrounding describe. */
 export function useFakeClock(): void {
   beforeEach(() => installFakeClock());
-  afterEach(() => jasmine.clock().uninstall());
+  afterEach(() => uninstallFakeClock());
 }
 
-/** Runs one spec with the fake clock and uninstalls it, also on failure. */
+/**
+ * Runs one spec with the fake clock and uninstalls it, also on failure; the
+ * spec's own failure takes precedence over pending timers.
+ */
 export function withMockClock(
   test: () => void | Promise<void>,
 ): () => Promise<void> {
@@ -73,9 +105,12 @@ export function withMockClock(
     installFakeClock();
     try {
       await test();
-    } finally {
-      jasmine.clock().uninstall();
+    } catch (error) {
+      discardPendingTimers();
+      uninstallFakeClock();
+      throw error;
     }
+    uninstallFakeClock();
   };
 }
 

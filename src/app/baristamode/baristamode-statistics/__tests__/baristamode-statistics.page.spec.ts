@@ -11,7 +11,7 @@ import {
   ingestShot,
 } from '../../../../stores/baristamode/baristamode-brew.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
-import { withMockClock } from '../../../../test-utils/fake-clock';
+import { advance, withMockClock } from '../../../../test-utils/fake-clock';
 import { BaristamodeStatisticsPage } from '../baristamode-statistics.page';
 
 type Shot = DeepReadonly<IBaristamodeBrew>;
@@ -64,6 +64,9 @@ describe('BaristamodeStatisticsPage', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  /** Runs the change detection that Angular still scheduled. */
+  const settleView = () => advance();
+
   /** Shows the page as Ionic does and waits until the charts are drawn. */
   function enter(): void {
     page.ionViewWillEnter();
@@ -108,7 +111,7 @@ describe('BaristamodeStatisticsPage', () => {
 
   it(
     'includes old shots in every All Time chart and its numbers',
-    withMockClock(() => {
+    withMockClock(async () => {
       page.segment.set('ALL_TIME');
       enter();
 
@@ -126,6 +129,7 @@ describe('BaristamodeStatisticsPage', () => {
       expect(timeline.data.datasets[1].data[0]).toBe(1);
       expect(timeline.data.datasets[0].data[18]).toBe(1);
       expect(chart('water').data.labels).toEqual(['P1', 'M']);
+      await settleView();
     }),
   );
 
@@ -136,7 +140,7 @@ describe('BaristamodeStatisticsPage', () => {
   ] as const) {
     it(
       `keeps the ${period} window after switching from All Time`,
-      withMockClock(() => {
+      withMockClock(async () => {
         page.segment.set('ALL_TIME');
         enter();
         page.segment.set(period);
@@ -146,6 +150,7 @@ describe('BaristamodeStatisticsPage', () => {
         expect(page.window().totals.count).toBe(1);
         expect(chart('timeline').data.labels?.length).toBe(buckets);
         expect(chart('water').data.labels).toEqual(['P1']);
+        await settleView();
       }),
     );
   }
@@ -153,7 +158,7 @@ describe('BaristamodeStatisticsPage', () => {
   for (const color of ['#282013', '#d3d3d3']) {
     it(
       `uses the resolved theme colour ${color} for all chart text`,
-      withMockClock(() => {
+      withMockClock(async () => {
         document.body.style.setProperty('--ion-text-color', color);
         enter();
 
@@ -167,6 +172,7 @@ describe('BaristamodeStatisticsPage', () => {
             }
           }
         }
+        await settleView();
       }),
     );
   }
@@ -187,7 +193,7 @@ describe('BaristamodeStatisticsPage', () => {
 
   it(
     'follows a new shot and shows no charts once there are no shots',
-    withMockClock(() => {
+    withMockClock(async () => {
       page.segment.set('ALL_TIME');
       enter();
       entries.set([...entries(), shot(moment(), 'P2')]);
@@ -203,6 +209,7 @@ describe('BaristamodeStatisticsPage', () => {
       expect(page.window().totals.count).toBe(0);
       expect(canvas('accuracy')).toBeUndefined();
       expect(text()).toContain('NO_BREWS_FOUND');
+      await settleView();
     }),
   );
 
