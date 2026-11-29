@@ -20,20 +20,30 @@ export interface BrewOverview {
   readonly recent: readonly StoredBrew[];
 }
 
-/** The overview in one pass for the count and time, one for the newest. */
+/**
+ * The overview in one pass for the count and time, one for the newest. A
+ * stored entry that is no object (damaged import) counts with time 0, as the
+ * empty brew legacy code builds from it, but is never one of the newest.
+ */
 export function buildBrewOverview(
   storedBrews: readonly unknown[],
   keep: (brew: StoredBrew) => boolean,
 ): BrewOverview {
-  const brews = storedBrews as readonly StoredBrew[];
-  let lastBrewAt: number | undefined;
+  const brews = storedBrews.filter(
+    (entry): entry is StoredBrew => entry !== null && typeof entry === 'object',
+  );
+  let lastBrewAt = brews.length < storedBrews.length ? 0 : undefined;
   for (const brew of brews) {
     const at = brewTime(brew);
     if (lastBrewAt === undefined || at > lastBrewAt) {
       lastBrewAt = at;
     }
   }
-  return { count: brews.length, lastBrewAt, recent: recentBrews(brews, keep) };
+  return {
+    count: storedBrews.length,
+    lastBrewAt,
+    recent: recentBrews(brews, keep),
+  };
 }
 
 const EMPTY: BrewOverview = { count: 0, lastBrewAt: undefined, recent: [] };

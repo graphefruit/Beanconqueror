@@ -48,6 +48,25 @@ describe('buildBrewOverview', () => {
     });
   });
 
+  it('counts entries that are no objects but never shows them', () => {
+    const overview = buildBrewOverview(
+      [null, storedBrew('a', 5), 'damaged', 7],
+      () => true,
+    );
+
+    expect(overview.count).toBe(4);
+    expect(overview.lastBrewAt).toBe(5);
+    expect(uuids(overview.recent)).toEqual(['a']);
+  });
+
+  it('gives time 0 when only damaged entries are stored', () => {
+    expect(buildBrewOverview([null], () => true)).toEqual({
+      count: 1,
+      lastBrewAt: 0,
+      recent: [],
+    });
+  });
+
   it('builds 30,000 brews in the budget without brew instances', () => {
     const brews = Array.from({ length: 30000 }, (_v, i) =>
       storedBrew(String(i), 1_600_000_000 + ((i * 7919) % 30000) * 600, {
