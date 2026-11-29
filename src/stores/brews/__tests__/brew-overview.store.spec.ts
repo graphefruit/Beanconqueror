@@ -1,0 +1,189 @@
+import { signal, WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { Brew } from '../../../classes/brew/brew';
+import { ISettings } from '../../../interfaces/settings/iSettings';
+import { UIBeanStorage } from '../../../services/uiBeanStorage';
+import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { UIMillStorage } from '../../../services/uiMillStorage';
+import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
+import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
+import { SettingsStore } from '../../settings/settings.store';
+import { BrewOverviewStore, buildBrewOverview } from '../brew-overview.store';
+
+function storedBrew(
+  uuid: string,
+  at: number,
+  fields: { bean?: string; mill?: string; method_of_preparation?: string } = {},
+) {
+  return {
+    bean: 'bean',
+    mill: 'mill',
+    method_of_preparation: 'prep',
+    ...fields,
+    config: { uuid, unix_timestamp: at },
+  };
+}
+
+const uuids = (brews: readonly Readonly<Record<string, unknown>>[]) =>
+  brews.map((brew) => (brew.config as { uuid: string }).uuid);
+
+describe('buildBrewOverview', () => {
+  it('counts all brews and finds the latest time', () => {
+    const overview = buildBrewOverview(
+      [storedBrew('a', 5), storedBrew('b', 9), storedBrew('c', 7)],
+      (brew) => brew.config !== undefined,
+    );
+
+    expect(overview.count).toBe(3);
+    expect(overview.lastBrewAt).toBe(9);
+    expect(uuids(overview.recent)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('has no last time without brews', () => {
+    expect(buildBrewOverview([], () => true)).toEqual({
+      count: 0,
+      lastBrewAt: undefined,
+      recent: [],
+    });
+  });
+
+  it('builds 30,000 brews in the budget without brew instances', () => {
+    const brews = Array.from({ length: 30000 }, (_v, i) =>
+      storedBrew(String(i), 1_600_000_000 + ((i * 7919) % 30000) * 600, {
+        bean: i % 4 === 0 ? 'archived' : 'bean',
+      }),
+    );
+    const instances = spyOn(Brew.prototype, 'initializeByObject');
+
+    const began = performance.now();
+    const overview = buildBrewOverview(
+      brews,
+      (brew) => brew.bean !== 'archived',
+    );
+    const took = performance.now() - began;
+
+    expect(overview.count).toBe(30000);
+    expect(overview.recent.length).toBe(10);
+    expect(overview.lastBrewAt).toBe(1_600_000_000 + 29999 * 600);
+    expect(instances).not.toHaveBeenCalled();
+    expect(took).toBeLessThan(100);
+  });
+});
+
+describe('BrewOverviewStore', () => {
+  let brews: FakeStoreSource;
+  let beans: FakeStoreSource;
+  let mills: FakeStoreSource;
+  let preparations: FakeStoreSource;
+  let settings: WritableSignal<Partial<ISettings>>;
+
+  beforeEach(async () => {
+    brews = new FakeStoreSource();
+    beans = new FakeStoreSource();
+    mills = new FakeStoreSource();
+    preparations = new FakeStoreSource();
+    settings = signal<Partial<ISettings>>({
+      show_archived_brews_on_dashboard: true,
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: UIBrewStorage, useValue: brews },
+        { provide: UIBeanStorage, useValue: beans },
+        { provide: UIMillStorage, useValue: mills },
+        { provide: UIPreparationStorage, useValue: preparations },
+        { provide: SettingsStore, useValue: { settings } },
+      ],
+    });
+    await beans.load([
+      { name: 'Open', config: { uuid: 'bean' }, finished: false },
+      { name: 'Done', config: { uuid: 'oldBean' }, finished: true },
+    ]);
+    await mills.load([
+      { name: 'Mill', config: { uuid: 'mill' } },
+      { name: 'Old mill', config: { uuid: 'oldMill' }, finished: true },
+    ]);
+    await preparations.load([
+      { name: 'V60', config: { uuid: 'prep' } },
+      { name: 'Old', config: { uuid: 'oldPrep' }, finished: true },
+    ]);
+  });
+
+  const stored = [
+    storedBrew('current', 1),
+    storedBrew('oldBean', 2, { bean: 'oldBean' }),
+    storedBrew('oldMill', 3, { mill: 'oldMill' }),
+    storedBrew('oldPrep', 4, { method_of_preparation: 'oldPrep' }),
+    // Bean, grinder and method are gone, as after a damaged import.
+    storedBrew('gone', 5, {
+      bean: 'x',
+      mill: 'y',
+      method_of_preparation: 'z',
+    }),
+  ];
+
+  it('is empty until the brews are read, then follows them', async () => {
+    const store = TestBed.inject(BrewOverviewStore);
+    expect(store.overview()).toEqual({
+      count: 0,
+      lastBrewAt: undefined,
+      recent: [],
+    });
+
+    await brews.load(stored);
+
+    expect(store.overview().count).toBe(5);
+    expect(store.overview().lastBrewAt).toBe(5);
+    expect(uuids(store.overview().recent)).toEqual([
+      'gone',
+      'oldPrep',
+      'oldMill',
+      'oldBean',
+      'current',
+    ]);
+
+    brews.change([...stored, storedBrew('new', 9)]);
+
+    expect(store.overview().count).toBe(6);
+    expect(uuids(store.overview().recent)[0]).toBe('new');
+  });
+
+  it('leaves out brews with archived equipment when the setting says so', async () => {
+    const store = TestBed.inject(BrewOverviewStore);
+    await brews.load(stored);
+
+    settings.set({ show_archived_brews_on_dashboard: false });
+
+    expect(uuids(store.overview().recent)).toEqual(['gone', 'current']);
+    expect(store.overview().count).toBe(5);
+
+    beans.change([
+      { name: 'Open', config: { uuid: 'bean' }, finished: true },
+      { name: 'Done', config: { uuid: 'oldBean' }, finished: false },
+    ]);
+
+    expect(uuids(store.overview().recent)).toEqual(['gone', 'oldBean']);
+  });
+
+  it('reads the brews once per change', async () => {
+    const store = TestBed.inject(BrewOverviewStore);
+    await brews.load(stored);
+    const read = spyOn(brews, 'getRawEntries').and.callThrough();
+
+    brews.change([storedBrew('a', 1)]);
+    store.overview();
+    store.overview();
+
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps what it showed while the brews cannot be read', async () => {
+    const store = TestBed.inject(BrewOverviewStore);
+    await brews.load(stored);
+    expect(store.overview().count).toBe(5);
+
+    brews.reread('unreadable');
+
+    expect(store.overview().count).toBe(5);
+  });
+});
