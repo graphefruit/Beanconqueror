@@ -660,6 +660,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
         await pick(chooser, NEW_ID);
 
         expect(chooser.problem()?.reason).toBe('failed');
+        expect(chooser.problem()?.previous).toBeUndefined();
         expect(fake.disconnect).not.toHaveBeenCalled();
         expect(fake.connectPickedDevice).not.toHaveBeenCalled();
         expect(showMessage).toHaveBeenCalledOnceWith(
@@ -679,10 +680,80 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
         await advance(PICKED_SEARCH_MS);
 
         expect(chooser.problem()?.reason).toBe('offline');
+        expect(chooser.problem()?.previous).toBeUndefined();
         expect(settings().scale_id).toBe(OLD_ID);
         expect(fake.disconnect).not.toHaveBeenCalled();
       }),
     );
+
+    it(
+      'offers no old scale when Bluetooth is off before the switch',
+      withClock(async () => {
+        fake.isBleEnabled.and.resolveTo(false);
+        const chooser = await openChooser();
+        await pick(chooser, NEW_ID);
+
+        expect(chooser.problem()?.reason).toBe('bluetooth-off');
+        expect(chooser.problem()?.previous).toBeUndefined();
+        expect(settings().scale_id).toBe(OLD_ID);
+      }),
+    );
+
+    it(
+      'still offers the old scale when trying the new one again fails',
+      withClock(async () => {
+        const chooser = await openChooser();
+        scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+        await pick(chooser, NEW_ID);
+        connections[0]('failed');
+        await drainMicrotasks();
+
+        void chooser.retry();
+        await drainMicrotasks();
+        await advance(PICKED_SEARCH_MS);
+
+        expect(chooser.problem()?.reason).toBe('offline');
+        expect(chooser.problem()?.previous?.id).toBe(OLD_ID);
+      }),
+    );
+
+    it(
+      'offers the old scale when the app pauses after it was left',
+      withClock(async () => {
+        const chooser = await openChooser();
+        scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+        await pick(chooser, NEW_ID);
+
+        pause.next();
+        await drainMicrotasks();
+
+        expect(chooser.problem()?.reason).toBe('paused');
+        expect(chooser.problem()?.previous?.id).toBe(OLD_ID);
+      }),
+    );
+
+    it('never searches again for the scale in use', async () => {
+      const chooser = await openChooser();
+      const searches = scans.length;
+      chooser.problem.set({
+        reason: 'offline',
+        device: { id: NEW_ID, type: '', name: '', title: 'new', found: false },
+        previous: {
+          id: OLD_ID,
+          type: '',
+          name: '',
+          title: 'old',
+          found: false,
+        },
+      });
+
+      await chooser.reconnectPrevious();
+
+      expect(scans.length).toBe(searches);
+      expect(fake.connectPickedDevice).not.toHaveBeenCalled();
+      expect(chooser.deviceSelection()).not.toBe(OLD_ID);
+      chooser.ngOnDestroy();
+    });
   });
 
   describe('a machine', () => {

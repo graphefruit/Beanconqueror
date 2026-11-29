@@ -504,7 +504,7 @@ export class BluetoothDeviceChooserPopoverComponent
     }
     const device = this.picked(selection);
     if (device && !this.connectDisabled()) {
-      await this.connectPicked(device, this.pickedActive());
+      await this.connectPicked(device, undefined);
     }
   }
 
@@ -541,7 +541,13 @@ export class BluetoothDeviceChooserPopoverComponent
 
   public async reconnectPrevious() {
     const previous = this.problem()?.previous;
-    if (previous) {
+    const kind = this.kind();
+    // The device in use is never searched again: connected, it no longer advertises.
+    if (
+      previous &&
+      kind !== undefined &&
+      previous.id !== activeId(this.settings(), kind)
+    ) {
       this.deviceSelection.set(previous.id);
       await this.connectPicked({ ...previous, found: false }, undefined);
     }
@@ -616,6 +622,7 @@ export class BluetoothDeviceChooserPopoverComponent
    * A known device is connected only after a scan found it again: connecting
    * without a scan before failed on many phones. Switching disconnects the
    * device in use first, the app never holds two of a kind.
+   * `previous` is a device an earlier switch already disconnected.
    */
   private async connectPicked(
     device: PickedDevice,
@@ -676,6 +683,7 @@ export class BluetoothDeviceChooserPopoverComponent
     const switched =
       oldId !== '' && !sameDevice({ kind, id: oldId }, { kind, id: hit.id });
     if (switched) {
+      const old = this.pickedActive();
       // Forgetting first ends the reconnecting of the old device.
       const forgotten = await storedOrReported(this.uiAlert, () =>
         this.settingsCommands.change(forgottenDevice(kind)),
@@ -687,6 +695,9 @@ export class BluetoothDeviceChooserPopoverComponent
         this.showProblem('failed', device, previous);
         return;
       }
+      // From here on the old device is left; a pause or failure offers it again.
+      previous = old;
+      this.current = { device, previous };
       await this.disconnectInUse(kind, oldId);
       if (stale()) {
         return;
@@ -708,7 +719,7 @@ export class BluetoothDeviceChooserPopoverComponent
       this.showProblem(
         connection === 'timeout' ? 'timeout' : 'failed',
         device,
-        switched ? previous : undefined,
+        previous,
       );
       return;
     }
