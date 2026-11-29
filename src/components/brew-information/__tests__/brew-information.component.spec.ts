@@ -2,6 +2,7 @@ import { DecimalPipe, NgClass, NgTemplateOutlet } from '@angular/common';
 import {
   NO_ERRORS_SCHEMA,
   provideZonelessChangeDetection,
+  signal,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -43,6 +44,7 @@ import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
 import { DeleteCommands } from '../../../stores/delete-commands';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { ActionsPopoverComponent } from '../../actions-popover/actions-popover.component';
 import { BrewShareComponent } from '../../brew-share/brew-share.component';
 import { BrewInformationComponent } from '../brew-information.component';
@@ -52,9 +54,14 @@ describe('BrewInformationComponent', () => {
   let uiHelper: jasmine.SpyObj<UIHelper>;
   let settingsStorage: jasmine.SpyObj<UISettingsStorage>;
   let settings: Settings;
+  const storedSettings = signal<{
+    brew_rating: number;
+    brew_rating_steps: number;
+  }>({ brew_rating: 5, brew_rating_steps: 1 });
 
   beforeEach(async () => {
     settings = new Settings();
+    storedSettings.set({ brew_rating: 5, brew_rating_steps: 1 });
     uiHelper = jasmine.createSpyObj('UIHelper', [
       'openExternalWebpage',
       'copyData',
@@ -90,6 +97,7 @@ describe('BrewInformationComponent', () => {
           provide: UISettingsStorage,
           useValue: settingsStorage,
         },
+        { provide: SettingsStore, useValue: { settings: storedSettings } },
         {
           provide: UIBrewHelper,
           useValue: jasmine.createSpyObj('UIBrewHelper', [
@@ -437,7 +445,7 @@ describe('BrewInformationComponent', () => {
         ?.querySelector('ion-text')
         .textContent.trim();
     render(makeBrew());
-    expect(fixture.componentInstance.bean.name).toBe('Filter roast');
+    expect(fixture.componentInstance.bean().name).toBe('Filter roast');
     expect(millName()).toBe('Hand grinder');
 
     // A change of the storages empties the cache of the brew instances.
@@ -450,9 +458,9 @@ describe('BrewInformationComponent', () => {
     fixture.detectChanges();
 
     const card = fixture.componentInstance;
-    expect(card.bean.name).toBe('Espresso roast');
-    expect(card.mill.name).toBe('Electric grinder');
-    expect(card.preparation.name).toBe('Espresso');
+    expect(card.bean().name).toBe('Espresso roast');
+    expect(card.mill().name).toBe('Electric grinder');
+    expect(card.preparation().name).toBe('Espresso');
     expect(millName()).toBe('Electric grinder');
   });
 
@@ -785,7 +793,7 @@ describe('BrewInformationComponent', () => {
       await fixture.componentInstance.shareToVisualizer();
 
       expect(visualizer.uploadToVisualizer).toHaveBeenCalledOnceWith(
-        fixture.componentInstance.brew,
+        fixture.componentInstance.brew(),
       );
       expect(alert.showLoadingSpinner).toHaveBeenCalledTimes(1);
       expect(alert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
@@ -851,6 +859,195 @@ describe('BrewInformationComponent', () => {
 
     it('hides an empty grind setting', () => {
       expect(grindColumn('')).toBeUndefined();
+    });
+  });
+
+  describe('without zone.js', () => {
+    interface FieldVisible {
+      fieldVisible: () => boolean;
+    }
+    const helper = () =>
+      TestBed.inject(UIBrewHelper) as unknown as Record<string, jasmine.Spy>;
+    const spyOf = (token: unknown, name: string): jasmine.Spy =>
+      TestBed.inject<Record<string, jasmine.Spy>>(token as never)[name];
+    const text = () => (fixture.nativeElement as HTMLElement).textContent;
+    const collect = () => {
+      const actions: unknown[] = [];
+      fixture.componentInstance.brewAction.subscribe((action) =>
+        actions.push(action),
+      );
+      return actions;
+    };
+
+    it('shows the cupped flavors of each new brew handed in', () => {
+      const brew = makeBrew();
+      brew.cupped_flavor.custom_flavors = ['Cherry'];
+      render(brew);
+      expect(text()).toContain('Cherry');
+
+      BrewInstanceHelper.setEntryAmountBackToZero();
+      const copy = makeBrew();
+      copy.cupped_flavor.custom_flavors = ['Plum'];
+      copy.cupped_flavor.predefined_flavors = { 5: true };
+      fixture.componentRef.setInput('brew', copy);
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('Cherry');
+      expect(text()).toContain('Plum,CUPPING_5');
+    });
+
+    it('shows the rating as a number while the settings have their own range', () => {
+      settings.visible_list_view_parameters.rating = true;
+      const brew = makeBrew();
+      brew.rating = 3;
+      render(brew);
+      const badge = () =>
+        (fixture.nativeElement as HTMLElement).querySelector('ion-badge');
+      expect(badge()).toBeNull();
+
+      storedSettings.set({ brew_rating: 10, brew_rating_steps: 1 });
+      fixture.detectChanges();
+      expect(badge()?.textContent.trim()).toBe('3');
+
+      storedSettings.set({ brew_rating: 5, brew_rating_steps: 0.5 });
+      fixture.detectChanges();
+      expect(badge()).not.toBeNull();
+
+      storedSettings.set({ brew_rating: 5, brew_rating_steps: 1 });
+      fixture.detectChanges();
+      expect(badge()).toBeNull();
+    });
+
+    it('folds the details away when the list collapses its cards', () => {
+      render(makeBrew());
+      const rule = () =>
+        (fixture.nativeElement as HTMLElement).querySelector('hr');
+      expect(rule()).not.toBeNull();
+
+      fixture.componentRef.setInput('collapsed', true);
+      fixture.detectChanges();
+
+      expect(rule()).toBeNull();
+    });
+
+    it('tells the list which brew was opened', async () => {
+      const brew = makeBrew();
+      render(brew);
+      const actions = collect();
+
+      await fixture.componentInstance.showBrew();
+
+      expect(helper().detailBrew).toHaveBeenCalledOnceWith(brew);
+      expect(actions).toEqual([[BREW_ACTION.DETAIL, brew]]);
+    });
+
+    it('tells the list about the action picked from the menu once it ran', async () => {
+      const brew = makeBrew();
+      render(brew);
+      (TestBed.inject(UIBrewHelper) as unknown as FieldVisible).fieldVisible =
+        () => true;
+      spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(BREW_ACTION.EDIT);
+      const actions = collect();
+
+      await fixture.componentInstance.showBrewActions(new MouseEvent('click'));
+
+      expect(helper().editBrew).toHaveBeenCalledOnceWith(brew);
+      expect(actions).toEqual([[BREW_ACTION.EDIT, brew]]);
+    });
+
+    it('tells the list nothing when the menu is closed without a pick', async () => {
+      render(makeBrew());
+      (TestBed.inject(UIBrewHelper) as unknown as FieldVisible).fieldVisible =
+        () => true;
+      spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(undefined);
+      const actions = collect();
+
+      await fixture.componentInstance.showBrewActions(new MouseEvent('click'));
+
+      expect(actions).toEqual([]);
+    });
+
+    it('opens the brew to edit on a long press and tells the list', async () => {
+      const brew = makeBrew();
+      render(brew);
+      const actions = collect();
+
+      await fixture.componentInstance.longPressEditBrew(
+        new MouseEvent('click'),
+      );
+
+      expect(helper().editBrew).toHaveBeenCalledOnceWith(brew);
+      expect(actions).toEqual([[BREW_ACTION.EDIT, brew]]);
+    });
+
+    describe('runs the action picked from the menu', () => {
+      const cases: [BREW_ACTION, () => jasmine.Spy][] = [
+        [BREW_ACTION.REPEAT, () => helper().repeatBrew],
+        [BREW_ACTION.DETAIL, () => helper().detailBrew],
+        [BREW_ACTION.RATING, () => helper().rateBrew],
+        [BREW_ACTION.CUPPING, () => helper().cupBrew],
+        [BREW_ACTION.PHOTO_GALLERY, () => spyOf(UIImage, 'viewPhotos')],
+        [BREW_ACTION.SHOW_GRAPH, () => spyOf(UIGraphHelper, 'detailBrewGraph')],
+        [
+          BREW_ACTION.TOGGLE_FAVOURITE,
+          () => spyOf(BrewCommands, 'setFavourite'),
+        ],
+        [
+          BREW_ACTION.TOGGLE_BEST_BREW,
+          () => spyOf(BrewCommands, 'setBestBrew'),
+        ],
+        [BREW_ACTION.DELETE, () => spyOf(UIAlert, 'showConfirm')],
+        [BREW_ACTION.FAST_REPEAT, () => helper().canBrewIfNotShowMessage],
+        [
+          BREW_ACTION.SHOW_MAP_COORDINATES,
+          () => spyOf(UIHelper, 'openExternalWebpage'),
+        ],
+        [
+          BREW_ACTION.SHOW_VISUALIZER,
+          () => spyOf(UIHelper, 'openExternalWebpage'),
+        ],
+      ];
+      for (const [action, called] of cases) {
+        it(action, async () => {
+          const brew = makeBrew();
+          brew.customInformation.visualizer_id = 'shot-1';
+          render(brew);
+          (
+            TestBed.inject(UIBrewHelper) as unknown as FieldVisible
+          ).fieldVisible = () => true;
+          helper().canBrewIfNotShowMessage.and.returnValue(true);
+          spyOf(BrewCommands, 'setFavourite').and.resolveTo(true);
+          spyOf(BrewCommands, 'setBestBrew').and.resolveTo(true);
+          spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(action);
+          const actions = collect();
+
+          await fixture.componentInstance.showBrewActions(
+            new MouseEvent('click'),
+          );
+
+          expect(called()).toHaveBeenCalled();
+          expect(actions).toEqual([[action, brew]]);
+        });
+      }
+    });
+
+    it('tracks the caffeine of a fast repeat when the settings ask for it', async () => {
+      settings.track_caffeine_consumption = true;
+      const copy = makeBrew();
+      render(makeBrew());
+      helper().canBrewIfNotShowMessage.and.returnValue(true);
+      helper().copyBrewToRepeat.and.returnValue(copy);
+      spyOf(BrewCommands, 'repeat').and.resolveTo(true);
+      spyOn(copy, 'getCaffeineAmount').and.returnValue(120);
+
+      await fixture.componentInstance.fastRepeatBrew();
+
+      expect(
+        spyOf(UIHealthKit, 'trackCaffeineConsumption'),
+      ).toHaveBeenCalledOnceWith(120, jasmine.any(Date));
+      expect(
+        helper().checkIfBeanPackageIsConsumedTriggerMessageAndArchive,
+      ).toHaveBeenCalledTimes(1);
     });
   });
 

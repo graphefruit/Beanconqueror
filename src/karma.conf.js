@@ -85,6 +85,7 @@ const NEW_CODE = [
   'src/components/beans/bean-sort-information/bean-sort-information.component.ts',
   'src/components/beans/detail/bean-detail-sort-information/bean-detail-sort-information.component.ts',
   'src/components/beans/green-bean-general-information/green-bean-general-information.component.ts',
+  'src/components/brew-information/brew-information.component.ts',
   'src/components/brew-ratio-card/**',
   'src/components/brew-share/**',
   'src/components/cloud-model-picker/**',
