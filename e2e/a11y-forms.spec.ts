@@ -85,14 +85,7 @@ for (const language of ['en', 'de'] as const) {
 
     test('sliders are named after their label and say their value with its unit', async ({
       page,
-      browserName,
     }) => {
-      // Quarantined on WebKit: only in CI, a quick drag is sometimes announced with an extra
-      // intermediate value; the test's pause measurement misses the pause the app answers.
-      test.fixme(
-        browserName === 'webkit',
-        'Drag pause measurement misses CI pauses on WebKit; quick drag hears an extra value',
-      );
       await start(page, language);
       await show(page, '/home/profile/settings');
       const settings = page.locator('settings');
@@ -184,13 +177,15 @@ for (const language of ['en', 'de'] as const) {
       };
       // A short drag, as a finger moves: its first few points pass several
       // values, and only the one the knob ends on is said.
-      await page.evaluate(() => {
+      // Timed by the range's own events, as the app sees them: Ionic hands a
+      // pointer move on in the next animation frame, which a busy browser can
+      // hold back for longer than the pause between two moves.
+      await quality.evaluate((knob) => {
+        const range = (knob.getRootNode() as ShadowRoot).host;
         const drag = { at: [] as number[] };
         (window as unknown as { drag: typeof drag }).drag = drag;
-        for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
-          window.addEventListener(type, () => drag.at.push(performance.now()), {
-            capture: true,
-          });
+        for (const type of ['ionInput', 'ionKnobMoveEnd']) {
+          range.addEventListener(type, () => drag.at.push(performance.now()));
         }
       });
       await page.mouse.move(x + width / 2, y + height / 2);
@@ -213,10 +208,11 @@ for (const language of ['en', 'de'] as const) {
       const heard = await page.evaluate(
         () => (window as unknown as { seen: { heard: string[] } }).seen.heard,
       );
-      // The app also says a value on the way when the knob rests 300 ms or
-      // the drag lasts a second (DRAG_SETTLE_MS, DRAG_ANNOUNCE_INTERVAL_MS in
-      // range-name.directive.ts). A busy machine can stretch this drag that
-      // far, so only a drag that stayed quick must say nothing but the end.
+      // The app also says a value on the way when the knob rests 300 ms on it
+      // or a second after the first value of the drag (DRAG_SETTLE_MS,
+      // DRAG_ANNOUNCE_INTERVAL_MS in range-name.directive.ts). A busy machine
+      // can stretch this drag that far, so only a drag that stayed quick must
+      // say nothing but the end.
       const longestRest = Math.max(
         ...dragAt.slice(1).map((at, i) => at - dragAt[i]),
       );
