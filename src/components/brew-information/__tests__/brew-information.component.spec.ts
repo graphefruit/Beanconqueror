@@ -1,6 +1,9 @@
 import { DecimalPipe, NgClass, NgTemplateOutlet } from '@angular/common';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import {
+  NO_ERRORS_SCHEMA,
+  provideZonelessChangeDetection,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
@@ -50,7 +53,7 @@ describe('BrewInformationComponent', () => {
   let settingsStorage: jasmine.SpyObj<UISettingsStorage>;
   let settings: Settings;
 
-  beforeEach(waitForAsync(() => {
+  beforeEach(async () => {
     settings = new Settings();
     uiHelper = jasmine.createSpyObj('UIHelper', [
       'openExternalWebpage',
@@ -79,9 +82,10 @@ describe('BrewInformationComponent', () => {
       },
     });
 
-    TestBed.configureTestingModule({
+    await TestBed.configureTestingModule({
       imports: [BrewInformationComponent, TranslateModule.forRoot()],
       providers: [
+        provideZonelessChangeDetection(),
         {
           provide: UISettingsStorage,
           useValue: settingsStorage,
@@ -166,7 +170,7 @@ describe('BrewInformationComponent', () => {
         },
       ],
     }).compileComponents();
-  }));
+  });
 
   beforeEach(() => {
     BrewInstanceHelper.setEntryAmountBackToZero();

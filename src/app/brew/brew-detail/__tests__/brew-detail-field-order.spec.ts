@@ -7,11 +7,12 @@ import {
   input,
   NO_ERRORS_SCHEMA,
   OnDestroy,
+  provideZonelessChangeDetection,
   Signal,
   signal,
   WritableSignal,
 } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
@@ -93,7 +94,7 @@ describe('BrewDetailComponent field order', () => {
   let layout: WritableSignal<BrewFieldLayout | undefined>;
   let flow: BrewFlow;
 
-  beforeEach(waitForAsync(() => {
+  beforeEach(async () => {
     flow = new BrewFlow();
     settings = new Settings();
     settings.manage_parameters.brew_temperature_time = true;
@@ -145,9 +146,10 @@ describe('BrewDetailComponent field order', () => {
       },
     });
 
-    TestBed.configureTestingModule({
+    await TestBed.configureTestingModule({
       imports: [BrewDetailComponent, TranslateModule.forRoot()],
       providers: [
+        provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         { provide: SettingsStore, useValue: { settings: storedSettings } },
         { provide: PreparationStore, useValue: { entries: preparations } },
@@ -223,7 +225,7 @@ describe('BrewDetailComponent field order', () => {
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     }).compileComponents();
-  }));
+  });
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(BrewDetailComponent);

@@ -1,9 +1,5 @@
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
 import { provideTranslateService } from '@ngx-translate/core';
@@ -13,6 +9,7 @@ import { ICupping } from '../../../interfaces/cupping/iCupping';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
+import { withMockClock } from '../../../test-utils/mock-clock';
 import { CuppingRadarComponent } from '../cupping-radar.component';
 
 const CUPPING: ICupping = {
@@ -65,6 +62,7 @@ describe('CuppingRadarComponent', () => {
       }));
     TestBed.configureTestingModule({
       providers: [
+        provideZonelessChangeDetection(),
         provideTranslateService(),
         { provide: UIBrewHelper, useValue: { getCuppingChartData: chartData } },
         { provide: UIAlert, useValue: {} },
@@ -152,50 +150,59 @@ describe('CuppingRadarComponent', () => {
     expect(changes).toEqual([{ ...CUPPING, notes: 'Juicy, sweet' }]);
   });
 
-  it('draws the radar and follows the values once the sliders rest', fakeAsync(() => {
-    open(CUPPING);
-    expect(chartData).toHaveBeenCalledOnceWith(CUPPING);
-    expect(chart().data.datasets[0].data[4]).toBe(6);
+  it(
+    'draws the radar and follows the values once the sliders rest',
+    withMockClock(() => {
+      open(CUPPING);
+      expect(chartData).toHaveBeenCalledOnceWith(CUPPING);
+      expect(chart().data.datasets[0].data[4]).toBe(6);
 
-    ranges()[4].triggerEventHandler('ngModelChange', 9);
-    fixture.detectChanges();
-    tick(999);
-    expect(chart().data.datasets[0].data[4]).toBe(6);
-    tick(1);
-    expect(chart().data.datasets[0].data[4]).toBe(9);
+      ranges()[4].triggerEventHandler('ngModelChange', 9);
+      fixture.detectChanges();
+      jasmine.clock().tick(999);
+      expect(chart().data.datasets[0].data[4]).toBe(6);
+      jasmine.clock().tick(1);
+      expect(chart().data.datasets[0].data[4]).toBe(9);
 
-    fixture.destroy();
-  }));
+      fixture.destroy();
+    }),
+  );
 
-  it('updates the chart once after it is drawn, then only for changed axes', fakeAsync(() => {
-    open(CUPPING);
-    const update = spyOn(chart(), 'update');
-    tick(1000);
-    // Applies the size of the card, which has no width yet at the first draw.
-    expect(update).toHaveBeenCalledTimes(1);
-    update.calls.reset();
+  it(
+    'updates the chart once after it is drawn, then only for changed axes',
+    withMockClock(() => {
+      open(CUPPING);
+      const update = spyOn(chart(), 'update');
+      jasmine.clock().tick(1000);
+      // Applies the size of the card, which has no width yet at the first draw.
+      expect(update).toHaveBeenCalledTimes(1);
+      update.calls.reset();
 
-    ranges()[10].triggerEventHandler('ngModelChange', 1);
-    fixture.debugElement
-      .query(By.css('ion-textarea'))
-      .triggerEventHandler('ngModelChange', 'Sweet');
-    fixture.detectChanges();
-    tick(1000);
-    expect(update).not.toHaveBeenCalled();
-    fixture.destroy();
-  }));
+      ranges()[10].triggerEventHandler('ngModelChange', 1);
+      fixture.debugElement
+        .query(By.css('ion-textarea'))
+        .triggerEventHandler('ngModelChange', 'Sweet');
+      fixture.detectChanges();
+      jasmine.clock().tick(1000);
+      expect(update).not.toHaveBeenCalled();
+      fixture.destroy();
+    }),
+  );
 
-  it('destroys the chart and stops following with the component', fakeAsync(() => {
-    open(CUPPING);
-    const drawn = chart();
-    const update = spyOn(drawn, 'update').and.callThrough();
-    ranges()[0].triggerEventHandler('ngModelChange', 1);
-    fixture.detectChanges();
-    const element = canvas();
-    fixture.destroy();
-    tick(1000);
+  it(
+    'destroys the chart and stops following with the component',
+    withMockClock(() => {
+      open(CUPPING);
+      const drawn = chart();
+      const update = spyOn(drawn, 'update').and.callThrough();
+      ranges()[0].triggerEventHandler('ngModelChange', 1);
+      fixture.detectChanges();
+      const element = canvas();
+      fixture.destroy();
+      jasmine.clock().tick(1000);
 
-    expect(Chart.getChart(element)).toBeUndefined();
-    expect(update).not.toHaveBeenCalled();
-  }));
+      expect(Chart.getChart(element)).toBeUndefined();
+      expect(update).not.toHaveBeenCalled();
+    }),
+  );
 });
