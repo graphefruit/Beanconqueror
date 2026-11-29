@@ -1,4 +1,4 @@
-import { computed } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -123,7 +123,45 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       set: true,
       device: sanremo,
     });
+    expect(component.machine()).toEqual({
+      connected: true,
+      type: PreparationDeviceType.SANREMO_YOU,
+      deviceSet: true,
+    });
     expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('shows a reachable Sanremo YOU that is switched off as connected and off', async () => {
+    for (const turnedOff of [true, false]) {
+      await connect(
+        PreparationDeviceType.SANREMO_YOU,
+        machine(SanremoYOUDevice, {
+          deviceConnected: () => Promise.resolve(true),
+          isTurnedOff: () => turnedOff,
+          disconnectSocket: () => undefined,
+        }),
+      );
+
+      expect(component.uiPreparationDeviceConnected).toBeTrue();
+      expect(component.uiPreparationDeviceTurnedOff).toBe(turnedOff);
+    }
+    expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('drops the off once the Sanremo YOU is switched on after opening the form', async () => {
+    const turnedOff = signal(true);
+    await connect(
+      PreparationDeviceType.SANREMO_YOU,
+      machine(SanremoYOUDevice, {
+        deviceConnected: () => Promise.resolve(true),
+        isTurnedOff: () => turnedOff(),
+        disconnectSocket: () => undefined,
+      }),
+    );
+    expect(component.uiPreparationDeviceTurnedOff).toBeTrue();
+
+    turnedOff.set(false);
+    expect(component.uiPreparationDeviceTurnedOff).toBeFalse();
   });
 
   it('shows the section of the connected kind of machine only', async () => {

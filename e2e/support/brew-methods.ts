@@ -101,11 +101,14 @@ const SANREMO_OFF = {
   inetTime: { YY: 26, MM: 11, DD: 28, h: 20, m: 24 },
 };
 
+/** What the Sanremo YOU answers while heating up or ready; only `status` tells it from off. */
+const SANREMO_ON = { ...SANREMO_OFF, status: 1, description: 'ON' };
+
 /**
- * How the simulated Sanremo YOU answers: switched off, with an HTTP error, or not at all as on
- * another network.
+ * How the simulated Sanremo YOU answers: switched on or off, with an HTTP error, or not at all
+ * as on another network.
  */
-export type SanremoAnswer = 'off' | 'http-error' | 'unreachable';
+export type SanremoAnswer = 'on' | 'off' | 'http-error' | 'unreachable';
 
 /**
  * Answers the Sanremo YOU's connection check; switched off by default, which the brew form
@@ -117,32 +120,52 @@ export async function connectSanremo(
 ): Promise<void> {
   await page.unroute(`${SANREMO_URL}/**`);
   await page.route(`${SANREMO_URL}/**`, (route) => {
-    if (answer === 'unreachable') {
-      return route.abort('connectionrefused');
+    switch (answer) {
+      case 'unreachable':
+        return route.abort('connectionrefused');
+      case 'http-error':
+        return route.fulfill({ status: 503, body: '' });
+      default:
+        return route.fulfill({
+          status: 200,
+          json: answer === 'on' ? SANREMO_ON : SANREMO_OFF,
+        });
     }
-    return answer === 'off'
-      ? route.fulfill({ status: 200, json: SANREMO_OFF })
-      : route.fulfill({ status: 503, body: '' });
   });
 }
 
 /**
- * Picks a method in the brew form's method chooser. A method with a connected device has an
- * icon in its entry, and its radio has no name then, so it is found by its text.
+ * Picks a method in the brew form's method chooser by its radio, which is named after the
+ * method, then its connected machine if it has one. Pass `radioName` to expect that full name.
  */
-export async function chooseMethod(page: Page, name: string): Promise<void> {
-  await pickMethod(page, name);
+export async function chooseMethod(
+  page: Page,
+  name: string,
+  radioName?: string,
+): Promise<void> {
+  await pickMethod(page, name, radioName);
   await expectMethodChosen(page, name);
 }
+
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Picks a method like chooseMethod without waiting for the form. When the form reports the
  * method's machine at once, its alert hides the form from the accessibility tree; the caller
  * closes it and then expects the method chosen.
  */
-export async function pickMethod(page: Page, name: string): Promise<void> {
+export async function pickMethod(
+  page: Page,
+  name: string,
+  radioName?: string,
+): Promise<void> {
   const select = page.getByRole('button', { name: /^Preparation method, / });
-  const radio = page.getByRole('radio').filter({ hasText: name });
+  const radio = page.getByRole('radio', {
+    name: new RegExp(
+      `^${radioName ? escapeRegExp(radioName) : `${escapeRegExp(name)}(, connected to .+)?`} Last used: `,
+    ),
+  });
   // While the form is still settling a tap can get lost (see chooseInBrewSelect).
   await expect(async () => {
     if (await select.isVisible()) {

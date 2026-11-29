@@ -15,6 +15,7 @@ import {
   Output,
   output,
   signal,
+  untracked,
   ViewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -156,13 +157,6 @@ const GRAPH_HEIGHT = 150;
  */
 export const SCALE_BUTTON = 'SCALE_BUTTON';
 
-/** The devices the tiles and chips of the graph are shown for. */
-interface ShownDevices {
-  readonly machine: boolean | undefined;
-  readonly machineType: PreparationDeviceType | undefined;
-  readonly customMetricsKeys: readonly string[];
-}
-
 @Component({
   selector: 'brew-brewing-graph',
   templateUrl: './brew-brewing-graph.component.html',
@@ -246,6 +240,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   @ViewChild('temperature', { read: ElementRef })
   public temperatureEl: ElementRef;
 
+  // Set before the first check, so the machine signal below is tracked.
   @Input() public brewComponent: BrewBrewingComponent;
 
   @Input() public data: Brew;
@@ -392,6 +387,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       // Lines, axes and grid are drawn in the colours of the theme.
       const dark = this.theme.dark();
       this.renderers().forEach((renderer) => renderer.setDark(dark));
+    });
+    let drawnMachine: PreparationDeviceType | undefined;
+    effect(() => {
+      // A machine connects after the graph was drawn, e.g. once another
+      // method was chosen or a brew is edited; its tiles, chips and series
+      // come with a new drawing, which a running brew must not lose.
+      const machine = this.connectedMachine();
+      if (machine === drawnMachine) {
+        return;
+      }
+      drawnMachine = machine;
+      untracked(() => {
+        if (this.brewComponent?.timer?.isTimerRunning() !== true) {
+          this.redrawGraph();
+        }
+      });
     });
   }
 
@@ -597,11 +608,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   private readonly scaleTwoWeights = computed(
     () => this.deviceState.scale()?.supportsTwoWeights === true,
   );
-  private readonly shownDevices = signal<ShownDevices>({
-    machine: undefined,
-    machineType: undefined,
-    customMetricsKeys: [],
+  /** Type of the connected machine; undefined while none is connected. */
+  private readonly connectedMachine = computed(() => {
+    const machine = this.brewComponent?.preparationDeviceSection?.()?.machine();
+    return machine?.connected ? machine.type : undefined;
   });
+  private readonly customMetricsKeys = signal<readonly string[]>([]);
   public get uiSmartScaleConnected(): boolean {
     return this.scaleShown();
   }
@@ -614,33 +626,27 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   public get uiTemperatureConnected(): boolean {
     return this.temperatureShown();
   }
-  public get uiPreparationDeviceConnected(): boolean | undefined {
-    return this.shownDevices().machine;
+  public get uiPreparationDeviceConnected(): boolean {
+    return this.connectedMachine() !== undefined;
   }
   public get uiPreparationDeviceType(): PreparationDeviceType | undefined {
-    return this.shownDevices().machineType;
+    return this.connectedMachine();
   }
   public get uiSmartScaleConnectedSupportsTwoWeights(): boolean {
     return this.scaleTwoWeights();
   }
   public get uiCustomMetricsKeys(): readonly string[] {
-    return this.shownDevices().customMetricsKeys;
+    return this.customMetricsKeys();
   }
 
   private setUIParams(): void {
-    const machineEl = this.brewComponent?.brewBrewingPreparationDeviceEl;
-    const shown: ShownDevices = {
-      machine: machineEl?.preparationDeviceConnected(),
-      machineType: machineEl?.getPreparationDeviceType(),
-      customMetricsKeys: this.getCustomTraceKeys(),
-    };
-    this.shownDevices.set(shown);
+    this.customMetricsKeys.set(this.getCustomTraceKeys());
     this.awaitedSeries = awaitedLiveSeries({
       scale: this.scaleShown(),
       scaleTwoWeights: this.scaleTwoWeights(),
       pressure: this.pressureShown(),
       temperature: this.temperatureShown(),
-      machine: shown.machine ? shown.machineType : undefined,
+      machine: this.connectedMachine(),
       style: this.data?.getPreparation()?.style_type,
     });
     this.renderers().forEach((renderer) =>
@@ -881,9 +887,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         (def) => isCustomId(def.id),
       ),
     ];
-    const machine =
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() ===
-      true;
+    const machine = this.connectedMachine() !== undefined;
     const browser = !this.platform.is('capacitor');
     const references = shownReferenceDefs(
       seriesDefsFor(this.referenceBuffer, 'reference', colors, translate),
@@ -906,10 +910,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     );
     this.seriesDefs.set(defs);
     this.hiddenSeries.set(hidden);
-    this.shownDevices.update((shown) => ({
-      ...shown,
-      customMetricsKeys: this.getCustomTraceKeys(),
-    }));
+    this.customMetricsKeys.set(this.getCustomTraceKeys());
     this.showSeries();
   }
 

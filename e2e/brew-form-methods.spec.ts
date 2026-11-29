@@ -76,11 +76,7 @@ type Kind = 'filter' | 'espresso' | 'sanremo';
  * What the form shows for a kind of method. The first drip time is switched on globally, which
  * shows it for espresso only.
  */
-async function expectMethodView(
-  page: Page,
-  kind: Kind,
-  form: 'add' | 'edit',
-): Promise<void> {
+async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   const espresso = kind !== 'filter';
   for (const section of ['Before brewing', 'While brewing', 'After brewing']) {
     await expect(heading(page, section), section).toBeVisible();
@@ -111,7 +107,7 @@ async function expectMethodView(
   await expect(button(page, 'Tare scale')).toHaveCount(0);
 
   // A connected machine gets its own section between "Before brewing" and "While brewing"; the
-  // toolbar shows its connection in the add form only.
+  // toolbar shows its connection in the add and the edit form alike.
   const sanremo = kind === 'sanremo';
   await shown(heading(page, 'Sanremo YOU Machine'), sanremo);
   await shown(page.getByRole('button', { name: /^Select mode, / }), sanremo);
@@ -126,12 +122,19 @@ async function expectMethodView(
       await top(heading(page, 'While brewing')),
     );
   }
-  if (sanremo && form === 'add') {
+  // The graph shows the water of a connected Sanremo YOU, also when it connects after the graph
+  // was drawn, as on choosing it in the open form.
+  await shown(button(page, 'Water dispensed'), sanremo);
+  await shown(button(page, 'Water dispensed flow'), sanremo);
+  if (sanremo) {
+    // The simulated machine is switched off.
     await expect(deviceChip(page)).toHaveAccessibleName(
-      'Device connection: Connected',
+      'Device connection: Connected, off',
     );
+    await expect(
+      deviceChip(page).getByText('off', { exact: true }),
+    ).toBeVisible();
   } else {
-    // Today the edit form never shows the chip, also for a connected machine.
     await expect(deviceChip(page)).toHaveCount(0);
   }
 }
@@ -184,22 +187,23 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
   await expect(
     page.getByRole('button', { name: 'Preparation method, Portafilter' }),
   ).toBeVisible();
-  await expectMethodView(page, 'espresso', 'add');
+  await expectMethodView(page, 'espresso');
   await chooseMethod(page, 'V60');
-  await expectMethodView(page, 'filter', 'add');
-  await chooseMethod(page, 'Sanremo');
-  await expectMethodView(page, 'sanremo', 'add');
+  await expectMethodView(page, 'filter');
+  // Its radio tells the machine, which the entry shows as an icon.
+  await chooseMethod(page, 'Sanremo', 'Sanremo, connected to Sanremo YOU');
+  await expectMethodView(page, 'sanremo');
   await chooseMethod(page, 'V60');
-  await expectMethodView(page, 'filter', 'add');
+  await expectMethodView(page, 'filter');
   await cancelForm(page, true);
 
   // The stored brew was made with the V60.
   await openForm(page, () => brewAction(page, 'Edit'));
-  await expectMethodView(page, 'filter', 'edit');
+  await expectMethodView(page, 'filter');
   await chooseMethod(page, 'Sanremo');
-  await expectMethodView(page, 'sanremo', 'edit');
+  await expectMethodView(page, 'sanremo');
   await chooseMethod(page, 'Portafilter');
-  await expectMethodView(page, 'espresso', 'edit');
+  await expectMethodView(page, 'espresso');
 });
 
 test.describe('the Sanremo YOU check', () => {
@@ -211,47 +215,46 @@ test.describe('the Sanremo YOU check', () => {
     ],
   });
 
-  test('a Sanremo YOU counts as connected when it answers, and is reported when it cannot be reached', async ({
+  test('a Sanremo YOU counts as connected when it answers, and is reported when it answers with an error or cannot be reached', async ({
     page,
   }) => {
     await page.clock.install({ time: BREW_TEST_START });
-    await connectSanremo(page, 'off');
+    await connectSanremo(page, 'on');
     await startWithFirstBrew(page, BREW_TEST_START, (data) => {
       addSanremo(data);
     });
     const machine = heading(page, 'Sanremo YOU Machine');
 
-    // Switched off it still answers, and the form shows the machine.
+    // Switched on or off it answers, and the form shows the machine; the chip says when it is off.
     await openAdd(page);
-    await chooseMethod(page, 'Sanremo');
-    await expect(machine).toBeVisible();
-    await expect(deviceChip(page)).toHaveAccessibleName(
-      'Device connection: Connected',
-    );
+    for (const [answer, chip, offShown] of [
+      ['on', 'Device connection: Connected', false],
+      ['off', 'Device connection: Connected, off', true],
+    ] as const) {
+      await chooseMethod(page, 'V60');
+      await connectSanremo(page, answer);
+      await chooseMethod(page, 'Sanremo');
+      await expect(machine).toBeVisible();
+      await expect(deviceChip(page)).toHaveAccessibleName(chip);
+      await shown(deviceChip(page).getByText('off', { exact: true }), offShown);
+    }
 
-    // Today an HTTP error answer counts as connected as well.
-    await chooseMethod(page, 'V60');
-    await connectSanremo(page, 'http-error');
-    await chooseMethod(page, 'Sanremo');
-    await expect(machine).toBeVisible();
-    await expect(deviceChip(page)).toHaveAccessibleName(
-      'Device connection: Connected',
-    );
-
-    // Without an answer the form says so and leaves the machine out.
-    await chooseMethod(page, 'V60');
-    await connectSanremo(page, 'unreachable');
-    await pickMethod(page, 'Sanremo');
-    const alert = page.getByRole('alertdialog', { name: /^Care/ });
-    await expect(alert).toContainText(
-      'The connection to the Sanremo YOU machine could not be established.',
-    );
-    await alert.getByRole('button', { name: 'Ok' }).click();
-    await expectMethodChosen(page, 'Sanremo');
-    await expect(machine).toHaveCount(0);
-    await expect(deviceChip(page)).toHaveAccessibleName(
-      'Device connection: Disconnected',
-    );
+    // An error answer or none at all: the form says so and leaves the machine out.
+    for (const answer of ['http-error', 'unreachable'] as const) {
+      await chooseMethod(page, 'V60');
+      await connectSanremo(page, answer);
+      await pickMethod(page, 'Sanremo');
+      const alert = page.getByRole('alertdialog', { name: /^Care/ });
+      await expect(alert).toContainText(
+        'The connection to the Sanremo YOU machine could not be established.',
+      );
+      await alert.getByRole('button', { name: 'Ok' }).click();
+      await expectMethodChosen(page, 'Sanremo');
+      await expect(machine).toHaveCount(0);
+      await expect(deviceChip(page)).toHaveAccessibleName(
+        'Device connection: Disconnected',
+      );
+    }
   });
 });
 

@@ -11,17 +11,13 @@ import {
 
 import {
   IonButton,
-  IonChip,
   IonCol,
   IonContent,
   IonFooter,
   IonHeader,
-  IonIcon,
   IonRow,
   ModalController,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { bluetoothOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
@@ -32,10 +28,10 @@ import {
   SCALE_TIMER_COMMAND,
   sleep,
 } from '../../../classes/devices';
-import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
+import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-chip/brew-device-chip.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
@@ -70,12 +66,11 @@ declare var window;
   styleUrls: ['./brew-edit.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    BrewDeviceChipComponent,
     BrewBrewingComponent,
     TranslatePipe,
     IonHeader,
     IonButton,
-    IonIcon,
-    IonChip,
     IonContent,
     IonFooter,
     IonRow,
@@ -116,10 +111,8 @@ export class BrewEditComponent implements OnInit {
     changed: () => this.formChanged(),
     close: () => this.dismiss(),
   });
-  public readonly PreparationDeviceType = PreparationDeviceType;
   @Input('brew') public brew: IBrew;
   constructor() {
-    addIcons({ bluetoothOutline });
     this.settings = this.uiSettingsStorage.getSettings();
     // Moved from ionViewDidEnter, because of Ionic issues with ion-range
   }

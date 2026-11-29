@@ -1,4 +1,5 @@
 import { HttpClient } from '@angular/common/http';
+import { signal } from '@angular/core';
 
 import { CapacitorHttp, HttpResponse } from '@capacitor/core';
 
@@ -52,6 +53,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   public lastRunnedProgramm: number = 0;
   /** sanremoShotData still holds the status from before a reconnect until this is set. */
   private statusSinceOpen = false;
+  private readonly turnedOff = signal(false);
   private stopRequest:
     | {
         requestedAt: number;
@@ -100,6 +102,11 @@ export class SanremoYOUDevice extends PreparationDevice {
     return this.sanremoShotData;
   }
 
+  /** Reachable but switched off, from the connection check and then from every socket status. */
+  public isTurnedOff(): boolean {
+    return this.turnedOff();
+  }
+
   public async deviceConnected(): Promise<boolean> {
     try {
       const options = {
@@ -107,11 +114,12 @@ export class SanremoYOUDevice extends PreparationDevice {
         connectTimeout: 5000,
       };
       const response: HttpResponse = await CapacitorHttp.get(options);
-
-      return response.status === 200;
-      // TODO Capacitor migration: The code before the migration didn't do
-      // anything else, but there was unreachable code below it.
-      // Please double check.
+      // The callers only tell a rejection apart, so an error answer has to reject too.
+      if (response.status !== 200) {
+        throw new Error(`Unexpected HTTP status ${response.status}`);
+      }
+      this.turnedOff.set(response.data?.status === 0);
+      return true;
     } catch (error) {
       this.logError('Error in deviceConnected():', error);
       throw error;
@@ -509,6 +517,7 @@ export class SanremoYOUDevice extends PreparationDevice {
             }
 
             this.sanremoShotData = currentShotData;
+            this.turnedOff.set(currentShotData.status === 0);
             this.sanremoShotData.localTimeString =
               new Date().toLocaleTimeString();
             this.sanremoShotData.reconnectionCounter = this.reconnectionCounter;

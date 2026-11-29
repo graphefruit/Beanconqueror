@@ -254,6 +254,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   );
   @ViewChild('brewBrewingPreparationDeviceEl', { static: false })
   public brewBrewingPreparationDeviceEl: BrewBrewingPreparationDeviceComponent;
+  /** The graph shows the machine this part connects to. */
+  public readonly preparationDeviceSection =
+    viewChild<BrewBrewingPreparationDeviceComponent>(
+      'brewBrewingPreparationDeviceEl',
+    );
 
   @ViewChild('brewTemperatureTime', { static: false })
   public brewTemperatureTime: TimerComponent;

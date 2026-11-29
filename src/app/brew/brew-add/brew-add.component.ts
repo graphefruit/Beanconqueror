@@ -12,17 +12,13 @@ import {
 
 import {
   IonButton,
-  IonChip,
   IonCol,
   IonContent,
   IonFooter,
   IonHeader,
-  IonIcon,
   IonRow,
   ModalController,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { bluetoothOutline } from 'ionicons/icons';
 
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
@@ -46,6 +42,7 @@ import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevic
 import { Settings } from '../../../classes/settings/settings';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
+import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-chip/brew-device-chip.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
@@ -106,13 +103,12 @@ interface IEventPayload {
   styleUrls: ['./brew-add.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    BrewDeviceChipComponent,
     BrewBrewingComponent,
     DisableDoubleClickDirective,
     TranslatePipe,
     IonHeader,
     IonButton,
-    IonIcon,
-    IonChip,
     IonContent,
     IonFooter,
     IonRow,
@@ -177,10 +173,7 @@ export class BrewAddComponent implements OnDestroy {
   public automaticSaveSubscription: Subscription = undefined;
   public closeBrewScreenSubscription: Subscription = undefined;
 
-  public readonly PreparationDeviceType = PreparationDeviceType;
-
   constructor() {
-    addIcons({ bluetoothOutline });
     // Initialize to standard in drop down
     this.settings = this.uiSettingsStorage.getSettings();
 

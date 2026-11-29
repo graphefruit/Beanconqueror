@@ -82,9 +82,12 @@ describe('PreparationModalSelectComponent', () => {
     return fixture;
   }
 
+  // The visible name; a method with a machine also carries a hidden name.
   const labels = (element: HTMLElement) =>
     [...element.querySelectorAll('.choice-label')].map((label) =>
-      label.textContent?.trim(),
+      (
+        label.querySelector('[aria-hidden="true"]:not(ion-icon)') ?? label
+      ).textContent?.trim(),
     );
 
   it('lists the current methods in the order of the page with their last use, following the stores', async () => {
@@ -107,11 +110,15 @@ describe('PreparationModalSelectComponent', () => {
         line.textContent?.replace(/\s+/g, ' ').trim(),
       ),
     ).toEqual(['Last used: -', 'Last used: 28.02.2026']);
+    // Screen readers hear the method and its machine, not the icon.
     expect(
       element
         .querySelector('.choice-label ion-icon')
-        ?.getAttribute('aria-label'),
-    ).toBe('Device connection');
+        ?.getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect(
+      element.querySelector('.choice-label .visually-hidden')?.textContent,
+    ).toBe('V60, connected to Xenia');
     expect(element.querySelectorAll('.choice-label ion-icon').length).toBe(1);
     expect(
       [...element.querySelectorAll('ion-thumbnail ion-icon')].map((icon) =>

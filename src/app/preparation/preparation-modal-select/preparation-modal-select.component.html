@@ -94,10 +94,14 @@
 <ng-template #preparationInformationCard let-choice='choice'>
   <div class="choice-label">
     @if (choice.connected) {
-      <ion-icon [attr.aria-label]="'PREPARATION_DEVICE_CONNECTION' | translate" style="top:2px;position: relative;margin-right:5px;" name="wifi-outline"
+      <ion-icon aria-hidden="true" style="top:2px;position: relative;margin-right:5px;" name="wifi-outline"
        />
+      <!-- Screen readers take the radio's name from its text; this one adds the machine. -->
+      <span aria-hidden="true">&ngsp;{{ choice.preparation.name }}</span>
+      <span class="visually-hidden">{{ "PREPARATION_CONNECTED_TO" | translate: { name: choice.preparation.name, device: ("PREPARATION_DEVICE.TYPE." + choice.preparation.connectedPreparationDevice.type) | translate } }}</span>
+    } @else {
+      {{ choice.preparation.name }}
     }
-    {{ choice.preparation.name }}
   </div>
   <p>{{ "LAST_USE" | translate }}:
     @if (choice.lastUsed !== undefined) {

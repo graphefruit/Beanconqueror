@@ -1125,6 +1125,8 @@
     },
     "DEVICE_CONNECTION": "Geräteverbindung",
     "PREPARATION_DEVICE_CONNECTION": "Geräteverbindung",
+    "PREPARATION_CONNECTED_TO": "{{name}}, verbunden mit {{device}}",
+    "PREPARATION_DEVICE_TURNED_OFF": "aus",
     "MANUAL_EXPORT_TO_VISUALIZER": "Exportieren zu Visualizer",
     "ONLY_FAVOURITES": "Nur Favoriten",
     "TEMPERATURE": {

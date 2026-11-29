@@ -5,6 +5,7 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
@@ -26,6 +27,8 @@ import {
   FakeScale,
 } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
+import { BrewBrewingPreparationDeviceComponent } from '../../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
+import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 /**
@@ -165,5 +168,105 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     expect(renderer.setAwaited).toHaveBeenCalledOnceWith(
       new Set(['weight', 'flowPerSecond', 'realtimeFlow']),
     );
+  });
+  describe('a machine that connects after the graph was drawn', () => {
+    const shownMachine = signal<
+      ReturnType<BrewBrewingPreparationDeviceComponent['machine']>
+    >({ connected: undefined, type: undefined, deviceSet: undefined });
+    let running: boolean;
+    let component: BrewBrewingGraphComponent;
+    let redraw: jasmine.Spy;
+
+    beforeEach(() => {
+      running = false;
+      shownMachine.set({
+        connected: undefined,
+        type: undefined,
+        deviceSet: undefined,
+      });
+      component = create();
+      component.brewComponent = {
+        timer: { isTimerRunning: () => running },
+        preparationDeviceSection: signal({ machine: shownMachine }),
+      } as unknown as BrewBrewingComponent;
+      redraw = spyOn(component, 'redrawGraph');
+      TestBed.tick();
+    });
+
+    async function connectSanremo(): Promise<void> {
+      // The Sanremo YOU answers its connection check after the graph is drawn.
+      await Promise.resolve(true);
+      shownMachine.set({
+        connected: true,
+        type: PreparationDeviceType.SANREMO_YOU,
+        deviceSet: true,
+      });
+      TestBed.tick();
+    }
+
+    it('shows its tiles and chips and draws its series', async () => {
+      const shown = computed(() => [
+        component.uiPreparationDeviceConnected,
+        component.uiPreparationDeviceType,
+      ]);
+      expect(shown()).toEqual([false, undefined]);
+      expect(redraw).not.toHaveBeenCalled();
+
+      await connectSanremo();
+
+      expect(shown()).toEqual([true, PreparationDeviceType.SANREMO_YOU]);
+      expect(redraw).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws anew when the machine goes, but not for the same machine again', async () => {
+      await connectSanremo();
+      await connectSanremo();
+      expect(redraw).toHaveBeenCalledTimes(1);
+
+      shownMachine.set({
+        connected: false,
+        type: PreparationDeviceType.SANREMO_YOU,
+        deviceSet: true,
+      });
+      TestBed.tick();
+
+      expect(component.uiPreparationDeviceConnected).toBeFalse();
+      expect(redraw).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the graph of a running brew', async () => {
+      running = true;
+
+      await connectSanremo();
+
+      expect(component.uiPreparationDeviceType).toBe(
+        PreparationDeviceType.SANREMO_YOU,
+      );
+      expect(redraw).not.toHaveBeenCalled();
+    });
+
+    it('hands the machine series to the graph before the start', async () => {
+      await connectSanremo();
+      const renderer = jasmine.createSpyObj('UplotRenderer', ['setAwaited']);
+      Object.assign(component, {
+        renderer,
+        data: {
+          getPreparation: () => ({
+            style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
+          }),
+        },
+      });
+
+      (component as unknown as { setUIParams(): void }).setUIParams();
+
+      expect(renderer.setAwaited).toHaveBeenCalledOnceWith(
+        new Set([
+          'pressure',
+          'temperature',
+          'waterDispensed',
+          'waterDispensedFlowSecond',
+        ]),
+      );
+    });
   });
 });
