@@ -247,7 +247,7 @@ export class BrewInformationComponent implements OnInit {
 
   public async showBrew() {
     await this.detailBrew();
-    this.brewAction.emit([BREW_ACTION.DETAIL, this.brew()]);
+    this.emitAction(BREW_ACTION.DETAIL);
   }
 
   public async showBrewGraph() {
@@ -276,7 +276,14 @@ export class BrewInformationComponent implements OnInit {
     });
     if (role !== undefined) {
       await this.internalBrewAction(role as BREW_ACTION);
-      this.brewAction.emit([role as BREW_ACTION, this.brew()]);
+      this.emitAction(role as BREW_ACTION);
+    }
+  }
+
+  /** A deleted brew takes its card out of the list while the action is awaited. */
+  private emitAction(action: BREW_ACTION): void {
+    if (!this.destroyRef.destroyed) {
+      this.brewAction.emit([action, this.brew()]);
     }
   }
 
@@ -456,7 +463,7 @@ export class BrewInformationComponent implements OnInit {
     event.stopPropagation();
     event.stopImmediatePropagation();
     await this.editBrew();
-    this.brewAction.emit([BREW_ACTION.EDIT, this.brew()]);
+    this.emitAction(BREW_ACTION.EDIT);
   }
   public async editBrew() {
     await this.uiBrewHelper.editBrew(this.brew());
