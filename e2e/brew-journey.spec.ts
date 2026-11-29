@@ -78,7 +78,12 @@ test('a new brew shows its entered values in the list and in the details', async
   // Read in the default sort order, as shown on screen.
   await expect(topDialog(page)).toMatchAriaSnapshot(`
     - heading "Before brewing" [level=2]
-    - text: "Bean Type: Ethiopia Yirgacheffe Natural Brew Ratio: 1 / 16.13 Ground Coffee (gr): 15.5 Grinder: Comandante C40 Grind Setting: 14 clicks Preparation method: V60 Brew Temperature: 94"
+    - 'button "Bean Type: Ethiopia Yirgacheffe Natural"'
+    - text: "Brew Ratio: 1 / 16.13 Ground Coffee (gr): 15.5"
+    - 'button "Grinder: Comandante C40"'
+    - text: "Grind Setting: 14 clicks"
+    - 'button "Preparation method: V60"'
+    - text: "Brew Temperature: 94"
     - heading "While brewing" [level=2]
     - text: "/^Time: 00:00:00 /"
     - heading "After brewing" [level=2]
