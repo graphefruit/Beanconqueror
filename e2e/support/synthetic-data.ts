@@ -41,6 +41,11 @@ export interface DataSetOptions {
   /** Share of beans that are archived (finished) once used up. Default 0.4. */
   archivedBeanShare?: number;
   /**
+   * Number of shots of the barista mode (`BARISTAMODE_BREWS`), with a Sanremo YOU preparation
+   * they were pulled on. Default 0: no shots and no such preparation.
+   */
+  shots?: number;
+  /**
    * Adds references to photos and flow profiles. The files themselves are not generated, so the
    * app shows them as missing. Default false.
    */
@@ -208,6 +213,26 @@ export interface SyntheticBrew {
   customInformation: { visualizer_id: string };
 }
 
+/** `src/classes/brew/baristamodeBrew.ts`: a shot of the barista mode. */
+export interface SyntheticBaristamodeBrew {
+  pressure_profile: string;
+  brew_temperature: number;
+  brew_time: number;
+  brew_time_milliseconds: number;
+  coffee_first_drip_time: number;
+  coffee_first_drip_time_milliseconds: number;
+  coffee_blooming_time: number;
+  coffee_blooming_time_milliseconds: number;
+  config: TrackedEntryConfig;
+  brew_beverage_quantity: number;
+  brew_beverage_quantity_type: 'GR';
+  desired_beverage_quantity: number;
+  water_volume_intake: number;
+  flow_profile: string;
+  customInformation: { visualizer_id: string };
+  method_of_preparation: string;
+}
+
 /** `src/classes/preparation/preparationTool.ts`. */
 export interface SyntheticPreparationTool {
   name: string;
@@ -227,6 +252,14 @@ export interface SyntheticPreparation {
   use_custom_parameters: boolean;
   tools: SyntheticPreparationTool[];
   attachments: string[];
+  /** Only for a machine on the network, such as the Sanremo YOU of the shots. */
+  connectedPreparationDevice?: {
+    type: string;
+    url: string;
+    bluetoothId: string;
+    bluetoothName: string;
+    customParams: Record<string, unknown>;
+  };
 }
 
 /** `src/classes/mill/mill.ts`. */
@@ -317,7 +350,7 @@ export interface SyntheticDataSet {
   GREEN_BEANS: never[];
   ROASTING_MACHINES: never[];
   GRAPH: never[];
-  BARISTAMODE_BREWS: never[];
+  BARISTAMODE_BREWS: SyntheticBaristamodeBrew[];
 }
 
 /**
@@ -347,6 +380,7 @@ const DEFAULT_END_DATE = new Date('2026-11-01T18:00:00Z');
 
 export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
   const brewCount = options.brews;
+  const shotCount = options.shots ?? 0;
   const beanCount = options.beans ?? 1_000;
   const years = options.years ?? 5;
   const archivedBeanShare = options.archivedBeanShare ?? 0.4;
@@ -359,6 +393,9 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
 
   if (!Number.isInteger(brewCount) || brewCount < 0) {
     throw new Error(`brews must be a non-negative integer, got ${brewCount}`);
+  }
+  if (!Number.isInteger(shotCount) || shotCount < 0) {
+    throw new Error(`shots must be a non-negative integer, got ${shotCount}`);
   }
   if (!Number.isInteger(beanCount) || beanCount < 1) {
     throw new Error(`beans must be a positive integer, got ${beanCount}`);
@@ -383,16 +420,26 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
     waters,
     fileReferences,
   });
+  const settingsUuid = random.uuid();
+  const versionUuid = random.uuid();
+  // Last, so the other collections stay the same with and without shots.
+  const machine = shotCount > 0 ? createSanremo(random, start) : undefined;
+  const shots = machine
+    ? createShots(shotCount, random, timeline, machine, fileReferences)
+    : [];
 
   return {
     BEANS: beans.map((b) => b.entry),
     BREWS: brews,
-    PREPARATION: preparations.map((p) => p.entry),
+    PREPARATION: [
+      ...preparations.map((p) => p.entry),
+      ...(machine ? [machine] : []),
+    ],
     MILL: mills.map((m) => m.entry),
     WATER: waters.map((w) => w.entry),
     SETTINGS: [
       {
-        config: { uuid: random.uuid(), unix_timestamp: start },
+        config: { uuid: settingsUuid, unix_timestamp: start },
         language: 'en',
         welcome_page_showed: true,
         matomo_analytics: false,
@@ -408,7 +455,7 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
     ],
     VERSION: [
       {
-        config: { uuid: random.uuid(), unix_timestamp: start },
+        config: { uuid: versionUuid, unix_timestamp: start },
         alreadyDisplayedVersions: [...DISPLAYED_UPDATE_SCREENS],
         updatedDataVersions: [...APPLIED_DATA_VERSIONS],
       },
@@ -416,7 +463,7 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
     GREEN_BEANS: [],
     ROASTING_MACHINES: [],
     GRAPH: [],
-    BARISTAMODE_BREWS: [],
+    BARISTAMODE_BREWS: shots,
   };
 }
 
@@ -1251,6 +1298,88 @@ function createBrews(
       reference_flow_profile: { type: 'NONE', uuid: '' },
       preparationDeviceBrew: { type: 'NONE' },
       customInformation: { visualizer_id: '' },
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Barista mode
+
+/** The address of the Sanremo YOU of the shots; nothing answers there unless a test mocks it. */
+export const SANREMO_URL = 'http://sanremo.test';
+
+/** The programs of the Sanremo YOU and the weight each one stops at ('M' is pulled by hand). */
+const SHOT_PROGRAMS: readonly (readonly [string, number, number])[] = [
+  // program, target weight, share
+  ['P1', 36, 50],
+  ['P2', 40, 25],
+  ['P3', 18, 15],
+  ['M', 0, 10],
+];
+
+function createSanremo(random: Random, addedAt: number): SyntheticPreparation {
+  return {
+    name: 'Sanremo YOU',
+    note: '',
+    config: trackedConfig(random.uuid(), addedAt),
+    style_type: 'ESPRESSO',
+    type: 'SANREMO_YOU',
+    finished: false,
+    use_custom_parameters: false,
+    tools: [],
+    attachments: [],
+    connectedPreparationDevice: {
+      type: 'SANREMO_YOU',
+      url: SANREMO_URL,
+      bluetoothId: '',
+      bluetoothName: '',
+      // The hint about brewing by weight was already answered.
+      customParams: { showHintForBaristaMode: false },
+    },
+  };
+}
+
+/**
+ * Shots as `BaristaPage.saveBaristamodeBrew` stores them: the weight the scale read at the end
+ * against the program's target, the time and the water the machine counted.
+ */
+function createShots(
+  count: number,
+  random: Random,
+  timeline: Timeline,
+  machine: SyntheticPreparation,
+  fileReferences: boolean,
+): SyntheticBaristamodeBrew[] {
+  return brewTimes(count, random, timeline).map((time) => {
+    const uuid = random.uuid();
+    const [program, target] = random.weighted(
+      SHOT_PROGRAMS.map((p) => [p, p[2]] as const),
+    );
+    const weight =
+      target > 0 ? target + random.normal(0, 0.6) : random.float(25, 45, 1);
+    const beverage = Number(Math.max(0, weight).toFixed(1));
+    return {
+      pressure_profile: program,
+      brew_temperature: random.chance(0.9) ? random.float(91, 95, 1) : 0,
+      brew_time: random.int(22, 34),
+      brew_time_milliseconds: random.int(0, 999),
+      coffee_first_drip_time: 0,
+      coffee_first_drip_time_milliseconds: 0,
+      coffee_blooming_time: 0,
+      coffee_blooming_time_milliseconds: 0,
+      config: trackedConfig(uuid, time),
+      brew_beverage_quantity: beverage,
+      brew_beverage_quantity_type: 'GR',
+      desired_beverage_quantity: target,
+      water_volume_intake: Number(
+        (beverage * random.float(1.1, 1.3, 2)).toFixed(1),
+      ),
+      flow_profile:
+        fileReferences && random.chance(0.8)
+          ? `baristamode/${uuid}_flow_profile.json`
+          : '',
+      customInformation: { visualizer_id: '' },
+      method_of_preparation: machine.config.uuid,
     };
   });
 }

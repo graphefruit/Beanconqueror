@@ -1,0 +1,151 @@
+import type { Page, TestInfo } from '@playwright/test';
+
+import { expect, test } from '../fixtures';
+import { generateDataSet } from '../support/synthetic-data';
+import {
+  installPerfObserver,
+  measureMachineLoad,
+  report,
+  seedDatabase,
+  throttleCpu,
+  waitUntilSettled,
+} from './perf';
+
+/**
+ * The barista mode with the shots of a café: start, shot list and statistics with 10,000 and
+ * 30,000 shots under CPU throttling. There are no budgets yet; the values are the starting point
+ * for the move of the barista mode to a store. `PERF_SHOTS=50000` measures other numbers.
+ * The machine's screen is left out: it connects to the Sanremo YOU first.
+ */
+
+const SHOT_TIERS = (process.env.PERF_SHOTS?.split(',').map(Number) ?? [
+  10_000, 30_000,
+]) as number[];
+
+/** Brews next to the shots, as a home user of the app has them. */
+const BREWS = 1_000;
+
+/** `setTimeout(…, 150)` in `BaristamodeStatisticsPage.loadActiveSegmentData()`. */
+const CHART_DELAY = 150;
+
+// As in large-data.perf.ts: the newest shots are from yesterday, so every time window has some.
+const END_DATE = new Date(new Date().setUTCHours(0, 0, 0, 0));
+
+const dataSets = new Map<number, string>();
+function dataSet(shots: number): string {
+  let json = dataSets.get(shots);
+  if (!json) {
+    json = JSON.stringify(
+      generateDataSet({ brews: BREWS, shots, endDate: END_DATE }),
+    );
+    dataSets.set(shots, json);
+  }
+  return json;
+}
+
+async function startWithShots(page: Page, shots: number, testInfo: TestInfo) {
+  await measureMachineLoad(testInfo, 'before');
+  await installPerfObserver(page);
+  const json = dataSet(shots);
+  await seedDatabase(page, JSON.parse(json) as object, json);
+  await throttleCpu(page);
+  await page.goto('/');
+  return waitUntilSettled(
+    page,
+    { selector: '.card-title-text', text: String(BREWS) },
+    'navigation',
+  );
+}
+
+/** Shows a screen of the barista mode the way the router does and marks the moment. */
+async function showMarked(page: Page, route: string, mark: string) {
+  await page.evaluate(
+    ({ path, mark }) => {
+      performance.mark(mark);
+      history.pushState({}, '', path);
+      dispatchEvent(new PopStateEvent('popstate'));
+    },
+    { path: route, mark },
+  );
+}
+
+for (const shots of SHOT_TIERS) {
+  test.describe(`${shots} shots`, () => {
+    test('start until the home screen is interactive', async ({
+      page,
+    }, testInfo) => {
+      const start = await startWithShots(page, shots, testInfo);
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, BREWS, 'barista start', { shots, ...start });
+    });
+
+    test('shot list opens', async ({ page }, testInfo) => {
+      await startWithShots(page, shots, testInfo);
+      await showMarked(page, '/baristamode/brews', 'shots');
+      const list = await waitUntilSettled(
+        page,
+        { selector: 'baristamode-brew-information ion-card' },
+        { mark: 'shots' },
+      );
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, BREWS, 'barista shot list', {
+        shots,
+        open: list.settled,
+        openVisible: list.visible,
+        openLongestTask: list.longestTask,
+      });
+    });
+
+    test('statistics open and draw the charts of every time window', async ({
+      page,
+    }, testInfo) => {
+      // The all-time charts count every shot once per bucket and program.
+      test.setTimeout(600_000);
+      await startWithShots(page, shots, testInfo);
+      await showMarked(page, '/baristamode/statistics', 'statistics');
+      const general = await waitUntilSettled(
+        page,
+        { selector: '.stat-value', text: String(shots) },
+        { mark: 'statistics' },
+      );
+      const daily = await waitUntilSettled(
+        page,
+        { selector: 'app-baristamode-statistics canvas', drawn: true },
+        { mark: 'statistics' },
+      );
+      expect(
+        daily.firstDraw ?? 0,
+        'charts drawn before the fixed wait is over',
+      ).toBeGreaterThanOrEqual(CHART_DELAY);
+      const values: Record<string, number> = {
+        shots,
+        open: general.settled,
+        openVisible: general.visible,
+        openLongestTask: general.longestTask,
+        dailyCharts: daily.settled,
+        dailyChartsLongestTask: daily.longestTask,
+      };
+      for (const [segment, key] of [
+        ['WEEKLY', 'weekly'],
+        ['MONTHLY', 'monthly'],
+        ['ALL_TIME', 'allTime'],
+      ] as const) {
+        await page
+          .locator(
+            `app-baristamode-statistics ion-segment-button[value="${segment}"]`,
+          )
+          .click();
+        // The canvases stay and are drawn again after the delay, so only `settled` counts.
+        const charts = await waitUntilSettled(
+          page,
+          { selector: 'app-baristamode-statistics canvas', drawn: true },
+          'input',
+        );
+        values[`${key}Charts`] = charts.settled;
+        values[`${key}ChartsLongestTask`] = charts.longestTask;
+      }
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, BREWS, 'barista statistics', values);
+    });
+  });
+}

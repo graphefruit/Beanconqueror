@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
+import { SANREMO_RUNTIME_OFF } from './baristamode';
 import type { FirstBrewData } from './first-brew';
+import { SANREMO_URL } from './synthetic-data';
 
 /**
  * Preparation methods of different kinds next to the V60 of `startWithFirstBrew`, for tests of
@@ -9,9 +11,6 @@ import type { FirstBrewData } from './first-brew';
 
 export type Method = FirstBrewData['PREPARATION'][number];
 export type Parameters = Method['manage_parameters'];
-
-/** The address of the simulated Sanremo YOU; mock it with `connectSanremo`. */
-const SANREMO_URL = 'http://sanremo.test';
 
 /** Adds a copy of the V60 under another name and id. */
 function addMethod(
@@ -87,7 +86,7 @@ export function globalParameters(data: FirstBrewData): Parameters {
 /** Answers the Sanremo YOU's connection check, so the brew form counts it as connected. */
 export async function connectSanremo(page: Page): Promise<void> {
   await page.route(`${SANREMO_URL}/**`, (route) =>
-    route.fulfill({ status: 200, json: { status: 0 } }),
+    route.fulfill({ status: 200, json: SANREMO_RUNTIME_OFF }),
   );
 }
 

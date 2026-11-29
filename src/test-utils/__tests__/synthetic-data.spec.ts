@@ -17,6 +17,7 @@ import {
   withBrewsLeftWithoutStandardMill,
 } from '../../../e2e/support/synthetic-data';
 import { Bean } from '../../classes/bean/bean';
+import BaristamodeBrew from '../../classes/brew/baristamodeBrew';
 import { Brew } from '../../classes/brew/brew';
 import {
   CHANGE_TRACKED_COLLECTIONS,
@@ -26,6 +27,7 @@ import { LOCAL_ONLY_STORAGE_KEYS } from '../../classes/changeTracking/localStora
 import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { PreparationTool } from '../../classes/preparation/preparationTool';
+import { ConnectedPreparationDevice } from '../../classes/preparationDevice/connectedPreparationDevice';
 import { Settings } from '../../classes/settings/settings';
 import { Version } from '../../classes/version/iVersion';
 import { Water } from '../../classes/water/water';
@@ -38,6 +40,7 @@ import { WATER_TYPES } from '../../enums/water/waterTypes';
 import { WATER_UNIT } from '../../enums/water/waterUnit';
 import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
+import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { ChangeTrackingMigrationService } from '../../services/changeTracking/change-tracking-migration.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
@@ -981,6 +984,106 @@ describe('synthetic data set', () => {
         expect(unique).withContext(collection).toEqual(left[collection]);
       }
       expect(eight.SETTINGS).toEqual([omit(left.SETTINGS[0], 'user')]);
+    });
+  });
+
+  describe('shots of the barista mode', () => {
+    const SHOTS = 2_000;
+    let withShots: SyntheticDataSet;
+
+    beforeAll(() => {
+      withShots = generateDataSet({
+        brews: BREW_TIERS[0],
+        endDate: END,
+        shots: SHOTS,
+        fileReferences: true,
+      });
+    });
+
+    it('has none and no machine by default', () => {
+      expect(data.BARISTAMODE_BREWS).toEqual([]);
+      expect(data.PREPARATION.map((p) => p.type)).not.toContain('SANREMO_YOU');
+    });
+
+    it('leaves the other collections as they are without shots', () => {
+      const { BARISTAMODE_BREWS, PREPARATION, ...rest } = generateDataSet({
+        brews: BREW_TIERS[0],
+        endDate: END,
+        shots: SHOTS,
+      });
+      // A new one: other tests change the shared data set.
+      const {
+        BARISTAMODE_BREWS: none,
+        PREPARATION: before,
+        ...same
+      } = generateDataSet({ brews: BREW_TIERS[0], endDate: END });
+      expect(none).toEqual([]);
+      expect(BARISTAMODE_BREWS).toHaveSize(SHOTS);
+      expect(JSON.stringify(rest)).toBe(JSON.stringify(same));
+      expect(PREPARATION.slice(0, -1)).toEqual(before);
+    });
+
+    it('shots have exactly the fields of a new BaristamodeBrew', () => {
+      const expected = trackedFieldPaths(new BaristamodeBrew());
+      for (const shot of withShots.BARISTAMODE_BREWS.slice(0, 50)) {
+        expect(fieldPaths(shot)).toEqual(expected);
+      }
+    });
+
+    it('are pulled on a Sanremo YOU the barista mode finds', () => {
+      const machine = withShots.PREPARATION[withShots.PREPARATION.length - 1];
+      const preparation = new Preparation();
+      preparation.initializeByObject(machine as unknown as IPreparation);
+      expect(preparation.type).toBe(PREPARATION_TYPES.SANREMO_YOU);
+      expect(preparation.finished).toBeFalse();
+      expect(preparation.hasDeviceConnection()).toBeTrue();
+      expect(Object.keys(machine.connectedPreparationDevice).sort()).toEqual(
+        topLevelKeys(new ConnectedPreparationDevice()),
+      );
+      for (const shot of withShots.BARISTAMODE_BREWS) {
+        expect(shot.method_of_preparation).toBe(machine.config.uuid);
+      }
+    });
+
+    it('are sorted, unique and within the timeline, with the programs of the machine', () => {
+      const shots = withShots.BARISTAMODE_BREWS;
+      const times = shots.map((shot) => shot.config.unix_timestamp);
+      for (let i = 1; i < times.length; i++) {
+        expect(times[i]).toBeGreaterThan(times[i - 1]);
+      }
+      expect(times[times.length - 1]).toBeLessThanOrEqual(END.getTime() / 1000);
+      expect(new Set(shots.map((s) => s.config.uuid)).size).toBe(SHOTS);
+      expect(new Set(shots.map((s) => s.pressure_profile))).toEqual(
+        new Set(['P1', 'P2', 'P3', 'M']),
+      );
+      for (const shot of shots) {
+        expect(shot.desired_beverage_quantity === 0).toBe(
+          shot.pressure_profile === 'M',
+        );
+        expect(shot.brew_beverage_quantity).toBeGreaterThan(0);
+        expect(shot.water_volume_intake).toBeGreaterThan(
+          shot.brew_beverage_quantity,
+        );
+        expect([
+          '',
+          `baristamode/${shot.config.uuid}_flow_profile.json`,
+        ]).toContain(shot.flow_profile);
+      }
+      // Most shots of a program land within half a gram of its target.
+      const targeted = shots.filter((s) => s.desired_beverage_quantity > 0);
+      const hits = targeted.filter(
+        (s) =>
+          Math.abs(s.desired_beverage_quantity - s.brew_beverage_quantity) <=
+          0.5,
+      );
+      expect(hits.length / targeted.length).toBeGreaterThan(0.5);
+      expect(hits.length / targeted.length).toBeLessThan(0.9);
+    });
+
+    it('rejects an invalid number of shots', () => {
+      expect(() => generateDataSet({ brews: 1, shots: -1 })).toThrowError(
+        /shots/,
+      );
     });
   });
 

@@ -8,6 +8,7 @@
 export type Area =
   | '@a11y'
   | '@app'
+  | '@barista'
   | '@bean'
   | '@brew'
   | '@data'
@@ -32,6 +33,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/a11y-texts.spec.ts': ['@a11y'],
   'e2e/accessibility.spec.ts': ['@a11y'],
   'e2e/announcements.spec.ts': ['@a11y', '@brew'],
+  'e2e/baristamode.spec.ts': ['@barista'],
   'e2e/bean-add.spec.ts': ['@bean'],
   'e2e/bean-archive.spec.ts': ['@bean'],
   'e2e/bean-blend.spec.ts': ['@bean'],
@@ -144,7 +146,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/app/app.component.html': ['@app'],
   'src/app/app.component.ts': ['@app'],
   'src/app/app.routes.ts': ['@app'],
-  'src/app/baristamode/': ['@app'],
+  'src/app/baristamode/': ['@app', '@barista'],
   'src/app/bean-parameter/': ['@bean'],
   'src/app/beans/': ['@bean'],
   'src/app/brew-parameter/': ['@brew'],
@@ -173,6 +175,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/classes/roasting-machine/': ['@roasting', '@bean'],
   'src/classes/settings/': ['@settings'],
   'src/classes/water/': ['@water'],
+  'src/components/baristamode-brew-information/': ['@barista'],
   'src/components/bean-information/': ['@bean'],
   'src/components/beans/': ['@bean'],
   'src/components/brew-information/': ['@brew'],
