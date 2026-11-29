@@ -3,8 +3,8 @@ import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
-import { field } from '../beans/bean-usage.store';
 import { DeepReadonly } from '../core/read-only';
+import { field } from '../core/stored-entry-fields';
 import { StoredBrew } from './brew-overview-rules';
 
 /** Rules of the brew list, as pure functions of store data. */

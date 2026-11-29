@@ -1,8 +1,8 @@
 import moment from 'moment';
 
 import { IBean } from '../../interfaces/bean/iBean';
-import { field } from '../beans/bean-usage.store';
 import { DeepReadonly } from '../core/read-only';
+import { field } from '../core/stored-entry-fields';
 
 /** Rules of the overview on the Home tab, as pure functions of store data. */
 

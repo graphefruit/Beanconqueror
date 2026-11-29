@@ -7,7 +7,7 @@ import {
   isUnixInRange,
   resolveBeanRangeDate,
 } from '../../services/statistic/statistic-date-range';
-import { field } from '../beans/bean-usage.store';
+import { field } from '../core/stored-entry-fields';
 
 /** What the statistics need of one brew. */
 export interface BrewFact {
