@@ -18,7 +18,9 @@ import {
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIHelper } from '../../../../services/uiHelper';
+import { UIImage } from '../../../../services/uiImage';
 import { UILog } from '../../../../services/uiLog';
+import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIStorage } from '../../../../services/uiStorage';
@@ -134,6 +136,7 @@ async function startApp(_device: Device) {
   uiSettingsStorage.getSettings.and.returnValue(new Settings());
   uiSettingsStorage.saveSettings.and.resolveTo(true);
   const dismiss = jasmine.createSpy('dismiss');
+  const editPreparationTool = jasmine.createSpy('editPreparationTool');
 
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -174,12 +177,19 @@ async function startApp(_device: Device) {
       },
       { provide: UISettingsStorage, useValue: uiSettingsStorage },
       { provide: HttpClient, useValue: {} },
+      { provide: UIPreparationHelper, useValue: { editPreparationTool } },
+      { provide: UIImage, useValue: {} },
     ],
   });
   // Not rendered: storing does not go through the template.
-  TestBed.overrideComponent(PreparationEditToolComponent, {
-    set: { template: '', imports: [] },
-  });
+  for (const component of [
+    PreparationEditToolComponent,
+    PreparationEditComponent,
+  ]) {
+    TestBed.overrideComponent(component, {
+      set: { template: '', imports: [] },
+    });
+  }
   const brewStorage = TestBed.inject(UIBrewStorage);
   const preparationStorage = TestBed.inject(UIPreparationStorage);
   await brewStorage.initializeStorage();
@@ -190,6 +200,7 @@ async function startApp(_device: Device) {
     uiAlert,
     uiSettingsStorage,
     dismiss,
+    editPreparationTool,
   };
 }
 
@@ -511,31 +522,24 @@ describe('PreparationEditToolComponent opened from a form with unsaved changes',
     _action: (_dialog: PreparationEditToolComponent) => unknown,
   ) {
     const app = await startApp(device);
-    const form: PreparationEditComponent = Object.assign(
-      Object.create(PreparationEditComponent.prototype),
-      {
-        data: new Preparation(),
-        nextToolName: '',
-        preparation: () => app.preparationStorage.getAllEntries()[0],
-        preparationStore: TestBed.inject(PreparationStore),
-        uiPreparationHelper: {
-          editPreparationTool: async (
-            _preparation: Preparation,
-            _tool: PreparationTool,
-          ) => {
-            const dialog = openToolDialog(_preparation, _tool);
-            await _action(dialog);
-            return app.dismiss.calls.mostRecent()?.args[1] === 'saved';
-          },
-        },
+    app.editPreparationTool.and.callFake(
+      async (_preparation: Preparation, _tool: PreparationTool) => {
+        const dialog = openToolDialog(_preparation, _tool);
+        await _action(dialog);
+        return app.dismiss.calls.mostRecent()?.args[1] === 'saved';
       },
     );
-    form.ngOnInit();
-    form.data.name = 'V60 typed by user';
+    const fixture = TestBed.createComponent(PreparationEditComponent);
+    fixture.componentRef.setInput(
+      'preparation',
+      TestBed.inject(PreparationStore).entries()[0],
+    );
+    const form = fixture.componentInstance;
+    form.data().name = 'V60 typed by user';
     form.nextToolName = 'Grinder';
     form.addTool();
 
-    await form.editTool(form.data.tools[_toolIndex]);
+    await form.editTool(form.data().tools[_toolIndex]);
 
     const [stored] = device.data.get('PREPARATION') as Preparation[];
     return { app, form, stored };
@@ -569,8 +573,8 @@ describe('PreparationEditToolComponent opened from a form with unsaved changes',
       expect(
         toolNames(app.preparationStorage.getByUUID(PREPARATION_UUID)),
       ).toEqual([...storedTools]);
-      expect(form.data.name).toBe('V60 typed by user');
-      expect(toolNames(form.data)).toEqual([...storedTools, 'Grinder']);
+      expect(form.data().name).toBe('V60 typed by user');
+      expect(toolNames(form.data())).toEqual([...storedTools, 'Grinder']);
     });
   }
 
@@ -587,8 +591,8 @@ describe('PreparationEditToolComponent opened from a form with unsaved changes',
       'Scale',
       'Grinder renamed',
     ]);
-    expect(form.data.name).toBe('V60 typed by user');
-    expect(toolNames(form.data)).toEqual(toolNames(stored));
+    expect(form.data().name).toBe('V60 typed by user');
+    expect(toolNames(form.data())).toEqual(toolNames(stored));
   });
 
   it('changes nothing when the dialog is closed without storing', async () => {
@@ -599,8 +603,8 @@ describe('PreparationEditToolComponent opened from a form with unsaved changes',
     );
 
     expect(Object.fromEntries(device.data)).toEqual(before);
-    expect(form.data.name).toBe('V60 typed by user');
-    expect(toolNames(form.data)).toEqual([
+    expect(form.data().name).toBe('V60 typed by user');
+    expect(toolNames(form.data())).toEqual([
       'Paper filter',
       'Kettle',
       'Scale',

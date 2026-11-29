@@ -8,7 +8,7 @@
   <form #editBeanForm="ngForm" novalidate>
     <ion-card class="popover">
       <ion-item>
-        <ion-select label-placement="stacked" label='{{"PREPARATION_TYPE" | translate}}' #type="ngModel" [(ngModel)]="data.type" cancelText="{{'CANCEL'| translate }}" name="type"
+        <ion-select label-placement="stacked" label='{{"PREPARATION_TYPE" | translate}}' #type="ngModel" [(ngModel)]="data().type" cancelText="{{'CANCEL'| translate }}" name="type"
           (ngModelChange)="typeChanged()"  okText="{{'CHOOSE'| translate }}">
           @for (choice of types; track choice.type) {
             <ion-select-option
@@ -17,12 +17,12 @@
         </ion-select>
       </ion-item>
       <ion-item>
-        <ion-input label-placement="stacked" label='{{"PREPARATION_TYPE_NAME" | translate}}*' #name="ngModel" [(ngModel)]="data.name" autocapitalize="sentences" name="name"
+        <ion-input label-placement="stacked" label='{{"PREPARATION_TYPE_NAME" | translate}}*' #name="ngModel" [(ngModel)]="data().name" autocapitalize="sentences" name="name"
           placeholder="{{'PREPARATION.PLACE_HOLDER.PREPARATION_TYPE_NAME' | translate}}" errorText="{{'NAME_REQUIRED' | translate}}" required
           spellcheck="false" type="text" />
       </ion-item>
       <ion-item>
-        <ion-select label-placement="stacked" label='{{"PREPARATION_TYPE_STYLE" | translate}}' #name="ngModel" [(ngModel)]="data.style_type" cancelText="{{'CANCEL'| translate }}"
+        <ion-select label-placement="stacked" label='{{"PREPARATION_TYPE_STYLE" | translate}}' #name="ngModel" [(ngModel)]="data().style_type" cancelText="{{'CANCEL'| translate }}"
           name="style_type" okText="{{'CHOOSE'| translate }}">
           <ion-select-option value="{{PREPARATION_STYLE_TYPE.POUR_OVER}}">{{"PREPARATION_STYLE_POUR_OVER" | translate}}</ion-select-option>
           <ion-select-option value="{{PREPARATION_STYLE_TYPE.ESPRESSO}}">{{"PREPARATION_STYLE_ESPRESSO" | translate}}</ion-select-option>
@@ -32,7 +32,7 @@
       </ion-item>
       <ion-item lines="none">
         <ion-label id='preparationTools'>{{"PREPARATION_TOOLS" | translate}}</ion-label>
-        <ion-button [disabled]='data.tools.length <= 0' (click)="sortPreparationTools()" [attr.aria-label]="'SORT_PREPARATION_TOOLS' | translate" fill="clear" tappable>
+        <ion-button [disabled]='!hasTools()' (click)="sortPreparationTools()" [attr.aria-label]="'SORT_PREPARATION_TOOLS' | translate" fill="clear" tappable>
           <ion-icon aria-hidden="true" class="font-size-24" color="accent" name="swap-vertical-outline" slot="icon-only" />
         </ion-button>
         <ion-icon name="information-outline" slot="end"
@@ -46,28 +46,28 @@
         </ion-button>
       </ion-item>
       <div class="ion-padding-horizontal">
-        @for (tool of getActiveTools(); track tool; let i = $index) {
+        @for (tool of activeTools(); track tool; let i = $index) {
           <ion-chip [chipButton]="'A11Y.EDIT_TOOL' | translate: { tool: tool.name }" (click)="editTool(tool)">{{tool.name}} <ion-icon aria-hidden="true" name="beanconqueror-edit" /></ion-chip>
         }
       </div>
-      @if (getArchivedTools().length > 0) {
+      @if (archivedTools().length > 0) {
         <ion-item lines="none">
           <ion-label>{{"ARCHIVED_TOOLS" | translate}}</ion-label>
         </ion-item>
       }
-      @if (getArchivedTools().length > 0) {
+      @if (archivedTools().length > 0) {
         <div class="ion-padding-horizontal">
-          @for (tool of getArchivedTools(); track tool; let i = $index) {
+          @for (tool of archivedTools(); track tool; let i = $index) {
             <ion-chip [chipButton]="'A11Y.EDIT_TOOL' | translate: { tool: tool.name }" (click)="editTool(tool)">{{tool.name}} <ion-icon aria-hidden="true" name="beanconqueror-edit" /></ion-chip>
           }
         </div>
       }
       <ion-item>
-        <ion-checkbox  justify="start" label-placement="start" #finished="ngModel" [(ngModel)]="data.finished" name="finished">{{"ARCHIVED"|translate}}?</ion-checkbox>
+        <ion-checkbox  justify="start" label-placement="start" #finished="ngModel" [(ngModel)]="data().finished" name="finished">{{"ARCHIVED"|translate}}?</ion-checkbox>
       </ion-item>
       <ion-item lines="none">
         <ion-label id='notes' position="stacked">{{"NOTES" | translate}}</ion-label>
-        <ion-textarea style='margin-top:20px;' aria-labelledby='notes' #note="ngModel" [(ngModel)]="data.note" autocapitalize="sentences" autocomplete="true"
+        <ion-textarea style='margin-top:20px;' aria-labelledby='notes' #note="ngModel" [(ngModel)]="data().note" autocapitalize="sentences" autocomplete="true"
           placeholder="{{'PREPARATION.PLACE_HOLDER.NOTES' | translate}}"
         autocorrect="true" name="note" rows="5" spellcheck="true" />
       </ion-item>
