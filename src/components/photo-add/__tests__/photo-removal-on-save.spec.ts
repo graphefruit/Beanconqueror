@@ -1,20 +1,13 @@
-import { BeansEditComponent } from '../../../app/beans/beans-edit/beans-edit.component';
-import { MillEditComponent } from '../../../app/mill/mill-edit/mill-edit.component';
-import { PreparationEditComponent } from '../../../app/preparation/preparation-edit/preparation-edit.component';
 import { GreenBeanEditComponent } from '../../../app/roasting-section/green-beans/green-bean-edit/green-bean-edit.component';
-import { RoastingMachineEditComponent } from '../../../app/roasting-section/roasting-machine/roasting-machine-edit/roasting-machine-edit.component';
-import { WaterEditComponent } from '../../../app/water-section/water/water-edit/water-edit.component';
-import { Bean } from '../../../classes/bean/bean';
 import { GreenBean } from '../../../classes/green-bean/green-bean';
-import { Mill } from '../../../classes/mill/mill';
-import { Preparation } from '../../../classes/preparation/preparation';
-import { RoastingMachine } from '../../../classes/roasting-machine/roasting-machine';
-import { Water } from '../../../classes/water/water';
 
 /**
  * The edit forms delete the files of the photos removed in them, and only
  * after the entry was stored without them. The brew form is covered next to
- * its graph file (brew-edit-flow-profile.spec.ts).
+ * its graph file (brew-edit-flow-profile.spec.ts), the grinder form in
+ * mill-writes.spec.ts, the roasting machine form in
+ * roasting-machine-writes.spec.ts, the water form in water-writes.spec.ts,
+ * the preparation form in preparation-writes.spec.ts.
  */
 describe('Photos removed in an edit form', () => {
   interface EditForm {
@@ -31,53 +24,11 @@ describe('Photos removed in an edit form', () => {
 
   const forms: EditForm[] = [
     {
-      name: 'bean',
-      component: BeansEditComponent,
-      storage: 'uiBeanStorage',
-      data: () => new Bean(),
-      extra: () => ({
-        bean: new Bean(),
-      }),
-      save: 'editBean',
-    },
-    {
       name: 'green bean',
       component: GreenBeanEditComponent,
       storage: 'uiGreenBeanStorage',
       data: () => new GreenBean(),
       save: 'editBean',
-    },
-    {
-      name: 'mill',
-      component: MillEditComponent,
-      storage: 'uiMillStorage',
-      data: () => new Mill(),
-      save: 'editMill',
-      saveArguments: [{ valid: true }],
-    },
-    {
-      name: 'preparation',
-      component: PreparationEditComponent,
-      storage: 'uiPreparationStorage',
-      data: () => new Preparation(),
-      extra: () => ({ nextToolName: '' }),
-      save: 'edit',
-      saveArguments: [{ valid: true }],
-    },
-    {
-      name: 'water',
-      component: WaterEditComponent,
-      storage: 'uiWaterStorage',
-      data: () => new Water(),
-      save: 'edit',
-    },
-    {
-      name: 'roasting machine',
-      component: RoastingMachineEditComponent,
-      storage: 'uiRoastingMachineStorage',
-      data: () => new RoastingMachine(),
-      save: 'edit',
-      saveArguments: [{ valid: true }],
     },
   ];
 

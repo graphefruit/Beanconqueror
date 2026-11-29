@@ -27,13 +27,15 @@ import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
 import { UILog } from '../../services/uiLog';
 import { UIMillHelper } from '../../services/uiMillHelper';
-import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIWaterHelper } from '../../services/uiWaterHelper';
-import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { BeanStore } from '../../stores/beans/bean.store';
+import { MillStore } from '../../stores/mills/mill.store';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
+import { WaterStore } from '../../stores/waters/water.store';
 import { BeansPage } from '../beans/beans.page';
 import { BrewPage } from '../brew/brew.page';
 import { MillPage } from '../mill/mill.page';
@@ -112,8 +114,10 @@ function providers() {
       provide: UIPreparationStorage,
       useValue: { attachOnEvent: none, getAllEntries: () => [] },
     },
-    { provide: UIMillStorage, useValue: { getAllEntries: () => [] } },
-    { provide: UIWaterStorage, useValue: { getAllEntries: () => [] } },
+    { provide: MillStore, useValue: { entries: signal([]) } },
+    { provide: PreparationStore, useValue: { entries: signal([]) } },
+    { provide: WaterStore, useValue: { entries: signal([]) } },
+    { provide: SettingsStore, useValue: { settings: signal(settings) } },
     {
       provide: BeanStore,
       useValue: { entries: signal([]), changes: none() },

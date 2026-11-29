@@ -315,6 +315,7 @@ class MagicTapContainerViewController: UIViewController {
         capacitorViewController.bridge?.registerPluginInstance(nativeLogPlugin)
         capacitorViewController.bridge?.registerPluginInstance(WidgetPlugin())
         capacitorViewController.bridge?.registerPluginInstance(CaffeineHealthPlugin())
+        capacitorViewController.bridge?.registerPluginInstance(PickedFolderPlugin())
     }
 
     override var childForStatusBarStyle: UIViewController? {

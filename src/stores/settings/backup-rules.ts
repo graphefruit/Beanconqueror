@@ -1,0 +1,129 @@
+import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { Settings } from '../../classes/settings/settings';
+import { ISettings } from '../../interfaces/settings/iSettings';
+import { toPlainData } from '../core/read-only';
+
+/** The content of a backup file: a list for each stored collection. */
+export type BackupContent = Record<string, unknown>;
+
+type Fields = Record<string, unknown>;
+
+/**
+ * The content of `backup` as it is imported: each list of `lists` the file
+ * lacks is an empty one, the filters are the empty ones for the highest
+ * ratings of `current`, as the imported ones can name entries that are
+ * gone, the brew view is text, and an order of the brew fields in the
+ * structure before `before` gives way to the one of this version.
+ * `backup` stays as it is. Throws a TypeError when it holds no settings.
+ */
+export function backupToImport(
+  backup: BackupContent,
+  lists: readonly string[],
+  current: Pick<ISettings, 'brew_rating' | 'bean_rating'>,
+): BackupContent {
+  const content: BackupContent = { ...backup };
+  for (const list of lists) {
+    content[list] ??= [];
+  }
+  const [settings, ...others] = content.SETTINGS as unknown[];
+  if (settings === null || typeof settings !== 'object') {
+    throw new TypeError('The file holds no settings');
+  }
+  const fresh = new Settings();
+  fresh.brew_rating = current.brew_rating;
+  fresh.bean_rating = current.bean_rating;
+  const imported = settings as Fields;
+  const order = imported.brew_order as { before?: unknown } | undefined;
+  content.SETTINGS = [
+    {
+      ...imported,
+      brew_filter: {
+        ARCHIVED: fresh.GET_BREW_FILTER(),
+        OPEN: fresh.GET_BREW_FILTER(),
+      },
+      bean_filter: {
+        OPEN: fresh.GET_BEAN_FILTER(),
+        ARCHIVED: fresh.GET_BEAN_FILTER(),
+      },
+      // An export stores the view as a number.
+      brew_view: `${imported.brew_view as string}`,
+      brew_order:
+        order?.before === undefined
+          ? toPlainData(new Settings().brew_order)
+          : order,
+    },
+    ...others,
+  ];
+  return content;
+}
+
+/** The machines whose brews can be exported with what stopped them. */
+export type BrewByWeightMachine = 'xenia' | 'sanremo';
+
+const MACHINE_TYPES: Record<BrewByWeightMachine, PreparationDeviceType> = {
+  xenia: PreparationDeviceType.XENIA,
+  sanremo: PreparationDeviceType.SANREMO_YOU,
+};
+
+interface ConnectedPreparation {
+  readonly config: { readonly uuid: string };
+  readonly connectedPreparationDevice?: {
+    readonly type: PreparationDeviceType;
+  };
+}
+
+interface MachineBrew {
+  readonly method_of_preparation: string;
+  readonly flow_profile?: string | null;
+  readonly preparationDeviceBrew?: {
+    readonly params?: {
+      readonly brew_by_weight_active?: boolean;
+      readonly stopAtWeight?: number;
+    };
+  };
+}
+
+function machinesOf(
+  machine: BrewByWeightMachine,
+  preparations: readonly ConnectedPreparation[],
+): ConnectedPreparation[] {
+  return preparations.filter(
+    (preparation) =>
+      preparation.connectedPreparationDevice?.type === MACHINE_TYPES[machine],
+  );
+}
+
+/** Whether a preparation method is connected to a machine of the kind. */
+export function hasMachine(
+  machine: BrewByWeightMachine,
+  preparations: readonly ConnectedPreparation[],
+): boolean {
+  return machinesOf(machine, preparations).length > 0;
+}
+
+/**
+ * The brews with a graph that were made on a machine of the kind and
+ * stopped by weight; of more than `max`, the `max` newest, newest first.
+ */
+export function brewsStoppedByWeight<B extends MachineBrew>(
+  machine: BrewByWeightMachine,
+  preparations: readonly ConnectedPreparation[],
+  brews: readonly B[],
+  max = 200,
+): B[] {
+  const uuids = new Set(
+    machinesOf(machine, preparations).map((each) => each.config.uuid),
+  );
+  const stopped = brews.filter((brew) => {
+    const params = brew.preparationDeviceBrew?.params;
+    return (
+      !!brew.flow_profile &&
+      uuids.has(brew.method_of_preparation) &&
+      (machine === 'xenia'
+        ? params?.brew_by_weight_active === true
+        : (params?.stopAtWeight ?? 0) > 0)
+    );
+  });
+  // The Excel file grows too large with more.
+  return stopped.length > max ? stopped.reverse().slice(0, max) : stopped;
+}

@@ -1,16 +1,16 @@
 <ion-header>
-  <app-header [title]="(multiple ? 'CHOOSE_PREPARATIONS' : 'CHOOSE_PREPARATION') | translate">
+  <app-header [title]="(multiple() ? 'CHOOSE_PREPARATIONS' : 'CHOOSE_PREPARATION') | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
   </app-header>
 </ion-header>
 <ion-content>
 
-  <ion-segment [(ngModel)]="preparation_segment">
+  <ion-segment [(ngModel)]="segment">
     <ion-segment-button value="open">
       <ion-label>{{ "CURRENT" | translate }}
       </ion-label>
     </ion-segment-button>
-    @if (showFinished===true && archivedPreparations?.length > 0) {
+    @if (showArchive()) {
       <ion-segment-button value="archive">
         <ion-label>{{ "TAB_ARCHIVE" | translate }}
         </ion-label>
@@ -19,27 +19,27 @@
   </ion-segment>
   <div appTabPanel>
 
-      @switch (preparation_segment) {
+      @switch (segment()) {
         @case ('open') {
           <ion-radio-group [(ngModel)]="radioSelection">
           <div>
-            @if (openPreparations.length > 0) {
+            @if (openPreparations().length > 0) {
               <ion-card>
-                @for (prep of openPreparations; track prep) {
+                @for (choice of openPreparations(); track choice.preparation.config.uuid) {
                   <ion-item lines="none" tappable>
-                    @if (multiple) {
-                      <ion-checkbox justify="start" label-placement="end" [(ngModel)]="multipleSelection[prep.config.uuid]">
+                    @if (multiple()) {
+                      <ion-checkbox justify="start" label-placement="end" [ngModel]="multipleSelection()[choice.preparation.config.uuid]" (ngModelChange)="tick(choice.preparation.config.uuid, $event)">
                         <ng-container [ngTemplateOutlet]="preparationInformationCard"
-                        [ngTemplateOutletContext]="{prep:prep}" />
+                        [ngTemplateOutletContext]="{choice}" />
                       </ion-checkbox>
                     } @else {
-                      <ion-radio justify="start" label-placement="end" value="{{prep.config.uuid}}">
+                      <ion-radio justify="start" label-placement="end" [value]="choice.preparation.config.uuid">
                         <ng-container [ngTemplateOutlet]="preparationInformationCard"
-                        [ngTemplateOutletContext]="{prep:prep}" />
+                        [ngTemplateOutletContext]="{choice}" />
                       </ion-radio>
                     }
                     <ng-container [ngTemplateOutlet]="preparationThumbnailCard"
-                    [ngTemplateOutletContext]="{prep:prep}" />
+                    [ngTemplateOutletContext]="{choice}" />
                   </ion-item>
                 }
               </ion-card>
@@ -51,21 +51,21 @@
           <ion-radio-group [(ngModel)]="radioSelection">
           <div>
             <ion-card>
-              @for (prep of archivedPreparations; track prep) {
+              @for (choice of archivedPreparations(); track choice.preparation.config.uuid) {
                 <ion-item lines="none" tappable>
-                  @if (multiple) {
-                    <ion-checkbox justify="start" label-placement="end" [(ngModel)]="multipleSelection[prep.config.uuid]">
+                  @if (multiple()) {
+                    <ion-checkbox justify="start" label-placement="end" [ngModel]="multipleSelection()[choice.preparation.config.uuid]" (ngModelChange)="tick(choice.preparation.config.uuid, $event)">
                       <ng-container [ngTemplateOutlet]="preparationInformationCard"
-                      [ngTemplateOutletContext]="{prep:prep}" />
+                      [ngTemplateOutletContext]="{choice}" />
                     </ion-checkbox>
                   } @else {
-                    <ion-radio justify="start" label-placement="end" value="{{prep.config.uuid}}">
+                    <ion-radio justify="start" label-placement="end" [value]="choice.preparation.config.uuid">
                       <ng-container [ngTemplateOutlet]="preparationInformationCard"
-                      [ngTemplateOutletContext]="{prep:prep}" />
+                      [ngTemplateOutletContext]="{choice}" />
                     </ion-radio>
                   }
                   <ng-container [ngTemplateOutlet]="preparationThumbnailCard"
-                  [ngTemplateOutletContext]="{prep:prep}" />
+                  [ngTemplateOutletContext]="{choice}" />
                 </ion-item>
               }
             </ion-card>
@@ -91,33 +91,31 @@
   </ion-row>
 </ion-footer>
 
-<ng-template #preparationInformationCard let-prep='prep'>
+<ng-template #preparationInformationCard let-choice='choice'>
   <div class="choice-label">
-    @if ((prep | preparationFunctionPipe: PREPARATION_FUNCTION_PIPE_ENUM.HAS_DEVICE_CONNECTION)) {
+    @if (choice.connected) {
       <ion-icon [attr.aria-label]="'PREPARATION_DEVICE_CONNECTION' | translate" style="top:2px;position: relative;margin-right:5px;" name="wifi-outline"
        />
     }
-    {{ prep.name }}
+    {{ choice.preparation.name }}
   </div>
   <p>{{ "LAST_USE" | translate }}:
-    @if (getBrewsCount(prep)> 0) {
-      <span>{{ lastUsed(prep) | formatDate:[$safeNavigationMigration(settings?.date_format)] }}</span>
-    }
-    @if (getBrewsCount(prep) <= 0) {
+    @if (choice.lastUsed !== undefined) {
+      <span>{{ choice.lastUsed | formatDate:[dateFormat()] }}</span>
+    } @else {
       <span>-</span>
     }
   </p>
 </ng-template>
-<ng-template #preparationThumbnailCard let-prep='prep'>
+<ng-template #preparationThumbnailCard let-choice='choice'>
   <ion-thumbnail slot="end">
-    @if (!(prep | preparationFunctionPipe: PREPARATION_FUNCTION_PIPE_ENUM.HAS_PHOTOS)) {
+    @if (!choice.photos) {
       <ion-icon aria-hidden="true" class="full-sized-icon"
-      name="{{prep | preparationFunctionPipe: PREPARATION_FUNCTION_PIPE_ENUM.GET_ICON}}" />
-    }
-    @if ((prep | preparationFunctionPipe: PREPARATION_FUNCTION_PIPE_ENUM.HAS_PHOTOS)) {
+      [name]="choice.icon" />
+    } @else {
       <div
         style="margin: 0 auto;height: 100%;display: flex;align-items: center;" tappable>
-        <async-image [filePath]="prep.attachments[0]" class="bean-slider" />
+        <async-image [filePath]="choice.preparation.attachments[0]" class="bean-slider" />
       </div>
     }
   </ion-thumbnail>

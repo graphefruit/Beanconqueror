@@ -1,13 +1,13 @@
 import { DatePipe, DecimalPipe, SlicePipe } from '@angular/common';
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   ElementRef,
   inject,
   Input,
-  OnInit,
-  ViewChild,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -20,7 +20,7 @@ import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { register } from 'swiper/element/bundle';
+import { register, type SwiperContainer } from 'swiper/element/bundle';
 
 import { CurrencyService } from '../../services/currencyService/currency.service';
 import { UnwrappedStats } from '../../services/unwrapped/unwrapped.service';
@@ -43,13 +43,14 @@ register();
   changeDetection: ChangeDetectionStrategy.Eager,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
-export class UnwrappedModalComponent implements OnInit {
+export class UnwrappedModalComponent implements AfterViewInit {
   private modalController = inject(ModalController);
   private translate = inject(TranslateService);
   private currencyService = inject(CurrencyService);
 
   @Input() stats: UnwrappedStats;
-  @ViewChild('swiper') swiperRef: ElementRef | undefined;
+  private readonly swiper =
+    viewChild.required<ElementRef<SwiperContainer>>('swiper');
 
   public static COMPONENT_ID = 'UnwrappedModalComponent';
 
@@ -57,14 +58,19 @@ export class UnwrappedModalComponent implements OnInit {
     addIcons({ closeOutline });
   }
 
-  ngOnInit() {}
+  /** Swiper names its dots in English; it starts here with the app's text. */
+  ngAfterViewInit() {
+    const swiper = this.swiper().nativeElement;
+    swiper.a11y = {
+      paginationBulletMessage: this.translate.instant('UNWRAPPED.GO_TO_SLIDE', {
+        index: '{{index}}',
+      }),
+    };
+    swiper.initialize();
+  }
 
   close() {
     this.modalController.dismiss();
-  }
-
-  nextSlide() {
-    this.swiperRef?.nativeElement.swiper.slideNext();
   }
 
   public getCurrencySymbol(): string {

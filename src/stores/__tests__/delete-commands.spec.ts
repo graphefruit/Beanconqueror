@@ -9,6 +9,8 @@ import { UIExportImportHelper } from '../../services/uiExportImportHelper';
 import { UIGreenBeanStorage } from '../../services/uiGreenBeanStorage';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
+import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
+import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { MemoryDatabase, uuidsOf } from '../../test-utils/memory-database';
 import { DeleteCommands, Deletion } from '../delete-commands';
 
@@ -22,6 +24,8 @@ const STORAGES: Record<string, Type<StorageClass>> = {
   MILL: UIMillStorage,
   PREPARATION: UIPreparationStorage,
   GREEN_BEANS: UIGreenBeanStorage,
+  ROASTING_MACHINES: UIRoastingMachineStorage,
+  WATER: UIWaterStorage,
 };
 
 const NOTE = 'PENDING_DELETION';
@@ -68,6 +72,8 @@ describe('DeleteCommands', () => {
       'deleteMill',
       'deletePreparation',
       'deleteGreenBean',
+      'deleteRoastingMachine',
+      'deleteWater',
     ] as const) {
       const command: (uuid: string) => Promise<Deletion> =
         commands[name].bind(commands);
@@ -753,17 +759,537 @@ describe('DeleteCommands', () => {
     }
   });
 
+  describe('a roasting machine, keeping the beans roasted on it', () => {
+    const roast = (uuid: string, machine: string) =>
+      stored(
+        uuid,
+        {
+          bean_roast_information: {
+            roaster_machine: machine,
+            roast_length: 600,
+          },
+        },
+        2,
+      );
+    const seed = (): Record<string, Stored[]> => ({
+      MILL: [],
+      PREPARATION: [],
+      GREEN_BEANS: [],
+      BREWS: [stored('brew', { bean: 'roast-1' }, 1)],
+      ROASTING_MACHINES: [stored('kept'), stored('doomed', {}, 4)],
+      BEANS: [
+        roast('roast-1', 'doomed'),
+        roast('other', 'kept'),
+        // Bought beans may lack the roast information.
+        stored('older', { bean_roast_information: null }),
+        roast('roast-2', 'doomed'),
+      ],
+    });
+    const run = (uuid: string) => commands.deleteRoastingMachine(uuid);
+    const machinesOf = (entries: readonly unknown[]) =>
+      (entries as Stored[]).map(
+        (_bean) =>
+          (_bean.bean_roast_information as { roaster_machine?: string } | null)
+            ?.roaster_machine,
+      );
+    const beansIn = {
+      untouched: ['doomed', 'kept', undefined, 'doomed'],
+      changed: ['', 'kept', undefined, ''],
+    };
+    const storedMachines = () =>
+      machinesOf(database.values.get('BEANS') as Stored[]);
+
+    it('takes it out of the beans with one save, then deletes it', async () => {
+      await start(seed());
+
+      expect(await run('doomed')).toBe('deleted');
+
+      expect(database.written()).toEqual([
+        NOTE,
+        'BEANS',
+        'ROASTING_MACHINES',
+        'DELETION_JOURNAL',
+      ]);
+      expect(database.values.has(NOTE)).toBeFalse();
+      expect(storedMachines()).toEqual(beansIn.changed);
+      expect(machinesOf(storages.BEANS.getRawEntries())).toEqual(
+        beansIn.changed,
+      );
+      expect(
+        machinesOf((storages.BEANS as UIBeanStorage).getAllEntries()),
+      ).toEqual(beansIn.changed);
+      // The beans and their brews stay; only the changed beans count up.
+      expect(database.uuids('BEANS')).toEqual(uuidsOf(seed().BEANS));
+      expect(database.uuids('BREWS')).toEqual(['brew']);
+      expect(
+        (database.values.get('BEANS') as Stored[]).map(
+          (_bean) => _bean.config.rev,
+        ),
+      ).toEqual([3, 2, 0, 3]);
+      expect(
+        (database.values.get('BEANS') as Stored[])[0].bean_roast_information,
+      ).toEqual(jasmine.objectContaining({ roast_length: 600 }));
+      expect(database.uuids('ROASTING_MACHINES')).toEqual(['kept']);
+      expect(inMemory('ROASTING_MACHINES')).toEqual(['kept']);
+      expect(database.journal()).toEqual([
+        jasmine.objectContaining({
+          collection: 'ROASTING_MACHINES',
+          uuid: 'doomed',
+          rev: 4,
+        }),
+      ]);
+    });
+
+    it('saves only the machines when nothing was roasted on it', async () => {
+      await start({ ...seed(), ROASTING_MACHINES: [stored('lonely')] });
+
+      expect(await run('lonely')).toBe('deleted');
+
+      expect(database.written()).toEqual([
+        NOTE,
+        'ROASTING_MACHINES',
+        'DELETION_JOURNAL',
+      ]);
+      expect(storedMachines()).toEqual(beansIn.untouched);
+    });
+
+    it('writes nothing for an unknown one', async () => {
+      await start(seed());
+
+      expect(await run('unknown')).toBe('failed');
+      expect(await run('')).toBe('failed');
+
+      expect(database.set).not.toHaveBeenCalled();
+    });
+
+    for (const unreadable of ['ROASTING_MACHINES', 'BEANS']) {
+      it(`changes nothing while ${unreadable} could not be read`, async () => {
+        database.unreadable.add(unreadable);
+        await start(seed());
+
+        expect(await run('doomed')).toBe(
+          unreadable === 'ROASTING_MACHINES' ? 'failed' : 'reported',
+        );
+
+        expect(database.set).not.toHaveBeenCalled();
+        expect(storedMachines()).toEqual(beansIn.untouched);
+        expect(database.uuids('ROASTING_MACHINES')).toEqual(['kept', 'doomed']);
+      });
+    }
+
+    it('changes nothing while the machines do not take writes although it is known', async () => {
+      await start(seed());
+      const remove = spyOn(
+        storages.ROASTING_MACHINES,
+        'removeManyByUUID',
+      ).and.resolveTo(false);
+
+      expect(await run('doomed')).toBe('failed');
+
+      expect(remove).toHaveBeenCalledOnceWith([]);
+      expect(database.set).not.toHaveBeenCalled();
+    });
+
+    it('keeps a note of it while it is changed and deleted, from before the first save', async () => {
+      await start(seed());
+      const during: unknown[] = [];
+      const update: (entries: readonly unknown[]) => Promise<boolean> =
+        storages.BEANS.updateMany.bind(storages.BEANS);
+      spyOn(storages.BEANS, 'updateMany').and.callFake((entries) => {
+        during.push(database.values.get(NOTE));
+        return update(entries);
+      });
+      const machines = storages.ROASTING_MACHINES;
+      const remove: (uuids: readonly string[]) => Promise<boolean> =
+        machines.removeManyByUUID.bind(machines);
+      spyOn(machines, 'removeManyByUUID').and.callFake((uuids) => {
+        if (uuids.length > 0) {
+          during.push(database.values.get(NOTE));
+        }
+        return remove(uuids);
+      });
+
+      expect(await run('doomed')).toBe('deleted');
+
+      const note = {
+        collection: 'ROASTING_MACHINES',
+        uuid: 'doomed',
+        started_at: jasmine.any(Number),
+      };
+      expect(during).toEqual([note, note]);
+      expect(database.remove).toHaveBeenCalledOnceWith(NOTE);
+      expect(database.values.has(NOTE)).toBeFalse();
+    });
+
+    it('changes nothing when the note cannot be stored', async () => {
+      await start(seed());
+      database.failingWrites.add(NOTE);
+
+      expect(await run('doomed')).toBe('failed');
+
+      expect(database.written()).toEqual([NOTE]);
+      expect(storedMachines()).toEqual(beansIn.untouched);
+      expect(database.uuids('ROASTING_MACHINES')).toEqual(['kept', 'doomed']);
+    });
+
+    it('keeps it and its beans when the beans cannot be saved', async () => {
+      await start(seed());
+      database.failingWrites.add('BEANS');
+      // Beans handed out before, as a list on the screen holds them.
+      const shown = storages.BEANS.getAllEntries();
+
+      expect(await run('doomed')).toBe('reported');
+
+      expect(database.written()).toEqual([NOTE, 'BEANS']);
+      expect(database.values.has(NOTE)).toBeFalse();
+      expect(storedMachines()).toEqual(beansIn.untouched);
+      expect(machinesOf(storages.BEANS.getRawEntries())).toEqual(
+        beansIn.untouched,
+      );
+      expect(machinesOf(shown)).toEqual(beansIn.untouched);
+      expect(inMemory('ROASTING_MACHINES')).toEqual(['kept', 'doomed']);
+      expect(database.values.has('DELETION_JOURNAL')).toBeFalse();
+    });
+
+    it('leaves it without beans when only the machines cannot be saved, and deletes it on the next try', async () => {
+      await start(seed());
+      database.failingWrites.add('ROASTING_MACHINES');
+
+      expect(await run('doomed')).toBe('reported');
+
+      expect(storedMachines()).toEqual(beansIn.changed);
+      expect(database.uuids('ROASTING_MACHINES')).toEqual(['kept', 'doomed']);
+      expect(inMemory('ROASTING_MACHINES')).toEqual(['kept', 'doomed']);
+      expect(database.values.has(NOTE)).toBeFalse();
+
+      database.failingWrites.clear();
+      database.set.calls.reset();
+      expect(await run('doomed')).toBe('deleted');
+
+      expect(database.written()).toEqual([
+        NOTE,
+        'ROASTING_MACHINES',
+        'DELETION_JOURNAL',
+      ]);
+      expect(database.uuids('ROASTING_MACHINES')).toEqual(['kept']);
+    });
+
+    it('as with the others: the next start deletes it after the command failed and the note could not be removed', async () => {
+      await start(seed());
+      database.failingWrites.add('ROASTING_MACHINES');
+      failRemoving(3);
+
+      expect(await run('doomed')).toBe('reported');
+
+      expect(database.values.has(NOTE)).toBeTrue();
+
+      database.failingWrites.clear();
+      await commands.finishInterrupted();
+
+      expect(database.uuids('ROASTING_MACHINES')).toEqual(['kept']);
+      expect(storedMachines()).toEqual(beansIn.changed);
+      expect(database.values.has(NOTE)).toBeFalse();
+    });
+
+    it('takes it out of a bean roasted on it that was added while the note was written', async () => {
+      await start(seed());
+      database.set.and.callFake((_key: string, value: unknown) => {
+        if (_key === NOTE) {
+          (storages.BEANS.getRawEntries() as Stored[]).push(
+            roast('late', 'doomed'),
+          );
+          // As the event of an added bean does: the typed beans are built
+          // anew.
+          (storages.BEANS as unknown as { beans: unknown[] }).beans = [];
+        }
+        database.values.set(_key, structuredClone(value));
+        return Promise.resolve(true);
+      });
+
+      expect(await run('doomed')).toBe('deleted');
+
+      expect(storedMachines()).toEqual([...beansIn.changed, '']);
+      expect(database.uuids('ROASTING_MACHINES')).toEqual(['kept']);
+    });
+
+    it('resolves that it failed instead of rejecting', async () => {
+      await start(seed());
+      spyOn(storages.BEANS, 'getAllEntries').and.throwError('unexpected');
+
+      await expectAsync(run('doomed')).toBeResolvedTo('failed');
+
+      expect(database.set).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a water, keeping the brews made with it', () => {
+    const made = (uuid: string, water: string) =>
+      stored(uuid, { water, grind_weight: 18 }, 2);
+    const seed = (): Record<string, Stored[]> => ({
+      MILL: [],
+      PREPARATION: [],
+      GREEN_BEANS: [],
+      BEANS: [],
+      WATER: [stored('kept'), stored('doomed', {}, 4)],
+      BREWS: [
+        made('brew-1', 'doomed'),
+        made('other', 'kept'),
+        // Older brews may lack the water.
+        stored('older'),
+        made('brew-2', 'doomed'),
+      ],
+    });
+    const run = (uuid: string) => commands.deleteWater(uuid);
+    const watersOf = (entries: readonly unknown[]) =>
+      (entries as Stored[]).map((_brew) => _brew.water as string | undefined);
+    const brewsIn = {
+      untouched: ['doomed', 'kept', undefined, 'doomed'],
+      changed: ['', 'kept', undefined, ''],
+    };
+    // A typed brew has an empty water where the stored one has none.
+    const typed = (waters: (string | undefined)[]) =>
+      waters.map((_water) => _water ?? '');
+    const storedWaters = () =>
+      watersOf(database.values.get('BREWS') as Stored[]);
+
+    it('takes it out of the brews with one save, then deletes it', async () => {
+      await start(seed());
+
+      expect(await run('doomed')).toBe('deleted');
+
+      expect(database.written()).toEqual([
+        NOTE,
+        'BREWS',
+        'WATER',
+        'DELETION_JOURNAL',
+      ]);
+      expect(database.values.has(NOTE)).toBeFalse();
+      expect(storedWaters()).toEqual(brewsIn.changed);
+      expect(watersOf(storages.BREWS.getRawEntries())).toEqual(brewsIn.changed);
+      expect(
+        watersOf((storages.BREWS as UIBrewStorage).getAllEntries()),
+      ).toEqual(typed(brewsIn.changed));
+      // The brews stay; only the changed brews count up.
+      expect(database.uuids('BREWS')).toEqual(uuidsOf(seed().BREWS));
+      expect(
+        (database.values.get('BREWS') as Stored[]).map(
+          (_brew) => _brew.config.rev,
+        ),
+      ).toEqual([3, 2, 0, 3]);
+      expect((database.values.get('BREWS') as Stored[])[0]).toEqual(
+        jasmine.objectContaining({ grind_weight: 18 }),
+      );
+      expect(database.uuids('WATER')).toEqual(['kept']);
+      expect(inMemory('WATER')).toEqual(['kept']);
+      expect(database.journal()).toEqual([
+        jasmine.objectContaining({
+          collection: 'WATER',
+          uuid: 'doomed',
+          rev: 4,
+        }),
+      ]);
+    });
+
+    it('saves only the waters when no brew was made with it', async () => {
+      await start({ ...seed(), WATER: [stored('lonely')] });
+
+      expect(await run('lonely')).toBe('deleted');
+
+      expect(database.written()).toEqual([NOTE, 'WATER', 'DELETION_JOURNAL']);
+      expect(storedWaters()).toEqual(brewsIn.untouched);
+    });
+
+    it('writes nothing for an unknown one', async () => {
+      await start(seed());
+
+      expect(await run('unknown')).toBe('failed');
+      expect(await run('')).toBe('failed');
+
+      expect(database.set).not.toHaveBeenCalled();
+    });
+
+    for (const unreadable of ['WATER', 'BREWS']) {
+      it(`changes nothing while ${unreadable} could not be read`, async () => {
+        database.unreadable.add(unreadable);
+        await start(seed());
+
+        expect(await run('doomed')).toBe(
+          unreadable === 'WATER' ? 'failed' : 'reported',
+        );
+
+        expect(database.set).not.toHaveBeenCalled();
+        expect(storedWaters()).toEqual(brewsIn.untouched);
+        expect(database.uuids('WATER')).toEqual(['kept', 'doomed']);
+      });
+    }
+
+    it('changes nothing while the waters do not take writes although it is known', async () => {
+      await start(seed());
+      const remove = spyOn(storages.WATER, 'removeManyByUUID').and.resolveTo(
+        false,
+      );
+
+      expect(await run('doomed')).toBe('failed');
+
+      expect(remove).toHaveBeenCalledOnceWith([]);
+      expect(database.set).not.toHaveBeenCalled();
+    });
+
+    it('keeps a note of it while it is changed and deleted, from before the first save', async () => {
+      await start(seed());
+      const during: unknown[] = [];
+      const update: (entries: readonly unknown[]) => Promise<boolean> =
+        storages.BREWS.updateMany.bind(storages.BREWS);
+      spyOn(storages.BREWS, 'updateMany').and.callFake((entries) => {
+        during.push(database.values.get(NOTE));
+        return update(entries);
+      });
+      const waters = storages.WATER;
+      const remove: (uuids: readonly string[]) => Promise<boolean> =
+        waters.removeManyByUUID.bind(waters);
+      spyOn(waters, 'removeManyByUUID').and.callFake((uuids) => {
+        if (uuids.length > 0) {
+          during.push(database.values.get(NOTE));
+        }
+        return remove(uuids);
+      });
+
+      expect(await run('doomed')).toBe('deleted');
+
+      const note = {
+        collection: 'WATER',
+        uuid: 'doomed',
+        started_at: jasmine.any(Number),
+      };
+      expect(during).toEqual([note, note]);
+      expect(database.remove).toHaveBeenCalledOnceWith(NOTE);
+      expect(database.values.has(NOTE)).toBeFalse();
+    });
+
+    it('changes nothing when the note cannot be stored', async () => {
+      await start(seed());
+      database.failingWrites.add(NOTE);
+
+      expect(await run('doomed')).toBe('failed');
+
+      expect(database.written()).toEqual([NOTE]);
+      expect(storedWaters()).toEqual(brewsIn.untouched);
+      expect(database.uuids('WATER')).toEqual(['kept', 'doomed']);
+    });
+
+    it('keeps it and its brews when the brews cannot be saved', async () => {
+      await start(seed());
+      database.failingWrites.add('BREWS');
+      // Brews handed out before, as a list on the screen holds them.
+      const shown = storages.BREWS.getAllEntries();
+
+      expect(await run('doomed')).toBe('reported');
+
+      expect(database.written()).toEqual([NOTE, 'BREWS']);
+      expect(database.values.has(NOTE)).toBeFalse();
+      expect(storedWaters()).toEqual(brewsIn.untouched);
+      expect(watersOf(storages.BREWS.getRawEntries())).toEqual(
+        brewsIn.untouched,
+      );
+      expect(watersOf(shown)).toEqual(typed(brewsIn.untouched));
+      expect(inMemory('WATER')).toEqual(['kept', 'doomed']);
+      expect(database.values.has('DELETION_JOURNAL')).toBeFalse();
+    });
+
+    it('leaves it without brews when only the waters cannot be saved, and deletes it on the next try', async () => {
+      await start(seed());
+      database.failingWrites.add('WATER');
+
+      expect(await run('doomed')).toBe('reported');
+
+      expect(storedWaters()).toEqual(brewsIn.changed);
+      expect(database.uuids('WATER')).toEqual(['kept', 'doomed']);
+      expect(inMemory('WATER')).toEqual(['kept', 'doomed']);
+      expect(database.values.has(NOTE)).toBeFalse();
+
+      database.failingWrites.clear();
+      database.set.calls.reset();
+      expect(await run('doomed')).toBe('deleted');
+
+      expect(database.written()).toEqual([NOTE, 'WATER', 'DELETION_JOURNAL']);
+      expect(database.uuids('WATER')).toEqual(['kept']);
+    });
+
+    it('as with the others: the next start deletes it after the command failed and the note could not be removed', async () => {
+      await start(seed());
+      database.failingWrites.add('WATER');
+      failRemoving(3);
+
+      expect(await run('doomed')).toBe('reported');
+
+      expect(database.values.has(NOTE)).toBeTrue();
+
+      database.failingWrites.clear();
+      await commands.finishInterrupted();
+
+      expect(database.uuids('WATER')).toEqual(['kept']);
+      expect(storedWaters()).toEqual(brewsIn.changed);
+      expect(database.values.has(NOTE)).toBeFalse();
+    });
+
+    it('takes it out of a brew made with it that was added while the note was written', async () => {
+      await start(seed());
+      database.set.and.callFake((_key: string, value: unknown) => {
+        if (_key === NOTE) {
+          (storages.BREWS.getRawEntries() as Stored[]).push(
+            made('late', 'doomed'),
+          );
+          // As the event of an added brew does: the typed brews are built
+          // anew.
+          (storages.BREWS as unknown as { brews: unknown[] }).brews = [];
+        }
+        database.values.set(_key, structuredClone(value));
+        return Promise.resolve(true);
+      });
+
+      expect(await run('doomed')).toBe('deleted');
+
+      expect(storedWaters()).toEqual([...brewsIn.changed, '']);
+      expect(database.uuids('WATER')).toEqual(['kept']);
+    });
+
+    it('resolves that it failed instead of rejecting', async () => {
+      await start(seed());
+      spyOn(storages.BREWS, 'getAllEntries').and.throwError('unexpected');
+
+      await expectAsync(run('doomed')).toBeResolvedTo('failed');
+
+      expect(database.set).not.toHaveBeenCalled();
+    });
+  });
+
   describe('a deletion the app did not return from, at the next start', () => {
-    const KINDS = [
-      { key: 'BEANS', dependentKey: 'BREWS', field: 'bean' },
-      { key: 'MILL', dependentKey: 'BREWS', field: 'mill' },
+    const KINDS: {
+      key: string;
+      dependentKey: string;
+      fields: (of: string) => Record<string, unknown>;
+    }[] = [
+      { key: 'BEANS', dependentKey: 'BREWS', fields: (bean) => ({ bean }) },
+      { key: 'MILL', dependentKey: 'BREWS', fields: (mill) => ({ mill }) },
       {
         key: 'PREPARATION',
         dependentKey: 'BREWS',
-        field: 'method_of_preparation',
+        fields: (method_of_preparation) => ({ method_of_preparation }),
       },
-      { key: 'GREEN_BEANS', dependentKey: 'BEANS', field: undefined },
-    ] as const;
+      {
+        key: 'GREEN_BEANS',
+        dependentKey: 'BEANS',
+        fields: (bean_uuid) => ({ bean_roast_information: { bean_uuid } }),
+      },
+      {
+        key: 'ROASTING_MACHINES',
+        dependentKey: 'BEANS',
+        fields: (roaster_machine) => ({
+          bean_roast_information: { roaster_machine },
+        }),
+      },
+      { key: 'WATER', dependentKey: 'BREWS', fields: (water) => ({ water }) },
+    ];
     const STARTED = Date.now() - 60_000;
     const DAY = 24 * 60 * 60 * 1000;
     const AGES: [age: string, ms: number, deleted: boolean][] = [
@@ -783,15 +1309,9 @@ describe('DeleteCommands', () => {
       record_count: 2,
     });
 
-    for (const { key, dependentKey, field } of KINDS) {
+    for (const { key, dependentKey, fields } of KINDS) {
       const dependent = (uuid: string, of: string) =>
-        stored(
-          uuid,
-          field
-            ? { [field]: of }
-            : { bean_roast_information: { bean_uuid: of } },
-          1,
-        );
+        stored(uuid, fields(of), 1);
       /** The entry the note names, another one and what depends on them. */
       const startWith = (
         dependents: Stored[],
@@ -803,6 +1323,8 @@ describe('DeleteCommands', () => {
           MILL: [],
           PREPARATION: [],
           GREEN_BEANS: [],
+          ROASTING_MACHINES: [],
+          WATER: [],
           BREWS: [],
           [key]: [stored('kept'), stored('doomed', {}, 4)],
           [dependentKey]: dependents,

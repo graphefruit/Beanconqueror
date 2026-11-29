@@ -255,9 +255,6 @@ describe('BrewBrewingComponent mill visibility', () => {
     component.data = brew;
     component.settings = settings;
     component.choosenMill = mill;
-    component.uiShowSectionBeforeBrew = true;
-    component.uiShowSectionWhileBrew = false;
-    component.uiShowSectionAfterBrew = false;
     component.baristamode = false;
 
     fixture.detectChanges();

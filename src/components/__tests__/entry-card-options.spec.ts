@@ -1,4 +1,4 @@
-import { Type } from '@angular/core';
+import { signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
@@ -28,9 +28,13 @@ import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
 import { UIWaterHelper } from '../../services/uiWaterHelper';
-import { UIWaterStorage } from '../../services/uiWaterStorage';
+import { BeanStore } from '../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeleteCommands } from '../../stores/delete-commands';
+import { MillCommands } from '../../stores/mills/mill-commands';
+import { PreparationCommands } from '../../stores/preparations/preparation-commands';
+import { SettingsStore } from '../../stores/settings/settings.store';
+import { WaterCommands } from '../../stores/waters/water-commands';
 import { GraphInformationCardComponent } from '../graph-information-card/graph-information-card.component';
 import { MillInformationCardComponent } from '../mill-information-card/mill-information-card.component';
 import { PreparationInformationCardComponent } from '../preparation-information-card/preparation-information-card.component';
@@ -67,10 +71,12 @@ describe('the options button of a list entry', () => {
       UIMillStorage,
       UIPreparationHelper,
       UIPreparationStorage,
+      PreparationCommands,
       UIToast,
       UIWaterHelper,
-      UIWaterStorage,
       DeleteCommands,
+      MillCommands,
+      WaterCommands,
       ModalController,
       Platform,
     ].map((provide) => ({ provide, useValue: {} }));
@@ -88,9 +94,18 @@ describe('the options button of a list entry', () => {
           provide: UIHelper,
           useValue: { toFixedIfNecessary: (value: number) => value },
         },
+        { provide: BeanStore, useValue: { byUuid: signal(new Map()) } },
+        {
+          provide: SettingsStore,
+          useValue: { settings: signal(new Settings()) },
+        },
         {
           provide: BrewUsageStore,
-          useValue: { byPreparation: () => new Map(), byMill: () => new Map() },
+          useValue: {
+            byPreparation: () => new Map(),
+            byMill: () => new Map(),
+            byWater: () => new Map(),
+          },
         },
       ],
     });

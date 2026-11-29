@@ -3,6 +3,7 @@
  */
 import { PreparationTool } from '../../classes/preparation/preparationTool';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IConfig } from '../objectConfig/iObjectConfig';
 import { IBrewParameter } from '../parameter/iBrewParameter';
 import { IOrderBrewParameter } from '../parameter/iOrderBrewParameter';
@@ -13,6 +14,7 @@ export interface IPreparation {
   note: string;
   tools: Array<PreparationTool>;
   style_type: PREPARATION_STYLE_TYPE;
+  type: PREPARATION_TYPES;
   config: IConfig;
   finished: boolean;
   manage_parameters: IBrewParameter;

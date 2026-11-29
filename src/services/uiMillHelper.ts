@@ -6,8 +6,9 @@ import { MillAddComponent } from '../app/mill/mill-add/mill-add.component';
 import { MillDetailComponent } from '../app/mill/mill-detail/mill-detail.component';
 import { MillEditComponent } from '../app/mill/mill-edit/mill-edit.component';
 import { Brew } from '../classes/brew/brew';
-import { Mill } from '../classes/mill/mill';
 import MILL_TRACKING from '../data/tracking/millTracking';
+import { IMill } from '../interfaces/mill/iMill';
+import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
 import { UIBrewStorage } from './uiBrewStorage';
 
@@ -60,7 +61,7 @@ export class UIMillHelper {
     await modal.onWillDismiss();
   }
 
-  public async editMill(_mill: Mill) {
+  public async editMill(_mill: DeepReadonly<IMill>) {
     const editModal = await this.modalController.create({
       component: MillEditComponent,
       componentProps: { mill: _mill },
@@ -70,7 +71,7 @@ export class UIMillHelper {
     await editModal.onWillDismiss();
   }
 
-  public async detailMill(_mill: Mill) {
+  public async detailMill(_mill: DeepReadonly<IMill>) {
     const modal = await this.modalController.create({
       component: MillDetailComponent,
       id: MillDetailComponent.COMPONENT_ID,

@@ -3,7 +3,8 @@ import {
   Component,
   ElementRef,
   inject,
-  Input,
+  input,
+  OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -40,14 +41,16 @@ import { PreventCharacterDirective } from '../../../../directive/prevent-charact
 import { RemoveEmptyNumberDirective } from '../../../../directive/remove-empty-number.directive';
 import { WATER_UNIT } from '../../../../enums/water/waterUnit';
 import { WATER_UNIT_TDS } from '../../../../enums/water/waterUnitTds';
+import { IWater } from '../../../../interfaces/water/iWater';
 import { KeysPipe } from '../../../../pipes/keys';
 import { RequiredFields } from '../../../../services/a11y/required-fields.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIHelper } from '../../../../services/uiHelper';
 import { UIImage } from '../../../../services/uiImage';
 import { UIToast } from '../../../../services/uiToast';
-import { UIWaterStorage } from '../../../../services/uiWaterStorage';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { WaterCommands } from '../../../../stores/waters/water-commands';
+import { toLegacyWater } from '../../../../stores/waters/water.store';
 
 @Component({
   selector: 'app-water-edit',
@@ -80,14 +83,13 @@ import { UIWaterStorage } from '../../../../services/uiWaterStorage';
     IonFooter,
   ],
 })
-export class WaterEditComponent {
+export class WaterEditComponent implements OnInit {
   private readonly requiredFields = inject(RequiredFields);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiWaterStorage = inject(UIWaterStorage);
+  private readonly waterCommands = inject(WaterCommands);
   private readonly uiImage = inject(UIImage);
-  private readonly uiHelper = inject(UIHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -95,7 +97,7 @@ export class WaterEditComponent {
   public static readonly COMPONENT_ID = 'water-edit';
   public data: Water = new Water();
 
-  @Input() private water: Water;
+  public readonly water = input.required<DeepReadonly<IWater>>();
   public waterPropertyEnum = WATER_UNIT;
   public waterPropertyTdsEnum = WATER_UNIT_TDS;
 
@@ -108,7 +110,10 @@ export class WaterEditComponent {
       WATER_TRACKING.TITLE,
       WATER_TRACKING.ACTIONS.EDIT,
     );
-    this.data = this.uiHelper.copyData(this.water);
+  }
+
+  public ngOnInit(): void {
+    this.data = toLegacyWater(this.water());
   }
 
   public async edit() {
@@ -122,7 +127,7 @@ export class WaterEditComponent {
   public async __edit() {
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiWaterStorage.update(this.data),
+        this.waterCommands.edit(this.data),
       ))
     ) {
       return;

@@ -91,13 +91,14 @@ import { BrewBrewingComponent } from '../brew-brewing.component';
 class BrewBrewingGraphStubComponent implements OnDestroy {
   public static created = 0;
   public static destroyed = 0;
+  public static scaleConnected = false;
 
   @Input() public isEdit: boolean;
   @Input() public brewComponent: BrewBrewingComponent;
   @Input() public data: Brew;
   @Output() public dataChange = new EventEmitter<Brew>();
 
-  public uiSmartScaleConnected = false;
+  public uiSmartScaleConnected = BrewBrewingGraphStubComponent.scaleConnected;
   public readonly instance = jasmine.createSpy('instance').and.resolveTo();
   public readonly preparationChanged = jasmine.createSpy('preparationChanged');
   public flow_profile_raw = {
@@ -138,6 +139,8 @@ describe('BrewBrewingComponent field order', () => {
   let preparationSelections: Subject<unknown>;
   /** The layout a test sets in place of the one of the settings. */
   let layout: WritableSignal<BrewFieldLayout | undefined>;
+  /** Which sections are shown, whatever the parameters say. */
+  let sections: Record<'before' | 'while' | 'after', WritableSignal<boolean>>;
 
   beforeEach(waitForAsync(() => {
     settings = new Settings();
@@ -153,6 +156,7 @@ describe('BrewBrewingComponent field order', () => {
       coffee_blooming_time: 3,
     });
     BrewBrewingGraphStubComponent.created = 0;
+    BrewBrewingGraphStubComponent.scaleConnected = false;
     BrewBrewingGraphStubComponent.destroyed = 0;
 
     settingsEvents = new Subject();
@@ -304,8 +308,18 @@ describe('BrewBrewingComponent field order', () => {
     spyOn(BrewBrewingComponent.prototype, 'ngAfterViewInit').and.stub();
     fixture = TestBed.createComponent(BrewBrewingComponent);
     component = fixture.componentInstance;
-    // The sections are shown or hidden by the tests themselves.
     spyOn(component, 'setUIParams').and.stub();
+    // The sections are shown or hidden by the tests themselves.
+    sections = {
+      before: signal(false),
+      while: signal(true),
+      after: signal(false),
+    };
+    Object.assign(component, {
+      uiShowSectionBeforeBrew: sections.before,
+      uiShowSectionWhileBrew: sections.while,
+      uiShowSectionAfterBrew: sections.after,
+    });
     // A test can lay the form out itself, to place a field whatever decides
     // whether it is shown. Until then the settings lay it out.
     const form = component as unknown as {
@@ -320,9 +334,6 @@ describe('BrewBrewingComponent field order', () => {
     preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
     spyOn(brew, 'getPreparation').and.callFake(() => preparation);
     component.data = brew;
-    component.uiShowSectionBeforeBrew = false;
-    component.uiShowSectionWhileBrew = true;
-    component.uiShowSectionAfterBrew = false;
     fixture.detectChanges();
   });
 
@@ -552,7 +563,7 @@ describe('BrewBrewingComponent field order', () => {
       grind_weight: 1,
     });
     preparation = custom;
-    component.uiShowSectionBeforeBrew = true;
+    sections.before.set(true);
 
     component.setChoosenPreparation();
     fixture.detectChanges();
@@ -580,7 +591,7 @@ describe('BrewBrewingComponent field order', () => {
       (preparation.manage_parameters as any)[key] = false;
     }
     component.setChoosenPreparation();
-    component.uiShowSectionAfterBrew = true;
+    sections.after.set(true);
     fixture.detectChanges();
     expect(labels('BREW_HEADER_AFTER_BREW')).toEqual([]);
 
@@ -593,8 +604,8 @@ describe('BrewBrewingComponent field order', () => {
 
   it('renders every field that can be laid out before and after brewing', () => {
     // No grinder is chosen, so the fields that depend on it are shown.
-    component.uiShowSectionBeforeBrew = true;
-    component.uiShowSectionAfterBrew = true;
+    sections.before.set(true);
+    sections.after.set(true);
     const titles = {
       before: 'BREW_HEADER_BEFORE_BREW',
       after: 'BREW_HEADER_AFTER_BREW',
@@ -732,7 +743,7 @@ describe('BrewBrewingComponent field order', () => {
     expectStoredTimeShown(bloomTime, 'first preparation again');
   });
   it('shows the stored grind time when its timer is shown again', () => {
-    component.uiShowSectionBeforeBrew = true;
+    sections.before.set(true);
     settings.manage_parameters.mill_timer = true;
     brew.mill_timer = 12;
     brew.mill_timer_milliseconds = 340;
@@ -780,27 +791,51 @@ describe('BrewBrewingComponent field order', () => {
     /** The select reports the method; the sections follow its parameters. */
     function chooseMethod(_whileShown: boolean): void {
       (component.setUIParams as jasmine.Spy).and.callFake(() => {
-        component.uiShowSectionWhileBrew = _whileShown;
+        sections.while.set(_whileShown);
       });
       preparationSelections.next(undefined);
     }
 
     it('connects the devices of the new graph as on opening the form', () => {
-      component.uiShowSectionWhileBrew = false;
+      sections.while.set(false);
       fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
       fixture.detectChanges();
       expect(component.brewBrewingGraphEl).toBeUndefined();
 
       chooseMethod(true);
+      // The fields that read the graph are rendered again within the same
+      // check that renders it, so nothing changed after being checked.
+      expect(() => fixture.detectChanges()).not.toThrow();
 
       expect(component.brewBrewingGraphEl).toBeDefined();
       expect(graph().instance).toHaveBeenCalledTimes(1);
       expect(graph().preparationChanged).not.toHaveBeenCalled();
       expect(BrewBrewingGraphStubComponent.created).toBe(2);
-      // The header reads the new graph; it is rendered with it, so the
-      // following check finds nothing changed.
-      expect(() => fixture.detectChanges()).not.toThrow();
+      fixture.detectChanges();
+      expect(graph().instance).toHaveBeenCalledTimes(1);
       expect(BrewBrewingGraphStubComponent.created).toBe(2);
+    });
+
+    it('shows the scale button before brewing only with the graph, in the same check', () => {
+      BrewBrewingGraphStubComponent.scaleConnected = true;
+      graph().uiSmartScaleConnected = true;
+      sections.before.set(true);
+      layOut({ before: ['grind_weight'] });
+      const scaleButton = (): Element | null =>
+        (fixture.nativeElement as HTMLElement).querySelector(
+          'ion-button[aria-label="A11Y.SET_GRIND_DOSE_FROM_SCALE"]',
+        );
+      expect(scaleButton()).not.toBeNull();
+
+      chooseMethod(false);
+      expect(() => fixture.detectChanges()).not.toThrow();
+      expect(component.brewBrewingGraphEl).toBeUndefined();
+      expect(scaleButton()).toBeNull();
+
+      component.preparationMethodFocused();
+      chooseMethod(true);
+      expect(() => fixture.detectChanges()).not.toThrow();
+      expect(scaleButton()).not.toBeNull();
     });
 
     it('only tells a graph that stays about the new method', () => {
@@ -810,5 +845,37 @@ describe('BrewBrewingComponent field order', () => {
       expect(graph().instance).not.toHaveBeenCalled();
       expect(BrewBrewingGraphStubComponent.created).toBe(1);
     });
+  });
+
+  it('suggests the pressure profiles and coffee types of the stored brews', () => {
+    const stored = Object.assign(new Brew(), {
+      pressure_profile: 'Turbo ',
+      coffee_type: 'Lungo',
+    });
+    const brewStorage = TestBed.inject(
+      UIBrewStorage,
+    ) as jasmine.SpyObj<UIBrewStorage>;
+    brewStorage.getAllEntries.and.returnValue([stored, new Brew()]);
+
+    expect(component.storedPressureProfiles()).toEqual(['Turbo']);
+    expect(component.storedCoffeeTypes()).toEqual(['Lungo']);
+  });
+
+  it('suggests the vessels of the stored brews with their weight', () => {
+    const stored = Object.assign(new Brew(), {
+      vessel_name: 'Carafe',
+      vessel_weight: 300,
+    });
+    const brewStorage = TestBed.inject(
+      UIBrewStorage,
+    ) as jasmine.SpyObj<UIBrewStorage>;
+    brewStorage.getAllEntries.and.returnValue([stored, new Brew()]);
+
+    expect(component.storedVessels()).toEqual([
+      { name: 'Carafe', weight: 300 },
+    ]);
+    expect(component.vesselLabel(component.storedVessels()[0])).toBe(
+      'Carafe – 300 g',
+    );
   });
 });

@@ -5,7 +5,7 @@ import {
   inject,
   Input,
 } from '@angular/core';
-import { NgModel } from '@angular/forms';
+import { NgControl } from '@angular/forms';
 
 import { ModalController } from '@ionic/angular';
 
@@ -13,9 +13,9 @@ import { RoastingMachineModalSelectComponent } from '../app/roasting-section/roa
 import { RoastingMachine } from '../classes/roasting-machine/roasting-machine';
 import { UIRoastingMachineStorage } from '../services/uiRoastingMachineStorage';
 
-@Directive({ selector: '[ngModel][roasting-machine-overlay]' })
+@Directive({ selector: '[formControl][roasting-machine-overlay]' })
 export class RoastingMachineOverlayDirective {
-  private readonly model = inject(NgModel);
+  private readonly model = inject(NgControl);
   private readonly modalController = inject(ModalController);
   private el = inject(ElementRef);
   private uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
@@ -32,11 +32,11 @@ export class RoastingMachineOverlayDirective {
     _event.stopPropagation();
 
     let selectedValues: Array<string> = [];
-    if (typeof this.model.control.value === 'string') {
-      selectedValues.push(this.model.control.value);
+    if (typeof this.model.value === 'string') {
+      selectedValues.push(this.model.value);
     } else {
-      if (this.model && this.model.control.value) {
-        selectedValues = [...this.model.control.value];
+      if (this.model && this.model.value) {
+        selectedValues = [...this.model.value];
       }
     }
     const modal = await this.modalController.create({
@@ -53,10 +53,10 @@ export class RoastingMachineOverlayDirective {
     const { data } = await modal.onWillDismiss();
     if (data !== undefined) {
       if (this.multipleSelect) {
-        this.model.control.setValue(data.selected_values);
+        this.model.control?.setValue(data.selected_values);
         this.__generateOutputText(data.selected_values);
       } else {
-        this.model.control.setValue(data.selected_values[0]);
+        this.model.control?.setValue(data.selected_values[0]);
         this.__generateOutputText(data.selected_values[0]);
       }
       _event.target.selectedText = data.selected_text;
@@ -65,9 +65,9 @@ export class RoastingMachineOverlayDirective {
 
   public ngDoCheck(): void {
     try {
-      if (this.oldModelValue !== this.model.model) {
-        this.oldModelValue = this.model.model;
-        this.__generateOutputText(this.model.model);
+      if (this.oldModelValue !== this.model.value) {
+        this.oldModelValue = this.model.value;
+        this.__generateOutputText(this.model.value);
       }
     } catch (ex) {}
   }

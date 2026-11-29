@@ -56,6 +56,8 @@ const grinderSelect = (page: Page) =>
   page.getByRole('button', { name: /^Grinder, / });
 const methodSelect = (page: Page) =>
   page.getByRole('button', { name: /^Preparation method, / });
+const sectionHeading = (page: Page, name: string) =>
+  page.getByRole('heading', { name, exact: true, level: 2 });
 
 /** Fields that are switched off in a fresh install. */
 const HIDDEN_BY_DEFAULT = [
@@ -156,6 +158,8 @@ test('managed parameters hide and show fields in the brew form', async ({
   await setParameter(page, 'Brew Temperature', false);
   await setParameter(page, 'Bloom Time / Pre-infusion', false);
   await setParameter(page, 'Coffee Type', true);
+  await setParameter(page, 'Profile', true);
+  await setParameter(page, 'Vessel', true);
   await setParameter(page, 'Total dissolved solids %', true);
   await setParameter(page, 'Grind Time', true);
   await setParameter(page, 'Attachments / Photos', true);
@@ -169,6 +173,17 @@ test('managed parameters hide and show fields in the brew form', async ({
     page.getByRole('button', { name: 'Set bloom time' }),
   ).toHaveCount(0);
   await expect(brewField(page, 'Coffee Type')).toBeVisible();
+  // The fields that suggest earlier entries: profile and vessel before
+  // brewing, coffee type after it.
+  await expectVisualOrder([
+    sectionHeading(page, 'Before brewing'),
+    brewField(page, 'Vessel name'),
+    brewField(page, 'Profile'),
+    sectionHeading(page, 'While brewing'),
+    sectionHeading(page, 'After brewing'),
+    brewField(page, 'Coffee Type'),
+  ]);
+  await expect(brewField(page, 'Vessel weight')).toBeVisible();
   await expect(brewField(page, 'Total dissolved solids %')).toBeVisible();
   // Grind time additionally needs a grinder that has a timer; this one has none.
   await expect(brewField(page, 'Grind Time')).toHaveCount(0);

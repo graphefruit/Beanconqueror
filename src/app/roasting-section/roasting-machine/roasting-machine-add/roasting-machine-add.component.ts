@@ -3,7 +3,6 @@ import {
   Component,
   ElementRef,
   inject,
-  OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -27,14 +26,14 @@ import { DisableDoubleClickDirective } from '../../../../directive/disable-doubl
 import { RequiredFields } from '../../../../services/a11y/required-fields.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { RoastingMachineCommands } from '../../../../stores/roasting-machines/roasting-machine-commands';
 
 @Component({
   selector: 'app-roasting-machine-add',
   templateUrl: './roasting-machine-add.component.html',
   styleUrls: ['./roasting-machine-add.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     DisableDoubleClickDirective,
@@ -48,12 +47,12 @@ import { UIToast } from '../../../../services/uiToast';
     IonButton,
   ],
 })
-export class RoastingMachineAddComponent implements OnInit {
+export class RoastingMachineAddComponent {
   private readonly requiredFields = inject(RequiredFields);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
+  private readonly roastingMachineCommands = inject(RoastingMachineCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -78,7 +77,7 @@ export class RoastingMachineAddComponent implements OnInit {
   public async __add() {
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiRoastingMachineStorage.addAndConfirm(this.data),
+        this.roastingMachineCommands.add(this.data),
       ))
     ) {
       return;
@@ -92,7 +91,7 @@ export class RoastingMachineAddComponent implements OnInit {
   }
 
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },
@@ -100,5 +99,4 @@ export class RoastingMachineAddComponent implements OnInit {
       RoastingMachineAddComponent.COMPONENT_ID,
     );
   }
-  public ngOnInit() {}
 }

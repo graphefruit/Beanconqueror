@@ -1,9 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  Input,
-  OnInit,
+  input,
 } from '@angular/core';
 
 import {
@@ -23,9 +23,6 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Brew } from '../../../classes/brew/brew';
-import { Preparation } from '../../../classes/preparation/preparation';
-import { PreparationTool } from '../../../classes/preparation/preparationTool';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
@@ -33,13 +30,14 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UIHelper } from '../../../services/uiHelper';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { toolUses } from '../../../stores/preparations/preparation-rules';
 
 @Component({
   selector: 'app-preparation-detail',
   templateUrl: './preparation-detail.component.html',
   styleUrls: ['./preparation-detail.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     HeaderComponent,
@@ -57,42 +55,34 @@ import { UIHelper } from '../../../services/uiHelper';
     IonCol,
   ],
 })
-export class PreparationDetailComponent implements OnInit {
+export class PreparationDetailComponent {
   private readonly modalController = inject(ModalController);
-  uiHelper = inject(UIHelper);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiAnalytics = inject(UIAnalytics);
 
-  public static COMPONENT_ID: string = 'preparation-detail';
-  @Input('preparation') public preparation: IPreparation;
-  public data: Preparation = new Preparation();
+  public static readonly COMPONENT_ID: string = 'preparation-detail';
+  public readonly preparation = input.required<DeepReadonly<IPreparation>>();
 
-  public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  private brews: Array<Brew> = [];
+  protected readonly PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
+  /** The tools with the number of brews made with each. */
+  protected readonly tools = computed(() => {
+    const preparation = this.preparation();
+    const uses = toolUses(preparation, this.uiBrewStorage.getRawEntries());
+    return preparation.tools.map((tool) => ({
+      name: tool.name,
+      uses: uses.get(tool.config.uuid) ?? 0,
+    }));
+  });
 
-  public ionViewWillEnter() {
+  public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.DETAIL,
     );
-    if (this.preparation) {
-      const copy: IPreparation = this.uiHelper.copyData(this.preparation);
-      this.data.initializeByObject(copy);
-    }
-    this.brews = this.uiBrewStorage.getAllEntries();
   }
 
-  public getUsedTimes(_tool: PreparationTool) {
-    return this.brews.filter(
-      (e) =>
-        e.method_of_preparation === this.data.config.uuid &&
-        e.method_of_preparation_tools.includes(_tool.config.uuid),
-    ).length;
-  }
-
-  public ngOnInit() {}
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },

@@ -1,7 +1,7 @@
 <ion-header translucent />
 <ion-content>
   <ion-item class="ion-margin-top">
-    <ion-input label-placement="stacked" label='{{"NAME" | translate}}' #name="ngModel" [(ngModel)]="data.name" name="name"
+    <ion-input label-placement="stacked" label='{{"NAME" | translate}}' [(ngModel)]="name" name="name"
       placeholder="{{'MILL.PLACE_HOLDER.NAME' | translate}}" spellcheck="false" type="text"
       autocapitalize="sentences" errorText="{{'NAME_REQUIRED' | translate}}" required />
   </ion-item>
@@ -10,13 +10,13 @@
       <ion-button (click)="deleteTool()" color="danger" expand="block" fill="outline"
       tappable>{{"DELETE" | translate}}</ion-button>
     </ion-col>
-    @if (data.archived === false) {
+    @if (archived() === false) {
       <ion-col size="12">
         <ion-button (click)="archiveTool()" color="info" expand="block" fill="outline"
         tappable>{{"ARCHIVE" | translate}}</ion-button>
       </ion-col>
     }
-    @if (data.archived === true) {
+    @if (archived() === true) {
       <ion-col size="12">
         <ion-button (click)="archiveTool()" color="info" expand="block" fill="outline"
         tappable>{{"UNARCHIVE" | translate}}</ion-button>

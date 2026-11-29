@@ -8,50 +8,50 @@
     <ion-item>
       <ion-label>
         <div class="field-label">{{"PREPARATION_TYPE" | translate}}:</div>
-        <div class="field-value">{{'PREPARATION_TYPE_' + data.type | translate}}</div>
+        <div class="field-value">{{'PREPARATION_TYPE_' + preparation().type | translate}}</div>
       </ion-label>
     </ion-item>
     <ion-item>
       <ion-label>
         <div class="field-label">{{"PREPARATION_TYPE_NAME" | translate}}:</div>
-        <div class="field-value">{{data.name}}</div>
+        <div class="field-value">{{preparation().name}}</div>
       </ion-label>
     </ion-item>
     <ion-item>
       <ion-label>
         <div class="field-label">{{"PREPARATION_TYPE_STYLE" | translate}}:</div>
-        @if (PREPARATION_STYLE_TYPE.POUR_OVER == data.style_type) {
+        @if (PREPARATION_STYLE_TYPE.POUR_OVER == preparation().style_type) {
           <div class="field-value">{{"PREPARATION_STYLE_POUR_OVER" | translate}}</div>
         }
-        @if (PREPARATION_STYLE_TYPE.ESPRESSO == data.style_type) {
+        @if (PREPARATION_STYLE_TYPE.ESPRESSO == preparation().style_type) {
           <div class="field-value">{{"PREPARATION_STYLE_ESPRESSO" | translate}}</div>
         }
-        @if (PREPARATION_STYLE_TYPE.FULL_IMMERSION == data.style_type) {
+        @if (PREPARATION_STYLE_TYPE.FULL_IMMERSION == preparation().style_type) {
           <div class="field-value">{{"PREPARATION_STYLE_FULL_IMMERSION" | translate}}</div>
         }
-        @if (PREPARATION_STYLE_TYPE.PERCOLATION == data.style_type) {
+        @if (PREPARATION_STYLE_TYPE.PERCOLATION == preparation().style_type) {
           <div class="field-value">{{"PREPARATION_STYLE_PERCOLATION" | translate}}</div>
         }
       </ion-label>
     </ion-item>
-    <ion-item [lines]="data.tools.length>0?'none':'full'">
+    <ion-item [lines]="tools().length>0?'none':'full'">
       <ion-label>
         <div class="field-label">{{"PREPARATION_TOOLS" | translate}}:</div>
-        @if (data.tools.length<=0) {
+        @if (tools().length<=0) {
           <div class="field-value">-</div>
         }
       </ion-label>
 
     </ion-item>
     <div class="ion-padding-horizontal">
-      @for (tool of data.tools; track tool; let i = $index) {
-        <ion-chip>{{tool.name}}&nbsp;<ion-badge>{{getUsedTimes(tool)}}</ion-badge></ion-chip>
+      @for (tool of tools(); track $index) {
+        <ion-chip>{{tool.name}}&nbsp;<ion-badge>{{tool.uses}}</ion-badge></ion-chip>
       }
     </div>
     <ion-item  class="ion-margin-bottom">
       <ion-label>
         <div class="field-label">{{"NOTES" | translate}}:</div>
-        <pre>{{data.note}}</pre>
+        <pre>{{preparation().note}}</pre>
       </ion-label>
     </ion-item>
 

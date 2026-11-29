@@ -1,0 +1,117 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+
+import {
+  IonAccordion,
+  IonAccordionGroup,
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardTitle,
+  IonIcon,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonNote,
+} from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { informationCircleOutline, refreshOutline } from 'ionicons/icons';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { IGraphColors } from '../../../interfaces/settings/iGraphColors';
+import { UIAlert } from '../../../services/uiAlert';
+import { graphColorReset } from '../../../stores/settings/settings-rules';
+import { SettingsEditor } from '../settings-editor';
+
+type Use = 'active' | 'reference';
+type Theme = 'light' | 'dark';
+
+const GRAPHS: readonly {
+  key: keyof IGraphColors;
+  title: string;
+  sanremoOnly?: boolean;
+}[] = [
+  { key: 'weight', title: 'BREW_FLOW_WEIGHT' },
+  { key: 'flowPerSecond', title: 'BREW_FLOW_WEIGHT_PER_SECOND' },
+  { key: 'realtimeFlow', title: 'BREW_FLOW_WEIGHT_REALTIME' },
+  { key: 'pressure', title: 'BREW_PRESSURE_FLOW' },
+  { key: 'temperature', title: 'BREW_TEMPERATURE_REALTIME' },
+  {
+    key: 'waterDispensed',
+    title: 'BREW_FLOW_WATER_DISPENSED_VOLUME',
+    sanremoOnly: true,
+  },
+  {
+    key: 'waterDispensedFlowSecond',
+    title: 'BREW_FLOW_WATER_DISPENSED_REALTIME',
+    sanremoOnly: true,
+  },
+];
+
+const COLORS: readonly { use: Use; theme: Theme; title: string }[] = [
+  { use: 'active', theme: 'light', title: 'GRAPH_ACTIVE_LIGHT_MODE' },
+  { use: 'active', theme: 'dark', title: 'GRAPH_ACTIVE_DARK_MODE' },
+  { use: 'reference', theme: 'light', title: 'GRAPH_REFERENCE_LIGHT_MODE' },
+  { use: 'reference', theme: 'dark', title: 'GRAPH_REFERENCE_DARK_MODE' },
+];
+
+@Component({
+  selector: 'app-settings-graph-colors',
+  templateUrl: './settings-graph-colors.component.html',
+  styleUrl: './settings-section.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    TranslatePipe,
+    IonCard,
+    IonCardContent,
+    IonCardTitle,
+    IonAccordionGroup,
+    IonAccordion,
+    IonItem,
+    IonLabel,
+    IonButton,
+    IonIcon,
+    IonNote,
+    IonInput,
+  ],
+})
+export class SettingsGraphColorsComponent {
+  private readonly uiAlert = inject(UIAlert);
+
+  protected readonly editor = new SettingsEditor();
+  protected readonly settings = this.editor.settings;
+  protected readonly graphs = GRAPHS;
+  protected readonly colors = COLORS;
+
+  public constructor() {
+    addIcons({ informationCircleOutline, refreshOutline });
+  }
+
+  /** Stored when the field is left, as a color picker changes it often. */
+  protected changeColor(
+    graph: keyof IGraphColors,
+    use: Use,
+    theme: Theme,
+    event: Event,
+  ): void {
+    const color = String((event.target as HTMLIonInputElement).value ?? '');
+    if (color !== this.settings().graph_colors[graph][use][theme]) {
+      void this.editor.change({
+        graph_colors: { [graph]: { [use]: { [theme]: color } } },
+      });
+    }
+  }
+
+  protected async resetColors(graph: keyof IGraphColors): Promise<void> {
+    const choice = await this.uiAlert.showConfirm(
+      'SURE_QUESTION',
+      undefined,
+      true,
+    );
+    if (choice === 'YES') {
+      await this.editor.change(
+        graphColorReset(this.settings().graph_colors, graph),
+      );
+    }
+  }
+}

@@ -1,24 +1,42 @@
+import { computed, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { IonContent, ModalController } from '@ionic/angular';
 
+import { TranslateModule } from '@ngx-translate/core';
+
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
+import { BEAN_ROASTING_TYPE_ENUM } from '../../../../enums/beans/beanRoastingType';
+import { BEAN_SORT_AFTER } from '../../../../enums/beans/beanSortAfter';
+import { BEAN_SORT_ORDER } from '../../../../enums/beans/beanSortOrder';
+import { IBean } from '../../../../interfaces/bean/iBean';
+import { IBeanPageFilter } from '../../../../interfaces/bean/iBeanPageFilter';
 import { BeanSortFilterHelperService } from '../../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import {
+  BeanUsage,
+  BeanUsageStore,
+} from '../../../../stores/beans/bean-usage.store';
+import { BeanStore } from '../../../../stores/beans/bean.store';
+import { DeepReadonly } from '../../../../stores/core/read-only';
 import { BeanModalSelectComponent } from '../bean-modal-select.component';
 
-function bean(name: string, state: 'open' | 'frozen' | 'archive'): Bean {
-  const created = new Bean();
+/** A bean as the store holds it. */
+function bean(
+  name: string,
+  state: 'open' | 'frozen' | 'archive',
+  fields: Partial<IBean> = {},
+): IBean {
+  const created = Object.assign(new Bean(), fields);
   created.name = name;
   created.config.uuid = name;
   created.finished = state === 'archive';
   if (state === 'frozen') {
     created.frozenDate = '2026-11-01T00:00:00.000Z';
   }
-  return created;
+  return JSON.parse(JSON.stringify(created)) as IBean;
 }
 
 /** The beans of a tab, narrowed by the search text, as the helper gives them. */
@@ -32,136 +50,285 @@ function beansOfTab(type: string, beans: Bean[], searchText: string): Bean[] {
   );
 }
 
-describe('BeanModalSelectComponent - the beans of the selected tab', () => {
-  let beans: Bean[];
+describe('BeanModalSelectComponent', () => {
+  let entries: WritableSignal<DeepReadonly<IBean>[]>;
+  let usage: WritableSignal<ReadonlyMap<string, BeanUsage>>;
   let settings: Settings;
+  let helper: jasmine.SpyObj<BeanSortFilterHelperService>;
+  let dismiss: jasmine.Spy;
+  let saveSettings: jasmine.Spy;
 
-  function create(): BeanModalSelectComponent {
-    const component = TestBed.runInInjectionContext(
-      () => new BeanModalSelectComponent(),
-    );
-    // No template in this test: the list and its scroller are not rendered.
+  function create(
+    inputs: Partial<{
+      multiple: boolean;
+      showFinished: boolean;
+      selectedValues: string[];
+    }> = {},
+  ): BeanModalSelectComponent {
+    const fixture = TestBed.createComponent(BeanModalSelectComponent);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    const component = fixture.componentInstance;
+    // No change detection in this test: the list and its scroller are not rendered.
     Object.defineProperty(component, 'content', {
       value: () => ({ scrollToTop: () => Promise.resolve() }) as IonContent,
     });
     Object.defineProperty(component, 'list', { value: () => undefined });
+    component.ngOnInit();
     return component;
   }
 
+  const names = (component: BeanModalSelectComponent) =>
+    component.shownRows().map((row) => row.bean.name);
+
   beforeEach(() => {
-    beans = [
-      bean('Ethiopia', 'open'),
+    entries = signal([
       bean('Kenya', 'open'),
+      bean('Ethiopia', 'open', {
+        bean_roasting_type: BEAN_ROASTING_TYPE_ENUM.FILTER,
+      }),
       bean('Brazil', 'frozen'),
       bean('Colombia', 'archive'),
-    ];
+    ]);
+    usage = signal(
+      new Map([['Kenya', { brews: 2, grams: 36.5, lastBrewAt: 1 }]]),
+    );
     settings = new Settings();
     settings.freeze_coffee_beans = true;
+    helper = jasmine.createSpyObj<BeanSortFilterHelperService>(
+      'BeanSortFilterHelperService',
+      ['initializeBeansView', 'showSort', 'showFilter'],
+    );
+    helper.initializeBeansView.and.callFake(beansOfTab);
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    saveSettings = jasmine.createSpy('saveSettings').and.resolveTo();
     TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
       providers: [
-        { provide: UIBeanStorage, useValue: { getAllEntries: () => beans } },
+        {
+          provide: BeanStore,
+          useValue: {
+            entries,
+            byUuid: computed(
+              () => new Map(entries().map((e) => [e.config.uuid, e])),
+            ),
+          },
+        },
+        { provide: BeanUsageStore, useValue: { usage } },
         {
           provide: UISettingsStorage,
-          useValue: { getSettings: () => settings },
+          useValue: { getSettings: () => settings, saveSettings },
         },
+        { provide: BeanSortFilterHelperService, useValue: helper },
         {
-          provide: BeanSortFilterHelperService,
-          useValue: { initializeBeansView: beansOfTab },
+          provide: UIBeanHelper,
+          useValue: { addBean: () => Promise.resolve() },
         },
-        { provide: UIBeanHelper, useValue: {} },
-        { provide: ModalController, useValue: {} },
+        { provide: ModalController, useValue: { dismiss } },
       ],
     });
   });
 
-  it('shows the open beans first', () => {
+  it('shows the open beans first, by name', () => {
     const component = create();
 
-    expect(component.bean_segment).toBe('open');
-    expect(component.shownBeans.map((e) => e.name)).toEqual([
-      'Ethiopia',
-      'Kenya',
-    ]);
+    expect(component.segment()).toBe('open');
+    expect(names(component)).toEqual(['Ethiopia', 'Kenya']);
+    expect(component.beanCount()).toEqual({ open: 2, frozen: 1, archive: 1 });
   });
 
   it('shows the beans of the tab chosen', () => {
     const component = create();
 
-    component.bean_segment = 'frozen';
+    component.segment.set('frozen');
     component.segmentChanged();
-    expect(component.shownBeans.map((e) => e.name)).toEqual(['Brazil']);
+    expect(names(component)).toEqual(['Brazil']);
 
-    component.bean_segment = 'archive';
+    component.segment.set('archive');
     component.segmentChanged();
-    expect(component.shownBeans.map((e) => e.name)).toEqual(['Colombia']);
-
-    component.bean_segment = 'open';
-    component.segmentChanged();
-    expect(component.shownBeans.map((e) => e.name)).toEqual([
-      'Ethiopia',
-      'Kenya',
-    ]);
+    expect(names(component)).toEqual(['Colombia']);
   });
 
   it('opens on the frozen beans when there is no open one', () => {
-    beans = beans.filter((e) => e.finished || e.isFrozen());
+    entries.update((beans) => beans.filter((e) => e.finished || e.frozenDate));
 
     const component = create();
 
-    expect(component.bean_segment).toBe('frozen');
-    expect(component.shownBeans.map((e) => e.name)).toEqual(['Brazil']);
+    expect(component.segment()).toBe('frozen');
+    expect(names(component)).toEqual(['Brazil']);
+  });
+
+  it('stays on the open beans when freezing is switched off', () => {
+    entries.update((beans) => beans.filter((e) => e.finished || e.frozenDate));
+    settings.freeze_coffee_beans = false;
+
+    expect(create().segment()).toBe('open');
   });
 
   it('narrows only the tab searched in, and keeps its search text', () => {
     const component = create();
 
-    component.uiSearchText = 'KEN';
+    component.uiSearchText.set('KEN');
     component.research();
-    expect(component.shownBeans.map((e) => e.name)).toEqual(['Kenya']);
+    expect(names(component)).toEqual(['Kenya']);
 
-    component.bean_segment = 'archive';
+    component.segment.set('archive');
     component.segmentChanged();
-    expect(component.uiSearchText).toBe('');
-    expect(component.shownBeans.map((e) => e.name)).toEqual(['Colombia']);
+    expect(component.uiSearchText()).toBe('');
+    expect(names(component)).toEqual(['Colombia']);
 
-    component.bean_segment = 'open';
+    component.segment.set('open');
     component.segmentChanged();
-    expect(component.uiSearchText).toBe('KEN');
-    expect(component.shownBeans.map((e) => e.name)).toEqual(['Kenya']);
+    expect(component.uiSearchText()).toBe('KEN');
+    expect(names(component)).toEqual(['Kenya']);
   });
 
-  it('keeps a bean tapped before the modal has entered', () => {
+  it('shows a bean added while it is open', () => {
     const component = create();
-    Object.assign(component, { multiple: false, selectedValues: ['Ethiopia'] });
 
-    component.ngOnInit();
-    expect(component.radioSelection).toBe('Ethiopia');
-    component.radioSelection = 'Kenya';
-    component.ionViewDidEnter();
+    entries.update((beans) => [...beans, bean('Burundi', 'open')]);
 
-    expect(component.radioSelection).toBe('Kenya');
+    expect(names(component)).toEqual(['Burundi', 'Ethiopia', 'Kenya']);
   });
 
-  it('keeps beans ticked before the modal has entered', () => {
+  it('shows the grams used and whether the roast is known', () => {
     const component = create();
-    Object.assign(component, { multiple: true, selectedValues: ['Ethiopia'] });
 
-    component.ngOnInit();
-    expect(component.multipleSelection).toEqual({
-      Ethiopia: true,
-      Kenya: false,
-      Brazil: false,
-      Colombia: false,
-    });
-    component.multipleSelection['Kenya'] = true;
-    component.ionViewDidEnter();
+    expect(
+      component
+        .shownRows()
+        .map((row) => [row.bean.name, row.usedGrams, row.roastKnown]),
+    ).toEqual([
+      ['Ethiopia', 0, true],
+      ['Kenya', 36.5, false],
+    ]);
 
-    expect(component.multipleSelection['Kenya']).toBe(true);
+    usage.set(new Map([['Ethiopia', { brews: 1, grams: 18, lastBrewAt: 2 }]]));
+    expect(component.shownRows()[0].usedGrams).toBe(18);
   });
 
   it('keys a row by the bean', () => {
     const component = create();
 
-    expect(component.beanKey(component.shownBeans[1])).toBe('Kenya');
+    expect(component.rowKey(component.shownRows()[1])).toBe('Kenya');
+  });
+
+  it('keeps a bean tapped before the modal has entered', () => {
+    const component = create({ selectedValues: ['Ethiopia'] });
+
+    expect(component.radioSelection()).toBe('Ethiopia');
+  });
+
+  it('ticks the beans chosen before', () => {
+    const component = create({ multiple: true, selectedValues: ['Ethiopia'] });
+
+    expect(component.multipleSelection).toEqual({
+      Brazil: false,
+      Colombia: false,
+      Ethiopia: true,
+      Kenya: false,
+    });
+  });
+
+  it('hands back the bean chosen with its name', async () => {
+    const component = create({ selectedValues: ['Ethiopia'] });
+    component.radioSelection.set('Kenya');
+
+    await component.choose();
+
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      { selected_values: ['Kenya'], selected_text: 'Kenya' },
+      undefined,
+      BeanModalSelectComponent.COMPONENT_ID,
+    );
+  });
+
+  it('hands back the beans ticked with their names', async () => {
+    const component = create({ multiple: true, selectedValues: ['Ethiopia'] });
+    component.multipleSelection.Brazil = true;
+
+    await component.choose();
+
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      {
+        selected_values: ['Brazil', 'Ethiopia'],
+        selected_text: 'Brazil, Ethiopia',
+      },
+      undefined,
+      BeanModalSelectComponent.COMPONENT_ID,
+    );
+  });
+
+  it('stays open when nothing is chosen, as before', async () => {
+    const component = create();
+
+    await expectAsync(component.choose()).toBeRejected();
+
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it('closes without a choice', async () => {
+    await create().dismiss();
+
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      undefined,
+      undefined,
+      BeanModalSelectComponent.COMPONENT_ID,
+    );
+  });
+
+  it('sorts the tab shown and stores the sort of the chooser', async () => {
+    const sort = {
+      sort_after: BEAN_SORT_AFTER.NAME,
+      sort_order: BEAN_SORT_ORDER.ASCENDING,
+    };
+    helper.showSort.and.resolveTo(sort);
+    const component = create();
+    expect(component.isSortActive()).toBeFalse();
+
+    await component.showSort();
+
+    expect(component.isSortActive()).toBeTrue();
+    component.shownRows();
+    expect(helper.initializeBeansView.calls.mostRecent().args[3]).toEqual(sort);
+    expect(settings.bean_sort_selection.OPEN).toEqual(sort);
+    expect(settings.bean_sort_selection.FROZEN.sort_after).toBe(
+      BEAN_SORT_AFTER.UNKOWN,
+    );
+    expect(saveSettings).toHaveBeenCalledOnceWith(settings);
+  });
+
+  it('filters the tab shown and stores the filter of the chooser', async () => {
+    const filter: IBeanPageFilter = {
+      ...settings.GET_BEAN_FILTER(),
+      favourite: true,
+    };
+    helper.showFilter.and.resolveTo(filter);
+    const component = create();
+    component.segment.set('archive');
+    expect(component.isFilterActive()).toBeFalse();
+
+    await component.showFilter();
+
+    expect(helper.showFilter.calls.allArgs()).toEqual([
+      [settings.GET_BEAN_FILTER(), 'archive'],
+    ]);
+    expect(component.isFilterActive()).toBeTrue();
+    expect(settings.bean_filter_selection.ARCHIVED).toEqual(filter);
+    expect(saveSettings).toHaveBeenCalledOnceWith(settings);
+  });
+
+  it('changes nothing when sort or filter are cancelled', async () => {
+    helper.showSort.and.resolveTo(undefined);
+    helper.showFilter.and.resolveTo(undefined);
+    const component = create();
+
+    await component.showSort();
+    await component.showFilter();
+
+    expect(component.isSortActive()).toBeFalse();
+    expect(component.isFilterActive()).toBeFalse();
+    expect(saveSettings).not.toHaveBeenCalled();
   });
 });

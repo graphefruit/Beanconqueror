@@ -1,13 +1,15 @@
 import { Directive, HostListener, inject } from '@angular/core';
-import { NgModel } from '@angular/forms';
+import { NgControl } from '@angular/forms';
 
-@Directive({ selector: '[ngModel][prevent-characters]' })
+@Directive({
+  selector: '[ngModel][prevent-characters], [formControl][prevent-characters]',
+})
 export class PreventCharacterDirective {
-  private readonly model = inject(NgModel);
+  private readonly model = inject(NgControl);
 
   @HostListener('ionBlur')
   public blur(): void {
-    let val: any = this.model.control.value;
+    let val: any = this.model.value;
 
     // Value needs to be combined as a string
     val = val + '';
@@ -21,9 +23,9 @@ export class PreventCharacterDirective {
 
     const parsedFloat: number = parseFloat(val);
     if (Number.isNaN(parsedFloat)) {
-      this.model.control.setValue('');
+      this.model.control?.setValue('');
     } else {
-      this.model.control.setValue(parsedFloat);
+      this.model.control?.setValue(parsedFloat);
     }
   }
 }

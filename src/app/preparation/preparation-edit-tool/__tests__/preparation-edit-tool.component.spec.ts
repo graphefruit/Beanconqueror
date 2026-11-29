@@ -1,5 +1,4 @@
 import { HttpClient } from '@angular/common/http';
-import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -24,6 +23,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIStorage } from '../../../../services/uiStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { createMockTranslateService } from '../../../../test-utils';
 import { PreparationEditComponent } from '../../preparation-edit/preparation-edit.component';
 import { PreparationEditToolComponent } from '../preparation-edit-tool.component';
@@ -138,7 +138,6 @@ async function startApp(_device: Device) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
-      PreparationEditToolComponent,
       { provide: UIStorage, useValue: _device.uiStorage },
       {
         provide: UILog,
@@ -175,12 +174,11 @@ async function startApp(_device: Device) {
       },
       { provide: UISettingsStorage, useValue: uiSettingsStorage },
       { provide: HttpClient, useValue: {} },
-      // The dialog is used as a service here, without its element.
-      {
-        provide: ElementRef,
-        useValue: new ElementRef(document.createElement('div')),
-      },
     ],
+  });
+  // Not rendered: storing does not go through the template.
+  TestBed.overrideComponent(PreparationEditToolComponent, {
+    set: { template: '', imports: [] },
   });
   const brewStorage = TestBed.inject(UIBrewStorage);
   const preparationStorage = TestBed.inject(UIPreparationStorage);
@@ -193,6 +191,19 @@ async function startApp(_device: Device) {
     uiSettingsStorage,
     dismiss,
   };
+}
+
+/** The tool dialog as the preparation helper opens it. */
+function openToolDialog(
+  _preparation: Preparation,
+  _tool: PreparationTool,
+): PreparationEditToolComponent {
+  const fixture = TestBed.createComponent(PreparationEditToolComponent);
+  fixture.componentRef.setInput('preparation', _preparation);
+  fixture.componentRef.setInput('preparationTool', _tool);
+  const dialog = fixture.componentInstance;
+  dialog.ionViewWillEnter();
+  return dialog;
 }
 
 describe('PreparationEditToolComponent deleting a tool', () => {
@@ -245,14 +256,10 @@ describe('PreparationEditToolComponent deleting a tool', () => {
     preparation.initializeByObject(
       app.preparationStorage.getByUUID(PREPARATION_UUID),
     );
-    const dialog = TestBed.inject(PreparationEditToolComponent);
-    Object.assign(dialog, {
+    const dialog = openToolDialog(
       preparation,
-      preparationTool: preparation.tools.find(
-        (_tool) => _tool.config.uuid === _toolUuid,
-      ),
-    });
-    dialog.ionViewWillEnter();
+      preparation.tools.find((_tool) => _tool.config.uuid === _toolUuid),
+    );
 
     now = DELETED_AT;
     await dialog.deleteTool();
@@ -370,12 +377,7 @@ describe('PreparationEditToolComponent deleting a tool', () => {
     preparation.initializeByObject(
       app.preparationStorage.getByUUID(PREPARATION_UUID),
     );
-    const dialog = TestBed.inject(PreparationEditToolComponent);
-    Object.assign(dialog, {
-      preparation,
-      preparationTool: preparation.tools[2],
-    });
-    dialog.ionViewWillEnter();
+    const dialog = openToolDialog(preparation, preparation.tools[2]);
     spyOn(device.uiStorage, 'getOrFail').and.rejectWith(new Error('no read'));
     await app.preparationStorage.reinitializeStorage().catch(() => undefined);
 
@@ -410,12 +412,7 @@ describe('PreparationEditToolComponent changing a tool', () => {
     const app = await startApp(device);
     const form = new Preparation();
     form.initializeByObject(app.preparationStorage.getByUUID(PREPARATION_UUID));
-    const dialog = TestBed.inject(PreparationEditToolComponent);
-    Object.assign(dialog, {
-      preparation: form,
-      preparationTool: form.tools[2],
-    });
-    dialog.ionViewWillEnter();
+    const dialog = openToolDialog(form, form.tools[2]);
     const toast = TestBed.inject(UIToast) as unknown as {
       showInfoToast: jasmine.Spy;
     };
@@ -430,7 +427,7 @@ describe('PreparationEditToolComponent changing a tool', () => {
     [
       'renamed',
       async (dialog: PreparationEditToolComponent) => {
-        dialog.data.name = 'Scale renamed';
+        dialog.name.set('Scale renamed');
         await dialog.editTool();
       },
       ['Paper filter', 'Kettle', 'Scale renamed'],
@@ -460,7 +457,7 @@ describe('PreparationEditToolComponent changing a tool', () => {
 
     it(`stays open with one message when the ${name} tool could not be saved`, async () => {
       const { app, form, dialog, toast, toolsInMemory } = await openDialog();
-      const archived = dialog.data.archived;
+      const archived = dialog.archived();
       device.failing.add('PREPARATION');
 
       await change(dialog);
@@ -468,7 +465,7 @@ describe('PreparationEditToolComponent changing a tool', () => {
       expect(toast.showInfoToast).not.toHaveBeenCalled();
       expect(app.dismiss).not.toHaveBeenCalled();
       expect(app.uiAlert.showMessage).toHaveBeenCalledTimes(1);
-      expect(dialog.data.archived).toBe(archived);
+      expect(dialog.archived()).toBe(archived);
       // Neither the form nor the entries in memory have the change, so the
       // next save of the collection does not store it.
       expect(form.tools[2].name).toBe('Scale');
@@ -519,27 +516,21 @@ describe('PreparationEditToolComponent opened from a form with unsaved changes',
       {
         data: new Preparation(),
         nextToolName: '',
-        preparation: app.preparationStorage.getAllEntries()[0],
-        uiAnalytics: TestBed.inject(UIAnalytics),
-        uiPreparationStorage: app.preparationStorage,
+        preparation: () => app.preparationStorage.getAllEntries()[0],
+        preparationStore: TestBed.inject(PreparationStore),
         uiPreparationHelper: {
           editPreparationTool: async (
             _preparation: Preparation,
             _tool: PreparationTool,
           ) => {
-            const dialog = TestBed.inject(PreparationEditToolComponent);
-            Object.assign(dialog, {
-              preparation: _preparation,
-              preparationTool: _tool,
-            });
-            dialog.ionViewWillEnter();
+            const dialog = openToolDialog(_preparation, _tool);
             await _action(dialog);
             return app.dismiss.calls.mostRecent()?.args[1] === 'saved';
           },
         },
       },
     );
-    form.ionViewWillEnter();
+    form.ngOnInit();
     form.data.name = 'V60 typed by user';
     form.nextToolName = 'Grinder';
     form.addTool();
@@ -554,7 +545,7 @@ describe('PreparationEditToolComponent opened from a form with unsaved changes',
     [
       'renamed',
       async (_dialog: PreparationEditToolComponent) => {
-        _dialog.data.name = 'Scale renamed';
+        _dialog.name.set('Scale renamed');
         await _dialog.editTool();
       },
       ['Paper filter', 'Kettle', 'Scale renamed'],
@@ -585,7 +576,7 @@ describe('PreparationEditToolComponent opened from a form with unsaved changes',
 
   it('stores a tool added in the form when it is changed in its dialog', async () => {
     const { form, stored } = await changeToolFromForm(3, async (_dialog) => {
-      _dialog.data.name = 'Grinder renamed';
+      _dialog.name.set('Grinder renamed');
       await _dialog.editTool();
     });
 

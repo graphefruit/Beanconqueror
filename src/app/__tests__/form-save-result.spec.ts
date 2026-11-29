@@ -1,25 +1,9 @@
-import { Bean } from '../../classes/bean/bean';
 import { GreenBean } from '../../classes/green-bean/green-bean';
-import { Mill } from '../../classes/mill/mill';
-import { Preparation } from '../../classes/preparation/preparation';
-import { RoastingMachine } from '../../classes/roasting-machine/roasting-machine';
 import { StorageClass } from '../../classes/storageClass';
 import { storedOrReported } from '../../classes/storedOrReported';
-import { Water } from '../../classes/water/water';
-import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import type { UIAlert } from '../../services/uiAlert';
-import { BeansAddComponent } from '../beans/beans-add/beans-add.component';
-import { BeansEditComponent } from '../beans/beans-edit/beans-edit.component';
-import { MillAddComponent } from '../mill/mill-add/mill-add.component';
-import { MillEditComponent } from '../mill/mill-edit/mill-edit.component';
-import { PreparationAddTypeComponent } from '../preparation/preparation-add-type/preparation-add-type.component';
-import { PreparationEditComponent } from '../preparation/preparation-edit/preparation-edit.component';
 import { GreenBeanAddComponent } from '../roasting-section/green-beans/green-bean-add/green-bean-add.component';
 import { GreenBeanEditComponent } from '../roasting-section/green-beans/green-bean-edit/green-bean-edit.component';
-import { RoastingMachineAddComponent } from '../roasting-section/roasting-machine/roasting-machine-add/roasting-machine-add.component';
-import { RoastingMachineEditComponent } from '../roasting-section/roasting-machine/roasting-machine-edit/roasting-machine-edit.component';
-import { WaterAddTypeComponent } from '../water-section/water/water-add-type/water-add-type.component';
-import { WaterEditComponent } from '../water-section/water/water-edit/water-edit.component';
 
 describe('storedOrReported', () => {
   let uiAlert: jasmine.SpyObj<Pick<UIAlert, 'showMessage'>>;
@@ -68,7 +52,10 @@ describe('storedOrReported', () => {
 
 /**
  * A form tells of success and closes only when its entry was stored.
- * Otherwise it stays open and the user gets one message.
+ * Otherwise it stays open and the user gets one message. The grinder, roasting
+ * machine, water and preparation forms save through their stores, see
+ * mill-writes.spec.ts, roasting-machine-writes.spec.ts, water-writes.spec.ts
+ * and preparation-writes.spec.ts.
  */
 describe('Saving a form', () => {
   interface Form {
@@ -88,24 +75,7 @@ describe('Saving a form', () => {
 
   type Tracking = Record<string, jasmine.Spy>;
 
-  const beanForm = () => ({
-    bean: new Bean(),
-    uiBeanHelper: jasmine.createSpyObj('UIBeanHelper', [
-      'generateFrozenId',
-      'logUsedBeanParameters',
-    ]),
-  });
-
   const forms: Form[] = [
-    {
-      name: 'bean edit',
-      component: BeansEditComponent,
-      storage: 'uiBeanStorage',
-      data: () => new Bean(),
-      extra: beanForm,
-      save: 'editBean',
-      toast: 'TOAST_BEAN_EDITED_SUCCESSFULLY',
-    },
     {
       name: 'green bean edit',
       component: GreenBeanEditComponent,
@@ -115,99 +85,12 @@ describe('Saving a form', () => {
       toast: 'TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY',
     },
     {
-      name: 'mill edit',
-      component: MillEditComponent,
-      storage: 'uiMillStorage',
-      data: () => new Mill(),
-      save: 'editMill',
-      saveArguments: [{ valid: true }],
-      toast: 'TOAST_MILL_EDITED_SUCCESSFULLY',
-    },
-    {
-      name: 'preparation edit',
-      component: PreparationEditComponent,
-      storage: 'uiPreparationStorage',
-      data: () => new Preparation(),
-      extra: () => ({ nextToolName: '' }),
-      save: 'edit',
-      saveArguments: [{ valid: true }],
-      toast: 'TOAST_PREPARATION_EDITED_SUCCESSFULLY',
-    },
-    {
-      name: 'water edit',
-      component: WaterEditComponent,
-      storage: 'uiWaterStorage',
-      data: () => new Water(),
-      save: 'edit',
-      toast: 'TOAST_WATER_EDITED_SUCCESSFULLY',
-    },
-    {
-      name: 'roasting machine edit',
-      component: RoastingMachineEditComponent,
-      storage: 'uiRoastingMachineStorage',
-      data: () => new RoastingMachine(),
-      save: 'edit',
-      saveArguments: [{ valid: true }],
-      toast: 'TOAST_ROASTING_MACHINE_EDITED_SUCCESSFULLY',
-    },
-    {
-      name: 'bean add',
-      component: BeansAddComponent,
-      storage: 'uiBeanStorage',
-      data: () => new Bean(),
-      extra: beanForm,
-      save: 'addBean',
-      toast: 'TOAST_BEAN_ADDED_SUCCESSFULLY',
-      dismissed: [{ dismissed: true }, 'saved'],
-    },
-    {
       name: 'green bean add',
       component: GreenBeanAddComponent,
       storage: 'uiGreenBeanStorage',
       data: () => new GreenBean(),
       save: 'addBean',
       toast: 'TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY',
-    },
-    {
-      name: 'mill add',
-      component: MillAddComponent,
-      storage: 'uiMillStorage',
-      data: () => new Mill(),
-      save: 'addMill',
-      toast: 'TOAST_MILL_ADDED_SUCCESSFULLY',
-    },
-    {
-      name: 'preparation add',
-      component: PreparationAddTypeComponent,
-      storage: 'uiPreparationStorage',
-      data: () =>
-        Object.assign(new Preparation(), { type: PREPARATION_TYPES.XENIA }),
-      extra: () => ({
-        preparationForm: { valid: true },
-        uiPreparationHelper: jasmine.createSpyObj('UIPreparationHelper', [
-          'connectDevice',
-        ]),
-      }),
-      save: 'addPreparation',
-      toast: 'TOAST_PREPARATION_ADDED_SUCCESSFULLY',
-      dismissed: [{ dismissed: true, added: true }, undefined],
-    },
-    {
-      name: 'water add',
-      component: WaterAddTypeComponent,
-      storage: 'uiWaterStorage',
-      data: () => new Water(),
-      save: 'add',
-      toast: 'TOAST_WATER_ADDED_SUCCESSFULLY',
-      dismissed: [{ dismissed: true, added: true }, undefined],
-    },
-    {
-      name: 'roasting machine add',
-      component: RoastingMachineAddComponent,
-      storage: 'uiRoastingMachineStorage',
-      data: () => new RoastingMachine(),
-      save: 'add',
-      toast: 'TOAST_ROASTING_MACHINE_ADDED_SUCCESSFULLY',
     },
   ];
 
@@ -317,35 +200,4 @@ describe('Saving a form', () => {
       });
     });
   }
-
-  it('connects the machine of the stored preparation', async () => {
-    const data = Object.assign(new Preparation(), {
-      type: PREPARATION_TYPES.XENIA,
-    });
-    const stored = new Preparation();
-    const uiPreparationHelper = jasmine.createSpyObj('UIPreparationHelper', [
-      'connectDevice',
-    ]);
-    const form = Object.assign(
-      Object.create(PreparationAddTypeComponent.prototype),
-      {
-        data,
-        preparationForm: { valid: true },
-        uiPreparationStorage: {
-          addAndConfirm: () => Promise.resolve({ entry: stored, saved: true }),
-        },
-        uiPreparationHelper,
-        uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
-        uiAnalytics: jasmine.createSpyObj('UIAnalytics', [
-          'trackEvent',
-          'trackContentImpression',
-        ]),
-        modalController: jasmine.createSpyObj('ModalController', ['dismiss']),
-      },
-    );
-
-    await form.addPreparation();
-
-    expect(uiPreparationHelper.connectDevice).toHaveBeenCalledOnceWith(stored);
-  });
 });

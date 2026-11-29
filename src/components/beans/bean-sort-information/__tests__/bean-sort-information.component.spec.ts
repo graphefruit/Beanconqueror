@@ -1,4 +1,4 @@
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import {
   ComponentFixture,
   fakeAsync,
@@ -11,44 +11,29 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
+import { GreenBean } from '../../../../classes/green-bean/green-bean';
 import { Settings } from '../../../../classes/settings/settings';
 import { BEAN_MIX_ENUM } from '../../../../enums/beans/mix';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
-import { UIBeanHelper } from '../../../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../../../services/uiBeanStorage';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import {
-  createMockUIBeanHelper,
-  createMockUISettingsStorage,
-} from '../../../../test-utils';
+import { BeanStore } from '../../../../stores/beans/bean.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BeanSortInformationComponent } from '../bean-sort-information.component';
 
 describe('BeanSortInformationComponent', () => {
   let component: BeanSortInformationComponent;
   let fixture: ComponentFixture<BeanSortInformationComponent>;
   let settings: Settings;
-  let mockUISettingsStorage: jasmine.SpyObj<any>;
-  let mockUIBeanStorage: jasmine.SpyObj<UIBeanStorage>;
+  let storedBeans: ReturnType<typeof signal<readonly Partial<Bean>[]>>;
 
   beforeEach(waitForAsync(() => {
     settings = new Settings();
-    mockUISettingsStorage = createMockUISettingsStorage();
-    mockUISettingsStorage.getSettings.and.returnValue(settings);
-    mockUIBeanStorage = jasmine.createSpyObj('UIBeanStorage', [
-      'getAllEntries',
-    ]);
+    storedBeans = signal([]);
 
     TestBed.configureTestingModule({
       imports: [BeanSortInformationComponent, TranslateModule.forRoot()],
       providers: [
-        { provide: UISettingsStorage, useValue: mockUISettingsStorage },
-        { provide: UIBeanHelper, useValue: createMockUIBeanHelper() },
-        { provide: UIBeanStorage, useValue: mockUIBeanStorage },
-        {
-          provide: UIHelper,
-          useValue: jasmine.createSpyObj('UIHelper', ['cloneData']),
-        },
+        { provide: SettingsStore, useValue: { settings: () => settings } },
+        { provide: BeanStore, useValue: { entries: storedBeans } },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     }).compileComponents();
@@ -70,7 +55,7 @@ describe('BeanSortInformationComponent', () => {
     const bean = new Bean();
     bean.beanMix = beanMix;
     bean.bean_information = [{} as IBeanInformation];
-    component.data = bean;
+    fixture.componentRef.setInput('data', bean);
     fixture.detectChanges();
   }
 
@@ -103,12 +88,12 @@ describe('BeanSortInformationComponent', () => {
       storedBean.bean_information = [
         { country: 'Ethiopia' } as IBeanInformation,
       ];
-      mockUIBeanStorage.getAllEntries.and.returnValue([storedBean]);
+      storedBeans.set([storedBean]);
 
       const blend = new Bean();
       blend.beanMix = 'BLEND' as BEAN_MIX_ENUM;
       blend.bean_information = [{} as IBeanInformation, {} as IBeanInformation];
-      component.data = blend;
+      fixture.componentRef.setInput('data', blend);
       fixture.detectChanges();
     });
 
@@ -153,8 +138,8 @@ describe('BeanSortInformationComponent', () => {
       // Picks the first suggestion the page shows, wherever that is.
       fixture.nativeElement.querySelector('[role="option"]').click();
 
-      expect(component.data.bean_information[1].country).toBe('Ethiopia');
-      expect(component.data.bean_information[0].country).toBeUndefined();
+      expect(component.data().bean_information[1].country).toBe('Ethiopia');
+      expect(component.data().bean_information[0].country).toBeUndefined();
     });
 
     it('should keep suggesting in a sort after the same field of another sort was left', fakeAsync(() => {
@@ -179,7 +164,7 @@ describe('BeanSortInformationComponent', () => {
             'Kenya,Colombia, Costa Rica,Brazil,Peru,Panama,Bolivia,Guatemala',
         } as IBeanInformation,
       ];
-      mockUIBeanStorage.getAllEntries.and.returnValue([storedBean]);
+      storedBeans.set([storedBean]);
       const field = countryField(1);
       field.dispatchEvent(new CustomEvent('ionFocus', { bubbles: true }));
 
@@ -201,10 +186,7 @@ describe('BeanSortInformationComponent', () => {
   describe('the tools of a blend', () => {
     beforeEach(() => {
       settings.bean_manage_parameters.percentage = true;
-      mockUIBeanStorage.getAllEntries.and.returnValue([]);
-      (
-        TestBed.inject(UIHelper) as jasmine.SpyObj<UIHelper>
-      ).cloneData.and.callFake(<T>(value: T): T => structuredClone(value));
+      storedBeans.set([]);
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('en', en);
       translate.use('en');
@@ -241,7 +223,7 @@ describe('BeanSortInformationComponent', () => {
       bean.bean_information = varieties.map(
         (country) => ({ country, percentage: 50 }) as IBeanInformation,
       );
-      component.data = bean;
+      fixture.componentRef.setInput('data', bean);
       fixture.detectChanges();
     }
 
@@ -252,9 +234,9 @@ describe('BeanSortInformationComponent', () => {
     }
 
     function countries(): string[] {
-      return component.data.bean_information.map(
-        (information) => information.country,
-      );
+      return component
+        .data()
+        .bean_information.map((information) => information.country);
     }
 
     function click(button: HTMLElement): void {
@@ -299,14 +281,14 @@ describe('BeanSortInformationComponent', () => {
 
       click(buttons('Copy variety information')[0]);
 
-      expect(component.data.bean_information).toEqual([
+      expect(component.data().bean_information).toEqual([
         { country: 'Kenya', percentage: 50 },
         { country: 'Peru', percentage: 50 },
         { country: 'Kenya', percentage: 50 },
       ] as IBeanInformation[]);
       // A copy, so changing it leaves the first variety as it is.
-      expect(component.data.bean_information[2]).not.toBe(
-        component.data.bean_information[0],
+      expect(component.data().bean_information[2]).not.toBe(
+        component.data().bean_information[0],
       );
     });
 
@@ -318,6 +300,89 @@ describe('BeanSortInformationComponent', () => {
       click(remove[0]);
 
       expect(countries()).toEqual(['Kenya', 'Kenya']);
+    });
+  });
+
+  describe('the form of each variety', () => {
+    function blendOf(countries: string[]): Bean {
+      const bean = new Bean();
+      bean.beanMix = 'BLEND' as BEAN_MIX_ENUM;
+      bean.bean_information = countries.map(
+        (country) => ({ country }) as IBeanInformation,
+      );
+      fixture.componentRef.setInput('data', bean);
+      fixture.detectChanges();
+      return bean;
+    }
+
+    it('starts from the variety and writes what is changed into it only', () => {
+      const bean = blendOf(['Kenya', 'Peru']);
+      const before = JSON.stringify(bean);
+
+      expect(component.form.at(1).controls.country.value).toBe('Peru');
+      expect(JSON.stringify(bean)).toBe(before);
+
+      component.form.at(1).controls.region.setValue('Cajamarca');
+
+      expect(bean.bean_information).toEqual([
+        { country: 'Kenya' },
+        { country: 'Peru', region: 'Cajamarca' },
+      ] as IBeanInformation[]);
+    });
+
+    it('keeps each form on its variety after one before it is deleted', () => {
+      const bean = blendOf(['Kenya', 'Peru', 'Brazil']);
+
+      component.deleteSortInformation(1);
+      component.form.at(1).controls.farm.setValue('Fazenda Ambiental');
+
+      expect(bean.bean_information).toEqual([
+        { country: 'Kenya' },
+        { country: 'Brazil', farm: 'Fazenda Ambiental' },
+      ] as IBeanInformation[]);
+    });
+
+    it('gives an added or copied variety a form of its own', () => {
+      const bean = blendOf(['Kenya']);
+
+      component.copyInformation(0);
+      component.addAnotherSort();
+      component.form.at(1).controls.country.setValue('Kenya AA');
+      component.form.at(2).controls.country.setValue('Peru');
+
+      expect(bean.bean_information).toEqual([
+        { country: 'Kenya' },
+        { country: 'Kenya AA' },
+        { country: 'Peru' },
+      ] as IBeanInformation[]);
+    });
+
+    it('gives every field of a variety its own name', () => {
+      for (const key of Object.keys(settings.bean_manage_parameters)) {
+        settings.bean_manage_parameters[key] = true;
+      }
+      blendOf(['Kenya']);
+
+      const names = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('ion-input'),
+        (input) => input.getAttribute('name'),
+      ).filter(Boolean);
+
+      expect(names.length).toBe(11);
+      expect(new Set(names).size).toBe(names.length);
+    });
+
+    it('shows a green bean with one variety and without the tools of a blend', () => {
+      const greenBean = new GreenBean();
+      greenBean.bean_information = [{ country: 'Kenya' } as IBeanInformation];
+      fixture.componentRef.setInput('data', greenBean);
+      fixture.detectChanges();
+
+      expect(component.form.length).toBe(1);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('ion-button')
+          .length,
+      ).toBe(0);
     });
   });
 });

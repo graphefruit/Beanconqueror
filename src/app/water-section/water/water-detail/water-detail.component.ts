@@ -1,11 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  Input,
-  OnInit,
+  input,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
@@ -23,23 +22,20 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Water } from '../../../../classes/water/water';
 import { HeaderDismissButtonComponent } from '../../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../../components/header/header.component';
 import WATER_TRACKING from '../../../../data/tracking/waterTracking';
-import { WATER_UNIT } from '../../../../enums/water/waterUnit';
-import { WATER_UNIT_TDS } from '../../../../enums/water/waterUnitTds';
+import { IWater } from '../../../../interfaces/water/iWater';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UIWaterHelper } from '../../../../services/uiWaterHelper';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { tdsUnit } from '../../../../stores/waters/water-rules';
 
 @Component({
   selector: 'app-water-detail',
   templateUrl: './water-detail.component.html',
   styleUrls: ['./water-detail.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
     TranslatePipe,
     HeaderComponent,
     HeaderDismissButtonComponent,
@@ -55,30 +51,23 @@ import { UIWaterHelper } from '../../../../services/uiWaterHelper';
     IonCol,
   ],
 })
-export class WaterDetailComponent implements OnInit {
+export class WaterDetailComponent {
   private readonly modalController = inject(ModalController);
-  private readonly uiHelper = inject(UIHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
 
-  public static COMPONENT_ID = 'water-detail';
-  public data: Water = new Water();
+  public static readonly COMPONENT_ID: string = 'water-detail';
+  public readonly water = input.required<DeepReadonly<IWater>>();
+  protected readonly tdsUnit = computed(() => tdsUnit(this.water()));
 
-  @Input() private water: Water;
-
-  public waterPropertyEnum = WATER_UNIT;
-  public waterPropertyTdsEnum = WATER_UNIT_TDS;
-
-  public ionViewWillEnter() {
+  public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(
       WATER_TRACKING.TITLE,
       WATER_TRACKING.ACTIONS.DETAIL,
     );
-    this.data = this.uiHelper.copyData(this.water);
   }
 
-  public ngOnInit() {}
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },

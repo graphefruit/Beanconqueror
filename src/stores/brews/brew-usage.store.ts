@@ -4,7 +4,10 @@ import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { field } from '../beans/bean-usage.store';
 import { readSettled, StoreHub } from '../core/store-hub';
 
-/** What the brews made with one grinder or one preparation method add up to. */
+/**
+ * What the brews made with one grinder, one preparation method or one water
+ * add up to.
+ */
 export interface EquipmentUsage {
   readonly brews: number;
   /** Sum of `grind_weight`, in grams. */
@@ -22,16 +25,18 @@ export interface EquipmentUsage {
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
+type EquipmentKey = 'mill' | 'method_of_preparation' | 'water';
+
 /**
- * The usage of every grinder (`mill`) or preparation method
- * (`method_of_preparation`) that has brews, keyed by its uuid, in one pass
+ * The usage of every grinder (`mill`), preparation method
+ * (`method_of_preparation`) or water (`water`) that has brews, keyed by its uuid, in one pass
  * over the brews in their stored form. A field a stored brew does not have
  * counts with its default in `new Brew()`, as for the brew instances of
  * legacy code.
  */
 export function buildEquipmentUsage(
   storedBrews: readonly unknown[],
-  key: 'mill' | 'method_of_preparation',
+  key: EquipmentKey,
 ): ReadonlyMap<string, EquipmentUsage> {
   const usage = new Map<
     string,
@@ -71,8 +76,8 @@ export function buildEquipmentUsage(
 }
 
 /**
- * Brew count, weights, beans and last brew of every grinder and preparation
- * method for their cards, from the stored brews without building brew
+ * Brew count, weights, beans and last brew of every grinder, preparation
+ * method and water for their cards, from the stored brews without building brew
  * instances. Recomputed once after each change of the brews, when it is read
  * next.
  */
@@ -84,6 +89,7 @@ export class BrewUsageStore {
 
   public readonly byMill = this.usageBy('mill');
   public readonly byPreparation = this.usageBy('method_of_preparation');
+  public readonly byWater = this.usageBy('water');
 
   public constructor() {
     const markStale = () => this.version.update((version) => version + 1);
@@ -94,7 +100,7 @@ export class BrewUsageStore {
   }
 
   private usageBy(
-    key: 'mill' | 'method_of_preparation',
+    key: EquipmentKey,
   ): Signal<ReadonlyMap<string, EquipmentUsage>> {
     return readSettled(
       this.hub,

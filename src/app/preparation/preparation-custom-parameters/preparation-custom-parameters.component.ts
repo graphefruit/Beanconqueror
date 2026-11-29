@@ -2,8 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
-  Input,
+  input,
   OnInit,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -24,6 +25,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { DefaultCustomParameterComponent } from '../../../components/parameter/default-custom-parameter/default-custom-parameter.component';
@@ -32,16 +34,17 @@ import { ManageCustomParameterComponent } from '../../../components/parameter/ma
 import { RepeatCustomParameterComponent } from '../../../components/parameter/repeat-custom-parameter/repeat-custom-parameter.component';
 import { SortCustomParameterComponent } from '../../../components/parameter/sort-custom-parameter/sort-custom-parameter.component';
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
+import { UIAlert } from '../../../services/uiAlert';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
 
 @Component({
   selector: 'app-preparation-custom-parameters',
   templateUrl: './preparation-custom-parameters.component.html',
   styleUrls: ['./preparation-custom-parameters.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -67,19 +70,20 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 })
 export class PreparationCustomParametersComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationCommands = inject(PreparationCommands);
+  private readonly uiAlert = inject(UIAlert);
 
   public static COMPONENT_ID: string = 'preparation-custom-parameters';
+  public readonly preparation = input.required<DeepReadonly<IPreparation>>();
+  /**
+   * A copy of the dialog's own, which the tabs change and store field by
+   * field; they need the model for its labels.
+   */
   public data: Preparation = new Preparation();
-  public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  public preparationTypeEnum = PREPARATION_TYPES;
-  public segment: string = 'manage';
-  @Input() private preparation: IPreparation;
+  protected readonly segment = signal('manage');
 
-  public ionViewWillEnter(): void {
-    if (this.preparation !== undefined) {
-      this.data.initializeByObject(this.preparation);
-    }
+  public ngOnInit(): void {
+    this.data = toLegacyPreparation(this.preparation());
   }
 
   public dismiss(): void {
@@ -92,9 +96,9 @@ export class PreparationCustomParametersComponent implements OnInit {
     );
   }
 
-  public async save() {
-    await this.uiPreparationStorage.update(this.data);
+  public async save(): Promise<void> {
+    await storedOrReported(this.uiAlert, () =>
+      this.preparationCommands.saveCustomParameters(this.data),
+    );
   }
-
-  public ngOnInit() {}
 }

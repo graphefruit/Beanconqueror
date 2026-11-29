@@ -222,7 +222,7 @@ UIStorage                            (src/services/uiStorage.ts)
     being read and before it was read for the first time. Every write stores
     the whole array, so a write on a list that was not read would replace
     the stored entries.
-  - After an import, `SettingsPage.__reinitializeStorages` reads every
+  - After an import, `BackupCommands.reinitializeStorages` reads every
     collection again, also after one that could not be read, and then
     rejects naming those. A collection left with the entries from before
     the import would store them over the imported ones with its next write.
@@ -280,8 +280,7 @@ writes:
     caller changes inside them before `update()` is already in the stored
     entry and stays there after a failed save; the next save of the
     collection stores it without new change info. Callers that change
-    nested values work on a copy with a list of its own, as the tool dialog
-    of a preparation does (`preparation-edit-tool.component.ts`).
+    nested values work on a copy with a list of its own.
   - A caller of `add` that goes on without the answer works with an entry
     that is not stored. Whatever follows the add (files named after the
     entry, changes to other entries, a toast) uses `addAndConfirm`. The
@@ -357,17 +356,18 @@ writes:
   exists and all collections take writes, each collection is saved once, the
   brews first and the entry last. A command resolves false when nothing or
   not all was deleted, and the card then shows a message instead of the
-  toast. A water and a roasting machine take nothing along. Their cards
-  (`water-information-card`, `roasting-machine-information-card`) first
-  check that the collection of the entry takes writes, take the entry out
+  toast. A water and a roasting machine take nothing along.
+  `WaterCommands.delete` (`src/stores/waters/water-commands.ts`) and the
+  card `roasting-machine-information-card` first check that the collection of the entry takes writes, take the entry out
   of all brews or beans naming it with one `updateMany`, then remove it.
   Brews or beans that could not be saved keep naming it, in memory as well,
   since the cards hand over changed copies. Only when the entry cannot be
   removed after they were saved, it is left with nothing naming it and can
   be deleted again. The cards show `ERROR_OCCURED` unless a collection has
   reported the failure. Deleting a tool of a preparation
-  (`preparation-edit-tool`) works the same way: one save of the brews, then
-  one of the preparation, and the dialog stays open when one of them fails.
+  (`PreparationCommands.deleteTool`) works the same way: one save of the
+  brews, then one of the preparation, and the tool dialog stays open when one
+  of them fails.
   - A refused write changes nothing. A save that fails for good ends in the
     iOS database dialog of `UIStorage.set`, which only reloads the app: the
     save does not return, the stored entries are the ones from before. Only
@@ -513,8 +513,12 @@ New code reads a collection through a store in `src/stores/`, not through the
 nothing on disk and only reads; writes still go through the `ui*Storage`
 services and come back to the store as events. `BeanStore`
 (`src/stores/beans/bean.store.ts`) is the first store; the bean list
-(`src/app/beans/beans.page.ts`) and the bean card
-(`src/components/bean-information/`) read it.
+(`src/app/beans/beans.page.ts`), the bean card
+(`src/components/bean-information/`), the bean details
+(`src/app/beans/beans-detail/`) and the filter sheet
+(`src/app/beans/bean-filter/`) read it. Reading the store leaves the cached
+instances of the `ui*Storage` services as they are; legacy code that sorted
+them in place changed the order for every other reader.
 
 ```
 legacy code ──▶ UIBeanStorage (StorageClass) ──▶ UIStorage
@@ -548,14 +552,92 @@ new code ◀─signal── CollectionStore      entries
   each change and gives brew count, grams used and last brew per bean, by the
   rule of `src/services/beanUsage/used-bean-weight.ts`.
   `BrewUsageStore` (`src/stores/brews/brew-usage.store.ts`) does the same per
-  grinder and per preparation method for their cards: brew count, weights,
+  grinder, preparation method and water for their cards: brew count, weights,
   different beans and the last brew.
 - Rules on store data are pure functions with the time as a parameter
-  (`src/stores/beans/bean-rules.ts`); each gives the result of the method of
-  the same name on `Bean`.
-- The bean card shows the stored bean with the uuid of its input, so it also
-  follows changes its host has not passed on. Its actions hand the legacy
+  (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
+  name, the rule gives its result.
+- The bean card and the bean details show the stored bean with the uuid of
+  their input, so they also follow changes their host has not passed on
+  (the details after an edit). Its actions hand the legacy
   dialogs a changeable copy (`toLegacyBean`), taken when the action starts.
+- `MillStore` (`src/stores/mills/mill.store.ts`) holds the grinders; the
+  grinder page (`src/app/mill/mill.page.ts`), its cards and the grinder
+  details read it. The page sorts a copy by name in the order of the language
+  (`src/stores/mills/mill-rules.ts`); the list that `UIMillStorage` hands to
+  legacy code keeps its stored order unless legacy code sorts it. The grinder
+  chooser (`mill-modal-select`, opened only by `mill-overlay.directive.ts`)
+  reads the store too, but sorts by the character codes of the upper-case
+  name, as it always has (`millChoices`); several chosen grinders come back
+  in stored order. Showing the
+  photos hands legacy code a changeable copy (`toLegacyMill`); the edit form
+  takes the entry and edits a copy of its own. The grinder area writes only
+  through `MillCommands` (`src/stores/mills/mill-commands.ts`: add, edit,
+  archive) and deletes through `DeleteCommands`; a write that fails tells
+  the user once (`storedOrReported`) and shows no success.
+- `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
+  holds the roasting machines; their page, cards, details, edit form and the
+  chooser (`roasting-machine-modal-select`, opened only by
+  `roasting-machine-overlay.directive.ts`) read it. The page sorts a copy by
+  name, the chooser keeps the stored order (`roasting-machine-rules.ts`). A
+  card counts the roasts from the `BeanStore`. The roasting machine area
+  writes only through `RoastingMachineCommands`
+  (`roasting-machine-commands.ts`: add, edit, archive, delete); deleting takes
+  the machine out of the beans roasted on it with one save, then removes it,
+  and leaves the beans. A write that fails tells the user once
+  (`storedOrReported`) and shows no success.
+- `WaterStore` (`src/stores/waters/water.store.ts`) holds the waters; the
+  water page (`src/app/water-section/water/water.page.ts`), its cards and the
+  water details read it. The page sorts a copy by name
+  (`src/stores/waters/water-rules.ts`), and the cards take brew count and
+  quantity from `BrewUsageStore`. The water chooser (`water-modal-select`,
+  opened only by `water-overlay.directive.ts`) reads the store too and lists
+  the waters by name like the page (`waterLists`), as users saw once the page
+  had sorted the shared legacy list; several chosen waters come back by name
+  as well. Showing the photos hands legacy code a
+  changeable copy (`toLegacyWater`); the edit form takes the entry and edits
+  a copy of its own. The water area writes only through `WaterCommands`
+  (`src/stores/waters/water-commands.ts`: add, edit, archive, delete); a
+  write that fails tells the user once (`storedOrReported`) and shows no
+  success.
+- `PreparationStore` (`src/stores/preparations/preparation.store.ts`) holds
+  the preparation methods; the method page
+  (`src/app/preparation/preparation.page.ts`), its cards and the method
+  details read it. Segment, sort and search of the page are pure rules
+  (`src/stores/preparations/preparation-rules.ts`) that
+  `PreparationSortFilterHelperService` uses as well; the page takes its sort
+  from `SettingsStore` and shows the stored order when no sort is chosen,
+  whatever order legacy code leaves in the list of `UIPreparationStorage`.
+  The method chooser (`preparation-modal-select`, opened only by
+  `preparation-overlay.directive.ts`) reads the store too, in the order of
+  the page for each segment (`preparationChoices`); several chosen methods
+  come back by name. The edit form takes the entry and edits a copy of its
+  own; the other dialogs of the card get a changeable copy
+  (`toLegacyPreparation`). Adding, editing, copying and archiving a method go
+  through `PreparationCommands` (`src/stores/preparations/preparation-commands.ts`),
+  deleting through `DeleteCommands`; a write that fails tells the user once
+  (`storedOrReported`) and shows no success. The tool dialog
+  (`preparation-edit-tool`) stores a changed tool at once through
+  `PreparationCommands.saveTool`, into the stored method and without the
+  form's other changes, and deletes one through `deleteTool`: the brews of
+  the method lose the tool as stored (`brewsWithoutTool`), nothing else of
+  them changes. Sorting the tools changes the form's copy, which its "Save"
+  stores. The tool chooser (`preparation-tool-modal-select`, opened only by
+  `preparation-tool-overlay.directive.ts`) reads the store and returns the
+  tools in their stored order. The custom parameters dialog
+  (`preparation-custom-parameters`) edits a copy of the entry; it and its
+  tabs (`src/components/parameter`, shared with the brew parameters of the
+  settings) store each change at once through
+  `PreparationCommands.saveCustomParameters`, which takes only the custom
+  parameter fields, so the brew form reads them from the stored method. The
+  device connection (`preparation-connected-device`) edits a copy of the
+  entry and stores each change at once through
+  `PreparationCommands.saveConnectedDevice`, which takes only the
+  connection; then it turns on the settings a machine needs through
+  `SettingsStore`. Address and defaults are completed by
+  `preparation-device-rules.ts`. A failed Bluetooth search or connection
+  check is reported. The barista mode still passes its `Preparation`, which
+  takes on the stored connection when the dialog closes.
 
 ### Files on the file system
 
@@ -793,7 +875,7 @@ stored. Barista mode brews carry no tools.
   saved, nothing is recorded and the next start runs it again. After a
   failed save the brews and the filters are the ones from before.
 - It runs on every backup imported in the settings as well: after such an
-  import `SettingsPage.__reinitializeStorages` calls `checkUpdate(true)`,
+  import `BackupCommands.reinitializeStorages` calls `checkUpdate(true)`,
   which stores `UPDATE_18` as not run before the migrations run, also when
   the `VERSION` entry of the backup lists it. A run that fails after an
   import is therefore repeated at the next start. A backup restored at the
@@ -806,7 +888,7 @@ stored. Barista mode brews carry no tools.
 `UPDATE_1` adds the grinder "Standard" when there are brews but no grinder
 and points every brew at it (`BrewReferencesService.addStandardMill()`); an
 import in the settings does the same afterwards
-(`SettingsPage.__addStandardMillAfterImport`). Up to now both stored the brews
+(`BackupCommands.importBackup`). Up to now both stored the brews
 with an empty grinder instead of its uuid: `add()` stores a copy, and the uuid
 was read from the object passed in. The brews are now written first, in one
 save and without touching their change info, with the uuid the grinder then
@@ -998,6 +1080,10 @@ file maps them onto Ionic's variables at the end.
   A toggle keeps one name and tells its state with `aria-pressed`
   (`e2e/brew-list-toolbar.spec.ts`), one that shows or hides content with
   `aria-expanded` (bean group, barista graph; `e2e/bean-list.spec.ts`).
+  An `ion-item` that is a choice or such a switch gets both through
+  `ItemButtonDirective` (`src/directive/item-button.directive.ts`, the bean
+  sort; `e2e/a11y-bean-filter.spec.ts`), because Ionic's own `button` items
+  do not pass the state on to the button inside them.
   `ion-back-button` is named through a translated `aria-label` in each header;
   Ionic reads it once when the page opens (`e2e/language.spec.ts`).
 - Icons: `ion-icon` is an image to assistive technology. One that only

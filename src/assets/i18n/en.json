@@ -1020,7 +1020,8 @@
         "SHOT_STOP_FAILED": "The shot could not be stopped. Please stop it on the machine.",
         "CONNECTION": {
             "UNSUCCESFULLY": "Connection could not be established to machine",
-            "SUCCESFULLY": "Connection to machine was successful"
+            "SUCCESFULLY": "Connection to machine was successful",
+            "SEARCH_FAILED": "The search for Bluetooth devices could not be started. Please check that Bluetooth is turned on and try again."
         },
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",
@@ -1356,6 +1357,7 @@
     "PREPARATION_TYPE_METICULOUS": "Meticulous",
     "EXPORT_CAUTION": "Export just exports the database, no images, no flow-profiles, if these ones are needed, please visit Gitbook for more information",
     "EXPORT_CAUTION_CREDENTIALS": "Passwords, API keys and tokens are not part of the export. Enter them again on a new device.",
+    "EXPORT_PRIVACY_HINT": "The file contains your data; share it only with people you want to show it to.",
     "POPOVER_FREEZE_COFFEE_BEAN": "Freeze coffee bean",
     "POPOVER_UNFREEZE_COFFEE_BEAN": "Unfreeze coffee bean",
     "BEAN_POPOVER_EDIT_FREEZE_DATE": "Edit freeze date",
@@ -1424,10 +1426,12 @@
     "FULL_IMPORT_FROM_DIRECTORY_FILE_NOT_FOUND": "Could not find {{fileName}} in selected directory. Please pick a different directory.",
     "FULL_EXPORT_TO_DIRECTORY": "Full export to directory",
     "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION": "Export all data (including all pictures and flow profiles) to the selected directory.",
+    "FULL_EXPORT_TO_DIRECTORY_DESCRIPTION_IOS": "Export all data (including all pictures and flow profiles) to a folder of the Files app, also on iCloud Drive.",
     "FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS": "{{fileName}} already exists in the selected directory. Please clean up the directory and try again.",
     "FULL_EXPORT_TO_DIRECTORY_FAILED": "The export could not be finished. Start it again in the same folder to go on; files it already wrote there are replaced.",
     "FULL_EXPORT_TO_DIRECTORY_MARKER_LEFT": "The export is complete, but {{fileName}} could not be deleted from the folder. Please delete it yourself, otherwise a later export into this folder writes over this one.",
     "EXPORT_COMPLETED": "Export was completed.",
+    "EXPORT_FAILED": "The export could not be written. Your data in the app is unchanged; please try again.",
     "BLUETOOTH_NOT_ENABLED": "Bluetooth not activated, please activate to work properly",
     "SEARCH_BLUETOOTH_DEVICES": "Search Bluetooth Devices",
     "CONNECT_SCALE": "Connect scale",
@@ -1438,6 +1442,7 @@
     "DISCONNECT_PRESSURE": "Disconnect pressure",
     "DISCONNECT_TEMPERATURE": "Disconnect temperature",
     "DISCONNECT_REFRACTOMETER": "Disconnect refractometer",
+    "BLUETOOTH_DISCONNECT_FAILED": "The device could not be disconnected and stays saved. Please try again.",
     "NO_DEVICES_FOUND_PLEASE_TRY_AGAIN": "We didn't find any supported Bluetooth devices. Check that the device is switched on and close by, that it is not connected to another app or phone, and that Bluetooth (on Android also the location) is turned on. Then search again.",
     "HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN": "Hide value cards on maximized screen",
     "BLUETOOTH_REQUEST_PERMISSION": {
@@ -1554,6 +1559,7 @@
     "IMPORT_NOT_ROLLED_BACK": "Import unsuccessful, and your previous data could not be restored completely: your data may be incomplete. The backup saved before the import is in the app folder \"pre-import\" and can be imported in the settings via \"Find and import an automatic backup file\".",
     "IMPORT_NOT_ROLLED_BACK_NO_BACKUP": "Import unsuccessful, and your previous data could not be restored completely: your data may be incomplete. No backup of it was saved before the import.",
     "IMPORT_STORED_RELOAD_FAILED": "Import saved, but the app could not load the data again. Please close the app completely and start it again.",
+    "IMPORT_STORED_NOT_FINISHED": "Import saved, but the app could not finish adjusting the imported data. Your data is stored. Please close the app completely, start it again and check the filters of your lists.",
     "DATABASE_NOT_READ_DESCRIPTION": "Your data could not be read. Please close the app completely and start it again, that usually helps. If it does not, you can choose a backup to import. Beanconqueror.zip at the top normally holds the newest data. The current data cannot be read and therefore cannot be backed up first.",
     "CHOOSE_BACKUP": "Choose backup",
     "STORAGE_NOT_READ_NOTHING_SAVED": "Your change was not saved because your data could not be loaded. Please close the app completely and start it again.",
@@ -1562,6 +1568,21 @@
     "REFERENCE_GRAPH_NOT_READ": "The reference graph could not be loaded. It may have been deleted.",
     "BREW_GRAPH_NOT_READ": "The graph of this brew could not be loaded. It stays saved as it was.",
     "FILES_NOT_COPIED": "Photos or graph files that could not be copied: {{count}}. Everything else was transferred.",
+    "IMPORT_FILES_MISSING": "Some photos or graph files are neither in the backup nor in the app. Everything else was imported. You can copy them into the folder of the backup and import again.",
+    "IMPORT_FILES_MISSING_TITLE": "Files missing",
+    "IMPORT_FILES_MISSING_LIST": "Missing files and their entries",
+    "IMPORT_FILE_MISSING": "{{owner}}: {{file}}",
+    "IMPORT_FILE_OWNER": {
+      "BEANS": "Bean \"{{name}}\"",
+      "BREWS": "Brew of {{name}}",
+      "PREPARATION": "Preparation method \"{{name}}\"",
+      "MILL": "Grinder \"{{name}}\"",
+      "GREEN_BEANS": "Green bean \"{{name}}\"",
+      "ROASTING_MACHINES": "Roasting machine \"{{name}}\"",
+      "WATER": "Water \"{{name}}\"",
+      "GRAPH": "Graph \"{{name}}\"",
+      "BARISTAMODE_BREWS": "Barista mode brew of {{name}}"
+    },
     "CLIPBOARD": "Clipboard",
     "NO_IMAGE_IN_CLIPBOARD": "No image in clipboard",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "Light mode",
@@ -1576,6 +1597,7 @@
     "PAGE_SETTINGS_LANGUAGE_GREEK": "Greek",
     "NO_CAMERA_PERMISSION": "No camera permission given, please enable inside the OS-System",
     "UNWRAPPED": {
+        "GO_TO_SLIDE": "Go to slide {{index}}",
         "BUTTON": {
             "TITLE": "Unwrap your year!",
             "SUBTITLE": "Check out your year in coffee!"
@@ -1937,6 +1959,7 @@
         "PREDICTIVE_MODE_TOOLTIP": "Instead of firing at exactly the target weight, the app fires slightly early to compensate for drip-through. The lead time is learned automatically across shots — set 36g, first shot delivers 38g, next shot ~37g, converging to 36g."
     },
     "A11Y": {
+        "BEAN_QR_CODE": "QR code of {{name}}: {{action}}",
         "SHARE_BACKUP_FILE": "Share {{name}} from {{date}}",
         "SHARE_LATEST_BACKUP_FILE": "Share {{name}}, the latest automatic backup, from {{date}}",
         "CLOSE_DIALOG": "Close dialog",

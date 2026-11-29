@@ -1,4 +1,4 @@
-import { Type } from '@angular/core';
+import { isSignal, signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -27,6 +27,7 @@ import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
 import { DeleteCommands } from '../../stores/delete-commands';
+import { SettingsStore } from '../../stores/settings/settings.store';
 import { MemoryDatabase, uuidsOf } from '../../test-utils/memory-database';
 import { GreenBeanInformationComponent } from '../green-bean-information/green-bean-information.component';
 import { MillInformationCardComponent } from '../mill-information-card/mill-information-card.component';
@@ -215,6 +216,10 @@ for (const card of CARDS) {
               saveSettings: step('filters reset', Promise.resolve()),
             },
           },
+          {
+            provide: SettingsStore,
+            useValue: { settings: signal(settings) },
+          },
           ...[
             ModalController,
             UIBeanHelper,
@@ -241,9 +246,13 @@ for (const card of CARDS) {
       const component = TestBed.runInInjectionContext(
         () => new card.component() as Record<string, unknown>,
       );
-      component[card.input] = (
-        storages[card.key].getAllEntries() as Entry[]
-      ).find((_entry) => _entry.config.uuid === 'doomed');
+      const doomed = (storages[card.key].getAllEntries() as Entry[]).find(
+        (_entry) => _entry.config.uuid === 'doomed',
+      );
+      // A signal input is read as a function, as the host would set it.
+      component[card.input] = isSignal(component[card.input])
+        ? signal(doomed)
+        : doomed;
       deleteEntry = (component[card.delete] as () => Promise<void>).bind(
         component,
       ) as () => Promise<void>;

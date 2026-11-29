@@ -1,0 +1,61 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+
+import {
+  IonCard,
+  IonCardContent,
+  IonCardTitle,
+  IonCheckbox,
+  IonIcon,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonRange,
+} from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { bluetoothOutline, informationCircleOutline } from 'ionicons/icons';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { BluetoothTypes } from '../../../classes/devices';
+import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
+import { RangeNameDirective } from '../../../directive/range-name.directive';
+import { ToFixedPipe } from '../../../pipes/toFixed';
+import { SettingsDevices } from '../settings-devices';
+import { SettingsEditor } from '../settings-editor';
+
+@Component({
+  selector: 'app-settings-temperature',
+  templateUrl: './settings-temperature.component.html',
+  styleUrl: './settings-section.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    FormsModule,
+    TranslatePipe,
+    ToFixedPipe,
+    ControlDescriptionDirective,
+    RangeNameDirective,
+    IonCard,
+    IonCardContent,
+    IonCardTitle,
+    IonCheckbox,
+    IonIcon,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonRange,
+  ],
+})
+export class SettingsTemperatureComponent {
+  /** Sliders take no touch while the page scrolls. */
+  public readonly scrolling = input(false);
+
+  protected readonly editor = new SettingsEditor();
+  protected readonly devices = new SettingsDevices(this.editor);
+  protected readonly settings = this.editor.settings;
+  protected readonly BluetoothTypes = BluetoothTypes;
+
+  public constructor() {
+    addIcons({ bluetoothOutline, informationCircleOutline });
+  }
+}

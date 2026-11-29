@@ -1,43 +1,43 @@
 <ion-card class="popover" style="display:flex; flex-direction: column;">
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.name])) {
+  @if (fields().name) {
     <ion-item>
-      <ion-input label-placement="stacked" label='{{"BEAN_DATA_NAME" | translate}}*' #name="ngModel" [(ngModel)]="data.name" autocapitalize="sentences" name="name" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_NAME' | translate}}"
+      <ion-input label-placement="stacked" label='{{"BEAN_DATA_NAME" | translate}}*' [formControl]="form.controls.name" autocapitalize="sentences" name="name" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_NAME' | translate}}"
         errorText="{{'BEAN.VALIDATION.NAME_REQUIRED' | translate}}" required spellcheck="false" type="text" />
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roaster])) {
-    <suggestion-list (picked)="data.roaster = $event" [candidates]="storedRoasters">
+  @if (fields().roaster) {
+    <suggestion-list (picked)="form.controls.roaster.setValue($event)" [candidates]="storedRoasters">
       <ion-item>
-        <ion-input label-placement="stacked" label='{{"BEAN_DATA_ROASTER" | translate}}' #roaster="ngModel" [(ngModel)]="data.roaster" autocapitalize="sentences"
+        <ion-input label-placement="stacked" label='{{"BEAN_DATA_ROASTER" | translate}}' [formControl]="form.controls.roaster" autocapitalize="sentences"
           name="roaster" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_ROASTER' | translate}}" spellcheck="false"
           type="text" />
       </ion-item>
     </suggestion-list>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.buyDate])) {
+  @if (fields().buyDate) {
     <ion-item>
-      <ion-input pickerField label-placement="stacked" label='{{"BEAN_DATA_BUY_DATE" | translate}}' readonly (click)="chooseDate($event,'buyDate');" [(data)]="data.buyDate" [transform-date] displayFormat="{{settings?.date_format}}" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_BUY_DATE' | translate}}" />
+      <ion-input pickerField label-placement="stacked" label='{{"BEAN_DATA_BUY_DATE" | translate}}' readonly (click)="chooseDate($event,'buyDate');" [data]="value().buyDate" [transform-date] displayFormat="{{settings().date_format}}" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_BUY_DATE' | translate}}" />
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.bestDate])) {
+  @if (fields().bestDate) {
     <ion-item>
-      <ion-input pickerField label-placement="stacked" label='{{"BEAN_DATA_BEST_DATE" | translate}}' readonly (click)="chooseDate($event,'bestDate');" [(data)]="data.bestDate" [transform-date] displayFormat="{{settings?.date_format}}" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_BEST_DATE' | translate}}" />
+      <ion-input pickerField label-placement="stacked" label='{{"BEAN_DATA_BEST_DATE" | translate}}' readonly (click)="chooseDate($event,'bestDate');" [data]="value().bestDate" [transform-date] displayFormat="{{settings().date_format}}" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_BEST_DATE' | translate}}" />
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.openDate])) {
+  @if (fields().openDate) {
     <ion-item>
-      <ion-input pickerField label-placement="stacked" label='{{"BEAN_DATA_OPEN_DATE" | translate}}' readonly (click)="chooseDate($event,'openDate');" [(data)]="data.openDate" [transform-date] displayFormat="{{settings?.date_format}}" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_OPEN_DATE' | translate}}" />
+      <ion-input pickerField label-placement="stacked" label='{{"BEAN_DATA_OPEN_DATE" | translate}}' readonly (click)="chooseDate($event,'openDate');" [data]="value().openDate" [transform-date] displayFormat="{{settings().date_format}}" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_OPEN_DATE' | translate}}" />
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roastingDate])) {
+  @if (fields().roastingDate) {
     <ion-item>
-      <ion-input pickerField label-placement="stacked" label='{{"BEAN_DATA_ROASTING_DATE" | translate}}' readonly (click)="chooseDate($event,'roastingDate');" [(data)]="data.roastingDate"  [transform-date] displayFormat="{{settings?.date_format}}" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_ROASTING_DATE' | translate}}" />
+      <ion-input pickerField label-placement="stacked" label='{{"BEAN_DATA_ROASTING_DATE" | translate}}' readonly (click)="chooseDate($event,'roastingDate');" [data]="value().roastingDate"  [transform-date] displayFormat="{{settings().date_format}}" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_ROASTING_DATE' | translate}}" />
     </ion-item>
   }
 
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.bean_roasting_type])) {
+  @if (fields().bean_roasting_type) {
     <ion-item>
-      <ion-select label-placement="stacked" label='{{"BEAN_DATA_ROASTING_TYPE" | translate}}' #bean_roasting_type="ngModel" [(ngModel)]="data.bean_roasting_type" cancelText="{{'CANCEL'| translate }}" name="bean_roasting_type"
+      <ion-select label-placement="stacked" label='{{"BEAN_DATA_ROASTING_TYPE" | translate}}' [formControl]="form.controls.bean_roasting_type" cancelText="{{'CANCEL'| translate }}" name="bean_roasting_type"
         okText="{{'CHOOSE'| translate }}"
         placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_ROASTING_TYPE' | translate}}"
         style="padding-left:0px!important;width: 100%; min-width: 100%;">
@@ -47,26 +47,26 @@
       </ion-select>
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast_range])) {
+  @if (fields().roast_range) {
     <ion-item lines='none'>
       <ion-label position="stacked" style="min-height:30px;">{{"BEAN_DATA_ROAST_NAME" | translate }}&nbsp;<ion-badge
-      style="vertical-align: top;">{{data.roast_range| toFixed: 2}}</ion-badge>
+      style="vertical-align: top;">{{value().roast_range | toFixed: 2}}</ion-badge>
     </ion-label>
   </ion-item>
 }
-@if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast_range])) {
+@if (fields().roast_range) {
   <ion-item style="top:-10px;">
-    <ion-range [rangeLabel]="'BEAN_DATA_ROAST_NAME' | translate" rangeOfMax style='padding-left:20px;padding-right:10px;' (ionChange)="onRoastRate($event)" [(ngModel)]="data.roast_range" snaps="true" max="5" min="0" step="0.5">
+    <ion-range [rangeLabel]="'BEAN_DATA_ROAST_NAME' | translate" rangeOfMax style='padding-left:20px;padding-right:10px;' [formControl]="form.controls.roast_range" snaps="true" max="5" min="0" step="0.5">
       <div slot="end">
-        <ngx-stars #beanStars [starsName]="'BEAN_DATA_ROAST_NAME' | translate" [readonly]="true" [initialStars]="data.roast_range"  class="bean-display ion-margin-top" />
+        <ngx-stars #beanStars [starsName]="'BEAN_DATA_ROAST_NAME' | translate" [readonly]="true" [initialStars]="value().roast_range"  class="bean-display ion-margin-top" />
       </div>
     </ion-range>
   </ion-item>
 }
-@if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.roast])) {
+@if (fields().roast) {
   <ion-item style=''>
     <!--We need to add an empty placement stacked label, so the select field is put to the whole width-->
-    <ion-select label-placement="stacked" label='' #roast="ngModel" [(ngModel)]="data.roast" cancelText="{{'CANCEL'| translate }}" name="roast"
+    <ion-select label-placement="stacked" label='' [formControl]="form.controls.roast" cancelText="{{'CANCEL'| translate }}" name="roast"
       okText="{{'CHOOSE'| translate }}"
       placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_ROAST_NAME' | translate}}"
       style="padding-left:0px!important;width: 100%; min-width: 100%;">
@@ -76,35 +76,35 @@
     </ion-select>
   </ion-item>
 }
-@if (data?.roast?.toString() =='CUSTOM_ROAST') {
+@if (customRoast()) {
   <ion-item>
-    <ion-input label-placement="stacked" label='{{"BEAN_DATA_CUSTOM_ROAST_NAME" | translate}}' #roast_custom="ngModel" [(ngModel)]="data.roast_custom" autocapitalize="off"
+    <ion-input label-placement="stacked" label='{{"BEAN_DATA_CUSTOM_ROAST_NAME" | translate}}' [formControl]="form.controls.roast_custom" autocapitalize="off"
       name="roast_custom" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_ROAST_NAME' | translate}}" spellcheck="false"
       type="text" />
   </ion-item>
 }
 
-@if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.rating])) {
+@if (fields().rating) {
   <ion-item lines='none'>
     <ion-label position="stacked" style="min-height:30px;">{{"BREW_DATA_RATING" | translate }}&nbsp;<ion-badge
-    style="vertical-align: top;">{{data.rating| toFixed: 2}}</ion-badge>
+    style="vertical-align: top;">{{value().rating | toFixed: 2}}</ion-badge>
   </ion-label>
 </ion-item>
 }
-@if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.rating])) {
+@if (fields().rating) {
   <ion-item style="top:-10px;">
-    <ion-range [rangeLabel]="'BREW_DATA_RATING' | translate" rangeOfMax [pinFormatter]="pinFormatter" style="padding-left:20px;padding-bottom:0px;padding-right:10px;" [pin]="true" (ionChange)="changedRating()" [(ngModel)]="data.rating" [max]="maxBeanRating" min="0" snaps="true" [step]="$safeNavigationMigration(settings?.bean_rating_steps)">
-      @if (maxBeanRating === 5 && settings?.bean_rating_steps === 1) {
+    <ion-range [rangeLabel]="'BREW_DATA_RATING' | translate" rangeOfMax [pinFormatter]="pinFormatter" style="padding-left:20px;padding-bottom:0px;padding-right:10px;" [pin]="true" [formControl]="form.controls.rating" [max]="settings().bean_rating" min="0" snaps="true" [step]="settings().bean_rating_steps">
+      @if (showRatingStars()) {
         <div slot="end">
-          <ngx-stars #beanRating [color]="'#BFB9B0'"  [initialStars]="data.rating"  [maxStars]="5"  [readonly]="true" [wholeStars]="true" class="ion-float-right brew-stars"  />
+          <ngx-stars #beanRating [color]="'#BFB9B0'"  [initialStars]="value().rating"  [maxStars]="5"  [readonly]="true" [wholeStars]="true" class="ion-float-right brew-stars"  />
         </div>
       }
     </ion-range>
   </ion-item>
 }
-@if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.beanMix])) {
+@if (fields().beanMix) {
   <ion-item  class="ion-margin-bottom">
-    <ion-select label-placement="stacked" label='{{"BEAN_DATA_MIX" | translate}}' #beanMix="ngModel" (ionBlur)="beanMixChanged()" [(ngModel)]="data.beanMix" cancelText="{{'CANCEL'| translate }}" name="beanMix"
+    <ion-select label-placement="stacked" label='{{"BEAN_DATA_MIX" | translate}}' (ionBlur)="beanMixChanged()" [formControl]="form.controls.beanMix" cancelText="{{'CANCEL'| translate }}" name="beanMix"
       okText="{{'CHOOSE'| translate }}"
       placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_MIX' | translate}}">
       @for (key of mixEnum | keys; track key) {
@@ -119,13 +119,13 @@
   <ion-item lines="none">
     <span role="heading" aria-level="2" class="ion-title ion-padding-top ion-no-padding-bottom">{{"BEAN_SORT_MORE_INFORMATION" | translate }}</span>
   </ion-item>
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.weight])) {
+  @if (fields().weight) {
     <ion-item>
-      <ion-input label-placement="stacked" label='{{"BEAN_DATA_WEIGHT" | translate}}' #weight="ngModel" [(ngModel)]="data.weight" autocapitalize="off" inputmode="decimal"
+      <ion-input label-placement="stacked" label='{{"BEAN_DATA_WEIGHT" | translate}}' [formControl]="form.controls.weight" autocapitalize="off" inputmode="decimal"
         name="weight" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_WEIGHT' | translate}}"
         prevent-characters remove-empty-number spellcheck="false"
         type="text" />
-      @if (smartScaleConnected()) {
+      @if (scaleConnected()) {
         <ion-button style="margin-left:0px;" (click)="bluetoothScaleSetBeanWeight()" [attr.aria-label]="'A11Y.SET_BEAN_WEIGHT_FROM_SCALE' | translate"
           class="big-icon-only" fill="clear" slot="end" tappable>
           <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
@@ -133,68 +133,68 @@
       }
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.cost])) {
+  @if (fields().cost) {
     <ion-item>
-      <ion-input label-placement="stacked" label='{{"BEAN_DATA_COST" | translate}}' #cost="ngModel" [(ngModel)]="data.cost" autocapitalize="off" inputmode="decimal"
+      <ion-input label-placement="stacked" label='{{"BEAN_DATA_COST" | translate}}' [formControl]="form.controls.cost" autocapitalize="off" inputmode="decimal"
         name="cost" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_COST' | translate}}"
         prevent-characters remove-empty-number spellcheck="false"
         type="text" />
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.aromatics])) {
+  @if (fields().aromatics) {
     <ion-item>
-      <ion-input label-placement="stacked" label='{{"BEAN_DATA_AROMATICS" | translate}}' #aromatics="ngModel" [(ngModel)]="data.aromatics" autocapitalize="sentences"
+      <ion-input label-placement="stacked" label='{{"BEAN_DATA_AROMATICS" | translate}}' [formControl]="form.controls.aromatics" autocapitalize="sentences"
         name="aromatics" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_AROMATICS' | translate}}" spellcheck="false"
         type="text" />
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.cupping_points])) {
+  @if (fields().cupping_points) {
     <ion-item>
-      <ion-input label-placement="stacked" label='{{"BEAN_DATA_CUPPING_POINTS" | translate}}' #cupping_points="ngModel" [(ngModel)]="data.cupping_points" autocapitalize="off" inputmode="decimal"
+      <ion-input label-placement="stacked" label='{{"BEAN_DATA_CUPPING_POINTS" | translate}}' [formControl]="form.controls.cupping_points" autocapitalize="off" inputmode="decimal"
         name="cupping_points" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_CUPPING_POINTS' | translate}}"
         prevent-characters remove-empty-number spellcheck="false"
         type="text" />
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.decaffeinated])) {
+  @if (fields().decaffeinated) {
     <ion-item>
-      <ion-checkbox justify="start" label-placement="start" #decaffeinated="ngModel" [(ngModel)]="data.decaffeinated" name="decaffeinated">{{"BEAN_DATA_DECAFFEINATED" | translate}}</ion-checkbox>
+      <ion-checkbox justify="start" label-placement="start" [formControl]="form.controls.decaffeinated" name="decaffeinated">{{"BEAN_DATA_DECAFFEINATED" | translate}}</ion-checkbox>
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.url])) {
+  @if (fields().url) {
     <ion-item>
-      <ion-input label-placement="stacked" label='{{"BEAN_DATA_URL" | translate}}'  #url="ngModel" [(ngModel)]="data.url" autocapitalize="sentences" name="ean_article_number" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_URL' | translate}}"
+      <ion-input label-placement="stacked" label='{{"BEAN_DATA_URL" | translate}}'  [formControl]="form.controls.url" autocapitalize="sentences" name="ean_article_number" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_URL' | translate}}"
         spellcheck="false" type="text" />
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.ean_article_number])) {
+  @if (fields().ean_article_number) {
     <ion-item>
-      <ion-input label-placement="stacked" label='{{"BEAN_DATA_EAN" | translate}}' #ean_article_number="ngModel" [(ngModel)]="data.ean_article_number" autocapitalize="sentences" name="ean_article_number" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_EAN' | translate}}"
+      <ion-input label-placement="stacked" label='{{"BEAN_DATA_EAN" | translate}}' [formControl]="form.controls.ean_article_number" autocapitalize="sentences" name="ean_article_number" placeholder="{{'BEAN.PLACE_HOLDER.BEAN_DATA_EAN' | translate}}"
         spellcheck="false" type="text" />
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.co2e_kg])) {
+  @if (fields().co2e_kg) {
     <ion-item>
-      <ion-input label-placement="stacked" label='{{"BEAN_DATA_CO2E_KG" | translate}}' #co2e_kg="ngModel" [(ngModel)]="data.co2e_kg" autocapitalize="off" inputmode="decimal"
+      <ion-input label-placement="stacked" label='{{"BEAN_DATA_CO2E_KG" | translate}}' [formControl]="form.controls.co2e_kg" autocapitalize="off" inputmode="decimal"
         name="cupping_points"
         prevent-characters remove-empty-number spellcheck="false"
         type="text" />
     </ion-item>
   }
-  @if (data?.config.uuid !== '') {
+  @if (stored()) {
     <ion-item style='margin-bottom:5px;'>
-      <ion-checkbox justify="start" label-placement="start" [(ngModel)]="data.finished">{{"FINISHED"|translate}}?</ion-checkbox>
+      <ion-checkbox justify="start" label-placement="start" [formControl]="form.controls.finished">{{"FINISHED"|translate}}?</ion-checkbox>
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.note])) {
+  @if (fields().note) {
     <ion-item>
       <ion-label id='note' position="stacked">{{"NOTES" | translate }}</ion-label>
-      <ion-textarea style='margin-top:20px;' aria-labelledby='note' #note="ngModel" [(ngModel)]="data.note" autocapitalize="sentences" autocomplete="true"
+      <ion-textarea style='margin-top:20px;' aria-labelledby='note' [formControl]="form.controls.note" autocapitalize="sentences" autocomplete="true"
         autocorrect="true" [autoGrow]="true"
       name="note" placeholder="{{'BEAN.PLACE_HOLDER.NOTES' | translate}}" rows="5" spellcheck="true" />
     </ion-item>
   }
-  @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.attachments])) {
-    <photo-add [(data)]="data"  />
+  @if (fields().attachments) {
+    <photo-add [data]="data()" />
   }
 </ion-card>

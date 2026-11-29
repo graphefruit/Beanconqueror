@@ -34,6 +34,7 @@ import { IAttachment } from '../interfaces/server/iAttachment';
 import { BeanMapper } from '../mapper/bean/beanMapper';
 import { ServerBean } from '../models/bean/serverBean';
 import { QrCodeScannerPopoverComponent } from '../popover/qr-code-scanner-popover/qr-code-scanner-popover.component';
+import { newFrozenId } from '../stores/beans/bean-form-rules';
 import { getUsedBeanWeightPerBean } from './beanUsage/used-bean-weight';
 import { UIAlert } from './uiAlert';
 import { UIAnalytics } from './uiAnalytics';
@@ -543,7 +544,7 @@ export class UIBeanHelper {
   }
 
   public generateFrozenId() {
-    return Math.random().toString(20).substr(2, 6);
+    return newFrozenId();
   }
 
   public logUsedBeanParameters() {

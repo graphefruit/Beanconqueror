@@ -1,23 +1,28 @@
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
+import { Platform } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subject } from 'rxjs';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
+import { TransformDateDirective } from '../../../../directive/transform-date';
 import { BEAN_MIX_ENUM } from '../../../../enums/beans/mix';
+import { ROASTS_ENUM } from '../../../../enums/beans/roasts';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { UIBeanHelper } from '../../../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../../../services/uiBeanStorage';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import {
-  createMockUIBeanHelper,
-  createMockUISettingsStorage,
-} from '../../../../test-utils';
+import { VALUE_PICKER_PORT } from '../../../../services/ports/value-picker-port';
+import { BeanStore } from '../../../../stores/beans/bean.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { FakeValuePickerPort } from '../../../../test-utils/fake-value-picker-port';
 import { PhotoAddComponent } from '../../../photo-add/photo-add.component';
 import { BeanGeneralInformationComponent } from '../bean-general-information.component';
 
@@ -25,9 +30,14 @@ describe('BeanGeneralInformationComponent', () => {
   let component: BeanGeneralInformationComponent;
   let fixture: ComponentFixture<BeanGeneralInformationComponent>;
   let settings: Settings;
+  let valuePicker: FakeValuePickerPort;
+  let onDevice: boolean;
+  let scale: { scale: object | undefined; weight: number };
+  let bleEvents: Subject<unknown>;
+  let storedBeans: ReturnType<typeof signal<readonly Partial<Bean>[]>>;
 
-  beforeEach(waitForAsync(() => {
-    // Only the mix field is shown: the other fields play no part here.
+  beforeEach(() => {
+    // Only the fields a test shows play a part.
     settings = new Settings();
     for (const key of Object.keys(settings.bean_manage_parameters)) {
       if (typeof settings.bean_manage_parameters[key] === 'boolean') {
@@ -35,30 +45,27 @@ describe('BeanGeneralInformationComponent', () => {
       }
     }
     settings.bean_manage_parameters.beanMix = true;
-    const mockUISettingsStorage = createMockUISettingsStorage();
-    mockUISettingsStorage.getSettings.and.returnValue(settings);
-
-    const mockUIHelper = jasmine.createSpyObj('UIHelper', ['cloneData']);
-    mockUIHelper.cloneData.and.callFake((value: unknown): unknown =>
-      structuredClone(value),
-    );
+    valuePicker = new FakeValuePickerPort();
+    onDevice = false;
+    scale = { scale: undefined, weight: 0 };
+    bleEvents = new Subject();
+    storedBeans = signal([]);
 
     TestBed.configureTestingModule({
       imports: [BeanGeneralInformationComponent, TranslateModule.forRoot()],
       providers: [
-        { provide: UISettingsStorage, useValue: mockUISettingsStorage },
-        { provide: UIBeanHelper, useValue: createMockUIBeanHelper() },
-        {
-          provide: UIBeanStorage,
-          useValue: jasmine.createSpyObj('UIBeanStorage', ['getAllEntries']),
-        },
-        { provide: UIHelper, useValue: mockUIHelper },
+        provideZonelessChangeDetection(),
+        { provide: VALUE_PICKER_PORT, useValue: valuePicker },
+        { provide: Platform, useValue: { is: () => onDevice } },
+        { provide: SettingsStore, useValue: { settings: () => settings } },
+        { provide: BeanStore, useValue: { entries: storedBeans } },
         {
           provide: CoffeeBluetoothDevicesService,
-          useValue: jasmine.createSpyObj('CoffeeBluetoothDevicesService', [
-            'getScale',
-            'getScaleWeight',
-          ]),
+          useValue: {
+            attachOnEvent: () => bleEvents,
+            getScale: () => scale.scale,
+            getScaleWeight: () => scale.weight,
+          },
         },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -66,97 +73,213 @@ describe('BeanGeneralInformationComponent', () => {
       // The photos of a bean need the file system and play no part here.
       .overrideComponent(BeanGeneralInformationComponent, {
         remove: { imports: [PhotoAddComponent] },
-      })
-      .compileComponents();
-  }));
+      });
+  });
 
-  function setBean(beanMix: BEAN_MIX_ENUM, countries: string[]): void {
-    const bean = new Bean();
-    bean.beanMix = beanMix;
-    bean.bean_information = countries.map(
-      (country) => ({ country }) as IBeanInformation,
-    );
+  async function open(fields: Partial<Bean> = {}): Promise<HTMLElement> {
+    const bean = Object.assign(new Bean(), fields);
     fixture = TestBed.createComponent(BeanGeneralInformationComponent);
     component = fixture.componentInstance;
-    component.data = bean;
-    fixture.detectChanges();
+    fixture.componentRef.setInput('data', bean);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function withVarieties(countries: string[]): Partial<Bean> {
+    return {
+      bean_information: countries.map(
+        (country) => ({ country }) as IBeanInformation,
+      ),
+    };
   }
 
   /** Picks a mix and leaves the field the way ion-select reports it. */
-  function leaveMixField(beanMix?: BEAN_MIX_ENUM): void {
+  async function leaveMixField(beanMix?: string): Promise<void> {
     if (beanMix !== undefined) {
-      component.data.beanMix = beanMix;
+      component.form.controls.beanMix.setValue(beanMix as BEAN_MIX_ENUM);
     }
-    fixture.nativeElement
+    (fixture.nativeElement as HTMLElement)
       .querySelector('ion-select[name="beanMix"]')
       .dispatchEvent(new CustomEvent('ionBlur'));
-    fixture.detectChanges();
+    await fixture.whenStable();
   }
 
   function countries(): string[] {
-    return component.data.bean_information.map(
-      (information) => information.country,
-    );
+    return component
+      .data()
+      .bean_information.map((information) => information.country);
   }
 
   describe('leaving the mix field', () => {
-    it('should keep all varieties of a blend when the mix was not changed', () => {
-      setBean('BLEND' as BEAN_MIX_ENUM, ['Ethiopia', 'Brazil']);
+    it('should keep all varieties of a blend when the mix was not changed', async () => {
+      await open({
+        beanMix: 'BLEND' as BEAN_MIX_ENUM,
+        ...withVarieties(['Ethiopia', 'Brazil']),
+      });
 
-      leaveMixField();
+      await leaveMixField();
 
       expect(countries()).toEqual(['Ethiopia', 'Brazil']);
     });
 
-    it('should keep only the first variety when a blend becomes a single origin', () => {
-      setBean('BLEND' as BEAN_MIX_ENUM, ['Ethiopia', 'Brazil']);
+    for (const mix of ['SINGLE_ORIGIN', 'UNKNOWN']) {
+      it(`should keep only the first variety when a blend becomes ${mix}`, async () => {
+        await open({
+          beanMix: 'BLEND' as BEAN_MIX_ENUM,
+          ...withVarieties(['Ethiopia', 'Brazil']),
+        });
 
-      leaveMixField('SINGLE_ORIGIN' as BEAN_MIX_ENUM);
+        await leaveMixField(mix);
 
+        expect(component.data().beanMix).toBe(mix as BEAN_MIX_ENUM);
+        expect(countries()).toEqual(['Ethiopia']);
+      });
+    }
+
+    it('should keep the varieties added after switching back to a blend', async () => {
+      await open({
+        beanMix: 'BLEND' as BEAN_MIX_ENUM,
+        ...withVarieties(['Ethiopia', 'Brazil']),
+      });
+      await leaveMixField('SINGLE_ORIGIN');
+
+      await leaveMixField('BLEND');
       expect(countries()).toEqual(['Ethiopia']);
-    });
 
-    it('should keep only the first variety when a blend becomes unknown', () => {
-      setBean('BLEND' as BEAN_MIX_ENUM, ['Ethiopia', 'Brazil']);
-
-      leaveMixField('UNKNOWN' as BEAN_MIX_ENUM);
-
-      expect(countries()).toEqual(['Ethiopia']);
-    });
-
-    it('should keep the varieties added after switching back to a blend', () => {
-      setBean('BLEND' as BEAN_MIX_ENUM, ['Ethiopia', 'Brazil']);
-      leaveMixField('SINGLE_ORIGIN' as BEAN_MIX_ENUM);
-
-      leaveMixField('BLEND' as BEAN_MIX_ENUM);
-      expect(countries()).toEqual(['Ethiopia']);
-
-      component.data.bean_information.push({
+      component.data().bean_information.push({
         country: 'Kenya',
       } as IBeanInformation);
-      leaveMixField();
+      await leaveMixField();
 
       expect(countries()).toEqual(['Ethiopia', 'Kenya']);
     });
 
-    it('should keep all varieties of a blend stored with the name of its mix', () => {
-      setBean(BEAN_MIX_ENUM.BLEND, ['Ethiopia', 'Brazil']);
+    it('should keep all varieties of a blend stored with the name of its mix', async () => {
+      await open({
+        beanMix: BEAN_MIX_ENUM.BLEND,
+        ...withVarieties(['Ethiopia', 'Brazil']),
+      });
 
-      leaveMixField();
+      await leaveMixField();
 
       expect(countries()).toEqual(['Ethiopia', 'Brazil']);
     });
   });
 
-  it('should suggest the roasters of the stored beans, leaving out beans without one', () => {
-    setBean('SINGLE_ORIGIN' as BEAN_MIX_ENUM, ['']);
-    const named = new Bean();
-    named.roaster = 'Rösterei Nord';
+  describe('the form', () => {
+    it('starts from the bean and leaves the fields nobody changed as they are', async () => {
+      await open({ name: 'Guji', weight: 250, roast_custom: undefined });
+      const before = JSON.stringify(component.data());
+
+      expect(component.form.controls.name.value).toBe('Guji');
+      expect(component.form.controls.weight.value).toBe(250);
+      expect(JSON.stringify(component.data())).toBe(before);
+    });
+
+    it('writes a changed field into the bean', async () => {
+      await open({ name: 'Guji' });
+
+      component.form.controls.name.setValue('Guji Natural');
+      component.form.controls.weight.setValue(500);
+
+      expect(component.data().name).toBe('Guji Natural');
+      expect(component.data().weight).toBe(500);
+    });
+
+    it('starts again from another bean it gets', async () => {
+      await open({ name: 'Guji' });
+
+      fixture.componentRef.setInput(
+        'data',
+        Object.assign(new Bean(), { name: 'Sidamo' }),
+      );
+      await fixture.whenStable();
+
+      expect(component.form.controls.name.value).toBe('Sidamo');
+    });
+
+    it('shows the field for a custom roast once a custom roast is chosen', async () => {
+      settings.bean_manage_parameters.roast = true;
+      const element = await open();
+      const customField = () =>
+        element.querySelector('ion-input[name="roast_custom"]');
+      expect(customField()).toBeNull();
+
+      component.form.controls.roast.setValue('CUSTOM_ROAST' as ROASTS_ENUM);
+      await fixture.whenStable();
+
+      expect(customField()).not.toBeNull();
+    });
+
+    it('offers to finish only a stored bean', async () => {
+      const finished = (element: HTMLElement) =>
+        element.querySelector('ion-checkbox:not([name])');
+      const unsaved = await open();
+      expect(finished(unsaved)).toBeNull();
+
+      const bean = new Bean();
+      bean.config.uuid = 'stored';
+      fixture.componentRef.setInput('data', bean);
+      await fixture.whenStable();
+
+      expect(finished(fixture.nativeElement as HTMLElement)).not.toBeNull();
+    });
+
+    it('shows the rating with its stars on a scale of 5 whole stars only', async () => {
+      settings.bean_manage_parameters.rating = true;
+      const fiveStars = await open({ rating: 3.256 });
+      expect(fiveStars.querySelector('ion-badge').textContent.trim()).toBe(
+        '3.26',
+      );
+      expect(fiveStars.querySelector('ngx-stars')).not.toBeNull();
+
+      settings.bean_rating = 10;
+      const tenPoints = await open({ rating: 3 });
+
+      expect(tenPoints.querySelector('ngx-stars')).toBeNull();
+    });
+
+    it('formats the pin of the rating with at most two decimals', async () => {
+      await open();
+
+      expect(component.pinFormatter(2.256)).toBe('2.26');
+      expect(component.pinFormatter(Number.NaN)).toBe('0');
+    });
+  });
+
+  it('should suggest the roasters of the stored beans, leaving out beans without one', async () => {
     // Beans from old backups can lack the roaster altogether.
-    const unnamed = Object.assign(new Bean(), { roaster: undefined });
-    TestBed.inject(UIBeanStorage).getAllEntries = () => [named, unnamed];
+    storedBeans.set([{ roaster: 'Rösterei Nord' }, { roaster: undefined }]);
+    await open();
 
     expect(component.storedRoasters()).toEqual(['Rösterei Nord']);
+  });
+
+  describe('the scale button', () => {
+    beforeEach(() => {
+      settings.bean_manage_parameters.weight = true;
+    });
+
+    const button = (element: HTMLElement) =>
+      element.querySelector('ion-button');
+
+    it('always shows in the browser', async () => {
+      expect(button(await open())).not.toBeNull();
+    });
+
+    it('shows on a device once a scale is connected and takes its weight', async () => {
+      onDevice = true;
+      const element = await open();
+      expect(button(element)).toBeNull();
+
+      scale.scale = {};
+      scale.weight = 18.5;
+      bleEvents.next('CONNECTED_SCALE');
+      await fixture.whenStable();
+      (button(element) as HTMLElement).click();
+
+      expect(component.data().weight).toBe(18.5);
+    });
   });
 
   describe('the required name', () => {
@@ -178,7 +301,6 @@ describe('BeanGeneralInformationComponent', () => {
 
     /** Ionic marks the field in its next render. */
     async function rendered(): Promise<void> {
-      fixture.detectChanges();
       await fixture.whenStable();
       for (let frame = 0; frame < 3; frame++) {
         await new Promise((next) => requestAnimationFrame(next));
@@ -186,10 +308,9 @@ describe('BeanGeneralInformationComponent', () => {
     }
 
     it('is marked as an error with its reason once it is left empty, and no longer once filled', async () => {
-      setBean('SINGLE_ORIGIN' as BEAN_MIX_ENUM, ['']);
-      const field = (
-        fixture.nativeElement as HTMLElement
-      ).querySelector<HTMLIonInputElement>('ion-input[name="name"]');
+      const field = (await open()).querySelector<HTMLIonInputElement>(
+        'ion-input[name="name"]',
+      );
       const native = await field.getInputElement();
       await rendered();
 
@@ -213,8 +334,82 @@ describe('BeanGeneralInformationComponent', () => {
       native.dispatchEvent(new FocusEvent('blur'));
       await rendered();
 
-      expect(component.data.name).toBe('Ethiopia Guji');
+      expect(component.data().name).toBe('Ethiopia Guji');
       expect(native.hasAttribute('aria-invalid')).toBeFalse();
+    });
+  });
+
+  describe('choosing a date', () => {
+    const CHOSEN = new Date('2026-11-20T00:00:00.000Z');
+    const click = (): Event => {
+      const event = new Event('click');
+      Object.defineProperty(event, 'target', {
+        value: document.createElement('input'),
+      });
+      return event;
+    };
+
+    it('in the browser stores the current time', async () => {
+      await open();
+
+      await component.chooseDate(click(), 'roastingDate');
+
+      expect(
+        Math.abs(
+          new Date(component.data().roastingDate).getTime() - Date.now(),
+        ),
+      ).toBeLessThan(60_000);
+    });
+
+    describe('on a device', () => {
+      beforeEach(async () => {
+        onDevice = true;
+        settings.bean_manage_parameters.buyDate = true;
+        await open({ buyDate: '2026-01-01T00:00:00.000Z' });
+      });
+
+      it('opens the picker on today and stores and shows the chosen date', async () => {
+        valuePicker.answer = {
+          ok: true,
+          value: { kind: 'chosen', date: CHOSEN },
+        };
+
+        await component.chooseDate(click(), 'buyDate');
+        await fixture.whenStable();
+
+        expect(component.data().buyDate).toBe('2026-11-20T00:00:00.000Z');
+        expect(valuePicker.starts.length).toBe(1);
+        expect(
+          Math.abs(valuePicker.starts[0].getTime() - Date.now()),
+        ).toBeLessThan(60_000);
+        // The field shows the date it is given.
+        expect(
+          fixture.debugElement
+            .query(By.directive(TransformDateDirective))
+            .injector.get(TransformDateDirective).data,
+        ).toBe('2026-11-20T00:00:00.000Z');
+      });
+
+      it('empties the field once the date is cleared', async () => {
+        valuePicker.answer = { ok: true, value: { kind: 'cleared' } };
+
+        await component.chooseDate(click(), 'buyDate');
+
+        expect(component.data().buyDate).toBe('');
+      });
+
+      for (const answer of [
+        { ok: true, value: { kind: 'cancelled' } },
+        { ok: false, error: 'Activity destroyed' },
+      ] as const) {
+        it(`keeps the date when the pick is ${answer.ok ? 'cancelled' : 'failed'}`, async () => {
+          valuePicker.answer = answer;
+
+          await component.chooseDate(click(), 'buyDate');
+
+          expect(component.data().buyDate).toBe('2026-01-01T00:00:00.000Z');
+        });
+      }
     });
   });
 });

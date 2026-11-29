@@ -306,6 +306,29 @@ function describeWrites(
       expect(names()).toEqual(['on', 'b']);
     });
 
+    it('puts several entries in place of the stored ones with one save', async () => {
+      const before = w.store.entries();
+
+      const saved = await w.store.replace((entries) => {
+        expect(entries).toBe(before);
+        return [entry('b', 'second'), entry('a', 'first')];
+      });
+
+      expect(saved).toBeTrue();
+      expect(w.stored().map((e) => e.name)).toEqual(['first', 'second']);
+      expect(names()).toEqual(['first', 'second']);
+    });
+
+    it('replaces nothing when one of the entries is not stored', async () => {
+      const stored = w.stored();
+
+      expect(
+        await w.store.replace(() => [entry('a', 'lost'), entry('x')]),
+      ).toBeFalse();
+
+      expect(w.stored()).toEqual(stored);
+    });
+
     it('removes an entry', async () => {
       expect(await w.store.remove('a')).toBeTrue();
 
@@ -330,6 +353,7 @@ function describeWrites(
       expect(await w.store.update('a', (d) => (d.name = 'lost'))).toBeFalse();
       expect(await w.store.remove('b')).toBeFalse();
       expect(await w.store.add(entry('c'))).toBeUndefined();
+      expect(await w.store.replace(() => [entry('a', 'lost')])).toBeFalse();
 
       expect(w.stored()).toEqual(stored);
       expect(w.store.entries()).toEqual(before);

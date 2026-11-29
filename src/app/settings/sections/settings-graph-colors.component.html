@@ -1,0 +1,37 @@
+<ion-card>
+  <ion-card-content>
+    <ion-card-title>
+      {{ "GRAPH_COLORS" | translate }}
+    </ion-card-title>
+    <ion-accordion-group>
+      @for (graph of graphs; track graph.key) {
+      <ion-accordion [attr.value]="graph.key">
+        <ion-item slot="header" color="light">
+          <ion-label>{{ graph.title | translate }}</ion-label>
+          <ion-button fill="clear" slot="end"
+            [attr.aria-label]="'A11Y.RESET_GRAPH_COLORS' | translate: { graph: graph.title | translate }"
+            (click)="resetColors(graph.key); $event.stopPropagation(); $event.preventDefault()">
+            <ion-icon aria-hidden="true" slot="icon-only" name="refresh-outline" />
+          </ion-button>
+        </ion-item>
+        <div class="ion-padding" slot="content">
+          @if (graph.sanremoOnly) {
+          <ion-note color="medium" class="ion-margin-bottom" style="display: block;">
+            <ion-icon aria-hidden="true" name="information-circle-outline" />
+            {{ "SANREMO_YOU_EXCLUSIVE_METRIC_HINT" | translate }}
+          </ion-note>
+          }
+          @for (color of colors; track color.title) {
+          <ion-item lines="none">
+            <ion-label position="stacked">{{ color.title | translate }}</ion-label>
+            <ion-input class="margin-top-5" type="color"
+              [value]="settings().graph_colors[graph.key][color.use][color.theme]"
+              (ionBlur)="changeColor(graph.key, color.use, color.theme, $event)" />
+          </ion-item>
+          }
+        </div>
+      </ion-accordion>
+      }
+    </ion-accordion-group>
+  </ion-card-content>
+</ion-card>

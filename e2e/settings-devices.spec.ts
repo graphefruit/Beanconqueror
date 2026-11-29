@@ -1,0 +1,287 @@
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
+import { dialogsClosed } from './support/beans';
+import { openAddBrew } from './support/brew-form';
+import {
+  moveSlider,
+  openSettings,
+  showSettingsTab,
+  startOnSettings,
+  storedSetting,
+  storedSettings,
+  switchOn,
+  type StoredSettings,
+} from './support/settings';
+import { mainTabName } from './support/texts';
+
+/**
+ * The Bluetooth tabs of the settings and the device menu of the brew form
+ * (settings-popover-bluetooth-actions), as far as the browser can show them:
+ * it has no Bluetooth, so connecting ends in the search dialog that finds
+ * nothing, and a device is "connected" by the stored settings alone.
+ * Connecting a real device is tested on the phone.
+ */
+
+// The browser has no Bluetooth plugin; the search logs that it could not start.
+test.use({ allowedConsoleErrors: [/startScanWithOptions/] });
+
+function withScaleAndPressureDevice(settings: StoredSettings): void {
+  settings.scale_id = 'AA:BB:CC:DD:EE:01';
+  settings.scale_type = 'DECENT';
+  settings.pressure_id = 'AA:BB:CC:DD:EE:02';
+  settings.pressure_type = 'POPSICLE';
+}
+
+/** Answers the Bluetooth question and closes the search dialog that finds nothing. */
+async function searchFindsNothing(page: Page): Promise<void> {
+  const notOn = page.getByRole('alertdialog').filter({
+    hasText: 'Bluetooth not activated, please activate to work properly',
+  });
+  await expect(notOn).toBeVisible();
+  await notOn.getByRole('button', { name: 'Ok' }).click();
+
+  // Only the dialog on top is in the accessibility tree, so its controls are found on the page.
+  await expect(
+    page.getByRole('dialog', { name: 'Search Bluetooth Devices' }),
+  ).toBeVisible();
+  const chooser = page.locator('app-bluetooth-device-chooser-popover');
+  await expect(
+    chooser.getByText(
+      /^Bluetooth is turned off or BeanConqueror may not use it\./,
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Connect', exact: true }),
+  ).toBeDisabled();
+  await page.getByRole('button', { name: 'Close' }).click();
+}
+
+test('the device tabs store their switches and sliders and keep them after a restart', async ({
+  page,
+}) => {
+  await startOnSettings(page);
+
+  await showSettingsTab(page, 'Bluetooth scale');
+  await switchOn(
+    page.getByRole('checkbox', {
+      name: 'Keep scale connected even when app is in the background',
+    }),
+  );
+  const startWeight = page.getByRole('slider', {
+    name: 'Start the timer at this weight',
+  });
+  await expect(startWeight).toHaveCount(0);
+  await switchOn(
+    page.getByRole('checkbox', { name: 'Start timer automatically?' }),
+  );
+  await expect(startWeight).toBeVisible();
+  const firstDrip = page.getByRole('slider', { name: 'First drip threshold' });
+  await moveSlider(firstDrip, 'ArrowRight', 1);
+  await expect(page.getByText('>= 0.2g', { exact: true })).toBeVisible();
+
+  await showSettingsTab(page, 'Pressure device');
+  const pressure = page.getByRole('slider', { name: 'Threshold pressure' });
+  await expect(pressure).toHaveCount(0);
+  await switchOn(
+    page.getByRole('checkbox', {
+      name: 'Start timer with predefined pressure',
+    }),
+  );
+  await expect(pressure).toBeVisible();
+
+  await showSettingsTab(page, 'Temperature device');
+  await switchOn(
+    page.getByRole('checkbox', {
+      name: 'Start timer with predefined temperature',
+    }),
+  );
+  const temperature = page.getByRole('slider', {
+    name: 'Threshold temperature',
+  });
+  // In steps of 0.1 degrees.
+  await moveSlider(temperature, 'ArrowRight', 1);
+  await expect(temperature).toHaveAttribute('aria-valuenow', '92.1');
+
+  await showSettingsTab(page, 'Refractometer device');
+  await switchOn(page.getByRole('checkbox', { name: /^Auto Test/ }));
+  // Single is the only test type.
+  await expect(
+    page.getByRole('button', { name: 'Test type, Single', exact: true }),
+  ).toBeVisible();
+
+  const expected = {
+    bluetooth_scale_stay_connected: true,
+    bluetooth_scale_listening_threshold_active: true,
+    bluetooth_scale_first_drip_threshold: 0.2,
+    pressure_threshold_active: true,
+    temperature_threshold_active: true,
+    temperature_threshold_temp: 92.1,
+    refractometer_auto_test: true,
+  };
+  await expect
+    .poll(async () => {
+      const settings = await storedSettings(page);
+      return Object.fromEntries(
+        Object.keys(expected).map((key) => [key, settings[key]]),
+      );
+    })
+    .toEqual(expected);
+
+  await page.reload();
+  await openSettings(page);
+  await showSettingsTab(page, 'Bluetooth scale');
+  await expect(
+    page.getByRole('checkbox', {
+      name: 'Keep scale connected even when app is in the background',
+    }),
+  ).toBeChecked();
+  await expect(startWeight).toBeVisible();
+  await expect(page.getByText('>= 0.2g', { exact: true })).toBeVisible();
+  await showSettingsTab(page, 'Temperature device');
+  await expect(temperature).toHaveAttribute('aria-valuenow', '92.1');
+  await showSettingsTab(page, 'Refractometer device');
+  await expect(
+    page.getByRole('checkbox', { name: /^Auto Test/ }),
+  ).toBeChecked();
+});
+
+test('a graph colour is stored and reset after the question', async ({
+  page,
+}) => {
+  await startOnSettings(page);
+  await showSettingsTab(page, 'Bluetooth scale');
+  const before = (await storedSettings(page)).graph_colors as Record<
+    string,
+    { active: { light: string } }
+  >;
+  const original = before.weight.active.light;
+
+  await page.getByRole('button', { name: /^Weight Reset colors/ }).click();
+  const colour = page.locator(
+    'ion-accordion[value="weight"] input[type=color]',
+  );
+  await expect(colour).toHaveCount(4);
+  await colour.first().fill('#123456');
+  // Stored when the field is left.
+  await colour.first().blur();
+  const weightColour = async () =>
+    (
+      (await storedSettings(page)).graph_colors as Record<
+        string,
+        { active: { light: string } }
+      >
+    ).weight.active.light;
+  await expect.poll(weightColour).toBe('#123456');
+
+  await page
+    .getByRole('button', { name: 'Reset colors: Weight', exact: true })
+    .click();
+  const question = page.getByRole('alertdialog', { name: 'Are you sure?' });
+  await question.getByRole('button', { name: 'No' }).click();
+  await dialogsClosed(page);
+  expect(await weightColour()).toBe('#123456');
+
+  await page
+    .getByRole('button', { name: 'Reset colors: Weight', exact: true })
+    .click();
+  await question.getByRole('button', { name: 'Yes' }).click();
+  await dialogsClosed(page);
+  await expect.poll(weightColour).toBe(original);
+});
+
+test('connecting a scale in the browser ends in a search that finds nothing', async ({
+  page,
+}) => {
+  await startOnSettings(page);
+  await showSettingsTab(page, 'Bluetooth scale');
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await searchFindsNothing(page);
+  await dialogsClosed(page);
+
+  expect(await storedSetting(page, 'scale_id')()).toBe('');
+  await expect(
+    page.getByRole('button', { name: 'Connect', exact: true }),
+  ).toBeVisible();
+});
+
+test('a connected scale is forgotten with Disconnect, the pressure device stays', async ({
+  page,
+}) => {
+  await startOnSettings(page, withScaleAndPressureDevice);
+  await showSettingsTab(page, 'Bluetooth scale');
+  await expect(
+    page.getByRole('button', { name: 'Connect', exact: true }),
+  ).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Connect', exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => {
+      const settings = await storedSettings(page);
+      return [
+        settings.scale_id,
+        settings.scale_type,
+        settings.pressure_id,
+        settings.pressure_type,
+      ];
+    })
+    .toEqual(['', null, 'AA:BB:CC:DD:EE:02', 'POPSICLE']);
+
+  await showSettingsTab(page, 'Pressure device');
+  await expect(
+    page.getByRole('button', { name: 'Disconnect', exact: true }),
+  ).toBeVisible();
+
+  await page.reload();
+  await openSettings(page);
+  await showSettingsTab(page, 'Bluetooth scale');
+  await expect(
+    page.getByRole('button', { name: 'Connect', exact: true }),
+  ).toBeVisible();
+});
+
+test('the device menu of the brew form disconnects and connects devices', async ({
+  page,
+}) => {
+  await startOnSettings(page, withScaleAndPressureDevice);
+  await page.getByRole('tab', { name: mainTabName('Brews') }).click();
+  await openAddBrew(page);
+  await page.getByRole('button', { name: 'Brew options' }).click();
+
+  const menu = page.locator('app-settings-popover-bluetooth-actions ion-item');
+  // Connected devices first, then the ones to connect.
+  await expect(menu).toHaveText([
+    'Disconnect scale',
+    'Disconnect pressure',
+    'Connect temperature',
+    'Connect refractometer',
+  ]);
+
+  await page.getByRole('button', { name: 'Disconnect scale' }).click();
+  // The menu stays open and shows the scale to connect.
+  await expect(menu).toHaveText([
+    'Disconnect pressure',
+    'Connect scale',
+    'Connect temperature',
+    'Connect refractometer',
+  ]);
+  await expect
+    .poll(async () => {
+      const settings = await storedSettings(page);
+      return [settings.scale_id, settings.scale_type, settings.pressure_id];
+    })
+    .toEqual(['', null, 'AA:BB:CC:DD:EE:02']);
+
+  await page.getByRole('button', { name: 'Connect temperature' }).click();
+  await searchFindsNothing(page);
+  await expect(menu).toHaveText([
+    'Disconnect pressure',
+    'Connect scale',
+    'Connect temperature',
+    'Connect refractometer',
+  ]);
+  expect(await storedSetting(page, 'temperature_id')()).toBe('');
+});

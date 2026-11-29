@@ -1,12 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  computed,
   inject,
+  signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -21,16 +21,13 @@ import {
   IonSearchbar,
   IonSegment,
   IonSegmentButton,
-  ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { add } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { merge } from 'rxjs';
 
-import { Preparation } from '../../classes/preparation/preparation';
-import { Settings } from '../../classes/settings/settings';
+import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderComponent } from '../../components/header/header.component';
 import { PreparationInformationCardComponent } from '../../components/preparation-information-card/preparation-information-card.component';
 import { SegmentLabelComponent } from '../../components/segment-label/segment-label.component';
@@ -39,22 +36,33 @@ import {
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
-import { PREPARATION_ACTION } from '../../enums/preparations/preparationAction';
 import { PREPARATION_SEGMENT } from '../../enums/preparations/preparationSegment';
-import { PREPARATION_SORT_AFTER } from '../../enums/preparations/preparationSortAfter';
-import { PREPARATION_SORT_ORDER } from '../../enums/preparations/preparationSortOrder';
-import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
+import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { PreparationSortFilterHelperService } from '../../services/preparationSortFilterHelper/preparation-sort-filter-helper.service';
-import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { UIAlert } from '../../services/uiAlert';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { DeepReadonly } from '../../stores/core/read-only';
+import {
+  isSortActive,
+  preparationCounts,
+  preparationView,
+} from '../../stores/preparations/preparation-rules';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
+
+type PreparationEntry = DeepReadonly<IPreparation>;
+
+/** The key of a segment in the stored sorts. */
+const SORT_KEY = {
+  [PREPARATION_SEGMENT.OPEN]: 'OPEN',
+  [PREPARATION_SEGMENT.ARCHIVE]: 'ARCHIVED',
+} as const;
 
 @Component({
   selector: 'preparation',
   templateUrl: './preparation.page.html',
   styleUrls: ['./preparation.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     SegmentLabelComponent,
@@ -79,223 +87,106 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
   ],
 })
 export class PreparationPage {
-  modalCtrl = inject(ModalController);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly preparationStore = inject(PreparationStore);
+  private readonly settingsStore = inject(SettingsStore);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly uiAlert = inject(UIAlert);
   private readonly preparationSortFilterHelper = inject(
     PreparationSortFilterHelperService,
   );
 
-  public settings: Settings;
-  public segment: PREPARATION_SEGMENT = PREPARATION_SEGMENT.OPEN;
-  private preparations: Preparation[] = [];
-
-  public openPreparationsLength = 0;
-  public archivePreparationsLength = 0;
-
-  public openPreparationsView: Preparation[] = [];
-  public archivePreparationsView: Preparation[] = [];
-
-  public openPreparationsSort: IPreparationPageSort = {
-    sort_after: PREPARATION_SORT_AFTER.UNKNOWN,
-    sort_order: PREPARATION_SORT_ORDER.UNKNOWN,
-  };
-  public archivedPreparationsSort: IPreparationPageSort = {
-    sort_after: PREPARATION_SORT_AFTER.UNKNOWN,
-    sort_order: PREPARATION_SORT_ORDER.UNKNOWN,
-  };
-
-  public openPreparationsFilterText = '';
-  public archivedPreparationsFilterText = '';
-
-  public uiIsSortActive = false;
-  public uiShallBarBeDisplayed = false;
-  public uiIsTextSearchActive = false;
-  public uiSearchText = '';
-
   private readonly list =
-    viewChild<VirtualListComponent<Preparation>>(VirtualListComponent);
-  public readonly preparationKey = (preparation: Preparation): string =>
+    viewChild<VirtualListComponent<PreparationEntry>>(VirtualListComponent);
+  public readonly preparationKey = (preparation: PreparationEntry): string =>
     preparation.config.uuid;
+
+  public readonly segment = signal<PREPARATION_SEGMENT>(
+    PREPARATION_SEGMENT.OPEN,
+  );
+  /** The text in the search field, of the segment shown. */
+  public readonly uiSearchText = signal('');
+  private readonly searchText = {
+    [PREPARATION_SEGMENT.OPEN]: signal(''),
+    [PREPARATION_SEGMENT.ARCHIVE]: signal(''),
+  };
+
+  public readonly showArchive = computed(
+    () => this.settingsStore.settings().show_archived_preparations,
+  );
+  public readonly counts = computed(() =>
+    preparationCounts(this.preparationStore.entries()),
+  );
+  /** The methods of each segment after sort and search. */
+  public readonly views = {
+    [PREPARATION_SEGMENT.OPEN]: this.viewOf(PREPARATION_SEGMENT.OPEN),
+    [PREPARATION_SEGMENT.ARCHIVE]: this.viewOf(PREPARATION_SEGMENT.ARCHIVE),
+  };
+  /** The methods of the segment shown. */
+  public readonly preparations = computed(() => this.views[this.segment()]());
+
+  public readonly isSortActive = computed(() =>
+    isSortActive(this.sortOf(this.segment())),
+  );
+  public readonly isTextSearchActive = computed(
+    () => this.searchText[this.segment()]() !== '',
+  );
+  /** Whether the search field and the sort button are shown. */
+  public readonly showToolbar = computed(
+    () =>
+      this.preparations().length > 0 ||
+      this.counts()[this.segment()] > 0 ||
+      this.isTextSearchActive() ||
+      this.isSortActive(),
+  );
 
   public constructor() {
     addIcons({ add });
-    // Building the list replaces every card, as it shows copies. A card that
-    // deletes its method is replaced when the brews go and its event reaches
-    // nobody, so the list follows the methods themselves as well.
-    merge(
-      this.uiBrewStorage.attachOnEvent(),
-      this.uiPreparationStorage.attachOnEvent(),
-    )
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.loadPreparations());
   }
 
-  public ionViewWillEnter(): void {
-    this.settings = this.uiSettingsStorage.getSettings();
-    this.openPreparationsSort = this.settings.preparation_sort.OPEN;
-    this.archivedPreparationsSort = this.settings.preparation_sort.ARCHIVED;
-
-    this.__initializePreparations();
-    this.setUIParams();
+  private sortOf(segment: PREPARATION_SEGMENT) {
+    return this.settingsStore.settings().preparation_sort[SORT_KEY[segment]];
   }
 
-  public loadPreparations(): void {
-    this.__initializePreparations();
-    this.changeDetectorRef.detectChanges();
-    this.setUIParams();
+  private viewOf(segment: PREPARATION_SEGMENT) {
+    return computed(() =>
+      preparationView(
+        segment,
+        this.preparationStore.entries(),
+        this.searchText[segment](),
+        this.sortOf(segment),
+      ),
+    );
   }
 
-  private setUIParams() {
-    this.uiIsSortActive = this.isSortActive();
-    this.uiShallBarBeDisplayed = this.shallBarBeDisplayed();
-    this.uiIsTextSearchActive = this.isTextSearchActive();
-  }
-
-  public segmentChanged() {
-    this.uiSearchText = this.manageSearchTextScope(this.segment, false);
-    this.setUIParams();
+  public segmentChanged(): void {
+    this.uiSearchText.set(this.searchText[this.segment()]());
     this.list()?.scrollToTop();
   }
 
-  public async showSort() {
-    const sortSegment = this.manageSortScope(this.segment);
-    const newSort =
-      await this.preparationSortFilterHelper.showSort(sortSegment);
-    if (newSort) {
-      if (this.segment === PREPARATION_SEGMENT.OPEN) {
-        this.openPreparationsSort = newSort;
-      } else if (this.segment === PREPARATION_SEGMENT.ARCHIVE) {
-        this.archivedPreparationsSort = newSort;
-      }
-
-      await this.__savePreparationSort();
-
-      this.loadPreparations();
+  public async showSort(): Promise<void> {
+    const segment = this.segment();
+    const newSort = await this.preparationSortFilterHelper.showSort(
+      this.sortOf(segment),
+    );
+    if (
+      newSort &&
+      (await storedOrReported(this.uiAlert, () =>
+        this.settingsStore.update((settings) => {
+          settings.preparation_sort[SORT_KEY[segment]] = newSort;
+        }),
+      ))
+    ) {
       this.list()?.scrollToTop();
     }
   }
 
-  public isSortActive(): boolean {
-    const sort = this.manageSortScope(this.segment);
-    return (
-      sort.sort_order !== PREPARATION_SORT_ORDER.UNKNOWN &&
-      sort.sort_after !== PREPARATION_SORT_AFTER.UNKNOWN
-    );
-  }
-
-  public isTextSearchActive() {
-    const searchText = this.manageSearchTextScope(this.segment);
-    return searchText !== '';
-  }
-
-  public shallBarBeDisplayed() {
-    let shallBarDisplayed = false;
-
-    if (this.segment === PREPARATION_SEGMENT.OPEN) {
-      shallBarDisplayed = this.openPreparationsLength > 0;
-    } else if (this.segment === PREPARATION_SEGMENT.ARCHIVE) {
-      shallBarDisplayed = this.archivePreparationsLength > 0;
-    }
-
-    return shallBarDisplayed;
-  }
-
-  public research() {
-    this.setSearchTextScope(this.segment, this.uiSearchText);
-    this.__initializePreparationsView(this.segment);
-    this.setUIParams();
+  public research(): void {
+    this.searchText[this.segment()].set(this.uiSearchText());
     this.list()?.scrollToTop();
   }
 
-  public async add() {
+  public async add(): Promise<void> {
     await this.uiPreparationHelper.addPreparation();
-    this.loadPreparations();
-  }
-
-  public async preparationAction(
-    action: PREPARATION_ACTION,
-    preparation: Preparation,
-  ): Promise<void> {
-    this.loadPreparations();
-  }
-
-  private async __savePreparationSort() {
-    const settings: Settings = this.uiSettingsStorage.getSettings();
-    settings.preparation_sort.OPEN = this.openPreparationsSort;
-    settings.preparation_sort.ARCHIVED = this.archivedPreparationsSort;
-    await this.uiSettingsStorage.saveSettings(settings);
-  }
-
-  private __initializePreparations(): void {
-    this.openPreparationsView = [];
-    this.archivePreparationsView = [];
-    this.preparations = this.uiPreparationStorage.getAllEntries();
-    this.openPreparationsLength = this.preparations.reduce(
-      (n, e) => (!e.finished ? n + 1 : n),
-      0,
-    );
-    this.archivePreparationsLength = this.preparations.reduce(
-      (n, e) => (e.finished ? n + 1 : n),
-      0,
-    );
-
-    this.__initializePreparationsView(PREPARATION_SEGMENT.OPEN);
-    this.__initializePreparationsView(PREPARATION_SEGMENT.ARCHIVE);
-  }
-
-  private __initializePreparationsView(_type: PREPARATION_SEGMENT) {
-    const searchText = this.manageSearchTextScope(_type);
-    const sort = this.manageSortScope(_type);
-
-    const filteredPreparations =
-      this.preparationSortFilterHelper.initializePreparationsView(
-        _type,
-        this.preparations,
-        searchText,
-        sort,
-      );
-
-    if (_type === PREPARATION_SEGMENT.OPEN) {
-      this.openPreparationsView = filteredPreparations;
-    } else if (_type === PREPARATION_SEGMENT.ARCHIVE) {
-      this.archivePreparationsView = filteredPreparations;
-    }
-  }
-
-  private manageSortScope(_type: PREPARATION_SEGMENT): IPreparationPageSort {
-    if (_type === PREPARATION_SEGMENT.OPEN) {
-      return this.openPreparationsSort;
-    } else if (_type === PREPARATION_SEGMENT.ARCHIVE) {
-      return this.archivedPreparationsSort;
-    }
-  }
-
-  private manageSearchTextScope(
-    _type: PREPARATION_SEGMENT,
-    _toLowerCase = true,
-  ) {
-    let searchText = '';
-    if (_type === PREPARATION_SEGMENT.OPEN) {
-      searchText = this.openPreparationsFilterText;
-    } else if (_type === PREPARATION_SEGMENT.ARCHIVE) {
-      searchText = this.archivedPreparationsFilterText;
-    }
-    if (_toLowerCase) {
-      searchText = searchText.toLowerCase();
-    }
-    return searchText;
-  }
-
-  private setSearchTextScope(_type: PREPARATION_SEGMENT, _text: string) {
-    if (_type === PREPARATION_SEGMENT.OPEN) {
-      this.openPreparationsFilterText = _text;
-    } else if (_type === PREPARATION_SEGMENT.ARCHIVE) {
-      this.archivedPreparationsFilterText = _text;
-    }
   }
 }
 

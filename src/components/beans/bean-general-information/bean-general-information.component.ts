@@ -1,15 +1,15 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
-  EventEmitter,
+  computed,
+  effect,
   inject,
-  Input,
-  OnInit,
-  Output,
-  ViewChild,
+  input,
+  signal,
+  viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ReactiveFormsModule } from '@angular/forms';
 
 import {
   IonBadge,
@@ -27,13 +27,10 @@ import {
   Platform,
 } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import moment from 'moment';
+import { TranslatePipe } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { Bean } from '../../../classes/bean/bean';
-import { BluetoothScale } from '../../../classes/devices';
-import { Settings } from '../../../classes/settings/settings';
 import { PickerFieldDirective } from '../../../directive/picker-field.directive';
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
@@ -44,26 +41,61 @@ import { TransformDateDirective } from '../../../directive/transform-date';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../../../enums/beans/mix';
 import { ROASTS_ENUM } from '../../../enums/beans/roasts';
-import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
-import { BeanFieldVisiblePipe } from '../../../pipes/bean/beanFieldVisible';
 import { KeysPipe } from '../../../pipes/keys';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
-import { UIHelper } from '../../../services/uiHelper';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import {
+  pickedDateValue,
+  VALUE_PICKER_PORT,
+} from '../../../services/ports/value-picker-port';
+import { varietiesForMix } from '../../../stores/beans/bean-form-rules';
+import { roastShownAs } from '../../../stores/beans/bean-rules';
+import { BeanStore } from '../../../stores/beans/bean.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
+import { mirroredFields } from '../bean-form-fields';
 
-declare var cordova;
+/** The fields of the bean this tab edits. */
+const FIELDS = [
+  'name',
+  'roaster',
+  'buyDate',
+  'bestDate',
+  'openDate',
+  'roastingDate',
+  'bean_roasting_type',
+  'roast_range',
+  'roast',
+  'roast_custom',
+  'rating',
+  'beanMix',
+  'weight',
+  'cost',
+  'aromatics',
+  'cupping_points',
+  'decaffeinated',
+  'url',
+  'ean_article_number',
+  'co2e_kg',
+  'finished',
+  'note',
+] as const satisfies readonly (keyof Bean)[];
+
+type DateField = 'buyDate' | 'bestDate' | 'openDate' | 'roastingDate';
+
+/**
+ * The general tab of the bean add and edit forms. Its form starts from the
+ * bean it gets and writes each field the person changes straight back into
+ * that bean, which the other tabs and the dialog share until it is saved.
+ */
 @Component({
   selector: 'bean-general-information',
   templateUrl: './bean-general-information.component.html',
   styleUrls: ['./bean-general-information.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
+    ReactiveFormsModule,
     TransformDateDirective,
     NgxStarsModule,
     StarsNameDirective,
@@ -74,7 +106,6 @@ declare var cordova;
     TranslatePipe,
     KeysPipe,
     ToFixedPipe,
-    BeanFieldVisiblePipe,
     IonCard,
     IonItem,
     IonInput,
@@ -92,44 +123,68 @@ declare var cordova;
     IonTextarea,
   ],
 })
-export class BeanGeneralInformationComponent implements OnInit {
+export class BeanGeneralInformationComponent {
   private readonly platform = inject(Platform);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
-  private readonly translate = inject(TranslateService);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
+  private readonly beanStore = inject(BeanStore);
+  private readonly valuePicker = inject(VALUE_PICKER_PORT);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
-  readonly uiHelper = inject(UIHelper);
-  readonly uiBeanHelper = inject(UIBeanHelper);
 
-  @Input() public data: Bean;
-  public initialBeanData: Bean;
-  @Output() public dataChange = new EventEmitter<Bean>();
-  @ViewChild('beanStars', { read: NgxStarsComponent, static: false })
-  public beanStars: NgxStarsComponent;
-  @ViewChild('beanRating', { read: NgxStarsComponent, static: false })
-  public beanRating: NgxStarsComponent;
+  /** The bean being added or edited; the tab changes it in place. */
+  public readonly data = input.required<Bean>();
 
-  public roastsEnum = ROASTS_ENUM;
-  public mixEnum = BEAN_MIX_ENUM;
-  public beanRoastingTypeEnum = BEAN_ROASTING_TYPE_ENUM;
+  private readonly mirror = mirroredFields(() => this.data(), FIELDS);
+  public readonly form = this.mirror.form;
+  /** The values of the form, for what the template derives from them. */
+  protected readonly value = this.mirror.value;
+
+  protected readonly settings = inject(SettingsStore).settings;
+  protected readonly fields = computed(
+    () => this.settings().bean_manage_parameters,
+  );
+  /** The stars stand for the rating only on a scale of 5 whole stars. */
+  protected readonly showRatingStars = computed(
+    () =>
+      this.settings().bean_rating === 5 &&
+      this.settings().bean_rating_steps === 1,
+  );
+  protected readonly customRoast = computed(
+    () => roastShownAs({ roast: this.value().roast }) === 'custom',
+  );
+  /** Only a stored bean can be finished. */
+  protected readonly stored = computed(() => this.data().config.uuid !== '');
+  /** In the browser there is no scale to connect, so the button always shows. */
+  protected readonly scaleConnected = signal(this.hasScale());
+
+  protected readonly roastsEnum = ROASTS_ENUM;
+  protected readonly mixEnum = BEAN_MIX_ENUM;
+  protected readonly beanRoastingTypeEnum = BEAN_ROASTING_TYPE_ENUM;
 
   /** The roasters of all stored beans. */
   public readonly storedRoasters = (): string[] =>
-    this.uiBeanStorage
-      .getAllEntries()
+    this.beanStore
+      .entries()
       .map((bean) => bean.roaster)
       .filter((roaster) => typeof roaster === 'string');
 
-  public maxBeanRating: number = 5;
-  public settings: Settings = undefined;
+  private readonly beanStars = viewChild('beanStars', {
+    read: NgxStarsComponent,
+  });
+  private readonly beanRating = viewChild('beanRating', {
+    read: NgxStarsComponent,
+  });
 
   constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
+    this.bleManager
+      .attachOnEvent()
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.scaleConnected.set(this.hasScale()));
+    // The stars take their input only when they are created.
+    effect(() => this.beanStars()?.setRating(this.value().roast_range));
+    effect(() => this.beanRating()?.setRating(this.value().rating));
   }
 
-  public pinFormatter(value: any) {
-    const parsedFloat = parseFloat(value);
+  public pinFormatter(value: number): string {
+    const parsedFloat = parseFloat(String(value));
     if (isNaN(parsedFloat)) {
       return `${0}`;
     }
@@ -137,80 +192,36 @@ export class BeanGeneralInformationComponent implements OnInit {
     return `${newValue}`;
   }
 
-  public ngOnInit() {
-    this.maxBeanRating = this.settings.bean_rating;
-    this.initialBeanData = this.uiHelper.cloneData(this.data);
-    setTimeout(() => {
-      if (this.beanStars && this.beanStars.setRating) {
-        this.beanStars.setRating(this.data.roast_range);
-      }
-    }, 1000);
+  public bluetoothScaleSetBeanWeight(): void {
+    this.form.controls.weight.setValue(this.bleManager.getScaleWeight());
   }
 
-  public smartScaleConnected() {
-    if (!this.platform.is('capacitor')) {
-      return true;
-    }
-
-    const scale: BluetoothScale = this.bleManager.getScale();
-    return !!scale;
-  }
-
-  public bluetoothScaleSetBeanWeight() {
-    this.data.weight = this.bleManager.getScaleWeight();
-  }
-
-  public chooseDate(_event, _keyIdentifier) {
-    _event.target.blur();
-    _event.cancelBubble = true;
-    _event.preventDefault();
-    _event.stopImmediatePropagation();
-    _event.stopPropagation();
+  public async chooseDate(event: Event, field: DateField): Promise<void> {
+    (event.target as HTMLElement).blur();
+    event.preventDefault();
+    event.stopImmediatePropagation();
 
     if (this.platform.is('capacitor')) {
-      const myDate = new Date(); // From model.
-
-      cordova.plugins.DateTimePicker.show({
-        mode: 'date',
-        date: myDate,
-        okText: this.translate.instant('CHOOSE'),
-        todayText: this.translate.instant('TODAY'),
-        cancelText: this.translate.instant('CANCEL'),
-        clearText: this.translate.instant('DELETE'),
-        success: (newDate) => {
-          if (newDate === undefined) {
-            this.data[_keyIdentifier] = '';
-          } else {
-            this.data[_keyIdentifier] = moment(newDate).toISOString();
-          }
-
-          this.changeDetectorRef.detectChanges();
-        },
-        error: () => {},
-      });
+      const value = pickedDateValue(
+        await this.valuePicker.pickDate(new Date()),
+      );
+      if (value !== undefined) {
+        this.form.controls[field].setValue(value);
+      }
     } else {
-      this.data[_keyIdentifier] = moment(new Date()).toISOString();
+      this.form.controls[field].setValue(new Date().toISOString());
     }
   }
 
-  public changedRating() {
-    if (typeof this.beanRating !== 'undefined') {
-      this.beanRating.setRating(this.data.rating);
-    }
+  public beanMixChanged(): void {
+    const bean = this.data();
+    bean.bean_information = varietiesForMix(
+      bean.beanMix,
+      bean.bean_information,
+    );
   }
-  public onRoastRate(_event): void {
-    this.beanStars.setRating(this.data.roast_range);
-  }
-  public beanMixChanged() {
-    // The field stores the key of the mix ('BLEND'); a bean saved with the
-    // name of the mix ('Blend') keeps its varieties as before.
-    const isBlend =
-      BEAN_MIX_ENUM[this.data.beanMix] === BEAN_MIX_ENUM.BLEND ||
-      this.data.beanMix === BEAN_MIX_ENUM.BLEND;
-    if (!isBlend) {
-      const beanInfo: IBeanInformation = this.data.bean_information[0];
-      this.data.bean_information = [];
-      this.data.bean_information.push(beanInfo);
-    }
+
+  private hasScale(): boolean {
+    return !this.platform.is('capacitor') || !!this.bleManager.getScale();
   }
 }

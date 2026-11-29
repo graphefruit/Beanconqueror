@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -8,6 +9,7 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { UIExportImportHelper } from '../../../services/uiExportImportHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIToast } from '../../../services/uiToast';
 import { UIWaterHelper } from '../../../services/uiWaterHelper';
@@ -69,6 +71,10 @@ describe('WaterInformationCardComponent deleting a water', () => {
         ...providers,
         { provide: UIAlert, useValue: alert },
         { provide: UIToast, useValue: { showInfoToast } },
+        {
+          provide: UIExportImportHelper,
+          useValue: { restoreAtStartFailed: () => false },
+        },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         ...[ModalController, UIImage, UIWaterHelper, UIBrewHelper].map(
           (service) => ({ provide: service, useValue: {} }),
@@ -84,12 +90,13 @@ describe('WaterInformationCardComponent deleting a water', () => {
     waters = TestBed.inject(UIWaterStorage);
     await brews.initializeStorage();
     await waters.initializeStorage().catch(() => undefined);
-    // Not rendered: deleting does not go through the template.
+    // Not rendered: deleting does not go through the template. The input
+    // is set as the host would, as a signal.
     component = TestBed.runInInjectionContext(
       () => new WaterInformationCardComponent(),
     );
-    component.water = Object.assign(new Water(), {
-      config: { uuid: 'doomed' },
+    Object.assign(component, {
+      water: signal(Object.assign(new Water(), { config: { uuid: 'doomed' } })),
     });
   });
 
@@ -105,7 +112,13 @@ describe('WaterInformationCardComponent deleting a water', () => {
     await component.delete();
 
     expect(database.writes('BREWS')).toBe(1);
-    expect(database.written()).toEqual(['BREWS', 'WATER', 'DELETION_JOURNAL']);
+    expect(database.written()).toEqual([
+      'PENDING_DELETION',
+      'BREWS',
+      'WATER',
+      'DELETION_JOURNAL',
+    ]);
+    expect(database.values.has('PENDING_DELETION')).toBeFalse();
     expect(watersOf(storedBrews())).toEqual([
       'kept',
       ...Array.from({ length: 300 }, () => ''),
@@ -143,7 +156,8 @@ describe('WaterInformationCardComponent deleting a water', () => {
 
     await component.delete();
 
-    expect(database.written()).toEqual(['BREWS']);
+    expect(database.written()).toEqual(['PENDING_DELETION', 'BREWS']);
+    expect(database.values.has('PENDING_DELETION')).toBeFalse();
     expectNothingChanged();
     expect(watersOf(shown)).toEqual(watersOf(seed()));
     // The collection has told the user; the card adds nothing.
@@ -151,30 +165,17 @@ describe('WaterInformationCardComponent deleting a water', () => {
     expect(showMessage).not.toHaveBeenCalledWith(...ERROR_MESSAGE);
   });
 
-  it('does not touch the brews when the waters could not be read', async () => {
+  it('does not touch the brews and shows its own message when the waters could not be read', async () => {
     database.unreadable.add('WATER');
     await waters.reinitializeStorage().catch(() => undefined);
 
     await component.delete();
 
+    // Unread, the water is unknown, as with the other deletions.
     expect(database.set).not.toHaveBeenCalled();
     expect(watersOf(storedBrews())).toEqual(watersOf(seed()));
     expect(showInfoToast).not.toHaveBeenCalled();
-    expect(showMessage.calls.allArgs()).toEqual([
-      ['STORAGE_NOT_READ_NOTHING_SAVED', undefined, undefined, true],
-    ]);
-  });
-
-  it('shows its own message when the collection stays silent', async () => {
-    database.unreadable.add('WATER');
-    await waters.reinitializeStorage().catch(() => undefined);
-    await component.delete();
-    showMessage.calls.reset();
-
-    await component.delete();
-
     expect(showMessage.calls.allArgs()).toEqual([ERROR_MESSAGE]);
-    expect(showInfoToast).not.toHaveBeenCalled();
   });
 
   it('reports a water that could not be deleted after its brews were saved', async () => {
@@ -186,7 +187,9 @@ describe('WaterInformationCardComponent deleting a water', () => {
     expect(storedBrews().some((_brew) => _brew.water === 'doomed')).toBeFalse();
     expect(database.uuids('WATER')).toEqual(['kept', 'doomed']);
     expect(waters.getByUUID('doomed')).toBeDefined();
+    expect(database.values.has('PENDING_DELETION')).toBeFalse();
     expect(showInfoToast).not.toHaveBeenCalled();
     expect(showMessage).toHaveBeenCalledTimes(1);
+    expect(showMessage).not.toHaveBeenCalledWith(...ERROR_MESSAGE);
   });
 });
