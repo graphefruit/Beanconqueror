@@ -15,6 +15,7 @@ import {
 } from './support/beans';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { NativeError } from './support/native';
+import { photoSlides, startWithBeanPhotos } from './support/overlays';
 import { toast } from './support/toast';
 
 test('a user is told when the camera refuses to take a bean photo', async ({
@@ -144,21 +145,17 @@ test.describe('a bean with a photo', () => {
     return { card: await findBean(page, BEANS.blend), data };
   }
 
-  /** The photos of the form: one slide per photo, named "1 / 1", "1 / 2", … */
-  const slides = (page: Page) =>
-    page.getByRole('group', { name: /^\d+ \/ \d+$/ });
-
   async function deletePhotoInForm(page: Page, card: Locator): Promise<void> {
     await card.getByRole('button', { name: /^Options for / }).click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(beanField(page, /^Name/)).toHaveValue(BEANS.blend);
-    await expect(slides(page)).toHaveCount(1);
+    await expect(photoSlides(page)).toHaveCount(1);
     // Known defect: the buttons on a photo (move left, move right, delete)
     // have no names; "delete" is the third.
-    await slides(page).getByRole('button').nth(2).click();
+    await photoSlides(page).getByRole('button').nth(2).click();
     // Only the form loses the photo here; the file is left to the save.
     await expect(toast(page, 'Image has been deleted')).toBeVisible();
-    await expect(slides(page)).toHaveCount(0);
+    await expect(photoSlides(page)).toHaveCount(0);
   }
 
   test('its first photo is shown on the card and opens the gallery', async ({
@@ -171,7 +168,7 @@ test.describe('a bean with a photo', () => {
     await expect(thumbnail.getByRole('img')).toBeVisible();
     // A tap on the photo opens the gallery, not the details of the bean.
     await thumbnail.click();
-    await expect(slides(page)).toHaveCount(1);
+    await expect(photoSlides(page)).toHaveCount(1);
     await expect(
       page.getByRole('banner').getByText('Bean details'),
     ).toHaveCount(0);
@@ -180,7 +177,31 @@ test.describe('a bean with a photo', () => {
 
     await card.getByRole('button', { name: /^Options for / }).click();
     await page.getByRole('button', { name: 'Photo Gallery' }).click();
-    await expect(slides(page)).toHaveCount(1);
+    await expect(photoSlides(page)).toHaveCount(1);
+  });
+
+  test('the gallery shows every photo of the bean and closes with Back', async ({
+    page,
+    baseURL,
+  }) => {
+    const photos = ['empirical_water_spring', 'empirical_water_glacial'].map(
+      (_name) => `${baseURL}/assets/img/${_name}.png`,
+    );
+    const { card, data } = await startWithBeanPhotos(page, photos);
+
+    await card.locator('async-image').click();
+    await expect(photoSlides(page)).toHaveCount(2);
+    await expect(photoSlides(page).nth(0)).toHaveAccessibleName('1 / 2');
+    await expect(photoSlides(page).nth(1)).toHaveAccessibleName('2 / 2');
+    for (const [index, photo] of photos.entries()) {
+      await expect(
+        photoSlides(page).nth(index).getByRole('img', { includeHidden: true }),
+      ).toHaveAttribute('src', photo);
+    }
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await dialogsClosed(page);
+    expect(await storedBeans(page)).toEqual(data.BEANS);
   });
 
   test('a photo deleted in the form stays on the bean when the form is cancelled', async ({

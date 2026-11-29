@@ -1,0 +1,292 @@
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
+import { dialogsClosed } from './support/beans';
+import { BREW_TEST_START, openAddBrew } from './support/brew-form';
+import { startWithFirstBrew, type FirstBrewData } from './support/first-brew';
+import {
+  appReady,
+  MODELS_URL,
+  openModelChooser,
+  openSettingsWithOpenAi,
+  openTimeDialog,
+  showDataCorruption,
+  showStartError,
+  timeField,
+  timeInput,
+} from './support/overlays';
+import { readStoredValue } from './support/stored-values';
+
+/**
+ * Characterization of the shared dialogs that several areas open: the time
+ * dialog, the cloud model chooser, the start error, the data corruption
+ * question and the meticulous help, before they move to signals. The photo
+ * gallery is covered in bean-photo.spec.ts, the chooser of the automatic
+ * backups in import-backup.spec.ts.
+ */
+
+interface StoredSettings {
+  brew_timer_show_hours: boolean;
+  brew_timer_show_minutes: boolean;
+  cloud_ai_model: string;
+  meticulous_help_was_shown: boolean;
+}
+
+async function storedSettings(page: Page): Promise<StoredSettings> {
+  const [settings] =
+    (await readStoredValue<StoredSettings[]>(page, 'SETTINGS')) ?? [];
+  return settings;
+}
+
+const ALL_TIME_FIELDS = ['Hours', 'Minutes', 'Seconds'];
+
+test.describe('the time dialog', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install({ time: BREW_TEST_START });
+    await startWithFirstBrew(page, BREW_TEST_START);
+    await openAddBrew(page);
+  });
+
+  const choose = (page: Page) =>
+    page.getByRole('button', { name: 'Choose', exact: true }).click();
+
+  test('sets the brew time, keeps it on cancel and empties it with delete', async ({
+    page,
+  }) => {
+    await expect(timeField(page)).toHaveValue('00:00');
+    await openTimeDialog(page);
+    for (const name of ALL_TIME_FIELDS) {
+      await expect(timeInput(page, name)).toHaveValue('0');
+    }
+    await expect(
+      page.getByRole('checkbox', { name: 'Show hours' }),
+    ).toBeChecked();
+    await expect(
+      page.getByRole('checkbox', { name: 'Show minutes' }),
+    ).toBeChecked();
+
+    await timeInput(page, 'Minutes').fill('2');
+    await timeInput(page, 'Seconds').fill('5');
+    await choose(page);
+    await expect(timeInput(page, 'Seconds')).toHaveCount(0);
+    await expect(timeField(page)).toHaveValue('02:05');
+
+    // The dialog starts with the time of the field.
+    await openTimeDialog(page);
+    await expect(timeInput(page, 'Minutes')).toHaveValue('2');
+    await expect(timeInput(page, 'Seconds')).toHaveValue('5');
+    await timeInput(page, 'Seconds').fill('40');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(timeInput(page, 'Seconds')).toHaveCount(0);
+    await expect(timeField(page)).toHaveValue('02:05');
+
+    // "Delete" only empties the fields; the time changes on "Choose".
+    await openTimeDialog(page);
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    for (const name of ALL_TIME_FIELDS) {
+      await expect(timeInput(page, name)).toHaveValue('0');
+    }
+    await choose(page);
+    await expect(timeField(page)).toHaveValue('00:00');
+  });
+
+  test('Enter moves to the next field and chooses in the last', async ({
+    page,
+  }) => {
+    await openTimeDialog(page);
+    await timeInput(page, 'Hours').focus();
+    await page.keyboard.press('Enter');
+    await expect(timeInput(page, 'Minutes')).toBeFocused();
+    await timeInput(page, 'Minutes').fill('1');
+    await page.keyboard.press('Enter');
+    await expect(timeInput(page, 'Seconds')).toBeFocused();
+    await timeInput(page, 'Seconds').fill('9');
+    await page.keyboard.press('Enter');
+    await expect(timeInput(page, 'Seconds')).toHaveCount(0);
+    await expect(timeField(page)).toHaveValue('01:09');
+  });
+
+  test('hiding hours and minutes takes their fields away and is saved', async ({
+    page,
+  }) => {
+    await openTimeDialog(page);
+    await page.getByRole('checkbox', { name: 'Show hours' }).click();
+    await expect(timeInput(page, 'Hours')).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Show minutes' }).click();
+    await expect(timeInput(page, 'Minutes')).toHaveCount(0);
+    await expect(timeInput(page, 'Seconds')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const settings = await storedSettings(page);
+        return [
+          settings.brew_timer_show_hours,
+          settings.brew_timer_show_minutes,
+        ];
+      })
+      .toEqual([false, false]);
+
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await openTimeDialog(page);
+    await expect(timeInput(page, 'Hours')).toHaveCount(0);
+    await expect(timeInput(page, 'Minutes')).toHaveCount(0);
+  });
+});
+
+test.describe('the cloud model chooser', () => {
+  const modelField = (page: Page) =>
+    page.getByRole('textbox', { name: 'Model', exact: true });
+
+  test('lists the models of the provider, filters them and takes the chosen one', async ({
+    page,
+  }) => {
+    const requests: Record<string, string>[] = [];
+    await page.route(MODELS_URL, (route) => {
+      requests.push(route.request().headers());
+      return route.fulfill({
+        json: {
+          data: [
+            { id: 'gpt-5' },
+            { id: 'text-embedding-3-small' },
+            { id: 'gpt-4o-mini' },
+          ],
+        },
+      });
+    });
+    await openSettingsWithOpenAi(page);
+
+    await openModelChooser(page);
+    // Sorted by name; embeddings and the like cannot read a bean label. Each
+    // entry is named by the model's name and then its id, the same for OpenAI.
+    const entries = page.getByRole('button', { name: /^gpt-/ });
+    await expect(entries).toHaveCount(2);
+    await expect(entries.nth(0)).toHaveAccessibleName(
+      'gpt-4o-mini gpt-4o-mini',
+    );
+    await expect(entries.nth(1)).toHaveAccessibleName('gpt-5 gpt-5');
+    await expect(page.getByText('text-embedding-3-small')).toHaveCount(0);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].authorization).toBe('Bearer sk-test');
+
+    await page.getByRole('searchbox', { name: 'Search models...' }).fill('4O');
+    await expect(entries).toHaveCount(1);
+    await expect(entries).toHaveAccessibleName('gpt-4o-mini gpt-4o-mini');
+
+    await entries.click();
+    await dialogsClosed(page);
+    await expect(modelField(page)).toHaveValue('gpt-4o-mini');
+    await expect
+      .poll(async () => (await storedSettings(page)).cloud_ai_model)
+      .toBe('gpt-4o-mini');
+  });
+
+  test('closing it keeps the model', async ({ page }) => {
+    await page.route(MODELS_URL, (route) =>
+      route.fulfill({ json: { data: [{ id: 'gpt-5' }] } }),
+    );
+    await openSettingsWithOpenAi(page);
+
+    await openModelChooser(page);
+    await expect(page.getByRole('button', { name: /^gpt-5/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialogsClosed(page);
+    await expect(modelField(page)).toHaveValue('');
+    expect((await storedSettings(page)).cloud_ai_model).toBe('');
+  });
+
+  test('says when the provider offers no model', async ({ page }) => {
+    await page.route(MODELS_URL, (route) =>
+      route.fulfill({ json: { data: [] } }),
+    );
+    await openSettingsWithOpenAi(page);
+
+    await openModelChooser(page);
+    await expect(page.getByText('No models found.')).toBeVisible();
+  });
+
+  test.describe('when the provider refuses the key', () => {
+    test.use({
+      allowedConsoleErrors: [/^Failed to load resource: .* status of 401/],
+    });
+
+    test('it says that there is no model', async ({ page }) => {
+      await page.route(MODELS_URL, (route) =>
+        route.fulfill({
+          status: 401,
+          json: { error: { code: 'invalid_api_key' } },
+        }),
+      );
+      await openSettingsWithOpenAi(page);
+
+      await openModelChooser(page);
+      // Known defect: a failed request reads as an empty list; the text
+      // "Could not load models" is never shown.
+      await expect(page.getByText('No models found.')).toBeVisible();
+      await expect(page.getByText(/^Could not load models/)).toHaveCount(0);
+    });
+  });
+});
+
+test.describe('dialogs of a damaged installation', () => {
+  test.beforeEach(async ({ page }) => {
+    await startWithFirstBrew(page);
+  });
+
+  test('the start error explains the causes and opens the log', async ({
+    page,
+  }) => {
+    await showStartError(page);
+    await expect(
+      page.getByText('App could not start correctly.'),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole('list')
+        .filter({ hasText: 'Your app data was deleted' })
+        .getByRole('listitem'),
+    ).toHaveCount(4);
+    await expect(
+      page.getByRole('link', { name: 'info@beanconqueror.com' }),
+    ).toHaveAttribute('href', 'mailto:info@beanconqueror.com');
+
+    await page.getByRole('button', { name: 'Copy logfiles' }).click();
+    await expect(page.locator('log-text')).toBeVisible();
+  });
+
+  for (const choice of ['Import backup', 'Dont import backup'] as const) {
+    test(`the data corruption question compares the counts and answers "${choice}"`, async ({
+      page,
+    }) => {
+      const { answer } = await showDataCorruption(page);
+      await expect(
+        page.getByRole('heading', { name: 'Data corruption found' }),
+      ).toBeVisible();
+      await expect(page.getByText(/"pre-import"/)).toBeVisible();
+      await expect(page.getByRole('row')).toHaveText([
+        /Beans\s*1\s*2/,
+        /Brews\s*0\s*3/,
+        /Preparation\s*1\s*1/,
+        /Grinder\s*1\s*1/,
+      ]);
+
+      await page.getByRole('button', { name: choice, exact: true }).click();
+      expect(await answer).toBe(choice === 'Import backup');
+      await dialogsClosed(page);
+    });
+  }
+});
+
+test('the meticulous help is not shown at the start', async ({ page }) => {
+  // Its check returns at once; it would ask after more than 10 brews or 5 beans.
+  await startWithFirstBrew(page, new Date(), (data: FirstBrewData) => {
+    data.BEANS.push(
+      ...Array.from({ length: 6 }, (_v, i) => ({
+        ...structuredClone(data.BEANS[0]),
+        name: `Bean ${i}`,
+        config: { ...data.BEANS[0].config, uuid: `bean-${i}` },
+      })),
+    );
+  });
+  await appReady(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect((await storedSettings(page)).meticulous_help_was_shown).toBe(false);
+});

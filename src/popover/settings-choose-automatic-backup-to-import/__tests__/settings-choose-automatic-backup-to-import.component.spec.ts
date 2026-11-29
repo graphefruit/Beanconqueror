@@ -1,4 +1,4 @@
-import { provideZoneChangeDetection } from '@angular/core';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, provideIonicAngular } from '@ionic/angular';
@@ -84,8 +84,8 @@ describe('Choosing an automatic backup file to import', () => {
       () => new SettingsChooseAutomaticBackupToImportComponent(),
     );
 
-    await component.ngOnInit();
-    return component.foundBackupFiles;
+    await TestBed.inject(ApplicationRef).whenStable();
+    return component.foundBackupFiles();
   }
 
   async function listedFiles(_internalBackup?: FileInfo): Promise<FileInfo[]> {
@@ -203,7 +203,6 @@ describe('Sharing a backup file from the list', () => {
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     TestBed.configureTestingModule({
       providers: [
-        provideZoneChangeDetection(),
         provideIonicAngular(),
         provideTranslateService(),
         { provide: ModalController, useValue: {} },
@@ -248,8 +247,6 @@ describe('Sharing a backup file from the list', () => {
       SettingsChooseAutomaticBackupToImportComponent,
     );
     component = fixture.componentInstance;
-    await component.ngOnInit();
-    fixture.detectChanges();
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -286,7 +283,7 @@ describe('Sharing a backup file from the list', () => {
     expect(shareStoredFile).toHaveBeenCalledOnceWith(beforeDataUpdate.uri);
     expect(showMessage).not.toHaveBeenCalled();
     // Sharing does not choose the backup for the import.
-    expect(component.importChoosenURI).toBe('');
+    expect(component.importChoosenURI()).toBe('');
   });
 
   it('tells the user when the backup could not be shared', async () => {
@@ -302,6 +299,97 @@ describe('Sharing a backup file from the list', () => {
       undefined,
       undefined,
       true,
+    );
+  });
+});
+
+describe('Answering the choice of a backup', () => {
+  const backup = file(
+    'Beanconqueror.zip',
+    300,
+    new Date(2026, 10, 9, 8, 30).getTime(),
+  );
+  let dismiss: jasmine.Spy;
+
+  beforeEach(() => {
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    TestBed.configureTestingModule({
+      providers: [
+        provideIonicAngular(),
+        provideTranslateService(),
+        { provide: ModalController, useValue: { dismiss } },
+        {
+          provide: UIFileHelper,
+          useValue: {
+            listAutomaticBackupFiles: () =>
+              Promise.reject(new Error('not listed')),
+            statInternalFile: () => Promise.resolve(backup),
+          },
+        },
+        { provide: UISettingsStorage, useValue: { getSettings: () => ({}) } },
+        {
+          provide: PreImportBackupService,
+          useValue: { list: () => Promise.resolve([]) },
+        },
+        { provide: ShareService, useValue: {} },
+        { provide: UIAlert, useValue: {} },
+      ],
+    });
+  });
+
+  async function render() {
+    const fixture = TestBed.createComponent(
+      SettingsChooseAutomaticBackupToImportComponent,
+    );
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  function importButton(_element: HTMLElement): HTMLIonButtonElement {
+    return _element.querySelectorAll<HTMLIonButtonElement>(
+      'ion-footer ion-button',
+    )[1];
+  }
+
+  it('still offers the other backups when the automatic ones cannot be listed', async () => {
+    const element = (await render()).nativeElement as HTMLElement;
+
+    expect(element.querySelector('h2')).toBeNull();
+    expect(
+      [...element.querySelectorAll('ion-item .field-label')].map(
+        (_label) => _label.textContent,
+      ),
+    ).toEqual([backup.name]);
+    expect(importButton(element).disabled).toBeTrue();
+  });
+
+  it('imports only after a backup was chosen, and the chosen one', async () => {
+    const fixture = await render();
+    const component = fixture.componentInstance;
+
+    component.importChoosenURI.set(backup.uri);
+    await fixture.whenStable();
+    expect(
+      importButton(fixture.nativeElement as HTMLElement).disabled,
+    ).toBeFalse();
+
+    await component.finish();
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      { choosenURI: backup.uri },
+      undefined,
+      SettingsChooseAutomaticBackupToImportComponent.POPOVER_ID,
+    );
+  });
+
+  it('chooses none when closed', async () => {
+    const component = (await render()).componentInstance;
+
+    component.importChoosenURI.set(backup.uri);
+    await component.close();
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      { choosenURI: '' },
+      undefined,
+      SettingsChooseAutomaticBackupToImportComponent.POPOVER_ID,
     );
   });
 });

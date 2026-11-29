@@ -5,7 +5,7 @@
     <ion-col size="6">
       <ion-card class="small-card ion-text-center" style="height: 100%;">
         <ion-card-header class="card-background" style="font-size: 2em;">
-          {{getBrewRatio()}}
+          {{ratio()}}
         </ion-card-header>
         <ion-card-content>
           {{"PAGE_HELPER_BREW_RATIO_CALCULATED" | translate}}
@@ -19,12 +19,12 @@
 
   <ion-card-content>
     <ion-item>
-      <ion-input label-placement="stacked" label='{{"PAGE_HELPER_BREW_RATIO_GROUND_COFFEE" | translate}}' [(ngModel)]="brewRatio.ground_coffee" inputmode="decimal" prevent-characters remove-empty-number
+      <ion-input label-placement="stacked" label='{{"PAGE_HELPER_BREW_RATIO_GROUND_COFFEE" | translate}}' [(ngModel)]="groundCoffeeValue" inputmode="decimal" prevent-characters remove-empty-number
                  type="text" />
     </ion-item>
 
     <ion-item lines="none">
-      <ion-input label-placement="stacked" label='{{"PAGE_HELPER_BREW_RATIO_WATER" | translate}}' [(ngModel)]="brewRatio.water" inputmode="decimal" prevent-characters remove-empty-number
+      <ion-input label-placement="stacked" label='{{"PAGE_HELPER_BREW_RATIO_WATER" | translate}}' [(ngModel)]="waterValue" inputmode="decimal" prevent-characters remove-empty-number
                  type="text" />
     </ion-item>
 

@@ -1,12 +1,12 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  computed,
   inject,
-  Input,
-  NgZone,
+  input,
   OnDestroy,
   OnInit,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -47,11 +47,18 @@ import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsPatch } from '../../stores/settings/settings-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
 
+/** A supported device the search reports. */
+interface FoundDevice {
+  id: string;
+  type: string;
+  name?: string;
+}
+
 @Component({
   selector: 'app-bluetooth-device-chooser-popover',
   templateUrl: './bluetooth-device-chooser-popover.component.html',
   styleUrls: ['./bluetooth-device-chooser-popover.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     TranslatePipe,
@@ -81,21 +88,24 @@ export class BluetoothDeviceChooserPopoverComponent
   private readonly settings = inject(SettingsStore).settings;
   private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly preparationCommands = inject(PreparationCommands);
-  private ngZone = inject(NgZone);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
 
   public static POPOVER_ID: string = 'bluetooth-device-chooser-popover';
-  @Input() public bluetoothTypeSearch: BluetoothTypes = undefined;
+  // Set through the modal's componentProps by whoever opens the chooser.
+  public readonly bluetoothTypeSearch = input<BluetoothTypes>();
 
   private subscriptionToSearchDevices: Subscription;
-  public deviceSelection: string;
-  public foundDevices = [];
-  public searchRunning: boolean = undefined;
+  public readonly deviceSelection = signal('');
+  public readonly foundDevices = signal<FoundDevice[]>([]);
+  /** Undefined until the first search starts. */
+  public readonly searchRunning = signal<boolean | undefined>(undefined);
   /** Text key of why the search cannot find devices; the next search that passes the checks clears it. */
-  public searchHint: string | undefined;
+  public readonly searchHint = signal<string | undefined>(undefined);
+  public readonly nothingFound = computed(
+    () => this.foundDevices().length === 0 && this.searchRunning() === false,
+  );
 
   constructor() {
     addIcons({ refreshOutline });
@@ -106,8 +116,8 @@ export class BluetoothDeviceChooserPopoverComponent
   }
 
   public research() {
-    this.deviceSelection = '';
-    this.foundDevices = [];
+    this.deviceSelection.set('');
+    this.foundDevices.set([]);
     this.searchDevices();
   }
 
@@ -166,41 +176,43 @@ export class BluetoothDeviceChooserPopoverComponent
   }
 
   private async searchDevices() {
-    this.searchHint = await this.checkPermissions();
-    if (this.searchHint) {
-      this.announce(this.searchHint);
+    const hint = await this.checkPermissions();
+    this.searchHint.set(hint);
+    if (hint) {
+      this.announce(hint);
     }
     await this.destroySearchSubscription();
 
+    const searchType = this.bluetoothTypeSearch();
     const settings = this.settings();
     let connectedId = '';
-    if (this.bluetoothTypeSearch === BluetoothTypes.SCALE) {
+    if (searchType === BluetoothTypes.SCALE) {
       connectedId = settings.scale_id;
-    } else if (this.bluetoothTypeSearch === BluetoothTypes.PRESSURE) {
+    } else if (searchType === BluetoothTypes.PRESSURE) {
       connectedId = settings.pressure_id;
-    } else if (this.bluetoothTypeSearch === BluetoothTypes.TEMPERATURE) {
+    } else if (searchType === BluetoothTypes.TEMPERATURE) {
       connectedId = settings.temperature_id;
-    } else if (this.bluetoothTypeSearch === BluetoothTypes.TDS) {
+    } else if (searchType === BluetoothTypes.TDS) {
       connectedId = settings.refractometer_id;
     }
 
-    this.searchRunning = true;
+    this.searchRunning.set(true);
     this.subscriptionToSearchDevices = this.bleManager
-      .scanForDevicesAndReport(this.bluetoothTypeSearch)
+      .scanForDevicesAndReport(searchType)
       .pipe(
         // complete comes only when a search ran to its end, not when it is stopped by closing or searching again.
         tap({
           complete: () => {
-            if (this.foundDevices.length === 0) {
+            if (this.foundDevices().length === 0) {
               this.announce('NO_DEVICES_FOUND_PLEASE_TRY_AGAIN');
             }
           },
         }),
         finalize(() => {
-          this.searchRunning = false;
+          this.searchRunning.set(false);
         }),
       )
-      .subscribe((_device) => {
+      .subscribe((_device: FoundDevice) => {
         /**Don't show a device which is currently connected**/
         let skipDevice: boolean = false;
         if (connectedId) {
@@ -209,9 +221,7 @@ export class BluetoothDeviceChooserPopoverComponent
           }
         }
         if (skipDevice === false) {
-          this.ngZone.run(() => {
-            this.foundDevices = [...this.foundDevices, _device];
-          });
+          this.foundDevices.update((_devices) => [..._devices, _device]);
         }
       });
   }
@@ -228,14 +238,6 @@ export class BluetoothDeviceChooserPopoverComponent
     this.destroySearchSubscription();
   }
 
-  public checkChanges() {
-    // #507 Wrapping check changes in set timeout so all values get checked
-    setTimeout(() => {
-      this.changeDetector.detectChanges();
-      window.getComputedStyle(window.document.getElementsByTagName('body')[0]);
-    }, 15);
-  }
-
   public async close() {
     this.modalController.dismiss(
       {
@@ -247,25 +249,23 @@ export class BluetoothDeviceChooserPopoverComponent
   }
 
   public async connect() {
-    if (this.deviceSelection !== '') {
-      let choosenDevice;
-      for (const device of this.foundDevices) {
-        if (device.id === this.deviceSelection) {
-          choosenDevice = device;
-          break;
-        }
-      }
+    const selection = this.deviceSelection();
+    if (selection !== '') {
+      const choosenDevice = this.foundDevices().find(
+        (_device) => _device.id === selection,
+      );
       if (choosenDevice) {
+        const searchType = this.bluetoothTypeSearch();
         await this.uiAlert.showLoadingSpinner();
-        if (this.bluetoothTypeSearch === BluetoothTypes.SCALE) {
+        if (searchType === BluetoothTypes.SCALE) {
           await this.connectScale(choosenDevice);
-        } else if (this.bluetoothTypeSearch === BluetoothTypes.PRESSURE) {
+        } else if (searchType === BluetoothTypes.PRESSURE) {
           await this.connectPressure(choosenDevice);
-        } else if (this.bluetoothTypeSearch === BluetoothTypes.TEMPERATURE) {
+        } else if (searchType === BluetoothTypes.TEMPERATURE) {
           await this.connectTemperature(choosenDevice);
-        } else if (this.bluetoothTypeSearch === BluetoothTypes.TDS) {
+        } else if (searchType === BluetoothTypes.TDS) {
           await this.connectRefractometer(choosenDevice);
-        } else if (this.bluetoothTypeSearch === BluetoothTypes.MACHINE) {
+        } else if (searchType === BluetoothTypes.MACHINE) {
           /**
            * After thats not the normal routine, jump out here and return the choosen mac.
            */

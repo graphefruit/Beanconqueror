@@ -1,0 +1,27 @@
+import { TestBed } from '@angular/core/testing';
+
+import { TranslateModule } from '@ngx-translate/core';
+
+import { HeaderDismissButtonComponent } from '../header-dismiss-button.component';
+
+describe('HeaderDismissButtonComponent', () => {
+  it('is named Back and reports a click', async () => {
+    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    const fixture = TestBed.createComponent(HeaderDismissButtonComponent);
+    await fixture.whenStable();
+    let dismissed = 0;
+    fixture.componentInstance.dismissed.subscribe(() => dismissed++);
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-button',
+    );
+    // Ionic moves the name to the button in its shadow root once it has started.
+    expect(
+      button.shadowRoot?.querySelector('button')?.getAttribute('aria-label') ??
+        button.getAttribute('aria-label'),
+    ).toBe('BACK');
+    (button as HTMLElement).click();
+
+    expect(dismissed).toBe(1);
+  });
+});

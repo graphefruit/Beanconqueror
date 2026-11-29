@@ -7,7 +7,7 @@ import { HeaderButtonComponent } from './header-button.component';
 @Component({
   selector: 'app-header-dismiss-button',
   imports: [HeaderButtonComponent, TranslatePipe],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-header-button
       icon="beanconqueror-back"

@@ -12,7 +12,7 @@ import { LongPressDirective } from '../../directive/long-press.directive';
 @Component({
   selector: 'app-header-button',
   imports: [IonButton, IonIcon, LongPressDirective],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (longPressEnabled()) {
       <ion-button

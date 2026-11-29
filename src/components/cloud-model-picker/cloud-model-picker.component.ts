@@ -1,9 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  Input,
-  OnInit,
+  input,
+  resource,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -37,7 +39,7 @@ import {
 @Component({
   selector: 'app-cloud-model-picker',
   templateUrl: './cloud-model-picker.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     TranslatePipe,
@@ -56,51 +58,37 @@ import {
     IonLabel,
   ],
 })
-export class CloudModelPickerComponent implements OnInit {
+export class CloudModelPickerComponent {
   public static readonly COMPONENT_ID = 'cloud-model-picker';
 
-  @Input() provider: AI_PROVIDER_ENUM;
-  @Input() apiKey: string;
-  @Input() baseUrl?: string;
+  // Set by the settings through the modal's componentProps.
+  public readonly provider = input.required<AI_PROVIDER_ENUM>();
+  public readonly apiKey = input.required<string>();
+  public readonly baseUrl = input<string>();
 
-  models: CloudModel[] = [];
-  filteredModels: CloudModel[] = [];
-  searchTerm = '';
-  loading = true;
-  error = false;
+  protected readonly models = resource({
+    params: () => ({
+      provider: this.provider(),
+      apiKey: this.apiKey(),
+      baseUrl: this.baseUrl(),
+    }),
+    loader: ({ params }) =>
+      fetchAvailableModels(params.provider, params.apiKey, params.baseUrl),
+  });
+  protected readonly searchTerm = signal('');
+  protected readonly filteredModels = computed(() => {
+    const term = this.searchTerm().toLowerCase();
+    return (this.models.hasValue() ? this.models.value() : []).filter(
+      (m) =>
+        m.id.toLowerCase().includes(term) ||
+        m.name.toLowerCase().includes(term),
+    );
+  });
 
   private readonly modalCtrl = inject(ModalController);
 
   constructor() {
     addIcons({ close });
-  }
-
-  ngOnInit(): void {
-    void this.loadModels();
-  }
-
-  private async loadModels(): Promise<void> {
-    try {
-      this.models = await fetchAvailableModels(
-        this.provider,
-        this.apiKey,
-        this.baseUrl,
-      );
-      this.filteredModels = [...this.models];
-    } catch {
-      this.error = true;
-    } finally {
-      this.loading = false;
-    }
-  }
-
-  filterModels(): void {
-    const term = this.searchTerm.toLowerCase();
-    this.filteredModels = this.models.filter(
-      (m) =>
-        m.id.toLowerCase().includes(term) ||
-        m.name.toLowerCase().includes(term),
-    );
   }
 
   selectModel(model: CloudModel): void {

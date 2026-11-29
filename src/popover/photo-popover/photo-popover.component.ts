@@ -1,12 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   CUSTOM_ELEMENTS_SCHEMA,
-  ElementRef,
   inject,
-  Input,
-  OnInit,
-  ViewChild,
+  input,
 } from '@angular/core';
 
 import {
@@ -42,29 +40,31 @@ import { HeaderComponent } from '../../components/header/header.component';
     HeaderDismissButtonComponent,
     IonFooter,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
-export class PhotoPopoverComponent implements OnInit {
+export class PhotoPopoverComponent {
   private readonly modalController = inject(ModalController);
 
-  public static COMPONENT_ID: string = 'photo-popover';
+  public static COMPONENT_ID = 'photo-popover';
 
-  @Input() public data:
-    Bean | GreenBean | Brew | RoastingMachine | Water | Mill | Preparation;
-  @ViewChild('photoSlides', { static: false }) public photoSlides:
-    ElementRef | undefined;
-  private async updateSlider() {
-    if (this.photoSlides) {
-      //TODO await this.photoSlides.update();
-    }
-  }
-  public ionViewDidEnter(): void {
-    this.updateSlider();
-  }
+  // Set by UIImage.viewPhotos through the modal's componentProps.
+  public readonly data = input<
+    | Bean
+    | GreenBean
+    | Brew
+    | RoastingMachine
+    | Water
+    | Mill
+    | Preparation
+    | undefined
+  >();
+  protected readonly attachments = computed(
+    () => this.data()?.attachments ?? [],
+  );
 
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },
@@ -72,6 +72,4 @@ export class PhotoPopoverComponent implements OnInit {
       PhotoPopoverComponent.COMPONENT_ID,
     );
   }
-
-  public ngOnInit() {}
 }
