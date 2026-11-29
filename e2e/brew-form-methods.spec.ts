@@ -256,6 +256,56 @@ test.describe('the Sanremo YOU check', () => {
       );
     }
   });
+
+  test('the chip of a newly chosen machine says disconnected until the machine answered', async ({
+    page,
+  }) => {
+    await page.clock.install({ time: BREW_TEST_START });
+    await connectSanremo(page, 'on');
+    await startWithFirstBrew(page, BREW_TEST_START, (data) => {
+      addSanremo(data);
+      addSanremo(data, 'Sanremo 2', '0b6f3c1e-2a7d-4f55-9a3e-5c8d1e2f3a42');
+    });
+    // The spinner of the check hides the form from the accessibility tree, the attribute not.
+    const chipName = page.locator('brew-device-chip ion-chip');
+
+    await openAdd(page);
+    for (const answer of ['on', 'unreachable'] as const) {
+      await connectSanremo(page, 'on');
+      await chooseMethod(page, 'Sanremo');
+      await expect(deviceChip(page)).toHaveAccessibleName(
+        'Device connection: Connected',
+      );
+
+      // Coming from a connected machine, the check of the next one starts from disconnected.
+      let release!: () => void;
+      await connectSanremo(
+        page,
+        answer,
+        new Promise<void>((resolve) => (release = resolve)),
+      );
+      const asked = page.waitForRequest(/\/api\/runtime$/);
+      await pickMethod(page, 'Sanremo 2');
+      await asked;
+      await expect(chipName).toHaveAttribute(
+        'aria-label',
+        'Device connection: Disconnected',
+      );
+      await expect(chipName).toHaveClass(/machine-disconnected/);
+
+      release();
+      if (answer === 'unreachable') {
+        const alert = page.getByRole('alertdialog', { name: /^Care/ });
+        await alert.getByRole('button', { name: 'Ok' }).click();
+      }
+      await expectMethodChosen(page, 'Sanremo 2');
+      await expect(deviceChip(page)).toHaveAccessibleName(
+        answer === 'on'
+          ? 'Device connection: Connected'
+          : 'Device connection: Disconnected',
+      );
+    }
+  });
 });
 
 test('the parameters of a method hide its sections and suggestion fields until another method is chosen', async ({

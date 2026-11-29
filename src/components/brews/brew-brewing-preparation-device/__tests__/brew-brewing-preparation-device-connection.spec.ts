@@ -280,6 +280,49 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     expect(component.uiHasAPreparationDeviceSet).toBeTrue();
   });
 
+  for (const reachable of [true, false]) {
+    it(`shows the machine of a newly chosen method as not connected until it answered (${reachable ? 'answers' : 'unreachable'})`, async () => {
+      await connect(
+        PreparationDeviceType.SANREMO_YOU,
+        machine(SanremoYOUDevice, {
+          deviceConnected: () => Promise.resolve(true),
+          disconnectSocket: () => undefined,
+        }),
+      );
+      expect(component.uiPreparationDeviceConnected).toBeTrue();
+
+      let answer!: () => void;
+      const answered = new Promise<boolean>((resolve, reject) => {
+        answer = () =>
+          reachable ? resolve(true) : reject(new Error('not reachable'));
+      });
+      let checking!: () => void;
+      const checked = new Promise<void>((resolve) => (checking = resolve));
+      const switching = connect(
+        PreparationDeviceType.SANREMO_YOU,
+        machine(SanremoYOUDevice, {
+          deviceConnected: () => {
+            checking();
+            return answered;
+          },
+          disconnectSocket: () => undefined,
+        }),
+      );
+      await checked;
+
+      expect(component.machine()).toEqual({
+        connected: false,
+        type: PreparationDeviceType.SANREMO_YOU,
+        deviceSet: true,
+      });
+
+      answer();
+      await switching;
+
+      expect(component.uiPreparationDeviceConnected).toBe(reachable);
+    });
+  }
+
   it('reports a Meticulous whose socket does not connect', async () => {
     await connect(
       PreparationDeviceType.METICULOUS,
