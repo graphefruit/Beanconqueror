@@ -916,8 +916,8 @@ export class AppComponent implements AfterViewInit {
     const settings = this.uiSettingsStorage.getSettings();
     if (settings.matomo_analytics === false) {
       if (
-        this.uiBrewStorage.getAllEntries().length >= 100 ||
-        this.uiBeanStorage.getAllEntries().length >= 20
+        this.uiBrewStorage.getRawEntries().length >= 100 ||
+        this.uiBeanStorage.getRawEntries().length >= 20
       ) {
         let pleaseAsk: boolean = false;
         if (settings.matomo_analytics_last_question === 0) {
@@ -1011,8 +1011,8 @@ export class AppComponent implements AfterViewInit {
         const preparations: Array<Preparation> =
           this.uiPreparationStorage.getAllEntries();
         const waters: Array<Water> = this.uiWaterStorage.getAllEntries();
-        const brewsCount = this.uiBrewStorage.getAllEntries().length;
-        const beansCountFromStorage = this.uiBeanStorage.getAllEntries().length;
+        const brewsCount = this.uiBrewStorage.getRawEntries().length;
+        const beansCountFromStorage = this.uiBeanStorage.getRawEntries().length;
 
         for (const bean of beans) {
           if (bean.roaster) {
@@ -1085,8 +1085,8 @@ export class AppComponent implements AfterViewInit {
       }
     } else if (settings.matomo_analytics === true) {
       setTimeout(() => {
-        const brewsCount = this.uiBrewStorage.getAllEntries().length;
-        const beansCountFromStorage = this.uiBeanStorage.getAllEntries().length;
+        const brewsCount = this.uiBrewStorage.getRawEntries().length;
+        const beansCountFromStorage = this.uiBeanStorage.getRawEntries().length;
         impressionsToTrack.push({
           contentName: TrackContentImpression.STATISTICS_BREWS_COUNT,
           contentPiece: brewsCount.toString(),
