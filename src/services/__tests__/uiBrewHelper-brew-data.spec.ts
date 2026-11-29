@@ -54,6 +54,10 @@ class FakeStorage<T extends IEntry> {
     return this.entries;
   }
 
+  public getRawEntries(): T[] {
+    return this.entries;
+  }
+
   public getByUUID(uuid: string): T | undefined {
     return this.entries.find((entry) => entry.config.uuid === uuid);
   }
@@ -667,6 +671,18 @@ describe('UIBrewHelper brew data', () => {
       expect(consumed(220)).toBeFalse();
       expect(consumed(23.01)).toBeFalse();
       expect(consumed(23)).toBeTrue();
+    });
+
+    it('counts only the share of this bean in a brew of several beans', () => {
+      const both = brewOf('bean-2', 0, 18);
+      both.bean_parts = [
+        { bean: 'bean-2', grind_weight: 9 },
+        { bean: 'bean-1', grind_weight: 9 },
+      ];
+      brews.entries = [both];
+
+      expect(consumed(14.01)).toBeFalse();
+      expect(consumed(14)).toBeTrue();
     });
 
     it('counts the dose of a brew, and the ground weight only without a dose', () => {

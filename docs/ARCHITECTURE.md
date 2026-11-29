@@ -582,7 +582,10 @@ new code ◀─signal── CollectionStore      entries
   (`beanUuidsOfBrew`, `doseOfBeanInBrew`), not `bean`; those rules read data
   that a version without parts changed so that `bean` and the totals win.
   Writers save through `normalizeBeanParts`; deleting a bean keeps the brews
-  that have another bean (`brewsAfterDeletedBeans`).
+  that have another bean (`brewsAfterDeletedBeans`), in the same save as the
+  brews it deletes. Loops over all brews check `hasBeanParts` first and read
+  a single bean as before, without building parts. A brew counts as archived
+  by its beans only when all of them are (`beansArchiveMark`).
 - Rules on store data are pure functions with the time as a parameter
   (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
   name, the rule gives its result.

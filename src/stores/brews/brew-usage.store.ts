@@ -5,6 +5,7 @@ import { IBrew } from '../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { readSettled, StoreHub } from '../core/store-hub';
 import { field, isStoredObject } from '../core/stored-entry-fields';
+import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
 
 /**
  * What the brews made with one grinder, one preparation method or one water
@@ -16,7 +17,7 @@ export interface EquipmentUsage {
   readonly grindWeight: number;
   /** Sum of the beverage quantity, of the brew quantity where there is none. */
   readonly quantity: number;
-  /** The different `bean` values of the brews. */
+  /** The different beans of the brews: `bean`, or each of several. */
   readonly beans: ReadonlySet<unknown>;
   /**
    * The stored brew with the latest `config.unix_timestamp`; of several
@@ -77,7 +78,13 @@ export function buildEquipmentUsage(
     const beverage = field(brew, 'brew_beverage_quantity', 0) as number;
     sum.quantity +=
       beverage > 0 ? beverage : (field(brew, 'brew_quantity', 0) as number);
-    sum.beans.add(field(brew, 'bean', ''));
+    if (hasBeanParts(brew)) {
+      for (const bean of beanUuidsOfBrew(brew)) {
+        sum.beans.add(bean);
+      }
+    } else {
+      sum.beans.add(field(brew, 'bean', ''));
+    }
   }
   return usage;
 }
@@ -96,10 +103,23 @@ export function lastUseOf(
   return config?.unix_timestamp ?? -1;
 }
 
+function addTo(
+  byRef: Map<unknown, unknown[]>,
+  ref: unknown,
+  brew: Record<string, unknown>,
+): void {
+  const brews = byRef.get(ref);
+  if (brews) {
+    brews.push(brew);
+  } else {
+    byRef.set(ref, [brew]);
+  }
+}
+
 /**
  * The stored brews of every bean (`bean`), grinder, preparation method or
- * water, keyed by its uuid, in stored order. An entry that is no object is
- * skipped.
+ * water, keyed by its uuid, in stored order. A brew of several beans is one
+ * of each of them. An entry that is no object is skipped.
  */
 export function buildBrewsByRef(
   storedBrews: readonly unknown[],
@@ -110,12 +130,12 @@ export function buildBrewsByRef(
     if (!isStoredObject(brew)) {
       continue;
     }
-    const ref = field(brew, key, '');
-    const brews = byRef.get(ref);
-    if (brews) {
-      brews.push(brew);
+    if (key === 'bean' && hasBeanParts(brew)) {
+      for (const bean of beanUuidsOfBrew(brew)) {
+        addTo(byRef, bean, brew);
+      }
     } else {
-      byRef.set(ref, [brew]);
+      addTo(byRef, field(brew, key, ''), brew);
     }
   }
   return byRef;

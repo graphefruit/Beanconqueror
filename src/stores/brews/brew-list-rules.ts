@@ -5,6 +5,11 @@ import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
+import {
+  beansArchiveMark,
+  beanUuidsOfBrew,
+  hasBeanParts,
+} from './brew-bean-rules';
 import { StoredBrew } from './brew-overview-rules';
 
 /** Rules of the brew list, as pure functions of store data. */
@@ -22,6 +27,11 @@ export interface BrewListRow {
   readonly raw: StoredBrew;
   readonly at: unknown;
   readonly bean: unknown;
+  /**
+   * The beans of a brew of several, in their order; undefined for a single
+   * bean, which `bean` names.
+   */
+  readonly beans?: readonly string[];
   readonly mill: unknown;
   readonly method_of_preparation: unknown;
   readonly method_of_preparation_tools: readonly unknown[];
@@ -169,6 +179,7 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
       raw: brew,
       at: config?.unix_timestamp,
       bean: value('bean'),
+      beans: hasBeanParts(brew) ? beanUuidsOfBrew(brew) : undefined,
       mill: value('mill'),
       method_of_preparation: value('method_of_preparation'),
       method_of_preparation_tools: Array.isArray(tools) ? tools : [],
@@ -196,15 +207,21 @@ function finishedOf(
 
 /**
  * Current when bean, grinder and preparation method are all not finished,
- * archived when one of them is. A mark that is neither `true` nor `false`
+ * archived when one of them is. A brew of several beans counts as archived
+ * by its beans only when all of them are: the rest of an old package is
+ * often brewed with a new one. A mark that is neither `true` nor `false`
  * (damaged import) puts the brew in neither segment.
  */
 export function segmentOf(
-  row: Pick<BrewListRow, 'bean' | 'mill' | 'method_of_preparation'>,
+  row: Pick<BrewListRow, 'bean' | 'beans' | 'mill' | 'method_of_preparation'>,
   references: BrewReferences,
 ): BrewSegment | undefined {
   const marks = [
-    finishedOf(references.beans, row.bean),
+    row.beans
+      ? beansArchiveMark(row.beans, (_uuid) =>
+          finishedOf(references.beans, _uuid),
+        )
+      : finishedOf(references.beans, row.bean),
     finishedOf(references.mills, row.mill),
     finishedOf(references.preparations, row.method_of_preparation),
   ];

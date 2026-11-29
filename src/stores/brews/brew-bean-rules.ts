@@ -163,12 +163,21 @@ export function beanPartsOfBrew(
   );
 }
 
+/**
+ * Whether a brew stores parts of more than one bean. Without, `bean` and the
+ * totals are all there is, and hot paths read them as before.
+ */
+export function hasBeanParts(brew: unknown): boolean {
+  const parts = isStoredObject(brew) ? brew.bean_parts : undefined;
+  return Array.isArray(parts) && parts.length >= 2;
+}
+
 /** The beans of a brew in their order, without the ones that are gone. */
 export function beanUuidsOfBrew(
   brew: BrewBeanFields,
   knownBeans?: KnownBeans,
 ): string[] {
-  if (!Array.isArray(brew.bean_parts) || brew.bean_parts.length < 2) {
+  if (!hasBeanParts(brew)) {
     const bean = uuidOf(brew.bean);
     return bean !== '' && (!knownBeans || knownBeans.has(bean)) ? [bean] : [];
   }
@@ -186,12 +195,15 @@ export function doseOfBeanInBrew(
   beanUuid: string,
 ): number {
   const part = beanPartsOfBrew(brew).find((_part) => _part.bean === beanUuid);
-  return part && beanUuid !== ''
-    ? usedBeanWeight({
-        grind_weight: part.grind_weight,
-        bean_weight_in: part.bean_weight_in ?? 0,
-      })
-    : 0;
+  return part && beanUuid !== '' ? doseOfPart(part) : 0;
+}
+
+/** The grams a part took from its package, by the rule of `usedBeanWeight`. */
+export function doseOfPart(part: BrewBeanPart): number {
+  return usedBeanWeight({
+    grind_weight: part.grind_weight,
+    bean_weight_in: part.bean_weight_in ?? 0,
+  });
 }
 
 export type BeanPartsProblem =

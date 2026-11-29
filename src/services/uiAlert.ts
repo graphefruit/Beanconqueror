@@ -311,6 +311,24 @@ export class UIAlert {
   }
 
   /**
+   * `showConfirm` with a message of several translated texts, one after the
+   * other.
+   */
+  public async showConfirmOfTexts(
+    _texts: readonly { key: string; params?: Record<string, unknown> }[],
+    _title: string,
+  ): Promise<ConfirmationDialogResult> {
+    return await this.showConfirm(
+      _texts
+        .map(
+          (_text) => this.translate.instant(_text.key, _text.params) as string,
+        )
+        .join(' '),
+      this.translate.instant(_title),
+    );
+  }
+
+  /**
    * Shows a modal confirmation dialog with a message and 'OK' and 'Cancel'
    * buttons.
    *

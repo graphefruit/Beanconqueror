@@ -178,6 +178,7 @@ describe('BeanInformationComponent', () => {
     helper.getAllBrewsForThisBean.and.returnValue([]);
     alert = spies([
       'showConfirm',
+      'showConfirmOfTexts',
       'showLoadingSpinner',
       'hideLoadingSpinner',
       'showMessage',
@@ -187,9 +188,9 @@ describe('BeanInformationComponent', () => {
       async <T>(work: () => T | Promise<T>) => work(),
     );
     toast = spies(['showInfoToast']);
-    commands = spies(['deleteBean', 'brewCount']);
+    commands = spies(['deleteBean', 'beanBrewCounts']);
     commands.deleteBean.and.resolveTo('deleted');
-    commands.brewCount.and.returnValue(1);
+    commands.beanBrewCounts.and.returnValue({ deleted: 1, kept: 0 });
     analytics = spies(['trackEvent']);
     brewHelper = spies(['showAssociatedBrews', 'repeatBrew']);
     modal = spies(['create']);
@@ -1069,7 +1070,10 @@ describe('BeanInformationComponent', () => {
         alert.showConfirm.and.resolveTo('NO');
         await card.showBeanActions(event());
 
-        expect(commands.brewCount).toHaveBeenCalledOnceWith('bean', 'alpha');
+        expect(commands.beanBrewCounts).toHaveBeenCalledOnceWith(
+          'bean',
+          'alpha',
+        );
         expect(alert.showConfirm).toHaveBeenCalledOnceWith(
           'DELETE_BEAN_QUESTION_ONE',
           'SURE_QUESTION',
@@ -1079,6 +1083,22 @@ describe('BeanInformationComponent', () => {
         expect(commands.deleteBean).not.toHaveBeenCalled();
         expect(steps).toEqual([]);
         expect(emitted.map(([action]) => action)).toEqual([BEAN_ACTION.DELETE]);
+      });
+
+      it('names the brews that go along and those that keep their other beans', async () => {
+        commands.beanBrewCounts.and.returnValue({ deleted: 1, kept: 2 });
+        alert.showConfirmOfTexts.and.resolveTo('NO');
+        await card.showBeanActions(event());
+
+        expect(alert.showConfirm).not.toHaveBeenCalled();
+        expect(alert.showConfirmOfTexts).toHaveBeenCalledOnceWith(
+          [
+            { key: 'DELETE_BEAN_QUESTION_ONE', params: { count: 1 } },
+            { key: 'DELETE_BEAN_KEEPS_BREWS_OTHER', params: { count: 2 } },
+          ],
+          'SURE_QUESTION',
+        );
+        expect(commands.deleteBean).not.toHaveBeenCalled();
       });
 
       it('with a toast and all filters reset once it is done', async () => {

@@ -356,6 +356,52 @@ describe('UIAlert database dialog', () => {
   });
 });
 
+describe('UIAlert confirmation of several texts', () => {
+  let alerts: Record<string, any>[];
+
+  beforeEach(() => {
+    alerts = [];
+    const translate = createMockTranslateService();
+    translate.instant.and.callFake(
+      (key: string, params?: { count?: number }) =>
+        params ? `${key}(${params.count})` : `t:${key}`,
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: LIVE_REGION, useValue: new FakeLiveRegion() },
+        { provide: TranslateService, useValue: translate },
+        { provide: ModalController, useValue: {} },
+        {
+          provide: AlertController,
+          useValue: {
+            create: (options: Record<string, any>) => {
+              alerts.push(options);
+              return Promise.resolve({
+                present: () => Promise.resolve(),
+                onDidDismiss: () => Promise.resolve({ role: 'cancel' }),
+              });
+            },
+          },
+        },
+      ],
+    });
+  });
+
+  it('asks with the texts one after the other and a translated title', async () => {
+    await TestBed.inject(UIAlert).showConfirmOfTexts(
+      [
+        { key: 'FIRST', params: { count: 1 } },
+        { key: 'SECOND', params: { count: 2 } },
+      ],
+      'TITLE',
+    );
+
+    expect(alerts.length).toBe(1);
+    expect(alerts[0].subHeader).toBe('FIRST(1) SECOND(2)');
+    expect(alerts[0].header).toBe('t:TITLE');
+  });
+});
+
 describe('UIAlert message with technical details', () => {
   let alerts: { options: Record<string, any>; element: HTMLElement }[];
   let dismiss: () => void;

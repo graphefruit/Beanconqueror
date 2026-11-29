@@ -29,6 +29,7 @@ import { IBrewPageSort } from '../interfaces/brew/iBrewPageSort';
 import { ICupping } from '../interfaces/cupping/iCupping';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
+import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
 import {
   brewFieldOrder,
@@ -41,7 +42,6 @@ import { cuppingChartValues } from '../stores/cupping/cupping-rules';
 import { MillStore } from '../stores/mills/mill.store';
 import { PreparationStore } from '../stores/preparations/preparation.store';
 import { WaterStore } from '../stores/waters/water.store';
-import { sumUsedBeanWeight } from './beanUsage/used-bean-weight';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from './uiAlert';
 import { UIAnalytics } from './uiAnalytics';
@@ -233,10 +233,11 @@ export class UIBrewHelper {
     const bean: Bean = _bean;
     if (bean.weight > 0) {
       const beanPackageWeight = bean.weight;
-      const brews: Array<Brew> = this.uiBrewStorage
-        .getAllEntries()
-        .filter((e) => e.getBean().config.uuid === bean.config.uuid);
-      const usedWeightCount = sumUsedBeanWeight(brews);
+      // Stored brews, without building 30,000 instances; a brew of several
+      // beans takes only its share of this one.
+      const usedWeightCount =
+        buildBeanUsage(this.uiBrewStorage.getRawEntries()).get(bean.config.uuid)
+          ?.grams ?? 0;
 
       // 5 grams is threshold
       // If we just got 5 grams left, ask the user if he wants to archive his beans

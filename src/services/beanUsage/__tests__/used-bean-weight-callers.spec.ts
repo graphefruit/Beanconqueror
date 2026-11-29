@@ -54,7 +54,7 @@ describe('used bean weight of a single bag', () => {
 
   it('marks a bag as consumed from five grams left', () => {
     const helper = withFields(UIBrewHelper, {
-      uiBrewStorage: { getAllEntries: () => brews },
+      uiBrewStorage: { getRawEntries: () => brews },
     });
 
     expect(helper.checkIfBeanPackageIsConsumed(bean('open', 58.5))).toBeTrue();

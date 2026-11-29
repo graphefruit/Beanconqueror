@@ -2,6 +2,11 @@ import { inject, Service, signal } from '@angular/core';
 
 import { usedBeanWeight } from '../../services/beanUsage/used-bean-weight';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
+import {
+  beanPartsOfBrew,
+  doseOfPart,
+  hasBeanParts,
+} from '../brews/brew-bean-rules';
 import { readSettled, StoreHub } from '../core/store-hub';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 
@@ -25,7 +30,8 @@ export const NO_USAGE: BeanUsage = {
 
 /**
  * The usage of every bean that has brews, keyed by bean uuid, in one pass
- * over the brews in their stored form. A field a stored brew does not have
+ * over the brews in their stored form. A brew of several beans counts for
+ * each of them with its share. A field a stored brew does not have
  * counts with its default in `new Brew()`, as for the brew instances of
  * legacy code: no bean, no weights, time 0. An entry that is no object is
  * skipped.
@@ -34,31 +40,46 @@ export function buildBeanUsage(
   storedBrews: readonly unknown[],
 ): ReadonlyMap<string, BeanUsage> {
   const usage = new Map<string, Mutable<BeanUsage>>();
+  const add = (_bean: string, _grams: number, _at: unknown) => {
+    let sum = usage.get(_bean);
+    if (!sum) {
+      sum = { ...NO_USAGE };
+      usage.set(_bean, sum);
+    }
+    sum.brews++;
+    sum.grams += _grams;
+    if (
+      typeof _at === 'number' &&
+      Number.isFinite(_at) &&
+      (sum.lastBrewAt === undefined || _at > sum.lastBrewAt)
+    ) {
+      sum.lastBrewAt = _at;
+    }
+  };
   for (const brew of storedBrews) {
     if (!isStoredObject(brew)) {
       continue;
     }
-    const bean = field(brew, 'bean', '') as string;
-    let sum = usage.get(bean);
-    if (!sum) {
-      sum = { ...NO_USAGE };
-      usage.set(bean, sum);
-    }
-    sum.brews++;
-    sum.grams += usedBeanWeight({
-      bean_weight_in: field(brew, 'bean_weight_in', 0) as number,
-      grind_weight: field(brew, 'grind_weight', 0) as number,
-    });
     const config = field(brew, 'config', { unix_timestamp: 0 }) as {
       unix_timestamp?: unknown;
     } | null;
     const at = config?.unix_timestamp;
-    if (
-      typeof at === 'number' &&
-      Number.isFinite(at) &&
-      (sum.lastBrewAt === undefined || at > sum.lastBrewAt)
-    ) {
-      sum.lastBrewAt = at;
+    if (!hasBeanParts(brew)) {
+      add(
+        field(brew, 'bean', '') as string,
+        usedBeanWeight({
+          bean_weight_in: field(brew, 'bean_weight_in', 0) as number,
+          grind_weight: field(brew, 'grind_weight', 0) as number,
+        }),
+        at,
+      );
+      continue;
+    }
+    // Each bean is charged its share; a part whose bean is gone, nobody.
+    for (const part of beanPartsOfBrew(brew)) {
+      if (part.bean !== '') {
+        add(part.bean, doseOfPart(part), at);
+      }
     }
   }
   return usage;

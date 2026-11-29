@@ -12,6 +12,7 @@ import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { MemoryDatabase, uuidsOf } from '../../test-utils/memory-database';
+import { buildBeanUsage } from '../beans/bean-usage.store';
 import { DeleteCommands, Deletion } from '../delete-commands';
 
 type Stored = Record<string, unknown> & {
@@ -758,6 +759,132 @@ describe('DeleteCommands', () => {
         expect(state((key) => database.uuids(key))).toEqual(gone);
       });
     }
+  });
+
+  describe('a bean of brews that have another bean', () => {
+    const parts = (...beans: [string, number][]) =>
+      beans.map(([bean, grams]) => ({ bean, grind_weight: grams }));
+    // 9 g of each bean, 18 g in all.
+    const mixed = (uuid: string, first: string, second: string) =>
+      stored(
+        uuid,
+        {
+          bean: first,
+          grind_weight: 18,
+          bean_weight_in: 0,
+          bean_parts: parts([first, 9], [second, 9]),
+        },
+        1,
+      );
+    const seed = (): Record<string, Stored[]> => ({
+      MILL: [],
+      PREPARATION: [],
+      GREEN_BEANS: [stored('green')],
+      BEANS: [
+        stored('A'),
+        stored('B', { bean_roast_information: { bean_uuid: 'green' } }),
+      ],
+      BREWS: [
+        mixed('ab', 'A', 'B'),
+        mixed('ba', 'B', 'A'),
+        stored('b-only', { bean: 'B', grind_weight: 18 }, 1),
+        stored('a-only', { bean: 'A', grind_weight: 18 }, 1),
+      ],
+    });
+    const storedBrew = (uuid: string) =>
+      (database.values.get('BREWS') as Stored[]).find(
+        (_brew) => _brew.config.uuid === uuid,
+      );
+    /** Both keep their 18 g, now A and a part without a bean. */
+    const keptWithA = () => {
+      for (const uuid of ['ab', 'ba']) {
+        expect(storedBrew(uuid))
+          .withContext(uuid)
+          .toEqual(
+            jasmine.objectContaining({
+              bean: 'A',
+              grind_weight: 18,
+              bean_weight_in: 0,
+              bean_parts: parts(['A', 9], ['', 9]),
+            }),
+          );
+      }
+      expect(database.uuids('BREWS')).toEqual(['ab', 'ba', 'a-only']);
+      expect(inMemory('BREWS')).toEqual(['ab', 'ba', 'a-only']);
+    };
+
+    it('counts the brews that go along and those that keep their other bean', async () => {
+      await start(seed());
+
+      expect(commands.beanBrewCounts('bean', 'B')).toEqual({
+        deleted: 1,
+        kept: 2,
+      });
+      expect(commands.beanBrewCounts('bean', 'A')).toEqual({
+        deleted: 1,
+        kept: 2,
+      });
+      expect(commands.beanBrewCounts('greenBean', 'green')).toEqual({
+        deleted: 1,
+        kept: 2,
+      });
+      expect(commands.brewCount('bean', 'B')).toBe(1);
+    });
+
+    it('keeps the brews with A at 18 g when B is deleted, in one save of the brews', async () => {
+      await start(seed());
+
+      expect(await commands.deleteBean('B')).toBe('deleted');
+
+      expect(database.written().filter((_key) => _key === 'BREWS')).toEqual([
+        'BREWS',
+      ]);
+      expect(database.written().indexOf('BREWS')).toBeLessThan(
+        database.written().indexOf('BEANS'),
+      );
+      keptWithA();
+      expect(database.uuids('BEANS')).toEqual(['A']);
+      // The brew in memory is the stored one, and A alone is charged.
+      const usage = buildBeanUsage(storages.BREWS.getRawEntries());
+      expect(usage.get('A')).toEqual(
+        jasmine.objectContaining({ brews: 3, grams: 36 }),
+      );
+      expect(usage.has('B')).toBeFalse();
+    });
+
+    it('keeps them the same way when the green bean B was roasted from is deleted', async () => {
+      await start(seed());
+
+      expect(await commands.deleteGreenBean('green')).toBe('deleted');
+
+      keptWithA();
+      expect(database.uuids('BEANS')).toEqual(['A']);
+      expect(database.uuids('GREEN_BEANS')).toEqual([]);
+    });
+
+    it('deletes a brew once A and then B are deleted', async () => {
+      await start(seed());
+
+      expect(await commands.deleteBean('A')).toBe('deleted');
+      expect(await commands.deleteBean('B')).toBe('deleted');
+
+      expect(database.uuids('BREWS')).toEqual([]);
+    });
+
+    it('changes nothing when the brews cannot be saved', async () => {
+      await start(seed());
+      database.failingWrites.add('BREWS');
+
+      expect(await commands.deleteBean('B')).toBe('reported');
+
+      expect(database.values.get('BREWS')).toEqual(seed().BREWS);
+      expect(
+        (storages.BREWS.getRawEntries() as Stored[]).map(
+          (_brew) => _brew.bean_parts,
+        ),
+      ).toEqual(seed().BREWS.map((_brew) => _brew.bean_parts));
+      expect(database.uuids('BEANS')).toEqual(['A', 'B']);
+    });
   });
 
   describe('a roasting machine, keeping the beans roasted on it', () => {

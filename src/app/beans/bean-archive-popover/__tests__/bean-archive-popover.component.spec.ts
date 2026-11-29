@@ -146,6 +146,23 @@ describe('BeanArchivePopoverComponent', () => {
     ).toContain('Average Brew Rating 3');
   });
 
+  it('counts the rating of a brew in which the bean is a later one of several', async () => {
+    brews.push({
+      ...storedBrew('beta', 6),
+      grind_weight: 18,
+      bean_parts: [
+        { bean: 'beta', grind_weight: 9 },
+        { bean: 'alpha', grind_weight: 9 },
+      ],
+    });
+    const element = await open();
+
+    // (4 + 2 + 6) / 3
+    expect(
+      [...element.querySelectorAll('ion-item > ion-label')].map(readable),
+    ).toContain('Average Brew Rating 4');
+  });
+
   it('keeps the rating of a rated bean and shows no average', async () => {
     const element = await open({ rating: 2 });
 

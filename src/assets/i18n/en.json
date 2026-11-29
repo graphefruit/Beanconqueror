@@ -203,6 +203,8 @@
     "DELETE_GREEN_BEAN_QUESTION_NONE": "Delete green bean? All beans roasted from it will be deleted as well!",
     "DELETE_GREEN_BEAN_QUESTION_ONE": "Delete green bean? All beans roasted from it and their {{count}} brew will be deleted as well!",
     "DELETE_GREEN_BEAN_QUESTION_OTHER": "Delete green bean? All beans roasted from it and their {{count}} brews will be deleted as well!",
+    "DELETE_BEAN_KEEPS_BREWS_ONE": "{{count}} brew keeps its other beans.",
+    "DELETE_BEAN_KEEPS_BREWS_OTHER": "{{count}} brews keep their other beans.",
     "DELETE_MILL_QUESTION_NONE": "Delete grinder? No brews will be deleted.",
     "DELETE_MILL_QUESTION_ONE": "Delete grinder? {{count}} brew with this grinder will be deleted as well!",
     "DELETE_MILL_QUESTION_OTHER": "Delete grinder? {{count}} brews with this grinder will be deleted as well!",

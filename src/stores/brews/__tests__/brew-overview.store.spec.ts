@@ -204,6 +204,33 @@ describe('BrewOverviewStore', () => {
     expect(uuids(store.overview().recent)).toEqual(['gone', 'oldBean']);
   });
 
+  it('keeps a brew of an archived and an open bean, and leaves it out once both are archived', async () => {
+    const store = TestBed.inject(BrewOverviewStore);
+    const twoBeans = (uuid: string, at: number, first: string) => ({
+      ...storedBrew(uuid, at, { bean: first }),
+      grind_weight: 18,
+      bean_parts: [
+        { bean: first, grind_weight: 9 },
+        { bean: first === 'bean' ? 'oldBean' : 'bean', grind_weight: 9 },
+      ],
+    });
+    await brews.load([
+      twoBeans('oldFirst', 1, 'oldBean'),
+      twoBeans('openFirst', 2, 'bean'),
+    ]);
+
+    settings.set({ show_archived_brews_on_dashboard: false });
+
+    expect(uuids(store.overview().recent)).toEqual(['openFirst', 'oldFirst']);
+
+    beans.change([
+      { name: 'Open', config: { uuid: 'bean' }, finished: true },
+      { name: 'Done', config: { uuid: 'oldBean' }, finished: true },
+    ]);
+
+    expect(uuids(store.overview().recent)).toEqual([]);
+  });
+
   it('reads the brews once per change', async () => {
     const store = TestBed.inject(BrewOverviewStore);
     await brews.load(stored);

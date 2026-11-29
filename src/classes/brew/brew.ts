@@ -25,6 +25,11 @@ import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
+import {
+  beansArchiveMark,
+  beanUuidsOfBrew,
+  hasBeanParts,
+} from '../../stores/brews/brew-bean-rules';
 import { Bean } from '../bean/bean';
 import { Mill } from '../mill/mill';
 import { Config } from '../objectConfig/objectConfig';
@@ -775,11 +780,19 @@ export class Brew implements IBrew {
   }
 
   public isArchived(): boolean {
-    const bean: Bean = this.getBean();
     const mill: Mill = this.getMill();
     const preparation: Preparation = this.getPreparation();
+    // With several beans, archived only when all of them are.
+    const beanFinished = hasBeanParts(this)
+      ? beansArchiveMark(
+          beanUuidsOfBrew(this),
+          (_uuid) =>
+            (this.getBeanStorageInstance().getByUUID(_uuid) as IBean)
+              ?.finished ?? false,
+        ) === true
+      : this.getBean().finished;
 
-    if (bean.finished || mill.finished || preparation.finished) {
+    if (beanFinished || mill.finished || preparation.finished) {
       return true;
     }
     return false;

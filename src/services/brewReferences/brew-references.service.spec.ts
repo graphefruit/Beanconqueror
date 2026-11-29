@@ -665,6 +665,14 @@ describe('BrewReferencesService', () => {
       data.BREWS[2].mill = 'deleted-mill';
       // No grinder chosen: refers to nothing.
       data.BREWS[4].mill = '';
+      // A brew of two beans, the second of which is gone.
+      Object.assign(data.BREWS[3], {
+        grind_weight: 18,
+        bean_parts: [
+          { bean: data.BREWS[3].bean, grind_weight: 9 },
+          { bean: 'deleted-part', grind_weight: 9 },
+        ],
+      });
       return data;
     }
 
@@ -678,7 +686,7 @@ describe('BrewReferencesService', () => {
       expect(info).toHaveBeenCalledTimes(1);
       expect(info.calls.mostRecent().args[1]).toEqual({
         brews: 5,
-        missing_bean: 2,
+        missing_bean: 3,
         missing_mill: 1,
         missing_preparation: 1,
       });
