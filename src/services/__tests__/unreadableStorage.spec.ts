@@ -193,7 +193,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
         },
         {
           provide: UIBrewStorage,
-          useValue: { getAllEntries: () => [{}] },
+          useValue: { getRawEntries: () => [{}] },
         },
         { provide: ModalController, useValue: { create: createModal } },
       ],

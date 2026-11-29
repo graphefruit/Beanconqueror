@@ -25,7 +25,8 @@ import { DashboardPage } from '../dashboard.page';
 
 describe('DashboardPage - Unwrapped visibility', () => {
   let component: DashboardPage;
-  let unwrappedService: jasmine.SpyObj<UnwrappedService>;
+  let getUnwrappedData: jasmine.Spy<UnwrappedService['getUnwrappedData']>;
+  let hasUnwrappedData: jasmine.Spy<UnwrappedService['hasUnwrappedData']>;
   let originalFlag: boolean;
 
   const stats: UnwrappedStats = {
@@ -56,16 +57,20 @@ describe('DashboardPage - Unwrapped visibility', () => {
     environment.SHOW_UNWRAPPED = false;
     jasmine.clock().install();
 
-    unwrappedService = jasmine.createSpyObj<UnwrappedService>(
-      'UnwrappedService',
-      ['getUnwrappedData'],
-    );
-    unwrappedService.getUnwrappedData.and.returnValue(stats);
+    getUnwrappedData = jasmine
+      .createSpy('getUnwrappedData')
+      .and.returnValue(stats);
+    hasUnwrappedData = jasmine
+      .createSpy('hasUnwrappedData')
+      .and.returnValue(true);
 
     TestBed.configureTestingModule({
       providers: [
         DashboardPage,
-        { provide: UnwrappedService, useValue: unwrappedService },
+        {
+          provide: UnwrappedService,
+          useValue: { getUnwrappedData, hasUnwrappedData },
+        },
         ...[
           UIStatistic,
           UIBrewStorage,
@@ -94,7 +99,7 @@ describe('DashboardPage - Unwrapped visibility', () => {
       jasmine.clock().mockDate(new Date(2026, month, 15));
 
       expect(component.showUnwrapped).toBeFalse();
-      expect(unwrappedService.getUnwrappedData).not.toHaveBeenCalled();
+      expect(hasUnwrappedData).not.toHaveBeenCalled();
     });
   }
 
@@ -102,12 +107,19 @@ describe('DashboardPage - Unwrapped visibility', () => {
     jasmine.clock().mockDate(new Date(2026, 11, 1));
 
     expect(component.showUnwrapped).toBeTrue();
-    expect(unwrappedService.getUnwrappedData).toHaveBeenCalledWith(2026);
+    expect(hasUnwrappedData).toHaveBeenCalledWith(2026);
+  });
+
+  it('should not build the recap to decide on the button', () => {
+    jasmine.clock().mockDate(new Date(2026, 11, 15));
+
+    expect(component.showUnwrapped).toBeTrue();
+    expect(getUnwrappedData).not.toHaveBeenCalled();
   });
 
   it('should hide Unwrapped in December without 2026 data', () => {
     jasmine.clock().mockDate(new Date(2026, 11, 15));
-    unwrappedService.getUnwrappedData.and.returnValue(null);
+    hasUnwrappedData.and.returnValue(false);
 
     expect(component.showUnwrapped).toBeFalse();
   });
@@ -116,19 +128,19 @@ describe('DashboardPage - Unwrapped visibility', () => {
     jasmine.clock().mockDate(new Date(2027, 0, 1));
 
     expect(component.showUnwrapped).toBeTrue();
-    expect(unwrappedService.getUnwrappedData).toHaveBeenCalledWith(2026);
+    expect(hasUnwrappedData).toHaveBeenCalledWith(2026);
   });
 
   it('should show the 2026 recap through the end of January 2027', () => {
     jasmine.clock().mockDate(new Date(2027, 0, 31, 23, 59, 59));
 
     expect(component.showUnwrapped).toBeTrue();
-    expect(unwrappedService.getUnwrappedData).toHaveBeenCalledWith(2026);
+    expect(hasUnwrappedData).toHaveBeenCalledWith(2026);
   });
 
   it('should hide Unwrapped in January without 2026 data', () => {
     jasmine.clock().mockDate(new Date(2027, 0, 15));
-    unwrappedService.getUnwrappedData.and.returnValue(null);
+    hasUnwrappedData.and.returnValue(false);
 
     expect(component.showUnwrapped).toBeFalse();
   });
@@ -148,10 +160,10 @@ describe('DashboardPage - Unwrapped visibility', () => {
   it('should allow the flag to override the date and missing data', () => {
     jasmine.clock().mockDate(new Date(2026, 9, 26));
     environment.SHOW_UNWRAPPED = true;
-    unwrappedService.getUnwrappedData.and.returnValue(null);
+    hasUnwrappedData.and.returnValue(false);
 
     expect(component.showUnwrapped).toBeTrue();
-    expect(unwrappedService.getUnwrappedData).not.toHaveBeenCalled();
+    expect(hasUnwrappedData).not.toHaveBeenCalled();
   });
 });
 
@@ -246,7 +258,10 @@ describe('DashboardPage - headings', () => {
         },
         {
           provide: UnwrappedService,
-          useValue: { getUnwrappedData: () => null },
+          useValue: {
+            getUnwrappedData: () => null,
+            hasUnwrappedData: () => false,
+          },
         },
         ...[UIBrewHelper, UIBeanHelper, ModalController].map((provide) => ({
           provide,
