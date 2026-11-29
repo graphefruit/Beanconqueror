@@ -19,6 +19,10 @@ import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { BeanStore } from '../../stores/beans/bean.store';
+import { MillStore } from '../../stores/mills/mill.store';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { WaterStore } from '../../stores/waters/water.store';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
@@ -188,6 +192,7 @@ describe('UIBrewHelper brew data', () => {
   let connectedScale: { device_name: string } | null;
   let connectedPressureDevice: { device_name: string } | null;
 
+  let waters: { name: string; config: { uuid: string } }[];
   let bean: Bean;
   let mill: Mill;
   let preparation: Preparation;
@@ -222,6 +227,7 @@ describe('UIBrewHelper brew data', () => {
     preparations = new FakeStorage<Preparation>();
     preparations.entries = [preparation];
     brews = new FakeStorage<Brew>();
+    waters = [];
 
     modalController = new ClosingModalController();
     presentCustomPopover = jasmine.createSpy('presentCustomPopover');
@@ -240,6 +246,13 @@ describe('UIBrewHelper brew data', () => {
         { provide: UIPreparationStorage, useValue: preparations },
         { provide: UIBrewStorage, useValue: brews },
         { provide: UIWaterStorage, useValue: { getByUUID: () => undefined } },
+        { provide: BeanStore, useValue: { entries: () => beans.entries } },
+        { provide: MillStore, useValue: { entries: () => mills.entries } },
+        {
+          provide: PreparationStore,
+          useValue: { entries: () => preparations.entries },
+        },
+        { provide: WaterStore, useValue: { entries: () => waters } },
         {
           provide: UISettingsStorage,
           useValue: {
@@ -1119,12 +1132,22 @@ describe('UIBrewHelper brew data', () => {
         component: BrewEditComponent,
         open: (brew: Brew) => helper.editBrew(brew),
       },
-      {
-        name: 'rating',
-        component: BrewRatingComponent,
-        open: (brew: Brew) => helper.rateBrew(brew),
-      },
     ];
+
+    it('opens the rating sheet with the brew and reads no stored brew after it', async () => {
+      const handedIn = recordedBrew();
+      const read = spyOn(brews, 'getByUUID').and.callThrough();
+
+      await helper.rateBrew(handedIn);
+
+      expect(modalController.opened).toEqual([
+        jasmine.objectContaining({
+          component: BrewRatingComponent,
+          componentProps: { brew: handedIn },
+        }),
+      ]);
+      expect(read).not.toHaveBeenCalled();
+    });
 
     for (const dialog of dialogs) {
       it(`returns the stored brew after ${dialog.name}, not the one handed in`, async () => {
@@ -1176,9 +1199,7 @@ describe('UIBrewHelper brew data', () => {
     };
 
     it('names the dialog after the bean, grinder, method or water', async () => {
-      spyOn(TestBed.inject(UIWaterStorage), 'getByUUID')
-        .withArgs('water-1')
-        .and.returnValue({ name: 'Tap' });
+      waters = [{ name: 'Tap', config: { uuid: 'water-1' } }];
       bean.name = 'Kenya';
       mill.name = 'Comandante';
 

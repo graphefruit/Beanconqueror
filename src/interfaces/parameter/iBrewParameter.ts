@@ -25,3 +25,8 @@ export interface IBrewParameter {
   bean_weight_in: boolean;
   vessel: boolean;
 }
+
+/** The brew list also shows the age of the bean at the brew. */
+export interface IListViewBrewParameter extends IBrewParameter {
+  bean_age_by_brew_date: boolean;
+}

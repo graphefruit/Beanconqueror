@@ -17,22 +17,29 @@ import { wifiOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Preparation } from '../../../classes/preparation/preparation';
 import { SheetCloseButtonComponent } from '../../../components/sheet-close-button/sheet-close-button.component';
 import { ItemButtonDirective } from '../../../directive/item-button.directive';
 import { PREPARATION_SEGMENT } from '../../../enums/preparations/preparationSegment';
+import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { FormatDatePipe } from '../../../pipes/formatDate';
-import { PreparationSortFilterHelperService } from '../../../services/preparationSortFilterHelper/preparation-sort-filter-helper.service';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import {
   BrewUsageStore,
   lastUseOf,
 } from '../../../stores/brews/brew-usage.store';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import {
+  hasDeviceConnection,
+  preparationView,
+} from '../../../stores/preparations/preparation-rules';
+import {
+  PreparationStore,
+  toLegacyPreparation,
+} from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 /** A method to choose, with when it was used last (undefined: never). */
 interface PreparationChoice {
-  readonly preparation: Preparation;
+  readonly preparation: DeepReadonly<IPreparation>;
   readonly hasDeviceConnection: boolean;
   readonly lastUsed: number | undefined;
 }
@@ -55,29 +62,25 @@ interface PreparationChoice {
 })
 export class BrewChoosePreparationToBrewComponent {
   private readonly modalController = inject(ModalController);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparations = inject(PreparationStore).entries;
   private readonly usage = inject(BrewUsageStore).byPreparation;
   private readonly settings = inject(SettingsStore).settings;
-  private readonly preparationSortFilterHelperService = inject(
-    PreparationSortFilterHelperService,
-  );
 
   public static COMPONENT_ID: string = 'brew-choose-preparation-to-brew';
 
   protected readonly dateFormat = computed(() => this.settings().date_format);
 
-  /**
-   * The current methods in the order of the preparation list. The brew form
-   * gets the chosen one as a method instance, so these are read once from
-   * the storage; the brews follow the store.
-   */
-  private readonly preparations = this.getPreparationMethods();
-
+  /** The current methods in the order of the preparation list. */
   protected readonly choices = computed((): PreparationChoice[] => {
     const usage = this.usage();
-    return this.preparations.map((preparation) => ({
+    return preparationView(
+      PREPARATION_SEGMENT.OPEN,
+      this.preparations(),
+      '',
+      this.settings().preparation_sort.OPEN,
+    ).map((preparation) => ({
       preparation,
-      hasDeviceConnection: preparation.hasDeviceConnection(),
+      hasDeviceConnection: hasDeviceConnection(preparation),
       lastUsed: lastUseOf(usage.get(preparation.config.uuid)),
     }));
   });
@@ -86,24 +89,12 @@ export class BrewChoosePreparationToBrewComponent {
     addIcons({ wifiOutline });
   }
 
-  private getPreparationMethods(): Preparation[] {
-    const allEntries = this.uiPreparationStorage.getAllEntries();
-    if (!allEntries?.length) {
-      return [];
-    }
-    return this.preparationSortFilterHelperService.initializePreparationsView(
-      PREPARATION_SEGMENT.OPEN,
-      allEntries,
-      '',
-      this.settings().preparation_sort.OPEN,
-    );
-  }
-
-  public choosePreparation(_prep: Preparation) {
+  /** The brew form gets the chosen method as a method instance of its own. */
+  public choosePreparation(_prep: DeepReadonly<IPreparation>) {
     void this.modalController.dismiss(
       {
         dismissed: true,
-        preparation: _prep,
+        preparation: toLegacyPreparation(_prep),
       },
       undefined,
       BrewChoosePreparationToBrewComponent.COMPONENT_ID,

@@ -88,13 +88,9 @@ export class BrewRatingComponent implements OnInit {
 
   public readonly brew = input<IBrew>();
 
-  public pinFormatter(value: any) {
-    const parsedFloat = parseFloat(value);
-    if (isNaN(parsedFloat)) {
-      return `${0}`;
-    }
-    const newValue = +parsedFloat.toFixed(2);
-    return `${newValue}`;
+  public pinFormatter(value: number): string {
+    const parsed = Number(value);
+    return Number.isNaN(parsed) ? '0' : `${+parsed.toFixed(2)}`;
   }
 
   public ngOnInit() {

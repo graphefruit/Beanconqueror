@@ -63,6 +63,7 @@ import { HeaderDismissButtonComponent } from '../../../components/header/header-
 import { HeaderComponent } from '../../../components/header/header.component';
 import { PhotoViewComponent } from '../../../components/photo-view/photo-view.component';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
+import { ItemButtonDirective } from '../../../directive/item-button.directive';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
@@ -105,6 +106,7 @@ const NO_PREPARATION = new Preparation();
   styleUrls: ['./brew-detail.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ItemButtonDirective,
     BrewGraphViewComponent,
     PhotoViewComponent,
     DecimalPipe,
@@ -244,7 +246,7 @@ export class BrewDetailComponent {
       onCleanup(() => chart.destroy());
     });
   }
-  public openURL(_url) {
+  public openURL(_url: string) {
     if (_url) {
       this.uiHelper.openExternalWebpage(_url);
     }
@@ -420,7 +422,7 @@ export class BrewDetailComponent {
     await popover.onWillDismiss();
   }
 
-  private async readDummyFlowProfile(): Promise<any> {
+  private async readDummyFlowProfile(): Promise<unknown> {
     return (
       await import('../../../assets/BeanconquerorFlowTestDataSecond.json')
     ).default;

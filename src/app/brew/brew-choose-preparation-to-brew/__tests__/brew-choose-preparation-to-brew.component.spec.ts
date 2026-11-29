@@ -8,18 +8,22 @@ import moment from 'moment';
 
 import en from '../../../../assets/i18n/en.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
-import { PreparationSortFilterHelperService } from '../../../../services/preparationSortFilterHelper/preparation-sort-filter-helper.service';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { PREPARATION_SORT_AFTER } from '../../../../enums/preparations/preparationSortAfter';
+import { PREPARATION_SORT_ORDER } from '../../../../enums/preparations/preparationSortOrder';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { FakeStoreSource } from '../../../../stores/core/__tests__/fake-store-source';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewChoosePreparationToBrewComponent } from '../brew-choose-preparation-to-brew.component';
 
-function preparation(uuid: string): Preparation {
+/** A method as the store hands it out: plain data, no `Preparation`. */
+function preparation(uuid: string): IPreparation {
   const entry = new Preparation();
   entry.config.uuid = uuid;
   entry.name = uuid.toUpperCase();
-  return entry;
+  return JSON.parse(JSON.stringify(entry)) as IPreparation;
 }
 
 function brew(method: string, at: number | null): object {
@@ -37,10 +41,23 @@ describe('BrewChoosePreparationToBrewComponent', () => {
   let brews: FakeStoreSource;
   let fixture: ComponentFixture<BrewChoosePreparationToBrewComponent>;
   let dismiss: jasmine.Spy;
-  const methods = ['v60', 'espresso', 'broken', 'unused'].map(preparation);
+  let methods: IPreparation[];
+  let stored: ReturnType<typeof signal<readonly IPreparation[]>>;
+  let settings: ReturnType<typeof signal<object>>;
 
   beforeEach(async () => {
     brews = new FakeStoreSource();
+    methods = ['v60', 'espresso', 'broken', 'unused'].map(preparation);
+    stored = signal<readonly IPreparation[]>(methods);
+    settings = signal<object>({
+      date_format: 'DD.MM.YYYY',
+      preparation_sort: {
+        OPEN: {
+          sort_after: PREPARATION_SORT_AFTER.UNKNOWN,
+          sort_order: PREPARATION_SORT_ORDER.UNKNOWN,
+        },
+      },
+    });
     dismiss = jasmine.createSpy('dismiss').and.resolveTo();
     TestBed.configureTestingModule({
       imports: [
@@ -51,27 +68,10 @@ describe('BrewChoosePreparationToBrewComponent', () => {
         { provide: UIBrewStorage, useValue: brews },
         {
           provide: SettingsStore,
-          useValue: {
-            settings: signal({
-              date_format: 'DD.MM.YYYY',
-              preparation_sort: { OPEN: {} },
-            }),
-          },
+          useValue: { settings },
         },
         { provide: ModalController, useValue: { dismiss } },
-        {
-          provide: UIPreparationStorage,
-          useValue: { getAllEntries: () => methods },
-        },
-        {
-          provide: PreparationSortFilterHelperService,
-          useValue: {
-            initializePreparationsView: (
-              _segment: unknown,
-              entries: Preparation[],
-            ) => entries,
-          },
-        },
+        { provide: PreparationStore, useValue: { entries: stored } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -117,9 +117,63 @@ describe('BrewChoosePreparationToBrewComponent', () => {
     buttons()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
     expect(dismiss).toHaveBeenCalledOnceWith(
-      { dismissed: true, preparation: methods[1] },
+      { dismissed: true, preparation: jasmine.any(Preparation) },
       undefined,
       BrewChoosePreparationToBrewComponent.COMPONENT_ID,
     );
+    // The brew form gets a method instance of its own with the stored data.
+    const chosen = (
+      dismiss.calls.mostRecent().args[0] as {
+        preparation: Preparation;
+      }
+    ).preparation;
+    expect(JSON.parse(JSON.stringify(chosen))).toEqual(methods[1]);
+    expect(chosen).not.toBe(methods[1] as unknown as Preparation);
+  });
+
+  it('follows the stored methods: archived ones leave, the list sort applies', async () => {
+    const archived = { ...methods[0], finished: true };
+    stored.set([archived, ...methods.slice(1)]);
+    settings.update((current) => ({
+      ...current,
+      preparation_sort: {
+        OPEN: {
+          sort_after: PREPARATION_SORT_AFTER.NAME,
+          sort_order: PREPARATION_SORT_ORDER.ASCENDING,
+        },
+      },
+    }));
+    await fixture.whenStable();
+
+    expect(names().map((name) => name.split(' ')[0])).toEqual([
+      'BROKEN',
+      'ESPRESSO',
+      'UNUSED',
+    ]);
+  });
+
+  it('marks a method with a connected machine', async () => {
+    stored.set([
+      {
+        ...methods[0],
+        connectedPreparationDevice: {
+          ...methods[0].connectedPreparationDevice,
+          type: PreparationDeviceType.XENIA,
+        },
+      },
+    ]);
+    await fixture.whenStable();
+
+    const icon = buttons()[0].querySelector('ion-icon[name="wifi-outline"]');
+    expect(icon?.getAttribute('aria-label')).toBe(
+      en.PREPARATION_DEVICE_CONNECTION,
+    );
+  });
+
+  it('shows no method when none is stored', async () => {
+    stored.set([]);
+    await fixture.whenStable();
+
+    expect(buttons()).toEqual([]);
   });
 });

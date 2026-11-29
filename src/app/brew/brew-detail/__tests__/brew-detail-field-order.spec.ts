@@ -32,6 +32,7 @@ import { Mill } from '../../../../classes/mill/mill';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
+import { ItemButtonDirective } from '../../../../directive/item-button.directive';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewFunction } from '../../../../pipes/brew/brewFunction';
 import { FormatDatePipe } from '../../../../pipes/formatDate';
@@ -142,6 +143,7 @@ describe('BrewDetailComponent field order', () => {
           ToFixedPipe,
           BrewFunction,
           MillFunction,
+          ItemButtonDirective,
         ],
         schemas: [NO_ERRORS_SCHEMA],
       },
@@ -309,6 +311,32 @@ describe('BrewDetailComponent field order', () => {
       'BREW_CREATION_DATE',
     ]);
     expect(graph().flow()).toBe(flow);
+  });
+
+  it('opens bean, grinder and method as buttons, also with the keyboard', () => {
+    const items = rows('BREW_HEADER_BEFORE_BREW').filter(
+      (row) => row.getAttribute('role') === 'button',
+    );
+    expect(
+      items.map((row) => row.querySelector('.field-label')?.textContent.trim()),
+    ).toEqual([
+      'BREW_DATA_BEAN_TYPE:',
+      'BREW_DATA_MILL:',
+      'BREW_DATA_PREPARATION_METHOD:',
+    ]);
+    expect(items.every((row) => row.getAttribute('tabindex') === '0')).toBe(
+      true,
+    );
+
+    for (const item of items) {
+      item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    }
+
+    const calls = <T>(token: new (...args: never[]) => T, method: keyof T) =>
+      (TestBed.inject(token)[method] as jasmine.Spy).calls.count();
+    expect(calls(UIBeanHelper, 'detailBean')).toBe(1);
+    expect(calls(UIMillHelper, 'detailMill')).toBe(1);
+    expect(calls(UIPreparationHelper, 'detailPreparation')).toBe(1);
   });
 
   it('ends the coffee type label with a colon like its neighbours', () => {

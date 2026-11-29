@@ -40,7 +40,7 @@
             </ion-item>
           }
           @case ('method_of_preparation') {
-            <ion-item detail="true" (click)="detailPreparation()">
+            <ion-item itemButton detail="true" (click)="detailPreparation()">
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_PREPARATION_METHOD" | translate}}:</div>
                 <div class="field-value">{{choosenPreparation().name}}</div>
@@ -48,7 +48,7 @@
             </ion-item>
           }
           @case ('bean_type') {
-            <ion-item detail="true" (click)="detailBean()">
+            <ion-item itemButton detail="true" (click)="detailBean()">
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_BEAN_TYPE" | translate}}:</div>
                 <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BEAN_NAME}}</div>
@@ -74,7 +74,7 @@
             </ion-item>
           }
           @case ('mill') {
-            <ion-item detail="true" (click)="detailMill()">
+            <ion-item itemButton detail="true" (click)="detailMill()">
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_MILL" | translate}}:</div>
                 <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_MILL_NAME}}</div>

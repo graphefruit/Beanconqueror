@@ -1,6 +1,6 @@
-import { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
+import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 
-export class ListViewBrewParameter implements IBrewParameter {
+export class ListViewBrewParameter implements IListViewBrewParameter {
   public brew_time: boolean;
   public brew_temperature_time: boolean;
   public grind_size: boolean;

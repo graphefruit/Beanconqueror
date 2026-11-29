@@ -21,8 +21,10 @@ describe('BrewRatingComponent', () => {
   let dismiss: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let element: HTMLElement;
+  const settings = signal(new Settings());
 
   beforeEach(async () => {
+    settings.set(new Settings());
     rate = jasmine.createSpy('rate');
     dismiss = jasmine.createSpy('dismiss');
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
@@ -41,7 +43,7 @@ describe('BrewRatingComponent', () => {
         },
         {
           provide: SettingsStore,
-          useValue: { settings: signal(new Settings()) },
+          useValue: { settings },
         },
       ],
     });
@@ -98,5 +100,31 @@ describe('BrewRatingComponent', () => {
 
     expect(dismiss).not.toHaveBeenCalled();
     expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('shows the rating on the pin with at most two decimals', () => {
+    expect(component.pinFormatter(3.456)).toBe('3.46');
+    expect(component.pinFormatter(4)).toBe('4');
+    expect(component.pinFormatter(Number.NaN)).toBe('0');
+  });
+
+  it('moves the stars with the slider when they are shown', () => {
+    expect(component.brewStars).toBeDefined();
+    const setRating = spyOn(component.brewStars, 'setRating');
+
+    component.changedRating();
+
+    expect(setRating).toHaveBeenCalledOnceWith(4);
+  });
+
+  it('has no stars to move on its own rating scale', async () => {
+    settings.set(Object.assign(new Settings(), { brew_rating: 10 }));
+    const fixture = TestBed.createComponent(BrewRatingComponent);
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.brewStars).toBeUndefined();
+    expect(() => fixture.componentInstance.changedRating()).not.toThrow();
+    // Without a brew the sheet starts from an empty one.
+    expect(fixture.componentInstance.data.rating).toBe(new Brew().rating);
   });
 });

@@ -3,10 +3,7 @@ import { inject, Service } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 
 import { PreparationSortComponent } from '../../app/preparation/preparation-sort/preparation-sort.component';
-import { Preparation } from '../../classes/preparation/preparation';
-import { PREPARATION_SEGMENT } from '../../enums/preparations/preparationSegment';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
-import { preparationView } from '../../stores/preparations/preparation-rules';
 import { UIHelper } from '../uiHelper';
 
 @Service()
@@ -32,19 +29,5 @@ export class PreparationSortFilterHelperService {
     } else {
       return undefined;
     }
-  }
-
-  public initializePreparationsView(
-    _type: PREPARATION_SEGMENT,
-    _preparations: Preparation[],
-    _searchText: string,
-    _sort: IPreparationPageSort,
-  ): Preparation[] {
-    return preparationView(
-      _type,
-      this.uiHelper.cloneData(_preparations),
-      _searchText,
-      _sort,
-    );
   }
 }

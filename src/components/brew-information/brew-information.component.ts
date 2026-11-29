@@ -46,7 +46,6 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { Brew } from '../../classes/brew/brew';
-import { Settings } from '../../classes/settings/settings';
 import { storedOrReported } from '../../classes/storedOrReported';
 import BREW_TRACKING from '../../data/tracking/brewTracking';
 import { ChipButtonDirective } from '../../directive/chip-button.directive';
@@ -74,7 +73,6 @@ import { UIGraphHelper } from '../../services/uiGraphHelper';
 import { UIHealthKit } from '../../services/uiHealthKit';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
 import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
 import { BrewCommands } from '../../stores/brews/brew-commands';
@@ -133,7 +131,6 @@ import { GraphDisplayCardComponent } from '../graph-display-card/graph-display-c
 export class BrewInformationComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly settingsStore = inject(SettingsStore);
   readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly brewCommands = inject(BrewCommands);
@@ -187,8 +184,7 @@ export class BrewInformationComponent implements OnInit {
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
   public brewQuantityEnum = BREW_QUANTITY_TYPES_ENUM;
 
-  /** The one settings instance; the template reads it as it is now. */
-  public readonly settings: Settings = this.uiSettingsStorage.getSettings();
+  public readonly settings = this.settingsStore.settings;
 
   public readonly bean = computed(() => this.brew().getBean());
   public readonly preparation = computed(() => this.brew().getPreparation());
@@ -200,7 +196,7 @@ export class BrewInformationComponent implements OnInit {
 
   protected readonly customRatingRange = computed(() => {
     // #379
-    const settings = this.settingsStore.settings();
+    const settings = this.settings();
     return (
       Number(settings.brew_rating) !== 5 ||
       Number(settings.brew_rating_steps) !== 1
@@ -290,21 +286,21 @@ export class BrewInformationComponent implements OnInit {
       !!this.brew().flow_profile && this.brew().flow_profile.length > 0;
     const hasVisualizerId = !!this.brew().customInformation?.visualizer_id;
     const hasCoordinates =
-      this.settings.track_brew_coordinates &&
+      this.settings().track_brew_coordinates &&
       this.brew().coordinates.latitude !== undefined &&
       this.brew().coordinates.latitude !== null &&
       this.brew().coordinates.latitude !== 0;
     const ratingEnabled = this.uiBrewHelper.fieldVisible(
-      this.settings.manage_parameters.rating,
+      this.settings().manage_parameters.rating,
       preparation.manage_parameters.rating,
       preparation.use_custom_parameters,
     );
     const canExportToVisualizer =
       hasFlowProfile &&
-      this.settings.visualizer_active &&
-      this.settings.visualizer_upload_automatic === false &&
-      !!this.settings.visualizer_username &&
-      !!this.settings.visualizer_password &&
+      this.settings().visualizer_active &&
+      this.settings().visualizer_upload_automatic === false &&
+      !!this.settings().visualizer_username &&
+      !!this.settings().visualizer_password &&
       !hasVisualizerId;
 
     return [
@@ -317,7 +313,7 @@ export class BrewInformationComponent implements OnInit {
         role: BREW_ACTION.FAST_REPEAT,
         translationKey: 'POPOVER_BREWS_OPTION_FAST_REPEAT',
         icon: 'beanconqueror-fast-repeat',
-        visible: this.settings.fast_brew_repeat && !this.brew().isArchived(),
+        visible: this.settings().fast_brew_repeat && !this.brew().isArchived(),
       }),
       popoverAction({
         role: BREW_ACTION.TOGGLE_FAVOURITE,
@@ -328,7 +324,7 @@ export class BrewInformationComponent implements OnInit {
         role: BREW_ACTION.TOGGLE_BEST_BREW,
         translationKey: 'POPOVER_BEST_BREW',
         icon: this.brew().best_brew ? 'trophy' : 'trophy-outline',
-        visible: this.settings.best_brew,
+        visible: this.settings().best_brew,
       }),
       popoverAction({
         role: BREW_ACTION.DETAIL,
@@ -397,7 +393,7 @@ export class BrewInformationComponent implements OnInit {
   public async showVisualizerShot() {
     this.uiHelper.openExternalWebpage(
       // Visualizer URL should be in the right format due to checkVisualizerURL method in settings.ts
-      this.settings.visualizer_url +
+      this.settings().visualizer_url +
         'shots/' +
         this.brew().customInformation.visualizer_id,
     );
@@ -437,7 +433,7 @@ export class BrewInformationComponent implements OnInit {
 
       this.brewTracking.trackBrew(repeatBrew);
       if (
-        this.settings.track_caffeine_consumption &&
+        this.settings().track_caffeine_consumption &&
         repeatBrew.grind_weight > 0 &&
         repeatBrew.getBean().decaffeinated === false
       ) {

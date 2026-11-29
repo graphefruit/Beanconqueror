@@ -2022,19 +2022,19 @@
   },
   "src/services/uiBrewHelper.ts": {
     "@typescript-eslint/consistent-generic-constructors": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 3
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
     "no-async-promise-executor": {
-      "count": 2
+      "count": 1
     },
     "no-extra-boolean-cast": {
       "count": 2

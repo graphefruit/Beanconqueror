@@ -16,15 +16,34 @@ import { WaterStore } from '../../stores/waters/water.store';
  */
 const brews = new WeakMap<
   BrewListRow,
-  { readonly shownWith: unknown; readonly brew: Brew }
+  { readonly shownWith: BrewCardsShownWith; readonly brew: Brew }
 >();
+
+/** What a card shows besides its stored brew; see `brewCardsShownWith`. */
+export interface BrewCardsShownWith {
+  readonly settings: unknown;
+  readonly references: unknown;
+  readonly waters: unknown;
+}
+
+/**
+ * Compared by its parts: views showing the same row (the brew page, the
+ * brews of a bean) each have their own object and keep the brew of the row.
+ */
+function sameShownWith(a: BrewCardsShownWith, b: BrewCardsShownWith): boolean {
+  return (
+    a.settings === b.settings &&
+    a.references === b.references &&
+    a.waters === b.waters
+  );
+}
 
 /** The brew instance of a list row, built when the row is shown. */
 @Pipe({ name: 'brewOfRow' })
 export class BrewOfRowPipe implements PipeTransform {
-  public transform(row: BrewListRow, shownWith: unknown): Brew {
+  public transform(row: BrewListRow, shownWith: BrewCardsShownWith): Brew {
     const cached = brews.get(row);
-    if (cached?.shownWith === shownWith) {
+    if (cached && sameShownWith(cached.shownWith, shownWith)) {
       return cached.brew;
     }
     const brew = toLegacyBrew(row.raw);
@@ -39,7 +58,7 @@ export class BrewOfRowPipe implements PipeTransform {
  * `shownWith`, so that a change gives the cards shown new brews. Call it in
  * an injection context.
  */
-export function brewCardsShownWith(): Signal<unknown> {
+export function brewCardsShownWith(): Signal<BrewCardsShownWith> {
   const settings = inject(SettingsStore).settings;
   const references = inject(BrewListStore).references;
   const waters = inject(WaterStore).entries;

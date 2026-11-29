@@ -54,14 +54,14 @@ describe('BrewInformationComponent', () => {
   let uiHelper: jasmine.SpyObj<UIHelper>;
   let settingsStorage: jasmine.SpyObj<UISettingsStorage>;
   let settings: Settings;
-  const storedSettings = signal<{
-    brew_rating: number;
-    brew_rating_steps: number;
-  }>({ brew_rating: 5, brew_rating_steps: 1 });
+  const storedSettings = signal(new Settings());
+  /** The settings as the store hands them out after a change. */
+  const changeSettings = (change: Partial<Settings>) =>
+    storedSettings.set(Object.assign(new Settings(), settings, change));
 
   beforeEach(async () => {
     settings = new Settings();
-    storedSettings.set({ brew_rating: 5, brew_rating_steps: 1 });
+    storedSettings.set(settings);
     uiHelper = jasmine.createSpyObj('UIHelper', [
       'openExternalWebpage',
       'copyData',
@@ -838,6 +838,72 @@ describe('BrewInformationComponent', () => {
     });
   });
 
+  describe('menu by the settings', () => {
+    async function visibleRoles(): Promise<string[]> {
+      const pick = spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(
+        undefined,
+      );
+      await fixture.componentInstance.showBrewActions(new MouseEvent('click'));
+      return pick.calls
+        .mostRecent()
+        .args[1].items.filter(
+          (item) => item.itemType === 'action' && item.visible !== false,
+        )
+        .map((item) => (item.itemType === 'action' ? item.role : ''))
+        .filter((role) =>
+          [
+            BREW_ACTION.FAST_REPEAT,
+            BREW_ACTION.TOGGLE_BEST_BREW,
+            BREW_ACTION.SHOW_MAP_COORDINATES,
+            BREW_ACTION.VISUALIZER,
+          ].includes(role as BREW_ACTION),
+        );
+    }
+
+    function locatedBrewWithFlow(): Brew {
+      const brew = makeBrew();
+      brew.flow_profile = 'brews/flow.json';
+      brew.coordinates.latitude = 48.1;
+      return brew;
+    }
+
+    it('offers what the settings turn on, read when the menu opens', async () => {
+      const brew = locatedBrewWithFlow();
+      render(brew);
+      Object.assign(TestBed.inject(UIBrewHelper), { fieldVisible: () => true });
+      changeSettings({
+        fast_brew_repeat: false,
+        best_brew: false,
+        track_brew_coordinates: false,
+        visualizer_active: false,
+      });
+
+      expect(await visibleRoles()).toEqual([]);
+    });
+
+    it('offers fast repeat, best brew, map and Visualizer when they are on', async () => {
+      const brew = locatedBrewWithFlow();
+      render(brew);
+      Object.assign(TestBed.inject(UIBrewHelper), { fieldVisible: () => true });
+      changeSettings({
+        fast_brew_repeat: true,
+        best_brew: true,
+        track_brew_coordinates: true,
+        visualizer_active: true,
+        visualizer_upload_automatic: false,
+        visualizer_username: 'user',
+        visualizer_password: 'secret',
+      });
+
+      expect(await visibleRoles()).toEqual([
+        BREW_ACTION.FAST_REPEAT,
+        BREW_ACTION.TOGGLE_BEST_BREW,
+        BREW_ACTION.SHOW_MAP_COORDINATES,
+        BREW_ACTION.VISUALIZER,
+      ]);
+    });
+  });
+
   describe('grind setting', () => {
     function grindColumn(grindSize: unknown): HTMLElement | undefined {
       const brew = makeBrew();
@@ -905,16 +971,37 @@ describe('BrewInformationComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelector('ion-badge');
       expect(badge()).toBeNull();
 
-      storedSettings.set({ brew_rating: 10, brew_rating_steps: 1 });
+      changeSettings({ brew_rating: 10, brew_rating_steps: 1 });
       fixture.detectChanges();
       expect(badge()?.textContent.trim()).toBe('3');
 
-      storedSettings.set({ brew_rating: 5, brew_rating_steps: 0.5 });
+      changeSettings({ brew_rating: 5, brew_rating_steps: 0.5 });
       fixture.detectChanges();
       expect(badge()).not.toBeNull();
 
-      storedSettings.set({ brew_rating: 5, brew_rating_steps: 1 });
+      changeSettings({ brew_rating: 5, brew_rating_steps: 1 });
       fixture.detectChanges();
+      expect(badge()).toBeNull();
+    });
+
+    it('follows a change of the settings without a new brew', () => {
+      settings.visible_list_view_parameters.rating = true;
+      settings.brew_rating = 10;
+      const brew = makeBrew();
+      brew.rating = 3;
+      render(brew);
+      const badge = () =>
+        (fixture.nativeElement as HTMLElement).querySelector('ion-badge');
+      expect(badge()?.textContent.trim()).toBe('3');
+
+      changeSettings({
+        visible_list_view_parameters: {
+          ...settings.visible_list_view_parameters,
+          rating: false,
+        },
+      });
+      fixture.detectChanges();
+
       expect(badge()).toBeNull();
     });
 
