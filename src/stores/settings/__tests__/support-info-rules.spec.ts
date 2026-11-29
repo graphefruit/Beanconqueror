@@ -1,6 +1,6 @@
 import type { DeviceInfo } from '@capacitor/device';
 
-import { ScaleType } from '../../../classes/devices';
+import { BluetoothTypes, ScaleType } from '../../../classes/devices';
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { supportInfo } from '../support-info-rules';
@@ -88,5 +88,30 @@ describe('supportInfo', () => {
       ),
     ).toEqual([]);
     expect(JSON.stringify(info)).not.toContain('secret');
+  });
+
+  it('leaves the known devices out, with their ids and the names the user gave', () => {
+    const info = supportInfo(
+      settings({
+        known_bluetooth_devices: [
+          {
+            kind: BluetoothTypes.SCALE,
+            type: ScaleType.LUNAR,
+            id: 'AA:BB:CC:DD:EE:01',
+            name: 'LUNAR-123',
+            label: 'Kitchen scale',
+            last_connected: 1_800_000_000,
+            platform: 'android',
+          },
+        ],
+      }),
+      DEVICE,
+      '9.0.0',
+    );
+
+    const said = JSON.stringify(info);
+    expect(said).not.toContain('known_bluetooth_devices');
+    expect(said).not.toContain('Kitchen scale');
+    expect(said).not.toContain('AA:BB:CC:DD:EE:01');
   });
 });

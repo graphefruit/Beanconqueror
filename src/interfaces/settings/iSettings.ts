@@ -26,6 +26,7 @@ import {
 import { IOrderBrewParameter } from '../parameter/iOrderBrewParameter';
 import { IPreparationPageSort } from '../preparation/iPreparationPageSort';
 import { IGraphColors } from './iGraphColors';
+import { IKnownBluetoothDevice } from './iKnownBluetoothDevice';
 import { IStatisticsSettings } from './iStatisticsSettings';
 import { IUserProfile } from './iUserProfile';
 
@@ -255,6 +256,9 @@ export interface ISettings {
   refractometer_test_type: TEST_TYPE_ENUM;
   refractometer_auto_test: boolean;
   refractometer_test_number: number;
+
+  /** Devices found and connected before; the ones in use are the *_id fields. */
+  known_bluetooth_devices: IKnownBluetoothDevice[];
 
   currency: string;
   brew_display_image_type: BREW_DISPLAY_IMAGE_TYPE;

@@ -24,6 +24,7 @@ import {
   IRestoreNote,
   RESTORE_SOURCE,
 } from '../interfaces/changeTracking/iRestoreNote';
+import { withDeviceKnownDevices } from '../stores/settings/known-device-rules';
 import { EventQueueService } from './queueService/queue-service.service';
 import { UILog } from './uiLog';
 
@@ -541,7 +542,8 @@ export class UIStorage {
 
   /**
    * Backups do not contain credentials, so importing one must not wipe the
-   * credentials already stored on this device.
+   * credentials already stored on this device. The Bluetooth devices this
+   * phone knows are kept next to those of the backup.
    */
   private __keepDeviceSecrets(_data: any, _deviceData: any): any {
     const importedSettings = _data?.SETTINGS;
@@ -552,7 +554,10 @@ export class UIStorage {
     return {
       ..._data,
       SETTINGS: importedSettings.map((_settings: unknown) =>
-        withDeviceSettingsSecrets(_settings, deviceSettings),
+        withDeviceKnownDevices(
+          withDeviceSettingsSecrets(_settings, deviceSettings),
+          deviceSettings,
+        ),
       ),
     };
   }

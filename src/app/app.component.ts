@@ -32,6 +32,7 @@ import { register } from 'swiper/element/bundle';
 import { Bean } from '../classes/bean/bean';
 import { BrewInstanceHelper } from '../classes/brew/brew';
 import {
+  BluetoothTypes,
   Logger,
   PressureType,
   RefractometerType,
@@ -51,6 +52,7 @@ import TrackContentImpression from '../data/tracking/trackContentImpression/trac
 import { STARTUP_VIEW_ENUM } from '../enums/settings/startupView';
 import { environment } from '../environments/environment';
 import { beanconquerorIcons } from '../generated/icon-registry';
+import { KnownDeviceKind } from '../interfaces/settings/iKnownBluetoothDevice';
 import { QuickAction } from '../native/quick-action-plugin';
 import { AnalyticsPopoverComponent } from '../popover/analytics-popover/analytics-popover.component';
 import { PleaseActivateAnalyticsPopoverComponent } from '../popover/please-activate-analytics-popover/please-activate-analytics-popover.component';
@@ -97,6 +99,10 @@ import { UIUpdate } from '../services/uiUpdate';
 import { UiVersionStorage } from '../services/uiVersionStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
 import { DeleteCommands } from '../stores/delete-commands';
+import {
+  ConnectedDevice,
+  recordConnected,
+} from '../stores/settings/known-device-rules';
 import { SettingsStore } from '../stores/settings/settings.store';
 
 declare var window;
@@ -595,10 +601,10 @@ export class AppComponent implements AfterViewInit {
       }
       await this.__checkBluetoothDevices();
       await sleep(500);
-      this.__connectPressureDevice();
-      this.__connectSmartScale();
-      this.__connectTemperatureDevice();
-      this.__connectRefractometerDevice();
+      this.__connectPressureDevice(true);
+      this.__connectSmartScale(true);
+      this.__connectTemperatureDevice(true);
+      this.__connectRefractometerDevice(true);
     }, 3000);
 
     const settings = this.uiSettingsStorage.getSettings();
@@ -679,7 +685,7 @@ export class AppComponent implements AfterViewInit {
     } catch (ex) {}
   }
 
-  private __connectSmartScale() {
+  private __connectSmartScale(_coldStart = false) {
     const settings = this.uiSettingsStorage.getSettings();
     const scale_id: string = settings.scale_id;
     const scale_type: ScaleType = settings.scale_type;
@@ -689,7 +695,12 @@ export class AppComponent implements AfterViewInit {
         scale_type,
         scale_id,
         false,
-        () => {},
+        this.__noteFirstConnection(_coldStart, {
+          kind: BluetoothTypes.SCALE,
+          type: scale_type,
+          id: scale_id,
+          device: () => this.bleManager.getScale(),
+        }),
         () => {},
       );
     } else {
@@ -697,7 +708,7 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private __connectPressureDevice() {
+  private __connectPressureDevice(_coldStart = false) {
     const settings = this.uiSettingsStorage.getSettings();
     const pressure_id: string = settings.pressure_id;
     const pressure_type: PressureType = settings.pressure_type;
@@ -708,7 +719,12 @@ export class AppComponent implements AfterViewInit {
         pressure_type,
         pressure_id,
         false,
-        () => {},
+        this.__noteFirstConnection(_coldStart, {
+          kind: BluetoothTypes.PRESSURE,
+          type: pressure_type,
+          id: pressure_id,
+          device: () => this.bleManager.getPressureDevice(),
+        }),
         () => {},
       );
     } else {
@@ -716,7 +732,7 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private __connectTemperatureDevice() {
+  private __connectTemperatureDevice(_coldStart = false) {
     const settings = this.uiSettingsStorage.getSettings();
     const temperature_id: string = settings.temperature_id;
     const temperature_type: TemperatureType = settings.temperature_type;
@@ -727,7 +743,12 @@ export class AppComponent implements AfterViewInit {
         temperature_type,
         temperature_id,
         false,
-        () => {},
+        this.__noteFirstConnection(_coldStart, {
+          kind: BluetoothTypes.TEMPERATURE,
+          type: temperature_type,
+          id: temperature_id,
+          device: () => this.bleManager.getTemperatureDevice(),
+        }),
         () => {},
       );
     } else {
@@ -735,7 +756,7 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private __connectRefractometerDevice() {
+  private __connectRefractometerDevice(_coldStart = false) {
     const settings = this.uiSettingsStorage.getSettings();
     const refractometer_id: string = settings.refractometer_id;
     const refractometer_type: RefractometerType = settings.refractometer_type;
@@ -748,12 +769,59 @@ export class AppComponent implements AfterViewInit {
         refractometer_type,
         refractometer_id,
         false,
-        () => {},
+        this.__noteFirstConnection(_coldStart, {
+          kind: BluetoothTypes.TDS,
+          type: refractometer_type,
+          id: refractometer_id,
+          device: () => this.bleManager.getRefractometerDevice(),
+        }),
         () => {},
       );
     } else {
       this.uiLog.log('Refractometer device not connected, dont try to connect');
     }
+  }
+
+  /**
+   * The first connection after a cold start is noted in the known devices.
+   * Later connections of the same chain and those after a resume write
+   * nothing: they come during brews, and the resume after the file picker
+   * of an import would write the settings from before the import back.
+   */
+  private __noteFirstConnection(
+    _coldStart: boolean,
+    _connected: {
+      kind: KnownDeviceKind;
+      type: string;
+      id: string;
+      device: () => { device_name?: string } | undefined;
+    },
+  ): () => void {
+    let noted = !_coldStart;
+    return () => {
+      if (noted) {
+        return;
+      }
+      noted = true;
+      const device: ConnectedDevice = {
+        kind: _connected.kind,
+        type: _connected.type ?? '',
+        id: _connected.id,
+        name: _connected.device()?.device_name ?? '',
+        platform: this.platform.is('ios')
+          ? 'ios'
+          : this.platform.is('android')
+            ? 'android'
+            : '',
+      };
+      this.settingsStore
+        .update((draft) =>
+          recordConnected(draft, device, Math.floor(Date.now() / 1000)),
+        )
+        .catch((ex: unknown) =>
+          this.uiLog.error('Known Bluetooth device not noted', ex),
+        );
+    };
   }
 
   private __attachOnDevicePause() {

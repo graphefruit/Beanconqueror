@@ -1,0 +1,592 @@
+import { BluetoothTypes, ScaleType } from '../../../classes/devices';
+import { Settings } from '../../../classes/settings/settings';
+import { IKnownBluetoothDevice } from '../../../interfaces/settings/iKnownBluetoothDevice';
+import { ISettings } from '../../../interfaces/settings/iSettings';
+import {
+  CONNECTED_REFRESH_SECONDS,
+  ConnectedDevice,
+  knownOfKind,
+  MAX_KNOWN_DEVICES_PER_KIND,
+  mergedOnImport,
+  recordConnected,
+  sanitizeKnownDevices,
+  seedKnownDevices,
+  withConnected,
+  withDeviceKnownDevices,
+  withLabel,
+  withoutDevice,
+} from '../known-device-rules';
+
+const NOW = 1_800_000_000;
+const IOS_ID = 'FE03A2F4-1B2C-4D5E-8F90-A1B2C3D4E5F6';
+
+function known(fields: Partial<IKnownBluetoothDevice>): IKnownBluetoothDevice {
+  return {
+    kind: BluetoothTypes.SCALE,
+    type: ScaleType.LUNAR,
+    id: 'AA:BB:CC:DD:EE:01',
+    name: 'LUNAR-123',
+    label: '',
+    last_connected: NOW - 3600,
+    platform: 'android',
+    ...fields,
+  };
+}
+
+function connected(fields: Partial<ConnectedDevice>): ConnectedDevice {
+  return {
+    kind: BluetoothTypes.SCALE,
+    type: ScaleType.LUNAR,
+    id: 'AA:BB:CC:DD:EE:01',
+    name: 'LUNAR-123',
+    platform: 'android',
+    ...fields,
+  };
+}
+
+const NO_ACTIVE = {
+  scale_id: '',
+  scale_type: null,
+  pressure_id: '',
+  pressure_type: null,
+  temperature_id: '',
+  temperature_type: null,
+  refractometer_id: '',
+  refractometer_type: null,
+} as Pick<
+  ISettings,
+  | 'scale_id'
+  | 'scale_type'
+  | 'pressure_id'
+  | 'pressure_type'
+  | 'temperature_id'
+  | 'temperature_type'
+  | 'refractometer_id'
+  | 'refractometer_type'
+>;
+
+/** Stored settings of an app version before the list. */
+function legacySettings(fields: Record<string, unknown> = {}): ISettings {
+  const stored = JSON.parse(JSON.stringify(new Settings())) as Record<
+    string,
+    unknown
+  >;
+  delete stored.known_bluetooth_devices;
+  return { ...stored, ...fields } as unknown as ISettings;
+}
+
+describe('known Bluetooth devices', () => {
+  describe('settings from before the list', () => {
+    const allFour = {
+      scale_id: 'AA:BB:CC:DD:EE:01',
+      scale_type: 'LUNAR',
+      pressure_id: 'AA:BB:CC:DD:EE:02',
+      pressure_type: 'POPSICLE',
+      temperature_id: IOS_ID,
+      temperature_type: 'ETI',
+      refractometer_id: 'AA:BB:CC:DD:EE:04',
+      refractometer_type: 'R2',
+    };
+
+    it('take over the device in use of each of the four kinds', () => {
+      const settings = new Settings();
+      settings.initializeByObject(legacySettings(allFour));
+
+      expect(settings.known_bluetooth_devices).toEqual([
+        {
+          kind: BluetoothTypes.SCALE,
+          type: 'LUNAR',
+          id: 'AA:BB:CC:DD:EE:01',
+          name: '',
+          label: '',
+          last_connected: 0,
+          platform: '',
+        },
+        {
+          kind: BluetoothTypes.PRESSURE,
+          type: 'POPSICLE',
+          id: 'AA:BB:CC:DD:EE:02',
+          name: '',
+          label: '',
+          last_connected: 0,
+          platform: '',
+        },
+        {
+          kind: BluetoothTypes.TEMPERATURE,
+          type: 'ETI',
+          id: IOS_ID,
+          name: '',
+          label: '',
+          last_connected: 0,
+          platform: '',
+        },
+        {
+          kind: BluetoothTypes.TDS,
+          type: 'R2',
+          id: 'AA:BB:CC:DD:EE:04',
+          name: '',
+          label: '',
+          last_connected: 0,
+          platform: '',
+        },
+      ]);
+      // The device in use and how it connects stay as they were.
+      expect(settings.scale_id).toBe('AA:BB:CC:DD:EE:01');
+      expect(settings.scale_type).toBe('LUNAR' as ScaleType);
+    });
+
+    it('take over nothing when no device is in use', () => {
+      const settings = new Settings();
+      settings.initializeByObject(legacySettings());
+
+      expect(settings.known_bluetooth_devices).toEqual([]);
+    });
+
+    it('are taken over once: loading the result again changes nothing', () => {
+      const first = new Settings();
+      first.initializeByObject(legacySettings(allFour));
+      const saved = JSON.parse(JSON.stringify(first)) as ISettings;
+
+      const second = new Settings();
+      second.initializeByObject(saved);
+
+      expect(second.known_bluetooth_devices).toEqual(
+        first.known_bluetooth_devices,
+      );
+    });
+
+    it('do not replace a list that is there, also an empty one', () => {
+      const list = [known({ id: 'AA:BB:CC:DD:EE:09', label: 'Kitchen' })];
+      const withList = new Settings();
+      withList.initializeByObject(
+        legacySettings({ ...allFour, known_bluetooth_devices: list }),
+      );
+      const withEmpty = new Settings();
+      withEmpty.initializeByObject(
+        legacySettings({ ...allFour, known_bluetooth_devices: [] }),
+      );
+
+      expect(withList.known_bluetooth_devices).toEqual(list);
+      expect(withEmpty.known_bluetooth_devices).toEqual([]);
+    });
+
+    it('get a list without unusable entries', () => {
+      const settings = new Settings();
+      settings.initializeByObject(
+        legacySettings({ known_bluetooth_devices: [null, known({})] }),
+      );
+
+      expect(settings.known_bluetooth_devices).toEqual([known({})]);
+    });
+
+    it('seed nothing from something that is not settings', () => {
+      expect(seedKnownDevices(null)).toEqual([]);
+      expect(seedKnownDevices('scale')).toEqual([]);
+    });
+  });
+
+  describe('sanitizeKnownDevices', () => {
+    it('gives an empty list for anything but a list', () => {
+      expect(sanitizeKnownDevices(null)).toEqual([]);
+      expect(sanitizeKnownDevices(undefined)).toEqual([]);
+      expect(sanitizeKnownDevices({ 0: known({}) })).toEqual([]);
+      expect(sanitizeKnownDevices('[]')).toEqual([]);
+    });
+
+    it('keeps usable entries of a mixed list and drops the others', () => {
+      const raw = [
+        known({ id: 'A' }),
+        null,
+        7,
+        [known({})],
+        { ...known({}), kind: BluetoothTypes.MACHINE },
+        { ...known({}), kind: 'CAMERA' },
+        { ...known({}), id: 42 },
+        { ...known({}), id: '' },
+        known({ id: 'B', kind: BluetoothTypes.TDS }),
+      ];
+
+      expect(sanitizeKnownDevices(raw)).toEqual([
+        known({ id: 'A' }),
+        known({ id: 'B', kind: BluetoothTypes.TDS }),
+      ]);
+    });
+
+    it('repairs the fields of an entry without guessing', () => {
+      const raw = [
+        {
+          kind: BluetoothTypes.PRESSURE,
+          id: 'P',
+          type: 5,
+          name: null,
+          label: { text: 'x' },
+          last_connected: 'yesterday',
+          platform: 'web',
+        },
+        { kind: BluetoothTypes.SCALE, id: 'S', last_connected: -5 },
+        { kind: BluetoothTypes.SCALE, id: 'T', last_connected: NaN },
+        // Milliseconds by mistake stay, only what is no number becomes 0.
+        { kind: BluetoothTypes.SCALE, id: 'U', last_connected: NOW * 1000 },
+      ];
+
+      const devices = sanitizeKnownDevices(raw);
+
+      expect(devices[0]).toEqual({
+        kind: BluetoothTypes.PRESSURE,
+        type: '',
+        id: 'P',
+        name: '',
+        label: '',
+        last_connected: 0,
+        platform: '',
+      });
+      expect(devices.map((device) => device.last_connected)).toEqual([
+        0,
+        0,
+        0,
+        NOW * 1000,
+      ]);
+    });
+  });
+
+  describe('withConnected', () => {
+    it('adds a device connected for the first time', () => {
+      const list = withConnected([], connected({}), NOW, NO_ACTIVE);
+
+      expect(list).toEqual([known({ last_connected: NOW })]);
+    });
+
+    it('updates a known device and keeps its label', () => {
+      const before = [known({ label: 'Kitchen', name: '', type: '' })];
+
+      const list = withConnected(before, connected({}), NOW, NO_ACTIVE);
+
+      expect(list).toEqual([known({ label: 'Kitchen', last_connected: NOW })]);
+    });
+
+    it('keeps the advertised name and type when the connection has none', () => {
+      const before = [known({})];
+
+      const list = withConnected(
+        before,
+        connected({ name: '', type: '' }),
+        NOW,
+        NO_ACTIVE,
+      );
+
+      expect(list).toEqual([known({ last_connected: NOW })]);
+    });
+
+    it('writes nothing within minutes of the last connection', () => {
+      const before = [
+        known({ last_connected: NOW - CONNECTED_REFRESH_SECONDS + 1 }),
+      ];
+
+      expect(withConnected(before, connected({}), NOW, NO_ACTIVE)).toBe(before);
+    });
+
+    it('notes a connection again once the minutes are over', () => {
+      const before = [
+        known({ last_connected: NOW - CONNECTED_REFRESH_SECONDS }),
+      ];
+
+      expect(withConnected(before, connected({}), NOW, NO_ACTIVE)).toEqual([
+        known({ last_connected: NOW }),
+      ]);
+    });
+
+    it('notes a recent connection when something about the device changed', () => {
+      const before = [known({ last_connected: NOW - 5, name: '' })];
+
+      expect(withConnected(before, connected({}), NOW, NO_ACTIVE)).toEqual([
+        known({ last_connected: NOW }),
+      ]);
+    });
+
+    it('stores the id exactly as reported, also in capitals', () => {
+      const before = [known({ id: IOS_ID.toLowerCase(), platform: 'ios' })];
+
+      const list = withConnected(
+        before,
+        connected({ id: IOS_ID, platform: 'ios' }),
+        NOW,
+        NO_ACTIVE,
+      );
+
+      expect(list.map((device) => device.id)).toEqual([IOS_ID]);
+      expect(
+        withConnected([], connected({ id: IOS_ID }), NOW, NO_ACTIVE)[0].id,
+      ).toBe(IOS_ID);
+    });
+
+    it('drops the longest unused device of the kind beyond the limit', () => {
+      const before = Array.from(
+        { length: MAX_KNOWN_DEVICES_PER_KIND },
+        (_, i) => known({ id: `S${i}`, last_connected: NOW - 1000 - i }),
+      );
+      const otherKind = known({
+        kind: BluetoothTypes.PRESSURE,
+        id: 'P',
+        last_connected: 1,
+      });
+
+      const list = withConnected(
+        [...before, otherKind],
+        connected({ id: 'NEW' }),
+        NOW,
+        NO_ACTIVE,
+      );
+
+      const scales = list.filter((d) => d.kind === BluetoothTypes.SCALE);
+      expect(scales.length).toBe(MAX_KNOWN_DEVICES_PER_KIND);
+      expect(scales.map((d) => d.id)).not.toContain(
+        `S${MAX_KNOWN_DEVICES_PER_KIND - 1}`,
+      );
+      expect(scales.map((d) => d.id)).toContain('NEW');
+      expect(list).toContain(otherKind);
+    });
+
+    it('never drops the device in use for the limit', () => {
+      const before = Array.from(
+        { length: MAX_KNOWN_DEVICES_PER_KIND },
+        (_, i) => known({ id: `S${i}`, last_connected: NOW - 1000 - i }),
+      );
+      const oldest = `S${MAX_KNOWN_DEVICES_PER_KIND - 1}`;
+
+      const list = withConnected(before, connected({ id: 'NEW' }), NOW, {
+        ...NO_ACTIVE,
+        scale_id: oldest,
+      });
+
+      const ids = list.map((d) => d.id);
+      expect(ids.length).toBe(MAX_KNOWN_DEVICES_PER_KIND);
+      expect(ids).toContain(oldest);
+      expect(ids).toContain('NEW');
+      expect(ids).not.toContain(`S${MAX_KNOWN_DEVICES_PER_KIND - 2}`);
+    });
+
+    it('replaces an iOS device that came back with a new id', () => {
+      const before = [
+        known({ id: IOS_ID, platform: 'ios', label: 'Kitchen' }),
+        known({ id: 'OTHER', platform: 'ios', name: 'LUNAR-999' }),
+      ];
+
+      const list = withConnected(
+        before,
+        connected({ id: 'NEW-UUID', platform: 'ios' }),
+        NOW,
+        NO_ACTIVE,
+      );
+
+      expect(list).toEqual([
+        known({
+          id: 'NEW-UUID',
+          platform: 'ios',
+          label: 'Kitchen',
+          last_connected: NOW,
+        }),
+        before[1],
+      ]);
+    });
+
+    it('keeps two Android devices of the same name apart', () => {
+      const before = [known({ id: 'AA:01' })];
+
+      const list = withConnected(
+        before,
+        connected({ id: 'AA:02' }),
+        NOW,
+        NO_ACTIVE,
+      );
+
+      expect(list.map((d) => d.id)).toEqual(['AA:01', 'AA:02']);
+    });
+
+    it('does not take an Android entry or a nameless one for an iOS device', () => {
+      const before = [
+        known({ id: 'AA:01', platform: 'android' }),
+        known({ id: 'X', platform: 'ios', name: '' }),
+      ];
+
+      const list = withConnected(
+        before,
+        connected({ id: 'NEW-UUID', platform: 'ios' }),
+        NOW,
+        NO_ACTIVE,
+      );
+      const nameless = withConnected(
+        before,
+        connected({ id: 'NEW-UUID', platform: 'ios', name: '' }),
+        NOW,
+        NO_ACTIVE,
+      );
+
+      expect(list.length).toBe(3);
+      expect(nameless.length).toBe(3);
+    });
+  });
+
+  describe('recordConnected', () => {
+    it('notes the device in the settings draft', () => {
+      const draft = {
+        ...NO_ACTIVE,
+        scale_id: 'AA:BB:CC:DD:EE:01',
+      } as ISettings;
+
+      recordConnected(draft, connected({}), NOW);
+
+      expect(draft.known_bluetooth_devices).toEqual([
+        known({ last_connected: NOW }),
+      ]);
+    });
+  });
+
+  describe('forgetting and naming', () => {
+    const list = [
+      known({ id: IOS_ID }),
+      known({ id: 'P', kind: BluetoothTypes.PRESSURE }),
+      known({ id: IOS_ID, kind: BluetoothTypes.TEMPERATURE }),
+    ];
+
+    it('forgets only the device of that kind', () => {
+      expect(
+        withoutDevice(list, {
+          kind: BluetoothTypes.SCALE,
+          id: IOS_ID.toLowerCase(),
+        }),
+      ).toEqual([list[1], list[2]]);
+    });
+
+    it('names only the device of that kind, without surrounding spaces', () => {
+      const named = withLabel(
+        list,
+        { kind: BluetoothTypes.SCALE, id: IOS_ID },
+        '  Kitchen  ',
+      );
+
+      expect(named[0].label).toBe('Kitchen');
+      expect(named[2].label).toBe('');
+      expect(withLabel(named, list[0], '   ')[0].label).toBe('');
+    });
+  });
+
+  describe('knownOfKind', () => {
+    it('lists the device in use first, then the most recently connected', () => {
+      const list = [
+        known({ id: 'OLD', last_connected: 10 }),
+        known({ id: 'P', kind: BluetoothTypes.PRESSURE }),
+        known({ id: 'NEW', last_connected: 30 }),
+        known({ id: 'USED', last_connected: 20 }),
+      ];
+
+      const scales = knownOfKind(list, BluetoothTypes.SCALE, {
+        ...NO_ACTIVE,
+        scale_id: 'used',
+      });
+
+      expect(scales.map((d) => d.id)).toEqual(['USED', 'NEW', 'OLD']);
+    });
+
+    it('includes the device in use when the list lacks it', () => {
+      const scales = knownOfKind([known({ id: 'A' })], BluetoothTypes.SCALE, {
+        ...NO_ACTIVE,
+        scale_id: IOS_ID,
+        scale_type: ScaleType.DECENT,
+      });
+
+      expect(scales).toEqual([
+        {
+          kind: BluetoothTypes.SCALE,
+          type: ScaleType.DECENT,
+          id: IOS_ID,
+          name: '',
+          label: '',
+          last_connected: 0,
+          platform: '',
+        },
+        known({ id: 'A' }),
+      ]);
+    });
+
+    it('lists the known devices alone when none is in use', () => {
+      expect(
+        knownOfKind([known({ id: 'A' })], BluetoothTypes.TDS, NO_ACTIVE),
+      ).toEqual([]);
+    });
+  });
+
+  describe('import', () => {
+    it('keeps the devices of both, the more recent connection of one in both', () => {
+      const own = [
+        known({ id: 'MINE' }),
+        known({ id: 'BOTH', label: 'Kitchen', last_connected: 100 }),
+        known({ id: 'NEWER-HERE', last_connected: 500, name: 'here' }),
+      ];
+      const imported = [
+        known({ id: 'both', last_connected: 200, name: 'backup' }),
+        known({ id: 'NEWER-HERE', last_connected: 400, label: 'Old' }),
+        known({ id: 'THEIRS' }),
+      ];
+
+      expect(mergedOnImport(own, imported)).toEqual([
+        known({ id: 'MINE' }),
+        known({
+          id: 'both',
+          last_connected: 200,
+          name: 'backup',
+          label: 'Kitchen',
+        }),
+        known({
+          id: 'NEWER-HERE',
+          last_connected: 500,
+          name: 'here',
+          label: 'Old',
+        }),
+        known({ id: 'THEIRS' }),
+      ]);
+    });
+
+    it('keeps the devices of this phone next to an older backup without a list', () => {
+      const phone = { known_bluetooth_devices: [known({ id: 'MINE' })] };
+      const backup = legacySettings({ scale_id: 'OLD', scale_type: 'LUNAR' });
+
+      const result = withDeviceKnownDevices(backup, phone);
+
+      expect(result.scale_id).toBe('OLD');
+      expect(result.known_bluetooth_devices).toEqual([
+        known({ id: 'MINE' }),
+        {
+          kind: BluetoothTypes.SCALE,
+          type: 'LUNAR',
+          id: 'OLD',
+          name: '',
+          label: '',
+          last_connected: 0,
+          platform: '',
+        },
+      ]);
+    });
+
+    it('takes over the device in use of a phone that has no list yet', () => {
+      const phone = legacySettings({ scale_id: 'MINE', scale_type: 'LUNAR' });
+
+      const result = withDeviceKnownDevices(
+        { known_bluetooth_devices: [known({ id: 'THEIRS' })] },
+        phone,
+      );
+
+      expect(result.known_bluetooth_devices.map((d) => d.id)).toEqual([
+        'MINE',
+        'THEIRS',
+      ]);
+    });
+
+    it('leaves the backup as it is when this phone knows no device', () => {
+      const backup = { language: 'de' };
+
+      expect(withDeviceKnownDevices(backup, legacySettings())).toBe(backup);
+      expect(withDeviceKnownDevices(backup, undefined)).toBe(backup);
+      expect(withDeviceKnownDevices(null, { scale_id: 'A' })).toBeNull();
+    });
+  });
+});

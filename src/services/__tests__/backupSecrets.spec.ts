@@ -282,4 +282,46 @@ describe('Backup and export without credentials', () => {
     // The brew form only calls a webhook that has an address.
     expect(webhook.url).toBe('');
   });
+
+  it('keeps the Bluetooth devices this phone knows next to those of the backup', async () => {
+    const scale = (id: string, label: string) => ({
+      kind: 'SCALE',
+      type: 'LUNAR',
+      id,
+      name: 'LUNAR-123',
+      label,
+      last_connected: 100,
+      platform: 'android',
+    });
+    const device = createDeviceDatabase({
+      SETTINGS: [
+        {
+          ...settingsWithSecrets('device'),
+          scale_id: 'PHONE',
+          known_bluetooth_devices: [scale('PHONE', 'Kitchen')],
+        },
+      ],
+    });
+    configure(device.database);
+    const uiStorage = TestBed.inject(UIStorage);
+    await uiStorage.init();
+
+    await uiStorage.import({
+      SETTINGS: [
+        {
+          ...settingsWithSecrets('device'),
+          scale_id: 'BACKUP',
+          known_bluetooth_devices: [scale('BACKUP', '')],
+        },
+      ],
+    });
+
+    const stored = (device.data.get('SETTINGS') as any[])[0];
+    // The device in use is the one of the backup, as every other setting.
+    expect(stored.scale_id).toBe('BACKUP');
+    expect(stored.known_bluetooth_devices).toEqual([
+      scale('PHONE', 'Kitchen'),
+      scale('BACKUP', ''),
+    ]);
+  });
 });

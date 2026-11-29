@@ -24,11 +24,13 @@ import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
 import { IGraphColors } from '../../interfaces/settings/iGraphColors';
+import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import {
   BrewByWeightWebhookConfig,
   ISettings,
 } from '../../interfaces/settings/iSettings';
 import { IUserProfile } from '../../interfaces/settings/iUserProfile';
+import { storedKnownDevices } from '../../stores/settings/known-device-rules';
 import {
   PressureType,
   RefractometerType,
@@ -251,6 +253,8 @@ export class Settings implements ISettings {
   public refractometer_test_number: number;
   public refractometer_stay_connected: boolean;
   public refractometer_log: boolean;
+
+  public known_bluetooth_devices: IKnownBluetoothDevice[];
 
   public currency: string;
   public brew_display_image_type: BREW_DISPLAY_IMAGE_TYPE;
@@ -618,6 +622,7 @@ export class Settings implements ISettings {
     this.refractometer_test_number = 4;
     this.refractometer_stay_connected = false;
     this.refractometer_log = false;
+    this.known_bluetooth_devices = [];
 
     this.currency = 'EUR';
     this.brew_milliseconds_leading_digits = 3;
@@ -680,6 +685,7 @@ export class Settings implements ISettings {
 
   public initializeByObject(settingsObj: ISettings): void {
     Object.assign(this, settingsObj);
+    this.known_bluetooth_devices = storedKnownDevices(settingsObj);
     // Backups leave the address empty (SETTINGS_SECRET_PATHS); the uploads
     // need one, so a device without its own gets the default server again.
     if (!this.visualizer_url) {
