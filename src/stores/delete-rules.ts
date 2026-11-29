@@ -1,3 +1,10 @@
+import {
+  beanPartsOfBrew,
+  BrewBeanFields,
+  BrewBeans,
+  normalizeBeanParts,
+} from './brews/brew-bean-rules';
+
 /**
  * What is deleted along with an entry, as pure functions of the stored
  * entries: building a Brew for each of 30,000 entries would take longer than
@@ -55,6 +62,47 @@ export function brewsDeletedWith(
       : [BREW_FIELD[_owner], [_uuid]];
   const ownedBy = new Set<unknown>(owners);
   return uuidsWhere(_stored.brews, (_brew) => ownedBy.has(_brew[field]));
+}
+
+export interface BrewsAfterDeletedBeans {
+  /** Brews left without any bean. */
+  deleteBrews: string[];
+  /** Brews that keep another bean, with what they store from then on. */
+  rewriteBrews: { uuid: string; beans: BrewBeans }[];
+}
+
+/**
+ * What deleting beans does to the brews: a brew left without a bean goes
+ * with them, as always. A brew with another bean stays with its dose; the
+ * part of a deleted bean becomes one without a bean, and the next bean moves
+ * to the front when the first one is deleted. For a green bean, pass the
+ * beans roasted from it.
+ */
+export function brewsAfterDeletedBeans(
+  _brews: Entries,
+  _deletedBeans: readonly string[],
+): BrewsAfterDeletedBeans {
+  const deleted = new Set(_deletedBeans);
+  const result: BrewsAfterDeletedBeans = { deleteBrews: [], rewriteBrews: [] };
+  for (const brew of _brews) {
+    const uuid = brew?.config?.uuid;
+    if (!brew || !uuid) {
+      continue;
+    }
+    const parts = beanPartsOfBrew(brew as BrewBeanFields);
+    if (!parts.some((_part) => deleted.has(_part.bean))) {
+      continue;
+    }
+    const left = parts.map((_part) =>
+      deleted.has(_part.bean) ? { ..._part, bean: '' } : _part,
+    );
+    if (left.every((_part) => _part.bean === '')) {
+      result.deleteBrews.push(uuid);
+    } else {
+      result.rewriteBrews.push({ uuid, beans: normalizeBeanParts(left) });
+    }
+  }
+  return result;
 }
 
 /**

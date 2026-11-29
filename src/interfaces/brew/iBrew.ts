@@ -6,6 +6,7 @@ import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { ICupping } from '../cupping/iCupping';
 import { IFlavor } from '../flavor/iFlavor';
 import { IConfig } from '../objectConfig/iObjectConfig';
+import { IBrewBeanPart } from './iBrewBeanPart';
 import { IBrewCoordinates } from './iBrewCoordinates';
 import { ICustomInformationBrew } from './ICustomInformationBrew';
 import { IPreparationDeviceBrew } from './iPreparationDeviceBrew';
@@ -146,6 +147,12 @@ export interface IBrew {
    * Used for rentention calculation
    */
   bean_weight_in: number;
+
+  /**
+   * Only for a brew with two beans or more, the first being `bean`. The
+   * weights of the parts add up to `grind_weight` and `bean_weight_in`.
+   */
+  bean_parts?: IBrewBeanPart[];
 
   favourite: boolean;
 

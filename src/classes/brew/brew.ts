@@ -10,6 +10,7 @@ import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBrew } from '../../interfaces/brew/iBrew';
+import { IBrewBeanPart } from '../../interfaces/brew/iBrewBeanPart';
 import { IBrewCoordinates } from '../../interfaces/brew/iBrewCoordinates';
 import { ICustomInformationBrew } from '../../interfaces/brew/ICustomInformationBrew';
 import { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
@@ -110,6 +111,7 @@ export class Brew implements IBrew {
   // UUID
   public water: string;
   public bean_weight_in: number;
+  public bean_parts?: IBrewBeanPart[];
 
   public vessel_weight: number;
   public vessel_name: string;
@@ -217,6 +219,12 @@ export class Brew implements IBrew {
 
   public initializeByObject(brewObj: IBrew): void {
     Object.assign(this, brewObj);
+    // Its own parts, so that changing them in a form leaves the stored brew.
+    if (Array.isArray(brewObj?.bean_parts)) {
+      this.bean_parts = brewObj.bean_parts.map((_part) =>
+        _part !== null && typeof _part === 'object' ? { ..._part } : _part,
+      );
+    }
 
     if (this.cupping === undefined) {
       this.cupping = {
