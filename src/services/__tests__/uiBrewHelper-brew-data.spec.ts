@@ -480,7 +480,6 @@ describe('UIBrewHelper brew data', () => {
 
       it('saves the first real bean first, with the totals as the sums', () => {
         const brew = withParts();
-        brew.grind_weight = 17;
 
         helper.cleanInvisibleBrewData(brew);
 
@@ -489,6 +488,19 @@ describe('UIBrewHelper brew data', () => {
         expect(brew.bean_parts).toEqual([
           { bean: 'bean-1', grind_weight: 14, bean_weight_in: 14.5 },
           { bean: '', grind_weight: 4, bean_weight_in: 4 },
+        ]);
+      });
+
+      it('keeps a total an older version changed and spreads it over the parts', () => {
+        const brew = withParts();
+        brew.grind_weight = 17;
+
+        helper.cleanInvisibleBrewData(brew);
+
+        expect(brew.bean).toBe('bean-1');
+        expect(brew.grind_weight).toBe(17);
+        expect(brew.bean_parts.map((_part) => _part.grind_weight)).toEqual([
+          13.22, 3.78,
         ]);
       });
     });

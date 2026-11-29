@@ -1,6 +1,11 @@
 import type { BrewFieldKey } from '../../brew-session/rules/brewFieldLayout';
 import { IBrewBeanPart } from '../../interfaces/brew/iBrewBeanPart';
-import { BrewBeans, normalizeBeanParts } from './brew-bean-rules';
+import {
+  beanPartsOfBrew,
+  BrewBeans,
+  hasBeanParts,
+  normalizeBeanParts,
+} from './brew-bean-rules';
 
 /**
  * How the brew form edits the beans of a brew made with more than one. From
@@ -148,13 +153,25 @@ export function writeBrewBeans(brew: BrewBeans, beans: BrewBeans): void {
 }
 
 /**
+ * Makes the stored parts of a brew opened in a form match how every reader
+ * sees them: a version without parts may have changed the bean or the dose
+ * and kept the old parts, and then `bean` and the totals win.
+ */
+export function reconcileFormBeans(brew: BrewBeans): void {
+  if (hasBeanParts(brew)) {
+    writeBrewBeans(brew, formBeansOfParts(beanPartsOfBrew(brew)));
+  }
+}
+
+/**
  * Writes what a brew with parts is saved with: one part per bean, the first
- * real bean first, the totals as their sums. A brew without parts is saved
- * as it is.
+ * real bean first, the totals as their sums. The parts are read as every
+ * reader reads them, so they never overwrite `bean` or the totals. A brew
+ * without parts is saved as it is.
  */
 export function writeBeansToSave(brew: BrewBeans): void {
-  if (Array.isArray(brew.bean_parts) && brew.bean_parts.length > 0) {
-    writeBrewBeans(brew, normalizeBeanParts(brew.bean_parts));
+  if (Array.isArray(brew.bean_parts)) {
+    writeBrewBeans(brew, normalizeBeanParts(beanPartsOfBrew(brew)));
   }
 }
 

@@ -5,6 +5,7 @@ import {
   formBeansOfParts,
   gramsOfText,
   partsHaveBeanWeightIn,
+  reconcileFormBeans,
   startBeanParts,
   withAddedPart,
   withoutPart,
@@ -213,6 +214,86 @@ describe('brew bean form rules', () => {
       writeBeansToSave(brew);
 
       expect(brew).toEqual(formBrew({ grind_weight: 17.999999 }));
+    });
+  });
+
+  describe('a brew an older version changed', () => {
+    /** Made with A and B, then an older version chose C with 20 g. */
+    function changedBean(): IBrew {
+      return {
+        bean: 'C',
+        grind_weight: 20,
+        bean_weight_in: 0,
+        bean_parts: AB.map((_part) => ({ ..._part })),
+      } as unknown as IBrew;
+    }
+
+    function editAndSave(stored: IBrew): Brew {
+      const form = new Brew();
+      form.initializeByObject(stored);
+      reconcileFormBeans(form);
+      return form;
+    }
+
+    it('opens with the bean and the dose the older version chose', () => {
+      const form = editAndSave(changedBean());
+
+      expect(form.bean).toBe('C');
+      expect(form.grind_weight).toBe(20);
+      expect(form.bean_parts).toBeUndefined();
+    });
+
+    it('keeps that bean and dose when saved', () => {
+      const form = editAndSave(changedBean());
+      form.note = 'tastes fine';
+
+      writeBeansToSave(form);
+
+      expect(form.bean).toBe('C');
+      expect(form.grind_weight).toBe(20);
+      expect(form.bean_parts).toBeUndefined();
+    });
+
+    it('keeps that bean and dose when saved without opening the form', () => {
+      const brew = changedBean() as unknown as BrewBeans;
+
+      writeBeansToSave(brew);
+
+      expect(brew).toEqual({ bean: 'C', grind_weight: 20, bean_weight_in: 0 });
+    });
+
+    it('spreads a dose changed by an older version over the parts', () => {
+      const stored = {
+        bean: 'A',
+        grind_weight: 20,
+        bean_weight_in: 0,
+        bean_parts: AB.map((_part) => ({ ..._part })),
+      } as unknown as IBrew;
+      const form = editAndSave(stored);
+
+      expect(form.grind_weight).toBe(20);
+      expect(form.bean_parts).toEqual([
+        { bean: 'A', grind_weight: 10 },
+        { bean: 'B', grind_weight: 10 },
+      ]);
+
+      writeBeansToSave(form);
+
+      expect(form.grind_weight).toBe(20);
+      expect(form.bean_parts).toEqual([
+        { bean: 'A', grind_weight: 10 },
+        { bean: 'B', grind_weight: 10 },
+      ]);
+    });
+
+    it('leaves a single bean and consistent parts as they are', () => {
+      const single = formBrew({ grind_weight: 17.999999 });
+      reconcileFormBeans(single);
+      expect(single).toEqual(formBrew({ grind_weight: 17.999999 }));
+
+      const parts = formBrew({ bean_parts: AB.map((_part) => ({ ..._part })) });
+      reconcileFormBeans(parts);
+      expect(parts).toEqual(formBrew({ bean_parts: AB }));
     });
   });
 
