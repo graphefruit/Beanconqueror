@@ -1,0 +1,345 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+
+import {
+  BEANS,
+  createBeanDataSet,
+  type BeanDataSet,
+  type BeanTestSettings,
+} from './bean-data';
+import { BEAN_TEST_NOW } from './beans';
+import { seedDatabase } from './seed';
+import { readStoredValue } from './stored-values';
+import type {
+  SyntheticBrew,
+  SyntheticMill,
+  SyntheticPreparation,
+} from './synthetic-data';
+import { VIRTUAL_LIST } from './virtual-list';
+
+/**
+ * Data and helpers for the brew list. The beans are those of the bean tests; the brews are made
+ * here, eight of them, so that every filter and every sort order of the list gives a different
+ * order: five current brews and three archived ones, each archived for another reason (its bean,
+ * its grinder or its preparation method is archived).
+ */
+
+const DAY_MS = 86_400_000;
+
+/** The brews of the data set by what sets them apart; the values are their uuids. */
+export const BREWS = {
+  /** Newest, "Alpha Filter", V60, hand grinder, rated 4, a favourite with a note. */
+  favourite: 'brew-0000-4000-8000-list00000001',
+  /** "Äthiopien Natural", espresso machine, electric grinder, rated 2, best brew, profile "Lever". */
+  best: 'brew-0000-4000-8000-list00000002',
+  /** "Gamma Blend" (Ethiopia, Brazil, Colombia), V60, electric grinder, rated 5. */
+  blend: 'brew-0000-4000-8000-list00000003',
+  /** "Delta Minus", espresso machine, hand grinder, rated 3; made at the same second as the next. */
+  sameTimeFirst: 'brew-0000-4000-8000-list00000004',
+  /** "Alpha Filter", V60, hand grinder, rated 3; stored after the one above. */
+  sameTimeSecond: 'brew-0000-4000-8000-list00000005',
+  /** Of the archived bean "Iota Archiv". */
+  archivedBean: 'brew-0000-4000-8000-list00000006',
+  /** Of the archived grinder; "Alpha Filter", best brew of that bean. */
+  archivedMill: 'brew-0000-4000-8000-list00000007',
+  /** Of the archived preparation method. */
+  archivedPreparation: 'brew-0000-4000-8000-list00000008',
+} as const;
+
+export type BrewName = keyof typeof BREWS;
+
+export const BREW_NOTE = 'Fruity and sweet';
+export const PRESSURE_PROFILE = 'Lever';
+
+export const BREW_MILLS = {
+  hand: 'Hand grinder',
+  electric: 'Electric grinder',
+  archived: 'Zassenhaus',
+} as const;
+
+export const BREW_PREPARATIONS = {
+  v60: 'V60',
+  espresso: 'Espresso machine',
+  archived: 'French press',
+} as const;
+
+export interface BrewFilterSettings {
+  mill: string[];
+  bean: string[];
+  method_of_preparation: string[];
+  method_of_preparation_tools: string[];
+  water: string[];
+  favourite: boolean;
+  best_brew: boolean;
+  chart_data: boolean;
+  profiles: string[];
+  rating: { upper: number; lower: number };
+}
+
+export interface BrewSortSettings {
+  sort_after: string;
+  sort_order: string;
+}
+
+interface Segments<T> {
+  OPEN: T;
+  ARCHIVED: T;
+}
+
+export interface BrewListTestSettings extends BeanTestSettings {
+  show_archived_brews: boolean;
+  best_brew: boolean;
+  fast_brew_repeat: boolean;
+  brew_filter: Segments<BrewFilterSettings>;
+  brew_sort: Segments<BrewSortSettings>;
+  brew_collapsed: Segments<boolean>;
+}
+
+export type BrewListDataSet = Omit<BeanDataSet, 'SETTINGS'> & {
+  SETTINGS: BrewListTestSettings[];
+};
+
+/** The filter of a new installation (`Settings.GET_BREW_FILTER`), with changes. */
+export function brewFilter(
+  values: Partial<BrewFilterSettings> = {},
+): BrewFilterSettings {
+  return {
+    mill: [],
+    bean: [],
+    method_of_preparation: [],
+    method_of_preparation_tools: [],
+    water: [],
+    favourite: false,
+    best_brew: false,
+    chart_data: false,
+    profiles: [],
+    rating: { upper: 5, lower: -1 },
+    ...values,
+  };
+}
+
+/** The same filter for the current and the archived brews. */
+export function brewFilters(
+  values: Partial<BrewFilterSettings> = {},
+): Segments<BrewFilterSettings> {
+  return { OPEN: brewFilter(values), ARCHIVED: brewFilter(values) };
+}
+
+export function brewSorts(
+  sort_after: string,
+  sort_order: string,
+): Segments<BrewSortSettings> {
+  return {
+    OPEN: { sort_after, sort_order },
+    ARCHIVED: { sort_after, sort_order },
+  };
+}
+
+function entryUuid(kind: string, index: number): string {
+  return `${kind}-0000-4000-8000-list${String(index).padStart(8, '0')}`;
+}
+
+export function createBrewListDataSet(
+  settings: Partial<BrewListTestSettings> = {},
+): BrewListDataSet {
+  const base = createBeanDataSet({ now: BEAN_TEST_NOW });
+  const beanUuid = (name: string) =>
+    base.BEANS.find((bean) => bean.name === name)!.config.uuid;
+
+  const [millTemplate] = base.MILL;
+  const mill = (
+    index: number,
+    name: string,
+    finished = false,
+  ): SyntheticMill => ({
+    ...millTemplate,
+    name,
+    finished,
+    config: { ...millTemplate.config, uuid: entryUuid('mill', index) },
+  });
+  const mills = {
+    hand: mill(1, BREW_MILLS.hand),
+    electric: mill(2, BREW_MILLS.electric),
+    archived: mill(3, BREW_MILLS.archived, true),
+  };
+
+  const [preparationTemplate] = base.PREPARATION;
+  const preparation = (
+    index: number,
+    name: string,
+    values: Partial<SyntheticPreparation> = {},
+  ): SyntheticPreparation => ({
+    ...preparationTemplate,
+    name,
+    config: {
+      ...preparationTemplate.config,
+      uuid: entryUuid('preparation', index),
+    },
+    ...values,
+  });
+  const preparations = {
+    v60: preparation(1, BREW_PREPARATIONS.v60),
+    espresso: preparation(2, BREW_PREPARATIONS.espresso, {
+      style_type: 'ESPRESSO',
+    }),
+    archived: preparation(3, BREW_PREPARATIONS.archived, {
+      style_type: 'FULL_IMMERSION',
+      finished: true,
+    }),
+  };
+
+  const [template] = base.BREWS;
+  const brew = (
+    name: BrewName,
+    days: number,
+    bean: string,
+    values: Partial<SyntheticBrew> = {},
+  ): SyntheticBrew => {
+    const created = Math.floor(
+      (BEAN_TEST_NOW.getTime() - days * DAY_MS) / 1000,
+    );
+    return {
+      ...template,
+      bean: beanUuid(bean),
+      method_of_preparation: preparations.v60.config.uuid,
+      mill: mills.hand.config.uuid,
+      grind_weight: 15,
+      rating: 0,
+      config: {
+        ...template.config,
+        uuid: BREWS[name],
+        unix_timestamp: created,
+        created_at: created * 1000,
+      },
+      ...values,
+    };
+  };
+
+  return {
+    ...base,
+    // In this order in the storage; the order decides between brews of the same sort value.
+    BREWS: [
+      brew('favourite', 1, BEANS.alpha, {
+        rating: 4,
+        favourite: true,
+        note: BREW_NOTE,
+      }),
+      brew('best', 2, BEANS.ethiopia, {
+        method_of_preparation: preparations.espresso.config.uuid,
+        mill: mills.electric.config.uuid,
+        rating: 2,
+        best_brew: true,
+        pressure_profile: PRESSURE_PROFILE,
+      }),
+      brew('blend', 3, BEANS.blend, {
+        mill: mills.electric.config.uuid,
+        rating: 5,
+      }),
+      brew('sameTimeFirst', 4, BEANS.overused, {
+        method_of_preparation: preparations.espresso.config.uuid,
+        rating: 3,
+      }),
+      brew('sameTimeSecond', 4, BEANS.alpha, { rating: 3 }),
+      brew('archivedBean', 5, BEANS.archived),
+      brew('archivedMill', 6, BEANS.alpha, {
+        mill: mills.archived.config.uuid,
+        best_brew: true,
+      }),
+      brew('archivedPreparation', 7, BEANS.ethiopia, {
+        method_of_preparation: preparations.archived.config.uuid,
+      }),
+    ],
+    MILL: Object.values(mills),
+    PREPARATION: Object.values(preparations),
+    SETTINGS: [
+      {
+        ...base.SETTINGS[0],
+        show_archived_brews: true,
+        best_brew: true,
+        fast_brew_repeat: true,
+        brew_filter: brewFilters(),
+        brew_sort: brewSorts('BREW_DATE', 'DESCENDING'),
+        brew_collapsed: { OPEN: false, ARCHIVED: false },
+        ...settings,
+      },
+    ],
+  };
+}
+
+/**
+ * Starts the app as an installation that holds `data`, with the browser clock at
+ * `BEAN_TEST_NOW`, and shows the brew list.
+ */
+export async function startWithBrews(
+  page: Page,
+  data: object = createBrewListDataSet(),
+): Promise<void> {
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, data);
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Brews', exact: true }).click();
+  await expect(
+    page.getByRole('tab', { name: 'Brews', selected: true }),
+  ).toBeVisible();
+}
+
+/** The list of the shown segment. */
+export function brewList(page: Page): Locator {
+  return page.locator(`brew ${VIRTUAL_LIST}`).filter({ visible: true });
+}
+
+/** The cards of the shown segment that are rendered; the list renders only those near the screen. */
+export function brewCards(page: Page): Locator {
+  return brewList(page).locator('brew-information');
+}
+
+export function brewCard(page: Page, name: BrewName): Locator {
+  return page.locator(`brew [id="brew-${BREWS[name]}"]`);
+}
+
+/** The rendered cards from top to bottom, by their names in `BREWS`. */
+export async function shownBrews(page: Page): Promise<string[]> {
+  const names = new Map(
+    Object.entries(BREWS).map(([name, uuid]) => [`brew-${uuid}`, name]),
+  );
+  const ids = await brewCards(page).evaluateAll((cards) =>
+    cards.map((card) => card.id),
+  );
+  return ids.map((id) => names.get(id) ?? id);
+}
+
+/** One of the tabs "Current" and "Archive" above the list; its name carries the counts. */
+export function brewSegment(page: Page, name: 'Current' | 'Archive'): Locator {
+  return page
+    .locator('brew')
+    .getByRole('tab', { name: new RegExp(`^${name},`) });
+}
+
+/** Opens the menu of a brew card. */
+export async function openBrewMenu(page: Page, name: BrewName): Promise<void> {
+  await brewCard(page, name)
+    .getByRole('button', { name: /^Options for the brew of / })
+    .click();
+}
+
+/** Opens the menu of a brew card and picks an entry. */
+export async function brewCardAction(
+  page: Page,
+  name: BrewName,
+  action: string,
+): Promise<void> {
+  await openBrewMenu(page, name);
+  await page.getByRole('button', { name: action, exact: true }).click();
+}
+
+export async function storedBrews(page: Page): Promise<SyntheticBrew[]> {
+  return (await readStoredValue<SyntheticBrew[]>(page, 'BREWS')) ?? [];
+}
+
+export async function storedBrew(
+  page: Page,
+  name: BrewName,
+): Promise<SyntheticBrew | undefined> {
+  return (await storedBrews(page)).find(
+    (brew) => brew.config.uuid === BREWS[name],
+  );
+}

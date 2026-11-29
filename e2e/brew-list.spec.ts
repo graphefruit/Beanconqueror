@@ -2,6 +2,16 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { showTab } from './support/beans';
+import {
+  BREW_MILLS,
+  brewSegment,
+  createBrewListDataSet,
+  openBrewMenu,
+  shownBrews,
+  startWithBrews,
+  type BrewListDataSet,
+  type BrewName,
+} from './support/brew-list';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
@@ -178,4 +188,105 @@ test('a deleted brew passes the focus on to the brew at its place', async ({
   );
   await deleteBrew(page, last[1]);
   await expect.poll(() => focusedCard(page)).toBe(last[0]);
+});
+
+/*
+ * Which brews each segment shows, with the brews of `createBrewListDataSet`, collapsed so that
+ * all of them are rendered.
+ */
+
+const ARCHIVED: BrewName[] = [
+  'archivedBean',
+  'archivedMill',
+  'archivedPreparation',
+];
+
+function collapsedBrews(): BrewListDataSet {
+  return createBrewListDataSet({
+    brew_collapsed: { OPEN: true, ARCHIVED: true },
+  });
+}
+
+test('a brew is archived when its bean, grinder or preparation method is', async ({
+  page,
+}) => {
+  await startWithBrews(page, collapsedBrews());
+  await expect(
+    page.getByRole('tab', { name: 'Current, 5 in total' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('tab', { name: 'Archive, 3 in total' }),
+  ).toBeVisible();
+  await expect
+    .poll(() => shownBrews(page))
+    .toEqual(['favourite', 'best', 'blend', 'sameTimeSecond', 'sameTimeFirst']);
+
+  await showTab(brewSegment(page, 'Archive'));
+  await expect.poll(() => shownBrews(page)).toEqual(ARCHIVED);
+  // Unlike on Home, an archived brew keeps its menu here, without the fast repeat.
+  await openBrewMenu(page, 'archivedBean');
+  await expect(
+    page.getByRole('button', { name: 'Favourite', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Fast brew repeat', exact: true }),
+  ).toHaveCount(0);
+});
+
+test('without the archive setting only the current brews are listed', async ({
+  page,
+}) => {
+  await startWithBrews(
+    page,
+    createBrewListDataSet({
+      show_archived_brews: false,
+      brew_collapsed: { OPEN: true, ARCHIVED: true },
+    }),
+  );
+  await expect(
+    page.getByRole('tab', { name: 'Current, 5 in total' }),
+  ).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^Archive,/ })).toHaveCount(0);
+  await expect.poll(() => shownBrews(page)).toHaveLength(5);
+});
+
+test('stored grinders of the same uuid and an archive mark that is no yes or no', async ({
+  page,
+}) => {
+  const data = collapsedBrews();
+  const electric = data.MILL.find((mill) => mill.name === BREW_MILLS.electric)!;
+  const [template] = data.BREWS;
+  const odd = 'brew-0000-4000-8000-list00000009';
+  await startWithBrews(page, {
+    ...data,
+    MILL: [
+      ...data.MILL,
+      // A later, archived copy of a current grinder: the first one counts.
+      { ...electric, finished: true },
+      // As an import may leave it.
+      {
+        ...electric,
+        name: 'Imported grinder',
+        finished: null,
+        config: { ...electric.config, uuid: 'mill-imported' },
+      },
+    ],
+    BREWS: [
+      ...data.BREWS,
+      {
+        ...template,
+        mill: 'mill-imported',
+        config: { ...template.config, uuid: odd },
+      },
+    ],
+  });
+  await expect
+    .poll(() => shownBrews(page))
+    .toEqual(['favourite', 'best', 'blend', 'sameTimeSecond', 'sameTimeFirst']);
+  // The brew of the imported grinder is in neither segment, but the archive counts it.
+  await expect(
+    page.getByRole('tab', { name: 'Archive, 3 of 4 shown' }),
+  ).toBeVisible();
+  await showTab(brewSegment(page, 'Archive'));
+  await expect.poll(() => shownBrews(page)).toEqual(ARCHIVED);
 });
