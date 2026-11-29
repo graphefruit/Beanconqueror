@@ -406,6 +406,10 @@ ion-alert {
     box-shadow: none;
     -webkit-box-shadow: none;
     color: var(--ion-text-color);
+    // The options button reaches past the card edge. With Ionic's "hidden" the card is a scroll
+    // container, so focusing the button (Ionic gives focus back after a dialog) shifts the card
+    // sideways. "clip" cuts off the same way but never scrolls.
+    overflow: clip;
   }
 
   ion-item {

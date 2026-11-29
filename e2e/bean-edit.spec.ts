@@ -73,6 +73,28 @@ test('saving an edited bean stores only the changed values', async ({
   );
 });
 
+// The options button reaches past the card edge; getting the focus back after the dialog must not
+// scroll the card sideways. Every list card shares the rule, the bean card stands for them.
+for (const close of ['Save', 'Cancel'] as const) {
+  test(`the card stays in place when focus returns to its menu after "${close}"`, async ({
+    page,
+  }) => {
+    await startWithBeans(page);
+    await beanAction(page, BEANS.alpha, 'Edit');
+    await expect(beanField(page, /^Name/)).toHaveValue(BEANS.alpha);
+    await page.getByRole('button', { name: close, exact: true }).click();
+    await dialogsClosed(page);
+
+    const card = beanCard(page, BEANS.alpha).first();
+    await expect(
+      card.getByRole('button', { name: `Options for ${BEANS.alpha}` }),
+    ).toBeFocused();
+    expect(
+      await card.locator('ion-card').evaluate((element) => element.scrollLeft),
+    ).toBe(0);
+  });
+}
+
 test('a long press on a card opens the bean for editing', async ({ page }) => {
   await startWithBeans(page);
 
