@@ -456,3 +456,52 @@ export function hasPreparationTools(
       (preparation.tools?.length ?? 0) > 0,
   );
 }
+
+/** A criterion chosen without a direction sorts the newest first. */
+export function chooseSortAfter(
+  sort: IBrewPageSort,
+  after: BREW_SORT_AFTER,
+): IBrewPageSort {
+  return {
+    sort_after: after,
+    sort_order:
+      sort.sort_order === BREW_SORT_ORDER.UNKOWN
+        ? BREW_SORT_ORDER.DESCENDING
+        : sort.sort_order,
+  };
+}
+
+/** A direction chosen without a criterion sorts by the time of the brew. */
+export function chooseSortOrder(
+  sort: IBrewPageSort,
+  order: BREW_SORT_ORDER,
+): IBrewPageSort {
+  return {
+    sort_after:
+      sort.sort_after === BREW_SORT_AFTER.UNKOWN
+        ? BREW_SORT_AFTER.BREW_DATE
+        : sort.sort_after,
+    sort_order: order,
+  };
+}
+
+/** The field of a row that names its bean, grinder, method or water. */
+export type BrewRowRef = 'bean' | 'mill' | 'method_of_preparation' | 'water';
+
+/**
+ * The brews of one bean, grinder, preparation method or water, the newest
+ * first; brews of the same time keep their stored order.
+ */
+export function rowsOf(
+  rows: readonly BrewListRow[],
+  ref: BrewRowRef,
+  uuid: string,
+): BrewListRow[] {
+  return rows
+    .filter((row) => row[ref] === uuid)
+    .sort((a, b) => {
+      // Compared as the brew instances compared them, whatever was stored.
+      const at = (row: BrewListRow) => row.at as number;
+      return at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0;
+    });
+}

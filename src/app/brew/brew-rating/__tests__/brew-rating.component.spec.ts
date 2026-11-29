@@ -1,14 +1,18 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import en from '../../../../assets/i18n/en.json';
 import { Brew } from '../../../../classes/brew/brew';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIHelper } from '../../../../services/uiHelper';
-import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewRatingComponent } from '../brew-rating.component';
 
 describe('BrewRatingComponent', () => {
@@ -16,14 +20,15 @@ describe('BrewRatingComponent', () => {
   let rate: jasmine.Spy;
   let dismiss: jasmine.Spy;
   let showMessage: jasmine.Spy;
+  let element: HTMLElement;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     rate = jasmine.createSpy('rate');
     dismiss = jasmine.createSpy('dismiss');
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     TestBed.configureTestingModule({
+      imports: [BrewRatingComponent, TranslateModule.forRoot()],
       providers: [
-        BrewRatingComponent,
         { provide: BrewCommands, useValue: { rate } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: ModalController, useValue: { dismiss } },
@@ -35,19 +40,29 @@ describe('BrewRatingComponent', () => {
           },
         },
         {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => new Settings() },
+          provide: SettingsStore,
+          useValue: { settings: signal(new Settings()) },
         },
       ],
     });
-    component = TestBed.inject(BrewRatingComponent);
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
+    const fixture = TestBed.createComponent(BrewRatingComponent);
     const brew = new Brew();
     brew.config.uuid = 'brew-1';
     brew.rating = 2;
-    component.brew = brew;
-    component.ngOnInit();
+    fixture.componentRef.setInput('brew', brew);
+    await fixture.whenStable();
+    component = fixture.componentInstance;
+    element = fixture.nativeElement as HTMLElement;
+    expect(component.data.rating).toBe(2);
     component.data.rating = 4;
     component.data.note = 'sweet';
+  });
+
+  it('has a heading that names the sheet', () => {
+    expect(element.querySelector('h1')?.textContent.trim()).toBe('Rate brew');
   });
 
   it('stores the rating and note of the stored brew and closes', async () => {

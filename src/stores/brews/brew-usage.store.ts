@@ -83,6 +83,20 @@ export function buildEquipmentUsage(
 }
 
 /**
+ * When a grinder, method or water was used last: the time of its last brew,
+ * -1 when that brew has none (damaged import), undefined without brews.
+ */
+export function lastUseOf(
+  usage: EquipmentUsage | undefined,
+): number | undefined {
+  if (!usage) {
+    return undefined;
+  }
+  const config = usage.lastBrew.config as { unix_timestamp?: number } | null;
+  return config?.unix_timestamp ?? -1;
+}
+
+/**
  * The stored brews of every bean (`bean`), grinder, preparation method or
  * water, keyed by its uuid, in stored order. An entry that is no object is
  * skipped.

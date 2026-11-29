@@ -1,12 +1,13 @@
 import { DecimalPipe, KeyValuePipe } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
-  Input,
+  input,
   signal,
-  ViewChild,
   viewChild,
 } from '@angular/core';
 
@@ -43,20 +44,17 @@ import {
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Chart } from 'chart.js';
+import { Chart, ChartConfiguration } from 'chart.js';
 import moment from 'moment';
 
 import {
   BREW_DETAIL_FIELDS,
   brewFieldLayout,
 } from '../../../brew-session/rules/brewFieldLayout';
-import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
-import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { Settings } from '../../../classes/settings/settings';
 import { Visualizer } from '../../../classes/visualizer/visualizer';
 import { BrewGraphViewComponent } from '../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
 import { FlowProfileReader } from '../../../components/brews/graph/flow-profile-reader.service';
@@ -86,7 +84,6 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
 import {
   applyFlowCut,
@@ -106,7 +103,7 @@ const NO_PREPARATION = new Preparation();
   selector: 'brew-detail',
   templateUrl: './brew-detail.component.html',
   styleUrls: ['./brew-detail.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     BrewGraphViewComponent,
     PhotoViewComponent,
@@ -141,7 +138,6 @@ const NO_PREPARATION = new Preparation();
 export class BrewDetailComponent {
   private readonly modalController = inject(ModalController);
   uiHelper = inject(UIHelper);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
   readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiExcel = inject(UIExcel);
@@ -163,11 +159,11 @@ export class BrewDetailComponent {
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
   /** The shown brew; a new instance after each change. */
   public readonly data = signal(new Brew());
-  public settings: Settings;
 
-  @ViewChild('cuppingChart', { static: false }) public cuppingChart;
-  @Input() public brew: IBrew;
-  public loaded = false;
+  private readonly cuppingChart =
+    viewChild<ElementRef<HTMLCanvasElement>>('cuppingChart');
+  public readonly brew = input<IBrew>();
+  public readonly loaded = signal(false);
 
   /** The graph of the brew as read from its file; undefined while it is read. */
   protected readonly flow = signal<BrewFlow | null | undefined>(undefined);
@@ -176,17 +172,27 @@ export class BrewDetailComponent {
   protected readonly peakFlow = computed(() => peakFlow(this.flow()));
   private readonly graphView = viewChild(BrewGraphViewComponent);
 
-  public bean: Bean;
-  /**We named it that way, because the graph-componeneted access it aswell **/
-  public choosenPreparation: Preparation;
-  public mill: Mill;
-
-  public uiShowSectionAfterBrew = false;
-  public uiShowSectionWhileBrew = false;
-  public uiShowSectionBeforeBrew = false;
-  public uiShowCupping = false;
+  protected readonly choosenPreparation = computed(() =>
+    this.data().getPreparation(),
+  );
+  protected readonly mill = computed(() => this.data().getMill());
+  protected readonly uiShowSectionBeforeBrew = computed(() =>
+    this.uiBrewHelper.showSectionBeforeBrew(this.choosenPreparation()),
+  );
+  protected readonly uiShowSectionWhileBrew = computed(() =>
+    this.uiBrewHelper.showSectionWhileBrew(this.choosenPreparation()),
+  );
+  protected readonly uiShowSectionAfterBrew = computed(() =>
+    this.uiBrewHelper.showSectionAfterBrew(this.choosenPreparation()),
+  );
+  protected readonly uiShowCupping = computed(() =>
+    this.uiBrewHelper.showCupping(this.data()),
+  );
 
   private readonly shownSettings = inject(SettingsStore).settings;
+  protected readonly dateFormat = computed(
+    () => this.shownSettings().date_format,
+  );
   private readonly preparations = inject(PreparationStore).entries;
   /**
    * The shown fields of each section, in the configured order. They follow
@@ -206,7 +212,7 @@ export class BrewDetailComponent {
   });
 
   constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
+    this.drawCuppingChart();
     addIcons({
       create,
       globeOutline,
@@ -217,19 +223,26 @@ export class BrewDetailComponent {
       cutOutline,
     });
   }
-  private show(data: Brew): void {
-    this.data.set(data);
-    this.bean = data.getBean();
-    this.choosenPreparation = data.getPreparation();
-    this.mill = data.getMill();
-    this.setUIParams();
-  }
-
-  public setUIParams() {
-    this.uiShowSectionAfterBrew = this.showSectionAfterBrew();
-    this.uiShowSectionWhileBrew = this.showSectionWhileBrew();
-    this.uiShowSectionBeforeBrew = this.showSectionBeforeBrew();
-    this.uiShowCupping = this.showCupping();
+  /**
+   * Draws the tasting chart once its canvas is shown, anew for each shown
+   * brew (after an edit), on the canvas that brew is shown with.
+   */
+  private drawCuppingChart(): void {
+    afterRenderEffect((onCleanup) => {
+      const canvas = this.cuppingChart()?.nativeElement;
+      const data = this.data();
+      if (!canvas) {
+        return;
+      }
+      const chart = new Chart(
+        canvas,
+        // The helper builds the configuration without the types of Chart.js.
+        this.uiBrewHelper.getCuppingChartData(
+          data,
+        ) as unknown as ChartConfiguration,
+      );
+      onCleanup(() => chart.destroy());
+    });
   }
   public openURL(_url) {
     if (_url) {
@@ -242,19 +255,14 @@ export class BrewDetailComponent {
       BREW_TRACKING.TITLE,
       BREW_TRACKING.ACTIONS.DETAIL,
     );
-    if (this.brew) {
-      const copy: IBrew = this.uiHelper.copyData(this.brew);
+    const brew = this.brew();
+    if (brew) {
+      const copy: IBrew = this.uiHelper.copyData(brew);
       const data = new Brew();
       data.initializeByObject(copy);
-      this.show(data);
+      this.data.set(data);
     }
-    if (this.showCupping()) {
-      // Set timeout else element wont be visible
-      setTimeout(() => {
-        this.__loadCuppingChart();
-      }, 1000);
-    }
-    this.loaded = true;
+    this.loaded.set(true);
     await this.loadFlow();
   }
 
@@ -288,19 +296,6 @@ export class BrewDetailComponent {
     await this.uiMillHelper.detailMill(this.data().getMill());
   }
 
-  public getPreparation(): Preparation {
-    return this.choosenPreparation;
-  }
-  public showSectionAfterBrew(): boolean {
-    return this.uiBrewHelper.showSectionAfterBrew(this.getPreparation());
-  }
-  public showSectionWhileBrew(): boolean {
-    return this.uiBrewHelper.showSectionWhileBrew(this.getPreparation());
-  }
-
-  public showSectionBeforeBrew(): boolean {
-    return this.uiBrewHelper.showSectionBeforeBrew(this.getPreparation());
-  }
   public dismiss(): void {
     this.modalController.dismiss(
       {
@@ -317,35 +312,11 @@ export class BrewDetailComponent {
   public async edit() {
     const returningBrew: Brew = await this.uiBrewHelper.editBrew(this.data());
     if (returningBrew) {
-      this.show(returningBrew);
+      this.data.set(returningBrew);
       // Editing can replace the graph or its reference.
       await this.loadFlow();
     }
   }
-  public formatSeconds(seconds: number, milliseconds) {
-    const secs = seconds;
-    let formattingStr = 'mm:ss';
-    const millisecondsEnabled: boolean = this.settings.brew_milliseconds;
-    if (millisecondsEnabled) {
-      formattingStr = 'mm:ss.SSS';
-    }
-    const formatted = moment
-      .utc(secs * 1000)
-      .add('milliseconds', milliseconds)
-      .format(formattingStr);
-    return formatted;
-  }
-  public showCupping(): boolean {
-    return this.uiBrewHelper.showCupping(this.data());
-  }
-
-  private __loadCuppingChart(): void {
-    new Chart(
-      this.cuppingChart.nativeElement,
-      this.uiBrewHelper.getCuppingChartData(this.data()) as any,
-    );
-  }
-
   /** Shows the graph large, with its chips and the time slider. */
   public async maximizeFlowGraph() {
     await this.uiGraphHelper.detailBrewGraph(this.data());
@@ -392,7 +363,7 @@ export class BrewDetailComponent {
 
     try {
       await this.uiHelper.exportJSON(
-        this.brew.config.uuid + '_visualizer.json',
+        this.data().config.uuid + '_visualizer.json',
         JSON.stringify(vS),
         true,
       );
@@ -543,12 +514,6 @@ export class BrewDetailComponent {
       return;
     }
     this.data.set(updatedData);
-    if (this.brew) {
-      const updatedBrew = new Brew();
-      updatedBrew.initializeByObject(this.brew);
-      applyFlowCut(updatedBrew, cut);
-      this.brew = updatedBrew;
-    }
     this.flow.set(cut.flowProfile);
   }
 

@@ -1,8 +1,11 @@
-import { Pipe, PipeTransform } from '@angular/core';
+import { computed, inject, Pipe, PipeTransform, Signal } from '@angular/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { BrewListRow } from '../../stores/brews/brew-list-rules';
+import { BrewListStore } from '../../stores/brews/brew-list.store';
 import { toLegacyBrew } from '../../stores/brews/brew-overview.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
+import { WaterStore } from '../../stores/waters/water.store';
 
 /**
  * Per row, so that a card scrolled away and back keeps its brew. Rows are
@@ -28,4 +31,21 @@ export class BrewOfRowPipe implements PipeTransform {
     brews.set(row, { shownWith, brew });
     return brew;
   }
+}
+
+/**
+ * What a card shows besides its stored brew: the settings and the names of
+ * beans, grinders, preparation methods and waters. Passed to the pipe as
+ * `shownWith`, so that a change gives the cards shown new brews. Call it in
+ * an injection context.
+ */
+export function brewCardsShownWith(): Signal<unknown> {
+  const settings = inject(SettingsStore).settings;
+  const references = inject(BrewListStore).references;
+  const waters = inject(WaterStore).entries;
+  return computed(() => ({
+    settings: settings(),
+    references: references(),
+    waters: waters(),
+  }));
 }

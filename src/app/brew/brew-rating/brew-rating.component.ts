@@ -1,8 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  Input,
+  input,
   OnInit,
   ViewChild,
 } from '@angular/core';
@@ -26,7 +27,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { Brew } from '../../../classes/brew/brew';
-import { Settings } from '../../../classes/settings/settings';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { DisableDoubleClickDirective } from '../../../directive/disable-double-click.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
@@ -35,14 +35,14 @@ import { IBrew } from '../../../interfaces/brew/iBrew';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIHelper } from '../../../services/uiHelper';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
   selector: 'app-brew-rating',
   templateUrl: './brew-rating.component.html',
   styleUrls: ['./brew-rating.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     NgxStarsModule,
@@ -65,19 +65,28 @@ import { BrewCommands } from '../../../stores/brews/brew-commands';
 })
 export class BrewRatingComponent implements OnInit {
   readonly uiHelper = inject(UIHelper);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settings = inject(SettingsStore).settings;
   private readonly modalController = inject(ModalController);
   private readonly brewCommands = inject(BrewCommands);
   private readonly uiAlert = inject(UIAlert);
 
   public static COMPONENT_ID = 'brew-rating';
-  public maxBrewRating = 5;
-  public settings: Settings;
+  protected readonly maxBrewRating = computed(
+    () => this.settings().brew_rating,
+  );
+  protected readonly ratingSteps = computed(
+    () => this.settings().brew_rating_steps,
+  );
+  /** Stars only stand for the default scale of five whole points. */
+  protected readonly showStars = computed(
+    () => this.maxBrewRating() === 5 && this.ratingSteps() === 1,
+  );
+  /** The rating and note as entered; the sheet saves only these. */
   public data: Brew = new Brew();
   @ViewChild('brewStars', { read: NgxStarsComponent, static: false })
   public brewStars: NgxStarsComponent;
 
-  @Input() public brew: IBrew;
+  public readonly brew = input<IBrew>();
 
   public pinFormatter(value: any) {
     const parsedFloat = parseFloat(value);
@@ -89,14 +98,10 @@ export class BrewRatingComponent implements OnInit {
   }
 
   public ngOnInit() {
-    const brew: IBrew = this.uiHelper.cloneData(this.brew);
-
+    const brew = this.brew();
     if (brew !== undefined) {
-      this.data.initializeByObject(brew);
+      this.data.initializeByObject(this.uiHelper.cloneData(brew));
     }
-    this.settings = this.uiSettingsStorage.getSettings();
-
-    this.maxBrewRating = this.settings.brew_rating;
   }
   public changedRating() {
     if (typeof this.brewStars !== 'undefined') {

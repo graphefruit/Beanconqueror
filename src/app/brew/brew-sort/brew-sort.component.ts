@@ -2,8 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
-  Input,
-  OnInit,
+  input,
+  linkedSignal,
 } from '@angular/core';
 
 import {
@@ -20,24 +20,47 @@ import {
   IonRow,
   ModalController,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { chevronDownOutline, chevronUpOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { SheetCloseButtonComponent } from '../../../components/sheet-close-button/sheet-close-button.component';
+import { ItemButtonDirective } from '../../../directive/item-button.directive';
 import { BREW_SORT_AFTER } from '../../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../../enums/brews/brewSortOrder';
 import { IBrewPageSort } from '../../../interfaces/brew/iBrewPageSort';
-import { UIHelper } from '../../../services/uiHelper';
+import {
+  chooseSortAfter,
+  chooseSortOrder,
+} from '../../../stores/brews/brew-list-rules';
+
+/** A criterion of the sheet: what it sorts by, its icon and its text. */
+interface SortChoice {
+  readonly after: BREW_SORT_AFTER;
+  readonly icon: string;
+  readonly label: string;
+}
+
+const S = BREW_SORT_AFTER;
+const SORTS: readonly SortChoice[] = [
+  { after: S.BREW_DATE, icon: 'clock', label: 'BREW_CREATION_DATE' },
+  { after: S.RATING, icon: 'brew-rating-empty', label: 'BREW_DATA_RATING' },
+  {
+    after: S.PREPARATION,
+    icon: 'preparation',
+    label: 'BREW_DATA_PREPARATION_METHOD',
+  },
+  { after: S.GRINDER, icon: 'pepper-mill', label: 'BREW_DATA_MILL' },
+  { after: S.BEAN_NAME, icon: 'filter-aa', label: 'BEAN_SORT_NAME_OF_BEAN' },
+].map((sort) => ({ ...sort, icon: `beanconqueror-${sort.icon}` }));
 
 @Component({
   selector: 'app-brew-sort',
   templateUrl: './brew-sort.component.html',
   styleUrls: ['./brew-sort.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
+    ItemButtonDirective,
     IonHeader,
     IonContent,
     IonList,
@@ -52,35 +75,22 @@ import { UIHelper } from '../../../services/uiHelper';
     SheetCloseButtonComponent,
   ],
 })
-export class BrewSortComponent implements OnInit {
+export class BrewSortComponent {
   private readonly modalController = inject(ModalController);
-  private readonly uiHelper = inject(UIHelper);
 
   public static readonly COMPONENT_ID = 'brew-sort';
-  public brewSortAfterEnum = BREW_SORT_AFTER;
-  public brewSortOrderEnum = BREW_SORT_ORDER;
-  public filter: IBrewPageSort = {
-    sort_order: BREW_SORT_ORDER.UNKOWN,
-    sort_after: BREW_SORT_AFTER.UNKOWN,
-  };
+  protected readonly brewSortOrderEnum = BREW_SORT_ORDER;
+  protected readonly sorts = SORTS;
 
-  @Input('brew_sort') public brew_sort: any;
+  public readonly brew_sort = input.required<IBrewPageSort>();
 
-  public extendedSortActive: boolean = false;
-
-  constructor() {
-    addIcons({ chevronUpOutline, chevronDownOutline });
-  }
-
-  public ngOnInit() {
-    this.filter = this.uiHelper.copyData(this.brew_sort);
-    this.__reloadFilterSettings();
-  }
+  /** The sort as chosen in the sheet so far. */
+  protected readonly sort = linkedSignal(() => ({ ...this.brew_sort() }));
 
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
-        bean_sort: undefined,
+        brew_sort: undefined,
       },
       undefined,
       BrewSortComponent.COMPONENT_ID,
@@ -88,9 +98,9 @@ export class BrewSortComponent implements OnInit {
   }
 
   public useFilter() {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
-        brew_sort: this.uiHelper.copyData(this.filter),
+        brew_sort: { ...this.sort() },
       },
       undefined,
       BrewSortComponent.COMPONENT_ID,
@@ -98,40 +108,18 @@ export class BrewSortComponent implements OnInit {
   }
 
   public resetFilter() {
-    this.filter = {
+    this.sort.set({
       sort_order: BREW_SORT_ORDER.DESCENDING,
       sort_after: BREW_SORT_AFTER.BREW_DATE,
-    };
+    });
     this.useFilter();
   }
 
-  public setSortOrder(_order: any) {
-    this.filter.sort_order = _order;
-    if (this.filter.sort_after === BREW_SORT_AFTER.UNKOWN) {
-      this.filter.sort_after = BREW_SORT_AFTER.BREW_DATE;
-    }
+  public setSortOrder(order: BREW_SORT_ORDER) {
+    this.sort.update((sort) => chooseSortOrder(sort, order));
   }
 
-  public setSortAfter(_sort: any) {
-    this.filter.sort_after = _sort;
-    if (this.filter.sort_order === BREW_SORT_ORDER.UNKOWN) {
-      this.filter.sort_order = BREW_SORT_ORDER.DESCENDING;
-    }
-  }
-
-  public toggleExtendSort() {
-    this.extendedSortActive = !this.extendedSortActive;
-  }
-
-  public isSortActive(_sort: any) {
-    return this.filter.sort_after === _sort;
-  }
-
-  public isOrderActive(_order: any) {
-    return this.filter.sort_order === _order;
-  }
-
-  private __reloadFilterSettings() {
-    /* Empty for no particular reason */
+  public setSortAfter(after: BREW_SORT_AFTER) {
+    this.sort.update((sort) => chooseSortAfter(sort, after));
   }
 }

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { dialogsClosed } from '../support/beans';
+import { brewAction } from '../support/brew-form';
 import {
   cuppingScore,
   flavorPicker,
@@ -75,4 +76,20 @@ test('tasting dialog of a bean', async ({ page }) => {
   await shot(page, 'bean-aroma');
   await radarDrawn(page);
   await shot(page, 'bean-radar');
+});
+
+test('details of a tasted brew', async ({ page }) => {
+  await startForCupping(page, { brew: CUPPED });
+  await brewAction(page, 'Details');
+  await expect(
+    page.locator('brew-detail').getByRole('heading', { name: 'Tasting' }),
+  ).toBeAttached();
+  await page.clock.runFor(2_000);
+  await page.locator('brew-detail ion-content').evaluate(async (content) => {
+    await (
+      content as HTMLElement & { scrollToBottom: () => Promise<void> }
+    ).scrollToBottom();
+  });
+  await page.clock.runFor(2_000);
+  await shot(page, 'detail-cupping');
 });

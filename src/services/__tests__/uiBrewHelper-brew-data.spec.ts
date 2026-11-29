@@ -31,6 +31,7 @@ import { UIMillStorage } from '../uiMillStorage';
 import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIToast } from '../uiToast';
+import { UIWaterStorage } from '../uiWaterStorage';
 
 interface IEntry {
   config: { uuid: string };
@@ -63,6 +64,7 @@ class FakeStorage<T extends IEntry> {
 interface IModalOptions {
   component: unknown;
   componentProps?: Record<string, unknown>;
+  htmlAttributes?: Record<string, string>;
 }
 
 /** Every modal closes right after it was presented. */
@@ -237,6 +239,7 @@ describe('UIBrewHelper brew data', () => {
         { provide: UIMillStorage, useValue: mills },
         { provide: UIPreparationStorage, useValue: preparations },
         { provide: UIBrewStorage, useValue: brews },
+        { provide: UIWaterStorage, useValue: { getByUUID: () => undefined } },
         {
           provide: UISettingsStorage,
           useValue: {
@@ -1155,6 +1158,46 @@ describe('UIBrewHelper brew data', () => {
         expect(stored(returned)).toEqual(stored(new Brew()));
       });
     }
+  });
+
+  describe('showing the brews of an entry', () => {
+    let instant: jasmine.Spy;
+
+    beforeEach(() => {
+      instant = spyOn(TestBed.inject(TranslateService), 'instant').and.callFake(
+        ((key: string, params: { name: string }) =>
+          `${key}: ${params.name}`) as never,
+      );
+    });
+
+    const nameOf = async (uuid: string, type: string) => {
+      await helper.showAssociatedBrews(uuid, type);
+      return modalController.opened.at(-1).htmlAttributes?.['aria-label'];
+    };
+
+    it('names the dialog after the bean, grinder, method or water', async () => {
+      spyOn(TestBed.inject(UIWaterStorage), 'getByUUID')
+        .withArgs('water-1')
+        .and.returnValue({ name: 'Tap' });
+      bean.name = 'Kenya';
+      mill.name = 'Comandante';
+
+      expect(await nameOf('bean-1', 'bean')).toBe('A11Y.BREWS_OF: Kenya');
+      expect(await nameOf('mill-1', 'mill')).toBe('A11Y.BREWS_OF: Comandante');
+      expect(await nameOf('preparation-1', 'preparation')).toBe(
+        'A11Y.BREWS_OF: V60',
+      );
+      expect(await nameOf('water-1', 'water')).toBe('A11Y.BREWS_OF: Tap');
+      expect(modalController.opened.at(-1).componentProps).toEqual({
+        uuid: 'water-1',
+        type: 'water',
+      });
+    });
+
+    it('leaves the dialog named by its title for an entry that is gone', async () => {
+      expect(await nameOf('gone', 'bean')).toBeUndefined();
+      expect(instant).not.toHaveBeenCalled();
+    });
   });
 
   describe('choosing the brew sorting', () => {

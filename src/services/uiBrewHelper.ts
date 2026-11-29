@@ -1,4 +1,4 @@
-import { inject, Service } from '@angular/core';
+import { inject, Injector, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
@@ -49,6 +49,7 @@ import { UIMillStorage } from './uiMillStorage';
 import { UIPreparationStorage } from './uiPreparationStorage';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIToast } from './uiToast';
+import { UIWaterStorage } from './uiWaterStorage';
 
 /**
  * Handles every helping functionalities
@@ -67,6 +68,7 @@ export class UIBrewHelper {
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly injector = inject(Injector);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly translate = inject(TranslateService);
@@ -815,6 +817,9 @@ export class UIBrewHelper {
    * @param type - bean, preparation, mill
    */
   public async showAssociatedBrews(_uuid: string, _type: string) {
+    const name = (
+      this.storageOf(_type).getByUUID(_uuid) as { name?: unknown } | null
+    )?.name;
     const modal = await this.modalController.create({
       component: AssociatedBrewsComponent,
       id: AssociatedBrewsComponent.COMPONENT_ID,
@@ -822,8 +827,30 @@ export class UIBrewHelper {
         uuid: _uuid,
         type: _type,
       },
+      // The title only says "Brews"; a screen reader tells whose they are.
+      htmlAttributes:
+        typeof name === 'string' && name !== ''
+          ? {
+              'aria-label': this.translate.instant('A11Y.BREWS_OF', { name }),
+            }
+          : undefined,
     });
     await modal.present();
     await modal.onWillDismiss();
+  }
+
+  /** The storage of bean, mill, preparation or water named by `_type`. */
+  private storageOf(_type: string): { getByUUID(_uuid: string): unknown } {
+    switch (_type) {
+      case 'preparation':
+        return this.uiPreparationStorage;
+      case 'mill':
+        return this.uiMillStorage;
+      case 'water':
+        // Read only here, so code using the helper needs no water storage.
+        return this.injector.get(UIWaterStorage);
+      default:
+        return this.uiBeanStorage;
+    }
   }
 }

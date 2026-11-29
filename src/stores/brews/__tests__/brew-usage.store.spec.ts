@@ -10,6 +10,7 @@ import {
   BrewUsageStore,
   buildBrewsByRef,
   buildEquipmentUsage,
+  lastUseOf,
 } from '../brew-usage.store';
 
 function storedBrew(fields: Partial<IBrew>, at = 0): object {
@@ -139,6 +140,29 @@ describe('buildEquipmentUsage', () => {
     expect(usage.get('m').brews).toBe(1);
     expect(usage.get('m').grindWeight).toBe(15);
     expect(usage.get('m').lastBrew).toBe(brew as Record<string, unknown>);
+  });
+});
+
+describe('lastUseOf', () => {
+  const usageOf = (brews: object[]) =>
+    buildEquipmentUsage(brews, 'method_of_preparation').get('v60');
+
+  it('is the time of the last brew', () => {
+    expect(
+      lastUseOf(
+        usageOf([
+          { method_of_preparation: 'v60', config: { unix_timestamp: 300 } },
+          { method_of_preparation: 'v60', config: { unix_timestamp: 500 } },
+        ]),
+      ),
+    ).toBe(500);
+  });
+
+  it('is -1 for a last brew without its time and nothing without brews', () => {
+    expect(
+      lastUseOf(usageOf([{ method_of_preparation: 'v60', config: null }])),
+    ).toBe(-1);
+    expect(lastUseOf(undefined)).toBeUndefined();
   });
 });
 
