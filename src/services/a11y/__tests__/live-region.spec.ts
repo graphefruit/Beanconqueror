@@ -1,7 +1,8 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { DOCUMENT } from '@angular/core';
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 
+import { tick, useFakeClock } from '../../../test-utils/fake-clock';
 import { UILog } from '../../uiLog';
 import {
   LIVE_REGION,
@@ -15,6 +16,8 @@ import {
 const CDK_WRITE_DELAY_MS = 100;
 
 describe('LIVE_REGION', () => {
+  useFakeClock();
+
   it('is the live region of the CDK, present before the first message', () => {
     TestBed.inject(LIVE_REGION);
 
@@ -27,29 +30,29 @@ describe('LIVE_REGION', () => {
     expect(regions[0].getAttribute('aria-atomic')).toBe('true');
   });
 
-  it('writes a message with its politeness and clears it again later', fakeAsync(() => {
+  it('writes a message with its politeness and clears it again later', async () => {
     const liveRegion = TestBed.inject(LIVE_REGION);
     const region = TestBed.inject(DOCUMENT).querySelector(
       '.cdk-live-announcer-element',
     );
 
     liveRegion.announce('Scale disconnected', 'assertive');
-    tick(CDK_WRITE_DELAY_MS);
+    await tick(CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Scale disconnected');
     expect(region.getAttribute('aria-live')).toBe('assertive');
 
     liveRegion.announce('Brew added successfully', 'polite');
-    tick(LIVE_REGION_NEXT_MESSAGE_AFTER_MS + CDK_WRITE_DELAY_MS);
+    await tick(LIVE_REGION_NEXT_MESSAGE_AFTER_MS + CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Brew added successfully');
     expect(region.getAttribute('aria-live')).toBe('polite');
 
-    tick(LIVE_REGION_CLEAR_AFTER_MS - 1);
+    await tick(LIVE_REGION_CLEAR_AFTER_MS - 1);
     expect(region.textContent).toBe('Brew added successfully');
-    tick(1);
+    await tick(1);
     expect(region.textContent).toBe('');
-  }));
+  });
 
-  it('announces the next message after one has failed', fakeAsync(() => {
+  it('announces the next message after one has failed', async () => {
     const announce = spyOn(
       TestBed.inject(LiveAnnouncer),
       'announce',
@@ -65,16 +68,16 @@ describe('LIVE_REGION', () => {
 
     liveRegion.announce('Scale disconnected', 'assertive');
     liveRegion.announce('Brew added successfully', 'polite');
-    tick(CDK_WRITE_DELAY_MS);
+    await tick(CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Brew added successfully');
     expect(uiLog).toHaveBeenCalledOnceWith(
       'Live region: announcement failed',
       jasmine.any(Error),
     );
-    tick(LIVE_REGION_CLEAR_AFTER_MS);
-  }));
+    await tick(LIVE_REGION_CLEAR_AFTER_MS);
+  });
 
-  it('writes each of two messages passed on at once', fakeAsync(() => {
+  it('writes each of two messages passed on at once', async () => {
     const liveRegion = TestBed.inject(LIVE_REGION);
     const region = TestBed.inject(DOCUMENT).querySelector(
       '.cdk-live-announcer-element',
@@ -82,16 +85,16 @@ describe('LIVE_REGION', () => {
 
     liveRegion.announce('Bean archived', 'polite');
     liveRegion.announce('Bean saved', 'polite');
-    tick(CDK_WRITE_DELAY_MS);
+    await tick(CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Bean archived');
-    tick(LIVE_REGION_NEXT_MESSAGE_AFTER_MS - 1);
+    await tick(LIVE_REGION_NEXT_MESSAGE_AFTER_MS - 1);
     expect(region.textContent).toBe('Bean archived');
-    tick(1 + CDK_WRITE_DELAY_MS);
+    await tick(1 + CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Bean saved');
-    tick(LIVE_REGION_CLEAR_AFTER_MS);
-  }));
+    await tick(LIVE_REGION_CLEAR_AFTER_MS);
+  });
 
-  it('writes only the newest value of a key, and every other message', fakeAsync(() => {
+  it('writes only the newest value of a key, and every other message', async () => {
     const liveRegion = TestBed.inject(LIVE_REGION);
     const region = TestBed.inject(DOCUMENT).querySelector(
       '.cdk-live-announcer-element',
@@ -99,7 +102,7 @@ describe('LIVE_REGION', () => {
     const next = LIVE_REGION_NEXT_MESSAGE_AFTER_MS + CDK_WRITE_DELAY_MS;
 
     liveRegion.announce('Time 1', 'assertive', 'time');
-    tick(CDK_WRITE_DELAY_MS);
+    await tick(CDK_WRITE_DELAY_MS);
     expect(region.textContent).toBe('Time 1');
     liveRegion.announce('Time 1.25', 'assertive', 'time');
     liveRegion.announce('Bean saved', 'polite');
@@ -109,7 +112,7 @@ describe('LIVE_REGION', () => {
     // One more turn than messages: no outdated time follows the newest.
     const written: string[] = [];
     for (let turn = 0; turn < 4; turn++) {
-      tick(next);
+      await tick(next);
       written.push(region.textContent);
     }
 
@@ -119,8 +122,8 @@ describe('LIVE_REGION', () => {
       'Time 1.75',
       'Time 1.75',
     ]);
-    tick(LIVE_REGION_CLEAR_AFTER_MS);
-  }));
+    await tick(LIVE_REGION_CLEAR_AFTER_MS);
+  });
 
   describe('while an overlay closes', () => {
     // The overlay stays put while it closes, so its events reach the document.
@@ -129,7 +132,7 @@ describe('LIVE_REGION', () => {
         new CustomEvent(type, { bubbles: true }),
       );
 
-    it('writes a message only once the focus is back on the page', fakeAsync(() => {
+    it('writes a message only once the focus is back on the page', async () => {
       const liveRegion = TestBed.inject(LIVE_REGION);
       const region = TestBed.inject(DOCUMENT).querySelector(
         '.cdk-live-announcer-element',
@@ -137,18 +140,18 @@ describe('LIVE_REGION', () => {
 
       overlayEvent('ionModalWillDismiss');
       liveRegion.announce('Favourite added', 'polite');
-      tick(1_000);
+      await tick(1_000);
       expect(region.textContent).toBe('');
 
       overlayEvent('ionModalDidDismiss');
-      tick(OVERLAY_CLOSED_SETTLE_MS - 100);
+      await tick(OVERLAY_CLOSED_SETTLE_MS - 100);
       expect(region.textContent).toBe('');
-      tick(100 + 50 + CDK_WRITE_DELAY_MS);
+      await tick(100 + 50 + CDK_WRITE_DELAY_MS);
       expect(region.textContent).toBe('Favourite added');
-      tick(LIVE_REGION_CLEAR_AFTER_MS);
-    }));
+      await tick(LIVE_REGION_CLEAR_AFTER_MS);
+    });
 
-    it('keeps the order of the messages it holds', fakeAsync(() => {
+    it('keeps the order of the messages it holds', async () => {
       const liveRegion = TestBed.inject(LIVE_REGION);
       const region = TestBed.inject(DOCUMENT).querySelector(
         '.cdk-live-announcer-element',
@@ -158,16 +161,16 @@ describe('LIVE_REGION', () => {
       liveRegion.announce('Bean archived', 'polite');
       liveRegion.announce('Bean saved', 'polite');
       overlayEvent('ionAlertDidDismiss');
-      tick(OVERLAY_CLOSED_SETTLE_MS + CDK_WRITE_DELAY_MS - 1);
+      await tick(OVERLAY_CLOSED_SETTLE_MS + CDK_WRITE_DELAY_MS - 1);
       expect(region.textContent).toBe('');
-      tick(1);
+      await tick(1);
       expect(region.textContent).toBe('Bean archived');
-      tick(LIVE_REGION_NEXT_MESSAGE_AFTER_MS + CDK_WRITE_DELAY_MS);
+      await tick(LIVE_REGION_NEXT_MESSAGE_AFTER_MS + CDK_WRITE_DELAY_MS);
       expect(region.textContent).toBe('Bean saved');
-      tick(LIVE_REGION_CLEAR_AFTER_MS);
-    }));
+      await tick(LIVE_REGION_CLEAR_AFTER_MS);
+    });
 
-    it('does not hold a message for ever when the closing event is lost', fakeAsync(() => {
+    it('does not hold a message for ever when the closing event is lost', async () => {
       const liveRegion = TestBed.inject(LIVE_REGION);
       const region = TestBed.inject(DOCUMENT).querySelector(
         '.cdk-live-announcer-element',
@@ -175,26 +178,26 @@ describe('LIVE_REGION', () => {
 
       overlayEvent('ionPopoverWillDismiss');
       liveRegion.announce('Scale disconnected', 'assertive');
-      tick(OVERLAY_CLOSING_MAX_HOLD_MS - 100);
+      await tick(OVERLAY_CLOSING_MAX_HOLD_MS - 100);
       expect(region.textContent).toBe('');
-      tick(100 + 50 + CDK_WRITE_DELAY_MS);
+      await tick(100 + 50 + CDK_WRITE_DELAY_MS);
       expect(region.textContent).toBe('Scale disconnected');
       overlayEvent('ionPopoverDidDismiss');
-      tick(LIVE_REGION_CLEAR_AFTER_MS);
-    }));
+      await tick(LIVE_REGION_CLEAR_AFTER_MS);
+    });
 
-    it('holds no later message once a closing event was lost', fakeAsync(() => {
+    it('holds no later message once a closing event was lost', async () => {
       const liveRegion = TestBed.inject(LIVE_REGION);
       const region = TestBed.inject(DOCUMENT).querySelector(
         '.cdk-live-announcer-element',
       );
 
       overlayEvent('ionPopoverWillDismiss');
-      tick(OVERLAY_CLOSING_MAX_HOLD_MS);
+      await tick(OVERLAY_CLOSING_MAX_HOLD_MS);
       liveRegion.announce('Scale disconnected', 'assertive');
-      tick(CDK_WRITE_DELAY_MS);
+      await tick(CDK_WRITE_DELAY_MS);
       expect(region.textContent).toBe('Scale disconnected');
-      tick(LIVE_REGION_CLEAR_AFTER_MS);
-    }));
+      await tick(LIVE_REGION_CLEAR_AFTER_MS);
+    });
   });
 });

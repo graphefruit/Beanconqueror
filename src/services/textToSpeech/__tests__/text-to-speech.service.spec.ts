@@ -1,10 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import {
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 
 import { Platform } from '@ionic/angular';
 
@@ -13,6 +8,11 @@ import { StateChangeListener } from '@capacitor/screen-reader';
 import { Subject } from 'rxjs';
 
 import { Settings } from '../../../classes/settings/settings';
+import {
+  flushMicrotasks,
+  tick,
+  useFakeClock,
+} from '../../../test-utils/fake-clock';
 import { Announcer } from '../../a11y/announcer.service';
 import {
   SCREEN_READER,
@@ -38,6 +38,8 @@ describe('TextToSpeechService', () => {
   let cancelSynthesis: jasmine.Spy;
   let settings: Settings;
 
+  useFakeClock();
+
   interface Setup {
     screenReaderOn?: boolean;
     platform?: string;
@@ -49,14 +51,14 @@ describe('TextToSpeechService', () => {
     liveAnnouncer?: LiveAnnouncer;
   }
 
-  function create({
+  async function create({
     screenReaderOn = false,
     platform = 'ios',
     nativeApp = true,
     languageSupported = () => Promise.resolve({ supported: true }),
     nativeSpeak = () => Promise.resolve(),
     liveAnnouncer,
-  }: Setup = {}): TextToSpeechService {
+  }: Setup = {}): Promise<TextToSpeechService> {
     stateChange = undefined;
     screenReader = jasmine.createSpyObj<ScreenReaderSource>('ScreenReader', [
       'speak',
@@ -108,7 +110,7 @@ describe('TextToSpeechService', () => {
       ],
     });
     const service = TestBed.inject(TextToSpeechService);
-    flushMicrotasks();
+    await flushMicrotasks();
     return service;
   }
 
@@ -127,21 +129,21 @@ describe('TextToSpeechService', () => {
     const slowVoice = () => new Promise<void>((done) => setTimeout(done, 1000));
 
     for (const platform of ['ios', 'android']) {
-      it(`says each value in full, then the newest one, on ${platform}`, fakeAsync(() => {
-        const service = create({ platform, nativeSpeak: slowVoice });
+      it(`says each value in full, then the newest one, on ${platform}`, async () => {
+        const service = await create({ platform, nativeSpeak: slowVoice });
         for (const value of ['182.5', '28', '1072', '1.2', '0.1', '203.5']) {
           service.speak(value);
-          tick(250);
+          await tick(250);
         }
-        tick(5000);
+        await tick(5000);
 
         // 182.5 is done after 1 s, when 1.2 is the newest; then 203.5.
         expect(spokenNatively()).toEqual(['182.5', '1.2', '203.5']);
-      }));
+      });
     }
 
-    it('keeps the order when the voice of the language is slow to answer', fakeAsync(() => {
-      const service = create({
+    it('keeps the order when the voice of the language is slow to answer', async () => {
+      const service = await create({
         nativeSpeak: slowVoice,
         languageSupported: () =>
           new Promise((done) =>
@@ -150,46 +152,46 @@ describe('TextToSpeechService', () => {
       });
       for (const value of ['182.5', '28', '0.1', '203.5']) {
         service.speak(value);
-        tick(250);
+        await tick(250);
       }
-      tick(5000);
+      await tick(5000);
 
       expect(spokenNatively()).toEqual(['182.5', '203.5']);
-    }));
+    });
 
-    it('does not repeat an unchanged value', fakeAsync(() => {
-      const service = create({ nativeSpeak: slowVoice });
+    it('does not repeat an unchanged value', async () => {
+      const service = await create({ nativeSpeak: slowVoice });
       service.speak('18');
-      tick(1100);
+      await tick(1100);
       service.speak('18');
-      tick(1100);
+      await tick(1100);
       service.speak('19');
-      tick(1100);
+      await tick(1100);
 
       expect(spokenNatively()).toEqual(['18', '19']);
-    }));
+    });
 
-    it('says the time in full before the next weight', fakeAsync(() => {
-      const service = create({ nativeSpeak: slowVoice });
+    it('says the time in full before the next weight', async () => {
+      const service = await create({ nativeSpeak: slowVoice });
       service.speak('20');
-      tick(100);
+      await tick(100);
       service.speakInFull('Time 5');
       service.speak('21');
-      tick(5000);
+      await tick(5000);
 
       expect(spokenNatively()).toEqual(['20', 'Time 5', '21']);
-    }));
+    });
 
-    it('says only the newest time and weight once the voice is free, taking turns', fakeAsync(() => {
-      const service = create({ nativeSpeak: slowVoice });
+    it('says only the newest time and weight once the voice is free, taking turns', async () => {
+      const service = await create({ nativeSpeak: slowVoice });
       service.speakTime('Time 1');
       for (const time of ['1.25', '1.5', '1.75']) {
-        tick(250);
+        await tick(250);
         service.speakTime(`Time ${time}`);
         service.speak(time);
       }
       service.speakInFull('Brew started');
-      tick(5000);
+      await tick(5000);
 
       expect(spokenNatively()).toEqual([
         'Time 1',
@@ -197,32 +199,32 @@ describe('TextToSpeechService', () => {
         'Time 1.75',
         'Brew started',
       ]);
-    }));
+    });
 
-    it('says every test number in order', fakeAsync(() => {
-      const service = create({ nativeSpeak: slowVoice });
+    it('says every test number in order', async () => {
+      const service = await create({ nativeSpeak: slowVoice });
       service.speakInFull('182.5', '28', '0.1');
-      tick(5000);
+      await tick(5000);
 
       expect(spokenNatively()).toEqual(['182.5', '28', '0.1']);
-    }));
+    });
 
-    it('speaks on when the plugin never says it is done', fakeAsync(() => {
-      const service = create({
+    it('speaks on when the plugin never says it is done', async () => {
+      const service = await create({
         nativeSpeak: () => new Promise<void>(() => undefined),
       });
       service.speak('18');
-      tick(100);
+      await tick(100);
       service.speak('19');
-      tick(nativeSpeakingLimitMs('18', 1.5) - 101);
+      await tick(nativeSpeakingLimitMs('18', 1.5) - 101);
 
       expect(spokenNatively()).toEqual(['18']);
 
-      tick(1);
+      await tick(1);
       expect(spokenNatively()).toEqual(['18', '19']);
       expect(uiLog.warn.calls.count()).toBe(1);
-      tick(nativeSpeakingLimitMs('19', 1.5));
-    }));
+      await tick(nativeSpeakingLimitMs('19', 1.5));
+    });
   });
 
   describe('time and weight both due every quarter second', () => {
@@ -253,14 +255,14 @@ describe('TextToSpeechService', () => {
     }
 
     /** The timer and the scale report a new value every 0.25 s for 6 s. */
-    function brew(service: TextToSpeechService): number {
+    async function brew(service: TextToSpeechService): Promise<number> {
       const start = Date.now();
       for (let ms = 250; ms <= 6000; ms += 250) {
         service.speakTime(`Time ${ms / 1000}`);
         service.speak(String(18 + ms / 1000));
-        tick(250);
+        await tick(250);
       }
-      tick(10_000);
+      await tick(10_000);
       return start;
     }
 
@@ -269,8 +271,8 @@ describe('TextToSpeechService', () => {
     const weights = (said: string[]) =>
       said.filter((t) => !t.startsWith('Time'));
 
-    it('lets VoiceOver say both in full, taking turns', fakeAsync(() => {
-      const service = create({ screenReaderOn: true });
+    it('lets VoiceOver say both in full, taking turns', async () => {
+      const service = await create({ screenReaderOn: true });
       const utterances: Utterance[] = [];
       // VoiceOver cuts off what it says for every new announcement.
       screenReader.speak.and.callFake(({ value }) => {
@@ -278,7 +280,7 @@ describe('TextToSpeechService', () => {
         return Promise.resolve();
       });
 
-      const start = brew(service);
+      const start = await brew(service);
 
       expect(cutOff(utterances)).toEqual([]);
       const early = startedWithin(utterances, start, 3000);
@@ -286,9 +288,9 @@ describe('TextToSpeechService', () => {
       expect(weights(early).length).toBeGreaterThan(0);
       expect(times(texts(utterances)).length).toBeGreaterThan(1);
       expect(weights(texts(utterances)).length).toBeGreaterThan(1);
-    }));
+    });
 
-    it('lets TalkBack say both in full from the live region, taking turns', fakeAsync(() => {
+    it('lets TalkBack say both in full from the live region, taking turns', async () => {
       const utterances: Utterance[] = [];
       // The CDK writes the message 100 ms after it is handed over; TalkBack
       // cuts off what it says for every assertive message written.
@@ -301,13 +303,13 @@ describe('TextToSpeechService', () => {
             }, 100),
           ),
       } as unknown as LiveAnnouncer;
-      const service = create({
+      const service = await create({
         screenReaderOn: true,
         platform: 'android',
         liveAnnouncer,
       });
 
-      const start = brew(service);
+      const start = await brew(service);
 
       expect(cutOff(utterances)).toEqual([]);
       const early = startedWithin(utterances, start, 3000);
@@ -315,24 +317,24 @@ describe('TextToSpeechService', () => {
       expect(weights(early).length).toBeGreaterThan(0);
       expect(times(texts(utterances)).length).toBeGreaterThan(1);
       expect(weights(texts(utterances)).length).toBeGreaterThan(1);
-    }));
+    });
 
-    it('lets its own voice say both, taking turns', fakeAsync(() => {
+    it('lets its own voice say both, taking turns', async () => {
       const utterances: Utterance[] = [];
-      const service = create();
+      const service = await create();
       // Its own voice says a value to its end before it takes the next.
       native.speak.and.callFake(({ text }) => {
         utterances.push({ text, at: Date.now() });
         return new Promise<void>((done) => setTimeout(done, speakingMs(text)));
       });
 
-      const start = brew(service);
+      const start = await brew(service);
 
       expect(cutOff(utterances)).toEqual([]);
       const early = startedWithin(utterances, start, 3000);
       expect(times(early).length).toBeGreaterThan(0);
       expect(weights(early).length).toBeGreaterThan(0);
-    }));
+    });
   });
 
   it('gives a screen reader at least 1.2 s for a value, longer for a long one', () => {
@@ -348,11 +350,11 @@ describe('TextToSpeechService', () => {
   });
 
   describe('while no screen reader is on', () => {
-    it('speaks natively on iOS in the app language, as loud and fast as before', fakeAsync(() => {
-      const service = create();
+    it('speaks natively on iOS in the app language, as loud and fast as before', async () => {
+      const service = await create();
 
       service.speak('18.5');
-      flushMicrotasks();
+      await flushMicrotasks();
 
       expect(native.speak).toHaveBeenCalledOnceWith({
         text: '18.5',
@@ -366,15 +368,15 @@ describe('TextToSpeechService', () => {
       });
       expect(speakSynthesis).not.toHaveBeenCalled();
       expect(screenReader.speak).not.toHaveBeenCalled();
-    }));
+    });
 
-    it('speaks natively on Android with the rate and pitch of the settings', fakeAsync(() => {
-      const service = create({ platform: 'android' });
+    it('speaks natively on Android with the rate and pitch of the settings', async () => {
+      const service = await create({ platform: 'android' });
       settings.language = 'zh_TW';
       settings.text_to_speech_pitch = 3;
 
       service.speak('18.5');
-      flushMicrotasks();
+      await flushMicrotasks();
 
       expect(native.speak).toHaveBeenCalledOnceWith({
         text: '18.5',
@@ -384,93 +386,95 @@ describe('TextToSpeechService', () => {
         queueStrategy: QueueStrategy.Flush,
       });
       expect(announcer.announce.calls.count()).toBe(0);
-    }));
+    });
 
-    it('asks for the voice of the app language once it is there', fakeAsync(() => {
-      const service = create();
+    it('asks for the voice of the app language once it is there', async () => {
+      const service = await create();
 
       service.speak('1');
-      flushMicrotasks();
+      await flushMicrotasks();
       service.speak('2');
-      flushMicrotasks();
+      await flushMicrotasks();
 
       expect(native.isLanguageSupported).toHaveBeenCalledTimes(1);
       expect(spokenNatively()).toEqual(['1', '2']);
-    }));
+    });
 
-    it('speaks in the system language when the app language has no voice', fakeAsync(() => {
-      const service = create({
+    it('speaks in the system language when the app language has no voice', async () => {
+      const service = await create({
         languageSupported: () => Promise.resolve({ supported: false }),
       });
 
       service.speak('18.5');
-      flushMicrotasks();
+      await flushMicrotasks();
 
       expect(native.speak.calls.mostRecent().args[0].lang).toBe(
         navigator.language,
       );
-    }));
+    });
 
-    it('speaks in the system language when the voices cannot be read', fakeAsync(() => {
-      const service = create({
+    it('speaks in the system language when the voices cannot be read', async () => {
+      const service = await create({
         languageSupported: () => Promise.reject(new Error('Not ready')),
       });
 
       service.speak('18.5');
-      flushMicrotasks();
+      await flushMicrotasks();
 
       expect(native.speak.calls.mostRecent().args[0].lang).toBe(
         navigator.language,
       );
-    }));
+    });
 
-    it('stays silent and logs once when the plugin cannot speak', fakeAsync(() => {
+    it('stays silent and logs once when the plugin cannot speak', async () => {
       const failure = new Error('This language is not supported.');
-      const service = create({ nativeSpeak: () => Promise.reject(failure) });
+      const service = await create({
+        nativeSpeak: () => Promise.reject(failure),
+      });
 
       expect(() => {
         service.speak('1');
         service.speak('2');
       }).not.toThrow();
-      flushMicrotasks();
+      await flushMicrotasks();
 
       expect(native.speak).toHaveBeenCalledTimes(2);
       expect(uiLog.warn.calls.allArgs()).toEqual([
         ['Text to speech failed', failure],
       ]);
-    }));
+    });
 
-    it('stops through the plugin and drops a value still waiting', fakeAsync(() => {
-      const service = create();
+    it('stops through the plugin and drops a value still waiting', async () => {
+      const service = await create();
 
       service.speak('18.5');
       service.end();
-      flushMicrotasks();
+      await flushMicrotasks();
 
       expect(native.stop).toHaveBeenCalledTimes(1);
       expect(native.speak).not.toHaveBeenCalled();
-    }));
+    });
 
-    it('stops what is spoken before an end announcement', fakeAsync(() => {
-      const service = create();
+    it('stops what is spoken before an end announcement', async () => {
+      const service = await create();
 
       service.speak('Brew end', true);
-      flushMicrotasks();
+      await flushMicrotasks();
 
       expect(native.stop).toHaveBeenCalledTimes(1);
       expect(spokenNatively()).toEqual(['Brew end']);
-    }));
+    });
 
-    it('stays silent when stopping fails', fakeAsync(() => {
-      const service = create();
+    it('stays silent when stopping fails', async () => {
+      const service = await create();
       native.stop.and.rejectWith(new Error('Not yet initialized'));
 
       expect(() => service.end()).not.toThrow();
-      flushMicrotasks();
-    }));
+      await flushMicrotasks();
+    });
 
-    it('falls back to speech synthesis in the browser', fakeAsync(() => {
-      const service = create({ nativeApp: false });
+    it('falls back to speech synthesis in the browser', async () => {
+      const service = await create({ nativeApp: false });
 
       service.speak('18.5');
       service.end();
@@ -481,15 +485,15 @@ describe('TextToSpeechService', () => {
       expect(utterance.pitch).toBe(1.5);
       expect(cancelSynthesis).toHaveBeenCalledTimes(1);
       expect(native.speak).not.toHaveBeenCalled();
-    }));
+    });
   });
 
-  it('lets VoiceOver speak while it is on, in its own voice and rate', fakeAsync(() => {
-    const service = create({ screenReaderOn: true });
+  it('lets VoiceOver speak while it is on, in its own voice and rate', async () => {
+    const service = await create({ screenReaderOn: true });
 
     service.speak('18.5');
     service.speak('Brew end', true);
-    flushMicrotasks();
+    await flushMicrotasks();
 
     expect(screenReader.speak.calls.allArgs()).toEqual([
       [{ value: '18.5' }],
@@ -497,24 +501,24 @@ describe('TextToSpeechService', () => {
     ]);
     expect(native.speak).not.toHaveBeenCalled();
     expect(announcer.announce.calls.count()).toBe(0);
-  }));
+  });
 
-  it('lets TalkBack read the values from the live region, the latest first', fakeAsync(() => {
-    const service = create({ screenReaderOn: true, platform: 'android' });
+  it('lets TalkBack read the values from the live region, the latest first', async () => {
+    const service = await create({ screenReaderOn: true, platform: 'android' });
 
     service.speak('18.5');
-    flushMicrotasks();
+    await flushMicrotasks();
 
     expect(announcer.announce.calls.allArgs()).toEqual([
       ['18.5', 'assertive', 'weight'],
     ]);
     expect(screenReader.speak).not.toHaveBeenCalled();
     expect(native.speak).not.toHaveBeenCalled();
-  }));
+  });
 
   for (const platform of ['ios', 'android']) {
-    it(`lets the screen reader finish the time before the next weight on ${platform}`, fakeAsync(() => {
-      const service = create({ screenReaderOn: true, platform });
+    it(`lets the screen reader finish the time before the next weight on ${platform}`, async () => {
+      const service = await create({ screenReaderOn: true, platform });
       const heard = () =>
         platform === 'ios'
           ? screenReader.speak.calls.allArgs().map(([{ value }]) => value)
@@ -522,67 +526,67 @@ describe('TextToSpeechService', () => {
 
       service.speakInFull('Time 83');
       service.speak('18.5');
-      tick(screenReaderSpeakingMs('Time 83') - 1);
+      await tick(screenReaderSpeakingMs('Time 83') - 1);
       service.speak('18.6');
 
       expect(heard()).toEqual(['Time 83']);
-      tick(1);
+      await tick(1);
       expect(heard()).toEqual(['Time 83', '18.6']);
-      tick(screenReaderSpeakingMs('18.6'));
-    }));
+      await tick(screenReaderSpeakingMs('18.6'));
+    });
   }
 
-  it('hands TalkBack only the newest time once it had time for the last', fakeAsync(() => {
-    const service = create({ screenReaderOn: true, platform: 'android' });
+  it('hands TalkBack only the newest time once it had time for the last', async () => {
+    const service = await create({ screenReaderOn: true, platform: 'android' });
 
     service.speakTime('Time 5');
     service.speakTime('Time 5.25');
     service.speakTime('Time 5.5');
-    flushMicrotasks();
+    await flushMicrotasks();
 
     expect(announcer.announce.calls.allArgs()).toEqual([
       ['Time 5', 'assertive', 'time'],
     ]);
-    tick(screenReaderSpeakingMs('Time 5'));
+    await tick(screenReaderSpeakingMs('Time 5'));
     expect(announcer.announce.calls.allArgs()).toEqual([
       ['Time 5', 'assertive', 'time'],
       ['Time 5.5', 'assertive', 'time'],
     ]);
-    tick(screenReaderSpeakingMs('Time 5.5'));
-  }));
+    await tick(screenReaderSpeakingMs('Time 5.5'));
+  });
 
-  it('speaks the time with its own voice while no screen reader is on', fakeAsync(() => {
-    const service = create();
+  it('speaks the time with its own voice while no screen reader is on', async () => {
+    const service = await create();
 
     service.speakInFull('Time 83');
     service.speak('18.5');
-    flushMicrotasks();
+    await flushMicrotasks();
 
     expect(spokenNatively()).toEqual(['Time 83', '18.5']);
-  }));
+  });
 
-  it('stays silent when VoiceOver cannot speak', fakeAsync(() => {
-    const service = create({ screenReaderOn: true });
+  it('stays silent when VoiceOver cannot speak', async () => {
+    const service = await create({ screenReaderOn: true });
     screenReader.speak.and.rejectWith(new Error('No value provided'));
 
     expect(() => service.speak('18.5')).not.toThrow();
-    flushMicrotasks();
+    await flushMicrotasks();
 
     expect(screenReader.speak).toHaveBeenCalledTimes(1);
     expect(native.speak).not.toHaveBeenCalled();
-  }));
+  });
 
   for (const platform of ['ios', 'android']) {
-    it(`follows the screen reader being turned on and off during a brew on ${platform}`, fakeAsync(() => {
-      const service = create({ platform });
+    it(`follows the screen reader being turned on and off during a brew on ${platform}`, async () => {
+      const service = await create({ platform });
       service.speak('10');
-      flushMicrotasks();
+      await flushMicrotasks();
 
       stateChange({ value: true });
       service.speak('11');
       stateChange({ value: false });
       service.speak('12');
-      tick(screenReaderSpeakingMs('11'));
+      await tick(screenReaderSpeakingMs('11'));
 
       expect(spokenNatively()).toEqual(['10', '12']);
       // What its own voice still had to say stops once the screen reader takes over.
@@ -594,19 +598,19 @@ describe('TextToSpeechService', () => {
           ['11', 'assertive', 'weight'],
         ]);
       }
-    }));
+    });
   }
 
-  it('says nothing where the app offers no speech, such as a desktop browser', fakeAsync(() => {
-    const service = create({ platform: 'desktop', nativeApp: false });
+  it('says nothing where the app offers no speech, such as a desktop browser', async () => {
+    const service = await create({ platform: 'desktop', nativeApp: false });
 
     service.speak('18.5');
     service.speakInFull('Time 83');
     service.end();
-    flushMicrotasks();
+    await flushMicrotasks();
 
     expect(service.available).toBeFalse();
     expect(speakSynthesis).not.toHaveBeenCalled();
     expect(cancelSynthesis).not.toHaveBeenCalled();
-  }));
+  });
 });
