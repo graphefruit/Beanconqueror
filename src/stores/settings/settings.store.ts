@@ -32,10 +32,13 @@ export class SettingsStore {
   public readonly settings: Signal<DeepReadonly<ISettings>>;
 
   public constructor() {
-    const empty: Snapshot = {
-      settings: copyOf(this.legacy.getSettings()),
-      prints: new Map(),
-    };
+    // With the prints of the settings as they are, so that reading the same
+    // settings once they were read gives no new object: the statistics would
+    // otherwise work out their numbers twice when they open.
+    const empty = reconcile(
+      { settings: {} as DeepReadonly<ISettings>, prints: new Map() },
+      this.legacy.getSettings(),
+    );
     const snapshot = readSettled(
       inject(StoreHub),
       // The instance is built only after the stored settings were read.
@@ -96,10 +99,6 @@ export class SettingsStore {
     this.lastWrite = result.catch(() => undefined);
     return result;
   }
-}
-
-function copyOf(value: unknown): DeepReadonly<ISettings> {
-  return freezeInDev(toPlainData(value) as ISettings);
 }
 
 function reconcile(previous: Snapshot, live: unknown): Snapshot {
