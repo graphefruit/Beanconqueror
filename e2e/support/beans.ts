@@ -107,15 +107,34 @@ export async function showBeanSegment(
 /**
  * Selects a tab of a segment. Ionic layers the segment button over its inner tab, so the tap is
  * forced through to where a finger would land; during a transition it can get lost, so tap until
- * the tab is selected.
+ * the tab is selected. A forced tap skips Playwright's check of what is under the finger: right
+ * after typing further down, the dialog can still show that content where the tab will be, and
+ * the tap moved a slider there instead. So it first waits until the tab itself is under the tap.
  */
 export async function showTab(tab: Locator): Promise<void> {
   await expect(async () => {
+    await tab.scrollIntoViewIfNeeded();
+    expect(await tab.evaluate(isUnderItsCenter)).toBe(true);
     await tab.click({ force: true });
     await expect(tab).toHaveAttribute('aria-selected', 'true', {
       timeout: 1000,
     });
   }).toPass();
+}
+
+/**
+ * Whether a tap on the middle of the element reaches the component it belongs to. The tab can sit
+ * in the shadow root of the segment button while its label lies outside, so both are compared as
+ * the page sees them, by their outermost host.
+ */
+function isUnderItsCenter(element: Element): boolean {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  let host = element;
+  while (host.getRootNode() instanceof ShadowRoot) {
+    host = (host.getRootNode() as ShadowRoot).host;
+  }
+  const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+  return !!hit && (host.contains(hit) || hit.contains(host));
 }
 
 /**

@@ -310,17 +310,8 @@
     }
   },
   "src/app/brew/brew-cupping/brew-cupping.component.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 2
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 3
-    },
-    "no-prototype-builtins": {
-      "count": 1
     }
   },
   "src/app/brew/brew-detail/brew-detail.component.ts": {
@@ -346,17 +337,6 @@
     },
     "no-var": {
       "count": 1
-    }
-  },
-  "src/app/brew/brew-flavor-picker/brew-flavor-picker.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-object-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
     }
   },
   "src/app/brew/brew-flow/brew-flow.component.ts": {
@@ -433,42 +413,13 @@
     }
   },
   "src/app/graph-section/graph/graph-add/graph-add.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "no-empty": {
       "count": 2
     }
   },
   "src/app/graph-section/graph/graph-edit/graph-edit.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
-      "count": 4
-    },
-    "no-empty": {
-      "count": 3
-    }
-  },
-  "src/app/graph-section/graph/graph.page.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
+      "count": 2
     }
   },
   "src/app/home/home.page.ts": {
@@ -1649,40 +1600,9 @@
       "count": 2
     }
   },
-  "src/components/cupping-flavors/cupping-flavors.component.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-object-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
-  "src/components/cupping-radar/cupping-radar.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    }
-  },
   "src/components/graph-information-card/graph-information-card.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
     },
     "no-empty": {
       "count": 2
@@ -1886,11 +1806,6 @@
   },
   "src/interfaces/brew/iPreparationDeviceBrew.ts": {
     "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    }
-  },
-  "src/interfaces/flavor/iFlavor.ts": {
-    "@typescript-eslint/no-empty-object-type": {
       "count": 1
     }
   },

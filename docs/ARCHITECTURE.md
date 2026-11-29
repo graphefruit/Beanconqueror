@@ -290,8 +290,9 @@ writes:
   that could not be saved, `saveSettings()`/`saveVersion()` store it with the
   next call (`StorageClass.storeOnlyEntry`).
 - The forms that add or edit a bean, green bean, mill, preparation, water or
-  roasting machine, the forms that add or edit a brew, the form that adds a
-  graph and the tool dialog of a preparation save through `storedOrReported()`
+  roasting machine, the forms that add or edit a brew, the forms that add or
+  edit a graph (`graphSavedOrReported()`, which also tells when the flow
+  profile file could not be written) and the tool dialog of a preparation save through `storedOrReported()`
   (`src/classes/storedOrReported.ts`). Only when the entry was stored they
   show their toast, delete the files of removed photos and close. Otherwise
   the form stays open with what was entered and the user gets one message:
@@ -674,6 +675,27 @@ new code ◀─signal── CollectionStore      entries
   `SettingsEditor` of the settings page; switching water on records the
   water in the brew parameters with the same save, then in every method that
   lacks it through `PreparationCommands.recordWater`, with one save.
+- `GraphStore` (`src/stores/graphs/graph.store.ts`) holds the graphs of the
+  graph library; the graph page (`src/app/graph-section/graph/graph.page.ts`)
+  and its cards read it. The page splits and sorts a copy by name
+  (`src/stores/graphs/graph-rules.ts`), so the list that `UIGraphStorage`
+  hands to legacy code keeps its stored order. The edit form takes the entry
+  and edits a copy of its own. The graph library writes only through
+  `GraphCommands` (`src/stores/graphs/graph-commands.ts`). The profile file
+  of a graph is always `graphs/<uuid>_flow_profile.json`
+  (`Graph.getGraphPath()`), because brews that use it as reference and the
+  import read it there. Adding stores the graph, writes the file under its
+  new uuid and saves the path; a failure takes the graph back. Editing
+  replaces the file in place and keeps the one from before beside it until
+  the graph is saved, and moves it back when that save fails. Deleting
+  removes the entry first, then its file. The browser build has no file system and stores no
+  profile file.
+- The tasting dialog of a brew or bean (`brew-cupping`) hands its cupping and
+  aromas to `cupping-radar`, `cupping-flavors` and the aroma picker as inputs
+  and takes changes back from their outputs. Score, radar axes, the aroma
+  search and what the picker hands back are pure rules
+  (`src/stores/cupping/cupping-rules.ts`). Saving still goes through the
+  legacy storages.
 
 ### Files on the file system
 

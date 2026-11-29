@@ -31,6 +31,7 @@ import { UIWaterHelper } from '../../services/uiWaterHelper';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeleteCommands } from '../../stores/delete-commands';
+import { GraphCommands } from '../../stores/graphs/graph-commands';
 import { MillCommands } from '../../stores/mills/mill-commands';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -77,6 +78,7 @@ describe('the options button of a list entry', () => {
       DeleteCommands,
       MillCommands,
       WaterCommands,
+      GraphCommands,
       ModalController,
       Platform,
     ].map((provide) => ({ provide, useValue: {} }));

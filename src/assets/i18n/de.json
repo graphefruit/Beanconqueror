@@ -1231,6 +1231,7 @@
     "TOAST_GRAPH_DELETED_SUCCESSFULLY": "Graf gelöscht",
     "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Graf editiert",
     "TOAST_GRAPH_ADD_SUCCESSFULLY": "Graf hinzugefügt",
+    "GRAPH_FLOW_PROFILE_SAVE_FAILED": "Das Flussprofil konnte nicht gespeichert werden, daher wurde auch der Graph nicht gespeichert. Bitte versuche es noch einmal.",
     "NAV_GRAPH_SECTION": "Grafen",
     "DELETE_GRAPH_QUESTION": "Möchtest du diesen Grafen löschen?",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Anzeige archivierter Grafen",

@@ -1,12 +1,10 @@
 import { signal } from '@angular/core';
 
 import { Bean } from '../../classes/bean/bean';
-import { Graph } from '../../classes/graph/graph';
 import { StorageClass } from '../../classes/storageClass';
 import { BrewBrewingPreparationDeviceComponent } from '../../components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BaristaPage } from '../baristamode/barista/barista.page';
 import { BeanPopoverUnfreezeComponent } from '../beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
-import { GraphAddComponent } from '../graph-section/graph/graph-add/graph-add.component';
 
 type Methods = Record<string, (..._arguments: unknown[]) => Promise<unknown>>;
 
@@ -141,48 +139,6 @@ describe('Adding an entry outside the forms', () => {
         'photo-copy.jpg',
       );
       expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
-      expect(uiAlert.showMessage).toHaveBeenCalledTimes(1);
-      expect(uiToast.showInfoToast).not.toHaveBeenCalled();
-      expect(modalController.dismiss).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('adding a graph', () => {
-    let uiGraphHelper: jasmine.SpyObj<{ saveGraph: () => Promise<string> }>;
-
-    const add = () => {
-      uiGraphHelper = jasmine.createSpyObj('UIGraphHelper', ['saveGraph']);
-      uiGraphHelper.saveGraph.and.resolveTo('graphs/added.json');
-      return create(GraphAddComponent, {
-        data: new Graph(),
-        flowData: {},
-        uiGraphStorage: storage,
-        uiGraphHelper,
-        uiAlert,
-        uiToast,
-        uiAnalytics: jasmine.createSpyObj('UIAnalytics', ['trackEvent']),
-        modalController,
-      }).__addGraph();
-    };
-
-    it('writes its file and closes when it was stored', async () => {
-      saved = true;
-
-      await add();
-
-      expect(uiGraphHelper.saveGraph).toHaveBeenCalledTimes(1);
-      expect(storage.update.calls.mostRecent().args[0].flow_profile).toBe(
-        'graphs/added.json',
-      );
-      expect(uiToast.showInfoToast).toHaveBeenCalledTimes(1);
-      expect(modalController.dismiss).toHaveBeenCalledTimes(1);
-    });
-
-    it('writes no file and stays open with one message when it was not stored', async () => {
-      await add();
-
-      expect(uiGraphHelper.saveGraph).not.toHaveBeenCalled();
-      expect(storage.update).not.toHaveBeenCalled();
       expect(uiAlert.showMessage).toHaveBeenCalledTimes(1);
       expect(uiToast.showInfoToast).not.toHaveBeenCalled();
       expect(modalController.dismiss).not.toHaveBeenCalled();

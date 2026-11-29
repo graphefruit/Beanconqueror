@@ -11,6 +11,7 @@ export type Area =
   | '@bean'
   | '@brew'
   | '@data'
+  | '@graph'
   | '@import'
   | '@info'
   | '@layout'
@@ -48,7 +49,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/bean-varieties.spec.ts': ['@bean'],
   'e2e/brew-add-button.spec.ts': ['@brew', '@layout'],
   'e2e/brew-card-actions.spec.ts': ['@brew'],
-  'e2e/brew-detail-graph.spec.ts': ['@brew'],
+  'e2e/brew-detail-graph.spec.ts': ['@brew', '@graph'],
   'e2e/brew-form-graph.spec.ts': ['@brew'],
   'e2e/brew-form-methods.spec.ts': ['@brew', '@preparation'],
   'e2e/brew-cut.spec.ts': ['@brew', '@a11y'],
@@ -63,6 +64,8 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/brew-values.spec.ts': ['@brew'],
   'e2e/brews-with-missing-references.spec.ts': ['@brew', '@data'],
   'e2e/change-info.spec.ts': ['@data'],
+  'e2e/cupping-flavors.spec.ts': ['@brew', '@bean'],
+  'e2e/cupping-radar.spec.ts': ['@brew', '@bean'],
   'e2e/dashboard.spec.ts': ['@app', '@brew'],
   'e2e/deeplink.spec.ts': ['@app', '@mill', '@brew'],
   'e2e/delete-interrupted.spec.ts': ['@data', '@mill'],
@@ -80,9 +83,13 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/first-run-dialogs.spec.ts': ['@app'],
   'e2e/fonts.spec.ts': ['@layout'],
   'e2e/form-controls.spec.ts': ['@a11y', '@bean', '@settings'],
-  'e2e/graph-card.spec.ts': ['@brew'],
-  'e2e/graph-detail.spec.ts': ['@brew'],
+  'e2e/graph-actions.spec.ts': ['@graph'],
+  'e2e/graph-add.spec.ts': ['@graph'],
+  'e2e/graph-card.spec.ts': ['@brew', '@graph'],
+  'e2e/graph-detail.spec.ts': ['@brew', '@graph'],
+  'e2e/graph-edit.spec.ts': ['@graph'],
   'e2e/graph-library.spec.ts': ['@brew'],
+  'e2e/graph-list.spec.ts': ['@graph', '@profile'],
   'e2e/green-bean-actions.spec.ts': ['@roasting', '@bean'],
   'e2e/green-bean-edit.spec.ts': ['@roasting'],
   'e2e/green-bean-list.spec.ts': ['@roasting'],
@@ -161,7 +168,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/app/brew-parameter/': ['@brew'],
   'src/app/brew/': ['@brew'],
   'src/app/dashboard/': ['@app'],
-  'src/app/graph-section/': ['@app'],
+  'src/app/graph-section/': ['@graph'],
   'src/app/helper/': ['@app'],
   'src/app/home/': ['@app'],
   'src/app/info/': ['@info'],
@@ -191,6 +198,9 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/components/brew-timer/': ['@brew'],
   'src/components/brews/': ['@brew'],
   'src/components/cloud-model-picker/': ['@overlay', '@settings'],
+  'src/components/cupping-flavors/': ['@brew'],
+  'src/components/cupping-radar/': ['@brew'],
+  'src/components/graph-information-card/': ['@graph'],
   'src/components/green-bean-information/': ['@roasting'],
   'src/components/mill-information-card/': ['@mill'],
   'src/components/preparation-information-card/': ['@preparation'],

@@ -9,7 +9,13 @@ import { GraphAddComponent } from '../app/graph-section/graph/graph-add/graph-ad
 import { GraphDetailComponent } from '../app/graph-section/graph/graph-detail/graph-detail.component';
 import { GraphEditComponent } from '../app/graph-section/graph/graph-edit/graph-edit.component';
 import { Brew } from '../classes/brew/brew';
-import { Graph } from '../classes/graph/graph';
+import { BrewFlow } from '../classes/brew/brewFlow';
+import { IGraph } from '../interfaces/graph/iGraph';
+import { DeepReadonly } from '../stores/core/read-only';
+import {
+  FlowProfileFile,
+  flowProfileFromFile,
+} from '../stores/graphs/graph-rules';
 import { UIAlert } from './uiAlert';
 import { UIFileHelper } from './uiFileHelper';
 import { UILog } from './uiLog';
@@ -37,7 +43,7 @@ export class UIGraphHelper {
     await modal.onWillDismiss();
   }
 
-  public async editGraph(_graph: Graph) {
+  public async editGraph(_graph: DeepReadonly<IGraph>) {
     const editModal = await this.modalController.create({
       component: GraphEditComponent,
       componentProps: { graph: _graph },
@@ -47,7 +53,7 @@ export class UIGraphHelper {
     await editModal.onWillDismiss();
   }
 
-  public async detailGraph(_graph: Graph) {
+  public async detailGraph(_graph: DeepReadonly<IGraph>) {
     const modal = await this.modalController.create({
       component: GraphDetailComponent,
       id: GraphDetailComponent.COMPONENT_ID,
@@ -76,11 +82,11 @@ export class UIGraphHelper {
     await modal.onWillDismiss();
   }
 
-  public async chooseGraph(): Promise<any> {
+  public async chooseGraph(): Promise<unknown> {
     try {
       const fileUri = await FilePicker.pickFiles({ limit: 1 });
 
-      if (!fileUri.files || !fileUri.files[0]?.path) {
+      if (!fileUri.files?.[0]?.path) {
         return;
       }
       const uri = fileUri.files[0]?.path;
@@ -92,6 +98,27 @@ export class UIGraphHelper {
         this.translate.instant('ERROR_ON_FILE_READING'),
       );
     }
+  }
+
+  /**
+   * Lets the user choose a file with a flow profile; the browser build has
+   * no file system and takes a bundled profile. Resolves undefined, after a
+   * message, when there is none.
+   */
+  public async chooseFlowProfile(): Promise<FlowProfileFile | undefined> {
+    if (!this.platform.is('capacitor')) {
+      const dummy = (
+        await import('../assets/BeanconquerorFlowTestDataFifth.json')
+      ).default;
+      return { flow: dummy as BrewFlow };
+    }
+    const file = flowProfileFromFile(await this.chooseGraph());
+    if (!file) {
+      void this.uiAlert.showMessage(
+        this.translate.instant('INVALID_FILE_FORMAT'),
+      );
+    }
+    return file;
   }
 
   public async saveGraph(_uuid: string, _jsonObj): Promise<string> {

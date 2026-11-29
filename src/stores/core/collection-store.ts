@@ -61,6 +61,9 @@ export class CollectionStore<T extends StoredEntry> {
    */
   public readonly entries: Signal<readonly DeepReadonly<T>[]>;
 
+  /** Whether `entries` holds a read collection, not the empty start. */
+  public readonly isRead: Signal<boolean>;
+
   /**
    * Emits after every change of the collection, before `entries` is read
    * again. Only for legacy code that has to act before a view shows the
@@ -90,6 +93,7 @@ export class CollectionStore<T extends StoredEntry> {
       empty,
     );
     this.entries = computed(() => this.snapshot().entries);
+    this.isRead = readSettled(hub, source, this.version, () => true, false);
     const markStale = () => this.version.update((version) => version + 1);
     this.changes = source.attachOnEvent();
     // Stores live as long as the app, so there is nothing to unsubscribe.

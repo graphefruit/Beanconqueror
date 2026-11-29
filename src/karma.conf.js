@@ -14,7 +14,10 @@ const path = require('node:path');
  * can be listed: the test build instruments nothing else.
  */
 const NEW_CODE = [
+  'src/app/graph-section/graph/graph-add/graph-add.component.ts',
   'src/app/graph-section/graph/graph-detail/**',
+  'src/app/graph-section/graph/graph-edit/graph-edit.component.ts',
+  'src/app/graph-section/graph/graph.page.ts',
   'src/app/baristamode/barista/barista-graph-height.ts',
   'src/app/beans/bean-archive-popover/bean-archive-popover.component.ts',
   'src/app/beans/bean-filter/bean-filter.component.ts',
@@ -24,6 +27,7 @@ const NEW_CODE = [
   'src/app/beans/beans-add/beans-add.component.ts',
   'src/app/beans/beans-detail/beans-detail.component.ts',
   'src/app/beans/beans-edit/beans-edit.component.ts',
+  'src/app/brew/brew-flavor-picker/brew-flavor-picker.component.ts',
   'src/app/brew/brew-popover-cut/brew-popover-cut.component.ts',
   'src/app/mill/mill-add/mill-add.component.ts',
   'src/app/mill/mill-detail/mill-detail.component.ts',
@@ -77,7 +81,10 @@ const NEW_CODE = [
   'src/components/cloud-model-picker/**',
   'src/components/brews/brew-brewing-graph/live-series-state.ts',
   'src/components/brews/graph/**',
+  'src/components/cupping-flavors/cupping-flavors.component.ts',
+  'src/components/cupping-radar/cupping-radar.component.ts',
   'src/components/graph-display-card/**',
+  'src/components/graph-information-card/graph-information-card.component.ts',
   'src/components/green-bean-information/green-bean-information.component.ts',
   'src/components/header/**',
   'src/components/mill-information-card/mill-information-card.component.ts',

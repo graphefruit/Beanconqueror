@@ -2,9 +2,9 @@
   <ion-card-content class="no-ion-col-vertical-padding ion-padding-top">
     <ion-grid class="no-padding-bottom">
       <ion-row>
-        <ion-col size="11"><div role="heading" aria-level="2" class="ion-no-padding font-size-20 ion-title">{{graph.name}}</div></ion-col>
+        <ion-col size="11"><div role="heading" aria-level="2" class="ion-no-padding font-size-20 ion-title">{{graph().name}}</div></ion-col>
         <ion-col size="1">
-          <ion-button (click)="showActions($event)" [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: graph.name }" class="button-top-absolute" tappable
+          <ion-button (click)="showActions($event)" [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: graph().name }" class="button-top-absolute" tappable
             color="accent" fill="clear">
             <ion-icon aria-hidden="true" name="beanconqueror-dots" slot="icon-only" />
           </ion-button>
@@ -16,11 +16,11 @@
         </ion-col>
       </ion-row>
     </ion-grid>
-    @if (graph.flow_profile) {
+    @if (graph().flow_profile) {
       <ion-grid class="no-ion-col-vertical-padding">
         <ion-row>
           <ion-col [size]="12" class="ion-no-padding-right">
-            <graph-display-card [flowProfilePath]='graph.flow_profile' />
+            <graph-display-card [flowProfilePath]="graph().flow_profile" />
           </ion-col>
         </ion-row>
       </ion-grid>
