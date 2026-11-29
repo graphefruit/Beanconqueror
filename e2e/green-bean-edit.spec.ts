@@ -132,6 +132,12 @@ test('saving an edited green bean stores the changed values', async ({
   ]) {
     await expect(textField(page, field)).toHaveValue(value);
   }
+  // The stars used to stay empty here whatever the rating.
+  await expect(
+    page
+      .locator('green-bean-general-information')
+      .getByRole('img', { name: 'Rating: 4 of 5 stars' }),
+  ).toBeVisible();
   await expect(
     page.getByRole('checkbox', { name: 'Archive?' }),
   ).not.toBeChecked();

@@ -49,11 +49,16 @@ async function sortBy(
   await sheet.getByRole('button', { name: 'Apply filter' }).click({
     trial: true,
   });
+  // The directions and criteria are buttons that tell whether they are chosen.
   if (order) {
-    await sheet.getByRole('listitem').filter({ hasText: order }).click();
+    const button = sheet.getByRole('button', { name: order, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
   }
   if (after) {
-    await sheet.getByRole('listitem').filter({ hasText: after }).click();
+    const button = sheet.getByRole('button', { name: after, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
   }
   await sheet.getByRole('button', { name: 'Apply filter' }).click();
   await dialogsClosed(page);

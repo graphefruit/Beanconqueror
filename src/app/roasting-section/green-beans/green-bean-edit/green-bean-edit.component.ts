@@ -1,10 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
-  Input,
-  OnInit,
+  input,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -23,8 +24,6 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { GreenBean } from '../../../../classes/green-bean/green-bean';
-import { StorageClass } from '../../../../classes/storageClass';
 import { storedOrReported } from '../../../../classes/storedOrReported';
 import { BeanSortInformationComponent } from '../../../../components/beans/bean-sort-information/bean-sort-information.component';
 import { GreenBeanGeneralInformationComponent } from '../../../../components/beans/green-bean-general-information/green-bean-general-information.component';
@@ -37,17 +36,18 @@ import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
 import { RequiredFields } from '../../../../services/a11y/required-fields.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIFileHelper } from '../../../../services/uiFileHelper';
-import { UIGreenBeanStorage } from '../../../../services/uiGreenBeanStorage';
-import { UIHelper } from '../../../../services/uiHelper';
 import { UIImage } from '../../../../services/uiImage';
 import { UIToast } from '../../../../services/uiToast';
+import { hasBeanName } from '../../../../stores/beans/bean-form-rules';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { GreenBeanCommands } from '../../../../stores/green-beans/green-bean-commands';
+import { toLegacyGreenBean } from '../../../../stores/green-beans/green-bean.store';
 
 @Component({
   selector: 'green-bean-edit',
   templateUrl: './green-bean-edit.component.html',
   styleUrls: ['./green-bean-edit.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -68,69 +68,52 @@ import { UIToast } from '../../../../services/uiToast';
     IonCol,
   ],
 })
-export class GreenBeanEditComponent implements OnInit {
+export class GreenBeanEditComponent {
   private readonly requiredFields = inject(RequiredFields);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
+  private readonly greenBeanCommands = inject(GreenBeanCommands);
   private readonly uiImage = inject(UIImage);
-  uiHelper = inject(UIHelper);
-  private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
 
-  public static COMPONENT_ID: string = 'green-bean-edit';
+  public static readonly COMPONENT_ID = 'green-bean-edit';
 
-  public data: GreenBean = new GreenBean();
-  @Input() public greenBean: IGreenBean;
+  /** The green bean to edit, as stored. */
+  public readonly greenBean = input.required<DeepReadonly<IGreenBean>>();
+  /**
+   * The draft the tabs change in place: a deep copy of the green bean, so a
+   * cancelled form leaves the stored one as it is.
+   */
+  public readonly data = computed(() => toLegacyGreenBean(this.greenBean()));
+  public readonly segment = signal('general');
 
-  public bean_segment = 'general';
-
-  public async ionViewWillEnter() {
+  public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(
       GREEN_BEAN_TRACKING.TITLE,
       GREEN_BEAN_TRACKING.ACTIONS.EDIT,
     );
-    this.data = new GreenBean();
-    this.data.initializeByObject(this.greenBean);
-    // The form edits the sorts in place; the stored green bean keeps its own until saved.
-    this.data.bean_information = StorageClass.cloneData(
-      this.data.bean_information,
-    );
   }
 
   public async editBean() {
-    if (this.__formValid()) {
-      await this.__editBean();
-    } else {
-      await this.requiredFields.report(
-        this.host,
-        () => (this.bean_segment = 'general'),
+    const data = this.data();
+    if (!hasBeanName(data)) {
+      await this.requiredFields.report(this.host, () =>
+        this.segment.set('general'),
       );
+      return;
     }
-  }
-
-  private __formValid(): boolean {
-    let valid: boolean = true;
-    const name: string = this.data.name;
-    if (name === undefined || name.trim() === '') {
-      valid = false;
-    }
-
-    return valid;
-  }
-  private async __editBean() {
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiGreenBeanStorage.update(this.data),
+        this.greenBeanCommands.edit(data),
       ))
     ) {
       return;
     }
-    await this.uiImage.deleteRemovedPhotos(this.data);
-    this.uiToast.showInfoToast('TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY');
+    await this.uiImage.deleteRemovedPhotos(data);
+    void this.uiToast.showInfoToast('TOAST_GREEN_BEAN_EDITED_SUCCESSFULLY');
     this.uiAnalytics.trackEvent(
       GREEN_BEAN_TRACKING.TITLE,
       GREEN_BEAN_TRACKING.ACTIONS.EDIT_FINISH,
@@ -139,7 +122,7 @@ export class GreenBeanEditComponent implements OnInit {
   }
 
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },
@@ -147,6 +130,4 @@ export class GreenBeanEditComponent implements OnInit {
       GreenBeanEditComponent.COMPONENT_ID,
     );
   }
-
-  public ngOnInit() {}
 }

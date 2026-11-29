@@ -1,15 +1,16 @@
+@let entry = greenBean();
 <ion-card class="long-card"  tappable (click)="showGreenBean()" (long-press)="longPressEditBean($event)">
   <ion-card-content class="no-ion-col-vertical-padding ion-padding-top">
     <ion-grid class="no-padding-bottom">
       <ion-row>
-        <ion-col [size]="greenBean?.rating!== 0?8:11" size="11"><div role="heading" aria-level="2" class="ion-no-padding font-size-20 ion-title bean-title">{{greenBean.name}}</div></ion-col>
-        @if (greenBean?.rating !== 0) {
+        <ion-col [size]="entry.rating !== 0 ? 8 : 11"><div role="heading" aria-level="2" class="ion-no-padding font-size-20 ion-title bean-title">{{entry.name}}</div></ion-col>
+        @if (entry.rating !== 0) {
           <ion-col size="3">
-            <ngx-stars #greenBeanRating [color]="'#BFB9B0'" [initialStars]="greenBean.rating" [maxStars]="5"  [readonly]="true"  [wholeStars]="true" class="ion-float-right brew-stars"  />
+            <ngx-stars #greenBeanRating [color]="'#BFB9B0'" [initialStars]="entry.rating" [maxStars]="5"  [readonly]="true"  [wholeStars]="true" class="ion-float-right brew-stars"  />
           </ion-col>
         }
         <ion-col size="1">
-          <ion-button (click)="showBeanActions($event)" [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: greenBean.name }" class="button-top-absolute" color="accent" fill="clear">
+          <ion-button (click)="showBeanActions($event)" [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: entry.name }" class="button-top-absolute" color="accent" fill="clear">
             <ion-icon aria-hidden="true" name="beanconqueror-dots" slot="icon-only" />
           </ion-button>
         </ion-col>
@@ -23,17 +24,16 @@
 
     <ion-grid class="no-ion-col-vertical-padding limit-grid-overflow">
       <ion-row class="ion-padding-bottom-half">
-        <ion-col [size]="hasPhotos()?9:12" class="ion-no-padding-right">
+        <ion-col [size]="photos() ? 9 : 12" class="ion-no-padding-right">
           <ion-grid class="ion-no-padding">
             <ion-row>
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEAN_DATA_BUY_DATE" | translate}}</ion-label><br/>
 
-                @if (greenBean?.date) {
+                @if (entry.date) {
                   <ion-text>
-                  {{greenBean.date | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</ion-text>
-                }
-                @if (!greenBean?.date) {
+                  {{entry.date | formatDate:[dateFormat()]}}</ion-text>
+                } @else {
                   <ion-text>
                     -
                   </ion-text>
@@ -42,11 +42,10 @@
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEAN_DATA_COST" | translate}}</ion-label><br/>
 
-                @if (greenBean.cost) {
+                @if (entry.cost) {
                   <ion-text>
-                  {{greenBean.cost}}</ion-text>
-                }
-                @if (!greenBean.cost) {
+                  {{entry.cost}}</ion-text>
+                } @else {
                   <ion-text >
                     -
                   </ion-text>
@@ -55,19 +54,19 @@
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEAN_ROAST_COUNT" | translate}}</ion-label><br/>
                 <ion-text>
-                {{roastCount()}}</ion-text>
+                {{roasts().count}}</ion-text>
               </ion-col>
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEANS_AMOUNT_USED" | translate}}</ion-label><br/>
-                <ion-text [innerHTML]="'BEAN_WEIGHT_ALREADY_USED' | translate: {gramUsed: getUsedWeightCount() | number : '.0-2', gramTotal: $safeNavigationMigration(greenBean?.weight),leftOver: $safeNavigationMigration(greenBean?.weight) - getUsedWeightCount() | number : '.0-2'}">{{daysOld()}}</ion-text>
+                <ion-text [innerHTML]="'BEAN_WEIGHT_ALREADY_USED' | translate: {gramUsed: roasts().used | number : '.0-2', gramTotal: entry.weight, leftOver: entry.weight - roasts().used | number : '.0-2'}"></ion-text>
               </ion-col>
             </ion-row>
           </ion-grid>
         </ion-col>
-        @if (hasPhotos()) {
+        @if (photos()) {
           <ion-col class="ion-no-padding" size="3" (click)="showPhoto($event)">
             <div style="margin: 0 auto;height: 100%;display: flex;align-items: center;" tappable>
-              <async-image [filePath]="greenBean.attachments[0]" class="bean-slider" />
+              <async-image [filePath]="entry.attachments[0]" class="bean-slider" />
             </div>
           </ion-col>
         }
