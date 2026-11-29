@@ -84,6 +84,12 @@ function quietLog(): UILog {
 describe('UILog', () => {
   let native: jasmine.Spy;
 
+  beforeAll(async () => {
+    // Loads the web App plugin once. Listeners added while it is still loading
+    // each load their own instance, and those finish in no fixed order.
+    await App.removeAllListeners();
+  });
+
   beforeEach(async () => {
     // As in the app: the log runs beside the change detection of zone.js.
     TestBed.configureTestingModule({
@@ -427,6 +433,8 @@ describe('UILog', () => {
   });
 
   it('starts a new file when the current one cannot be appended to', async () => {
+    // Both files start within one millisecond.
+    jasmine.clock().mockDate(new Date());
     const uiLog = quietLog();
     await uiLog.startFileLog();
     uiLog.log('First');
@@ -442,6 +450,7 @@ describe('UILog', () => {
 
     const names = await logFiles();
     expect(names.length).toBe(2);
+    expect(await readLog(names[0])).toContain('First');
     expect(await readLog(names[1])).toContain('In a new file');
   });
 

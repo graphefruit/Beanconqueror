@@ -487,11 +487,6 @@
       "count": 2
     }
   },
-  "src/app/dashboard/__tests__/dashboard.page.spec.ts": {
-    "@typescript-eslint/unbound-method": {
-      "count": 5
-    }
-  },
   "src/app/dashboard/dashboard.page.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -2028,7 +2023,7 @@
       "count": 1
     },
     "no-empty": {
-      "count": 3
+      "count": 2
     }
   },
   "src/components/green-bean-information/green-bean-information.component.ts": {

@@ -292,7 +292,7 @@ export class UIUpdate {
               }
             }
             // Fix wrong types
-            if (this.uiBrewStorage.getAllEntries().length > 0) {
+            if (this.uiBrewStorage.getRawEntries().length > 0) {
               const brews: Array<Brew> = this.uiBrewStorage.getAllEntries();
               for (const brew of brews) {
                 if (brew.fixDataTypes()) {

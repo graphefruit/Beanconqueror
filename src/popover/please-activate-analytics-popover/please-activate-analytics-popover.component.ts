@@ -63,7 +63,7 @@ export class PleaseActivateAnalyticsPopoverComponent implements OnInit {
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
     this.beansCount = this.uiBeanStorage.getAllEntries().length;
-    this.brewsCount = this.uiBrewStorage.getAllEntries().length;
+    this.brewsCount = this.uiBrewStorage.getRawEntries().length;
   }
 
   public ngOnInit() {

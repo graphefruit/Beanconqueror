@@ -345,6 +345,10 @@ statistics, start-up or backups.
   (also sorted by last use),
   deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, export (from the tap until the app hands the ZIP to the
   browser) and import (from the moment the app gets the file until the success message).
+- `e2e/perf/live-graph.perf.ts` measures the live graph while a brew runs, in the brew form and
+  maximized: the browser build simulates a value every 100 ms after the timer starts, and two
+  30 s windows record frame times, long tasks and how long the graph showed old values
+  (`LIVE_GRAPH_BUDGETS`). Run it alone with `pnpm e2e:perf e2e/perf/live-graph.perf.ts`.
 - The brew charts count as drawn when every chart canvas of the segment has been painted on and
   nothing has painted on them for one second: the empty canvases are in the document long before
   their charts. The run records the painting calls on canvases for this (`brewChartsFirstDraw`,
@@ -437,6 +441,12 @@ run deletes the app's data.
    DEVICE_BUILDS=debug,release pnpm e2e:device       # both, alternating
    adb uninstall com.beanconqueror.app
    ```
+
+`pnpm e2e:device live-graph` (`e2e/device/live-graph.device.ts`) takes the measurement of
+`e2e/perf/live-graph.perf.ts` on the phone: the live graph in the brew form and maximized while
+the browser's simulation feeds it (the test hides Capacitor from Ionic's platform detection for
+this, so no scale is needed), two 30 s windows each, `DEVICE_RUNS` runs (default 3) after a
+warm-up run. It measures only; the `DEVICE` lines are the baseline for changes to the graph.
 
 Two more specs check what only a phone shows; they pass or fail instead of measuring:
 
