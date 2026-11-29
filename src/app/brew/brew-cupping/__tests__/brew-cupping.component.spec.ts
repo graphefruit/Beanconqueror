@@ -17,11 +17,11 @@ import { CuppingRadarComponent } from '../../../../components/cupping-radar/cupp
 import { ICupping } from '../../../../interfaces/cupping/iCupping';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
-import { UIHelper } from '../../../../services/uiHelper';
+import { UILog } from '../../../../services/uiLog';
 import { UIToast } from '../../../../services/uiToast';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
+import { BeanStore } from '../../../../stores/beans/bean.store';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { FlavorPickerResult } from '../../brew-flavor-picker/brew-flavor-picker.component';
 import { BrewCuppingComponent } from '../brew-cupping.component';
@@ -36,6 +36,9 @@ describe('BrewCuppingComponent', () => {
   let fixture: ComponentFixture<BrewCuppingComponent>;
   let stored: Brew;
   let storedBean: Bean;
+  let storedBrews: Map<string, Brew>;
+  let storedBeans: Map<string, Bean>;
+  let logError: jasmine.Spy;
   let pickerResult: (result: FlavorPickerResult | { dismissed: true }) => void;
   let updateBrew: jasmine.Spy;
   let updateBean: jasmine.Spy;
@@ -54,6 +57,9 @@ describe('BrewCuppingComponent', () => {
     };
     storedBean = new Bean();
     storedBean.config.uuid = 'bean-1';
+    storedBrews = new Map([['brew-1', stored]]);
+    storedBeans = new Map([['bean-1', storedBean]]);
+    logError = jasmine.createSpy('error');
     updateBrew = jasmine.createSpy('setCupping').and.resolveTo(true);
     updateBean = jasmine.createSpy('setCupping').and.resolveTo(true);
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
@@ -79,15 +85,15 @@ describe('BrewCuppingComponent', () => {
           provide: ModalController,
           useValue: { create, dismiss },
         },
-        { provide: UIBrewStorage, useValue: { getByUUID: () => stored } },
-        { provide: UIBeanStorage, useValue: { getByUUID: () => storedBean } },
+        {
+          provide: UIBrewStorage,
+          useValue: { getByUUID: (uuid: string) => storedBrews.get(uuid) },
+        },
+        { provide: BeanStore, useValue: { byUuid: () => storedBeans } },
+        { provide: UILog, useValue: { error: logError } },
         { provide: BrewCommands, useValue: { setCupping: updateBrew } },
         { provide: BeanCommands, useValue: { setCupping: updateBean } },
         { provide: UIAlert, useValue: { showMessage: alert } },
-        {
-          provide: UIHelper,
-          useValue: { cloneData: (value: unknown) => structuredClone(value) },
-        },
         { provide: UIToast, useValue: { showInfoToast: toast } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
       ],
@@ -221,4 +227,59 @@ describe('BrewCuppingComponent', () => {
     expect(updateBean).not.toHaveBeenCalled();
     expect(updateBrew).not.toHaveBeenCalled();
   });
+
+  it('stays open with the bean cupping when it could not be saved', async () => {
+    updateBean.and.resolveTo(false);
+    await open({ bean: storedBean });
+    fixture.componentInstance.setCupping({ ...storedBean.cupping, body: 3 });
+
+    await fixture.componentInstance.updateBrew();
+
+    expect(alert).toHaveBeenCalledOnceWith(
+      'STORAGE_SAVE_FAILED',
+      undefined,
+      undefined,
+      true,
+    );
+    expect(toast).not.toHaveBeenCalled();
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.cupping()?.body).toBe(3);
+  });
+
+  it('saves once when save is tapped again while it saves', async () => {
+    await open({ brew: stored });
+
+    await Promise.all([
+      fixture.componentInstance.updateBrew(),
+      fixture.componentInstance.updateBrew(),
+    ]);
+
+    expect(updateBrew).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('can save again after a save failed', async () => {
+    updateBrew.and.resolveTo(false);
+    await open({ brew: stored });
+    await fixture.componentInstance.updateBrew();
+    updateBrew.and.resolveTo(true);
+
+    await fixture.componentInstance.updateBrew();
+
+    expect(updateBrew).toHaveBeenCalledTimes(2);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  for (const kind of ['brew', 'bean'] as const) {
+    it(`closes instead of failing when the ${kind} is gone`, async () => {
+      storedBrews.clear();
+      storedBeans.clear();
+
+      await open(kind === 'brew' ? { brew: stored } : { bean: storedBean });
+
+      expect(logError).toHaveBeenCalledTimes(1);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.flavor()).toBeUndefined();
+    });
+  }
 });
