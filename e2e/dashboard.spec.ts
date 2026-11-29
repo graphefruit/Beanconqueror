@@ -287,7 +287,7 @@ test('the list follows a favourite, a deleted and a repeated brew', async ({
   expect((await readStoredValue<unknown[]>(page, 'BREWS'))?.length).toBe(14);
 });
 
-test('a period chosen in the statistics carries over to the counters of the dashboard', async ({
+test('a period chosen in the statistics leaves the counters of the dashboard on all time', async ({
   page,
 }) => {
   await startOnDashboard(page);
@@ -299,28 +299,15 @@ test('a period chosen in the statistics carries over to the counters of the dash
   await expect(lastMonth).toHaveAttribute('aria-selected', 'true');
   await backToDashboard(page);
 
-  // Today's behaviour (an open question): the dashboard counts the brews and beans of February
-  // only, as long as the statistics are not opened again. The time without coffee and the list
-  // do not change.
-  await expect(dashboardCounter(page, 'brews')).toHaveAccessibleName(
-    '12 Brews',
-  );
-  await expect(dashboardCounter(page, 'beans')).toHaveAccessibleName(
-    '0 Beans explored',
-  );
-  await expect(dashboardCounter(page, 'withoutCoffee')).toHaveAccessibleName(
-    '1 Day without coffee',
-  );
-  await expect.poll(() => dashboardBrewLines(page)).toEqual(NEWEST_TEN);
-
-  // Opening the statistics sets the period back to all time.
-  await dashboardCounter(page, 'withoutCoffee').click();
-  await expect(page).toHaveURL(/\/home\/dashboard\/statistic$/);
-  await backToDashboard(page);
+  // February holds 12 of the 14 brews and none of the beans; the dashboard still counts all.
   await expect(dashboardCounter(page, 'brews')).toHaveAccessibleName(
     '14 Brews',
   );
   await expect(dashboardCounter(page, 'beans')).toHaveAccessibleName(
     '11 Beans explored',
   );
+  await expect(dashboardCounter(page, 'withoutCoffee')).toHaveAccessibleName(
+    '1 Day without coffee',
+  );
+  await expect.poll(() => dashboardBrewLines(page)).toEqual(NEWEST_TEN);
 });

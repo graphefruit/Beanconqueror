@@ -10,10 +10,10 @@ import { IGreenBean } from '../interfaces/green-bean/iGreenBean';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
 import { IRoastingMachine } from '../interfaces/roasting-machine/iRoastingMachine';
-import { StatisticRangeStore } from '../stores/statistics/statistic-range.store';
 import {
   filterBeansByRange,
   filterByConfigTimestamp,
+  getDefaultStatisticDateRange,
   IStatisticDateRange,
 } from './statistic/statistic-date-range';
 import { UIBeanStorage } from './uiBeanStorage';
@@ -37,14 +37,10 @@ export class UIStatistic {
   private readonly uiSettings = inject(UISettingsStorage);
   private readonly translate = inject(TranslateService);
 
-  private readonly range = inject(StatisticRangeStore);
-
-  private get activeDateRange(): IStatisticDateRange {
-    return this.range.range();
-  }
+  private activeDateRange: IStatisticDateRange = getDefaultStatisticDateRange();
 
   public setDateRange(range: IStatisticDateRange): void {
-    this.range.set(range);
+    this.activeDateRange = range;
   }
 
   private getBrewsInRange(): Array<IBrew> {

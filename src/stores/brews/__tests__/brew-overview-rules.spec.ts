@@ -1,13 +1,10 @@
 import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
-import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import {
   beansExplored,
-  beansExploredInPeriod,
-  brewsInPeriod,
   brewTime,
   formatWeight,
   hasActive,
@@ -98,66 +95,6 @@ describe('beansExplored', () => {
 
   it('is 0 without beans', () => {
     expect(beansExplored([])).toBe(0);
-  });
-});
-
-describe('beansExploredInPeriod', () => {
-  const at = (
-    unix: number,
-    fields: { frozenGroupId?: string; buyDate?: string } = {},
-  ) => ({
-    frozenGroupId: '',
-    roastingDate: '',
-    buyDate: '',
-    openDate: '',
-    ...fields,
-    config: { unix_timestamp: unix },
-  });
-  const beans = [
-    at(5),
-    at(15, { frozenGroupId: 'g' }),
-    at(16, { frozenGroupId: 'g' }),
-    at(25, { buyDate: '1970-01-01T00:00:12.000Z' }),
-  ];
-  const { ADDED, BUY } = STATISTIC_BEAN_DATE_FIELD_ENUM;
-  const range = { mode: 'CUSTOM' as const, start: 10, end: 20 };
-
-  it('counts all beans for all time', () => {
-    expect(
-      beansExploredInPeriod(beans, { mode: 'ALL', start: 10, end: 20 }, BUY),
-    ).toBe(3);
-  });
-
-  it('counts the beans whose date in the field lies in the period', () => {
-    expect(beansExploredInPeriod(beans, range, ADDED)).toBe(1);
-    // Without a buy date the added date counts.
-    expect(beansExploredInPeriod(beans, range, BUY)).toBe(2);
-  });
-});
-
-describe('brewsInPeriod', () => {
-  const brews: unknown[] = [
-    { config: { unix_timestamp: 5 } },
-    { config: { unix_timestamp: 10 } },
-    { config: { unix_timestamp: 20 } },
-    { config: { unix_timestamp: 21 } },
-    null,
-  ];
-
-  it('counts every stored entry for all time', () => {
-    expect(brewsInPeriod(brews, { mode: 'ALL', start: 10, end: 20 })).toBe(5);
-  });
-
-  it('counts the brews in the period, its bounds included', () => {
-    expect(brewsInPeriod(brews, { mode: 'CUSTOM', start: 10, end: 20 })).toBe(
-      2,
-    );
-  });
-
-  it('gives entries that are no objects time 0', () => {
-    expect(brewsInPeriod(brews, { mode: 'CUSTOM', start: null, end: 5 })).toBe(
-      2,
-    );
   });
 });
 
