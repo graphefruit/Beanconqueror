@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import {
@@ -6,26 +6,24 @@ import {
   TranslatePipe,
   TranslateService,
 } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
-import { Bean } from '../../../classes/bean/bean';
-import { Mill } from '../../../classes/mill/mill';
-import { Preparation } from '../../../classes/preparation/preparation';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
-import { UIMillStorage } from '../../../services/uiMillStorage';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
+import { BeanStore } from '../../../stores/beans/bean.store';
+import { MillStore } from '../../../stores/mills/mill.store';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { accessibleName } from '../../../test-utils';
 import { HomePage } from '../home.page';
 
 const TEXTS = { en, de } as const;
 type Language = keyof typeof TEXTS;
 
-function archived<T extends { finished: boolean }>(entry: T): T {
-  entry.finished = true;
-  return entry;
+interface Entry {
+  readonly finished: boolean;
 }
+
+const current = (): Entry => ({ finished: false });
+const archived = (): Entry => ({ finished: true });
 
 /**
  * The tab bar of the app: four sections, and a red mark with words for
@@ -34,48 +32,24 @@ function archived<T extends { finished: boolean }>(entry: T): T {
  * plain elements here; e2e/a11y-tabs.spec.ts checks it in the browser.
  */
 describe('HomePage tab bar', () => {
-  let beans: Bean[];
-  let preparations: Preparation[];
-  let mills: Mill[];
-  let events: Record<'beans' | 'preparations' | 'mills', Subject<unknown>>;
+  let beans: WritableSignal<readonly Entry[]>;
+  let preparations: WritableSignal<readonly Entry[]>;
+  let mills: WritableSignal<readonly Entry[]>;
   let fixture: ComponentFixture<HomePage>;
 
   beforeEach(() => {
-    beans = [new Bean()];
-    preparations = [new Preparation()];
-    mills = [new Mill()];
-    events = {
-      beans: new Subject(),
-      preparations: new Subject(),
-      mills: new Subject(),
-    };
+    beans = signal([current()]);
+    preparations = signal([current()]);
+    mills = signal([current()]);
     TestBed.overrideComponent(HomePage, {
       set: { imports: [TranslatePipe], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
-        {
-          provide: UIBeanStorage,
-          useValue: {
-            getAllEntries: () => beans,
-            attachOnEvent: () => events.beans,
-          },
-        },
-        {
-          provide: UIPreparationStorage,
-          useValue: {
-            getAllEntries: () => preparations,
-            attachOnEvent: () => events.preparations,
-          },
-        },
-        {
-          provide: UIMillStorage,
-          useValue: {
-            getAllEntries: () => mills,
-            attachOnEvent: () => events.mills,
-          },
-        },
+        { provide: BeanStore, useValue: { entries: beans } },
+        { provide: PreparationStore, useValue: { entries: preparations } },
+        { provide: MillStore, useValue: { entries: mills } },
       ],
     });
   });
@@ -89,13 +63,12 @@ describe('HomePage tab bar', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  /**
-   * A storage reports a change, as it does after a save. In the app the
-   * zone's next round renders it; the test marks the page for that round.
-   */
-  function changed(storage: Subject<unknown>): void {
-    storage.next(undefined);
-    fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+  /** A store hands out new entries, as after a save; the page follows. */
+  function changed(
+    store: WritableSignal<readonly Entry[]>,
+    entries: readonly Entry[],
+  ): void {
+    store.set(entries);
     fixture.detectChanges();
   }
 
@@ -139,8 +112,8 @@ describe('HomePage tab bar', () => {
 
   for (const language of ['en', 'de'] as const) {
     it(`says what a red mark means (${language})`, () => {
-      beans = [archived(new Bean())];
-      preparations = [archived(new Preparation())];
+      beans.set([archived()]);
+      preparations.set([archived()]);
       const texts = TEXTS[language];
       const hint = (key: string, tab: string) =>
         texts.A11Y[key as keyof typeof texts.A11Y].replace('{{tab}}', tab);
@@ -164,34 +137,31 @@ describe('HomePage tab bar', () => {
   }
 
   it('marks the profile while a preparation method or a grinder is missing', () => {
-    preparations = [];
-    mills = [];
+    preparations.set([]);
+    mills.set([]);
     const page = open();
     expect(marked(page)).toEqual(['profile']);
 
-    preparations.push(new Preparation());
-    changed(events.preparations);
+    changed(preparations, [current()]);
     // Only the grinder is missing now, and the tab still says so.
     expect(marked(page)).toEqual(['profile']);
 
-    mills.push(new Mill());
-    changed(events.mills);
+    changed(mills, [current()]);
     expect(marked(page)).toEqual([]);
     expect(tabNames(page)[3]).toBe('Profile');
   });
 
   it('marks the profile while only the preparation method is missing', () => {
-    preparations = [];
+    preparations.set([]);
     expect(marked(open())).toEqual(['profile']);
   });
 
   it('marks the beans while no bean is active and leaves the mark once one is added', () => {
-    beans = [archived(new Bean())];
+    beans.set([archived()]);
     const page = open();
     expect(marked(page)).toEqual(['beans']);
 
-    beans.push(new Bean());
-    changed(events.beans);
+    changed(beans, [archived(), current()]);
     expect(marked(page)).toEqual([]);
   });
 });
