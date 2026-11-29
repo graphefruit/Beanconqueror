@@ -107,11 +107,11 @@ export class SanremoYOUDevice extends PreparationDevice {
         connectTimeout: 5000,
       };
       const response: HttpResponse = await CapacitorHttp.get(options);
-
-      return response.status === 200;
-      // TODO Capacitor migration: The code before the migration didn't do
-      // anything else, but there was unreachable code below it.
-      // Please double check.
+      // The callers only tell a rejection apart, so an error answer has to reject too.
+      if (response.status !== 200) {
+        throw new Error(`Unexpected HTTP status ${response.status}`);
+      }
+      return true;
     } catch (error) {
       this.logError('Error in deviceConnected():', error);
       throw error;

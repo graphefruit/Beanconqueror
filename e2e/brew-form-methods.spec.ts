@@ -211,47 +211,44 @@ test.describe('the Sanremo YOU check', () => {
     ],
   });
 
-  test('a Sanremo YOU counts as connected when it answers, and is reported when it cannot be reached', async ({
+  test('a Sanremo YOU counts as connected when it answers, and is reported when it answers with an error or cannot be reached', async ({
     page,
   }) => {
     await page.clock.install({ time: BREW_TEST_START });
-    await connectSanremo(page, 'off');
+    await connectSanremo(page, 'on');
     await startWithFirstBrew(page, BREW_TEST_START, (data) => {
       addSanremo(data);
     });
     const machine = heading(page, 'Sanremo YOU Machine');
 
-    // Switched off it still answers, and the form shows the machine.
+    // Switched on or off it answers, and the form shows the machine.
     await openAdd(page);
-    await chooseMethod(page, 'Sanremo');
-    await expect(machine).toBeVisible();
-    await expect(deviceChip(page)).toHaveAccessibleName(
-      'Device connection: Connected',
-    );
+    for (const answer of ['on', 'off'] as const) {
+      await chooseMethod(page, 'V60');
+      await connectSanremo(page, answer);
+      await chooseMethod(page, 'Sanremo');
+      await expect(machine).toBeVisible();
+      await expect(deviceChip(page)).toHaveAccessibleName(
+        'Device connection: Connected',
+      );
+    }
 
-    // Today an HTTP error answer counts as connected as well.
-    await chooseMethod(page, 'V60');
-    await connectSanremo(page, 'http-error');
-    await chooseMethod(page, 'Sanremo');
-    await expect(machine).toBeVisible();
-    await expect(deviceChip(page)).toHaveAccessibleName(
-      'Device connection: Connected',
-    );
-
-    // Without an answer the form says so and leaves the machine out.
-    await chooseMethod(page, 'V60');
-    await connectSanremo(page, 'unreachable');
-    await pickMethod(page, 'Sanremo');
-    const alert = page.getByRole('alertdialog', { name: /^Care/ });
-    await expect(alert).toContainText(
-      'The connection to the Sanremo YOU machine could not be established.',
-    );
-    await alert.getByRole('button', { name: 'Ok' }).click();
-    await expectMethodChosen(page, 'Sanremo');
-    await expect(machine).toHaveCount(0);
-    await expect(deviceChip(page)).toHaveAccessibleName(
-      'Device connection: Disconnected',
-    );
+    // An error answer or none at all: the form says so and leaves the machine out.
+    for (const answer of ['http-error', 'unreachable'] as const) {
+      await chooseMethod(page, 'V60');
+      await connectSanremo(page, answer);
+      await pickMethod(page, 'Sanremo');
+      const alert = page.getByRole('alertdialog', { name: /^Care/ });
+      await expect(alert).toContainText(
+        'The connection to the Sanremo YOU machine could not be established.',
+      );
+      await alert.getByRole('button', { name: 'Ok' }).click();
+      await expectMethodChosen(page, 'Sanremo');
+      await expect(machine).toHaveCount(0);
+      await expect(deviceChip(page)).toHaveAccessibleName(
+        'Device connection: Disconnected',
+      );
+    }
   });
 });
 

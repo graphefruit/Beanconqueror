@@ -101,11 +101,14 @@ const SANREMO_OFF = {
   inetTime: { YY: 26, MM: 11, DD: 28, h: 20, m: 24 },
 };
 
+/** What the Sanremo YOU answers while heating up or ready; only `status` tells it from off. */
+const SANREMO_ON = { ...SANREMO_OFF, status: 1, description: 'ON' };
+
 /**
- * How the simulated Sanremo YOU answers: switched off, with an HTTP error, or not at all as on
- * another network.
+ * How the simulated Sanremo YOU answers: switched on or off, with an HTTP error, or not at all
+ * as on another network.
  */
-export type SanremoAnswer = 'off' | 'http-error' | 'unreachable';
+export type SanremoAnswer = 'on' | 'off' | 'http-error' | 'unreachable';
 
 /**
  * Answers the Sanremo YOU's connection check; switched off by default, which the brew form
@@ -117,12 +120,17 @@ export async function connectSanremo(
 ): Promise<void> {
   await page.unroute(`${SANREMO_URL}/**`);
   await page.route(`${SANREMO_URL}/**`, (route) => {
-    if (answer === 'unreachable') {
-      return route.abort('connectionrefused');
+    switch (answer) {
+      case 'unreachable':
+        return route.abort('connectionrefused');
+      case 'http-error':
+        return route.fulfill({ status: 503, body: '' });
+      default:
+        return route.fulfill({
+          status: 200,
+          json: answer === 'on' ? SANREMO_ON : SANREMO_OFF,
+        });
     }
-    return answer === 'off'
-      ? route.fulfill({ status: 200, json: SANREMO_OFF })
-      : route.fulfill({ status: 503, body: '' });
   });
 }
 
