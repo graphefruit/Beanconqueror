@@ -7,6 +7,7 @@ import {
   inject,
   Input,
   OnInit,
+  signal,
   ViewChild,
 } from '@angular/core';
 
@@ -97,8 +98,9 @@ export class BaristamodeBrewInformationComponent implements OnInit {
 
   public settings: Settings = null;
 
-  public informationContainerHeight: number = undefined;
-  public informationContainerWidth: number = undefined;
+  // Signals, because the timer below fires while no OnPush ancestor of the row is dirty.
+  public readonly informationContainerHeight = signal<number>(undefined);
+  public readonly informationContainerWidth = signal<number>(undefined);
 
   public ngOnInit() {
     if (this.brew) {
@@ -113,10 +115,9 @@ export class BaristamodeBrewInformationComponent implements OnInit {
   }
 
   private calculcationInformationContainer() {
-    this.informationContainerHeight =
-      this.brewInformationContainer?.nativeElement?.offsetHeight - 50;
-    this.informationContainerWidth =
-      this.brewInformationContainer?.nativeElement?.offsetWidth - 50;
+    const container = this.brewInformationContainer?.nativeElement;
+    this.informationContainerHeight.set(container?.offsetHeight - 50);
+    this.informationContainerWidth.set(container?.offsetWidth - 50);
   }
 
   public async showBrewGraph() {
