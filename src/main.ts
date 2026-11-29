@@ -11,6 +11,7 @@ import { IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
 import { Drivers } from '@ionic/storage';
 import { IonicStorageModule } from '@ionic/storage-angular';
 
+import { Capacitor } from '@capacitor/core';
 import {
   provideTranslateLoader,
   provideTranslateService,
@@ -47,7 +48,7 @@ bootstrapApplication(AppComponent, {
       loader: provideTranslateLoader(NonEmptyTranslateLoader),
     }),
     provideRouter(routes),
-    ...changeDetectionProviders(environment),
+    ...changeDetectionProviders(environment, Capacitor.isNativePlatform()),
     provideIonicAngular({
       mode: 'md',
       menuIcon: 'beanconqueror-menu',

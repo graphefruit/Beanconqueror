@@ -1,8 +1,6 @@
 import {
   ApplicationRef,
   ErrorHandler,
-  NgZone,
-  provideZoneChangeDetection,
   provideZonelessChangeDetection,
   runInInjectionContext,
 } from '@angular/core';
@@ -23,14 +21,9 @@ describe('provideErrorReporting', () => {
       .filter((entry) => entry.message === 'Unhandled error caught').length;
   }
 
-  async function start(zoneless: boolean): Promise<void> {
+  async function start(): Promise<void> {
     app = await createApplication({
-      providers: [
-        provideErrorReporting(),
-        zoneless
-          ? provideZonelessChangeDetection()
-          : provideZoneChangeDetection(),
-      ],
+      providers: [provideErrorReporting(), provideZonelessChangeDetection()],
     });
     log = runInInjectionContext(app.injector, () => new UILog());
     spyOn(UILog, 'getInstance').and.returnValue(log);
@@ -55,62 +48,8 @@ describe('provideErrorReporting', () => {
     });
   }
 
-  /** Lets zone.js report the rejections of the last microtasks. */
-  function nextTask(): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve));
-  }
-
-  describe('with zone.js', () => {
-    beforeEach(() => start(false));
-
-    it('reports a rejection in the Angular zone once', async () => {
-      const failure = new Error('rejected in the zone');
-      await jasmine.spyOnGlobalErrorsAsync(async (globalErrors) => {
-        app.injector.get(NgZone).run(() => {
-          void Promise.reject(failure);
-        });
-        await nextTask();
-        expect(globalErrors).not.toHaveBeenCalled();
-      });
-
-      expect(handleError).toHaveBeenCalledOnceWith(failure);
-      expect(unhandledEntries()).toBe(1);
-    });
-
-    it('reports an error thrown in the Angular zone once', async () => {
-      const failure = new Error('thrown in the zone');
-      await jasmine.spyOnGlobalErrorsAsync(async (globalErrors) => {
-        app.injector.get(NgZone).run(() => {
-          setTimeout(() => {
-            throw failure;
-          });
-        });
-        await nextTask();
-        expect(globalErrors).not.toHaveBeenCalled();
-      });
-
-      expect(handleError).toHaveBeenCalledOnceWith(failure);
-      expect(unhandledEntries()).toBe(1);
-    });
-
-    it('reports an error thrown outside the Angular zone once', async () => {
-      const failure = new Error('thrown outside the zone');
-      await jasmine.spyOnGlobalErrorsAsync(async () => {
-        Zone.root.run(() => {
-          setTimeout(() => {
-            throw failure;
-          });
-        });
-        await nextTask();
-      });
-
-      expect(handleError).toHaveBeenCalledOnceWith(failure);
-      expect(unhandledEntries()).toBe(1);
-    });
-  });
-
   describe('without zone.js', () => {
-    beforeEach(() => start(true));
+    beforeEach(() => start());
 
     it('reports an unhandled rejection once and keeps it from the console', async () => {
       const failure = new Error('rejected without zone');

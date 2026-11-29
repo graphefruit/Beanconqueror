@@ -578,11 +578,12 @@ It is recommended to use the browser developer tools and select a phone preset t
 
 The app runs without zone.js (`provideZonelessChangeDetection()` in `src/main.ts`), so a
 template value updates only after a signal, `markForCheck`, a template event or a
-navigation. The development build (`pnpm start`, `pnpm run build`, the E2E tests) adds an
+navigation. The development build in the browser (`pnpm start`, the E2E tests) adds an
 exhaustive `checkNoChanges` every 2 s (`CHECK_NO_CHANGES` in
 `src/environments/environment.ts`): a value that changed without notifying Angular shows up
 in the browser console as `NG0100: ExpressionChangedAfterItHasBeenCheckedError` with the
-component and the expression. Production builds never run the check
+component and the expression. Production builds and the native app (also
+device test builds from `pnpm run build`) never run the check
 (`src/classes/angular/check-no-changes.ts`).
 
 - `intervalMs` checks every view periodically. It is what reports `Eager` views whose

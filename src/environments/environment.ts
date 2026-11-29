@@ -7,7 +7,7 @@ export const environment = {
   SHOW_UNWRAPPED: true,
   INTERNAL_CALLER: 'beanconqueror://',
   API_URL: 'https://backend.beanconqueror.com/',
-  // Dev-only: exhaustive checkNoChanges every 2 s (NG0100), see DEVELOPING.md.
+  // Dev-only, browser only: exhaustive checkNoChanges every 2 s (NG0100), see DEVELOPING.md.
   CHECK_NO_CHANGES: { enabled: true, intervalMs: 2000 },
   FEATURES_ACTIVE: {
     SANREMO_YOU: true,

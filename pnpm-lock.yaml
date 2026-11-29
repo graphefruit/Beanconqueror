@@ -199,9 +199,6 @@ importers:
       xlsx:
         specifier: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
         version: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
-      zone.js:
-        specifier: ^0.16.3
-        version: 0.16.3
     devDependencies:
       '@angular/build':
         specifier: ^22.3.0
@@ -305,6 +302,9 @@ importers:
       typescript-eslint:
         specifier: ~8.72.2
         version: 8.72.2(eslint@9.39.5)(typescript@6.0.3)
+      zone.js:
+        specifier: ^0.16.3
+        version: 0.16.3
 
 packages:
 

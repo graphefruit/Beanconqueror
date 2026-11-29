@@ -16,13 +16,16 @@ export interface CheckNoChangesSwitch {
  * Zoneless change detection, plus in development builds with the switch on an
  * exhaustive checkNoChanges: a value that changes without a signal or
  * markForCheck shows up as NG0100 in the console instead of a stale view.
- * Never active in production.
+ * Never active in production, and never in the native app: device test builds
+ * are development builds, and the check would distort their performance and
+ * fill the shared logs.
  */
 export function changeDetectionProviders(
   env: CheckNoChangesSwitch,
+  nativeApp: boolean,
 ): EnvironmentProviders[] {
   const zoneless = provideZonelessChangeDetection();
-  if (env.production || !env.CHECK_NO_CHANGES.enabled) {
+  if (env.production || nativeApp || !env.CHECK_NO_CHANGES.enabled) {
     return [zoneless];
   }
   const intervalMs = env.CHECK_NO_CHANGES.intervalMs;

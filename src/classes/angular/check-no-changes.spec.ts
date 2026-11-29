@@ -88,17 +88,20 @@ describe('changeDetectionProviders', () => {
 
   it('runs the app zoneless while the switch is off', () => {
     TestBed.configureTestingModule({
-      providers: changeDetectionProviders(switchedOff),
+      providers: changeDetectionProviders(switchedOff, false),
     });
     expect(TestBed.inject(NgZone)).toBeInstanceOf(NoopNgZone);
   });
 
   it('runs a production build zoneless and without the check', async () => {
     const { errors, text } = await setFieldInTimer(
-      changeDetectionProviders({
-        production: true,
-        CHECK_NO_CHANGES: { enabled: true, intervalMs: 20 },
-      }),
+      changeDetectionProviders(
+        {
+          production: true,
+          CHECK_NO_CHANGES: { enabled: true, intervalMs: 20 },
+        },
+        false,
+      ),
     );
     expect(TestBed.inject(NgZone)).toBeInstanceOf(NoopNgZone);
     expect(errors).toEqual([]);
@@ -106,16 +109,25 @@ describe('changeDetectionProviders', () => {
     expect(text).toBe('before');
   });
 
+  it('never checks in the native app, whose test builds are development builds', async () => {
+    const { errors, text } = await setFieldInTimer(
+      changeDetectionProviders(switchedOn(20), true),
+    );
+    expect(TestBed.inject(NgZone)).toBeInstanceOf(NoopNgZone);
+    expect(errors).toEqual([]);
+    expect(text).toBe('before');
+  });
+
   it('runs the app zoneless when switched on', () => {
     TestBed.configureTestingModule({
-      providers: changeDetectionProviders(switchedOn(0)),
+      providers: changeDetectionProviders(switchedOn(0), false),
     });
     expect(TestBed.inject(NgZone)).toBeInstanceOf(NoopNgZone);
   });
 
   it('reports a plain field set in a timer of an Eager view when switched on', async () => {
     const { errors, text } = await setFieldInTimer(
-      changeDetectionProviders(switchedOn(20)),
+      changeDetectionProviders(switchedOn(20), false),
     );
     expect(text).toBe('before');
     expect(errors.length).toBeGreaterThan(0);
@@ -124,7 +136,7 @@ describe('changeDetectionProviders', () => {
 
   it('reports an unsignalled change in an OnPush view on the next tick', () => {
     TestBed.configureTestingModule({
-      providers: changeDetectionProviders(switchedOn(0)),
+      providers: changeDetectionProviders(switchedOn(0), false),
     });
     const fixture = TestBed.createComponent(UnsignalledGetterComponent);
     expect(() => fixture.detectChanges()).toThrowError(/NG0100/);

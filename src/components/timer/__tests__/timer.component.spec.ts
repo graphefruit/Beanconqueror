@@ -1,4 +1,4 @@
-import { NgZone, provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection } from '@angular/core';
 import {
   ComponentFixture,
   fakeAsync,
@@ -267,11 +267,11 @@ describe('TimerComponent without zone.js', () => {
     return (fixture.nativeElement as HTMLElement).querySelector('input')?.value;
   }
 
-  it('shows its buttons and time after ticks outside of Angular', async () => {
+  it('shows its buttons and time after a start and pause from a callback', async () => {
     expect(buttons()).toEqual(['A11Y.START_TIMER']);
 
     // As a scale or a machine starts the timer from its own callback.
-    TestBed.inject(NgZone).runOutsideAngular(() => component.startTimer());
+    component.startTimer();
     await fixture.whenStable();
     expect(buttons()).toEqual(['A11Y.PAUSE_TIMER']);
 
@@ -279,7 +279,7 @@ describe('TimerComponent without zone.js', () => {
     await fixture.whenStable();
     expect(fieldText()).toBe('00:01');
 
-    TestBed.inject(NgZone).runOutsideAngular(() => component.pauseTimer());
+    component.pauseTimer();
     await fixture.whenStable();
     expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.RESUME_TIMER']);
   });

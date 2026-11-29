@@ -1,4 +1,4 @@
-import { NgZone, provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection } from '@angular/core';
 import {
   ComponentFixture,
   discardPeriodicTasks,
@@ -304,19 +304,20 @@ describe('BrewTimerComponent without zone.js', () => {
     return [...element.querySelectorAll<HTMLElement>('ion-button')].map(nameOf);
   }
 
-  function outsideAngular(_run: () => void): Promise<void> {
-    TestBed.inject(NgZone).runOutsideAngular(_run);
+  /** Runs a call as a plugin callback would, then lets the view settle. */
+  function fromCallback(_run: () => void): Promise<void> {
+    _run();
     return fixture.whenStable();
   }
 
   it('shows its buttons after a start and pause from a callback', async () => {
     expect(buttons()).toEqual(['Start timer']);
 
-    await outsideAngular(() => component.startTimer());
+    await fromCallback(() => component.startTimer());
     expect(buttons()).toEqual(['Pause timer']);
 
     await new Promise((resolve) => setTimeout(resolve, 1100));
-    await outsideAngular(() => component.pauseTimer('scale'));
+    await fromCallback(() => component.pauseTimer('scale'));
     expect(buttons()).toEqual(['Reset timer', 'Resume timer']);
     // The time field is written in the next frame.
     await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -332,20 +333,20 @@ describe('BrewTimerComponent without zone.js', () => {
     const ticks = jasmine.createSpy('timerTicked');
     component.timerTicked.subscribe(ticks);
 
-    await outsideAngular(() => component.startTimer());
+    await fromCallback(() => component.startTimer());
     expect(buttons()).toEqual(['Pause timer']);
 
     await new Promise((resolve) => setTimeout(resolve, 1100));
     // The millisecond ticks run every 10 ms and each tells the form.
     expect(ticks.calls.count()).toBeGreaterThan(10);
-    await outsideAngular(() => component.pauseTimer('scale'));
+    await fromCallback(() => component.pauseTimer('scale'));
     expect(buttons()).toEqual(['Reset timer', 'Resume timer']);
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(element.querySelector('input').value).toMatch(/^00:01\.\d$/);
     expect(component.getSeconds()).toBe(1);
 
     // The brew form resets the timer itself when a scale or machine resets.
-    await outsideAngular(() => component.resetWithoutEmit(false));
+    await fromCallback(() => component.resetWithoutEmit(false));
     expect(resets).not.toHaveBeenCalled();
     expect(component.getSeconds()).toBe(0);
     expect(buttons()).toEqual(['Start timer']);
@@ -354,10 +355,10 @@ describe('BrewTimerComponent without zone.js', () => {
   it('tells the form about a reset from the reset button', async () => {
     const resets = jasmine.createSpy('timerReset');
     component.timerReset.subscribe(resets);
-    await outsideAngular(() => component.startTimer());
-    await outsideAngular(() => component.pauseTimer('scale'));
+    await fromCallback(() => component.startTimer());
+    await fromCallback(() => component.pauseTimer('scale'));
 
-    await outsideAngular(() => component.reset());
+    await fromCallback(() => component.reset());
 
     expect(resets).toHaveBeenCalledTimes(1);
     expect(buttons()).toEqual(['Start timer']);
@@ -372,10 +373,10 @@ describe('BrewTimerComponent without zone.js', () => {
 
   it('shows the marks the brew form hides from outside of its events', async () => {
     fixture.componentRef.setInput('bloomTimerVisible', true);
-    await outsideAngular(() => component.startTimer());
+    await fromCallback(() => component.startTimer());
     expect(buttons()).toEqual(['Set bloom time', 'Pause timer']);
 
-    await outsideAngular(() => component.bloomTime());
+    await fromCallback(() => component.bloomTime());
     expect(buttons()).toEqual(['Pause timer']);
   });
 
@@ -383,7 +384,7 @@ describe('BrewTimerComponent without zone.js', () => {
     expect(buttons()).not.toContain('Tare scale');
 
     scale = { supportsTaring: true };
-    await outsideAngular(() => scaleEvents.next('CONNECTED_SCALE'));
+    await fromCallback(() => scaleEvents.next('CONNECTED_SCALE'));
 
     expect(buttons()).toContain('Tare scale');
   });
@@ -401,15 +402,15 @@ describe('BrewTimerComponent without zone.js', () => {
   it('switches between ignoring and using the scale weight', async () => {
     settings.bluetooth_scale_ignore_weight_button_active = true;
     await open();
-    await outsideAngular(() => component.startTimer());
+    await fromCallback(() => component.startTimer());
     expect(buttons()).toEqual(['Ignore scale weight', 'Pause timer']);
 
-    await outsideAngular(() => component.ignoreScaleWeight());
+    await fromCallback(() => component.ignoreScaleWeight());
     expect(component.ignoreWeightButtonActive).toBeFalse();
     expect(component.unignoreWeightButtonActive).toBeTrue();
     expect(buttons()).toEqual(['Resume scale weight', 'Pause timer']);
 
-    await outsideAngular(() => component.unignoreScaleWeight());
+    await fromCallback(() => component.unignoreScaleWeight());
     expect(buttons()).toEqual(['Ignore scale weight', 'Pause timer']);
   });
 
@@ -418,7 +419,7 @@ describe('BrewTimerComponent without zone.js', () => {
     await open();
     expect(buttons()).toEqual(['Start listening to scale', 'Start timer']);
 
-    await outsideAngular(() => component.startListening());
+    await fromCallback(() => component.startListening());
     expect(component.showListeningButton).toBeFalse();
     expect(buttons()).toEqual([]);
   });
