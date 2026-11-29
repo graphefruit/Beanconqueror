@@ -48,7 +48,6 @@ export class UIAnalytics {
         this.__attachToRoutingEvents();
 
         await this.uiSettings.storageReady();
-        await this.loadSystemInfo();
         this.matomoTracker = Matomo.getTracker(); // Still useful for other tracking methods
         const settings: Settings = this.uiSettings.getSettings();
         if (settings.matomo_analytics === true) {
@@ -70,6 +69,8 @@ export class UIAnalytics {
       if (this.matomoTracker) {
         this.matomoTracker.setConsentGiven();
       }
+      // Device information is read only after consent.
+      await this.loadSystemInfo();
       await this._setUserId();
       this.canTrack = true;
     } catch (ex) {

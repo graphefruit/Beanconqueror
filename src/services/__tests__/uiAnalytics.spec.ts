@@ -271,6 +271,22 @@ describe('UIAnalytics keeps the sync device id out of what it sends', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('reads device information only after consent', async () => {
+    analytics.disableTracking();
+    settings.matomo_analytics = false;
+    // Capacitor plugin proxies hand out new functions, so spy one level up.
+    const deviceInfo = spyOn<any>(
+      analytics,
+      'loadSystemInfo',
+    ).and.callThrough();
+
+    await analytics.initializeTracking();
+    expect(deviceInfo).not.toHaveBeenCalled();
+
+    await analytics.enableTracking();
+    expect(deviceInfo).toHaveBeenCalled();
+  });
+
   it('sends platform, system version, mode and language with the first page view', async () => {
     settings.language = 'de';
     analytics.trackPage('/brews');
