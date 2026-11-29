@@ -11,10 +11,7 @@ import { Brew } from '../../../classes/brew/brew';
 import { Settings } from '../../../classes/settings/settings';
 import { environment } from '../../../environments/environment';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import {
-  UnwrappedService,
-  UnwrappedStats,
-} from '../../../services/unwrapped/unwrapped.service';
+import { UnwrappedService } from '../../../services/unwrapped/unwrapped.service';
 import {
   BeanUsage,
   BeanUsageStore,
@@ -26,6 +23,7 @@ import {
   BrewOverview,
   BrewOverviewStore,
 } from '../../../stores/brews/brew-overview.store';
+import { UnwrappedStats } from '../../../stores/brews/unwrapped-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';

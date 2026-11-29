@@ -452,17 +452,6 @@
       "count": 1
     }
   },
-  "src/app/unwrapped/unwrapped-modal.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
   "src/app/water-section/water/water-add-type/water-add-type.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 2

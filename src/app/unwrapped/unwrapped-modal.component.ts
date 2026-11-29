@@ -6,7 +6,7 @@ import {
   CUSTOM_ELEMENTS_SCHEMA,
   ElementRef,
   inject,
-  Input,
+  input,
   viewChild,
 } from '@angular/core';
 
@@ -23,7 +23,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { register, type SwiperContainer } from 'swiper/element/bundle';
 
 import { CurrencyService } from '../../services/currencyService/currency.service';
-import { UnwrappedStats } from '../../services/unwrapped/unwrapped.service';
+import { UnwrappedStats } from '../../stores/brews/unwrapped-rules';
 
 register();
 
@@ -40,7 +40,7 @@ register();
     IonIcon,
     IonButton,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class UnwrappedModalComponent implements AfterViewInit {
@@ -48,7 +48,10 @@ export class UnwrappedModalComponent implements AfterViewInit {
   private translate = inject(TranslateService);
   private currencyService = inject(CurrencyService);
 
-  @Input() stats: UnwrappedStats;
+  public readonly stats = input.required<UnwrappedStats>();
+  /** Read once: the currency cannot change while the recap is open. */
+  protected readonly currencySymbol: string =
+    this.currencyService.getActualCurrencySymbol();
   private readonly swiper =
     viewChild.required<ElementRef<SwiperContainer>>('swiper');
 
@@ -70,10 +73,6 @@ export class UnwrappedModalComponent implements AfterViewInit {
   }
 
   close() {
-    this.modalController.dismiss();
-  }
-
-  public getCurrencySymbol(): string {
-    return this.currencyService.getActualCurrencySymbol();
+    void this.modalController.dismiss();
   }
 }
