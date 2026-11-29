@@ -672,6 +672,12 @@ new code ◀─signal── CollectionStore      entries
   settings) store each change at once through
   `PreparationCommands.saveCustomParameters`, which takes only the custom
   parameter fields, so the brew form reads them from the stored method. The
+  brew parameter pages (`src/app/brew-parameter`) give the same tabs the
+  settings of their own `SettingsEditor` (`provideSettingsEditor` in
+  `custom-parameter-editor.ts`): a tab stores only the switched field or the
+  order of the moved phase, and shows the stored value again when that
+  fails. The brew form reads the settings instance, which the store updates
+  in place. The
   device connection (`preparation-connected-device`) edits a copy of the
   entry and stores each change at once through
   `PreparationCommands.saveConnectedDevice`, which takes only the
@@ -1296,18 +1302,18 @@ Counts on 2026-11-29, in `src`, `*.ts` without `*.spec.ts`:
 
 | Pattern (`grep -E`)                           | Lines                 | Files |
 | --------------------------------------------- | --------------------- | ----- |
-| `detectChanges\(`                             | 12                    | 10    |
-| `markForCheck\(`                              | 19                    | 5     |
+| `detectChanges\(`                             | 5                     | 3     |
+| `markForCheck\(`                              | 20                    | 5     |
 | `[zZ]one\.run\(`                              | 0                     | 0     |
 | `runOutsideAngular`                           | 0                     | 0     |
 | `inject\(NgZone\)\|: NgZone`                  | 0                     | 0     |
-| `setTimeout\(` (many used to defer an update) | 110                   | 54    |
-| `ChangeDetectionStrategy\.OnPush`             | 144 of 185 components | 144   |
-| `ChangeDetectionStrategy\.Eager`              | 41 of 185 components  | 41    |
-| `\b(signal\|computed)(<.*>)?\(`               | 516                   | 127   |
+| `setTimeout\(` (many used to defer an update) | 110                   | 55    |
+| `ChangeDetectionStrategy\.OnPush`             | 159 of 186 components | 159   |
+| `ChangeDetectionStrategy\.Eager`              | 27 of 186 components  | 27    |
+| `\b(signal\|computed)(<.*>)?\(`               | 532                   | 139   |
 
 Components are counted with `@Component\(`; every one names its strategy.
-`pnpm -s count:eager` prints 42: it also counts a test component in a spec.
+`pnpm -s count:eager` prints 28: it also counts a test component in a spec.
 
 Re-count a row with, for example:
 `grep -rE 'detectChanges\(' src --include='*.ts' --exclude='*.spec.ts' | wc -l`

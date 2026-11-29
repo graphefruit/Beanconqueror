@@ -45,6 +45,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/bean-edit.spec.ts': ['@bean'],
   'e2e/bean-freeze.spec.ts': ['@bean'],
   'e2e/bean-list.spec.ts': ['@bean'],
+  'e2e/bean-parameter.spec.ts': ['@bean', '@profile'],
   'e2e/bean-photo.spec.ts': ['@bean', '@overlay'],
   'e2e/bean-search-filter-sort.spec.ts': ['@bean'],
   'e2e/bean-select.spec.ts': ['@bean'],

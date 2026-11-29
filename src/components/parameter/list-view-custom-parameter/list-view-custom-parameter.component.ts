@@ -1,72 +1,42 @@
-import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  inject,
-  Input,
-  OnInit,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { IonCard, IonCheckbox, IonItem, IonTitle } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Preparation } from '../../../classes/preparation/preparation';
-import { Settings } from '../../../classes/settings/settings';
-import { storedOrReported } from '../../../classes/storedOrReported';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import { UIAlert } from '../../../services/uiAlert';
-import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import {
+  BrewParameters,
+  BrewParameterSection,
+  CustomParameterEditor,
+  CustomParameters,
+} from '../custom-parameter-editor';
 
 @Component({
   selector: 'list-view-custom-parameter',
   templateUrl: './list-view-custom-parameter.component.html',
-  styleUrls: ['./list-view-custom-parameter.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     TranslatePipe,
     IonCard,
-    IonTitle,
     IonItem,
     IonCheckbox,
     ControlDescriptionDirective,
+    IonTitle,
   ],
 })
-export class ListViewCustomParameterComponent implements OnInit {
-  uiSettingsStorage = inject(UISettingsStorage);
-  private readonly preparationCommands = inject(PreparationCommands);
-  private readonly uiAlert = inject(UIAlert);
-  private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
+export class ListViewCustomParameterComponent {
+  public readonly data = input.required<CustomParameters>();
 
-  @Input() public data: Settings | Preparation;
+  private readonly editor = new CustomParameterEditor();
 
-  public ngOnInit() {}
-
-  public isPreparation() {
-    return this.data instanceof Preparation;
-  }
-
-  public brewQuantityDisabled(): boolean {
-    if (this.isPreparation()) {
-      const prep: Preparation = this.data as Preparation;
-      return prep.style_type === PREPARATION_STYLE_TYPE.ESPRESSO;
-    }
-    return false;
-  }
-  public async save() {
-    this.changeDetectorRef.detectChanges();
-    if (this.data instanceof Settings) {
-      await this.uiSettingsStorage.saveSettings(this.data as Settings);
-    } else {
-      await storedOrReported(this.uiAlert, () =>
-        this.preparationCommands.saveCustomParameters(this.data as Preparation),
-      );
-    }
+  protected toggle<S extends BrewParameterSection>(
+    section: S,
+    key: keyof BrewParameters[S] & string,
+    value: boolean,
+  ): void {
+    void this.editor.toggle(this.data(), section, key, value);
   }
 }
