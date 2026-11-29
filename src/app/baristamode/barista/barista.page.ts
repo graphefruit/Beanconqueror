@@ -46,6 +46,7 @@ import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../classes/settings/settings';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
@@ -59,10 +60,8 @@ import {
   CoffeeBluetoothServiceEvent,
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../services/uiAlert';
-import { UIBaristamodeBrewStorage } from '../../../services/uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIExcel } from '../../../services/uiExcel';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIMillStorage } from '../../../services/uiMillStorage';
@@ -70,6 +69,11 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import {
+  BaristamodeBrewCommands,
+  RecordedShot,
+} from '../../../stores/baristamode/baristamode-brew-commands';
+import { toLegacyShot } from '../../../stores/baristamode/baristamode-brew.store';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { baristaGraphHeight } from './barista-graph-height';
 
@@ -113,9 +117,8 @@ export class BaristaPage implements OnInit, OnDestroy {
   private readonly modalController = inject(ModalController);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiAlert = inject(UIAlert);
-  private readonly uiBaristamodeBrewStorage = inject(UIBaristamodeBrewStorage);
+  private readonly baristamodeBrewCommands = inject(BaristamodeBrewCommands);
   private readonly uiExcel = inject(UIExcel);
-  private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiLog = inject(UILog);
   private readonly visualizerService = inject(VisualizerService);
   public data: Brew = new Brew();
@@ -457,34 +460,43 @@ export class BaristaPage implements OnInit, OnDestroy {
     desiredWeight: number;
     usedProfile: string;
   }) {
-    try {
-      const brewObj: BaristamodeBrew = new BaristamodeBrew();
+    const brewObj: BaristamodeBrew = new BaristamodeBrew();
 
-      brewObj.brew_time = _data.brew.brew_time;
-      brewObj.brew_time_milliseconds = _data.brew.brew_time_milliseconds;
+    brewObj.brew_time = _data.brew.brew_time;
+    brewObj.brew_time_milliseconds = _data.brew.brew_time_milliseconds;
 
-      brewObj.brew_beverage_quantity = _data.shotWeight;
-      brewObj.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
+    brewObj.brew_beverage_quantity = _data.shotWeight;
+    brewObj.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
 
-      brewObj.pressure_profile = _data.usedProfile;
-      brewObj.desired_beverage_quantity = _data.desiredWeight;
+    brewObj.pressure_profile = _data.usedProfile;
+    brewObj.desired_beverage_quantity = _data.desiredWeight;
 
-      brewObj.brew_temperature = _data.brew.brew_temperature;
-      brewObj.water_volume_intake = _data.shotData.counterVol;
+    brewObj.brew_temperature = _data.brew.brew_temperature;
+    brewObj.water_volume_intake = _data.shotData.counterVol;
 
-      brewObj.method_of_preparation = _data.brew.method_of_preparation;
+    brewObj.method_of_preparation = _data.brew.method_of_preparation;
 
-      const added = await this.uiBaristamodeBrewStorage.addAndConfirm(brewObj);
-      if (!added.saved) {
-        // Not stored, so there is no shot to write a flow profile for.
-        return;
-      }
-      const addedBrewObj: BaristamodeBrew = added.entry;
-
-      await this.manageFlowProfile(addedBrewObj, _data.flowProfile);
-
-      this.manageUploadToVisualizer(addedBrewObj);
-    } catch (ex) {}
+    let recorded: RecordedShot | undefined;
+    const saved = await storedOrReported(this.uiAlert, async () => {
+      recorded = await this.baristamodeBrewCommands.recordShot(
+        brewObj,
+        _data.flowProfile,
+      );
+      return recorded !== undefined;
+    });
+    if (!saved) {
+      return;
+    }
+    if (recorded.flowProfileLost) {
+      await this.uiAlert.showMessage(
+        'BARISTAMODE_SHOT_GRAPH_NOT_SAVED',
+        'CARE',
+        undefined,
+        true,
+      );
+      return;
+    }
+    this.manageUploadToVisualizer(toLegacyShot(recorded.shot));
   }
   private manageUploadToVisualizer(addedBrewObj: BaristamodeBrew): void {
     if (
@@ -499,48 +511,6 @@ export class BaristaPage implements OnInit, OnDestroy {
       }
     } else {
       this.uiLog.log('Visualizer not active or upload automatic not activated');
-    }
-  }
-
-  private hasAnyFlowProfileRequisites(flowProfile: BrewFlow) {
-    return (
-      flowProfile.weight.length > 0 ||
-      flowProfile.pressureFlow.length > 0 ||
-      flowProfile.temperatureFlow.length > 0
-    );
-  }
-  /**
-   * This function is triggered outside of add/edit component, because the uuid is not existing on adding at start
-   * @param _uuid
-   */
-  public async saveFlowProfile(
-    addedBrewObj: BaristamodeBrew,
-    _flowProfile: BrewFlow,
-  ): Promise<string> {
-    try {
-      const savingPath = addedBrewObj.getGraphPath();
-      await this.uiFileHelper.replaceInternalFileFromText(
-        JSON.stringify(_flowProfile),
-        savingPath,
-      );
-      return savingPath;
-    } catch (ex) {
-      return '';
-    }
-  }
-  private async manageFlowProfile(
-    addedBrewObj: BaristamodeBrew,
-    flowProfile: BrewFlow,
-  ) {
-    if (this.hasAnyFlowProfileRequisites(flowProfile)) {
-      const savedPath: string = await this.saveFlowProfile(
-        addedBrewObj,
-        flowProfile,
-      );
-      if (savedPath !== '') {
-        addedBrewObj.flow_profile = savedPath;
-        await this.uiBaristamodeBrewStorage.update(addedBrewObj);
-      }
     }
   }
 

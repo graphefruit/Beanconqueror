@@ -603,11 +603,15 @@ new code ◀─signal── CollectionStore      entries
 - `BaristamodeBrewStore` (`src/stores/baristamode/baristamode-brew.store.ts`)
   holds the shots of the barista mode, their own collection
   (`BARISTAMODE_BREWS`), not brews. The shot list sorts a copy newest first
-  (`baristamode-brew-rules.ts`); the shot card still takes a changeable copy
-  (`toLegacyShot`) for its actions. The statistics compute their numbers and
+  (`baristamode-brew-rules.ts`); the shot card still takes a copy
+  (`toLegacyShot`) to format and upload it. The statistics compute their numbers and
   charts with `baristamode-stats-rules.ts`, one pass over the shots per value
   and the time as a parameter; a week bucket is the ISO week, also across the
-  turn of the year.
+  turn of the year. Shots are written only through `BaristamodeBrewCommands`
+  (`baristamode-brew-commands.ts`): recording a shot stores it, then its flow
+  profile file named by its uuid, and says when the graph could not be kept;
+  deleting removes the shot, then its file unless another stored shot still
+  points to it; the Visualizer id is set on the stored shot alone.
 - `PreparationStore` (`src/stores/preparations/preparation.store.ts`) holds
   the preparation methods; the method page
   (`src/app/preparation/preparation.page.ts`), its cards and the method

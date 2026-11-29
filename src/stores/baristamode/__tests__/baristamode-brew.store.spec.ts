@@ -3,7 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import BaristamodeBrew from '../../../classes/brew/baristamodeBrew';
 import { UIBaristamodeBrewStorage } from '../../../services/uiBaristamodeBrewStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
-import { shotsNewestFirst } from '../baristamode-brew-rules';
+import {
+  flowProfileInUse,
+  hasFlowData,
+  shotsNewestFirst,
+} from '../baristamode-brew-rules';
 import {
   BaristamodeBrewStore,
   ingestShot,
@@ -97,5 +101,28 @@ describe('BaristamodeBrewStore', () => {
 
     expect(saved).toBeTrue();
     expect(store.entries()[0].customInformation.visualizer_id).toBe('v1');
+  });
+});
+
+describe('hasFlowData', () => {
+  it('is true once weight, pressure or temperature was recorded', () => {
+    const none = { weight: [], pressureFlow: [], temperatureFlow: [] };
+
+    expect(hasFlowData(none)).toBeFalse();
+    expect(hasFlowData({ ...none, weight: [1] })).toBeTrue();
+    expect(hasFlowData({ ...none, pressureFlow: [1] })).toBeTrue();
+    expect(hasFlowData({ ...none, temperatureFlow: [1] })).toBeTrue();
+  });
+});
+
+describe('flowProfileInUse', () => {
+  it('tells whether a shot still points to the file', () => {
+    const shots = [
+      { flow_profile: '' },
+      { flow_profile: 'baristamode/a.json' },
+    ];
+
+    expect(flowProfileInUse(shots, 'baristamode/a.json')).toBeTrue();
+    expect(flowProfileInUse(shots, 'baristamode/b.json')).toBeFalse();
   });
 });

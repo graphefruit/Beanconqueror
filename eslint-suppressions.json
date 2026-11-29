@@ -36,7 +36,7 @@
       "count": 1
     },
     "no-empty": {
-      "count": 2
+      "count": 1
     },
     "prefer-const": {
       "count": 2
@@ -1779,9 +1779,6 @@
     }
   },
   "src/components/baristamode-brew-information/baristamode-brew-information.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },

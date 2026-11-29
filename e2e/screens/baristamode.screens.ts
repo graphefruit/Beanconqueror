@@ -7,6 +7,7 @@ import {
   openBaristaMode,
   openShotMenu,
   shotCard,
+  shotList,
   showBaristaTab,
   startWithShots,
   statisticValues,
@@ -75,7 +76,8 @@ test('statistics of the day and of all time', async ({ page }) => {
 test('barista mode without shots', async ({ page }) => {
   await startWithShots(page, createShotDataSet([]));
   await showBaristaTab(page, 'brews');
-  await expect(page.getByText('No brews added yet')).toBeVisible();
+  // The dashboard says so as well until the page transition has removed it.
+  await expect(shotList(page).getByText('No brews added yet')).toBeVisible();
   await shot(page, 'list-empty');
 
   await showBaristaTab(page, 'statistics');
