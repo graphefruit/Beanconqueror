@@ -3,7 +3,7 @@ import { fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
 import { Platform } from '@ionic/angular';
 
 import { Capacitor } from '@capacitor/core';
-import { ScreenReader, StateChangeListener } from '@capacitor/screen-reader';
+import { StateChangeListener } from '@capacitor/screen-reader';
 import { Subject } from 'rxjs';
 
 import { UILog } from '../../uiLog';
@@ -102,10 +102,13 @@ describe('SCREEN_READER', () => {
     expect(TestBed.inject(SCREEN_READER)).toBeNull();
   });
 
-  it('is the screen reader plugin on a device', () => {
+  it('offers only the used plugin methods on a device', () => {
     spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
 
-    // Plugin proxies answer every property, so Jasmine cannot print them.
-    expect(TestBed.inject(SCREEN_READER) === ScreenReader).toBeTrue();
+    expect(Object.keys(TestBed.inject(SCREEN_READER))).toEqual([
+      'isEnabled',
+      'addListener',
+      'speak',
+    ]);
   });
 });

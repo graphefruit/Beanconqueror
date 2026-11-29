@@ -20,6 +20,7 @@ import {
   SCREEN_READER,
   ScreenReaderState,
 } from '../a11y/screen-reader-state.service';
+import { pluginMethods } from '../capacitorPlugin/plugin-methods';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import {
@@ -63,7 +64,10 @@ export const NATIVE_SPEECH = new InjectionToken<NativeSpeech | null>(
   'NATIVE_SPEECH',
   {
     providedIn: 'root',
-    factory: () => (Capacitor.isNativePlatform() ? TextToSpeech : null),
+    factory: () =>
+      Capacitor.isNativePlatform()
+        ? pluginMethods(TextToSpeech, 'speak', 'stop', 'isLanguageSupported')
+        : null,
   },
 );
 
