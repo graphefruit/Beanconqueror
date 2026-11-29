@@ -76,11 +76,7 @@ type Kind = 'filter' | 'espresso' | 'sanremo';
  * What the form shows for a kind of method. The first drip time is switched on globally, which
  * shows it for espresso only.
  */
-async function expectMethodView(
-  page: Page,
-  kind: Kind,
-  form: 'add' | 'edit',
-): Promise<void> {
+async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   const espresso = kind !== 'filter';
   for (const section of ['Before brewing', 'While brewing', 'After brewing']) {
     await expect(heading(page, section), section).toBeVisible();
@@ -111,7 +107,7 @@ async function expectMethodView(
   await expect(button(page, 'Tare scale')).toHaveCount(0);
 
   // A connected machine gets its own section between "Before brewing" and "While brewing"; the
-  // toolbar shows its connection in the add form only.
+  // toolbar shows its connection in the add and the edit form alike.
   const sanremo = kind === 'sanremo';
   await shown(heading(page, 'Sanremo YOU Machine'), sanremo);
   await shown(page.getByRole('button', { name: /^Select mode, / }), sanremo);
@@ -126,13 +122,15 @@ async function expectMethodView(
       await top(heading(page, 'While brewing')),
     );
   }
-  if (sanremo && form === 'add') {
+  if (sanremo) {
     // The simulated machine is switched off.
     await expect(deviceChip(page)).toHaveAccessibleName(
       'Device connection: Connected, off',
     );
+    await expect(
+      deviceChip(page).getByText('off', { exact: true }),
+    ).toBeVisible();
   } else {
-    // Today the edit form never shows the chip, also for a connected machine.
     await expect(deviceChip(page)).toHaveCount(0);
   }
 }
@@ -185,22 +183,22 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
   await expect(
     page.getByRole('button', { name: 'Preparation method, Portafilter' }),
   ).toBeVisible();
-  await expectMethodView(page, 'espresso', 'add');
+  await expectMethodView(page, 'espresso');
   await chooseMethod(page, 'V60');
-  await expectMethodView(page, 'filter', 'add');
+  await expectMethodView(page, 'filter');
   await chooseMethod(page, 'Sanremo');
-  await expectMethodView(page, 'sanremo', 'add');
+  await expectMethodView(page, 'sanremo');
   await chooseMethod(page, 'V60');
-  await expectMethodView(page, 'filter', 'add');
+  await expectMethodView(page, 'filter');
   await cancelForm(page, true);
 
   // The stored brew was made with the V60.
   await openForm(page, () => brewAction(page, 'Edit'));
-  await expectMethodView(page, 'filter', 'edit');
+  await expectMethodView(page, 'filter');
   await chooseMethod(page, 'Sanremo');
-  await expectMethodView(page, 'sanremo', 'edit');
+  await expectMethodView(page, 'sanremo');
   await chooseMethod(page, 'Portafilter');
-  await expectMethodView(page, 'espresso', 'edit');
+  await expectMethodView(page, 'espresso');
 });
 
 test.describe('the Sanremo YOU check', () => {
