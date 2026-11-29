@@ -323,24 +323,13 @@
     }
   },
   "src/app/brew/brew-modal-import-shot-gaggimate/brew-modal-import-shot-gaggimate.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 3
     }
   },
   "src/app/brew/brew-modal-import-shot-gaggiuino/brew-modal-import-shot-gaggiuino.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 3
-    }
-  },
-  "src/app/brew/brew-modal-import-shot-meticulous/brew-modal-import-shot-meticulous.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
     }
   },
   "src/app/brew/brew-rating/brew-rating.component.ts": {
@@ -1515,7 +1504,7 @@
       "count": 4
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 11
+      "count": 10
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2

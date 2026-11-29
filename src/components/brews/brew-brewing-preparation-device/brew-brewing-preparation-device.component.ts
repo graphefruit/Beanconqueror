@@ -1038,6 +1038,7 @@ export class BrewBrewingPreparationDeviceComponent
     if (rData?.data?.choosenHistory) {
       const chosenEntry = rData.data.choosenHistory as HistoryListingEntry;
       this.generateShotFlowProfileFromMeticulousData(chosenEntry);
+      this.brewComponent.checkChanges();
     }
   }
 
@@ -1055,6 +1056,7 @@ export class BrewBrewingPreparationDeviceComponent
     if (rData?.data?.choosenData) {
       const chosenEntry = rData.data.choosenData as GaggiuinoShotData;
       this.generateShotFlowProfileFromGaggiuinoData(chosenEntry);
+      this.brewComponent.checkChanges();
     }
   }
 
@@ -1251,7 +1253,12 @@ export class BrewBrewingPreparationDeviceComponent
     const rData = await modal.onWillDismiss();
     if (rData && rData.data && rData.data.choosenData) {
       const chosenEntry = rData.data.choosenData as GaggimateShotData;
-      this.generateShotFlowProfileFromGaggimateData(chosenEntry);
+      try {
+        await this.generateShotFlowProfileFromGaggimateData(chosenEntry);
+      } finally {
+        // Also when the import stops at a question: the form shows what it took.
+        this.brewComponent.checkChanges();
+      }
     }
   }
 

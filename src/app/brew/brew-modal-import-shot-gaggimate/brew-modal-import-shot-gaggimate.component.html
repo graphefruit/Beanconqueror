@@ -4,25 +4,25 @@
   </app-header>
 </ion-header>
 <ion-content>
-  @if(loading) {
+  @if(loading()) {
   <div class="ion-text-center ion-padding">
     <ion-spinner />
-    @if(loadingImportedShot) {
+    @if(loadingImportedShot()) {
     <p>{{"PREPARATION_DEVICE.TYPE_GAGGIMATE.LOADING_IMPORTED_SHOT" | translate}}</p>
-    } @else if(loadingTotal > 0) {
-    <p>{{"PREPARATION_DEVICE.TYPE_GAGGIMATE.LOADING_SHOTS" | translate: {current: loadingCurrent, total: loadingTotal} }}</p>
+    } @else if(loadingTotal() > 0) {
+    <p>{{"PREPARATION_DEVICE.TYPE_GAGGIMATE.LOADING_SHOTS" | translate: {current: loadingCurrent(), total: loadingTotal()} }}</p>
     }
   </div>
   }
-  @if(history) {
-  <ion-radio-group [(ngModel)]="radioSelection">
+  @if(history()) {
+  <ion-radio-group [ngModel]="radioSelection()" (ngModelChange)="radioSelection.set($event)">
     <ion-card>
-        <app-virtual-list [items]="history" [itemKey]="entryKey" [estimateSize]="300" [clearOfAddButton]="false">
-          <ng-template [appVirtualRow]="history" let-entry>
+        <app-virtual-list [items]="history()" [itemKey]="entryKey" [estimateSize]="300" [clearOfAddButton]="false">
+          <ng-template [appVirtualRow]="history()" let-entry>
             <ion-item tappable lines='full'>
               <ion-radio justify="start" label-placement="end" [value]='entry.id'>
                 <ion-grid class="no-ion-col-vertical-padding limit-grid-overflow">
-                @if(entry.id === importedShotId) {
+                @if(entry.id === importedShotId()) {
                 <div class='font-size-16'><b>{{"PREPARATION_DEVICE.TYPE_GAGGIMATE.PREVIOUSLY_IMPORTED_SHOT" | translate}}</b></div>
                 }
                 <div role="heading" aria-level="2"><h3 role="none" class="ion-text-wrap">{{entry.profile}}&nbsp;({{entry.id}})</h3></div>
@@ -44,7 +44,7 @@
                   tappable>{{"CANCEL" | translate}}</ion-button>
     </ion-col>
     <ion-col size="6">
-      <ion-button (click)="choose()" [disabled]='loading || !radioSelection' color="accent" expand="block" tappable
+      <ion-button (click)="choose()" [disabled]='loading() || !radioSelection()' color="accent" expand="block" tappable
                   type="submit">{{"CHOOSE" | translate}}</ion-button>
     </ion-col>
   </ion-row>

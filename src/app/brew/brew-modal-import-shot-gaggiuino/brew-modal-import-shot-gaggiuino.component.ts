@@ -2,8 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
-  Input,
+  input,
   OnInit,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -40,7 +41,7 @@ import { UIHelper } from '../../../services/uiHelper';
   selector: 'app-brew-modal-import-shot-gaggiuino',
   templateUrl: './brew-modal-import-shot-gaggiuino.component.html',
   styleUrls: ['./brew-modal-import-shot-gaggiuino.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     VirtualListComponent,
@@ -69,9 +70,9 @@ export class BrewModalImportShotGaggiuinoComponent implements OnInit {
 
   public static COMPONENT_ID: string = 'brew-modal-import-shot-gaggiuino';
 
-  @Input() public gaggiuinoDevice: GaggiuinoDevice;
+  public readonly gaggiuinoDevice = input<GaggiuinoDevice>();
   public radioSelection: number;
-  public history: Array<GaggiuinoShotData> = [];
+  public readonly history = signal<GaggiuinoShotData[]>([]);
   public readonly entryKey = (entry: GaggiuinoShotData): number => entry.id;
 
   public ngOnInit() {
@@ -79,7 +80,7 @@ export class BrewModalImportShotGaggiuinoComponent implements OnInit {
   }
 
   private async readHistory() {
-    const lastShotId: number = await this.gaggiuinoDevice.getLastShotId();
+    const lastShotId: number = await this.gaggiuinoDevice().getLastShotId();
     if (lastShotId === null) {
       //No shots have been done
     } else {
@@ -90,11 +91,11 @@ export class BrewModalImportShotGaggiuinoComponent implements OnInit {
   }
 
   public async fetchShotDetails(lastShotId: number) {
-    const alldatatoPush = [];
+    const alldatatoPush: GaggiuinoShotData[] = [];
     for (let id = lastShotId; id >= Math.max(1, lastShotId - 5); id--) {
       try {
         const gaggiuinoShotDataEntry = new GaggiuinoShotData();
-        const data = await this.gaggiuinoDevice.getShotData(id);
+        const data = await this.gaggiuinoDevice().getShotData(id);
 
         if (data !== null) {
           gaggiuinoShotDataEntry.id = id;
@@ -111,7 +112,7 @@ export class BrewModalImportShotGaggiuinoComponent implements OnInit {
       }
     }
     /**We need to grab all data before we can push it else the virtual scrolling has issues **/
-    this.history = alldatatoPush;
+    this.history.set(alldatatoPush);
   }
 
   public dismiss(): void {
@@ -125,7 +126,7 @@ export class BrewModalImportShotGaggiuinoComponent implements OnInit {
   }
   public choose(): void {
     let returningData;
-    for (const entry of this.history) {
+    for (const entry of this.history()) {
       if (entry.id === this.radioSelection) {
         returningData = entry;
         break;

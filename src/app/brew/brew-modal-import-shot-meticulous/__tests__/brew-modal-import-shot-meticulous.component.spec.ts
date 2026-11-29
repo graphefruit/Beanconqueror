@@ -1,4 +1,8 @@
-import { Component, input, provideZoneChangeDetection } from '@angular/core';
+import {
+  Component,
+  input,
+  provideZonelessChangeDetection,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, provideIonicAngular } from '@ionic/angular';
@@ -79,10 +83,10 @@ describe('BrewModalImportShotMeticulousComponent', () => {
   async function open(height = 600): Promise<void> {
     fixture = TestBed.createComponent(BrewModalImportShotMeticulousComponent);
     component = fixture.componentInstance;
-    component.meticulousDevice = {
+    fixture.componentRef.setInput('meticulousDevice', {
       getHistory,
       getHistoryEntryDetails,
-    } as unknown as MeticulousDevice;
+    });
     const element = fixture.nativeElement as HTMLElement;
     element.style.cssText = `display: flex; flex-direction: column; height: ${height}px; width: 400px`;
     document.body.appendChild(element);
@@ -101,8 +105,7 @@ describe('BrewModalImportShotMeticulousComponent', () => {
     });
     TestBed.configureTestingModule({
       providers: [
-        // As in the app: the component changes plain fields.
-        provideZoneChangeDetection(),
+        provideZonelessChangeDetection(),
         provideIonicAngular(),
         provideTranslateService(),
         { provide: ModalController, useValue: { dismiss } },
@@ -146,8 +149,8 @@ describe('BrewModalImportShotMeticulousComponent', () => {
       [1_000_000 - 2 * PAGE],
       [1_000_000 - 3 * PAGE],
     ]);
-    expect(component.history.length).toBe(3 * PAGE);
-    expect(component.hasMore).toBeFalse();
+    expect(component.history().length).toBe(3 * PAGE);
+    expect(component.hasMore()).toBeFalse();
   });
 
   it('loads more when scrolled to the end, and again after an error', async () => {
@@ -171,13 +174,20 @@ describe('BrewModalImportShotMeticulousComponent', () => {
     failNext = true;
     await scrollTo(1_000_000);
     expect(getHistory).toHaveBeenCalledTimes(2);
-    expect(component.history.length).toBe(PAGE);
+    expect(component.history().length).toBe(PAGE);
 
     // Away from the end and back retries.
     await scrollTo(0);
     await scrollTo(1_000_000);
     expect(getHistory).toHaveBeenCalledTimes(3);
-    expect(component.history.length).toBe(2 * PAGE);
+    expect(component.history().length).toBe(2 * PAGE);
+  });
+
+  it('shows the shots once the device answers', async () => {
+    getHistory.and.callFake(() => answer(page(2)));
+    await open();
+
+    expect(fixture.nativeElement.querySelectorAll('ion-item').length).toBe(2);
   });
 
   it('keeps the charts within an entry', async () => {
@@ -204,7 +214,7 @@ describe('BrewModalImportShotMeticulousComponent', () => {
       undefined,
       true,
     );
-    expect(component.history).toEqual([]);
+    expect(component.history()).toEqual([]);
   });
 
   it('hands back the chosen shot with its data', async () => {
@@ -278,7 +288,7 @@ describe('BrewModalImportShotMeticulousComponent', () => {
         await scrollTo(1_000_000);
 
         expect(getHistory).toHaveBeenCalledTimes(3);
-        expect(component.history.length).toBe(3 * PAGE);
+        expect(component.history().length).toBe(3 * PAGE);
         const item = fixture.nativeElement.querySelector(
           'ion-item',
         ) as HTMLElement;

@@ -1475,6 +1475,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const { data } = await modal.onWillDismiss();
     if (data !== undefined) {
       this.data.tds = data.tds;
+      // The tap in the sheet refreshes only the sheet.
+      this.checkChanges();
     }
   }
 
@@ -1529,6 +1531,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         data.brew_beverage_quantity,
         1,
       );
+      this.checkChanges();
     }
   }
 

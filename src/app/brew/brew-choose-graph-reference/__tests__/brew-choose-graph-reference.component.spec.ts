@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { IonContent, ModalController, Platform } from '@ionic/angular';
@@ -36,6 +37,8 @@ function graph(name: string, finished = false): Graph {
 describe('BrewChooseGraphReferenceComponent - the rows of the selected tab', () => {
   let brews: Brew[];
   let graphs: Graph[];
+  let markForCheck: jasmine.Spy;
+  let addGraph: jasmine.Spy;
 
   function create(): BrewChooseGraphReferenceComponent {
     const component = TestBed.runInInjectionContext(
@@ -63,6 +66,8 @@ describe('BrewChooseGraphReferenceComponent - the rows of the selected tab', () 
       brew('old', true),
     ];
     graphs = [];
+    markForCheck = jasmine.createSpy('markForCheck');
+    addGraph = jasmine.createSpy('addGraph').and.resolveTo();
     const settings = new Settings();
     TestBed.configureTestingModule({
       providers: [
@@ -70,12 +75,16 @@ describe('BrewChooseGraphReferenceComponent - the rows of the selected tab', () 
         { provide: UIGraphStorage, useValue: { getAllEntries: () => graphs } },
         {
           provide: UISettingsStorage,
-          useValue: { getSettings: () => settings },
+          useValue: {
+            getSettings: () => settings,
+            update: () => Promise.resolve(),
+          },
         },
         { provide: Platform, useValue: { is: () => false } },
         { provide: ModalController, useValue: {} },
-        { provide: UIGraphHelper, useValue: {} },
-        { provide: UIAlert, useValue: {} },
+        { provide: UIGraphHelper, useValue: { addGraph } },
+        { provide: ChangeDetectorRef, useValue: { markForCheck } },
+        { provide: UIAlert, useValue: { showMessage: () => undefined } },
         { provide: UIHelper, useValue: {} },
       ],
     });
@@ -123,5 +132,19 @@ describe('BrewChooseGraphReferenceComponent - the rows of the selected tab', () 
     component.research();
 
     expect(shown(component)).toEqual(['brew-newer']);
+  });
+
+  it('shows a graph added from the list, in its tab', async () => {
+    const component = create();
+    addGraph.and.callFake(async () => {
+      graphs = [graph('new')];
+    });
+
+    await component.addOwnGraph();
+
+    expect(component.brew_segment).toBe('graphs-open');
+    expect(shown(component)).toEqual(['graph-new']);
+    // The graph form was a modal of its own, which refreshed only itself.
+    expect(markForCheck).toHaveBeenCalled();
   });
 });

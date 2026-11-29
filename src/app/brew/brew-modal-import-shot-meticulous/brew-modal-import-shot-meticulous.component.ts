@@ -2,8 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
-  Input,
+  input,
   OnInit,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -25,7 +26,10 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { MeticulousDevice } from '../../../classes/preparationDevice/meticulous/meticulousDevice';
-import { GraphDisplayCardComponent } from '../../../components/graph-display-card/graph-display-card.component';
+import {
+  GraphDisplayCardComponent,
+  MeticulousEntry,
+} from '../../../components/graph-display-card/graph-display-card.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import {
@@ -39,7 +43,7 @@ import { UIHelper } from '../../../services/uiHelper';
   selector: 'app-brew-modal-import-shot-meticulous',
   templateUrl: './brew-modal-import-shot-meticulous.component.html',
   styleUrls: ['./brew-modal-import-shot-meticulous.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     VirtualListComponent,
@@ -68,12 +72,12 @@ export class BrewModalImportShotMeticulousComponent implements OnInit {
 
   public static COMPONENT_ID: string = 'brew-modal-import-shot-meticulous';
 
-  @Input() public meticulousDevice: MeticulousDevice;
+  public readonly meticulousDevice = input<MeticulousDevice>();
   public radioSelection: string;
-  public history: any[] = [];
+  public readonly history = signal<MeticulousEntry[]>([]);
   public readonly entryKey = (entry: { id: string }): string => entry.id;
-  public hasMore = true;
-  public isLoadingMore = false;
+  public readonly hasMore = signal(true);
+  private isLoadingMore = false;
   private lastEntryTime: number | undefined;
 
   public ngOnInit() {
@@ -83,10 +87,10 @@ export class BrewModalImportShotMeticulousComponent implements OnInit {
   private async readHistory() {
     await this.uiAlert.showLoadingSpinner();
     try {
-      const results = await this.meticulousDevice?.getHistory();
-      this.history = results ?? [];
-      this.lastEntryTime = this.history[this.history.length - 1]?.time;
-      this.hasMore = this.history.length >= MeticulousDevice.PAGE_SIZE;
+      const history = (await this.meticulousDevice()?.getHistory()) ?? [];
+      this.history.set(history);
+      this.lastEntryTime = history[history.length - 1]?.time;
+      this.hasMore.set(history.length >= MeticulousDevice.PAGE_SIZE);
     } catch (ex) {
       await this.uiAlert.showMessage(
         'PREPARATION_DEVICE.TYPE_METICULOUS.DATA_COULD_NOT_BE_LOADED',
@@ -100,7 +104,7 @@ export class BrewModalImportShotMeticulousComponent implements OnInit {
 
   public async loadMoreHistory() {
     if (
-      !this.hasMore ||
+      !this.hasMore() ||
       this.isLoadingMore ||
       this.lastEntryTime === undefined
     ) {
@@ -108,18 +112,21 @@ export class BrewModalImportShotMeticulousComponent implements OnInit {
     }
     this.isLoadingMore = true;
     try {
-      const results = await this.meticulousDevice?.getHistory(
+      const results = await this.meticulousDevice()?.getHistory(
         this.lastEntryTime,
       );
       const allResults = results ?? [];
+      const history = this.history();
       const newEntries = allResults.filter(
-        (entry) => !this.history.some((existing) => existing.id === entry.id),
+        (entry) => !history.some((existing) => existing.id === entry.id),
       );
-      this.history = [...this.history, ...newEntries];
-      this.lastEntryTime = this.history[this.history.length - 1]?.time;
-      this.hasMore =
+      const merged = [...history, ...newEntries];
+      this.history.set(merged);
+      this.lastEntryTime = merged[merged.length - 1]?.time;
+      this.hasMore.set(
         allResults.length >= MeticulousDevice.PAGE_SIZE &&
-        newEntries.length > 0;
+          newEntries.length > 0,
+      );
     } catch (ex) {
       // silently fail — scrolling to the end again retries
     }
@@ -136,9 +143,9 @@ export class BrewModalImportShotMeticulousComponent implements OnInit {
     );
   }
   public async choose(): Promise<void> {
-    let returningData;
+    let returningData: MeticulousEntry | undefined;
 
-    for (const entry of this.history) {
+    for (const entry of this.history()) {
       if (entry.id === this.radioSelection) {
         returningData = entry;
         break;
@@ -149,7 +156,7 @@ export class BrewModalImportShotMeticulousComponent implements OnInit {
     // Guarantee it is present before handing the entry back to the importer.
     if (returningData && !returningData.data) {
       try {
-        const details = await this.meticulousDevice?.getHistoryEntryDetails(
+        const details = await this.meticulousDevice()?.getHistoryEntryDetails(
           returningData.id,
         );
         if (details?.data) {

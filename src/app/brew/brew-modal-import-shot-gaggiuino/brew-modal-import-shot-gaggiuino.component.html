@@ -4,11 +4,11 @@
   </app-header>
 </ion-header>
 <ion-content>
-  @if(history) {
+  @if(history()) {
   <ion-radio-group [(ngModel)]="radioSelection">
     <ion-card>
-        <app-virtual-list [items]="history" [itemKey]="entryKey" [estimateSize]="300" [clearOfAddButton]="false">
-          <ng-template [appVirtualRow]="history" let-entry>
+        <app-virtual-list [items]="history()" [itemKey]="entryKey" [estimateSize]="300" [clearOfAddButton]="false">
+          <ng-template [appVirtualRow]="history()" let-entry>
             <ion-item tappable lines='full'>
               <ion-radio justify="start" label-placement="end" [value]='entry.id'>
                 <ion-grid class="no-ion-col-vertical-padding limit-grid-overflow">

@@ -2,8 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
-  Input,
+  input,
   OnInit,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -41,7 +42,7 @@ import { UIHelper } from '../../../services/uiHelper';
   selector: 'app-brew-modal-import-shot-gaggimate',
   templateUrl: './brew-modal-import-shot-gaggimate.component.html',
   styleUrls: ['./brew-modal-import-shot-gaggimate.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     VirtualListComponent,
@@ -73,22 +74,22 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
 
   public static COMPONENT_ID: string = 'brew-modal-import-shot-gaggimate';
 
-  @Input() public gaggimateDevice: GaggimateDevice;
+  public readonly gaggimateDevice = input<GaggimateDevice>();
   /**
    * Id and timestamp of the shot which was already imported into the brew, if
    * any. This shot is listed first and preselected, even if it is not part of
    * the latest shots anymore.
    */
-  @Input() public importedShotId = 0;
-  @Input() public importedShotTimestamp = 0;
-  public radioSelection: number;
-  public history: Array<GaggimateShotData> = [];
+  public readonly importedShotId = input(0);
+  public readonly importedShotTimestamp = input(0);
+  public readonly radioSelection = signal<number | undefined>(undefined);
+  public readonly history = signal<GaggimateShotData[]>([]);
   public readonly entryKey = (entry: GaggimateShotData): number => entry.id;
 
-  public loading = true;
-  public loadingCurrent = 0;
-  public loadingTotal = 0;
-  public loadingImportedShot = false;
+  public readonly loading = signal(true);
+  public readonly loadingCurrent = signal(0);
+  public readonly loadingTotal = signal(0);
+  public readonly loadingImportedShot = signal(false);
   private loadingCancelled = false;
 
   public ngOnInit() {
@@ -98,18 +99,19 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
   private async readHistory() {
     // The loading state is shown inside the modal instead of a blocking spinner,
     // so the user is able to cancel it via the dismiss buttons
-    this.loading = true;
+    this.loading.set(true);
     try {
       await this.fetchShotDetails();
     } finally {
-      this.loading = false;
+      this.loading.set(false);
     }
   }
 
   public async fetchShotDetails() {
-    const alldatatoPush = [];
+    const gaggimateDevice = this.gaggimateDevice();
+    const alldatatoPush: GaggimateShotData[] = [];
 
-    const recentShots = await this.gaggimateDevice.getRecentShots();
+    const recentShots = await gaggimateDevice.getRecentShots();
     if (this.loadingCancelled) {
       return;
     }
@@ -136,26 +138,27 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
     } else {
       const shotsToFetch = recentShotsArray.slice(
         0,
-        this.gaggimateDevice.getLatestShotsToImport(),
+        gaggimateDevice.getLatestShotsToImport(),
       );
       await this.addImportedShotToList(shotsToFetch, recentShotsArray);
       if (this.loadingCancelled) {
         return;
       }
 
-      this.loadingTotal = shotsToFetch.length;
+      this.loadingTotal.set(shotsToFetch.length);
       for (let i = 0; i < shotsToFetch.length; i++) {
         if (this.loadingCancelled) {
           return;
         }
-        this.loadingCurrent = i + 1;
+        this.loadingCurrent.set(i + 1);
         try {
           const GaggimateShotDataEntry = new GaggimateShotData();
 
           const data = shotsToFetch[i];
           // The imported shot is always the first one, see addImportedShotToList()
-          this.loadingImportedShot =
-            i === 0 && Number(data?.id) === Number(this.importedShotId);
+          this.loadingImportedShot.set(
+            i === 0 && Number(data?.id) === Number(this.importedShotId()),
+          );
 
           if (data !== null) {
             GaggimateShotDataEntry.id = Number(data.id); // force id as a number
@@ -171,7 +174,7 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
             GaggimateShotDataEntry.incomplete = data.incomplete;
 
             // Load the slog samples and the notes
-            const shotData = await this.gaggimateDevice.getShotSlog(data.id);
+            const shotData = await gaggimateDevice.getShotSlog(data.id);
 
             GaggimateShotDataEntry.brewFlow =
               GaggimateDevice.returnBrewFlowForShotData(
@@ -184,7 +187,7 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
               );
 
             GaggimateShotDataEntry.notes =
-              await this.gaggimateDevice.getShotNotesFile(data.id);
+              await gaggimateDevice.getShotNotesFile(data.id);
 
             if (data.hasNotes) {
               // console.log('has notes', data.id)
@@ -201,18 +204,18 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
 
     if (alldatatoPush.length > 0) {
       /**We need to grab all data before we can push it else the virtual scrolling has issues **/
-      this.history = alldatatoPush;
-      if (alldatatoPush.some((entry) => entry.id === this.importedShotId)) {
+      this.history.set(alldatatoPush);
+      const importedShotId = this.importedShotId();
+      if (alldatatoPush.some((entry) => entry.id === importedShotId)) {
         // Preselect the shot which was imported into this brew before
-        this.radioSelection = this.importedShotId;
+        this.radioSelection.set(importedShotId);
       }
     } else {
       await this.uiAlert.showMessage(
         this.translate.instant(
           'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH',
           {
-            maxShotVersionSupported:
-              this.gaggimateDevice.maxShotVersionSupported,
+            maxShotVersionSupported: gaggimateDevice.maxShotVersionSupported,
           },
         ),
         'CARE',
@@ -231,16 +234,17 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
     shotsToFetch: any[],
     recentShotsArray: any[],
   ) {
-    if (!this.importedShotId) {
+    const importedShotId = this.importedShotId();
+    const importedShotTimestamp = this.importedShotTimestamp();
+    if (!importedShotId) {
       return;
     }
-    this.loadingImportedShot = true;
+    this.loadingImportedShot.set(true);
     // Shot ids are reused when the history on the GaggiMate is reset, so the
     // timestamp needs to match aswell (if we know it, older imports don't)
     const isImportedShot = (shot) =>
-      Number(shot.id) === Number(this.importedShotId) &&
-      (!this.importedShotTimestamp ||
-        shot.timestamp === this.importedShotTimestamp);
+      Number(shot.id) === Number(importedShotId) &&
+      (!importedShotTimestamp || shot.timestamp === importedShotTimestamp);
 
     const existingIndex = shotsToFetch.findIndex(isImportedShot);
     let importedShot =
@@ -250,7 +254,7 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
 
     if (!importedShot) {
       try {
-        importedShot = (await this.gaggimateDevice.getAllShots()).find(
+        importedShot = (await this.gaggimateDevice().getAllShots()).find(
           isImportedShot,
         );
       } catch (error) {
@@ -275,8 +279,8 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
 
   public choose(): void {
     let returningData;
-    for (const entry of this.history) {
-      if (entry.id === this.radioSelection) {
+    for (const entry of this.history()) {
+      if (entry.id === this.radioSelection()) {
         returningData = entry;
         break;
       }

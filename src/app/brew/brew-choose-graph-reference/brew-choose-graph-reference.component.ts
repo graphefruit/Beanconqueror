@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   inject,
   Input,
@@ -94,6 +95,7 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiHelper = inject(UIHelper);
   private readonly platform = inject(Platform);
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
   public static COMPONENT_ID: string = 'brew-choose-graph-reference';
   public brew_segment: string = 'brews-open';
@@ -186,6 +188,8 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
       }
     }
     this.__initializeBrews();
+    // The graph form was a modal of its own; nothing else refreshes this one.
+    this.changeDetectorRef.markForCheck();
   }
 
   public ionViewDidEnter() {
