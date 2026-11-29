@@ -1,4 +1,4 @@
-import { fakeAsync, flush, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 import { Storage } from '@ionic/storage';
@@ -15,6 +15,7 @@ import {
 import { Settings } from '../../classes/settings/settings';
 import { AppEventType } from '../../enums/appEvent/appEvent';
 import { EXPERIENCE_MODE_ENUM } from '../../enums/settings/experienceMode';
+import { settle, useFakeClock } from '../../test-utils/fake-clock';
 import { DeletionJournalService } from '../deletionJournal/deletion-journal.service';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
@@ -445,6 +446,8 @@ describe('Values local to one installation', () => {
 });
 
 describe('UIStorage reading a value', () => {
+  useFakeClock();
+
   function brokenDatabase() {
     return {
       get: jasmine
@@ -462,28 +465,28 @@ describe('UIStorage reading a value', () => {
     return uiStorage;
   }
 
-  it('resolves get() with null but rejects getOrFail() when reading fails', fakeAsync(() => {
+  it('resolves get() with null but rejects getOrFail() when reading fails', async () => {
     const database = brokenDatabase();
-    let uiStorage: UIStorage;
-    startWith(database).then((_storage) => (uiStorage = _storage));
-    flush();
+    const uiStorage = await settle(startWith(database));
 
     let viaGet: unknown = 'pending';
-    uiStorage.get(DEVICE_STORAGE_KEY).then((_value: unknown) => {
-      viaGet = _value;
-    });
-    flush();
-    let viaGetOrFail: unknown = 'pending';
-    uiStorage.getOrFail(DEVICE_STORAGE_KEY).then(
-      () => (viaGetOrFail = 'resolved'),
-      () => (viaGetOrFail = 'rejected'),
+    await settle(
+      uiStorage.get(DEVICE_STORAGE_KEY).then((_value: unknown) => {
+        viaGet = _value;
+      }),
     );
-    flush();
+    let viaGetOrFail: unknown = 'pending';
+    await settle(
+      uiStorage.getOrFail(DEVICE_STORAGE_KEY).then(
+        () => (viaGetOrFail = 'resolved'),
+        () => (viaGetOrFail = 'rejected'),
+      ),
+    );
 
     expect(viaGet).toBeNull();
     expect(viaGetOrFail).toBe('rejected');
     expect(database.get).toHaveBeenCalledTimes(40);
-  }));
+  });
 
   it('removes a value with one attempt and without triggering a backup', async () => {
     const device = createDeviceDatabase({ ...localValues('a'), BREWS: [] });

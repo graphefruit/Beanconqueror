@@ -1,5 +1,6 @@
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 
+import { tick, useFakeClock } from '../../../test-utils/fake-clock';
 import {
   Announcer,
   PROGRESS_INTERVAL_MS,
@@ -38,6 +39,8 @@ class FakeLiveRegion implements LiveRegion {
 
 describe('Announcer', () => {
   let liveRegion: FakeLiveRegion;
+
+  useFakeClock();
 
   function createAnnouncer(): Announcer {
     liveRegion = new FakeLiveRegion();
@@ -87,21 +90,21 @@ describe('Announcer', () => {
       expect(liveRegion.heard).toEqual([]);
     });
 
-    it('does not repeat a message within the repeat window', fakeAsync(() => {
+    it('does not repeat a message within the repeat window', async () => {
       const announcer = createAnnouncer();
 
       announcer.announce('Scale connected');
-      tick(REPEAT_WINDOW_MS - 1);
+      await tick(REPEAT_WINDOW_MS - 1);
       expect(announcer.announce('Scale connected')).toBeFalse();
       expect(announcer.announce(' Scale  connected ', 'assertive')).toBeFalse();
-      tick(1);
+      await tick(1);
       expect(announcer.announce('Scale connected')).toBeTrue();
 
       expect(liveRegion.messages()).toEqual([
         'Scale connected',
         'Scale connected',
       ]);
-    }));
+    });
 
     it('speaks a message again once another came in between', () => {
       const announcer = createAnnouncer();
@@ -129,122 +132,122 @@ describe('Announcer', () => {
       ]);
     });
 
-    it('speaks an update at once when the interval is over', fakeAsync(() => {
+    it('speaks an update at once when the interval is over', async () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Starting in 5');
 
-      tick(PROGRESS_INTERVAL_MS);
+      await tick(PROGRESS_INTERVAL_MS);
       progress.update('Starting in 2');
 
       expect(liveRegion.messages()).toEqual(['Starting in 5', 'Starting in 2']);
       progress.end();
-    }));
+    });
 
-    it('holds updates back until the interval is over and speaks the latest', fakeAsync(() => {
+    it('holds updates back until the interval is over and speaks the latest', async () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Starting in 5');
 
-      tick(1000);
+      await tick(1000);
       progress.update('Starting in 4');
-      tick(1000);
+      await tick(1000);
       progress.update('Starting in 3');
-      tick(PROGRESS_INTERVAL_MS - 2001);
+      await tick(PROGRESS_INTERVAL_MS - 2001);
       expect(liveRegion.messages()).toEqual(['Starting in 5']);
 
-      tick(1);
+      await tick(1);
       expect(liveRegion.messages()).toEqual(['Starting in 5', 'Starting in 3']);
       progress.end();
-    }));
+    });
 
-    it('speaks at most one update per interval', fakeAsync(() => {
+    it('speaks at most one update per interval', async () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Reading the label');
 
-      tick(100);
+      await tick(100);
       progress.update('Reading the roaster');
-      tick(PROGRESS_INTERVAL_MS);
+      await tick(PROGRESS_INTERVAL_MS);
       progress.update('Reading the origin');
-      tick(PROGRESS_INTERVAL_MS - 101);
+      await tick(PROGRESS_INTERVAL_MS - 101);
       expect(liveRegion.messages()).toEqual([
         'Reading the label',
         'Reading the roaster',
       ]);
 
-      tick(1);
+      await tick(1);
       expect(liveRegion.messages()).toEqual([
         'Reading the label',
         'Reading the roaster',
         'Reading the origin',
       ]);
       progress.end();
-    }));
+    });
 
-    it('does not repeat the message spoken last', fakeAsync(() => {
+    it('does not repeat the message spoken last', async () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Please wait...');
 
-      tick(PROGRESS_INTERVAL_MS);
+      await tick(PROGRESS_INTERVAL_MS);
       progress.update(' Please wait... ');
-      tick(PROGRESS_INTERVAL_MS);
+      await tick(PROGRESS_INTERVAL_MS);
 
       expect(liveRegion.messages()).toEqual(['Please wait...']);
       progress.end();
-    }));
+    });
 
-    it('drops a waiting update when the message goes back to the one spoken last', fakeAsync(() => {
+    it('drops a waiting update when the message goes back to the one spoken last', async () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Connecting');
 
-      tick(1000);
+      await tick(1000);
       progress.update('Connecting again');
-      tick(1000);
+      await tick(1000);
       progress.update('Connecting');
-      tick(PROGRESS_INTERVAL_MS);
+      await tick(PROGRESS_INTERVAL_MS);
 
       expect(liveRegion.messages()).toEqual(['Connecting']);
       progress.end();
-    }));
+    });
 
-    it('ignores empty updates', fakeAsync(() => {
+    it('ignores empty updates', async () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Please wait...');
 
-      tick(PROGRESS_INTERVAL_MS);
+      await tick(PROGRESS_INTERVAL_MS);
       progress.update('');
       progress.update('  ');
 
       expect(liveRegion.messages()).toEqual(['Please wait...']);
       progress.end();
-    }));
+    });
 
-    it('says nothing when it ends and drops an update still waiting', fakeAsync(() => {
+    it('says nothing when it ends and drops an update still waiting', async () => {
       const announcer = createAnnouncer();
       const progress = announcer.startProgress('Importing');
 
-      tick(1000);
+      await tick(1000);
       progress.update('Importing brews');
       progress.end();
       progress.end();
-      tick(PROGRESS_INTERVAL_MS);
+      await tick(PROGRESS_INTERVAL_MS);
       progress.update('Importing beans');
-      tick(PROGRESS_INTERVAL_MS);
+      await tick(PROGRESS_INTERVAL_MS);
 
       expect(liveRegion.messages()).toEqual(['Importing']);
-    }));
+    });
 
-    it('keeps progress announcements apart from each other', fakeAsync(() => {
+    it('keeps progress announcements apart from each other', async () => {
       const announcer = createAnnouncer();
       const first = announcer.startProgress('Connecting');
       first.end();
       const second = announcer.startProgress('Reading');
 
-      tick(1000);
+      await tick(1000);
       first.update('Connected');
       second.update('Read');
-      tick(PROGRESS_INTERVAL_MS);
+      await tick(PROGRESS_INTERVAL_MS);
 
       expect(liveRegion.messages()).toEqual(['Connecting', 'Reading', 'Read']);
       second.end();
-    }));
+    });
   });
 });
