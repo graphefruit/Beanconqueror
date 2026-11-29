@@ -454,6 +454,34 @@ the same machine before concluding that the change made the app slower. When a c
 app faster, lower the budget. Raise a budget only with a reason in the commit message. `budgets.ts`
 notes the measured values and their spread the budgets are based on.
 
+### Comparing versions
+
+`e2e/perf/key-metrics.perf.ts` measures key figures without budgets, so that versions can be
+compared: the start, the brew form for a new and for an existing brew (from the tap until the form
+is shown and the main thread is quiet) and opening Brews, Beans, Preparation methods, Grinders,
+Water, Statistics, Settings and Profile, with 7,000, 15,000 and 30,000 brews. The same specs run
+against another production build: `PERF_WWW=<worktree>/www` serves that build instead of
+`ng serve` (`e2e/perf/serve-www.mjs`). `scripts/perf-compare.sh` builds each version in its
+own worktree (a git ref gets a detached worktree next to this one) and runs the specs
+against each in turn per round:
+
+```shell
+scripts/perf-compare.sh --repeat 3 --tiers 7000,15000,30000 \
+  release=develop relaunch=origin/feature/relaunch other=../path/to/worktree
+```
+
+It writes the logs, `perf.jsonl` (each `PERF` line with its label and round) and `summary.tsv`
+(medians) to `test-results/perf-compare/<time>`. Differences to 8.8.2 (`develop`):
+
+- 8.8.2 has Preparation methods and Grinders as tabs and opens Water, Statistics and Settings
+  from the side menu; the relaunch opens them from the Profile tab. The time starts with the tap
+  on the tab or entry, so opening the menu or the Profile hub is not part of it. 8.8.2 has no
+  Profile page.
+- The same data set seeds both: 8.8.2 knows the first 15 data migrations, the rest are ignored,
+  and the settings mark the welcome and analytics questions as answered, so no dialog opens.
+- The specs use plain Playwright without the e2e harness, whose checks are written for the
+  relaunch; requests leaving the app are blocked and page errors are printed as `PERF-WARNING`.
+
 ### Measuring on a Pixel 2 XL
 
 Browser throttling only approximates an older phone; the reference device is a Pixel 2 XL.
