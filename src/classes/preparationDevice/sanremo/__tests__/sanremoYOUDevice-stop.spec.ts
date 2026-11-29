@@ -67,6 +67,14 @@ describe('SanremoYOUDevice stop confirmation', () => {
     jasmine.clock().uninstall();
   });
 
+  it('follows the machine being switched on or off in its socket status', () => {
+    expect(device.isTurnedOff()).toBeFalse();
+    socket.onmessage({ data: JSON.stringify({ status: 0, groupStatus: 0 }) });
+    expect(device.isTurnedOff()).toBeTrue();
+    socket.onmessage({ data: JSON.stringify({ status: 1, groupStatus: 0 }) });
+    expect(device.isTurnedOff()).toBeFalse();
+  });
+
   it('confirms the stop once the machine stays at 0', async () => {
     stop();
     expect(sentStops()).toEqual([{ key: 220, id: 2, value: 0 }]);

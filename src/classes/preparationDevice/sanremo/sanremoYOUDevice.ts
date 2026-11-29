@@ -1,4 +1,5 @@
 import { HttpClient } from '@angular/common/http';
+import { signal } from '@angular/core';
 
 import { CapacitorHttp, HttpResponse } from '@capacitor/core';
 
@@ -52,7 +53,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   public lastRunnedProgramm: number = 0;
   /** sanremoShotData still holds the status from before a reconnect until this is set. */
   private statusSinceOpen = false;
-  private turnedOff = false;
+  private readonly turnedOff = signal(false);
   private stopRequest:
     | {
         requestedAt: number;
@@ -101,9 +102,9 @@ export class SanremoYOUDevice extends PreparationDevice {
     return this.sanremoShotData;
   }
 
-  /** Whether the last connection check found the machine reachable but switched off. */
+  /** Reachable but switched off, from the connection check and then from every socket status. */
   public isTurnedOff(): boolean {
-    return this.turnedOff;
+    return this.turnedOff();
   }
 
   public async deviceConnected(): Promise<boolean> {
@@ -117,7 +118,7 @@ export class SanremoYOUDevice extends PreparationDevice {
       if (response.status !== 200) {
         throw new Error(`Unexpected HTTP status ${response.status}`);
       }
-      this.turnedOff = response.data?.status === 0;
+      this.turnedOff.set(response.data?.status === 0);
       return true;
     } catch (error) {
       this.logError('Error in deviceConnected():', error);
@@ -516,6 +517,7 @@ export class SanremoYOUDevice extends PreparationDevice {
             }
 
             this.sanremoShotData = currentShotData;
+            this.turnedOff.set(currentShotData.status === 0);
             this.sanremoShotData.localTimeString =
               new Date().toLocaleTimeString();
             this.sanremoShotData.reconnectionCounter = this.reconnectionCounter;

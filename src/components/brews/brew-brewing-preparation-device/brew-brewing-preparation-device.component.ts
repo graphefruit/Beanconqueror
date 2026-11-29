@@ -126,8 +126,6 @@ interface ShownMachine {
   connected: boolean | undefined;
   type: PreparationDeviceType | undefined;
   deviceSet: boolean | undefined;
-  /** Reachable but switched off; only the Sanremo YOU tells this. */
-  turnedOff: boolean;
 }
 
 const NOT_CONNECTED_MESSAGE: Partial<Record<PreparationDeviceType, string>> = {
@@ -202,7 +200,6 @@ export class BrewBrewingPreparationDeviceComponent
     connected: undefined,
     type: undefined,
     deviceSet: undefined,
-    turnedOff: false,
   });
 
   private readonly targetsVersion = signal(0);
@@ -255,8 +252,12 @@ export class BrewBrewingPreparationDeviceComponent
   public get uiHasAPreparationDeviceSet(): boolean | undefined {
     return this.shownMachine().deviceSet;
   }
+  /** Reachable but switched off; only the Sanremo YOU tells this. */
+  private readonly sanremoTurnedOff = computed(
+    () => this.sanremoYOU()?.isTurnedOff() ?? false,
+  );
   public get uiPreparationDeviceTurnedOff(): boolean {
-    return this.shownMachine().turnedOff;
+    return this.sanremoTurnedOff();
   }
 
   private eventQueue = inject(EventQueueService);
@@ -333,7 +334,6 @@ export class BrewBrewingPreparationDeviceComponent
       connected: this.preparationDeviceConnected(),
       type: this.getDataPreparationDeviceType(),
       deviceSet: this.hasAPreparationDeviceSet(),
-      turnedOff: this.sanremoYOU()?.isTurnedOff() ?? false,
     });
   }
 
