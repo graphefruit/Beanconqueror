@@ -1,14 +1,11 @@
-import {
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 
 import { AlertController, ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { drainMicrotasks } from '../../test-utils/drain-microtasks';
+import { FakeClock, installFakeClock } from '../../test-utils/fake-clock';
 import { createMockTranslateService } from '../../test-utils/mock-services';
 import { PROGRESS_INTERVAL_MS } from '../a11y/announcer.service';
 import { LIVE_REGION, LiveRegion } from '../a11y/live-region';
@@ -57,6 +54,16 @@ describe('UIAlert loading spinner', () => {
   let heldCreates: (() => void)[];
   let uiAlert: UIAlert;
 
+  let clock: FakeClock;
+
+  beforeEach(() => {
+    clock = installFakeClock();
+  });
+
+  afterEach(() => {
+    clock.uninstall();
+  });
+
   beforeEach(() => {
     liveRegion = new FakeLiveRegion();
     modals = [];
@@ -92,9 +99,9 @@ describe('UIAlert loading spinner', () => {
     uiAlert = TestBed.inject(UIAlert);
   });
 
-  it('is a dialog named after its message that does not take focus', fakeAsync(() => {
+  it('is a dialog named after its message that does not take focus', async () => {
     void uiAlert.showLoadingSpinner();
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(modals.length).toBe(1);
     expect(modals[0].options).toEqual(
@@ -107,53 +114,53 @@ describe('UIAlert loading spinner', () => {
       }),
     );
     expect(modals[0].present).toHaveBeenCalledTimes(1);
-  }));
+  });
 
-  it('announces its message once when it opens', fakeAsync(() => {
+  it('announces its message once when it opens', async () => {
     void uiAlert.showLoadingSpinner();
-    flushMicrotasks();
-    tick(PROGRESS_INTERVAL_MS);
+    await drainMicrotasks();
+    await clock.tick(PROGRESS_INTERVAL_MS);
 
     expect(liveRegion.heard).toEqual(['Please wait...']);
-  }));
+  });
 
-  it('announces a new message at most once per interval, the latest one', fakeAsync(() => {
+  it('announces a new message at most once per interval, the latest one', async () => {
     void uiAlert.showLoadingSpinner('Reading the photo', false);
-    flushMicrotasks();
+    await drainMicrotasks();
 
-    tick(1000);
+    await clock.tick(1000);
     uiAlert.setLoadingSpinnerMessage('Reading the roaster');
-    tick(1000);
+    await clock.tick(1000);
     uiAlert.setLoadingSpinnerMessage('Reading the origin');
     expect(liveRegion.heard).toEqual(['Reading the photo']);
 
-    tick(PROGRESS_INTERVAL_MS - 2000);
+    await clock.tick(PROGRESS_INTERVAL_MS - 2000);
     expect(liveRegion.heard).toEqual([
       'Reading the photo',
       'Reading the origin',
     ]);
     void uiAlert.hideLoadingSpinner();
-    flushMicrotasks();
-  }));
+    await drainMicrotasks();
+  });
 
-  it('says nothing when it closes and drops a message update still waiting', fakeAsync(() => {
+  it('says nothing when it closes and drops a message update still waiting', async () => {
     void uiAlert.showLoadingSpinner();
-    flushMicrotasks();
-    tick(1000);
+    await drainMicrotasks();
+    await clock.tick(1000);
     uiAlert.setLoadingSpinnerMessage('Almost done');
 
     void uiAlert.hideLoadingSpinner();
-    flushMicrotasks();
-    tick(PROGRESS_INTERVAL_MS);
+    await drainMicrotasks();
+    await clock.tick(PROGRESS_INTERVAL_MS);
 
     expect(liveRegion.heard).toEqual(['Please wait...']);
     expect(uiAlert.isLoadingSpinnerShown()).toBeFalse();
-  }));
+  });
 
-  it('drops a waiting message update at once when hidden while it is still opening', fakeAsync(() => {
+  it('drops a waiting message update at once when hidden while it is still opening', async () => {
     void uiAlert.showLoadingSpinner();
-    flushMicrotasks();
-    tick(1000);
+    await drainMicrotasks();
+    await clock.tick(1000);
     uiAlert.setLoadingSpinnerMessage('Almost done');
     // Ionic does not start to close an overlay that is still opening.
     let finishOpening: () => void;
@@ -166,60 +173,60 @@ describe('UIAlert loading spinner', () => {
       });
 
     void uiAlert.hideLoadingSpinner();
-    flushMicrotasks();
+    await drainMicrotasks();
     uiAlert.setLoadingSpinnerMessage('Done');
-    tick(PROGRESS_INTERVAL_MS);
+    await clock.tick(PROGRESS_INTERVAL_MS);
 
     expect(liveRegion.heard).toEqual(['Please wait...']);
     finishOpening();
-    flushMicrotasks();
+    await drainMicrotasks();
     expect(uiAlert.isLoadingSpinnerShown()).toBeFalse();
-  }));
+  });
 
-  it('drops what was waiting for a loading spinner that another one opened at the same time replaces', fakeAsync(() => {
+  it('drops what was waiting for a loading spinner that another one opened at the same time replaces', async () => {
     holdCreate = true;
     void uiAlert.showLoadingSpinner('Connecting', false);
     void uiAlert.showLoadingSpinner('Reading the scale', false);
-    flushMicrotasks();
+    await drainMicrotasks();
     expect(heldCreates.length).toBe(2);
 
     heldCreates[0]();
-    flushMicrotasks();
-    tick(1000);
+    await drainMicrotasks();
+    await clock.tick(1000);
     uiAlert.setLoadingSpinnerMessage('Connected');
     heldCreates[1]();
-    flushMicrotasks();
-    tick(PROGRESS_INTERVAL_MS);
+    await drainMicrotasks();
+    await clock.tick(PROGRESS_INTERVAL_MS);
 
     // 'Connected' was meant for the first one, which is no longer on top.
     expect(liveRegion.heard).toEqual(['Connecting', 'Reading the scale']);
     void uiAlert.hideLoadingSpinner();
-    flushMicrotasks();
-  }));
+    await drainMicrotasks();
+  });
 
-  it('stops announcing once it is closed with its own cancel button', fakeAsync(() => {
+  it('stops announcing once it is closed with its own cancel button', async () => {
     void uiAlert.showLoadingSpinner();
-    flushMicrotasks();
-    tick(1000);
+    await drainMicrotasks();
+    await clock.tick(1000);
     uiAlert.setLoadingSpinnerMessage('Still connecting');
 
     void modals[0].dismiss({ dismissed: true });
-    flushMicrotasks();
-    tick(PROGRESS_INTERVAL_MS);
+    await drainMicrotasks();
+    await clock.tick(PROGRESS_INTERVAL_MS);
     uiAlert.setLoadingSpinnerMessage('Giving up');
-    tick(PROGRESS_INTERVAL_MS);
+    await clock.tick(PROGRESS_INTERVAL_MS);
 
     expect(liveRegion.heard).toEqual(['Please wait...']);
     void uiAlert.hideLoadingSpinner();
-    flushMicrotasks();
-  }));
+    await drainMicrotasks();
+  });
 
-  it('does not repeat the message when another loading spinner replaces it', fakeAsync(() => {
+  it('does not repeat the message when another loading spinner replaces it', async () => {
     void uiAlert.showLoadingSpinner();
-    flushMicrotasks();
+    await drainMicrotasks();
     void uiAlert.showLoadingSpinner();
-    flushMicrotasks();
-    tick(PROGRESS_INTERVAL_MS);
+    await drainMicrotasks();
+    await clock.tick(PROGRESS_INTERVAL_MS);
 
     expect(modals.length).toBe(2);
     expect(liveRegion.heard).toEqual(['Please wait...']);
@@ -228,17 +235,17 @@ describe('UIAlert loading spinner', () => {
     uiAlert.setLoadingSpinnerMessage('Saving');
     expect(liveRegion.heard).toEqual(['Please wait...', 'Saving']);
     void uiAlert.hideLoadingSpinner();
-    flushMicrotasks();
-  }));
+    await drainMicrotasks();
+  });
 
-  it('announces the message of one with a custom timeout and returns how it closed', fakeAsync(() => {
+  it('announces the message of one with a custom timeout and returns how it closed', async () => {
     let result: unknown;
     void uiAlert
       .showLoadingMessageWithCustomTimeout('Connecting', false, true, 5000)
       .then((data: unknown) => {
         result = data;
       });
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(modals[0].options).toEqual(
       jasmine.objectContaining({
@@ -255,27 +262,37 @@ describe('UIAlert loading spinner', () => {
     expect(liveRegion.heard).toEqual(['Connecting']);
 
     void modals[0].dismiss({ dismissed: true });
-    flushMicrotasks();
+    await drainMicrotasks();
     expect(result).toEqual({ dismissed: true });
-  }));
+  });
 
-  it('announces once while an action runs and closes afterwards', fakeAsync(() => {
+  it('announces once while an action runs and closes afterwards', async () => {
     let done = false;
     void uiAlert
       .withLoadingSpinner(() => Promise.resolve('exported'))
       .then(() => (done = true));
-    flushMicrotasks();
-    tick(PROGRESS_INTERVAL_MS);
+    await drainMicrotasks();
+    await clock.tick(PROGRESS_INTERVAL_MS);
 
     expect(done).toBeTrue();
     expect(liveRegion.heard).toEqual(['Please wait...']);
     expect(uiAlert.isLoadingSpinnerShown()).toBeFalse();
-  }));
+  });
 });
 
 describe('UIAlert database dialog', () => {
   let alerts: { options: Record<string, any>; dismiss: () => void }[];
   let uiAlert: UIAlert;
+
+  let clock: FakeClock;
+
+  beforeEach(() => {
+    clock = installFakeClock();
+  });
+
+  afterEach(() => {
+    clock.uninstall();
+  });
 
   beforeEach(() => {
     alerts = [];
@@ -305,9 +322,9 @@ describe('UIAlert database dialog', () => {
     uiAlert = TestBed.inject(UIAlert);
   });
 
-  it('only offers to reload the app and cannot be closed otherwise', fakeAsync(() => {
+  it('only offers to reload the app and cannot be closed otherwise', async () => {
     void uiAlert.showIOSIndexedDBIssues('MESSAGE', 'TITLE', true);
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(alerts.length).toBe(1);
     expect(alerts[0].options.backdropDismiss).toBeFalse();
@@ -316,14 +333,14 @@ describe('UIAlert database dialog', () => {
         (_button: { text: string }) => _button.text,
       ),
     ).toEqual(['RELOAD_APP']);
-  }));
+  });
 
-  it('also offers to choose a backup and resolves once that is pressed', fakeAsync(() => {
+  it('also offers to choose a backup and resolves once that is pressed', async () => {
     let resolved = false;
     void uiAlert
       .showIOSIndexedDBIssues('MESSAGE', 'TITLE', true, 'CHOOSE_BACKUP')
       .then(() => (resolved = true));
-    flushMicrotasks();
+    await drainMicrotasks();
 
     const [reload, chooseBackup] = alerts[0].options.buttons;
     expect(reload.text).toBe('RELOAD_APP');
@@ -333,16 +350,26 @@ describe('UIAlert database dialog', () => {
     expect(resolved).toBeFalse();
 
     alerts[0].dismiss();
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(resolved).toBeTrue();
-  }));
+  });
 });
 
 describe('UIAlert message with technical details', () => {
   let alerts: { options: Record<string, any>; element: HTMLElement }[];
   let dismiss: () => void;
   let uiAlert: UIAlert;
+
+  let clock: FakeClock;
+
+  beforeEach(() => {
+    clock = installFakeClock();
+  });
+
+  afterEach(() => {
+    clock.uninstall();
+  });
 
   beforeEach(() => {
     alerts = [];
@@ -395,12 +422,12 @@ describe('UIAlert message with technical details', () => {
     ];
   }
 
-  it('shows the message first and the technical cause apart below it', fakeAsync(() => {
+  it('shows the message first and the technical cause apart below it', async () => {
     void uiAlert.showMessageWithDetails(
       'ERROR_ON_FILE_READING',
       new TypeError('x is null'),
     );
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(alerts.length).toBe(1);
     expect(alerts[0].options.message).toBe('Error while reading file data');
@@ -415,54 +442,54 @@ describe('UIAlert message with technical details', () => {
     expect(details.querySelector('.alert-details-label').textContent).toBe(
       'Technical details:',
     );
-  }));
+  });
 
-  it('shows a cause that is no error as its content, and markup as text', fakeAsync(() => {
+  it('shows a cause that is no error as its content, and markup as text', async () => {
     void uiAlert.showMessageWithDetails('ERROR_ON_FILE_READING', {
       code: 'OS-PLUG-FILE-0008',
       message: '<b>gone</b>',
     });
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(texts()[2]).toBe(
       '{"code":"OS-PLUG-FILE-0008","message":"<b>gone</b>"}',
     );
     expect(alerts[0].element.querySelector('b')).toBeNull();
-  }));
+  });
 
-  it('shows the kind of a cause that refers to itself', fakeAsync(() => {
+  it('shows the kind of a cause that refers to itself', async () => {
     const cause: Record<string, unknown> = {};
     cause['self'] = cause;
     void uiAlert.showMessageWithDetails('ERROR_ON_FILE_READING', cause);
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(texts()[2]).toBe('object');
-  }));
+  });
 
-  it('shows only the message without details', fakeAsync(() => {
+  it('shows only the message without details', async () => {
     void uiAlert.showMessageWithDetails('ERROR_ON_FILE_READING', undefined);
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(texts()).toEqual(['Error while reading file data']);
     expect(alerts[0].element.querySelector('.alert-details')).toBeNull();
-  }));
+  });
 
-  it('resolves once the alert was closed', fakeAsync(() => {
+  it('resolves once the alert was closed', async () => {
     let resolved = false;
     void uiAlert
       .showMessageWithDetails('ERROR_ON_FILE_READING', 'not a zip')
       .then(() => (resolved = true));
-    flushMicrotasks();
+    await drainMicrotasks();
     expect(texts()[2]).toBe('not a zip');
     expect(resolved).toBeFalse();
 
     dismiss();
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(resolved).toBeTrue();
-  }));
+  });
 
-  it('shows a list below the message, which a screen reader reads as one, its items as text', fakeAsync(() => {
+  it('shows a list below the message, which a screen reader reads as one, its items as text', async () => {
     let resolved = false;
     void uiAlert
       .showMessageWithList('DONE', 'TITLE', 'NOT_TAKEN_OVER', [
@@ -470,7 +497,7 @@ describe('UIAlert message with technical details', () => {
         '<b>Row 4</b>',
       ])
       .then(() => (resolved = true));
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(alerts[0].options.header).toBe('TITLE');
     expect(alerts[0].options.message).toBe('DONE');
@@ -487,8 +514,8 @@ describe('UIAlert message with technical details', () => {
     expect(resolved).toBeFalse();
 
     dismiss();
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(resolved).toBeTrue();
-  }));
+  });
 });
