@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  afterNextRender,
+  afterRenderEffect,
   AfterViewInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -11,12 +11,12 @@ import {
   EventEmitter,
   HostListener,
   inject,
-  Injector,
   Input,
   OnInit,
   Output,
   output,
   signal,
+  untracked,
   ViewChild,
   viewChild,
 } from '@angular/core';
@@ -72,6 +72,10 @@ import {
   storedVessels,
   vesselLabel,
 } from '../../../brew-session/rules/brewSuggestions';
+import {
+  GraphDeviceState,
+  graphDeviceStep,
+} from '../../../brew-session/rules/graphDeviceStep';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -233,7 +237,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly hapticService = inject(HapticService);
   private readonly textToSpeech = inject(TextToSpeechService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly injector = inject(Injector);
   /** The multiple of the speech interval the brew timer reached last. */
   private spokenTimeStep: number | undefined;
   private startPressedRunning = false;
@@ -404,8 +407,42 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return fields.slice(fields.indexOf('graph') + 1);
   });
 
+  /**
+   * The graph and method the graph's devices were connected for, from the
+   * first connect on opening the form on.
+   */
+  private graphDevices: GraphDeviceState<BrewBrewingGraphComponent> = undefined;
+
   constructor() {
     addIcons({ globeOutline, download, expandOutline, analyticsOutline });
+    // After rendering, so a graph shown for the new method exists.
+    afterRenderEffect(() =>
+      this.followGraphDevices({
+        graph: this.graph(),
+        espresso: this.espresso(),
+      }),
+    );
+  }
+
+  /** Lets the graph's devices follow the method, however it was set. */
+  private followGraphDevices(
+    _now: GraphDeviceState<BrewBrewingGraphComponent>,
+  ) {
+    if (this.graphDevices === undefined) {
+      return;
+    }
+    const step = graphDeviceStep(this.graphDevices, _now);
+    if (step === 'none') {
+      return;
+    }
+    this.graphDevices = _now;
+    untracked(() => {
+      if (step === 'connect') {
+        void _now.graph.instance();
+      } else {
+        void _now.graph.preparationChanged();
+      }
+    });
   }
 
   public openURL(_url) {
@@ -582,9 +619,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             this.brewBrewingGraphEl.reference_profile_raw =
               this.uiHelper.cloneData(this.brewFlowPreset);
           }
-
-          await this.brewBrewingGraphEl?.instance();
         }
+        this.graphDevices = {
+          graph: this.brewBrewingGraphEl,
+          espresso: this.espresso(),
+        };
+        await this.brewBrewingGraphEl?.instance();
 
         /** If we edit a connected preparation device, we didn't set the data we used before
          * Adding to this, we don't do this when we're in baristamode, because else the Websocket would already trigger and connect
@@ -713,20 +753,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       AppEventType.PREPARATION_SELECTION_CHANGED,
     );
     this.preparationMethodFocusedSubscription = eventSubs.subscribe((next) => {
-      const graphShown = !!this.brewBrewingGraphEl;
+      // The graph follows the method on its own, see followGraphDevices.
       this.setChoosenPreparation();
       this.resetPreparationTools();
       this.deattachToPreparationMethodFocused();
-      if (!graphShown && this.uiShowSectionWhileBrew()) {
-        // The previous method hid the section with the graph. The new graph connects its devices
-        // as on opening the form, once it is rendered.
-        afterNextRender(() => void this.brewBrewingGraphEl?.instance(), {
-          injector: this.injector,
-        });
-        return;
-      }
-      /**If we change the preparation method, we need to inform our graph-element, because we may need to disconnect the pressure device**/
-      this.brewBrewingGraphEl?.preparationChanged();
     });
   }
 
