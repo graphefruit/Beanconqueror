@@ -306,7 +306,8 @@ export class BluetoothDeviceChooserPopoverComponent
   /** Connecting another device of a kind in use disconnects that one. */
   public readonly switching = computed(() => {
     const active = this.activeRow();
-    return !!active && active.id !== this.deviceSelection();
+    const selection = this.deviceSelection();
+    return !!active && selection !== '' && active.id !== selection;
   });
 
   public readonly connectDisabled = computed(() => {

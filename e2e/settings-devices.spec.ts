@@ -34,8 +34,32 @@ function withScaleAndPressureDevice(settings: StoredSettings): void {
   settings.pressure_type = 'POPSICLE';
 }
 
+/**
+ * The search dialog waits for the start connection of the app (3 s after the
+ * start, then a scan of up to 8 s for the saved devices); the clock runs it out.
+ */
+async function startConnectionOver(page: Page): Promise<void> {
+  const chooser = page.locator('app-bluetooth-device-chooser-popover');
+  await expect(chooser).toBeVisible();
+  const waiting = chooser.getByText(
+    'The saved devices are being connected after the start …',
+  );
+  await expect
+    .poll(
+      async () => {
+        if ((await waiting.count()) > 0) {
+          await page.clock.fastForward(1000);
+        }
+        return waiting.count();
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(0);
+}
+
 /** Answers the Bluetooth question and closes the search dialog that finds nothing. */
 async function searchFindsNothing(page: Page): Promise<void> {
+  await startConnectionOver(page);
   const notOn = page.getByRole('alertdialog').filter({
     hasText: 'Bluetooth not activated, please activate to work properly',
   });
@@ -371,10 +395,8 @@ test('the known scales come first, picking one only selects it, and one not foun
   const connect = page.getByRole('button', { name: 'Connect', exact: true });
   await expect(connect).toBeDisabled();
   // The start connection of the app tries the scale in use once; the chooser waits for it.
+  await startConnectionOver(page);
   await expect.poll(() => bluetoothCalls(page)).toEqual(['connect']);
-  await expect(
-    page.getByText('The saved devices are being connected after the start …'),
-  ).toHaveCount(0);
   const atStart = ['connect'];
 
   // The arrow keys only move the selection.

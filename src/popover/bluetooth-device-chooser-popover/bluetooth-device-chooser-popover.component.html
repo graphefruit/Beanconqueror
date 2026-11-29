@@ -33,8 +33,9 @@
   @if (knownDevices().length > 0) {
     <ion-card>
       <ion-card-content>
-        <h2 id="chooser-known-heading" class="field-label">{{ "BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES" | translate }}</h2>
-        <ion-radio-group aria-labelledby="chooser-known-heading" [(ngModel)]="deviceSelection">
+        <h2 class="field-label">{{ "BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES" | translate }}</h2>
+        <!-- The radio group replaces aria-labelledby on each render, aria-label stays. -->
+        <ion-radio-group [attr.aria-label]="'BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES' | translate" [(ngModel)]="deviceSelection">
         @for (device of knownDevices(); track device.id) {
           <ion-item lines="none" tappable [class.chooser-other-phone]="device.status === 'other-phone'">
             <ion-radio justify="start" label-placement="end" [value]="device.id">
@@ -60,7 +61,7 @@
   <ion-card>
     <ion-card-content>
       @if (knownDevices().length > 0) {
-        <h2 id="chooser-new-heading" class="field-label">{{ "BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES" | translate }}</h2>
+        <h2 class="field-label">{{ "BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES" | translate }}</h2>
       }
       @if(searchHint()) {
         <div class="field-label ion-padding-bottom">{{ searchHint() | translate }}</div>
@@ -69,7 +70,7 @@
         <div class="field-label">{{'NO_DEVICES_FOUND_PLEASE_TRY_AGAIN' |translate}}</div>
       }
       @if(newDevices().length > 0) {
-        <ion-radio-group class="chooser-new-devices" [attr.aria-labelledby]="knownDevices().length > 0 ? 'chooser-new-heading' : null" [(ngModel)]="deviceSelection">
+        <ion-radio-group class="chooser-new-devices" [attr.aria-label]="knownDevices().length > 0 ? ('BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES' | translate) : null" [(ngModel)]="deviceSelection">
         @for(device of newDevices(); track device.id) {
           <ion-item lines='none' tappable>
             <ion-radio justify='start' label-placement='end' value='{{device.id}}'>

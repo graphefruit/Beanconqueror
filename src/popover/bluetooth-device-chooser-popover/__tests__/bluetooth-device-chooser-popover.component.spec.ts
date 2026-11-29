@@ -756,7 +756,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
 
     function knownGroup(element: HTMLElement): HTMLElement | null {
       return element.querySelector(
-        'ion-radio-group[aria-labelledby="chooser-known-heading"]',
+        'ion-radio-group[aria-label="BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES"]',
       );
     }
 
@@ -765,11 +765,13 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       const element = fixture.nativeElement as HTMLElement;
 
       expect(
-        element.querySelector('#chooser-known-heading')?.textContent?.trim(),
-      ).toBe('BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES');
-      expect(
-        element.querySelector('#chooser-new-heading')?.textContent?.trim(),
-      ).toBe('BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES');
+        [...element.querySelectorAll('h2')].map((heading) =>
+          heading.textContent?.trim(),
+        ),
+      ).toEqual([
+        'BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES',
+        'BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES',
+      ]);
       const radios = [
         ...(knownGroup(element)?.querySelectorAll('ion-radio') ?? []),
       ];

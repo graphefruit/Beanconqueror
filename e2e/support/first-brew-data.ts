@@ -911,6 +911,7 @@ export const FIRST_BREW_DATA = {
       haptic_feedback_brew_started: false,
       haptic_feedback_brew_stopped: false,
       haptic_feedback_tare: false,
+      known_bluetooth_devices: [],
       brew_timer_show_hours: true,
       brew_timer_show_minutes: true,
       bluetooth_devices_show_connection_messages: true,

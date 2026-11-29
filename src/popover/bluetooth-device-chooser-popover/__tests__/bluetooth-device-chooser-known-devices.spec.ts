@@ -250,6 +250,8 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
   it('selecting devices neither searches, connects nor disconnects', async () => {
     withActiveScale();
     const chooser = await openChooser();
+    // Nothing picked yet: the button connects, it does not switch.
+    expect(chooser.switching()).toBeFalse();
 
     chooser.deviceSelection.set(NEW_ID);
     chooser.deviceSelection.set(OLD_ID);
