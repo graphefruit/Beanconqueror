@@ -5,7 +5,6 @@ import {
 } from '@angular/common/http';
 import {
   enableProdMode,
-  ErrorHandler,
   importProvidersFrom,
   provideZoneChangeDetection,
 } from '@angular/core';
@@ -23,7 +22,7 @@ import {
 
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
-import { BeanconquerorErrorHandler } from './classes/angular/BeanconquerorErrorHandler';
+import { provideErrorReporting } from './classes/angular/error-reporting';
 import { environment } from './environments/environment';
 import { NonEmptyTranslateLoader } from './services/translate/non-empty-translate-loader';
 
@@ -40,7 +39,7 @@ bootstrapApplication(AppComponent, {
       }),
     ),
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
-    { provide: ErrorHandler, useClass: BeanconquerorErrorHandler },
+    provideErrorReporting(),
     provideHttpClient(withXhr(), withInterceptorsFromDi()),
     provideTranslateService({
       // The app will set the user-preferred language later, this is just a default
