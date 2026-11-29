@@ -71,7 +71,7 @@ describe('PreparationModalSelectComponent', () => {
     );
     expect(
       espresso.querySelector('[aria-hidden="true"]:not(ion-icon)').textContent,
-    ).toBe('Espresso');
+    ).toBe(' Espresso');
     expect(espresso.querySelector('ion-icon').getAttribute('aria-hidden')).toBe(
       'true',
     );

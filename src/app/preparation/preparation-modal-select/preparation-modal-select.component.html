@@ -97,7 +97,7 @@
       <ion-icon aria-hidden="true" style="top:2px;position: relative;margin-right:5px;" name="wifi-outline"
        />
       <!-- Screen readers take the radio's name from its text; this one adds the machine. -->
-      <span aria-hidden="true">{{ prep.name }}</span>
+      <span aria-hidden="true">&ngsp;{{ prep.name }}</span>
       <span class="visually-hidden">{{ "PREPARATION_CONNECTED_TO" | translate: { name: prep.name, device: ("PREPARATION_DEVICE.TYPE." + prep.connectedPreparationDevice.type) | translate } }}</span>
     } @else {
       {{ prep.name }}
