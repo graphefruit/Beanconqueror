@@ -84,7 +84,9 @@ test('shot list and dialogs', async ({ page }) => {
 test('statistics of the day and of all time', async ({ page }) => {
   await startWithShots(page);
   await showBaristaTab(page, 'statistics');
-  await expect.poll(async () => (await statisticValues(page)).length).toBe(10);
+  // The cards of the time window are there before their values; as in baristamode.spec.ts.
+  const windowCount = async () => (await statisticValues(page))[6];
+  await expect.poll(windowCount).toEqual(['2', 'Total Brews']);
   await shot(page, 'statistics-daily');
   for (const chart of [
     'Accuracy Breakdown',
@@ -98,6 +100,7 @@ test('statistics of the day and of all time', async ({ page }) => {
   await page
     .locator('app-baristamode-statistics ion-segment-button[value="ALL_TIME"]')
     .click();
+  await expect.poll(windowCount).toEqual(['6', 'Total Brews']);
   await shot(page, 'statistics-all-time');
 });
 
