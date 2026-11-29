@@ -123,8 +123,6 @@ export class DashboardPage {
 
   public readonly showUnwrappedButton = computed(() => {
     this.visits();
-    this.overview();
-    this.beans();
     return showUnwrapped({
       forced: !!(
         environment.SHOW_UNWRAPPED ??

@@ -1,5 +1,6 @@
-import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
+import { IBean } from '../../interfaces/bean/iBean';
+import { DeepReadonly } from '../core/read-only';
 
 export interface UnwrappedStats {
   year: number;
@@ -26,7 +27,7 @@ export interface UnwrappedStats {
 
 /** What the recap reads of a bean. */
 export type UnwrappedBean = Pick<
-  Bean,
+  DeepReadonly<IBean>,
   | 'config'
   | 'name'
   | 'buyDate'
@@ -59,6 +60,38 @@ export interface UnwrappedSources {
   preparationName(uuid: string): string;
   millName(uuid: string): string;
   bean(uuid: string): UnwrappedBean | null | undefined;
+}
+
+/**
+ * The name of the grinder or method with this uuid, as the legacy storages
+ * name it: the built-in 'Standard', else the first stored with the uuid.
+ */
+export function storedName(
+  entries: readonly {
+    readonly name: string;
+    readonly config: { readonly uuid: string };
+  }[],
+  uuid: string,
+  notFound: string,
+): string {
+  if (uuid.toLowerCase() === 'standard') {
+    return 'Standard';
+  }
+  const entry = entries.find((stored) => stored.config.uuid === uuid);
+  return entry ? entry.name : notFound;
+}
+
+/** A ranking bar: its width in percent of the first, the longest. */
+export type RankingBar<T> = T & { readonly width: number };
+
+/** The first ten of a ranking, each with the width of its bar. */
+export function rankingBars<T extends { readonly count: number }>(
+  ranking: readonly T[],
+): RankingBar<T>[] {
+  return ranking.slice(0, 10).map((entry) => ({
+    ...entry,
+    width: (entry.count / ranking[0].count) * 100,
+  }));
 }
 
 function localYear(isoDate: string): number {

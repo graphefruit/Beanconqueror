@@ -108,11 +108,11 @@
 
         <div class="top-countries-list">
           @if (stats().topCountries.length > 0) {
-          @for (c of stats().topCountries | slice:0:10; track c.country) {
+          @for (c of bars().countries; track c.country) {
           <div class="country-item">
             <span class="visually-hidden">{{ c.country }}: {{ c.count }}</span>
             <div class="bar-container" aria-hidden="true">
-              <div class="bar" [style.width.%]="(c.count / stats().topCountries[0].count) * 100"></div>
+              <div class="bar" [style.width.%]="c.width"></div>
               <div class="label-container">{{ c.country }}</div>
             </div>
             <div class="count-container" aria-hidden="true">{{ c.count }}</div>
@@ -130,11 +130,11 @@
       <div class="slide-content">
         <h2>{{ 'UNWRAPPED.ROASTERS.TITLE' | translate }}</h2>
         <div class="roaster-list">
-          @for (r of stats().topRoasters | slice:0:10; track r.roaster) {
+          @for (r of bars().roasters; track r.roaster) {
           <div class="roaster-item">
             <span class="visually-hidden">{{ r.roaster }}: {{ r.count }}</span>
             <div class="bar-container" aria-hidden="true">
-              <div class="bar" [style.width.%]="(r.count / stats().topRoasters[0].count) * 100"></div>
+              <div class="bar" [style.width.%]="r.width"></div>
               <div class="label-container">{{ r.roaster }}</div>
             </div>
             <div class="count-container" aria-hidden="true">{{ r.count }}</div>
@@ -150,11 +150,11 @@
         <h2>{{ 'UNWRAPPED.PREPARATIONS.TITLE' | translate }}</h2>
         <div class="roaster-list">
           @if (stats().topPreparations.length > 0) {
-          @for (p of stats().topPreparations | slice:0:10; track p.preparation) {
+          @for (p of bars().preparations; track p.preparation) {
           <div class="roaster-item">
             <span class="visually-hidden">{{ p.preparation }}: {{ p.count }}</span>
             <div class="bar-container" aria-hidden="true">
-              <div class="bar" [style.width.%]="(p.count / stats().topPreparations[0].count) * 100"></div>
+              <div class="bar" [style.width.%]="p.width"></div>
               <div class="label-container">{{ p.preparation }}</div>
             </div>
             <div class="count-container" aria-hidden="true">{{ p.count }}</div>
@@ -173,11 +173,11 @@
         <h2>{{ 'UNWRAPPED.VARIETIES.TITLE' | translate }}</h2>
         <div class="roaster-list">
           @if (stats().topVarieties.length > 0) {
-          @for (v of stats().topVarieties | slice:0:10; track v.variety) {
+          @for (v of bars().varieties; track v.variety) {
           <div class="roaster-item">
             <span class="visually-hidden">{{ v.variety }}: {{ v.count }}</span>
             <div class="bar-container" aria-hidden="true">
-              <div class="bar" [style.width.%]="(v.count / stats().topVarieties[0].count) * 100"></div>
+              <div class="bar" [style.width.%]="v.width"></div>
               <div class="label-container">{{ v.variety }}</div>
             </div>
             <div class="count-container" aria-hidden="true">{{ v.count }}</div>
@@ -196,11 +196,11 @@
         <h2>{{ 'UNWRAPPED.PROCESSING.TITLE' | translate }}</h2>
         <div class="roaster-list">
           @if (stats().topProcessingMethods.length > 0) {
-          @for (p of stats().topProcessingMethods | slice:0:10; track p.method) {
+          @for (p of bars().processing; track p.method) {
           <div class="roaster-item">
             <span class="visually-hidden">{{ p.method }}: {{ p.count }}</span>
             <div class="bar-container" aria-hidden="true">
-              <div class="bar" [style.width.%]="(p.count / stats().topProcessingMethods[0].count) * 100"></div>
+              <div class="bar" [style.width.%]="p.width"></div>
               <div class="label-container">{{ p.method }}</div>
             </div>
             <div class="count-container" aria-hidden="true">{{ p.count }}</div>
@@ -218,11 +218,11 @@
       <div class="slide-content">
         <h2>{{ 'UNWRAPPED.GRINDERS.TITLE' | translate }}</h2>
         <div class="roaster-list">
-          @for (g of stats().topGrinders | slice:0:10; track g.grinder) {
+          @for (g of bars().grinders; track g.grinder) {
           <div class="roaster-item">
             <span class="visually-hidden">{{ g.grinder }}: {{ g.count }}</span>
             <div class="bar-container" aria-hidden="true">
-              <div class="bar" [style.width.%]="(g.count / stats().topGrinders[0].count) * 100"></div>
+              <div class="bar" [style.width.%]="g.width"></div>
               <div class="label-container">{{ g.grinder }}</div>
             </div>
             <div class="count-container" aria-hidden="true">{{ g.count }}</div>

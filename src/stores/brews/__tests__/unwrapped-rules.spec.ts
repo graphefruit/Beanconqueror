@@ -4,6 +4,8 @@ import { ROASTS_ENUM } from '../../../enums/beans/roasts';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import {
   hasUnwrappedData,
+  rankingBars,
+  storedName,
   UnwrappedBean,
   unwrappedStats,
   unwrappedYears,
@@ -534,6 +536,44 @@ describe('unwrapped rules', () => {
       // A new bean's roast is unknown, which counts as a roast.
       expect(result.favoriteRoast).toBe('UNKNOWN');
       expect(result.averageRating).toBe(0);
+    });
+  });
+
+  describe('storedName', () => {
+    const entries = [
+      { name: 'Niche', config: { uuid: 'a' } },
+      { name: 'Copy', config: { uuid: 'a' } },
+    ];
+
+    it('names the first stored entry with the uuid', () => {
+      expect(storedName(entries, 'a', 'Not found')).toBe('Niche');
+    });
+
+    it('names the built-in Standard whatever its case', () => {
+      expect(storedName(entries, 'STANDARD', 'Not found')).toBe('Standard');
+    });
+
+    it('names an unknown uuid as not found', () => {
+      expect(storedName(entries, 'b', 'Not found')).toBe('Not found');
+    });
+  });
+
+  describe('rankingBars', () => {
+    it('gives the first ten their width in percent of the first', () => {
+      const ranking = Array.from({ length: 12 }, (_, i) => ({
+        country: `C${i}`,
+        count: 12 - i,
+      }));
+
+      const bars = rankingBars(ranking);
+
+      expect(bars.length).toBe(10);
+      expect(bars[0]).toEqual({ country: 'C0', count: 12, width: 100 });
+      expect(bars[9].width).toBe((3 / 12) * 100);
+    });
+
+    it('has no bars for an empty ranking', () => {
+      expect(rankingBars([])).toEqual([]);
     });
   });
 });

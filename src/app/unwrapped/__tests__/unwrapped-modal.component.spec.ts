@@ -122,6 +122,15 @@ describe('UnwrappedModalComponent', () => {
     }
   });
 
+  it('draws each ranking bar in proportion to the first', async () => {
+    const element = await render('en');
+    const widths = Array.from(
+      element.querySelectorAll<HTMLElement>('.bar'),
+      (bar) => bar.style.width,
+    );
+    expect(widths).toEqual(Array.from({ length: 6 }, () => '100%'));
+  });
+
   it('closes from the button and from the last slide', async () => {
     const element = await render('en');
 

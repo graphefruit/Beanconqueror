@@ -1,8 +1,9 @@
-import { DatePipe, DecimalPipe, SlicePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
   CUSTOM_ELEMENTS_SCHEMA,
   ElementRef,
   inject,
@@ -23,7 +24,10 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { register, type SwiperContainer } from 'swiper/element/bundle';
 
 import { CurrencyService } from '../../services/currencyService/currency.service';
-import { UnwrappedStats } from '../../stores/brews/unwrapped-rules';
+import {
+  rankingBars,
+  UnwrappedStats,
+} from '../../stores/brews/unwrapped-rules';
 
 register();
 
@@ -32,7 +36,6 @@ register();
   templateUrl: './unwrapped-modal.component.html',
   styleUrls: ['./unwrapped-modal.component.scss'],
   imports: [
-    SlicePipe,
     DecimalPipe,
     DatePipe,
     TranslatePipe,
@@ -49,6 +52,17 @@ export class UnwrappedModalComponent implements AfterViewInit {
   private currencyService = inject(CurrencyService);
 
   public readonly stats = input.required<UnwrappedStats>();
+  protected readonly bars = computed(() => {
+    const stats = this.stats();
+    return {
+      countries: rankingBars(stats.topCountries),
+      roasters: rankingBars(stats.topRoasters),
+      preparations: rankingBars(stats.topPreparations),
+      varieties: rankingBars(stats.topVarieties),
+      processing: rankingBars(stats.topProcessingMethods),
+      grinders: rankingBars(stats.topGrinders),
+    };
+  });
   /** Read once: the currency cannot change while the recap is open. */
   protected readonly currencySymbol: string =
     this.currencyService.getActualCurrencySymbol();
