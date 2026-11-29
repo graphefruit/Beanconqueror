@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Platform } from '@ionic/angular';
 
 import { Capacitor } from '@capacitor/core';
-import { ScreenReader, StateChangeListener } from '@capacitor/screen-reader';
+import { StateChangeListener } from '@capacitor/screen-reader';
 import { Subject } from 'rxjs';
 
 import { drainMicrotasks } from '../../../test-utils/fake-clock';
@@ -103,39 +103,13 @@ describe('SCREEN_READER', () => {
     expect(TestBed.inject(SCREEN_READER)).toBeNull();
   });
 
-  /**
-   * Plugin proxies answer every property, so Angular takes the plugin for a
-   * service and calls its ngOnDestroy at teardown, which the plugin rejects on
-   * the web. Without zone.js nothing catches that rejection, and Jasmine would
-   * fail whichever test runs next. Jasmine reports it through window.onerror.
-   */
-  async function tearDownPlugin(): Promise<void> {
-    const report = window.onerror;
-    let seen: () => void;
-    const rejected = new Promise<void>((resolve) => (seen = resolve));
-    window.onerror = (event, ...rest) => {
-      if (
-        event instanceof Error &&
-        event.message.includes('ScreenReader.ngOnDestroy()')
-      ) {
-        seen();
-        return true;
-      }
-      return report?.call(window, event, ...rest) as boolean | undefined;
-    };
-    try {
-      TestBed.resetTestingModule();
-      await rejected;
-    } finally {
-      window.onerror = report;
-    }
-  }
-
-  it('is the screen reader plugin on a device', async () => {
+  it('offers only the used plugin methods on a device', () => {
     spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
 
-    // Plugin proxies answer every property, so Jasmine cannot print them.
-    expect(TestBed.inject(SCREEN_READER) === ScreenReader).toBeTrue();
-    await tearDownPlugin();
+    expect(Object.keys(TestBed.inject(SCREEN_READER))).toEqual([
+      'isEnabled',
+      'addListener',
+      'speak',
+    ]);
   });
 });

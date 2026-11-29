@@ -684,6 +684,59 @@ describe('BrewInformationComponent', () => {
         expect(toast.showInfoToast).not.toHaveBeenCalled();
         expect(alert.showMessage).not.toHaveBeenCalled();
       });
+
+      function pickFromMenu(role: BREW_ACTION): void {
+        (
+          TestBed.inject(UIBrewHelper) as unknown as {
+            fieldVisible: () => boolean;
+          }
+        ).fieldVisible = () => true;
+        spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(role);
+      }
+
+      it('emits nothing from the menu once the list has taken the deleted card away', async () => {
+        pickFromMenu(BREW_ACTION.DELETE);
+        const warn = spyOn(console, 'warn');
+        deletes.deleteBrew.and.callFake(() => {
+          fixture.destroy();
+          return Promise.resolve('deleted');
+        });
+
+        await fixture.componentInstance.showBrewActions(
+          new MouseEvent('click'),
+        );
+
+        expect(deletes.deleteBrew).toHaveBeenCalledOnceWith('brew-1');
+        expect(warn).not.toHaveBeenCalledWith(jasmine.stringMatching('NG0953'));
+      });
+
+      it('still reports the action of a card that stays', async () => {
+        pickFromMenu(BREW_ACTION.DELETE);
+        const card = fixture.componentInstance;
+        const actions: unknown[] = [];
+        card.brewAction.subscribe((action) => actions.push(action));
+        deletes.deleteBrew.and.resolveTo('failed');
+
+        await card.showBrewActions(new MouseEvent('click'));
+
+        expect(actions).toEqual([[BREW_ACTION.DELETE, brew]]);
+      });
+    });
+
+    it('emits no edit once the card is gone after the long press', async () => {
+      const warn = spyOn(console, 'warn');
+      (TestBed.inject(UIBrewHelper) as unknown as Spies).editBrew.and.callFake(
+        () => {
+          fixture.destroy();
+          return Promise.resolve();
+        },
+      );
+
+      await fixture.componentInstance.longPressEditBrew(
+        new MouseEvent('click'),
+      );
+
+      expect(warn).not.toHaveBeenCalledWith(jasmine.stringMatching('NG0953'));
     });
   });
 

@@ -45,10 +45,8 @@ class StoreLocalesTest(unittest.TestCase):
 
     def test_locales_are_accepted_by_the_stores(self):
         for lang, (ios, play) in et.STORE_LOCALES.items():
-            if ios:
-                self.assertIn(ios, DELIVER_LANGUAGES, lang)
-            if play:
-                self.assertIn(play, SUPPLY_LANGUAGES, lang)
+            self.assertIn(ios, DELIVER_LANGUAGES, lang)
+            self.assertIn(play, SUPPLY_LANGUAGES, lang)
 
     def test_store_specific_codes(self):
         self.assertEqual(et.STORE_LOCALES["he"], ("he", "iw-IL"))
@@ -56,10 +54,11 @@ class StoreLocalesTest(unittest.TestCase):
         self.assertEqual(et.STORE_LOCALES["zh"], ("zh-Hans", "zh-CN"))
         self.assertEqual(et.STORE_LOCALES["zh_TW"], ("zh-Hant", "zh-TW"))
         self.assertEqual(et.STORE_LOCALES["en"], ("en-US", "en-US"))
+        self.assertEqual(et.STORE_LOCALES["pt"], ("pt-BR", "pt-BR"))
 
     def test_store_locales_are_unique(self):
-        ios = [ios for ios, _ in et.STORE_LOCALES.values() if ios]
-        play = [play for _, play in et.STORE_LOCALES.values() if play]
+        ios = [ios for ios, _ in et.STORE_LOCALES.values()]
+        play = [play for _, play in et.STORE_LOCALES.values()]
         self.assertEqual(len(ios), len(set(ios)))
         self.assertEqual(len(play), len(set(play)))
 
@@ -128,8 +127,7 @@ class FastlaneMetadataTest(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
         self.assertIn("Futula", (self.out / "ko" / "release_notes.txt").read_text(encoding="utf-8"))
 
-    def test_unconfigured_language_is_skipped_and_unknown_language_warns(self):
-        write_i18n(self.i18n, "pt", {"9.0.0": DESCRIPTION})
+    def test_unknown_language_is_skipped_with_warning(self):
         write_i18n(self.i18n, "xx", {"9.0.0": DESCRIPTION})
 
         warnings = self.run_write()

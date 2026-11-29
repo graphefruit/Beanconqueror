@@ -63,27 +63,74 @@ export function isNullLikeValue(value: string | null | undefined): boolean {
 }
 
 /**
- * Extract JSON from an LLM response that may contain markdown code blocks.
+ * Extract JSON from an LLM response that may wrap it in markdown code blocks
+ * or surround it with explanations.
  *
  * @param response Raw LLM response text
- * @returns Parsed JSON object, or null if parsing fails
+ * @returns Parsed JSON value, or null if no JSON can be found
  */
 export function extractJsonFromResponse<T = unknown>(
   response: string,
 ): T | null {
-  try {
-    let jsonStr = response.trim();
-
-    // Extract JSON from markdown code blocks if present
-    const jsonMatch = /```(?:json)?\s*([\s\S]*?)```/.exec(jsonStr);
-    if (jsonMatch) {
-      jsonStr = jsonMatch[1].trim();
-    }
-
-    return JSON.parse(jsonStr) as T;
-  } catch {
-    return null;
+  const whole = tryParseJson(response);
+  if (whole.ok) {
+    return whole.value as T;
   }
+
+  // Models add prose, fences or several snippets around the answer; the
+  // longest parseable snippet is the answer, short ones like "[1]" are noise.
+  let best: { length: number; value: unknown } | null = null;
+  for (let start = 0; start < response.length; start++) {
+    if (response[start] !== '{' && response[start] !== '[') {
+      continue;
+    }
+    const end = findClosingBracket(response, start);
+    if (end === -1) {
+      continue;
+    }
+    const candidate = tryParseJson(response.slice(start, end + 1));
+    if (candidate.ok) {
+      if (!best || end + 1 - start > best.length) {
+        best = { length: end + 1 - start, value: candidate.value };
+      }
+      start = end;
+    }
+  }
+  return best ? (best.value as T) : null;
+}
+
+function tryParseJson(text: string): { ok: boolean; value?: unknown } {
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** Index of the bracket closing the one at `start`, ignoring brackets in strings; -1 if none. */
+function findClosingBracket(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
+    if (inString) {
+      if (char === '\\') {
+        i++;
+      } else if (char === '"') {
+        inString = false;
+      }
+    } else if (char === '"') {
+      inString = true;
+    } else if (char === '{' || char === '[') {
+      depth++;
+    } else if (char === '}' || char === ']') {
+      depth--;
+      if (depth === 0) {
+        return i;
+      }
+    }
+  }
+  return -1;
 }
 
 /**

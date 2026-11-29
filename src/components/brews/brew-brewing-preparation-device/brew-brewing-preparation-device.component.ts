@@ -406,6 +406,9 @@ export class BrewBrewingPreparationDeviceComponent
      */
     await this.disconnectCurrentDevice();
     this.preparation = this.data.getPreparation();
+    // While its machine is checked, the new method shows it as not connected
+    // rather than the state of the previous method's machine.
+    this.setUIParams();
     const connectedDevice: PreparationDevice =
       this.uiPreparationHelper.getConnectedDevice(this.preparation);
     if (connectedDevice) {

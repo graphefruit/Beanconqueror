@@ -6,6 +6,7 @@ import { Platform } from '@ionic/angular';
 import { Capacitor } from '@capacitor/core';
 import { ScreenReader, ScreenReaderPlugin } from '@capacitor/screen-reader';
 
+import { pluginMethods } from '../capacitorPlugin/plugin-methods';
 import { UILog } from '../uiLog';
 
 export type ScreenReaderSource = Pick<
@@ -21,7 +22,10 @@ export const SCREEN_READER = new InjectionToken<ScreenReaderSource | null>(
   'SCREEN_READER',
   {
     providedIn: 'root',
-    factory: () => (Capacitor.isNativePlatform() ? ScreenReader : null),
+    factory: () =>
+      Capacitor.isNativePlatform()
+        ? pluginMethods(ScreenReader, 'isEnabled', 'addListener', 'speak')
+        : null,
   },
 );
 
