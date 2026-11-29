@@ -24,8 +24,7 @@ GOOGLE_PLAY_LIMIT = 500
 # - App Store: fastlane deliver "Available language codes" (docs.fastlane.tools/actions/deliver)
 # - Google Play: Play Console "Add translations" list
 #   (support.google.com/googleplay/android-developer/answer/9844778)
-# None means "do not upload". Portuguese stays None until it is confirmed whether the store
-# listings use pt-BR or pt-PT, because deliver activates every language folder it finds.
+# Portuguese is Brazilian (pt.json uses você, arquivo, tela), so it goes to pt-BR in both stores.
 STORE_LOCALES = {
     "ar": ("ar-SA", "ar"),
     "ca": ("ca", "ca"),
@@ -43,7 +42,7 @@ STORE_LOCALES = {
     "nl": ("nl-NL", "nl-NL"),
     "no": ("no", "no-NO"),
     "pl": ("pl", "pl-PL"),
-    "pt": (None, None),
+    "pt": ("pt-BR", "pt-BR"),
     "ru": ("ru", "ru-RU"),
     "sk": ("sk", "sk"),
     "tr": ("tr", "tr-TR"),
@@ -126,14 +125,8 @@ def write_fastlane_metadata(input_dir: Path, metadata_dir: Path, version: str, v
             warning(f"{lang}: no store locale mapping, skipped")
             continue
         app_store_locale, play_locale = STORE_LOCALES[lang]
-        if not app_store_locale and not play_locale:
-            # A deliberate gap in the table, so it must not fail --strict on every run.
-            print(f"note: {lang}: no store locale configured, skipped", file=sys.stderr)
-            continue
-
-        ios_file = metadata_dir / app_store_locale / "release_notes.txt" if app_store_locale else None
-        play_file = (metadata_dir / "android" / play_locale / "changelogs" / f"{version_code}.txt"
-                     if play_locale else None)
+        ios_file = metadata_dir / app_store_locale / "release_notes.txt"
+        play_file = metadata_dir / "android" / play_locale / "changelogs" / f"{version_code}.txt"
 
         description = read_description(json_file, version)
         if description is None and fallback_description is not None and lang != fallback:
@@ -143,32 +136,29 @@ def write_fastlane_metadata(input_dir: Path, metadata_dir: Path, version: str, v
             warning(f"{lang}: no text for version {version}, skipped")
             # A folder from an earlier run would still be uploaded: deliver sends its old notes and
             # supply sends an empty text for every language folder without a matching changelog.
-            for locale_dir in (ios_file and ios_file.parent, play_file and play_file.parent.parent):
-                if locale_dir:
-                    shutil.rmtree(locale_dir, ignore_errors=True)
+            for locale_dir in (ios_file.parent, play_file.parent.parent):
+                shutil.rmtree(locale_dir, ignore_errors=True)
             continue
 
         text = format_store_text(description)
 
-        if ios_file:
-            if len(text) > APP_STORE_LIMIT:
-                warning(f"{lang} ({app_store_locale}): {len(text)} characters exceed "
-                        f"the App Store limit of {APP_STORE_LIMIT}")
-            ios_file.parent.mkdir(parents=True, exist_ok=True)
-            ios_file.write_text(text + "\n", encoding="utf-8")
+        if len(text) > APP_STORE_LIMIT:
+            warning(f"{lang} ({app_store_locale}): {len(text)} characters exceed "
+                    f"the App Store limit of {APP_STORE_LIMIT}")
+        ios_file.parent.mkdir(parents=True, exist_ok=True)
+        ios_file.write_text(text + "\n", encoding="utf-8")
 
-        if play_file:
-            play_text = text
-            if len(play_text) > GOOGLE_PLAY_LIMIT:
-                # Google rejects longer notes; the section headings still say what changed.
-                play_text = headings_only(description)
-                print(f"note: {lang} ({play_locale}): full text has {len(text)} characters, "
-                      f"Google Play gets the section headings only ({len(play_text)})", file=sys.stderr)
-            if len(play_text) > GOOGLE_PLAY_LIMIT:
-                warning(f"{lang} ({play_locale}): {len(play_text)} characters exceed "
-                        f"the Google Play limit of {GOOGLE_PLAY_LIMIT}")
-            play_file.parent.mkdir(parents=True, exist_ok=True)
-            play_file.write_text(play_text + "\n", encoding="utf-8")
+        play_text = text
+        if len(play_text) > GOOGLE_PLAY_LIMIT:
+            # Google rejects longer notes; the section headings still say what changed.
+            play_text = headings_only(description)
+            print(f"note: {lang} ({play_locale}): full text has {len(text)} characters, "
+                  f"Google Play gets the section headings only ({len(play_text)})", file=sys.stderr)
+        if len(play_text) > GOOGLE_PLAY_LIMIT:
+            warning(f"{lang} ({play_locale}): {len(play_text)} characters exceed "
+                    f"the Google Play limit of {GOOGLE_PLAY_LIMIT}")
+        play_file.parent.mkdir(parents=True, exist_ok=True)
+        play_file.write_text(play_text + "\n", encoding="utf-8")
 
     return warnings
 
