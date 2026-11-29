@@ -192,15 +192,13 @@ export class BaristaPage implements OnInit, OnDestroy {
       .subscribe((_type) => {
         if (_type === CoffeeBluetoothServiceEvent.CONNECTED_SCALE) {
           this.__connectSmartScale();
-        } else if (_type === CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE) {
-          this.deattachToFlowChange();
         }
         this.refreshScaleConnection();
       });
-    this.connectionIntv = setInterval(
-      () => this.refreshMachineConnection(),
-      CONNECTION_CHECK_MS,
-    );
+    this.connectionIntv = setInterval(() => {
+      this.refreshMachineConnection();
+      this.refreshScaleConnection();
+    }, CONNECTION_CHECK_MS);
 
     if (this.platform.is('capacitor')) {
       await this.checkIfScaleIsConnected();
@@ -272,10 +270,15 @@ export class BaristaPage implements OnInit, OnDestroy {
     );
   }
 
+  /** The Bluetooth service drops the scale without an event on disconnect(), so the check also asks. */
   private refreshScaleConnection(): void {
+    const connected = this.smartScaleConnected();
+    if (!connected) {
+      this.deattachToFlowChange();
+    }
     this.announceChange(
       this.scaleConnected,
-      this.smartScaleConnected(),
+      connected,
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE',
     );
   }

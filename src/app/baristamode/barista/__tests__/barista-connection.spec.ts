@@ -314,6 +314,28 @@ describe('BaristaPage connections', () => {
     expect(connected.flowChange.observed).toBeFalse();
   });
 
+  it('notices a scale that is dropped without an event', async () => {
+    onDevice = true;
+    scale = { flowChange: new Subject(), tare: jasmine.createSpy('tare') };
+    await open();
+    after(1000);
+    expect(chipLabels()[1]).toBe(
+      'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: CONNECTED',
+    );
+
+    const connected = scale;
+    scale = undefined;
+    after(250);
+
+    expect(chipLabels()[1]).toBe(
+      'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: DISCONNECTED',
+    );
+    expect(announce).toHaveBeenCalledWith(
+      'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: DISCONNECTED',
+    );
+    expect(connected.flowChange.observed).toBeFalse();
+  });
+
   it('ends its timers, the scale and the Bluetooth events when it is left', async () => {
     onDevice = true;
     scale = { flowChange: new Subject(), tare: jasmine.createSpy('tare') };
