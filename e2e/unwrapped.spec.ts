@@ -48,9 +48,8 @@ test('every slide shows the numbers of the year', async ({ page }) => {
     ],
     [
       'Insights',
-      // Today's value: every gram counts twice, 2 × 8 mg instead of 8 mg (125 g ground). Known
-      // bug, to be fixed on its own ("caffeine counted twice"); then 1,000 mg.
-      '2,000 mg',
+      // 8 mg per gram ground, 125 g.
+      '1,000 mg',
       'Caffeine Intake',
       // Of the beans' own ratings; the frozen bag and Brazil have none.
       '3.5',
