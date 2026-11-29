@@ -116,6 +116,21 @@ describe('UIStatistic - archived preparation methods and grinders', () => {
     });
   });
 
+  describe('the period', () => {
+    it('counts the brews in the chosen period', () => {
+      const brews = TestBed.inject(
+        UIBrewStorage,
+      ) as jasmine.SpyObj<UIBrewStorage>;
+      brews.getAllEntries.and.returnValue(
+        [5, 15, 25].map((at) => ({ config: { unix_timestamp: at } })) as never,
+      );
+
+      service.setDateRange({ mode: 'CUSTOM', start: 10, end: 20 });
+
+      expect(service.getBrewsDrunk()).toBe(1);
+    });
+  });
+
   describe('getMillsCount', () => {
     it('should include archived grinders when show_archived_mills is true', () => {
       settings.statistics.show_archived_mills = true;

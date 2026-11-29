@@ -17,7 +17,7 @@
       </ion-tab-button>
       <ion-tab-button tab="beans" href="/home/beans" tappable>
         <ion-icon class="menu-icon" name="beanconqueror-bean" aria-hidden="true" />
-        @if (beansExist) {
+        @if (beansExist()) {
           <ion-label>{{"NAV_BEANS" | translate}}</ion-label>
         } @else {
           <!-- The badge only shows the hint; its words are in the tab's name.
@@ -29,7 +29,7 @@
 
       <ion-tab-button tab="profile" href="/home/profile" tappable>
         <ion-icon class="menu-icon" name="person-outline" aria-hidden="true" />
-        @if (preparationsExist && millsExist) {
+        @if (preparationsExist() && millsExist()) {
           <ion-label>{{"NAV_PROFILE" | translate}}</ion-label>
         } @else {
           <ion-label><span aria-hidden="true">{{"NAV_PROFILE" | translate}}</span><span class="visually-hidden">{{ "A11Y.TAB_HINT_NO_PREPARATION_OR_MILL" | translate: { tab: ("NAV_PROFILE" | translate) } }}</span></ion-label>

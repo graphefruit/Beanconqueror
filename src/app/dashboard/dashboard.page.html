@@ -12,7 +12,7 @@
 </ion-header>
 <ion-content>
   <ion-grid>
-    @if (showUnwrappedButton) {
+    @if (showUnwrappedButton()) {
     <ion-row>
       <ion-col size="12">
         <ion-card button class="ion-no-margin" (click)="openUnwrapped(unwrappedYear)" tappable>
@@ -30,9 +30,9 @@
       <ion-col size="6">
         <ion-card [routerLink]="['/home/brews']" class="dashboard ion-no-margin" tappable>
           <ion-card-header class="ion-no-padding ion-no-margin">
-            <div class="card-title-text">{{getBrewsDrunk}}</div>
+            <div class="card-title-text">{{brewCount()}}</div>
             <div class="card-subtitle-text">
-              @if(getBrewsDrunk === 1) {
+              @if(brewCount() === 1) {
               <span>{{"PAGE_HOME_TOTAL_BREW" | translate}}</span>
               } @else {
               <span>{{"PAGE_HOME_TOTAL_BREWS" | translate}}</span>
@@ -44,9 +44,9 @@
       <ion-col size="6">
         <ion-card [routerLink]="['/home/dashboard/statistic']" class="dashboard ion-no-margin" tappable>
           <ion-card-header class="ion-no-padding ion-no-margin">
-            <div class="card-title-text">{{getTimePassedSinceLastBrew}}</div>
+            <div class="card-title-text">{{withoutCoffee().amount}}</div>
             <div class="card-subtitle-text">
-              {{getTimePassedSinceLastBrewMessage}} {{"WITHOUT_COFFEE" | translate}}
+              {{withoutCoffee().unit | translate}} {{"WITHOUT_COFFEE" | translate}}
             </div>
           </ion-card-header>
         </ion-card>
@@ -56,9 +56,9 @@
       <ion-col size="6">
         <ion-card [routerLink]="['/home/beans']" class="dashboard ion-no-margin" tappable>
           <ion-card-header class="ion-no-padding ion-no-margin">
-            <div class="card-title-text">{{getBeansCount}}</div>
+            <div class="card-title-text">{{beanCount()}}</div>
             <div class="card-subtitle-text">
-              @if(getBeansCount === 1) {
+              @if(beanCount() === 1) {
               <span>{{"PAGE_HOME_BEAN_EXPLORED" | translate}}</span>
               } @else {
               <span>{{"PAGE_HOME_BEANS_EXPLORED" | translate}}</span>
@@ -71,12 +71,12 @@
         <ion-card [routerLink]="['/home/beans']" class="dashboard ion-no-margin" tappable>
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text">
-              @if(settings.freeze_coffee_beans) {
+              @if(freezing()) {
               <ion-icon [attr.aria-label]="'A11Y.NOT_FROZEN' | translate" color='accent-secondary' style="top: 3px;position: relative;"
-                name="thermometer-outline" />&nbsp;{{leftOverBeansWeight}}<br /><ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" color='accent-secondary' style="top: 3px;position: relative;"
-                name="snow-outline" />&nbsp;{{leftOverFrozenBeansWeight}}
+                name="thermometer-outline" />&nbsp;{{beansLeft()}}<br /><ion-icon [attr.aria-label]="'FROZEN_BEANS' | translate" color='accent-secondary' style="top: 3px;position: relative;"
+                name="snow-outline" />&nbsp;{{frozenBeansLeft()}}
               } @else {
-              {{leftOverBeansWeight}}
+              {{beansLeft()}}
               }
             </div>
             <div class="card-subtitle-text">
@@ -91,10 +91,9 @@
   <div class="ion-padding-horizontal ion-padding-top">
     <div role="heading" aria-level="2"><h4 role="none" class="ion-no-margin">{{"PAGE_HOME_LAST_BREWS" | translate}}</h4></div>
   </div>
-  @if (brews?.length > 0) {
-  @for(brew of brews; track brew.config.uuid) {
-  <brew-information [layout]="'dashboard'" (brewAction)="brewAction($event[0],$event[1])"
-    [brew]="brew" />
+  @if (brews().length > 0) {
+  @for(brew of brews(); track brew.config.uuid) {
+  <brew-information [layout]="'dashboard'" [brew]="brew" />
   }
   } @else {
   <div class="ion-padding ion-text-center">

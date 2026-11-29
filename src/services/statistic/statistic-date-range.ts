@@ -4,11 +4,7 @@ import { Bean } from '../../classes/bean/bean';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../enums/settings/statisticBeanDateField';
 
 export type STATISTIC_RANGE_MODE =
-  | 'ALL'
-  | 'THIS_MONTH'
-  | 'LAST_MONTH'
-  | 'THIS_YEAR'
-  | 'CUSTOM';
+  'ALL' | 'THIS_MONTH' | 'LAST_MONTH' | 'THIS_YEAR' | 'CUSTOM';
 
 export interface IStatisticDateRange {
   mode: STATISTIC_RANGE_MODE;
