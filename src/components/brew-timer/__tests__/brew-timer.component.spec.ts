@@ -1,12 +1,5 @@
 import { provideZonelessChangeDetection } from '@angular/core';
-import {
-  ComponentFixture,
-  discardPeriodicTasks,
-  fakeAsync,
-  flush,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
@@ -19,6 +12,7 @@ import en from '../../../assets/i18n/en.json';
 import { Settings } from '../../../classes/settings/settings';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { advance, installFakeClock } from '../../../test-utils/fake-clock';
 import { BrewTimerComponent } from '../brew-timer.component';
 
 /**
@@ -35,7 +29,7 @@ function nameOf(button: HTMLElement): string {
 /**
  * The brew timer of the brew form, in the web build without a device: the
  * time field, start, pause, resume and reset, and the first drip mark of an
- * espresso method. Time is moved with fakeAsync, which also moves Date.
+ * espresso method. Time is moved with the mock clock, which also moves Date.
  */
 describe('BrewTimerComponent', () => {
   let fixture: ComponentFixture<BrewTimerComponent>;
@@ -46,9 +40,11 @@ describe('BrewTimerComponent', () => {
   });
 
   beforeEach(() => {
+    installFakeClock();
     TestBed.configureTestingModule({
       imports: [BrewTimerComponent, TranslateModule.forRoot()],
       providers: [
+        provideZonelessChangeDetection(),
         { provide: ModalController, useValue: {} },
         // The web build: no capacitor, no iOS.
         { provide: Platform, useValue: { is: () => false } },
@@ -72,13 +68,14 @@ describe('BrewTimerComponent', () => {
 
   afterEach(() => {
     element?.remove();
+    jasmine.clock().uninstall();
   });
 
   /** Opens the timer and lets the time field show its first value. */
-  function open(
+  async function open(
     dripTimerVisible: boolean,
     initial: { seconds: number; milliseconds?: number } = undefined,
-  ): void {
+  ): Promise<void> {
     fixture = TestBed.createComponent(BrewTimerComponent);
     fixture.componentRef.setInput('label', 'Time');
     if (initial) {
@@ -93,20 +90,20 @@ describe('BrewTimerComponent', () => {
     element = fixture.nativeElement as HTMLElement;
     document.body.appendChild(element);
     fixture.detectChanges();
-    afterReset();
+    await afterReset();
   }
 
   /** Moves the clock by `seconds` and renders what the timer shows then. */
-  function settle(seconds: number): void {
-    tick(seconds * 1000);
+  async function settle(seconds: number): Promise<void> {
+    await advance(seconds * 1000);
     // The time field is written in the next frame.
-    tick(20);
+    await advance(20);
     fixture.detectChanges();
   }
 
   /** The time field is written half a second after a reset. */
-  function afterReset(): void {
-    tick(600);
+  async function afterReset(): Promise<void> {
+    await advance(600);
     fixture.detectChanges();
   }
 
@@ -129,29 +126,29 @@ describe('BrewTimerComponent', () => {
   }
 
   /** Stops the timer's own ticks, which would run on forever. */
-  function stop(): void {
+  async function stop(): Promise<void> {
     fixture.destroy();
-    flush();
-    discardPeriodicTasks();
+    // Runs what is still pending, as flush() did; the mock clock drops the rest.
+    await advance(1000);
   }
 
-  it('resets the time and offers a new start', fakeAsync(() => {
-    open(false);
+  it('resets the time and offers a new start', async () => {
+    await open(false);
     expect(shownTime()).toBe('00:00');
     // Nothing to reset before the first start.
     expect(buttons()).toEqual(['Start timer']);
 
     press('Start timer');
-    settle(12);
+    await settle(12);
     press('Pause timer');
-    settle(0);
+    await settle(0);
     expect(shownTime()).toBe('00:12');
     expect(buttons()).toEqual(['Reset timer', 'Resume timer']);
 
     const resets = jasmine.createSpy('timerReset');
     fixture.componentInstance.timerReset.subscribe(resets);
     press('Reset timer');
-    afterReset();
+    await afterReset();
 
     expect(resets).toHaveBeenCalledTimes(1);
     expect(shownTime()).toBe('00:00');
@@ -160,48 +157,48 @@ describe('BrewTimerComponent', () => {
 
     // The new start counts from zero.
     press('Start timer');
-    settle(3);
+    await settle(3);
     expect(shownTime()).toBe('00:03');
-    stop();
-  }));
+    await stop();
+  });
 
-  it('starts with the stored time of a field that is shown again', fakeAsync(() => {
-    open(false, { seconds: 95, milliseconds: 120 });
+  it('starts with the stored time of a field that is shown again', async () => {
+    await open(false, { seconds: 95, milliseconds: 120 });
 
     expect(shownTime()).toBe('01:35');
     expect(fixture.componentInstance.getSeconds()).toBe(95);
     expect(fixture.componentInstance.getMilliseconds()).toBe(120);
     // A stored time is not run on, as when editing a brew.
     expect(buttons()).toEqual(['Reset timer', 'Start timer']);
-    stop();
-  }));
+    await stop();
+  });
 
-  it('starts at zero without a stored time', fakeAsync(() => {
-    open(false, { seconds: undefined });
+  it('starts at zero without a stored time', async () => {
+    await open(false, { seconds: undefined });
 
     expect(shownTime()).toBe('00:00');
     expect(fixture.componentInstance.getSeconds()).toBe(0);
-    stop();
-  }));
+    await stop();
+  });
 
-  it('offers the first drip mark only to an espresso method', fakeAsync(() => {
-    open(false);
+  it('offers the first drip mark only to an espresso method', async () => {
+    await open(false);
     press('Start timer');
-    settle(2);
+    await settle(2);
 
     expect(buttons()).toEqual(['Set bloom time', 'Pause timer']);
-    stop();
-  }));
+    await stop();
+  });
 
-  it('marks the first drip at the running time and keeps the timer running', fakeAsync(() => {
-    open(true);
+  it('marks the first drip at the running time and keeps the timer running', async () => {
+    await open(true);
     const drips: number[] = [];
     fixture.componentInstance.dripTimer.subscribe((seconds: number) =>
       drips.push(seconds),
     );
 
     press('Start timer');
-    settle(8);
+    await settle(8);
     expect(buttons()).toEqual([
       'Set bloom time',
       'Set first drip time',
@@ -213,13 +210,13 @@ describe('BrewTimerComponent', () => {
     // Marked once per brew.
     expect(buttons()).toEqual(['Set bloom time', 'Pause timer']);
 
-    settle(22);
+    await settle(22);
     press('Pause timer');
-    settle(0);
+    await settle(0);
     expect(shownTime()).toBe('00:30');
     expect(fixture.componentInstance.getSeconds()).toBe(30);
-    stop();
-  }));
+    await stop();
+  });
 });
 
 /**

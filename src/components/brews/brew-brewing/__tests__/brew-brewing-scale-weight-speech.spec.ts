@@ -1,4 +1,4 @@
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 
 import { Platform } from '@ionic/angular';
 
@@ -18,9 +18,14 @@ import {
 } from '../../../../services/textToSpeech/text-to-speech.service';
 import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { advance, installFakeClock } from '../../../../test-utils/fake-clock';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 describe('BrewBrewingComponent weight taken from the scale', () => {
+  beforeEach(() => installFakeClock());
+
+  afterEach(() => jasmine.clock().uninstall());
+
   function component(
     language: string,
     weight: number,
@@ -76,7 +81,7 @@ describe('BrewBrewingComponent weight taken from the scale', () => {
     expect(said()).toEqual(['BREW_FLOW_WEIGHT 18']);
   });
 
-  it('says the taken weight after the live weight still said, without stopping the voice', fakeAsync(() => {
+  it('says the taken weight after the live weight still said, without stopping the voice', async () => {
     const native = jasmine.createSpyObj<NativeSpeech>('TextToSpeech', [
       'speak',
       'stop',
@@ -114,19 +119,19 @@ describe('BrewBrewingComponent weight taken from the scale', () => {
       ],
     });
     const speech = TestBed.inject(TextToSpeechService);
-    tick();
+    await advance();
 
     // The live weight before the brew is still said when the button is pressed.
     speech.speak('18,3');
-    tick(200);
+    await advance(200);
     component('de', 18.27, speech).bluetoothScaleSetGrindWeight();
     speech.speak('18,3');
-    tick(3000);
+    await advance(3000);
 
     expect(native.stop).not.toHaveBeenCalled();
     expect(native.speak.calls.allArgs().map(([o]) => o.text)).toEqual([
       '18,3',
       'BREW_FLOW_WEIGHT 18,3',
     ]);
-  }));
+  });
 });

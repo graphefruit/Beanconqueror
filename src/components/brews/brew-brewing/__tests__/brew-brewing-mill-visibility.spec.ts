@@ -1,5 +1,9 @@
-import { CUSTOM_ELEMENTS_SCHEMA, NO_ERRORS_SCHEMA } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  NO_ERRORS_SCHEMA,
+  provideZonelessChangeDetection,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -73,7 +77,7 @@ describe('BrewBrewingComponent mill visibility', () => {
   let settings: Settings;
   let mockUISettingsStorage: jasmine.SpyObj<any>;
 
-  beforeEach(waitForAsync(() => {
+  beforeEach(async () => {
     settings = new Settings();
     // Disable all manage_parameters to keep the rendered template minimal,
     // then enable only the two fields under test.
@@ -124,9 +128,10 @@ describe('BrewBrewingComponent mill visibility', () => {
       },
     });
 
-    TestBed.configureTestingModule({
+    await TestBed.configureTestingModule({
       imports: [BrewBrewingComponent, TranslateModule.forRoot()],
       providers: [
+        provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         {
           provide: UIBrewHelper,
@@ -227,7 +232,7 @@ describe('BrewBrewingComponent mill visibility', () => {
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     }).compileComponents();
-  }));
+  });
 
   beforeEach(() => {
     // Prevent ngAfterViewInit from running — it accesses @ViewChild refs

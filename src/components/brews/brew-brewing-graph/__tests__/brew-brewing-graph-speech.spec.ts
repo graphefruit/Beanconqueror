@@ -1,7 +1,6 @@
-import { fakeAsync, tick } from '@angular/core/testing';
-
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
+import { advance, installFakeClock } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 describe('BrewBrewingGraphComponent spoken scale values', () => {
@@ -64,9 +63,14 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
       getTemperatureDevice: null,
     });
 
-  afterEach(() => component.deattachToTextToSpeedChange());
+  beforeEach(() => installFakeClock());
 
-  it('says the brew weight with tenths, for every preparation', fakeAsync(() => {
+  afterEach(() => {
+    component.deattachToTextToSpeedChange();
+    jasmine.clock().uninstall();
+  });
+
+  it('says the brew weight with tenths, for every preparation', async () => {
     for (const styleType of [
       PREPARATION_STYLE_TYPE.POUR_OVER,
       PREPARATION_STYLE_TYPE.ESPRESSO,
@@ -74,16 +78,16 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
       create({}, styleType);
 
       component.attachToTextToSpeechChange();
-      tick(1000);
+      await advance(1000);
 
       expect(textToSpeech.speak.calls.allArgs())
         .withContext(styleType)
         .toEqual([['18.5'], ['18.5']]);
       component.deattachToTextToSpeedChange();
     }
-  }));
+  });
 
-  it('says the brew weight in whole grams when chosen', fakeAsync(() => {
+  it('says the brew weight in whole grams when chosen', async () => {
     for (const styleType of [
       PREPARATION_STYLE_TYPE.POUR_OVER,
       PREPARATION_STYLE_TYPE.ESPRESSO,
@@ -91,33 +95,33 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
       create({ text_to_speech_whole_grams: true }, styleType);
 
       component.attachToTextToSpeechChange();
-      tick(500);
+      await advance(500);
 
       expect(textToSpeech.speak.calls.allArgs())
         .withContext(styleType)
         .toEqual([['18']]);
       component.deattachToTextToSpeedChange();
     }
-  }));
+  });
 
-  it('says the weight only, as the brew time is said from the timer', fakeAsync(() => {
+  it('says the weight only, as the brew time is said from the timer', async () => {
     create({});
 
     component.attachToTextToSpeechChange();
-    tick(1000);
+    await advance(1000);
 
     expect(textToSpeech.speak.calls.count()).toBe(2);
     expect(textToSpeech.speakInFull.calls.count()).toBe(0);
-  }));
+  });
 
-  it('says no weight when its switch is off', fakeAsync(() => {
+  it('says no weight when its switch is off', async () => {
     create({ text_to_speech_weight: false });
 
     component.attachToTextToSpeechChange();
-    tick(5000);
+    await advance(5000);
 
     expect(textToSpeech.speak.calls.count()).toBe(0);
-  }));
+  });
 
   it('announces the brew start without a scale, unless its switch is off', async () => {
     for (const startAndEnd of [true, false]) {
