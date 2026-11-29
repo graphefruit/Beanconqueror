@@ -10,6 +10,7 @@ import { IGreenBean } from '../interfaces/green-bean/iGreenBean';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
 import { IRoastingMachine } from '../interfaces/roasting-machine/iRoastingMachine';
+import { latestEntry } from '../stores/brews/statistic-rules';
 import {
   filterBeansByRange,
   filterByConfigTimestamp,
@@ -213,119 +214,28 @@ export class UIStatistic {
     return this.translate.instant('NOT_FOUND');
   }
 
-  /**
-   * Returns in KG
-   */
-  public getTotalGround(): number {
-    const brews: Array<IBrew> = this.getBrewsInRange();
-    if (brews.length > 0) {
-      let sum = 0;
-      for (const brew of brews) {
-        if (brew.bean_weight_in > 0) {
-          sum += +brew.bean_weight_in;
-        } else {
-          sum += +brew.grind_weight;
-        }
-      }
-
-      return Math.round((sum / 1000) * 100) / 100;
-    }
-
-    return 0;
-  }
-
-  /**
-   * Retruns in kg/litres
-   */
-  public getTotalDrunk(): number {
-    const brews: Array<IBrew> = this.getBrewsInRange();
-    if (brews.length > 0) {
-      let sum = 0;
-      for (const brew of brews) {
-        // # 400
-        if (brew.brew_beverage_quantity > 0) {
-          sum += brew.brew_beverage_quantity;
-        } else {
-          sum += brew.brew_quantity;
-        }
-      }
-      return Math.round((sum / 1000) * 100) / 100;
-    }
-    return 0;
-  }
-
-  public brewedTime() {
-    const brews: Array<IBrew> = this.getBrewsInRange();
-    if (brews.length > 0) {
-      let sum = 0;
-      for (const brew of brews) {
-        sum += brew.brew_time;
-      }
-      return this.uiHelper.formatSeconds(sum, 'HH:mm:ss');
-    }
-    return this.uiHelper.formatSeconds(0, 'HH:mm:ss');
-  }
-  public photosTaken() {
-    const allEntries: Array<
-      IBrew | IMill | IPreparation | IBean | IGreenBean | IRoastingMachine
-    > = [
-      ...filterByConfigTimestamp(
-        this.uiBrewStorage.getAllEntries(),
+  /** The photos of everything but the brews, which the statistics page counts. */
+  public photosTakenOutsideBrews(): number {
+    let sum = 0;
+    for (const entries of [
+      this.uiMillStorage.getAllEntries(),
+      this.uiPreparationStorage.getAllEntries(),
+      this.uiBeanStorage.getAllEntries(),
+      this.uiGreenBeanStorage.getAllEntries(),
+      this.uiRoastingMachineStorage.getAllEntries(),
+    ] as (IMill | IPreparation | IBean | IGreenBean | IRoastingMachine)[][]) {
+      for (const entry of filterByConfigTimestamp(
+        entries,
         this.activeDateRange,
-      ),
-      ...filterByConfigTimestamp(
-        this.uiMillStorage.getAllEntries(),
-        this.activeDateRange,
-      ),
-      ...filterByConfigTimestamp(
-        this.uiPreparationStorage.getAllEntries(),
-        this.activeDateRange,
-      ),
-      ...filterByConfigTimestamp(
-        this.uiBeanStorage.getAllEntries(),
-        this.activeDateRange,
-      ),
-      ...filterByConfigTimestamp(
-        this.uiGreenBeanStorage.getAllEntries(),
-        this.activeDateRange,
-      ),
-      ...filterByConfigTimestamp(
-        this.uiRoastingMachineStorage.getAllEntries(),
-        this.activeDateRange,
-      ),
-    ];
-
-    if (allEntries.length > 0) {
-      let sum = 0;
-      for (const entry of allEntries) {
+      )) {
         sum += entry.attachments.length;
       }
-      return sum;
     }
-    return 0;
+    return sum;
   }
 
+  /** Without sorting the brews, which other pages share. */
   private getLastBrew(): IBrew {
-    const brews: Array<IBrew> = this.uiBrewStorage.getAllEntries();
-    const sortedBrews = brews.sort((n1, n2) => {
-      if (n1.config.unix_timestamp > n2.config.unix_timestamp) {
-        return 1;
-      }
-
-      if (n1.config.unix_timestamp < n2.config.unix_timestamp) {
-        return -1;
-      }
-
-      return 0;
-    });
-
-    if (sortedBrews.length > 0) {
-      const lastIndex: number = sortedBrews.length - 1;
-      const lastBrew: IBrew = sortedBrews[lastIndex];
-
-      return lastBrew;
-    }
-
-    return undefined;
+    return latestEntry(this.uiBrewStorage.getAllEntries());
   }
 }

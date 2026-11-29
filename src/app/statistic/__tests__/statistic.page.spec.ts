@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { TranslateService } from '@ngx-translate/core';
@@ -17,6 +18,8 @@ import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIStatistic } from '../../../services/uiStatistic';
+import { BrewStatsStore } from '../../../stores/brews/brew-stats.store';
+import { BrewFact, toBrewFacts } from '../../../stores/brews/statistic-rules';
 import {
   createBean,
   createEmptyBeanInformation,
@@ -34,8 +37,10 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
   let settingsStorageSpy: jasmine.SpyObj<UISettingsStorage>;
   let canvas: HTMLCanvasElement;
   let settings: Settings;
+  const facts = signal<readonly BrewFact[]>([]);
 
   beforeEach(() => {
+    facts.set([]);
     canvas = document.createElement('canvas');
     settings = new Settings();
     settings.bean_rating = 5;
@@ -63,12 +68,8 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     const statisticSpy = jasmine.createSpyObj('UIStatistic', [
       'getMillsCount',
       'getPreparationsCount',
-      'getTotalGround',
       'getSpentMoneyForCoffeeBeans',
-      'getBrewsDrunk',
-      'getTotalDrunk',
-      'brewedTime',
-      'photosTaken',
+      'photosTakenOutsideBrews',
       'setDateRange',
     ]);
     const millStorageSpy = jasmine.createSpyObj('UIMillStorage', [
@@ -91,6 +92,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     const helperSpy = jasmine.createSpyObj('UIHelper', [
       'toFixedIfNecessary',
       'formateDate',
+      'formatSeconds',
     ]);
     helperSpy.toFixedIfNecessary.and.callFake((val: number, dp: number) => {
       const parsedFloat = parseFloat(val as any);
@@ -113,6 +115,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
         { provide: TranslateService, useValue: translateSpy },
         { provide: CurrencyService, useValue: currencySpy },
         { provide: UIStatistic, useValue: statisticSpy },
+        { provide: BrewStatsStore, useValue: { facts } },
         { provide: UIMillStorage, useValue: millStorageSpy },
         { provide: UIPreparationStorage, useValue: prepStorageSpy },
       ],
@@ -150,7 +153,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     });
 
     beanStorageSpy.getAllEntries.and.returnValue([bean1, bean2, bean3]);
-    brewStorageSpy.getAllEntries.and.returnValue([]);
+    facts.set(toBrewFacts([]));
 
     component['__loadAvgBeanRatingByCountryChart']();
 
@@ -173,7 +176,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     const brew2 = { bean: beanUuid, rating: 5 } as Brew;
 
     beanStorageSpy.getAllEntries.and.returnValue([bean]);
-    brewStorageSpy.getAllEntries.and.returnValue([brew1, brew2]);
+    facts.set(toBrewFacts([brew1, brew2]));
 
     component['__loadAvgBeanRatingByCountryChart']();
 
@@ -197,7 +200,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     const brewUnrated = { bean: beanUuid, rating: 0 } as Brew;
 
     beanStorageSpy.getAllEntries.and.returnValue([bean]);
-    brewStorageSpy.getAllEntries.and.returnValue([brew1, brewUnrated]);
+    facts.set(toBrewFacts([brew1, brewUnrated]));
 
     component['__loadAvgBeanRatingByCountryChart']();
 
@@ -223,7 +226,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     });
 
     beanStorageSpy.getAllEntries.and.returnValue([beanRated, beanUnrated]);
-    brewStorageSpy.getAllEntries.and.returnValue([]);
+    facts.set(toBrewFacts([]));
 
     component['__loadAvgBeanRatingByCountryChart']();
 
@@ -246,7 +249,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     });
 
     beanStorageSpy.getAllEntries.and.returnValue([bean]);
-    brewStorageSpy.getAllEntries.and.returnValue([]);
+    facts.set(toBrewFacts([]));
 
     component['__loadAvgBeanRatingByCountryChart']();
 
@@ -259,7 +262,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
 
   it('should draw the chart without the entry animation', () => {
     beanStorageSpy.getAllEntries.and.returnValue([]);
-    brewStorageSpy.getAllEntries.and.returnValue([]);
+    facts.set(toBrewFacts([]));
 
     component['__loadAvgBeanRatingByCountryChart']();
 
@@ -275,7 +278,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     });
 
     beanStorageSpy.getAllEntries.and.returnValue([bean]);
-    brewStorageSpy.getAllEntries.and.returnValue([]);
+    facts.set(toBrewFacts([]));
 
     component['__loadAvgBeanRatingByCountryChart']();
     const firstChart = Chart.getChart(canvas);
@@ -422,7 +425,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       brew2.method_of_preparation = 'p2';
       brew2.mill = 'm2';
 
-      brewStorageSpy.getAllEntries.and.returnValue([brew1, brew2]);
+      facts.set(toBrewFacts([brew1, brew2]));
     });
 
     afterEach(() => {

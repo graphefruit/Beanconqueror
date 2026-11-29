@@ -1,0 +1,333 @@
+import moment from 'moment';
+
+import { Brew } from '../../../classes/brew/brew';
+import { IBrew } from '../../../interfaces/brew/iBrew';
+import {
+  filterByConfigTimestamp,
+  IStatisticDateRange,
+} from '../../../services/statistic/statistic-date-range';
+import { UIBrewHelper } from '../../../services/uiBrewHelper';
+import {
+  brewTotals,
+  factsInPeriod,
+  groupByPeriod,
+  latestEntry,
+  ratingsByBean,
+  shownGroups,
+  toBrewFacts,
+  usageCounts,
+  usageHistory,
+  usedNewestFirst,
+} from '../statistic-rules';
+
+function storedBrew(at: string | number, fields: Partial<IBrew> = {}): object {
+  const brew = new Brew();
+  Object.assign(brew, fields);
+  brew.config.unix_timestamp = typeof at === 'number' ? at : moment(at).unix();
+  return JSON.parse(JSON.stringify(brew)) as object;
+}
+
+function legacyBrews(stored: readonly object[]): Brew[] {
+  return stored.map((entry) => {
+    const brew = new Brew();
+    brew.initializeByObject(entry as IBrew);
+    return brew;
+  });
+}
+
+const stored = [
+  storedBrew('2026-03-20T10:00:00', {
+    mill: 'm1',
+    method_of_preparation: 'p1',
+    bean: 'a',
+    grind_weight: 18,
+    brew_quantity: 250,
+    brew_time: 120,
+    rating: 4,
+  }),
+  storedBrew('2026-02-10T10:00:00', {
+    mill: 'm2',
+    method_of_preparation: 'p2',
+    bean: 'b',
+    grind_weight: 15.5,
+    bean_weight_in: 16,
+    brew_quantity: 300,
+    brew_beverage_quantity: 36,
+    brew_time: 30,
+    attachments: ['x', 'y'],
+  }),
+  storedBrew('2026-03-20T18:00:00', {
+    mill: 'm2',
+    method_of_preparation: 'p1',
+    bean: 'a',
+    grind_weight: 17,
+    brew_quantity: 40,
+    rating: 5,
+  }),
+  storedBrew('2026-03-02T08:00:00', {
+    mill: 'm1',
+    method_of_preparation: 'p3',
+    bean: 'b',
+    grind_weight: 0.5,
+    brew_quantity: 200,
+    rating: 2,
+  }),
+  // The same time as the one before: the one stored first stays first.
+  storedBrew('2026-03-02T08:00:00', {
+    mill: 'm3',
+    method_of_preparation: 'p3',
+    bean: 'c',
+  }),
+  storedBrew('2025-12-31T23:30:00', { mill: 'm1', grind_weight: 1 }),
+];
+
+describe('statistic rules', () => {
+  describe('toBrewFacts', () => {
+    it('keeps what the statistics need, oldest first and stable', () => {
+      const facts = toBrewFacts(stored);
+
+      expect(facts.map((fact) => fact.mill)).toEqual([
+        'm1',
+        'm2',
+        'm1',
+        'm3',
+        'm1',
+        'm2',
+      ]);
+      expect(facts[1]).toEqual({
+        at: moment('2026-02-10T10:00:00').unix(),
+        bean: 'b',
+        mill: 'm2',
+        preparation: 'p2',
+        grindWeight: 15.5,
+        beanWeightIn: 16,
+        quantity: 36,
+        brewTime: 30,
+        rating: 0,
+        photos: 2,
+      });
+    });
+
+    it('takes the defaults of a new brew for what a stored brew lacks', () => {
+      expect(toBrewFacts([{ config: { uuid: 'x' } }, null, 'broken'])).toEqual(
+        [0, 1, 2].map((index) => ({
+          at: index === 0 ? undefined : 0,
+          bean: '',
+          mill: '',
+          preparation: '',
+          grindWeight: 0,
+          beanWeightIn: 0,
+          quantity: 0,
+          brewTime: 0,
+          rating: 0,
+          photos: 0,
+        })),
+      );
+    });
+
+    it('survives a brew whose config or attachments are null', () => {
+      const [fact] = toBrewFacts([{ config: null, attachments: null }]);
+
+      expect(fact.at).toBeUndefined();
+      expect(fact.photos).toBe(0);
+    });
+  });
+
+  describe('factsInPeriod', () => {
+    const facts = toBrewFacts(stored);
+    const times = [...new Set(facts.map((fact) => fact.at))];
+    const bounds = [
+      null,
+      times[0] - 1,
+      ...times,
+      ...times.map((at) => at + 1),
+      times[times.length - 1] + 100,
+    ];
+
+    it('gives all of all time', () => {
+      expect(
+        factsInPeriod(facts, { mode: 'ALL', start: null, end: null }),
+      ).toBe(facts);
+    });
+
+    it('finds the same brews as the filter of legacy code for every bound', () => {
+      for (const start of bounds) {
+        for (const end of bounds) {
+          const range: IStatisticDateRange = { mode: 'CUSTOM', start, end };
+          expect(factsInPeriod(facts, range))
+            .withContext(`${start} to ${end}`)
+            .toEqual(
+              filterByConfigTimestamp(
+                facts.map((fact) => ({
+                  fact,
+                  config: { unix_timestamp: fact.at },
+                })),
+                range,
+              ).map((entry) => entry.fact),
+            );
+        }
+      }
+    });
+
+    it('is empty without brews', () => {
+      expect(
+        factsInPeriod([], { mode: 'THIS_MONTH', start: 1, end: 2 }),
+      ).toEqual([]);
+    });
+  });
+
+  describe('brewTotals', () => {
+    it('adds up as the General tab of legacy code did', () => {
+      expect(brewTotals(toBrewFacts(stored))).toEqual({
+        brews: 6,
+        // 18 + 16 (put in) + 17 + 0.5 + 0 + 1 g
+        groundKg: 0.05,
+        // 250 + 36 + 40 + 200 + 0 + 0
+        drunk: 0.53,
+        grindWeight: 52,
+        brewTime: 150,
+        photos: 2,
+      });
+    });
+
+    it('is 0 without brews', () => {
+      expect(brewTotals([])).toEqual({
+        brews: 0,
+        groundKg: 0,
+        drunk: 0,
+        grindWeight: 0,
+        brewTime: 0,
+        photos: 0,
+      });
+    });
+  });
+
+  describe('groupByPeriod', () => {
+    /** The groups of legacy code: one per formatted time, in brew order. */
+    function legacyGroups(format: string) {
+      const groups = new Map<string, number>();
+      for (const brew of UIBrewHelper.sortBrewsASC(legacyBrews(stored))) {
+        const title = moment.unix(brew.config.unix_timestamp).format(format);
+        groups.set(title, (groups.get(title) ?? 0) + 1);
+      }
+      return [...groups];
+    }
+
+    for (const [unit, format] of [
+      ['month', 'MMMM - YYYY'],
+      ['day', 'DD.MM.YY'],
+    ] as const) {
+      it(`makes the ${unit} groups of legacy code`, () => {
+        const groups = groupByPeriod(toBrewFacts(stored), unit);
+
+        expect(
+          groups.map((group) => [
+            moment.unix(group.at).format(format),
+            group.facts.length,
+          ]),
+        ).toEqual(legacyGroups(format));
+      });
+    }
+
+    it('starts a new day at midnight, not 24 hours later', () => {
+      const late = moment('2026-03-02T23:59:59').unix();
+      const groups = groupByPeriod(
+        toBrewFacts([
+          storedBrew(late - 0.5),
+          storedBrew(late),
+          storedBrew(late + 1),
+        ]),
+        'day',
+      );
+
+      expect(groups.map((group) => group.facts.length)).toEqual([2, 1]);
+    });
+
+    it('shows the last groups of all time and all groups of a period', () => {
+      const groups = groupByPeriod(toBrewFacts(stored), 'month');
+      const all: IStatisticDateRange = { mode: 'ALL', start: null, end: null };
+      const year: IStatisticDateRange = {
+        mode: 'THIS_YEAR',
+        start: null,
+        end: null,
+      };
+
+      expect(shownGroups(groups, all, 2)).toEqual(groups.slice(1));
+      expect(shownGroups(groups, year, 2)).toBe(groups);
+    });
+  });
+
+  describe('usage of grinders and preparation methods', () => {
+    const facts = toBrewFacts(stored);
+
+    it('lists them as they first come in the brews newest first', () => {
+      const newestFirst = UIBrewHelper.sortBrews(legacyBrews(stored));
+
+      expect(usedNewestFirst(facts, 'mill')).toEqual([
+        ...new Set(newestFirst.map((brew) => brew.mill)),
+      ]);
+      expect(usedNewestFirst(facts, 'preparation')).toEqual([
+        ...new Set(newestFirst.map((brew) => brew.method_of_preparation)),
+      ]);
+      // m1 and m3 at the same time: the one stored first comes first.
+      expect(usedNewestFirst(facts.slice(0, 4), 'mill')).toEqual([
+        'm1',
+        'm3',
+        'm2',
+      ]);
+    });
+
+    it('counts the uses in the order asked for', () => {
+      expect(usageCounts(facts, ['m3', 'm1', 'unused'], 'mill')).toEqual([
+        1, 3, 0,
+      ]);
+    });
+
+    it('counts the uses per group, nothing without groups', () => {
+      const groups = groupByPeriod(facts, 'month');
+
+      expect(usageHistory(groups, ['p1', 'p3'], 'preparation')).toEqual([
+        { id: 'p1', counts: [0, 0, 2] },
+        { id: 'p3', counts: [0, 0, 2] },
+      ]);
+      expect(usageHistory([], ['p1'], 'preparation')).toEqual([]);
+    });
+  });
+
+  it('adds up the ratings above 0 per bean', () => {
+    const ratings = ratingsByBean(toBrewFacts(stored));
+
+    expect([...ratings]).toEqual([
+      ['b', { sum: 2, count: 1 }],
+      ['a', { sum: 9, count: 2 }],
+    ]);
+  });
+
+  describe('latestEntry', () => {
+    it('finds the brew legacy code took after sorting by time', () => {
+      const brews = legacyBrews(stored);
+      const sorted = UIBrewHelper.sortBrewsASC([...brews]);
+
+      expect(latestEntry(brews)).toBe(sorted[sorted.length - 1]);
+    });
+
+    it('takes the last one of several at the latest time', () => {
+      const first = { config: { unix_timestamp: 5 } };
+      const second = { config: { unix_timestamp: 5 } };
+
+      expect(
+        latestEntry([first, { config: { unix_timestamp: 1 } }, second]),
+      ).toBe(second);
+    });
+
+    it('changes the order of nothing and is undefined without entries', () => {
+      const brews = legacyBrews(stored);
+      const order = [...brews];
+
+      latestEntry(brews);
+
+      expect(brews).toEqual(order);
+      expect(latestEntry([])).toBeUndefined();
+    });
+  });
+});

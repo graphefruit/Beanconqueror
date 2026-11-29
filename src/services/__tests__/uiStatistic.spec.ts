@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { Brew } from '../../classes/brew/brew';
 import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
@@ -30,8 +31,10 @@ describe('UIStatistic - archived preparation methods and grinders', () => {
   let archivedPrep: Preparation;
   let activeMill: Mill;
   let archivedMill: Mill;
+  let brews: Brew[];
 
   beforeEach(() => {
+    brews = [];
     settings = new Settings();
     settingsStorageSpy = createMockUISettingsStorage();
     settingsStorageSpy.getSettings.and.returnValue(settings);
@@ -76,7 +79,7 @@ describe('UIStatistic - archived preparation methods and grinders', () => {
         },
         {
           provide: UIBrewStorage,
-          useValue: jasmine.createSpyObj('UIBrewStorage', ['getAllEntries']),
+          useValue: { getAllEntries: () => brews },
         },
         {
           provide: UIGreenBeanStorage,
@@ -125,6 +128,33 @@ describe('UIStatistic - archived preparation methods and grinders', () => {
     it('should exclude archived grinders when show_archived_mills is false', () => {
       settings.statistics.show_archived_mills = false;
       expect(service.getMillsCount()).toBe(1);
+    });
+  });
+
+  describe('the last brew', () => {
+    function brewAt(uuid: string, at: number): Brew {
+      const brew = new Brew();
+      brew.config.uuid = uuid;
+      brew.config.unix_timestamp = at;
+      return brew;
+    }
+
+    it('is found without changing the order of the shared brew list', () => {
+      const timeDifference = jasmine
+        .createSpy('timeDifference')
+        .and.returnValue({ DAYS: 3, HOURS: 0, MINUTES: 0 });
+      TestBed.inject(UIHelper).timeDifference = timeDifference;
+      brews.push(brewAt('newer', 300), brewAt('old', 100), brewAt('new', 200));
+      const order = [...brews];
+
+      expect(service.getTimePassedSinceLastBrew()).toBe('3');
+
+      expect(timeDifference).toHaveBeenCalledOnceWith(300);
+      expect(brews).toEqual(order);
+    });
+
+    it('is not there without brews', () => {
+      expect(service.getTimePassedSinceLastBrew()).toBe('0');
     });
   });
 });

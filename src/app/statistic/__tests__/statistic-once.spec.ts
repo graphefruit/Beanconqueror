@@ -1,4 +1,8 @@
-import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
+import {
+  createEnvironmentInjector,
+  EnvironmentInjector,
+  signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { TranslateService } from '@ngx-translate/core';
@@ -16,6 +20,8 @@ import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIStatistic } from '../../../services/uiStatistic';
+import { BrewStatsStore } from '../../../stores/brews/brew-stats.store';
+import { toBrewFacts } from '../../../stores/brews/statistic-rules';
 import { createMockTranslateService } from '../../../test-utils/mock-services';
 import { StatisticPage } from '../statistic.page';
 
@@ -29,12 +35,8 @@ function brew(date: string, fields: Partial<Brew>): Brew {
 const GENERAL_NUMBERS = [
   'getMillsCount',
   'getPreparationsCount',
-  'getTotalGround',
   'getSpentMoneyForCoffeeBeans',
-  'getBrewsDrunk',
-  'getTotalDrunk',
-  'brewedTime',
-  'photosTaken',
+  'photosTakenOutsideBrews',
 ] as const;
 
 describe('StatisticPage - numbers and month groups are worked out once', () => {
@@ -56,12 +58,8 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
     ]);
     statistic.getMillsCount.and.returnValue(2);
     statistic.getPreparationsCount.and.returnValue(3);
-    statistic.getTotalGround.and.returnValue(1.25);
     statistic.getSpentMoneyForCoffeeBeans.and.returnValue(99.5);
-    statistic.getBrewsDrunk.and.returnValue(5);
-    statistic.getTotalDrunk.and.returnValue(0.75);
-    statistic.brewedTime.and.returnValue('00:10:00');
-    statistic.photosTaken.and.returnValue(4);
+    statistic.photosTakenOutsideBrews.and.returnValue(4);
 
     events = {
       brew: new Subject(),
@@ -91,6 +89,8 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
         mill: 'm1',
         grind_weight: 0.5,
         brew_quantity: 200,
+        brew_time: 90,
+        attachments: ['photo'],
       }),
     ];
 
@@ -99,11 +99,16 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
         StatisticPage,
         { provide: UIStatistic, useValue: statistic },
         {
+          provide: BrewStatsStore,
+          useValue: { facts: signal(toBrewFacts(brews)) },
+        },
+        {
           provide: UIHelper,
           useValue: {
             formateDate: (at: number, format: string) =>
               moment.unix(at).locale('en').format(format),
             getUnixTimestamp: () => moment('2026-03-25T12:00:00').unix(),
+            formatSeconds: (seconds: number) => `${seconds} s`,
           },
         },
         {
@@ -194,9 +199,10 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       });
       expect(chartData('grinderUsageTimelineChart')).toEqual({
         labels: ['February - 2026', 'March - 2026'],
+        // The grinder used last first.
         data: [
-          [0, 2],
           [1, 1],
+          [0, 2],
         ],
       });
     });
@@ -221,13 +227,20 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
     const numbers = {
       mills: 2,
       preparations: 3,
-      totalGround: 1.25,
+      totalGround: 0.05,
       spentMoney: 99.5,
-      brewsDrunk: 5,
-      totalDrunk: 0.75,
-      brewedTime: '00:10:00',
-      photosTaken: 4,
+      brewsDrunk: 4,
+      totalDrunk: 0.53,
+      brewedTime: '90 s',
+      photosTaken: 5,
       currencySymbol: '€',
+    };
+    // The three brews of March 2026.
+    const thisMonth = {
+      ...numbers,
+      totalGround: 0.04,
+      brewsDrunk: 3,
+      totalDrunk: 0.49,
     };
 
     it('are worked out once when the page is entered, for all time', () => {
@@ -251,36 +264,36 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       statistic.setDateRange.and.callFake((range) => {
         calls.push(`range ${range.mode}`);
       });
-      statistic.getBrewsDrunk.and.callFake(() => {
-        calls.push('brews');
+      statistic.getMillsCount.and.callFake(() => {
+        calls.push('mills');
         return 1;
       });
 
       page.onRangeModeChange('THIS_MONTH');
 
-      expect(page.general).toEqual({ ...numbers, brewsDrunk: 1 });
-      expect(calls).toEqual(['range THIS_MONTH', 'brews']);
+      expect(page.general).toEqual({ ...thisMonth, mills: 1 });
+      expect(calls).toEqual(['range THIS_MONTH', 'mills']);
     });
 
     it('are worked out again each time the page is entered', () => {
-      page.ionViewWillEnter();
-      statistic.getBrewsDrunk.and.returnValue(6);
+      page.onRangeModeChange('THIS_MONTH');
+      statistic.getMillsCount.and.returnValue(6);
 
       page.ionViewWillEnter();
 
-      expect(page.general).toEqual({ ...numbers, brewsDrunk: 6 });
+      expect(page.general).toEqual({ ...numbers, mills: 6 });
     });
 
     for (const storage of ['brew', 'bean', 'mill', 'preparation'] as const) {
       it(`follow a change of the ${storage}s while the page stays open`, () => {
         page.ionViewWillEnter();
         page.onRangeModeChange('THIS_MONTH');
-        statistic.getBrewsDrunk.and.returnValue(6);
+        statistic.getMillsCount.and.returnValue(6);
         statistic.setDateRange.calls.reset();
 
         events[storage].next();
 
-        expect(page.general).toEqual({ ...numbers, brewsDrunk: 6 });
+        expect(page.general).toEqual({ ...thisMonth, mills: 6 });
         expect(page.rangeMode).toBe('THIS_MONTH');
         expect(statistic.setDateRange.calls.count()).toBe(0);
       });
@@ -293,14 +306,14 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       );
       injector.get(StatisticPage);
       events.brew.next();
-      expect(statistic.getBrewsDrunk.calls.count()).toBe(2);
+      expect(statistic.getMillsCount.calls.count()).toBe(2);
 
       // The page of the test module goes on listening.
       injector.destroy();
-      statistic.getBrewsDrunk.calls.reset();
+      statistic.getMillsCount.calls.reset();
       events.brew.next();
 
-      expect(statistic.getBrewsDrunk.calls.count()).toBe(1);
+      expect(statistic.getMillsCount.calls.count()).toBe(1);
     });
   });
 });

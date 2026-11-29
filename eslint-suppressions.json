@@ -834,9 +834,6 @@
     },
     "no-empty": {
       "count": 1
-    },
-    "no-prototype-builtins": {
-      "count": 2
     }
   },
   "src/app/unwrapped/unwrapped-modal.component.ts": {
