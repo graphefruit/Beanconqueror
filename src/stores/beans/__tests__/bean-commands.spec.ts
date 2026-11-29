@@ -93,11 +93,36 @@ describe('BeanCommands', () => {
     expect(stored('b').favourite).toBeTrue();
   });
 
+  it('stores the cupping and aromas and keeps the rest of the bean', async () => {
+    const cupping = { ...new Bean().cupping, flavor: 8, notes: 'floral' };
+    const flavor = {
+      custom_flavors: ['Jasmine'],
+      predefined_flavors: { 2: true },
+    };
+
+    expect(await commands.setCupping('a', cupping, flavor)).toBeTrue();
+    flavor.custom_flavors.push('changed later');
+
+    const bean = stored('a');
+    expect([bean.cupping.flavor, bean.cupping.notes]).toEqual([8, 'floral']);
+    expect(bean.cupped_flavor).toEqual({
+      custom_flavors: ['Jasmine'],
+      predefined_flavors: { 2: true },
+    });
+    expect([bean.name, bean.rating, bean.note]).toEqual(['Alpha', 2, 'old']);
+  });
+
   it('stores nothing for a bean that is not stored', async () => {
     const writes = db.writes('BEANS');
 
     expect(await commands.setFavourite('x', true)).toBeFalse();
     expect(await commands.unarchive('x')).toBeFalse();
+    expect(
+      await commands.setCupping('x', new Bean().cupping, {
+        custom_flavors: [],
+        predefined_flavors: {},
+      }),
+    ).toBeFalse();
 
     expect(db.writes('BEANS')).toBe(writes);
   });
@@ -106,8 +131,17 @@ describe('BeanCommands', () => {
     db.failingWrites.add('BEANS');
 
     expect(await commands.archive('a', 5, 'lost')).toBeFalse();
+    expect(
+      await commands.setCupping(
+        'a',
+        { ...new Bean().cupping, body: 9 },
+        { custom_flavors: ['lost'], predefined_flavors: {} },
+      ),
+    ).toBeFalse();
 
     expect(stored('a').finished).toBeFalse();
+    expect(stored('a').cupping.body).toBe(0);
+    expect(stored('a').cupped_flavor.custom_flavors).toEqual([]);
     expect(storage.getEntryByUUID('a').note).toBe('old');
   });
 

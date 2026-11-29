@@ -30,6 +30,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { CuppingRadarComponent } from '../../../components/cupping-radar/cupping-radar.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
@@ -41,11 +42,14 @@ import { IBean } from '../../../interfaces/bean/iBean';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { ICupping } from '../../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../../interfaces/flavor/iFlavor';
+import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIToast } from '../../../services/uiToast';
+import { BeanCommands } from '../../../stores/beans/bean-commands';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
 import {
   BrewFlavorPickerComponent,
   FlavorPickerResult,
@@ -86,6 +90,9 @@ export class BrewCuppingComponent {
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiBeanStorage = inject(UIBeanStorage);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly brewCommands = inject(BrewCommands);
+  private readonly beanCommands = inject(BeanCommands);
 
   public static readonly COMPONENT_ID = 'brew-cup';
   public readonly segment = signal('flavor');
@@ -173,13 +180,17 @@ export class BrewCuppingComponent {
     this.flavor.set(_flavor);
   }
 
+  /** Stays open when the cupping was not saved, so nothing of it is lost. */
   public async updateBrew() {
-    if (this.data instanceof Brew) {
-      await this.uiBrewStorage.update(this.data);
-    } else {
-      await this.uiBeanStorage.update(this.data);
+    const { config, cupping, cupped_flavor } = this.data;
+    const commands =
+      this.data instanceof Brew ? this.brewCommands : this.beanCommands;
+    const saved = await storedOrReported(this.uiAlert, () =>
+      commands.setCupping(config.uuid, cupping, cupped_flavor),
+    );
+    if (!saved) {
+      return;
     }
-
     this.uiToast.showInfoToast('TOAST_BREW_EDITED_SUCCESSFULLY');
     this.dismiss();
   }

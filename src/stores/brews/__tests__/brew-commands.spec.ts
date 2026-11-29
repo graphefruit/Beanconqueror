@@ -112,6 +112,27 @@ describe('BrewCommands', () => {
     expect(storedOne('a').customInformation.visualizer_id).toBe('shot-1');
   });
 
+  it('stores the cupping and aromas and keeps the rest of the brew', async () => {
+    const cupping = { ...new Brew().cupping, body: 7, notes: 'juicy' };
+    const flavor = {
+      custom_flavors: ['Plum'],
+      predefined_flavors: { 4: true },
+    };
+
+    expect(await commands.setCupping('a', cupping, flavor)).toBeTrue();
+    cupping.body = 1;
+    flavor.custom_flavors.push('changed later');
+
+    const a = storedOne('a');
+    expect(a.cupping.body).toBe(7);
+    expect(a.cupping.notes).toBe('juicy');
+    expect(a.cupped_flavor).toEqual({
+      custom_flavors: ['Plum'],
+      predefined_flavors: { 4: true },
+    });
+    expect([a.note, a.rating, a.config.rev]).toEqual(['old', 2, 4]);
+  });
+
   it('stores the times and weight of a cut flow profile', async () => {
     db.values.set('BREWS', [storedBrew('a', { brew_beverage_quantity: 40 })]);
     await storage.initializeStorage();
@@ -158,6 +179,13 @@ describe('BrewCommands', () => {
     expect(await commands.setBestBrew('a', true)).toBeFalse();
     expect(await commands.rate('a', 5, 'lost')).toBeFalse();
     expect(await commands.setVisualizerId('a', 'lost')).toBeFalse();
+    expect(
+      await commands.setCupping(
+        'a',
+        { ...new Brew().cupping, body: 9 },
+        { custom_flavors: ['lost'], predefined_flavors: {} },
+      ),
+    ).toBeFalse();
     expect(await commands.repeat(new Brew())).toBeFalse();
 
     const a = storage.getByUUID('a') as IBrew;
@@ -168,6 +196,8 @@ describe('BrewCommands', () => {
       'old',
     ]);
     expect(a.customInformation.visualizer_id).toBeFalsy();
+    expect(a.cupping.body).toBe(0);
+    expect(a.cupped_flavor.custom_flavors).toEqual([]);
     expect((storage.getByUUID('former') as IBrew).best_brew).toBeTrue();
     expect(storage.getRawEntries().length).toBe(3);
   });

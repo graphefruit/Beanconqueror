@@ -1,6 +1,8 @@
 import { inject, Service } from '@angular/core';
 
 import { IBean } from '../../interfaces/bean/iBean';
+import { ICupping } from '../../interfaces/cupping/iCupping';
+import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { newShareCode } from './bean-action-rules';
 import {
   frozenFieldsOnEdit,
@@ -37,6 +39,18 @@ export class BeanCommands {
   public unarchive(uuid: string): Promise<boolean> {
     return this.beans.update(uuid, (bean) => {
       bean.finished = false;
+    });
+  }
+
+  /** The tasting and aromas of the cupping dialog; the rest stays as stored. */
+  public setCupping(
+    uuid: string,
+    cupping: Readonly<ICupping>,
+    flavor: Readonly<IFlavor>,
+  ): Promise<boolean> {
+    return this.beans.update(uuid, (bean) => {
+      bean.cupping = structuredClone(cupping);
+      bean.cupped_flavor = structuredClone(flavor);
     });
   }
 
