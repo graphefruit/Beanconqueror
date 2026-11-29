@@ -419,5 +419,26 @@ describe('UnwrappedService', () => {
       expect(stats.averageBrewsPerDay).toBe(5 / 3);
       expect(stats.mostActiveHour).toEqual({ hour: 7, count: 2 });
     });
+
+    it('should count 8 mg of caffeine per gram of ground coffee once', () => {
+      const bean = new Bean();
+      bean.buyDate = '2026-06-01T12:00:00.000Z';
+      beanStorage.getAllEntries.and.returnValue([bean]);
+      const espresso = brewAt(new Date(2026, 3, 1, 8, 0));
+      espresso.grind_weight = 18;
+      const filter = brewAt(new Date(2026, 3, 2, 8, 0));
+      filter.grind_weight = 15;
+      const withoutWeight = brewAt(new Date(2026, 3, 3, 8, 0));
+      withoutWeight.grind_weight = undefined;
+      brewStorage.getAllEntries.and.returnValue([
+        espresso,
+        filter,
+        withoutWeight,
+      ]);
+
+      const stats = service.getUnwrappedData(2026);
+
+      expect(stats.totalCaffeine).toBeCloseTo(144 + 120, 6);
+    });
   });
 });
