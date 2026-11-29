@@ -2,7 +2,10 @@ import type { Page, TestInfo } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { generateDataSet } from '../support/synthetic-data';
+import { SHOT_BUDGETS, type ShotBudget, type ShotTier } from './budgets';
 import {
+  busyNote,
+  CPU_THROTTLING,
   installPerfObserver,
   measureMachineLoad,
   report,
@@ -13,8 +16,8 @@ import {
 
 /**
  * The barista mode with the shots of a café: start, shot list and statistics with 10,000 and
- * 30,000 shots under CPU throttling. There are no budgets yet; the values are the starting point
- * for the move of the barista mode to a store. `PERF_SHOTS=50000` measures other numbers.
+ * 30,000 shots under CPU throttling, each value checked against its budget in `budgets.ts`.
+ * `PERF_SHOTS=50000` measures other numbers without budgets.
  * The machine's screen is left out: it connects to the Sanremo YOU first.
  */
 
@@ -25,7 +28,7 @@ const SHOT_TIERS = (process.env.PERF_SHOTS?.split(',').map(Number) ?? [
 /** Brews next to the shots, as a home user of the app has them. */
 const BREWS = 1_000;
 
-/** `setTimeout(…, 150)` in `BaristamodeStatisticsPage.loadActiveSegmentData()`. */
+/** `CHART_DELAY` in `BaristamodeStatisticsPage`. */
 const CHART_DELAY = 150;
 
 // As in large-data.perf.ts: the newest shots are from yesterday, so every time window has some.
@@ -41,6 +44,27 @@ function dataSet(shots: number): string {
     dataSets.set(shots, json);
   }
   return json;
+}
+
+/** Compares a value with its budget; the charts' fixed wait is taken off first. */
+function checkBudget(
+  name: keyof ShotBudget,
+  value: number,
+  budget: ShotBudget | undefined,
+  testInfo: TestInfo,
+  delay = 0,
+) {
+  // The budgets are set for 4x throttling; other values only produce measurements.
+  if (CPU_THROTTLING !== 4 || budget === undefined) {
+    return;
+  }
+  const without = delay > 0 ? ` without the fixed ${delay} ms` : '';
+  expect
+    .soft(
+      value - delay,
+      `${name}${without} (budget ${budget[name]} ms${busyNote(testInfo)})`,
+    )
+    .toBeLessThanOrEqual(budget[name]);
 }
 
 async function startWithShots(page: Page, shots: number, testInfo: TestInfo) {
@@ -71,12 +95,15 @@ async function showMarked(page: Page, route: string, mark: string) {
 
 for (const shots of SHOT_TIERS) {
   test.describe(`${shots} shots`, () => {
+    const budget: ShotBudget | undefined = SHOT_BUDGETS[shots as ShotTier];
+
     test('start until the home screen is interactive', async ({
       page,
     }, testInfo) => {
       const start = await startWithShots(page, shots, testInfo);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, BREWS, 'barista start', { shots, ...start });
+      checkBudget('shotStart', start.settled, budget, testInfo);
     });
 
     test('shot list opens', async ({ page }, testInfo) => {
@@ -94,13 +121,12 @@ for (const shots of SHOT_TIERS) {
         openVisible: list.visible,
         openLongestTask: list.longestTask,
       });
+      checkBudget('shotListOpen', list.settled, budget, testInfo);
     });
 
     test('statistics open and draw the charts of every time window', async ({
       page,
     }, testInfo) => {
-      // The all-time charts count every shot once per bucket and program.
-      test.setTimeout(600_000);
       await startWithShots(page, shots, testInfo);
       await showMarked(page, '/baristamode/statistics', 'statistics');
       const general = await waitUntilSettled(
@@ -146,6 +172,23 @@ for (const shots of SHOT_TIERS) {
       }
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, BREWS, 'barista statistics', values);
+      checkBudget('shotStatisticsOpen', general.settled, budget, testInfo);
+      checkBudget(
+        'shotDailyCharts',
+        daily.settled,
+        budget,
+        testInfo,
+        CHART_DELAY,
+      );
+      for (const key of ['weekly', 'monthly', 'allTime']) {
+        checkBudget(
+          'shotWindowCharts',
+          values[`${key}Charts`],
+          budget,
+          testInfo,
+          CHART_DELAY,
+        );
+      }
     });
   });
 }

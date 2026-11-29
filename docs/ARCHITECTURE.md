@@ -600,6 +600,14 @@ new code ◀─signal── CollectionStore      entries
   (`src/stores/waters/water-commands.ts`: add, edit, archive, delete); a
   write that fails tells the user once (`storedOrReported`) and shows no
   success.
+- `BaristamodeBrewStore` (`src/stores/baristamode/baristamode-brew.store.ts`)
+  holds the shots of the barista mode, their own collection
+  (`BARISTAMODE_BREWS`), not brews. The shot list sorts a copy newest first
+  (`baristamode-brew-rules.ts`); the shot card still takes a changeable copy
+  (`toLegacyShot`) for its actions. The statistics compute their numbers and
+  charts with `baristamode-stats-rules.ts`, one pass over the shots per value
+  and the time as a parameter; a week bucket is the ISO week, also across the
+  turn of the year.
 - `PreparationStore` (`src/stores/preparations/preparation.store.ts`) holds
   the preparation methods; the method page
   (`src/app/preparation/preparation.page.ts`), its cards and the method

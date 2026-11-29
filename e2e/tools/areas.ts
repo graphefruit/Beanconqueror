@@ -206,6 +206,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/services/deviceIdentity/': ['@data'],
   'src/services/preImportBackup/': ['@import'],
   'src/services/textToSpeech/': ['@brew', '@settings'],
+  'src/stores/baristamode/': ['@barista'],
   'src/stores/beans/': ['@bean'],
   'src/stores/brews/': ['@brew'],
   'src/stores/core/': ['@data'],

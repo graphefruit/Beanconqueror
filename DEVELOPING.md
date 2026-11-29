@@ -329,7 +329,7 @@ SCREENS_DIR=/tmp/screens pnpm e2e:screens                      # after it: fails
 (`e2e/perf/large-data.perf.ts`) and fails when a value exceeds its budget in
 `e2e/perf/budgets.ts`; `PERF_TIERS=50000 pnpm e2e:perf` measures other numbers of brews without
 budgets. `e2e/perf/baristamode.perf.ts` measures the barista mode's start, shot list and
-statistics with 10,000 and 30,000 shots (`PERF_SHOTS=50000` for others), so far without budgets.
+statistics with 10,000 and 30,000 shots (`PERF_SHOTS=50000` for others, without budgets).
 A run takes several minutes,
 so it is not part of `pnpm e2e` or CI; run it before and after changes to storage, lists,
 statistics, start-up or backups.

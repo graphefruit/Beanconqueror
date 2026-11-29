@@ -1,31 +1,32 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  computed,
   inject,
-  OnDestroy,
-  OnInit,
 } from '@angular/core';
 
 import { IonBackButton, IonContent, IonHeader, IonIcon } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
 
-import BaristamodeBrew from '../../../classes/brew/baristamodeBrew';
 import { BaristamodeBrewInformationComponent } from '../../../components/baristamode-brew-information/baristamode-brew-information.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../../components/virtual-list/virtual-list.component';
-import { UIBaristamodeBrewStorage } from '../../../services/uiBaristamodeBrewStorage';
+import { IBaristamodeBrew } from '../../../interfaces/brew/iBaristamodeBrew';
+import { shotsNewestFirst } from '../../../stores/baristamode/baristamode-brew-rules';
+import { BaristamodeBrewStore } from '../../../stores/baristamode/baristamode-brew.store';
+import { DeepReadonly } from '../../../stores/core/read-only';
+
+type ShotEntry = DeepReadonly<IBaristamodeBrew>;
 
 @Component({
   selector: 'app-baristamode-brews',
   templateUrl: './baristamode-brews.page.html',
   styleUrls: ['./baristamode-brews.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     VirtualListComponent,
     VirtualRowDirective,
@@ -38,43 +39,13 @@ import { UIBaristamodeBrewStorage } from '../../../services/uiBaristamodeBrewSto
     HeaderComponent,
   ],
 })
-export class BaristamodeBrewsPage implements OnInit, OnDestroy {
-  private readonly uiBaristamodeBrewStorage = inject(UIBaristamodeBrewStorage);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
+export class BaristamodeBrewsPage {
+  private readonly store = inject(BaristamodeBrewStore);
 
-  public brews: BaristamodeBrew[] = [];
-  public readonly brewKey = (brew: BaristamodeBrew): string => brew.config.uuid;
-
-  private brewStorageChangeSubscription: Subscription;
-
-  constructor() {}
-
-  public ionViewWillEnter(): void {
-    this.loadBrews();
-    this.brewStorageChangeSubscription = this.uiBaristamodeBrewStorage
-      .attachOnEvent()
-      .subscribe(() => {
-        this.loadBrews();
-      });
-  }
-
-  public loadBrews(): void {
-    const allBrews = this.uiBaristamodeBrewStorage.getAllEntries();
-    // Sort by date descending (newest first)
-    this.brews = allBrews.sort(
-      (a, b) => b.config.unix_timestamp - a.config.unix_timestamp,
-    );
-    this.changeDetectorRef.detectChanges();
-  }
-
-  public ngOnInit() {}
-
-  public ngOnDestroy() {
-    if (this.brewStorageChangeSubscription) {
-      this.brewStorageChangeSubscription.unsubscribe();
-      this.brewStorageChangeSubscription = undefined;
-    }
-  }
+  public readonly shots = computed(() =>
+    shotsNewestFirst(this.store.entries()),
+  );
+  public readonly shotKey = (shot: ShotEntry): string => shot.config.uuid;
 }
 
 export default BaristamodeBrewsPage;

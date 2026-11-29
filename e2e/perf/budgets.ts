@@ -162,3 +162,48 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     import: 5_300, // 3,420 / 4,009
   },
 };
+
+export type ShotTier = 10_000 | 30_000;
+
+/**
+ * Upper limits in milliseconds for the barista mode (`baristamode.perf.ts`, 1,000 brews next to
+ * the shots), by the same rule as above, from three runs on the same Apple M2 Max (2026-11-29,
+ * machine 6 to 21 % busy) after the shot list and the statistics moved to the shot store. The
+ * comments give median / maximum. The charts are measured without the 150 ms before they are
+ * drawn.
+ *
+ * Before the move, on the same machine (two runs with 10,000 shots, three with 30,000), the shot
+ * list opened in 155 / 158 and 187 / 189 ms; it now builds the shot store first, which a visit of
+ * the statistics would otherwise have done. The statistics opened in 381 / 385 and 462 / 464 ms;
+ * the charts of all time took 2,312 / 2,444 and 5,094 / 5,362 ms, with a longest task of up to
+ * 4,347 ms, because every shot was formatted once per bucket and program.
+ */
+export interface ShotBudget {
+  /** Navigation start until the home screen is interactive, with the shots stored. */
+  shotStart: number;
+  /** Shot list until the first card is shown and the main thread is quiet. */
+  shotListOpen: number;
+  /** Statistics until the count of all shots is shown and the main thread is quiet. */
+  shotStatisticsOpen: number;
+  /** From opening the statistics until the charts of the day are drawn. */
+  shotDailyCharts: number;
+  /** From the tap on week, month or all time until their charts are drawn. */
+  shotWindowCharts: number;
+}
+
+export const SHOT_BUDGETS: Record<ShotTier, ShotBudget> = {
+  10_000: {
+    shotStart: 2_000, // 1,394 / 1,472
+    shotListOpen: 340, // 258 / 260
+    shotStatisticsOpen: 620, // 451 / 473
+    shotDailyCharts: 1_800, // 1,343 / 1,369
+    shotWindowCharts: 1_400, // 1,046 / 1,064
+  },
+  30_000: {
+    shotStart: 2_100, // 1,443 / 1,545
+    shotListOpen: 700, // 498 / 538
+    shotStatisticsOpen: 970, // 675 / 740
+    shotDailyCharts: 2_200, // 1,566 / 1,640
+    shotWindowCharts: 1_500, // 1,045 / 1,079
+  },
+};

@@ -41,6 +41,7 @@ import { UIHelper } from '../../services/uiHelper';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
 import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
+import { toLegacyShot } from '../../stores/baristamode/baristamode-brew.store';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -88,7 +89,8 @@ export class BaristamodeBrewInformationComponent implements OnInit {
     addIcons({ analyticsOutline });
   }
 
-  @Input() public brew: BaristamodeBrew;
+  /** A copy of the shot, so its actions can format, change and save it. */
+  @Input({ transform: toLegacyShot }) public brew: BaristamodeBrew;
 
   @ViewChild('brewInformationContainer', { read: ElementRef, static: false })
   public brewInformationContainer: ElementRef;

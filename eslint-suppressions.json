@@ -42,33 +42,6 @@
       "count": 2
     }
   },
-  "src/app/baristamode/baristamode-brews/baristamode-brews.page.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 2
-    }
-  },
-  "src/app/baristamode/baristamode-statistics/baristamode-statistics.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
-  "src/app/baristamode/baristamode.page.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
   "src/app/bean-parameter/bean-list-view-parameter/bean-list-view-parameter.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1

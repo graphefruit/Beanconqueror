@@ -1,0 +1,306 @@
+import moment from 'moment';
+
+/**
+ * The numbers of the barista statistics, as pure functions of store data with
+ * the time as a parameter. Every function goes through the shots once, so the
+ * statistics stay fast with tens of thousands of shots.
+ */
+
+export interface StatsShot {
+  readonly desired_beverage_quantity: number;
+  readonly brew_beverage_quantity: number;
+  readonly water_volume_intake: number;
+  readonly brew_time: number;
+  readonly pressure_profile: string;
+  readonly config: { readonly unix_timestamp: number };
+}
+
+export type StatsSegment = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'ALL_TIME';
+
+export interface ShotTotals {
+  readonly count: number;
+  /** Mean distance between the weight aimed at and the weight in the cup. */
+  readonly averageOffset: number;
+  /** Percent of the shots within 0.5 g of the weight aimed at. */
+  readonly hitRate: number;
+  readonly waterIntake: number;
+  readonly liquidProduced: number;
+  readonly averageTime: number;
+}
+
+/** Shots per accuracy: perfect, excellent, good, miss. */
+export type AccuracyCounts = readonly [number, number, number, number];
+
+/** Shots per pressure profile and time bucket of the window. */
+export interface ProfileTimeline {
+  readonly labels: readonly string[];
+  readonly profiles: readonly {
+    readonly profile: string;
+    readonly counts: readonly number[];
+  }[];
+}
+
+/** Per pressure profile: mean water, mean beverage and their ratio. */
+export interface ProfileAverages {
+  readonly profiles: readonly string[];
+  readonly water: readonly number[];
+  readonly beverage: readonly number[];
+  readonly ratio: readonly number[];
+}
+
+export interface WindowStats {
+  /** The shots of the current day, week or month, or all of them. */
+  readonly totals: ShotTotals;
+  readonly accuracy: AccuracyCounts;
+  /** The charts cover 14 days, 8 weeks, 6 months, or all months. */
+  readonly timeline: ProfileTimeline;
+  readonly averages: ProfileAverages;
+}
+
+const STANDARD_PROFILES = ['P1', 'P2', 'P3', 'M'];
+
+function offset(shot: StatsShot): number {
+  return Math.abs(shot.desired_beverage_quantity - shot.brew_beverage_quantity);
+}
+
+export function shotTotals(shots: readonly StatsShot[]): ShotTotals {
+  const count = shots.length;
+  if (count === 0) {
+    return {
+      count,
+      averageOffset: 0,
+      hitRate: 0,
+      waterIntake: 0,
+      liquidProduced: 0,
+      averageTime: 0,
+    };
+  }
+  let offsetSum = 0;
+  let hits = 0;
+  let water = 0;
+  let liquid = 0;
+  let time = 0;
+  for (const shot of shots) {
+    const distance = offset(shot);
+    offsetSum += distance;
+    if (distance <= 0.5) {
+      hits++;
+    }
+    water += shot.water_volume_intake || 0;
+    liquid += shot.brew_beverage_quantity || 0;
+    time += shot.brew_time || 0;
+  }
+  return {
+    count,
+    averageOffset: offsetSum / count,
+    hitRate: (hits / count) * 100,
+    waterIntake: water,
+    liquidProduced: liquid,
+    averageTime: time / count,
+  };
+}
+
+export function accuracyCounts(shots: readonly StatsShot[]): AccuracyCounts {
+  const counts: [number, number, number, number] = [0, 0, 0, 0];
+  for (const shot of shots) {
+    const distance = offset(shot);
+    const bucket =
+      distance <= 0.2 ? 0 : distance <= 0.5 ? 1 : distance <= 1.0 ? 2 : 3;
+    counts[bucket]++;
+  }
+  return counts;
+}
+
+/** The profiles of the shots: P1, P2, P3 and M first, the others as they come. */
+function profilesOf(shots: readonly StatsShot[]): string[] {
+  const found = new Set<string>();
+  for (const shot of shots) {
+    if (shot.pressure_profile) {
+      found.add(shot.pressure_profile);
+    }
+  }
+  return [
+    ...STANDARD_PROFILES.filter((profile) => found.has(profile)),
+    ...[...found].filter((profile) => !STANDARD_PROFILES.includes(profile)),
+  ];
+}
+
+export function profileAverages(shots: readonly StatsShot[]): ProfileAverages {
+  const sums = new Map<string, { n: number; water: number; liquid: number }>();
+  for (const shot of shots) {
+    const sum = sums.get(shot.pressure_profile) ?? {
+      n: 0,
+      water: 0,
+      liquid: 0,
+    };
+    sum.n++;
+    sum.water += shot.water_volume_intake || 0;
+    sum.liquid += shot.brew_beverage_quantity || 0;
+    sums.set(shot.pressure_profile, sum);
+  }
+  const profiles = profilesOf(shots);
+  const rows = profiles.map(
+    (profile) => sums.get(profile) ?? { n: 1, water: 0, liquid: 0 },
+  );
+  return {
+    profiles,
+    water: rows.map((row) => Math.round((row.water / row.n) * 10) / 10),
+    beverage: rows.map((row) => Math.round((row.liquid / row.n) * 10) / 10),
+    ratio: rows.map((row) =>
+      row.liquid > 0 ? Math.round((row.water / row.liquid) * 100) / 100 : 0,
+    ),
+  };
+}
+
+interface Buckets {
+  /** Start of each bucket and, last, the end of the window, in unix seconds. */
+  readonly bounds: readonly number[];
+  readonly labels: readonly string[];
+}
+
+function buckets(
+  segment: StatsSegment,
+  start: moment.Moment,
+  now: moment.Moment,
+): Buckets {
+  const [unit, count, label]: [
+    moment.unitOfTime.DurationConstructor,
+    number,
+    (bucket: moment.Moment) => string,
+  ] =
+    segment === 'DAILY'
+      ? ['days', 14, (d) => d.format('DD.MM')]
+      : segment === 'WEEKLY'
+        ? ['weeks', 8, (w) => `W${w.format('WW')}`]
+        : [
+            'months',
+            segment === 'MONTHLY'
+              ? 6
+              : moment(now).startOf('month').diff(start, 'months') + 1,
+            (m) => m.format('MMM YY'),
+          ];
+  const bounds: number[] = [];
+  const labels: string[] = [];
+  for (let i = 0; i <= count; i++) {
+    const bucket = moment(start).add(i, unit);
+    bounds.push(bucket.unix());
+    if (i < count) {
+      labels.push(label(bucket));
+    }
+  }
+  return { bounds: count > 0 ? bounds : [], labels };
+}
+
+/** The bucket of a time, or -1 outside the window. */
+function bucketOf(bounds: readonly number[], at: number): number {
+  if (
+    bounds.length === 0 ||
+    at < bounds[0] ||
+    at >= bounds[bounds.length - 1]
+  ) {
+    return -1;
+  }
+  let low = 0;
+  let high = bounds.length - 1;
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (at >= bounds[middle]) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+export function profileTimeline(
+  shots: readonly StatsShot[],
+  segment: StatsSegment,
+  start: moment.Moment,
+  now: moment.Moment,
+): ProfileTimeline {
+  const { bounds, labels } = buckets(segment, start, now);
+  const counts = new Map<string, number[]>(
+    profilesOf(shots).map((profile) => [profile, labels.map(() => 0)]),
+  );
+  for (const shot of shots) {
+    const row = counts.get(shot.pressure_profile);
+    const bucket = bucketOf(bounds, shot.config.unix_timestamp);
+    if (row && bucket >= 0) {
+      row[bucket]++;
+    }
+  }
+  return {
+    labels,
+    profiles: [...counts].map(([profile, row]) => ({ profile, counts: row })),
+  };
+}
+
+/** Where the charts of a segment begin; all time begins with the oldest shot's month. */
+function chartStart(
+  segment: StatsSegment,
+  shots: readonly StatsShot[],
+  now: moment.Moment,
+): moment.Moment {
+  switch (segment) {
+    case 'DAILY':
+      return moment(now).subtract(13, 'days').startOf('day');
+    case 'WEEKLY':
+      return moment(now).subtract(7, 'weeks').startOf('isoWeek');
+    case 'MONTHLY':
+      return moment(now).subtract(5, 'months').startOf('month');
+    default: {
+      let oldest = shots[0].config.unix_timestamp;
+      for (const shot of shots) {
+        oldest = Math.min(oldest, shot.config.unix_timestamp);
+      }
+      return moment.unix(oldest).startOf('month');
+    }
+  }
+}
+
+/** Where the numbers of a segment begin: the current day, week or month. */
+function totalsStart(segment: StatsSegment, now: moment.Moment): number {
+  switch (segment) {
+    case 'DAILY':
+      return moment(now).startOf('day').unix();
+    case 'WEEKLY':
+      return moment(now).startOf('isoWeek').unix();
+    case 'MONTHLY':
+      return moment(now).startOf('month').unix();
+    default:
+      return -Infinity;
+  }
+}
+
+/** The numbers and charts of one time window at `now` (unix milliseconds). */
+export function windowStats(
+  shots: readonly StatsShot[],
+  segment: StatsSegment,
+  now: number,
+): WindowStats {
+  if (shots.length === 0) {
+    return {
+      totals: shotTotals([]),
+      accuracy: [0, 0, 0, 0],
+      timeline: { labels: [], profiles: [] },
+      averages: profileAverages([]),
+    };
+  }
+  const at = moment(now);
+  const start = chartStart(segment, shots, at);
+  const fromChart = segment === 'ALL_TIME' ? -Infinity : start.unix();
+  const fromTotals = totalsStart(segment, at);
+  const charted = shots.filter(
+    (shot) => shot.config.unix_timestamp >= fromChart,
+  );
+  const counted = shots.filter(
+    (shot) => shot.config.unix_timestamp >= fromTotals,
+  );
+  return {
+    totals: shotTotals(counted),
+    accuracy: accuracyCounts(counted),
+    timeline: profileTimeline(charted, segment, start, at),
+    averages: profileAverages(charted),
+  };
+}
