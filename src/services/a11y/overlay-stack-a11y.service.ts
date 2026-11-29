@@ -1,4 +1,4 @@
-import { DestroyRef, DOCUMENT, inject, NgZone, Service } from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, Service } from '@angular/core';
 
 /**
  * Ionic overlays that are modal, with the prefix of their lifecycle events
@@ -180,7 +180,6 @@ function exposeAlertText(alert: AlertHost): void {
 @Service()
 export class OverlayStackA11yService {
   private readonly document = inject(DOCUMENT);
-  private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Overlays from willPresent until didDismiss. */
@@ -203,20 +202,17 @@ export class OverlayStackA11yService {
     if (this.observer) {
       return;
     }
-    // Nothing here changes Angular state, so no change detection is needed.
-    this.zone.runOutsideAngular(() => {
-      this.observer = new MutationObserver((records) => {
-        this.adoptForeignChanges(records);
-        this.update();
-      });
-      for (const guard of this.focusGuards) {
-        guard.addEventListener('focus', this.onFocusGuardFocus);
-      }
-      for (const type of LIFECYCLE_EVENTS) {
-        // Capture: before listeners of the overlay itself move focus.
-        this.document.addEventListener(type, this.onLifecycleEvent, true);
-      }
+    this.observer = new MutationObserver((records) => {
+      this.adoptForeignChanges(records);
+      this.update();
     });
+    for (const guard of this.focusGuards) {
+      guard.addEventListener('focus', this.onFocusGuardFocus);
+    }
+    for (const type of LIFECYCLE_EVENTS) {
+      // Capture: before listeners of the overlay itself move focus.
+      this.document.addEventListener(type, this.onLifecycleEvent, true);
+    }
     this.destroyRef.onDestroy(() => this.stop());
   }
 

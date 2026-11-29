@@ -6,7 +6,6 @@ import {
   ElementRef,
   inject,
   input,
-  NgZone,
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -183,7 +182,6 @@ export class RangeNameDirective {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    const zone = inject(NgZone);
     let observer: MutationObserver | undefined;
     const loaded = this.host.componentOnReady?.() ?? Promise.resolve();
     void loaded.then(() => {
@@ -193,29 +191,25 @@ export class RangeNameDirective {
       }
       this.rendered.set(true);
       // Ionic renders the knobs again when a value or the knob count changes.
-      zone.runOutsideAngular(() => {
-        observer = new MutationObserver(() => this.describeKnobs());
-        observer.observe(root, {
-          subtree: true,
-          childList: true,
-          attributeFilter: ['aria-valuenow', 'aria-valuemax'],
-        });
+      observer = new MutationObserver(() => this.describeKnobs());
+      observer.observe(root, {
+        subtree: true,
+        childList: true,
+        attributeFilter: ['aria-valuenow', 'aria-valuemax'],
       });
     });
     const listening = new AbortController();
-    zone.runOutsideAngular(() => {
-      const listen = (type: string, handle: (event: KnobMoveEvent) => void) =>
-        this.host.addEventListener(type, handle, {
-          signal: listening.signal,
-        });
-      listen('ionKnobMoveStart', (event) => this.onKnobMoveStart(event));
-      listen('ionInput', (event) => this.onInput(event));
-      listen('ionKnobMoveEnd', (event) => this.onKnobMoveEnd(event));
-      // Before the knob's own handler, which steps by the range's step.
-      this.host.addEventListener('keydown', (event) => this.onKeyDown(event), {
-        capture: true,
+    const listen = (type: string, handle: (event: KnobMoveEvent) => void) =>
+      this.host.addEventListener(type, handle, {
         signal: listening.signal,
       });
+    listen('ionKnobMoveStart', (event) => this.onKnobMoveStart(event));
+    listen('ionInput', (event) => this.onInput(event));
+    listen('ionKnobMoveEnd', (event) => this.onKnobMoveEnd(event));
+    // Before the knob's own handler, which steps by the range's step.
+    this.host.addEventListener('keydown', (event) => this.onKeyDown(event), {
+      capture: true,
+      signal: listening.signal,
     });
     destroyRef.onDestroy(() => {
       observer?.disconnect();

@@ -5,7 +5,6 @@ import {
   inject,
   input,
   Input,
-  NgZone,
   OnDestroy,
   OnInit,
   Output,
@@ -59,7 +58,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   private readonly modalCtrl = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly platform = inject(Platform);
-  private readonly zone = inject(NgZone);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
 
   public readonly label = input<string>();
@@ -397,57 +395,50 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   public millisecondTick(): void {
-    this.zone.runOutsideAngular(() => {
-      setTimeout(() => {
-        if (!this.timer.runTimer) {
-          return;
-        }
-        const milliSecondTimer = moment(moment().toDate()).subtract(
-          this.startedOffset,
-        );
+    setTimeout(() => {
+      if (!this.timer.runTimer) {
+        return;
+      }
+      const milliSecondTimer = moment(moment().toDate()).subtract(
+        this.startedOffset,
+      );
 
-        this.timer.milliseconds = milliSecondTimer.milliseconds();
-        const passedSeconds = milliSecondTimer.diff(
-          this.startingDay,
-          'seconds',
-        );
-        this.timer.seconds = passedSeconds;
+      this.timer.milliseconds = milliSecondTimer.milliseconds();
+      const passedSeconds = milliSecondTimer.diff(this.startingDay, 'seconds');
+      this.timer.seconds = passedSeconds;
 
-        this.displayingTime = moment(this.displayingTime)
-          .startOf('day')
-          .add('seconds', this.timer.seconds)
-          .add('milliseconds', this.timer.milliseconds)
-          .toISOString();
-        this.updateBrewTimerText();
-        this.millisecondTick();
-        this.changeEvent();
-      }, 10);
-    });
+      this.displayingTime = moment(this.displayingTime)
+        .startOf('day')
+        .add('seconds', this.timer.seconds)
+        .add('milliseconds', this.timer.milliseconds)
+        .toISOString();
+      this.updateBrewTimerText();
+      this.millisecondTick();
+      this.changeEvent();
+    }, 10);
   }
   public timerTick(): void {
-    this.zone.runOutsideAngular(() => {
-      setTimeout(() => {
-        if (!this.timer.runTimer) {
-          return;
-        }
+    setTimeout(() => {
+      if (!this.timer.runTimer) {
+        return;
+      }
 
-        const actualDate = moment().toDate();
+      const actualDate = moment().toDate();
 
-        const actualTimerTick = moment(actualDate).subtract(this.startedOffset);
+      const actualTimerTick = moment(actualDate).subtract(this.startedOffset);
 
-        const passedSeconds = actualTimerTick.diff(this.startingDay, 'seconds');
-        this.timer.seconds = passedSeconds;
+      const passedSeconds = actualTimerTick.diff(this.startingDay, 'seconds');
+      this.timer.seconds = passedSeconds;
 
-        this.displayingTime = moment(this.displayingTime)
-          .startOf('day')
-          .add('seconds', this.timer.seconds)
-          .add('milliseconds', this.timer.milliseconds)
-          .toISOString();
-        this.updateBrewTimerText();
-        this.timerTick();
-        this.changeEvent();
-      }, 1000);
-    });
+      this.displayingTime = moment(this.displayingTime)
+        .startOf('day')
+        .add('seconds', this.timer.seconds)
+        .add('milliseconds', this.timer.milliseconds)
+        .toISOString();
+      this.updateBrewTimerText();
+      this.timerTick();
+      this.changeEvent();
+    }, 1000);
   }
 
   public getSeconds(): number {
@@ -509,15 +500,13 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     } else {
     }
 
-    this.zone.runOutsideAngular(() => {
-      const _date = moment(this.displayingTime);
+    const _date = moment(this.displayingTime);
 
-      if (_date.isValid()) {
-        window.requestAnimationFrame(() => {
-          this.brewTimerElementRef.value = _date.format(this.displayFormat);
-        });
-      }
-    });
+    if (_date.isValid()) {
+      window.requestAnimationFrame(() => {
+        this.brewTimerElementRef.value = _date.format(this.displayFormat);
+      });
+    }
   }
 
   public changeDate(_event) {

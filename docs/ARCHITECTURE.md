@@ -1292,22 +1292,22 @@ polyfill in the build). Ionic 9 supports it; `zone.js` is an optional peer depen
 signal, `markForCheck`, a view being added or removed, a template event or a navigation;
 `NgZone.run` and `runOutsideAngular` have no effect.
 
-Counts on 2026-11-28, in `src`, `*.ts` without `*.spec.ts`:
+Counts on 2026-11-29, in `src`, `*.ts` without `*.spec.ts`:
 
-| Pattern (`grep -E`)                              | Lines                 | Files |
-| ------------------------------------------------ | --------------------- | ----- |
-| `detectChanges\(`                                | 36                    | 32    |
-| `markForCheck\(`                                 | 9                     | 3     |
-| `[zZ]one\.run\(` (brew graph, Bluetooth chooser) | 4                     | 2     |
-| `runOutsideAngular`                              | 31                    | 14    |
-| `inject\(NgZone\)\|: NgZone`                     | 17                    | 16    |
-| `setTimeout\(` (many used to defer an update)    | 142                   | 66    |
-| `ChangeDetectionStrategy\.OnPush`                | 18 of 170 components  | 18    |
-| `ChangeDetectionStrategy\.Eager`                 | 152 of 170 components | 152   |
-| `\b(signal\|computed)(<.*>)?\(`                  | 161                   | 36    |
+| Pattern (`grep -E`)                           | Lines                 | Files |
+| --------------------------------------------- | --------------------- | ----- |
+| `detectChanges\(`                             | 12                    | 10    |
+| `markForCheck\(`                              | 19                    | 5     |
+| `[zZ]one\.run\(`                              | 0                     | 0     |
+| `runOutsideAngular`                           | 0                     | 0     |
+| `inject\(NgZone\)\|: NgZone`                  | 0                     | 0     |
+| `setTimeout\(` (many used to defer an update) | 110                   | 54    |
+| `ChangeDetectionStrategy\.OnPush`             | 144 of 185 components | 144   |
+| `ChangeDetectionStrategy\.Eager`              | 41 of 185 components  | 41    |
+| `\b(signal\|computed)(<.*>)?\(`               | 516                   | 127   |
 
 Components are counted with `@Component\(`; every one names its strategy.
-`pnpm -s count:eager` prints 153: it also counts a test component in a spec.
+`pnpm -s count:eager` prints 42: it also counts a test component in a spec.
 
 Re-count a row with, for example:
 `grep -rE 'detectChanges\(' src --include='*.ts' --exclude='*.spec.ts' | wc -l`

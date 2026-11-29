@@ -1,10 +1,4 @@
-import {
-  DestroyRef,
-  Directive,
-  ElementRef,
-  inject,
-  NgZone,
-} from '@angular/core';
+import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
 
 type StencilElement = HTMLElement & {
   componentOnReady?: () => Promise<unknown>;
@@ -27,7 +21,6 @@ export class ControlDescriptionDirective {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    const zone = inject(NgZone);
     let observer: MutationObserver | undefined;
     const loaded = this.host.componentOnReady?.() ?? Promise.resolve();
     void loaded.then(() => {
@@ -36,13 +29,11 @@ export class ControlDescriptionDirective {
       }
       this.describe();
       // Texts change with the app language and with the setting itself.
-      zone.runOutsideAngular(() => {
-        observer = new MutationObserver(() => this.describe());
-        observer.observe(this.host, {
-          subtree: true,
-          childList: true,
-          characterData: true,
-        });
+      observer = new MutationObserver(() => this.describe());
+      observer.observe(this.host, {
+        subtree: true,
+        childList: true,
+        characterData: true,
       });
     });
     destroyRef.onDestroy(() => observer?.disconnect());

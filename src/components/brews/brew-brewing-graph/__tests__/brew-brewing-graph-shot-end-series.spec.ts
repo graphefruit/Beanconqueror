@@ -110,7 +110,6 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
         platform: { is: () => true },
         uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
         bleManager: { getScale: () => scale },
-        ngZone: { runOutsideAngular: (fn: () => unknown) => fn() },
         changeDetectorRef: jasmine.createSpyObj('ChangeDetectorRef', [
           'detectChanges',
           'markForCheck',

@@ -1,4 +1,3 @@
-import { NgZone } from '@angular/core';
 import { fakeAsync, tick } from '@angular/core/testing';
 
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -33,7 +32,6 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
         brewComponent: {},
         platform: { is: () => true },
         translate: { instant: (key: string) => key },
-        ngZone: { runOutsideAngular: (run: () => void) => run() } as NgZone,
         data: {
           brew_time: 12,
           getPreparation: () => ({ style_type: styleType }),

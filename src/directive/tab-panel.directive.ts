@@ -4,7 +4,6 @@ import {
   Directive,
   ElementRef,
   inject,
-  NgZone,
   signal,
 } from '@angular/core';
 
@@ -105,7 +104,6 @@ export class TabPanelDirective {
 
   constructor() {
     const panel = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    const zone = inject(NgZone);
     let observer: MutationObserver | undefined;
 
     afterNextRender(() => {
@@ -116,14 +114,12 @@ export class TabPanelDirective {
       this.role.set('tabpanel');
       const update = () => linkSelectedTab(segment, panel);
       // Ionic marks the selected button with a class, also once it has
-      // loaded; tabs come and go with the template. No Angular state changes.
-      zone.runOutsideAngular(() => {
-        observer = new MutationObserver(update);
-        observer.observe(segment, {
-          subtree: true,
-          childList: true,
-          attributeFilter: ['class'],
-        });
+      // loaded; tabs come and go with the template.
+      observer = new MutationObserver(update);
+      observer.observe(segment, {
+        subtree: true,
+        childList: true,
+        attributeFilter: ['class'],
       });
       update();
     });

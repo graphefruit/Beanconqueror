@@ -1,5 +1,3 @@
-import { NgZone } from '@angular/core';
-
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
@@ -26,7 +24,6 @@ describe('BrewBrewingComponent brew time speech', () => {
         } as Settings,
         data: {},
         brewTimerTickedSubject: new Subject<boolean>(),
-        ngZone: { runOutsideAngular: (fn: () => void) => fn() } as NgZone,
         translate: { instant: (key: string) => key } as TranslateService,
         timer: {
           isTimerRunning: () => timer.running,

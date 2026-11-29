@@ -1,4 +1,4 @@
-import { DestroyRef, DOCUMENT, inject, NgZone, Service } from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, Service } from '@angular/core';
 
 /** Overlays that hold focus while they are open; toasts never take it. */
 const OVERLAYS =
@@ -134,7 +134,6 @@ function focusHeading(heading: HTMLElement, document: Document): void {
 @Service()
 export class PageFocusService {
   private readonly document = inject(DOCUMENT);
-  private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Per screen, the element that had focus when the user left it. */
@@ -182,13 +181,10 @@ export class PageFocusService {
         this.onDismissed,
       ]),
     ];
-    // Focus is no Angular state; no change detection needed.
-    this.zone.runOutsideAngular(() => {
-      for (const [type, listener] of listeners) {
-        // Capture: the view events do not bubble.
-        this.document.addEventListener(type, listener, true);
-      }
-    });
+    for (const [type, listener] of listeners) {
+      // Capture: the view events do not bubble.
+      this.document.addEventListener(type, listener, true);
+    }
     this.destroyRef.onDestroy(() => {
       for (const [type, listener] of listeners) {
         this.document.removeEventListener(type, listener, true);

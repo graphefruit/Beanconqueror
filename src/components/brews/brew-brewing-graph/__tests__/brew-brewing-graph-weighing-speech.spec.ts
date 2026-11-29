@@ -1,4 +1,4 @@
-import { NgZone, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 
 import { Subject } from 'rxjs';
@@ -48,7 +48,6 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
         },
         platform: { is: () => true },
         translate: { instant: (key: string) => key },
-        ngZone: { runOutsideAngular: (run: () => void) => run() } as NgZone,
         changeDetectorRef: { markForCheck: () => undefined },
         uiAlert: jasmine.createSpyObj('UIAlert', {
           showLoadingSpinner: Promise.resolve(),

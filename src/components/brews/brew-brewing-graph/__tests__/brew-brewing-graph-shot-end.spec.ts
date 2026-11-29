@@ -163,10 +163,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         }),
         uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
         uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
-        ngZone: {
-          run: (fn: () => unknown) => fn(),
-          runOutsideAngular: (fn: () => unknown) => fn(),
-        },
         changeDetectorRef: jasmine.createSpyObj('ChangeDetectorRef', [
           'markForCheck',
           'detectChanges',

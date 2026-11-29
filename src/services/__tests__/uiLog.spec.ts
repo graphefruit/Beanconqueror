@@ -1,4 +1,3 @@
-import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { App } from '@capacitor/app';
@@ -192,32 +191,6 @@ describe('UILog', () => {
     expect(
       lines.map((_line) => (JSON.parse(_line) as LogEntry).message),
     ).toEqual(['Waits for the interval', 'Broken', 'Unhandled error caught']);
-  });
-
-  it('writes outside Angular, so it runs no change detection', async () => {
-    // The test bed runs zoneless; the app still runs zone.js.
-    TestBed.configureTestingModule({
-      providers: [{ provide: NgZone, useFactory: () => new NgZone({}) }],
-    });
-    const zone = TestBed.inject(NgZone);
-    const uiLog = quietLog();
-    const inAngular: boolean[] = [];
-    // The mocked clock would run the interval in the zone of the test.
-    jasmine.clock().uninstall();
-    spyOn(window, 'setInterval').and.callFake((() => {
-      inAngular.push(NgZone.isInAngularZone());
-      return 0;
-    }) as unknown as typeof setInterval);
-    spyOn(FilesystemWeb.prototype, 'writeFile').and.callFake(async () => {
-      inAngular.push(NgZone.isInAngularZone());
-      return { uri: '' };
-    });
-
-    await zone.run(() => uiLog.startFileLog());
-    uiLog.log('Entry');
-    await zone.run(() => uiLog.writeToFile());
-
-    expect(inAngular).toEqual([false, false]);
   });
 
   it('writes when the app goes into the background', async () => {

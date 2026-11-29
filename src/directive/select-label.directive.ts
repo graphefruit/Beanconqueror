@@ -1,10 +1,4 @@
-import {
-  DestroyRef,
-  Directive,
-  ElementRef,
-  inject,
-  NgZone,
-} from '@angular/core';
+import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
 
 type StencilElement = HTMLElement & {
   componentOnReady?: () => Promise<unknown>;
@@ -21,7 +15,6 @@ export class SelectLabelDirective {
   constructor() {
     const host = inject<ElementRef<StencilElement>>(ElementRef).nativeElement;
     const destroyRef = inject(DestroyRef);
-    const zone = inject(NgZone);
     let observer: MutationObserver | undefined;
     // The directive can run before Ionic has defined and rendered the element.
     const loaded = customElements
@@ -33,13 +26,11 @@ export class SelectLabelDirective {
         return;
       }
       hideLabel(root);
-      // Assumed, not yet confirmed in a trace: without zone.js the select can
+      // Assumed, not yet confirmed in a trace: the select can
       // be ready before its label is rendered. So the label is hidden
       // whenever Ionic renders it, not only once.
-      zone.runOutsideAngular(() => {
-        observer = new MutationObserver(() => hideLabel(root));
-        observer.observe(root, { subtree: true, childList: true });
-      });
+      observer = new MutationObserver(() => hideLabel(root));
+      observer.observe(root, { subtree: true, childList: true });
     });
     destroyRef.onDestroy(() => observer?.disconnect());
   }

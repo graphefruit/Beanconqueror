@@ -7,7 +7,6 @@ import {
   EventEmitter,
   inject,
   Input,
-  NgZone,
   OnDestroy,
   OnInit,
   signal,
@@ -87,7 +86,6 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly platform = inject(Platform);
-  private readonly ngZone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
   private readonly uiLog = inject(UILog);
   private readonly uiToast = inject(UIToast);
@@ -335,56 +333,48 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   }
 
   public setActualScaleInformation(_val: any) {
-    this.ngZone.runOutsideAngular(() => {
-      if (this.smartScaleWeightDetail?.nativeElement) {
-        const weightEl = this.smartScaleWeightDetail.nativeElement;
-        const flowEl = this.smartScaleWeightPerSecondDetail.nativeElement;
-        const avgFlowEl = this.smartScaleAvgFlowPerSecondDetail.nativeElement;
+    if (this.smartScaleWeightDetail?.nativeElement) {
+      const weightEl = this.smartScaleWeightDetail.nativeElement;
+      const flowEl = this.smartScaleWeightPerSecondDetail.nativeElement;
+      const avgFlowEl = this.smartScaleAvgFlowPerSecondDetail.nativeElement;
 
-        weightEl.textContent = _val.scaleWeight;
-        flowEl.textContent = _val.smoothedWeight;
-        avgFlowEl.textContent = 'Ø ' + _val.avgFlow;
+      weightEl.textContent = _val.scaleWeight;
+      flowEl.textContent = _val.smoothedWeight;
+      avgFlowEl.textContent = 'Ø ' + _val.avgFlow;
 
-        const ratioEl = this.smartScaleBrewRatio?.nativeElement;
-        if (ratioEl) {
-          const grindWeight = this.brewComponent.data.grind_weight;
-          let ratioText = '1 / ?';
-          const scaleWeight = _val.scaleWeight;
-          if (scaleWeight > 0 && grindWeight > 0) {
-            ratioText = '1 / ' + (scaleWeight / grindWeight).toFixed(2);
-          }
-          ratioEl.textContent = '(' + ratioText + ')';
+      const ratioEl = this.smartScaleBrewRatio?.nativeElement;
+      if (ratioEl) {
+        const grindWeight = this.brewComponent.data.grind_weight;
+        let ratioText = '1 / ?';
+        const scaleWeight = _val.scaleWeight;
+        if (scaleWeight > 0 && grindWeight > 0) {
+          ratioText = '1 / ' + (scaleWeight / grindWeight).toFixed(2);
         }
+        ratioEl.textContent = '(' + ratioText + ')';
       }
-    });
+    }
   }
   public setActualScaleSecondInformation(_val: any) {
-    this.ngZone.runOutsideAngular(() => {
-      if (this.smartScaleWeightDetail?.nativeElement) {
-        const weightEl = this.smartScaleWeightSecondDetail.nativeElement;
-        const flowEl = this.smartScaleRealtimeFlowSecondDetail.nativeElement;
-        weightEl.textContent = _val.scaleWeight;
-        flowEl.textContent = _val.smoothedWeight;
-      }
-    });
+    if (this.smartScaleWeightDetail?.nativeElement) {
+      const weightEl = this.smartScaleWeightSecondDetail.nativeElement;
+      const flowEl = this.smartScaleRealtimeFlowSecondDetail.nativeElement;
+      weightEl.textContent = _val.scaleWeight;
+      flowEl.textContent = _val.smoothedWeight;
+    }
   }
 
   public setActualPressureInformation(_val: any) {
-    this.ngZone.runOutsideAngular(() => {
-      if (this.pressureDetail?.nativeElement) {
-        const pressureEl = this.pressureDetail.nativeElement;
-        pressureEl.textContent = _val.pressure;
-      }
-    });
+    if (this.pressureDetail?.nativeElement) {
+      const pressureEl = this.pressureDetail.nativeElement;
+      pressureEl.textContent = _val.pressure;
+    }
   }
 
   public setActualTemperatureInformation(_val: any) {
-    this.ngZone.runOutsideAngular(() => {
-      if (this.temperatureDetail?.nativeElement) {
-        const temperatureEl = this.temperatureDetail.nativeElement;
-        temperatureEl.textContent = _val.temperature;
-      }
-    });
+    if (this.temperatureDetail?.nativeElement) {
+      const temperatureEl = this.temperatureDetail.nativeElement;
+      temperatureEl.textContent = _val.temperature;
+    }
   }
 
   private async __resizeCamera() {

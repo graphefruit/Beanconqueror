@@ -6,8 +6,8 @@ import { NG_VALUE_ACCESSOR } from '@angular/forms';
  * which the range shows for a missing value anyway. Forms writes null first
  * and the model's value right after. Once Ionic has loaded the range, a
  * two-knob range compares the new value with the old one by `lower` and
- * `upper` and throws a TypeError on null. With zone.js the first writes come
- * before Ionic has loaded the range, without it they come after.
+ * `upper` and throws a TypeError on null. Without zone.js the first writes
+ * come after Ionic has loaded the range.
  */
 @Directive()
 export class RangeValueDirective {

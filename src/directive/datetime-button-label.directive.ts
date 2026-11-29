@@ -4,7 +4,6 @@ import {
   ElementRef,
   inject,
   input,
-  NgZone,
 } from '@angular/core';
 
 type StencilElement = HTMLElement & {
@@ -28,7 +27,6 @@ export class DatetimeButtonLabelDirective {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    const zone = inject(NgZone);
     let observer: MutationObserver | undefined;
     const loaded = this.host.componentOnReady?.() ?? Promise.resolve();
     void loaded.then(() => {
@@ -37,10 +35,8 @@ export class DatetimeButtonLabelDirective {
         return;
       }
       this.label(root);
-      zone.runOutsideAngular(() => {
-        observer = new MutationObserver(() => this.label(root));
-        observer.observe(root, { childList: true });
-      });
+      observer = new MutationObserver(() => this.label(root));
+      observer.observe(root, { childList: true });
     });
     destroyRef.onDestroy(() => observer?.disconnect());
   }

@@ -1,5 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { DOCUMENT, inject, InjectionToken, NgZone } from '@angular/core';
+import { DOCUMENT, inject, InjectionToken } from '@angular/core';
 
 import { UILog } from '../uiLog';
 import { enqueueAnnouncement } from './announcement-queue';
@@ -63,30 +63,28 @@ const CLOSING_EVENT_PREFIXES = [
  * closing OVERLAY_CLOSING_MAX_HOLD_MS after the last one started has lost its
  * closed event, and is no longer waited for.
  */
-function overlayClosingWatch(document: Document, zone: NgZone) {
+function overlayClosingWatch(document: Document) {
   let closing = 0;
   let closingSince = 0;
   let quietFrom = 0;
-  zone.runOutsideAngular(() => {
-    for (const prefix of CLOSING_EVENT_PREFIXES) {
-      document.addEventListener(
-        prefix + 'WillDismiss',
-        () => {
-          closing++;
-          closingSince = Date.now();
-        },
-        true,
-      );
-      document.addEventListener(
-        prefix + 'DidDismiss',
-        () => {
-          closing = Math.max(0, closing - 1);
-          quietFrom = Date.now() + OVERLAY_CLOSED_SETTLE_MS;
-        },
-        true,
-      );
-    }
-  });
+  for (const prefix of CLOSING_EVENT_PREFIXES) {
+    document.addEventListener(
+      prefix + 'WillDismiss',
+      () => {
+        closing++;
+        closingSince = Date.now();
+      },
+      true,
+    );
+    document.addEventListener(
+      prefix + 'DidDismiss',
+      () => {
+        closing = Math.max(0, closing - 1);
+        quietFrom = Date.now() + OVERLAY_CLOSED_SETTLE_MS;
+      },
+      true,
+    );
+  }
   return () => {
     if (
       closing > 0 &&
@@ -115,9 +113,8 @@ export const LIVE_REGION = new InjectionToken<LiveRegion>('LIVE_REGION', {
   providedIn: 'root',
   factory: () => {
     const liveAnnouncer = inject(LiveAnnouncer);
-    const zone = inject(NgZone);
     const uiLog = inject(UILog);
-    const isQuiet = overlayClosingWatch(inject(DOCUMENT), zone);
+    const isQuiet = overlayClosingWatch(inject(DOCUMENT));
     const whenQuiet = () =>
       new Promise<void>((resolve) => {
         const heldSince = Date.now();

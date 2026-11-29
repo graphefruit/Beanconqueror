@@ -50,8 +50,8 @@ export class ChooseDateOverlayDirective {
         todayText: this.translate.instant('TODAY'),
         cancelText: this.translate.instant('CANCEL'),
         clearText: this.translate.instant('DELETE'),
-        // The native picker answers outside the Angular zone. The host's
-        // dataChange listener marks its view for checking, zone or not.
+        // The native picker answers in a native callback. The host's
+        // dataChange listener marks its view for checking.
         success: (_newDate) => {
           this.data.set(
             _newDate === undefined ? '' : moment(_newDate).toISOString(),

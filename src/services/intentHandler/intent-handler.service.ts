@@ -102,9 +102,9 @@ export class IntentHandlerService {
   private readonly platform = inject(Platform);
 
   /**
-   * Links from the OS and from NFC tags arrive in native callbacks, outside
-   * Angular. The effect handles them within a change detection run, so the
-   * pages and dialogs they open update with zone.js and without it. A queue
+   * Links from the OS and from NFC tags arrive in native callbacks. The
+   * effect handles them within a change detection run, so the pages and
+   * dialogs they open update. A queue
    * rather than the last link, so two links before the next run both count.
    */
   private readonly openedLinks = signal<readonly string[]>([]);
