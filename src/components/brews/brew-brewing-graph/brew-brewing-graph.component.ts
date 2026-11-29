@@ -4099,12 +4099,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     ) {
       await this.__connectPressureDevice(false);
     } else {
-      /**If we changed from espresso to filter e.g. we want to disable the value transmission**/
-      if (this.pressureDeviceConnected()) {
-        const pressureDevice: PressureDevice =
-          this.bleManager.getPressureDevice();
-        pressureDevice?.disableValueTransmission();
-      }
+      // A filter brew neither starts from nor records the pressure.
+      this.deattachToPressureChange();
+      const pressureDevice: PressureDevice =
+        this.bleManager.getPressureDevice();
+      pressureDevice?.disableValueTransmission().catch((ex) => {
+        this.uiLog.error('Pressure device - disable transmission failed', ex);
+      });
+    }
+    // The pressure series is drawn for espresso only.
+    if (this.brewComponent?.timer?.isTimerRunning() !== true) {
+      this.redrawGraph();
     }
     this.setUIParams();
   }

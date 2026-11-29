@@ -5,6 +5,10 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
   let component: BrewBrewingGraphComponent;
   let bleManager: jasmine.SpyObj<any>;
   let setUIParams: jasmine.Spy;
+  let redrawGraph: jasmine.Spy;
+  let deattach: jasmine.Spy;
+  let styleType: PREPARATION_STYLE_TYPE;
+  let logError: jasmine.Spy;
 
   function pressureDevice(): jasmine.SpyObj<any> {
     return jasmine.createSpyObj('PressureDevice', {
@@ -15,6 +19,7 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
   }
 
   beforeEach(() => {
+    styleType = PREPARATION_STYLE_TYPE.ESPRESSO;
     bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', [
       'getPressureDevice',
     ]);
@@ -26,18 +31,17 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
         // The browser reports every device as connected to preview the graph.
         platform: { is: () => false },
         data: {
-          getPreparation: () => ({
-            style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
-          }),
+          getPreparation: () => ({ style_type: styleType }),
         },
         brewComponent: {},
         settings: { pressure_threshold_active: false },
-        uiLog: jasmine.createSpyObj('UILog', ['error']),
+        uiLog: { error: (logError = jasmine.createSpy('error')) },
         changeDetectorRef: { markForCheck: () => undefined },
       },
     );
-    spyOn(component, 'deattachToPressureChange').and.stub();
+    deattach = spyOn(component, 'deattachToPressureChange').and.stub();
     setUIParams = spyOn<any>(component, 'setUIParams').and.stub();
+    redrawGraph = spyOn(component, 'redrawGraph').and.stub();
   });
 
   it('switches to espresso without a pressure device', async () => {
@@ -73,6 +77,54 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
 
     await expectAsync(component.preparationChanged()).toBeResolved();
 
+    expect(setUIParams).toHaveBeenCalled();
+  });
+
+  it('attaches for the pressure start when switching from filter to espresso', async () => {
+    const device = pressureDevice();
+    bleManager.getPressureDevice.and.returnValue(device);
+    component.settings.pressure_threshold_active = true;
+    const attach = spyOn(component, 'attachToPressureChange').and.stub();
+
+    await component.preparationChanged();
+
+    expect(attach).toHaveBeenCalled();
+    // The empty graph of the filter brew gets the pressure series.
+    expect(redrawGraph).toHaveBeenCalled();
+  });
+
+  it('ends the pressure subscription when switching from espresso to filter', async () => {
+    styleType = PREPARATION_STYLE_TYPE.POUR_OVER;
+    const device = pressureDevice();
+    bleManager.getPressureDevice.and.returnValue(device);
+
+    await component.preparationChanged();
+
+    expect(deattach).toHaveBeenCalled();
+    expect(device.disableValueTransmission).toHaveBeenCalled();
+    expect(redrawGraph).toHaveBeenCalled();
+  });
+
+  it('logs a filter switch the device rejects', async () => {
+    styleType = PREPARATION_STYLE_TYPE.POUR_OVER;
+    const device = pressureDevice();
+    device.disableValueTransmission.and.rejectWith(new Error('write failed'));
+    bleManager.getPressureDevice.and.returnValue(device);
+
+    await component.preparationChanged();
+    await Promise.resolve();
+
+    expect(logError).toHaveBeenCalled();
+  });
+
+  it('keeps drawing a running brew as it is', async () => {
+    Object.assign(component, {
+      brewComponent: { timer: { isTimerRunning: () => true } },
+    });
+
+    await component.preparationChanged();
+
+    expect(redrawGraph).not.toHaveBeenCalled();
     expect(setUIParams).toHaveBeenCalled();
   });
 });
