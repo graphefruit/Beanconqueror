@@ -3,6 +3,7 @@ import { inject, Service, signal } from '@angular/core';
 import { usedBeanWeight } from '../../services/beanUsage/used-bean-weight';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { readSettled, StoreHub } from '../core/store-hub';
+import { field, isStoredObject } from '../core/stored-entry-fields';
 
 /** What the brews of one bean add up to. */
 export interface BeanUsage {
@@ -64,25 +65,6 @@ export function buildBeanUsage(
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
-
-/**
- * Whether a stored brew is an object. A damaged entry that is none, such as
- * null, belongs to no bean and no equipment.
- */
-export function isStoredObject(
-  entry: unknown,
-): entry is Record<string, unknown> {
-  return entry !== null && typeof entry === 'object';
-}
-
-/** A field of a stored brew, or `missing` when the brew does not have it. */
-export function field(
-  brew: Record<string, unknown>,
-  key: string,
-  missing: unknown,
-): unknown {
-  return Object.hasOwn(brew, key) ? brew[key] : missing;
-}
 
 /**
  * Brew count, grams used and last brew of every bean for new code, from the

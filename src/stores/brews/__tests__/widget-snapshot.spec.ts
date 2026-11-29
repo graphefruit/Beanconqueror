@@ -119,6 +119,17 @@ describe('buildWidgetSnapshot', () => {
     expect(snapshot.weekEndsAt).toBe(moment('2026-10-26', 'YYYY-MM-DD').unix());
   });
 
+  it('skips stored brews and beans that are no object', () => {
+    const snapshot = buildWidgetSnapshot(
+      [null, undefined, brewAt('2026-11-18 09:00')],
+      [null, undefined, {}],
+      NOW,
+    );
+
+    expect(snapshot.brewsToday).toBe(1);
+    expect(snapshot.openBeans).toBe(1);
+  });
+
   it('reads 30,000 brews quickly', () => {
     const start = moment(NOW).subtract(3, 'years').unix();
     const brews = Array.from({ length: 30000 }, (_v, i) => ({
