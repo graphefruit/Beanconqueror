@@ -567,11 +567,6 @@
       "count": 2
     }
   },
-  "src/app/profile/profile.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
   "src/app/roasting-section/green-beans/green-bean-add/green-bean-add.component.ts": {
     "@angular-eslint/no-empty-lifecycle-method": {
       "count": 1

@@ -1,39 +1,48 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import en from '../../../../assets/i18n/en.json';
-import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
+import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UILog } from '../../../../services/uiLog';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
+import { SettingsCommands } from '../../../../stores/settings/settings-commands';
+import {
+  SettingsPatch,
+  withPatch,
+} from '../../../../stores/settings/settings-rules';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { SectionsPage } from '../sections.page';
 
 describe('SectionsPage', () => {
-  let settings: Settings;
-  let preparations: Preparation[];
-  let saveSettings: jasmine.Spy;
-  let updatePreparation: jasmine.Spy;
+  const stored = signal<DeepReadonly<ISettings>>(new Settings());
+  let saves: boolean;
+  let change: jasmine.Spy<(patch: SettingsPatch) => Promise<boolean>>;
+  let recordWater: jasmine.Spy<() => Promise<boolean>>;
   let showLoadingSpinner: jasmine.Spy;
   let hideLoadingSpinner: jasmine.Spy;
+  let showMessage: jasmine.Spy;
   let logError: jasmine.Spy;
 
   beforeEach(() => {
-    settings = new Settings();
-    preparations = [new Preparation(), new Preparation()];
-    // What the settings hold when they are saved, not what they hold later.
-    saveSettings = jasmine
-      .createSpy('saveSettings')
-      .and.callFake((saved: Settings) =>
-        Promise.resolve(JSON.parse(JSON.stringify(saved)) as Settings),
-      );
-    updatePreparation = jasmine.createSpy('update').and.resolveTo();
+    stored.set(JSON.parse(JSON.stringify(new Settings())) as ISettings);
+    saves = true;
+    change = jasmine.createSpy('change').and.callFake((patch) => {
+      if (saves) {
+        stored.set(withPatch(stored(), patch));
+      }
+      return Promise.resolve(saves);
+    });
+    recordWater = jasmine.createSpy('recordWater').and.resolveTo(true);
     showLoadingSpinner = jasmine
       .createSpy('showLoadingSpinner')
       .and.resolveTo();
     hideLoadingSpinner = jasmine
       .createSpy('hideLoadingSpinner')
       .and.resolveTo();
+    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     logError = jasmine.createSpy('error');
 
     // The template only renders the page's fields; e2e/profile.spec.ts checks
@@ -41,20 +50,12 @@ describe('SectionsPage', () => {
     TestBed.overrideTemplate(SectionsPage, '');
     TestBed.configureTestingModule({
       providers: [
-        {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => settings, saveSettings },
-        },
-        {
-          provide: UIPreparationStorage,
-          useValue: {
-            getAllEntries: () => preparations,
-            update: updatePreparation,
-          },
-        },
+        { provide: SettingsStore, useValue: { settings: stored } },
+        { provide: SettingsCommands, useValue: { change } },
+        { provide: PreparationCommands, useValue: { recordWater } },
         {
           provide: UIAlert,
-          useValue: { showLoadingSpinner, hideLoadingSpinner },
+          useValue: { showLoadingSpinner, hideLoadingSpinner, showMessage },
         },
         { provide: UILog, useValue: { error: logError } },
       ],
@@ -86,64 +87,85 @@ describe('SectionsPage', () => {
     }
   });
 
-  it('saves a section switched on and off', async () => {
+  it('saves a section switched on and off and shows the stored state', async () => {
     const page = open();
 
     await page.toggle('show_roasting_section', true);
-    expect(settings.show_roasting_section).toBeTrue();
-    expect(saveSettings).toHaveBeenCalledWith(settings);
+    expect(page.settings().show_roasting_section).toBeTrue();
 
-    saveSettings.calls.reset();
     await page.toggle('show_graph_section', true);
     await page.toggle('show_graph_section', false);
-    expect(settings.show_graph_section).toBeFalse();
-    expect(saveSettings).toHaveBeenCalledTimes(2);
-    expect(updatePreparation).not.toHaveBeenCalled();
-  });
-
-  it('records the water in the brew parameters and in every method once water is switched on', async () => {
-    settings.manage_parameters.water = false;
-    for (const preparation of preparations) {
-      preparation.manage_parameters.water = false;
-    }
-
-    await open().toggle('show_water_section', true);
-
-    expect(settings.show_water_section).toBeTrue();
-    expect(settings.manage_parameters.water).toBeTrue();
-    expect(updatePreparation).toHaveBeenCalledTimes(2);
-    for (const preparation of preparations) {
-      expect(preparation.manage_parameters.water).toBeTrue();
-      expect(updatePreparation).toHaveBeenCalledWith(preparation);
-    }
-    const lastSaved: Settings =
-      await saveSettings.calls.mostRecent().returnValue;
-    expect(lastSaved.show_water_section).toBeTrue();
-    expect(lastSaved.manage_parameters.water).toBeTrue();
-    expect(hideLoadingSpinner).toHaveBeenCalled();
-  });
-
-  it('leaves the water parameters alone when water is switched off', async () => {
-    settings.show_water_section = true;
-    settings.manage_parameters.water = true;
-
-    await open().toggle('show_water_section', false);
-
-    expect(settings.show_water_section).toBeFalse();
-    expect(settings.manage_parameters.water).toBeTrue();
-    expect(updatePreparation).not.toHaveBeenCalled();
+    expect(page.settings().show_graph_section).toBeFalse();
+    expect(change.calls.allArgs()).toEqual([
+      [{ show_roasting_section: true }],
+      [{ show_graph_section: true }],
+      [{ show_graph_section: false }],
+    ]);
+    expect(recordWater).not.toHaveBeenCalled();
     expect(showLoadingSpinner).not.toHaveBeenCalled();
   });
 
-  it('still switches water on and hides the spinner when a method cannot be saved', async () => {
-    updatePreparation.and.rejectWith(new Error('storage full'));
+  it('records the water in the brew parameters with the switch, then in every method', async () => {
+    const page = open();
+
+    await page.toggle('show_water_section', true);
+
+    expect(change.calls.allArgs()).toEqual([
+      [{ show_water_section: true, manage_parameters: { water: true } }],
+    ]);
+    expect(recordWater).toHaveBeenCalledTimes(1);
+    expect(page.settings().show_water_section).toBeTrue();
+    expect(hideLoadingSpinner).toHaveBeenCalled();
+    expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('leaves the water parameters alone when water is switched off', async () => {
+    await open().toggle('show_water_section', false);
+
+    expect(change.calls.allArgs()).toEqual([[{ show_water_section: false }]]);
+    expect(recordWater).not.toHaveBeenCalled();
+    expect(showLoadingSpinner).not.toHaveBeenCalled();
+  });
+
+  it('tells the user and changes no method when the switch could not be saved', async () => {
+    saves = false;
+    const page = open();
+
+    await page.toggle('show_water_section', true);
+
+    expect(page.settings().show_water_section).toBeFalse();
+    expect(recordWater).not.toHaveBeenCalled();
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'STORAGE_SAVE_FAILED',
+      undefined,
+      undefined,
+      true,
+    );
+    expect(hideLoadingSpinner).toHaveBeenCalled();
+  });
+
+  it('keeps water on and tells the user when the methods could not be saved', async () => {
+    recordWater.and.resolveTo(false);
+    const page = open();
+
+    await page.toggle('show_water_section', true);
+
+    expect(page.settings().show_water_section).toBeTrue();
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'STORAGE_SAVE_FAILED',
+      undefined,
+      undefined,
+      true,
+    );
+    expect(hideLoadingSpinner).toHaveBeenCalled();
+  });
+
+  it('logs an error while recording the water and still hides the spinner', async () => {
+    recordWater.and.rejectWith(new Error('storage full'));
 
     await open().toggle('show_water_section', true);
 
     expect(logError).toHaveBeenCalled();
     expect(hideLoadingSpinner).toHaveBeenCalled();
-    const lastSaved: Settings =
-      await saveSettings.calls.mostRecent().returnValue;
-    expect(lastSaved.show_water_section).toBeTrue();
   });
 });

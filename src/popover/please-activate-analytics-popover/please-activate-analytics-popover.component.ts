@@ -67,7 +67,7 @@ export class PleaseActivateAnalyticsPopoverComponent implements OnInit {
   public readonly brewsCount: number;
   public readonly beansCount: number;
   constructor() {
-    this.beansCount = this.uiBeanStorage.getAllEntries().length;
+    this.beansCount = this.uiBeanStorage.getRawEntries().length;
     this.brewsCount = this.uiBrewStorage.getRawEntries().length;
   }
 

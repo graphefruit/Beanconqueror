@@ -638,6 +638,13 @@ new code ◀─signal── CollectionStore      entries
   `preparation-device-rules.ts`. A failed Bluetooth search or connection
   check is reported. The barista mode still passes its `Preparation`, which
   takes on the stored connection when the dialog closes.
+- The profile hub (`src/app/profile/profile.page.ts`) counts the active
+  methods, grinders and waters from their stores and lists the optional
+  sections from `SettingsStore` (`src/stores/profile-hub-rules.ts`). The
+  section switches (`src/app/profile/sections/`) save through the
+  `SettingsEditor` of the settings page; switching water on records the
+  water in the brew parameters with the same save, then in every method that
+  lacks it through `PreparationCommands.recordWater`, with one save.
 
 ### Files on the file system
 

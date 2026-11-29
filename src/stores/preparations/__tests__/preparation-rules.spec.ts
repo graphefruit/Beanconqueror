@@ -1,7 +1,9 @@
+import { Preparation } from '../../../classes/preparation/preparation';
 import { PREPARATION_SEGMENT } from '../../../enums/preparations/preparationSegment';
 import { PREPARATION_SORT_AFTER } from '../../../enums/preparations/preparationSortAfter';
 import { PREPARATION_SORT_ORDER } from '../../../enums/preparations/preparationSortOrder';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
+import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { IPreparationPageSort } from '../../../interfaces/preparation/iPreparationPageSort';
 import {
   brewsWithoutTool,
@@ -16,6 +18,7 @@ import {
   toolChoices,
   toolsMatching,
   toolUses,
+  withWaterRecorded,
 } from '../preparation-rules';
 
 const { OPEN, ARCHIVE } = PREPARATION_SEGMENT;
@@ -450,5 +453,32 @@ describe('brewsWithoutTool', () => {
         'paper',
       ),
     ).toEqual([]);
+  });
+});
+
+describe('withWaterRecorded', () => {
+  function stored(uuid: string, water: boolean): IPreparation {
+    const preparation = new Preparation();
+    preparation.config.uuid = uuid;
+    preparation.manage_parameters.water = water;
+    return JSON.parse(JSON.stringify(preparation)) as IPreparation;
+  }
+
+  it('switches the water on in copies of the methods that lack it', () => {
+    const without = stored('without', false);
+    const entries = [without, stored('with', true)];
+
+    const changed = withWaterRecorded(entries);
+
+    expect(changed.map((each) => each.config.uuid)).toEqual(['without']);
+    expect(changed[0].manage_parameters.water).toBeTrue();
+    expect(changed[0].manage_parameters.coffee_type).toBe(
+      without.manage_parameters.coffee_type,
+    );
+    expect(without.manage_parameters.water).toBeFalse();
+  });
+
+  it('changes nothing when every method records the water', () => {
+    expect(withWaterRecorded([stored('a', true)])).toEqual([]);
   });
 });

@@ -5,7 +5,7 @@ import { IPreparationTool } from '../../interfaces/preparation/iPreparationTool'
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UILog } from '../../services/uiLog';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
-import { brewsWithoutTool } from './preparation-rules';
+import { brewsWithoutTool, withWaterRecorded } from './preparation-rules';
 import { PreparationStore } from './preparation.store';
 
 /** What the custom parameters dialog of a method changes. */
@@ -86,6 +86,14 @@ export class PreparationCommands {
     return this.preparations.update(preparation.config.uuid, (stored) => {
       stored.connectedPreparationDevice = device;
     });
+  }
+
+  /**
+   * Lets every method record the water of its brews, with one save. Resolves
+   * whether it was saved; when not, no method changed.
+   */
+  public recordWater(): Promise<boolean> {
+    return this.preparations.replace(withWaterRecorded);
   }
 
   public archive(uuid: string): Promise<boolean> {

@@ -11,7 +11,7 @@
         </span>
         <ion-label>
           {{ "PROFILE_PREPARATION_METHODS" | translate }}
-          @if (preparations; as line) {
+          @if (preparations(); as line) {
             <p>{{ line.key | translate: line.params }}</p>
           } @else {
             <p class="setup-hint">
@@ -26,7 +26,7 @@
         </span>
         <ion-label>
           {{ "NAV_MILL" | translate }}
-          @if (mills; as line) {
+          @if (mills(); as line) {
             <p>{{ line.key | translate: line.params }}</p>
           } @else {
             <p class="setup-hint">
@@ -35,25 +35,29 @@
           }
         </ion-label>
       </ion-item>
-      @if (waterSectionVisible) {
+      @if (waterSectionVisible()) {
         <ion-item [routerLink]="['/home/profile/water']" detail="true">
           <span class="entry-icon" slot="start" aria-hidden="true">
             <ion-icon aria-hidden="true" name="water-outline" />
           </span>
           <ion-label>
             {{ "NAV_WATER_SECTION" | translate }}
-            <p>{{ waters ? (waters.key | translate: waters.params) : ("PROFILE_NONE_ADDED_YET" | translate) }}</p>
+            @if (waters(); as line) {
+              <p>{{ line.key | translate: line.params }}</p>
+            } @else {
+              <p>{{ "PROFILE_NONE_ADDED_YET" | translate }}</p>
+            }
           </ion-label>
         </ion-item>
       }
-      @if (baristaMode; as entry) {
+      @if (baristaMode(); as entry) {
         <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: entry }" />
       }
     </ion-list>
 
     <h2 class="group-title">{{ "PROFILE_GROUP_SECTIONS" | translate }}</h2>
     <ion-list class="group-card" lines="full">
-      @for (entry of sections; track entry.link) {
+      @for (entry of sections(); track entry.link) {
         <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: entry }" />
       }
     </ion-list>
