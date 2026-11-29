@@ -118,7 +118,8 @@ describe('GraphDisplayCardComponent', () => {
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
     setup(host);
-    document.body.appendChild(element());
+    // First in the page: below the growing test report it would be out of view.
+    document.body.prepend(element());
   }
 
   beforeEach(() => {
