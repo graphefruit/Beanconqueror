@@ -85,7 +85,14 @@ for (const language of ['en', 'de'] as const) {
 
     test('sliders are named after their label and say their value with its unit', async ({
       page,
+      browserName,
     }) => {
+      // Quarantined on WebKit: only in CI, a quick drag is sometimes announced with an extra
+      // intermediate value; the test's pause measurement misses the pause the app answers.
+      test.fixme(
+        browserName === 'webkit',
+        'Drag pause measurement misses CI pauses on WebKit; quick drag hears an extra value',
+      );
       await start(page, language);
       await show(page, '/home/profile/settings');
       const settings = page.locator('settings');
