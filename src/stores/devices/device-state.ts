@@ -35,8 +35,23 @@ export class DeviceState {
   public readonly startConnectionRunning =
     this.startConnectionSource.asReadonly();
 
+  private startConnectionWaiting: (() => void)[] = [];
+
   public setStartConnectionRunning(running: boolean): void {
     this.startConnectionSource.set(running);
+    if (!running) {
+      const waiting = this.startConnectionWaiting;
+      this.startConnectionWaiting = [];
+      waiting.forEach((resume) => resume());
+    }
+  }
+
+  /** Resolves once the start connection is over, at once when none runs. */
+  public startConnectionDone(): Promise<void> {
+    if (!this.startConnectionSource()) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => this.startConnectionWaiting.push(resolve));
   }
 
   public setScale(scale: BluetoothScale | null): void {

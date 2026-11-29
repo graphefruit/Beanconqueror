@@ -1463,6 +1463,37 @@
         "PERMISSION_MISSING": "BeanConqueror darf Bluetooth oder den Standort nicht nutzen und findet deshalb keine Geräte. Erlaube beides für BeanConqueror in den Systemeinstellungen und suche dann erneut.",
         "BLUETOOTH_OFF": "Bluetooth ist ausgeschaltet oder für BeanConqueror nicht erlaubt. Schalte Bluetooth ein, erlaube es für BeanConqueror in den Systemeinstellungen und suche dann erneut."
     },
+    "BLUETOOTH_DEVICE_CHOOSER": {
+        "KNOWN_DEVICES": "Bekannte Geräte",
+        "NEW_DEVICES": "Neue Geräte",
+        "SWITCH": "Wechseln",
+        "TRY_AGAIN": "Erneut versuchen",
+        "RECONNECT_PREVIOUS": "Wieder mit {{name}} verbinden",
+        "LAST_CONNECTED": "zuletzt verbunden am {{date}}",
+        "LAST_CONNECTED_UNKNOWN": "zuletzt verbunden: unbekannt",
+        "STATUS": {
+            "CONNECTED": "verbunden",
+            "IN_RANGE": "in Reichweite",
+            "SEARCHING": "wird gesucht …",
+            "NOT_FOUND": "nicht gefunden",
+            "OTHER_PHONE": "von anderem Gerät"
+        },
+        "STEP": {
+            "WAITING_START": "Verbindung beim Start läuft …",
+            "SEARCHING": "Suche nach {{name}} …",
+            "CONNECTING": "Verbinde {{name}} …"
+        },
+        "PROBLEM": {
+            "OFFLINE": "{{name}} ist offline – bitte in Reichweite gehen oder einschalten.",
+            "INTERRUPTED": "Eine andere Suche hat die Suche nach {{name}} unterbrochen. Bitte erneut versuchen.",
+            "BLUETOOTH_OFF": "Bluetooth ist ausgeschaltet oder für BeanConqueror nicht erlaubt. Schalte Bluetooth ein, erlaube es für BeanConqueror in den Systemeinstellungen und versuche es dann erneut.",
+            "PERMISSION": "BeanConqueror darf Bluetooth oder den Standort nicht nutzen und findet {{name}} deshalb nicht. Erlaube beides für BeanConqueror in den Systemeinstellungen und versuche es dann erneut.",
+            "TIMEOUT": "{{name}} wurde gefunden, hat sich aber nicht rechtzeitig verbunden. Bitte erneut versuchen.",
+            "FAILED": "{{name}} konnte nicht verbunden werden. Bitte erneut versuchen.",
+            "PAUSED": "Die Suche nach {{name}} wurde abgebrochen, weil die App in den Hintergrund ging. Bitte erneut versuchen."
+        }
+    },
+    "BLUETOOTH_SWITCH_DEVICE": "Gerät wechseln",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "Generiere QR-Code \/ NFC",
     "BEAN_CODE_ACTION": {
         "TITLE": "Bohne QR\/NFC-Code-Aktion",

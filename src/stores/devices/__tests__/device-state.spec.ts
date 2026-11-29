@@ -41,4 +41,22 @@ describe('DeviceState', () => {
     expect(state.temperatureConnected()).toBeFalse();
     expect(state.pressureConnected()).toBeTrue();
   });
+
+  it('tells when the start connection is over', async () => {
+    let done = false;
+    await state.startConnectionDone();
+
+    state.setStartConnectionRunning(true);
+    void state.startConnectionDone().then(() => (done = true));
+    await Promise.resolve();
+    expect(done).toBeFalse();
+
+    state.setStartConnectionRunning(true);
+    await Promise.resolve();
+    expect(done).toBeFalse();
+
+    state.setStartConnectionRunning(false);
+    await Promise.resolve();
+    expect(done).toBeTrue();
+  });
 });

@@ -19,6 +19,12 @@
         </ion-label>
         <ion-icon aria-hidden="true" name="beanconqueror-bluetooth-off" slot="end" />
       </ion-item>
+      <ion-item lines="full" (click)="devices.connect(BluetoothTypes.TEMPERATURE)" tappable button>
+        <ion-label>
+          <div class="field-label">{{ "BLUETOOTH_SWITCH_DEVICE" | translate }}</div>
+        </ion-label>
+        <ion-icon aria-hidden="true" name="bluetooth-outline" slot="end" />
+      </ion-item>
       }
       <ion-item>
         <ion-checkbox label-placement='start'

@@ -34,6 +34,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
   let announce: jasmine.Spy;
   let settings: ReturnType<typeof signal<DeepReadonly<ISettings>>>;
   let change: jasmine.Spy;
+  let connected: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let dismiss: jasmine.Spy;
   let showTdsEverywhere: jasmine.Spy;
@@ -42,6 +43,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
   beforeEach(() => {
     settings = signal<DeepReadonly<ISettings>>(new Settings());
     change = jasmine.createSpy('change').and.resolveTo(true);
+    connected = jasmine.createSpy('connected').and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     showTdsEverywhere = jasmine
@@ -93,7 +95,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
           useValue: { getSettings: () => new Settings() },
         },
         { provide: SettingsStore, useValue: { settings } },
-        { provide: SettingsCommands, useValue: { change } },
+        { provide: SettingsCommands, useValue: { change, connected } },
       ],
     });
     bleManager = TestBed.inject(CoffeeBluetoothDevicesService);
@@ -351,12 +353,18 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
   });
 
   describe('connecting a device', () => {
-    const connected = async (
+    const connectedAtOnce = async (
       _type: unknown,
       _id: string,
       _retry?: boolean,
       found?: () => void,
     ): Promise<void> => found?.();
+
+    /** The settings patch of the device that connected. */
+    function storedPatch(): unknown {
+      expect(connected).toHaveBeenCalledTimes(1);
+      return connected.calls.mostRecent().args[0];
+    }
 
     async function connect(
       type: BluetoothTypes,
@@ -369,21 +377,33 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     }
 
     beforeEach(() => {
-      spyOn(bleManager, 'autoConnectScale').and.callFake(connected);
-      spyOn(bleManager, 'autoConnectPressureDevice').and.callFake(connected);
-      spyOn(bleManager, 'autoConnectTemperatureDevice').and.callFake(connected);
+      spyOn(bleManager, 'autoConnectScale').and.callFake(connectedAtOnce);
+      spyOn(bleManager, 'autoConnectPressureDevice').and.callFake(
+        connectedAtOnce,
+      );
+      spyOn(bleManager, 'autoConnectTemperatureDevice').and.callFake(
+        connectedAtOnce,
+      );
       spyOn(bleManager, 'autoConnectRefractometerDevice').and.callFake(
-        connected,
+        connectedAtOnce,
       );
     });
 
     it('stores the scale', async () => {
       await connect(BluetoothTypes.SCALE, { id: 'aa', type: ScaleType.LUNAR });
 
-      expect(change).toHaveBeenCalledOnceWith({
+      expect(storedPatch()).toEqual({
         scale_id: 'aa',
         scale_type: ScaleType.LUNAR,
       });
+      expect(connected.calls.mostRecent().args[1]).toEqual({
+        kind: BluetoothTypes.SCALE,
+        type: ScaleType.LUNAR,
+        id: 'aa',
+        name: '',
+        platform: '',
+      });
+      expect(change).not.toHaveBeenCalled();
       expect(showMessage).not.toHaveBeenCalled();
       expect(dismiss).toHaveBeenCalledTimes(1);
     });
@@ -394,7 +414,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
         type: ScaleType.DIFLUIDMICROBALANCE,
       });
 
-      expect(change).toHaveBeenCalledOnceWith({
+      expect(storedPatch()).toEqual({
         scale_id: 'aa',
         scale_type: ScaleType.DIFLUIDMICROBALANCE,
         bluetooth_command_delay: 300,
@@ -407,7 +427,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
         type: ScaleType.FELICITA,
       });
 
-      expect(change).toHaveBeenCalledOnceWith({
+      expect(storedPatch()).toEqual({
         scale_id: 'aa',
         scale_type: ScaleType.FELICITA,
         bluetooth_command_delay: 100,
@@ -417,7 +437,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     it('stores the pressure device', async () => {
       await connect(BluetoothTypes.PRESSURE, { id: 'bb', type: 'POPSICLE' });
 
-      expect(change).toHaveBeenCalledOnceWith({
+      expect(storedPatch()).toEqual({
         pressure_id: 'bb',
         pressure_type: 'POPSICLE',
       });
@@ -426,7 +446,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     it('stores the temperature device', async () => {
       await connect(BluetoothTypes.TEMPERATURE, { id: 'cc', type: 'ETI' });
 
-      expect(change).toHaveBeenCalledOnceWith({
+      expect(storedPatch()).toEqual({
         temperature_id: 'cc',
         temperature_type: 'ETI',
       });
@@ -435,8 +455,11 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     it('stores the refractometer and turns on the TDS parameter', async () => {
       await connect(BluetoothTypes.TDS, { id: 'dd', type: 'R2' });
 
+      expect(storedPatch()).toEqual({
+        refractometer_id: 'dd',
+        refractometer_type: 'R2',
+      });
       expect(change.calls.allArgs()).toEqual([
-        [{ refractometer_id: 'dd', refractometer_type: 'R2' }],
         [{ manage_parameters: { tds: true } }],
       ]);
       expect(showTdsEverywhere).toHaveBeenCalledTimes(1);
@@ -473,10 +496,11 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
 
       await connect(BluetoothTypes.TDS, { id: 'dd', type: 'R2' });
 
-      expect(change).toHaveBeenCalledOnceWith({
+      expect(storedPatch()).toEqual({
         refractometer_id: 'dd',
         refractometer_type: 'R2',
       });
+      expect(change).not.toHaveBeenCalled();
     });
 
     const notStored: [string, BluetoothTypes, { id: string; type: string }][] =
@@ -496,7 +520,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
       ];
     for (const [name, type, device] of notStored) {
       it(`tells when the ${name} was not stored and closes anyway`, async () => {
-        change.and.returnValues(Promise.resolve(false), Promise.resolve(true));
+        connected.and.resolveTo(false);
 
         await connect(type, device);
 
@@ -515,11 +539,12 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     }
 
     it('tells when the TDS parameter was not turned on', async () => {
-      change.and.returnValues(Promise.resolve(true), Promise.resolve(false));
+      change.and.resolveTo(false);
 
       await connect(BluetoothTypes.TDS, { id: 'dd', type: 'R2' });
 
-      expect(change).toHaveBeenCalledTimes(2);
+      expect(connected).toHaveBeenCalledTimes(1);
+      expect(change).toHaveBeenCalledTimes(1);
       expect(showMessage).toHaveBeenCalledOnceWith(
         'STORAGE_SAVE_FAILED',
         undefined,
@@ -547,7 +572,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
 
           const chooser = await openChooser(type);
 
-          expect(chooser.foundDevices()).toEqual([{ id: 'bb', type: 'X' }]);
+          expect(chooser.newDevices()).toEqual([{ id: 'bb', type: 'X' }]);
           chooser.ngOnDestroy();
           await drainMicrotasks();
         }),
@@ -560,9 +585,14 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
   let scan: Subject<{ id: string; type: string; name?: string }>;
   let dismiss: jasmine.Spy;
   let stopScanning: jasmine.Spy;
+  let zonelessSettings: ReturnType<typeof signal<DeepReadonly<ISettings>>>;
 
   beforeEach(() => {
     scan = new Subject();
+    zonelessSettings = signal<DeepReadonly<ISettings>>({
+      ...new Settings(),
+      scale_id: 'connected',
+    });
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     stopScanning = jasmine.createSpy('stopScanning').and.resolveTo();
     TestBed.configureTestingModule({
@@ -587,7 +617,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
         {
           provide: SettingsStore,
           useValue: {
-            settings: signal({ ...new Settings(), scale_id: 'connected' }),
+            settings: zonelessSettings,
           },
         },
         {
@@ -617,9 +647,10 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     return fixture;
   }
 
+  /** The radios of the found devices the chooser does not know. */
   function shownDevices(_element: HTMLElement): string[] {
-    return [..._element.querySelectorAll('ion-radio')].map((_radio) =>
-      (_radio.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    return [..._element.querySelectorAll('.chooser-new-devices ion-radio')].map(
+      (_radio) => (_radio.textContent ?? '').replace(/\s+/g, ' ').trim(),
     );
   }
 
@@ -701,5 +732,113 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     expect(fixture.componentInstance.deviceSelection()).toBe('');
     expect(shownDevices(fixture.nativeElement as HTMLElement)).toEqual([]);
     fixture.destroy();
+  });
+
+  describe('known devices', () => {
+    beforeEach(() => {
+      zonelessSettings.set({
+        ...new Settings(),
+        scale_id: 'connected',
+        scale_type: ScaleType.LUNAR,
+        known_bluetooth_devices: [
+          {
+            kind: BluetoothTypes.SCALE,
+            type: ScaleType.DECENT,
+            id: 'kitchen',
+            name: 'Decent Scale',
+            label: '',
+            last_connected: 0,
+            platform: '',
+          },
+        ],
+      });
+    });
+
+    function knownGroup(element: HTMLElement): HTMLElement | null {
+      return element.querySelector(
+        'ion-radio-group[aria-labelledby="chooser-known-heading"]',
+      );
+    }
+
+    it('shows them under their own heading with status and last connection, the id hidden', async () => {
+      const fixture = await render(BluetoothTypes.SCALE);
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(
+        element.querySelector('#chooser-known-heading')?.textContent?.trim(),
+      ).toBe('BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES');
+      expect(
+        element.querySelector('#chooser-new-heading')?.textContent?.trim(),
+      ).toBe('BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES');
+      const radios = [
+        ...(knownGroup(element)?.querySelectorAll('ion-radio') ?? []),
+      ];
+      expect(
+        radios.map((radio) =>
+          (radio.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        ),
+      ).toEqual([
+        'LUNAR, BLUETOOTH_DEVICE_CHOOSER.STATUS.SEARCHING, BLUETOOTH_DEVICE_CHOOSER.LAST_CONNECTED_UNKNOWN connected',
+        'Decent Scale, DECENT, BLUETOOTH_DEVICE_CHOOSER.STATUS.SEARCHING, BLUETOOTH_DEVICE_CHOOSER.LAST_CONNECTED_UNKNOWN kitchen',
+      ]);
+      expect(radios[1].querySelector('i')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+      fixture.destroy();
+    });
+
+    it('offers to switch to another device and shows the offline problem with the focus on its message', async () => {
+      const fixture = await render(BluetoothTypes.SCALE);
+      const element = fixture.nativeElement as HTMLElement;
+      const button = () =>
+        element.querySelectorAll<HTMLIonButtonElement>(
+          'ion-footer ion-button',
+        )[1];
+
+      fixture.componentInstance.deviceSelection.set('kitchen');
+      await fixture.whenStable();
+      expect(button().textContent?.trim()).toBe(
+        'BLUETOOTH_DEVICE_CHOOSER.SWITCH',
+      );
+
+      void fixture.componentInstance.connect();
+      while (fixture.componentInstance.busy()?.step !== 'searching') {
+        await new Promise((_resolve) => setTimeout(_resolve));
+      }
+      await fixture.whenStable();
+      expect(element.querySelector('.chooser-busy')?.textContent).toContain(
+        'BLUETOOTH_DEVICE_CHOOSER.STEP.SEARCHING',
+      );
+      expect(button().disabled).toBeTrue();
+
+      // The search ran its time without the device.
+      scan.complete();
+      while (!fixture.componentInstance.problem()) {
+        await new Promise((_resolve) => setTimeout(_resolve));
+      }
+      await fixture.whenStable();
+      await new Promise((_resolve) => setTimeout(_resolve));
+
+      const problem = element.querySelector('[role="alertdialog"]');
+      expect(problem?.textContent).toContain(
+        'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.OFFLINE',
+      );
+      expect(problem?.getAttribute('aria-labelledby')).toBe(
+        'chooser-problem-text',
+      );
+      // The message first, so that a screen reader reads it before the buttons.
+      for (
+        let i = 0;
+        i < 30 && document.activeElement?.id !== 'chooser-problem-text';
+        i++
+      ) {
+        await new Promise((_resolve) => requestAnimationFrame(_resolve));
+      }
+      expect(document.activeElement?.id).toBe('chooser-problem-text');
+      expect(problem?.textContent).toContain(
+        'BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN',
+      );
+      fixture.destroy();
+    });
   });
 });

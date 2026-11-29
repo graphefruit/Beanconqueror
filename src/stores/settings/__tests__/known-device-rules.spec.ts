@@ -3,8 +3,12 @@ import { Settings } from '../../../classes/settings/settings';
 import { IKnownBluetoothDevice } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import {
+  afterPickedSearch,
   CONNECTED_REFRESH_SECONDS,
   ConnectedDevice,
+  DeviceSighting,
+  deviceTitle,
+  knownDeviceRows,
   knownOfKind,
   MAX_KNOWN_DEVICES_PER_KIND,
   mergedOnImport,
@@ -587,6 +591,115 @@ describe('known Bluetooth devices', () => {
       expect(withDeviceKnownDevices(backup, legacySettings())).toBe(backup);
       expect(withDeviceKnownDevices(backup, undefined)).toBe(backup);
       expect(withDeviceKnownDevices(null, { scale_id: 'A' })).toBeNull();
+    });
+  });
+
+  describe('deviceTitle', () => {
+    it('is the label, else the advertised name, else the type, else the id', () => {
+      expect(deviceTitle(known({ label: 'Kitchen' }))).toBe('Kitchen');
+      expect(deviceTitle(known({}))).toBe('LUNAR-123');
+      expect(deviceTitle(known({ name: '' }))).toBe(ScaleType.LUNAR);
+      expect(deviceTitle(known({ name: '', type: '' }))).toBe(
+        'AA:BB:CC:DD:EE:01',
+      );
+    });
+  });
+
+  describe('knownDeviceRows', () => {
+    const sighting = (fields: Partial<DeviceSighting>): DeviceSighting => ({
+      activeConnected: false,
+      foundIds: [],
+      searching: false,
+      platform: 'android',
+      ...fields,
+    });
+    const list = [
+      known({ id: 'A1', name: 'old', last_connected: NOW - 7200 }),
+      known({ id: 'A2', name: 'new', last_connected: NOW - 60 }),
+      known({ id: IOS_ID, name: 'ios', platform: 'ios', last_connected: NOW }),
+      known({ id: 'T1', kind: BluetoothTypes.TEMPERATURE }),
+    ];
+
+    it('puts the device in use first, then the most recent, those of another phone last', () => {
+      const rows = knownDeviceRows(
+        list,
+        BluetoothTypes.SCALE,
+        { ...NO_ACTIVE, scale_id: 'a1' },
+        sighting({ activeConnected: true, foundIds: ['A2'] }),
+      );
+
+      expect(rows.map((row) => [row.id, row.status, row.active])).toEqual([
+        ['A1', 'connected', true],
+        ['A2', 'in-range', false],
+        [IOS_ID, 'other-phone', false],
+      ]);
+      expect(rows[1]).toEqual({
+        id: 'A2',
+        type: ScaleType.LUNAR,
+        title: 'new',
+        status: 'in-range',
+        lastConnected: NOW - 60,
+        active: false,
+      });
+    });
+
+    it('tells a device not seen yet while searching from one not found', () => {
+      const status = (searching: boolean) =>
+        knownDeviceRows(
+          list,
+          BluetoothTypes.SCALE,
+          NO_ACTIVE,
+          sighting({ searching }),
+        ).map((row) => row.status);
+
+      expect(status(true)).toEqual(['searching', 'searching', 'other-phone']);
+      expect(status(false)).toEqual(['not-found', 'not-found', 'other-phone']);
+    });
+
+    it('shows the device in use that is not connected like the others, found in any case of its id', () => {
+      const rows = knownDeviceRows(
+        list,
+        BluetoothTypes.SCALE,
+        { ...NO_ACTIVE, scale_id: 'A1' },
+        sighting({ foundIds: ['a1'] }),
+      );
+
+      expect(rows[0].status).toBe('in-range');
+    });
+
+    it('counts every entry as of this phone in the browser and an unknown platform as own', () => {
+      const rows = knownDeviceRows(
+        [...list, known({ id: 'X', platform: '' })],
+        BluetoothTypes.SCALE,
+        NO_ACTIVE,
+        sighting({ platform: '' }),
+      );
+      expect(rows.some((row) => row.status === 'other-phone')).toBeFalse();
+
+      const onIos = knownDeviceRows(
+        [known({ id: 'X', platform: '' })],
+        BluetoothTypes.SCALE,
+        NO_ACTIVE,
+        sighting({ platform: 'ios' }),
+      );
+      expect(onIos[0].status).toBe('not-found');
+    });
+  });
+
+  describe('afterPickedSearch', () => {
+    it('connects a found device', () => {
+      expect(afterPickedSearch('found', false)).toBe('found');
+      expect(afterPickedSearch('found', true)).toBe('found');
+    });
+
+    it('starts a search taken over by another scan once again, then says it was interrupted', () => {
+      expect(afterPickedSearch('displaced', false)).toBe('restart');
+      expect(afterPickedSearch('displaced', true)).toBe('interrupted');
+    });
+
+    it('says offline only when the search ran its time', () => {
+      expect(afterPickedSearch('timeout', false)).toBe('offline');
+      expect(afterPickedSearch('ended', true)).toBe('offline');
     });
   });
 });

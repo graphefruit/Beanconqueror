@@ -1,0 +1,718 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { ModalController, Platform } from '@ionic/angular';
+
+import { TranslateService } from '@ngx-translate/core';
+import { Subject } from 'rxjs';
+
+import { BluetoothTypes, ScaleType } from '../../../classes/devices';
+import { Settings } from '../../../classes/settings/settings';
+import { IKnownBluetoothDevice } from '../../../interfaces/settings/iKnownBluetoothDevice';
+import { ISettings } from '../../../interfaces/settings/iSettings';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import {
+  CoffeeBluetoothDevicesService,
+  PickedDeviceConnection,
+} from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIAnalytics } from '../../../services/uiAnalytics';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { DeviceState } from '../../../stores/devices/device-state';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import {
+  advance,
+  drainMicrotasks,
+  withMockClock,
+} from '../../../test-utils/fake-clock';
+import {
+  ANDROID_SCAN_SETTLE_MS,
+  BluetoothDeviceChooserPopoverComponent,
+  PICKED_SEARCH_MS,
+} from '../bluetooth-device-chooser-popover.component';
+
+interface ScanHit {
+  id: string;
+  type: string;
+  name?: string;
+}
+
+/** The focus moves to a problem after the next render, which a test without a fixture runs as a timer. */
+function withClock(spec: () => Promise<void>): () => Promise<void> {
+  return withMockClock(async () => {
+    await spec();
+    await advance(0);
+  });
+}
+
+const OLD_ID = 'AA:BB:CC:DD:EE:01';
+const NEW_ID = 'AA:BB:CC:DD:EE:02';
+
+function known(fields: Partial<IKnownBluetoothDevice>): IKnownBluetoothDevice {
+  return {
+    kind: BluetoothTypes.SCALE,
+    type: ScaleType.LUNAR,
+    id: NEW_ID,
+    name: 'LUNAR-2',
+    label: '',
+    last_connected: 1_800_000_000,
+    platform: '',
+    ...fields,
+  };
+}
+
+describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
+  let settings: ReturnType<typeof signal<DeepReadonly<ISettings>>>;
+  let scans: Subject<ScanHit>[];
+  let connections: ((result: PickedDeviceConnection) => void)[];
+  let order: string[];
+  let fake: Record<
+    | 'hasLocationPermission'
+    | 'hasBluetoothPermission'
+    | 'isBleEnabled'
+    | 'requestLocationPermissions'
+    | 'requestBluetoothPermissions'
+    | 'enableIOSBluetooth'
+    | 'scanForDevicesAndReport'
+    | 'connectPickedDevice'
+    | 'disconnectById'
+    | 'disconnect'
+    | 'disconnectPressureDevice'
+    | 'disconnectTemperatureDevice'
+    | 'disconnectRefractometerDevice'
+    | 'getScale'
+    | 'getPressureDevice'
+    | 'getTemperatureDevice'
+    | 'getRefractometerDevice',
+    jasmine.Spy
+  >;
+
+  let change: jasmine.Spy;
+  let connected: jasmine.Spy;
+  let showMessage: jasmine.Spy;
+  let dismiss: jasmine.Spy;
+  let announce: jasmine.Spy;
+  let pause: Subject<void>;
+  let platformName: string;
+
+  beforeEach(() => {
+    scans = [];
+    connections = [];
+    order = [];
+    platformName = '';
+    pause = new Subject();
+    settings = signal<DeepReadonly<ISettings>>({
+      ...new Settings(),
+      known_bluetooth_devices: [
+        known({}),
+        known({ id: OLD_ID, name: 'LUNAR-1', last_connected: 1_700_000_000 }),
+      ],
+    });
+    fake = {
+      hasLocationPermission: jasmine.createSpy().and.resolveTo(true),
+      hasBluetoothPermission: jasmine.createSpy().and.resolveTo(true),
+      isBleEnabled: jasmine.createSpy().and.resolveTo(true),
+      requestLocationPermissions: jasmine.createSpy().and.resolveTo(false),
+      requestBluetoothPermissions: jasmine.createSpy().and.resolveTo(false),
+      enableIOSBluetooth: jasmine.createSpy().and.resolveTo(),
+      scanForDevicesAndReport: jasmine.createSpy().and.callFake(() => {
+        const scan = new Subject<ScanHit>();
+        scans.push(scan);
+        return scan;
+      }),
+      connectPickedDevice: jasmine
+        .createSpy()
+        .and.callFake((_kind: unknown, _type: string, id: string) => {
+          order.push(`connect ${id}`);
+          return new Promise<PickedDeviceConnection>((resolve) =>
+            connections.push(resolve),
+          );
+        }),
+      disconnectById: jasmine.createSpy().and.callFake((id: string) => {
+        order.push(`disconnect by id ${id}`);
+        return Promise.resolve();
+      }),
+      disconnect: jasmine.createSpy().and.callFake((id: string) => {
+        order.push(`disconnect ${id}`);
+        return Promise.resolve(true);
+      }),
+      disconnectPressureDevice: jasmine.createSpy().and.resolveTo(true),
+      disconnectTemperatureDevice: jasmine.createSpy().and.resolveTo(true),
+      disconnectRefractometerDevice: jasmine.createSpy().and.resolveTo(true),
+      getScale: jasmine.createSpy().and.returnValue(null),
+      getPressureDevice: jasmine.createSpy().and.returnValue(null),
+      getTemperatureDevice: jasmine.createSpy().and.returnValue(null),
+      getRefractometerDevice: jasmine.createSpy().and.returnValue(null),
+    };
+    change = jasmine.createSpy('change').and.callFake((patch: object) => {
+      order.push(`store ${JSON.stringify(patch)}`);
+      settings.update((current) => ({ ...current, ...patch }));
+      return Promise.resolve(true);
+    });
+    connected = jasmine.createSpy('connected').and.resolveTo(true);
+    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    announce = jasmine.createSpy('announce');
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ModalController, useValue: { dismiss } },
+        {
+          provide: Platform,
+          useValue: { is: (name: string) => name === platformName, pause },
+        },
+        {
+          provide: UIAlert,
+          useValue: {
+            showMessage,
+            showLoadingSpinner: () => Promise.resolve(),
+            hideLoadingSpinner: () => Promise.resolve(),
+            withLoadingSpinner: <T>(action: () => Promise<T>) => action(),
+          },
+        },
+        { provide: Announcer, useValue: { announce } },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+        {
+          provide: TranslateService,
+          useValue: {
+            instant: (key: string, params?: { name?: string }) =>
+              `${key}(${params?.name ?? ''})`,
+          },
+        },
+        { provide: PreparationCommands, useValue: {} },
+        { provide: SettingsStore, useValue: { settings } },
+        { provide: SettingsCommands, useValue: { change, connected } },
+        { provide: CoffeeBluetoothDevicesService, useValue: fake },
+      ],
+    });
+  });
+
+  function chooserFor(
+    type: BluetoothTypes = BluetoothTypes.SCALE,
+  ): BluetoothDeviceChooserPopoverComponent {
+    const chooser = TestBed.runInInjectionContext(
+      () => new BluetoothDeviceChooserPopoverComponent(),
+    );
+    // The modal sets this input; without a component ref the test stands in for it.
+    Object.defineProperty(chooser, 'bluetoothTypeSearch', {
+      value: signal(type),
+    });
+    return chooser;
+  }
+
+  async function openChooser(
+    type: BluetoothTypes = BluetoothTypes.SCALE,
+  ): Promise<BluetoothDeviceChooserPopoverComponent> {
+    const chooser = chooserFor(type);
+    void chooser.ngOnInit();
+    await drainMicrotasks();
+    return chooser;
+  }
+
+  /** Picks a device and presses the button. */
+  async function pick(
+    chooser: BluetoothDeviceChooserPopoverComponent,
+    id: string,
+  ): Promise<void> {
+    chooser.deviceSelection.set(id);
+    void chooser.connect();
+    await drainMicrotasks();
+  }
+
+  function lastScan(): Subject<ScanHit> {
+    return scans[scans.length - 1];
+  }
+
+  function withActiveScale() {
+    settings.update((current) => ({
+      ...current,
+      scale_id: OLD_ID,
+      scale_type: ScaleType.LUNAR,
+    }));
+  }
+
+  it('lists the known devices first, the one in use on top, and not again under the new ones', async () => {
+    withActiveScale();
+    const chooser = await openChooser();
+    scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR, name: 'LUNAR-2' });
+    scans[0].next({ id: 'ff', type: ScaleType.DECENT });
+
+    expect(chooser.knownDevices().map((row) => [row.id, row.status])).toEqual([
+      [OLD_ID, 'searching'],
+      [NEW_ID, 'in-range'],
+    ]);
+    expect(chooser.newDevices().map((device) => device.id)).toEqual(['ff']);
+    chooser.ngOnDestroy();
+  });
+
+  it('selecting devices neither searches, connects nor disconnects', async () => {
+    withActiveScale();
+    const chooser = await openChooser();
+
+    chooser.deviceSelection.set(NEW_ID);
+    chooser.deviceSelection.set(OLD_ID);
+    chooser.deviceSelection.set(NEW_ID);
+    await drainMicrotasks();
+
+    expect(scans.length).toBe(1);
+    expect(fake.connectPickedDevice).not.toHaveBeenCalled();
+    expect(fake.disconnect).not.toHaveBeenCalled();
+    expect(fake.disconnectById).not.toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
+    expect(chooser.switching()).toBeTrue();
+    chooser.ngOnDestroy();
+  });
+
+  it('does not connect the device in use again', async () => {
+    withActiveScale();
+    const chooser = await openChooser();
+    chooser.deviceSelection.set(OLD_ID);
+
+    expect(chooser.connectDisabled()).toBeTrue();
+    await chooser.connect();
+    expect(scans.length).toBe(1);
+    chooser.ngOnDestroy();
+  });
+
+  it(
+    'searches for a picked known device and connects it once found',
+    withClock(async () => {
+      const chooser = await openChooser();
+      await pick(chooser, NEW_ID);
+
+      expect(scans[0].observed).toBeFalse();
+      expect(scans.length).toBe(2);
+      expect(chooser.busy()).toEqual({ step: 'searching', title: 'LUNAR-2' });
+      expect(announce).toHaveBeenCalledWith(
+        'BLUETOOTH_DEVICE_CHOOSER.STEP.SEARCHING(LUNAR-2)',
+      );
+
+      lastScan().next({ id: 'ff', type: ScaleType.DECENT });
+      expect(fake.connectPickedDevice).not.toHaveBeenCalled();
+      // Ids differ in case between plugin versions.
+      lastScan().next({
+        id: NEW_ID.toLowerCase(),
+        type: ScaleType.LUNAR,
+        name: 'LUNAR-2',
+      });
+      await drainMicrotasks();
+
+      expect(lastScan().observed).toBeFalse();
+      expect(fake.connectPickedDevice).toHaveBeenCalledOnceWith(
+        BluetoothTypes.SCALE,
+        ScaleType.LUNAR,
+        NEW_ID.toLowerCase(),
+        30_000,
+      );
+      expect(connected).not.toHaveBeenCalled();
+
+      connections[0]('connected');
+      await drainMicrotasks();
+
+      expect(connected).toHaveBeenCalledTimes(1);
+      const [patch, device] = connected.calls.mostRecent().args;
+      expect(patch).toEqual({
+        scale_id: NEW_ID.toLowerCase(),
+        scale_type: ScaleType.LUNAR,
+      });
+      expect(device).toEqual({
+        kind: BluetoothTypes.SCALE,
+        type: ScaleType.LUNAR,
+        id: NEW_ID.toLowerCase(),
+        name: 'LUNAR-2',
+        platform: '',
+      });
+      expect(dismiss).toHaveBeenCalledTimes(1);
+      expect(chooser.problem()).toBeUndefined();
+    }),
+  );
+
+  it(
+    'says the device is offline when the search ran its time, and stores nothing',
+    withClock(async () => {
+      const chooser = await openChooser();
+      await pick(chooser, NEW_ID);
+
+      await advance(PICKED_SEARCH_MS - 1);
+      expect(chooser.problem()).toBeUndefined();
+      await advance(1);
+
+      expect(chooser.problem()?.reason).toBe('offline');
+      expect(chooser.busy()).toBeUndefined();
+      expect(lastScan().observed).toBeFalse();
+      expect(announce).toHaveBeenCalledWith(
+        'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.OFFLINE(LUNAR-2)',
+      );
+      expect(fake.connectPickedDevice).not.toHaveBeenCalled();
+      expect(change).not.toHaveBeenCalled();
+      expect(connected).not.toHaveBeenCalled();
+      expect(dismiss).not.toHaveBeenCalled();
+
+      // Switched on again: trying again searches once more and connects.
+      void chooser.retry();
+      await drainMicrotasks();
+      expect(chooser.problem()).toBeUndefined();
+      lastScan().next({ id: NEW_ID, type: ScaleType.LUNAR });
+      await drainMicrotasks();
+      connections[0]('connected');
+      await drainMicrotasks();
+      expect(connected).toHaveBeenCalledTimes(1);
+    }),
+  );
+
+  it(
+    'says offline also when its search ends early',
+    withClock(async () => {
+      const chooser = await openChooser();
+      await pick(chooser, NEW_ID);
+      lastScan().complete();
+      await drainMicrotasks();
+
+      expect(chooser.problem()?.reason).toBe('offline');
+    }),
+  );
+
+  it(
+    'starts its search again once when another scan takes it over',
+    withClock(async () => {
+      const chooser = await openChooser();
+      await pick(chooser, NEW_ID);
+      const displaced = lastScan();
+
+      displaced.error(new Error('displaced'));
+      await drainMicrotasks();
+
+      expect(scans.length).toBe(3);
+      expect(chooser.problem()).toBeUndefined();
+      lastScan().next({ id: NEW_ID, type: ScaleType.LUNAR });
+      await drainMicrotasks();
+      expect(fake.connectPickedDevice).toHaveBeenCalledTimes(1);
+      chooser.ngOnDestroy();
+    }),
+  );
+
+  it(
+    'says the search was interrupted, not offline, when it is taken over again',
+    withClock(async () => {
+      const chooser = await openChooser();
+      await pick(chooser, NEW_ID);
+      lastScan().error(new Error('displaced'));
+      await drainMicrotasks();
+      lastScan().error(new Error('displaced'));
+      await drainMicrotasks();
+
+      expect(chooser.problem()?.reason).toBe('interrupted');
+      expect(scans.length).toBe(3);
+      await advance(PICKED_SEARCH_MS);
+      expect(chooser.problem()?.reason).toBe('interrupted');
+      expect(fake.connectPickedDevice).not.toHaveBeenCalled();
+    }),
+  );
+
+  it(
+    'says Bluetooth is off instead of offline and does not search',
+    withClock(async () => {
+      const chooser = await openChooser();
+      fake.isBleEnabled.and.resolveTo(false);
+      await pick(chooser, NEW_ID);
+
+      expect(chooser.problem()?.reason).toBe('bluetooth-off');
+      expect(scans.length).toBe(1);
+      // The problem says it; no second message on top.
+      expect(showMessage).not.toHaveBeenCalled();
+    }),
+  );
+
+  it(
+    'says the permission is missing instead of offline and does not search',
+    withClock(async () => {
+      const chooser = await openChooser();
+      fake.hasBluetoothPermission.and.resolveTo(false);
+      await pick(chooser, NEW_ID);
+      await drainMicrotasks();
+
+      expect(chooser.problem()?.reason).toBe('permission');
+      expect(fake.requestBluetoothPermissions).toHaveBeenCalled();
+      expect(scans.length).toBe(1);
+    }),
+  );
+
+  it(
+    'tells when connecting timed out and stores nothing',
+    withClock(async () => {
+      const chooser = await openChooser();
+      scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+      await pick(chooser, NEW_ID);
+      // Found by the search of the chooser: connected without another search.
+      expect(scans.length).toBe(1);
+      expect(fake.connectPickedDevice).toHaveBeenCalledTimes(1);
+
+      connections[0]('timeout');
+      await drainMicrotasks();
+
+      expect(chooser.problem()?.reason).toBe('timeout');
+      expect(chooser.problem()?.previous).toBeUndefined();
+      expect(connected).not.toHaveBeenCalled();
+      expect(change).not.toHaveBeenCalled();
+    }),
+  );
+
+  it(
+    'cancels the search: nothing is connected after it',
+    withClock(async () => {
+      const chooser = await openChooser();
+      await pick(chooser, NEW_ID);
+      const search = lastScan();
+
+      chooser.cancel();
+
+      expect(search.observed).toBeFalse();
+      expect(chooser.busy()).toBeUndefined();
+      await advance(PICKED_SEARCH_MS);
+      expect(chooser.problem()).toBeUndefined();
+      expect(fake.connectPickedDevice).not.toHaveBeenCalled();
+    }),
+  );
+
+  it(
+    'cancels connecting by disconnecting the device, and stores nothing when it connects later',
+    withClock(async () => {
+      const chooser = await openChooser();
+      scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+      await pick(chooser, NEW_ID);
+
+      chooser.cancel();
+      expect(fake.disconnectById).toHaveBeenCalledOnceWith(NEW_ID);
+
+      connections[0]('connected');
+      await drainMicrotasks();
+      expect(connected).not.toHaveBeenCalled();
+      expect(dismiss).not.toHaveBeenCalled();
+    }),
+  );
+
+  it(
+    'ends the search when it is closed while waiting',
+    withClock(async () => {
+      const chooser = await openChooser();
+      await pick(chooser, NEW_ID);
+      const search = lastScan();
+
+      chooser.ngOnDestroy();
+
+      expect(search.observed).toBeFalse();
+      await advance(PICKED_SEARCH_MS);
+      expect(chooser.problem()).toBeUndefined();
+      expect(fake.connectPickedDevice).not.toHaveBeenCalled();
+    }),
+  );
+
+  it(
+    'ends the search when the app pauses, and connects nothing after the resume',
+    withClock(async () => {
+      const chooser = await openChooser();
+      await pick(chooser, NEW_ID);
+      const search = lastScan();
+
+      pause.next();
+
+      expect(search.observed).toBeFalse();
+      expect(chooser.problem()?.reason).toBe('paused');
+      search.next({ id: NEW_ID, type: ScaleType.LUNAR });
+      await advance(PICKED_SEARCH_MS);
+      expect(fake.connectPickedDevice).not.toHaveBeenCalled();
+      expect(chooser.problem()?.reason).toBe('paused');
+      chooser.ngOnDestroy();
+    }),
+  );
+
+  it(
+    'waits for the start connection before it searches',
+    withClock(async () => {
+      const deviceState = TestBed.inject(DeviceState);
+      deviceState.setStartConnectionRunning(true);
+
+      const chooser = await openChooser();
+      expect(scans.length).toBe(0);
+      expect(chooser.busy()?.step).toBe('waiting-start');
+      expect(chooser.connectDisabled()).toBeTrue();
+
+      deviceState.setStartConnectionRunning(false);
+      await drainMicrotasks();
+
+      expect(chooser.busy()).toBeUndefined();
+      expect(scans.length).toBe(1);
+      chooser.ngOnDestroy();
+    }),
+  );
+
+  it(
+    'waits for the start connection before it searches for a pick, and not after being closed',
+    withClock(async () => {
+      const deviceState = TestBed.inject(DeviceState);
+      const chooser = await openChooser();
+      deviceState.setStartConnectionRunning(true);
+      await pick(chooser, NEW_ID);
+      expect(chooser.busy()?.step).toBe('waiting-start');
+
+      chooser.ngOnDestroy();
+      deviceState.setStartConnectionRunning(false);
+      await drainMicrotasks();
+
+      expect(scans.length).toBe(1);
+      expect(fake.connectPickedDevice).not.toHaveBeenCalled();
+    }),
+  );
+
+  describe('switching the scale in use', () => {
+    beforeEach(() => {
+      withActiveScale();
+      fake.getScale.and.returnValue({ device_id: OLD_ID });
+    });
+
+    it(
+      'stops the search, waits on Android, forgets and disconnects the old scale, then connects the new one',
+      withClock(async () => {
+        platformName = 'android';
+        const chooser = await openChooser();
+        await pick(chooser, NEW_ID);
+        const search = lastScan();
+        search.next({ id: NEW_ID, type: ScaleType.LUNAR, name: 'LUNAR-2' });
+        await drainMicrotasks();
+
+        expect(search.observed).toBeFalse();
+        expect(chooser.busy()?.step).toBe('connecting');
+        await advance(ANDROID_SCAN_SETTLE_MS - 1);
+        expect(order).toEqual([]);
+        await advance(1);
+
+        expect(order).toEqual([
+          'store {"scale_id":"","scale_type":null}',
+          `disconnect ${OLD_ID}`,
+          `connect ${NEW_ID}`,
+        ]);
+        expect(fake.disconnect).toHaveBeenCalledOnceWith(OLD_ID, false);
+
+        connections[0]('connected');
+        await drainMicrotasks();
+        expect(connected.calls.mostRecent().args[0]).toEqual({
+          scale_id: NEW_ID,
+          scale_type: ScaleType.LUNAR,
+        });
+        expect(connected.calls.mostRecent().args[1].platform).toBe('android');
+      }),
+    );
+
+    it(
+      'disconnects an old scale without a device object by its id',
+      withClock(async () => {
+        fake.getScale.and.returnValue(null);
+        const chooser = await openChooser();
+        scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+        await pick(chooser, NEW_ID);
+
+        expect(order).toEqual([
+          'store {"scale_id":"","scale_type":null}',
+          `disconnect by id ${OLD_ID}`,
+          `connect ${NEW_ID}`,
+        ]);
+        chooser.ngOnDestroy();
+      }),
+    );
+
+    it(
+      'stores no id when the new scale fails and offers the old one again',
+      withClock(async () => {
+        const chooser = await openChooser();
+        scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+        await pick(chooser, NEW_ID);
+
+        connections[0]('failed');
+        await drainMicrotasks();
+
+        const problem = chooser.problem();
+        expect(problem?.reason).toBe('failed');
+        expect(problem?.previous?.id).toBe(OLD_ID);
+        expect(settings().scale_id).toBe('');
+        expect(connected).not.toHaveBeenCalled();
+
+        void chooser.reconnectPrevious();
+        await drainMicrotasks();
+        expect(chooser.deviceSelection()).toBe(OLD_ID);
+        expect(chooser.busy()?.step).toBe('searching');
+        lastScan().next({ id: OLD_ID, type: ScaleType.LUNAR });
+        await drainMicrotasks();
+        expect(fake.connectPickedDevice.calls.mostRecent().args[2]).toBe(
+          OLD_ID,
+        );
+        chooser.ngOnDestroy();
+      }),
+    );
+
+    it(
+      'leaves the old scale connected when it cannot be forgotten',
+      withClock(async () => {
+        change.and.resolveTo(false);
+        const chooser = await openChooser();
+        scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+        await pick(chooser, NEW_ID);
+
+        expect(chooser.problem()?.reason).toBe('failed');
+        expect(fake.disconnect).not.toHaveBeenCalled();
+        expect(fake.connectPickedDevice).not.toHaveBeenCalled();
+        expect(showMessage).toHaveBeenCalledOnceWith(
+          'STORAGE_SAVE_FAILED',
+          undefined,
+          undefined,
+          true,
+        );
+      }),
+    );
+
+    it(
+      'keeps the old scale when the new one is offline',
+      withClock(async () => {
+        const chooser = await openChooser();
+        await pick(chooser, NEW_ID);
+        await advance(PICKED_SEARCH_MS);
+
+        expect(chooser.problem()?.reason).toBe('offline');
+        expect(settings().scale_id).toBe(OLD_ID);
+        expect(fake.disconnect).not.toHaveBeenCalled();
+      }),
+    );
+  });
+
+  describe('a machine', () => {
+    it(
+      'shows no known devices and hands the found machine back as before',
+      withClock(async () => {
+        settings.update((current) => ({ ...current, scale_id: OLD_ID }));
+        const chooser = await openChooser(BluetoothTypes.MACHINE);
+        const machine = { id: 'cc', type: 'METICULOUS', name: 'Meticulous' };
+        scans[0].next(machine);
+
+        expect(chooser.knownDevices()).toEqual([]);
+        expect(chooser.newDevices()).toEqual([machine]);
+        expect(chooser.switching()).toBeFalse();
+
+        chooser.deviceSelection.set('cc');
+        await chooser.connect();
+
+        expect(fake.scanForDevicesAndReport.calls.allArgs()).toEqual([
+          [BluetoothTypes.MACHINE],
+        ]);
+        expect(fake.connectPickedDevice).not.toHaveBeenCalled();
+        expect(change).not.toHaveBeenCalled();
+        expect(dismiss).toHaveBeenCalledOnceWith(
+          { dismissed: true, device: machine },
+          undefined,
+          BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
+        );
+        chooser.ngOnDestroy();
+      }),
+    );
+  });
+});

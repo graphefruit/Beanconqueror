@@ -1,5 +1,6 @@
 import { inject, Service } from '@angular/core';
 
+import { ConnectedDevice, recordConnected } from './known-device-rules';
 import {
   applyPatch,
   repairImportedSettings,
@@ -19,6 +20,18 @@ export class SettingsCommands {
   /** Stores the fields of `patch` and what follows from them (`applyPatch`). */
   public change(patch: SettingsPatch): Promise<boolean> {
     return this.settings.update((draft) => applyPatch(draft, patch));
+  }
+
+  /** A device the user connected: `patch` holds it as the one in use, and it is noted in the known devices. */
+  public connected(
+    patch: SettingsPatch,
+    device: ConnectedDevice,
+    nowSec: number,
+  ): Promise<boolean> {
+    return this.settings.update((draft) => {
+      applyPatch(draft, patch);
+      recordConnected(draft, device, nowSec);
+    });
   }
 
   /** After an import, see `repairImportedSettings`. */

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { BluetoothTypes, ScaleType } from '../../../classes/devices';
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
@@ -24,6 +25,34 @@ describe('SettingsCommands', () => {
     await legacy.initializeStorage();
     commands = TestBed.inject(SettingsCommands);
     await legacy.storageReady();
+  });
+
+  it('stores a connected device as the one in use and notes it in one write', async () => {
+    const saved = await commands.connected(
+      { scale_id: 'AA', scale_type: ScaleType.LUNAR },
+      {
+        kind: BluetoothTypes.SCALE,
+        type: ScaleType.LUNAR,
+        id: 'AA',
+        name: 'LUNAR-1',
+        platform: 'android',
+      },
+      1_800_000_000,
+    );
+
+    expect(saved).toBeTrue();
+    expect(stored().scale_id).toBe('AA');
+    expect(stored().known_bluetooth_devices).toEqual([
+      {
+        kind: BluetoothTypes.SCALE,
+        type: ScaleType.LUNAR,
+        id: 'AA',
+        name: 'LUNAR-1',
+        label: '',
+        last_connected: 1_800_000_000,
+        platform: 'android',
+      },
+    ]);
   });
 
   it('stores a nested change in the settings legacy code holds', async () => {

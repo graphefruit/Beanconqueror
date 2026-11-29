@@ -1463,6 +1463,37 @@
         "PERMISSION_MISSING": "BeanConqueror may not use Bluetooth or the location, so it cannot find devices. Allow both for BeanConqueror in the system settings, then search again.",
         "BLUETOOTH_OFF": "Bluetooth is turned off or BeanConqueror may not use it. Turn Bluetooth on and allow it for BeanConqueror in the system settings, then search again."
     },
+    "BLUETOOTH_DEVICE_CHOOSER": {
+        "KNOWN_DEVICES": "Known devices",
+        "NEW_DEVICES": "New devices",
+        "SWITCH": "Switch",
+        "TRY_AGAIN": "Try again",
+        "RECONNECT_PREVIOUS": "Connect {{name}} again",
+        "LAST_CONNECTED": "last connected on {{date}}",
+        "LAST_CONNECTED_UNKNOWN": "last connected: unknown",
+        "STATUS": {
+            "CONNECTED": "connected",
+            "IN_RANGE": "in range",
+            "SEARCHING": "searching …",
+            "NOT_FOUND": "not found",
+            "OTHER_PHONE": "from another phone"
+        },
+        "STEP": {
+            "WAITING_START": "The saved devices are being connected after the start …",
+            "SEARCHING": "Searching for {{name}} …",
+            "CONNECTING": "Connecting {{name}} …"
+        },
+        "PROBLEM": {
+            "OFFLINE": "{{name}} is offline. Please move within range or switch it on.",
+            "INTERRUPTED": "Another search interrupted the search for {{name}}. Please try again.",
+            "BLUETOOTH_OFF": "Bluetooth is turned off or BeanConqueror may not use it. Turn Bluetooth on and allow it for BeanConqueror in the system settings, then try again.",
+            "PERMISSION": "BeanConqueror may not use Bluetooth or the location, so it cannot find {{name}}. Allow both for BeanConqueror in the system settings, then try again.",
+            "TIMEOUT": "{{name}} was found but did not connect in time. Please try again.",
+            "FAILED": "{{name}} could not be connected. Please try again.",
+            "PAUSED": "The search for {{name}} stopped because the app went to the background. Please try again."
+        }
+    },
+    "BLUETOOTH_SWITCH_DEVICE": "Switch device",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "Generate share code \/ nfc",
     "BEAN_CODE_ACTION": {
         "TITLE": "Bean qr\/nfc code action",

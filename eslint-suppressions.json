@@ -1628,16 +1628,10 @@
   },
   "src/popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 14
+      "count": 3
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 4
-    },
-    "no-async-promise-executor": {
-      "count": 4
-    },
-    "no-empty": {
-      "count": 5
+      "count": 1
     }
   },
   "src/popover/datetime-popover/datetime-popover.component.ts": {

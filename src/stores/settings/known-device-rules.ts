@@ -2,6 +2,7 @@ import { BluetoothTypes } from '../../classes/devices/types';
 import {
   IKnownBluetoothDevice,
   KnownDeviceKind,
+  KnownDevicePlatform,
 } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
@@ -129,7 +130,8 @@ export function storedKnownDevices(settings: unknown): IKnownBluetoothDevice[] {
     : seedKnownDevices(settings);
 }
 
-function activeId(
+/** The id of the device of the settings of a kind, '' for none. */
+export function activeId(
   settings: DeepReadonly<ActiveSettings>,
   kind: KnownDeviceKind,
 ): string {
@@ -311,4 +313,118 @@ export function recordConnected(
     nowSec,
     draft,
   ) as IKnownBluetoothDevice[];
+}
+
+/** What the device chooser shows of a known device. */
+export type KnownDeviceStatus =
+  'connected' | 'in-range' | 'searching' | 'not-found' | 'other-phone';
+
+export interface KnownDeviceRow {
+  readonly id: string;
+  readonly type: string;
+  /** See `deviceTitle`. */
+  readonly title: string;
+  readonly status: KnownDeviceStatus;
+  /** Unix seconds, 0 when not known. */
+  readonly lastConnected: number;
+  /** The device of the settings (`scale_id`, ...). */
+  readonly active: boolean;
+}
+
+/** What the chooser knows right now about the devices around. */
+export interface DeviceSighting {
+  /** The device of the settings is connected. */
+  readonly activeConnected: boolean;
+  /** Ids the search of the chooser reported. */
+  readonly foundIds: readonly string[];
+  readonly searching: boolean;
+  /** Of this phone; '' in the browser, where every entry counts as its own. */
+  readonly platform: KnownDevicePlatform;
+}
+
+/** The name the user knows a device by; the id when nothing else is known. */
+export function deviceTitle(
+  device: Pick<KnownDevice, 'label' | 'name' | 'type' | 'id'>,
+): string {
+  return device.label || device.name || device.type || device.id;
+}
+
+/**
+ * The rows of the known devices of a kind: the one in use first, then the
+ * most recently connected, those connected on another phone last (their id
+ * does not work here on iOS).
+ */
+export function knownDeviceRows(
+  list: KnownDevices,
+  kind: KnownDeviceKind,
+  settings: DeepReadonly<ActiveSettings>,
+  sighting: DeviceSighting,
+): KnownDeviceRow[] {
+  const id = activeId(settings, kind);
+  const rows = knownOfKind(list, kind, settings).map(
+    (entry): KnownDeviceRow => {
+      const active = id !== '' && sameDevice(entry, { kind, id });
+      const found = sighting.foundIds.some((foundId) =>
+        sameDevice(entry, { kind, id: foundId }),
+      );
+      let status: KnownDeviceStatus;
+      if (active && sighting.activeConnected) {
+        status = 'connected';
+      } else if (found) {
+        status = 'in-range';
+      } else if (
+        sighting.platform !== '' &&
+        entry.platform !== '' &&
+        entry.platform !== sighting.platform
+      ) {
+        status = 'other-phone';
+      } else {
+        status = sighting.searching ? 'searching' : 'not-found';
+      }
+      return {
+        id: entry.id,
+        type: entry.type,
+        title: deviceTitle(entry),
+        status,
+        lastConnected: entry.last_connected,
+        active,
+      };
+    },
+  );
+  return [
+    ...rows.filter((row) => row.status !== 'other-phone'),
+    ...rows.filter((row) => row.status === 'other-phone'),
+  ];
+}
+
+/** Why connecting a picked device did not work. */
+export type ConnectProblem =
+  | 'offline'
+  | 'interrupted'
+  | 'bluetooth-off'
+  | 'permission'
+  | 'timeout'
+  | 'failed'
+  | 'paused';
+
+/** What the search for one picked device reported. */
+export type PickedSearchEvent = 'found' | 'displaced' | 'ended' | 'timeout';
+
+/**
+ * The next step of the search for a picked device. Another caller (the start
+ * scan, a reconnect, the Move 2) can take the one native scan; the search is
+ * started again once, and only a search that ran its time says "offline".
+ */
+export function afterPickedSearch(
+  event: PickedSearchEvent,
+  restarted: boolean,
+): 'found' | 'restart' | ConnectProblem {
+  switch (event) {
+    case 'found':
+      return 'found';
+    case 'displaced':
+      return restarted ? 'interrupted' : 'restart';
+    default:
+      return 'offline';
+  }
 }

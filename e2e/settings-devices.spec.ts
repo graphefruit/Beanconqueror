@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
-import { openAddBrew } from './support/brew-form';
+import { BREW_TEST_START, openAddBrew } from './support/brew-form';
 import {
   moveSlider,
   openSettings,
@@ -284,4 +284,124 @@ test('the device menu of the brew form disconnects and connects devices', async 
     'Connect refractometer',
   ]);
   expect(await storedSetting(page, 'temperature_id')()).toBe('');
+});
+
+/**
+ * A Bluetooth plugin that is on and whose scans find nothing; it notes
+ * connecting and disconnecting in `window.__bluetoothCalls`.
+ */
+async function bluetoothOnFindingNothing(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const calls: string[] = [];
+    const note = (call: string) => () => {
+      calls.push(call);
+      return Promise.resolve();
+    };
+    Object.defineProperty(window, '__bluetoothCalls', { value: calls });
+    Object.defineProperty(window, 'ble', {
+      configurable: true,
+      value: {
+        startScanWithOptions: () => undefined,
+        connect: note('connect'),
+        autoConnect: note('connect'),
+        withPromises: {
+          isEnabled: () => Promise.resolve(),
+          stopScan: () => Promise.resolve(),
+          disconnect: note('disconnect'),
+        },
+      },
+    });
+  });
+}
+
+function bluetoothCalls(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { __bluetoothCalls: string[] }).__bluetoothCalls,
+  );
+}
+
+function withKnownScales(settings: StoredSettings): void {
+  settings.scale_id = 'AA:BB:CC:DD:EE:01';
+  settings.scale_type = 'DECENT';
+  settings.known_bluetooth_devices = [
+    {
+      kind: 'SCALE',
+      type: 'DECENT',
+      id: 'AA:BB:CC:DD:EE:01',
+      name: 'Decent Scale',
+      label: '',
+      last_connected: 0,
+      platform: '',
+    },
+    {
+      kind: 'SCALE',
+      type: 'LUNAR',
+      id: 'AA:BB:CC:DD:EE:03',
+      name: 'LUNAR-123',
+      label: '',
+      last_connected: Math.floor(BREW_TEST_START.getTime() / 1000) - 86_400,
+      platform: '',
+    },
+  ];
+}
+
+test('the known scales come first, picking one only selects it, and one not found is offline', async ({
+  page,
+}) => {
+  await bluetoothOnFindingNothing(page);
+  await startOnSettings(page, withKnownScales);
+  await showSettingsTab(page, 'Bluetooth scale');
+  await page
+    .getByRole('button', { name: 'Switch device', exact: true })
+    .click();
+
+  await expect(
+    page.getByRole('dialog', { name: 'Search Bluetooth Devices' }),
+  ).toBeVisible();
+  const known = page.getByRole('radiogroup', { name: 'Known devices' });
+  const scales = known.getByRole('radio');
+  await expect(scales).toHaveCount(2);
+  // The scale in use first, then the others by their last connection.
+  await expect(scales.first()).toHaveAccessibleName(/^Decent Scale, DECENT/);
+  await expect(scales.nth(1)).toHaveAccessibleName(/^LUNAR-123, LUNAR/);
+  await expect(known).toContainText('last connected: unknown');
+  await expect(known).toContainText('last connected on');
+  const connect = page.getByRole('button', { name: 'Connect', exact: true });
+  await expect(connect).toBeDisabled();
+  // The start connection of the app tries the scale in use once; the chooser waits for it.
+  await expect.poll(() => bluetoothCalls(page)).toEqual(['connect']);
+  await expect(
+    page.getByText('The saved devices are being connected after the start …'),
+  ).toHaveCount(0);
+  const atStart = ['connect'];
+
+  // The arrow keys only move the selection.
+  await scales.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(scales.nth(1)).toBeChecked();
+  const switchTo = page.getByRole('button', { name: 'Switch', exact: true });
+  await expect(switchTo).toBeEnabled();
+  expect(await bluetoothCalls(page)).toEqual(atStart);
+  expect(await storedSetting(page, 'scale_id')()).toBe('AA:BB:CC:DD:EE:01');
+
+  await switchTo.click();
+  await expect(page.getByText('Searching for LUNAR-123 …')).toBeVisible();
+  await page.clock.fastForward(20_000);
+
+  const offline = page.getByRole('alertdialog', {
+    name: 'LUNAR-123 is offline. Please move within range or switch it on.',
+  });
+  await expect(offline).toBeVisible();
+  await expect(
+    offline.getByRole('button', { name: 'Try again' }),
+  ).toBeVisible();
+  // Nothing was connected or disconnected, and the scale in use stays.
+  expect(await bluetoothCalls(page)).toEqual(atStart);
+  expect(await storedSetting(page, 'scale_id')()).toBe('AA:BB:CC:DD:EE:01');
+
+  await offline.getByRole('button', { name: 'Cancel' }).click();
+  await expect(offline).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await dialogsClosed(page);
 });
