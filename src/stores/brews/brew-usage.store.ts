@@ -3,8 +3,8 @@ import { inject, Service, Signal, signal } from '@angular/core';
 import { Brew } from '../../classes/brew/brew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
-import { field, isStoredObject } from '../beans/bean-usage.store';
 import { readSettled, StoreHub } from '../core/store-hub';
+import { field, isStoredObject } from '../core/stored-entry-fields';
 
 /**
  * What the brews made with one grinder, one preparation method or one water

@@ -38,10 +38,6 @@ describe('used bean weight of a single bag', () => {
     brew('open', 18.5),
     brew('deleted', 100),
   ];
-  const uiBeanHelper = {
-    getAllBrewsForThisBean: (uuid: string) =>
-      brews.filter((entry) => entry.bean === uuid),
-  };
 
   it('is shown on the bean card and in the bean selection', () => {
     expect(buildBeanUsage(brews).get('open')?.grams).toBe(53.5);
@@ -50,7 +46,7 @@ describe('used bean weight of a single bag', () => {
   it('is used to freeze the rest of the bag', () => {
     const component = withFields(BeanPopoverFreezeComponent, {
       bean: bean('open', 250),
-      uiBeanHelper,
+      beanUsage: { usage: () => buildBeanUsage(brews) },
     });
 
     expect(component.getUsedWeightCount()).toBe(53.5);

@@ -1,9 +1,9 @@
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IMill } from '../../interfaces/mill/iMill';
 import { hasPhotos } from '../beans/bean-rules';
-import { field } from '../beans/bean-usage.store';
 import { EquipmentUsage } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
+import { field } from '../core/stored-entry-fields';
 
 /** Rules about grinders for new code, as pure functions of store data. */
 

@@ -229,6 +229,16 @@ describe('toolUses', () => {
       ['t3', 0],
     ]);
   });
+
+  it('skips stored brews that are no object', () => {
+    const uses = toolUses(preparation, [
+      null,
+      undefined,
+      { method_of_preparation: 'p1', method_of_preparation_tools: ['t1'] },
+    ]);
+
+    expect(uses.get('t1')).toBe(1);
+  });
 });
 
 describe('isPreparationTypeOffered', () => {

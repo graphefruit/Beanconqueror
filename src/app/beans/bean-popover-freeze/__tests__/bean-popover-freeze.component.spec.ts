@@ -11,6 +11,7 @@ import { Config } from '../../../../classes/objectConfig/objectConfig';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageChanges, StorageClass } from '../../../../classes/storageClass';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../../enums/beans/beanFreezingStorage';
+import { sumUsedBeanWeight } from '../../../../services/beanUsage/used-bean-weight';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
@@ -20,6 +21,11 @@ import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import {
+  BeanUsage,
+  BeanUsageStore,
+  NO_USAGE,
+} from '../../../../stores/beans/bean-usage.store';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { BeanPopoverFrozenListComponent } from '../../bean-popover-frozen-list/bean-popover-frozen-list.component';
 import { BeanPopoverFreezeComponent } from '../bean-popover-freeze.component';
@@ -51,6 +57,18 @@ function brewUsing(dose: number, ground = 0): Brew {
   return { bean_weight_in: dose, grind_weight: ground } as Brew;
 }
 
+/** What the bean usage store reads for the bean of the dialog. */
+let usage: BeanUsage = NO_USAGE;
+
+/** The usage of these brews, as the bean usage store counts it. */
+function brewsOfBean(brews: Brew[]): void {
+  usage = {
+    brews: brews.length,
+    grams: sumUsedBeanWeight(brews),
+    lastBrewAt: undefined,
+  };
+}
+
 describe('BeanPopoverFreezeComponent', () => {
   let component: BeanPopoverFreezeComponent;
   let fixture: ComponentFixture<BeanPopoverFreezeComponent>;
@@ -78,7 +96,6 @@ describe('BeanPopoverFreezeComponent', () => {
     ]);
     uiBeanHelperSpy = jasmine.createSpyObj('UIBeanHelper', [
       'generateFrozenId',
-      'getAllBrewsForThisBean',
       'archiveBeanWithRatingQuestion',
     ]);
     uiToastSpy = jasmine.createSpyObj('UIToast', ['showInfoToast']);
@@ -106,7 +123,7 @@ describe('BeanPopoverFreezeComponent', () => {
 
     settingsStorageSpy.getSettings.and.returnValue(new Settings());
     uiBeanHelperSpy.generateFrozenId.and.returnValue('frozen-id-123');
-    uiBeanHelperSpy.getAllBrewsForThisBean.and.returnValue([]);
+    usage = NO_USAGE;
     uiBeanStorageSpy.update.and.resolveTo(true);
     // The rounding is part of what is characterized here.
     uiHelperSpy.toFixedIfNecessary.and.callFake((value, digits) =>
@@ -123,6 +140,10 @@ describe('BeanPopoverFreezeComponent', () => {
         { provide: ModalController, useValue: modalCtrlSpy },
         { provide: UIBeanStorage, useValue: uiBeanStorageSpy },
         { provide: UIBeanHelper, useValue: uiBeanHelperSpy },
+        {
+          provide: BeanUsageStore,
+          useValue: { usage: () => new Map([[bean.config.uuid, usage]]) },
+        },
         { provide: UIToast, useValue: uiToastSpy },
         { provide: UIAlert, useValue: uiAlertSpy },
         { provide: UIFileHelper, useValue: uiFileHelperSpy },
@@ -259,7 +280,7 @@ describe('BeanPopoverFreezeComponent', () => {
   describe('saveWholePackage, further cases', () => {
     beforeEach(() => {
       bean.cost = 20;
-      uiBeanHelperSpy.getAllBrewsForThisBean.and.returnValue([brewUsing(50)]);
+      brewsOfBean([brewUsing(50)]);
       component.ngOnInit();
       component.frozenDate = '2026-10-17T10:00:00.000Z';
     });
@@ -340,7 +361,7 @@ describe('BeanPopoverFreezeComponent', () => {
     /** Opens the dialog for the bean as it is set up, with these brews. */
     function open(brews: Brew[] = []): void {
       stored.set(ORIGINAL_UUID, clone(bean));
-      uiBeanHelperSpy.getAllBrewsForThisBean.and.returnValue(brews);
+      brewsOfBean(brews);
       component.ngOnInit();
     }
 
@@ -1179,10 +1200,7 @@ describe('BeanPopoverFreezeComponent', () => {
     });
 
     it('offers what is left after the brews', () => {
-      uiBeanHelperSpy.getAllBrewsForThisBean.and.returnValue([
-        brewUsing(16.5),
-        brewUsing(0, 20),
-      ]);
+      brewsOfBean([brewUsing(16.5), brewUsing(0, 20)]);
 
       component.ngOnInit();
 
@@ -1435,9 +1453,7 @@ describe('BeanPopoverFreezeComponent on the real bean storage', () => {
     } as unknown as HTMLIonModalElement);
     const uiBeanHelperSpy = jasmine.createSpyObj('UIBeanHelper', [
       'generateFrozenId',
-      'getAllBrewsForThisBean',
     ]);
-    uiBeanHelperSpy.getAllBrewsForThisBean.and.returnValue([]);
     const uiHelperSpy = jasmine.createSpyObj('UIHelper', [
       'toFixedIfNecessary',
       'cloneData',
@@ -1460,6 +1476,10 @@ describe('BeanPopoverFreezeComponent on the real bean storage', () => {
         ...db.providers(),
         { provide: ModalController, useValue: modalCtrlSpy },
         { provide: UIBeanHelper, useValue: uiBeanHelperSpy },
+        {
+          provide: BeanUsageStore,
+          useValue: { usage: () => new Map() },
+        },
         { provide: UIToast, useValue: {} },
         { provide: UIAlert, useValue: uiAlertSpy },
         { provide: UIFileHelper, useValue: {} },
