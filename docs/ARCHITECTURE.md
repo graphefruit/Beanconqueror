@@ -1029,7 +1029,13 @@ imported from Meticulous, Gaggiuino and Gaggimate (`src/app/brew/brew-modal-impo
 `/baristamode` (`src/app/baristamode/`) is a separate interface with barista,
 brews and statistics pages (`baristamode.routes.ts`) and its own collection
 `BARISTAMODE_BREWS`. The profile hub lists it once an active Sanremo YOU
-preparation exists (`src/app/profile/profile.page.ts`).
+preparation exists (`src/app/profile/profile.page.ts`). The machine screen
+(`barista/barista.page.ts`) preselects bean, machine and grinder from the
+stores (`src/stores/baristamode/barista-rules.ts`). The machine's socket
+reports no change, so the screen reads it every 250 ms into a signal; the
+scale follows the Bluetooth events. The chips, the reconnect card and the
+announcement of a changed connection follow these signals, which the OnPush
+tab shell needs: a plain field would not be shown until the next tap.
 
 ### Limits in the browser
 

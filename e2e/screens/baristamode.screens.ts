@@ -32,6 +32,34 @@ test('machine screen with the Sanremo YOU', async ({ page }) => {
   await shot(page, 'machine-connected');
 });
 
+test.describe('without the machine', () => {
+  // The app logs the failed connection check.
+  test.use({
+    allowedConsoleErrors: [
+      /ERR_CONNECTION_REFUSED|sanremo\.test|deviceConnected/,
+    ],
+  });
+
+  test('machine screen without the machine', async ({ page }) => {
+    await page.route('http://sanremo.test/**', (route) =>
+      route.abort('connectionrefused'),
+    );
+    await startWithShots(page);
+    await openBaristaMode(page);
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'OK' })
+      .click();
+    await dialogsClosed(page);
+    await expect(page.getByText('Reconnect needed')).toBeVisible();
+    // After the alert, the round corners of the chips come out a few pixels differently from run
+    // to run on the same build; their names are checked in baristamode.spec.ts.
+    await expect(page).toHaveScreenshot('machine-disconnected.png', {
+      mask: [page.locator('ion-header ion-chip')],
+    });
+  });
+});
+
 test('shot list and dialogs', async ({ page }) => {
   await startWithShots(page);
   await showBaristaTab(page, 'brews');

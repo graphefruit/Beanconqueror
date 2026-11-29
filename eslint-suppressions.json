@@ -23,16 +23,10 @@
     }
   },
   "src/app/baristamode/barista/barista.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
-      "count": 7
+      "count": 4
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    },
-    "@typescript-eslint/prefer-find": {
       "count": 1
     },
     "no-empty": {

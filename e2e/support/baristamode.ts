@@ -1,4 +1,9 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type WebSocketRoute,
+} from '@playwright/test';
 
 import { openFromProfile } from './profile';
 import { seedDatabase } from './seed';
@@ -165,13 +170,38 @@ export const SANREMO_RUNTIME_OFF = {
  * A Sanremo YOU on the network: its connection check answers as the real machine does, and its
  * socket (port 81) accepts the app and stays silent, as a machine that is not pulling a shot.
  */
-export async function connectMachine(page: Page): Promise<void> {
+export async function connectMachine(page: Page): Promise<MachineSocket> {
   await page.route(`${SANREMO_URL}/**`, (route) =>
     route.fulfill({ status: 200, json: SANREMO_RUNTIME_OFF }),
   );
-  await page.routeWebSocket(/^ws:\/\/sanremo\.test:81\/?$/, (socket) => {
+  let open: WebSocketRoute | undefined;
+  let accepting = true;
+  await page.routeWebSocket(/^ws:\/\/sanremo\.test:81\/?$/, async (socket) => {
+    if (!accepting) {
+      await socket.close();
+      return;
+    }
+    open = socket;
     socket.onMessage(() => undefined);
   });
+  return {
+    drop: async () => {
+      accepting = false;
+      await open?.close();
+      open = undefined;
+    },
+    accept: () => {
+      accepting = true;
+    },
+  };
+}
+
+/** The machine's socket, to lose the connection in a test and let the app connect again. */
+export interface MachineSocket {
+  /** Closes the open socket and every new one at once, as a machine that went away. */
+  drop(): Promise<void>;
+  /** Accepts new sockets again. */
+  accept(): void;
 }
 
 /** Starts the app as an installation that holds `data`, with the clock at `SHOT_TEST_NOW`. */

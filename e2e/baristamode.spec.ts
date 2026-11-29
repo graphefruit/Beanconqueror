@@ -81,6 +81,38 @@ test.describe('the machine screen', () => {
     ).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('shows when the connection is lost and when it is back', async ({
+    page,
+  }) => {
+    const machine = await connectMachine(page);
+    await startWithShots(page);
+    await openBaristaMode(page);
+    await expect(
+      page.getByRole('button', { name: 'Device connection: Connected' }),
+    ).toBeVisible();
+
+    // The app tries again by itself for about ten seconds before it gives up and asks.
+    await machine.drop();
+    const question = page.getByRole('alertdialog');
+    await expect(question).toContainText(
+      'Sadly the connection to the Sanremo YOU has been lost',
+      { timeout: 20_000 },
+    );
+    await question.getByRole('button', { name: 'No' }).click();
+    await dialogsClosed(page);
+    await expect(
+      page.getByRole('button', { name: 'Device connection: Disconnected' }),
+    ).toBeVisible();
+    await expect(page.getByText('Reconnect needed')).toBeVisible();
+
+    machine.accept();
+    await page.getByRole('button', { name: 'Reconnect', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Device connection: Connected' }),
+    ).toBeVisible();
+    await expect(page.getByText('Reconnect needed')).toHaveCount(0);
+  });
+
   test.describe('without the machine', () => {
     // The app logs the failed connection check, as on a device without the machine nearby.
     test.use({
@@ -115,6 +147,31 @@ test.describe('the machine screen', () => {
       await expect(
         page.getByRole('button', { name: 'Reconnect', exact: true }),
       ).toBeVisible();
+    });
+
+    test('connects with the button once the machine is back', async ({
+      page,
+    }) => {
+      await page.route('http://sanremo.test/**', (route) =>
+        route.abort('connectionrefused'),
+      );
+      await startWithShots(page);
+      await openBaristaMode(page);
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'OK' })
+        .click();
+      await dialogsClosed(page);
+
+      await connectMachine(page);
+      await page
+        .getByRole('button', { name: 'Reconnect', exact: true })
+        .click();
+
+      await expect(
+        page.getByRole('button', { name: 'Device connection: Connected' }),
+      ).toBeVisible();
+      await expect(page.getByText('Reconnect needed')).toHaveCount(0);
     });
   });
 });

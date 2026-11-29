@@ -1,7 +1,7 @@
 <ion-header #ionHeader>
   <app-header [title]="'NAV_BARISTAMODE_SECTION' | translate">
     <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
-    @if (isWebSocketConnected() === true ) {
+    @if (machineConnected()) {
       <ion-chip header-slot="end" [chipButton]="('PREPARATION_DEVICE_CONNECTION' | translate) + ': ' + ('CONNECTED' | translate)" (click)="showPreparationEdit()" (long-press)="toggleDevInformation()" outline='true' class='machine-connected'>
         <ion-icon aria-hidden="true" name="beanconqueror-sanremo-you-logo" size='large' />
         <ion-icon aria-hidden="true" style='margin-left: 0px;' color="dark" name="beanconqueror-wifi" />
@@ -12,7 +12,7 @@
         <ion-icon aria-hidden="true" style='margin-left: 0px;' color="dark" name="beanconqueror-no-wifi" />
       </ion-chip>
     }
-    @if(smartScaleConnected() === true) {
+    @if (scaleConnected()) {
       <ion-chip header-slot="end" role="img" [attr.aria-label]="('PAGE_SETTINGS_TAB_BLUETOOTH_SCALE' | translate) + ': ' + ('CONNECTED' | translate)" outline='true' class="baristamode-scale-connected">
         <ion-icon aria-hidden="true" color="black" name="beanconqueror-scale-outline" size="large" />
       </ion-chip>
@@ -60,7 +60,7 @@
         </ion-grid>
       </ion-card-content>
     </ion-card>
-    @if (!isWebSocketConnected() ) {
+    @if (!machineConnected()) {
     <ion-card color="danger">
       <ion-card-header>
         <ion-card-title>{{ 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.RECONNECT_NEEDED' | translate}}</ion-card-title>
@@ -75,7 +75,7 @@
   }
 
 
-  <ion-card [hidden]="!isWebSocketConnected()" style="margin-top:0px;margin-bottom:0px;">
+  <ion-card [hidden]="!machineConnected()" style="margin-top:0px;margin-bottom:0px;">
     <brew-brewing #brewBrewing [baristamode]="true" (lastShotInformation)="lastShotInformation($event)"
                   (baristaGraphShown)="resizeGraph()" [(data)]="data" />
   </ion-card>
