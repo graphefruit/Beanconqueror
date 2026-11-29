@@ -9,6 +9,15 @@
     outline: none;
   }
 
+  // The vessel fields sit side by side without a gap, so the focus ring of
+  // the name would cover the start of the weight. The room for the ring is
+  // taken from the end of the name field, which keeps both texts in place.
+  .vessel-name {
+    padding-inline-end: calc(
+      var(--bq-focus-ring-offset) + var(--bq-focus-ring-width)
+    );
+  }
+
   ::ng-deep ion-slides img {
     width: 200px;
     height: 200px;
