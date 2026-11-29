@@ -270,13 +270,27 @@ export class Brew implements IBrew {
   }
 
   public getBean(): Bean {
-    const uniqueCachingID = this.bean;
+    return this.beanOf(this.bean);
+  }
+
+  /**
+   * The beans of the brew in their order: the bean, or each of several that
+   * is still there.
+   */
+  public getBeans(): Bean[] {
+    const uuids = hasBeanParts(this) ? beanUuidsOfBrew(this) : [];
+    return uuids.length > 0
+      ? uuids.map((_uuid) => this.beanOf(_uuid))
+      : [this.getBean()];
+  }
+
+  private beanOf(uuid: string): Bean {
     if (
-      BrewInstanceHelper.beans[uniqueCachingID] === undefined ||
-      BrewInstanceHelper.beans[uniqueCachingID].config.uuid !== this.bean
+      BrewInstanceHelper.beans[uuid] === undefined ||
+      BrewInstanceHelper.beans[uuid].config.uuid !== uuid
     ) {
       const iBean: IBean = this.getBeanStorageInstance().getByUUID(
-        this.bean,
+        uuid,
       ) as IBean;
       const bean: Bean = new Bean();
       // The bean can be gone, as after an import of data that was damaged:
@@ -284,9 +298,9 @@ export class Brew implements IBrew {
       if (iBean) {
         bean.initializeByObject(iBean);
       }
-      BrewInstanceHelper.beans[uniqueCachingID] = bean;
+      BrewInstanceHelper.beans[uuid] = bean;
     }
-    return BrewInstanceHelper.beans[uniqueCachingID];
+    return BrewInstanceHelper.beans[uuid];
   }
 
   /**We do this, else we get called all day and have performance downtimes **/

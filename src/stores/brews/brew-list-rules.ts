@@ -266,6 +266,19 @@ function includes(values: readonly unknown[] | undefined, value: unknown) {
   return values?.includes(value) ?? false;
 }
 
+/**
+ * Whether one of the beans of the row is among `beans`. Reads the beans the
+ * row was built with, so a filter pass creates nothing per row.
+ */
+function hasBeanIn(
+  row: Pick<BrewListRow, 'bean' | 'beans'>,
+  beans: readonly unknown[],
+): boolean {
+  return row.beans
+    ? row.beans.some((_bean) => beans.includes(_bean))
+    : beans.includes(row.bean);
+}
+
 export function matchesFilter(
   row: BrewListRow,
   filter: DeepReadonly<IBrewPageFilter>,
@@ -273,7 +286,7 @@ export function matchesFilter(
   if (filter.mill.length > 0 && !includes(filter.mill, row.mill)) {
     return false;
   }
-  if (filter.bean.length > 0 && !includes(filter.bean, row.bean)) {
+  if (filter.bean.length > 0 && !hasBeanIn(row, filter.bean)) {
     return false;
   }
   if (
@@ -373,7 +386,8 @@ export function filterAndSort(
 
 /**
  * The rows whose note, coffee type, preparation method, bean name, roaster
- * or bean origin contains `searchText`, which is in lower case.
+ * or bean origin contains `searchText`, which is in lower case; of a brew of
+ * several beans each bean counts.
  */
 export function search(
   rows: readonly BrewListRow[],
@@ -392,7 +406,9 @@ export function search(
         references.preparations.get(row.method_of_preparation as string)
           ?.search,
       ) ||
-      found(references.beans.get(row.bean as string)?.search) ||
+      (row.beans
+        ? row.beans.some((_bean) => found(references.beans.get(_bean)?.search))
+        : found(references.beans.get(row.bean as string)?.search)) ||
       row.coffeeType.includes(searchText),
   );
 }
@@ -507,15 +523,19 @@ export type BrewRowRef = 'bean' | 'mill' | 'method_of_preparation' | 'water';
 
 /**
  * The brews of one bean, grinder, preparation method or water, the newest
- * first; brews of the same time keep their stored order.
+ * first; brews of the same time keep their stored order. A brew of several
+ * beans is one of each of them.
  */
 export function rowsOf(
   rows: readonly BrewListRow[],
   ref: BrewRowRef,
   uuid: string,
 ): BrewListRow[] {
+  const beans = [uuid];
   return rows
-    .filter((row) => row[ref] === uuid)
+    .filter((row) =>
+      ref === 'bean' ? hasBeanIn(row, beans) : row[ref] === uuid,
+    )
     .sort((a, b) => {
       // Compared as the brew instances compared them, whatever was stored.
       const at = (row: BrewListRow) => row.at as number;

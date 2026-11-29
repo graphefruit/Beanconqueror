@@ -585,7 +585,10 @@ new code ◀─signal── CollectionStore      entries
   that have another bean (`brewsAfterDeletedBeans`), in the same save as the
   brews it deletes. Loops over all brews check `hasBeanParts` first and read
   a single bean as before, without building parts. A brew counts as archived
-  by its beans only when all of them are (`beansArchiveMark`).
+  by its beans only when all of them are (`beansArchiveMark`). The list rows
+  and statistic facts keep `beans` only for a brew of several, built once;
+  filter, search and ratings read it, so a filter pass creates nothing per
+  row. Legacy code with brew instances asks `Brew.getBeans()`.
 - Rules on store data are pure functions with the time as a parameter
   (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
   name, the rule gives its result.

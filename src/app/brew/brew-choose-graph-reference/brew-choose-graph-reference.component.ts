@@ -48,6 +48,7 @@ import { UIGraphHelper } from '../../../services/uiGraphHelper';
 import { UIGraphStorage } from '../../../services/uiGraphStorage.service';
 import { UIHelper } from '../../../services/uiHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { beanUuidsOfBrew } from '../../../stores/brews/brew-bean-rules';
 import { BrewFilterComponent } from '../brew-filter/brew-filter.component';
 
 /** A row of the list: a graph, or a brew with its graph. */
@@ -306,10 +307,11 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
     let brewsFilters: Array<Brew>;
 
     const isOpen: boolean = _type === 'brews-open';
+    // A brew of several beans is archived by them only when all of them are.
     if (isOpen) {
       brewsFilters = brewsCopy.filter(
         (e) =>
-          e.getBean().finished === !isOpen &&
+          e.getBeans().some((_bean) => _bean.finished === false) &&
           e.getMill().finished === !isOpen &&
           e.getPreparation().finished === !isOpen,
       );
@@ -319,7 +321,7 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
     } else {
       brewsFilters = brewsCopy.filter(
         (e) =>
-          e.getBean().finished === !isOpen ||
+          e.getBeans().every((_bean) => _bean.finished === true) ||
           e.getMill().finished === !isOpen ||
           e.getPreparation().finished === !isOpen,
       );
@@ -353,8 +355,8 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
       );
     }
     if (filter.bean.length > 0) {
-      brewsFilters = brewsFilters.filter(
-        (e) => filter.bean.filter((z) => z === e.bean).length > 0,
+      brewsFilters = brewsFilters.filter((e) =>
+        beanUuidsOfBrew(e).some((_uuid) => filter.bean.includes(_uuid)),
       );
     }
     if (filter.profiles.length > 0) {
@@ -416,8 +418,13 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
         (e) =>
           e.note.toLowerCase().includes(searchText) ||
           e.getPreparation().name.toLowerCase().includes(searchText) ||
-          e.getBean().name.toLowerCase().includes(searchText) ||
-          e.getBean().roaster.toLowerCase().includes(searchText),
+          e
+            .getBeans()
+            .some(
+              (_bean) =>
+                _bean.name.toLowerCase().includes(searchText) ||
+                _bean.roaster.toLowerCase().includes(searchText),
+            ),
       );
     }
 

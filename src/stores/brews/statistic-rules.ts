@@ -8,6 +8,7 @@ import {
   resolveBeanRangeDate,
 } from '../../services/statistic/statistic-date-range';
 import { field } from '../core/stored-entry-fields';
+import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
 import { firstByUuid } from './brew-list-rules';
 
 /** What the statistics need of one brew. */
@@ -15,6 +16,11 @@ export interface BrewFact {
   /** `config.unix_timestamp`, in seconds; NaN for a brew without a time. */
   readonly at: number;
   readonly bean: string;
+  /**
+   * The beans of a brew of several, in their order; undefined for a single
+   * bean, which `bean` names.
+   */
+  readonly beans?: readonly string[];
   readonly mill: string;
   readonly preparation: string;
   readonly grindWeight: number;
@@ -44,7 +50,7 @@ export function toBrewFacts(storedBrews: readonly unknown[]): BrewFact[] {
     } | null;
     const beverage = field(brew, 'brew_beverage_quantity', 0) as number;
     const attachments = field(brew, 'attachments', []) as unknown[] | null;
-    return {
+    const fact: BrewFact = {
       // A time as text counts as its number, as in the comparisons of
       // legacy code.
       at: Number(config?.unix_timestamp),
@@ -59,6 +65,9 @@ export function toBrewFacts(storedBrews: readonly unknown[]): BrewFact[] {
       rating: field(brew, 'rating', 0) as number,
       photos: attachments?.length ?? 0,
     };
+    return hasBeanParts(brew)
+      ? { ...fact, beans: beanUuidsOfBrew(brew) }
+      : fact;
   });
   const undated = facts.filter((fact) => !Number.isFinite(fact.at));
   const dated = facts.filter((fact) => Number.isFinite(fact.at));
@@ -256,17 +265,30 @@ export function usageHistory(
   }));
 }
 
-/** Per bean uuid the sum and number of the ratings above 0. */
+/**
+ * Per bean uuid the sum and number of the ratings above 0; the rating of a
+ * brew of several beans counts for each of them.
+ */
 export function ratingsByBean(
   facts: readonly BrewFact[],
 ): ReadonlyMap<string, { readonly sum: number; readonly count: number }> {
   const ratings = new Map<string, { sum: number; count: number }>();
+  const rate = (_bean: string, _rating: number) => {
+    const rating = ratings.get(_bean) ?? { sum: 0, count: 0 };
+    rating.sum += _rating;
+    rating.count++;
+    ratings.set(_bean, rating);
+  };
   for (const fact of facts) {
-    if (fact.rating > 0) {
-      const rating = ratings.get(fact.bean) ?? { sum: 0, count: 0 };
-      rating.sum += fact.rating;
-      rating.count++;
-      ratings.set(fact.bean, rating);
+    if (!(fact.rating > 0)) {
+      continue;
+    }
+    if (fact.beans) {
+      for (const bean of fact.beans) {
+        rate(bean, fact.rating);
+      }
+    } else {
+      rate(fact.bean, fact.rating);
     }
   }
   return ratings;
