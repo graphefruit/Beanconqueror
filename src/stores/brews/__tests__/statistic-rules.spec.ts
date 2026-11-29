@@ -1,5 +1,6 @@
 import moment from 'moment';
 
+import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import {
@@ -8,12 +9,15 @@ import {
 } from '../../../services/statistic/statistic-date-range';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import {
+  addedInPeriod,
   brewTotals,
   factsInPeriod,
   groupByPeriod,
   latestEntry,
+  photosInPeriod,
   ratingsByBean,
   shownGroups,
+  spentOnBeans,
   toBrewFacts,
   usageCounts,
   usageHistory,
@@ -424,6 +428,83 @@ describe('statistic rules', () => {
 
       expect(brews).toEqual(order);
       expect(latestEntry([])).toBeUndefined();
+    });
+  });
+
+  const period: IStatisticDateRange = { mode: 'CUSTOM', start: 100, end: 500 };
+  const all: IStatisticDateRange = { mode: 'ALL', start: null, end: null };
+
+  function entryAt(at: number, fields: object = {}) {
+    return { config: { unix_timestamp: at }, finished: false, ...fields };
+  }
+
+  describe('addedInPeriod', () => {
+    const entries = [
+      entryAt(50),
+      entryAt(100),
+      entryAt(300, { finished: true }),
+      entryAt(500),
+      entryAt(501),
+      entryAt(undefined),
+    ];
+
+    it('counts the entries of the period, both bounds and undated ones included', () => {
+      expect(addedInPeriod(entries, period, true)).toBe(4);
+      expect(addedInPeriod(entries, all, true)).toBe(6);
+    });
+
+    it('leaves out the archived entries when they are not shown', () => {
+      expect(addedInPeriod(entries, period, false)).toBe(3);
+      expect(addedInPeriod(entries, all, false)).toBe(5);
+    });
+  });
+
+  describe('photosInPeriod', () => {
+    const withPhotos = (at: number, photos: number) => ({
+      ...entryAt(at),
+      attachments: Array.from({ length: photos }, (_, i) => `p${i}`),
+    });
+    const lists = [
+      [withPhotos(100, 1), withPhotos(900, 10)],
+      [withPhotos(200, 2), withPhotos(900, 20)],
+      [],
+      [withPhotos(500, 5), withPhotos(50, 50)],
+    ];
+
+    it('adds up the photos of all lists in the period', () => {
+      expect(photosInPeriod(lists, period)).toBe(8);
+    });
+
+    it('adds up all photos of all time', () => {
+      expect(photosInPeriod(lists, all)).toBe(88);
+    });
+  });
+
+  describe('spentOnBeans', () => {
+    function bean(cost: number, added: number, buyDate = ''): Bean {
+      const entry = new Bean();
+      entry.cost = cost;
+      entry.buyDate = buyDate;
+      entry.config.unix_timestamp = added;
+      return entry;
+    }
+    const bought = moment.unix(300).toISOString();
+    const beans = [
+      bean(10.5, 200),
+      bean(4, 900, bought),
+      bean(7, 900),
+      bean(0, 200),
+      bean(undefined, 200),
+      bean(-3, 200),
+    ];
+
+    it('adds up the prices of the beans bought in the period', () => {
+      expect(spentOnBeans(beans, period)).toBe(14.5);
+    });
+
+    it('adds up all prices of all time', () => {
+      expect(spentOnBeans(beans, all)).toBe(21.5);
+      expect(spentOnBeans([], all)).toBe(0);
     });
   });
 });

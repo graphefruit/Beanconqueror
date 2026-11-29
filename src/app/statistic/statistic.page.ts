@@ -52,23 +52,28 @@ import {
 } from '../../services/statistic/statistic-date-range';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { UIGreenBeanStorage } from '../../services/uiGreenBeanStorage';
 import { UIHelper } from '../../services/uiHelper';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
-import { UIStatistic } from '../../services/uiStatistic';
+import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { BrewStatsStore } from '../../stores/brews/brew-stats.store';
 import {
+  addedInPeriod,
   BrewGroup,
   brewTotals,
   factsInPeriod,
   groupByPeriod,
+  photosInPeriod,
   ratingsByBean,
   shownGroups,
+  spentOnBeans,
   usageCounts,
   usageHistory,
   usedNewestFirst,
 } from '../../stores/brews/statistic-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { StatisticRangeStore } from '../../stores/statistics/statistic-range.store';
 
 export type StatisticTab =
   'GENERAL' | 'BREWS' | 'BEANS' | 'PREPARATIONS' | 'GRINDERS';
@@ -155,7 +160,6 @@ function cardLoaded(canvas: HTMLCanvasElement | undefined): Promise<unknown> {
   ],
 })
 export class StatisticPage implements OnInit {
-  private readonly uiStatistic = inject(UIStatistic);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   // Before the subscription below, so that its facts follow a change first.
   private readonly brewStats = inject(BrewStatsStore);
@@ -163,6 +167,10 @@ export class StatisticPage implements OnInit {
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly uiHelper = inject(UIHelper);
   private readonly uiMillStorage = inject(UIMillStorage);
+  private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
+  private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
+  // The Home tab counts the brews and beans in this period as well.
+  private readonly range = inject(StatisticRangeStore);
   private readonly settingsStore = inject(SettingsStore);
   private readonly translate = inject(TranslateService);
   private readonly currencyService = inject(CurrencyService);
@@ -196,9 +204,7 @@ export class StatisticPage implements OnInit {
   public readonly segment = signal<StatisticTab>('GENERAL');
 
   public readonly rangeMode = signal<STATISTIC_RANGE_MODE>('ALL');
-  public readonly dateRange = signal<IStatisticDateRange>(
-    getDefaultStatisticDateRange(),
-  );
+  public readonly dateRange = this.range.range;
   public readonly customStart = signal(moment().startOf('month').format());
   public readonly customEnd = signal(moment().endOf('day').format());
 
@@ -221,16 +227,38 @@ export class StatisticPage implements OnInit {
    */
   public readonly general = computed((): GeneralNumbers => {
     this.changes();
+    const range = this.dateRange();
+    const shown = this.settingsStore.settings().statistics;
+    const beans = this.uiBeanStorage.getAllEntries();
     const brews = brewTotals(this.brewsInRange());
     return {
-      mills: this.uiStatistic.getMillsCount(),
-      preparations: this.uiStatistic.getPreparationsCount(),
+      mills: addedInPeriod(
+        this.uiMillStorage.getAllEntries(),
+        range,
+        shown.show_archived_mills !== false,
+      ),
+      preparations: addedInPeriod(
+        this.uiPreparationStorage.getAllEntries(),
+        range,
+        shown.show_archived_preparations !== false,
+      ),
       totalGround: brews.groundKg,
-      spentMoney: this.uiStatistic.getSpentMoneyForCoffeeBeans(),
+      spentMoney: spentOnBeans(beans, range),
       brewsDrunk: brews.brews,
       totalDrunk: brews.drunk,
       brewedTime: this.uiHelper.formatSeconds(brews.brewTime, 'HH:mm:ss'),
-      photosTaken: brews.photos + this.uiStatistic.photosTakenOutsideBrews(),
+      photosTaken:
+        brews.photos +
+        photosInPeriod(
+          [
+            this.uiMillStorage.getAllEntries(),
+            this.uiPreparationStorage.getAllEntries(),
+            beans,
+            this.uiGreenBeanStorage.getAllEntries(),
+            this.uiRoastingMachineStorage.getAllEntries(),
+          ],
+          range,
+        ),
       currencySymbol: this.currencyService.getActualCurrencySymbol(),
     };
   });
@@ -414,9 +442,7 @@ export class StatisticPage implements OnInit {
   }
 
   private __setDateRange(range: IStatisticDateRange): void {
-    // UIStatistic counts grinders, preparation methods and money in this range.
-    this.uiStatistic.setDateRange(range);
-    this.dateRange.set(range);
+    this.range.set(range);
   }
 
   private __changed(): void {

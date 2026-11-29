@@ -1,6 +1,12 @@
 import moment from 'moment';
 
-import { IStatisticDateRange } from '../../services/statistic/statistic-date-range';
+import { Bean } from '../../classes/bean/bean';
+import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../enums/settings/statisticBeanDateField';
+import {
+  IStatisticDateRange,
+  isUnixInRange,
+  resolveBeanRangeDate,
+} from '../../services/statistic/statistic-date-range';
 import { field } from '../beans/bean-usage.store';
 
 /** What the statistics need of one brew. */
@@ -285,4 +291,71 @@ export function latestEntry<
     }
   }
   return latest;
+}
+
+interface DatedEntry {
+  readonly config: { readonly unix_timestamp: number };
+}
+
+/**
+ * The grinders or preparation methods added in `range`; the archived ones
+ * only when the settings show them. Entries without a time lie in every
+ * period.
+ */
+export function addedInPeriod(
+  entries: readonly (DatedEntry & { readonly finished: boolean })[],
+  range: IStatisticDateRange,
+  showArchived: boolean,
+): number {
+  let count = 0;
+  for (const entry of entries) {
+    if (
+      (showArchived || !entry.finished) &&
+      isUnixInRange(entry.config.unix_timestamp, range)
+    ) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/** The photos of the entries of all `lists` that were added in `range`. */
+export function photosInPeriod(
+  lists: readonly (readonly (DatedEntry & {
+    readonly attachments: readonly string[];
+  })[])[],
+  range: IStatisticDateRange,
+): number {
+  let photos = 0;
+  for (const entries of lists) {
+    for (const entry of entries) {
+      if (isUnixInRange(entry.config.unix_timestamp, range)) {
+        photos += entry.attachments.length;
+      }
+    }
+  }
+  return photos;
+}
+
+/**
+ * What the beans bought in `range` cost, by their buying date or, without
+ * one, the date they were added; a bean without a price adds nothing.
+ */
+export function spentOnBeans(
+  beans: readonly Bean[],
+  range: IStatisticDateRange,
+): number {
+  let spent = 0;
+  for (const bean of beans) {
+    if (
+      bean.cost > 0 &&
+      isUnixInRange(
+        resolveBeanRangeDate(bean, STATISTIC_BEAN_DATE_FIELD_ENUM.BUY),
+        range,
+      )
+    ) {
+      spent += bean.cost;
+    }
+  }
+  return spent;
 }

@@ -816,7 +816,7 @@
       "count": 2
     },
     "@typescript-eslint/unbound-method": {
-      "count": 4
+      "count": 1
     }
   },
   "src/app/statistic/statistic.page.ts": {
@@ -2835,7 +2835,7 @@
   },
   "src/services/uiStatistic.ts": {
     "@typescript-eslint/no-unsafe-return": {
-      "count": 6
+      "count": 3
     }
   },
   "src/services/uiStorage.ts": {

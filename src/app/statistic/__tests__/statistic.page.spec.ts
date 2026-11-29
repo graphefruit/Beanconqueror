@@ -13,13 +13,15 @@ import { Settings } from '../../../classes/settings/settings';
 import { CurrencyService } from '../../../services/currencyService/currency.service';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { UIGreenBeanStorage } from '../../../services/uiGreenBeanStorage';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UIStatistic } from '../../../services/uiStatistic';
+import { UIRoastingMachineStorage } from '../../../services/uiRoastingMachineStorage';
 import { BrewStatsStore } from '../../../stores/brews/brew-stats.store';
 import { BrewFact, toBrewFacts } from '../../../stores/brews/statistic-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { StatisticRangeStore } from '../../../stores/statistics/statistic-range.store';
 import {
   createBean,
   createEmptyBeanInformation,
@@ -58,13 +60,6 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     });
     const currencySpy = jasmine.createSpyObj('CurrencyService', [
       'getActualCurrencySymbol',
-    ]);
-    const statisticSpy = jasmine.createSpyObj('UIStatistic', [
-      'getMillsCount',
-      'getPreparationsCount',
-      'getSpentMoneyForCoffeeBeans',
-      'photosTakenOutsideBrews',
-      'setDateRange',
     ]);
     const millStorageSpy = jasmine.createSpyObj('UIMillStorage', [
       'getAllEntries',
@@ -108,7 +103,11 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
         { provide: SettingsStore, useValue: { settings: () => settings } },
         { provide: TranslateService, useValue: translateSpy },
         { provide: CurrencyService, useValue: currencySpy },
-        { provide: UIStatistic, useValue: statisticSpy },
+        { provide: UIGreenBeanStorage, useValue: { getAllEntries: () => [] } },
+        {
+          provide: UIRoastingMachineStorage,
+          useValue: { getAllEntries: () => [] },
+        },
         { provide: BrewStatsStore, useValue: { facts } },
         { provide: UIMillStorage, useValue: millStorageSpy },
         { provide: UIPreparationStorage, useValue: prepStorageSpy },
@@ -296,7 +295,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
 
   describe('Custom date range filtering', () => {
     it('should switch to CUSTOM mode and apply range on onRangeModeChange("CUSTOM")', () => {
-      const uiStatistic = TestBed.inject(UIStatistic);
+      const rangeStore = TestBed.inject(StatisticRangeStore);
 
       component.customStart.set('2026-05-01');
       component.customEnd.set('2026-05-31');
@@ -305,13 +304,11 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
 
       expect(component.rangeMode()).toBe('CUSTOM');
       expect(component.dateRange().mode).toBe('CUSTOM');
-      expect(uiStatistic.setDateRange).toHaveBeenCalledWith(
-        component.dateRange(),
-      );
+      expect(rangeStore.range().mode).toBe('CUSTOM');
     });
 
     it('should update customStart, apply range and dismiss popover on onCustomStartChanged', () => {
-      const uiStatistic = TestBed.inject(UIStatistic);
+      const rangeStore = TestBed.inject(StatisticRangeStore);
       const popoverSpy = jasmine.createSpyObj('IonPopover', ['dismiss']);
 
       component.customStart.set('2026-10-01');
@@ -324,14 +321,12 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
 
       expect(component.customStart()).toBe('2026-08-15');
       expect(component.dateRange().mode).toBe('CUSTOM');
-      expect(uiStatistic.setDateRange).toHaveBeenCalledWith(
-        component.dateRange(),
-      );
+      expect(rangeStore.range().mode).toBe('CUSTOM');
       expect(popoverSpy.dismiss).toHaveBeenCalled();
     });
 
     it('should update customEnd, apply range and dismiss popover on onCustomEndChanged', () => {
-      const uiStatistic = TestBed.inject(UIStatistic);
+      const rangeStore = TestBed.inject(StatisticRangeStore);
       const popoverSpy = jasmine.createSpyObj('IonPopover', ['dismiss']);
 
       component.customStart.set('2026-10-01');
@@ -344,9 +339,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
 
       expect(component.customEnd()).toBe('2026-11-15');
       expect(component.dateRange().mode).toBe('CUSTOM');
-      expect(uiStatistic.setDateRange).toHaveBeenCalledWith(
-        component.dateRange(),
-      );
+      expect(rangeStore.range().mode).toBe('CUSTOM');
       expect(popoverSpy.dismiss).toHaveBeenCalled();
     });
 
