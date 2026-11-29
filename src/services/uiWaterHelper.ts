@@ -5,9 +5,7 @@ import { ModalController } from '@ionic/angular';
 import { WaterAddComponent } from '../app/water-section/water/water-add/water-add.component';
 import { WaterDetailComponent } from '../app/water-section/water/water-detail/water-detail.component';
 import { WaterEditComponent } from '../app/water-section/water/water-edit/water-edit.component';
-import { Brew } from '../classes/brew/brew';
 import { IWater } from '../interfaces/water/iWater';
-import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
 
@@ -19,7 +17,6 @@ import { UIAnalytics } from './uiAnalytics';
 export class UIWaterHelper {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
-  private readonly brewUsage = inject(BrewUsageStore);
 
   public async addWater() {
     const modal = await this.modalController.create({
@@ -48,9 +45,5 @@ export class UIWaterHelper {
     });
     await modal.present();
     await modal.onWillDismiss();
-  }
-
-  public getAllBrewsForThisWater(_uuid: string): Array<Brew> {
-    return this.brewUsage.brewsOf('water', _uuid);
   }
 }

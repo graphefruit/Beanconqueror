@@ -23,7 +23,6 @@ import { BluetoothPreparationDevice } from '../classes/preparationDevice/bluetoo
 import { PreparationDevice } from '../classes/preparationDevice/preparationDevice';
 import PREPARATION_TRACKING from '../data/tracking/preparationTracking';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
-import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../stores/core/read-only';
 import {
   PreparationStore,
@@ -40,7 +39,6 @@ import { UIToast } from './uiToast';
 
 @Service()
 export class UIPreparationHelper {
-  private readonly brewUsage = inject(BrewUsageStore);
   private readonly modalController = inject(ModalController);
   private readonly uiHelper = inject(UIHelper);
   private readonly translate = inject(TranslateService);
@@ -64,10 +62,6 @@ export class UIPreparationHelper {
     if (UIPreparationHelper.instance === undefined) {
       UIPreparationHelper.instance = this;
     }
-  }
-
-  public getAllBrewsForThisPreparation(_uuid: string): Array<Brew> {
-    return this.brewUsage.brewsOf('method_of_preparation', _uuid);
   }
 
   public async addPreparation(_hideToastMessage: boolean = false) {

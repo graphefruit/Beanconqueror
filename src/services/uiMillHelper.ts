@@ -5,10 +5,8 @@ import { ModalController } from '@ionic/angular';
 import { MillAddComponent } from '../app/mill/mill-add/mill-add.component';
 import { MillDetailComponent } from '../app/mill/mill-detail/mill-detail.component';
 import { MillEditComponent } from '../app/mill/mill-edit/mill-edit.component';
-import { Brew } from '../classes/brew/brew';
 import MILL_TRACKING from '../data/tracking/millTracking';
 import { IMill } from '../interfaces/mill/iMill';
-import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
 
@@ -18,13 +16,8 @@ import { UIAnalytics } from './uiAnalytics';
 
 @Service()
 export class UIMillHelper {
-  private readonly brewUsage = inject(BrewUsageStore);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
-
-  public getAllBrewsForThisMill(_uuid: string): Array<Brew> {
-    return this.brewUsage.brewsOf('mill', _uuid);
-  }
 
   public async addMill(_hideToastMessage: boolean = false) {
     const modal = await this.modalController.create({
