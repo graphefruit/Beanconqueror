@@ -5,6 +5,14 @@ import { GaggimateShotData } from '../../../../classes/preparationDevice/gaggima
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
+/** The rule of the brew form, on a form that is only its fields. */
+function keepsBeanParts(this: BrewBrewingComponent, _writer: string): boolean {
+  return BrewBrewingComponent.prototype.keepsBeanParts.call(
+    this,
+    _writer,
+  ) as boolean;
+}
+
 /**
  * A shot is chosen in a modal of its own, which refreshes only itself: without
  * zone.js the brew form has to show the values the import took over.
@@ -31,6 +39,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     brewComponent = {
       checkChanges,
       data: new Brew(),
+      keepsBeanParts: () => false,
     } as unknown as BrewBrewingComponent;
     component = Object.assign(
       Object.create(BrewBrewingPreparationDeviceComponent.prototype),
@@ -65,5 +74,78 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     await component.importShotFromGaggimate();
 
     expect(checkChanges).not.toHaveBeenCalled();
+  });
+
+  it('keeps the beans and their doses of a brew with several beans', async () => {
+    const shot = (chosen as { data: { choosenData: GaggimateShotData } }).data
+      .choosenData;
+    shot.notes = {
+      beanType: 'Kenya',
+      doseIn: 20,
+    } as GaggimateShotData['notes'];
+    const data = new Brew();
+    data.bean = 'A';
+    data.grind_weight = 18;
+    data.bean_parts = [
+      { bean: 'A', grind_weight: 9 },
+      { bean: 'B', grind_weight: 9 },
+    ];
+    const log = jasmine.createSpy('log');
+    component.brewComponent = {
+      checkChanges,
+      data,
+      uiLog: { log },
+      keepsBeanParts,
+      brewBrewingGraphEl: { showShot: () => undefined },
+    } as unknown as BrewBrewingComponent;
+    const formBrew = new Brew();
+    formBrew.preparationDeviceBrew.params = {} as never;
+    Object.assign(component, {
+      brew: signal(formBrew),
+      uiBeanStorage: {
+        getAllEntries: () => [
+          { name: 'Kenya', finished: false, config: { uuid: 'K' } },
+        ],
+      },
+    });
+
+    await component.importShotFromGaggimate();
+
+    expect(data.bean).toBe('A');
+    expect(data.grind_weight).toBe(18);
+    expect(data.bean_parts.length).toBe(2);
+    expect(data.brew_beverage_quantity).toBe(36);
+    expect(log).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes the dose and the bean of the machine for a single bean', async () => {
+    const shot = (chosen as { data: { choosenData: GaggimateShotData } }).data
+      .choosenData;
+    shot.notes = {
+      beanType: 'Kenya',
+      doseIn: 20,
+    } as GaggimateShotData['notes'];
+    component.brewComponent = {
+      checkChanges,
+      data: new Brew(),
+      uiLog: { log: () => undefined },
+      keepsBeanParts,
+      brewBrewingGraphEl: { showShot: () => undefined },
+    } as unknown as BrewBrewingComponent;
+    const formBrew = new Brew();
+    formBrew.preparationDeviceBrew.params = {} as never;
+    Object.assign(component, {
+      brew: signal(formBrew),
+      uiBeanStorage: {
+        getAllEntries: () => [
+          { name: 'Kenya', finished: false, config: { uuid: 'K' } },
+        ],
+      },
+    });
+
+    await component.importShotFromGaggimate();
+
+    expect(component.brewComponent.data.bean).toBe('K');
+    expect(component.brewComponent.data.grind_weight).toBe(20);
   });
 });

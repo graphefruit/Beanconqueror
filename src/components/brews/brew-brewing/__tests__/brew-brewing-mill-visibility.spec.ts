@@ -2,6 +2,7 @@ import {
   CUSTOM_ELEMENTS_SCHEMA,
   NO_ERRORS_SCHEMA,
   provideZonelessChangeDetection,
+  signal,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
@@ -57,6 +58,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
+import { BeanStore } from '../../../../stores/beans/bean.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -153,6 +155,10 @@ describe('BrewBrewingComponent mill visibility', () => {
         {
           provide: UIBeanStorage,
           useValue: jasmine.createSpyObj('UIBeanStorage', ['getAllEntries']),
+        },
+        {
+          provide: BeanStore,
+          useValue: { entries: signal([]), byUuid: signal(new Map()) },
         },
         {
           provide: UIWaterStorage,

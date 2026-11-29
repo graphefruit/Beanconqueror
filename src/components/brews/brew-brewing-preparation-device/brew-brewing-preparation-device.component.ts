@@ -1315,7 +1315,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.brewComponent.data.grind_size = grindSetting;
     }
     const doseIn = shotData.notes?.doseIn;
-    if (doseIn > 0) {
+    if (doseIn > 0 && !this.brewComponent.keepsBeanParts('machine dose')) {
       this.brewComponent.data.grind_weight = doseIn;
     }
     const shotNotes = String(shotData.notes?.notes ?? '').trim();
@@ -1324,7 +1324,10 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     // Select the bean, if any, from the storage based on name from GM shot notes. Set the first of the list if many
-    if (shotData.notes?.beanType) {
+    if (
+      shotData.notes?.beanType &&
+      !this.brewComponent.keepsBeanParts('machine bean')
+    ) {
       const beanName = shotData.notes?.beanType.trim();
 
       const beanExists: string = this.uiBeanStorage

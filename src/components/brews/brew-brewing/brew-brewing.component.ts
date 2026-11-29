@@ -43,6 +43,7 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  addCircleOutline,
   analyticsOutline,
   download,
   expandOutline,
@@ -56,6 +57,7 @@ import { Subscription } from 'rxjs';
 
 import { BrewPopoverExtractionComponent } from 'src/app/brew/brew-popover-extraction/brew-popover-extraction.component';
 import { RefractometerDevice } from 'src/classes/devices/refractometerBluetoothDevice';
+import { BeanModalSelectComponent } from '../../../app/beans/bean-modal-select/bean-modal-select.component';
 import { BrewBeverageQuantityCalculatorComponent } from '../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { BrewBrixCalculatorComponent } from '../../../app/brew/brew-brix-calculator/brew-brix-calculator.component';
 import { BrewFlowComponent } from '../../../app/brew/brew-flow/brew-flow.component';
@@ -105,6 +107,7 @@ import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes
 import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IBean } from '../../../interfaces/bean/iBean';
+import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
@@ -139,6 +142,18 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
+import { BeanStore } from '../../../stores/beans/bean.store';
+import {
+  beanPartsPlace,
+  formBeansOfParts,
+  startBeanParts,
+  withPartWeight,
+  writeBrewBeans,
+} from '../../../stores/brews/brew-bean-form-rules';
+import {
+  hasBeanParts,
+  partsFromPreviousBrew,
+} from '../../../stores/brews/brew-bean-rules';
 import {
   bloomTimerShown,
   BrewSection,
@@ -152,6 +167,10 @@ import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
 import { TimerComponent } from '../../timer/timer.component';
+import {
+  BeanPartScaleRequest,
+  BrewBeanPartsComponent,
+} from '../brew-bean-parts/brew-bean-parts.component';
 import {
   BrewBrewingGraphComponent,
   SCALE_BUTTON,
@@ -206,6 +225,7 @@ declare var cordova;
     IonTextarea,
     IonGrid,
     SuggestionListComponent,
+    BrewBeanPartsComponent,
   ],
 })
 export class BrewBrewingComponent implements OnInit, AfterViewInit {
@@ -234,6 +254,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly textToSpeech = inject(TextToSpeechService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly beanStore = inject(BeanStore);
   /** The multiple of the speech interval the brew timer reached last. */
   private spokenTimeStep: number | undefined;
   private startPressedRunning = false;
@@ -395,6 +416,23 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * The graph is not repeated with the fields of its section, so a new layout
    * never creates it anew: the fields are laid out before and after it.
    */
+  /** Where the beans of a brew with several are edited. */
+  protected readonly beanPartsPlace = computed(() =>
+    beanPartsPlace(this.brewFields().before),
+  );
+  protected readonly beanWeightInShown = computed(() =>
+    this.brewFields().before.includes('bean_weight_in'),
+  );
+  /** A second open bean is there to use in the same brew. */
+  protected readonly anotherBeanUsable = computed(
+    () =>
+      this.beanStore.entries().filter((_bean) => !_bean.finished).length > 1,
+  );
+  /** The part whose heading takes the focus once the parts are shown. */
+  protected beanPartToFocus: number | undefined;
+  private readonly useAnotherBeanButton = viewChild('useAnotherBeanButton', {
+    read: ElementRef,
+  });
   protected readonly whileFieldsBeforeGraph = computed(() => {
     const fields = this.brewFields().while;
     return fields.slice(0, fields.indexOf('graph'));
@@ -405,7 +443,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   });
 
   constructor() {
-    addIcons({ globeOutline, download, expandOutline, analyticsOutline });
+    addIcons({
+      globeOutline,
+      download,
+      expandOutline,
+      analyticsOutline,
+      addCircleOutline,
+    });
   }
 
   public openURL(_url) {
@@ -552,10 +596,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           }
         }
 
-        if (this.beanPreset && this.beanPreset?.config?.uuid) {
-          /**We got called from an internal identifier to start a brew directly with this bean.**/
-          this.data.bean = this.beanPreset.config.uuid;
-        }
+        this.applyBeanPreset();
 
         /**
          * We removed this line, because we loaded the preparation device element twice, because it was already loaded fron the last brew
@@ -779,10 +820,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * Said after the live weight still being said, not by stopping it: on
    * Android a weight taken while the voice spoke was not heard.
    */
-  private speakCurrentScaleWeight(_value: number) {
+  private speakCurrentScaleWeight(
+    _value: number,
+    _label: string = this.translate.instant('BREW_FLOW_WEIGHT'),
+  ) {
     if (this.settings.text_to_speech_active) {
       this.textToSpeech.speakInFull(
-        this.translate.instant('BREW_FLOW_WEIGHT') +
+        _label +
           ' ' +
           spokenWeight(
             _value,
@@ -794,15 +838,103 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public bluetoothScaleSetGrindWeight() {
+    if (this.keepsBeanParts('scale dose')) {
+      return;
+    }
     this.data.grind_weight = this.getActualBluetoothWeight();
     this.speakCurrentScaleWeight(this.data.grind_weight);
     this.checkChanges();
   }
 
   public bluetoothScaleSetBeanWeightIn() {
+    if (this.keepsBeanParts('scale bean weight')) {
+      return;
+    }
     this.data.bean_weight_in = this.getActualBluetoothWeight();
     this.speakCurrentScaleWeight(this.data.bean_weight_in);
     this.checkChanges();
+  }
+
+  /**
+   * With several beans each part takes its own weight from the scale; the
+   * total follows from the parts.
+   */
+  public bluetoothScaleSetPartWeight(_request: BeanPartScaleRequest) {
+    const grams = this.getActualBluetoothWeight();
+    this.beanPartsChanged(
+      withPartWeight(
+        this.data.bean_parts ?? [],
+        _request.index,
+        _request.key,
+        grams,
+      ),
+    );
+    this.speakCurrentScaleWeight(grams, `${_request.name}:`);
+  }
+
+  /**
+   * Called to brew directly with a bean: with this bean alone, also when the
+   * last brew used several. The dose stays.
+   */
+  public applyBeanPreset() {
+    if (!this.beanPreset?.config?.uuid) {
+      return;
+    }
+    if (hasBeanParts(this.data)) {
+      this.uiLog.log('Brew form - bean preset replaces several beans');
+      delete this.data.bean_parts;
+    }
+    this.data.bean = this.beanPreset.config.uuid;
+  }
+
+  /** Uses a second bean in this brew: the form then edits the parts. */
+  public async useAnotherBean() {
+    const bean = await BeanModalSelectComponent.chooseOne(
+      this.modalController,
+      [],
+      this.data.bean ? [this.data.bean] : [],
+    );
+    if (bean === undefined) {
+      return;
+    }
+    this.beanPartToFocus = 1;
+    this.beanPartsChanged(
+      startBeanParts(this.data, bean, this.beanWeightInShown()),
+    );
+  }
+
+  /** The parts were changed: the bean and the totals follow at once. */
+  public beanPartsChanged(_parts: IBrewBeanPart[]) {
+    writeBrewBeans(this.data, formBeansOfParts(_parts));
+    if (!hasBeanParts(this.data)) {
+      // Back to one bean: the focus goes where the parts were.
+      this.beanPartToFocus = undefined;
+      afterNextRender(() => void this.focusUseAnotherBean(), {
+        injector: this.injector,
+      });
+    }
+    this.checkChanges();
+  }
+
+  private async focusUseAnotherBean() {
+    const button = this.useAnotherBeanButton()?.nativeElement as
+      HTMLIonButtonElement | undefined;
+    // Ionic shows the item and the button once both are ready.
+    await button?.closest<HTMLIonItemElement>('ion-item')?.componentOnReady?.();
+    await button?.componentOnReady?.();
+    button?.shadowRoot?.querySelector('button')?.focus();
+  }
+
+  /**
+   * A writer of the bean or the whole dose (the scale, a machine) leaves a
+   * brew with several beans alone, so the parts stay the only truth.
+   */
+  public keepsBeanParts(_writer: string): boolean {
+    if (hasBeanParts(this.data)) {
+      this.uiLog.log(`Brew form - ${_writer} not applied to several beans`);
+      return true;
+    }
+    return false;
   }
 
   public bluetoothScaleSetBrewQuantityWeight() {
@@ -1628,6 +1760,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       checkData = this.settings;
     }
 
+    // Several beans only by repeating a brew, never as last used values.
+    const repeatedParts =
+      _template === true
+        ? partsFromPreviousBrew(
+            brew,
+            checkData.repeat_coffee_parameters,
+            (_uuid) => {
+              const bean: IBean = this.uiBeanStorage.getByUUID(_uuid);
+              return !!bean && !bean.finished;
+            },
+          )
+        : undefined;
     if (
       (_template === false &&
         checkData.default_last_coffee_parameters.bean_type) ||
@@ -1884,6 +2028,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       (_template === true && checkData.repeat_coffee_parameters.bean_weight_in)
     ) {
       this.data.bean_weight_in = brew.bean_weight_in;
+    }
+    if (repeatedParts) {
+      writeBrewBeans(this.data, formBeansOfParts(repeatedParts));
     }
 
     this.data.flow_profile = '';

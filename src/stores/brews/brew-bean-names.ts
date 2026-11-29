@@ -2,6 +2,7 @@ import {
   BeanPartLabel,
   beanPartsOfBrew,
   BrewBeanFields,
+  BrewBeanPart,
   hasBeanParts,
   partLabels,
 } from './brew-bean-rules';
@@ -60,6 +61,15 @@ function labelText(label: BeanPartLabel, texts: BrewBeanNameTexts): string {
   return apart.length > 0 ? `${label.name} (${apart.join(', ')})` : label.name;
 }
 
+/** The names of parts, beans of the same name told apart. */
+export function partNames(
+  parts: readonly BrewBeanPart[],
+  beanOf: (_uuid: string) => NamedBean | undefined,
+  texts: BrewBeanNameTexts,
+): string[] {
+  return partLabels(parts, beanOf).map((_label) => labelText(_label, texts));
+}
+
 /** A single bean, named as before: '' when it is gone. */
 export function singleBeanView(bean: NamedBean | undefined): BrewBeansView {
   const name = bean?.name ?? '';
@@ -93,9 +103,7 @@ export function brewBeansView(
         : undefined,
     );
   }
-  const labels = partLabels(parts, beanOf).map((_label) =>
-    labelText(_label, texts),
-  );
+  const labels = partNames(parts, beanOf, texts);
   const shares: BrewBeanShare[] = parts.map((_part, _i) => {
     const share: {
       bean: string;

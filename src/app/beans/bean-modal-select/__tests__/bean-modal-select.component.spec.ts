@@ -63,6 +63,7 @@ describe('BeanModalSelectComponent', () => {
       multiple: boolean;
       showFinished: boolean;
       selectedValues: string[];
+      excluded: string[];
     }> = {},
   ): BeanModalSelectComponent {
     const fixture = TestBed.createComponent(BeanModalSelectComponent);
@@ -136,6 +137,12 @@ describe('BeanModalSelectComponent', () => {
     expect(component.segment()).toBe('open');
     expect(names(component)).toEqual(['Ethiopia', 'Kenya']);
     expect(component.beanCount()).toEqual({ open: 2, frozen: 1, archive: 1 });
+  });
+
+  it('leaves out the beans excluded, such as the others of the brew', () => {
+    const component = create({ excluded: ['Kenya'] });
+
+    expect(names(component)).toEqual(['Ethiopia']);
   });
 
   it('shows the beans of the tab chosen', () => {

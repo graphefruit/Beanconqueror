@@ -504,12 +504,13 @@ export class BrewAddComponent implements OnDestroy {
       await sleep(100);
 
       if (_automaticSave === false) {
-        if (
-          this.uiBrewHelper.checkIfBeanPackageIsConsumed(this.data.getBean())
-        ) {
-          await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
-            this.data.getBean(),
-          );
+        // Each bean of the brew can have emptied its package.
+        for (const bean of this.data.getBeans()) {
+          if (this.uiBrewHelper.checkIfBeanPackageIsConsumed(bean)) {
+            await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
+              bean,
+            );
+          }
         }
       }
       const eventsToTrack: IEventPayload[] = [];

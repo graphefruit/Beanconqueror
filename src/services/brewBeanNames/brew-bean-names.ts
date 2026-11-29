@@ -6,11 +6,14 @@ import moment from 'moment';
 
 import { Brew } from '../../classes/brew/brew';
 import {
+  BrewBeanNameTexts,
   BrewBeansView,
   brewBeansView,
+  NamedBean,
+  partNames,
   singleBeanView,
 } from '../../stores/brews/brew-bean-names';
-import { hasBeanParts } from '../../stores/brews/brew-bean-rules';
+import { BrewBeanPart, hasBeanParts } from '../../stores/brews/brew-bean-rules';
 import { UISettingsStorage } from '../uiSettingsStorage';
 
 /**
@@ -28,9 +31,21 @@ export class BrewBeanNames {
     if (!hasBeanParts(brew)) {
       return singleBeanView(brew.getBean());
     }
+    return brewBeansView(brew, (_uuid) => brew.storedBean(_uuid), this.texts());
+  }
+
+  /** The names of the parts a brew form edits. */
+  public partNames(
+    parts: readonly BrewBeanPart[],
+    beanOf: (_uuid: string) => NamedBean | undefined,
+  ): string[] {
+    return partNames(parts, beanOf, this.texts());
+  }
+
+  private texts(): BrewBeanNameTexts {
     const t = (_key: string, _params?: object): string =>
       this.translate.instant(_key, _params) as string;
-    return brewBeansView(brew, (_uuid) => brew.storedBean(_uuid), {
+    return {
       none: () => t('BREW_BEAN_PART_NONE'),
       numbered: (_number) => t('BREW_BEAN_PART_NUMBER', { number: _number }),
       date: (_date) =>
@@ -40,7 +55,7 @@ export class BrewBeanNames {
       andMore: (_bean, _count) =>
         t('BREW_BEANS_AND_MORE', { bean: _bean, count: _count }),
       grams: (_grams) => this.grams(_grams),
-    });
+    };
   }
 
   /** Grams as the brew card shows them, e.g. "9 g". */

@@ -452,6 +452,47 @@ describe('UIBrewHelper brew data', () => {
       expect(stored(brew)).toEqual({ ...stored(recordedBrew()), note: '' });
     });
 
+    describe('a brew with several beans', () => {
+      function withParts(): Brew {
+        const brew = link(recordedBrew());
+        Object.assign(brew, {
+          bean: '',
+          grind_weight: 18,
+          bean_weight_in: 18.5,
+          bean_parts: [
+            { bean: '', grind_weight: 4, bean_weight_in: 4 },
+            { bean: 'bean-1', grind_weight: 14, bean_weight_in: 14.5 },
+          ],
+        });
+        return brew;
+      }
+
+      it('keeps the weights of the parts when the weights are hidden', () => {
+        settings.manage_parameters.grind_weight = false;
+        settings.manage_parameters.bean_weight_in = false;
+        const brew = withParts();
+
+        helper.cleanInvisibleBrewData(brew);
+
+        expect(brew.grind_weight).toBe(18);
+        expect(brew.bean_weight_in).toBe(18.5);
+      });
+
+      it('saves the first real bean first, with the totals as the sums', () => {
+        const brew = withParts();
+        brew.grind_weight = 17;
+
+        helper.cleanInvisibleBrewData(brew);
+
+        expect(brew.bean).toBe('bean-1');
+        expect(brew.grind_weight).toBe(18);
+        expect(brew.bean_parts).toEqual([
+          { bean: 'bean-1', grind_weight: 14, bean_weight_in: 14.5 },
+          { bean: '', grind_weight: 4, bean_weight_in: 4 },
+        ]);
+      });
+    });
+
     it('reads the settings anew for every brew', () => {
       const replaced = new Settings();
       replaced.manage_parameters = allParameters(true);

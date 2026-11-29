@@ -31,7 +31,9 @@ import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
 import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
+import { writeBeansToSave } from '../stores/brews/brew-bean-form-rules';
 import {
+  hasBeanParts,
   normalizeBeanParts,
   partsFromPreviousBrew,
 } from '../stores/brews/brew-bean-rules';
@@ -427,11 +429,14 @@ export class UIBrewHelper {
     );
 
     const mill: Mill = brew.getMill();
+    // The parts of several beans hold their weights also when a weight is
+    // hidden; the totals follow from them.
+    const severalBeans = hasBeanParts(brew);
 
     if (!parameters.grind_size) {
       brew.grind_size = '';
     }
-    if (!parameters.grind_weight) {
+    if (!parameters.grind_weight && !severalBeans) {
       brew.grind_weight = 0;
     }
 
@@ -493,13 +498,14 @@ export class UIBrewHelper {
     if (!parameters.water) {
       brew.water = '';
     }
-    if (!parameters.bean_weight_in) {
+    if (!parameters.bean_weight_in && !severalBeans) {
       brew.bean_weight_in = 0;
     }
     if (!parameters.vessel) {
       brew.vessel_name = '';
       brew.vessel_weight = 0;
     }
+    writeBeansToSave(brew);
   }
 
   public showSectionAfterBrew(_preparation: Preparation): boolean {

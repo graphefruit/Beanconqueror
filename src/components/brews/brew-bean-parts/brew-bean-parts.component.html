@@ -1,0 +1,58 @@
+<ion-item lines="none">
+  <ion-label class="bean-parts-hint">{{ 'BREW_BEAN_PARTS_HINT' | translate: { count: rows().length } }}</ion-label>
+</ion-item>
+@for (row of rows(); track row.index) {
+  <div class="bean-part" role="group" [attr.aria-labelledby]="row.id">
+    @if (row.tareHint && scaleConnected()) {
+      <ion-item lines="none">
+        <ion-label class="ion-text-wrap">{{ 'BREW_BEAN_PART_TARE_HINT' | translate: { bean: row.name } }}</ion-label>
+        <ion-button (click)="tare()" fill="clear" slot="end" tappable>{{ 'A11Y.TARE_SCALE' | translate }}</ion-button>
+      </ion-item>
+    }
+    <ion-item lines="none">
+      <span #partHeading [id]="row.id" aria-level="3" class="bean-part-heading" role="heading" tabindex="-1">{{ row.name }}</span>
+      <ion-button (click)="remove(row.index)" [attr.aria-label]="'A11Y.BREW_BEAN_PART_REMOVE' | translate: { bean: row.name }"
+                  class="big-icon-only" fill="clear" slot="end" tappable>
+        <ion-icon aria-hidden="true" class="ion-color-accent" name="trash-outline" slot="icon-only" />
+      </ion-button>
+    </ion-item>
+    <ion-item (click)="chooseBean(row)" [button]="true" [detail]="false" class="bean-part-choice" lines="inset">
+      <ion-label>
+        <p>{{ 'BREW_DATA_BEAN_TYPE' | translate }}</p>
+        <div class="bean-part-choice-name">{{ row.chosen ? row.name : ('BREW_BEAN_PART_CHOOSE' | translate) }}</div>
+      </ion-label>
+    </ion-item>
+    <ion-item lines="inset">
+      <ion-input (ionChange)="setWeight(row.index, 'grind_weight', $event.detail.value)" [label]="'BREW_DATA_GRIND_WEIGHT' | translate"
+                 [value]="row.grindWeight" inputmode="decimal" label-placement="stacked"
+                 placeholder="{{ 'BREW.PLACE_HOLDER.BREW_DATA_GRIND_WEIGHT' | translate }}" type="text" />
+      @if (scaleConnected()) {
+        <ion-button (click)="takeFromScale(row, 'grind_weight')" [attr.aria-label]="'A11Y.SET_GRIND_DOSE_OF_BEAN_FROM_SCALE' | translate: { bean: row.name }"
+                    class="big-icon-only" fill="clear" slot="end" style="margin-left:0px;" tappable>
+          <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+        </ion-button>
+      }
+    </ion-item>
+    @if (withBeanWeightIn()) {
+      <ion-item lines="inset">
+        <ion-input (ionChange)="setWeight(row.index, 'bean_weight_in', $event.detail.value)" [label]="'BREW_DATA_BEAN_WEIGHT_IN' | translate"
+                   [value]="row.beanWeightIn" inputmode="decimal" label-placement="stacked"
+                   placeholder="{{ 'BREW.PLACE_HOLDER.BREW_DATA_BEAN_WEIGHT_IN' | translate }}" type="text" />
+        @if (scaleConnected()) {
+          <ion-button (click)="takeFromScale(row, 'bean_weight_in')" [attr.aria-label]="'A11Y.SET_BEAN_WEIGHT_IN_OF_BEAN_FROM_SCALE' | translate: { bean: row.name }"
+                      class="big-icon-only" fill="clear" slot="end" style="margin-left:0px;" tappable>
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+          </ion-button>
+        }
+      </ion-item>
+    }
+  </div>
+}
+@if (anotherBeanAvailable()) {
+  <ion-item lines="none">
+    <ion-button (click)="addBean()" class="bean-part-add" fill="clear" tappable>
+      <ion-icon aria-hidden="true" name="add-outline" slot="start" />
+      {{ 'BREW_USE_ANOTHER_BEAN' | translate }}
+    </ion-button>
+  </ion-item>
+}
