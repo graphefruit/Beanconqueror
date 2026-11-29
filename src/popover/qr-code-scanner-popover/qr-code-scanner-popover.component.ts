@@ -1,10 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   inject,
-  OnInit,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
@@ -22,17 +21,15 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Settings } from '../../classes/settings/settings';
+import { SettingsEditor } from '../../app/settings/settings-editor';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
 
 @Component({
   selector: 'app-qr-code-scanner-popover',
   templateUrl: './qr-code-scanner-popover.component.html',
   styleUrls: ['./qr-code-scanner-popover.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
     TranslatePipe,
     IonHeader,
     IonTitle,
@@ -45,41 +42,30 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
     IonButton,
   ],
 })
-export class QrCodeScannerPopoverComponent implements OnInit {
+export class QrCodeScannerPopoverComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly editor = new SettingsEditor();
   private readonly platform = inject(Platform);
 
   public static POPOVER_ID: string = 'qr-code-scanner-popover';
-  public readonly settings: Settings;
+  public readonly settings = this.editor.settings;
 
-  private disableHardwareBack;
-  constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
+  // The hardware back button must not close the information unread.
+  private readonly disableHardwareBack =
+    this.platform.backButton.subscribeWithPriority(9999, () => undefined);
+
+  public constructor() {
+    inject(DestroyRef).onDestroy(() => this.disableHardwareBack.unsubscribe());
   }
 
-  public ngOnInit() {
-    try {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
-        9999,
-        (processNextHandler) => {
-          // Don't do anything.
-        },
-      );
-    } catch (ex) {}
+  public dontShowAgain(dontShow: boolean): Promise<boolean> {
+    return this.editor.change({ qr_scanner_information: dontShow });
   }
 
-  public async saveSettings() {
-    await this.uiSettingsStorage.saveSettings(this.settings);
-  }
-
-  public async finish() {
-    try {
-      this.disableHardwareBack.unsubscribe();
-    } catch (ex) {}
-
-    this.modalController.dismiss(
+  public async finish(): Promise<void> {
+    this.disableHardwareBack.unsubscribe();
+    await this.modalController.dismiss(
       {
         dismissed: true,
       },

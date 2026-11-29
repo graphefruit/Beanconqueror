@@ -14,6 +14,7 @@ import {
   preparationChoices,
   preparationCounts,
   preparationIcon,
+  preparationsShowingTds,
   preparationView,
   toolChoices,
   toolsMatching,
@@ -480,5 +481,36 @@ describe('withWaterRecorded', () => {
 
   it('changes nothing when every method records the water', () => {
     expect(withWaterRecorded([stored('a', true)])).toEqual([]);
+  });
+});
+
+describe('preparationsShowingTds', () => {
+  function method(uuid: string, tds: boolean): IPreparation {
+    const preparation = new Preparation();
+    preparation.config.uuid = uuid;
+    preparation.name = uuid;
+    preparation.manage_parameters.tds = tds;
+    return JSON.parse(JSON.stringify(preparation)) as IPreparation;
+  }
+
+  it('returns copies of the methods that hide it, showing it', () => {
+    const hidden = method('hidden', false);
+    const methods = [hidden, method('shown', true)];
+
+    const changed = preparationsShowingTds(methods);
+
+    expect(changed.map((preparation) => preparation.config.uuid)).toEqual([
+      'hidden',
+    ]);
+    expect(changed[0].manage_parameters.tds).toBeTrue();
+    expect(changed[0]).toEqual({
+      ...hidden,
+      manage_parameters: { ...hidden.manage_parameters, tds: true },
+    });
+    expect(hidden.manage_parameters.tds).toBeFalse();
+  });
+
+  it('returns nothing when every method shows it', () => {
+    expect(preparationsShowingTds([method('shown', true)])).toEqual([]);
   });
 });

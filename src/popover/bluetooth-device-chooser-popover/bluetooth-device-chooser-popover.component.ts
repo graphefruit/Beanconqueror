@@ -33,8 +33,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize, Subscription, tap } from 'rxjs';
 
 import { BluetoothTypes, ScaleType, sleep } from '../../classes/devices';
-import { Preparation } from '../../classes/preparation/preparation';
-import { Settings } from '../../classes/settings/settings';
+import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
@@ -43,8 +42,10 @@ import { Announcer } from '../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIPreparationStorage } from '../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { PreparationCommands } from '../../stores/preparations/preparation-commands';
+import { SettingsCommands } from '../../stores/settings/settings-commands';
+import { SettingsPatch } from '../../stores/settings/settings-rules';
+import { SettingsStore } from '../../stores/settings/settings.store';
 
 /** A supported device the search reports. */
 interface FoundDevice {
@@ -84,9 +85,10 @@ export class BluetoothDeviceChooserPopoverComponent
   private readonly modalController = inject(ModalController);
   private readonly platform = inject(Platform);
   private readonly uiAlert = inject(UIAlert);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settings = inject(SettingsStore).settings;
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparationCommands = inject(PreparationCommands);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
 
@@ -97,7 +99,6 @@ export class BluetoothDeviceChooserPopoverComponent
   private subscriptionToSearchDevices: Subscription;
   public readonly deviceSelection = signal('');
   public readonly foundDevices = signal<FoundDevice[]>([]);
-  private settings: Settings;
   /** Undefined until the first search starts. */
   public readonly searchRunning = signal<boolean | undefined>(undefined);
   /** Text key of why the search cannot find devices; the next search that passes the checks clears it. */
@@ -111,7 +112,6 @@ export class BluetoothDeviceChooserPopoverComponent
   }
 
   public ngOnInit() {
-    this.settings = this.uiSettingsStorage.getSettings();
     this.searchDevices();
   }
 
@@ -184,15 +184,16 @@ export class BluetoothDeviceChooserPopoverComponent
     await this.destroySearchSubscription();
 
     const searchType = this.bluetoothTypeSearch();
+    const settings = this.settings();
     let connectedId = '';
     if (searchType === BluetoothTypes.SCALE) {
-      connectedId = this.settings.scale_id;
+      connectedId = settings.scale_id;
     } else if (searchType === BluetoothTypes.PRESSURE) {
-      connectedId = this.settings.pressure_id;
+      connectedId = settings.pressure_id;
     } else if (searchType === BluetoothTypes.TEMPERATURE) {
-      connectedId = this.settings.temperature_id;
+      connectedId = settings.temperature_id;
     } else if (searchType === BluetoothTypes.TDS) {
-      connectedId = this.settings.refractometer_id;
+      connectedId = settings.refractometer_id;
     }
 
     this.searchRunning.set(true);
@@ -315,8 +316,10 @@ export class BluetoothDeviceChooserPopoverComponent
         });
       } catch (ex) {}
       await this.uiAlert.hideLoadingSpinner();
-      this.settings.scale_id = scale.id;
-      this.settings.scale_type = scale.type;
+      const change: SettingsPatch = {
+        scale_id: scale.id,
+        scale_type: scale.type,
+      };
 
       this.uiAnalytics.trackEvent(
         BLUETOOTH_TRACKING.TITLE,
@@ -329,9 +332,9 @@ export class BluetoothDeviceChooserPopoverComponent
         scale.type === ScaleType.DIFLUIDMICROBALANCETI
       ) {
         //If there are multiple commands, and also to reset the sclae, the difluid have issues with this, therefore set delay to 300ms
-        this.settings.bluetooth_command_delay = 300;
+        change.bluetooth_command_delay = 300;
       } else if (scale.type === ScaleType.FELICITA) {
-        this.settings.bluetooth_command_delay = 100;
+        change.bluetooth_command_delay = 100;
       }
 
       this.uiAnalytics.trackEvent(
@@ -340,7 +343,7 @@ export class BluetoothDeviceChooserPopoverComponent
         scale.type,
       );
 
-      await this.saveSettings();
+      await this.storeSettings(change);
 
       if (scale.type === ScaleType.SKALE || scale.type === ScaleType.DECENT) {
         // Just skale and decent has an LED.
@@ -393,8 +396,6 @@ export class BluetoothDeviceChooserPopoverComponent
       } catch (ex) {}
       await this.uiAlert.hideLoadingSpinner();
 
-      this.settings.pressure_id = pressureDevice.id;
-      this.settings.pressure_type = pressureDevice.type;
       this.uiAnalytics.trackEvent(
         BLUETOOTH_TRACKING.TITLE,
         BLUETOOTH_TRACKING.ACTIONS.PRESSURE_CONNECTED,
@@ -402,7 +403,10 @@ export class BluetoothDeviceChooserPopoverComponent
       );
       //this.uiAnalytics.trackEvent(SETTINGS_TRACKING.TITLE, SETTINGS_TRACKING.ACTIONS.SCALE.CATEGORY,scale.type);
 
-      await this.saveSettings();
+      await this.storeSettings({
+        pressure_id: pressureDevice.id,
+        pressure_type: pressureDevice.type,
+      });
     } else {
       this.uiAlert.showMessage(
         'PRESSURE.CONNECTION_NOT_ESTABLISHED',
@@ -436,8 +440,6 @@ export class BluetoothDeviceChooserPopoverComponent
         });
       } catch (ex) {}
       await this.uiAlert.hideLoadingSpinner();
-      this.settings.temperature_id = temperatureDevice.id;
-      this.settings.temperature_type = temperatureDevice.type;
       this.uiAnalytics.trackEvent(
         BLUETOOTH_TRACKING.TITLE,
         BLUETOOTH_TRACKING.ACTIONS.TEMPERATURE_CONNECTED,
@@ -445,7 +447,10 @@ export class BluetoothDeviceChooserPopoverComponent
       );
       //this.uiAnalytics.trackEvent(SETTINGS_TRACKING.TITLE, SETTINGS_TRACKING.ACTIONS.SCALE.CATEGORY,scale.type);
 
-      await this.saveSettings();
+      await this.storeSettings({
+        temperature_id: temperatureDevice.id,
+        temperature_type: temperatureDevice.type,
+      });
     } else {
       this.uiAlert.showMessage(
         'TEMPERATURE.CONNECTION_NOT_ESTABLISHED',
@@ -479,8 +484,6 @@ export class BluetoothDeviceChooserPopoverComponent
         });
       } catch (ex) {}
       await this.uiAlert.hideLoadingSpinner();
-      this.settings.refractometer_id = refractometerDevice.id;
-      this.settings.refractometer_type = refractometerDevice.type;
       this.uiAnalytics.trackEvent(
         BLUETOOTH_TRACKING.TITLE,
         BLUETOOTH_TRACKING.ACTIONS.REFRACTOMETER_CONNECTED,
@@ -488,7 +491,10 @@ export class BluetoothDeviceChooserPopoverComponent
       );
       //this.uiAnalytics.trackEvent(SETTINGS_TRACKING.TITLE, SETTINGS_TRACKING.ACTIONS.SCALE.CATEGORY,scale.type);
 
-      await this.saveSettings();
+      await this.storeSettings({
+        refractometer_id: refractometerDevice.id,
+        refractometer_type: refractometerDevice.type,
+      });
 
       await this.enableTdsParameter();
     } else {
@@ -501,30 +507,22 @@ export class BluetoothDeviceChooserPopoverComponent
     }
   }
 
+  /** Each write that fails is reported; the device stays connected. */
   private async enableTdsParameter() {
-    await this.uiAlert.showLoadingSpinner();
-    try {
-      if (this.settings.manage_parameters.tds === false) {
-        this.settings.manage_parameters.tds = true;
-        await this.saveSettings();
-      }
-
-      const preps: Array<Preparation> =
-        this.uiPreparationStorage.getAllEntries();
-      if (preps.length > 0) {
-        for (const prep of preps) {
-          if (prep.manage_parameters.tds === false) {
-            prep.manage_parameters.tds = true;
-            await this.uiPreparationStorage.update(prep);
-          }
-        }
-      }
-    } catch (ex) {}
-
-    await this.uiAlert.hideLoadingSpinner();
+    if (this.settings().manage_parameters.tds === false) {
+      await this.storeSettings({ manage_parameters: { tds: true } });
+    }
+    await storedOrReported(this.uiAlert, () =>
+      this.uiAlert.withLoadingSpinner(() =>
+        this.preparationCommands.showTdsEverywhere(),
+      ),
+    );
   }
 
-  public async saveSettings() {
-    await this.uiSettingsStorage.saveSettings(this.settings);
+  /** The device stays connected when its settings could not be saved. */
+  private async storeSettings(change: SettingsPatch): Promise<void> {
+    await storedOrReported(this.uiAlert, () =>
+      this.settingsCommands.change(change),
+    );
   }
 }

@@ -4,14 +4,15 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
 
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { UIAlert } from '../../../services/uiAlert';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { MeticulousHelpPopoverComponent } from '../meticulous-help-popover.component';
 
 describe('MeticulousHelpPopoverComponent', () => {
   let dismiss: jasmine.Spy;
-  let saveSettings: jasmine.Spy;
+  let change: jasmine.Spy;
+  let showMessage: jasmine.Spy;
   let unsubscribe: jasmine.Spy;
-  const settings = { meticulous_help_was_shown: false };
 
   /** The second of the countdown, as the interval of the dialog runs it. */
   let second: () => void;
@@ -25,16 +26,15 @@ describe('MeticulousHelpPopoverComponent', () => {
     }) as typeof window.setInterval);
     clearInterval = spyOn(window, 'clearInterval');
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
-    saveSettings = jasmine.createSpy('saveSettings').and.resolveTo();
+    change = jasmine.createSpy('change').and.resolveTo(true);
+    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     unsubscribe = jasmine.createSpy('unsubscribe');
     TestBed.configureTestingModule({
       imports: [MeticulousHelpPopoverComponent, TranslateModule.forRoot()],
       providers: [
         { provide: ModalController, useValue: { dismiss } },
-        {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => settings, saveSettings },
-        },
+        { provide: SettingsCommands, useValue: { change } },
+        { provide: UIAlert, useValue: { showMessage } },
         {
           provide: Platform,
           useValue: {
@@ -81,17 +81,40 @@ describe('MeticulousHelpPopoverComponent', () => {
   });
 
   it('remembers that the help was shown before it closes', async () => {
+    change.and.callFake(async () => {
+      expect(dismiss).not.toHaveBeenCalled();
+      return true;
+    });
     const fixture = TestBed.createComponent(MeticulousHelpPopoverComponent);
 
     await fixture.componentInstance.finish();
 
-    expect(saveSettings).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({ meticulous_help_was_shown: true }),
-    );
+    expect(change).toHaveBeenCalledOnceWith({
+      meticulous_help_was_shown: true,
+    });
+    expect(showMessage).not.toHaveBeenCalled();
     expect(dismiss).toHaveBeenCalledOnceWith(
       { dismissed: true },
       undefined,
       MeticulousHelpPopoverComponent.POPOVER_ID,
     );
+  });
+
+  it('tells when it was not stored and closes after the message', async () => {
+    change.and.resolveTo(false);
+    showMessage.and.callFake(async () => {
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+    const fixture = TestBed.createComponent(MeticulousHelpPopoverComponent);
+
+    await fixture.componentInstance.finish();
+
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'STORAGE_SAVE_FAILED',
+      undefined,
+      undefined,
+      true,
+    );
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 });

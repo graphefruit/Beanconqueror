@@ -28,11 +28,10 @@ import { Keyboard } from '@capacitor/keyboard';
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
-import { Settings } from '../../classes/settings/settings';
+import { SettingsEditor } from '../../app/settings/settings-editor';
 import { MaxNumberValueDirective } from '../../directive/max-number-value.directive';
 import { PreventCharacterDirective } from '../../directive/prevent-character.directive';
 import { RemoveEmptyNumberDirective } from '../../directive/remove-empty-number.directive';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
 
 @Component({
   selector: 'app-datetime-popover',
@@ -58,7 +57,7 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 })
 export class DatetimePopoverComponent implements OnInit, OnDestroy {
   private readonly modalCtrl = inject(ModalController);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly editor = new SettingsEditor();
   private readonly elementRef = inject(ElementRef);
 
   public timer = {
@@ -79,11 +78,10 @@ export class DatetimePopoverComponent implements OnInit, OnDestroy {
   public millisecondInput?: IonInput;
 
   @Input() public displayingTime: string;
-  public settings: Settings;
+  public readonly settings = this.editor.settings;
   private isDismissing: boolean = false;
 
   public ngOnInit() {
-    this.settings = this.uiSettingsStorage.getSettings();
     const passedDisplayingTime = moment(this.displayingTime);
 
     this.timer.HOURS = passedDisplayingTime.hours();
@@ -174,16 +172,16 @@ export class DatetimePopoverComponent implements OnInit, OnDestroy {
 
   public getVisibleInputs(): IonInput[] {
     const inputs: IonInput[] = [];
-    if (this.settings?.brew_timer_show_hours && this.hourInput) {
+    if (this.settings().brew_timer_show_hours && this.hourInput) {
       inputs.push(this.hourInput);
     }
-    if (this.settings?.brew_timer_show_minutes && this.minuteInput) {
+    if (this.settings().brew_timer_show_minutes && this.minuteInput) {
       inputs.push(this.minuteInput);
     }
     if (this.secondInput) {
       inputs.push(this.secondInput);
     }
-    if (this.settings?.brew_milliseconds && this.millisecondInput) {
+    if (this.settings().brew_milliseconds && this.millisecondInput) {
       inputs.push(this.millisecondInput);
     }
     return inputs;
@@ -251,14 +249,19 @@ export class DatetimePopoverComponent implements OnInit, OnDestroy {
     }
   }
 
-  public saveSettings() {
-    this.uiSettingsStorage.saveSettings(this.settings);
+  public showHours(show: boolean): Promise<boolean> {
+    return this.editor.change({ brew_timer_show_hours: show });
+  }
+
+  public showMinutes(show: boolean): Promise<boolean> {
+    return this.editor.change({ brew_timer_show_minutes: show });
   }
 
   public getColSize() {
-    const showMilliSeconds = this.settings?.brew_milliseconds;
-    const showHours: boolean = this.settings.brew_timer_show_hours;
-    const showMinutes: boolean = this.settings.brew_timer_show_minutes;
+    const settings = this.settings();
+    const showMilliSeconds = settings.brew_milliseconds;
+    const showHours = settings.brew_timer_show_hours;
+    const showMinutes = settings.brew_timer_show_minutes;
 
     let sizeCounter = 0;
     if (showMilliSeconds) {

@@ -1615,9 +1615,6 @@
     }
   },
   "src/components/ai-import-photo-gallery/ai-import-photo-gallery.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 3
     },
@@ -1940,20 +1937,6 @@
       "count": 1
     }
   },
-  "src/components/photo-add/photo-add.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 11
-    }
-  },
   "src/components/preparation-information-card/preparation-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 9
@@ -2147,7 +2130,7 @@
       "count": 4
     },
     "no-empty": {
-      "count": 6
+      "count": 5
     }
   },
   "src/popover/datetime-popover/datetime-popover.component.ts": {
@@ -2155,7 +2138,7 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 9
+      "count": 8
     },
     "no-empty": {
       "count": 3
@@ -2164,17 +2147,6 @@
   "src/popover/meticulous-help-popover/meticulous-help-popover.component.html": {
     "@angular-eslint/template/alt-text": {
       "count": 1
-    }
-  },
-  "src/popover/qr-code-scanner-popover/qr-code-scanner-popover.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 2
     }
   },
   "src/popover/welcome-popover/welcome-popover.component.ts": {

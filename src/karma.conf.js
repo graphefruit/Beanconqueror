@@ -97,6 +97,7 @@ const NEW_CODE = [
   'src/directive/range-name.directive.ts',
   'src/directive/tab-panel.directive.ts',
   'src/native/caffeine-health-plugin.ts',
+  'src/popover/bluetooth-device-chooser-popover/**',
   'src/popover/data-corruption-found/**',
   'src/popover/filesystem-error-popover/**',
   'src/popover/meticulous-help-popover/**',

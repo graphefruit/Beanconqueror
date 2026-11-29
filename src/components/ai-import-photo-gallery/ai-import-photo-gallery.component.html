@@ -6,7 +6,7 @@
 
 <ion-content class="ion-padding">
   <!-- Empty state -->
-  @if (photoPaths.length === 0) {
+  @if (photoPaths().length === 0) {
     <div class="empty-state">
       <ion-icon name="images-outline" class="empty-icon" aria-hidden="true" />
       <p class="empty-text">{{ 'AI_IMPORT_MULTI_NO_PHOTOS_YET' | translate }}</p>
@@ -14,7 +14,7 @@
   }
 
   <!-- Photo gallery (same swiper pattern as photo-add) -->
-  @if (photoPaths.length > 0) {
+  @if (photoPaths().length > 0) {
     <div class="photo-gallery">
       <swiper-container
         class="swiper"
@@ -24,7 +24,7 @@
         role="region"
         aria-label="{{ 'AI_IMPORT_PHOTO_GALLERY' | translate }}"
         aria-roledescription="carousel">
-        @for (path of photoPaths; track path; let i = $index) {
+        @for (path of photoPaths(); track path; let i = $index) {
           <swiper-slide role="group" [attr.aria-label]="('AI_IMPORT_PHOTO' | translate) + ' ' + (i + 1)">
             <ion-button
               (click)="removePhoto(i)"
@@ -50,16 +50,16 @@
     fill="solid"
     (click)="addPhoto()"
     (keydown.enter)="addPhoto()"
-    [disabled]="photoPaths.length >= maxPhotos"
+    [disabled]="photoPaths().length >= maxPhotos"
     class="add-photo-button">
     <ion-icon name="add" slot="start" aria-hidden="true" />
-    {{ 'AI_IMPORT_MULTI_ADD_PHOTO' | translate }} ({{ photoPaths.length }}/{{ maxPhotos }})
+    {{ 'AI_IMPORT_MULTI_ADD_PHOTO' | translate }} ({{ photoPaths().length }}/{{ maxPhotos }})
   </ion-button>
 
   <!-- Attach toggle -->
   <ion-item lines="none" class="attach-toggle">
     <ion-label id="attach-photos-label">{{ 'AI_IMPORT_MULTI_ATTACH_PHOTOS' | translate }}</ion-label>
-    <ion-toggle [(ngModel)]="attachPhotos"
+    <ion-toggle [checked]="attachPhotos()" (ionChange)="attachPhotos.set($event.detail.checked)"
                 aria-labelledby="attach-photos-label" />
   </ion-item>
 </ion-content>
@@ -71,7 +71,7 @@
     <ion-button expand="block"
                 (click)="startAnalysis()"
                 (keydown.enter)="startAnalysis()"
-                [disabled]="photoPaths.length === 0"
+                [disabled]="photoPaths().length === 0"
                 color="accent">
       {{ 'AI_IMPORT_MULTI_START_ANALYSIS' | translate }}
     </ion-button>

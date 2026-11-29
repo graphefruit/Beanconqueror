@@ -1,15 +1,15 @@
 <ion-item (click)="addImage()" button tappable>
   <ion-icon aria-hidden="true" class="icon-16" name="beanconqueror-add" />&nbsp;{{"ADD_PHOTO" | translate}}
 </ion-item>
-@if (data?.attachments && data.attachments.length > 0) {
+@if (attachments().length > 0) {
   <div>
     <swiper-container class='swiper'  [pagination]="{ clickable: true, dragable:true }"  #photoSlides pager="true">
-      @for (attachment of data.attachments; track attachment; let i = $index) {
+      @for (attachment of attachments(); track attachment; let i = $index, last = $last) {
         <swiper-slide>
           <ion-button [disabled]='i===0' (click)="sortLeft(i)" [attr.aria-label]="'A11Y.MOVE_PHOTO_LEFT' | translate" class="position-absolute-button-sort-left" tappable color="accent" fill="clear">
             <ion-icon aria-hidden="true" slot="icon-only" name="arrow-back-outline" />
           </ion-button>
-          <ion-button [disabled]='i===data.attachments.length-1'  (click)="sortRight(i)" [attr.aria-label]="'A11Y.MOVE_PHOTO_RIGHT' | translate" class="position-absolute-button-sort-right" tappable color="accent" fill="clear">
+          <ion-button [disabled]='last'  (click)="sortRight(i)" [attr.aria-label]="'A11Y.MOVE_PHOTO_RIGHT' | translate" class="position-absolute-button-sort-right" tappable color="accent" fill="clear">
             <ion-icon aria-hidden="true" slot="icon-only" name="arrow-forward-outline" />
           </ion-button>
           <ion-button (click)="deleteImage(i)" [attr.aria-label]="'A11Y.DELETE_PHOTO' | translate" class="position-absolute-button" tappable color="accent" fill="clear">
