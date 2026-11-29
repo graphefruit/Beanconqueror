@@ -1,10 +1,9 @@
-import { ChangeDetectorRef } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 
 import type { BrewGraphViewComponent } from '../../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
@@ -20,9 +19,10 @@ import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
 import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewDetailComponent } from '../brew-detail.component';
 
 const IMAGE = 'data:image/png;base64,AAEC';
@@ -52,14 +52,10 @@ describe('BrewDetailComponent sharing the graph', () => {
           provide: UISettingsStorage,
           useValue: {
             getSettings: () => ({}),
-            attachOnEvent: () => new Subject(),
           },
         },
-        {
-          provide: UIPreparationStorage,
-          useValue: { attachOnEvent: () => new Subject() },
-        },
-        { provide: ChangeDetectorRef, useValue: {} },
+        { provide: SettingsStore, useValue: { settings: signal({}) } },
+        { provide: PreparationStore, useValue: { entries: signal([]) } },
         { provide: ModalController, useValue: {} },
         { provide: AlertController, useValue: {} },
         { provide: Platform, useValue: { is: () => true } },

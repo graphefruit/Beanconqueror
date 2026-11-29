@@ -1,10 +1,9 @@
-import { ChangeDetectorRef } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -21,10 +20,11 @@ import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
 import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { FlowCutSave } from '../../../../stores/brews/flow-cut-rules';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { BrewDetailComponent } from '../brew-detail.component';
 
@@ -89,16 +89,13 @@ describe('BrewDetailComponent cut flow profile', () => {
     );
 
     const settings = createMockUISettingsStorage();
-    settings.attachOnEvent.and.returnValue(new Subject());
     TestBed.configureTestingModule({
       providers: [
         BrewDetailComponent,
         { provide: ModalController, useValue: { create: createModal } },
         { provide: UISettingsStorage, useValue: settings },
-        {
-          provide: UIPreparationStorage,
-          useValue: { attachOnEvent: () => new Subject() },
-        },
+        { provide: SettingsStore, useValue: { settings: signal({}) } },
+        { provide: PreparationStore, useValue: { entries: signal([]) } },
         {
           provide: UIFileHelper,
           useValue: {
@@ -114,12 +111,6 @@ describe('BrewDetailComponent cut flow profile', () => {
           useValue: { is: (_name: string) => platforms.includes(_name) },
         },
         { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
-        {
-          provide: ChangeDetectorRef,
-          useValue: jasmine.createSpyObj('ChangeDetectorRef', [
-            'detectChanges',
-          ]),
-        },
         { provide: UIHelper, useValue: {} },
         { provide: UIBrewHelper, useValue: {} },
         { provide: UIAnalytics, useValue: {} },
@@ -141,7 +132,7 @@ describe('BrewDetailComponent cut flow profile', () => {
     brew.flow_profile = PATH;
     brew.brew_time = 30;
     brew.brew_beverage_quantity = 40;
-    component.data = brew;
+    component.data.set(brew);
     component.brew = new Brew();
     Object.assign(component.brew, brew);
   });
@@ -160,8 +151,8 @@ describe('BrewDetailComponent cut flow profile', () => {
       BEFORE_CUT,
     );
     expect(update).toHaveBeenCalledOnceWith('abc', cut);
-    expect(component.data.brew_time).toBe(20);
-    expect(component.data.brew_beverage_quantity).toBe(36);
+    expect(component.data().brew_time).toBe(20);
+    expect(component.data().brew_beverage_quantity).toBe(36);
     expect(component.brew.brew_time).toBe(20);
     expect(component.brew.coffee_first_drip_time).toBe(2);
     expect(shownFlow()).toBe(cut.flowProfile);
@@ -170,14 +161,14 @@ describe('BrewDetailComponent cut flow profile', () => {
 
   it('changes nothing of the brew and says so when the file cannot be written', async () => {
     replaceFile.and.rejectWith(new Error('disk full'));
-    const before = component.data;
+    const before = component.data();
 
     await component.cutFlowProfile(click);
 
     expect(update).not.toHaveBeenCalled();
-    expect(component.data).toBe(before);
-    expect(component.data.brew_time).toBe(30);
-    expect(component.data.brew_beverage_quantity).toBe(40);
+    expect(component.data()).toBe(before);
+    expect(component.data().brew_time).toBe(30);
+    expect(component.data().brew_beverage_quantity).toBe(40);
     expect(component.brew.brew_time).toBe(30);
     expect(shownFlow()).toBeUndefined();
     expect(showMessage).toHaveBeenCalledOnceWith(
@@ -190,13 +181,13 @@ describe('BrewDetailComponent cut flow profile', () => {
 
   it('puts the profile from before back when the brew cannot be saved', async () => {
     update.and.resolveTo(false);
-    const before = component.data;
+    const before = component.data();
 
     await component.cutFlowProfile(click);
 
     expect(restoreFile).toHaveBeenCalledOnceWith(BEFORE_CUT, PATH);
-    expect(component.data).toBe(before);
-    expect(component.data.brew_time).toBe(30);
+    expect(component.data()).toBe(before);
+    expect(component.data().brew_time).toBe(30);
     expect(component.brew.brew_time).toBe(30);
     expect(showMessage).toHaveBeenCalledTimes(1);
   });
@@ -208,7 +199,7 @@ describe('BrewDetailComponent cut flow profile', () => {
     await component.cutFlowProfile(click);
 
     expect(showMessage).toHaveBeenCalledTimes(1);
-    expect(component.data.brew_time).toBe(30);
+    expect(component.data().brew_time).toBe(30);
   });
 
   it('saves only the brew in the browser, which shows a sample profile', async () => {
@@ -219,7 +210,7 @@ describe('BrewDetailComponent cut flow profile', () => {
     expect(readFile).not.toHaveBeenCalled();
     expect(replaceFile).not.toHaveBeenCalled();
     expect(update).toHaveBeenCalledTimes(1);
-    expect(component.data.brew_time).toBe(20);
+    expect(component.data().brew_time).toBe(20);
   });
 
   it('writes nothing when the cut is cancelled', async () => {

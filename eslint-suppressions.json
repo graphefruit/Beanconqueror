@@ -348,20 +348,6 @@
       "count": 1
     }
   },
-  "src/app/brew/brew-filter/brew-filter.component.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 3
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
   "src/app/brew/brew-flavor-picker/brew-flavor-picker.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1

@@ -9,6 +9,9 @@ import {
   BrewReferences,
   bySegment,
   filterAndSort,
+  filterPressureProfiles,
+  filterRatingMax,
+  hasPreparationTools,
   isFilterActive,
   isSortActive,
   matchesFilter,
@@ -394,5 +397,51 @@ describe('isSortActive', () => {
         sort_order: BREW_SORT_ORDER.ASCENDING,
       }),
     ).toBeTrue();
+  });
+});
+
+describe('brew filter options', () => {
+  it('takes the highest rating of the segment, at least the scale top', () => {
+    const segments = bySegment(
+      [
+        row('a', { rating: 7 }),
+        row('b', { rating: 'x' }),
+        row('c', { bean: 'done', rating: 9 }),
+      ],
+      references,
+    );
+
+    expect(filterRatingMax(segments, 'open', 5)).toBe(7);
+    expect(filterRatingMax(segments, 'open', 8)).toBe(8);
+    // Any other segment looks at the archive.
+    expect(filterRatingMax(segments, 'brews-open', 5)).toBe(9);
+    expect(filterRatingMax(segments, 'archive', 10)).toBe(10);
+  });
+
+  it('lists each pressure profile once, sorted', () => {
+    expect(
+      filterPressureProfiles([
+        row('a', { pressure_profile: 'b' }),
+        row('b', { pressure_profile: '' }),
+        row('c', { pressure_profile: 'B' }),
+        row('d', { pressure_profile: 'b' }),
+        row('e', { pressure_profile: null }),
+        row('f'),
+      ]),
+    ).toEqual(['B', 'b']);
+  });
+
+  it('sees tools only of chosen preparation methods that have some', () => {
+    const preparations = [
+      { config: { uuid: 'v60' }, tools: [] },
+      { config: { uuid: 'aero' }, tools: [{}] },
+      { config: { uuid: 'old' } },
+    ];
+
+    expect(hasPreparationTools(['aero'], preparations)).toBeTrue();
+    expect(hasPreparationTools(['v60', 'old'], preparations)).toBeFalse();
+    // A method that is gone has no tools.
+    expect(hasPreparationTools(['gone'], preparations)).toBeFalse();
+    expect(hasPreparationTools([], preparations)).toBeFalse();
   });
 });

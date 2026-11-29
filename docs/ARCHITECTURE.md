@@ -568,6 +568,12 @@ new code ◀─signal── CollectionStore      entries
   The list and the Home tab follow the change through the storage event, not
   through `brewAction`; the brews of a bean (`associated-brews`) still read
   their brews again on `brewAction`.
+  The brew filter keeps the filter being edited in a signal and takes its
+  options (pressure profiles, top of the rating range, whether the chosen
+  methods have tools) from the rows of `BrewListStore` and the
+  `PreparationStore`. The brew details hold the shown brew in a signal and
+  lay out its fields from `SettingsStore` and `PreparationStore`, without
+  subscriptions of their own.
 - Rules on store data are pure functions with the time as a parameter
   (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
   name, the rule gives its result.

@@ -1,10 +1,9 @@
-import { ChangeDetectorRef } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 
 import recorded from '../../../../assets/BeanconquerorFlowTestDataFourth.json';
 import { Bean } from '../../../../classes/bean/bean';
@@ -30,9 +29,10 @@ import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
 import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { BrewDetailComponent } from '../brew-detail.component';
 
@@ -101,7 +101,6 @@ describe('BrewDetailComponent graph', () => {
     spyOn(Brew.prototype, 'getWater').and.returnValue(new Water());
 
     const settings = createMockUISettingsStorage();
-    settings.attachOnEvent.and.returnValue(new Subject());
     TestBed.configureTestingModule({
       providers: [
         BrewDetailComponent,
@@ -128,14 +127,11 @@ describe('BrewDetailComponent graph', () => {
         },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         { provide: UISettingsStorage, useValue: settings },
-        {
-          provide: UIPreparationStorage,
-          useValue: { attachOnEvent: () => new Subject() },
-        },
+        { provide: SettingsStore, useValue: { settings: signal({}) } },
+        { provide: PreparationStore, useValue: { entries: signal([]) } },
         { provide: ModalController, useValue: {} },
         { provide: Platform, useValue: { is: () => true } },
         { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
-        { provide: ChangeDetectorRef, useValue: {} },
         { provide: UIFileHelper, useValue: {} },
         { provide: BrewCommands, useValue: {} },
         { provide: UIAlert, useValue: {} },
@@ -162,7 +158,7 @@ describe('BrewDetailComponent graph', () => {
     await entered;
 
     expect(read).toHaveBeenCalledOnceWith(PATH);
-    expect(readReference).toHaveBeenCalledOnceWith(component.data);
+    expect(readReference).toHaveBeenCalledOnceWith(component.data());
     expect(shown().flow).toBe(file);
     expect(shown().reference).toBe(referenceFlow);
   });
@@ -200,7 +196,7 @@ describe('BrewDetailComponent graph', () => {
     );
     // What the export wrote before: the brew mapped, with the flow as read.
     const before = new Visualizer();
-    before.mapBrew(component.data);
+    before.mapBrew(component.data());
     before.mapBean(new Bean());
     before.mapWater(new Water());
     before.mapPreparation(new Preparation());
@@ -242,7 +238,7 @@ describe('BrewDetailComponent graph', () => {
     await component.edit();
     await component.downloadFlowProfile();
 
-    expect(component.data).toBe(edited);
+    expect(component.data()).toBe(edited);
     expect(read).toHaveBeenCalledWith(edited.flow_profile);
     expect(shown().flow).toBe(editedFile);
     expect(exportBrewFlowProfile).toHaveBeenCalledOnceWith(editedFile);
@@ -255,7 +251,7 @@ describe('BrewDetailComponent graph', () => {
     await component.edit();
     await component.repeat();
 
-    expect(repeatBrew).toHaveBeenCalledOnceWith(component.data);
+    expect(repeatBrew).toHaveBeenCalledOnceWith(component.data());
     expect(read).toHaveBeenCalledTimes(1);
     expect(shown().flow).toBe(before);
   });
@@ -265,7 +261,7 @@ describe('BrewDetailComponent graph', () => {
 
     await component.maximizeFlowGraph();
 
-    expect(detailBrewGraph).toHaveBeenCalledOnceWith(component.data);
+    expect(detailBrewGraph).toHaveBeenCalledOnceWith(component.data());
   });
 });
 
