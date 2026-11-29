@@ -48,6 +48,7 @@ import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIBeanHelper } from '../uiBeanHelper';
 import { UIBeanStorage } from '../uiBeanStorage';
+import { UIBrewHelper } from '../uiBrewHelper';
 import { UIBrewStorage } from '../uiBrewStorage';
 import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
@@ -290,6 +291,44 @@ describe('UIBeanHelper', () => {
       expect(
         helper.getAllBrewsForThisBean('a').map((_brew) => _brew.config.uuid),
       ).toEqual(['2']);
+    });
+
+    it('gives a bean the time of its latest brew, as the sorted brews did, without building brews', async () => {
+      const at = (_day: number) => new Date(2026, 2, _day, 12).getTime() / 1000;
+      const timed = (_uuid: string, _bean: string, _at: number) => ({
+        ...storedBrew(_uuid, _bean),
+        config: { uuid: _uuid, unix_timestamp: _at },
+      });
+      await seed(
+        [storedBean('a'), storedBean('none')],
+        [
+          timed('1', 'a', at(5)),
+          timed('2', 'a', at(11)),
+          timed('3', 'a', at(8)),
+        ],
+      );
+      spyOn(UIBeanHelper, 'getInstance').and.returnValue(helper);
+      const legacyLast = UIBrewHelper.sortBrews(
+        helper.getAllBrewsForThisBean('a'),
+      )[0].config.unix_timestamp;
+      const built = spyOn(Brew.prototype, 'initializeByObject');
+      const bean = (_uuid: string, _finished: boolean) =>
+        Object.assign(new Bean(), {
+          config: { uuid: _uuid },
+          finished: _finished,
+          roastingDate: new Date(2026, 2, 1, 12).toISOString(),
+        });
+
+      expect(helper.getLastBrewAt('a')).toBe(legacyLast);
+      expect(bean('a', false).getLastUsed()).toBe(at(11));
+      expect(bean('none', false).getLastUsed()).toBe(-1);
+      expect(helper.getLastBrewAt('none')).toBeUndefined();
+      // An archived bean stops ageing with its last brew.
+      expect(bean('a', true).beanAgeInDays()).toBe(10);
+      expect(bean('none', true).beanAgeInDays()).toBe(
+        bean('none', false).beanAgeInDays(),
+      );
+      expect(built).not.toHaveBeenCalled();
     });
 
     it('adds up the used weight per bean: the dose, or the ground weight without one', async () => {

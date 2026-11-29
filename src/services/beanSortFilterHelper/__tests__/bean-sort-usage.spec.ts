@@ -6,7 +6,8 @@ import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
-import { IBrew } from '../../../interfaces/brew/iBrew';
+import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { UIBeanHelper } from '../../uiBeanHelper';
 import { UIBrewStorage } from '../../uiBrewStorage';
@@ -61,21 +62,10 @@ describe('BeanSortFilterHelperService - sort by last use and by age', () => {
     jasmine.clock().mockDate(new Date((MARCH_1 + 40 * DAY) * 1000));
 
     source = new FakeStoreSource();
-    // What the methods of `Bean` read: brew instances from the bean helper.
+    // The bean helper on the same brews, for the methods of `Bean`; only its
+    // usage stores are needed.
     const beanHelper = Object.create(UIBeanHelper.prototype) as UIBeanHelper;
-    Object.assign(beanHelper, {
-      allStoredBrews: [],
-      uiBrewStorage: {
-        getAllEntries: () =>
-          source.entries.map((entry) => {
-            const brew = new Brew();
-            brew.initializeByObject(entry as IBrew);
-            return brew;
-          }),
-      },
-    });
     spyOn(UIBeanHelper, 'getInstance').and.returnValue(beanHelper);
-    brewsOfBean = spyOn(beanHelper, 'getAllBrewsForThisBean').and.callThrough();
 
     TestBed.configureTestingModule({
       providers: [
@@ -87,6 +77,11 @@ describe('BeanSortFilterHelperService - sort by last use and by age', () => {
       ],
     });
     service = TestBed.inject(BeanSortFilterHelperService);
+    Object.assign(beanHelper, {
+      beanUsage: TestBed.inject(BeanUsageStore),
+      brewUsage: TestBed.inject(BrewUsageStore),
+    });
+    brewsOfBean = spyOn(beanHelper, 'getAllBrewsForThisBean').and.callThrough();
     await source.load(stored);
   });
 
@@ -157,6 +152,30 @@ describe('BeanSortFilterHelperService - sort by last use and by age', () => {
         ),
       ).toEqual(['b', 'c', 'a', 'fresh', 'old', 'none']);
     });
+  });
+
+  it('gives the order of Bean.getLastUsed() and Bean.beanAgeInDays()', () => {
+    const beans = [
+      bean('unused'),
+      bean('c', { roastingDate: '2026-02-01' }),
+      bean('b', { roastingDate: '2026-02-01', finished: true }),
+      bean('a', { roastingDate: '2026-02-20', finished: true }),
+    ];
+    const byMethod = (key: (entry: Bean) => number) =>
+      [...beans]
+        .sort((x, y) => key(x) - key(y))
+        .map((entry) => entry.config.uuid);
+
+    expect(
+      sortedUuids(BEAN_SORT_AFTER.RECENTLY_USED, BEAN_SORT_ORDER.ASCENDING, [
+        ...beans,
+      ]),
+    ).toEqual(byMethod((entry) => entry.getLastUsed()));
+    expect(
+      sortedUuids(BEAN_SORT_AFTER.BEAN_AGE, BEAN_SORT_ORDER.ASCENDING, [
+        ...beans,
+      ]),
+    ).toEqual(byMethod((entry) => entry.beanAgeInDays()));
   });
 
   it('reads the brews once for a sort and does not go through them for each comparison', () => {

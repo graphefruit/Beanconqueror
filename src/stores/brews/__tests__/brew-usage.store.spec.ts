@@ -130,6 +130,16 @@ describe('buildEquipmentUsage', () => {
     expect(usage.brews).toBe(2);
     expect(usage.lastBrew.config as { unix_timestamp: number }).toBeNull();
   });
+
+  it('skips a stored brew that is no object', () => {
+    const brew = storedBrew({ mill: 'm', grind_weight: 15 }, 7);
+    const usage = buildEquipmentUsage([null, undefined, 7, brew], 'mill');
+
+    expect([...usage.keys()]).toEqual(['m']);
+    expect(usage.get('m').brews).toBe(1);
+    expect(usage.get('m').grindWeight).toBe(15);
+    expect(usage.get('m').lastBrew).toBe(brew as Record<string, unknown>);
+  });
 });
 
 describe('buildBrewsByRef', () => {
@@ -139,9 +149,6 @@ describe('buildBrewsByRef', () => {
     storedBrew({ bean: 'a', mill: 'm2', water: 'w1' }),
     // Fields missing, as in brews of older versions.
     { config: { uuid: 'x' } },
-    // Damaged entries: legacy code builds empty brews from them.
-    null,
-    7,
   ];
 
   for (const key of [
@@ -166,6 +173,14 @@ describe('buildBrewsByRef', () => {
       expect(byRef.get('unknown')).toBeUndefined();
     });
   }
+
+  it('skips a stored brew that is no object', () => {
+    const byRef = buildBrewsByRef([null, undefined, 7, ...stored], 'bean');
+
+    expect([...byRef.values()].flat()).toEqual(
+      jasmine.arrayWithExactContents(stored),
+    );
+  });
 });
 
 describe('BrewUsageStore', () => {

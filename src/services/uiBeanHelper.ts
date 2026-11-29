@@ -100,6 +100,11 @@ export class UIBeanHelper {
     return this.brewUsage.brewsOf('bean', _uuid);
   }
 
+  /** The `config.unix_timestamp` of the latest brew of the bean, if any. */
+  public getLastBrewAt(_uuid: string): number | undefined {
+    return this.beanUsage.usage().get(_uuid)?.lastBrewAt;
+  }
+
   public getUsedWeightPerBean(): Map<string, number> {
     const used = new Map<string, number>();
     for (const [bean, usage] of this.beanUsage.usage()) {

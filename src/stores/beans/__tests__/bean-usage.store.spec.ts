@@ -68,6 +68,18 @@ describe('buildBeanUsage', () => {
     });
   }
 
+  it('skips a stored brew that is no object', () => {
+    const usage = buildBeanUsage([
+      null,
+      undefined,
+      7,
+      storedBrew({ bean: 'a', grind_weight: 15 }, 300),
+    ]);
+
+    expect([...usage.keys()]).toEqual(['a']);
+    expect(usage.get('a')).toEqual({ brews: 1, grams: 15, lastBrewAt: 300 });
+  });
+
   it('has no entry for a bean without brews', () => {
     expect(buildBeanUsage(stored).get('unused')).toBeUndefined();
     expect(NO_USAGE).toEqual({ brews: 0, grams: 0, lastBrewAt: undefined });

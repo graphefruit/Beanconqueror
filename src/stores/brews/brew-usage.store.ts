@@ -3,7 +3,7 @@ import { inject, Service, Signal, signal } from '@angular/core';
 import { Brew } from '../../classes/brew/brew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
-import { field } from '../beans/bean-usage.store';
+import { field, isStoredObject } from '../beans/bean-usage.store';
 import { readSettled, StoreHub } from '../core/store-hub';
 
 /**
@@ -37,7 +37,7 @@ export type BrewRefKey = 'bean' | EquipmentKey;
  * (`method_of_preparation`) or water (`water`) that has brews, keyed by its uuid, in one pass
  * over the brews in their stored form. A field a stored brew does not have
  * counts with its default in `new Brew()`, as for the brew instances of
- * legacy code.
+ * legacy code. An entry that is no object is skipped.
  */
 export function buildEquipmentUsage(
   storedBrews: readonly unknown[],
@@ -47,8 +47,10 @@ export function buildEquipmentUsage(
     string,
     Mutable<EquipmentUsage> & { beans: Set<unknown>; lastAt: unknown }
   >();
-  for (const entry of storedBrews) {
-    const brew = entry as Record<string, unknown>;
+  for (const brew of storedBrews) {
+    if (!isStoredObject(brew)) {
+      continue;
+    }
     const at = (
       field(brew, 'config', { unix_timestamp: 0 }) as {
         unix_timestamp?: unknown;
@@ -82,26 +84,24 @@ export function buildEquipmentUsage(
 
 /**
  * The stored brews of every bean (`bean`), grinder, preparation method or
- * water, keyed by its uuid, in stored order. An entry that is no object
- * counts with the defaults of `new Brew()`, as the empty brew legacy code
- * builds from it.
+ * water, keyed by its uuid, in stored order. An entry that is no object is
+ * skipped.
  */
 export function buildBrewsByRef(
   storedBrews: readonly unknown[],
   key: BrewRefKey,
 ): ReadonlyMap<unknown, readonly unknown[]> {
   const byRef = new Map<unknown, unknown[]>();
-  for (const entry of storedBrews) {
-    const brew =
-      entry !== null && typeof entry === 'object'
-        ? (entry as Record<string, unknown>)
-        : {};
+  for (const brew of storedBrews) {
+    if (!isStoredObject(brew)) {
+      continue;
+    }
     const ref = field(brew, key, '');
     const brews = byRef.get(ref);
     if (brews) {
-      brews.push(entry);
+      brews.push(brew);
     } else {
-      byRef.set(ref, [entry]);
+      byRef.set(ref, [brew]);
     }
   }
   return byRef;
