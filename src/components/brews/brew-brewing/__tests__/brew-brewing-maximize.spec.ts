@@ -45,7 +45,10 @@ describe('BrewBrewingComponent maximized graph', () => {
       {
         brewRatio: signal('1 / ?'),
         data: { getBrewRatio: () => yieldRatio },
-        changeDetectorRef: { detectChanges: () => undefined },
+        changeDetectorRef: {
+          detectChanges: () => undefined,
+          markForCheck: () => undefined,
+        },
       },
     );
 

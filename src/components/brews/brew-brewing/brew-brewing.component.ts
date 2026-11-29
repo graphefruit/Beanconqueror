@@ -1553,6 +1553,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public checkChanges() {
     this.publishBrewRatio();
+    // Callers change plain fields of the brew in device callbacks: the next
+    // tick refreshes the form, and no check finds it stale before.
+    this.changeDetectorRef.markForCheck();
     // #507 Wrapping check changes in set timeout so all values get checked
     setTimeout(() => {
       this.changeDetectorRef.detectChanges();
