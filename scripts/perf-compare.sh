@@ -83,14 +83,19 @@ for (const line of lines.filter(Boolean)) {
   const key = [e.name, e.brews, e.label].join('\t');
   groups.set(key, [...(groups.get(key) ?? []), e]);
 }
+// Runs on a busy machine (machineBusy in percent, BUSY_LIMIT 30 in e2e/perf/perf.ts) do not count.
+const BUSY_LIMIT = 30;
+for (const [key, e] of groups) {
+  groups.set(key, { all: e.length, ok: e.filter((x) => (x.machineBusy ?? 0) <= BUSY_LIMIT) });
+}
 const median = (values) => {
   const s = values.filter((v) => v !== undefined).sort((a, b) => a - b);
   return s.length ? s[Math.floor((s.length - 1) / 2)] : '';
 };
-console.log('name\tbrews\tlabel\truns\tvisible\tsettled\tlongTasksTotal');
-for (const [key, e] of [...groups].sort()) {
+console.log('name\tbrews\tlabel\truns\tbusyRuns\tvisible\tsettled\tlongTasksTotal');
+for (const [key, { all, ok: e }] of [...groups].sort()) {
   const m = (k) => median(e.map((x) => x[k]));
-  console.log([key, e.length, m('visible'), m('settled'), m('longTasksTotal')].join('\t'));
+  console.log([key, e.length, all - e.length, m('visible'), m('settled'), m('longTasksTotal')].join('\t'));
 }
 JS
 echo "== results in $out (summary.tsv: medians)"
