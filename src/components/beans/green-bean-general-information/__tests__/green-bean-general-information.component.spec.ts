@@ -8,6 +8,7 @@ import { By } from '@angular/platform-browser';
 import { Platform } from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
+import { NgxStarsComponent } from 'ngx-stars';
 
 import { GreenBean } from '../../../../classes/green-bean/green-bean';
 import { Settings } from '../../../../classes/settings/settings';
@@ -101,6 +102,26 @@ describe('GreenBeanGeneralInformationComponent', () => {
       await fixture.whenStable();
 
       expect(component.form.controls.name.value).toBe('Kenya');
+    });
+
+    it('fills the stars with the rating of the green bean it gets and of the slider', async () => {
+      const stars = () =>
+        fixture.debugElement
+          .query(By.directive(NgxStarsComponent))
+          .injector.get(NgxStarsComponent);
+      await open();
+      expect(stars().rating).toBe(0);
+
+      fixture.componentRef.setInput(
+        'data',
+        Object.assign(new GreenBean(), { rating: 4 }),
+      );
+      await fixture.whenStable();
+      expect(stars().rating).toBe(4);
+
+      component.form.controls.rating.setValue(2);
+      await fixture.whenStable();
+      expect(stars().rating).toBe(2);
     });
 
     it('offers to finish only a stored green bean', async () => {
