@@ -249,6 +249,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    */
   public readonly graph =
     viewChild<BrewBrewingGraphComponent>('brewBrewingGraphEl');
+  protected readonly flowProfileDownloadable = computed(
+    () => this.graph()?.hasFlowProfile() === true,
+  );
   @ViewChild('brewBrewingPreparationDeviceEl', { static: false })
   public brewBrewingPreparationDeviceEl: BrewBrewingPreparationDeviceComponent;
 
@@ -367,6 +370,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   // Waters and the refractometer change in storage and Bluetooth callbacks.
   protected readonly uiHasWaterEntries = signal(false);
   protected readonly uiRefractometerConnected = signal(false);
+  /**
+   * The ratio of the maximized flow while the timer stands. The scale, the
+   * machine and the form write the quantities as plain fields, so each of them
+   * publishes the ratio here; an unchanged ratio notifies nobody.
+   */
+  public readonly brewRatio = signal('1 / ?');
 
   /** The shown fields of each section, in the configured order. */
   protected readonly brewFields = computed(() => {
@@ -662,6 +671,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     this.maximizeFlowGraphIsShown = true;
+    this.publishBrewRatio();
 
     const modal = await this.modalController.create({
       component: BrewFlowComponent,
@@ -680,7 +690,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     });
 
     await modal.present();
-    this.brewBrewingGraphEl.checkChanges();
     await modal.onWillDismiss();
     this.maximizeFlowGraphIsShown = false;
   }
@@ -1528,7 +1537,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  public publishBrewRatio() {
+    if (this.data) {
+      this.brewRatio.set(this.data.getBrewRatio());
+    }
+  }
+
   public checkChanges() {
+    this.publishBrewRatio();
     // #507 Wrapping check changes in set timeout so all values get checked
     setTimeout(() => {
       this.changeDetectorRef.detectChanges();

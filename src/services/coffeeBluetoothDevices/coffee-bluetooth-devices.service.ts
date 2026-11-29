@@ -65,6 +65,8 @@ import { VariaAkuScale } from '../../classes/devices/variaAku';
 import { WeighMasterScale } from '../../classes/devices/weighMasterScale';
 import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
+import { DeviceState } from '../../stores/devices/device-state';
+import { messageOf } from '../ports/port-result';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIHelper } from '../uiHelper';
 import { UISettingsStorage } from '../uiSettingsStorage';
@@ -92,10 +94,32 @@ export class CoffeeBluetoothDevicesService {
   private readonly uiHelper = inject(UIHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
 
-  public scale: BluetoothScale | null = null;
-  public pressureDevice: PressureDevice | null = null;
-  public temperatureDevice: TemperatureDevice | null = null;
-  public refractometerDevice: RefractometerDevice | null = null;
+  private readonly deviceState = inject(DeviceState);
+
+  public get scale(): BluetoothScale | null {
+    return this.deviceState.scale();
+  }
+  public set scale(scale: BluetoothScale | null) {
+    this.deviceState.setScale(scale);
+  }
+  public get pressureDevice(): PressureDevice | null {
+    return this.deviceState.pressureDevice();
+  }
+  public set pressureDevice(device: PressureDevice | null) {
+    this.deviceState.setPressureDevice(device);
+  }
+  public get temperatureDevice(): TemperatureDevice | null {
+    return this.deviceState.temperatureDevice();
+  }
+  public set temperatureDevice(device: TemperatureDevice | null) {
+    this.deviceState.setTemperatureDevice(device);
+  }
+  public get refractometerDevice(): RefractometerDevice | null {
+    return this.deviceState.refractometerDevice();
+  }
+  public set refractometerDevice(device: RefractometerDevice | null) {
+    this.deviceState.setRefractometerDevice(device);
+  }
   public failed: boolean;
   public ready: boolean;
   private readonly logger: Logger;
@@ -537,6 +561,7 @@ export class CoffeeBluetoothDevicesService {
         }
         resolve(true);
       } catch (ex) {
+        this.disconnectFailed('SCALE', ex, show_toast);
         resolve(false);
       }
     });
@@ -555,6 +580,7 @@ export class CoffeeBluetoothDevicesService {
         }
         resolve(true);
       } catch (ex) {
+        this.disconnectFailed('PRESSURE', ex, show_toast);
         resolve(false);
       }
     });
@@ -573,6 +599,7 @@ export class CoffeeBluetoothDevicesService {
         }
         resolve(true);
       } catch (ex) {
+        this.disconnectFailed('TEMPERATURE', ex, show_toast);
         resolve(false);
       }
     });
@@ -591,6 +618,7 @@ export class CoffeeBluetoothDevicesService {
         }
         resolve(true);
       } catch (ex) {
+        this.disconnectFailed('REFRACTOMETER', ex, show_toast);
         resolve(false);
       }
     });
@@ -1104,7 +1132,9 @@ export class CoffeeBluetoothDevicesService {
           }
         },
       );
-    } catch (ex) {}
+    } catch (ex) {
+      this.connectFailed('AutoConnectScale', ex, errorCallback);
+    }
   }
 
   public async autoConnectPressureDevice(
@@ -1126,8 +1156,6 @@ export class CoffeeBluetoothDevicesService {
       'AutoConnectPressureDevice - We can start to connect to the type ' +
         pressureType,
     );
-    try {
-    } catch (ex) {}
     try {
       ble.connect(
         deviceId,
@@ -1203,7 +1231,9 @@ export class CoffeeBluetoothDevicesService {
           }
         },
       );
-    } catch (ex) {}
+    } catch (ex) {
+      this.connectFailed('AutoConnectPressureDevice', ex, errorCallback);
+    }
   }
 
   public async autoConnectTemperatureDevice(
@@ -1266,7 +1296,9 @@ export class CoffeeBluetoothDevicesService {
           errorCallback();
         },
       );
-    } catch (ex) {}
+    } catch (ex) {
+      this.connectFailed('AutoConnectTemperatureDevice', ex, errorCallback);
+    }
   }
 
   public async autoConnectRefractometerDevice(
@@ -1333,7 +1365,9 @@ export class CoffeeBluetoothDevicesService {
           errorCallback();
         },
       );
-    } catch (ex) {}
+    } catch (ex) {
+      this.connectFailed('AutoConnectRefractometerDevice', ex, errorCallback);
+    }
   }
 
   public stopScanning() {
@@ -1345,6 +1379,34 @@ export class CoffeeBluetoothDevicesService {
         resolve(undefined);
       }
     });
+  }
+
+  /** `ble` refused to start connecting, so neither of its callbacks follows. */
+  private connectFailed(
+    _context: string,
+    _error: unknown,
+    _errorCallback: () => void,
+  ) {
+    this.logger.error(
+      _context + ' - Connecting could not be started: ' + messageOf(_error),
+    );
+    _errorCallback();
+  }
+
+  private disconnectFailed(
+    _deviceKey: string,
+    _error: unknown,
+    _showToast: boolean,
+  ) {
+    this.logger.error(
+      'Disconnecting the ' +
+        _deviceKey.toLowerCase() +
+        ' device failed: ' +
+        messageOf(_error),
+    );
+    if (_showToast) {
+      void this.uiToast.showInfoToast(_deviceKey + '.DISCONNECT_FAILED');
+    }
   }
 
   private __sendEvent(_type: CoffeeBluetoothServiceEvent) {

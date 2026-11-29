@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Subject } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
@@ -58,6 +60,7 @@ describe('BrewBrewingGraphComponent hint on the hidden brew time', () => {
         uiSettingsStorage: { saveSettings },
         uiPreparationStorage: { update: updatePreparation },
         uiLog: jasmine.createSpyObj('UILog', ['error']),
+        iconColSize: signal(2),
       },
     );
     spyOn(component.data, 'getPreparation').and.returnValue(preparation);
@@ -69,7 +72,6 @@ describe('BrewBrewingGraphComponent hint on the hidden brew time', () => {
       '__connectPressureDevice',
       '__connectTemperatureDevice',
       'redrawGraph',
-      'checkChanges',
       'getGraphIonColSize',
       'setUIParams',
     ] as const) {

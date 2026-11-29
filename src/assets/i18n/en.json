@@ -837,6 +837,7 @@
         "CONNECTION_NOT_ESTABLISHED": "Scale not found, or connection could not be established",
         "CONNECTED_SUCCESSFULLY": "Scale connected",
         "DISCONNECTED_SUCCESSFULLY": "Scale disconnected",
+        "DISCONNECT_FAILED": "Scale could not be disconnected",
         "DISCONNECTED_UNPLANNED": "Scale disconnected unexpectedly",
         "INFORMATION_DESCRIPTION": "Supported scales are: Decent Scale, Acaia, Felicita, Hiroia Jimmy, Skale 2, DiFluid Microbalance, Smartchef Scale, Blackcoffee.io, Bookoo Mini Scale, Timemore Black Mirror 2 and Eureka Precisa. Note: If the Eureka Precisa recieves a negative value, the timer stops"
     },
@@ -936,6 +937,7 @@
         "CONNECTION_NOT_ESTABLISHED": "Pressure device not found, or connection could not be established",
         "CONNECTED_SUCCESSFULLY": "Pressure device connected",
         "DISCONNECTED_SUCCESSFULLY": "Pressure device disconnected",
+        "DISCONNECT_FAILED": "Pressure device could not be disconnected",
         "DISCONNECTED_UNPLANNED": "Pressure device disconnected unexpectedly",
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep pressure device connected even when app is in the background",
         "INFORMATION_DESCRIPTION": "Supported devices are: Popsicle, Pressensor, Smart Espresso Profiler, Bookoo Espresso Monitor"
@@ -1048,6 +1050,7 @@
         "RESIDUAL_LAG_TIME": "Residual lag time",
         "RESIDUAL_LAG_TIME_DESCRIPTION": "Set the time to match the remaining water. With a naked portafilter you'd need a lower time, with a spouted one a higher one. As slower your scale reports the weight, as more time change you need",
         "TYPE_METICULOUS": {
+            "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "The connection to the Meticulous machine could not be established. Please make sure you're on the right network (LAN), if you entered the right address, etc.",
             "TITLE": "Meticulous Machine",
             "NO_PROFILE": "No Profile",
             "CHOOSE_PROFILE": "Choose profile",
@@ -1128,6 +1131,7 @@
         "CONNECTION_NOT_ESTABLISHED": "Temperature device not found, or connection could not be established",
         "CONNECTED_SUCCESSFULLY": "Temperature device connected",
         "DISCONNECTED_SUCCESSFULLY": "Temperature device disconnected",
+        "DISCONNECT_FAILED": "Temperature device could not be disconnected",
         "DISCONNECTED_UNPLANNED": "Temperature device disconnected unexpectedly",
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep thermometer connected even when app is in the background",
         "INFORMATION_DESCRIPTION": "Supported devices are: ETI Ltd BLE Thermometers (ThermaQ Blue, BlueTherm, etc), Combustion Inc., Meater (not Meater+ or Meater 2)",
@@ -1154,6 +1158,7 @@
         "CONNECTION_NOT_ESTABLISHED": "Refractometer device not found, or connection could not be established",
         "CONNECTED_SUCCESSFULLY": "Refractometer device connected",
         "DISCONNECTED_SUCCESSFULLY": "Refractometer device disconnected",
+        "DISCONNECT_FAILED": "Refractometer device could not be disconnected",
         "DISCONNECTED_UNPLANNED": "Refractometer device disconnected unexpectedly",
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep refractometer connected even when app is in the background",
         "INFORMATION_DESCRIPTION": "Supported devices are: DiFluid R2",

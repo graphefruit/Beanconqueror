@@ -101,6 +101,7 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   public uiSmartScaleConnected = BrewBrewingGraphStubComponent.scaleConnected;
   public readonly instance = jasmine.createSpy('instance').and.resolveTo();
   public readonly preparationChanged = jasmine.createSpy('preparationChanged');
+  public readonly hasFlowProfile = signal(false);
   public flow_profile_raw = {
     weight: [],
     pressureFlow: [],
@@ -845,6 +846,23 @@ describe('BrewBrewingComponent field order', () => {
       expect(graph().instance).not.toHaveBeenCalled();
       expect(BrewBrewingGraphStubComponent.created).toBe(1);
     });
+  });
+
+  it('offers the download of the graph once the graph holds a curve', () => {
+    const download = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'ion-button[aria-label="A11Y.DOWNLOAD_FLOW_PROFILE"]',
+      );
+    expect(download()).toBeNull();
+
+    // As after the stored curve of the edited brew was read, outside a check.
+    graph().hasFlowProfile.set(true);
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(download()).not.toBeNull();
+
+    graph().hasFlowProfile.set(false);
+    fixture.detectChanges();
+    expect(download()).toBeNull();
   });
 
   it('suggests the pressure profiles and coffee types of the stored brews', () => {

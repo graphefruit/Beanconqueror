@@ -1,5 +1,6 @@
 @if (uiPreparationDeviceConnected) {
-  @if (isXeniaDevice(preparationDevice)) {
+  @let params = targets();
+  @if (xenia(); as xenia) {
       <ion-card class="popover" style="display:flex; flex-direction: column;">
         <ion-item lines="none">
     <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_XENIA.TITLE" | translate }}&nbsp;-&nbsp;{{
@@ -11,7 +12,7 @@
         <ion-item lines="inset">
           <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT' | translate" label-placement="stacked"
                       [interfaceOptions]="customXeniaOptions"
-                      [(ngModel)]="data.preparationDeviceBrew.params.scriptStartId"
+                      [(ngModel)]="params.scriptStartId"
                       (ionChange)='checkXeniaScripts()'
                       [placeholder]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate">
             <ion-select-option [value]="0">
@@ -23,7 +24,7 @@
             <ion-select-option [value]="2">
               {{ "PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_2" | translate }}
             </ion-select-option>
-            @for (script of preparationDevice.scriptList; track script.INDEX) {
+            @for (script of xenia.scriptList; track script.INDEX) {
               <ion-select-option [value]='script.INDEX'>
                 {{ script.TITLE }}
               </ion-select-option>
@@ -31,12 +32,12 @@
           </ion-select>
         </ion-item>
         <ion-item lines="inset"
-                  [disabled]="!(data.preparationDeviceBrew.params.scriptStartId > 0 && (uiBrewHelper.fieldVisible(settings.manage_parameters.coffee_first_drip_time,
+                  [disabled]="!(params.scriptStartId > 0 && (uiBrewHelper.fieldVisible(settings.manage_parameters.coffee_first_drip_time,
                             brewComponent.choosenPreparation.manage_parameters.coffee_first_drip_time,
                             brewComponent.choosenPreparation.use_custom_parameters) && brewComponent.choosenPreparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO))">
           <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_XENIA.FIRST_DRIP_SCRIPT' | translate" label-placement="stacked"
                       [interfaceOptions]="customXeniaOptions"
-                      [(ngModel)]="data.preparationDeviceBrew.params.scriptAtFirstDripId"
+                      [(ngModel)]="params.scriptAtFirstDripId"
                       [placeholder]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate">
             <ion-select-option [value]="0">
               {{ "PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_0" | translate }}
@@ -47,7 +48,7 @@
             <ion-select-option [value]="2">
               {{ "PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_2" | translate }}
             </ion-select-option>
-            @for (script of preparationDevice.scriptList; track script.INDEX) {
+            @for (script of xenia.scriptList; track script.INDEX) {
               <ion-select-option [value]='script.INDEX'>
                 {{ script.TITLE }}
               </ion-select-option>
@@ -55,25 +56,25 @@
           </ion-select>
         </ion-item>
         <ion-item
-          [disabled]="!(data.preparationDeviceBrew.params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)"
           lines="none">
           <ion-input [label]="'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_AT_WEIGHT' | translate" label-placement="stacked"
-                     [(ngModel)]="data.preparationDeviceBrew.params.scriptAtWeightReachedNumber"
+                     [(ngModel)]="params.scriptAtWeightReachedNumber"
                      inputmode="decimal"
                      prevent-characters remove-empty-number type="text" />
         </ion-item>
         <ion-item
-          [disabled]="!(data.preparationDeviceBrew.params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected && data.preparationDeviceBrew.params.scriptAtWeightReachedNumber>0)"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected && params.scriptAtWeightReachedNumber>0)"
           lines="inset">
           <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_XENIA.CHOOSE_SCRIPT_AT_WEIGHT' | translate"
                       label-placement="stacked"
                       [interfaceOptions]="customXeniaOptions"
-                      [(ngModel)]="data.preparationDeviceBrew.params.scriptAtWeightReachedId"
+                      [(ngModel)]="params.scriptAtWeightReachedId"
                       [placeholder]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate">
             <ion-select-option [value]="0">
               {{ "PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_STOP" | translate }}
             </ion-select-option>
-            @for (script of preparationDevice.scriptList; track script.INDEX) {
+            @for (script of xenia.scriptList; track script.INDEX) {
               <ion-select-option [value]='script.INDEX'>
                 {{ script.TITLE }}
               </ion-select-option>
@@ -81,15 +82,15 @@
           </ion-select>
         </ion-item>
         <ion-item
-          [disabled]="!(data.preparationDeviceBrew.params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected && data.preparationDeviceBrew.params.scriptAtWeightReachedNumber>0)"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected && params.scriptAtWeightReachedNumber>0)"
           lines="inset">
-          <ion-checkbox [(ngModel)]="data.preparationDeviceBrew.params.brew_by_weight_active">{{
+          <ion-checkbox [(ngModel)]="params.brew_by_weight_active">{{
               "PREPARATION_DEVICE.TYPE_XENIA.BREW_BY_WEIGHT_ACTIVE" | translate
             }}
           </ion-checkbox>
         </ion-item>
       </ion-card>
-  } @else if (isMeticulousDevice(preparationDevice)) {
+  } @else if (meticulous(); as meticulous) {
       <ion-card class="popover" style="display:flex; flex-direction: column;">
         <ion-item lines="none">
           <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_METICULOUS.TITLE" | translate }}</span>
@@ -105,12 +106,12 @@
           <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_METICULOUS.CHOOSE_PROFILE' | translate"
                       label-placement="stacked"
                       [interfaceOptions]="customXeniaOptions"
-                      [(ngModel)]="data.preparationDeviceBrew.params.chosenProfileId"
+                      [(ngModel)]="params.chosenProfileId"
                       [placeholder]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate">
             <ion-select-option [value]="''">
               {{ "PREPARATION_DEVICE.TYPE_METICULOUS.NO_PROFILE" | translate }}
             </ion-select-option>
-            @for (profiles of preparationDevice.getProfiles(); track profiles.id) {
+            @for (profiles of meticulous.getProfiles(); track profiles.id) {
               <ion-select-option [value]='profiles.id'>
                 {{ profiles.name }}
               </ion-select-option>
@@ -118,7 +119,7 @@
           </ion-select>
         </ion-item>
       </ion-card>
-  } @else if (isSanremoYOUDevice(preparationDevice)) {
+  } @else if (sanremoYOU()) {
       <ion-card class="popover" style="display:flex; flex-direction: column;" [style.border]="baristamode?'0px!important':''">
         <ion-item lines="none">
           <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_SANREMO_YOU.TITLE" | translate }}</span>
@@ -133,7 +134,7 @@
             <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SELECT_MODE' | translate"
                         label-placement="stacked"
                         (ionChange)='sanremoSelectedModeChange()' [interfaceOptions]="customXeniaOptions"
-                        [(ngModel)]="data.preparationDeviceBrew.params.selectedMode"
+                        [(ngModel)]="params.selectedMode"
                         [placeholder]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate">
               @if (baristamode) {
                 <ion-select-option [value]="SanremoYOUMode.LISTENING_AND_CONTROLLING">
@@ -161,26 +162,26 @@
           </ion-item>
         }
 
-        @if (data.preparationDeviceBrew.params.selectedMode !== SanremoYOUMode.LISTENING) {
+        @if (params.selectedMode !== SanremoYOUMode.LISTENING) {
           @if (!baristamode) {
             <ion-item [disabled]="!(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)" lines="none">
               <ion-input [label]="'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT' | translate"
                          label-placement="stacked"
-                         [(ngModel)]="data.preparationDeviceBrew.params.stopAtWeight" inputmode="decimal"
+                         [(ngModel)]="params.stopAtWeight" inputmode="decimal"
                          prevent-characters
                          remove-empty-number type="text" />
             </ion-item>
-            @if (!data.preparationDeviceBrew.params.stopAtWeight) {
+            @if (!params.stopAtWeight) {
               <ion-label class='ion-padding-horizontal' color="danger">
                 <ion-icon aria-hidden="true" color='danger' style="top: 3px; position: relative;"
                           name="information-circle-outline" />
-                @if (data.preparationDeviceBrew.params.selectedMode !== SanremoYOUMode.MANUAL_CONTROLLING) {
+                @if (params.selectedMode !== SanremoYOUMode.MANUAL_CONTROLLING) {
                   <span style="display: inline;">{{
                       "PREPARATION_DEVICE.TYPE_SANREMO_YOU.NO_PROFILE_TARGET_WEIGHT_INFORMATION" |
                         translate
                     }}</span>
                 }
-                @if (data.preparationDeviceBrew.params.selectedMode === SanremoYOUMode.MANUAL_CONTROLLING) {
+                @if (params.selectedMode === SanremoYOUMode.MANUAL_CONTROLLING) {
                   <span style="display: inline;">{{
                       "PREPARATION_DEVICE.TYPE_SANREMO_YOU.NO_MANUAL_TARGET_WEIGHT_INFORMATION" |
                         translate
@@ -200,7 +201,7 @@
 
                       <ion-item  style="padding:0px;margin:0px;" lines="none">
                         <ion-input (ionBlur)="baristaModeWeightChanged('P1')" [attr.aria-label]="'A11Y.STOP_AT_WEIGHT_FOR' | translate: { profile: 'P1' }"
-                                   [(ngModel)]="data.preparationDeviceBrew.params.stopAtWeightP1" inputmode="decimal"
+                                   [(ngModel)]="params.stopAtWeightP1" inputmode="decimal"
                                    prevent-characters
                                    remove-empty-number type="text" class="sanremo-input">
                           <ion-label class="sanremo-brew-by-weight-grams" slot="end">gr</ion-label>
@@ -220,7 +221,7 @@
 
                       <ion-item  style="padding:0px;margin:0px;" lines="none">
                         <ion-input (ionBlur)="baristaModeWeightChanged('P3')" [attr.aria-label]="'A11Y.STOP_AT_WEIGHT_FOR' | translate: { profile: 'P3' }"
-                                   [(ngModel)]="data.preparationDeviceBrew.params.stopAtWeightP3" inputmode="decimal"
+                                   [(ngModel)]="params.stopAtWeightP3" inputmode="decimal"
                                    prevent-characters
                                    remove-empty-number type="text" class="sanremo-input">
                           <ion-label class="sanremo-brew-by-weight-grams" slot="end">gr</ion-label>
@@ -239,7 +240,7 @@
 
                       <ion-item style="padding:0px;margin:0px;" lines="none">
                         <ion-input (ionBlur)="baristaModeWeightChanged('P2')" [attr.aria-label]="'A11Y.STOP_AT_WEIGHT_FOR' | translate: { profile: 'P2' }"
-                                   [(ngModel)]="data.preparationDeviceBrew.params.stopAtWeightP2" inputmode="decimal"
+                                   [(ngModel)]="params.stopAtWeightP2" inputmode="decimal"
                                    prevent-characters
                                    remove-empty-number type="text" class="sanremo-input">
                           <ion-label class="sanremo-brew-by-weight-grams"  slot="end">gr</ion-label>
@@ -259,7 +260,7 @@
 
                       <ion-item style="padding:0px;margin:0px;" lines="none">
                         <ion-input (ionBlur)="baristaModeWeightChanged('M')" [attr.aria-label]="'A11Y.STOP_AT_WEIGHT_FOR' | translate: { profile: 'M' }"
-                                   [(ngModel)]="data.preparationDeviceBrew.params.stopAtWeightM" inputmode="decimal"
+                                   [(ngModel)]="params.stopAtWeightM" inputmode="decimal"
                                    prevent-characters
                                    remove-empty-number type="text" class="sanremo-input">
                           <ion-label class="sanremo-brew-by-weight-grams"  slot="end">gr</ion-label>
@@ -274,7 +275,7 @@
           }
         }
       </ion-card>
-  } @else if (isGaggiuinoDevice(preparationDevice)) {
+  } @else if (gaggiuino()) {
       <ion-card class="popover" style="display:flex; flex-direction: column;">
         <ion-item lines="none">
           <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_GAGGIUINO.TITLE" | translate }}</span>
@@ -284,7 +285,7 @@
           <span>{{ "IMPORT_SHOT_FROM_GAGGIUINO" | translate }}</span>
         </ion-item>
       </ion-card>
-  } @else if (isGaggimateDevice(preparationDevice)) {
+  } @else if (gaggimate()) {
     <ion-card class="popover" style="display:flex; flex-direction: column;">
       <ion-item lines="none">
         <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_GAGGIMATE.TITLE" | translate }}</span>
@@ -294,37 +295,37 @@
         <span>{{ "IMPORT_SHOT_FROM_GAGGIMATE" | translate }}</span>
       </ion-item>
     </ion-card>
-  } @else if (isMove2Device(preparationDevice)) {
+  } @else if (move2()) {
       <ion-card class="popover" style="display:flex; flex-direction: column;">
         <ion-item lines="none">
           <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_MOVE2.TITLE" | translate }}</span>
         </ion-item>
-        <ion-item lines="{{data.preparationDeviceBrew.params.remotePreinfusionEnable ? 'inset' : 'none'}}">
-          <ion-checkbox [(ngModel)]="data.preparationDeviceBrew.params.remotePreinfusionEnable">{{
+        <ion-item lines="{{params.remotePreinfusionEnable ? 'inset' : 'none'}}">
+          <ion-checkbox [(ngModel)]="params.remotePreinfusionEnable">{{
               "PREPARATION_DEVICE.TYPE_MOVE2.REMOTE_PREINFUSION_ENABLE" | translate
             }}
           </ion-checkbox>
         </ion-item>
-        @if (data.preparationDeviceBrew.params.remotePreinfusionEnable) {
+        @if (params.remotePreinfusionEnable) {
           <ion-item lines="inset">
             <ion-input [label]="'PREPARATION_DEVICE.TYPE_MOVE2.PREINFUSION_PAUSE_START' | translate"
                        label-placement="stacked"
                        (ionBlur)='preinfusionPauseStartBlur()'
-                       [(ngModel)]="data.preparationDeviceBrew.params.preinfusionPauseStart" inputmode="decimal"
+                       [(ngModel)]="params.preinfusionPauseStart" inputmode="decimal"
                        prevent-characters remove-empty-number type="text" />
           </ion-item>
           <ion-item lines="none">
             <ion-input [label]="'PREPARATION_DEVICE.TYPE_MOVE2.PREINFUSION_PAUSE_TIME' | translate"
                        label-placement="stacked"
                        (ionBlur)='preinfusionPauseTimeBlur()'
-                       [(ngModel)]="data.preparationDeviceBrew.params.preinfusionPauseTime" inputmode="decimal"
+                       [(ngModel)]="params.preinfusionPauseTime" inputmode="decimal"
                        prevent-characters remove-empty-number type="text" />
           </ion-item>
         }
         <ion-item [disabled]="!(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)" lines="inset">
           <ion-input [label]="'PREPARATION_DEVICE.TYPE_MOVE2.STOP_AT_WEIGHT' | translate"
                      label-placement="stacked"
-                     [(ngModel)]="data.preparationDeviceBrew.params.stopAtWeight" inputmode="decimal"
+                     [(ngModel)]="params.stopAtWeight" inputmode="decimal"
                      prevent-characters
                      remove-empty-number type="text" />
         </ion-item>

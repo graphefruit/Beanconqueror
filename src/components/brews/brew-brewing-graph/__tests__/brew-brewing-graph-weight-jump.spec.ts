@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { UIHelper } from '../../../../services/uiHelper';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
@@ -22,6 +24,7 @@ describe('BrewBrewingGraphComponent espresso weight jumps', () => {
         uiHelper: Object.create(UIHelper.prototype),
         bleManager: { getScale: () => scale },
         baristamode: false,
+        flowProfileShown: signal(false),
         flowProfileTempAll: [{ weight: 18 }, { weight: 20 }],
       },
     );

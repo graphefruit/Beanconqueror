@@ -1,12 +1,12 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   ElementRef,
   HostListener,
   inject,
   Input,
   OnDestroy,
+  signal,
   ViewChild,
 } from '@angular/core';
 
@@ -57,10 +57,7 @@ import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes'; // Added import
 import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
 import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
-import {
-  CoffeeBluetoothDevicesService,
-  CoffeeBluetoothServiceEvent,
-} from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { HapticService } from '../../../services/hapticService/haptic.service';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
@@ -142,7 +139,6 @@ export class BrewAddComponent implements OnDestroy {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly visualizerService = inject(VisualizerService);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly hapticService = inject(HapticService);
   private readonly uiHelper = inject(UIHelper);
   private readonly eventQueue = inject(EventQueueService);
@@ -169,7 +165,8 @@ export class BrewAddComponent implements OnDestroy {
   @Input() private hide_toast_message: boolean;
   private brewUuid: string | undefined;
 
-  public showFooter: boolean = true;
+  /** The keyboard covers the footer, so it goes while the keyboard is shown. */
+  public readonly showFooter = signal(true);
   private formStart: BrewFormState | undefined;
   private enteredWhileLoading = false;
   private readonly discardGuard = injectDiscardGuard({
@@ -177,7 +174,6 @@ export class BrewAddComponent implements OnDestroy {
     changed: () => this.formChanged(),
     close: () => this.dismiss(),
   });
-  public bluetoothSubscription: Subscription = undefined;
   public automaticSaveSubscription: Subscription = undefined;
   public closeBrewScreenSubscription: Subscription = undefined;
 
@@ -216,13 +212,11 @@ export class BrewAddComponent implements OnDestroy {
   }
   @HostListener('window:keyboardWillShow')
   public hideFooter() {
-    // Describe your logic which will be run each time when keyboard is about to be shown.
-    this.showFooter = false;
+    this.showFooter.set(false);
   }
   @HostListener('window:keyboardWillHide')
   public showFooterAgain() {
-    // Describe your logic which will be run each time when keyboard is about to be closed.
-    this.showFooter = true;
+    this.showFooter.set(true);
   }
 
   public ionViewDidEnter(): void {
@@ -236,25 +230,6 @@ export class BrewAddComponent implements OnDestroy {
      * We don'T need to await here, because the coordinates are set in the background
      */
     this.setCoordinates(true);
-
-    this.bluetoothSubscription = this.bleManager
-      .attachOnEvent()
-      .subscribe((_type) => {
-        if (
-          _type === CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE ||
-          _type === CoffeeBluetoothServiceEvent.CONNECTED_SCALE
-        ) {
-          this.checkChanges();
-        }
-      });
-  }
-
-  private checkChanges() {
-    // #507 Wrapping check changes in set timeout so all values get checked
-    setTimeout(() => {
-      this.changeDetectorRef.detectChanges();
-      window.getComputedStyle(window.document.getElementsByTagName('body')[0]);
-    }, 15);
   }
 
   public brewLoaded(): void {
@@ -809,10 +784,6 @@ export class BrewAddComponent implements OnDestroy {
 
   public ngOnDestroy() {
     this.setMagicTapEnabled(false);
-    if (this.bluetoothSubscription) {
-      this.bluetoothSubscription.unsubscribe();
-      this.bluetoothSubscription = undefined;
-    }
     if (this.closeBrewScreenSubscription) {
       this.closeBrewScreenSubscription.unsubscribe();
       this.closeBrewScreenSubscription = undefined;

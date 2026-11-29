@@ -1,0 +1,48 @@
+import { computed, Service, signal } from '@angular/core';
+
+import { BluetoothScale } from '../../classes/devices/bluetoothDevice';
+import { PressureDevice } from '../../classes/devices/pressureBluetoothDevice';
+import { RefractometerDevice } from '../../classes/devices/refractometerBluetoothDevice';
+import { TemperatureDevice } from '../../classes/devices/temperatureBluetoothDevice';
+
+/**
+ * The connected Bluetooth devices as signals. `CoffeeBluetoothDevicesService`
+ * sets them; its fields and the devices' emitters stay for the code that uses
+ * them.
+ */
+@Service()
+export class DeviceState {
+  private readonly scaleDevice = signal<BluetoothScale | null>(null);
+  private readonly pressureSource = signal<PressureDevice | null>(null);
+  private readonly temperatureSource = signal<TemperatureDevice | null>(null);
+  private readonly refractometerSource = signal<RefractometerDevice | null>(
+    null,
+  );
+
+  public readonly scale = this.scaleDevice.asReadonly();
+  public readonly pressureDevice = this.pressureSource.asReadonly();
+  public readonly temperatureDevice = this.temperatureSource.asReadonly();
+  public readonly refractometerDevice = this.refractometerSource.asReadonly();
+
+  public readonly scaleConnected = computed(() => !!this.scale());
+  public readonly pressureConnected = computed(() => !!this.pressureDevice());
+  public readonly temperatureConnected = computed(
+    () => !!this.temperatureDevice(),
+  );
+
+  public setScale(scale: BluetoothScale | null): void {
+    this.scaleDevice.set(scale);
+  }
+
+  public setPressureDevice(device: PressureDevice | null): void {
+    this.pressureSource.set(device);
+  }
+
+  public setTemperatureDevice(device: TemperatureDevice | null): void {
+    this.temperatureSource.set(device);
+  }
+
+  public setRefractometerDevice(device: RefractometerDevice | null): void {
+    this.refractometerSource.set(device);
+  }
+}

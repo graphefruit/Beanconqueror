@@ -837,6 +837,7 @@
         "CONNECTION_NOT_ESTABLISHED": "Waage konnte nicht gefunden oder verbunden werden",
         "CONNECTED_SUCCESSFULLY": "Waage verbunden",
         "DISCONNECTED_SUCCESSFULLY": "Waage getrennt",
+        "DISCONNECT_FAILED": "Waage konnte nicht getrennt werden",
         "DISCONNECTED_UNPLANNED": "Waage ungeplant getrennt",
         "INFORMATION_DESCRIPTION": "Unterstütze Waagen sind: Decent Scale sowie Acaia Scales, Felicita Scales, Hiroia Jimmy, Skale 2, DiFluid Microbalance, DiFluid Microbalance Ti, Smartchef Scale, Blackcoffee.io, Bookoo Mini Scale, Timemore Black Mirror 2 und Eureka Precisa. Achtung: Falls die Eureka Precisa einen negativen Wert bekommt, stoppt der Timer automatisch"
     },
@@ -936,6 +937,7 @@
         "CONNECTION_NOT_ESTABLISHED": "Druckgerät konnte nicht gefunden oder verbunden werden",
         "CONNECTED_SUCCESSFULLY": "Druckgerät verbunden",
         "DISCONNECTED_SUCCESSFULLY": "Druckgerät getrennt",
+        "DISCONNECT_FAILED": "Druckgerät konnte nicht getrennt werden",
         "DISCONNECTED_UNPLANNED": "Druckgerät ungeplant getrennt",
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Druckgerät verbunden lassen bei App minimierung\/inaktivität",
         "INFORMATION_DESCRIPTION": "Unterstütze Druckgeräte sind Popsicle, Pressensor, Smart Espresso Profiler, Bookoo Espresso Monitor"
@@ -1048,6 +1050,7 @@
         "RESIDUAL_LAG_TIME": "Restverzögerungszeit",
         "RESIDUAL_LAG_TIME_DESCRIPTION": "Stelle die Zeit so ein, dass sie zum verbleibenden Wasser passt. Mit einem Bodenlosen Siebträger benötigst du eine kürzere Zeit, mit einem Auslass ausgestatteten eine längere. Je langsamer deine Waage das Gewicht anzeigt, desto mehr Zeitänderung benötigst du.",
         "TYPE_METICULOUS": {
+            "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zur Meticulous Maschine konnte nicht hergestellt werden. Bitte stelle sicher, dass du im richtigen Netzwerk (LAN) bist, die richtige Adresse eingegeben hast, usw.",
             "TITLE": "Meticulous Maschine",
             "NO_PROFILE": "Kein Profil",
             "CHOOSE_PROFILE": "Profil wählen",
@@ -1128,6 +1131,7 @@
         "CONNECTION_NOT_ESTABLISHED": "Temperaturgerät konnte nicht gefunden oder verbunden werden",
         "CONNECTED_SUCCESSFULLY": "Temperaturgerät verbunden",
         "DISCONNECTED_SUCCESSFULLY": "Temperaturgerät getrennt",
+        "DISCONNECT_FAILED": "Temperaturgerät konnte nicht getrennt werden",
         "DISCONNECTED_UNPLANNED": "Temperaturgerät ungeplant getrennt",
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Temperaturgerät verbunden lassen bei App minimierung\/inaktivität",
         "INFORMATION_DESCRIPTION": "Unterstützte Geräte sind: ETI Ltd BLE Thermometer (ThermaQ Blue, BlueTherm, etc), Combustion Inc., Meater (nicht Meater+ oder Meater 2)",
@@ -1154,6 +1158,7 @@
         "CONNECTION_NOT_ESTABLISHED": "Refraktometer konnte nicht gefunden oder verbunden werden",
         "CONNECTED_SUCCESSFULLY": "Refraktometer verbunden",
         "DISCONNECTED_SUCCESSFULLY": "Refraktometer getrennt",
+        "DISCONNECT_FAILED": "Refraktometer konnte nicht getrennt werden",
         "DISCONNECTED_UNPLANNED": "Refraktometer ungeplant getrennt",
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Refraktometer verbunden lassen bei App minimierung\/inaktivität",
         "INFORMATION_DESCRIPTION": "Unterstützte Refraktometer sind: DiFluid R2",

@@ -49,14 +49,14 @@
     </ion-row>
   </ion-grid>
 </ion-header>
-<ion-content #brewFlowContent [class.camera-visible]="cameraIsVisible" class="brew-flow-content">
+<ion-content #brewFlowContent [class.camera-visible]="cameraVisible()" class="brew-flow-content">
 
   <div id="main-content">
     <div #informationContainer class="information-container" [hidden]="settings.maximize_hide_value_cards_on_maximize_screen">
       <ion-grid class="ion-text-center ion-no-padding brew-information-panel">
         <ion-row style="padding-bottom:5px;">
           @if(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected || ( brewComponent?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceConnected && brewComponent?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceType === PREPARATION_DEVICE_TYPE_ENUM.METICULOUS)) {
-            <ion-col size="{{graphIconColSize}}" style="padding-right:5px;">
+            <ion-col size="{{graphIconColSize()}}" style="padding-right:5px;">
               <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series?.weight?.color || 'var(--ion-color-accent)'">
                 <ion-card-header>
                   <span class="visually-hidden">{{ 'BREW_FLOW_WEIGHT' | translate }}</span>
@@ -64,10 +64,10 @@
                   @if(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnectedSupportsTwoWeights) {
                     <div #smartScaleWeightSecondDetail>?g</div>
                   }
-                  @if(brewComponent.timer?.timer?.runTimer) {
+                  @if(brewComponent.timer?.status()?.running) {
                     <span class="smartScaleRatio" #smartScaleBrewRatio></span>
                   } @else {
-                    <span class="smartScaleRatio" >({{brewComponent.brewBrewingGraphEl.data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO,brewComponent.brewBrewingGraphEl.data.brew_beverage_quantity,brewComponent.brewBrewingGraphEl.data.brew_quantity]}})</span>
+                    <span class="smartScaleRatio" >({{brewComponent.brewRatio()}})</span>
                   }
 
                 </ion-card-header>
@@ -77,7 +77,7 @@
               </ion-card>
             </ion-col>
             <ion-col
-              size="{{graphIconColSize}}" style="padding-right:5px;">
+              size="{{graphIconColSize()}}" style="padding-right:5px;">
               <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series?.realtime_flow?.color || '#09485d'">
                 <ion-card-header>
                   <span class="visually-hidden">{{ 'A11Y.FLOW' | translate }}</span>
@@ -95,7 +95,7 @@
           }
           @if((brewComponent?.brewBrewingGraphEl?.uiPressureConnected || brewComponent?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceConnected) && brewComponent.choosenPreparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
             <ion-col (click)="resetPressure()"
-                     size="{{graphIconColSize}}" style="padding-right:5px;">
+                     size="{{graphIconColSize()}}" style="padding-right:5px;">
               <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series?.pressure?.color || '#05c793'">
                 <ion-card-header>
                 <span class="visually-hidden">{{ 'BREW_PRESSURE_FLOW' | translate }}</span>
@@ -109,7 +109,7 @@
           }
           @if(brewComponent?.brewBrewingGraphEl?.uiTemperatureConnected || (brewComponent?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceConnected &&  brewComponent.brewBrewingGraphEl.uiPreparationDeviceType !== PREPARATION_DEVICE_TYPE_ENUM.METICULOUS)) {
             <ion-col
-              size="{{graphIconColSize}}" style="padding-right:5px;">
+              size="{{graphIconColSize()}}" style="padding-right:5px;">
               <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series?.temperature?.color || '#cc3311'">
                 <ion-card-header>
                 <span class="visually-hidden">{{ 'BREW_TEMPERATURE_REALTIME' | translate }}</span>
@@ -122,7 +122,7 @@
             </ion-col>
           }
           <ion-col
-            size="{{graphIconColSize}}" style="padding-right:5px;">
+            size="{{graphIconColSize()}}" style="padding-right:5px;">
             <ion-card class="flow-profile ion-text-center timer-card" style="height: 100%;">
               <ion-card-header>
                 <span class="visually-hidden">{{ 'BREW_DATA_TIME' | translate }}</span>
@@ -139,8 +139,8 @@
     <ion-grid class="ion-no-padding ion-no-margin-important">
 
       <ion-row>
-        <ion-col [size]="cameraIsVisible?7:12"><div #brewFlowContainer></div></ion-col>
-        @if(cameraIsVisible) {
+        <ion-col [size]="cameraVisible()?7:12"><div #brewFlowContainer></div></ion-col>
+        @if(cameraVisible()) {
           <ion-col size="5"> <div style="width:100%;height:100%" id="cameraPreview"></div></ion-col>
         }
 
@@ -156,63 +156,64 @@
   <div class="ion-text-center flow-icon-buttons">
     <!-- Without the brew time parameter the form has no timer to control. -->
     @if(brewComponent.timer; as brewTimer) {
-      @if(!brewTimer.timer.hasStarted && brewTimer.showListeningButton) {
+      @let s = brewTimer.status();
+      @if(!s.started && brewTimer.showListeningButton) {
         <ion-button (click)="startListening();"
                     [attr.aria-label]="'A11Y.START_LISTENING_TO_SCALE' | translate"
                     class="big-icon-only" fill="clear" slot="end" tappable>
           <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-listening-start" slot="icon-only" />
         </ion-button>
       }
-      @if(brewTimer.timer.hasStarted && brewTimer.timer.runTimer && brewTimer.ignoreScaleWeightButtonVisible && brewTimer.ignoreWeightButtonActive === true) {
+      @if(s.started && s.running && brewTimer.ignoreScaleWeightButtonVisible && brewTimer.ignoreWeightButtonActive === true) {
         <ion-button (click)="brewTimer.ignoreScaleWeight();"
                     [attr.aria-label]="'A11Y.IGNORE_SCALE_WEIGHT' | translate"
                     class="big-icon-only" fill="clear" slot="end" tappable>
           <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-scale-pause" slot="icon-only" />
         </ion-button>
       }
-      @if(brewTimer.timer.hasStarted && brewTimer.timer.runTimer && brewTimer.ignoreScaleWeightButtonVisible  && brewTimer.unignoreWeightButtonActive === true) {
+      @if(s.started && s.running && brewTimer.ignoreScaleWeightButtonVisible  && brewTimer.unignoreWeightButtonActive === true) {
         <ion-button (click)="brewTimer.unignoreScaleWeight();"
                     [attr.aria-label]="'A11Y.RESUME_SCALE_WEIGHT' | translate"
                     class="big-icon-only" fill="clear" slot="end" tappable>
           <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-scale-play" slot="icon-only" />
         </ion-button>
       }
-      @if(brewTimer.timer.runTimer && brewTimer.timer.hasStarted && !brewTimer.timer.hasFinished && brewTimer.showBloomTimer) {
+      @if(s.running && s.started && !s.finished && brewTimer.showBloomTimer) {
         <ion-button (click)="brewTimer.bloomTime()"
                     [attr.aria-label]="'A11Y.SET_BLOOM_TIME' | translate"
                     class="big-icon-only" fill="clear" tappable>
           <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-blooming" slot="icon-only" />
         </ion-button>
       }
-      @if(brewTimer.timer.runTimer && brewTimer.timer.hasStarted && !brewTimer.timer.hasFinished && brewTimer.showDripTimer) {
+      @if(s.running && s.started && !s.finished && brewTimer.showDripTimer) {
         <ion-button (click)="brewTimer.dripTime()"
                     [attr.aria-label]="'A11Y.SET_FIRST_DRIP_TIME' | translate"
                     class="big-icon-only" fill="clear" tappable>
           <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-water-drop" slot="icon-only" />
         </ion-button>
       }
-      @if(brewTimer.timer.runTimer && brewTimer.timer.hasStarted && !brewTimer.timer.hasFinished) {
+      @if(s.running && s.started && !s.finished) {
         <ion-button (click)="pauseTimer()"
                     [attr.aria-label]="'A11Y.PAUSE_TIMER' | translate"
                     class="big-icon-only" fill="clear" tappable>
           <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-pause" slot="icon-only" />
         </ion-button>
       }
-      @if((!brewTimer.timer.hasStarted || !brewTimer.timer.runTimer && brewTimer.timer.hasStarted && !brewTimer.timer.hasFinished) && brewTimer.timer.seconds>0) {
+      @if((!s.started || !s.running && s.started && !s.finished) && s.hasTime) {
         <ion-button (click)="resetTimer($event)"
                     [attr.aria-label]="'A11Y.RESET_TIMER' | translate"
                     class="big-icon-only" fill="clear" tappable>
           <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-full-reset" slot="icon-only" />
         </ion-button>
       }
-      @if(!brewTimer.timer.runTimer && brewTimer.timer.hasStarted && !brewTimer.timer.hasFinished) {
+      @if(!s.running && s.started && !s.finished) {
         <ion-button (click)="resumeTimer()"
                     [attr.aria-label]="'A11Y.RESUME_TIMER' | translate"
                     class="big-icon-only" fill="clear" tappable>
           <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-play" slot="icon-only" />
         </ion-button>
       }
-      @if((brewTimer.showListeningButton === true && !brewTimer.timer.hasStarted) || ((settings.bluetooth_scale_listening_threshold_active === false || (brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected === false && settings.bluetooth_scale_listening_threshold_active === true)) && !brewTimer.timer.hasStarted)) {
+      @if((brewTimer.showListeningButton === true && !s.started) || ((settings.bluetooth_scale_listening_threshold_active === false || (brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected === false && settings.bluetooth_scale_listening_threshold_active === true)) && !s.started)) {
         <ion-button (click)="startTimer()"
                     [attr.aria-label]="'A11Y.START_TIMER' | translate"
                     class="big-icon-only" fill="clear"
@@ -229,7 +230,7 @@
         <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-scale-tare" slot="icon-only" />
       </ion-button>
     }
-    @if(isIOS()) {
+    @if(isIOS) {
 
       <ion-button (click)="toggleCamera()"
                   [attr.aria-label]="'A11Y.TOGGLE_CAMERA' | translate"

@@ -74,7 +74,7 @@
   <brew-brewing [isEdit]="true" #brewBrewing [(data)]="data" (loaded)="brewLoaded()" />
 </ion-content>
 
-@if(showFooter) {
+@if(showFooter()) {
 <ion-footer class="ion-no-border">
   <ion-row>
     <ion-col>

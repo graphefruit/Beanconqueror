@@ -1,7 +1,8 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  computed,
+  DestroyRef,
   ElementRef,
   EventEmitter,
   inject,
@@ -9,8 +10,10 @@ import {
   NgZone,
   OnDestroy,
   OnInit,
+  signal,
   ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   IonButton,
@@ -36,12 +39,11 @@ import {
   waterOutline,
 } from 'ionicons/icons';
 
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, PluginListenerHandle } from '@capacitor/core';
 import { CameraPreview } from '@capgo/camera-preview';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
-import { TemperatureDevice } from 'src/classes/devices/temperatureBluetoothDevice';
 import { UIHelper } from 'src/services/uiHelper';
 import { UILog } from 'src/services/uiLog';
 import { UIToast } from 'src/services/uiToast';
@@ -51,10 +53,9 @@ import { PressureDevice } from '../../../classes/devices/pressureBluetoothDevice
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
+import { timerDisplayFormat } from '../../../components/timer/timer-status';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
-import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import { BrewFunction } from '../../../pipes/brew/brewFunction';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 
@@ -62,10 +63,9 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
   selector: 'brew-flow',
   templateUrl: './brew-flow.component.html',
   styleUrls: ['./brew-flow.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    BrewFunction,
     IonHeader,
     IonGrid,
     IonRow,
@@ -88,7 +88,7 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly platform = inject(Platform);
   private readonly ngZone = inject(NgZone);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly uiLog = inject(UILog);
   private readonly uiToast = inject(UIToast);
 
@@ -101,8 +101,16 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   @ViewChild('informationContainer', { read: ElementRef })
   public informationContainer: ElementRef<HTMLElement>;
 
-  public cameraIsVisible: boolean = false;
+  /** The camera is started a second after its column is shown. */
+  public readonly cameraVisible = signal(false);
+  private cameraResize: PluginListenerHandle | undefined;
+  /** The plugin's proxy cannot be replaced in a test, the field can. */
+  private readonly camera: Pick<
+    typeof CameraPreview,
+    'start' | 'stop' | 'addListener' | 'setPreviewSize'
+  > = CameraPreview;
   public gaugeVisible: boolean = false;
+  // Ionic's modal sets these as properties, not as signal inputs.
   @Input() public flowChart: any;
   @Input() public flowChartEl: any;
   @Input() private brewFlowGraphEvent: EventEmitter<any>;
@@ -114,11 +122,6 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
 
   @Input() public brew: Brew;
   @Input() public brewComponent: BrewBrewingComponent;
-  private brewFlowGraphSubscription: Subscription;
-  private brewFlowGraphSecondSubscription: Subscription;
-  private brewPressureGraphSubscription: Subscription;
-  private brewTemperatureGraphSubscription: Subscription;
-  private brewTimerTickedSubscription: Subscription;
 
   @ViewChild('timerElement', { static: false })
   public timerElement: ElementRef;
@@ -149,13 +152,45 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   @ViewChild('smartScaleBrewRatio', { read: ElementRef })
   public smartScaleBrewRatio: ElementRef;
 
-  private disableHardwareBack;
+  private backButton: Subscription | undefined;
   /** Sizes the graph whenever the view, the tiles or the camera change. */
   private graphSizes: ResizeObserver | null = null;
   protected readonly PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
 
-  public graphIconColSize: number = 2.4;
-  public bluetoothSubscription: Subscription = undefined;
+  public readonly isIOS = Capacitor.getPlatform() === 'ios';
+
+  /**
+   * The tiles share the width of the row. The graph and the machine publish
+   * which devices are connected, so the tiles follow a device that connects
+   * or goes while the view is open.
+   */
+  public readonly graphIconColSize = computed(() => {
+    const machine = this.brewComponent?.brewBrewingPreparationDeviceEl;
+    const machineConnected = machine?.uiPreparationDeviceConnected === true;
+    if (
+      machineConnected &&
+      machine.uiPreparationDeviceType === PreparationDeviceType.METICULOUS
+    ) {
+      return 3;
+    }
+    const graph = this.brewComponent?.graph();
+    //One is the timer ;)
+    let visibleTiles = 1;
+    if (
+      (graph?.uiPressureConnected || machineConnected) &&
+      this.brew.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO
+    ) {
+      visibleTiles += 1;
+    }
+    if (graph?.uiTemperatureConnected || machineConnected) {
+      visibleTiles += 1;
+    }
+    if (graph?.uiSmartScaleConnected) {
+      visibleTiles += 2;
+    }
+    return this.uiHelper.toFixedIfNecessary(12 / visibleTiles, 1);
+  });
+
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
     addIcons({ closeOutline, waterOutline, thermometerOutline, timeOutline });
@@ -163,77 +198,14 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
 
   public ngOnInit() {
     try {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
+      this.backButton = this.platform.backButton.subscribeWithPriority(
         9999,
-        (processNextHandler) => {
-          this.dismiss();
-        },
+        () => this.dismiss(),
       );
+      this.destroyRef.onDestroy(() => this.backButton?.unsubscribe());
     } catch (ex) {}
   }
 
-  public returnWantedDisplayFormat() {
-    const showMinutes: boolean = true;
-    let showHours: boolean = false;
-    let showMilliseconds: boolean = false;
-    if (this.brew.brew_time >= 3600) {
-      showHours = true;
-    }
-
-    if (this.settings?.brew_milliseconds) {
-      showMilliseconds = true;
-    }
-
-    let returnStr: string = '';
-    if (showMilliseconds) {
-      if (this.settings.brew_milliseconds_leading_digits === 3) {
-        returnStr = '.SSS';
-      } else if (this.settings.brew_milliseconds_leading_digits === 2) {
-        returnStr = '.SS';
-      } else {
-        returnStr = '.S';
-      }
-    }
-    if (showHours) {
-      return 'H:mm:ss' + returnStr;
-    } else if (showMinutes) {
-      return 'mm:ss' + returnStr;
-    } else {
-      return 'ss' + returnStr;
-    }
-  }
-
-  public getGraphIonColSize() {
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.METICULOUS
-    ) {
-      return 3;
-    }
-
-    //One is the timer ;)
-    let visibleTiles = 1;
-
-    if (
-      (this.pressureDeviceConnected() ||
-        this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected()) &&
-      this.brew.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO
-    ) {
-      visibleTiles += 1;
-    }
-    if (
-      this.temperatureDeviceConnected() ||
-      this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected()
-    ) {
-      visibleTiles += 1;
-    }
-    if (this.smartScaleConnected()) {
-      visibleTiles += 2;
-    }
-
-    return this.uiHelper.toFixedIfNecessary(12 / visibleTiles, 1);
-  }
   public async ionViewDidEnter() {
     const graph = this.brewComponent.brewBrewingGraphEl;
     const { width, height } = this.graphSize();
@@ -254,50 +226,35 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
       this.graphSizes.observe(el);
     }
 
-    this.brewFlowGraphSubscription = this.brewFlowGraphEvent.subscribe(
-      (_val) => {
-        this.setActualScaleInformation(_val);
-      },
-    );
-
+    // The readings and the time change many times a second; they are
+    // written into their elements directly and need no change detection.
+    const untilDestroyed = takeUntilDestroyed(this.destroyRef);
+    this.brewFlowGraphEvent
+      .pipe(untilDestroyed)
+      .subscribe((_val) => this.setActualScaleInformation(_val));
     if (this.smartScaleSupportsTwoWeight()) {
-      this.brewFlowGraphSecondSubscription =
-        this.brewFlowGraphSecondEvent.subscribe((_val) => {
-          this.setActualScaleSecondInformation(_val);
-        });
+      this.brewFlowGraphSecondEvent
+        .pipe(untilDestroyed)
+        .subscribe((_val) => this.setActualScaleSecondInformation(_val));
     }
+    this.brewPressureGraphEvent
+      .pipe(untilDestroyed)
+      .subscribe((_val) => this.setActualPressureInformation(_val));
+    this.brewTemperatureGraphEvent
+      .pipe(untilDestroyed)
+      .subscribe((_val) => this.setActualTemperatureInformation(_val));
 
-    this.brewPressureGraphSubscription = this.brewPressureGraphEvent.subscribe(
-      (_val) => {
-        this.setActualPressureInformation(_val);
-      },
+    const wantedDisplayFormat = timerDisplayFormat(
+      this.brew.brew_time >= 3600,
+      this.settings,
     );
-    this.brewTemperatureGraphSubscription =
-      this.brewTemperatureGraphEvent.subscribe((_val) => {
-        this.setActualTemperatureInformation(_val);
-      });
-
-    const wantedDisplayFormat = this.returnWantedDisplayFormat();
     this.__writeTimeNative(wantedDisplayFormat);
-    this.brewTimerTickedSubscription = this.brewTimerTickedEvent.subscribe(
-      (_val) => {
-        this.__writeTimeNative(wantedDisplayFormat);
-      },
-    );
-
-    this.graphIconColSize = this.getGraphIonColSize();
-    this.bluetoothSubscription = this.bleManager
-      .attachOnEvent()
-      .subscribe((_type) => {
-        //We need an delay of 250ms, because else the changes are not rightly triggered.
-        setTimeout(() => {
-          this.graphIconColSize = this.getGraphIonColSize();
-          this.checkChanges();
-        }, 250);
-      });
+    this.brewTimerTickedEvent
+      .pipe(untilDestroyed)
+      .subscribe(() => this.__writeTimeNative(wantedDisplayFormat));
   }
 
-  private __writeTimeNative(_wantedDisplayFormat) {
+  private __writeTimeNative(_wantedDisplayFormat: string) {
     let writingVal = '';
     if (this.settings.brew_milliseconds === false) {
       writingVal = String(
@@ -318,14 +275,6 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
         this.timerElement.nativeElement.innerHTML = writingVal;
       });
     }
-  }
-
-  public checkChanges() {
-    // #507 Wrapping check changes in set timeout so all values get checked
-    setTimeout(() => {
-      this.changeDetectorRef.detectChanges();
-      window.getComputedStyle(window.document.getElementsByTagName('body')[0]);
-    }, 15);
   }
 
   /** The graph takes the width of its column and the height below the tiles. */
@@ -351,31 +300,6 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     }
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     return !!pressureDevice;
-  }
-
-  public temperatureDeviceConnected() {
-    if (!this.platform.is('capacitor')) {
-      return true;
-    }
-
-    const temperatureDevice: TemperatureDevice =
-      this.bleManager.getTemperatureDevice();
-    return !!temperatureDevice;
-  }
-
-  public smartScaleConnected() {
-    if (!this.platform.is('capacitor')) {
-      return true;
-    }
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.METICULOUS
-    ) {
-      return true;
-    }
-    const scale: BluetoothScale = this.bleManager.getScale();
-    return !!scale;
   }
 
   public smartScaleSupportsTwoWeight() {
@@ -463,12 +387,8 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     });
   }
 
-  public isIOS() {
-    return Capacitor.getPlatform() === 'ios';
-  }
-
   private async __resizeCamera() {
-    if (this.cameraIsVisible && Capacitor.getPlatform() !== 'web') {
+    if (this.cameraVisible() && Capacitor.getPlatform() !== 'web') {
       await sleep(500);
       const rect = document
         .getElementById('cameraPreview')
@@ -476,27 +396,29 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
       if (!rect) {
         return;
       }
-      await CameraPreview.setPreviewSize({
-        width: Math.round(rect.width),
-        height: Math.round(rect.height),
-        y: Math.round(rect.y),
-        x: Math.round(rect.x),
-      }).catch((error: unknown) => {
-        this.uiLog.error('Camera preview could not be resized', error);
-      });
+      await this.camera
+        .setPreviewSize({
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          y: Math.round(rect.y),
+          x: Math.round(rect.x),
+        })
+        .catch((error: unknown) => {
+          this.uiLog.error('Camera preview could not be resized', error);
+        });
     }
   }
 
   /** Starts the camera beside the graph; a camera that fails is reported. */
   private async startCamera(): Promise<void> {
-    if (!this.cameraIsVisible) {
+    if (!this.cameraVisible()) {
       return;
     }
     try {
       const rect = document
         .getElementById('cameraPreview')
         .getBoundingClientRect();
-      await CameraPreview.start({
+      await this.camera.start({
         disableAudio: true,
         parent: 'cameraPreview',
         position: 'front',
@@ -510,14 +432,13 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
               x: Math.round(rect.x),
             }),
       });
-      await CameraPreview.addListener(
+      this.cameraResize = await this.camera.addListener(
         'screenResize',
-        this.__resizeCamera.bind(this),
+        () => void this.__resizeCamera(),
       );
     } catch (error) {
       this.uiLog.error('Camera could not be started', error);
-      this.cameraIsVisible = false;
-      this.checkChanges();
+      this.cameraVisible.set(false);
       void this.uiToast.showInfoToast('CAMERA_COULD_NOT_BE_STARTED');
       return;
     }
@@ -526,54 +447,35 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     }, 250);
   }
 
-  private async stopCamera() {
-    if (this.cameraIsVisible) {
-      await CameraPreview.stop();
-      await CameraPreview.removeAllListeners();
-      this.cameraIsVisible = false;
+  /** Stops the camera; one that does not stop is logged. */
+  private async stopCamera(): Promise<void> {
+    if (!this.cameraVisible()) {
+      return;
     }
+    const resize = this.cameraResize;
+    this.cameraResize = undefined;
+    try {
+      await resize?.remove();
+      await this.camera.stop();
+    } catch (error) {
+      this.uiLog.error('Camera could not be stopped', error);
+    }
+    this.cameraVisible.set(false);
   }
   public async toggleCamera() {
-    if (this.cameraIsVisible) {
+    if (this.cameraVisible()) {
       await this.stopCamera();
     } else {
-      this.cameraIsVisible = true;
+      this.cameraVisible.set(true);
       setTimeout(() => {
         void this.startCamera();
       }, 1000);
     }
   }
 
-  public async ngOnDestroy() {
+  public ngOnDestroy(): void {
     this.releaseGraph();
-    if (this.cameraIsVisible) {
-      await CameraPreview.stop();
-    }
-    if (this.bluetoothSubscription) {
-      this.bluetoothSubscription.unsubscribe();
-      this.bluetoothSubscription = undefined;
-    }
-    if (this.brewFlowGraphSubscription) {
-      this.brewFlowGraphSubscription.unsubscribe();
-      this.brewFlowGraphSubscription = undefined;
-    }
-    if (this.brewFlowGraphSecondSubscription) {
-      this.brewFlowGraphSecondSubscription.unsubscribe();
-      this.brewFlowGraphSecondSubscription = undefined;
-    }
-
-    if (this.brewPressureGraphSubscription) {
-      this.brewPressureGraphSubscription.unsubscribe();
-      this.brewPressureGraphSubscription = undefined;
-    }
-    if (this.brewTemperatureGraphSubscription) {
-      this.brewTemperatureGraphSubscription.unsubscribe();
-      this.brewTemperatureGraphSubscription = undefined;
-    }
-    if (this.brewTimerTickedSubscription) {
-      this.brewTimerTickedSubscription.unsubscribe();
-      this.brewTimerTickedSubscription = undefined;
-    }
+    void this.stopCamera();
   }
 
   public resetPressure() {
@@ -595,10 +497,8 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
 
   public dismiss() {
     this.releaseGraph();
-    try {
-      this.disableHardwareBack.unsubscribe();
-      this.stopCamera();
-    } catch (ex) {}
+    this.backButton?.unsubscribe();
+    void this.stopCamera();
     this.modalController.dismiss(
       {
         dismissed: true,
@@ -607,6 +507,4 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
       BrewFlowComponent.COMPONENT_ID,
     );
   }
-
-  protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;
 }
