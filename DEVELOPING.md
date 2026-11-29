@@ -68,7 +68,7 @@ re-exports or an `export default` value without functions) are skipped.
 An entry that matches no file fails as well, so rename or remove entries together with their
 folders. The rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#coverage-of-new-code).
 
-Unit tests run zoneless (the TestBed default), although the app still runs zone.js. Do not add
+Unit tests run zoneless (the TestBed default), as the app does. Do not add
 `provideZoneChangeDetection()` to a spec; the brew form's Meticulous import still needs it until
 the brew form moves. Render with `await fixture.whenStable()` instead of
 `fixture.detectChanges()`, so a value that changes without a signal or `markForCheck` fails in the
@@ -577,29 +577,19 @@ It is recommended to use the browser developer tools and select a phone preset t
 
 #### Finding values that change without a signal
 
-On the way to zoneless change detection, a development build can list the template values
-that change without notifying Angular, that is, the plain fields zoneless change detection
-would miss. Set `CHECK_NO_CHANGES.enabled` to `true` and `CHECK_NO_CHANGES.intervalMs` to,
-for example, `2000` in `src/environments/environment.ts` (do not commit it) and run
-`pnpm start`. Each finding appears in the browser console as
-`NG0100: ExpressionChangedAfterItHasBeenCheckedError` with the component and the expression.
-
-With the switch on, the app runs **zoneless** (`provideZonelessChangeDetection()` instead of
-`provideZoneChangeDetection()`; zone.js stays loaded, hence the `NG0914` warning) and adds an
-exhaustive `checkNoChanges`. This is on purpose: under zone.js every patched timer, promise
-and event already runs a tick that refreshes the `Eager` views, so the check would stay
-silent for exactly the fields that break without zone.js. Expect the app to misbehave in
-the same places as without zone.js; that is what the list is for.
+The app runs without zone.js (`provideZonelessChangeDetection()` in `src/main.ts`), so a
+template value updates only after a signal, `markForCheck`, a template event or a
+navigation. The development build (`pnpm start`, `pnpm run build`, the E2E tests) adds an
+exhaustive `checkNoChanges` every 2 s (`CHECK_NO_CHANGES` in
+`src/environments/environment.ts`): a value that changed without notifying Angular shows up
+in the browser console as `NG0100: ExpressionChangedAfterItHasBeenCheckedError` with the
+component and the expression. Production builds never run the check
+(`src/classes/angular/check-no-changes.ts`).
 
 - `intervalMs` checks every view periodically. It is what reports `Eager` views whose
-  fields change after an `await`, in a timer or in a native callback with no tick
-  following. Without it (`0`) only `OnPush` views that miss `markForCheck` are reported,
-  and only when some other change runs a tick.
-- A stale `Eager` field is still corrected silently by the next tick, so a finding appears
-  only if the interval fires first; walk through a screen slowly.
-
-The switch is off by default, so unit tests, E2E runs and screenshots are unchanged;
-production builds always keep zone.js (`src/classes/angular/check-no-changes.ts`).
+  fields change after an `await`, in a timer or in a native callback. Without it (`0`) only
+  `OnPush` views that miss `markForCheck` are reported, and only when some other change runs
+  a tick.
 
 ### Mobile Apps
 

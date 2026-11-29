@@ -4,7 +4,7 @@
     "outDir": "../out-tsc/spec",
     "types": ["jasmine", "node"]
   },
-  "files": ["test.ts", "zone-flags.ts", "polyfills.ts"],
+  "files": ["test.ts", "test-zone-flags.ts"],
   "include": [
     "**/*.spec.ts",
     "**/*.d.ts",

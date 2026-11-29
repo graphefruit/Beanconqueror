@@ -8,6 +8,8 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { environment } from '../../environments/environment';
+import { environment as productionEnvironment } from '../../environments/environment.prod';
 import {
   changeDetectionProviders,
   CheckNoChangesSwitch,
@@ -52,9 +54,9 @@ function wait(ms: number): Promise<void> {
 }
 
 /**
- * Renders PlainFieldComponent, sets its field in a timer started inside the
- * app's zone (as a click handler or a plugin callback would), and returns what
- * the ErrorHandler received and what the view shows afterwards.
+ * Renders PlainFieldComponent, sets its field in a timer (as a plugin
+ * callback would), and returns what the ErrorHandler received and what the
+ * view shows afterwards.
  */
 async function setFieldInTimer(
   providers: EnvironmentProviders[],
@@ -72,29 +74,36 @@ async function setFieldInTimer(
   const fixture = TestBed.createComponent(PlainFieldComponent);
   fixture.autoDetectChanges();
   await fixture.whenStable();
-  TestBed.inject(NgZone).run(() =>
-    setTimeout(() => (fixture.componentInstance.label = 'after')),
-  );
+  setTimeout(() => (fixture.componentInstance.label = 'after'));
   await wait(120);
   return { errors, text: fixture.nativeElement.textContent.trim() };
 }
 
 describe('changeDetectionProviders', () => {
-  it('keeps zone.js change detection while the switch is off', () => {
+  it('checks exhaustively in the development build only', () => {
+    expect(environment.CHECK_NO_CHANGES.enabled).toBeTrue();
+    expect(environment.CHECK_NO_CHANGES.intervalMs).toBeGreaterThan(0);
+    expect(productionEnvironment.production).toBeTrue();
+  });
+
+  it('runs the app zoneless while the switch is off', () => {
     TestBed.configureTestingModule({
       providers: changeDetectionProviders(switchedOff),
     });
-    expect(TestBed.inject(NgZone)).not.toBeInstanceOf(NoopNgZone);
+    expect(TestBed.inject(NgZone)).toBeInstanceOf(NoopNgZone);
   });
 
-  it('never leaves zone.js in a production build', () => {
-    TestBed.configureTestingModule({
-      providers: changeDetectionProviders({
+  it('runs a production build zoneless and without the check', async () => {
+    const { errors, text } = await setFieldInTimer(
+      changeDetectionProviders({
         production: true,
-        CHECK_NO_CHANGES: { enabled: true, intervalMs: 1000 },
+        CHECK_NO_CHANGES: { enabled: true, intervalMs: 20 },
       }),
-    });
-    expect(TestBed.inject(NgZone)).not.toBeInstanceOf(NoopNgZone);
+    );
+    expect(TestBed.inject(NgZone)).toBeInstanceOf(NoopNgZone);
+    expect(errors).toEqual([]);
+    // Nothing notifies Angular, so the plain field stays stale.
+    expect(text).toBe('before');
   });
 
   it('runs the app zoneless when switched on', () => {
@@ -102,14 +111,6 @@ describe('changeDetectionProviders', () => {
       providers: changeDetectionProviders(switchedOn(0)),
     });
     expect(TestBed.inject(NgZone)).toBeInstanceOf(NoopNgZone);
-  });
-
-  it('lets zone.js pick up a plain field set in a timer while off', async () => {
-    const { errors, text } = await setFieldInTimer(
-      changeDetectionProviders(switchedOff),
-    );
-    expect(errors).toEqual([]);
-    expect(text).toBe('after');
   });
 
   it('reports a plain field set in a timer of an Eager view when switched on', async () => {

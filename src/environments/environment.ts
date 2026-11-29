@@ -7,20 +7,11 @@ export const environment = {
   SHOW_UNWRAPPED: true,
   INTERNAL_CALLER: 'beanconqueror://',
   API_URL: 'https://backend.beanconqueror.com/',
-  // Dev-only: runs zoneless with exhaustive checkNoChanges (NG0100), see DEVELOPING.md.
-  CHECK_NO_CHANGES: { enabled: false, intervalMs: 0 },
+  // Dev-only: exhaustive checkNoChanges every 2 s (NG0100), see DEVELOPING.md.
+  CHECK_NO_CHANGES: { enabled: true, intervalMs: 2000 },
   FEATURES_ACTIVE: {
     SANREMO_YOU: true,
     MOVE2: true,
     SHOW_UNWRAPPED: true,
   },
 };
-
-/*
- * For easier debugging in development mode, you can import the following file
- * to ignore zone related error stack frames such as `zone.run`, `zoneDelegate.invokeTask`.
- *
- * This import should be commented out in production mode because it will have a negative impact
- * on performance if an error is thrown.
- */
-// import 'zone.js/plugins/zone-error';  // Included with Angular CLI.

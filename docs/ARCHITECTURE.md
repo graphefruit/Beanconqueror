@@ -19,18 +19,18 @@ Contents:
 
 ### Platform and stack
 
-| Concern          | Choice                                                                                        | Where                                                                            |
-| ---------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Framework        | Angular 22, standalone components, bootstrapped without NgModules                             | `package.json`, `src/main.ts`                                                    |
-| Language         | TypeScript 6, with the defaults of TypeScript 5 (`strict: false`, …)                          | `tsconfig.json`                                                                  |
-| UI kit           | Ionic 9, `md` mode on every platform (iOS included)                                           | `src/main.ts` (`provideIonicAngular({ mode: 'md' })`)                            |
-| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE, NFC)                             | `capacitor.config.ts`, `package.json`                                            |
-| Storage          | Ionic Storage (IndexedDB first)                                                               | `src/main.ts`, `src/services/uiStorage.ts`                                       |
-| i18n             | ngx-translate, JSON files per language                                                        | `src/main.ts`, `src/assets/i18n/`                                                |
-| Charts           | Chart.js                                                                                      | `src/app/app.component.ts` (`Chart.register`)                                    |
-| Brew graph       | uPlot, loaded lazily, behind a port (`BrewChartPort`) that draws from a buffer                | `src/components/brews/graph/`                                                    |
-| Change detection | zone.js (`provideZoneChangeDetection()`); existing components `ChangeDetectionStrategy.Eager` | `src/main.ts`, `src/polyfills.ts`                                                |
-| Tooling          | pnpm, ESLint (with a suppressions ratchet), Prettier, Karma, Playwright                       | `package.json`, `eslint.config.mjs`, `src/karma.conf.js`, `playwright.config.ts` |
+| Concern          | Choice                                                                                             | Where                                                                            |
+| ---------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Framework        | Angular 22, standalone components, bootstrapped without NgModules                                  | `package.json`, `src/main.ts`                                                    |
+| Language         | TypeScript 6, with the defaults of TypeScript 5 (`strict: false`, …)                               | `tsconfig.json`                                                                  |
+| UI kit           | Ionic 9, `md` mode on every platform (iOS included)                                                | `src/main.ts` (`provideIonicAngular({ mode: 'md' })`)                            |
+| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE, NFC)                                  | `capacitor.config.ts`, `package.json`                                            |
+| Storage          | Ionic Storage (IndexedDB first)                                                                    | `src/main.ts`, `src/services/uiStorage.ts`                                       |
+| i18n             | ngx-translate, JSON files per language                                                             | `src/main.ts`, `src/assets/i18n/`                                                |
+| Charts           | Chart.js                                                                                           | `src/app/app.component.ts` (`Chart.register`)                                    |
+| Brew graph       | uPlot, loaded lazily, behind a port (`BrewChartPort`) that draws from a buffer                     | `src/components/brews/graph/`                                                    |
+| Change detection | zoneless (`provideZonelessChangeDetection()`); existing components `ChangeDetectionStrategy.Eager` | `src/main.ts`, `src/classes/angular/check-no-changes.ts`                         |
+| Tooling          | pnpm, ESLint (with a suppressions ratchet), Prettier, Karma, Playwright                            | `package.json`, `eslint.config.mjs`, `src/karma.conf.js`, `playwright.config.ts` |
 
 ### Supported platforms
 
@@ -1284,14 +1284,13 @@ flowchart LR
   so the reading order of screen readers and the Tab key matches the screen;
   the CSS `order` property is no longer used for it.
 
-### zone.js and change detection workarounds
+### Zoneless change detection
 
-The app depends on zone.js for change detection (`src/polyfills.ts`,
-`provideZoneChangeDetection()` in `src/main.ts`); most state is still plain mutable
-fields. Angular 22 is zoneless by default: `bootstrapApplication` and `TestBed` provide
-zoneless change detection themselves, and only `provideZoneChangeDetection()` switches an
-app or a test back to zone.js. Ionic 9 supports it; `zone.js` is an optional peer dependency of
-`@ionic/angular`. The app keeps zone.js until the plain fields have a signal.
+The app runs without zone.js (`provideZonelessChangeDetection()` in `src/main.ts`, no
+polyfill in the build). Ionic 9 supports it; `zone.js` is an optional peer dependency of
+`@ionic/angular` and is loaded only by the unit tests. A template value updates after a
+signal, `markForCheck`, a view being added or removed, a template event or a navigation;
+`NgZone.run` and `runOutsideAngular` have no effect.
 
 Counts on 2026-11-28, in `src`, `*.ts` without `*.spec.ts`:
 
@@ -1316,10 +1315,10 @@ Re-count a row with, for example:
 
 Links from the OS (`appUrlOpen`) and from NFC tags arrive in native callbacks outside
 Angular. `IntentHandlerService.openLink` queues them in a signal, and an effect handles them
-within the next change detection run, which works with zone.js and without it.
+within the next change detection run.
 
 The other native callbacks and event sources, and whether what they change reaches a
-template. Without zone.js only a signal, `markForCheck`, a view being added or removed, a
+template. Only a signal, `markForCheck`, a view being added or removed, a
 template event or a navigation schedules change detection; a callback that only logs,
 stores, toggles a class on the document or talks to a device needs none of them.
 
@@ -1347,12 +1346,10 @@ please activate analytics, QR code scanner, welcome and Meticulous help.
 `EventQueueService` stays an event bus: a signal keeps only the last value, so two
 events in one task, as two storage changes, would arrive as one.
 
-Plain fields that zoneless change detection would miss are listed by a dev-only switch
-(`CHECK_NO_CHANGES` in `src/environments/environment.ts`, off by default). It runs the app
-zoneless with an exhaustive, periodic `checkNoChanges` and reports NG0100 in the console.
-It cannot stay on zone.js: there every patched timer, promise and event ticks and refreshes
-the `Eager` views before the check, so it would report only `OnPush` views missing
-`markForCheck`. See DEVELOPING.md, "Finding values that change without a signal".
+Plain fields that change without notifying Angular are reported by an exhaustive, periodic
+`checkNoChanges` in the development build (`CHECK_NO_CHANGES` in
+`src/environments/environment.ts`, never in production) as NG0100 in the console. See
+DEVELOPING.md, "Finding values that change without a signal".
 
 Since Angular 22, `OnPush` is the default. The update migration set
 `ChangeDetectionStrategy.Eager` (the former default) on every component that had no
