@@ -14,8 +14,8 @@
 <ion-footer class="ion-no-border">
 
   <ion-item class="ion-padding-horizontal" lines="none">
-    <ion-checkbox [ngModel]="settings().qr_scanner_information"
-                  (ngModelChange)="dontShowAgain($event)">
+    <ion-checkbox [checked]="settings().qr_scanner_information"
+                  (ionChange)="dontShowAgain($event.detail.checked)">
       {{"DONT_SHOW_AGAIN" | translate}}
     </ion-checkbox>
   </ion-item>

@@ -1,10 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   inject,
-  OnInit,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
@@ -29,9 +28,8 @@ import { UIAnalytics } from '../../services/uiAnalytics';
   selector: 'app-qr-code-scanner-popover',
   templateUrl: './qr-code-scanner-popover.component.html',
   styleUrls: ['./qr-code-scanner-popover.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
     TranslatePipe,
     IonHeader,
     IonTitle,
@@ -44,7 +42,7 @@ import { UIAnalytics } from '../../services/uiAnalytics';
     IonButton,
   ],
 })
-export class QrCodeScannerPopoverComponent implements OnInit {
+export class QrCodeScannerPopoverComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly editor = new SettingsEditor();
@@ -53,29 +51,21 @@ export class QrCodeScannerPopoverComponent implements OnInit {
   public static POPOVER_ID: string = 'qr-code-scanner-popover';
   public readonly settings = this.editor.settings;
 
-  private disableHardwareBack;
+  // The hardware back button must not close the information unread.
+  private readonly disableHardwareBack =
+    this.platform.backButton.subscribeWithPriority(9999, () => undefined);
 
-  public ngOnInit() {
-    try {
-      this.disableHardwareBack = this.platform.backButton.subscribeWithPriority(
-        9999,
-        (processNextHandler) => {
-          // Don't do anything.
-        },
-      );
-    } catch (ex) {}
+  public constructor() {
+    inject(DestroyRef).onDestroy(() => this.disableHardwareBack.unsubscribe());
   }
 
   public dontShowAgain(dontShow: boolean): Promise<boolean> {
     return this.editor.change({ qr_scanner_information: dontShow });
   }
 
-  public async finish() {
-    try {
-      this.disableHardwareBack.unsubscribe();
-    } catch (ex) {}
-
-    this.modalController.dismiss(
+  public async finish(): Promise<void> {
+    this.disableHardwareBack.unsubscribe();
+    await this.modalController.dismiss(
       {
         dismissed: true,
       },

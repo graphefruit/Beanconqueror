@@ -2468,17 +2468,6 @@
       "count": 3
     }
   },
-  "src/popover/qr-code-scanner-popover/qr-code-scanner-popover.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 2
-    }
-  },
   "src/popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
