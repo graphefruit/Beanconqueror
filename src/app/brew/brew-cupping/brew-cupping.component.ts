@@ -30,6 +30,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
+import { storedOrReported } from '../../../classes/storedOrReported';
 import { CuppingRadarComponent } from '../../../components/cupping-radar/cupping-radar.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
@@ -41,11 +42,16 @@ import { IBean } from '../../../interfaces/bean/iBean';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { ICupping } from '../../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../../interfaces/flavor/iFlavor';
+import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UIHelper } from '../../../services/uiHelper';
+import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
+import { BeanCommands } from '../../../stores/beans/bean-commands';
+import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { StoredBrew } from '../../../stores/brews/brew-overview-rules';
+import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import {
   BrewFlavorPickerComponent,
   FlavorPickerResult,
@@ -81,16 +87,20 @@ import {
 })
 export class BrewCuppingComponent {
   private readonly modalController = inject(ModalController);
-  private readonly uiHelper = inject(UIHelper);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
+  private readonly beanStore = inject(BeanStore);
+  private readonly uiLog = inject(UILog);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly brewCommands = inject(BrewCommands);
+  private readonly beanCommands = inject(BeanCommands);
 
   public static readonly COMPONENT_ID = 'brew-cup';
   public readonly segment = signal('flavor');
 
   public data: Bean | Brew = undefined;
+  private saving = false;
   // What the dialog shows; every change also lands in `data`, which is saved.
   public readonly flavor = signal<IFlavor | undefined>(undefined);
   public readonly cupping = signal<ICupping | undefined>(undefined);
@@ -148,21 +158,21 @@ export class BrewCuppingComponent {
         BREW_TRACKING.TITLE,
         BREW_TRACKING.ACTIONS.CUPPING,
       );
-      this.data = new Brew();
-      const copy: IBrew = this.uiHelper.cloneData(
-        this.uiBrewStorage.getByUUID(this.brew().config.uuid),
-      );
-      this.data.initializeByObject(copy);
+      // Brews have no store with reads by uuid yet.
+      const stored = this.uiBrewStorage.getByUUID(this.brew().config.uuid);
+      this.data = stored && toLegacyBrew(stored as StoredBrew);
     } else {
       this.uiAnalytics.trackEvent(
         BEAN_TRACKING.TITLE,
         BEAN_TRACKING.ACTIONS.CUPPING,
       );
-      this.data = new Bean();
-      const copyBean: IBean = this.uiHelper.cloneData(
-        this.uiBeanStorage.getByUUID(this.bean().config.uuid),
-      );
-      this.data.initializeByObject(copyBean);
+      const stored = this.beanStore.byUuid().get(this.bean().config.uuid);
+      this.data = stored && toLegacyBean(stored);
+    }
+    if (this.data === undefined) {
+      this.uiLog.error('BrewCuppingComponent - entry not found, closing');
+      void this.dismiss();
+      return;
     }
     this.flavor.set(this.data.cupped_flavor);
     this.cupping.set(this.data.cupping);
@@ -173,13 +183,21 @@ export class BrewCuppingComponent {
     this.flavor.set(_flavor);
   }
 
+  /** Stays open when the cupping was not saved, so nothing of it is lost. */
   public async updateBrew() {
-    if (this.data instanceof Brew) {
-      await this.uiBrewStorage.update(this.data);
-    } else {
-      await this.uiBeanStorage.update(this.data);
+    if (this.saving) {
+      return;
     }
-
+    this.saving = true;
+    const { config, cupping, cupped_flavor } = this.data;
+    const commands =
+      this.data instanceof Brew ? this.brewCommands : this.beanCommands;
+    const saved = await storedOrReported(this.uiAlert, () =>
+      commands.setCupping(config.uuid, cupping, cupped_flavor),
+    ).finally(() => (this.saving = false));
+    if (!saved) {
+      return;
+    }
     this.uiToast.showInfoToast('TOAST_BREW_EDITED_SUCCESSFULLY');
     this.dismiss();
   }

@@ -1,6 +1,8 @@
 import { inject, Service } from '@angular/core';
 
 import { Brew } from '../../classes/brew/brew';
+import { ICupping } from '../../interfaces/cupping/iCupping';
+import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UILog } from '../../services/uiLog';
 import { formerBestBrews } from './brew-command-rules';
@@ -67,6 +69,18 @@ export class BrewCommands {
   public setVisualizerId(uuid: string, visualizerId: string): Promise<boolean> {
     return this.change(uuid, (brew) => {
       brew.customInformation.visualizer_id = visualizerId;
+    });
+  }
+
+  /** The tasting and aromas of the cupping dialog; the rest stays as stored. */
+  public setCupping(
+    uuid: string,
+    cupping: Readonly<ICupping>,
+    flavor: Readonly<IFlavor>,
+  ): Promise<boolean> {
+    return this.change(uuid, (brew) => {
+      brew.cupping = structuredClone(cupping);
+      brew.cupped_flavor = structuredClone(flavor);
     });
   }
 
