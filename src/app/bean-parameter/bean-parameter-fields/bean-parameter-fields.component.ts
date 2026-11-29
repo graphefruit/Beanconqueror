@@ -18,6 +18,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { SettingsEditor } from '../../settings/settings-editor';
 import {
   BEAN_PARAMETER_KEYS,
@@ -42,6 +43,7 @@ import {
   imports: [
     ReactiveFormsModule,
     TranslatePipe,
+    ControlDescriptionDirective,
     IonCard,
     IonCardContent,
     IonCheckbox,

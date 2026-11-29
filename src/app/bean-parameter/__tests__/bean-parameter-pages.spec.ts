@@ -61,6 +61,26 @@ describe('bean parameter pages', () => {
     ]);
   });
 
+  it('name each switch after its title and describe it with its explanation', async () => {
+    const harness = harnessOf(BeanManageParameterComponent);
+    await harness.render();
+    const buyDate = harness
+      .checkboxes()
+      .find((each) =>
+        each.textContent.includes(harness.t('BEAN_DATA_BUY_DATE')),
+      );
+
+    expect(buyDate.getAttribute('aria-label')).toBe(
+      harness.t('BEAN_DATA_BUY_DATE'),
+    );
+    const described = harness.element.querySelector(
+      `[id="${buyDate.getAttribute('aria-describedby')}"]`,
+    );
+    expect(described?.textContent.trim()).toBe(
+      buyDate.querySelector('p').textContent.trim(),
+    );
+  });
+
   it('store a switched parameter of the form at once', async () => {
     const harness = harnessOf(BeanManageParameterComponent);
     await harness.render();
