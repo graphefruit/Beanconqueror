@@ -38,6 +38,7 @@ export type MeticulousEntry = Omit<HistoryListingEntry, 'data'> & {
 
 interface FlowSource {
   path: string | undefined;
+  revision?: number;
   data: BrewFlow | undefined;
   meticulous: MeticulousEntry | undefined;
   meticulousDevice: MeticulousDevice | undefined;
@@ -66,6 +67,11 @@ export class GraphDisplayCardComponent {
 
   public readonly flowProfileData = input<BrewFlow>();
   public readonly flowProfilePath = input<string>();
+  /**
+   * The revision of the entry that owns the file: a new profile is written
+   * to the same path, so only this tells the card to read it again.
+   */
+  public readonly flowProfileRevision = input<number>();
   public readonly meticulousHistoryData = input<MeticulousEntry>();
   public readonly meticulousDevice = input<MeticulousDevice>();
   public readonly gaggiuinoHistoryData = input<BrewFlow>();
@@ -86,6 +92,7 @@ export class GraphDisplayCardComponent {
   );
   private readonly source = computed<FlowSource>(() => ({
     path: this.flowProfilePath(),
+    revision: this.flowProfileRevision(),
     data: this.flowProfileData(),
     meticulous: this.meticulousHistoryData(),
     meticulousDevice: this.meticulousDevice(),

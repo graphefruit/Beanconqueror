@@ -53,6 +53,7 @@ function shotData(): NonNullable<MeticulousEntry['data']> {
   template: `<div [style.width.px]="width()" [style.margin-top.px]="offset()">
     <graph-display-card
       [flowProfilePath]="path()"
+      [flowProfileRevision]="revision()"
       [flowProfileData]="data()"
       [meticulousHistoryData]="meticulous()"
       [meticulousDevice]="device()"
@@ -67,6 +68,7 @@ class HostComponent {
   public readonly width = signal(320);
   public readonly offset = signal(0);
   public readonly path = signal<string | undefined>(undefined);
+  public readonly revision = signal<number | undefined>(undefined);
   public readonly data = signal<BrewFlow | undefined>(undefined);
   public readonly meticulous = signal<MeticulousEntry | undefined>(undefined);
   public readonly device = signal<MeticulousDevice | undefined>(undefined);
@@ -154,6 +156,27 @@ describe('GraphDisplayCardComponent', () => {
     expect(chart().querySelector('.uplot').getAttribute('aria-hidden')).toBe(
       'true',
     );
+  });
+
+  it('reads the file again when a new profile is saved under the same path', async () => {
+    create((h) => {
+      h.path.set('graphs/g_flow_profile.json');
+      h.revision.set(1);
+    });
+    await until(() => !!drawn());
+    const setSeries = spyOn(
+      UplotRenderer.prototype,
+      'setSeries',
+    ).and.callThrough();
+
+    host.revision.set(2);
+    await until(() => setSeries.calls.count() > 0);
+
+    expect(readFlowProfile).toHaveBeenCalledTimes(2);
+    expect(readFlowProfile.calls.mostRecent().args).toEqual([
+      'graphs/g_flow_profile.json',
+    ]);
+    expect(setSeries).toHaveBeenCalledTimes(1);
   });
 
   it('draws given flow data as wide as its container and 150 px high', async () => {
