@@ -828,13 +828,7 @@
     }
   },
   "src/app/unwrapped/unwrapped-modal.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
     "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {

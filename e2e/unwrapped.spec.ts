@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { startsWith, text } from './support/texts';
 import {
+  createUnwrappedDataSet,
   openUnwrapped,
   slides,
   slideTexts,
@@ -12,9 +14,9 @@ import {
 
 /**
  * Unwrapped as it is: the texts of every slide for the data in `support/unwrapped.ts` (2026, the
- * clock in December), and closing it with the keyboard. Kept as the app shows it today, including
- * what may look odd: beans count by their buying date, not by their brews, the summary calls them
- * "explored", and the peak hour is in the zone of the device.
+ * clock in December), closing it with the keyboard and what a screen reader hears. Kept as the app
+ * shows it today, including what may look odd: beans count by their buying date, not by their
+ * brews, the summary calls them "explored", and the peak hour is in the zone of the device.
  */
 
 /** The hour of the day of most brews in the browser's zone: 13:00 in Berlin, 12:00 in UTC. */
@@ -131,4 +133,28 @@ test('Escape closes Unwrapped', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(unwrapped(page)).toHaveCount(0);
   await expect(unwrappedButton(page)).toBeFocused();
+});
+
+test('a screen reader hears each value with its name and the dots in German', async ({
+  page,
+}) => {
+  const data = createUnwrappedDataSet();
+  data.SETTINGS[0].language = 'de';
+  await startWithUnwrapped(page, data);
+  await page
+    .getByRole('button', {
+      name: startsWith(text('de', 'UNWRAPPED.BUTTON.TITLE')),
+    })
+    .click();
+  await expect(slides(page).first().getByRole('heading')).toBeVisible();
+
+  await unwrapped(page)
+    .getByRole('button', { name: 'Gehe zu Folie 2' })
+    .click();
+  // The numbers keep the English format in every language, as on the screen.
+  await expect(slides(page).nth(1)).toMatchAriaSnapshot(`
+    - group "2 / 10":
+      - heading "${text('de', 'UNWRAPPED.NUMBERS.TITLE')}" [level=2]
+      - text: "${text('de', 'UNWRAPPED.NUMBERS.BEANS')}: 4 ${text('de', 'UNWRAPPED.NUMBERS.BREWS')}: 7 ${text('de', 'UNWRAPPED.NUMBERS.WEIGHT')}: 1,000 g ${text('de', 'UNWRAPPED.NUMBERS.COST')}: 66.50 €"
+  `);
 });
