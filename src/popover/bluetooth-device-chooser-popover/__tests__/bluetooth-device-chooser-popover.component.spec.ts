@@ -182,6 +182,24 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     }),
   );
 
+  it(
+    'ends its search without saying nothing was found when the start scan takes over',
+    withMockClock(async () => {
+      const chooser = await openChooser();
+      expect(chooser.searchRunning()).toBeTrue();
+
+      void bleManager.findDeviceWithDirectIds(['aa'], 8000);
+      await advance(1000);
+
+      expect(chooser.searchRunning()).toBeFalse();
+      expect(announce).not.toHaveBeenCalledWith(
+        'text of NO_DEVICES_FOUND_PLEASE_TRY_AGAIN',
+      );
+      chooser.ngOnDestroy();
+      await advance(8000);
+    }),
+  );
+
   describe('hint why no device is found', () => {
     const PERMISSION_MISSING =
       'BLUETOOTH_DEVICE_CHOOSER_HINT.PERMISSION_MISSING';

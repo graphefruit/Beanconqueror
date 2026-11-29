@@ -90,13 +90,16 @@ export class SettingsDevices {
   /**
    * A device that is not connected is forgotten at once; a connected one
    * only once it was disconnected, else the user is told and it is kept.
+   * A forgotten device is still disconnected by its id, which stops a native
+   * connecting that waits for it (forgetting first ends the reconnect chain).
    */
   public async disconnect(type: DeviceType): Promise<void> {
     const device = DEVICES[type];
     this.eventQueue.dispatch(new AppEvent(device.disconnecting, undefined));
     const id = this.editor.settings()[device.id] as string;
     let disconnected = true;
-    if (id !== '' && device.connected(this.bluetooth)) {
+    const connected = !!device.connected(this.bluetooth);
+    if (id !== '' && connected) {
       disconnected = await device
         .disconnect(this.bluetooth, id)
         .catch((error: unknown) => {
@@ -106,6 +109,9 @@ export class SettingsDevices {
     }
     if (disconnected) {
       await this.editor.change(forgottenDevice(type));
+      if (id !== '' && !connected) {
+        await this.bluetooth.disconnectById(id);
+      }
     } else {
       await this.uiAlert.showMessage(
         'BLUETOOTH_DISCONNECT_FAILED',

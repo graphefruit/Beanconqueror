@@ -65,6 +65,7 @@ import { VariaAkuScale } from '../../classes/devices/variaAku';
 import { WeighMasterScale } from '../../classes/devices/weighMasterScale';
 import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
+import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { DeviceState } from '../../stores/devices/device-state';
 import { messageOf } from '../ports/port-result';
 import { UIAnalytics } from '../uiAnalytics';
@@ -74,6 +75,25 @@ import { UIToast } from '../uiToast';
 
 declare var ble: any;
 declare var cordova: any;
+
+/** Another caller started or stopped the one native scan, so this search gets no more devices. */
+export class BluetoothScanDisplacedError extends Error {
+  public constructor() {
+    super('Bluetooth scan displaced by another scan');
+    this.name = 'BluetoothScanDisplacedError';
+  }
+}
+
+export type PickedDeviceConnection = 'connected' | 'failed' | 'timeout';
+
+interface ActiveScan {
+  timer: ReturnType<typeof setTimeout> | null;
+  onDisplaced?: () => void;
+}
+
+function sameDeviceId(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
 
 export enum CoffeeBluetoothServiceEvent {
   CONNECTED_SCALE,
@@ -126,7 +146,8 @@ export class CoffeeBluetoothDevicesService {
   private eventSubject = new Subject<CoffeeBluetoothServiceEvent>();
   private androidPermissions: any = null;
 
-  private scanBluetoothTimeout: any = null;
+  /** The scan that owns the one native scan; a new scan or a stop by anyone else displaces it. */
+  private activeScan: ActiveScan | null = null;
 
   /**
    * Singelton instance
@@ -224,27 +245,59 @@ export class CoffeeBluetoothDevicesService {
     });
   }
 
-  private clearScanAllBluetoothDevicesAndPassBackTimeout() {
-    if (this.scanBluetoothTimeout !== null) {
-      clearTimeout(this.scanBluetoothTimeout);
-      this.scanBluetoothTimeout = null;
+  private displaceScan() {
+    const scan = this.activeScan;
+    if (scan) {
+      this.activeScan = null;
+      this.logger.log('Running scan displaced by another caller');
+      scan.onDisplaced?.();
     }
   }
+
+  /** Ends the timer of a scan; the native scan is left alone. */
+  private releaseScan(_timer: ReturnType<typeof setTimeout>) {
+    clearTimeout(_timer);
+    if (this.activeScan?.timer === _timer) {
+      this.activeScan = null;
+    }
+  }
+
+  /**
+   * `_stopOwnScan` ends this scan and stops the native scan, unless another caller has taken it over meanwhile.
+   * `_displacedFunction` is called once another caller starts or stops a scan; a displaced scan still finishes at
+   * its timeout, but leaves the native scan of the other caller running.
+   */
   public scanAllBluetoothDevicesAndPassBack(
-    _foundDeviceFunction = (foundDevice: any) => {},
+    _foundDeviceFunction = (foundDevice: any, _stopOwnScan?: () => void) => {},
     _finishedFunction = (finsishedDevices: any) => {},
     _timeout: number = 60000,
+    _displacedFunction?: () => void,
   ): ReturnType<typeof setTimeout> {
     const devicesFound: Array<any> = [];
+    // A new native scan takes the results of the running one.
+    this.displaceScan();
+    const scan: ActiveScan = { timer: null, onDisplaced: _displacedFunction };
+    const stopOwnScan = () => {
+      clearTimeout(scan.timer);
+      if (this.activeScan === scan) {
+        this.activeScan = null;
+        void this.stopScanning();
+      }
+    };
     const stopScanningAndFinish = async () => {
       this.logger.log(
         'Error called or timeout ' + _timeout + ' milliseconds exceeded',
       );
-      this.stopScanning();
+      stopOwnScan();
       if (_finishedFunction) {
         _finishedFunction(devicesFound);
       }
     };
+    scan.timer = setTimeout(async () => {
+      this.logger.log('scanAllBluetoothDevicesAndPassBack timeout triggered');
+      stopScanningAndFinish();
+    }, _timeout);
+    this.activeScan = scan;
 
     let searchOptions: any = {
       reportDuplicates: true,
@@ -261,20 +314,14 @@ export class CoffeeBluetoothDevicesService {
       async (scanDevice: any) => {
         devicesFound.push(scanDevice);
         if (_foundDeviceFunction) {
-          _foundDeviceFunction(scanDevice);
+          _foundDeviceFunction(scanDevice, stopOwnScan);
         }
       },
       () => {
-        this.clearScanAllBluetoothDevicesAndPassBackTimeout();
         stopScanningAndFinish();
       },
     );
-    const scanTimeout = setTimeout(async () => {
-      this.logger.log('scanAllBluetoothDevicesAndPassBack timeout triggered');
-      stopScanningAndFinish();
-    }, _timeout);
-    this.scanBluetoothTimeout = scanTimeout;
-    return scanTimeout;
+    return scan.timer;
   }
 
   public scanForDevicesAndReport(_searchingType: BluetoothTypes) {
@@ -312,9 +359,11 @@ export class CoffeeBluetoothDevicesService {
         (_devices: Array<any>) => {
           subscriber.complete();
         },
+        undefined,
+        () => subscriber.error(new BluetoothScanDisplacedError()),
       );
       // Clears only this search's timer, so a closed chooser neither stops a later search nor the start scan.
-      return () => clearTimeout(scanTimeout);
+      return () => this.releaseScan(scanTimeout);
     });
     return observable;
   }
@@ -347,7 +396,7 @@ export class CoffeeBluetoothDevicesService {
 
             let promiseResolved: boolean = false;
             this.scanAllBluetoothDevicesAndPassBack(
-              (scanDevice) => {
+              (scanDevice, stopOwnScan) => {
                 if (
                   scanDevice.id &&
                   checkIds[scanDevice.id.toLowerCase()] === false
@@ -371,8 +420,7 @@ export class CoffeeBluetoothDevicesService {
 
                   // We found all needed devices.
                   promiseResolved = true;
-                  this.clearScanAllBluetoothDevicesAndPassBackTimeout();
-                  this.stopScanning();
+                  stopOwnScan();
                   resolve(true);
                 }
               },
@@ -463,7 +511,7 @@ export class CoffeeBluetoothDevicesService {
 
             let promiseResolved: boolean = false;
             this.scanAllBluetoothDevicesAndPassBack(
-              (scanDevice) => {
+              (scanDevice, stopOwnScan) => {
                 if (
                   scanDevice.id &&
                   scanDevice.id.toLowerCase() === _id.toLowerCase()
@@ -473,8 +521,7 @@ export class CoffeeBluetoothDevicesService {
                   );
                   // We found all needed devices.
                   promiseResolved = true;
-                  this.clearScanAllBluetoothDevicesAndPassBackTimeout();
-                  this.stopScanning();
+                  stopOwnScan();
                   resolve(true);
                 }
               },
@@ -513,7 +560,7 @@ export class CoffeeBluetoothDevicesService {
     return new Promise<Array<any>>((resolve, reject) => {
       let promiseResolved: boolean = false;
       this.scanAllBluetoothDevicesAndPassBack(
-        (scanDevice) => {
+        (scanDevice, stopOwnScan) => {
           if (
             ETITemperature.test(scanDevice) ||
             BasicGrillThermometer.test(scanDevice) ||
@@ -530,8 +577,7 @@ export class CoffeeBluetoothDevicesService {
           ) {
             // We found all needed devices.
             promiseResolved = true;
-            this.clearScanAllBluetoothDevicesAndPassBackTimeout();
-            this.stopScanning();
+            stopOwnScan();
             const devices = [scanDevice];
             resolve(devices);
             this.logger.log('Temperature devices found');
@@ -622,6 +668,106 @@ export class CoffeeBluetoothDevicesService {
         resolve(false);
       }
     });
+  }
+
+  /**
+   * Disconnects by id, also a device without a device object: this ends a native connecting that is still
+   * waiting, e.g. `ble.autoConnect` of a thermometer that is offline. A failure is only logged.
+   */
+  public async disconnectById(deviceId: string): Promise<void> {
+    try {
+      await ble.withPromises.disconnect(deviceId);
+    } catch (ex) {
+      this.logger.log('Disconnecting by id failed: ' + messageOf(ex));
+    }
+  }
+
+  /**
+   * Connects a device the user picked after a scan found it. Settles on the first answer; after `_timeout` it
+   * disconnects, because `ble.connect` waits without end on iOS.
+   */
+  public connectPickedDevice(
+    _kind: KnownDeviceKind,
+    _type: string,
+    deviceId: string,
+    _timeout: number = 30000,
+  ): Promise<PickedDeviceConnection> {
+    return new Promise<PickedDeviceConnection>((resolve) => {
+      let settled = false;
+      const settle = (result: PickedDeviceConnection) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(result);
+        }
+      };
+      const timer = setTimeout(() => {
+        this.logger.log(
+          'Connecting timed out after ' + _timeout + ' milliseconds',
+        );
+        settle('timeout');
+        void this.disconnectById(deviceId);
+      }, _timeout);
+      const connected = () => settle('connected');
+      const failed = () => settle('failed');
+      if (_kind === BluetoothTypes.SCALE) {
+        void this.autoConnectScale(
+          _type as ScaleType,
+          deviceId,
+          false,
+          connected,
+          failed,
+        );
+      } else if (_kind === BluetoothTypes.PRESSURE) {
+        void this.autoConnectPressureDevice(
+          _type as PressureType,
+          deviceId,
+          false,
+          connected,
+          failed,
+        );
+      } else if (_kind === BluetoothTypes.TEMPERATURE) {
+        void this.autoConnectTemperatureDevice(
+          _type as TemperatureType,
+          deviceId,
+          false,
+          connected,
+          failed,
+        );
+      } else {
+        void this.autoConnectRefractometerDevice(
+          _type as RefractometerType,
+          deviceId,
+          false,
+          connected,
+          failed,
+        );
+      }
+    });
+  }
+
+  /**
+   * A callback of a device the user switched away from or forgot can come late. It must neither replace nor
+   * drop the device now in use.
+   */
+  private isLeftDevice(savedId: string | undefined, deviceId: string) {
+    return !!savedId && !sameDeviceId(savedId, deviceId);
+  }
+
+  private isOtherThanCurrent(
+    current: { device_id: string } | null,
+    deviceId: string,
+  ) {
+    return !!current && !sameDeviceId(current.device_id ?? '', deviceId);
+  }
+
+  private ignoreLeftConnect(deviceId: string) {
+    this.logger.log('Connection of a device no longer in use ignored');
+    void this.disconnectById(deviceId);
+  }
+
+  private ignoreOtherDisconnect() {
+    this.logger.log('Disconnect of a device no longer in use ignored');
   }
 
   public isBleEnabled(): Promise<boolean> {
@@ -1057,6 +1203,15 @@ export class CoffeeBluetoothDevicesService {
       ble.connect(
         deviceId,
         (data: PeripheralData) => {
+          if (
+            this.isLeftDevice(
+              this.uiStettingsStorage.getSettings()?.scale_id,
+              deviceId,
+            )
+          ) {
+            this.ignoreLeftConnect(deviceId);
+            return;
+          }
           this.logger.log('AutoConnectScale - Scale device connected.');
           _wasConnected = true;
           this.uiAnalytics.trackEvent(
@@ -1088,6 +1243,11 @@ export class CoffeeBluetoothDevicesService {
             settings.bluetooth_scale_stay_connected === false
           ) {
             //The app is actually not active, so we ignore the whole disconnect call, because we will connect again when we go active.
+            return;
+          }
+          if (this.isOtherThanCurrent(this.scale, deviceId)) {
+            this.ignoreOtherDisconnect();
+            errorCallback();
             return;
           }
           this.logger.log('AutoConnectScale - Scale device disconnected.');
@@ -1160,6 +1320,15 @@ export class CoffeeBluetoothDevicesService {
       ble.connect(
         deviceId,
         (data: PeripheralData) => {
+          if (
+            this.isLeftDevice(
+              this.uiStettingsStorage.getSettings()?.pressure_id,
+              deviceId,
+            )
+          ) {
+            this.ignoreLeftConnect(deviceId);
+            return;
+          }
           // Update the connection retry, because we're in
           _wasConnected = true;
           this.logger.log(
@@ -1194,6 +1363,11 @@ export class CoffeeBluetoothDevicesService {
             settings.pressure_stay_connected === false
           ) {
             //The app is actually not active, so we ignore the whole disconnect call, because we will connect again when we go active.
+            return;
+          }
+          if (this.isOtherThanCurrent(this.pressureDevice, deviceId)) {
+            this.ignoreOtherDisconnect();
+            errorCallback();
             return;
           }
           this.logger.log(
@@ -1259,6 +1433,15 @@ export class CoffeeBluetoothDevicesService {
       ble.autoConnect(
         deviceId,
         (data: PeripheralData) => {
+          if (
+            this.isLeftDevice(
+              this.uiStettingsStorage.getSettings()?.temperature_id,
+              deviceId,
+            )
+          ) {
+            this.ignoreLeftConnect(deviceId);
+            return;
+          }
           this.logger.log(
             'AutoConnectTemperatureDevice - Temperature device connected.',
           );
@@ -1285,6 +1468,11 @@ export class CoffeeBluetoothDevicesService {
           } catch (ex) {}
         },
         () => {
+          if (this.isOtherThanCurrent(this.temperatureDevice, deviceId)) {
+            this.ignoreOtherDisconnect();
+            errorCallback();
+            return;
+          }
           this.logger.log(
             'AutoConnectTemperatureDevice - Temperature device disconnected.',
           );
@@ -1324,6 +1512,15 @@ export class CoffeeBluetoothDevicesService {
       ble.autoConnect(
         deviceId,
         (data: PeripheralData) => {
+          if (
+            this.isLeftDevice(
+              this.uiStettingsStorage.getSettings()?.refractometer_id,
+              deviceId,
+            )
+          ) {
+            this.ignoreLeftConnect(deviceId);
+            return;
+          }
           this.logger.log(
             'AutoConnectRefractometerDevice - Refractometer device connected.',
           );
@@ -1354,6 +1551,11 @@ export class CoffeeBluetoothDevicesService {
           } catch (ex) {}
         },
         () => {
+          if (this.isOtherThanCurrent(this.refractometerDevice, deviceId)) {
+            this.ignoreOtherDisconnect();
+            errorCallback();
+            return;
+          }
           this.logger.log(
             'AutoConnectRefractometerDevice - Refractometer device disconnected.',
           );
@@ -1371,6 +1573,7 @@ export class CoffeeBluetoothDevicesService {
   }
 
   public stopScanning() {
+    this.displaceScan();
     return new Promise(async (resolve, reject) => {
       try {
         await ble.withPromises.stopScan();

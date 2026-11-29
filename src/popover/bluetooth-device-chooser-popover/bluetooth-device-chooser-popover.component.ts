@@ -212,26 +212,31 @@ export class BluetoothDeviceChooserPopoverComponent
           this.searchRunning.set(false);
         }),
       )
-      .subscribe((_device: FoundDevice) => {
-        /**Don't show a device which is currently connected**/
-        let skipDevice: boolean = false;
-        if (connectedId) {
-          if (connectedId === _device.id) {
-            skipDevice = true;
+      .subscribe({
+        // A scan of another caller (start, reconnect) took over the native scan and ended this search.
+        error: () => undefined,
+        next: (_device: FoundDevice) => {
+          /**Don't show a device which is currently connected**/
+          let skipDevice: boolean = false;
+          if (connectedId) {
+            if (connectedId === _device.id) {
+              skipDevice = true;
+            }
           }
-        }
-        if (skipDevice === false) {
-          this.foundDevices.update((_devices) => [..._devices, _device]);
-        }
+          if (skipDevice === false) {
+            this.foundDevices.update((_devices) => [..._devices, _device]);
+          }
+        },
       });
   }
 
   private async destroySearchSubscription() {
-    await this.bleManager.stopScanning();
+    // Unsubscribe first, so that stopping does not count as another caller displacing this search.
     if (this.subscriptionToSearchDevices) {
       this.subscriptionToSearchDevices.unsubscribe();
       this.subscriptionToSearchDevices = undefined;
     }
+    await this.bleManager.stopScanning();
   }
 
   public ngOnDestroy() {

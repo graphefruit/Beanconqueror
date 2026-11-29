@@ -78,6 +78,7 @@ describe('settings sections of the Bluetooth tabs', () => {
       expect(harness.bluetooth.disconnect.calls.mostRecent().args).toEqual([
         'scale-1',
       ]);
+      expect(harness.bluetooth.disconnectById.calls.any()).toBeFalse();
       expect(harness.stored().scale_id).toBe('');
       expect(harness.stored().scale_type).toBeNull();
     });
@@ -142,6 +143,11 @@ describe('settings sections of the Bluetooth tabs', () => {
       harness.configure();
       harness.given({ [id]: 'device-1' });
       await harness.render();
+      let storedWhenDisconnected: unknown;
+      harness.bluetooth.disconnectById.and.callFake(() => {
+        storedWhenDisconnected = harness.stored()[id];
+        return Promise.resolve();
+      });
 
       await harness.field<SettingsDevices>('devices').disconnect(type);
 
@@ -150,6 +156,12 @@ describe('settings sections of the Bluetooth tabs', () => {
       ]);
       expect(harness.bluetooth[disconnect].calls.any()).toBeFalse();
       expect(harness.stored()[id]).toBe('');
+      // Ends a native connecting that still waits for the forgotten device.
+      expect(harness.bluetooth.disconnectById.calls.allArgs()).toEqual([
+        ['device-1'],
+      ]);
+      // Forgotten first, so that the reconnect chain ends.
+      expect(storedWhenDisconnected).toBe('');
     });
   }
 

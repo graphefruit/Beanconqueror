@@ -19,11 +19,20 @@ import {
   FakeThermometer,
 } from '../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../stores/devices/device-state';
+import {
+  advance,
+  drainMicrotasks,
+  withMockClock,
+} from '../../test-utils/fake-clock';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIHelper } from '../uiHelper';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIToast } from '../uiToast';
-import { CoffeeBluetoothDevicesService } from './coffee-bluetooth-devices.service';
+import {
+  BluetoothScanDisplacedError,
+  CoffeeBluetoothDevicesService,
+  CoffeeBluetoothServiceEvent,
+} from './coffee-bluetooth-devices.service';
 
 const DEVICE_ID = 'FE03A2F4-1B2C-4D5E-8F90-A1B2C3D4E5F6';
 const DEVICE_NAME = 'LUNAR-0A1B2C';
@@ -374,5 +383,366 @@ describe('CoffeeBluetoothDevicesService devices', () => {
         log.includes('could not be started: Bluetooth is off'),
       ).length,
     ).toBe(4);
+  });
+});
+
+describe('CoffeeBluetoothDevicesService next to other callers', () => {
+  const OLD_ID = 'AA:BB:CC:DD:EE:01';
+  const NEW_ID = 'AA:BB:CC:DD:EE:02';
+  type Found = (device: { id: string; name?: string }) => void;
+  interface Callbacks {
+    connected: (data: object) => void;
+    lost: () => void;
+  }
+  const globalScope = window as unknown as {
+    ble?: {
+      startScanWithOptions: jasmine.Spy;
+      connect: jasmine.Spy;
+      autoConnect: jasmine.Spy;
+      withPromises: {
+        stopScan: jasmine.Spy;
+        disconnect: jasmine.Spy;
+        isEnabled: jasmine.Spy;
+      };
+    };
+  };
+  let service: CoffeeBluetoothDevicesService;
+  let settings: Record<string, unknown>;
+  let scans: Found[];
+  let connections: Map<string, Callbacks>;
+  let events: CoffeeBluetoothServiceEvent[];
+  let logs: string[];
+  let subscriptions: Subscription;
+
+  beforeEach(() => {
+    scans = [];
+    connections = new Map();
+    const connect = (
+      id: string,
+      connected: (data: object) => void,
+      lost: () => void,
+    ) => connections.set(id, { connected, lost });
+    globalScope.ble = {
+      startScanWithOptions: jasmine
+        .createSpy('startScanWithOptions')
+        .and.callFake((_services: string[], _options: unknown, found: Found) =>
+          scans.push(found),
+        ),
+      connect: jasmine.createSpy('connect').and.callFake(connect),
+      autoConnect: jasmine.createSpy('autoConnect').and.callFake(connect),
+      withPromises: {
+        stopScan: jasmine.createSpy('stopScan').and.resolveTo(),
+        disconnect: jasmine.createSpy('disconnect').and.resolveTo(),
+        isEnabled: jasmine.createSpy('isEnabled').and.resolveTo(),
+      },
+    };
+    settings = {};
+    events = [];
+    logs = [];
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        CoffeeBluetoothDevicesService,
+        {
+          provide: UISettingsStorage,
+          useValue: { getSettings: () => settings },
+        },
+        { provide: TranslateService, useValue: { instant: (k: string) => k } },
+        { provide: UIToast, useValue: { showInfoToast: () => undefined } },
+        { provide: UIHelper, useValue: { isActualAppStateActive: () => true } },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+      ],
+    });
+    service = TestBed.inject(CoffeeBluetoothDevicesService);
+    subscriptions = service.attachOnEvent().subscribe((e) => events.push(e));
+    subscriptions.add(
+      Logger.attachOnLog().subscribe((entry) => logs.push(entry.log)),
+    );
+  });
+
+  afterEach(() => {
+    subscriptions.unsubscribe();
+    delete globalScope.ble;
+  });
+
+  describe('scan', () => {
+    it('reports a search as displaced when another caller stops the scan', () => {
+      const error = jasmine.createSpy('error');
+      const complete = jasmine.createSpy('complete');
+      service
+        .scanForDevicesAndReport(BluetoothTypes.SCALE)
+        .subscribe({ error, complete });
+
+      void service.stopScanning();
+
+      expect(error).toHaveBeenCalledOnceWith(
+        jasmine.any(BluetoothScanDisplacedError),
+      );
+      expect(complete).not.toHaveBeenCalled();
+    });
+
+    it('reports a search as displaced when another caller starts a scan', () => {
+      const error = jasmine.createSpy('error');
+      service
+        .scanForDevicesAndReport(BluetoothTypes.SCALE)
+        .subscribe({ error });
+
+      service.scanAllBluetoothDevicesAndPassBack(
+        () => undefined,
+        () => undefined,
+      );
+
+      expect(error).toHaveBeenCalledOnceWith(
+        jasmine.any(BluetoothScanDisplacedError),
+      );
+    });
+
+    it('lets a search that was unsubscribed stop the scan without an error', () => {
+      const error = jasmine.createSpy('error');
+      service
+        .scanForDevicesAndReport(BluetoothTypes.SCALE)
+        .subscribe({ error })
+        .unsubscribe();
+
+      void service.stopScanning();
+
+      expect(error).not.toHaveBeenCalled();
+      expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
+    });
+
+    it(
+      'leaves the native scan of another caller running when a displaced scan times out',
+      withMockClock(async () => {
+        const finished = jasmine.createSpy('finished');
+        service.scanAllBluetoothDevicesAndPassBack(
+          () => undefined,
+          finished,
+          5000,
+        );
+        service.scanAllBluetoothDevicesAndPassBack(
+          () => undefined,
+          () => undefined,
+          60_000,
+        );
+
+        await advance(5000);
+
+        expect(finished).toHaveBeenCalledTimes(1);
+        expect(globalScope.ble.withPromises.stopScan).not.toHaveBeenCalled();
+        await advance(55_000);
+      }),
+    );
+
+    it(
+      'leaves the timer of another scan running when it finds its device',
+      withMockClock(async () => {
+        let found: boolean | undefined;
+        void service
+          .findDeviceWithDirectId(OLD_ID, 15_000)
+          .then((result) => (found = result));
+        await advance(1000);
+        const finished = jasmine.createSpy('finished');
+        service.scanAllBluetoothDevicesAndPassBack(
+          () => undefined,
+          finished,
+          10_000,
+        );
+
+        scans[0]({ id: OLD_ID.toLowerCase() });
+        await drainMicrotasks();
+        await advance(10_000);
+
+        expect(found).toBeTrue();
+        expect(finished).toHaveBeenCalledTimes(1);
+        expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
+      }),
+    );
+
+    it(
+      'stops its own scan once it found the device',
+      withMockClock(async () => {
+        let found: boolean | undefined;
+        void service
+          .findDeviceWithDirectIds([OLD_ID, NEW_ID], 8000)
+          .then((result) => (found = result));
+        await advance(1000);
+
+        scans[0]({ id: OLD_ID });
+        scans[0]({ id: NEW_ID });
+        await drainMicrotasks();
+
+        expect(found).toBeTrue();
+        expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
+        await advance(8000);
+        expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
+      }),
+    );
+
+    it('stops its own scan once it found a thermometer', async () => {
+      const thermometers = service.scanTemperatureDevices();
+      scans[0]({ id: OLD_ID, name: 'Not a thermometer' });
+      const device = { id: NEW_ID, name: 'ThermaQ Blue' };
+      scans[0](device);
+
+      expect(await thermometers).toEqual([device]);
+      expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('picked device', () => {
+    it(
+      'disconnects and reports a timeout when connecting takes too long',
+      withMockClock(async () => {
+        let result: string | undefined;
+        void service
+          .connectPickedDevice(BluetoothTypes.SCALE, ScaleType.LUNAR, NEW_ID)
+          .then((r) => (result = r));
+
+        await advance(29_999);
+        expect(result).toBeUndefined();
+        expect(globalScope.ble.withPromises.disconnect).not.toHaveBeenCalled();
+
+        await advance(1);
+        expect(result).toBe('timeout');
+        expect(
+          globalScope.ble.withPromises.disconnect,
+        ).toHaveBeenCalledOnceWith(NEW_ID);
+      }),
+    );
+
+    it(
+      'reports the first answer of each kind and keeps the timer from firing',
+      withMockClock(async () => {
+        service.scale = new FakeScale(NEW_ID);
+        const scale = service.connectPickedDevice(
+          BluetoothTypes.SCALE,
+          ScaleType.LUNAR,
+          NEW_ID,
+        );
+        await drainMicrotasks();
+        connections.get(NEW_ID).connected({ id: NEW_ID });
+        expect(await scale).toBe('connected');
+
+        const kinds = [
+          [BluetoothTypes.PRESSURE, PressureType.POPSICLE],
+          [BluetoothTypes.TEMPERATURE, TemperatureType.ETI],
+          [BluetoothTypes.TDS, RefractometerType.R2],
+        ] as const;
+        for (const [kind, type] of kinds) {
+          const failed = service.connectPickedDevice(kind, type, OLD_ID);
+          await drainMicrotasks();
+          connections.get(OLD_ID).lost();
+          expect(await failed).toBe('failed');
+        }
+
+        await advance(30_000);
+        expect(globalScope.ble.withPromises.disconnect).not.toHaveBeenCalled();
+      }),
+    );
+  });
+
+  describe('callbacks of a device no longer in use', () => {
+    async function connectEach() {
+      await service.autoConnectScale(ScaleType.LUNAR, OLD_ID);
+      const scale = connections.get(OLD_ID);
+      await service.autoConnectPressureDevice(PressureType.POPSICLE, OLD_ID);
+      const pressure = connections.get(OLD_ID);
+      await service.autoConnectTemperatureDevice(TemperatureType.ETI, OLD_ID);
+      const temperature = connections.get(OLD_ID);
+      await service.autoConnectRefractometerDevice(
+        RefractometerType.R2,
+        OLD_ID,
+      );
+      const refractometer = connections.get(OLD_ID);
+      return [scale, pressure, temperature, refractometer];
+    }
+
+    it('keeps the new device of each kind when the old one disconnects late', async () => {
+      const lost = await connectEach();
+      const current = [
+        new FakeScale(NEW_ID),
+        new FakePressure(NEW_ID),
+        new FakeThermometer(NEW_ID),
+        new FakeRefractometer(NEW_ID),
+      ] as const;
+      service.scale = current[0];
+      service.pressureDevice = current[1];
+      service.temperatureDevice = current[2];
+      service.refractometerDevice = current[3];
+
+      lost.forEach((callbacks) => callbacks.lost());
+
+      expect(service.getScale()).toBe(current[0]);
+      expect(service.getPressureDevice()).toBe(current[1]);
+      expect(service.getTemperatureDevice()).toBe(current[2]);
+      expect(service.getRefractometerDevice()).toBe(current[3]);
+      expect(events).toEqual([]);
+    });
+
+    it('still drops the device in use when it disconnects', async () => {
+      const lost = await connectEach();
+      service.scale = new FakeScale(OLD_ID.toLowerCase());
+      service.pressureDevice = new FakePressure(OLD_ID);
+      service.temperatureDevice = new FakeThermometer(OLD_ID);
+      service.refractometerDevice = new FakeRefractometer(OLD_ID);
+
+      lost.forEach((callbacks) => callbacks.lost());
+
+      expect(service.getScale()).toBeNull();
+      expect(service.getPressureDevice()).toBeNull();
+      expect(service.getTemperatureDevice()).toBeNull();
+      expect(service.getRefractometerDevice()).toBeNull();
+      expect(events).toEqual([
+        CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+        CoffeeBluetoothServiceEvent.DISCONNECTED_PRESSURE,
+        CoffeeBluetoothServiceEvent.DISCONNECTED_TEMPERATURE,
+        CoffeeBluetoothServiceEvent.DISCONNECTED_REFRACTOMETER,
+      ]);
+    });
+
+    it('disconnects an old device of each kind that connects after the switch', async () => {
+      const connected = await connectEach();
+      settings = {
+        scale_id: NEW_ID,
+        pressure_id: NEW_ID,
+        temperature_id: NEW_ID,
+        refractometer_id: NEW_ID,
+      };
+
+      connected.forEach((callbacks) => callbacks.connected({ id: OLD_ID }));
+
+      expect(service.getScale()).toBeNull();
+      expect(service.getPressureDevice()).toBeNull();
+      expect(service.getTemperatureDevice()).toBeNull();
+      expect(service.getRefractometerDevice()).toBeNull();
+      expect(events).toEqual([]);
+      expect(globalScope.ble.withPromises.disconnect.calls.allArgs()).toEqual([
+        [OLD_ID],
+        [OLD_ID],
+        [OLD_ID],
+        [OLD_ID],
+      ]);
+    });
+  });
+
+  describe('disconnect by id', () => {
+    it('disconnects a device without a device object', async () => {
+      await service.disconnectById(OLD_ID);
+
+      expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledOnceWith(
+        OLD_ID,
+      );
+    });
+
+    it('only logs a disconnect by id that failed', async () => {
+      globalScope.ble.withPromises.disconnect.and.rejectWith(
+        new Error('Peripheral not found'),
+      );
+
+      await expectAsync(service.disconnectById(OLD_ID)).toBeResolved();
+      expect(
+        logs.some((log) => log.includes('Peripheral not found')),
+      ).toBeTrue();
+    });
   });
 });

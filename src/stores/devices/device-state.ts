@@ -30,6 +30,15 @@ export class DeviceState {
     () => !!this.temperatureDevice(),
   );
 
+  private readonly startConnectionSource = signal(false);
+  /** While the app scans for and connects the saved devices after its start. */
+  public readonly startConnectionRunning =
+    this.startConnectionSource.asReadonly();
+
+  public setStartConnectionRunning(running: boolean): void {
+    this.startConnectionSource.set(running);
+  }
+
   public setScale(scale: BluetoothScale | null): void {
     this.scaleDevice.set(scale);
   }

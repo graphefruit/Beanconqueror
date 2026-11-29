@@ -99,6 +99,7 @@ import { UIUpdate } from '../services/uiUpdate';
 import { UiVersionStorage } from '../services/uiVersionStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
 import { DeleteCommands } from '../stores/delete-commands';
+import { DeviceState } from '../stores/devices/device-state';
 import {
   ConnectedDevice,
   recordConnected,
@@ -160,6 +161,7 @@ export class AppComponent implements AfterViewInit {
   private readonly themeService = inject(ThemeService);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly settingsStore = inject(SettingsStore);
+  private readonly deviceState = inject(DeviceState);
   // Created at start so a tag that opens the app is handled before the beans tab is visited.
   private readonly nfcService = inject(NfcService);
 
@@ -584,27 +586,10 @@ export class AppComponent implements AfterViewInit {
     await this.__checkPleaseActivateAnalyticsPage();
 
     // #281 - Connect smartscale before checking the startup view
-    setTimeout(async () => {
+    this.deviceState.setStartConnectionRunning(true);
+    setTimeout(() => {
       // Just connect after 5 seconds, to get some time, and maybe handle all the connection errors
-      if (this.platform.is('ios')) {
-        const checkDevices = this.uiSettingsStorage.getSettings();
-        const pressure_id: string = checkDevices.pressure_id;
-        const temperature_id: string = checkDevices.temperature_id;
-        const scale_id: string = checkDevices.scale_id;
-        const refractometer_id: string = checkDevices.refractometer_id;
-        // If one of these is there, enable bluetooth
-        if (pressure_id || temperature_id || scale_id || refractometer_id) {
-          await this.bleManager.enableIOSBluetooth();
-        }
-      } else {
-        // await this.bleManager.enableBLE();
-      }
-      await this.__checkBluetoothDevices();
-      await sleep(500);
-      this.__connectPressureDevice(true);
-      this.__connectSmartScale(true);
-      this.__connectTemperatureDevice(true);
-      this.__connectRefractometerDevice(true);
+      void this.__connectSavedDevicesAtStart();
     }, 3000);
 
     const settings = this.uiSettingsStorage.getSettings();
@@ -645,6 +630,34 @@ export class AppComponent implements AfterViewInit {
     });
 
     await this.initialDataTrackings();
+  }
+
+  /** The start connection: a scan for the saved devices first, then their connections. */
+  private async __connectSavedDevicesAtStart() {
+    this.deviceState.setStartConnectionRunning(true);
+    try {
+      if (this.platform.is('ios')) {
+        const checkDevices = this.uiSettingsStorage.getSettings();
+        const pressure_id: string = checkDevices.pressure_id;
+        const temperature_id: string = checkDevices.temperature_id;
+        const scale_id: string = checkDevices.scale_id;
+        const refractometer_id: string = checkDevices.refractometer_id;
+        // If one of these is there, enable bluetooth
+        if (pressure_id || temperature_id || scale_id || refractometer_id) {
+          await this.bleManager.enableIOSBluetooth();
+        }
+      } else {
+        // await this.bleManager.enableBLE();
+      }
+      await this.__checkBluetoothDevices();
+      await sleep(500);
+      this.__connectPressureDevice(true);
+      this.__connectSmartScale(true);
+      this.__connectTemperatureDevice(true);
+      this.__connectRefractometerDevice(true);
+    } finally {
+      this.deviceState.setStartConnectionRunning(false);
+    }
   }
 
   private async __checkBluetoothDevices() {

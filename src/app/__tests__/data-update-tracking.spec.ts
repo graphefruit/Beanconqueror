@@ -2,6 +2,7 @@ import { BrewInstanceHelper } from '../../classes/brew/brew';
 import { Logger } from '../../classes/devices/common/logger';
 import { Settings } from '../../classes/settings/settings';
 import { DataUpdateSignal } from '../../services/dataUpdates/data-update-rules';
+import { DeviceState } from '../../stores/devices/device-state';
 import { AppComponent } from '../app.component';
 
 /** Runs the end of the start with every page and device step stubbed. */
@@ -13,6 +14,7 @@ async function initApp(_dataUpdate: DataUpdateSignal | undefined) {
     themeService: { initialize: stub() },
     uiUpdate: { checkUpdateScreen: stub() },
     uiSettingsStorage: { getSettings: () => new Settings() },
+    deviceState: new DeviceState(),
     __registerBack: stub(),
     __checkWelcomePage: stub(),
     __checkAnalyticsInformationPage: stub(),
