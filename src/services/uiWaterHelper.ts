@@ -7,9 +7,9 @@ import { WaterDetailComponent } from '../app/water-section/water/water-detail/wa
 import { WaterEditComponent } from '../app/water-section/water/water-edit/water-edit.component';
 import { Brew } from '../classes/brew/brew';
 import { IWater } from '../interfaces/water/iWater';
+import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../stores/core/read-only';
 import { UIAnalytics } from './uiAnalytics';
-import { UIBrewStorage } from './uiBrewStorage';
 
 /**
  * Handles every helping functionalities
@@ -19,15 +19,7 @@ import { UIBrewStorage } from './uiBrewStorage';
 export class UIWaterHelper {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-
-  private allStoredBrews: Array<Brew> = [];
-  constructor() {
-    this.uiBrewStorage.attachOnEvent().subscribe((_val) => {
-      // If an brew is deleted, we need to reset our array for the next call.
-      this.allStoredBrews = [];
-    });
-  }
+  private readonly brewUsage = inject(BrewUsageStore);
 
   public async addWater() {
     const modal = await this.modalController.create({
@@ -59,20 +51,6 @@ export class UIWaterHelper {
   }
 
   public getAllBrewsForThisWater(_uuid: string): Array<Brew> {
-    if (this.allStoredBrews.length <= 0) {
-      // Load just if needed, performance reasons
-      this.allStoredBrews = this.uiBrewStorage.getAllEntries();
-    }
-
-    const brewsForWater: Array<Brew> = [];
-    const brews: Array<Brew> = this.allStoredBrews;
-
-    const waterUUID: string = _uuid;
-    for (const brew of brews) {
-      if (brew.water === waterUUID) {
-        brewsForWater.push(brew);
-      }
-    }
-    return brewsForWater;
+    return this.brewUsage.brewsOf('water', _uuid);
   }
 }

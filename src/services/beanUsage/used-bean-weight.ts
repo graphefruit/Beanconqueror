@@ -14,15 +14,3 @@ export function sumUsedBeanWeight(brews: Brew[]): number {
   }
   return used;
 }
-
-// Used weight of every bean in one pass, keyed by bean uuid.
-export function getUsedBeanWeightPerBean(brews: Brew[]): Map<string, number> {
-  const usedPerBean = new Map<string, number>();
-  for (const brew of brews) {
-    usedPerBean.set(
-      brew.bean,
-      (usedPerBean.get(brew.bean) ?? 0) + usedBeanWeight(brew),
-    );
-  }
-  return usedPerBean;
-}

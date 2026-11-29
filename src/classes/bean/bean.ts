@@ -11,9 +11,7 @@ import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMachine';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
-import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
-import { Brew } from '../brew/brew';
 import { Config } from '../objectConfig/objectConfig';
 import { RoastingMachine } from '../roasting-machine/roasting-machine';
 import { BeanRoastInformation } from './beanRoastInformation';
@@ -262,13 +260,11 @@ export class Bean implements IBean {
         /** If the bean is archived, we search for all brews, and take the latest one, and stop the counting of bean age then
          *
          */
-        const beanHelper: UIBeanHelper = UIBeanHelper.getInstance();
-        const allBrews = beanHelper.getAllBrewsForThisBean(this.config.uuid);
-        if (allBrews.length > 0) {
-          const sortedBrews: Array<Brew> = UIBrewHelper.sortBrews(allBrews);
-          today = moment
-            .unix(sortedBrews[0].config.unix_timestamp)
-            .startOf('day');
+        const lastBrewAt = UIBeanHelper.getInstance().getLastBrewAt(
+          this.config.uuid,
+        );
+        if (lastBrewAt !== undefined) {
+          today = moment.unix(lastBrewAt).startOf('day');
         }
       }
       const roastingDate = moment(this.roastingDate).startOf('day');
@@ -324,13 +320,7 @@ export class Bean implements IBean {
   }
 
   public getLastUsed(): number {
-    const beanHelper: UIBeanHelper = UIBeanHelper.getInstance();
-    let relatedBrews = beanHelper.getAllBrewsForThisBean(this.config.uuid);
-    if (relatedBrews.length > 0) {
-      relatedBrews = UIBrewHelper.sortBrews(relatedBrews);
-      return relatedBrews[0].config.unix_timestamp;
-    }
-    return -1;
+    return UIBeanHelper.getInstance().getLastBrewAt(this.config.uuid) ?? -1;
   }
 
   /**
@@ -372,10 +362,5 @@ export class Bean implements IBean {
 
   public hasPhotos() {
     return this.attachments && this.attachments.length > 0;
-  }
-
-  public getBrews(): Brew[] {
-    const beanHelper: UIBeanHelper = UIBeanHelper.getInstance();
-    return beanHelper.getAllBrewsForThisBean(this.config.uuid);
   }
 }

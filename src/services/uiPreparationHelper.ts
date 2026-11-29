@@ -23,13 +23,13 @@ import { BluetoothPreparationDevice } from '../classes/preparationDevice/bluetoo
 import { PreparationDevice } from '../classes/preparationDevice/preparationDevice';
 import PREPARATION_TRACKING from '../data/tracking/preparationTracking';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
+import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../stores/core/read-only';
 import {
   PreparationStore,
   toLegacyPreparation,
 } from '../stores/preparations/preparation.store';
 import { UIAnalytics } from './uiAnalytics';
-import { UIBrewStorage } from './uiBrewStorage';
 import { UIHelper } from './uiHelper';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIToast } from './uiToast';
@@ -40,7 +40,7 @@ import { UIToast } from './uiToast';
 
 @Service()
 export class UIPreparationHelper {
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly brewUsage = inject(BrewUsageStore);
   private readonly modalController = inject(ModalController);
   private readonly uiHelper = inject(UIHelper);
   private readonly translate = inject(TranslateService);
@@ -49,8 +49,6 @@ export class UIPreparationHelper {
   private readonly uiToast = inject(UIToast);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly injector = inject(Injector);
-
-  private allStoredBrews: Array<Brew> = [];
 
   public static instance: UIPreparationHelper;
 
@@ -66,28 +64,10 @@ export class UIPreparationHelper {
     if (UIPreparationHelper.instance === undefined) {
       UIPreparationHelper.instance = this;
     }
-
-    this.uiBrewStorage.attachOnEvent().subscribe((_val) => {
-      // If an brew is deleted, we need to reset our array for the next call.
-      this.allStoredBrews = [];
-    });
   }
 
   public getAllBrewsForThisPreparation(_uuid: string): Array<Brew> {
-    if (this.allStoredBrews.length <= 0) {
-      // Load just if needed, performance reasons
-      this.allStoredBrews = this.uiBrewStorage.getAllEntries();
-    }
-
-    const brewsForPreparation: Array<Brew> = [];
-    const brews: Array<Brew> = this.allStoredBrews;
-    const preparationUUID: string = _uuid;
-    for (const brew of brews) {
-      if (brew.method_of_preparation === preparationUUID) {
-        brewsForPreparation.push(brew);
-      }
-    }
-    return brewsForPreparation;
+    return this.brewUsage.brewsOf('method_of_preparation', _uuid);
   }
 
   public async addPreparation(_hideToastMessage: boolean = false) {

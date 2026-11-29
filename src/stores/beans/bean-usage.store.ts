@@ -26,14 +26,17 @@ export const NO_USAGE: BeanUsage = {
  * The usage of every bean that has brews, keyed by bean uuid, in one pass
  * over the brews in their stored form. A field a stored brew does not have
  * counts with its default in `new Brew()`, as for the brew instances of
- * legacy code: no bean, no weights, time 0.
+ * legacy code: no bean, no weights, time 0. An entry that is no object is
+ * skipped.
  */
 export function buildBeanUsage(
   storedBrews: readonly unknown[],
 ): ReadonlyMap<string, BeanUsage> {
   const usage = new Map<string, Mutable<BeanUsage>>();
-  for (const entry of storedBrews) {
-    const brew = entry as Record<string, unknown>;
+  for (const brew of storedBrews) {
+    if (!isStoredObject(brew)) {
+      continue;
+    }
     const bean = field(brew, 'bean', '') as string;
     let sum = usage.get(bean);
     if (!sum) {
@@ -61,6 +64,16 @@ export function buildBeanUsage(
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+/**
+ * Whether a stored brew is an object. A damaged entry that is none, such as
+ * null, belongs to no bean and no equipment.
+ */
+export function isStoredObject(
+  entry: unknown,
+): entry is Record<string, unknown> {
+  return entry !== null && typeof entry === 'object';
+}
 
 /** A field of a stored brew, or `missing` when the brew does not have it. */
 export function field(

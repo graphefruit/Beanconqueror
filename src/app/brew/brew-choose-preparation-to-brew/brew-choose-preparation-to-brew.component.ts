@@ -17,19 +17,17 @@ import { wifiOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Brew } from '../../../classes/brew/brew';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
 import { SheetCloseButtonComponent } from '../../../components/sheet-close-button/sheet-close-button.component';
 import { PREPARATION_SEGMENT } from '../../../enums/preparations/preparationSegment';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { PreparationSortFilterHelperService } from '../../../services/preparationSortFilterHelper/preparation-sort-filter-helper.service';
-import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHelper } from '../../../services/uiHelper';
-import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 
 @Component({
   selector: 'app-brew-choose-preparation-to-brew',
@@ -50,7 +48,7 @@ export class BrewChoosePreparationToBrewComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
-  private readonly uiPreparationHelper = inject(UIPreparationHelper);
+  private readonly usage = inject(BrewUsageStore).byPreparation;
   private readonly uiHelper = inject(UIHelper);
   private readonly uiSettings = inject(UISettingsStorage);
   private readonly preparationSortFilterHelperService = inject(
@@ -110,22 +108,12 @@ export class BrewChoosePreparationToBrewComponent implements OnInit {
   }
 
   public lastUsed(_preparation: Preparation): number {
-    let relatedBrews: Array<Brew> =
-      this.uiPreparationHelper.getAllBrewsForThisPreparation(
-        _preparation.config.uuid,
-      );
-    if (relatedBrews.length > 0) {
-      relatedBrews = UIBrewHelper.sortBrews(relatedBrews);
-      return relatedBrews[0].config.unix_timestamp;
-    }
-    return -1;
+    const lastBrew = this.usage().get(_preparation.config.uuid)?.lastBrew;
+    const config = lastBrew?.config as { unix_timestamp?: number } | null;
+    return config?.unix_timestamp ?? -1;
   }
 
   public getBrewsCount(_preparation: Preparation): number {
-    const relatedBrews: Array<Brew> =
-      this.uiPreparationHelper.getAllBrewsForThisPreparation(
-        _preparation.config.uuid,
-      );
-    return relatedBrews.length;
+    return this.usage().get(_preparation.config.uuid)?.brews ?? 0;
   }
 }

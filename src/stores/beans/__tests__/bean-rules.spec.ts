@@ -1,5 +1,4 @@
 import { Bean } from '../../../classes/bean/bean';
-import { Brew } from '../../../classes/brew/brew';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import {
@@ -28,12 +27,6 @@ function legacyBean(fields: Partial<IBean>): Bean {
 /** The same bean as the store hands it out. */
 function storeBean(bean: Bean): IBean {
   return ingestBean(JSON.stringify(bean));
-}
-
-function brewAt(unixTimestamp: number): Brew {
-  const brew = new Brew();
-  brew.config.unix_timestamp = unixTimestamp;
-  return brew;
 }
 
 const unix = (iso: string) => Date.parse(iso) / 1000;
@@ -280,16 +273,14 @@ describe('bean rules', () => {
     for (const testCase of cases) {
       it(`gives the same age as Bean: ${testCase.name}`, () => {
         const now = Date.parse(testCase.now);
-        const brews = (testCase.brews ?? []).map(brewAt);
+        const brews = testCase.brews ?? [];
+        const lastBrewAt = brews.length ? Math.max(...brews) : undefined;
         spyOn(UIBeanHelper, 'getInstance').and.returnValue({
-          getAllBrewsForThisBean: () => brews.slice(),
+          getLastBrewAt: () => lastBrewAt,
         } as unknown as UIBeanHelper);
         jasmine.clock().install();
         jasmine.clock().mockDate(new Date(now));
         const bean = legacyBean(testCase.bean);
-        const lastBrewAt = brews.length
-          ? Math.max(...brews.map((brew) => brew.config.unix_timestamp))
-          : undefined;
 
         const age = beanAgeInDays(storeBean(bean), now, lastBrewAt);
 
