@@ -1,4 +1,4 @@
-import { ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectorRef, signal } from '@angular/core';
 import {
   fakeAsync,
   flushMicrotasks,
@@ -9,8 +9,11 @@ import {
 import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 
-import { BluetoothTypes } from '../../../classes/devices';
+import { BluetoothTypes, ScaleType } from '../../../classes/devices';
+import { Settings } from '../../../classes/settings/settings';
+import { ISettings } from '../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -19,6 +22,9 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BluetoothDeviceChooserPopoverComponent } from '../bluetooth-device-chooser-popover.component';
 
 describe('BluetoothDeviceChooserPopoverComponent', () => {
@@ -26,8 +32,18 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
   let stopScan: jasmine.Spy;
   let bleManager: CoffeeBluetoothDevicesService;
   let announce: jasmine.Spy;
+  let settings: ReturnType<typeof signal<DeepReadonly<ISettings>>>;
+  let change: jasmine.Spy;
+  let showMessage: jasmine.Spy;
+  let dismiss: jasmine.Spy;
+  let updatePreparation: jasmine.Spy;
 
   beforeEach(() => {
+    settings = signal<DeepReadonly<ISettings>>(new Settings());
+    change = jasmine.createSpy('change').and.resolveTo(true);
+    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    updatePreparation = jasmine.createSpy('update').and.resolveTo();
     stopScan = jasmine.createSpy('stopScan').and.resolveTo();
     announce = jasmine.createSpy('announce');
     (window as unknown as { ble: unknown }).ble = {
@@ -38,25 +54,38 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ChangeDetectorRef, useValue: {} },
-        { provide: ModalController, useValue: {} },
+        { provide: ModalController, useValue: { dismiss } },
         { provide: Platform, useValue: { is: () => false } },
         {
           provide: UIAlert,
-          useValue: { showMessage: jasmine.createSpy().and.resolveTo() },
+          useValue: {
+            showMessage,
+            showLoadingSpinner: () => Promise.resolve(),
+            hideLoadingSpinner: () => Promise.resolve(),
+          },
         },
         { provide: Announcer, useValue: { announce } },
-        { provide: UIAnalytics, useValue: {} },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         { provide: UIHelper, useValue: {} },
         { provide: UIToast, useValue: {} },
         {
           provide: TranslateService,
           useValue: { instant: (key: string) => `text of ${key}` },
         },
-        { provide: UIPreparationStorage, useValue: {} },
+        {
+          provide: UIPreparationStorage,
+          useValue: {
+            getAllEntries: () => [],
+            update: updatePreparation,
+          },
+        },
+        // For the Bluetooth service, not the chooser.
         {
           provide: UISettingsStorage,
-          useValue: { getSettings: () => ({ scale_id: '' }) },
+          useValue: { getSettings: () => new Settings() },
         },
+        { provide: SettingsStore, useValue: { settings } },
+        { provide: SettingsCommands, useValue: { change } },
       ],
     });
     bleManager = TestBed.inject(CoffeeBluetoothDevicesService);
@@ -258,4 +287,142 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
       expect(announce).not.toHaveBeenCalled();
     }));
   });
+
+  describe('connecting a device', () => {
+    const connected = async (
+      _type: unknown,
+      _id: string,
+      _retry?: boolean,
+      found?: () => void,
+    ): Promise<void> => found?.();
+
+    async function connect(
+      type: BluetoothTypes,
+      device: { id: string; type: string },
+    ): Promise<void> {
+      const chooser = TestBed.runInInjectionContext(
+        () => new BluetoothDeviceChooserPopoverComponent(),
+      );
+      chooser.bluetoothTypeSearch = type;
+      chooser.foundDevices = [device];
+      chooser.deviceSelection = device.id;
+      await chooser.connect();
+    }
+
+    beforeEach(() => {
+      spyOn(bleManager, 'autoConnectScale').and.callFake(connected);
+      spyOn(bleManager, 'autoConnectPressureDevice').and.callFake(connected);
+      spyOn(bleManager, 'autoConnectTemperatureDevice').and.callFake(connected);
+      spyOn(bleManager, 'autoConnectRefractometerDevice').and.callFake(
+        connected,
+      );
+    });
+
+    it('stores the scale', async () => {
+      await connect(BluetoothTypes.SCALE, { id: 'aa', type: ScaleType.LUNAR });
+
+      expect(change).toHaveBeenCalledOnceWith({
+        scale_id: 'aa',
+        scale_type: ScaleType.LUNAR,
+      });
+      expect(showMessage).not.toHaveBeenCalled();
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('stores the command delay a DiFluid scale needs', async () => {
+      await connect(BluetoothTypes.SCALE, {
+        id: 'aa',
+        type: ScaleType.DIFLUIDMICROBALANCE,
+      });
+
+      expect(change).toHaveBeenCalledOnceWith({
+        scale_id: 'aa',
+        scale_type: ScaleType.DIFLUIDMICROBALANCE,
+        bluetooth_command_delay: 300,
+      });
+    });
+
+    it('stores the pressure device', async () => {
+      await connect(BluetoothTypes.PRESSURE, { id: 'bb', type: 'POPSICLE' });
+
+      expect(change).toHaveBeenCalledOnceWith({
+        pressure_id: 'bb',
+        pressure_type: 'POPSICLE',
+      });
+    });
+
+    it('stores the temperature device', async () => {
+      await connect(BluetoothTypes.TEMPERATURE, { id: 'cc', type: 'ETI' });
+
+      expect(change).toHaveBeenCalledOnceWith({
+        temperature_id: 'cc',
+        temperature_type: 'ETI',
+      });
+    });
+
+    it('stores the refractometer and turns on the TDS parameter', async () => {
+      await connect(BluetoothTypes.TDS, { id: 'dd', type: 'R2' });
+
+      expect(change.calls.allArgs()).toEqual([
+        [{ refractometer_id: 'dd', refractometer_type: 'R2' }],
+        [{ manage_parameters: { tds: true } }],
+      ]);
+    });
+
+    it('leaves the TDS parameter alone when it is on', async () => {
+      const on = new Settings();
+      on.manage_parameters.tds = true;
+      settings.set(on);
+
+      await connect(BluetoothTypes.TDS, { id: 'dd', type: 'R2' });
+
+      expect(change).toHaveBeenCalledOnceWith({
+        refractometer_id: 'dd',
+        refractometer_type: 'R2',
+      });
+    });
+
+    it('tells when the device was not stored and closes anyway', async () => {
+      change.and.resolveTo(false);
+
+      await connect(BluetoothTypes.PRESSURE, { id: 'bb', type: 'POPSICLE' });
+
+      expect(showMessage).toHaveBeenCalledOnceWith(
+        'STORAGE_SAVE_FAILED',
+        undefined,
+        undefined,
+        true,
+      );
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells when the TDS parameter was not turned on', async () => {
+      change.and.returnValues(Promise.resolve(true), Promise.resolve(false));
+
+      await connect(BluetoothTypes.TDS, { id: 'dd', type: 'R2' });
+
+      expect(change).toHaveBeenCalledTimes(2);
+      expect(showMessage).toHaveBeenCalledOnceWith(
+        'STORAGE_SAVE_FAILED',
+        undefined,
+        undefined,
+        true,
+      );
+    });
+  });
+
+  it('leaves out the device that is connected already', fakeAsync(() => {
+    const withScale = new Settings();
+    withScale.scale_id = 'aa';
+    settings.set(withScale);
+    spyOn(bleManager, 'scanForDevicesAndReport').and.returnValue(
+      of({ id: 'aa', type: 'LUNAR' }, { id: 'bb', type: 'LUNAR' }),
+    );
+
+    const chooser = openChooser();
+
+    expect(chooser.foundDevices).toEqual([{ id: 'bb', type: 'LUNAR' }]);
+    chooser.ngOnDestroy();
+    flushMicrotasks();
+  }));
 });

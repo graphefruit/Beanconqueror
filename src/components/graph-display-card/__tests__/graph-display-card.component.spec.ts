@@ -6,10 +6,12 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { MeticulousDevice } from '../../../classes/preparationDevice/meticulous/meticulousDevice';
 import { Settings } from '../../../classes/settings/settings';
+import { ISettings } from '../../../interfaces/settings/iSettings';
 import { GraphHelperService } from '../../../services/graphHelper/graph-helper.service';
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UILog } from '../../../services/uiLog';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { UplotRenderer } from '../../brews/graph/uplot-renderer';
 import {
   GraphDisplayCardComponent,
@@ -81,6 +83,7 @@ describe('GraphDisplayCardComponent', () => {
   let dark: ReturnType<typeof signal<boolean>>;
   let readFlowProfile: jasmine.Spy;
   let logError: jasmine.Spy;
+  let settings: ReturnType<typeof signal<DeepReadonly<ISettings>>>;
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -120,6 +123,7 @@ describe('GraphDisplayCardComponent', () => {
 
   beforeEach(() => {
     dark = signal(false);
+    settings = signal<DeepReadonly<ISettings>>(new Settings());
     readFlowProfile = jasmine
       .createSpy('readFlowProfile')
       .and.callFake(() => Promise.resolve(flow()));
@@ -131,10 +135,7 @@ describe('GraphDisplayCardComponent', () => {
         { provide: GraphHelperService, useValue: { readFlowProfile } },
         { provide: ThemeService, useValue: { dark } },
         { provide: UILog, useValue: { error: logError } },
-        {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => new Settings() },
-        },
+        { provide: SettingsStore, useValue: { settings } },
       ],
     });
   });
@@ -336,5 +337,67 @@ describe('GraphDisplayCardComponent', () => {
     await settle();
 
     expect(setSeries.calls.count()).toBe(calls);
+  });
+
+  describe('settings', () => {
+    it('draws again in new graph colours', async () => {
+      const setSeries = spyOn(
+        UplotRenderer.prototype,
+        'setSeries',
+      ).and.callThrough();
+      create((h) => h.data.set(flow()));
+      await until(() => !!drawn());
+      const calls = setSeries.calls.count();
+
+      const colors = settings().graph_colors;
+      settings.set({
+        ...settings(),
+        graph_colors: {
+          ...colors,
+          weight: {
+            ...colors.weight,
+            active: { light: '#123456', dark: '#123456' },
+          },
+        },
+      });
+      await until(() => setSeries.calls.count() > calls);
+
+      expect(JSON.stringify(setSeries.calls.mostRecent().args)).toContain(
+        '#123456',
+      );
+    });
+
+    it('starts the chart again with new axis ranges', async () => {
+      const mount = spyOn(UplotRenderer.prototype, 'mount').and.callThrough();
+      create((h) => h.data.set(flow()));
+      await until(() => !!drawn());
+      expect(mount).toHaveBeenCalledTimes(1);
+
+      const graphPressure = { ...settings().graph_pressure, upper: 12 };
+      settings.set({ ...settings(), graph_pressure: graphPressure });
+      await until(() => mount.calls.count() > 1 && !!drawn());
+
+      expect(mount).toHaveBeenCalledTimes(2);
+      expect(mount.calls.mostRecent().args[1].axisSettings.graph_pressure).toBe(
+        graphPressure,
+      );
+      expect(chart().querySelectorAll('.uplot').length).toBe(1);
+    });
+
+    it('neither reads nor draws again when another setting changes', async () => {
+      const setSeries = spyOn(
+        UplotRenderer.prototype,
+        'setSeries',
+      ).and.callThrough();
+      create((h) => h.path.set('brews/flow.json'));
+      await until(() => !!drawn());
+      const calls = setSeries.calls.count();
+
+      settings.set({ ...settings(), wake_lock: true });
+      await settle();
+
+      expect(readFlowProfile).toHaveBeenCalledTimes(1);
+      expect(setSeries.calls.count()).toBe(calls);
+    });
   });
 });

@@ -22,9 +22,8 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Settings } from '../../classes/settings/settings';
+import { SettingsEditor } from '../../app/settings/settings-editor';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
 
 @Component({
   selector: 'app-qr-code-scanner-popover',
@@ -48,16 +47,13 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 export class QrCodeScannerPopoverComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly editor = new SettingsEditor();
   private readonly platform = inject(Platform);
 
   public static POPOVER_ID: string = 'qr-code-scanner-popover';
-  public readonly settings: Settings;
+  public readonly settings = this.editor.settings;
 
   private disableHardwareBack;
-  constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
-  }
 
   public ngOnInit() {
     try {
@@ -70,8 +66,8 @@ export class QrCodeScannerPopoverComponent implements OnInit {
     } catch (ex) {}
   }
 
-  public async saveSettings() {
-    await this.uiSettingsStorage.saveSettings(this.settings);
+  public dontShowAgain(dontShow: boolean): Promise<boolean> {
+    return this.editor.change({ qr_scanner_information: dontShow });
   }
 
   public async finish() {

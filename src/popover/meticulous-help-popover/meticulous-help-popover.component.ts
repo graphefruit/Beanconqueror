@@ -19,9 +19,9 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Settings } from '../../classes/settings/settings';
-import { UIAnalytics } from '../../services/uiAnalytics';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { storedOrReported } from '../../classes/storedOrReported';
+import { UIAlert } from '../../services/uiAlert';
+import { SettingsCommands } from '../../stores/settings/settings-commands';
 
 @Component({
   selector: 'app-meticulous-help-popover',
@@ -41,18 +41,14 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 })
 export class MeticulousHelpPopoverComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settingsCommands = inject(SettingsCommands);
+  private readonly uiAlert = inject(UIAlert);
   private readonly platform = inject(Platform);
 
   public static POPOVER_ID: string = 'meticulous-help-popover';
-  private readonly settings: Settings;
-
   private disableHardwareBack;
   public finishButtonDisabled: boolean = true;
   public delayCounter: number = 15;
-  constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
-  }
 
   public ngOnInit() {
     try {
@@ -79,8 +75,10 @@ export class MeticulousHelpPopoverComponent implements OnInit {
       this.disableHardwareBack.unsubscribe();
     } catch (ex) {}
 
-    this.settings.meticulous_help_was_shown = true;
-    await this.uiSettingsStorage.saveSettings(this.settings);
+    // When it was not stored the help shows again next time; it closes anyway.
+    await storedOrReported(this.uiAlert, () =>
+      this.settingsCommands.change({ meticulous_help_was_shown: true }),
+    );
 
     this.modalController.dismiss(
       {

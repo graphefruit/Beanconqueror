@@ -21,10 +21,12 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
+import { IGraphColors } from '../../interfaces/settings/iGraphColors';
 import { GraphHelperService } from '../../services/graphHelper/graph-helper.service';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UILog } from '../../services/uiLog';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { SettingsStore } from '../../stores/settings/settings.store';
+import { AxisSettings } from '../brews/graph/axis-scale';
 import { FlowSeriesBuffer } from '../brews/graph/flow-series-buffer';
 import { seriesDefsFor } from '../brews/graph/series-def';
 import { UplotRenderer } from '../brews/graph/uplot-renderer';
@@ -44,6 +46,14 @@ interface FlowSource {
   machine: BrewFlow | undefined;
 }
 
+function sameAxes(a: AxisSettings, b: AxisSettings): boolean {
+  return (
+    a.graph_weight === b.graph_weight &&
+    a.graph_flow === b.graph_flow &&
+    a.graph_pressure === b.graph_pressure
+  );
+}
+
 /**
  * The small, static graph of a brew in lists and previews. It reads its
  * flow profile and draws only once it is on screen with a width, so a list
@@ -60,7 +70,7 @@ interface FlowSource {
 export class GraphDisplayCardComponent {
   private readonly graphHelper = inject(GraphHelperService);
   private readonly uiLog = inject(UILog);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settings = inject(SettingsStore).settings;
   private readonly theme = inject(ThemeService);
   private readonly translate = inject(TranslateService);
 
@@ -91,8 +101,23 @@ export class GraphDisplayCardComponent {
     meticulousDevice: this.meticulousDevice(),
     machine: this.gaggiuinoHistoryData() ?? this.gaggimateHistoryData(),
   }));
+  /** The store keeps the object of a setting that did not change. */
+  private readonly colors = computed(() => this.settings().graph_colors);
+  private readonly axes = computed<AxisSettings>(
+    () => {
+      const settings = this.settings();
+      return {
+        graph_weight: settings.graph_weight,
+        graph_flow: settings.graph_flow,
+        graph_pressure: settings.graph_pressure,
+      };
+    },
+    { equal: sameAxes },
+  );
 
   private renderer: UplotRenderer | null = null;
+  /** The axes the renderer was mounted with; others need a new one. */
+  private rendererAxes: AxisSettings | null = null;
   private mounted: Promise<void> | null = null;
   /** Number of the latest draw; an older one that finishes later is dropped. */
   private draws = 0;
@@ -125,8 +150,10 @@ export class GraphDisplayCardComponent {
 
     effect(() => {
       const source = this.source();
+      const colors = this.colors();
+      const axes = this.axes();
       if (this.drawable()) {
-        untracked(() => void this.draw(source));
+        untracked(() => void this.draw(source, colors, axes));
       }
     });
     effect(() => {
@@ -142,7 +169,11 @@ export class GraphDisplayCardComponent {
     });
   }
 
-  private async draw(source: FlowSource): Promise<void> {
+  private async draw(
+    source: FlowSource,
+    colors: IGraphColors,
+    axes: AxisSettings,
+  ): Promise<void> {
     const draw = ++this.draws;
     const flow = await this.readFlow(source);
     if (draw !== this.draws) {
@@ -153,18 +184,19 @@ export class GraphDisplayCardComponent {
     if (!hasGraph && !this.renderer) {
       return;
     }
+    if (this.renderer && this.rendererAxes !== axes) {
+      this.renderer.destroy();
+      this.renderer = null;
+    }
     try {
-      const renderer = await this.mount();
+      const renderer = await this.mount(axes);
       if (draw !== this.draws) {
         return;
       }
       renderer.setSeries(
         hasGraph
-          ? seriesDefsFor(
-              buffer,
-              'live',
-              this.uiSettingsStorage.getSettings().graph_colors,
-              (key): string => String(this.translate.instant(key)),
+          ? seriesDefsFor(buffer, 'live', colors, (key): string =>
+              String(this.translate.instant(key)),
             )
           : [],
       );
@@ -175,17 +207,18 @@ export class GraphDisplayCardComponent {
     }
   }
 
-  private async mount(): Promise<UplotRenderer> {
+  private async mount(axes: AxisSettings): Promise<UplotRenderer> {
     if (!this.renderer) {
       const renderer = new UplotRenderer();
       this.renderer = renderer;
+      this.rendererAxes = axes;
       this.mounted = renderer
         .mount(this.chart().nativeElement, {
           width: this.width(),
           height: this.height(),
           dark: this.theme.dark(),
           mode: 'static',
-          axisSettings: this.uiSettingsStorage.getSettings(),
+          axisSettings: axes,
         })
         .catch((error: unknown) => {
           // The next draw loads the library again.
