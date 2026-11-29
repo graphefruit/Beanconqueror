@@ -92,7 +92,7 @@
     <div role="heading" aria-level="2"><h4 role="none" class="ion-no-margin">{{"PAGE_HOME_LAST_BREWS" | translate}}</h4></div>
   </div>
   @if (brews().length > 0) {
-  @for(brew of brews(); track brew) {
+  @for(brew of brews(); track brew.config.uuid) {
   <brew-information [layout]="'dashboard'" [brew]="brew" />
   }
   } @else {

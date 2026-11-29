@@ -33,7 +33,7 @@ import { UnwrappedService } from '../../services/unwrapped/unwrapped.service';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../stores/beans/bean.store';
 import {
-  beansExploredInPeriod,
+  beansExplored,
   formatWeight,
   leftOverWeight,
   timeSinceLastBrew,
@@ -45,7 +45,6 @@ import {
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
-import { StatisticRangeStore } from '../../stores/statistics/statistic-range.store';
 import { UnwrappedModalComponent } from '../unwrapped/unwrapped-modal.component';
 
 @Component({
@@ -74,14 +73,12 @@ export class DashboardPage {
   private readonly router = inject(Router);
   private readonly unwrappedService = inject(UnwrappedService);
   private readonly modalController = inject(ModalController);
-  private readonly overviewStore = inject(BrewOverviewStore);
-  private readonly overview = this.overviewStore.overview;
+  private readonly overview = inject(BrewOverviewStore).overview;
   private readonly beans = inject(BeanStore).entries;
   private readonly usage = inject(BeanUsageStore).usage;
   private readonly mills = inject(MillStore).entries;
   private readonly preparations = inject(PreparationStore).entries;
   private readonly settings = inject(SettingsStore).settings;
-  private readonly range = inject(StatisticRangeStore).range;
 
   /** Counts up on each visit, for what depends on the clock. */
   private readonly visits = signal(0);
@@ -90,16 +87,10 @@ export class DashboardPage {
     () => this.settings().freeze_coffee_beans,
   );
 
-  /** The counts of brews and beans follow the period of the statistics. */
-  public readonly brewCount = this.overviewStore.countInPeriod;
+  /** All brews and beans, whatever period the statistics show. */
+  public readonly brewCount = computed(() => this.overview().count);
 
-  public readonly beanCount = computed(() =>
-    beansExploredInPeriod(
-      this.beans(),
-      this.range(),
-      this.settings().statistics.bean_date_field,
-    ),
-  );
+  public readonly beanCount = computed(() => beansExplored(this.beans()));
 
   public readonly withoutCoffee = computed(() => {
     this.visits();
@@ -116,8 +107,7 @@ export class DashboardPage {
 
   /**
    * New brew instances after every change of the brews, beans, grinders and
-   * preparation methods, so that each card starts anew with their current
-   * state.
+   * preparation methods, so that each card reads their current state.
    */
   public readonly brews = computed(() => {
     this.beans();

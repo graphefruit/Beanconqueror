@@ -447,6 +447,25 @@ describe('BrewInformationComponent', () => {
     expect(millName()).toBe('Renamed grinder');
   });
 
+  it('reads the bean, grinder and method again for a new copy of the brew', () => {
+    render(makeBrew());
+    expect(fixture.componentInstance.bean.name).toBe('Filter roast');
+
+    // A change of the storages empties the cache of the brew instances.
+    BrewInstanceHelper.setEntryAmountBackToZero();
+    const copy = makeBrew();
+    copy.getBean().name = 'Espresso roast';
+    copy.getMill().name = 'Electric grinder';
+    copy.getPreparation().name = 'Espresso';
+    fixture.componentRef.setInput('brew', copy);
+    fixture.detectChanges();
+
+    const card = fixture.componentInstance;
+    expect(card.bean.name).toBe('Espresso roast');
+    expect(card.mill.name).toBe('Electric grinder');
+    expect(card.preparation.name).toBe('Espresso');
+  });
+
   it('applies best-brew and favourite-brew classes on the card for brew layout', () => {
     const brew = makeBrew();
     brew.best_brew = true;

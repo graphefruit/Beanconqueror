@@ -8,13 +8,7 @@ import { readSettled, StoreHub } from '../core/store-hub';
 import { MillStore } from '../mills/mill.store';
 import { PreparationStore } from '../preparations/preparation.store';
 import { SettingsStore } from '../settings/settings.store';
-import { StatisticRangeStore } from '../statistics/statistic-range.store';
-import {
-  brewsInPeriod,
-  brewTime,
-  recentBrews,
-  StoredBrew,
-} from './brew-overview-rules';
+import { brewTime, recentBrews, StoredBrew } from './brew-overview-rules';
 
 /** What the Home tab shows of the brews. */
 export interface BrewOverview {
@@ -93,7 +87,6 @@ export class BrewOverviewStore {
   private readonly beans = inject(BeanStore);
   private readonly mills = inject(MillStore);
   private readonly preparations = inject(PreparationStore);
-  private readonly range = inject(StatisticRangeStore).range;
   private readonly version = signal(0);
 
   // A new object after each change, so that the overview is built anew.
@@ -124,11 +117,6 @@ export class BrewOverviewStore {
         !preparations.has(brew.method_of_preparation as string),
     );
   });
-
-  /** The brews in the period last chosen in the statistics. */
-  public readonly countInPeriod: Signal<number> = computed(() =>
-    brewsInPeriod(this.stored().entries, this.range()),
-  );
 
   public constructor() {
     const markStale = () => this.version.update((version) => version + 1);

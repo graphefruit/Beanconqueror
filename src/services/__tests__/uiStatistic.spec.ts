@@ -5,7 +5,6 @@ import { TranslateService } from '@ngx-translate/core';
 import { Mill } from '../../classes/mill/mill';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
-import { StatisticRangeStore } from '../../stores/statistics/statistic-range.store';
 import {
   createMockTranslateService,
   createMockUISettingsStorage,
@@ -118,18 +117,16 @@ describe('UIStatistic - archived preparation methods and grinders', () => {
   });
 
   describe('the period', () => {
-    it('keeps the chosen period in the range store and counts in it', () => {
+    it('counts the brews in the chosen period', () => {
       const brews = TestBed.inject(
         UIBrewStorage,
       ) as jasmine.SpyObj<UIBrewStorage>;
       brews.getAllEntries.and.returnValue(
         [5, 15, 25].map((at) => ({ config: { unix_timestamp: at } })) as never,
       );
-      const range = { mode: 'CUSTOM' as const, start: 10, end: 20 };
 
-      service.setDateRange(range);
+      service.setDateRange({ mode: 'CUSTOM', start: 10, end: 20 });
 
-      expect(TestBed.inject(StatisticRangeStore).range()).toBe(range);
       expect(service.getBrewsDrunk()).toBe(1);
     });
   });
