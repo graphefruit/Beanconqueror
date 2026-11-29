@@ -58,6 +58,8 @@ export class UILog {
   /** The log files as the session found them, read by loadEarlier(). */
   private earlierFiles: LogFile[] = [];
   private earlierLoaded = false;
+  /** When this session started its last file, in milliseconds. */
+  private lastFileStart = 0;
   private writing: Promise<void> = Promise.resolve();
   private readonly ngZone = inject(NgZone);
 
@@ -196,8 +198,11 @@ export class UILog {
         this.currentFile.size += bytes;
         return;
       }
-      // Down to the millisecond, so a new file never replaces the last one.
-      const name = `log_${now.format('YYYYMMDD_HHmmssSSS')}.jsonl`;
+      // Down to the millisecond and later than the last file, so a new file
+      // never replaces it, even when both start within one millisecond.
+      const start = moment(Math.max(now.valueOf(), this.lastFileStart + 1));
+      this.lastFileStart = start.valueOf();
+      const name = `log_${start.format('YYYYMMDD_HHmmssSSS')}.jsonl`;
       await Filesystem.writeFile({
         path: `${LOG_FOLDER}/${name}`,
         data,
