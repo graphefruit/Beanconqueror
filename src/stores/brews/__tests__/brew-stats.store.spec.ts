@@ -37,6 +37,19 @@ describe('BrewStatsStore', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  it('builds the facts once when the brews were read before the store was created', async () => {
+    await source.load([brew(20), brew(10)]);
+    const read = spyOn(source, 'getRawEntries').and.callThrough();
+    const store = TestBed.inject(BrewStatsStore);
+
+    expect(store.facts().map((fact) => fact.at)).toEqual([10, 20]);
+    await source.storageReady();
+    await Promise.resolve();
+
+    expect(store.facts().length).toBe(2);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the facts while the stores reload, and while the brews are unreadable', async () => {
     const store = TestBed.inject(BrewStatsStore);
     await source.load([brew(1)]);

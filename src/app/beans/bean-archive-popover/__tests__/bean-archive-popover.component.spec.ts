@@ -30,7 +30,7 @@ function storedBrew(bean: string, rating: number): object {
 describe('BeanArchivePopoverComponent', () => {
   let steps: string[];
   let archive: jasmine.Spy;
-  let brews: object[];
+  let brews: unknown[];
   let settings: WritableSignal<ISettings>;
   let fixture: ComponentFixture<BeanArchivePopoverComponent>;
 
@@ -135,6 +135,15 @@ describe('BeanArchivePopoverComponent', () => {
       'Cancel',
       'Archive',
     ]);
+  });
+
+  it('skips stored brews that are no object', async () => {
+    brews.push(null, undefined);
+    const element = await open();
+
+    expect(
+      [...element.querySelectorAll('ion-item > ion-label')].map(readable),
+    ).toContain('Average Brew Rating 3');
   });
 
   it('keeps the rating of a rated bean and shows no average', async () => {

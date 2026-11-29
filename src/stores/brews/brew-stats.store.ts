@@ -27,7 +27,10 @@ export class BrewStatsStore {
     const markStale = () => this.version.update((version) => version + 1);
     // Stores live as long as the app, so there is nothing to unsubscribe.
     this.brews.attachOnEvent().subscribe(markStale);
-    // The first read of the brews sends no event.
-    this.brews.storageReady().then(markStale, markStale);
+    // The first read of the brews sends no event. Once it is done, reading
+    // the facts again would only cost the opening of the statistics.
+    if (!this.brews.isRead()) {
+      this.brews.storageReady().then(markStale, markStale);
+    }
   }
 }

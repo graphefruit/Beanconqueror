@@ -7,9 +7,9 @@ import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
 import { hasPhotos } from '../beans/bean-rules';
-import { field } from '../beans/bean-usage.store';
 import { EquipmentUsage } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
+import { field, isStoredObject } from '../core/stored-entry-fields';
 
 /** Rules about preparation methods for new code, as pure functions of store data. */
 
@@ -120,8 +120,10 @@ export function toolUses(
   const uses = new Map<string, number>(
     preparation.tools.map((tool) => [tool.config.uuid, 0]),
   );
-  for (const entry of storedBrews) {
-    const brew = entry as Record<string, unknown>;
+  for (const brew of storedBrews) {
+    if (!isStoredObject(brew)) {
+      continue;
+    }
     if (field(brew, 'method_of_preparation', '') !== preparation.config.uuid) {
       continue;
     }
@@ -258,10 +260,7 @@ export function brewsWithoutTool(
   preparationUuid: string,
   toolUuid: string,
 ): Record<string, unknown>[] {
-  const brews = storedBrews.filter(
-    (entry): entry is Record<string, unknown> =>
-      entry !== null && typeof entry === 'object',
-  );
+  const brews = storedBrews.filter(isStoredObject);
   const uuidOf = (brew: Record<string, unknown>): unknown =>
     (field(brew, 'config', null) as { uuid?: unknown } | null)?.uuid;
   const count = new Map<unknown, number>();
