@@ -257,21 +257,8 @@ export class UnwrappedService {
       const hour = date.getHours();
       hourMap.set(hour, (hourMap.get(hour) || 0) + 1);
 
-      // Caffeine (approximate if not available, but let's try to use grind weight * 0.008 as per UIBrewStorage)
-      // Or better, check if we can access the helper. For now, simple calc:
       if (brew.grind_weight) {
-        stats.totalCaffeine += brew.grind_weight * 8; // 8mg per gram roughly? UIBrewStorage says * 0.008 which is grams?
-        // Wait, UIBrewStorage says: return this.grind_weight * 0.008; (in getCaffeineAmount)
-        // If grind_weight is in grams, 0.008 is kg? No.
-        // Standard is ~10mg caffeine per gram of coffee? 1% caffeine.
-        // 0.008 is 0.8%.
-        // Let's assume the result should be in mg.
-        // If grind_weight is 18g. 18 * 10 = 180mg.
-        // UIBrewStorage comment says "Return the caffeine amount in mg".
-        // But 18 * 0.008 = 0.144. That's extremely low for mg. Maybe it returns grams of caffeine?
-        // 0.144g = 144mg. Yes.
-        // So let's accumulate in mg.
-        stats.totalCaffeine += brew.grind_weight * 0.008 * 1000;
+        stats.totalCaffeine += brew.getCaffeineAmount() * 1000;
       }
 
       // Preparations

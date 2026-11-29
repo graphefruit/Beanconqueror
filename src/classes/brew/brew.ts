@@ -689,7 +689,7 @@ export class Brew implements IBrew {
   }
 
   /**
-   * Return the caffeine amount in mg
+   * Return the caffeine amount in grams (0.8 % of the ground coffee)
    * https://coffee.stackexchange.com/a/324
    */
   public getCaffeineAmount(): number {
