@@ -53,6 +53,15 @@ describe('CollectionStore', () => {
     await source.fail();
 
     expect(store.entries()).toEqual([]);
+    expect(store.isRead()).toBeFalse();
+  });
+
+  it('tells a read empty collection from the empty start', async () => {
+    expect(store.isRead()).toBeFalse();
+
+    await source.load([]);
+
+    expect(store.isRead()).toBeTrue();
   });
 
   it('keeps its entries when the collection could not be read anew', async () => {

@@ -8,7 +8,6 @@ import { IGraph } from '../../interfaces/graph/iGraph';
 import type { UIAlert } from '../../services/uiAlert';
 import { UIFileHelper } from '../../services/uiFileHelper';
 import { UIGraphHelper } from '../../services/uiGraphHelper';
-import { UIGraphStorage } from '../../services/uiGraphStorage.service';
 import { UILog } from '../../services/uiLog';
 import { DeepReadonly } from '../core/read-only';
 import { GraphStore, toLegacyGraph } from './graph.store';
@@ -57,7 +56,6 @@ export async function graphSavedOrReported(
 @Service()
 export class GraphCommands {
   private readonly graphs = inject(GraphStore);
-  private readonly uiGraphStorage = inject(UIGraphStorage);
   private readonly uiGraphHelper = inject(UIGraphHelper);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly platform = inject(Platform);
@@ -175,8 +173,8 @@ export class GraphCommands {
     // A graph that a read collection no longer holds was already deleted,
     // e.g. from a stale card after an import: that is no failure.
     const gone =
-      this.uiGraphStorage.isRead() &&
-      this.uiGraphStorage.getByUUID(uuid) === undefined;
+      this.graphs.isRead() &&
+      !this.graphs.entries().some((stored) => stored.config.uuid === uuid);
     if (!gone && !(await this.graphs.remove(uuid))) {
       return false;
     }

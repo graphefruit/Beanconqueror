@@ -12,7 +12,6 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIGraphHelper } from '../../../services/uiGraphHelper';
-import { UIGraphStorage } from '../../../services/uiGraphStorage.service';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
@@ -37,12 +36,12 @@ describe('deleting a graph on its card', () => {
   let graph: Graph;
   let component: GraphInformationCardComponent;
 
-  let storageRead: boolean;
+  let graphsRead: boolean;
   let stillStored: boolean;
 
   beforeEach(() => {
     steps = [];
-    storageRead = true;
+    graphsRead = true;
     stillStored = true;
     const step = (name: string, result?: unknown) =>
       jasmine.createSpy(name).and.callFake(() => {
@@ -71,12 +70,12 @@ describe('deleting a graph on its card', () => {
       imports: [TranslateModule.forRoot()],
       providers: [
         { provide: UIAlert, useValue: alert },
-        { provide: GraphStore, useValue: { remove } },
         {
-          provide: UIGraphStorage,
+          provide: GraphStore,
           useValue: {
-            isRead: () => storageRead,
-            getByUUID: (uuid: string) => (stillStored ? { uuid } : undefined),
+            remove,
+            isRead: () => graphsRead,
+            entries: () => (stillStored ? [graph] : []),
           },
         },
         { provide: UIFileHelper, useValue: { deleteInternalFile } },
@@ -166,7 +165,7 @@ describe('deleting a graph on its card', () => {
 
   it('reports the failure while the graphs could not be read', async () => {
     remove.and.resolveTo(false);
-    storageRead = false;
+    graphsRead = false;
     stillStored = false;
 
     await component.delete();
