@@ -1,3 +1,4 @@
+@let data = greenBean();
 <ion-header>
   <app-header [title]="'ROASTING_SECTION.GREEN_BEAN.DETAIL' | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
@@ -5,7 +6,7 @@
 </ion-header>
 <ion-content>
 
-  <ion-segment scrollable="true" [(ngModel)]="bean_segment" class="ion-padding-vertical" style="padding-top:0;">
+  <ion-segment scrollable="true" [(ngModel)]="segment" class="ion-padding-vertical" style="padding-top:0;">
     <ion-segment-button value="general">
       <ion-label>{{"BEAN_TAB_GENERAL_INFORMATION" | translate }}
       </ion-label>
@@ -20,7 +21,7 @@
     </ion-segment-button>
   </ion-segment>
   <div appTabPanel>
-    @switch (bean_segment) {
+    @switch (segment()) {
       @case ('general') {
         <div>
           <ion-card class="popover" style="display:flex; flex-direction: column;">
@@ -34,9 +35,8 @@
               <ion-label>
                 <div class="field-label">{{"BEAN_DATA_BUY_DATE" | translate}}:</div>
                 @if (data.date) {
-                  <div class="field-value">{{data.date | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
-                }
-                @if (!data.date) {
+                  <div class="field-value">{{data.date | formatDate:[dateFormat()]}}</div>
+                } @else {
                   <div class="field-value">-</div>
                 }
               </ion-label>
@@ -71,7 +71,7 @@
               </ion-label>
             </ion-item>
             <ion-item>
-              <ion-checkbox justify="start" label-placement="start" [(ngModel)]="data.decaffeinated" disabled="true">{{"BEAN_DATA_DECAFFEINATED" | translate}}:</ion-checkbox>
+              <ion-checkbox justify="start" label-placement="start" [checked]="data.decaffeinated" disabled="true">{{"BEAN_DATA_DECAFFEINATED" | translate}}:</ion-checkbox>
             </ion-item>
             <ion-item>
               <ion-label>
@@ -86,7 +86,7 @@
               </ion-label>
             </ion-item>
             <ion-item>
-              <ion-checkbox justify="start" label-placement="start" [(ngModel)]="data.finished" disabled="true">{{"FINISHED" | translate}}?:</ion-checkbox>
+              <ion-checkbox justify="start" label-placement="start" [checked]="data.finished" disabled="true">{{"FINISHED" | translate}}?:</ion-checkbox>
             </ion-item>
             <ion-item  class="ion-margin-bottom">
               <ion-label>
@@ -99,14 +99,13 @@
       }
       @case ('sortinformation') {
         <div>
-          @if (data) {
-            <bean-detail-sort-information [data]="data" />
-          }
+          <bean-detail-sort-information [data]="data" />
         </div>
       }
       @case ('linked') {
         <div>
-          @if (linkedRoasts.length <=0) {
+          @let roasts = linkedRoasts();
+          @if (roasts.length === 0) {
             <div  class="ion-padding ion-text-center">
               <div>
                 <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-beans" size="large" />
@@ -115,12 +114,10 @@
                 {{"ROASTING_SECTION.GREEN_BEAN.NO_ROASTS_YET" | translate}}
               </div>
             </div>
-          }
-          @if (linkedRoasts.length > 0) {
+          } @else {
             <div>
-              @for (bean of linkedRoasts; track bean) {
-                <bean-information (beanAction)="beanAction()" [showActions]="false"
-                [bean]="bean" />
+              @for (bean of roasts; track bean.config.uuid) {
+                <bean-information [showActions]="false" [bean]="bean" />
               }
             </div>
           }

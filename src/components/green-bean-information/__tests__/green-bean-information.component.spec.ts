@@ -1,0 +1,286 @@
+import { Component, input, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import { GreenBean } from '../../../classes/green-bean/green-bean';
+import { Settings } from '../../../classes/settings/settings';
+import { StorageClass } from '../../../classes/storageClass';
+import { GREEN_BEAN_ACTION } from '../../../enums/green-beans/greenBeanAction';
+import { IGreenBean } from '../../../interfaces/green-bean/iGreenBean';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIAnalytics } from '../../../services/uiAnalytics';
+import { UIBeanHelper } from '../../../services/uiBeanHelper';
+import { UIGreenBeanHelper } from '../../../services/uiGreenBeanHelper';
+import { UIImage } from '../../../services/uiImage';
+import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { UIToast } from '../../../services/uiToast';
+import { BeanStore } from '../../../stores/beans/bean.store';
+import { DeepReadonly, freezeInDev } from '../../../stores/core/read-only';
+import { DeleteCommands } from '../../../stores/delete-commands';
+import { GreenBeanCommands } from '../../../stores/green-beans/green-bean-commands';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import {
+  ActionsPopoverComponent,
+  PopoverAction,
+} from '../../actions-popover/actions-popover.component';
+import { AsyncImageComponent } from '../../async-image/async-image.component';
+import { GreenBeanInformationComponent } from '../green-bean-information.component';
+
+function greenBean(fields: Partial<IGreenBean> = {}): DeepReadonly<IGreenBean> {
+  const entry = new GreenBean();
+  entry.config.uuid = 'brazil';
+  entry.name = 'Brazil';
+  Object.assign(entry, fields);
+  return freezeInDev(JSON.parse(JSON.stringify(entry)) as IGreenBean);
+}
+
+/** Showing a photo needs the file system and plays no part here. */
+@Component({ selector: 'async-image', template: '' })
+class AsyncImageStubComponent {
+  public readonly filePath = input<string>();
+}
+
+const roasted = (
+  greenBeanUuid: string,
+  weight: number,
+  frozenGroupId = '',
+) => ({
+  frozenGroupId,
+  bean_roast_information: {
+    bean_uuid: greenBeanUuid,
+    green_bean_weight: weight,
+  },
+});
+
+describe('GreenBeanInformationComponent', () => {
+  const beans = signal<readonly unknown[]>([]);
+  let settings: Settings;
+  let helper: Record<
+    'detailGreenBean' | 'editGreenBean' | 'repeatGreenBean',
+    jasmine.Spy
+  >;
+  let addRoastedBean: jasmine.Spy;
+  let viewPhotos: jasmine.Spy;
+  let archive: jasmine.Spy;
+  let showMessage: jasmine.Spy;
+  let showInfoToast: jasmine.Spy;
+  let saveSettings: jasmine.Spy;
+  let pick: jasmine.Spy;
+
+  beforeEach(() => {
+    beans.set([
+      roasted('brazil', 1000),
+      roasted('other', 500),
+      roasted('brazil', 250.5, 'bag'),
+      roasted('brazil', 250.5, 'bag'),
+    ]);
+    settings = new Settings();
+    settings.bean_filter.OPEN.favourite = true;
+    helper = {
+      detailGreenBean: jasmine.createSpy('detail').and.resolveTo(),
+      editGreenBean: jasmine.createSpy('edit').and.resolveTo(),
+      repeatGreenBean: jasmine.createSpy('repeat').and.resolveTo(),
+    };
+    addRoastedBean = jasmine.createSpy('addRoastedBean').and.resolveTo();
+    viewPhotos = jasmine.createSpy('viewPhotos').and.resolveTo();
+    archive = jasmine.createSpy('archive').and.resolveTo(true);
+    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
+    showInfoToast = jasmine.createSpy('showInfoToast');
+    saveSettings = jasmine.createSpy('saveSettings').and.resolveTo(true);
+    pick = spyOn(ActionsPopoverComponent, 'pick');
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        { provide: BeanStore, useValue: { entries: beans } },
+        {
+          provide: SettingsStore,
+          useValue: {
+            settings: signal({ ...settings, date_format: 'D.M.YY' }),
+          },
+        },
+        {
+          provide: UISettingsStorage,
+          useValue: { getSettings: () => settings, saveSettings },
+        },
+        { provide: UIGreenBeanHelper, useValue: helper },
+        { provide: UIBeanHelper, useValue: { addRoastedBean } },
+        { provide: UIImage, useValue: { viewPhotos } },
+        { provide: GreenBeanCommands, useValue: { archive } },
+        { provide: UIAlert, useValue: { showMessage } },
+        { provide: UIToast, useValue: { showInfoToast } },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+        ...[ModalController, DeleteCommands].map((provide) => ({
+          provide,
+          useValue: {},
+        })),
+      ],
+    });
+    TestBed.overrideComponent(GreenBeanInformationComponent, {
+      remove: { imports: [AsyncImageComponent] },
+      add: { imports: [AsyncImageStubComponent] },
+    });
+  });
+
+  function render(entry: DeepReadonly<IGreenBean>) {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      BEAN_WEIGHT_ALREADY_USED:
+        '{{gramUsed}}g of {{gramTotal}}g ({{leftOver}}g)',
+    });
+    translate.use('en');
+    const fixture = TestBed.createComponent(GreenBeanInformationComponent);
+    fixture.componentRef.setInput('greenBean', entry);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const texts = (element: HTMLElement) =>
+    [...element.querySelectorAll('ion-text')].map((text) =>
+      text.textContent?.trim(),
+    );
+
+  it('shows the green bean with its roasts and follows the beans', () => {
+    const fixture = render(
+      greenBean({ date: '2026-01-30', cost: 45, weight: 5000 }),
+    );
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('[role="heading"]')?.textContent).toBe(
+      'Brazil',
+    );
+    // The portions of one frozen bag count as one roast.
+    expect(texts(element)).toEqual([
+      '30.1.26',
+      '45',
+      '2',
+      '1,501g of 5000g (3,499g)',
+    ]);
+    expect(element.querySelector('ngx-stars')).toBeNull();
+    expect(element.querySelector('async-image')).toBeNull();
+
+    beans.set([roasted('brazil', 30)]);
+    fixture.detectChanges();
+    expect(texts(element).slice(2)).toEqual(['1', '30g of 5000g (4,970g)']);
+  });
+
+  it('shows no date or cost as a dash, the stars of a rated one and its first photo', () => {
+    const fixture = render(greenBean({ rating: 4, attachments: ['a.jpg'] }));
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(texts(element).slice(0, 2)).toEqual(['-', '-']);
+    expect(element.querySelector('ngx-stars')).not.toBeNull();
+    expect(element.querySelector('async-image')).not.toBeNull();
+  });
+
+  it('opens the details on a tap and the edit form on a long press', async () => {
+    const entry = greenBean();
+    const card = render(entry).componentInstance;
+
+    await card.showGreenBean();
+    await card.longPressEditBean(new Event('long-press'));
+
+    expect(helper.detailGreenBean).toHaveBeenCalledOnceWith(entry);
+    const edited = helper.editGreenBean.calls.mostRecent().args[0];
+    expect(edited).toBeInstanceOf(GreenBean);
+    expect(edited).toEqual(jasmine.objectContaining({ name: 'Brazil' }));
+  });
+
+  it('offers archive and photos only where they apply and runs the chosen action', async () => {
+    const card = render(
+      greenBean({ attachments: ['a.jpg'] }),
+    ).componentInstance;
+    const offered = () =>
+      (pick.calls.mostRecent().args[1] as { items: PopoverAction[] }).items
+        .filter((item) => item.visible !== false)
+        .map((item) => item.role);
+
+    for (const action of [
+      GREEN_BEAN_ACTION.DETAIL,
+      GREEN_BEAN_ACTION.TRANSFER_ROAST,
+      GREEN_BEAN_ACTION.REPEAT,
+      GREEN_BEAN_ACTION.EDIT,
+      GREEN_BEAN_ACTION.PHOTO_GALLERY,
+    ]) {
+      pick.and.resolveTo(action);
+      await card.showBeanActions(new Event('click'));
+    }
+    expect(offered()).toEqual([
+      'DETAIL',
+      'TRANSFER_ROAST',
+      'REPEAT',
+      'EDIT',
+      'BEANS_CONSUMED',
+      'PHOTO_GALLERY',
+      'DELETE',
+    ]);
+    expect(helper.detailGreenBean).toHaveBeenCalledTimes(1);
+    expect(helper.editGreenBean).toHaveBeenCalledTimes(1);
+    // The legacy dialogs get a copy they may change.
+    for (const copy of [
+      addRoastedBean.calls.mostRecent().args[0],
+      helper.repeatGreenBean.calls.mostRecent().args[0],
+      viewPhotos.calls.mostRecent().args[0],
+    ]) {
+      expect(copy).toBeInstanceOf(GreenBean);
+      expect((copy as GreenBean).attachments).toEqual(['a.jpg']);
+      expect(Object.isFrozen((copy as GreenBean).attachments)).toBeFalse();
+    }
+
+    pick.and.resolveTo(undefined);
+    await render(
+      greenBean({ finished: true }),
+    ).componentInstance.showBeanActions(new Event('click'));
+    expect(offered()).toEqual([
+      'DETAIL',
+      'TRANSFER_ROAST',
+      'REPEAT',
+      'EDIT',
+      'DELETE',
+    ]);
+  });
+
+  it('opens the photos from the photo', async () => {
+    const card = render(
+      greenBean({ attachments: ['a.jpg'] }),
+    ).componentInstance;
+
+    await card.showPhoto(new Event('click'));
+
+    expect(viewPhotos).toHaveBeenCalledTimes(1);
+  });
+
+  it('archives, then shows the toast and resets the bean filters', async () => {
+    const card = render(greenBean()).componentInstance;
+    pick.and.resolveTo(GREEN_BEAN_ACTION.BEANS_CONSUMED);
+
+    await card.showBeanActions(new Event('click'));
+
+    expect(archive).toHaveBeenCalledOnceWith('brazil');
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
+      'TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY',
+    );
+    expect(settings.bean_filter.OPEN.favourite).toBeFalse();
+    expect(saveSettings).toHaveBeenCalledTimes(1);
+    expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('tells the user once and shows no success when archiving was not saved', async () => {
+    archive.and.resolveTo(false);
+    spyOn(StorageClass, 'getMessagesShown').and.returnValue(0);
+
+    await render(greenBean()).componentInstance.beansConsumed();
+
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'STORAGE_SAVE_FAILED',
+      undefined,
+      undefined,
+      true,
+    );
+    expect(showInfoToast).not.toHaveBeenCalled();
+    expect(saveSettings).not.toHaveBeenCalled();
+    expect(settings.bean_filter.OPEN.favourite).toBeTrue();
+  });
+});

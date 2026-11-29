@@ -586,6 +586,12 @@ new code ◀─signal── CollectionStore      entries
   the machine out of the beans roasted on it with one save, then removes it,
   and leaves the beans. A write that fails tells the user once
   (`storedOrReported`) and shows no success.
+- `GreenBeanStore` (`src/stores/green-beans/green-bean.store.ts`) holds the
+  green beans; their page, cards and details read it. The page sorts a copy
+  by name and then by the sort of its tab (`green-bean-rules.ts`); a card and
+  the details count the roasts from the `BeanStore`. Archiving on a card goes
+  through `GreenBeanCommands`, deleting through `DeleteCommands`. The add and
+  edit forms still write to `UIGreenBeanStorage`.
 - `WaterStore` (`src/stores/waters/water.store.ts`) holds the waters; the
   water page (`src/app/water-section/water/water.page.ts`), its cards and the
   water details read it. The page sorts a copy by name

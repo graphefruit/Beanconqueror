@@ -2,12 +2,11 @@ import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  EventEmitter,
+  computed,
+  effect,
   inject,
-  Input,
-  OnInit,
-  Output,
-  ViewChild,
+  input,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -26,26 +25,30 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
-import { BeansAddComponent } from '../../app/beans/beans-add/beans-add.component';
-import { GreenBeanAddComponent } from '../../app/roasting-section/green-beans/green-bean-add/green-bean-add.component';
-import { Bean } from '../../classes/bean/bean';
-import { GreenBean } from '../../classes/green-bean/green-bean';
 import { Settings } from '../../classes/settings/settings';
+import { storedOrReported } from '../../classes/storedOrReported';
 import GREEN_BEAN_TRACKING from '../../data/tracking/greenBeanTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
 import { StarsNameDirective } from '../../directive/stars-name.directive';
 import { GREEN_BEAN_ACTION } from '../../enums/green-beans/greenBeanAction';
+import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { FormatDatePipe } from '../../pipes/formatDate';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIGreenBeanHelper } from '../../services/uiGreenBeanHelper';
-import { UIGreenBeanStorage } from '../../services/uiGreenBeanStorage';
 import { UIImage } from '../../services/uiImage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
+import { hasPhotos } from '../../stores/beans/bean-rules';
+import { BeanStore } from '../../stores/beans/bean.store';
+import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteQuestion } from '../../stores/delete-rules';
+import { GreenBeanCommands } from '../../stores/green-beans/green-bean-commands';
+import { roastUse } from '../../stores/green-beans/green-bean-rules';
+import { toLegacyGreenBean } from '../../stores/green-beans/green-bean.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -57,7 +60,7 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
   selector: 'green-bean-information',
   templateUrl: './green-bean-information.component.html',
   styleUrls: ['./green-bean-information.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     LongPressDirective,
     NgxStarsModule,
@@ -77,55 +80,46 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
     IonText,
   ],
 })
-export class GreenBeanInformationComponent implements OnInit {
+export class GreenBeanInformationComponent {
   private readonly uiBeanHelper = inject(UIBeanHelper);
-  private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
+  private readonly beanStore = inject(BeanStore);
+  private readonly greenBeanCommands = inject(GreenBeanCommands);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
+  private readonly settingsStore = inject(SettingsStore);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
   private readonly uiImage = inject(UIImage);
   private readonly uiGreenBeanHelper = inject(UIGreenBeanHelper);
 
-  @Input() public greenBean: GreenBean;
+  public readonly greenBean = input.required<DeepReadonly<IGreenBean>>();
 
-  @Output() public greenBeanAction: EventEmitter<any> = new EventEmitter();
-  @ViewChild('greenBeanRating', { read: NgxStarsComponent, static: false })
-  public greenBeanRating: NgxStarsComponent;
+  private readonly greenBeanRating = viewChild('greenBeanRating', {
+    read: NgxStarsComponent,
+  });
 
-  public settings: Settings;
-  constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
-  }
-  public ngOnInit() {}
-  public ngAfterViewInit() {
-    this.resetRenderingRating();
-  }
-  public ngOnChanges() {
-    this.resetRenderingRating();
-  }
+  protected readonly dateFormat = computed(
+    () => this.settingsStore.settings().date_format,
+  );
+  protected readonly roasts = computed(() =>
+    roastUse(this.beanStore.entries(), this.greenBean().config.uuid),
+  );
+  protected readonly photos = computed(() => hasPhotos(this.greenBean()));
 
-  private resetRenderingRating() {
-    setTimeout(() => {
-      // Timeout needed because of ngif not rendering
-
-      if (this.greenBeanRating && this.greenBean.rating !== 0) {
-        this.greenBeanRating.setRating(this.greenBean.rating);
-      }
-    }, 250);
-  }
-
-  public daysOld(): number {
-    return this.greenBean.beanAgeInDays();
+  public constructor() {
+    // The stars take their input only when they are created.
+    effect(() => {
+      this.greenBeanRating()?.setRating(this.greenBean().rating);
+    });
   }
 
   public async showGreenBean() {
     await this.detailBean();
   }
 
-  public async showBeanActions(event): Promise<void> {
+  public async showBeanActions(event: Event): Promise<void> {
     event.stopPropagation();
     event.stopImmediatePropagation();
     this.uiAnalytics.trackEvent(
@@ -141,7 +135,6 @@ export class GreenBeanInformationComponent implements OnInit {
     });
     if (role !== undefined) {
       await this.internalBeanAction(role as GREEN_BEAN_ACTION);
-      this.greenBeanAction.emit([role as GREEN_BEAN_ACTION, this.greenBean]);
     }
   }
 
@@ -171,13 +164,13 @@ export class GreenBeanInformationComponent implements OnInit {
         role: GREEN_BEAN_ACTION.BEANS_CONSUMED,
         translationKey: 'BEANS_CONSUMED',
         icon: 'beanconqueror-finished',
-        visible: this.greenBean.finished === false,
+        visible: this.greenBean().finished === false,
       }),
       popoverAction({
         role: GREEN_BEAN_ACTION.PHOTO_GALLERY,
         translationKey: 'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
         icon: 'beanconqueror-photo-gallery',
-        visible: this.hasPhotos(),
+        visible: this.photos(),
       }),
       popoverAction({
         role: GREEN_BEAN_ACTION.DELETE,
@@ -214,38 +207,12 @@ export class GreenBeanInformationComponent implements OnInit {
         break;
     }
   }
-  public getUsedWeightCount(): number {
-    let usedWeightCount: number = 0;
-    const relatedRoastingBeans: Array<Bean> =
-      this.uiBeanHelper.getAllRoastedBeansForThisGreenBean(
-        this.greenBean.config.uuid,
-      );
-    for (const roast of relatedRoastingBeans) {
-      usedWeightCount += roast.bean_roast_information.green_bean_weight;
-    }
-    return usedWeightCount;
-  }
 
-  public roastCount(): number {
-    let relatedRoastingBeans: Array<Bean> =
-      this.uiBeanHelper.getAllRoastedBeansForThisGreenBean(
-        this.greenBean.config.uuid,
-      );
-
-    const allBeansWithoutFrozenId = relatedRoastingBeans.filter(
-      (e) => !e.frozenGroupId,
-    );
-    const allBeansWithFrozenId = new Set(
-      relatedRoastingBeans
-        .filter((e) => e.frozenGroupId)
-        .map((e) => e.frozenGroupId),
-    );
-    return allBeansWithoutFrozenId.length + allBeansWithFrozenId.size;
-  }
   public async detailBean() {
-    await this.uiGreenBeanHelper.detailGreenBean(this.greenBean);
+    await this.uiGreenBeanHelper.detailGreenBean(this.greenBean());
   }
-  public async showPhoto(event) {
+
+  public async showPhoto(event: Event) {
     event.stopPropagation();
     event.stopImmediatePropagation();
     await this.viewPhotos();
@@ -256,7 +223,7 @@ export class GreenBeanInformationComponent implements OnInit {
       GREEN_BEAN_TRACKING.TITLE,
       GREEN_BEAN_TRACKING.ACTIONS.PHOTO_VIEW,
     );
-    await this.uiImage.viewPhotos(this.greenBean);
+    await this.uiImage.viewPhotos(toLegacyGreenBean(this.greenBean()));
   }
 
   public async transferRoast() {
@@ -264,15 +231,22 @@ export class GreenBeanInformationComponent implements OnInit {
       GREEN_BEAN_TRACKING.TITLE,
       GREEN_BEAN_TRACKING.ACTIONS.TRANSFER_ROAST,
     );
-    await this.uiBeanHelper.addRoastedBean(this.greenBean);
+    await this.uiBeanHelper.addRoastedBean(toLegacyGreenBean(this.greenBean()));
   }
+
   public async beansConsumed() {
     this.uiAnalytics.trackEvent(
       GREEN_BEAN_TRACKING.TITLE,
       GREEN_BEAN_TRACKING.ACTIONS.ARCHIVE,
     );
-    this.greenBean.finished = true;
-    await this.uiGreenBeanStorage.update(this.greenBean);
+    const uuid = this.greenBean().config.uuid;
+    if (
+      !(await storedOrReported(this.uiAlert, () =>
+        this.greenBeanCommands.archive(uuid),
+      ))
+    ) {
+      return;
+    }
     this.uiToast.showInfoToast('TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY');
     await this.resetSettings();
   }
@@ -283,22 +257,21 @@ export class GreenBeanInformationComponent implements OnInit {
     await this.uiSettingsStorage.saveSettings(settings);
   }
 
-  public async longPressEditBean(event) {
+  public async longPressEditBean(event: Event) {
     event.stopPropagation();
     event.stopImmediatePropagation();
     await this.editBean();
-    this.greenBeanAction.emit([GREEN_BEAN_ACTION.EDIT, this.greenBean]);
   }
 
   public async editBean() {
-    await this.uiGreenBeanHelper.editGreenBean(this.greenBean);
+    await this.uiGreenBeanHelper.editGreenBean(
+      toLegacyGreenBean(this.greenBean()),
+    );
   }
 
   public async deleteBean(): Promise<void> {
-    const brews = this.deleteCommands.brewCount(
-      'greenBean',
-      this.greenBean.config.uuid,
-    );
+    const uuid = this.greenBean().config.uuid;
+    const brews = this.deleteCommands.brewCount('greenBean', uuid);
     const choice = await this.uiAlert.showConfirm(
       deleteQuestion('DELETE_GREEN_BEAN_QUESTION', brews),
       'SURE_QUESTION',
@@ -314,9 +287,7 @@ export class GreenBeanInformationComponent implements OnInit {
         GREEN_BEAN_TRACKING.TITLE,
         GREEN_BEAN_TRACKING.ACTIONS.DELETE,
       );
-      const result = await this.deleteCommands.deleteGreenBean(
-        this.greenBean.config.uuid,
-      );
+      const result = await this.deleteCommands.deleteGreenBean(uuid);
       if (result === 'deleted') {
         this.uiToast.showInfoToast('TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY');
         await this.resetSettings();
@@ -335,10 +306,8 @@ export class GreenBeanInformationComponent implements OnInit {
       GREEN_BEAN_TRACKING.ACTIONS.REPEAT,
     );
 
-    await this.uiGreenBeanHelper.repeatGreenBean(this.greenBean);
-  }
-
-  public hasPhotos(): boolean {
-    return this.greenBean.attachments.length > 0;
+    await this.uiGreenBeanHelper.repeatGreenBean(
+      toLegacyGreenBean(this.greenBean()),
+    );
   }
 }
