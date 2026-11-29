@@ -5,7 +5,7 @@ import { field } from '../beans/bean-usage.store';
 
 /** What the statistics need of one brew. */
 export interface BrewFact {
-  /** `config.unix_timestamp`, in seconds. */
+  /** `config.unix_timestamp`, in seconds; NaN for a brew without a time. */
   readonly at: number;
   readonly bean: string;
   readonly mill: string;
@@ -22,7 +22,8 @@ export interface BrewFact {
 
 /**
  * The facts of the stored brews, oldest first; of several at the same time
- * the one stored first comes first. A field a stored brew does not have
+ * the one stored first comes first. Brews without a usable time (legacy
+ * data) come before all others, in stored order. A field a stored brew does not have
  * counts with its default in `new Brew()`, as for the brew instances of
  * legacy code; an entry that is no object is an empty brew.
  */
@@ -37,7 +38,9 @@ export function toBrewFacts(storedBrews: readonly unknown[]): BrewFact[] {
     const beverage = field(brew, 'brew_beverage_quantity', 0) as number;
     const attachments = field(brew, 'attachments', []) as unknown[] | null;
     return {
-      at: config?.unix_timestamp,
+      // A time as text counts as its number, as in the comparisons of
+      // legacy code.
+      at: Number(config?.unix_timestamp),
       bean: field(brew, 'bean', '') as string,
       mill: field(brew, 'mill', '') as string,
       preparation: field(brew, 'method_of_preparation', '') as string,
@@ -50,17 +53,32 @@ export function toBrewFacts(storedBrews: readonly unknown[]): BrewFact[] {
       photos: attachments?.length ?? 0,
     };
   });
+  const undated = facts.filter((fact) => !Number.isFinite(fact.at));
+  const dated = facts.filter((fact) => Number.isFinite(fact.at));
   // Array.prototype.sort is stable, as the sort of legacy code.
-  return facts.sort((a, b) => (a.at > b.at ? 1 : a.at < b.at ? -1 : 0));
+  dated.sort((a, b) => a.at - b.at);
+  return undated.length === 0 ? dated : [...undated, ...dated];
 }
 
-/** The first index whose time is not before `at` (`after`: after `at`). */
+/** How many facts at the start have no time. */
+function undatedCount(facts: readonly BrewFact[]): number {
+  let count = 0;
+  while (count < facts.length && !Number.isFinite(facts[count].at)) {
+    count++;
+  }
+  return count;
+}
+
+/**
+ * The first index from `low` whose time is not before `at` (`after`: after
+ * `at`); the facts from `low` on have a time.
+ */
 function firstIndex(
   facts: readonly BrewFact[],
+  low: number,
   at: number,
   after: boolean,
 ): number {
-  let low = 0;
   let high = facts.length;
   while (low < high) {
     const middle = (low + high) >>> 1;
@@ -73,7 +91,10 @@ function firstIndex(
   return low;
 }
 
-/** The facts whose time lies in `range`, both bounds included. */
+/**
+ * The facts whose time lies in `range`, both bounds included. Facts without
+ * a time lie in every period, as in legacy code.
+ */
 export function factsInPeriod(
   facts: readonly BrewFact[],
   range: IStatisticDateRange,
@@ -81,10 +102,17 @@ export function factsInPeriod(
   if (range.mode === 'ALL') {
     return facts;
   }
-  const from = range.start === null ? 0 : firstIndex(facts, range.start, false);
+  const undated = undatedCount(facts);
+  const from =
+    range.start === null
+      ? undated
+      : firstIndex(facts, undated, range.start, false);
   const to =
-    range.end === null ? facts.length : firstIndex(facts, range.end, true);
-  return facts.slice(from, Math.max(from, to));
+    range.end === null
+      ? facts.length
+      : firstIndex(facts, undated, range.end, true);
+  const inRange = facts.slice(from, Math.max(from, to));
+  return undated === 0 ? inRange : [...facts.slice(0, undated), ...inRange];
 }
 
 export interface BrewTotals {
@@ -132,7 +160,10 @@ export interface BrewGroup {
   readonly facts: readonly BrewFact[];
 }
 
-/** The facts, oldest first, in one group per calendar month or day. */
+/**
+ * The facts, oldest first, in one group per calendar month or day; the
+ * facts without a time first in a group of their own.
+ */
 export function groupByPeriod(
   facts: readonly BrewFact[],
   unit: 'month' | 'day',
@@ -141,8 +172,12 @@ export function groupByPeriod(
   let end = -Infinity;
   for (const fact of facts) {
     if (groups.length === 0 || fact.at > end) {
-      // In seconds with the milliseconds, the last moment of the unit.
-      end = moment.unix(fact.at).endOf(unit).valueOf() / 1000;
+      // In seconds with the milliseconds, the last moment of the unit; for
+      // the group without a time -Infinity, so the first dated fact starts
+      // the next group.
+      end = Number.isFinite(fact.at)
+        ? moment.unix(fact.at).endOf(unit).valueOf() / 1000
+        : -Infinity;
       groups.push({ at: fact.at, facts: [] });
     }
     groups[groups.length - 1].facts.push(fact);
@@ -232,18 +267,21 @@ export function ratingsByBean(
 
 /**
  * The entry with the latest time, of several the last one, as at the end of
- * a stable sort by time; undefined without entries. It changes nothing.
+ * a stable sort by time; entries without a usable time only when no entry
+ * has one, then the last. Undefined without entries. It changes nothing.
  */
 export function latestEntry<
   T extends { readonly config: { readonly unix_timestamp: number } },
 >(entries: readonly T[]): T | undefined {
   let latest: T | undefined;
+  let latestAt = -Infinity;
   for (const entry of entries) {
-    if (
-      latest === undefined ||
-      entry.config.unix_timestamp >= latest.config.unix_timestamp
-    ) {
+    const at = Number(entry.config.unix_timestamp);
+    if (Number.isFinite(at) ? at >= latestAt : latestAt === -Infinity) {
       latest = entry;
+      if (Number.isFinite(at)) {
+        latestAt = at;
+      }
     }
   }
   return latest;

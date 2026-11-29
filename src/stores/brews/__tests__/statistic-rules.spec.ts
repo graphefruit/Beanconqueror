@@ -109,9 +109,10 @@ describe('statistic rules', () => {
     });
 
     it('takes the defaults of a new brew for what a stored brew lacks', () => {
-      expect(toBrewFacts([{ config: { uuid: 'x' } }, null, 'broken'])).toEqual(
+      // The brew without a time comes first.
+      expect(toBrewFacts([null, { config: { uuid: 'x' } }, 'broken'])).toEqual(
         [0, 1, 2].map((index) => ({
-          at: index === 0 ? undefined : 0,
+          at: index === 0 ? NaN : 0,
           bean: '',
           mill: '',
           preparation: '',
@@ -128,8 +129,34 @@ describe('statistic rules', () => {
     it('survives a brew whose config or attachments are null', () => {
       const [fact] = toBrewFacts([{ config: null, attachments: null }]);
 
-      expect(fact.at).toBeUndefined();
+      expect(fact.at).toBeNaN();
       expect(fact.photos).toBe(0);
+    });
+
+    it('reads a time stored as text as its number', () => {
+      const [fact] = toBrewFacts([
+        { config: { unix_timestamp: '1700000000' } },
+      ]);
+
+      expect(fact.at).toBe(1700000000);
+    });
+
+    it('puts the brews without a time first, in stored order', () => {
+      const facts = toBrewFacts([
+        storedBrew(300, { mill: 'c' }),
+        { config: {}, mill: 'none1' },
+        storedBrew(100, { mill: 'a' }),
+        { config: { unix_timestamp: 'never' }, mill: 'none2' },
+        storedBrew(200, { mill: 'b' }),
+      ]);
+
+      expect(facts.map((fact) => fact.mill)).toEqual([
+        'none1',
+        'none2',
+        'a',
+        'b',
+        'c',
+      ]);
     });
   });
 
@@ -174,6 +201,40 @@ describe('statistic rules', () => {
         factsInPeriod([], { mode: 'THIS_MONTH', start: 1, end: 2 }),
       ).toEqual([]);
     });
+
+    for (const place of ['start', 'middle'] as const) {
+      it(`keeps a brew without a time stored at the ${place} in every period, as legacy code`, () => {
+        const dated = Array.from({ length: 1000 }, (_, index) =>
+          storedBrew(index * 10),
+        );
+        const undated = { config: {}, mill: 'none' };
+        const storedBrews =
+          place === 'start'
+            ? [undated, ...dated]
+            : [...dated.slice(0, 500), undated, ...dated.slice(500)];
+        const legacy = legacyBrews(storedBrews);
+        const range: IStatisticDateRange = {
+          mode: 'CUSTOM',
+          start: 8000,
+          end: 9990,
+        };
+
+        const inPeriod = factsInPeriod(toBrewFacts(storedBrews), range);
+
+        expect(inPeriod.length).toBe(
+          filterByConfigTimestamp(legacy, range).length,
+        );
+        expect(inPeriod.length).toBe(201);
+        expect(inPeriod[0].mill).toBe('none');
+        expect(
+          factsInPeriod(toBrewFacts(storedBrews), {
+            mode: 'CUSTOM',
+            start: null,
+            end: 15,
+          }).length,
+        ).toBe(3);
+      });
+    }
   });
 
   describe('brewTotals', () => {
@@ -228,6 +289,30 @@ describe('statistic rules', () => {
         ).toEqual(legacyGroups(format));
       });
     }
+
+    it('keeps the brews without a time in a group of their own', () => {
+      for (const storedBrews of [
+        [{ config: {} }, ...stored],
+        [
+          ...stored.slice(0, 3),
+          { config: {} },
+          { config: {} },
+          ...stored.slice(3),
+        ],
+      ]) {
+        const groups = groupByPeriod(toBrewFacts(storedBrews), 'month');
+
+        expect(
+          groups.map((group) => [
+            moment.unix(group.at).format('MMMM - YYYY'),
+            group.facts.length,
+          ]),
+        ).toEqual([
+          ['Invalid date', storedBrews.length - stored.length],
+          ...legacyGroups('MMMM - YYYY'),
+        ]);
+      }
+    });
 
     it('starts a new day at midnight, not 24 hours later', () => {
       const late = moment('2026-03-02T23:59:59').unix();
@@ -318,6 +403,17 @@ describe('statistic rules', () => {
       expect(
         latestEntry([first, { config: { unix_timestamp: 1 } }, second]),
       ).toBe(second);
+    });
+
+    it('passes over entries without a time, unless no entry has one', () => {
+      const undated = { config: { unix_timestamp: undefined as number } };
+      const newest = { config: { unix_timestamp: 9 } };
+      const older = { config: { unix_timestamp: 3 } };
+      const text = { config: { unix_timestamp: 'x' as unknown as number } };
+
+      expect(latestEntry([undated, newest, older])).toBe(newest);
+      expect(latestEntry([older, undated, newest, text])).toBe(newest);
+      expect(latestEntry([undated, text])).toBe(text);
     });
 
     it('changes the order of nothing and is undefined without entries', () => {

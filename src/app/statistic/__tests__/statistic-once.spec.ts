@@ -2,6 +2,7 @@ import {
   createEnvironmentInjector,
   EnvironmentInjector,
   signal,
+  WritableSignal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
@@ -21,7 +22,7 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIStatistic } from '../../../services/uiStatistic';
 import { BrewStatsStore } from '../../../stores/brews/brew-stats.store';
-import { toBrewFacts } from '../../../stores/brews/statistic-rules';
+import { BrewFact, toBrewFacts } from '../../../stores/brews/statistic-rules';
 import { createMockTranslateService } from '../../../test-utils/mock-services';
 import { StatisticPage } from '../statistic.page';
 
@@ -44,6 +45,8 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
   let statistic: jasmine.SpyObj<UIStatistic>;
   let canvases: Record<string, HTMLCanvasElement>;
   let events: Record<'brew' | 'bean' | 'mill' | 'preparation', Subject<void>>;
+  let storedBrews: Brew[];
+  let facts: WritableSignal<BrewFact[]>;
 
   function chartData(name: string) {
     const { labels, datasets } = Chart.getChart(canvases[name]).data;
@@ -68,7 +71,7 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       preparation: new Subject(),
     };
 
-    const brews = [
+    storedBrews = [
       brew('2026-03-20T10:00:00', {
         mill: 'm1',
         grind_weight: 18,
@@ -94,13 +97,15 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       }),
     ];
 
+    facts = signal(toBrewFacts(storedBrews));
+
     TestBed.configureTestingModule({
       providers: [
         StatisticPage,
         { provide: UIStatistic, useValue: statistic },
         {
           provide: BrewStatsStore,
-          useValue: { facts: signal(toBrewFacts(brews)) },
+          useValue: { facts },
         },
         {
           provide: UIHelper,
@@ -114,7 +119,7 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
         {
           provide: UIBrewStorage,
           useValue: {
-            getAllEntries: () => brews,
+            getAllEntries: () => storedBrews,
             attachOnEvent: () => events.brew,
           },
         },
@@ -199,12 +204,27 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       });
       expect(chartData('grinderUsageTimelineChart')).toEqual({
         labels: ['February - 2026', 'March - 2026'],
-        // The grinder used last first.
+        // The grinder used last first (m2), as legacy code drew it after the
+        // Home tab had sorted the shared brew list newest first. Before that,
+        // in stored order, legacy code drew m1 first: [[0, 2], [1, 1]]. The
+        // order no longer depends on which tab was opened first.
         data: [
           [1, 1],
           [0, 2],
         ],
       });
+    });
+
+    it('draws the grinders in the same order whatever the stored order', () => {
+      facts.set(toBrewFacts([...storedBrews].reverse()));
+
+      page.loadGrinderCharts();
+      jasmine.clock().tick(250);
+
+      expect(chartData('grinderUsageTimelineChart').data).toEqual([
+        [1, 1],
+        [0, 2],
+      ]);
     });
 
     it('groups the brews by month once for the charts of a segment', () => {
