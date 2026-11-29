@@ -1,6 +1,5 @@
 import moment from 'moment';
 
-import { Bean } from '../../classes/bean/bean';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../enums/settings/statisticBeanDateField';
 
 export type STATISTIC_RANGE_MODE =
@@ -74,10 +73,18 @@ export function filterByConfigTimestamp<
   );
 }
 
+/** What the statistics read of a bean to place it in a period. */
+export interface DatedBean {
+  readonly roastingDate: string;
+  readonly buyDate: string;
+  readonly openDate: string;
+  readonly config: { readonly unix_timestamp: number };
+}
+
 // Resolve the unix-second date used to place a bean on the timeline,
 // honoring the user's chosen field with fallback to the added date.
 export function resolveBeanRangeDate(
-  bean: Bean,
+  bean: DatedBean,
   field: STATISTIC_BEAN_DATE_FIELD_ENUM,
 ): number {
   let isoField = '';
@@ -99,11 +106,11 @@ export function resolveBeanRangeDate(
   return bean.config.unix_timestamp;
 }
 
-export function filterBeansByRange(
-  beans: Array<Bean>,
+export function filterBeansByRange<T extends DatedBean>(
+  beans: readonly T[],
   range: IStatisticDateRange,
   field: STATISTIC_BEAN_DATE_FIELD_ENUM,
-): Array<Bean> {
+): readonly T[] {
   if (range.mode === 'ALL') {
     return beans;
   }

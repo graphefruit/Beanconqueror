@@ -11,7 +11,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -35,13 +34,12 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Chart, ChartConfiguration } from 'chart.js';
 import Gradient from 'javascript-color-gradient';
 import moment from 'moment';
-import { merge } from 'rxjs';
 
-import { Bean } from '../../classes/bean/bean';
 import { HeaderComponent } from '../../components/header/header.component';
 import { DatetimeButtonLabelDirective } from '../../directive/datetime-button-label.directive';
 import { DatetimeLanguageDirective } from '../../directive/datetime-language.directive';
 import { TabPanelDirective } from '../../directive/tab-panel.directive';
+import { IBean } from '../../interfaces/bean/iBean';
 import { CurrencyService } from '../../services/currencyService/currency.service';
 import {
   filterBeansByRange,
@@ -50,28 +48,31 @@ import {
   resolveQuickRange,
   STATISTIC_RANGE_MODE,
 } from '../../services/statistic/statistic-date-range';
-import { UIBeanStorage } from '../../services/uiBeanStorage';
-import { UIBrewStorage } from '../../services/uiBrewStorage';
-import { UIGreenBeanStorage } from '../../services/uiGreenBeanStorage';
 import { UIHelper } from '../../services/uiHelper';
-import { UIMillStorage } from '../../services/uiMillStorage';
-import { UIPreparationStorage } from '../../services/uiPreparationStorage';
-import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
+import { BeanStore } from '../../stores/beans/bean.store';
 import { BrewStatsStore } from '../../stores/brews/brew-stats.store';
 import {
   addedInPeriod,
   BrewGroup,
   brewTotals,
+  equipmentByUuid,
+  equipmentName,
   factsInPeriod,
   groupByPeriod,
   photosInPeriod,
   ratingsByBean,
+  shownEquipment,
   shownGroups,
   spentOnBeans,
   usageCounts,
   usageHistory,
   usedNewestFirst,
 } from '../../stores/brews/statistic-rules';
+import { DeepReadonly } from '../../stores/core/read-only';
+import { GreenBeanStore } from '../../stores/green-beans/green-bean.store';
+import { MillStore } from '../../stores/mills/mill.store';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { RoastingMachineStore } from '../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { StatisticRangeStore } from '../../stores/statistics/statistic-range.store';
 
@@ -95,6 +96,8 @@ export type ChartName =
 export type ChartSet = Partial<Record<ChartName, ChartConfiguration>>;
 
 type Canvas = ElementRef<HTMLCanvasElement>;
+
+type StoredBean = DeepReadonly<IBean>;
 
 /** The numbers of the General tab. */
 export interface GeneralNumbers {
@@ -160,15 +163,13 @@ function cardLoaded(canvas: HTMLCanvasElement | undefined): Promise<unknown> {
   ],
 })
 export class StatisticPage implements OnInit {
-  private readonly uiBrewStorage = inject(UIBrewStorage);
-  // Before the subscription below, so that its facts follow a change first.
   private readonly brewStats = inject(BrewStatsStore);
-  private readonly uiBeanStorage = inject(UIBeanStorage);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly beans = inject(BeanStore).entries;
+  private readonly mills = inject(MillStore).entries;
+  private readonly preparations = inject(PreparationStore).entries;
+  private readonly greenBeans = inject(GreenBeanStore).entries;
+  private readonly roastingMachines = inject(RoastingMachineStore).entries;
   private readonly uiHelper = inject(UIHelper);
-  private readonly uiMillStorage = inject(UIMillStorage);
-  private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
-  private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
   // The Home tab counts the brews and beans in this period as well.
   private readonly range = inject(StatisticRangeStore);
   private readonly settingsStore = inject(SettingsStore);
@@ -208,17 +209,15 @@ export class StatisticPage implements OnInit {
   public readonly customStart = signal(moment().startOf('month').format());
   public readonly customEnd = signal(moment().endOf('day').format());
 
-  /**
-   * Counts the changes of the beans, grinders and preparation methods and
-   * each entry of the page: their legacy storages have no signals.
-   */
-  private readonly changes = signal(0);
-
   private readonly brewsInRange = computed(() =>
     factsInPeriod(this.brewStats.facts(), this.dateRange()),
   );
   private readonly byMonth = computed(() =>
     groupByPeriod(this.brewsInRange(), 'month'),
+  );
+  private readonly millsByUuid = computed(() => equipmentByUuid(this.mills()));
+  private readonly preparationsByUuid = computed(() =>
+    equipmentByUuid(this.preparations()),
   );
 
   /**
@@ -226,19 +225,18 @@ export class StatisticPage implements OnInit {
    * change detection: each number goes through all brews.
    */
   public readonly general = computed((): GeneralNumbers => {
-    this.changes();
     const range = this.dateRange();
     const shown = this.settingsStore.settings().statistics;
-    const beans = this.uiBeanStorage.getAllEntries();
+    const beans = this.beans();
     const brews = brewTotals(this.brewsInRange());
     return {
       mills: addedInPeriod(
-        this.uiMillStorage.getAllEntries(),
+        this.mills(),
         range,
         shown.show_archived_mills !== false,
       ),
       preparations: addedInPeriod(
-        this.uiPreparationStorage.getAllEntries(),
+        this.preparations(),
         range,
         shown.show_archived_preparations !== false,
       ),
@@ -251,11 +249,11 @@ export class StatisticPage implements OnInit {
         brews.photos +
         photosInPeriod(
           [
-            this.uiMillStorage.getAllEntries(),
-            this.uiPreparationStorage.getAllEntries(),
+            this.mills(),
+            this.preparations(),
             beans,
-            this.uiGreenBeanStorage.getAllEntries(),
-            this.uiRoastingMachineStorage.getAllEntries(),
+            this.greenBeans(),
+            this.roastingMachines(),
           ],
           range,
         ),
@@ -271,7 +269,6 @@ export class StatisticPage implements OnInit {
     drinkingChart: this.__drinkingChart(this.byMonth()),
   }));
   private readonly beanCharts = computed((): ChartSet => {
-    this.changes();
     const beans = this.__beansInRange();
     return {
       beansByCountryChart: this.__beansByCountryChart(beans),
@@ -280,20 +277,14 @@ export class StatisticPage implements OnInit {
       beansAvgRatingByCountryChart: this.__avgBeanRatingByCountryChart(beans),
     };
   });
-  private readonly preparationCharts = computed((): ChartSet => {
-    this.changes();
-    return {
-      preparationUsageChart: this.__preparationUsageChart(),
-      preparationUsageTimelineChart: this.__preparationUsageTimelineChart(),
-    };
-  });
-  private readonly grinderCharts = computed((): ChartSet => {
-    this.changes();
-    return {
-      grindingChart: this.__grindingChart(this.byMonth()),
-      grinderUsageTimelineChart: this.__grinderUsageTimelineChart(),
-    };
-  });
+  private readonly preparationCharts = computed((): ChartSet => ({
+    preparationUsageChart: this.__preparationUsageChart(),
+    preparationUsageTimelineChart: this.__preparationUsageTimelineChart(),
+  }));
+  private readonly grinderCharts = computed((): ChartSet => ({
+    grindingChart: this.__grindingChart(this.byMonth()),
+    grinderUsageTimelineChart: this.__grinderUsageTimelineChart(),
+  }));
 
   /** The charts of the open tab; GENERAL has none. */
   public readonly charts = computed((): ChartSet => {
@@ -335,17 +326,6 @@ export class StatisticPage implements OnInit {
   private readonly chartRegistry = new Map<ChartName, Chart>();
 
   public constructor() {
-    // A brew saved from a form above the page (NFC tag, link) does not enter
-    // the page again.
-    merge(
-      this.uiBrewStorage.attachOnEvent(),
-      this.uiBeanStorage.attachOnEvent(),
-      this.uiMillStorage.attachOnEvent(),
-      this.uiPreparationStorage.attachOnEvent(),
-    )
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.__changed());
-
     // After the canvases of a tab are in the document, without a fixed wait.
     afterRenderEffect((onCleanup) => {
       const charts = this.charts();
@@ -375,14 +355,11 @@ export class StatisticPage implements OnInit {
   }
 
   public ionViewWillEnter(): void {
-    // On the first entry the numbers are fresh; working them out again
-    // would lengthen the opening of the page.
     if (this.enteredOnInit) {
       this.enteredOnInit = false;
       return;
     }
     this.__resetRange();
-    this.__changed();
   }
 
   private __resetRange(): void {
@@ -459,10 +436,6 @@ export class StatisticPage implements OnInit {
     this.range.set(range);
   }
 
-  private __changed(): void {
-    this.changes.update((count) => count + 1);
-  }
-
   private __renderChart(
     key: ChartName,
     nativeElement: HTMLCanvasElement,
@@ -481,16 +454,14 @@ export class StatisticPage implements OnInit {
     );
   }
 
-  private __beansInRange(): Bean[] {
+  private __beansInRange(): readonly StoredBean[] {
     const field = this.settingsStore.settings().statistics.bean_date_field;
-    return filterBeansByRange(
-      this.uiBeanStorage.getAllEntries(),
-      this.dateRange(),
-      field,
-    );
+    return filterBeansByRange(this.beans(), this.dateRange(), field);
   }
 
-  private __avgBeanRatingByCountryChart(beans: Bean[]): ChartConfiguration {
+  private __avgBeanRatingByCountryChart(
+    beans: readonly StoredBean[],
+  ): ChartConfiguration {
     const brewRatings = ratingsByBean(this.brewsInRange());
     const settings = this.settingsStore.settings();
     const maxBeanRating = settings?.bean_rating || 5;
@@ -573,7 +544,9 @@ export class StatisticPage implements OnInit {
     } as unknown as ChartConfiguration;
   }
 
-  private __beansByRoasterChart(beans: Bean[]): ChartConfiguration {
+  private __beansByRoasterChart(
+    beans: readonly StoredBean[],
+  ): ChartConfiguration {
     const roasters = Array.from(
       new Set(beans.map((b) => b.roaster).filter((r) => r)),
     );
@@ -618,7 +591,9 @@ export class StatisticPage implements OnInit {
     } as unknown as ChartConfiguration;
   }
 
-  private __beansByProcessingChart(beans: Bean[]): ChartConfiguration {
+  private __beansByProcessingChart(
+    beans: readonly StoredBean[],
+  ): ChartConfiguration {
     const processings = Array.from(
       new Set(
         beans
@@ -670,7 +645,9 @@ export class StatisticPage implements OnInit {
     } as unknown as ChartConfiguration;
   }
 
-  private __beansByCountryChart(beans: Bean[]): ChartConfiguration {
+  private __beansByCountryChart(
+    beans: readonly StoredBean[],
+  ): ChartConfiguration {
     const countries = Array.from(
       new Set(
         beans
@@ -722,6 +699,19 @@ export class StatisticPage implements OnInit {
     } as unknown as ChartConfiguration;
   }
 
+  private __shownPreparations(ids: readonly string[]): readonly string[] {
+    return shownEquipment(
+      ids,
+      this.preparationsByUuid(),
+      this.settingsStore.settings()?.statistics?.show_archived_preparations !==
+        false,
+    );
+  }
+
+  private __notFound(): string {
+    return this.translate.instant('NOT_FOUND') as string;
+  }
+
   private __groupTitles(
     groups: readonly BrewGroup[],
     format: 'MMMM - YYYY' | 'DD.MM.YY' = 'MMMM - YYYY',
@@ -735,18 +725,12 @@ export class StatisticPage implements OnInit {
     const shown = shownGroups(this.byMonth(), this.dateRange(), 12);
 
     // Every grinder with a brew at all, not only in the range.
-    let grinderIds = usedNewestFirst(this.brewStats.facts(), 'mill');
-
-    if (
-      this.settingsStore.settings()?.statistics?.show_archived_mills === false
-    ) {
-      grinderIds = grinderIds.filter((id) => {
-        const mill = this.uiMillStorage
-          .getAllEntries()
-          .find((m) => m.config.uuid === id);
-        return mill ? !mill.finished : true;
-      });
-    }
+    const mills = this.millsByUuid();
+    const grinderIds = shownEquipment(
+      usedNewestFirst(this.brewStats.facts(), 'mill'),
+      mills,
+      this.settingsStore.settings()?.statistics?.show_archived_mills !== false,
+    );
 
     const data = {
       labels: this.__groupTitles(shown),
@@ -755,7 +739,7 @@ export class StatisticPage implements OnInit {
 
     const datasets = usageHistory(shown, grinderIds, 'mill').map((usage) => ({
       DATA: usage.counts,
-      LABEL: this.uiMillStorage.getMillNameByUUID(usage.id),
+      LABEL: equipmentName(usage.id, mills, this.__notFound()),
     }));
 
     const colorGradient = new Gradient()
@@ -801,22 +785,10 @@ export class StatisticPage implements OnInit {
     const shown = shownGroups(this.byMonth(), this.dateRange(), 12);
 
     // Every preparation method with a brew at all, not only in the range.
-    let preparationMethodIds = usedNewestFirst(
-      this.brewStats.facts(),
-      'preparation',
+    const preparations = this.preparationsByUuid();
+    const preparationMethodIds = this.__shownPreparations(
+      usedNewestFirst(this.brewStats.facts(), 'preparation'),
     );
-
-    if (
-      this.settingsStore.settings()?.statistics?.show_archived_preparations ===
-      false
-    ) {
-      preparationMethodIds = preparationMethodIds.filter((id) => {
-        const prep = this.uiPreparationStorage
-          .getAllEntries()
-          .find((p) => p.config.uuid === id);
-        return prep ? !prep.finished : true;
-      });
-    }
 
     const data = {
       labels: this.__groupTitles(shown),
@@ -829,7 +801,7 @@ export class StatisticPage implements OnInit {
       'preparation',
     ).map((usage) => ({
       DATA: usage.counts,
-      LABEL: this.uiPreparationStorage.getPreparationNameByUUID(usage.id),
+      LABEL: equipmentName(usage.id, preparations, this.__notFound()),
     }));
 
     const colorGradient = new Gradient()
@@ -996,19 +968,10 @@ export class StatisticPage implements OnInit {
 
   private __preparationUsageChart(): ChartConfiguration {
     const brews = this.brewsInRange();
-    let preparationMethodIds = usedNewestFirst(brews, 'preparation');
-
-    if (
-      this.settingsStore.settings()?.statistics?.show_archived_preparations ===
-      false
-    ) {
-      preparationMethodIds = preparationMethodIds.filter((id) => {
-        const prep = this.uiPreparationStorage
-          .getAllEntries()
-          .find((p) => p.config.uuid === id);
-        return prep ? !prep.finished : true;
-      });
-    }
+    const preparations = this.preparationsByUuid();
+    const preparationMethodIds = this.__shownPreparations(
+      usedNewestFirst(brews, 'preparation'),
+    );
 
     const data = [
       {
@@ -1019,8 +982,9 @@ export class StatisticPage implements OnInit {
       },
     ];
     data[0].data = usageCounts(brews, preparationMethodIds, 'preparation');
+    const notFound = this.__notFound();
     const labels = preparationMethodIds.map((id) =>
-      this.uiPreparationStorage.getPreparationNameByUUID(id),
+      equipmentName(id, preparations, notFound),
     );
     data[0].labels = [...labels];
 

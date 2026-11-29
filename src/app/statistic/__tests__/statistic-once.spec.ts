@@ -9,23 +9,23 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
 import moment from 'moment';
-import { Subject } from 'rxjs';
 
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
+import { GreenBean } from '../../../classes/green-bean/green-bean';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
+import { RoastingMachine } from '../../../classes/roasting-machine/roasting-machine';
 import { Settings } from '../../../classes/settings/settings';
 import { CurrencyService } from '../../../services/currencyService/currency.service';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UIGreenBeanStorage } from '../../../services/uiGreenBeanStorage';
 import { UIHelper } from '../../../services/uiHelper';
-import { UIMillStorage } from '../../../services/uiMillStorage';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UIRoastingMachineStorage } from '../../../services/uiRoastingMachineStorage';
+import { BeanStore } from '../../../stores/beans/bean.store';
 import { BrewStatsStore } from '../../../stores/brews/brew-stats.store';
 import { BrewFact, toBrewFacts } from '../../../stores/brews/statistic-rules';
+import { GreenBeanStore } from '../../../stores/green-beans/green-bean.store';
+import { MillStore } from '../../../stores/mills/mill.store';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { StatisticRangeStore } from '../../../stores/statistics/statistic-range.store';
 import { createMockTranslateService } from '../../../test-utils/mock-services';
@@ -57,10 +57,14 @@ function marchMills(count: number): Mill[] {
 
 describe('StatisticPage - numbers and month groups are worked out once', () => {
   let page: StatisticPage;
-  let mills: Mill[];
-  let roastingMachines: jasmine.Spy;
+  let mills: WritableSignal<readonly Mill[]>;
+  let preparations: WritableSignal<readonly Preparation[]>;
+  let beans: WritableSignal<readonly Bean[]>;
+  let greenBeans: WritableSignal<readonly GreenBean[]>;
+  let roastingMachines: WritableSignal<readonly RoastingMachine[]>;
+  /** Called once each time the General numbers are worked out. */
+  let currencySymbol: jasmine.Spy;
   let canvases: Record<string, HTMLCanvasElement>;
-  let events: Record<'brew' | 'bean' | 'mill' | 'preparation', Subject<void>>;
   let storedBrews: Brew[];
   let facts: WritableSignal<BrewFact[]>;
 
@@ -71,26 +75,21 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
 
   beforeEach(() => {
     jasmine.clock().install();
-    mills = [
+    mills = signal([
       added(new Mill(), '2026-03-05T10:00:00', { attachments: ['photo'] }),
       added(new Mill(), '2026-01-05T10:00:00'),
-    ];
-    const preparations = [
+    ]);
+    preparations = signal([
       added(new Preparation(), '2026-03-01T10:00:00'),
       added(new Preparation(), '2026-03-01T10:00:00', {
         attachments: ['a', 'b', 'c'],
       }),
       added(new Preparation(), '2026-03-01T10:00:00', { finished: true }),
-    ];
-    const beans = [added(new Bean(), '2026-03-01T10:00:00', { cost: 99.5 })];
-    roastingMachines = jasmine.createSpy('getAllEntries').and.returnValue([]);
-
-    events = {
-      brew: new Subject(),
-      bean: new Subject(),
-      mill: new Subject(),
-      preparation: new Subject(),
-    };
+    ]);
+    beans = signal([added(new Bean(), '2026-03-01T10:00:00', { cost: 99.5 })]);
+    greenBeans = signal([]);
+    roastingMachines = signal([]);
+    currencySymbol = jasmine.createSpy('symbol').and.returnValue('€');
 
     storedBrews = [
       brew('2026-03-20T10:00:00', {
@@ -123,13 +122,10 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
     TestBed.configureTestingModule({
       providers: [
         StatisticPage,
+        { provide: GreenBeanStore, useValue: { entries: greenBeans } },
         {
-          provide: UIGreenBeanStorage,
-          useValue: { getAllEntries: () => [] },
-        },
-        {
-          provide: UIRoastingMachineStorage,
-          useValue: { getAllEntries: roastingMachines },
+          provide: RoastingMachineStore,
+          useValue: { entries: roastingMachines },
         },
         {
           provide: BrewStatsStore,
@@ -144,43 +140,17 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
             formatSeconds: (seconds: number) => `${seconds} s`,
           },
         },
-        {
-          provide: UIBrewStorage,
-          useValue: {
-            getAllEntries: () => storedBrews,
-            attachOnEvent: () => events.brew,
-          },
-        },
-        {
-          provide: UIBeanStorage,
-          useValue: {
-            getAllEntries: () => beans,
-            attachOnEvent: () => events.bean,
-          },
-        },
+        { provide: BeanStore, useValue: { entries: beans } },
         {
           provide: SettingsStore,
           useValue: { settings: signal(new Settings()) },
         },
-        {
-          provide: UIMillStorage,
-          useValue: {
-            getAllEntries: () => mills,
-            getMillNameByUUID: (uuid: string) => `Mill ${uuid}`,
-            attachOnEvent: () => events.mill,
-          },
-        },
-        {
-          provide: UIPreparationStorage,
-          useValue: {
-            getAllEntries: () => preparations,
-            attachOnEvent: () => events.preparation,
-          },
-        },
+        { provide: MillStore, useValue: { entries: mills } },
+        { provide: PreparationStore, useValue: { entries: preparations } },
         { provide: TranslateService, useValue: createMockTranslateService({}) },
         {
           provide: CurrencyService,
-          useValue: { getActualCurrencySymbol: () => '€' },
+          useValue: { getActualCurrencySymbol: currencySymbol },
         },
       ],
     });
@@ -416,14 +386,17 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
 
       expect(page.general()).toEqual(numbers);
       expect(page.general()).toEqual(numbers);
-      expect(roastingMachines.calls.count()).toBe(1);
+      expect(currencySymbol.calls.count()).toBe(1);
     });
 
     it('leave out the archived grinders and preparation methods when they are not shown', () => {
       const settings = new Settings();
       settings.statistics.show_archived_preparations = false;
       settings.statistics.show_archived_mills = false;
-      mills[1].finished = true;
+      mills.update(([first, second]) => [
+        first,
+        Object.assign(second, { finished: true }),
+      ]);
       (TestBed.inject(SettingsStore).settings as WritableSignal<Settings>).set(
         settings,
       );
@@ -437,18 +410,13 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       expect(page.general()).toEqual(numbers);
     });
 
-    it('are worked out once when the page is created and entered, and again on the next entry', () => {
+    it('are worked out once when the page is created and entered', () => {
       page.ngOnInit();
       page.general();
       page.ionViewWillEnter();
 
       expect(page.general()).toEqual(numbers);
-      expect(roastingMachines.calls.count()).toBe(1);
-
-      mills.push(...marchMills(4));
-      page.ionViewWillEnter();
-
-      expect(page.general()).toEqual({ ...numbers, mills: 6 });
+      expect(currencySymbol.calls.count()).toBe(1);
     });
 
     it('are worked out again for another range, in the range store', () => {
@@ -463,9 +431,10 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       );
     });
 
-    it('are worked out again each time the page is entered', () => {
+    it('are for all time again each time the page is entered', () => {
+      page.ionViewWillEnter();
       page.onRangeModeChange('THIS_MONTH');
-      mills.push(...marchMills(4));
+      mills.update((stored) => [...stored, ...marchMills(4)]);
 
       page.ionViewWillEnter();
 
@@ -473,40 +442,76 @@ describe('StatisticPage - numbers and month groups are worked out once', () => {
       expect(TestBed.inject(StatisticRangeStore).range().mode).toBe('ALL');
     });
 
-    for (const storage of ['brew', 'bean', 'mill', 'preparation'] as const) {
-      it(`follow a change of the ${storage}s while the page stays open`, () => {
-        page.ionViewWillEnter();
-        page.onRangeModeChange('THIS_MONTH');
-        page.general();
-        mills.push(...marchMills(5));
-
-        events[storage].next();
-
-        expect(page.general()).toEqual({ ...thisMonth, mills: 6 });
-        expect(page.rangeMode()).toBe('THIS_MONTH');
-        expect(TestBed.inject(StatisticRangeStore).range().mode).toBe(
-          'THIS_MONTH',
-        );
-      });
+    /** Opens the page for this month and reads the numbers once. */
+    function openThisMonth(): void {
+      page.ionViewWillEnter();
+      page.onRangeModeChange('THIS_MONTH');
+      page.general();
     }
 
-    it('stop following the storages when the page is destroyed', () => {
-      const injector = createEnvironmentInjector(
-        [StatisticPage],
-        TestBed.inject(EnvironmentInjector),
-      );
-      const other = injector.get(StatisticPage);
-      other.general();
-      events.brew.next();
-      other.general();
-      expect(roastingMachines.calls.count()).toBe(2);
+    it('follow a change of the brews while the page stays open', () => {
+      openThisMonth();
 
-      injector.destroy();
-      roastingMachines.calls.reset();
-      events.brew.next();
-      other.general();
+      facts.set(toBrewFacts(storedBrews.slice(1)));
 
-      expect(roastingMachines.calls.count()).toBe(0);
+      expect(page.general()).toEqual({
+        ...thisMonth,
+        totalGround: 0.02,
+        brewsDrunk: 2,
+        totalDrunk: 0.24,
+      });
+      expect(page.rangeMode()).toBe('THIS_MONTH');
+    });
+
+    it('follow a change of the beans while the page stays open', () => {
+      openThisMonth();
+
+      beans.update((stored) => [
+        ...stored,
+        added(new Bean(), '2026-03-02T10:00:00', { cost: 10 }),
+      ]);
+
+      expect(page.general()).toEqual({ ...thisMonth, spentMoney: 109.5 });
+    });
+
+    it('follow a change of the grinders while the page stays open', () => {
+      openThisMonth();
+
+      mills.update((stored) => [...stored, ...marchMills(5)]);
+
+      expect(page.general()).toEqual({ ...thisMonth, mills: 6 });
+    });
+
+    it('follow a change of the preparation methods while the page stays open', () => {
+      openThisMonth();
+
+      preparations.update((stored) => stored.slice(1));
+
+      expect(page.general()).toEqual({ ...thisMonth, preparations: 2 });
+    });
+
+    it('follow a change of the green beans while the page stays open', () => {
+      openThisMonth();
+
+      greenBeans.set([
+        added(new GreenBean(), '2026-03-03T10:00:00', {
+          attachments: ['a', 'b'],
+        }),
+      ]);
+
+      expect(page.general()).toEqual({ ...thisMonth, photosTaken: 7 });
+    });
+
+    it('follow a change of the roasting machines while the page stays open', () => {
+      openThisMonth();
+
+      roastingMachines.set([
+        added(new RoastingMachine(), '2026-03-03T10:00:00', {
+          attachments: ['a'],
+        }),
+      ]);
+
+      expect(page.general()).toEqual({ ...thisMonth, photosTaken: 6 });
     });
   });
 });

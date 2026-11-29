@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 
 import { TranslateService } from '@ngx-translate/core';
 import { Chart } from 'chart.js';
-import { EMPTY } from 'rxjs';
 
 import { Brew } from '../../../classes/brew/brew';
 import { Mill } from '../../../classes/mill/mill';
@@ -11,15 +10,14 @@ import { Config } from '../../../classes/objectConfig/objectConfig';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
 import { CurrencyService } from '../../../services/currencyService/currency.service';
-import { UIBeanStorage } from '../../../services/uiBeanStorage';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import { UIGreenBeanStorage } from '../../../services/uiGreenBeanStorage';
 import { UIHelper } from '../../../services/uiHelper';
-import { UIMillStorage } from '../../../services/uiMillStorage';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UIRoastingMachineStorage } from '../../../services/uiRoastingMachineStorage';
+import { BeanStore } from '../../../stores/beans/bean.store';
 import { BrewStatsStore } from '../../../stores/brews/brew-stats.store';
 import { BrewFact, toBrewFacts } from '../../../stores/brews/statistic-rules';
+import { GreenBeanStore } from '../../../stores/green-beans/green-bean.store';
+import { MillStore } from '../../../stores/mills/mill.store';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { StatisticRangeStore } from '../../../stores/statistics/statistic-range.store';
 import {
@@ -31,53 +29,30 @@ import { ChartName, StatisticPage, StatisticTab } from '../statistic.page';
 
 describe('StatisticPage - Beans Average Rating by Country', () => {
   let component: StatisticPage;
-  let beanStorageSpy: jasmine.SpyObj<UIBeanStorage>;
-  let brewStorageSpy: jasmine.SpyObj<UIBrewStorage>;
+  const beans = signal<readonly unknown[]>([]);
+  const mills = signal<readonly unknown[]>([]);
+  const preparations = signal<readonly unknown[]>([]);
   let canvas: HTMLCanvasElement;
   let settings: Settings;
   const facts = signal<readonly BrewFact[]>([]);
 
   beforeEach(() => {
     facts.set([]);
+    beans.set([]);
+    mills.set([]);
+    preparations.set([]);
     canvas = document.createElement('canvas');
     settings = new Settings();
     settings.bean_rating = 5;
     settings.brew_rating = 5;
 
-    beanStorageSpy = jasmine.createSpyObj('UIBeanStorage', [
-      'getAllEntries',
-      'attachOnEvent',
-    ]);
-    brewStorageSpy = jasmine.createSpyObj('UIBrewStorage', [
-      'getAllEntries',
-      'attachOnEvent',
-    ]);
-    beanStorageSpy.attachOnEvent.and.returnValue(EMPTY);
-    brewStorageSpy.attachOnEvent.and.returnValue(EMPTY);
-
     const translateSpy = createMockTranslateService({
       PAGE_STATISTICS_AVG_RATING: 'Average Rating',
+      NOT_FOUND: 'Not found',
     });
     const currencySpy = jasmine.createSpyObj('CurrencyService', [
       'getActualCurrencySymbol',
     ]);
-    const millStorageSpy = jasmine.createSpyObj('UIMillStorage', [
-      'getAllEntries',
-      'getMillNameByUUID',
-      'attachOnEvent',
-    ]);
-    millStorageSpy.attachOnEvent.and.returnValue(EMPTY);
-    millStorageSpy.getMillNameByUUID.and.callFake((id: string) => `Mill-${id}`);
-    const prepStorageSpy = jasmine.createSpyObj('UIPreparationStorage', [
-      'getAllEntries',
-      'getPreparationNameByUUID',
-      'attachOnEvent',
-    ]);
-    prepStorageSpy.attachOnEvent.and.returnValue(EMPTY);
-    prepStorageSpy.getPreparationNameByUUID.and.callFake(
-      (id: string) => `Prep-${id}`,
-    );
-
     const helperSpy = jasmine.createSpyObj('UIHelper', [
       'toFixedIfNecessary',
       'formateDate',
@@ -98,19 +73,15 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       providers: [
         StatisticPage,
         { provide: UIHelper, useValue: helperSpy },
-        { provide: UIBeanStorage, useValue: beanStorageSpy },
-        { provide: UIBrewStorage, useValue: brewStorageSpy },
+        { provide: BeanStore, useValue: { entries: beans } },
         { provide: SettingsStore, useValue: { settings: () => settings } },
         { provide: TranslateService, useValue: translateSpy },
         { provide: CurrencyService, useValue: currencySpy },
-        { provide: UIGreenBeanStorage, useValue: { getAllEntries: () => [] } },
-        {
-          provide: UIRoastingMachineStorage,
-          useValue: { getAllEntries: () => [] },
-        },
+        { provide: GreenBeanStore, useValue: { entries: signal([]) } },
+        { provide: RoastingMachineStore, useValue: { entries: signal([]) } },
         { provide: BrewStatsStore, useValue: { facts } },
-        { provide: UIMillStorage, useValue: millStorageSpy },
-        { provide: UIPreparationStorage, useValue: prepStorageSpy },
+        { provide: MillStore, useValue: { entries: mills } },
+        { provide: PreparationStore, useValue: { entries: preparations } },
       ],
     });
 
@@ -153,7 +124,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       ],
     });
 
-    beanStorageSpy.getAllEntries.and.returnValue([bean1, bean2, bean3]);
+    beans.set([bean1, bean2, bean3]);
     facts.set(toBrewFacts([]));
 
     draw('BEANS', { beansAvgRatingByCountryChart: canvas });
@@ -176,7 +147,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     const brew1 = { bean: beanUuid, rating: 4 } as Brew;
     const brew2 = { bean: beanUuid, rating: 5 } as Brew;
 
-    beanStorageSpy.getAllEntries.and.returnValue([bean]);
+    beans.set([bean]);
     facts.set(toBrewFacts([brew1, brew2]));
 
     draw('BEANS', { beansAvgRatingByCountryChart: canvas });
@@ -200,7 +171,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
     const brew1 = { bean: beanUuid, rating: 4 } as Brew;
     const brewUnrated = { bean: beanUuid, rating: 0 } as Brew;
 
-    beanStorageSpy.getAllEntries.and.returnValue([bean]);
+    beans.set([bean]);
     facts.set(toBrewFacts([brew1, brewUnrated]));
 
     draw('BEANS', { beansAvgRatingByCountryChart: canvas });
@@ -226,7 +197,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       ],
     });
 
-    beanStorageSpy.getAllEntries.and.returnValue([beanRated, beanUnrated]);
+    beans.set([beanRated, beanUnrated]);
     facts.set(toBrewFacts([]));
 
     draw('BEANS', { beansAvgRatingByCountryChart: canvas });
@@ -248,7 +219,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       ],
     });
 
-    beanStorageSpy.getAllEntries.and.returnValue([bean]);
+    beans.set([bean]);
     facts.set(toBrewFacts([]));
 
     draw('BEANS', { beansAvgRatingByCountryChart: canvas });
@@ -261,7 +232,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
   });
 
   it('should draw the chart without the entry animation', () => {
-    beanStorageSpy.getAllEntries.and.returnValue([]);
+    beans.set([]);
     facts.set(toBrewFacts([]));
 
     draw('BEANS', { beansAvgRatingByCountryChart: canvas });
@@ -277,7 +248,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       ],
     });
 
-    beanStorageSpy.getAllEntries.and.returnValue([bean]);
+    beans.set([bean]);
     facts.set(toBrewFacts([]));
 
     draw('BEANS', { beansAvgRatingByCountryChart: canvas });
@@ -391,15 +362,8 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       mill2.name = 'Niche';
       mill2.finished = true;
 
-      const prepStorage = TestBed.inject(
-        UIPreparationStorage,
-      ) as jasmine.SpyObj<UIPreparationStorage>;
-      prepStorage.getAllEntries.and.returnValue([prep1, prep2]);
-
-      const millStorage = TestBed.inject(
-        UIMillStorage,
-      ) as jasmine.SpyObj<UIMillStorage>;
-      millStorage.getAllEntries.and.returnValue([mill1, mill2]);
+      preparations.set([prep1, prep2]);
+      mills.set([mill1, mill2]);
 
       brew1 = new Brew();
       brew1.config.uuid = 'b1';
@@ -432,7 +396,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
 
       const chart = Chart.getChart(prepCanvas);
       expect(chart).toBeDefined();
-      expect(chart.data.labels).toEqual(['Prep-p1', 'Prep-p2']);
+      expect(chart.data.labels).toEqual(['V60', 'Aeropress']);
       expect(chart.data.datasets[0].data).toEqual([1, 1]);
     });
 
@@ -443,7 +407,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
 
       const chart = Chart.getChart(prepCanvas);
       expect(chart).toBeDefined();
-      expect(chart.data.labels).toEqual(['Prep-p1']);
+      expect(chart.data.labels).toEqual(['V60']);
       expect(chart.data.datasets[0].data).toEqual([1]);
     });
 
@@ -458,8 +422,8 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       expect(chart).toBeDefined();
       expect(chart.data.datasets.length).toBe(2);
       expect(chart.data.datasets.map((d: any) => d.label)).toEqual([
-        'Prep-p1',
-        'Prep-p2',
+        'V60',
+        'Aeropress',
       ]);
     });
 
@@ -473,7 +437,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       const chart = Chart.getChart(prepTimelineCanvas);
       expect(chart).toBeDefined();
       expect(chart.data.datasets.length).toBe(1);
-      expect(chart.data.datasets[0].label).toBe('Prep-p1');
+      expect(chart.data.datasets[0].label).toBe('V60');
     });
 
     it('should include archived grinders in grinder usage timeline when show_archived_mills is true', () => {
@@ -487,8 +451,8 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       expect(chart).toBeDefined();
       expect(chart.data.datasets.length).toBe(2);
       expect(chart.data.datasets.map((d: any) => d.label)).toEqual([
-        'Mill-m1',
-        'Mill-m2',
+        'Comandante',
+        'Niche',
       ]);
     });
 
@@ -502,7 +466,7 @@ describe('StatisticPage - Beans Average Rating by Country', () => {
       const chart = Chart.getChart(grinderTimelineCanvas);
       expect(chart).toBeDefined();
       expect(chart.data.datasets.length).toBe(1);
-      expect(chart.data.datasets[0].label).toBe('Mill-m1');
+      expect(chart.data.datasets[0].label).toBe('Comandante');
     });
   });
 });

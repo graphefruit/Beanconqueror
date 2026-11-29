@@ -1,13 +1,14 @@
 import moment from 'moment';
 
-import { Bean } from '../../classes/bean/bean';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../enums/settings/statisticBeanDateField';
 import {
+  DatedBean,
   IStatisticDateRange,
   isUnixInRange,
   resolveBeanRangeDate,
 } from '../../services/statistic/statistic-date-range';
 import { field } from '../core/stored-entry-fields';
+import { firstByUuid } from './brew-list-rules';
 
 /** What the statistics need of one brew. */
 export interface BrewFact {
@@ -342,7 +343,7 @@ export function photosInPeriod(
  * one, the date they were added; a bean without a price adds nothing.
  */
 export function spentOnBeans(
-  beans: readonly Bean[],
+  beans: readonly (DatedBean & { readonly cost: number })[],
   range: IStatisticDateRange,
 ): number {
   // Of all time every bean counts; reading its buying date is the slow part.
@@ -361,4 +362,50 @@ export function spentOnBeans(
     }
   }
   return spent;
+}
+
+/** What the charts need of a grinder or preparation method. */
+interface Equipment {
+  readonly config: { readonly uuid: string };
+  readonly name: string;
+  readonly finished: boolean;
+}
+
+/**
+ * The grinders or preparation methods by uuid; of several with one uuid the
+ * first, as the legacy lookups find it.
+ */
+export function equipmentByUuid<T extends Equipment>(
+  entries: readonly T[],
+): ReadonlyMap<string, T> {
+  return firstByUuid(entries, (entry) => entry);
+}
+
+/**
+ * The ids of `ids` without the archived grinders or methods, unless they
+ * are shown; an id of no stored entry stays.
+ */
+export function shownEquipment(
+  ids: readonly string[],
+  byUuid: ReadonlyMap<string, Equipment>,
+  showArchived: boolean,
+): readonly string[] {
+  return showArchived
+    ? ids
+    : ids.filter((id) => byUuid.get(id)?.finished !== true);
+}
+
+/**
+ * The name of a grinder or method in a chart: "Standard" for the legacy
+ * default, `notFound` for an id of no stored entry.
+ */
+export function equipmentName(
+  id: string,
+  byUuid: ReadonlyMap<string, Equipment>,
+  notFound: string,
+): string {
+  if (id.toLowerCase() === 'standard') {
+    return 'Standard';
+  }
+  return byUuid.get(id)?.name ?? notFound;
 }

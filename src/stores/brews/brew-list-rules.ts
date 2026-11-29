@@ -87,11 +87,11 @@ function lower(values: readonly unknown[]): string[] {
  * Of several entries with one uuid the first, as the getters of `Brew` find
  * it.
  */
-function firstByUuid<T extends StoredReference>(
+export function firstByUuid<T extends StoredReference, R>(
   entries: readonly T[],
-  describe: (entry: T) => BrewReference,
-): Map<string, BrewReference> {
-  const byUuid = new Map<string, BrewReference>();
+  describe: (entry: T) => R,
+): Map<string, R> {
+  const byUuid = new Map<string, R>();
   for (const entry of entries) {
     if (!byUuid.has(entry.config.uuid)) {
       byUuid.set(entry.config.uuid, describe(entry));

@@ -11,11 +11,14 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import {
   addedInPeriod,
   brewTotals,
+  equipmentByUuid,
+  equipmentName,
   factsInPeriod,
   groupByPeriod,
   latestEntry,
   photosInPeriod,
   ratingsByBean,
+  shownEquipment,
   shownGroups,
   spentOnBeans,
   toBrewFacts,
@@ -515,5 +518,37 @@ describe('statistic rules', () => {
       expect(spentOnBeans([withDate], all)).toBe(4);
       expect(read).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('grinders and preparation methods of the charts', () => {
+  const grinder = (uuid: string, name: string, finished = false) => ({
+    config: { uuid },
+    name,
+    finished,
+  });
+  const byUuid = equipmentByUuid([
+    grinder('m1', 'Comandante'),
+    grinder('m2', 'Niche', true),
+    grinder('m1', 'Second with the same uuid'),
+  ]);
+
+  it('finds an entry by uuid, of several with one uuid the first', () => {
+    expect(byUuid.get('m1')?.name).toBe('Comandante');
+    expect(byUuid.size).toBe(2);
+  });
+
+  it('names an entry, the legacy default and an unknown id', () => {
+    expect(equipmentName('m2', byUuid, 'Not found')).toBe('Niche');
+    expect(equipmentName('Standard', byUuid, 'Not found')).toBe('Standard');
+    expect(equipmentName('standard', byUuid, 'Not found')).toBe('Standard');
+    expect(equipmentName('gone', byUuid, 'Not found')).toBe('Not found');
+  });
+
+  it('leaves out the archived ones only when they are not shown', () => {
+    const ids = ['m2', 'gone', 'm1'];
+
+    expect(shownEquipment(ids, byUuid, true)).toBe(ids);
+    expect(shownEquipment(ids, byUuid, false)).toEqual(['gone', 'm1']);
   });
 });
