@@ -45,21 +45,20 @@ export function addEspresso(data: FirstBrewData): Method {
  * An espresso method connected to a Sanremo YOU by its address. The web build has no Bluetooth,
  * so a machine on the network is the one connected device it can show.
  */
-export function addSanremo(data: FirstBrewData): Method {
-  return addMethod(
-    data,
-    'Sanremo',
-    '0b6f3c1e-2a7d-4f55-9a3e-5c8d1e2f3a41',
-    (method) => {
-      method.type = 'PORTAFILTER';
-      method.style_type = 'ESPRESSO';
-      method.connectedPreparationDevice = {
-        ...method.connectedPreparationDevice,
-        type: 'SANREMO_YOU',
-        url: SANREMO_URL,
-      };
-    },
-  );
+export function addSanremo(
+  data: FirstBrewData,
+  name = 'Sanremo',
+  uuid = '0b6f3c1e-2a7d-4f55-9a3e-5c8d1e2f3a41',
+): Method {
+  return addMethod(data, name, uuid, (method) => {
+    method.type = 'PORTAFILTER';
+    method.style_type = 'ESPRESSO';
+    method.connectedPreparationDevice = {
+      ...method.connectedPreparationDevice,
+      type: 'SANREMO_YOU',
+      url: SANREMO_URL,
+    };
+  });
 }
 
 /** A filter method with parameters of its own, starting with the global ones. */
@@ -112,14 +111,17 @@ export type SanremoAnswer = 'on' | 'off' | 'http-error' | 'unreachable';
 
 /**
  * Answers the Sanremo YOU's connection check; switched off by default, which the brew form
- * counts as connected. A later call replaces the answer.
+ * counts as connected. A later call replaces the answer. With `answerAfter` the machine
+ * answers only once that promise settles, so a test can look at the form while it waits.
  */
 export async function connectSanremo(
   page: Page,
   answer: SanremoAnswer = 'off',
+  answerAfter?: Promise<void>,
 ): Promise<void> {
   await page.unroute(`${SANREMO_URL}/**`);
-  await page.route(`${SANREMO_URL}/**`, (route) => {
+  await page.route(`${SANREMO_URL}/**`, async (route) => {
+    await answerAfter;
     switch (answer) {
       case 'unreachable':
         return route.abort('connectionrefused');
