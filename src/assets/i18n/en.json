@@ -211,7 +211,7 @@
     "DELETE_PREPARATION_METHOD_QUESTION_NONE": "Delete preparation method? No brews will be deleted.",
     "DELETE_PREPARATION_METHOD_QUESTION_ONE": "Delete preparation method? {{count}} brew with this preparation method will be deleted as well!",
     "DELETE_PREPARATION_METHOD_QUESTION_OTHER": "Delete preparation method? {{count}} brews with this preparation method will be deleted as well!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Delete preparation tool? All associated brews with this tool will updated.",
+    "DELETE_PREPARATION_TOOL_QUESTION": "Delete preparation tool? All brews using this tool will be updated and will not be deleted.",
     "CARE": "Care",
     "ERROR_OCCURED": "An error occurred",
     "TECHNICAL_DETAILS": "Technical details:",
