@@ -101,7 +101,7 @@ describe('PreparationCustomParametersComponent', () => {
     );
     // The tab changes the dialog's copy, which it stores.
     expect(
-      (manage.componentInstance as ManageCustomParameterComponent).data,
+      (manage.componentInstance as ManageCustomParameterComponent).data(),
     ).toBe(dialog.data);
 
     (dialog as unknown as { segment: WritableSignal<string> }).segment.set(
