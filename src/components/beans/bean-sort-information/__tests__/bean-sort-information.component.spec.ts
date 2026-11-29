@@ -1,11 +1,9 @@
-import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-  waitForAsync,
-} from '@angular/core/testing';
+  CUSTOM_ELEMENTS_SCHEMA,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
@@ -17,6 +15,7 @@ import { BEAN_MIX_ENUM } from '../../../../enums/beans/mix';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { FakeClock, installFakeClock } from '../../../../test-utils/fake-clock';
 import { BeanSortInformationComponent } from '../bean-sort-information.component';
 
 describe('BeanSortInformationComponent', () => {
@@ -25,19 +24,20 @@ describe('BeanSortInformationComponent', () => {
   let settings: Settings;
   let storedBeans: ReturnType<typeof signal<readonly Partial<Bean>[]>>;
 
-  beforeEach(waitForAsync(() => {
+  beforeEach(async () => {
     settings = new Settings();
     storedBeans = signal([]);
 
-    TestBed.configureTestingModule({
+    await TestBed.configureTestingModule({
       imports: [BeanSortInformationComponent, TranslateModule.forRoot()],
       providers: [
+        provideZonelessChangeDetection(),
         { provide: SettingsStore, useValue: { settings: () => settings } },
         { provide: BeanStore, useValue: { entries: storedBeans } },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     }).compileComponents();
-  }));
+  });
 
   beforeEach(() => {
     fixture = TestBed.createComponent(BeanSortInformationComponent);
@@ -83,6 +83,13 @@ describe('BeanSortInformationComponent', () => {
   });
 
   describe('type-ahead suggestions of a blend', () => {
+    let clock: FakeClock | undefined;
+
+    afterEach(() => {
+      clock?.uninstall();
+      clock = undefined;
+    });
+
     beforeEach(() => {
       const storedBean = new Bean();
       storedBean.bean_information = [
@@ -142,18 +149,19 @@ describe('BeanSortInformationComponent', () => {
       expect(component.data().bean_information[0].country).toBeUndefined();
     });
 
-    it('should keep suggesting in a sort after the same field of another sort was left', fakeAsync(() => {
+    it('should keep suggesting in a sort after the same field of another sort was left', async () => {
+      clock = installFakeClock();
       const first = countryField(0);
       first.dispatchEvent(new CustomEvent('ionFocus', { bubbles: true }));
       first.dispatchEvent(new CustomEvent('ionBlur', { bubbles: true }));
       const second = countryField(1);
       second.dispatchEvent(new CustomEvent('ionFocus', { bubbles: true }));
-      tick(150);
+      await clock.tick(150);
 
       typeInto(second, 'eth');
 
       expect(suggestions(1)).toEqual(['Ethiopia']);
-    }));
+    });
 
     it('should suggest each value of a list once, at most eight', () => {
       const storedBean = new Bean();

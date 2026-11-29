@@ -1,25 +1,93 @@
 /**
- * Zone-free stand-ins for fakeAsync, tick and flushMicrotasks, on Jasmine's
- * mock clock. They work with and without zone.js.
+ * Zone-free stand-ins for fakeAsync and its tick(), flush() and
+ * flushMicrotasks(), built on jasmine's mock clock.
  */
 
+/** When each timer of the installed clock that has not run yet is due. */
+let due = new Map<number, number>();
+
+const MAX_FLUSH_TURNS = 1000;
+
 /**
- * Installs Jasmine's mock clock, `Date` included, for each test of the
- * surrounding describe block, as fakeAsync did for one test.
+ * Installs jasmine's mock clock for the current spec, moving Date and
+ * animation frames with it as fakeAsync did, and keeps track of the pending
+ * timers for advance() and flushTimers(). Remove it with
+ * jasmine.clock().uninstall(); jasmine removes the frame spy itself.
  */
+export function installFakeClock(): void {
+  jasmine.clock().install().mockDate();
+  due = new Map();
+  const timers = due;
+  type Schedule = (handler: () => void, delay: number) => number;
+  const setTimeout: Schedule = window.setTimeout.bind(window);
+  const setInterval: Schedule = window.setInterval.bind(window);
+  const clearTimeout = window.clearTimeout.bind(window);
+  const clearInterval = window.clearInterval.bind(window);
+
+  window.setTimeout = ((
+    handler: (...args: unknown[]) => void,
+    delay = 0,
+    ...args: unknown[]
+  ) => {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      handler(...args);
+    }, delay);
+    timers.set(id, Date.now() + delay);
+    return id;
+  }) as typeof window.setTimeout;
+  window.setInterval = ((
+    handler: (...args: unknown[]) => void,
+    delay = 0,
+    ...args: unknown[]
+  ) => {
+    const id = setInterval(() => {
+      timers.set(id, Date.now() + delay);
+      handler(...args);
+    }, delay);
+    timers.set(id, Date.now() + delay);
+    return id;
+  }) as typeof window.setInterval;
+  window.clearTimeout = (id?: number) => {
+    timers.delete(id);
+    clearTimeout(id);
+  };
+  window.clearInterval = (id?: number) => {
+    timers.delete(id);
+    clearInterval(id);
+  };
+  spyOn(window, 'requestAnimationFrame').and.callFake(
+    (frame: FrameRequestCallback) =>
+      window.setTimeout(() => frame(Date.now()), 16),
+  );
+}
+
+/** Installs the fake clock for each spec of the surrounding describe. */
 export function useFakeClock(): void {
-  beforeEach(() => {
-    jasmine.clock().install();
-    jasmine.clock().mockDate();
-  });
+  beforeEach(() => installFakeClock());
   afterEach(() => jasmine.clock().uninstall());
 }
 
+/** Runs one spec with the fake clock and uninstalls it, also on failure. */
+export function withMockClock(
+  test: () => void | Promise<void>,
+): () => Promise<void> {
+  return async () => {
+    installFakeClock();
+    try {
+      await test();
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  };
+}
+
 /**
- * Lets every promise callback run that is queued now or queues another one.
- * Waits for a real macrotask, which no mock clock replaces.
+ * Resolves once every pending promise callback has run, chains of them
+ * included. Waits for a message of a MessageChannel: a macrotask that
+ * jasmine's clock does not hold back and that runs no timer.
  */
-export function flushMicrotasks(): Promise<void> {
+export function drainMicrotasks(): Promise<void> {
   return new Promise((resolve) => {
     const channel = new MessageChannel();
     channel.port1.onmessage = () => {
@@ -30,24 +98,41 @@ export function flushMicrotasks(): Promise<void> {
   });
 }
 
+const nextDue = () => Math.min(...due.values());
+
 /**
- * Moves the mock clock on by `ms` like fakeAsync's tick: the promise callbacks
- * a timer queues run before the next millisecond, so promise chains that wait
- * for timers in turn come through.
+ * Advances the fake clock by `ms` like fakeAsync's tick(): runs each due
+ * timer in turn with the promise callbacks before and after it, so a timer
+ * that an awaited step starts runs in the same call. Rejects when a timer
+ * throws.
  */
-export async function tick(ms = 0): Promise<void> {
-  await flushMicrotasks();
-  jasmine.clock().tick(0);
-  await flushMicrotasks();
-  for (let elapsed = 0; elapsed < ms; elapsed++) {
-    jasmine.clock().tick(1);
-    await flushMicrotasks();
+export async function advance(ms = 0): Promise<void> {
+  const target = Date.now() + ms;
+  await drainMicrotasks();
+  while (due.size > 0 && nextDue() <= target) {
+    jasmine.clock().tick(Math.max(0, nextDue() - Date.now()));
+    await drainMicrotasks();
+  }
+  jasmine.clock().tick(target - Date.now());
+  await drainMicrotasks();
+}
+
+/** Runs timers until none is left, also those the timers start. */
+export async function flushTimers(): Promise<void> {
+  await drainMicrotasks();
+  for (let turn = 0; due.size > 0; turn++) {
+    if (turn === MAX_FLUSH_TURNS) {
+      throw new Error(`flushTimers: timers still pending after ${turn} turns`);
+    }
+    jasmine.clock().tick(Math.max(0, nextDue() - Date.now()));
+    await drainMicrotasks();
   }
 }
 
 /**
- * Moves the mock clock on, as `tick` does, until `promise` has settled, like
- * fakeAsync's flush for the timers it waits for. Fails after `maxMs`.
+ * Advances the fake clock a millisecond at a time until `promise` has
+ * settled, like fakeAsync's flush() for the timers it waits for. Fails after
+ * `maxMs`.
  */
 export async function settle<T>(
   promise: Promise<T>,
@@ -58,12 +143,12 @@ export async function settle<T>(
     () => (settled = true),
     () => (settled = true),
   );
-  await tick();
+  await advance();
   for (let elapsed = 0; !settled && elapsed < maxMs; elapsed++) {
-    await tick(1);
+    await advance(1);
   }
   if (!settled) {
-    throw new Error(`Still pending after ${maxMs} ms on the mock clock`);
+    throw new Error(`Still pending after ${maxMs} ms on the fake clock`);
   }
   return promise;
 }

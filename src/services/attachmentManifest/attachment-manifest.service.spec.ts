@@ -1,4 +1,4 @@
-import { fakeAsync, flush, TestBed, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 
 import { Platform } from '@ionic/angular';
 
@@ -9,6 +9,7 @@ import {
   IAttachmentManifest,
   IAttachmentManifestEntry,
 } from '../../interfaces/changeTracking/iAttachmentManifest';
+import { FakeClock, installFakeClock } from '../../test-utils/fake-clock';
 import { DeletionJournalService } from '../deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../deviceIdentity/device-identity.service';
 import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
@@ -218,6 +219,13 @@ async function startAndBuild(_service: AttachmentManifestService) {
 }
 
 describe('AttachmentManifestService', () => {
+  let clock: FakeClock | undefined;
+
+  afterEach(() => {
+    clock?.uninstall();
+    clock = undefined;
+  });
+
   it('lists path, size, type and owner of every referenced file', async () => {
     const setup = createSetup();
     fillSyntheticData(setup, 1200, 40);
@@ -451,11 +459,12 @@ describe('AttachmentManifestService', () => {
     second.service.stop();
   });
 
-  it('adds the files of a new entry shortly after it was stored', fakeAsync(() => {
+  it('adds the files of a new entry shortly after it was stored', async () => {
+    clock = installFakeClock();
     const setup = createSetup();
     const { service } = createService(setup);
     void service.start();
-    flush();
+    await clock.flush();
 
     let addedUuid = '';
     void setup.storages.BEANS.add({
@@ -464,11 +473,11 @@ describe('AttachmentManifestService', () => {
     }).then((_entry: { config: { uuid: string } }) => {
       addedUuid = _entry.config.uuid;
     });
-    tick();
+    await clock.tick();
     setup.files.set('DATA:new.jpg', 1234);
     expect(service.getManifest().entries).toEqual([]);
 
-    tick(AttachmentManifestService.OWNER_CHECK_DELAY_MS);
+    await clock.tick(AttachmentManifestService.OWNER_CHECK_DELAY_MS);
     expect(service.getManifest().entries).toEqual([
       jasmine.objectContaining({
         path: 'new.jpg',
@@ -478,17 +487,18 @@ describe('AttachmentManifestService', () => {
       }),
     ]);
 
-    tick(AttachmentManifestService.SAVE_DELAY_MS);
+    await clock.tick(AttachmentManifestService.SAVE_DELAY_MS);
     expect(storedManifest(setup).entries.length).toBe(1);
     service.stop();
-    flush();
-  }));
+    await clock.flush();
+  });
 
-  it('adds the files of entries that were stored together', fakeAsync(() => {
+  it('adds the files of entries that were stored together', async () => {
+    clock = installFakeClock();
     const setup = createSetup();
     const { service } = createService(setup);
     void service.start();
-    flush();
+    await clock.flush();
     setup.files.set('DATA:first.jpg', 1);
     setup.files.set('DATA:second.jpg', 2);
 
@@ -496,40 +506,42 @@ describe('AttachmentManifestService', () => {
       { config: {}, attachments: ['first.jpg'] },
       { config: {}, attachments: ['second.jpg'] },
     ]);
-    tick(AttachmentManifestService.OWNER_CHECK_DELAY_MS);
+    await clock.tick(AttachmentManifestService.OWNER_CHECK_DELAY_MS);
 
     expect(service.getManifest().entries.map((_entry) => _entry.path)).toEqual([
       'first.jpg',
       'second.jpg',
     ]);
     service.stop();
-    flush();
-  }));
+    await clock.flush();
+  });
 
-  it('waits for a flow profile written after the brew was updated', fakeAsync(() => {
+  it('waits for a flow profile written after the brew was updated', async () => {
+    clock = installFakeClock();
     const setup = createSetup();
     setup.storages.BREWS.setEntries([
       { config: { uuid: 'brew-0' }, attachments: [], flow_profile: '' },
     ]);
     const { service } = createService(setup);
     void service.start();
-    flush();
+    await clock.flush();
 
     const brew = structuredClone(setup.storages.BREWS.getAllEntries()[0]);
     brew.flow_profile = 'brews/brew-0_flow_profile.json';
     void setup.storages.BREWS.update(brew);
-    tick(100);
+    await clock.tick(100);
     setup.files.set('DATA:brews/brew-0_flow_profile.json', 99);
-    tick(AttachmentManifestService.OWNER_CHECK_DELAY_MS);
+    await clock.tick(AttachmentManifestService.OWNER_CHECK_DELAY_MS);
 
     expect(service.getManifest().entries).toEqual([
       jasmine.objectContaining({ kind: 'brew_flow_profile', size: 99 }),
     ]);
     service.stop();
-    flush();
-  }));
+    await clock.flush();
+  });
 
-  it('removes the files of a deleted entry, but keeps those of a copy with the same uuid', fakeAsync(() => {
+  it('removes the files of a deleted entry, but keeps those of a copy with the same uuid', async () => {
+    clock = installFakeClock();
     const setup = createSetup();
     setup.storages.BEANS.setEntries([
       { config: { uuid: 'bean-0' }, attachments: ['a.jpg'] },
@@ -540,12 +552,12 @@ describe('AttachmentManifestService', () => {
     setup.files.set('DATA:t.jpg', 2);
     const { service } = createService(setup);
     void service.start();
-    flush();
+    await clock.flush();
     expect(service.getManifest().entries.length).toBe(2);
 
     void setup.storages.BEANS.removeByUUID('bean-0');
     void setup.storages.BEANS.removeByUUID('twin');
-    flush();
+    await clock.flush();
 
     expect(service.getManifest().entries.map((_e) => _e.path)).toEqual([
       't.jpg',
@@ -555,13 +567,14 @@ describe('AttachmentManifestService', () => {
     ]);
 
     void setup.storages.BEANS.removeByUUID('twin');
-    flush();
+    await clock.flush();
     expect(service.getManifest().entries).toEqual([]);
     service.stop();
-    flush();
-  }));
+    await clock.flush();
+  });
 
-  it('does not bring back the files of an entry deleted during the build', fakeAsync(() => {
+  it('does not bring back the files of an entry deleted during the build', async () => {
+    clock = installFakeClock();
     const setup = createSetup();
     setup.storages.BEANS.setEntries([
       { config: { uuid: 'bean-0' }, attachments: ['a.jpg'] },
@@ -580,30 +593,31 @@ describe('AttachmentManifestService', () => {
     });
 
     void service.start();
-    tick();
+    await clock.tick();
     expect(statFile).toHaveBeenCalledWith('a.jpg', 'DATA');
 
     void setup.storages.BEANS.removeByUUID('bean-0');
-    tick();
+    await clock.tick();
     finishSlowStat({ size: 1 });
-    flush();
+    await clock.flush();
 
     expect(service.getManifest().completed_at).toBeGreaterThan(0);
     expect(storedManifest(setup).entries.map((_e) => _e.path)).toEqual([
       'b.jpg',
     ]);
     service.stop();
-    flush();
-  }));
+    await clock.flush();
+  });
 
-  it('drops the result of a check that a newer change of the entry replaced', fakeAsync(() => {
+  it('drops the result of a check that a newer change of the entry replaced', async () => {
+    clock = installFakeClock();
     const setup = createSetup();
     setup.storages.BEANS.setEntries([
       { config: { uuid: 'bean-0' }, attachments: [] },
     ]);
     const { service, statFile } = createService(setup);
     void service.start();
-    flush();
+    await clock.flush();
 
     let finishSlowStat: (_info: { size: number }) => void = () => undefined;
     statFile.and.callFake((_path: string) => {
@@ -616,27 +630,28 @@ describe('AttachmentManifestService', () => {
     const first = structuredClone(setup.storages.BEANS.getAllEntries()[0]);
     first.attachments = ['old.jpg'];
     void setup.storages.BEANS.update(first);
-    tick(AttachmentManifestService.OWNER_CHECK_DELAY_MS);
+    await clock.tick(AttachmentManifestService.OWNER_CHECK_DELAY_MS);
     expect(statFile).toHaveBeenCalledWith('old.jpg', 'DATA');
 
     // The photo is replaced while the first check still waits for its file.
     const second = structuredClone(setup.storages.BEANS.getAllEntries()[0]);
     second.attachments = ['new.jpg'];
     void setup.storages.BEANS.update(second);
-    tick();
+    await clock.tick();
     finishSlowStat({ size: 1 });
-    tick();
+    await clock.tick();
     expect(service.getManifest().entries).toEqual([]);
 
-    tick(AttachmentManifestService.OWNER_CHECK_DELAY_MS);
+    await clock.tick(AttachmentManifestService.OWNER_CHECK_DELAY_MS);
     expect(service.getManifest().entries.map((_e) => _e.path)).toEqual([
       'new.jpg',
     ]);
     service.stop();
-    flush();
-  }));
+    await clock.flush();
+  });
 
-  it('checks every file again after the collections were reloaded by an import', fakeAsync(() => {
+  it('checks every file again after the collections were reloaded by an import', async () => {
+    clock = installFakeClock();
     const setup = createSetup();
     setup.storages.BEANS.setEntries([
       { config: { uuid: 'bean-0', updated_at: 0 }, attachments: ['a.jpg'] },
@@ -644,7 +659,7 @@ describe('AttachmentManifestService', () => {
     setup.files.set('DATA:a.jpg', 1);
     const { service, statFile } = createService(setup);
     void service.start();
-    flush();
+    await clock.flush();
     expect(statFile).toHaveBeenCalledTimes(1);
 
     // The import replaces the collection and the file, the entry keeps its
@@ -656,9 +671,9 @@ describe('AttachmentManifestService', () => {
     setup.files.set('DATA:a.jpg', 5);
     setup.files.set('DATA:b.jpg', 6);
     void setup.storages.BEANS.reinitializeStorage();
-    tick(AttachmentManifestService.REBUILD_DELAY_MS - 1);
+    await clock.tick(AttachmentManifestService.REBUILD_DELAY_MS - 1);
     expect(statFile).toHaveBeenCalledTimes(1);
-    flush();
+    await clock.flush();
 
     expect(
       storedManifest(setup).entries.map((_e) => [_e.path, _e.size]),
@@ -667,8 +682,8 @@ describe('AttachmentManifestService', () => {
       ['b.jpg', 6],
     ]);
     service.stop();
-    flush();
-  }));
+    await clock.flush();
+  });
 
   it('names every referenced file once, after building the list, also before it was started', async () => {
     const setup = createSetup();

@@ -1,15 +1,12 @@
-import {
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 
 import { ToastButton, ToastController } from '@ionic/angular';
 
 import { StateChangeListener } from '@capacitor/screen-reader';
 import { TranslateService } from '@ngx-translate/core';
 
+import { drainMicrotasks } from '../../test-utils/drain-microtasks';
+import { FakeClock, installFakeClock } from '../../test-utils/fake-clock';
 import {
   AnnouncementPoliteness,
   LIVE_REGION,
@@ -84,6 +81,16 @@ describe('UIToast', () => {
   let toasts: FakeToast[];
   let withShadowRoot: boolean;
 
+  let clock: FakeClock;
+
+  beforeEach(() => {
+    clock = installFakeClock();
+  });
+
+  afterEach(() => {
+    clock.uninstall();
+  });
+
   function createService(
     screenReader: ScreenReaderSource | null = null,
   ): UIToast {
@@ -132,11 +139,11 @@ describe('UIToast', () => {
       ?.getAttribute('aria-live');
   }
 
-  it('announces an info toast once and politely, with its own live region turned off', fakeAsync(() => {
+  it('announces an info toast once and politely, with its own live region turned off', async () => {
     const uiToast = createService();
 
     void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(toasts.length).toBe(1);
     expect(toasts[0].present).toHaveBeenCalledTimes(1);
@@ -145,39 +152,39 @@ describe('UIToast', () => {
     expect(liveRegion.heard).toEqual([
       { message: 'Brew added successfully', politeness: 'polite' },
     ]);
-  }));
+  });
 
-  it('announces a message it is told not to translate as it is', fakeAsync(() => {
+  it('announces a message it is told not to translate as it is', async () => {
     const uiToast = createService();
 
     void uiToast.showInfoToast('Could not read the logs', false);
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(toasts[0].message).toBe('Could not read the logs');
     expect(liveRegion.heard).toEqual([
       { message: 'Could not read the logs', politeness: 'polite' },
     ]);
-  }));
+  });
 
-  it('announces a toast at the bottom the same way', fakeAsync(() => {
+  it('announces a toast at the bottom the same way', async () => {
     const uiToast = createService();
 
     void uiToast.showInfoToastBottom('VISUALIZER.CONNECTION.SUCCESSFULLY');
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(toasts[0].message).toBe('Connected to Visualizer');
     expect(toasts[0].liveWhenPresented).toBe('off');
     expect(liveRegion.heard).toEqual([
       { message: 'Connected to Visualizer', politeness: 'polite' },
     ]);
-  }));
+  });
 
-  it('names the close button of info toasts in the app language', fakeAsync(() => {
+  it('names the close button of info toasts in the app language', async () => {
     const uiToast = createService();
 
     void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
     void uiToast.showInfoToastBottom('VISUALIZER.CONNECTION.SUCCESSFULLY');
-    flushMicrotasks();
+    await drainMicrotasks();
 
     for (const toast of toasts) {
       expect(toast.buttons).toEqual([
@@ -188,40 +195,40 @@ describe('UIToast', () => {
         }),
       ]);
     }
-  }));
+  });
 
-  it('still announces a toast that has no shadow root', fakeAsync(() => {
+  it('still announces a toast that has no shadow root', async () => {
     const uiToast = createService();
     withShadowRoot = false;
 
     void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(toasts[0].present).toHaveBeenCalledTimes(1);
     expect(liveRegion.heard.length).toBe(1);
-  }));
+  });
 
-  it('announces the automatic save countdown once, not every second', fakeAsync(() => {
+  it('announces the automatic save countdown once, not every second', async () => {
     const uiToast = createService();
     let role: string | undefined;
 
     void uiToast.showAutomaticSaveTimer(3).then((result) => (role = result));
-    flushMicrotasks();
+    await drainMicrotasks();
     const [toast] = toasts;
     expect(toast.liveWhenPresented).toBe('off');
 
-    tick(1000);
+    await clock.tick(1000);
     expect(toast.message).toBe('Saving brew in 2');
-    tick(2000);
+    await clock.tick(2000);
     expect(toast.message).toBe('Saving brew in 0');
     toast.close('timeout');
-    flushMicrotasks();
+    await drainMicrotasks();
 
     expect(role).toBe('timeout');
     expect(liveRegion.heard).toEqual([
       { message: 'Saving brew in 3', politeness: 'polite' },
     ]);
-  }));
+  });
 
   describe('with a screen reader', () => {
     let stateChange: StateChangeListener | undefined;
@@ -242,69 +249,69 @@ describe('UIToast', () => {
       };
     }
 
-    function durationsOfInfoToasts(uiToast: UIToast): number[] {
+    async function durationsOfInfoToasts(uiToast: UIToast): Promise<number[]> {
       void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
       void uiToast.showInfoToastBottom('VISUALIZER.CONNECTION.SUCCESSFULLY');
-      flushMicrotasks();
+      await drainMicrotasks();
       return toasts.splice(0).map((toast) => toast.duration);
     }
 
-    it('keeps the short duration where the state is not known (web)', fakeAsync(() => {
+    it('keeps the short duration where the state is not known (web)', async () => {
       const uiToast = createService(null);
 
-      expect(durationsOfInfoToasts(uiToast)).toEqual([
+      expect(await durationsOfInfoToasts(uiToast)).toEqual([
         INFO_TOAST_DURATION_MS,
         INFO_TOAST_DURATION_MS,
       ]);
-    }));
+    });
 
-    it('shows info toasts longer while it is on', fakeAsync(() => {
+    it('shows info toasts longer while it is on', async () => {
       const uiToast = createService(
         screenReader(Promise.resolve({ value: true })),
       );
-      flushMicrotasks();
+      await drainMicrotasks();
 
-      expect(durationsOfInfoToasts(uiToast)).toEqual([
+      expect(await durationsOfInfoToasts(uiToast)).toEqual([
         INFO_TOAST_DURATION_SCREEN_READER_MS,
         INFO_TOAST_DURATION_SCREEN_READER_MS,
       ]);
-    }));
+    });
 
-    it('follows the screen reader being turned on and off', fakeAsync(() => {
+    it('follows the screen reader being turned on and off', async () => {
       const uiToast = createService(
         screenReader(Promise.resolve({ value: false })),
       );
-      flushMicrotasks();
-      expect(durationsOfInfoToasts(uiToast)).toEqual([
+      await drainMicrotasks();
+      expect(await durationsOfInfoToasts(uiToast)).toEqual([
         INFO_TOAST_DURATION_MS,
         INFO_TOAST_DURATION_MS,
       ]);
 
       stateChange({ value: true });
-      expect(durationsOfInfoToasts(uiToast)).toEqual([
+      expect(await durationsOfInfoToasts(uiToast)).toEqual([
         INFO_TOAST_DURATION_SCREEN_READER_MS,
         INFO_TOAST_DURATION_SCREEN_READER_MS,
       ]);
 
       stateChange({ value: false });
-      expect(durationsOfInfoToasts(uiToast)).toEqual([
+      expect(await durationsOfInfoToasts(uiToast)).toEqual([
         INFO_TOAST_DURATION_MS,
         INFO_TOAST_DURATION_MS,
       ]);
-    }));
+    });
 
-    it('does not change the duration of the automatic save countdown', fakeAsync(() => {
+    it('does not change the duration of the automatic save countdown', async () => {
       const uiToast = createService(
         screenReader(Promise.resolve({ value: true })),
       );
-      flushMicrotasks();
+      await drainMicrotasks();
 
       void uiToast.showAutomaticSaveTimer(3);
-      flushMicrotasks();
+      await drainMicrotasks();
 
       expect(toasts[0].duration).toBe(3000);
       toasts[0].close('cancel');
-      tick(3000);
-    }));
+      await clock.tick(3000);
+    });
   });
 });
