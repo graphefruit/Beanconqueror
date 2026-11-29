@@ -1,0 +1,361 @@
+import moment from 'moment';
+
+import { Bean } from '../../classes/bean/bean';
+import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../enums/settings/statisticBeanDateField';
+import {
+  IStatisticDateRange,
+  isUnixInRange,
+  resolveBeanRangeDate,
+} from '../../services/statistic/statistic-date-range';
+import { field } from '../beans/bean-usage.store';
+
+/** What the statistics need of one brew. */
+export interface BrewFact {
+  /** `config.unix_timestamp`, in seconds; NaN for a brew without a time. */
+  readonly at: number;
+  readonly bean: string;
+  readonly mill: string;
+  readonly preparation: string;
+  readonly grindWeight: number;
+  readonly beanWeightIn: number;
+  /** The beverage quantity, the brew quantity where there is none. */
+  readonly quantity: number;
+  /** In seconds. */
+  readonly brewTime: number;
+  readonly rating: number;
+  readonly photos: number;
+}
+
+/**
+ * The facts of the stored brews, oldest first; of several at the same time
+ * the one stored first comes first. Brews without a usable time (legacy
+ * data) come before all others, in stored order. A field a stored brew does not have
+ * counts with its default in `new Brew()`, as for the brew instances of
+ * legacy code; an entry that is no object is an empty brew.
+ */
+export function toBrewFacts(storedBrews: readonly unknown[]): BrewFact[] {
+  const facts = storedBrews.map((entry): BrewFact => {
+    const brew = (
+      entry !== null && typeof entry === 'object' ? entry : {}
+    ) as Record<string, unknown>;
+    const config = field(brew, 'config', { unix_timestamp: 0 }) as {
+      unix_timestamp?: number;
+    } | null;
+    const beverage = field(brew, 'brew_beverage_quantity', 0) as number;
+    const attachments = field(brew, 'attachments', []) as unknown[] | null;
+    return {
+      // A time as text counts as its number, as in the comparisons of
+      // legacy code.
+      at: Number(config?.unix_timestamp),
+      bean: field(brew, 'bean', '') as string,
+      mill: field(brew, 'mill', '') as string,
+      preparation: field(brew, 'method_of_preparation', '') as string,
+      grindWeight: field(brew, 'grind_weight', 0) as number,
+      beanWeightIn: field(brew, 'bean_weight_in', 0) as number,
+      quantity:
+        beverage > 0 ? beverage : (field(brew, 'brew_quantity', 0) as number),
+      brewTime: field(brew, 'brew_time', 0) as number,
+      rating: field(brew, 'rating', 0) as number,
+      photos: attachments?.length ?? 0,
+    };
+  });
+  const undated = facts.filter((fact) => !Number.isFinite(fact.at));
+  const dated = facts.filter((fact) => Number.isFinite(fact.at));
+  // Array.prototype.sort is stable, as the sort of legacy code.
+  dated.sort((a, b) => a.at - b.at);
+  return undated.length === 0 ? dated : [...undated, ...dated];
+}
+
+/** How many facts at the start have no time. */
+function undatedCount(facts: readonly BrewFact[]): number {
+  let count = 0;
+  while (count < facts.length && !Number.isFinite(facts[count].at)) {
+    count++;
+  }
+  return count;
+}
+
+/**
+ * The first index from `low` whose time is not before `at` (`after`: after
+ * `at`); the facts from `low` on have a time.
+ */
+function firstIndex(
+  facts: readonly BrewFact[],
+  low: number,
+  at: number,
+  after: boolean,
+): number {
+  let high = facts.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (after ? facts[middle].at <= at : facts[middle].at < at) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+/**
+ * The facts whose time lies in `range`, both bounds included. Facts without
+ * a time lie in every period, as in legacy code.
+ */
+export function factsInPeriod(
+  facts: readonly BrewFact[],
+  range: IStatisticDateRange,
+): readonly BrewFact[] {
+  if (range.mode === 'ALL') {
+    return facts;
+  }
+  const undated = undatedCount(facts);
+  const from =
+    range.start === null
+      ? undated
+      : firstIndex(facts, undated, range.start, false);
+  const to =
+    range.end === null
+      ? facts.length
+      : firstIndex(facts, undated, range.end, true);
+  const inRange = facts.slice(from, Math.max(from, to));
+  return undated === 0 ? inRange : [...facts.slice(0, undated), ...inRange];
+}
+
+export interface BrewTotals {
+  readonly brews: number;
+  /** Beans ground in kg: the weight put in, else the ground weight. */
+  readonly groundKg: number;
+  /** Sum of the quantities in kg or litres. */
+  readonly drunk: number;
+  /** Sum of the ground weights in grams. */
+  readonly grindWeight: number;
+  readonly brewTime: number;
+  readonly photos: number;
+}
+
+const toKiloRounded = (grams: number): number =>
+  Math.round((grams / 1000) * 100) / 100;
+
+/** What the facts add up to, in one pass. */
+export function brewTotals(facts: readonly BrewFact[]): BrewTotals {
+  let ground = 0;
+  let quantity = 0;
+  let grindWeight = 0;
+  let brewTime = 0;
+  let photos = 0;
+  for (const fact of facts) {
+    ground += fact.beanWeightIn > 0 ? +fact.beanWeightIn : +fact.grindWeight;
+    quantity += fact.quantity;
+    grindWeight += fact.grindWeight;
+    brewTime += fact.brewTime;
+    photos += fact.photos;
+  }
+  return {
+    brews: facts.length,
+    groundKg: toKiloRounded(ground),
+    drunk: toKiloRounded(quantity),
+    grindWeight,
+    brewTime,
+    photos,
+  };
+}
+
+export interface BrewGroup {
+  /** The time of the first brew of the group, to name the group by. */
+  readonly at: number;
+  readonly facts: readonly BrewFact[];
+}
+
+/**
+ * The facts, oldest first, in one group per calendar month or day; the
+ * facts without a time first in a group of their own.
+ */
+export function groupByPeriod(
+  facts: readonly BrewFact[],
+  unit: 'month' | 'day',
+): BrewGroup[] {
+  const groups: { at: number; facts: BrewFact[] }[] = [];
+  let end = -Infinity;
+  for (const fact of facts) {
+    if (groups.length === 0 || fact.at > end) {
+      // In seconds with the milliseconds, the last moment of the unit; for
+      // the group without a time -Infinity, so the first dated fact starts
+      // the next group.
+      end = Number.isFinite(fact.at)
+        ? moment.unix(fact.at).endOf(unit).valueOf() / 1000
+        : -Infinity;
+      groups.push({ at: fact.at, facts: [] });
+    }
+    groups[groups.length - 1].facts.push(fact);
+  }
+  return groups;
+}
+
+/** The groups a chart shows: of all time the last `count`, else all. */
+export function shownGroups(
+  groups: readonly BrewGroup[],
+  range: IStatisticDateRange,
+  count: number,
+): readonly BrewGroup[] {
+  return range.mode === 'ALL' ? groups.slice(-count) : groups;
+}
+
+type UsageKey = 'mill' | 'preparation';
+
+/**
+ * The different grinders or preparation methods of the facts, the one used
+ * last first, as they come in the brew list of legacy code: newest first, of
+ * several at the same time the one stored first.
+ */
+export function usedNewestFirst(
+  facts: readonly BrewFact[],
+  key: UsageKey,
+): string[] {
+  const ids = new Set<string>();
+  let last = facts.length - 1;
+  while (last >= 0) {
+    let first = last;
+    while (first > 0 && facts[first - 1].at === facts[last].at) {
+      first--;
+    }
+    for (let i = first; i <= last; i++) {
+      ids.add(facts[i][key]);
+    }
+    last = first - 1;
+  }
+  return [...ids];
+}
+
+/** How many of the facts use each of `ids`, in the order of `ids`. */
+export function usageCounts(
+  facts: readonly BrewFact[],
+  ids: readonly string[],
+  key: UsageKey,
+): number[] {
+  const counts = new Map<string, number>();
+  for (const fact of facts) {
+    counts.set(fact[key], (counts.get(fact[key]) ?? 0) + 1);
+  }
+  return ids.map((id) => counts.get(id) ?? 0);
+}
+
+/** Per id the uses in each group; nothing without groups. */
+export function usageHistory(
+  groups: readonly BrewGroup[],
+  ids: readonly string[],
+  key: UsageKey,
+): { readonly id: string; readonly counts: readonly number[] }[] {
+  if (groups.length === 0) {
+    return [];
+  }
+  const perGroup = groups.map((group) => usageCounts(group.facts, ids, key));
+  return ids.map((id, index) => ({
+    id,
+    counts: perGroup.map((counts) => counts[index]),
+  }));
+}
+
+/** Per bean uuid the sum and number of the ratings above 0. */
+export function ratingsByBean(
+  facts: readonly BrewFact[],
+): ReadonlyMap<string, { readonly sum: number; readonly count: number }> {
+  const ratings = new Map<string, { sum: number; count: number }>();
+  for (const fact of facts) {
+    if (fact.rating > 0) {
+      const rating = ratings.get(fact.bean) ?? { sum: 0, count: 0 };
+      rating.sum += fact.rating;
+      rating.count++;
+      ratings.set(fact.bean, rating);
+    }
+  }
+  return ratings;
+}
+
+/**
+ * The entry with the latest time, of several the last one, as at the end of
+ * a stable sort by time; entries without a usable time only when no entry
+ * has one, then the last. Undefined without entries. It changes nothing.
+ */
+export function latestEntry<
+  T extends { readonly config: { readonly unix_timestamp: number } },
+>(entries: readonly T[]): T | undefined {
+  let latest: T | undefined;
+  let latestAt = -Infinity;
+  for (const entry of entries) {
+    const at = Number(entry.config.unix_timestamp);
+    if (Number.isFinite(at) ? at >= latestAt : latestAt === -Infinity) {
+      latest = entry;
+      if (Number.isFinite(at)) {
+        latestAt = at;
+      }
+    }
+  }
+  return latest;
+}
+
+interface DatedEntry {
+  readonly config: { readonly unix_timestamp: number };
+}
+
+/**
+ * The grinders or preparation methods added in `range`; the archived ones
+ * only when the settings show them. Entries without a time lie in every
+ * period.
+ */
+export function addedInPeriod(
+  entries: readonly (DatedEntry & { readonly finished: boolean })[],
+  range: IStatisticDateRange,
+  showArchived: boolean,
+): number {
+  let count = 0;
+  for (const entry of entries) {
+    if (
+      (showArchived || !entry.finished) &&
+      isUnixInRange(entry.config.unix_timestamp, range)
+    ) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/** The photos of the entries of all `lists` that were added in `range`. */
+export function photosInPeriod(
+  lists: readonly (readonly (DatedEntry & {
+    readonly attachments: readonly string[];
+  })[])[],
+  range: IStatisticDateRange,
+): number {
+  let photos = 0;
+  for (const entries of lists) {
+    for (const entry of entries) {
+      if (isUnixInRange(entry.config.unix_timestamp, range)) {
+        photos += entry.attachments.length;
+      }
+    }
+  }
+  return photos;
+}
+
+/**
+ * What the beans bought in `range` cost, by their buying date or, without
+ * one, the date they were added; a bean without a price adds nothing.
+ */
+export function spentOnBeans(
+  beans: readonly Bean[],
+  range: IStatisticDateRange,
+): number {
+  let spent = 0;
+  for (const bean of beans) {
+    if (
+      bean.cost > 0 &&
+      isUnixInRange(
+        resolveBeanRangeDate(bean, STATISTIC_BEAN_DATE_FIELD_ENUM.BUY),
+        range,
+      )
+    ) {
+      spent += bean.cost;
+    }
+  }
+  return spent;
+}

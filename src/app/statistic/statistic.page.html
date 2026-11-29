@@ -4,7 +4,7 @@
   </app-header>
 </ion-header>
 <ion-content>
-  <ion-segment scrollable="true" [(ngModel)]="segment" (ionChange)="reloadActiveSegmentCharts()" class="ion-padding-vertical" style="padding-top:0px;">
+  <ion-segment scrollable="true" [(ngModel)]="segment" class="ion-padding-vertical" style="padding-top:0px;">
     <ion-segment-button value="GENERAL">
       <ion-label>{{"STATISTIC_TAB_GENERAL" | translate }}
       </ion-label>
@@ -28,7 +28,7 @@
   </ion-segment>
 
   <div class="range-panel">
-    <ion-segment scrollable="true" [(ngModel)]="rangeMode"
+    <ion-segment scrollable="true" [ngModel]="rangeMode()"
       (ngModelChange)="onRangeModeChange($event)" class="range-segment">
       <ion-segment-button value="ALL">
         <ion-label>{{"STATISTIC_RANGE_ALL_TIME" | translate}}</ion-label>
@@ -47,7 +47,7 @@
       </ion-segment-button>
     </ion-segment>
 
-    @if (rangeMode === 'CUSTOM') {
+    @if (rangeMode() === 'CUSTOM') {
       <ion-row class="ion-align-items-center">
         <ion-col size="6" class="ion-text-center">
           <ion-label id="statisticRangeFromLabel">{{"STATISTIC_RANGE_FROM" | translate}}</ion-label>
@@ -76,13 +76,14 @@
   </div>
 
   <div appTabPanel>
-    @switch (segment) {
+    @switch (segment()) {
       @case ('GENERAL') {
+        @let numbers = general();
         <div>
           <ion-row>
             <ion-col class="ion-text-center" size="6">
               <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{general.mills}}
+                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.mills}}
                 </ion-card-header>
                 <ion-card-content>
                   {{"NAV_MILL" | translate}}
@@ -91,7 +92,7 @@
             </ion-col>
             <ion-col class="ion-text-center" size="6">
               <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{general.preparations}}
+                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.preparations}}
                 </ion-card-header>
                 <ion-card-content>
                   {{"PAGE_STATISTICS_DIFFERENT_PREPARATION_METHOD" | translate}}
@@ -100,7 +101,7 @@
             </ion-col>
             <ion-col class="ion-text-center" size="6">
               <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{general.totalGround | number : '.0-2'}}&nbsp;kg
+                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.totalGround | number : '.0-2'}}&nbsp;kg
                 </ion-card-header>
                 <ion-card-content>
                   {{"PAGE_STATISTICS_TOTAL_GROUND_BEANS" | translate}}
@@ -110,8 +111,8 @@
             <ion-col class="ion-text-center" size="6">
               <ion-card class="small-card" style="height: 100%;">
                 <ion-card-header class="card-background"
-                  style="font-size: 1.2em;">{{general.spentMoney | number : '.0-2'}}&nbsp;
-                  {{general.currencySymbol}}
+                  style="font-size: 1.2em;">{{numbers.spentMoney | number : '.0-2'}}&nbsp;
+                  {{numbers.currencySymbol}}
                 </ion-card-header>
                 <ion-card-content>
                   {{"PAGE_STATISTICS_MONEY_SPENT_FOR_COFFEE" | translate}}
@@ -120,7 +121,7 @@
             </ion-col>
             <ion-col class="ion-text-center" size="6">
               <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{general.brewsDrunk | number : '.0'}}
+                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.brewsDrunk | number : '.0'}}
                 </ion-card-header>
                 <ion-card-content>
                   {{"PAGE_STATISTICS_DRUNKEN_BREWS" | translate}}
@@ -129,7 +130,7 @@
             </ion-col>
             <ion-col class="ion-text-center" size="6">
               <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{general.totalDrunk | number : '.0-2'}}
+                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.totalDrunk | number : '.0-2'}}
                 </ion-card-header>
                 <ion-card-content>
                   {{"PAGE_STATISTICS_DRUNKEN_QUANTITY" | translate}} (kg / l)
@@ -138,7 +139,7 @@
             </ion-col>
             <ion-col class="ion-text-center" size="6">
               <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{general.brewedTime}}
+                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.brewedTime}}
                 </ion-card-header>
                 <ion-card-content>
                   {{"PAGE_STATISTICS_BREW_TIME" | translate}}
@@ -147,7 +148,7 @@
             </ion-col>
             <ion-col class="ion-text-center" size="6">
               <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{general.photosTaken | number : '.0'}}
+                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.photosTaken | number : '.0'}}
                 </ion-card-header>
                 <ion-card-content>
                   {{"PAGE_STATISTICS_PHOTOS_TAKEN" | translate}}

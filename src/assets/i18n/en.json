@@ -1601,6 +1601,7 @@
     "PAGE_SETTINGS_LANGUAGE_GREEK": "Greek",
     "NO_CAMERA_PERMISSION": "No camera permission given, please enable inside the OS-System",
     "UNWRAPPED": {
+        "GO_TO_SLIDE": "Go to slide {{index}}",
         "BUTTON": {
             "TITLE": "Unwrap your year!",
             "SUBTITLE": "Check out your year in coffee!"

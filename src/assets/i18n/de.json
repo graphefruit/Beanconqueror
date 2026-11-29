@@ -1601,6 +1601,7 @@
     "PAGE_SETTINGS_LANGUAGE_GREEK": "Griechisch",
     "NO_CAMERA_PERMISSION": "Es wurde keine Kameraberechtigung erteilt. Bitte aktiviere diese im Betriebssystem.",
     "UNWRAPPED": {
+        "GO_TO_SLIDE": "Gehe zu Folie {{index}}",
         "BUTTON": {
             "TITLE": "Entdecke dein Jahr!",
             "SUBTITLE": "Schau dir dein Kaffeejahr an!"

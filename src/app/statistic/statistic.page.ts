@@ -1,11 +1,15 @@
 import { DecimalPipe } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
+  computed,
+  DestroyRef,
+  ElementRef,
   inject,
   OnInit,
-  ViewChild,
+  signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -28,43 +32,109 @@ import {
 } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Chart } from 'chart.js';
-import currencyToSymbolMap from 'currency-symbol-map/map';
+import { Chart, ChartConfiguration } from 'chart.js';
 import Gradient from 'javascript-color-gradient';
 import moment from 'moment';
 import { merge } from 'rxjs';
 
 import { Bean } from '../../classes/bean/bean';
-import { Brew } from '../../classes/brew/brew';
-import { BrewView } from '../../classes/brew/brewView';
 import { HeaderComponent } from '../../components/header/header.component';
 import { DatetimeButtonLabelDirective } from '../../directive/datetime-button-label.directive';
 import { DatetimeLanguageDirective } from '../../directive/datetime-language.directive';
 import { TabPanelDirective } from '../../directive/tab-panel.directive';
-import { IBrew } from '../../interfaces/brew/iBrew';
 import { CurrencyService } from '../../services/currencyService/currency.service';
 import {
   filterBeansByRange,
-  filterByConfigTimestamp,
   getDefaultStatisticDateRange,
   IStatisticDateRange,
   resolveQuickRange,
   STATISTIC_RANGE_MODE,
 } from '../../services/statistic/statistic-date-range';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
-import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { UIGreenBeanStorage } from '../../services/uiGreenBeanStorage';
 import { UIHelper } from '../../services/uiHelper';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { UIStatistic } from '../../services/uiStatistic';
+import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
+import { BrewStatsStore } from '../../stores/brews/brew-stats.store';
+import {
+  addedInPeriod,
+  BrewGroup,
+  brewTotals,
+  factsInPeriod,
+  groupByPeriod,
+  photosInPeriod,
+  ratingsByBean,
+  shownGroups,
+  spentOnBeans,
+  usageCounts,
+  usageHistory,
+  usedNewestFirst,
+} from '../../stores/brews/statistic-rules';
+import { SettingsStore } from '../../stores/settings/settings.store';
+import { StatisticRangeStore } from '../../stores/statistics/statistic-range.store';
+
+export type StatisticTab =
+  'GENERAL' | 'BREWS' | 'BEANS' | 'PREPARATIONS' | 'GRINDERS';
+
+export type ChartName =
+  | 'brewChart'
+  | 'brewsPerDayChart'
+  | 'drinkingChart'
+  | 'beansByCountryChart'
+  | 'beansByProcessingChart'
+  | 'beansByRoasterChart'
+  | 'beansAvgRatingByCountryChart'
+  | 'preparationUsageChart'
+  | 'preparationUsageTimelineChart'
+  | 'grindingChart'
+  | 'grinderUsageTimelineChart';
+
+/** The charts of one tab, by the name of their canvas. */
+export type ChartSet = Partial<Record<ChartName, ChartConfiguration>>;
+
+type Canvas = ElementRef<HTMLCanvasElement>;
+
+/** The numbers of the General tab. */
+export interface GeneralNumbers {
+  mills: number;
+  preparations: number;
+  totalGround: number;
+  spentMoney: number;
+  brewsDrunk: number;
+  totalDrunk: number;
+  brewedTime: string | number;
+  photosTaken: number;
+  currencySymbol: string;
+}
+
+/** The `ionChange` of a date field. */
+interface DateChange {
+  detail?: { value?: string | string[] | null };
+}
+
+function dateOf(event: DateChange): string | undefined {
+  const value = event?.detail?.value;
+  return (Array.isArray(value) ? value[0] : value) || undefined;
+}
+
+/**
+ * Ionic gives a new card its layout only once the card has loaded; a chart
+ * drawn before takes the size of the empty card.
+ */
+function cardLoaded(canvas: HTMLCanvasElement | undefined): Promise<unknown> {
+  const card = canvas?.closest<
+    HTMLElement & { componentOnReady?: () => Promise<unknown> }
+  >('ion-card');
+  return card?.componentOnReady?.() ?? Promise.resolve();
+}
 
 @Component({
   selector: 'statistic',
   templateUrl: './statistic.page.html',
   styleUrls: ['./statistic.page.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -90,81 +160,179 @@ import { UIStatistic } from '../../services/uiStatistic';
   ],
 })
 export class StatisticPage implements OnInit {
-  uiStatistic = inject(UIStatistic);
   private readonly uiBrewStorage = inject(UIBrewStorage);
+  // Before the subscription below, so that its facts follow a change first.
+  private readonly brewStats = inject(BrewStatsStore);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly uiHelper = inject(UIHelper);
   private readonly uiMillStorage = inject(UIMillStorage);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private translate = inject(TranslateService);
+  private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
+  private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
+  // The Home tab counts the brews and beans in this period as well.
+  private readonly range = inject(StatisticRangeStore);
+  private readonly settingsStore = inject(SettingsStore);
+  private readonly translate = inject(TranslateService);
   private readonly currencyService = inject(CurrencyService);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef, {
-    optional: true,
+
+  private readonly brewChart = viewChild<Canvas>('brewChart');
+  private readonly brewsPerDayChart = viewChild<Canvas>('brewsPerDayChart');
+  private readonly drinkingChart = viewChild<Canvas>('drinkingChart');
+  private readonly preparationUsageChart = viewChild<Canvas>(
+    'preparationUsageChart',
+  );
+  private readonly grindingChart = viewChild<Canvas>('grindingChart');
+  private readonly preparationUsageTimelineChart = viewChild<Canvas>(
+    'preparationUsageTimelineChart',
+  );
+  private readonly grinderUsageTimelineChart = viewChild<Canvas>(
+    'grinderUsageTimelineChart',
+  );
+  private readonly beansByCountryChart = viewChild<Canvas>(
+    'beansByCountryChart',
+  );
+  private readonly beansByProcessingChart = viewChild<Canvas>(
+    'beansByProcessingChart',
+  );
+  private readonly beansByRoasterChart = viewChild<Canvas>(
+    'beansByRoasterChart',
+  );
+  private readonly beansAvgRatingByCountryChart = viewChild<Canvas>(
+    'beansAvgRatingByCountryChart',
+  );
+
+  public readonly segment = signal<StatisticTab>('GENERAL');
+
+  public readonly rangeMode = signal<STATISTIC_RANGE_MODE>('ALL');
+  public readonly dateRange = this.range.range;
+  public readonly customStart = signal(moment().startOf('month').format());
+  public readonly customEnd = signal(moment().endOf('day').format());
+
+  /**
+   * Counts the changes of the beans, grinders and preparation methods and
+   * each entry of the page: their legacy storages have no signals.
+   */
+  private readonly changes = signal(0);
+
+  private readonly brewsInRange = computed(() =>
+    factsInPeriod(this.brewStats.facts(), this.dateRange()),
+  );
+  private readonly byMonth = computed(() =>
+    groupByPeriod(this.brewsInRange(), 'month'),
+  );
+
+  /**
+   * Worked out when the range or the stored data changes, not with every
+   * change detection: each number goes through all brews.
+   */
+  public readonly general = computed((): GeneralNumbers => {
+    this.changes();
+    const range = this.dateRange();
+    const shown = this.settingsStore.settings().statistics;
+    const beans = this.uiBeanStorage.getAllEntries();
+    const brews = brewTotals(this.brewsInRange());
+    return {
+      mills: addedInPeriod(
+        this.uiMillStorage.getAllEntries(),
+        range,
+        shown.show_archived_mills !== false,
+      ),
+      preparations: addedInPeriod(
+        this.uiPreparationStorage.getAllEntries(),
+        range,
+        shown.show_archived_preparations !== false,
+      ),
+      totalGround: brews.groundKg,
+      spentMoney: spentOnBeans(beans, range),
+      brewsDrunk: brews.brews,
+      totalDrunk: brews.drunk,
+      brewedTime: this.uiHelper.formatSeconds(brews.brewTime, 'HH:mm:ss'),
+      photosTaken:
+        brews.photos +
+        photosInPeriod(
+          [
+            this.uiMillStorage.getAllEntries(),
+            this.uiPreparationStorage.getAllEntries(),
+            beans,
+            this.uiGreenBeanStorage.getAllEntries(),
+            this.uiRoastingMachineStorage.getAllEntries(),
+          ],
+          range,
+        ),
+      currencySymbol: this.currencyService.getActualCurrencySymbol(),
+    };
   });
 
-  @ViewChild('brewChart', { static: false }) public brewChart;
-  @ViewChild('brewsPerDayChart', { static: false }) public brewsPerDayChart;
-  @ViewChild('drinkingChart', { static: false }) public drinkingChart;
-  @ViewChild('preparationUsageChart', { static: false })
-  public preparationUsageChart;
-  @ViewChild('grindingChart', { static: false }) public grindingChart;
-  @ViewChild('preparationUsageTimelineChart', { static: false })
-  public preparationUsageTimelineChart;
-  @ViewChild('grinderUsageTimelineChart', { static: false })
-  public grinderUsageTimelineChart;
+  // One computed per tab, so that going back to a tab draws the same data
+  // without working it out again.
+  private readonly brewCharts = computed((): ChartSet => ({
+    brewChart: this.__brewChart(this.byMonth()),
+    brewsPerDayChart: this.__brewPerDayChart(),
+    drinkingChart: this.__drinkingChart(this.byMonth()),
+  }));
+  private readonly beanCharts = computed((): ChartSet => {
+    this.changes();
+    const beans = this.__beansInRange();
+    return {
+      beansByCountryChart: this.__beansByCountryChart(beans),
+      beansByProcessingChart: this.__beansByProcessingChart(beans),
+      beansByRoasterChart: this.__beansByRoasterChart(beans),
+      beansAvgRatingByCountryChart: this.__avgBeanRatingByCountryChart(beans),
+    };
+  });
+  private readonly preparationCharts = computed((): ChartSet => {
+    this.changes();
+    return {
+      preparationUsageChart: this.__preparationUsageChart(),
+      preparationUsageTimelineChart: this.__preparationUsageTimelineChart(),
+    };
+  });
+  private readonly grinderCharts = computed((): ChartSet => {
+    this.changes();
+    return {
+      grindingChart: this.__grindingChart(this.byMonth()),
+      grinderUsageTimelineChart: this.__grinderUsageTimelineChart(),
+    };
+  });
 
-  @ViewChild('beansByCountryChart', { static: false })
-  public beansByCountryChart;
-  @ViewChild('beansByProcessingChart', { static: false })
-  public beansByProcessingChart;
-  @ViewChild('beansByRoasterChart', { static: false })
-  public beansByRoasterChart;
-  @ViewChild('beansAvgRatingByCountryChart', { static: false })
-  public beansAvgRatingByCountryChart;
+  /** The charts of the open tab; GENERAL has none. */
+  public readonly charts = computed((): ChartSet => {
+    switch (this.segment()) {
+      case 'BREWS':
+        return this.brewCharts();
+      case 'BEANS':
+        return this.beanCharts();
+      case 'PREPARATIONS':
+        return this.preparationCharts();
+      case 'GRINDERS':
+        return this.grinderCharts();
+      default:
+        return {};
+    }
+  });
 
-  public currencies = currencyToSymbolMap;
-  public segment: string = 'GENERAL';
-
-  public rangeMode: STATISTIC_RANGE_MODE = 'ALL';
-  public dateRange: IStatisticDateRange = getDefaultStatisticDateRange();
-  public customStart: string = moment().startOf('month').format();
-  public customEnd: string = moment().endOf('day').format();
+  private readonly canvases = computed(
+    (): Partial<Record<ChartName, HTMLCanvasElement>> => ({
+      brewChart: this.brewChart()?.nativeElement,
+      brewsPerDayChart: this.brewsPerDayChart()?.nativeElement,
+      drinkingChart: this.drinkingChart()?.nativeElement,
+      beansByCountryChart: this.beansByCountryChart()?.nativeElement,
+      beansByProcessingChart: this.beansByProcessingChart()?.nativeElement,
+      beansByRoasterChart: this.beansByRoasterChart()?.nativeElement,
+      beansAvgRatingByCountryChart:
+        this.beansAvgRatingByCountryChart()?.nativeElement,
+      preparationUsageChart: this.preparationUsageChart()?.nativeElement,
+      preparationUsageTimelineChart:
+        this.preparationUsageTimelineChart()?.nativeElement,
+      grindingChart: this.grindingChart()?.nativeElement,
+      grinderUsageTimelineChart:
+        this.grinderUsageTimelineChart()?.nativeElement,
+    }),
+  );
 
   // Keep references so charts can be destroyed before re-render (Chart.js
   // throws "Canvas is already in use" otherwise).
-  private chartRegistry: Record<string, Chart> = {};
-
-  /**
-   * The numbers of the General tab. Each one goes through all brews, so they
-   * are worked out when the page is created or entered and when the range or
-   * the stored data changes, not with every change detection.
-   */
-  public general: {
-    mills: number;
-    preparations: number;
-    totalGround: number;
-    spentMoney: number;
-    brewsDrunk: number;
-    totalDrunk: number;
-    brewedTime: string | number;
-    photosTaken: number;
-    currencySymbol: string;
-  };
-
-  private __loadGeneralNumbers(): void {
-    this.general = {
-      mills: this.uiStatistic.getMillsCount(),
-      preparations: this.uiStatistic.getPreparationsCount(),
-      totalGround: this.uiStatistic.getTotalGround(),
-      spentMoney: this.uiStatistic.getSpentMoneyForCoffeeBeans(),
-      brewsDrunk: this.uiStatistic.getBrewsDrunk(),
-      totalDrunk: this.uiStatistic.getTotalDrunk(),
-      brewedTime: this.uiStatistic.brewedTime(),
-      photosTaken: this.uiStatistic.photosTaken(),
-      currencySymbol: this.currencyService.getActualCurrencySymbol(),
-    };
-  }
+  private readonly chartRegistry = new Map<ChartName, Chart>();
 
   public constructor() {
     // A brew saved from a form above the page (NFC tag, link) does not enter
@@ -176,160 +344,141 @@ export class StatisticPage implements OnInit {
       this.uiPreparationStorage.attachOnEvent(),
     )
       .pipe(takeUntilDestroyed())
-      .subscribe(() => {
-        this.__loadGeneralNumbers();
-        this.changeDetectorRef?.markForCheck();
-      });
+      .subscribe(() => this.__changed());
+
+    // After the canvases of a tab are in the document, without a fixed wait.
+    afterRenderEffect((onCleanup) => {
+      const charts = this.charts();
+      const canvases = this.canvases();
+      let stale = false;
+      onCleanup(() => (stale = true));
+      const draw = () => {
+        if (!stale) {
+          this.drawCharts(charts, canvases);
+        }
+      };
+      void Promise.all(Object.values(canvases).map(cardLoaded)).then(
+        draw,
+        draw,
+      );
+    });
+    inject(DestroyRef).onDestroy(() => this.drawCharts({}, {}));
   }
 
-  public ionViewDidEnter(): void {}
+  public ngOnInit() {
+    // The first render comes before the page is entered and shows the numbers.
+    this.ionViewWillEnter();
+  }
 
   public ionViewWillEnter(): void {
-    this.rangeMode = 'ALL';
-    this.dateRange = getDefaultStatisticDateRange();
-    this.uiStatistic.setDateRange(this.dateRange);
-    this.__loadGeneralNumbers();
+    this.rangeMode.set('ALL');
+    this.__setDateRange(getDefaultStatisticDateRange());
+    this.__changed();
   }
 
   public onRangeModeChange(mode: STATISTIC_RANGE_MODE): void {
-    this.rangeMode = mode;
+    this.rangeMode.set(mode);
     if (mode !== 'CUSTOM') {
-      this.dateRange = resolveQuickRange(
-        mode,
-        this.uiHelper.getUnixTimestamp(),
+      this.__setDateRange(
+        resolveQuickRange(mode, this.uiHelper.getUnixTimestamp()),
       );
-      this.__applyDateRange();
     } else {
       this.__applyCustomRange();
     }
   }
 
   public __applyCustomRange(): void {
-    if (this.customStart && this.customEnd) {
-      let start = moment(this.customStart).startOf('day').unix();
-      let end = moment(this.customEnd).endOf('day').unix();
+    const customStart = this.customStart();
+    const customEnd = this.customEnd();
+    if (customStart && customEnd) {
+      let start = moment(customStart).startOf('day').unix();
+      let end = moment(customEnd).endOf('day').unix();
       if (start > end) {
-        const tmp = start;
-        start = moment(this.customEnd).startOf('day').unix();
-        end = moment(this.customStart).endOf('day').unix();
+        start = moment(customEnd).startOf('day').unix();
+        end = moment(customStart).endOf('day').unix();
       }
-      this.dateRange = {
-        mode: 'CUSTOM',
-        start,
-        end,
-      };
-      this.__applyDateRange();
+      this.__setDateRange({ mode: 'CUSTOM', start, end });
     }
   }
 
-  public onCustomStartChanged(event: any, popover?: IonPopover): void {
-    const val = event?.detail?.value;
-    if (val) {
-      this.customStart = Array.isArray(val) ? val[0] : val;
+  public onCustomStartChanged(event: DateChange, popover?: IonPopover): void {
+    const value = dateOf(event);
+    if (value) {
+      this.customStart.set(value);
     }
     this.__applyCustomRange();
-    if (popover) {
-      popover.dismiss();
-    }
+    void popover?.dismiss();
   }
 
-  public onCustomEndChanged(event: any, popover?: IonPopover): void {
-    const val = event?.detail?.value;
-    if (val) {
-      this.customEnd = Array.isArray(val) ? val[0] : val;
+  public onCustomEndChanged(event: DateChange, popover?: IonPopover): void {
+    const value = dateOf(event);
+    if (value) {
+      this.customEnd.set(value);
     }
     this.__applyCustomRange();
-    if (popover) {
-      popover.dismiss();
+    void popover?.dismiss();
+  }
+
+  /**
+   * Draws `configs` on their canvases and destroys every chart of another
+   * tab, whose canvas has left the document.
+   */
+  public drawCharts(
+    configs: ChartSet,
+    canvases: Partial<Record<ChartName, HTMLCanvasElement>>,
+  ): void {
+    for (const [name, chart] of this.chartRegistry) {
+      if (!configs[name]) {
+        chart.destroy();
+        this.chartRegistry.delete(name);
+      }
+    }
+    for (const name of Object.keys(configs) as ChartName[]) {
+      const canvas = canvases[name];
+      if (canvas) {
+        this.__renderChart(name, canvas, configs[name]);
+      }
     }
   }
 
-  private __applyDateRange(): void {
-    this.uiStatistic.setDateRange(this.dateRange);
-    this.__loadGeneralNumbers();
-    this.reloadActiveSegmentCharts();
-    this.changeDetectorRef?.markForCheck();
+  private __setDateRange(range: IStatisticDateRange): void {
+    this.range.set(range);
   }
 
-  /** On every change of tab: Ionic selects a tab by keyboard without a click. */
-  public reloadActiveSegmentCharts(): void {
-    switch (this.segment) {
-      case 'BREWS':
-        this.loadBrewCharts();
-        break;
-      case 'BEANS':
-        this.loadBeanCharts();
-        break;
-      case 'PREPARATIONS':
-        this.loadPreparationCharts();
-        break;
-      case 'GRINDERS':
-        this.loadGrinderCharts();
-        break;
-      default:
-        // GENERAL has no charts.
-        break;
-    }
+  private __changed(): void {
+    this.changes.update((count) => count + 1);
   }
 
-  private __renderChart(key: string, nativeElement: any, config: any): void {
-    if (!nativeElement) {
-      return;
-    }
-    const existing = Chart.getChart(nativeElement);
-    if (existing) {
-      existing.destroy();
-    }
-    if (this.chartRegistry[key]) {
-      this.chartRegistry[key].destroy();
-    }
+  private __renderChart(
+    key: ChartName,
+    nativeElement: HTMLCanvasElement,
+    config: ChartConfiguration,
+  ): void {
+    Chart.getChart(nativeElement)?.destroy();
+    this.chartRegistry.get(key)?.destroy();
     // Drawn at once, without the 1 s entry animation: with thousands of brews the charts
     // otherwise keep the main thread busy for a second after they appear.
-    this.chartRegistry[key] = new Chart(nativeElement, {
-      ...config,
-      options: { ...config.options, animation: false },
-    });
+    this.chartRegistry.set(
+      key,
+      new Chart(nativeElement, {
+        ...config,
+        options: { ...config.options, animation: false },
+      }),
+    );
   }
 
-  private __getBeansInRange(): Array<Bean> {
-    const field =
-      this.uiSettingsStorage.getSettings().statistics.bean_date_field;
+  private __beansInRange(): Bean[] {
+    const field = this.settingsStore.settings().statistics.bean_date_field;
     return filterBeansByRange(
       this.uiBeanStorage.getAllEntries(),
-      this.dateRange,
+      this.dateRange(),
       field,
     );
   }
 
-  public loadBrewCharts() {
-    setTimeout(() => {
-      const byMonth = this.__getBrewsSortedForMonth();
-      this.__loadDrinkingChart(byMonth);
-      this.__loadBrewChart(byMonth);
-      this.__loadBrewPerDayChart();
-    }, 250);
-  }
-
-  public loadBeanCharts() {
-    setTimeout(() => {
-      this.__loadBeansByCountryChart();
-      this.__loadBeansByProcessingChart();
-      this.__loadBeansByRoasterChart();
-      this.__loadAvgBeanRatingByCountryChart();
-    }, 250);
-  }
-
-  private __loadAvgBeanRatingByCountryChart(): void {
-    if (!this.beansAvgRatingByCountryChart?.nativeElement) {
-      return;
-    }
-
-    const beans = this.__getBeansInRange();
-    const brews = filterByConfigTimestamp(
-      this.uiBrewStorage.getAllEntries(),
-      this.dateRange,
-    );
-    const settings = this.uiSettingsStorage.getSettings();
+  private __avgBeanRatingByCountryChart(beans: Bean[]): ChartConfiguration {
+    const brewRatings = ratingsByBean(this.brewsInRange());
+    const settings = this.settingsStore.settings();
     const maxBeanRating = settings?.bean_rating || 5;
     const maxBrewRating = settings?.brew_rating || 5;
     const ratingRatio = maxBrewRating > 0 ? maxBeanRating / maxBrewRating : 1;
@@ -368,14 +517,9 @@ export class StatisticPage implements OnInit {
         if (bean.rating && bean.rating > 0) {
           beanRatings.push(bean.rating);
         } else {
-          const ratedBrews = brews.filter(
-            (b) => b.bean === bean.config?.uuid && b.rating > 0,
-          );
-          if (ratedBrews.length > 0) {
-            const avgBrewRating =
-              ratedBrews.reduce((acc, brew) => acc + brew.rating, 0) /
-              ratedBrews.length;
-            beanRatings.push(avgBrewRating * ratingRatio);
+          const rated = brewRatings.get(bean.config?.uuid);
+          if (rated) {
+            beanRatings.push((rated.sum / rated.count) * ratingRatio);
           }
         }
       }
@@ -390,41 +534,32 @@ export class StatisticPage implements OnInit {
       }
     }
 
-    this.__renderChart(
-      'beansAvgRatingByCountryChart',
-      this.beansAvgRatingByCountryChart.nativeElement,
-      {
-        type: 'radar',
-        data,
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            r: {
-              beginAtZero: true,
-              min: 0,
-              suggestedMax: maxBeanRating,
-              ticks: {
-                stepSize: maxBeanRating <= 5 ? 1 : 2,
-              },
-            },
-          },
-          plugins: {
-            legend: {
-              position: 'top',
+    return {
+      type: 'radar',
+      data,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          r: {
+            beginAtZero: true,
+            min: 0,
+            suggestedMax: maxBeanRating,
+            ticks: {
+              stepSize: maxBeanRating <= 5 ? 1 : 2,
             },
           },
         },
-      } as any,
-    );
+        plugins: {
+          legend: {
+            position: 'top',
+          },
+        },
+      },
+    } as unknown as ChartConfiguration;
   }
 
-  private __loadBeansByRoasterChart(): void {
-    if (!this.beansByRoasterChart?.nativeElement) {
-      return;
-    }
-
-    const beans = this.__getBeansInRange();
+  private __beansByRoasterChart(beans: Bean[]): ChartConfiguration {
     const roasters = Array.from(
       new Set(beans.map((b) => b.roaster).filter((r) => r)),
     );
@@ -454,31 +589,22 @@ export class StatisticPage implements OnInit {
       .getColors();
     data.datasets[0].backgroundColor = colorGradient;
 
-    this.__renderChart(
-      'beansByRoasterChart',
-      this.beansByRoasterChart.nativeElement,
-      {
-        type: 'pie',
-        data,
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              position: 'top',
-            },
+    return {
+      type: 'pie',
+      data,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'top',
           },
         },
-      } as any,
-    );
+      },
+    } as unknown as ChartConfiguration;
   }
 
-  private __loadBeansByProcessingChart(): void {
-    if (!this.beansByProcessingChart?.nativeElement) {
-      return;
-    }
-
-    const beans = this.__getBeansInRange();
+  private __beansByProcessingChart(beans: Bean[]): ChartConfiguration {
     const processings = Array.from(
       new Set(
         beans
@@ -515,31 +641,22 @@ export class StatisticPage implements OnInit {
       .getColors();
     data.datasets[0].backgroundColor = colorGradient;
 
-    this.__renderChart(
-      'beansByProcessingChart',
-      this.beansByProcessingChart.nativeElement,
-      {
-        type: 'pie',
-        data,
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              position: 'top',
-            },
+    return {
+      type: 'pie',
+      data,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'top',
           },
         },
-      } as any,
-    );
+      },
+    } as unknown as ChartConfiguration;
   }
 
-  private __loadBeansByCountryChart(): void {
-    if (!this.beansByCountryChart?.nativeElement) {
-      return;
-    }
-
-    const beans = this.__getBeansInRange();
+  private __beansByCountryChart(beans: Bean[]): ChartConfiguration {
     const countries = Array.from(
       new Set(
         beans
@@ -576,150 +693,38 @@ export class StatisticPage implements OnInit {
       .getColors();
     data.datasets[0].backgroundColor = colorGradient;
 
-    this.__renderChart(
-      'beansByCountryChart',
-      this.beansByCountryChart.nativeElement,
-      {
-        type: 'pie',
-        data,
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              position: 'top',
-            },
+    return {
+      type: 'pie',
+      data,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'top',
           },
         },
-      } as any,
-    );
+      },
+    } as unknown as ChartConfiguration;
   }
 
-  public loadPreparationCharts() {
-    setTimeout(() => {
-      this.__loadPreparationUsageChart();
-      this.__loadPreparationUsageTimelineChart();
-    }, 250);
+  private __groupTitles(
+    groups: readonly BrewGroup[],
+    format: 'MMMM - YYYY' | 'DD.MM.YY' = 'MMMM - YYYY',
+  ): string[] {
+    return groups.map((group) => this.uiHelper.formateDate(group.at, format));
   }
 
-  public loadGrinderCharts() {
-    setTimeout(() => {
-      const byMonth = this.__getBrewsSortedForMonth();
-      this.__loadGrindingChart(byMonth);
-      this.__loadGrinderUsageTimelineChart(byMonth);
-    }, 250);
-  }
-
-  public ngOnInit() {
-    // The first render comes before the page is entered and shows the numbers.
-    this.ionViewWillEnter();
-  }
-
-  private __getBrewsSortedForMonth(): Array<BrewView> {
-    const brewViews: Array<BrewView> = [];
-    const brews: Array<Brew> = filterByConfigTimestamp(
-      this.uiBrewStorage.getAllEntries(),
-      this.dateRange,
-    );
-    // sort latest to top.
-    const brewsCopy: Array<Brew> = [...brews];
-
-    const sortedBrews: Array<IBrew> = UIBrewHelper.sortBrewsASC(brewsCopy);
-
-    const collection = {};
-    // Create collection
-    for (const brew of sortedBrews) {
-      const month: string = this.uiHelper.formateDate(
-        brew.config.unix_timestamp,
-        'MMMM',
-      );
-      const year: string = this.uiHelper.formateDate(
-        brew.config.unix_timestamp,
-        'YYYY',
-      );
-      if (collection[month + ' - ' + year] === undefined) {
-        collection[month + ' - ' + year] = {
-          BREWS: [],
-        };
-      }
-      collection[month + ' - ' + year].BREWS.push(brew);
-    }
-
-    for (const key in collection) {
-      if (collection.hasOwnProperty(key)) {
-        const viewObj: BrewView = new BrewView();
-        viewObj.title = key;
-        viewObj.brews = collection[key].BREWS;
-
-        brewViews.push(viewObj);
-      }
-    }
-
-    return brewViews;
-  }
-  private __getBrewsSortedForDay(): Array<BrewView> {
-    const brewViews: Array<BrewView> = [];
-    const brews: Array<Brew> = filterByConfigTimestamp(
-      this.uiBrewStorage.getAllEntries(),
-      this.dateRange,
-    );
-    // sort latest to top.
-    const brewsCopy: Array<Brew> = [...brews];
-
-    const sortedBrews: Array<IBrew> = UIBrewHelper.sortBrewsASC(brewsCopy);
-
-    const collection = {};
-    // Create collection
-    for (const brew of sortedBrews) {
-      const day: string = this.uiHelper.formateDate(
-        brew.config.unix_timestamp,
-        'DD',
-      );
-      const month: string = this.uiHelper.formateDate(
-        brew.config.unix_timestamp,
-        'MM',
-      );
-      const year: string = this.uiHelper.formateDate(
-        brew.config.unix_timestamp,
-        'YY',
-      );
-      if (collection[day + '.' + month + '.' + year] === undefined) {
-        collection[day + '.' + month + '.' + year] = {
-          BREWS: [],
-        };
-      }
-      collection[day + '.' + month + '.' + year].BREWS.push(brew);
-    }
-
-    for (const key in collection) {
-      if (collection.hasOwnProperty(key)) {
-        const viewObj: BrewView = new BrewView();
-        viewObj.title = key;
-        viewObj.brews = collection[key].BREWS;
-
-        brewViews.push(viewObj);
-      }
-    }
-
-    return brewViews;
-  }
-
-  private __loadGrinderUsageTimelineChart(
-    brewView: Array<BrewView> = this.__getBrewsSortedForMonth(),
-  ): void {
-    const brewEntries: Array<Brew> = this.uiBrewStorage.getAllEntries();
+  private __grinderUsageTimelineChart(): ChartConfiguration {
     // Take the last 12 Months when showing all-time data; otherwise show
     // every bucket within the selected range.
-    const lastBrewViews: Array<BrewView> =
-      this.dateRange.mode === 'ALL' ? brewView.slice(-12) : brewView;
+    const shown = shownGroups(this.byMonth(), this.dateRange(), 12);
 
-    let grinderIds: Array<string> = Array.from(
-      new Set(brewEntries.map((e: Brew) => e.mill)),
-    );
+    // Every grinder with a brew at all, not only in the range.
+    let grinderIds = usedNewestFirst(this.brewStats.facts(), 'mill');
 
     if (
-      this.uiSettingsStorage.getSettings()?.statistics?.show_archived_mills ===
-      false
+      this.settingsStore.settings()?.statistics?.show_archived_mills === false
     ) {
       grinderIds = grinderIds.filter((id) => {
         const mill = this.uiMillStorage
@@ -730,31 +735,14 @@ export class StatisticPage implements OnInit {
     }
 
     const data = {
-      labels: [],
+      labels: this.__groupTitles(shown),
       datasets: [],
     };
 
-    const datasets = [];
-
-    for (const forBrew of lastBrewViews) {
-      data.labels.push(forBrew.title);
-      for (const id of grinderIds) {
-        const foundDataset = datasets.filter((e) => e.UUID === id);
-        if (foundDataset[0]) {
-          foundDataset[0].DATA.push(
-            forBrew.brews.filter((e: Brew) => e.mill === id).length,
-          );
-        } else {
-          const newDataObj: any = {
-            UUID: id,
-            DATA: [forBrew.brews.filter((e: Brew) => e.mill === id).length],
-            LABEL: this.uiMillStorage.getMillNameByUUID(id),
-          };
-
-          datasets.push(newDataObj);
-        }
-      }
-    }
+    const datasets = usageHistory(shown, grinderIds, 'mill').map((usage) => ({
+      DATA: usage.counts,
+      LABEL: this.uiMillStorage.getMillNameByUUID(usage.id),
+    }));
 
     const colorGradient = new Gradient()
       .setColorGradient('#CDC2AC', '#607D8B', '#BF658F', '#E0A29A')
@@ -786,31 +774,27 @@ export class StatisticPage implements OnInit {
       },
     };
 
-    this.__renderChart(
-      'grinderUsageTimelineChart',
-      this.grinderUsageTimelineChart.nativeElement,
-      {
-        type: 'line',
-        data: data,
-        options: chartOptions,
-      } as any,
-    );
+    return {
+      type: 'line',
+      data: data,
+      options: chartOptions,
+    } as unknown as ChartConfiguration;
   }
-  private __loadPreparationUsageTimelineChart(): void {
-    const brewEntries: Array<Brew> = this.uiBrewStorage.getAllEntries();
-    const brewView: Array<BrewView> = this.__getBrewsSortedForMonth();
+
+  private __preparationUsageTimelineChart(): ChartConfiguration {
     // Take the last 12 Months when showing all-time data; otherwise show
     // every bucket within the selected range.
-    const lastBrewViews: Array<BrewView> =
-      this.dateRange.mode === 'ALL' ? brewView.slice(-12) : brewView;
+    const shown = shownGroups(this.byMonth(), this.dateRange(), 12);
 
-    let preparationMethodIds: Array<string> = Array.from(
-      new Set(brewEntries.map((e: Brew) => e.method_of_preparation)),
+    // Every preparation method with a brew at all, not only in the range.
+    let preparationMethodIds = usedNewestFirst(
+      this.brewStats.facts(),
+      'preparation',
     );
 
     if (
-      this.uiSettingsStorage.getSettings()?.statistics
-        ?.show_archived_preparations === false
+      this.settingsStore.settings()?.statistics?.show_archived_preparations ===
+      false
     ) {
       preparationMethodIds = preparationMethodIds.filter((id) => {
         const prep = this.uiPreparationStorage
@@ -821,35 +805,18 @@ export class StatisticPage implements OnInit {
     }
 
     const data = {
-      labels: [],
+      labels: this.__groupTitles(shown),
       datasets: [],
     };
 
-    const datasets = [];
-
-    for (const forBrew of lastBrewViews) {
-      data.labels.push(forBrew.title);
-      for (const id of preparationMethodIds) {
-        const foundDataset = datasets.filter((e) => e.UUID === id);
-        if (foundDataset[0]) {
-          foundDataset[0].DATA.push(
-            forBrew.brews.filter((e: Brew) => e.method_of_preparation === id)
-              .length,
-          );
-        } else {
-          const newDataObj: any = {
-            UUID: id,
-            DATA: [
-              forBrew.brews.filter((e: Brew) => e.method_of_preparation === id)
-                .length,
-            ],
-            LABEL: this.uiPreparationStorage.getPreparationNameByUUID(id),
-          };
-
-          datasets.push(newDataObj);
-        }
-      }
-    }
+    const datasets = usageHistory(
+      shown,
+      preparationMethodIds,
+      'preparation',
+    ).map((usage) => ({
+      DATA: usage.counts,
+      LABEL: this.uiPreparationStorage.getPreparationNameByUUID(usage.id),
+    }));
 
     const colorGradient = new Gradient()
       .setColorGradient('#CDC2AC', '#607D8B', '#BF658F', '#E0A29A')
@@ -880,54 +847,31 @@ export class StatisticPage implements OnInit {
       },
     };
 
-    this.__renderChart(
-      'preparationUsageTimelineChart',
-      this.preparationUsageTimelineChart.nativeElement,
-      {
-        type: 'line',
-        data: data,
-        options: chartOptions,
-      } as any,
-    );
+    return {
+      type: 'line',
+      data: data,
+      options: chartOptions,
+    } as unknown as ChartConfiguration;
   }
-  private __loadDrinkingChart(
-    brewView: Array<BrewView> = this.__getBrewsSortedForMonth(),
-  ): void {
+
+  private __drinkingChart(byMonth: readonly BrewGroup[]): ChartConfiguration {
     // Take the last 12 Months when showing all-time data; otherwise show
     // every bucket within the selected range.
-    const lastBrewViews: Array<BrewView> =
-      this.dateRange.mode === 'ALL' ? brewView.slice(-12) : brewView;
+    const shown = shownGroups(byMonth, this.dateRange(), 12);
 
     const drinkingData = {
-      labels: [],
+      labels: this.__groupTitles(shown),
       datasets: [
         {
           label:
             this.translate.instant('PAGE_STATISTICS_DRUNKEN_QUANTITY') +
             ' (kg/l)',
-          data: [],
+          data: shown.map((group) => brewTotals(group.facts).drunk),
           borderColor: 'rgb(159,140,111)',
           backgroundColor: 'rgb(205,194,172)',
         },
       ],
     };
-
-    for (const forBrew of lastBrewViews) {
-      drinkingData.labels.push(forBrew.title);
-    }
-    for (const forBrew of lastBrewViews) {
-      let drunkenQuantity: number = 0;
-      for (const brew of forBrew.brews) {
-        if (brew.brew_beverage_quantity > 0) {
-          drunkenQuantity += brew.brew_beverage_quantity;
-        } else {
-          drunkenQuantity += brew.brew_quantity;
-        }
-      }
-      drinkingData.datasets[0].data.push(
-        Math.round((drunkenQuantity / 1000) * 100) / 100,
-      );
-    }
     const chartOptions = {
       legend: {
         display: false,
@@ -935,80 +879,33 @@ export class StatisticPage implements OnInit {
       },
     };
 
-    this.__renderChart('drinkingChart', this.drinkingChart.nativeElement, {
+    return {
       type: 'line',
       data: drinkingData,
       options: chartOptions,
-    } as any);
+    } as unknown as ChartConfiguration;
   }
-  private __loadBrewPerDayChart(): void {
-    const brewView: Array<BrewView> = this.__getBrewsSortedForDay();
+
+  private __brewPerDayChart(): ChartConfiguration {
     // Take the last 30 days when showing all-time data; otherwise show
     // every bucket within the selected range.
-    const lastBrewViews: Array<BrewView> =
-      this.dateRange.mode === 'ALL' ? brewView.slice(-30) : brewView;
-
-    const drinkingData = {
-      labels: [],
-      datasets: [
-        {
-          label: this.translate.instant('PAGE_STATISTICS_BREW_PROCESSES'),
-          data: [],
-          borderColor: 'rgb(159,140,111)',
-          backgroundColor: 'rgb(205,194,172)',
-        },
-      ],
-    };
-
-    for (const forBrew of lastBrewViews) {
-      drinkingData.labels.push(forBrew.title);
-    }
-    for (const forBrew of lastBrewViews) {
-      drinkingData.datasets[0].data.push(forBrew.brews.length);
-    }
-    const chartOptions = {
-      legend: {
-        display: false,
-        position: 'top',
-      },
-    };
-
-    this.__renderChart(
-      'brewsPerDayChart',
-      this.brewsPerDayChart.nativeElement,
-      {
-        type: 'line',
-        data: drinkingData,
-        options: chartOptions,
-      } as any,
+    const shown = shownGroups(
+      groupByPeriod(this.brewsInRange(), 'day'),
+      this.dateRange(),
+      30,
     );
-  }
-  private __loadBrewChart(
-    brewView: Array<BrewView> = this.__getBrewsSortedForMonth(),
-  ): void {
-    // Take the last 12 Months when showing all-time data; otherwise show
-    // every bucket within the selected range.
-    const lastBrewViews: Array<BrewView> =
-      this.dateRange.mode === 'ALL' ? brewView.slice(-12) : brewView;
 
     const drinkingData = {
-      labels: [],
+      labels: this.__groupTitles(shown, 'DD.MM.YY'),
       datasets: [
         {
           label: this.translate.instant('PAGE_STATISTICS_BREW_PROCESSES'),
-          data: [],
+          data: shown.map((group) => group.facts.length),
           borderColor: 'rgb(159,140,111)',
           backgroundColor: 'rgb(205,194,172)',
         },
       ],
     };
-
-    for (const forBrew of lastBrewViews) {
-      drinkingData.labels.push(forBrew.title);
-    }
-    for (const forBrew of lastBrewViews) {
-      drinkingData.datasets[0].data.push(forBrew.brews.length);
-    }
     const chartOptions = {
       legend: {
         display: false,
@@ -1016,43 +913,59 @@ export class StatisticPage implements OnInit {
       },
     };
 
-    this.__renderChart('brewChart', this.brewChart.nativeElement, {
+    return {
       type: 'line',
       data: drinkingData,
       options: chartOptions,
-    } as any);
+    } as unknown as ChartConfiguration;
   }
 
-  private __loadGrindingChart(
-    brewView: Array<BrewView> = this.__getBrewsSortedForMonth(),
-  ): void {
+  private __brewChart(byMonth: readonly BrewGroup[]): ChartConfiguration {
     // Take the last 12 Months when showing all-time data; otherwise show
     // every bucket within the selected range.
-    const lastBrewViews: Array<BrewView> =
-      this.dateRange.mode === 'ALL' ? brewView.slice(-12) : brewView;
+    const shown = shownGroups(byMonth, this.dateRange(), 12);
 
     const drinkingData = {
-      labels: [],
+      labels: this.__groupTitles(shown),
+      datasets: [
+        {
+          label: this.translate.instant('PAGE_STATISTICS_BREW_PROCESSES'),
+          data: shown.map((group) => group.facts.length),
+          borderColor: 'rgb(159,140,111)',
+          backgroundColor: 'rgb(205,194,172)',
+        },
+      ],
+    };
+    const chartOptions = {
+      legend: {
+        display: false,
+        position: 'top',
+      },
+    };
+
+    return {
+      type: 'line',
+      data: drinkingData,
+      options: chartOptions,
+    } as unknown as ChartConfiguration;
+  }
+
+  private __grindingChart(byMonth: readonly BrewGroup[]): ChartConfiguration {
+    // Take the last 12 Months when showing all-time data; otherwise show
+    // every bucket within the selected range.
+    const shown = shownGroups(byMonth, this.dateRange(), 12);
+
+    const drinkingData = {
+      labels: this.__groupTitles(shown),
       datasets: [
         {
           label: this.translate.instant('PAGE_STATISTICS_BEAN_WEIGHT_USED'),
-          data: [],
+          data: shown.map((group) => brewTotals(group.facts).grindWeight),
           borderColor: 'rgb(159,140,111)',
           backgroundColor: 'rgb(205,194,172)',
         },
       ],
     };
-
-    for (const forBrew of lastBrewViews) {
-      drinkingData.labels.push(forBrew.title);
-    }
-    for (const forBrew of lastBrewViews) {
-      let weightCount: number = 0;
-      for (const brew of forBrew.brews) {
-        weightCount += brew.grind_weight;
-      }
-      drinkingData.datasets[0].data.push(weightCount);
-    }
     const chartOptions = {
       legend: {
         display: false,
@@ -1060,24 +973,20 @@ export class StatisticPage implements OnInit {
       },
     };
 
-    this.__renderChart('grindingChart', this.grindingChart.nativeElement, {
+    return {
       type: 'line',
       data: drinkingData,
       options: chartOptions,
-    } as any);
+    } as unknown as ChartConfiguration;
   }
-  private __loadPreparationUsageChart(): void {
-    const brewView: Array<Brew> = filterByConfigTimestamp(
-      this.uiBrewStorage.getAllEntries(),
-      this.dateRange,
-    );
-    let preparationMethodIds: Array<string> = Array.from(
-      new Set(brewView.map((e: Brew) => e.method_of_preparation)),
-    );
+
+  private __preparationUsageChart(): ChartConfiguration {
+    const brews = this.brewsInRange();
+    let preparationMethodIds = usedNewestFirst(brews, 'preparation');
 
     if (
-      this.uiSettingsStorage.getSettings()?.statistics
-        ?.show_archived_preparations === false
+      this.settingsStore.settings()?.statistics?.show_archived_preparations ===
+      false
     ) {
       preparationMethodIds = preparationMethodIds.filter((id) => {
         const prep = this.uiPreparationStorage
@@ -1095,16 +1004,11 @@ export class StatisticPage implements OnInit {
         borderColor: '#fff',
       },
     ];
-    const labels: Array<string> = [];
-    for (const id of preparationMethodIds) {
-      data[0].data.push(
-        brewView.filter((e: Brew) => e.method_of_preparation === id).length,
-      );
-      data[0].labels.push(
-        this.uiPreparationStorage.getPreparationNameByUUID(id),
-      );
-      labels.push(this.uiPreparationStorage.getPreparationNameByUUID(id));
-    }
+    data[0].data = usageCounts(brews, preparationMethodIds, 'preparation');
+    const labels = preparationMethodIds.map((id) =>
+      this.uiPreparationStorage.getPreparationNameByUUID(id),
+    );
+    data[0].labels = [...labels];
 
     const colorGradient = new Gradient()
       .setColorGradient('#CDC2AC', '#607D8B', '#BF658F', '#E0A29A')
@@ -1159,15 +1063,11 @@ export class StatisticPage implements OnInit {
       },
     };
 
-    this.__renderChart(
-      'preparationUsageChart',
-      this.preparationUsageChart.nativeElement,
-      {
-        type: 'pie',
-        data: drinkingData,
-        options: chartOptions,
-      } as any,
-    );
+    return {
+      type: 'pie',
+      data: drinkingData,
+      options: chartOptions,
+    } as unknown as ChartConfiguration;
   }
 }
 

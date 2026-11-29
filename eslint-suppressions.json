@@ -601,37 +601,19 @@
       "count": 2
     },
     "@typescript-eslint/unbound-method": {
-      "count": 4
+      "count": 1
     }
   },
   "src/app/statistic/statistic.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
     "no-empty": {
       "count": 1
-    },
-    "no-prototype-builtins": {
-      "count": 2
     }
   },
   "src/app/unwrapped/unwrapped-modal.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
     "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
@@ -2417,7 +2399,7 @@
   },
   "src/services/uiStatistic.ts": {
     "@typescript-eslint/no-unsafe-return": {
-      "count": 6
+      "count": 3
     }
   },
   "src/services/uiStorage.ts": {

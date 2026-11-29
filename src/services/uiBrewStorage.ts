@@ -39,6 +39,16 @@ export class UIBrewStorage extends StorageClass {
         brewObj.initializeByObject(brew);
         this.brews.push(brewObj);
       }
+      // Newest first, as the Home tab used to leave this shared list after
+      // sorting it in place: lists that sort a copy by another field keep
+      // this order among equal values. The sort is stable.
+      this.brews.sort((a, b) =>
+        a.config?.unix_timestamp < b.config?.unix_timestamp
+          ? 1
+          : a.config?.unix_timestamp > b.config?.unix_timestamp
+            ? -1
+            : 0,
+      );
     }
     return this.brews;
   }

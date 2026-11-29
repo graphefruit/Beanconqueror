@@ -20,6 +20,7 @@ export type Area =
   | '@profile'
   | '@roasting'
   | '@settings'
+  | '@statistic'
   | '@water';
 
 export const SMOKE_SPEC = 'e2e/smoke.spec.ts';
@@ -133,10 +134,12 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   [SMOKE_SPEC]: ['@app'],
   'e2e/speech-settings.spec.ts': ['@a11y', '@brew', '@settings'],
   'e2e/standard-mill.spec.ts': ['@mill', '@data'],
+  'e2e/statistic.spec.ts': ['@statistic'],
   'e2e/suggestion-list.spec.ts': ['@bean'],
   'e2e/system-bars.spec.ts': ['@layout', '@settings'],
   'e2e/tablet.spec.ts': ['@layout'],
   'e2e/typography.spec.ts': ['@layout'],
+  'e2e/unwrapped.spec.ts': ['@statistic'],
   'e2e/update-from-8-8.spec.ts': ['@data', '@app'],
   'e2e/water-actions.spec.ts': ['@water'],
   'e2e/water-add.spec.ts': ['@water'],
@@ -167,8 +170,8 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/app/profile/': ['@profile'],
   'src/app/roasting-section/': ['@app', '@bean', '@roasting'],
   'src/app/settings/': ['@settings'],
-  'src/app/statistic/': ['@app'],
-  'src/app/unwrapped/': ['@app'],
+  'src/app/statistic/': ['@app', '@statistic'],
+  'src/app/unwrapped/': ['@app', '@statistic'],
   'src/app/water-section/': ['@app', '@profile', '@water'],
   'src/brew-session/': ['@brew'],
   'src/classes/bean/': ['@bean'],
@@ -221,12 +224,16 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/services/discardGuard/': ['@bean', '@brew'],
   'src/services/deviceIdentity/': ['@data'],
   'src/services/preImportBackup/': ['@import'],
+  'src/services/statistic/': ['@statistic'],
   'src/services/textToSpeech/': ['@brew', '@settings'],
+  'src/services/unwrapped/': ['@statistic'],
+  'src/services/uiStatistic.ts': ['@app', '@statistic'],
   'src/stores/beans/': ['@bean'],
   'src/stores/brews/': ['@brew'],
   'src/stores/core/': ['@data'],
   'src/stores/delete-commands.ts': ['@data'],
   'src/stores/preparations/': ['@preparation'],
+  'src/stores/statistics/': ['@app', '@statistic'],
 };
 
 /** Paths that the browser E2E specs do not exercise. */
