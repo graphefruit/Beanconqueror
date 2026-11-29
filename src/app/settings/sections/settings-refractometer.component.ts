@@ -34,6 +34,7 @@ import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetooth
 import { SettingsPatch } from '../../../stores/settings/settings-rules';
 import { SettingsDevices } from '../settings-devices';
 import { SettingsEditor } from '../settings-editor';
+import { KnownDevicesComponent } from './known-devices.component';
 
 @Component({
   selector: 'app-settings-refractometer',
@@ -41,6 +42,7 @@ import { SettingsEditor } from '../settings-editor';
   styleUrl: './settings-section.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    KnownDevicesComponent,
     FormsModule,
     TranslatePipe,
     ControlDescriptionDirective,

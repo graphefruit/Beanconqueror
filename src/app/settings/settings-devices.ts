@@ -6,12 +6,19 @@ import { AppEvent } from '../../classes/appEvent/appEvent';
 import { BluetoothTypes } from '../../classes/devices';
 import { Logger } from '../../classes/devices/common/logger';
 import { AppEventType } from '../../enums/appEvent/appEvent';
+import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { BluetoothDeviceChooserPopoverComponent } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { EventQueueService } from '../../services/queueService/queue-service.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
+import {
+  activeId,
+  sameDevice,
+  withLabel,
+  withoutDevice,
+} from '../../stores/settings/known-device-rules';
 import {
   forgottenDevice,
   isDeviceLogWanted,
@@ -93,7 +100,46 @@ export class SettingsDevices {
    * A forgotten device is still disconnected by its id, which stops a native
    * connecting that waits for it (forgetting first ends the reconnect chain).
    */
-  public async disconnect(type: DeviceType): Promise<void> {
+  public disconnect(type: DeviceType): Promise<boolean> {
+    return this.leave(type, {});
+  }
+
+  /**
+   * Removes a known device from the list. The device in use is disconnected
+   * and forgotten as with `disconnect`; when that fails, it stays listed.
+   * Resolves whether it was removed.
+   */
+  public forget(type: DeviceType, id: string): Promise<boolean> {
+    const settings = this.editor.settings();
+    const device = { kind: type, id };
+    const removed: SettingsPatch = {
+      known_bluetooth_devices: withoutDevice(
+        settings.known_bluetooth_devices ?? [],
+        device,
+      ) as IKnownBluetoothDevice[],
+    };
+    const active = activeId(settings, type);
+    return active !== '' && sameDevice(device, { kind: type, id: active })
+      ? this.leave(type, removed)
+      : this.editor.change(removed);
+  }
+
+  /** Stores the user's name of a known device; blank removes it. */
+  public rename(type: DeviceType, id: string, label: string): Promise<boolean> {
+    return this.editor.change({
+      known_bluetooth_devices: withLabel(
+        this.editor.settings().known_bluetooth_devices ?? [],
+        { kind: type, id },
+        label,
+      ) as IKnownBluetoothDevice[],
+    });
+  }
+
+  /** `disconnect`, storing `patch` with the forgotten device. */
+  private async leave(
+    type: DeviceType,
+    patch: SettingsPatch,
+  ): Promise<boolean> {
     const device = DEVICES[type];
     this.eventQueue.dispatch(new AppEvent(device.disconnecting, undefined));
     const id = this.editor.settings()[device.id] as string;
@@ -107,19 +153,23 @@ export class SettingsDevices {
           return false;
         });
     }
-    if (disconnected) {
-      await this.editor.change(forgottenDevice(type));
-      if (id !== '' && !connected) {
-        await this.bluetooth.disconnectById(id);
-      }
-    } else {
+    if (!disconnected) {
       await this.uiAlert.showMessage(
         'BLUETOOTH_DISCONNECT_FAILED',
         undefined,
         undefined,
         true,
       );
+      return false;
     }
+    const stored = await this.editor.change({
+      ...forgottenDevice(type),
+      ...patch,
+    });
+    if (id !== '' && !connected) {
+      await this.bluetooth.disconnectById(id);
+    }
+    return stored;
   }
 
   public async changeLog(patch: SettingsPatch): Promise<void> {

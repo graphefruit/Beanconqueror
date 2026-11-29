@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { axe } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import { BREW_TEST_START, openAddBrew } from './support/brew-form';
 import {
@@ -404,4 +405,118 @@ test('the known scales come first, picking one only selects it, and one not foun
   await expect(offline).toHaveCount(0);
   await page.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
+});
+
+function withKnownThermometers(settings: StoredSettings): void {
+  settings.temperature_id = 'AA:BB:CC:DD:EE:11';
+  settings.temperature_type = 'MEATER';
+  settings.known_bluetooth_devices = [
+    {
+      kind: 'TEMPERATURE',
+      type: 'MEATER',
+      id: 'AA:BB:CC:DD:EE:11',
+      name: 'MEATER 1',
+      label: '',
+      last_connected: 0,
+      platform: '',
+    },
+    {
+      kind: 'TEMPERATURE',
+      type: 'MEATER',
+      id: 'AA:BB:CC:DD:EE:12',
+      name: 'MEATER 2',
+      label: 'Kitchen',
+      last_connected: Math.floor(BREW_TEST_START.getTime() / 1000) - 86_400,
+      platform: '',
+    },
+  ];
+}
+
+async function knownIds(page: Page): Promise<unknown[]> {
+  const settings = await storedSettings(page);
+  return (
+    settings.known_bluetooth_devices as { id: string; label: string }[]
+  ).map(({ id, label }) => [id, label]);
+}
+
+test('the known thermometers are renamed and forgotten with the keyboard, the one in use is disconnected', async ({
+  page,
+}) => {
+  await bluetoothOnFindingNothing(page);
+  await startOnSettings(page, withKnownThermometers);
+  await showSettingsTab(page, 'Temperature device');
+  // The start connection of the app tries the thermometer in use once.
+  await expect.poll(() => bluetoothCalls(page)).toEqual(['connect']);
+
+  const known = page.getByRole('list', { name: 'Known devices' });
+  const devices = known.getByRole('listitem');
+  await expect(devices).toHaveCount(2);
+  await expect(devices.first()).toContainText('MEATER 1, MEATER');
+  await expect(devices.first()).toContainText('not connected');
+  await expect(devices.first()).toContainText('last connected: unknown');
+  await expect(devices.nth(1)).toContainText('Kitchen, MEATER');
+  await expect(devices.nth(1)).toContainText('last connected on');
+  const results = await axe(page).include('app-known-devices').analyze();
+  expect(results.violations.map(({ id }) => id)).toEqual([]);
+
+  // Renaming with the keyboard: the dialog has a named field.
+  const rename = page.getByRole('button', { name: 'Rename MEATER 1' });
+  await rename.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('alertdialog', { name: 'Rename device' });
+  const field = dialog.getByRole('textbox', { name: 'Name of the device' });
+  await field.fill('Grill');
+  await dialog.getByRole('button', { name: 'Save' }).press('Enter');
+  await dialogsClosed(page);
+  await expect(devices.first()).toContainText('Grill, MEATER');
+  await expect
+    .poll(() => knownIds(page))
+    .toEqual([
+      ['AA:BB:CC:DD:EE:11', 'Grill'],
+      ['AA:BB:CC:DD:EE:12', 'Kitchen'],
+    ]);
+
+  // Tab goes from Rename to Forget of the same device.
+  await page.getByRole('button', { name: 'Rename Kitchen' }).focus();
+  await page.keyboard.press('Tab');
+  const forgetKitchen = page.getByRole('button', { name: 'Forget Kitchen' });
+  await expect(forgetKitchen).toBeFocused();
+  await page.keyboard.press('Enter');
+  const question = page.getByRole('alertdialog', { name: 'Forget device?' });
+  await question.getByRole('button', { name: 'No' }).press('Enter');
+  await dialogsClosed(page);
+  await expect(devices).toHaveCount(2);
+
+  await forgetKitchen.press('Enter');
+  await question.getByRole('button', { name: 'Yes' }).press('Enter');
+  await dialogsClosed(page);
+  await expect(devices).toHaveCount(1);
+  // Focus goes to the device now at its place.
+  await expect(
+    page.getByRole('button', { name: 'Rename Grill' }),
+  ).toBeFocused();
+
+  // The thermometer in use is offline; forgetting it still disconnects it by its id.
+  await page.getByRole('button', { name: 'Forget Grill' }).press('Enter');
+  await expect(question).toContainText(
+    'Grill is disconnected and removed from the known devices.',
+  );
+  await question.getByRole('button', { name: 'Yes' }).press('Enter');
+  await dialogsClosed(page);
+  await expect(known).toHaveCount(0);
+  const connect = page.getByRole('button', { name: 'Connect', exact: true });
+  await expect(connect).toBeFocused();
+  await expect
+    .poll(() => bluetoothCalls(page))
+    .toEqual(['connect', 'disconnect']);
+  await expect
+    .poll(async () => {
+      const settings = await storedSettings(page);
+      return [
+        settings.temperature_id,
+        settings.temperature_type,
+        settings.known_bluetooth_devices,
+      ];
+    })
+    .toEqual(['', null, []]);
 });

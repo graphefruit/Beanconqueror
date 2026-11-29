@@ -1,0 +1,17 @@
+.known-heading {
+  margin: 12px 0 4px;
+  font-size: var(--bq-type-body);
+}
+
+// Connected on another phone: its id does not work here on iOS.
+.known-other-phone {
+  opacity: 0.6;
+}
+
+.known-id {
+  font-style: italic;
+}
+
+ion-list ion-item ion-button ion-icon {
+  top: 0;
+}

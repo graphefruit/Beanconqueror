@@ -23,6 +23,7 @@ import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { SettingsDevices } from '../settings-devices';
 import { SettingsEditor } from '../settings-editor';
+import { KnownDevicesComponent } from './known-devices.component';
 
 @Component({
   selector: 'app-settings-temperature',
@@ -30,6 +31,7 @@ import { SettingsEditor } from '../settings-editor';
   styleUrl: './settings-section.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    KnownDevicesComponent,
     FormsModule,
     TranslatePipe,
     ToFixedPipe,

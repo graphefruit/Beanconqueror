@@ -26,6 +26,9 @@
         <ion-icon aria-hidden="true" name="bluetooth-outline" slot="end" />
       </ion-item>
       }
+    </ion-list>
+    <app-known-devices [kind]="BluetoothTypes.SCALE" />
+    <ion-list>
       <ion-item>
         <ion-checkbox label-placement='start'
           [ngModel]="settings().bluetooth_scale_stay_connected" (ngModelChange)="editor.change({ bluetooth_scale_stay_connected: $event })">

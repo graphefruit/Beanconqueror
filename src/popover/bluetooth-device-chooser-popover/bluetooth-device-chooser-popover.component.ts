@@ -44,10 +44,7 @@ import { HeaderButtonComponent } from '../../components/header/header-button.com
 import { HeaderComponent } from '../../components/header/header.component';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
-import {
-  KnownDeviceKind,
-  KnownDevicePlatform,
-} from '../../interfaces/settings/iKnownBluetoothDevice';
+import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { FormatDatePipe } from '../../pipes/formatDate';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
@@ -60,6 +57,7 @@ import {
   afterPickedSearch,
   ConnectProblem,
   knownDeviceRows,
+  phonePlatform,
   PickedSearchEvent,
   sameDevice,
 } from '../../stores/settings/known-device-rules';
@@ -260,18 +258,8 @@ export class BluetoothDeviceChooserPopoverComponent
   });
 
   private readonly activeConnected = computed(() => {
-    switch (this.kind()) {
-      case BluetoothTypes.SCALE:
-        return this.deviceState.scaleConnected();
-      case BluetoothTypes.PRESSURE:
-        return this.deviceState.pressureConnected();
-      case BluetoothTypes.TEMPERATURE:
-        return this.deviceState.temperatureConnected();
-      case BluetoothTypes.TDS:
-        return !!this.deviceState.refractometerDevice();
-      default:
-        return false;
-    }
+    const kind = this.kind();
+    return kind !== undefined && this.deviceState.connected(kind);
   });
 
   /** The known devices of the kind; none for a machine, which is not remembered. */
@@ -289,7 +277,7 @@ export class BluetoothDeviceChooserPopoverComponent
         activeConnected: this.activeConnected(),
         foundIds: this.foundDevices().map((device) => device.id),
         searching: this.searchRunning() === true,
-        platform: this.phonePlatform(),
+        platform: phonePlatform(this.platform),
       },
     ).map((row) => ({ ...row, statusKey: STATUS_KEYS[row.status] }));
   });
@@ -810,13 +798,6 @@ export class BluetoothDeviceChooserPopoverComponent
     });
   }
 
-  private phonePlatform(): KnownDevicePlatform {
-    if (this.platform.is('ios')) {
-      return 'ios';
-    }
-    return this.platform.is('android') ? 'android' : '';
-  }
-
   /** Only a device that connected is stored; when that fails it stays connected and the user is told. */
   private async storeConnected(kind: KnownDeviceKind, device: FoundDevice) {
     this.uiAnalytics.trackEvent(
@@ -839,7 +820,7 @@ export class BluetoothDeviceChooserPopoverComponent
           type: device.type,
           id: device.id,
           name: device.name ?? '',
-          platform: this.phonePlatform(),
+          platform: phonePlatform(this.platform),
         },
         Math.floor(Date.now() / 1000),
       ),

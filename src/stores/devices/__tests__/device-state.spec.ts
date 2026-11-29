@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { BluetoothTypes } from '../../../classes/devices/types';
 import { DeviceState } from '../device-state';
 import {
   FakePressure,
@@ -40,6 +41,31 @@ describe('DeviceState', () => {
     expect(state.scaleConnected()).toBeFalse();
     expect(state.temperatureConnected()).toBeFalse();
     expect(state.pressureConnected()).toBeTrue();
+  });
+
+  it('tells by kind whether a device is connected', () => {
+    const kinds = [
+      BluetoothTypes.SCALE,
+      BluetoothTypes.PRESSURE,
+      BluetoothTypes.TEMPERATURE,
+      BluetoothTypes.TDS,
+    ] as const;
+    expect(kinds.map((kind) => state.connected(kind))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+
+    state.setPressureDevice(new FakePressure());
+    state.setRefractometerDevice(new FakeRefractometer());
+
+    expect(kinds.map((kind) => state.connected(kind))).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
   });
 
   it('tells when the start connection is over', async () => {

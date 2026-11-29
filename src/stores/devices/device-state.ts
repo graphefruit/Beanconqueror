@@ -4,6 +4,8 @@ import { BluetoothScale } from '../../classes/devices/bluetoothDevice';
 import { PressureDevice } from '../../classes/devices/pressureBluetoothDevice';
 import { RefractometerDevice } from '../../classes/devices/refractometerBluetoothDevice';
 import { TemperatureDevice } from '../../classes/devices/temperatureBluetoothDevice';
+import { BluetoothTypes } from '../../classes/devices/types';
+import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 
 /**
  * The connected Bluetooth devices as signals. `CoffeeBluetoothDevicesService`
@@ -29,6 +31,20 @@ export class DeviceState {
   public readonly temperatureConnected = computed(
     () => !!this.temperatureDevice(),
   );
+
+  /** Whether a device of the kind is connected; reads its signal. */
+  public connected(kind: KnownDeviceKind): boolean {
+    switch (kind) {
+      case BluetoothTypes.SCALE:
+        return this.scaleConnected();
+      case BluetoothTypes.PRESSURE:
+        return this.pressureConnected();
+      case BluetoothTypes.TEMPERATURE:
+        return this.temperatureConnected();
+      case BluetoothTypes.TDS:
+        return !!this.refractometerDevice();
+    }
+  }
 
   private readonly startConnectionSource = signal(false);
   /** While the app scans for and connects the saved devices after its start. */

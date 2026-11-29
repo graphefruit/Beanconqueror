@@ -12,6 +12,7 @@ import {
   knownOfKind,
   MAX_KNOWN_DEVICES_PER_KIND,
   mergedOnImport,
+  phonePlatform,
   recordConnected,
   sanitizeKnownDevices,
   seedKnownDevices,
@@ -594,6 +595,14 @@ describe('known Bluetooth devices', () => {
     });
   });
 
+  it('tells the platform of the phone, none in the browser', () => {
+    const on = (name: string) => ({ is: (each: string) => each === name });
+
+    expect(phonePlatform(on('ios'))).toBe('ios');
+    expect(phonePlatform(on('android'))).toBe('android');
+    expect(phonePlatform(on('desktop'))).toBe('');
+  });
+
   describe('deviceTitle', () => {
     it('is the label, else the advertised name, else the type, else the id', () => {
       expect(deviceTitle(known({ label: 'Kitchen' }))).toBe('Kitchen');
@@ -637,6 +646,8 @@ describe('known Bluetooth devices', () => {
         id: 'A2',
         type: ScaleType.LUNAR,
         title: 'new',
+        name: 'new',
+        label: '',
         status: 'in-range',
         lastConnected: NOW - 60,
         active: false,

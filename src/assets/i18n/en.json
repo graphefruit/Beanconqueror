@@ -1476,7 +1476,8 @@
             "IN_RANGE": "in range",
             "SEARCHING": "searching …",
             "NOT_FOUND": "not found",
-            "OTHER_PHONE": "from another phone"
+            "OTHER_PHONE": "from another phone",
+            "NOT_CONNECTED": "not connected"
         },
         "STEP": {
             "WAITING_START": "The saved devices are being connected after the start …",
@@ -1492,6 +1493,16 @@
             "FAILED": "{{name}} could not be connected. Please try again.",
             "PAUSED": "The search for {{name}} stopped because the app went to the background. Please try again."
         }
+    },
+    "KNOWN_DEVICES": {
+        "RENAME": "Rename {{name}}",
+        "FORGET": "Forget {{name}}",
+        "RENAME_TITLE": "Rename device",
+        "RENAME_MESSAGE": "Your own name for {{name}}. Leave it empty to show the name of the device again.",
+        "LABEL": "Name of the device",
+        "FORGET_TITLE": "Forget device?",
+        "FORGET_QUESTION": "{{name}} is removed from the known devices. A new search finds it again.",
+        "FORGET_ACTIVE_QUESTION": "{{name}} is disconnected and removed from the known devices. A new search finds it again."
     },
     "BLUETOOTH_SWITCH_DEVICE": "Switch device",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "Generate share code \/ nfc",

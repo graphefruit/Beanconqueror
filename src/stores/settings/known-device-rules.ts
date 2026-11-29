@@ -324,6 +324,10 @@ export interface KnownDeviceRow {
   readonly type: string;
   /** See `deviceTitle`. */
   readonly title: string;
+  /** The advertised name, '' when not known. */
+  readonly name: string;
+  /** The user's name for it, '' for none. */
+  readonly label: string;
   readonly status: KnownDeviceStatus;
   /** Unix seconds, 0 when not known. */
   readonly lastConnected: number;
@@ -340,6 +344,16 @@ export interface DeviceSighting {
   readonly searching: boolean;
   /** Of this phone; '' in the browser, where every entry counts as its own. */
   readonly platform: KnownDevicePlatform;
+}
+
+/** The platform of this phone; '' in the browser. */
+export function phonePlatform(platform: {
+  is(name: 'ios' | 'android'): boolean;
+}): KnownDevicePlatform {
+  if (platform.is('ios')) {
+    return 'ios';
+  }
+  return platform.is('android') ? 'android' : '';
 }
 
 /** The name the user knows a device by; the id when nothing else is known. */
@@ -385,6 +399,8 @@ export function knownDeviceRows(
         id: entry.id,
         type: entry.type,
         title: deviceTitle(entry),
+        name: entry.name,
+        label: entry.label,
         status,
         lastConnected: entry.last_connected,
         active,

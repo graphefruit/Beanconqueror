@@ -1476,7 +1476,8 @@
             "IN_RANGE": "in Reichweite",
             "SEARCHING": "wird gesucht …",
             "NOT_FOUND": "nicht gefunden",
-            "OTHER_PHONE": "von anderem Gerät"
+            "OTHER_PHONE": "von anderem Gerät",
+            "NOT_CONNECTED": "nicht verbunden"
         },
         "STEP": {
             "WAITING_START": "Verbindung beim Start läuft …",
@@ -1492,6 +1493,16 @@
             "FAILED": "{{name}} konnte nicht verbunden werden. Bitte erneut versuchen.",
             "PAUSED": "Die Suche nach {{name}} wurde abgebrochen, weil die App in den Hintergrund ging. Bitte erneut versuchen."
         }
+    },
+    "KNOWN_DEVICES": {
+        "RENAME": "{{name}} umbenennen",
+        "FORGET": "{{name}} vergessen",
+        "RENAME_TITLE": "Gerät umbenennen",
+        "RENAME_MESSAGE": "Eigener Name für {{name}}. Leer lassen, um wieder den Gerätenamen zu zeigen.",
+        "LABEL": "Name des Geräts",
+        "FORGET_TITLE": "Gerät vergessen?",
+        "FORGET_QUESTION": "{{name}} wird aus den bekannten Geräten entfernt. Eine neue Suche findet es wieder.",
+        "FORGET_ACTIVE_QUESTION": "{{name}} wird getrennt und aus den bekannten Geräten entfernt. Eine neue Suche findet es wieder."
     },
     "BLUETOOTH_SWITCH_DEVICE": "Gerät wechseln",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "Generiere QR-Code \/ NFC",

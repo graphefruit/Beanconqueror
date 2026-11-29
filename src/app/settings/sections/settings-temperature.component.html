@@ -26,6 +26,9 @@
         <ion-icon aria-hidden="true" name="bluetooth-outline" slot="end" />
       </ion-item>
       }
+    </ion-list>
+    <app-known-devices [kind]="BluetoothTypes.TEMPERATURE" />
+    <ion-list>
       <ion-item>
         <ion-checkbox label-placement='start'
           [ngModel]="settings().temperature_stay_connected" (ngModelChange)="editor.change({ temperature_stay_connected: $event })">

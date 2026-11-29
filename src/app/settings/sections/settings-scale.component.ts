@@ -40,6 +40,7 @@ import { UIHelper } from '../../../services/uiHelper';
 import { rangePin } from '../../../stores/settings/settings-rules';
 import { SettingsDevices } from '../settings-devices';
 import { SettingsEditor } from '../settings-editor';
+import { KnownDevicesComponent } from './known-devices.component';
 
 @Component({
   selector: 'app-settings-scale',
@@ -47,6 +48,7 @@ import { SettingsEditor } from '../settings-editor';
   styleUrl: './settings-section.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    KnownDevicesComponent,
     FormsModule,
     DecimalPipe,
     TranslatePipe,

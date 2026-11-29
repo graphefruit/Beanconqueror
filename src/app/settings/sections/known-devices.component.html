@@ -1,0 +1,29 @@
+@if (rows().length > 0) {
+<h3 class="known-heading field-label" [id]="headingId()">{{ "BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES" | translate }}</h3>
+<ion-list role="list" [attr.aria-labelledby]="headingId()">
+  @for (row of rows(); track row.id; let index = $index) {
+  <ion-item role="listitem" lines="full" [class.known-other-phone]="row.status === 'other-phone'">
+    <ion-label class="ion-text-wrap">
+      <div class="field-label">{{ row.title }}@if (row.showType) {<span>, {{ row.type }}</span>}</div>
+      <p>
+        @if (row.statusKey) {<span>{{ row.statusKey | translate }}, </span>}
+        @if (row.lastConnected > 0) {
+        <span>{{ "BLUETOOTH_DEVICE_CHOOSER.LAST_CONNECTED" | translate: { date: (row.lastConnected | formatDate: [dateFormat()]) } }}</span>
+        } @else {
+        <span>{{ "BLUETOOTH_DEVICE_CHOOSER.LAST_CONNECTED_UNKNOWN" | translate }}</span>
+        }
+      </p>
+      <p class="known-id" aria-hidden="true">{{ row.id }}</p>
+    </ion-label>
+    <ion-button class="known-rename" slot="end" fill="clear" color="accent"
+      [attr.aria-label]="'KNOWN_DEVICES.RENAME' | translate: { name: row.title }" (click)="rename(row)">
+      <ion-icon slot="icon-only" name="create-outline" aria-hidden="true" />
+    </ion-button>
+    <ion-button class="known-forget" slot="end" fill="clear" color="accent"
+      [attr.aria-label]="'KNOWN_DEVICES.FORGET' | translate: { name: row.title }" (click)="forget(row, index)">
+      <ion-icon slot="icon-only" name="trash-outline" aria-hidden="true" />
+    </ion-button>
+  </ion-item>
+  }
+</ion-list>
+}
