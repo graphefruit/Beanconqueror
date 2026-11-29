@@ -1,0 +1,48 @@
+@switch (segment()) {
+  @case ('general') {
+    @for (card of cards().general; track card.title) {
+      <ion-card class='ion-padding' [style.margin-top.px]='$first ? null : 30'>
+        <ion-title role="heading" aria-level="2" class='ion-no-padding'>{{ card.title | translate }}</ion-title>
+        @for (row of card.rows; track row.key) {
+          <ion-item [disabled]='row.fixed' [lines]='row.lines' tappable>
+            <ion-checkbox label-placement='start' [formControl]='form.controls[row.key]'>
+              <div class='ion-label'>
+                <div class="field-label">{{ row.label | translate }}</div>
+                <p>{{ row.tooltip | translate }}</p>
+              </div>
+            </ion-checkbox>
+          </ion-item>
+        }
+      </ion-card>
+    }
+  }
+  @case ('sortinformation') {
+    <ion-card>
+      <ion-card-content>
+        <ion-item lines='none'>
+          <ion-checkbox label-placement='start' [formControl]='form.controls.bean_information'>
+            <div class='ion-label'>
+              <div class="field-label">{{ "ENABLE_BEAN_SORT_INFORMATION" | translate }}</div>
+              <p>{{ "ENABLE_BEAN_SORT_INFORMATION_TOOLTIP" | translate }}</p>
+            </div>
+          </ion-checkbox>
+        </ion-item>
+      </ion-card-content>
+    </ion-card>
+    @if (sortShown()) {
+      <ion-card class='ion-padding'>
+        <ion-title role="heading" aria-level="2" class='ion-no-padding'>{{ cards().sort.title | translate }}</ion-title>
+        @for (row of cards().sort.rows; track row.key) {
+          <ion-item [lines]='row.lines' tappable>
+            <ion-checkbox label-placement='start' [formControl]='form.controls[row.key]'>
+              <div class='ion-label'>
+                <div class="field-label">{{ row.label | translate }}</div>
+                <p>{{ row.tooltip | translate }}</p>
+              </div>
+            </ion-checkbox>
+          </ion-item>
+        }
+      </ion-card>
+    }
+  }
+}

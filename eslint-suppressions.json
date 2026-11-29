@@ -36,27 +36,6 @@
       "count": 2
     }
   },
-  "src/app/bean-parameter/bean-list-view-parameter/bean-list-view-parameter.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/bean-parameter/bean-manage-parameter/bean-manage-parameter.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/bean-parameter/bean-parameter.page.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
   "src/app/beans/bean-popover-freeze/__tests__/bean-popover-freeze.component.spec.ts": {
     "@typescript-eslint/no-unsafe-return": {
       "count": 1

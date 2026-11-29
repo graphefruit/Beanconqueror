@@ -1296,18 +1296,18 @@ Counts on 2026-11-29, in `src`, `*.ts` without `*.spec.ts`:
 
 | Pattern (`grep -E`)                           | Lines                 | Files |
 | --------------------------------------------- | --------------------- | ----- |
-| `detectChanges\(`                             | 12                    | 10    |
+| `detectChanges\(`                             | 10                    | 8     |
 | `markForCheck\(`                              | 19                    | 5     |
 | `[zZ]one\.run\(`                              | 0                     | 0     |
 | `runOutsideAngular`                           | 0                     | 0     |
 | `inject\(NgZone\)\|: NgZone`                  | 0                     | 0     |
 | `setTimeout\(` (many used to defer an update) | 110                   | 54    |
-| `ChangeDetectionStrategy\.OnPush`             | 144 of 185 components | 144   |
-| `ChangeDetectionStrategy\.Eager`              | 41 of 185 components  | 41    |
-| `\b(signal\|computed)(<.*>)?\(`               | 516                   | 127   |
+| `ChangeDetectionStrategy\.OnPush`             | 148 of 186 components | 148   |
+| `ChangeDetectionStrategy\.Eager`              | 38 of 186 components  | 38    |
+| `\b(signal\|computed)(<.*>)?\(`               | 521                   | 130   |
 
 Components are counted with `@Component\(`; every one names its strategy.
-`pnpm -s count:eager` prints 42: it also counts a test component in a spec.
+`pnpm -s count:eager` prints 39: it also counts a test component in a spec.
 
 Re-count a row with, for example:
 `grep -rE 'detectChanges\(' src --include='*.ts' --exclude='*.spec.ts' | wc -l`

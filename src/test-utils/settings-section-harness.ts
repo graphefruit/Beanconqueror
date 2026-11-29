@@ -1,4 +1,4 @@
-import { Provider, Type } from '@angular/core';
+import { EnvironmentProviders, Provider, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
@@ -79,7 +79,7 @@ export class SectionHarness<T> {
 
   public constructor(
     private readonly section: Type<T>,
-    private readonly providers: Provider[] = [],
+    private readonly providers: (Provider | EnvironmentProviders)[] = [],
   ) {}
 
   public get component(): T {
