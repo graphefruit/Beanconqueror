@@ -127,7 +127,7 @@ test('reminder to share analytics', async ({ page }) => {
   });
   const decline = page.getByRole('button', { name: /^Don't activate/ });
   await expect(decline).toBeVisible();
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
   const label = page.locator('ion-button', { hasText: /^Don't activate/ });
   const text = await label.textContent();
   const left = Number(/-\s*(\d+)/.exec(text ?? '')?.[1] ?? 0);

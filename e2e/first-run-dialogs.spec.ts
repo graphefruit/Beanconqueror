@@ -261,8 +261,9 @@ test.describe('reminder to share analytics', () => {
 
     const dialog = page.getByRole('dialog', { name: 'Analytics & Tracking' });
     await expect(dialog).toBeVisible();
-    // Stop the clock to step through the countdown.
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10);
+    // Stop the clock to step through the countdown. The margin keeps the pause in the future
+    // on a busy machine; the test reads the seconds left after pausing.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
     await expect(decline(page)).toBeDisabled();
     const left = await secondsLeft(page);
     expect(left).toBeGreaterThan(0);
