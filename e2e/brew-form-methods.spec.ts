@@ -186,7 +186,8 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
   await expectMethodView(page, 'espresso');
   await chooseMethod(page, 'V60');
   await expectMethodView(page, 'filter');
-  await chooseMethod(page, 'Sanremo');
+  // Its radio tells the machine, which the entry shows as an icon.
+  await chooseMethod(page, 'Sanremo', 'Sanremo, connected to Sanremo YOU');
   await expectMethodView(page, 'sanremo');
   await chooseMethod(page, 'V60');
   await expectMethodView(page, 'filter');
