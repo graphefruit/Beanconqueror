@@ -162,3 +162,49 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     import: 5_300, // 3,420 / 4,009
   },
 };
+
+/**
+ * Upper limits for the live graph while a brew runs (e2e/perf/live-graph.perf.ts), per 30 s window
+ * at 4x CPU throttling, in milliseconds.
+ *
+ * From three runs of each test on an Apple M2 Max (2026-11-29), machine 7 % busy for the brew
+ * form and 7 to 8 % for the maximized graph, so all three count for each view (`BUSY_LIMIT`). The
+ * comments give the maximum of the early (0–30 s) and the late window (30–60 s, 300 values per
+ * line), which are each checked. Each budget is that maximum plus 30 %, but at least plus 50 ms,
+ * rounded up to 10 ms, as for `BUDGETS`; `p95Frame` is the maximum plus 30 % rounded up to whole
+ * milliseconds, as the 50 ms minimum does not fit a value this small (it would allow 14 fps).
+ * No run had a long task. Earlier runs at 25 % busy had up to 658 ms of long tasks in the
+ * maximized late window, tasks of 50 to 53 ms just over the 50 ms at which a task counts as long,
+ * so that sum jumps on a machine that is not idle.
+ *
+ * The maximized test starts its windows only after the graph is maximized, so both windows show
+ * the maximized graph; the brew runs from before. Its late window still costs more than the early
+ * one (frames of 42 to 43 ms against 24 to 26 ms, p95), so the maximized graph gets slower the
+ * longer the brew runs. That growth is what the graph relief has to bring down; lower the budgets
+ * then.
+ */
+export interface LiveGraphBudget {
+  /** 95th percentile of the frame intervals. */
+  p95Frame: number;
+  longestFrame: number;
+  /** Sum of the long tasks in the window. */
+  longTasksTotal: number;
+  /** Longest time the graph showed old values; the simulation sends a value every 100 ms. */
+  longestPaintGap: number;
+}
+
+export const LIVE_GRAPH_BUDGETS: Record<'form' | 'maximized', LiveGraphBudget> =
+  {
+    form: {
+      p95Frame: 25, // 19
+      longestFrame: 90, // 34
+      longTasksTotal: 50, // 0
+      longestPaintGap: 170, // 119
+    },
+    maximized: {
+      p95Frame: 56, // 43
+      longestFrame: 100, // 47
+      longTasksTotal: 50, // 0
+      longestPaintGap: 180, // 130
+    },
+  };

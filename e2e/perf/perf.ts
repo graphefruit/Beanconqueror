@@ -460,3 +460,108 @@ export function report(
       .join(', ')}`,
   });
 }
+
+/**
+ * The live graph while a brew runs, in the browser (e2e/perf/live-graph.perf.ts) and on a phone
+ * (e2e/device/live-graph.device.ts): its canvases in the brew form and maximized (brew-flow), and
+ * the length of each of the two windows measured one after the other. The graph redraws all of its
+ * points, so the second window, with 300 to 600 values per line, is the costlier one.
+ */
+export const LIVE_GRAPH = {
+  windowMs: 30_000,
+  canvases: {
+    form: 'brew-brewing-graph .uplot canvas',
+    maximized: 'brew-flow .uplot canvas',
+  },
+} as const;
+
+export type LiveGraphView = keyof typeof LIVE_GRAPH.canvases;
+
+export interface StreamResult {
+  /** Measured time, from the first to the last frame. */
+  duration: number;
+  frames: number;
+  /** 95th percentile of the frame intervals. */
+  p95Frame: number;
+  longestFrame: number;
+  /** Frames that took longer than 50 ms (below 20 fps). */
+  slowFrames: number;
+  /** Long tasks in the measured time: their sum and the longest one. */
+  longTasksTotal: number;
+  longestTask: number;
+  /** Frames in which the canvases of `selector` were painted on. */
+  paints: number;
+  /** Longest time between two of those frames: how long the graph showed old values. */
+  longestPaintGap: number;
+}
+
+/**
+ * Watches the canvases of `selector` every frame for `durationMs` while the app feeds them on its
+ * own, e.g. the live graph while a brew runs. A painting call between two frames counts as one
+ * paint, so `paints` is how often the graph caught up with new values.
+ */
+export async function measureStream(
+  page: Page,
+  selector: string,
+  durationMs: number,
+): Promise<StreamResult> {
+  return page.evaluate(
+    async ({ selector, durationMs }) => {
+      const perf = (window as unknown as PerfWindow).__perf;
+      const canvases = [
+        ...document.querySelectorAll<HTMLCanvasElement>(selector),
+      ].filter((canvas) => {
+        const box = canvas.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+      });
+      if (canvases.length === 0) {
+        throw new Error(`no visible canvas ${selector}`);
+      }
+      const lastDraw = () =>
+        canvases.reduce(
+          (latest, canvas) =>
+            Math.max(latest, perf.canvasDraws.get(canvas)?.last ?? 0),
+          0,
+        );
+      await perf.nextFrame();
+      const start = performance.now();
+      const frames: number[] = [];
+      const paints: number[] = [];
+      let previous = start;
+      let drawn = lastDraw();
+      while (previous - start < durationMs) {
+        await perf.nextFrame();
+        const now = performance.now();
+        frames.push(now - previous);
+        previous = now;
+        const last = lastDraw();
+        if (last !== drawn) {
+          paints.push(now);
+          drawn = last;
+        }
+      }
+      const end = previous;
+      const sorted = [...frames].sort((a, b) => a - b);
+      const gaps = paints.map(
+        (at, i) => at - (i === 0 ? start : paints[i - 1]),
+      );
+      const tasks = perf.longTasks
+        .filter((t) => t.end > start && t.start < end)
+        .map((t) => Math.min(t.end, end) - Math.max(t.start, start));
+      return {
+        duration: Math.round(end - start),
+        frames: frames.length,
+        p95Frame: Math.round(sorted[Math.floor(sorted.length * 0.95)] ?? 0),
+        longestFrame: Math.round(Math.max(0, ...frames)),
+        slowFrames: frames.filter((f) => f > 50).length,
+        longTasksTotal: Math.round(tasks.reduce((sum, t) => sum + t, 0)),
+        longestTask: Math.round(Math.max(0, ...tasks)),
+        paints: paints.length,
+        longestPaintGap: Math.round(
+          Math.max(0, ...gaps, end - (paints.at(-1) ?? start)),
+        ),
+      };
+    },
+    { selector, durationMs },
+  );
+}
