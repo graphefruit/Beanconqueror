@@ -10,11 +10,12 @@ import {
   NO_ERRORS_SCHEMA,
   OnDestroy,
   Output,
+  provideZonelessChangeDetection,
   Signal,
   signal,
   WritableSignal,
 } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 
@@ -143,7 +144,7 @@ describe('BrewBrewingComponent field order', () => {
   /** Which sections are shown, whatever the parameters say. */
   let sections: Record<'before' | 'while' | 'after', WritableSignal<boolean>>;
 
-  beforeEach(waitForAsync(() => {
+  beforeEach(async () => {
     settings = new Settings();
     for (const key of Object.keys(settings.manage_parameters)) {
       (settings.manage_parameters as any)[key] = false;
@@ -199,9 +200,10 @@ describe('BrewBrewingComponent field order', () => {
       },
     });
 
-    TestBed.configureTestingModule({
+    await TestBed.configureTestingModule({
       imports: [BrewBrewingComponent, TranslateModule.forRoot()],
       providers: [
+        provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         {
           provide: UIPreparationStorage,
@@ -301,7 +303,7 @@ describe('BrewBrewingComponent field order', () => {
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     }).compileComponents();
-  }));
+  });
 
   beforeEach(() => {
     // ngAfterViewInit loads the last brew and connects devices; the field

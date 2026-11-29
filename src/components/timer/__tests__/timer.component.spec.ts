@@ -1,11 +1,5 @@
 import { provideZonelessChangeDetection } from '@angular/core';
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-  waitForAsync,
-} from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
@@ -15,6 +9,7 @@ import moment from 'moment';
 import { Settings } from '../../../classes/settings/settings';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { createMockUISettingsStorage } from '../../../test-utils';
+import { advance, installFakeClock } from '../../../test-utils/fake-clock';
 import { TimerComponent } from '../timer.component';
 
 /**
@@ -29,14 +24,15 @@ describe('TimerComponent', () => {
   /** The events the timer has emitted, in their order. */
   let emitted: string[];
 
-  beforeEach(waitForAsync(() => {
+  beforeEach(async () => {
     settings = new Settings();
     const mockUISettingsStorage = createMockUISettingsStorage();
     mockUISettingsStorage.getSettings.and.returnValue(settings);
 
-    TestBed.configureTestingModule({
+    await TestBed.configureTestingModule({
       imports: [TimerComponent, TranslateModule.forRoot()],
       providers: [
+        provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         {
           provide: ModalController,
@@ -48,7 +44,10 @@ describe('TimerComponent', () => {
         },
       ],
     }).compileComponents();
-  }));
+  });
+
+  // Only the test that moves time installs the mock clock.
+  afterEach(() => jasmine.clock().uninstall());
 
   /** Creates a timer, with start values if given, and renders it. */
   function createTimer(_start?: {
@@ -190,20 +189,21 @@ describe('TimerComponent', () => {
     expect(emitted).toEqual(['timerReset', 'timerTicked']);
   });
 
-  it('runs on from its start value when it is started', fakeAsync(() => {
+  it('runs on from its start value when it is started', async () => {
+    installFakeClock();
     settings.brew_milliseconds = true;
     createTimer({ seconds: 30, milliseconds: 250 });
 
     component.startTimer();
-    tick(2300);
+    await advance(2300);
     component.pauseTimer();
     // The tick that was waiting when the timer was paused.
-    tick(10);
+    await advance(10);
 
     expect(component.getSeconds()).toBe(32);
     expect(component.getMilliseconds()).toBe(550);
     expect(shownTime()).toBe('00:32.550');
-  }));
+  });
 });
 
 /**

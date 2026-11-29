@@ -1,10 +1,10 @@
 import { signal } from '@angular/core';
-import { discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 
 import { Subject } from 'rxjs';
 
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
+import { advance, installFakeClock } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 describe('BrewBrewingGraphComponent spoken scale weight', () => {
@@ -88,20 +88,25 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   const said = () => textToSpeech.speak.calls.allArgs().map(([text]) => text);
 
-  afterEach(() => component.deattachToTextToSpeedChange());
+  beforeEach(() => installFakeClock());
 
-  it('says the scale weight with tenths in the app language', fakeAsync(() => {
+  afterEach(() => {
+    component.deattachToTextToSpeedChange();
+    jasmine.clock().uninstall();
+  });
+
+  it('says the scale weight with tenths in the app language', async () => {
     create();
 
     component.attachToTextToSpeechChange();
-    tick(500);
+    await advance(500);
     scale.getWeight.and.returnValue(18.04);
-    tick(500);
+    await advance(500);
 
     expect(said()).toEqual(['18,3', '18']);
-  }));
+  });
 
-  it('starts once the scale is connected', fakeAsync(() => {
+  it('starts once the scale is connected', async () => {
     create();
     Object.assign(scale, {
       timerEvent: new Subject(),
@@ -110,12 +115,12 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     spyOn(component, 'deattachToScaleEvents').and.stub();
 
     void component['__connectSmartScale'](false);
-    tick(500);
+    await advance(500);
 
     expect(said()).toEqual(['18,3']);
-  }));
+  });
 
-  it('says the brew weight again when the scale reconnects during the brew', fakeAsync(() => {
+  it('says the brew weight again when the scale reconnects during the brew', async () => {
     create();
     Object.assign(scale, {
       timerEvent: new Subject(),
@@ -129,24 +134,24 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
     component.deattachToTextToSpeedChange();
     void component['__connectSmartScale'](false);
-    tick(500);
+    await advance(500);
 
     expect(said()).toEqual(['31,5']);
-  }));
+  });
 
-  it('says the shown weight while the brew runs, also when the graph froze it', fakeAsync(() => {
+  it('says the shown weight while the brew runs, also when the graph froze it', async () => {
     create();
     Object.assign(component, { flowProfileTempAll: [{ weight: 0 }] });
     scale.getWeight.and.returnValue(60.24);
     void component.timerStarted(undefined);
     timer.hasStarted = true;
     timer.running = true;
-    tick(500);
+    await advance(500);
 
     expect(said()).toEqual(['60,2']);
-  }));
+  });
 
-  it('says the weight when the scale started the timer', fakeAsync(() => {
+  it('says the weight when the scale started the timer', async () => {
     create();
     Object.assign(scale, {
       timerEvent: new Subject(),
@@ -157,21 +162,21 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     timer.hasStarted = true;
     timer.running = true;
     scale.getWeight.and.returnValue(42.04);
-    tick(500);
+    await advance(500);
 
     expect(said()).toEqual(['42']);
-  }));
+  });
 
-  it('says whole grams when chosen', fakeAsync(() => {
+  it('says whole grams when chosen', async () => {
     create({ language: 'en', text_to_speech_whole_grams: true });
 
     component.attachToTextToSpeechChange();
-    tick(500);
+    await advance(500);
 
     expect(said()).toEqual(['18']);
-  }));
+  });
 
-  it('says nothing without a scale or without spoken weight', fakeAsync(() => {
+  it('says nothing without a scale or without spoken weight', async () => {
     for (const [settings, withScale] of [
       [{}, false],
       [{ text_to_speech_active: false }, true],
@@ -180,98 +185,97 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       create(settings, withScale);
 
       component.attachToTextToSpeechChange();
-      tick(5000);
+      await advance(5000);
 
       expect(textToSpeech.speak.calls.count())
         .withContext(JSON.stringify({ settings, withScale }))
         .toBe(0);
     }
-  }));
+  });
 
-  it('says nothing once the brew has started, also while it is paused', fakeAsync(() => {
+  it('says nothing once the brew has started, also while it is paused', async () => {
     create();
     timer.hasStarted = true;
 
     component.attachToTextToSpeechChange();
-    tick(5000);
+    await advance(5000);
 
     expect(textToSpeech.speak.calls.count()).toBe(0);
-  }));
+  });
 
-  it('goes on through the brew start, saying the brew weight with tenths too', fakeAsync(() => {
+  it('goes on through the brew start, saying the brew weight with tenths too', async () => {
     create();
     component.attachToTextToSpeechChange();
-    tick(500);
+    await advance(500);
 
     void component.timerStarted(undefined);
     timer.hasStarted = true;
     timer.running = true;
     scale.getWeight.and.returnValue(31.46);
-    tick(1000);
+    await advance(1000);
 
     expect(said()).toEqual(['18,3', '31,5', '31,5']);
-  }));
+  });
 
-  it('is silent while paused and says the brew weight again on resume', fakeAsync(() => {
+  it('is silent while paused and says the brew weight again on resume', async () => {
     create();
     scale.getWeight.and.returnValue(31.46);
     void component.timerStarted(undefined);
     timer.hasStarted = true;
     timer.running = true;
-    tick(500);
+    await advance(500);
 
     timer.running = false;
     void component.timerPaused(undefined);
-    tick(1000);
+    await advance(1000);
     timer.running = true;
     void component.timerResumed(undefined);
-    tick(500);
+    await advance(500);
 
     expect(said()).toEqual(['31,5', '31,5']);
-  }));
+  });
 
-  it('says the weight again when the scale button resumes a paused brew', fakeAsync(() => {
+  it('says the weight again when the scale button resumes a paused brew', async () => {
     create();
     void component.timerStarted(undefined);
     timer.hasStarted = true;
     timer.running = true;
     scale.getWeight.and.returnValue(31.46);
-    tick(500);
+    await advance(500);
 
     timer.running = false;
     void component.timerPaused(undefined);
-    tick(1000);
+    await advance(1000);
     // The scale button only restarts the timer; timerResumed is not called.
     timer.running = true;
     scale.getWeight.and.returnValue(40.02);
-    tick(500);
+    await advance(500);
 
     expect(said()).toEqual(['31,5', '40']);
-  }));
+  });
 
-  it('starts again after a reset', fakeAsync(() => {
+  it('starts again after a reset', async () => {
     create();
     void component.timerStarted(undefined);
     timer.hasStarted = true;
-    tick(500);
+    await advance(500);
     textToSpeech.speak.calls.reset();
 
     void component.timerReset(undefined);
     timer.hasStarted = false;
-    tick(200);
-    tick(500);
+    await advance(200);
+    await advance(500);
 
     expect(said()).toEqual(['18,3']);
-    discardPeriodicTasks();
-  }));
+  });
 
-  it('ends with the component', fakeAsync(() => {
+  it('ends with the component', async () => {
     create();
     component.attachToTextToSpeechChange();
 
     component.ngOnDestroy();
-    tick(5000);
+    await advance(5000);
 
     expect(textToSpeech.speak.calls.count()).toBe(0);
-  }));
+  });
 });

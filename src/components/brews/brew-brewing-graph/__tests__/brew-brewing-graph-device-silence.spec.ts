@@ -1,11 +1,11 @@
 import { signal } from '@angular/core';
-import { fakeAsync, tick } from '@angular/core/testing';
 
 import { Subject } from 'rxjs';
 
 import { DEVICE_SILENCE_MS } from '../../../../brew-session/rules/deviceSilenceHint';
 import { ScaleType } from '../../../../classes/devices';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { advance, installFakeClock } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 describe('BrewBrewingGraphComponent hint on a silent device', () => {
@@ -18,6 +18,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
   let warn: jasmine.Spy;
 
   beforeEach(() => {
+    installFakeClock();
     flow = new Subject();
     pressure = new Subject();
     scaleType = ScaleType.LUNAR;
@@ -62,14 +63,16 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
     spyOn(component, 'setActualSmartInformation').and.stub();
   });
 
+  afterEach(() => jasmine.clock().uninstall());
+
   const hints = () => [
     component['silenceHints'].scale(),
     component['silenceHints'].pressure(),
   ];
 
-  it('shows and says the hint when the scale sends nothing', fakeAsync(() => {
+  it('shows and says the hint when the scale sends nothing', async () => {
     component.attachToFlowChange();
-    tick(DEVICE_SILENCE_MS);
+    await advance(DEVICE_SILENCE_MS);
 
     expect(hints()).toEqual(['DEVICE_SILENCE_HINT.SCALE', null]);
     expect(announce).toHaveBeenCalledOnceWith(
@@ -78,72 +81,72 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
       'device-silence-scale',
     );
     expect(warn.calls.mostRecent().args[0]).toContain('LUNAR-123');
-  }));
+  });
 
-  it('asks to load a Futula scale', fakeAsync(() => {
+  it('asks to load a Futula scale', async () => {
     scaleType = ScaleType.FUTULA;
     component.attachToFlowChange();
-    tick(DEVICE_SILENCE_MS);
+    await advance(DEVICE_SILENCE_MS);
 
     expect(hints()[0]).toBe('DEVICE_SILENCE_HINT.SCALE_ON_CHANGE');
-  }));
+  });
 
-  it('stays quiet when the scale sends a value', fakeAsync(() => {
+  it('stays quiet when the scale sends a value', async () => {
     component.attachToFlowChange();
     flow.next({});
-    tick(DEVICE_SILENCE_MS);
+    await advance(DEVICE_SILENCE_MS);
 
     expect(hints()).toEqual([null, null]);
     expect(announce).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('removes the hint silently with the first value', fakeAsync(() => {
+  it('removes the hint silently with the first value', async () => {
     component.attachToFlowChange();
-    tick(DEVICE_SILENCE_MS);
+    await advance(DEVICE_SILENCE_MS);
     flow.next({});
 
     expect(hints()[0]).toBeNull();
     expect(announce).toHaveBeenCalledTimes(1);
-  }));
+  });
 
-  it('says nothing after leaving the page within the wait', fakeAsync(() => {
+  it('says nothing after leaving the page within the wait', async () => {
     component.attachToFlowChange();
     component.deattachToFlowChange();
-    tick(DEVICE_SILENCE_MS);
+    await advance(DEVICE_SILENCE_MS);
 
     expect(hints()).toEqual([null, null]);
     expect(announce).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('waits once although it is attached again', fakeAsync(() => {
+  it('waits once although it is attached again', async () => {
     component.attachToFlowChange();
-    tick(DEVICE_SILENCE_MS - 1000);
+    await advance(DEVICE_SILENCE_MS - 1000);
     component.attachToFlowChange();
-    tick(DEVICE_SILENCE_MS);
+    await advance(DEVICE_SILENCE_MS);
 
     expect(announce).toHaveBeenCalledTimes(1);
-  }));
+  });
 
-  it('removes the hint when the scale disconnects', fakeAsync(() => {
+  it('removes the hint when the scale disconnects', async () => {
     component.attachToFlowChange();
-    tick(DEVICE_SILENCE_MS);
+    await advance(DEVICE_SILENCE_MS);
     component.deattachToFlowChange();
 
     expect(hints()[0]).toBeNull();
-  }));
+  });
 
-  it('does not interrupt a running brew', fakeAsync(() => {
+  it('does not interrupt a running brew', async () => {
     timerRunning = true;
     component.attachToFlowChange();
-    tick(DEVICE_SILENCE_MS);
+    await advance(DEVICE_SILENCE_MS);
 
     expect(hints()).toEqual([null, null]);
     expect(announce).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('shows the hint when the pressure sensor sends nothing', fakeAsync(() => {
+  it('shows the hint when the pressure sensor sends nothing', async () => {
     component.attachToPressureChange();
-    tick(DEVICE_SILENCE_MS);
+    await advance(DEVICE_SILENCE_MS);
 
     expect(hints()).toEqual([null, 'DEVICE_SILENCE_HINT.PRESSURE']);
     expect(announce).toHaveBeenCalledOnceWith(
@@ -155,15 +158,15 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
     pressure.next({ actual: 2 });
     expect(hints()[1]).toBeNull();
     component.deattachToPressureChange();
-  }));
+  });
 
-  it('does not watch the pressure sensor outside espresso', fakeAsync(() => {
+  it('does not watch the pressure sensor outside espresso', async () => {
     component.data = {
       getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.POUR_OVER }),
     } as never;
     component.attachToPressureChange();
-    tick(DEVICE_SILENCE_MS);
+    await advance(DEVICE_SILENCE_MS);
 
     expect(hints()).toEqual([null, null]);
-  }));
+  });
 });
