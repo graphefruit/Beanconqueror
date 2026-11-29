@@ -7,10 +7,11 @@ import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { errorSummary } from '../../classes/log/logSummary';
 import { Settings } from '../../classes/settings/settings';
+import { storedOrReported } from '../../classes/storedOrReported';
 import { Visualizer } from '../../classes/visualizer/visualizer';
+import { BaristamodeBrewCommands } from '../../stores/baristamode/baristamode-brew-commands';
 import { BrewCommands } from '../../stores/brews/brew-commands';
 import { UIAlert } from '../uiAlert';
-import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
 import { UIBrewHelper } from '../uiBrewHelper';
 import { UIFileHelper } from '../uiFileHelper';
 import { UILog } from '../uiLog';
@@ -22,7 +23,7 @@ export class VisualizerService {
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiToast = inject(UIToast);
   private readonly brewCommands = inject(BrewCommands);
-  private readonly uiBaristamodeBrewStorage = inject(UIBaristamodeBrewStorage);
+  private readonly baristamodeBrewCommands = inject(BaristamodeBrewCommands);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiLog = inject(UILog);
   private readonly uiBrewHelper = inject(UIBrewHelper);
@@ -245,10 +246,13 @@ export class VisualizerService {
             JSON.stringify(responseJson),
         );
       }
-      _brew.customInformation.visualizer_id = visualizerId;
-      await this.uiBaristamodeBrewStorage.update(_brew);
-
-      if (_showToast === true) {
+      const stored = await storedOrReported(this.uiAlert, () =>
+        this.baristamodeBrewCommands.setVisualizerId(
+          _brew.config.uuid,
+          visualizerId,
+        ),
+      );
+      if (stored && _showToast === true) {
         this.uiToast.showInfoToastBottom('VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY');
       }
       return;

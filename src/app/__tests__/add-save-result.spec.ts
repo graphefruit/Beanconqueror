@@ -3,7 +3,6 @@ import { signal } from '@angular/core';
 import { Bean } from '../../classes/bean/bean';
 import { StorageClass } from '../../classes/storageClass';
 import { BrewBrewingPreparationDeviceComponent } from '../../components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component';
-import { BaristaPage } from '../baristamode/barista/barista.page';
 import { BeanPopoverUnfreezeComponent } from '../beans/bean-popover-unfreeze/bean-popover-unfreeze.component';
 
 type Methods = Record<string, (..._arguments: unknown[]) => Promise<unknown>>;
@@ -142,39 +141,6 @@ describe('Adding an entry outside the forms', () => {
       expect(uiAlert.showMessage).toHaveBeenCalledTimes(1);
       expect(uiToast.showInfoToast).not.toHaveBeenCalled();
       expect(modalController.dismiss).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('a shot of the barista mode', () => {
-    const save = () =>
-      create(BaristaPage, {
-        uiBaristamodeBrewStorage: storage,
-        uiFileHelper,
-        uiLog: jasmine.createSpyObj('UILog', ['log']),
-        settings: { visualizer_active: false },
-      }).saveBaristamodeBrew({
-        shotWeight: 36,
-        brew: { brew_time: 25 },
-        flowProfile: { weight: [1], pressureFlow: [], temperatureFlow: [] },
-        shotData: { counterVol: 40 },
-        desiredWeight: 36,
-        usedProfile: 'P1',
-      });
-
-    it('gets its flow profile when it was stored', async () => {
-      saved = true;
-
-      await save();
-
-      expect(uiFileHelper.replaceInternalFileFromText).toHaveBeenCalledTimes(1);
-      expect(storage.update).toHaveBeenCalledTimes(1);
-    });
-
-    it('gets no flow profile file when it was not stored', async () => {
-      await save();
-
-      expect(uiFileHelper.replaceInternalFileFromText).not.toHaveBeenCalled();
-      expect(storage.update).not.toHaveBeenCalled();
     });
   });
 

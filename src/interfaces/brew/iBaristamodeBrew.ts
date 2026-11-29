@@ -64,6 +64,4 @@ export interface IBaristamodeBrew {
   flow_profile: string;
   customInformation: ICustomInformationBrew;
   method_of_preparation: string;
-  // Functions
-  formateDate(): string;
 }

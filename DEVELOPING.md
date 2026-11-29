@@ -340,7 +340,12 @@ SCREENS_DIR=/tmp/screens pnpm e2e:screens                      # after it: fails
 `pnpm e2e:perf` measures the app with 7,000, 15,000 and 30,000 brews
 (`e2e/perf/large-data.perf.ts`) and fails when a value exceeds its budget in
 `e2e/perf/budgets.ts`; `PERF_TIERS=50000 pnpm e2e:perf` measures other numbers of brews without
-budgets. A run takes several minutes,
+budgets. `e2e/perf/baristamode.perf.ts` measures the barista mode's start, shot list and
+statistics only when `PERF_SHOTS` is set, so a plain run and the nightly run leave it out until
+its budgets are confirmed: `PERF_SHOTS=10000,30000 pnpm e2e:perf` checks 10,000 and 30,000 shots
+against their budgets, other numbers (`PERF_SHOTS=50000`) only measure. Its `PERF` line carries
+`dailyChartsFirstDraw`; below `CHART_DELAY` (150 ms) the charts were drawn before the fixed wait.
+A run takes several minutes,
 so it is not part of `pnpm e2e` or CI; run it before and after changes to storage, lists,
 statistics, start-up or backups.
 

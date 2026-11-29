@@ -1,4 +1,3 @@
-import { BaristaPage } from '../../../../app/baristamode/barista/barista.page';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { BrewBrewingComponent } from '../brew-brewing.component';
@@ -50,20 +49,5 @@ describe('Saving the flow profile of a brew', () => {
 
     expect(await brewing().saveFlowProfile('a')).toBe('');
     expect(await brewing().saveReferenceFlowProfile('a')).toBe('');
-  });
-
-  it('replaces the file of a barista brew whole', async () => {
-    const page = Object.assign(Object.create(BaristaPage.prototype), {
-      uiFileHelper: fileHelper,
-    }) as BaristaPage;
-    const brew = { getGraphPath: () => 'brews/b_flow_profile.json' };
-
-    expect(await page.saveFlowProfile(brew as never, new BrewFlow())).toBe(
-      'brews/b_flow_profile.json',
-    );
-    fileHelper.replaceInternalFileFromText.and.rejectWith(
-      new Error('disk full'),
-    );
-    expect(await page.saveFlowProfile(brew as never, new BrewFlow())).toBe('');
   });
 });

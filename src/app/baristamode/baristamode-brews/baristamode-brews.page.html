@@ -4,8 +4,9 @@
   </app-header>
 </ion-header>
 <ion-content>
-  <app-virtual-list [items]="brews" [itemKey]="brewKey" [estimateSize]="180" [clearOfAddButton]="false">
-    @if (brews.length === 0) {
+  @let shown = shots();
+  <app-virtual-list [items]="shown" [itemKey]="shotKey" [estimateSize]="180" [clearOfAddButton]="false">
+    @if (shown.length === 0) {
       <div class="ion-padding ion-text-center">
         <div>
           <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-cup" size="large" />
@@ -15,8 +16,8 @@
         </div>
       </div>
     }
-    <ng-template [appVirtualRow]="brews" let-brew>
-      <baristamode-brew-information [brew]="brew" />
+    <ng-template [appVirtualRow]="shown" let-shot>
+      <baristamode-brew-information [brew]="shot" />
     </ng-template>
   </app-virtual-list>
 </ion-content>

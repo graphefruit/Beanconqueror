@@ -644,6 +644,21 @@ describe('VisualizerService', () => {
       ]);
     });
 
+    it('tells that saving failed instead of claiming success when the id of the shot could not be stored', async () => {
+      const brew = await storedBaristaBrew();
+      database.failingWrites.add('BARISTAMODE_BREWS');
+
+      await expectAsync(
+        service.uploadBaristamodeBrewToVisualizer(brew),
+      ).toBeResolved();
+
+      expect(
+        storedBrews('BARISTAMODE_BREWS')[0].customInformation.visualizer_id,
+      ).toBe('');
+      expect(showMessage.calls.allArgs()).toEqual([SAVE_FAILED_MESSAGE]);
+      expect(showInfoToastBottom).not.toHaveBeenCalled();
+    });
+
     it('known gap: never sends the id a shot already has', async () => {
       const brew = await storedBaristaBrew();
       brew.customInformation.visualizer_id = 'shot-old';

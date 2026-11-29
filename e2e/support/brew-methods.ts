@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
+import { SANREMO_RUNTIME_OFF } from './baristamode';
 import type { FirstBrewData } from './first-brew';
+import { SANREMO_URL } from './synthetic-data';
 
 /**
  * Preparation methods of different kinds next to the V60 of `startWithFirstBrew`, for tests of
@@ -9,9 +11,6 @@ import type { FirstBrewData } from './first-brew';
 
 export type Method = FirstBrewData['PREPARATION'][number];
 export type Parameters = Method['manage_parameters'];
-
-/** The address of the simulated Sanremo YOU; mock it with `connectSanremo`. */
-const SANREMO_URL = 'http://sanremo.test';
 
 /** Adds a copy of the V60 under another name and id. */
 function addMethod(
@@ -84,25 +83,8 @@ export function globalParameters(data: FirstBrewData): Parameters {
   return data.SETTINGS[0].manage_parameters;
 }
 
-/** What a switched-off Sanremo YOU answers on `/api/runtime`; `status` is 1 while it is on. */
-const SANREMO_OFF = {
-  status: 0,
-  description: 'OFF',
-  statusPhase: 0,
-  alarms: 0,
-  warnings: 0,
-  tempBoilerCoffe: 77.1,
-  tempBolierServices: 91.9,
-  pumpServicesPress: 0,
-  pumpPress: 0,
-  counterVol: 0,
-  realtimeFlow: 0,
-  setPressPaddle: 0.0,
-  inetTime: { YY: 26, MM: 11, DD: 28, h: 20, m: 24 },
-};
-
 /** What the Sanremo YOU answers while heating up or ready; only `status` tells it from off. */
-const SANREMO_ON = { ...SANREMO_OFF, status: 1, description: 'ON' };
+const SANREMO_ON = { ...SANREMO_RUNTIME_OFF, status: 1, description: 'ON' };
 
 /**
  * How the simulated Sanremo YOU answers: switched on or off, with an HTTP error, or not at all
@@ -128,7 +110,7 @@ export async function connectSanremo(
       default:
         return route.fulfill({
           status: 200,
-          json: answer === 'on' ? SANREMO_ON : SANREMO_OFF,
+          json: answer === 'on' ? SANREMO_ON : SANREMO_RUNTIME_OFF,
         });
     }
   });
