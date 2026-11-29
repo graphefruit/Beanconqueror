@@ -264,9 +264,7 @@ export class GreenBeanInformationComponent {
   }
 
   public async editBean() {
-    await this.uiGreenBeanHelper.editGreenBean(
-      toLegacyGreenBean(this.greenBean()),
-    );
+    await this.uiGreenBeanHelper.editGreenBean(this.greenBean());
   }
 
   public async deleteBean(): Promise<void> {
@@ -306,8 +304,6 @@ export class GreenBeanInformationComponent {
       GREEN_BEAN_TRACKING.ACTIONS.REPEAT,
     );
 
-    await this.uiGreenBeanHelper.repeatGreenBean(
-      toLegacyGreenBean(this.greenBean()),
-    );
+    await this.uiGreenBeanHelper.repeatGreenBean(this.greenBean());
   }
 }

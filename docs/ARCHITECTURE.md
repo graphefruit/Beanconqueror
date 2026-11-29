@@ -591,7 +591,10 @@ new code ◀─signal── CollectionStore      entries
   by name and then by the sort of its tab (`green-bean-rules.ts`); a card and
   the details count the roasts from the `BeanStore`. Archiving on a card goes
   through `GreenBeanCommands`, deleting through `DeleteCommands`. The add and
-  edit forms still write to `UIGreenBeanStorage`.
+  edit forms save through `GreenBeanCommands` (add, edit) with the general tab
+  of the green bean and the varieties tab of the bean form; the edit form
+  works on a copy of the stored green bean, and repeating one copies its
+  varieties (`repeatedGreenBean`), so cancelling changes nothing stored.
 - `WaterStore` (`src/stores/waters/water.store.ts`) holds the waters; the
   water page (`src/app/water-section/water/water.page.ts`), its cards and the
   water details read it. The page sorts a copy by name

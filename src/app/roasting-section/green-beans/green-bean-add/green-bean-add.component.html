@@ -5,7 +5,7 @@
 </ion-header>
 
 <ion-content>
-  <ion-segment scrollable="true" [(ngModel)]="bean_segment" class="ion-padding-vertical" style="padding-top:0px;">
+  <ion-segment scrollable="true" [ngModel]="segment()" (ngModelChange)="segment.set($event)" class="ion-padding-vertical" style="padding-top:0px;">
     <ion-segment-button value="general">
       <ion-label>{{"BEAN_TAB_GENERAL_INFORMATION" | translate }}
       </ion-label>
@@ -16,17 +16,17 @@
     </ion-segment-button>
   </ion-segment>
   <div appTabPanel>
-    @switch (bean_segment) {
+    @switch (segment()) {
       @case ('general') {
         <div>
-          @if (data) {
-            <green-bean-general-information [(data)]="data" />
+          @if (loaded()) {
+            <green-bean-general-information [data]="data" />
           }
         </div>
       }
       @case ('sortinformation') {
         <div>
-          @if (data) {
+          @if (loaded()) {
             <bean-sort-information [data]="data" />
           }
         </div>

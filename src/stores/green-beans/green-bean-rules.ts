@@ -118,3 +118,41 @@ export function roastUse(
     ),
   };
 }
+
+/** The fields a repeated green bean takes over from the one it repeats. */
+type RepeatedFields =
+  | 'name'
+  | 'note'
+  | 'aromatics'
+  | 'weight'
+  | 'cost'
+  | 'decaffeinated'
+  | 'url'
+  | 'ean_article_number'
+  | 'cupping_points'
+  | 'bean_information';
+
+/**
+ * What a new green bean takes over from the one it repeats: roastable, with
+ * copies of its varieties, so the form never changes the repeated one.
+ * Neither its buy date, rating, photos nor change info.
+ */
+export function repeatedGreenBean(
+  template: GreenBeanFields<RepeatedFields>,
+): Pick<IGreenBean, RepeatedFields | 'finished'> {
+  return {
+    name: template.name,
+    note: template.note,
+    aromatics: template.aromatics,
+    weight: template.weight,
+    cost: template.cost,
+    decaffeinated: template.decaffeinated,
+    url: template.url,
+    ean_article_number: template.ean_article_number,
+    cupping_points: template.cupping_points,
+    bean_information: structuredClone(
+      template.bean_information,
+    ) as IGreenBean['bean_information'],
+    finished: false,
+  };
+}

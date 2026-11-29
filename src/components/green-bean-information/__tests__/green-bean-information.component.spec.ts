@@ -182,10 +182,9 @@ describe('GreenBeanInformationComponent', () => {
     await card.showGreenBean();
     await card.longPressEditBean(new Event('long-press'));
 
+    // The forms work on copies of their own.
     expect(helper.detailGreenBean).toHaveBeenCalledOnceWith(entry);
-    const edited = helper.editGreenBean.calls.mostRecent().args[0];
-    expect(edited).toBeInstanceOf(GreenBean);
-    expect(edited).toEqual(jasmine.objectContaining({ name: 'Brazil' }));
+    expect(helper.editGreenBean).toHaveBeenCalledOnceWith(entry);
   });
 
   it('offers archive and photos only where they apply and runs the chosen action', async () => {
@@ -218,10 +217,10 @@ describe('GreenBeanInformationComponent', () => {
     ]);
     expect(helper.detailGreenBean).toHaveBeenCalledTimes(1);
     expect(helper.editGreenBean).toHaveBeenCalledTimes(1);
+    expect(helper.repeatGreenBean).toHaveBeenCalledOnceWith(card.greenBean());
     // The legacy dialogs get a copy they may change.
     for (const copy of [
       addRoastedBean.calls.mostRecent().args[0],
-      helper.repeatGreenBean.calls.mostRecent().args[0],
       viewPhotos.calls.mostRecent().args[0],
     ]) {
       expect(copy).toBeInstanceOf(GreenBean);

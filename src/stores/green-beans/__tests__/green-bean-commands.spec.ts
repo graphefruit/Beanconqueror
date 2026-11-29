@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 
 import { GreenBean } from '../../../classes/green-bean/green-bean';
+import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../../interfaces/green-bean/iGreenBean';
 import { UIGreenBeanStorage } from '../../../services/uiGreenBeanStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { GreenBeanCommands } from '../green-bean-commands';
-import { GreenBeanStore } from '../green-bean.store';
+import { GreenBeanStore, toLegacyGreenBean } from '../green-bean.store';
 
 function storedGreenBean(
   uuid: string,
@@ -43,6 +44,46 @@ describe('GreenBeanCommands', () => {
     expect(TestBed.inject(GreenBeanStore).entries().length).toBe(2);
   });
 
+  it('adds a green bean with a uuid and time of its own, with one save', async () => {
+    const greenBean = new GreenBean();
+    greenBean.name = 'New';
+    const writes = db.writes('GREEN_BEANS');
+
+    expect(await commands.add(greenBean)).toBeTrue();
+
+    expect(db.writes('GREEN_BEANS')).toBe(writes + 1);
+    const added = stored()[2];
+    expect(added.name).toBe('New');
+    expect(added.config.uuid).toMatch(/.+/);
+    expect(greenBean.config.uuid).toBe('');
+  });
+
+  it('stores the fields of the form with one save and counts the change up', async () => {
+    const form = toLegacyGreenBean(storedOne('a'));
+    form.name = 'Brazil Cerrado';
+    form.note = 'changed';
+    form.bean_information = [{ country: 'Brazil' } as IBeanInformation];
+    form.config.unix_timestamp = 1;
+    const writes = db.writes('GREEN_BEANS');
+
+    expect(await commands.edit(form)).toBeTrue();
+
+    expect(db.writes('GREEN_BEANS')).toBe(writes + 1);
+    const greenBean = storedOne('a');
+    expect([
+      greenBean.name,
+      greenBean.note,
+      greenBean.bean_information,
+    ]).toEqual([
+      'Brazil Cerrado',
+      'changed',
+      [{ country: 'Brazil' } as IBeanInformation],
+    ]);
+    expect(greenBean.config.rev).toBe(4);
+    expect(greenBean.config.unix_timestamp).toBe(1_700_000_000);
+    expect(storedOne('b').name).toBe('Sumatra');
+  });
+
   it('archives a green bean with one save and counts the change up', async () => {
     const writes = db.writes('GREEN_BEANS');
 
@@ -59,18 +100,28 @@ describe('GreenBeanCommands', () => {
   it('stores nothing for a green bean that is not stored', async () => {
     const writes = db.writes('GREEN_BEANS');
 
+    const form = new GreenBean();
+    form.config.uuid = 'x';
+
     expect(await commands.archive('x')).toBeFalse();
+    expect(await commands.edit(form)).toBeFalse();
 
     expect(db.writes('GREEN_BEANS')).toBe(writes);
   });
 
   it('leaves the green bean current when it could not be saved', async () => {
     db.failingWrites.add('GREEN_BEANS');
+    const form = toLegacyGreenBean(storedOne('a'));
+    form.name = 'Lost';
 
     expect(await commands.archive('a')).toBeFalse();
+    expect(await commands.edit(form)).toBeFalse();
+    expect(await commands.add(new GreenBean())).toBeFalse();
 
     expect(storage.getByUUID('a').finished).toBeFalse();
     expect(storedOne('a').finished).toBeFalse();
     expect(TestBed.inject(GreenBeanStore).entries()[0].finished).toBeFalse();
+    expect(storage.getByUUID('a').name).toBe('Brazil');
+    expect(stored().length).toBe(2);
   });
 });

@@ -1,9 +1,11 @@
 import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
+import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanPageSort } from '../../../interfaces/bean/iBeanPageSort';
 import {
   greenBeanView,
   isSortActive,
+  repeatedGreenBean,
   roastedFrom,
   roastUse,
 } from '../green-bean-rules';
@@ -169,6 +171,51 @@ describe('green bean rules', () => {
       expect(roastUse(beans, 'brazil')).toEqual({ count: 2, used: 1500 });
       expect(roastUse(beans, 'kenya')).toEqual({ count: 2, used: 400 });
       expect(roastUse(beans, 'none')).toEqual({ count: 0, used: 0 });
+    });
+  });
+
+  describe('repeatedGreenBean', () => {
+    const indonesia = () =>
+      ({ country: 'Indonesia', percentage: 100 }) as IBeanInformation;
+    const template = Object.freeze({
+      name: 'Sumatra',
+      note: 'wet hulled',
+      aromatics: 'Earthy',
+      weight: 1000,
+      cost: 20,
+      decaffeinated: true,
+      url: 'https://example.com',
+      ean_article_number: '123',
+      cupping_points: '84',
+      bean_information: Object.freeze([Object.freeze(indonesia())]),
+      date: '2026-01-01',
+      rating: 4,
+      finished: true,
+      attachments: ['a.jpg'],
+    });
+
+    it('takes over the fields of the template, roastable', () => {
+      expect(repeatedGreenBean(template)).toEqual({
+        name: 'Sumatra',
+        note: 'wet hulled',
+        aromatics: 'Earthy',
+        weight: 1000,
+        cost: 20,
+        decaffeinated: true,
+        url: 'https://example.com',
+        ean_article_number: '123',
+        cupping_points: '84',
+        bean_information: [indonesia()],
+        finished: false,
+      });
+    });
+
+    it('copies the varieties, so changing them leaves the template as it is', () => {
+      const repeated = repeatedGreenBean(template);
+      repeated.bean_information[0].country = 'Brazil';
+      repeated.bean_information.push({ country: 'Peru' } as IBeanInformation);
+
+      expect(template.bean_information).toEqual([indonesia()]);
     });
   });
 });

@@ -3,8 +3,8 @@ import {
   Component,
   ElementRef,
   inject,
-  Input,
-  OnInit,
+  input,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -33,20 +33,22 @@ import GREEN_BEAN_TRACKING from '../../../../data/tracking/greenBeanTracking';
 import { DisableDoubleClickDirective } from '../../../../directive/disable-double-click.directive';
 import { TabPanelDirective } from '../../../../directive/tab-panel.directive';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
+import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
 import { RequiredFields } from '../../../../services/a11y/required-fields.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
-import { UIGreenBeanStorage } from '../../../../services/uiGreenBeanStorage';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UIImage } from '../../../../services/uiImage';
 import { UIToast } from '../../../../services/uiToast';
+import { hasBeanName } from '../../../../stores/beans/bean-form-rules';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { GreenBeanCommands } from '../../../../stores/green-beans/green-bean-commands';
+import { repeatedGreenBean } from '../../../../stores/green-beans/green-bean-rules';
 
 @Component({
   selector: 'green-bean-add',
   templateUrl: './green-bean-add.component.html',
   styleUrls: ['./green-bean-add.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -67,62 +69,61 @@ import { UIToast } from '../../../../services/uiToast';
     IonCol,
   ],
 })
-export class GreenBeanAddComponent implements OnInit {
+export class GreenBeanAddComponent {
   private readonly requiredFields = inject(RequiredFields);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly modalController = inject(ModalController);
-  private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
-  private readonly uiImage = inject(UIImage);
-  uiHelper = inject(UIHelper);
+  private readonly greenBeanCommands = inject(GreenBeanCommands);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
 
-  public static COMPONENT_ID: string = 'green-bean-add';
-  public data: GreenBean = new GreenBean();
-  @Input('green_bean_template') public green_bean_template: GreenBean;
+  public static readonly COMPONENT_ID = 'green-bean-add';
+  public readonly data = new GreenBean();
+  /** The green bean to repeat; it stays as it is. */
+  public readonly green_bean_template = input<DeepReadonly<IGreenBean>>();
 
-  public bean_segment = 'general';
+  /**
+   * The tabs start from the green bean once it is filled in from the
+   * template; they do not follow later changes made from here.
+   */
+  public readonly loaded = signal(false);
+  public readonly segment = signal('general');
 
   public async ionViewWillEnter() {
     this.uiAnalytics.trackEvent(
       GREEN_BEAN_TRACKING.TITLE,
       GREEN_BEAN_TRACKING.ACTIONS.ADD,
     );
-    if (this.green_bean_template) {
-      await this.__loadBean(this.green_bean_template);
+    const template = this.green_bean_template();
+    if (template) {
+      await this.loadTemplate(template);
     }
 
     // Add one empty bean information, rest is being updated on start
     if (this.data.bean_information.length <= 0) {
-      const beanInformation: IBeanInformation = {} as IBeanInformation;
-      beanInformation.percentage = 100;
-      this.data.bean_information.push(beanInformation);
+      this.data.bean_information.push({ percentage: 100 } as IBeanInformation);
     }
+    this.loaded.set(true);
   }
 
   public async addBean() {
-    if (this.__formValid()) {
-      await this.__addBean();
-    } else {
-      await this.requiredFields.report(
-        this.host,
-        () => (this.bean_segment = 'general'),
+    if (!hasBeanName(this.data)) {
+      await this.requiredFields.report(this.host, () =>
+        this.segment.set('general'),
       );
+      return;
     }
-  }
-
-  public async __addBean() {
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiGreenBeanStorage.addAndConfirm(this.data),
+        this.greenBeanCommands.add(this.data),
       ))
     ) {
       return;
     }
-    this.uiToast.showInfoToast('TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY');
+    void this.uiToast.showInfoToast('TOAST_GREEN_BEAN_ADDED_SUCCESSFULLY');
     this.uiAnalytics.trackEvent(
       GREEN_BEAN_TRACKING.TITLE,
       GREEN_BEAN_TRACKING.ACTIONS.ADD_FINISH,
@@ -131,7 +132,7 @@ export class GreenBeanAddComponent implements OnInit {
   }
 
   public dismiss(): void {
-    this.modalController.dismiss(
+    void this.modalController.dismiss(
       {
         dismissed: true,
       },
@@ -140,41 +141,18 @@ export class GreenBeanAddComponent implements OnInit {
     );
   }
 
-  private async __loadBean(_bean: GreenBean) {
-    this.data.name = _bean.name;
-    this.data.note = _bean.note;
-    this.data.aromatics = _bean.aromatics;
-    this.data.weight = _bean.weight;
-    this.data.finished = false;
-    this.data.cost = _bean.cost;
-
-    this.data.decaffeinated = _bean.decaffeinated;
-    this.data.url = _bean.url;
-    this.data.ean_article_number = _bean.ean_article_number;
-
-    this.data.bean_information = _bean.bean_information;
-    this.data.cupping_points = _bean.cupping_points;
-
-    const copyAttachments = [];
-    for (const attachment of _bean.attachments) {
+  private async loadTemplate(template: DeepReadonly<IGreenBean>) {
+    Object.assign(this.data, repeatedGreenBean(template));
+    const copyAttachments: string[] = [];
+    for (const attachment of template.attachments) {
       try {
-        const newPath: string =
-          await this.uiFileHelper.duplicateInternalFile(attachment);
-        copyAttachments.push(newPath);
-      } catch (ex) {}
+        copyAttachments.push(
+          await this.uiFileHelper.duplicateInternalFile(attachment),
+        );
+      } catch {
+        // A photo that cannot be copied is left out of the new green bean.
+      }
     }
     this.data.attachments = copyAttachments;
   }
-
-  private __formValid(): boolean {
-    let valid: boolean = true;
-    const name: string = this.data.name;
-    if (name === undefined || name.trim() === '') {
-      valid = false;
-    }
-
-    return valid;
-  }
-
-  public ngOnInit() {}
 }

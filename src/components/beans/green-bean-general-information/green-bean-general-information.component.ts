@@ -1,15 +1,13 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
-  EventEmitter,
+  computed,
   inject,
-  Input,
-  OnInit,
-  Output,
-  ViewChild,
+  input,
+  viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 
 import {
   IonBadge,
@@ -23,29 +21,53 @@ import {
   Platform,
 } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import moment from 'moment';
+import { TranslatePipe } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { GreenBean } from '../../../classes/green-bean/green-bean';
-import { Settings } from '../../../classes/settings/settings';
 import { PickerFieldDirective } from '../../../directive/picker-field.directive';
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-number.directive';
 import { StarsNameDirective } from '../../../directive/stars-name.directive';
 import { TransformDateDirective } from '../../../directive/transform-date';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import {
+  pickedDateValue,
+  VALUE_PICKER_PORT,
+} from '../../../services/ports/value-picker-port';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
+import { mirroredFields } from '../bean-form-fields';
 
-declare var cordova;
+/** The fields of the green bean this tab edits. */
+const FIELDS = [
+  'name',
+  'date',
+  'rating',
+  'weight',
+  'cost',
+  'aromatics',
+  'cupping_points',
+  'decaffeinated',
+  'url',
+  'ean_article_number',
+  'finished',
+  'note',
+] as const satisfies readonly (keyof GreenBean)[];
+
+/**
+ * The general tab of the green bean add and edit forms. Its form starts from
+ * the green bean it gets and writes each field the person changes straight
+ * back into that green bean, which the other tab and the dialog share until
+ * it is saved.
+ */
 @Component({
   selector: 'green-bean-general-information',
   templateUrl: './green-bean-general-information.component.html',
   styleUrls: ['./green-bean-general-information.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
+    ReactiveFormsModule,
     TransformDateDirective,
     NgxStarsModule,
     StarsNameDirective,
@@ -65,55 +87,46 @@ declare var cordova;
     IonTextarea,
   ],
 })
-export class GreenBeanGeneralInformationComponent implements OnInit {
+export class GreenBeanGeneralInformationComponent {
   private readonly platform = inject(Platform);
-  private readonly translate = inject(TranslateService);
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
-  private readonly uiSettings = inject(UISettingsStorage);
+  private readonly valuePicker = inject(VALUE_PICKER_PORT);
 
-  @Input() public data: GreenBean;
-  @Output() public dataChange = new EventEmitter<GreenBean>();
-  @ViewChild('beanRating', { read: NgxStarsComponent, static: false })
-  public beanRating: NgxStarsComponent;
-  public settings: Settings;
+  /** The green bean being added or edited; the tab changes it in place. */
+  public readonly data = input.required<GreenBean>();
+
+  private readonly mirror = mirroredFields(() => this.data(), FIELDS);
+  public readonly form = this.mirror.form;
+  /** The values of the form, for what the template derives from them. */
+  protected readonly value = this.mirror.value;
+
+  private readonly settings = inject(SettingsStore).settings;
+  protected readonly dateFormat = computed(() => this.settings().date_format);
+  /** Only a stored green bean can be finished. */
+  protected readonly stored = computed(() => this.data().config.uuid !== '');
+
+  private readonly beanRating = viewChild('beanRating', {
+    read: NgxStarsComponent,
+  });
 
   constructor() {
-    this.settings = this.uiSettings.getSettings();
+    // The stars take their input only when they are created, and take a
+    // rating only once they are set up after their first render.
+    afterRenderEffect(() => this.beanRating()?.setRating(this.value().rating));
   }
 
-  public ngOnInit() {}
-  public changedRating() {
-    if (typeof this.beanRating !== 'undefined') {
-      this.beanRating.setRating(this.data.rating);
-    }
-  }
-  public chooseDate(_event) {
-    _event.target.blur();
-    _event.cancelBubble = true;
-    _event.preventDefault();
-    _event.stopImmediatePropagation();
-    _event.stopPropagation();
+  /** In the browser the buy date is not picked. */
+  public async chooseDate(event: Event): Promise<void> {
+    (event.target as HTMLElement).blur();
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
     if (this.platform.is('capacitor')) {
-      const myDate = new Date(); // From model.
-
-      cordova.plugins.DateTimePicker.show({
-        mode: 'date',
-        date: myDate,
-        okText: this.translate.instant('CHOOSE'),
-        todayText: this.translate.instant('TODAY'),
-        cancelText: this.translate.instant('CANCEL'),
-        clearText: this.translate.instant('DELETE'),
-        success: (newDate) => {
-          if (newDate === undefined) {
-            this.data.date = '';
-          } else {
-            this.data.date = moment(newDate).toISOString();
-          }
-
-          this.changeDetectorRef.detectChanges();
-        },
-        error: () => {},
-      });
+      const value = pickedDateValue(
+        await this.valuePicker.pickDate(new Date()),
+      );
+      if (value !== undefined) {
+        this.form.controls.date.setValue(value);
+      }
     }
   }
 }
