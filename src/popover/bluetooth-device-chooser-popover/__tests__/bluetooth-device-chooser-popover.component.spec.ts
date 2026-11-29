@@ -559,10 +559,12 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
 describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
   let scan: Subject<{ id: string; type: string; name?: string }>;
   let dismiss: jasmine.Spy;
+  let stopScanning: jasmine.Spy;
 
   beforeEach(() => {
     scan = new Subject();
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    stopScanning = jasmine.createSpy('stopScanning').and.resolveTo();
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -594,7 +596,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
             hasLocationPermission: () => Promise.resolve(true),
             hasBluetoothPermission: () => Promise.resolve(true),
             isBleEnabled: () => Promise.resolve(true),
-            stopScanning: () => Promise.resolve(),
+            stopScanning,
             scanForDevicesAndReport: () => scan,
           },
         },
@@ -675,6 +677,16 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
     );
     fixture.destroy();
+  });
+
+  it('ends only its own search when closed, so the scan of another caller keeps running', async () => {
+    const fixture = await render(BluetoothTypes.SCALE);
+    expect(stopScanning).not.toHaveBeenCalled();
+
+    fixture.destroy();
+
+    expect(scan.observed).toBeFalse();
+    expect(stopScanning).not.toHaveBeenCalled();
   });
 
   it('starts over when the user searches again', async () => {

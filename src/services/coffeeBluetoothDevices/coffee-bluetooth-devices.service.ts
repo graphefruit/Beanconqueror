@@ -254,11 +254,12 @@ export class CoffeeBluetoothDevicesService {
     }
   }
 
-  /** Ends the timer of a scan; the native scan is left alone. */
+  /** Ends a scan; the native scan is stopped only while this scan still owns it. */
   private releaseScan(_timer: ReturnType<typeof setTimeout>) {
     clearTimeout(_timer);
     if (this.activeScan?.timer === _timer) {
       this.activeScan = null;
+      void this.stopScanning();
     }
   }
 
@@ -362,7 +363,7 @@ export class CoffeeBluetoothDevicesService {
         undefined,
         () => subscriber.error(new BluetoothScanDisplacedError()),
       );
-      // Clears only this search's timer, so a closed chooser neither stops a later search nor the start scan.
+      // Ends only this search, so a closed chooser neither stops a later search nor the start scan.
       return () => this.releaseScan(scanTimeout);
     });
     return observable;

@@ -181,7 +181,7 @@ export class BluetoothDeviceChooserPopoverComponent
     if (hint) {
       this.announce(hint);
     }
-    await this.destroySearchSubscription();
+    this.destroySearchSubscription();
 
     const searchType = this.bluetoothTypeSearch();
     const settings = this.settings();
@@ -230,13 +230,10 @@ export class BluetoothDeviceChooserPopoverComponent
       });
   }
 
-  private async destroySearchSubscription() {
-    // Unsubscribe first, so that stopping does not count as another caller displacing this search.
-    if (this.subscriptionToSearchDevices) {
-      this.subscriptionToSearchDevices.unsubscribe();
-      this.subscriptionToSearchDevices = undefined;
-    }
-    await this.bleManager.stopScanning();
+  // Ending the subscription stops the native scan only while this search still owns it.
+  private destroySearchSubscription() {
+    this.subscriptionToSearchDevices?.unsubscribe();
+    this.subscriptionToSearchDevices = undefined;
   }
 
   public ngOnDestroy() {

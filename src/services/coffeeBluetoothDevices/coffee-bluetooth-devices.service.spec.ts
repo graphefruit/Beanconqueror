@@ -497,18 +497,41 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
       );
     });
 
-    it('lets a search that was unsubscribed stop the scan without an error', () => {
+    it('stops the native scan when a search that still owns it is unsubscribed', () => {
       const error = jasmine.createSpy('error');
       service
         .scanForDevicesAndReport(BluetoothTypes.SCALE)
         .subscribe({ error })
         .unsubscribe();
 
+      expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
+
       void service.stopScanning();
 
       expect(error).not.toHaveBeenCalled();
-      expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
     });
+
+    it(
+      'leaves the start scan running when a displaced search is unsubscribed',
+      withMockClock(async () => {
+        const search = service
+          .scanForDevicesAndReport(BluetoothTypes.SCALE)
+          .subscribe({ error: () => undefined });
+        let found: boolean | undefined;
+        void service
+          .findDeviceWithDirectIds([OLD_ID], 8000)
+          .then((result) => (found = result));
+        await advance(1000);
+
+        search.unsubscribe();
+        scans[scans.length - 1]({ id: OLD_ID.toLowerCase() });
+        await drainMicrotasks();
+
+        expect(found).toBeTrue();
+        expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
+        await advance(8000);
+      }),
+    );
 
     it(
       'leaves the native scan of another caller running when a displaced scan times out',
