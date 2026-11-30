@@ -295,7 +295,7 @@ describe('UplotRenderer', () => {
     expect(plot().axes[2].show).toBeTrue();
   });
 
-  it('shows the temperature axis in the live graph and keeps water bare', async () => {
+  it('shows the temperature and water axes in the live graph', async () => {
     await mount();
     renderer.setSeries(defs('live', 'weight', 'temperature', 'waterDispensed'));
     buffer.append('weight', 0, 1);
@@ -305,8 +305,40 @@ describe('UplotRenderer', () => {
 
     expect(plot().axes[1].show).withContext('weight axis').toBeTrue();
     expect(plot().axes[2].show).withContext('temperature axis').toBeTrue();
-    expect(plot().axes[3].show).withContext('water axis').toBeFalse();
+    expect(plot().axes[3].show).withContext('water axis').toBeTrue();
     expect(plot().series[3].show).withContext('water line').toBeTrue();
+  });
+
+  it('writes the values of an axis in the colour of its first shown series', async () => {
+    const styles: string[] = [];
+    spyOn(CanvasRenderingContext2D.prototype, 'fillText').and.callFake(
+      function (this: CanvasRenderingContext2D, text: string) {
+        if (/^\d+(\.\d+)?$/.test(text)) {
+          styles.push((this.fillStyle as string).toLowerCase());
+        }
+      },
+    );
+    await mount();
+    renderer.setSeries(
+      defs('live', 'weight', 'flowPerSecond', 'waterDispensedFlowSecond'),
+    );
+    buffer.append('weight', 0, 1);
+    buffer.append('flowPerSecond', 0, 1);
+    buffer.append('waterDispensedFlowSecond', 0, 3);
+    await frames.run();
+    const flow = COLORS.flowPerSecond.active.light.toLowerCase();
+    const water = COLORS.waterDispensedFlowSecond.active.light.toLowerCase();
+    expect(styles).withContext('flow shown').toContain(flow);
+    expect(styles).withContext('flow shown').not.toContain(water);
+
+    styles.length = 0;
+    renderer.setVisible('weight', false);
+    renderer.setVisible('flowPerSecond', false);
+    await frames.run();
+
+    expect(plot().axes[2].show).withContext('flow axis').toBeTrue();
+    expect(styles).withContext('only water flow').toContain(water);
+    expect(styles).withContext('only water flow').not.toContain(flow);
   });
 
   it('redraws in the other theme when the app theme changes', async () => {
@@ -887,14 +919,12 @@ describe('UplotRenderer', () => {
       expect(layout.axes).toEqual(['pressure', 'weight', 'temperature']);
     });
 
-    it('keeps water bare while live and temperature only in one ink', () => {
-      expect(axisShown('temperature', true, false)).toBeTrue();
-      expect(axisShown('water', true, false)).toBeFalse();
-      expect(axisShown('weight', true, true)).toBeTrue();
-      expect(axisShown('temperature', false, true)).toBeFalse();
-      expect(axisShown('water', false, true)).toBeFalse();
-      expect(axisShown('temperature', false, false)).toBeTrue();
-      expect(axisShown('water', false, false)).toBeTrue();
+    it('keeps temperature and water bare only in one ink', () => {
+      expect(axisShown('weight', true)).toBeTrue();
+      expect(axisShown('temperature', true)).toBeFalse();
+      expect(axisShown('water', true)).toBeFalse();
+      expect(axisShown('temperature', false)).toBeTrue();
+      expect(axisShown('water', false)).toBeTrue();
     });
   });
 });

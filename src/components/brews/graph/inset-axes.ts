@@ -93,7 +93,8 @@ export interface InsetAxis {
   /** uPlot axis index; its scale is the axis id. */
   index: number;
   axisId: AxisId;
-  colour: string;
+  /** Asked at every draw, as the series shown on the axis may change. */
+  colour: () => string;
 }
 
 export interface InsetAxesSpec {
@@ -144,7 +145,7 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
         .sort((a, b) => insetRank(a.axisId) - insetRank(b.axisId))
         .map((a) => ({ ...a, grid: u.axes[a.index].grid?.show === true }))
         .map((a) => ({
-          colour: a.colour,
+          colour: a.colour(),
           baseline: a.grid ? ('bottom' as const) : ('middle' as const),
           labels: (splitsOf.get(a.index) ?? []).map((v) => ({
             text: spec.format(v),

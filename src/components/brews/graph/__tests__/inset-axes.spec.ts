@@ -87,9 +87,9 @@ function drawWith(
 ): Call[] {
   const { plugin, values } = insetAxesPlugin({
     axes: [
-      { index: 1, axisId: 'weight', colour: '#aa0000' },
-      { index: 2, axisId: 'pressure', colour: '#00aa00' },
-      { index: 3, axisId: 'flow', colour: '#0000aa' },
+      { index: 1, axisId: 'weight', colour: () => '#aa0000' },
+      { index: 2, axisId: 'pressure', colour: () => '#00aa00' },
+      { index: 3, axisId: 'flow', colour: () => '#0000aa' },
     ],
     halo,
     font: 'sans-serif',

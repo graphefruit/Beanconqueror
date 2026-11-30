@@ -1753,7 +1753,7 @@
         "EXAMPLE": "Röstfrisch, Herkunft: Äthiopien, Aufbereitung: gewaschen"
     },
     "BREW_FLOW_WATER_DISPENSED_VOLUME": "Ausgegebenes Wasser",
-    "BREW_FLOW_WATER_DISPENSED_REALTIME": "Wasserausgabemenge fluss",
+    "BREW_FLOW_WATER_DISPENSED_REALTIME": "Fluss ausgegebenes Wasser",
     "SANREMO_YOU_EXCLUSIVE_METRIC_HINT": "Dieses Diagramm wird derzeit nur für die Sanremo YOU unterstützt.",
     "WIFI_SIGNAL_STRENGTH": "WLAN dBM",
     "BARISTAMODE_STATISTICS": {

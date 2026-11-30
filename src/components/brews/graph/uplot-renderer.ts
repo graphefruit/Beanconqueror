@@ -170,19 +170,11 @@ const TIME_INCRS = [
 ];
 
 /**
- * Whether an axis shows its values: the live graph keeps water bare, so few
- * columns stand in its small plot; a picture in one ink colour keeps
- * temperature bare as well, since its columns could not be told apart.
+ * Whether an axis shows its values: a picture in one ink colour keeps
+ * temperature and water bare, since its columns could not be told apart.
  */
-export function axisShown(
-  axisId: AxisId,
-  live: boolean,
-  ink: boolean,
-): boolean {
-  if (axisId === 'water') {
-    return !(live || ink);
-  }
-  return !(ink && axisId === 'temperature');
+export function axisShown(axisId: AxisId, ink: boolean): boolean {
+  return !(ink && (axisId === 'temperature' || axisId === 'water'));
 }
 
 interface Layout {
@@ -687,19 +679,29 @@ export class UplotRenderer implements BrewChartPort {
     }
     const inset = insetAxesPlugin({
       axes: this.layout.axes.map((axisId, i) => {
-        const owner =
-          this.layout.drawn.find(
-            (d) => d.axisId === axisId && d.kind === 'live',
-          ) ?? this.layout.drawn.find((d) => d.axisId === axisId);
-        const colour = owner ? seriesColour(owner, look.dark) : palette.text;
+        const onAxis = this.layout.drawn.filter((d) => d.axisId === axisId);
+        const owners = [
+          ...onAxis.filter((d) => d.kind === 'live'),
+          ...onAxis.filter((d) => d.kind === 'reference'),
+        ];
         return {
           index: i + 1,
           axisId,
-          colour:
-            look.ink ??
-            (look.ground
+          // The values take the colour of the first series shown on the axis,
+          // so flow values in water flow colour belong to the water flow.
+          colour: (): string => {
+            if (look.ink) {
+              return look.ink;
+            }
+            const owner =
+              owners.find((d) => !this.hidden.has(d.id)) ?? owners[0];
+            const colour = owner
+              ? seriesColour(owner, look.dark)
+              : palette.text;
+            return look.ground
               ? readableLine(colour, look.ground, VALUE_CONTRAST)
-              : colour),
+              : colour;
+          },
         };
       }),
       halo: look.ground,
@@ -772,7 +774,7 @@ export class UplotRenderer implements BrewChartPort {
   private axisVisible(axisId: AxisId, ink: boolean): boolean {
     const live = this.opts?.mode === 'live';
     const shownOn = (id: AxisId): SeriesDef[] =>
-      axisShown(id, live, ink)
+      axisShown(id, ink)
         ? this.layout.drawn.filter(
             (d) => d.axisId === id && !this.hidden.has(d.id),
           )
