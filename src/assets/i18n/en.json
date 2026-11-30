@@ -336,7 +336,7 @@
     "TOAST_BREW_REPEATED_SUCCESSFULLY": "Brew repeated successfully",
     "BREW_REPEAT_MISSING_DATA": "This brew cannot be repeated because its bean, grinder or preparation method no longer exists.",
     "BREW_REPEAT_ARCHIVED_BEAN": "A bean of this brew is archived. Use \"Repeat\" and choose an open bean.",
-    "BREW_PARAMETER_SEVERAL_BEANS_HINT": "If you brewed with multiple beans, they are all prefilled unless one of them is archived.",
+    "BREW_PARAMETER_SEVERAL_BEANS_HINT": "If you brewed with multiple beans, they are all prefilled as long as all of them are still open.",
     "TOAST_BREW_ALREADY_OPEN": "A brew is already open",
     "TOAST_BEAN_ADDED_SUCCESSFULLY": "Bean added successfully",
     "TOAST_MILL_ADDED_SUCCESSFULLY": "Grinder added successfully",

@@ -336,7 +336,7 @@
     "TOAST_BREW_REPEATED_SUCCESSFULLY": "Brühung wiederholt",
     "BREW_REPEAT_MISSING_DATA": "Diese Brühung kann nicht wiederholt werden, weil ihre Bohne, Mühle oder Zubereitungsmethode nicht mehr existiert.",
     "BREW_REPEAT_ARCHIVED_BEAN": "Eine Bohne dieser Brühung ist archiviert. Nutze „Wiederholen“ und wähle eine offene Bohne.",
-    "BREW_PARAMETER_SEVERAL_BEANS_HINT": "Wurde mit mehreren Bohnen gebrüht, werden alle vorbelegt, sofern keine davon archiviert ist.",
+    "BREW_PARAMETER_SEVERAL_BEANS_HINT": "Wurde mit mehreren Bohnen gebrüht, werden alle vorbelegt, sofern noch alle offen sind.",
     "TOAST_BREW_ALREADY_OPEN": "Es ist bereits eine Brühung geöffnet",
     "TOAST_BEAN_ADDED_SUCCESSFULLY": "Bohne hinzugefügt",
     "TOAST_MILL_ADDED_SUCCESSFULLY": "Mühle hinzugefügt",
