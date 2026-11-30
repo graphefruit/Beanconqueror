@@ -470,6 +470,40 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
 }
 
 /**
+ * `data` in which the bean `uuid` has `count` brews of only this bean, which deleting it takes
+ * along: the newest single-bean brews of other beans are moved to it, as the generated beans have
+ * far fewer. Brews of two beans stay as they are, so those with this bean keep the other one when
+ * it is deleted. `changes` are applied to the bean, such as a name to find it by.
+ */
+export function withBusyBean(
+  data: SyntheticDataSet,
+  uuid: string,
+  count: number,
+  changes: Partial<SyntheticBean> = {},
+): SyntheticDataSet {
+  const onlyOfBean = (brew: SyntheticBrew) =>
+    brew.bean === uuid && !brew.bean_parts;
+  let missing = count - data.BREWS.filter(onlyOfBean).length;
+  const brews = [...data.BREWS];
+  for (let i = brews.length - 1; i >= 0 && missing > 0; i--) {
+    if (brews[i].bean !== uuid && !brews[i].bean_parts) {
+      brews[i] = { ...brews[i], bean: uuid };
+      missing--;
+    }
+  }
+  if (brews.filter(onlyOfBean).length !== count) {
+    throw new Error(`the bean ${uuid} cannot have exactly ${count} brews`);
+  }
+  return {
+    ...data,
+    BEANS: data.BEANS.map((bean) =>
+      bean.config.uuid === uuid ? { ...bean, ...changes } : bean,
+    ),
+    BREWS: brews,
+  };
+}
+
+/**
  * One brew in 20 made with two beans: half of its dose from its bean, half from the bean of the
  * brew before, as when the rest of a package is brewed with a new one. Bean, dose and the other
  * brews stay as they are.
@@ -590,7 +624,10 @@ export function asEightEightData(data: SyntheticDataSet): EightEightDataSet {
   };
 }
 
-/** True when a brew is listed under "Current" (bean, grinder and preparation not archived). */
+/**
+ * True when a brew is listed under "Current": grinder and preparation not archived, and of its
+ * beans not all (`beansArchiveMark` in src/stores/brews/brew-bean-rules.ts).
+ */
 export function isOpenBrew(
   data: SyntheticDataSet,
   brew: SyntheticBrew,
@@ -599,8 +636,9 @@ export function isOpenBrew(
     list: { config: EntryConfig; finished: boolean }[],
     uuid: string,
   ) => list.find((e) => e.config.uuid === uuid)?.finished === true;
+  const beans = brew.bean_parts?.map((part) => part.bean) ?? [brew.bean];
   return (
-    !finished(data.BEANS, brew.bean) &&
+    !beans.every((bean) => finished(data.BEANS, bean)) &&
     !finished(data.MILL, brew.mill) &&
     !finished(data.PREPARATION, brew.method_of_preparation)
   );

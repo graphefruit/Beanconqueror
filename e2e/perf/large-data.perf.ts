@@ -14,6 +14,7 @@ import {
   NOTE_SEARCH_TERM,
   withBrewsLeftWithoutStandardMill,
   withBrewsOfTwoBeans,
+  withBusyBean,
   type SyntheticDataSet,
 } from '../support/synthetic-data';
 import { VIRTUAL_LIST } from '../support/virtual-list';
@@ -71,9 +72,8 @@ const BREWS_OF_DELETED_BEAN = 200;
 const DELETED_BEAN_NAME = 'Bean with many brews';
 
 /**
- * The data set of `tier` in which one available bean has `BREWS_OF_DELETED_BEAN` brews: the
- * newest brews of other beans are moved to it, as the generated beans have far fewer. Built per
- * call, so the data of the other tests stays as it is.
+ * The data set of `tier` in which one available bean has `BREWS_OF_DELETED_BEAN` brews of only
+ * this bean (`withBusyBean`). Built per call, so the data of the other tests stays as it is.
  */
 function dataSetWithBusyBean(tier: PerfTier) {
   const base = dataSet(tier).data;
@@ -81,26 +81,9 @@ function dataSetWithBusyBean(tier: PerfTier) {
   if (!bean) {
     throw new Error('the data set has no available bean');
   }
-  const uuid = bean.config.uuid;
-  let missing =
-    BREWS_OF_DELETED_BEAN - base.BREWS.filter((b) => b.bean === uuid).length;
-  const brews = [...base.BREWS];
-  for (let i = brews.length - 1; i >= 0 && missing > 0; i--) {
-    if (brews[i].bean !== uuid) {
-      brews[i] = { ...brews[i], bean: uuid };
-      missing--;
-    }
-  }
-  expect(brews.filter((b) => b.bean === uuid)).toHaveLength(
-    BREWS_OF_DELETED_BEAN,
-  );
-  const data: SyntheticDataSet = {
-    ...base,
-    BEANS: base.BEANS.map((b) =>
-      b === bean ? { ...b, name: DELETED_BEAN_NAME } : b,
-    ),
-    BREWS: brews,
-  };
+  const data = withBusyBean(base, bean.config.uuid, BREWS_OF_DELETED_BEAN, {
+    name: DELETED_BEAN_NAME,
+  });
   return { data, json: JSON.stringify(data) };
 }
 

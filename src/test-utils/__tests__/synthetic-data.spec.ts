@@ -15,6 +15,8 @@ import {
   SyntheticDataSet,
   UPDATES_SINCE_8_8,
   withBrewsLeftWithoutStandardMill,
+  withBrewsOfTwoBeans,
+  withBusyBean,
 } from '../../../e2e/support/synthetic-data';
 import { Bean } from '../../classes/bean/bean';
 import BaristamodeBrew from '../../classes/brew/baristamodeBrew';
@@ -54,6 +56,12 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIStorage } from '../../services/uiStorage';
 import { UIUpdate } from '../../services/uiUpdate';
 import { UiVersionStorage } from '../../services/uiVersionStorage';
+import {
+  brewReferences,
+  segmentOf,
+  toListRows,
+} from '../../stores/brews/brew-list-rules';
+import { brewsAfterDeletedBeans, StoredEntry } from '../../stores/delete-rules';
 
 /**
  * The update check the app runs at every start (`UIUpdate`), with the data set's version entry.
@@ -654,6 +662,78 @@ describe('synthetic data set', () => {
         'none',
         'preparation',
       ]);
+    });
+
+    it('counts a brew of two beans as the brew list does', () => {
+      const mixed = withBrewsOfTwoBeans(data);
+      // The stored beans as the app reads them, without the interface of the data set.
+      const references = brewReferences(
+        mixed.BEANS as unknown as Parameters<typeof brewReferences>[0],
+        mixed.MILL,
+        mixed.PREPARATION,
+      );
+      const rows = toListRows(mixed.BREWS);
+      const wrong = mixed.BREWS.filter(
+        (brew, i) =>
+          isOpenBrew(mixed, brew) !==
+          (segmentOf(rows[i], references) === 'open'),
+      ).map((brew) => brew.config.uuid);
+      expect(wrong).withContext('brews isOpenBrew() gets wrong').toEqual([]);
+      // Otherwise the comparison does not cover the rule for several beans.
+      const finished = new Set(
+        mixed.BEANS.filter((b) => b.finished).map((b) => b.config.uuid),
+      );
+      expect(
+        mixed.BREWS.some(
+          (brew, i) =>
+            finished.has(brew.bean) &&
+            segmentOf(rows[i], references) === 'open',
+        ),
+      ).toBeTrue();
+    });
+
+    it('gives a bean brews of only this bean that its deletion takes along, and keeps the mixed ones', () => {
+      const mixed = withBrewsOfTwoBeans(data);
+      // The first bean of a mix: only `brew.bean` would take the mix along.
+      const uuid = mixed.BREWS.find((brew) => brew.bean_parts).bean;
+      const busy = withBusyBean(mixed, uuid, 200);
+      const before = new Map(
+        busy.BREWS.map((brew) => [brew.config.uuid, brew]),
+      );
+      const mixes = busy.BREWS.filter((brew) =>
+        brew.bean_parts?.some((part) => part.bean === uuid),
+      );
+      expect(mixes.some((brew) => brew.bean === uuid)).toBeTrue();
+
+      const { deleteBrews, rewriteBrews } = brewsAfterDeletedBeans(
+        busy.BREWS as unknown as StoredEntry[],
+        [uuid],
+        new Set(busy.BEANS.map((bean) => bean.config.uuid)),
+      );
+      // As many as before brews of two beans: those whose only bean it is.
+      expect(deleteBrews.length).toBe(200);
+      expect(
+        deleteBrews.every(
+          (brew) =>
+            before.get(brew).bean === uuid && !before.get(brew).bean_parts,
+        ),
+      ).toBeTrue();
+      expect(busy.BREWS.length - deleteBrews.length).toBe(
+        data.BREWS.length - 200,
+      );
+      // The mixes stay with their other bean and their dose.
+      expect(rewriteBrews.map((brew) => brew.uuid).sort()).toEqual(
+        mixes.map((brew) => brew.config.uuid).sort(),
+      );
+      for (const { uuid: brewUuid, beans } of rewriteBrews) {
+        const brew = before.get(brewUuid);
+        const other = brew.bean_parts.find((part) => part.bean !== uuid).bean;
+        expect(beans.bean).toBe(other);
+        expect(beans.grind_weight).toBe(brew.grind_weight);
+        expect(
+          (beans.bean_parts ?? []).some((part) => part.bean === uuid),
+        ).toBeFalse();
+      }
     });
 
     it('uuids are unique across all entries', () => {
