@@ -2,7 +2,7 @@ import Capacitor
 import Foundation
 
 /// Keeps a folder the user picked in the Files app open while an export goes
-/// into it or an import is copied out of it. The picker returns only a
+/// into it or an import copies files out of it. The picker returns only a
 /// bookmark of the folder and gives its own access up right away.
 @objc(PickedFolderPlugin)
 class PickedFolderPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -10,7 +10,7 @@ class PickedFolderPlugin: CAPPlugin, CAPBridgedPlugin {
     let jsName = "PickedFolder"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "startAccess", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "copyFolder", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "copyFiles", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopAccess", returnType: CAPPluginReturnPromise)
     ]
 
@@ -39,23 +39,29 @@ class PickedFolderPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Copies every file of the opened folder into the folder `to`, when it
-    /// holds the file `required`. Files only on iCloud Drive are downloaded
-    /// first; when one cannot be read, it rejects with FOLDER_NOT_READ.
-    @objc func copyFolder(_ call: CAPPluginCall) {
+    /// Copies the items out of the opened folder into the folder `to`; one
+    /// result for each: copied, unchanged, absent or failed (see
+    /// folder-import.ts). Keeps running for a while when the app is left.
+    @objc func copyFiles(_ call: CAPPluginCall) {
         guard let folder = picked,
               let to = call.getString("to").flatMap(URL.init(string:)),
-              let required = call.getString("required") else {
-            call.reject("No folder opened to copy")
+              let existing = call.getString("existing").flatMap(URL.init(string:)),
+              let items = call.getArray("items") as? [[String: Any]] else {
+            call.reject("No folder opened to copy from")
             return
         }
+        let files = items.map { item in
+            File(
+                candidates: item["candidates"] as? [String] ?? [],
+                target: item["target"] as? String ?? "",
+                compare: item["compare"] as? String ?? "never"
+            )
+        }
         DispatchQueue.global(qos: .userInitiated).async {
-            do {
-                let found = try Self.copy(folder, to: to, required: required)
-                call.resolve(["found": found])
-            } catch {
-                call.reject(error.localizedDescription, "FOLDER_NOT_READ", error)
-            }
+            let task = BackgroundTask()
+            let results = Self.copy(files, from: folder, to: to, existing: existing)
+            call.resolve(["results": results])
+            task.end()
         }
     }
 
@@ -72,68 +78,115 @@ class PickedFolderPlugin: CAPPlugin, CAPBridgedPlugin {
         accessing = false
     }
 
-    private static func copy(_ folder: URL, to target: URL, required: String) throws -> Bool {
-        let files = try coordinatedRead(folder) { try filePaths(in: $0) }
-        guard files.contains(required) else {
-            return false
+    /// Asks iOS for time to finish when the app is left; it is ended at
+    /// the latest when that time runs out, so iOS does not end the app.
+    private final class BackgroundTask: @unchecked Sendable {
+        private let lock = NSLock()
+        private var id = UIBackgroundTaskIdentifier.invalid
+
+        init() {
+            let id = UIApplication.shared.beginBackgroundTask { [weak self] in self?.end() }
+            lock.withLock { self.id = id }
         }
-        let manager = FileManager.default
-        for path in files {
-            let source = folder.appendingPathComponent(path)
-            let destination = target.appendingPathComponent(path)
-            try manager.createDirectory(
-                at: destination.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            // Older iCloud Drive keeps a placeholder until the file is asked for.
-            try? manager.startDownloadingUbiquitousItem(at: source)
-            // Waits until a file only in iCloud Drive is downloaded and fails
-            // when it cannot be, instead of copying an empty placeholder.
-            try coordinatedRead(source) { try manager.copyItem(at: $0, to: destination) }
+
+        func end() {
+            let ending = lock.withLock { () -> UIBackgroundTaskIdentifier in
+                defer { id = .invalid }
+                return id
+            }
+            if ending != .invalid {
+                UIApplication.shared.endBackgroundTask(ending)
+            }
         }
-        return true
     }
 
-    /// The path below `folder` of every file in it, by the name of the file
-    /// for a placeholder of iCloud Drive; other hidden files are left out.
-    private static func filePaths(in folder: URL) throws -> [String] {
-        let keys: [URLResourceKey] = [.isRegularFileKey]
-        var walkError: Error?
-        guard let walker = FileManager.default.enumerator(
-            at: folder,
-            includingPropertiesForKeys: keys,
-            errorHandler: { _, error in
-                walkError = error
-                return false
-            }
-        ) else {
-            throw CocoaError(.fileReadUnknown)
-        }
-        // The walker hands out paths with symlinks resolved (/var becomes
-        // /private/var on iOS), so both sides are resolved before counting.
-        let depth = folder.resolvingSymlinksInPath().pathComponents.count
-        var paths: [String] = []
-        for case let url as URL in walker {
-            guard try url.resourceValues(forKeys: Set(keys)).isRegularFile == true else {
+    private struct File {
+        let candidates: [String]
+        let target: String
+        let compare: String
+    }
+
+    private static func copy(_ files: [File], from folder: URL, to: URL, existing: URL) -> [String] {
+        let manager = FileManager.default
+        var results = Array(repeating: "absent", count: files.count)
+        var reads: [(index: Int, source: URL)] = []
+        for (index, file) in files.enumerated() {
+            guard let source = file.candidates.lazy
+                .map({ folder.appendingPathComponent($0) })
+                .first(where: { manager.fileExists(atPath: $0.path) || manager.fileExists(atPath: placeholder(of: $0).path) }) else {
                 continue
             }
-            var parts = Array(url.resolvingSymlinksInPath().pathComponents.dropFirst(depth))
-            let name = parts.removeLast()
-            if name.hasPrefix(".") {
-                guard name.hasSuffix(".icloud") else {
-                    continue
-                }
-                parts.append(String(name.dropFirst().dropLast(".icloud".count)))
-            } else {
-                parts.append(name)
+            // A photo is written once under a new name: the same size is the
+            // same photo, which is not downloaded from iCloud Drive.
+            let size = (try? source.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+            if file.compare == "size", let size, size > 0,
+               size == fileSize(existing.appendingPathComponent(file.target)) {
+                results[index] = "unchanged"
+                continue
             }
-            paths.append(parts.joined(separator: "/"))
+            // Older iCloud Drive keeps a placeholder until the file is asked for.
+            try? manager.startDownloadingUbiquitousItem(at: source)
+            reads.append((index, source))
         }
-        // A folder that could not be read whole is not imported in part.
-        if let walkError {
-            throw walkError
+        guard !reads.isEmpty else {
+            return results
         }
-        return paths
+        let place = { (index: Int, readable: URL) in
+            results[index] = (try? self.place(readable, files[index], to: to, existing: existing)) ?? "failed"
+        }
+        // One coordination waits for the downloads of all of them at once;
+        // when one cannot be read, each is read on its own, so that only
+        // that one fails.
+        let intents = reads.map { NSFileAccessIntent.readingIntent(with: $0.source) }
+        let done = DispatchSemaphore(value: 0)
+        let queue = OperationQueue()
+        var together = false
+        NSFileCoordinator().coordinate(with: intents, queue: queue) { error in
+            if error == nil {
+                together = true
+                for (read, intent) in zip(reads, intents) {
+                    place(read.index, intent.url)
+                }
+            }
+            done.signal()
+        }
+        done.wait()
+        if !together {
+            for read in reads {
+                do {
+                    try coordinatedRead(read.source) { place(read.index, $0) }
+                } catch {
+                    results[read.index] = "failed"
+                }
+            }
+        }
+        return results
+    }
+
+    /// Copies the file through a `.part` file, so that the target is never
+    /// written in part; a graph with the bytes the app has stays unchanged.
+    private static func place(_ source: URL, _ file: File, to: URL, existing: URL) throws -> String {
+        let manager = FileManager.default
+        if file.compare == "content",
+           manager.contentsEqual(atPath: source.path, andPath: existing.appendingPathComponent(file.target).path) {
+            return "unchanged"
+        }
+        let target = to.appendingPathComponent(file.target)
+        let part = target.appendingPathExtension("part")
+        try manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? manager.removeItem(at: part)
+        try manager.copyItem(at: source, to: part)
+        try? manager.removeItem(at: target)
+        try manager.moveItem(at: part, to: target)
+        return "copied"
+    }
+
+    private static func placeholder(of url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).icloud")
+    }
+
+    private static func fileSize(_ url: URL) -> Int? {
+        (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
     }
 
     private static func coordinatedRead<T>(_ url: URL, _ read: (URL) throws -> T) throws -> T {
