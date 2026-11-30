@@ -444,7 +444,7 @@ describe('UplotRenderer', () => {
     expect(plot()?.width).toBe(360);
   });
 
-  it('shows grid and weight axis of the live graph before the first sample', async () => {
+  it('shows the weight axis of the live graph before the first sample', async () => {
     await mount();
     await frames.run();
 
@@ -530,29 +530,29 @@ describe('UplotRenderer', () => {
     }
   });
 
-  it('draws the grid with the first axis shown', async () => {
+  it('draws base lines instead of a grid, with or without weight', async () => {
     await mount('detail');
     feed(buffer, 0, 2);
+    await frames.run();
+    const noGrid = (): boolean[] =>
+      plot().axes.map((a) => a.grid?.show === true);
+
+    expect(noGrid()).toEqual([false, false, false]);
+    expect(plot().hooks.drawAxes?.length).withContext('base lines').toBe(1);
+
     renderer.setVisible('weight', false);
     await frames.run();
 
     expect(plot().axes[1].show).withContext('weight axis').toBeFalse();
-    expect(plot().axes[2].grid.show).withContext('pressure grid').toBeTrue();
-
-    renderer.setVisible('weight', true);
-    await frames.run();
-
-    expect(plot().axes[1].grid.show).withContext('weight grid').toBeTrue();
-    expect(plot().axes[2].grid.show).withContext('pressure grid').toBeFalse();
+    expect(noGrid()).toEqual([false, false, false]);
   });
 
-  it('shows the grid of the live graph before the first sample with weight hidden', async () => {
+  it('shows the pressure axis of the live graph before the first sample with weight hidden', async () => {
     await mount();
     renderer.setVisible('weight', false);
     await frames.run();
 
     expect(plot().axes[2].show).withContext('pressure axis').toBeTrue();
-    expect(plot().axes[2].grid.show).withContext('pressure grid').toBeTrue();
   });
 
   it('exports a PNG data URL at its own size, scale and theme', async () => {

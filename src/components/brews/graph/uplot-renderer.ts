@@ -60,12 +60,12 @@ export const MAX_PIXEL_RATIO = 2;
 const FONT = '-apple-system, Roboto, sans-serif';
 
 /**
- * Axis text and grid of the two themes; the ground is the card colour of the
- * app ($card in bq-tokens.scss), which the default line colours are tested on.
+ * Axis text and base lines of the two themes; the ground is the card colour of
+ * the app ($card in bq-tokens.scss), which the default line colours are tested on.
  */
 export const CHART_PALETTE = {
-  light: { text: '#444444', grid: 'rgba(0,0,0,0.1)', background: '#ffffff' },
-  dark: { text: '#e0e0e0', grid: '#8e8e8e', background: '#2a211a' },
+  light: { text: '#444444', axis: '#767676', background: '#ffffff' },
+  dark: { text: '#e0e0e0', axis: '#8e8e8e', background: '#2a211a' },
 } as const;
 
 /** WCAG contrast of the axis values on their ground. */
@@ -703,6 +703,7 @@ export class UplotRenderer implements BrewChartPort {
         };
       }),
       halo: look.ground,
+      baseline: look.ink ?? palette.axis,
       font: FONT,
       format: (value) => lib.fmtNum(value),
       k,
@@ -731,16 +732,16 @@ export class UplotRenderer implements BrewChartPort {
         size: 28 * k,
         space: 40 * k,
         incrs: TIME_INCRS,
-        grid: { stroke: palette.grid, width: k },
-        ticks: { stroke: palette.grid, width: k, size: 5 * k },
+        grid: { show: false },
+        ticks: { stroke: look.ink ?? palette.axis, width: k, size: 5 * k },
         values: (_u, splits) => splits.map(formatSeconds),
       },
-      ...this.layout.axes.map((axisId, i): uPlot.Axis => ({
+      ...this.layout.axes.map((axisId): uPlot.Axis => ({
         scale: axisId,
         side: insetSide(axisId) === 'left' ? 3 : 1,
         size: 0,
         space: 24 * k,
-        grid: { show: i === 0, stroke: palette.grid, width: k },
+        grid: { show: false },
         ticks: { show: false },
         values: inset.values,
         // uPlot only initialises axes created visible; render() hides them.
@@ -766,7 +767,7 @@ export class UplotRenderer implements BrewChartPort {
   /**
    * An axis shows when a shown series on it has data. The live graph shows
    * the axes of the series a device delivers before the first sample too,
-   * and its first axis with a shown series in any case, so grid and range
+   * and its first axis with a shown series in any case, so values and range
    * stand from the start, as the brew form always showed them.
    */
   private axisVisible(axisId: AxisId, ink: boolean): boolean {
@@ -790,16 +791,11 @@ export class UplotRenderer implements BrewChartPort {
   /** Shows the series and axes that have something to show; true when an axis changed. */
   private applyVisibility(u: uPlot, ink = false): boolean {
     let axesChanged = false;
-    let gridDrawn = false;
     this.layout.axes.forEach((axisId, i) => {
       const axis = u.axes[i + 1];
       const show = this.axisVisible(axisId, ink);
-      // The first axis shown draws the grid, so hiding weight keeps it.
-      const grid = show && !gridDrawn;
-      gridDrawn ||= grid;
-      if (axis.show !== show || axis.grid?.show !== grid) {
+      if (axis.show !== show) {
         axis.show = show;
-        axis.grid = { ...axis.grid, show: grid };
         axesChanged = true;
       }
     });
