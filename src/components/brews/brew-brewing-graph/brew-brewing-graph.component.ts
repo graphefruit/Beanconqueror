@@ -138,7 +138,6 @@ import {
   type Translate,
 } from '../graph/series-def';
 import { UplotRenderer } from '../graph/uplot-renderer';
-import { pendingEspressoJump, type PendingJump } from './espresso-weight-jump';
 import {
   awaitedLiveSeries,
   initiallyHidden,
@@ -287,7 +286,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   private flowProfileArrCalculated = [];
   private flowProfileTempAll = [];
   private flowProfileSecondTempAll = [];
-  private espressoWeightJump: PendingJump | undefined;
 
   private flowTime: number = undefined;
   private flowSecondTick = 0;
@@ -1465,7 +1463,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       this.flow_profile_raw = new BrewFlow();
       this.noteFlowProfile();
       this.flowProfileTempAll = [];
-      this.espressoWeightJump = undefined;
       this.flowProfileSecondTempAll = [];
       this.flowNCalculation = 0;
 
@@ -1492,7 +1489,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       this.flow_profile_raw = new BrewFlow();
       this.noteFlowProfile();
       this.flowProfileTempAll = [];
-      this.espressoWeightJump = undefined;
       this.flowProfileSecondTempAll = [];
       this.flowNCalculation = 0;
       this.redrawGraph();
@@ -2840,6 +2836,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           const entryBefore =
             this.flowProfileTempAll[this.flowProfileTempAll.length - 1];
           const entryBeforeVal = entryBefore.weight;
+          let risingFactorOK = true;
 
           /**
            * We try to match also turbo-shots which are like 7-8 grams.
@@ -2855,13 +2852,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
              */
             plausibleEspressoWeightIncreaseBound = 5;
           }
-          this.espressoWeightJump = pendingEspressoJump(
-            entryBeforeVal,
-            weight,
-            plausibleEspressoWeightIncreaseBound,
-            this.espressoWeightJump,
-          );
-          if (this.espressoWeightJump) {
+          risingFactorOK =
+            entryBeforeVal + plausibleEspressoWeightIncreaseBound >= weight;
+
+          if (risingFactorOK) {
+            //All good factor is matched
+          } else {
+            //Nothing good, somehow we got spikes.
             weight = entryBeforeVal;
             //Reset old weight.
             if (_scale) {

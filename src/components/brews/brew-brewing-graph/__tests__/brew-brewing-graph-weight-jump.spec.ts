@@ -49,38 +49,33 @@ describe('BrewBrewingGraphComponent espresso weight jumps', () => {
     });
   }
 
-  it('records a cup put on at once after it held for three readings', () => {
-    expect(record([40, 40.2, 40.5, 41])).toEqual([20, 20, 40.5, 41]);
+  it('never records a jump that holds, a scale may report a wrong weight', () => {
+    expect(record([259, 259, 259, 259, 21])).toEqual([20, 20, 20, 20, 21]);
   });
 
-  it('still ignores a single spike', () => {
+  it('ignores a single spike', () => {
     expect(record([259, 21, 22])).toEqual([20, 21, 22]);
   });
 
-  it('forgets a held back jump when the graph is reset', async () => {
-    record([40, 40.2]);
-    const bleManager = component['bleManager'];
-    Object.assign(component, {
-      bleManager: {
-        getScale: () => null,
-        getPressureDevice: () => null,
-        getTemperatureDevice: () => null,
-      },
-      flow_profile_raw: { weight: [20], pressureFlow: [], temperatureFlow: [] },
-      uiAlert: jasmine.createSpyObj('UIAlert', {
-        showLoadingSpinner: Promise.resolve(),
-        hideLoadingSpinner: Promise.resolve(),
-      }),
-    });
-    spyOn(component, 'redrawGraph').and.stub();
+  it('records a rise within 10 g', () => {
+    expect(record([30, 39.5])).toEqual([30, 39.5]);
+  });
 
-    await component.timerReset(undefined);
+  it('allows only 5 g in barista mode after its first 6 seconds', () => {
     Object.assign(component, {
-      bleManager,
-      flowProfileTempAll: [{ weight: 18 }, { weight: 20 }],
+      baristamode: true,
+      brewComponent: { getTime: () => 10 },
     });
 
-    // Without the reset this would be the third reading of the jump.
-    expect(record([40.4])).toEqual([20]);
+    expect(record([24, 31, 30])).toEqual([24, 24, 24]);
+  });
+
+  it('leaves the first 6 seconds of barista mode alone, a new cup goes on', () => {
+    Object.assign(component, {
+      baristamode: true,
+      brewComponent: { getTime: () => 3 },
+    });
+
+    expect(record([60])).toEqual([60]);
   });
 });
