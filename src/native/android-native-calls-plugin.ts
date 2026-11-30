@@ -1,5 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
 
+import { CopyFolderFilesOptions, FolderFileResult } from './folder-import';
+
 export interface PickDirectoryOptions {
   /**
    * Determines if persistent permissions to the picked directory should be
@@ -28,19 +30,9 @@ export interface FileExistsSafOptions {
   pathComponents: string[];
 }
 
-export interface CopySafDirectoryToFileDirectoryOptions {
-  /**
-   * The Android SAF Tree URI to copy all files recursively from.
-   * Use {@link BCAndroidNativeCalls.pickDirectory pickDirectory} to get a
-   * suitable safTreeUri.
-   */
-  fromSafTreeUri: string;
-
-  /**
-   * The directory URI to copy all files recursively to. This should be a
-   * file: URI and the directory should already exist.
-   */
-  toDirectoryUri: string;
+export interface CopySafFilesOptions extends CopyFolderFilesOptions {
+  /** The picked folder to copy the items out of. */
+  safTreeUri: string;
 }
 
 export interface CopyFileDirectoryToSafDirectoryOptions {
@@ -73,11 +65,12 @@ export interface BCAndroidNativeCalls {
   fileExistsSaf(options: FileExistsSafOptions): Promise<{ exists: boolean }>;
 
   /**
-   * Copy a SAF directory recursively to a File-based internal directory.
+   * Copies the items out of the picked folder into the folder `to`, each
+   * folder of it listed once.
    */
-  copySafDirectoryToFileDirectory(
-    options: CopySafDirectoryToFileDirectoryOptions,
-  ): Promise<void>;
+  copySafFiles(
+    options: CopySafFilesOptions,
+  ): Promise<{ results: FolderFileResult[] }>;
 
   /**
    * Move an internal File-based directory to a SAF directory. Note that the

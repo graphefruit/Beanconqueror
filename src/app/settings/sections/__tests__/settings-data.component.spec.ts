@@ -16,6 +16,11 @@ import en from '../../../../assets/i18n/en.json';
 import { ATTACHMENT_MANIFEST_STORAGE_KEY } from '../../../../classes/changeTracking/localStorageKeys';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
+import {
+  CopyFolderFilesOptions,
+  FolderCopier,
+  FolderFileResult,
+} from '../../../../native/folder-import';
 import { AttachmentManifestService } from '../../../../services/attachmentManifest/attachment-manifest.service';
 import { NotABackupError } from '../../../../services/backup-format-rules';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -134,6 +139,41 @@ const entry = (_uuid: string, _changes: object = {}) => ({
   ..._changes,
 });
 
+/**
+ * Copies out of a picked folder that holds `_files` (path → text), as the
+ * plugins of Android and iOS do: a file the app has with the same length
+ * (photo) or text (graph) is unchanged.
+ */
+function folderCopy(_files: Record<string, string>) {
+  return jasmine
+    .createSpy('copyFiles')
+    .and.callFake(async (_options: CopyFolderFilesOptions) => {
+      const results: FolderFileResult[] = [];
+      for (const { candidates, target, compare } of _options.items) {
+        const source = candidates.find((_path) => _path in _files);
+        if (source === undefined) {
+          results.push('absent');
+          continue;
+        }
+        const app = await read(
+          `${_options.existing.replace(/\/$/, '')}/${target}`,
+        );
+        const text = _files[source];
+        if (
+          app !== undefined &&
+          ((compare === 'size' && app.length === text.length) ||
+            (compare === 'content' && app === text))
+        ) {
+          results.push('unchanged');
+          continue;
+        }
+        await write(`${_options.to}/${target}`, text);
+        results.push('copied');
+      }
+      return { results };
+    });
+}
+
 interface PageUnderTest {
   export(): Promise<void>;
   import(): Promise<void>;
@@ -154,13 +194,22 @@ interface PageUnderTest {
     _reading: unknown,
     _directory: string,
     _name: string,
+    _copier?: FolderCopier,
   ): Promise<void>;
   missingFileLines(_missing: readonly unknown[]): string[];
 }
 
 interface CommandsUnderTest {
   prepare(_content: unknown): unknown;
-  importFiles(_directory: string): Promise<unknown[]>;
+  importFiles(
+    _directory: string,
+    _staging?: {
+      unchanged: Set<string>;
+      staged: Set<string>;
+      tried: Set<string>;
+      copier: FolderCopier;
+    },
+  ): Promise<unknown[]>;
 }
 
 describe('SettingsDataComponent files of an export and an import', () => {
@@ -173,6 +222,9 @@ describe('SettingsDataComponent files of an export and an import', () => {
   let showMessageWithList: jasmine.Spy;
   let hideLoadingSpinner: jasmine.Spy;
   let showLoadingSpinner: jasmine.Spy;
+  let setLoadingSpinnerMessage: jasmine.Spy;
+  let deviceKeepAwake: jasmine.Spy;
+  let deviceAllowSleepAgain: jasmine.Spy;
   let share: jasmine.Spy;
   let buildExportZIP: jasmine.Spy;
   let exportBrewByWeightsSmall: jasmine.Spy;
@@ -260,6 +312,7 @@ describe('SettingsDataComponent files of an export and an import', () => {
       showMessageWithDetails,
       showLoadingSpinner,
       hideLoadingSpinner,
+      setLoadingSpinnerMessage,
       withLoadingSpinner: <T>(_work: () => Promise<T>) => _work(),
     };
     const providers = database.providers();
@@ -335,6 +388,7 @@ describe('SettingsDataComponent files of an export and an import', () => {
       uiAnalytics: { trackEvent: () => undefined },
       translate: { instant: (_key: string) => _key },
       uiExcel: { exportBrewByWeightsSmall },
+      uiHelper: { deviceKeepAwake, deviceAllowSleepAgain },
     });
     commands = backup as unknown as CommandsUnderTest;
     page = created as unknown as PageUnderTest;
@@ -380,6 +434,9 @@ describe('SettingsDataComponent files of an export and an import', () => {
     hideLoadingSpinner = jasmine
       .createSpy('hideLoadingSpinner')
       .and.resolveTo();
+    setLoadingSpinnerMessage = jasmine.createSpy('setLoadingSpinnerMessage');
+    deviceKeepAwake = jasmine.createSpy('deviceKeepAwake');
+    deviceAllowSleepAgain = jasmine.createSpy('deviceAllowSleepAgain');
     buildExportZIP = jasmine
       .createSpy('buildExportZIP')
       .and.callFake(() => Promise.resolve(new Blob([ZIP])));
@@ -800,7 +857,7 @@ describe('SettingsDataComponent files of an export and an import', () => {
       assign({
         androidNativeCalls: {
           pickDirectory: () => Promise.resolve({ safTreeUri: 'content://x' }),
-          fileExistsSaf: () => Promise.reject(error),
+          copySafFiles: () => Promise.reject(error),
         },
       });
 
@@ -813,12 +870,13 @@ describe('SettingsDataComponent files of an export and an import', () => {
     });
 
     it('tells when the picked folder holds no Beanconqueror.zip, and imports nothing', async () => {
-      const copy = jasmine.createSpy('copySafDirectoryToFileDirectory');
+      const copy = folderCopy({ 'photo_bean.jpg': 'photo' });
+      const readAndImport = jasmine.createSpy('readAndImport');
+      Object.assign(page, { readAndImport });
       assign({
         androidNativeCalls: {
           pickDirectory: () => Promise.resolve({ safTreeUri: 'content://x' }),
-          fileExistsSaf: () => Promise.resolve({ exists: false }),
-          copySafDirectoryToFileDirectory: copy,
+          copySafFiles: copy,
         },
       });
       const instant = watchTexts();
@@ -832,7 +890,18 @@ describe('SettingsDataComponent files of an export and an import', () => {
 
       await page.importFromDirectoryAndroid();
 
-      expect(copy).not.toHaveBeenCalled();
+      expect(copy).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({
+          items: [
+            {
+              candidates: ['Beanconqueror.zip'],
+              target: 'Beanconqueror.zip',
+              compare: 'never',
+            },
+          ],
+        }),
+      );
+      expect(readAndImport).not.toHaveBeenCalled();
       expect(showMessage.calls.allArgs()).toEqual([
         ['FULL_IMPORT_FROM_DIRECTORY_FILE_NOT_FOUND'],
       ]);
@@ -1062,138 +1131,228 @@ describe('SettingsDataComponent files of an export and an import', () => {
     });
   });
 
-  describe('the import from a picked folder on iOS', () => {
-    let pickDirectory: jasmine.Spy;
-    let startAccess: jasmine.Spy;
-    let copyFolder: jasmine.Spy;
-    let stopAccess: jasmine.Spy;
-    let readAndImport: jasmine.Spy;
-    let steps: string[];
+  for (const platform of ['ios', 'android'] as const) {
+    describe(`the import from a picked folder on ${platform}`, () => {
+      let pickDirectory: jasmine.Spy;
+      let startAccess: jasmine.Spy;
+      let copyFiles: jasmine.Spy;
+      let stopAccess: jasmine.Spy;
+      let readAndImport: jasmine.Spy;
+      let steps: string[];
+      const GRAPH = {
+        candidates: ['brews/brew-1_flow_profile.json'],
+        target: 'brews/brew-1_flow_profile.json',
+        compare: 'content',
+      } as const;
 
-    beforeEach(async () => {
-      await ios();
-      steps = [];
-      pickDirectory = spyOn(
-        FilePickerWeb.prototype,
-        'pickDirectory',
-      ).and.resolveTo({ path: 'file:///picked/', bookmark: 'Ym9va21hcms=' });
-      startAccess = jasmine
-        .createSpy('startAccess')
-        .and.resolveTo({ path: '/ICLOUD/picked' });
-      // As the device copies a folder with an export into the cache.
-      copyFolder = jasmine
-        .createSpy('copyFolder')
-        .and.callFake(async (_options: { to: string; required: string }) => {
-          steps.push('copy');
-          await write(`${_options.to}/${_options.required}`, ZIP);
-          await write(`${_options.to}/brews/brew-1_flow_profile.json`, 'graph');
-          return { found: true };
+      const importFromFolder = () =>
+        platform === 'ios'
+          ? page.importFromFolderIos()
+          : page.importFromDirectoryAndroid();
+
+      beforeEach(async () => {
+        await createPage(['capacitor', platform]);
+        steps = [];
+        pickDirectory = spyOn(
+          FilePickerWeb.prototype,
+          'pickDirectory',
+        ).and.resolveTo({ path: 'file:///picked/', bookmark: 'Ym9va21hcms=' });
+        startAccess = jasmine
+          .createSpy('startAccess')
+          .and.resolveTo({ path: '/ICLOUD/picked' });
+        const copy = folderCopy({
+          'Beanconqueror.zip': ZIP,
+          'brews/brew-1_flow_profile.json': 'graph',
+          'not/of/the/export.txt': 'a file of the user',
         });
-      stopAccess = jasmine.createSpy('stopAccess').and.callFake(() => {
-        steps.push('stop');
-        return Promise.resolve();
-      });
-      assign({ pickedFolder: { startAccess, copyFolder, stopAccess } });
-      readAndImport = jasmine
-        .createSpy('readAndImport')
-        .and.callFake(async (_mode: string, _file: string, _folder: string) => {
-          steps.push('import');
-          expect(await read(_file)).toBe(ZIP);
-          expect(await read(`${_folder}/brews/brew-1_flow_profile.json`)).toBe(
-            'graph',
+        copyFiles = jasmine
+          .createSpy('copyFiles')
+          .and.callFake(async (_options: CopyFolderFilesOptions) => {
+            steps.push(_options.items.map(({ target }) => target).join());
+            return copy(_options) as Promise<unknown>;
+          });
+        stopAccess = jasmine.createSpy('stopAccess').and.callFake(() => {
+          steps.push('stop');
+          return Promise.resolve();
+        });
+        assign({
+          pickedFolder: { startAccess, copyFiles, stopAccess },
+          androidNativeCalls: {
+            pickDirectory: () => Promise.resolve({ safTreeUri: 'content://x' }),
+            copySafFiles: copyFiles,
+          },
+        });
+        readAndImport = jasmine
+          .createSpy('readAndImport')
+          .and.callFake(
+            async (
+              _mode: string,
+              _file: string,
+              _folder: string,
+              _name: string,
+              _copier: FolderCopier,
+            ) => {
+              steps.push('import');
+              expect(await read(_file)).toBe(ZIP);
+              // Only the zip is copied before the import asks.
+              expect(await filesIn(_folder))
+                .withContext('before the copier')
+                .toEqual(['Beanconqueror.zip']);
+              expect(await _copier([GRAPH])).toEqual(['copied']);
+              expect(await read(`${_folder}/${GRAPH.target}`)).toBe('graph');
+            },
           );
+        Object.assign(page, { readAndImport });
+      });
+
+      it('copies only the zip of the folder before the import asks, and removes the copy afterwards', async () => {
+        await importFromFolder();
+
+        const [{ to }] = copyFiles.calls.first().args as [{ to: string }];
+        expect(to).toMatch(/^\/CACHE\/tempDirimport/);
+        expect(copyFiles.calls.first().args[0]).toEqual(
+          jasmine.objectContaining({
+            items: [
+              {
+                candidates: ['Beanconqueror.zip'],
+                target: 'Beanconqueror.zip',
+                compare: 'never',
+              },
+            ],
+          }),
+        );
+        expect(readAndImport).toHaveBeenCalledOnceWith(
+          'zip',
+          `${to}/Beanconqueror.zip`,
+          to,
+          'Beanconqueror.zip',
+          jasmine.any(Function),
+        );
+        expect(await filesIn('', Directory.Cache)).toEqual([]);
+        expect(showMessageWithDetails).not.toHaveBeenCalled();
+        expect(showLoadingSpinner).toHaveBeenCalledWith('FULL_IMPORT_READING');
+      });
+
+      it('keeps the screen on until the import is finished', async () => {
+        readAndImport.and.callFake(() => {
+          expect(deviceKeepAwake).toHaveBeenCalledTimes(1);
+          expect(deviceAllowSleepAgain).not.toHaveBeenCalled();
+          return Promise.resolve();
         });
-      Object.assign(page, { readAndImport });
-    });
 
-    it('imports the zip of the copy of the folder as a picked file is imported, and removes the copy', async () => {
-      await page.importFromFolderIos();
+        await importFromFolder();
 
-      expect(startAccess).toHaveBeenCalledWith({ bookmark: 'Ym9va21hcms=' });
-      expect(copyFolder).toHaveBeenCalledOnceWith({
-        to: jasmine.stringMatching(/^\/CACHE\/tempDirimport/),
-        required: 'Beanconqueror.zip',
+        expect(deviceAllowSleepAgain).toHaveBeenCalledTimes(1);
       });
-      const [{ to }] = copyFolder.calls.mostRecent().args as [{ to: string }];
-      expect(readAndImport).toHaveBeenCalledOnceWith(
-        'zip',
-        `${to}/Beanconqueror.zip`,
-        to,
-        'Beanconqueror.zip',
-      );
-      // The folder is given up before the import asks to replace the data.
-      expect(steps).toEqual(['copy', 'stop', 'import']);
-      expect(await filesIn('', Directory.Cache)).toEqual([]);
-      expect(showMessageWithDetails).not.toHaveBeenCalled();
-    });
 
-    it('tells when the folder holds no Beanconqueror.zip, and imports nothing', async () => {
-      copyFolder.and.resolveTo({ found: false });
-      const instant = watchTexts();
+      it('lets the screen sleep again when the import fails', async () => {
+        readAndImport.and.rejectWith(new Error('broken'));
 
-      await page.importFromFolderIos();
+        await importFromFolder();
 
-      expect(readAndImport).not.toHaveBeenCalled();
-      expect(instant).toHaveBeenCalledWith(
-        'FULL_IMPORT_FROM_DIRECTORY_FILE_NOT_FOUND',
-        { fileName: 'Beanconqueror.zip' },
-      );
-      expect(stopAccess).toHaveBeenCalledTimes(1);
-      expect(await filesIn('', Directory.Cache)).toEqual([]);
-    });
-
-    it('tells that a file of the folder could not be read, as on iCloud Drive without a connection, and changes nothing', async () => {
-      const error = Object.assign(new Error('The file could not be read'), {
-        code: 'FOLDER_NOT_READ',
+        expect(deviceKeepAwake).toHaveBeenCalledTimes(1);
+        expect(deviceAllowSleepAgain).toHaveBeenCalledTimes(1);
       });
-      copyFolder.and.rejectWith(error);
 
-      await page.importFromFolderIos();
+      if (platform === 'ios') {
+        it('keeps the folder open until the import is finished', async () => {
+          await importFromFolder();
 
-      expect(readAndImport).not.toHaveBeenCalled();
-      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
-        'FULL_IMPORT_FROM_DIRECTORY_NOT_READ',
-        error,
-      );
-      expect(stopAccess).toHaveBeenCalledTimes(1);
-      expect(await filesIn('', Directory.Cache)).toEqual([]);
-      expect(hideLoadingSpinner).toHaveBeenCalled();
+          expect(startAccess).toHaveBeenCalledWith({
+            bookmark: 'Ym9va21hcms=',
+          });
+          expect(steps).toEqual([
+            'Beanconqueror.zip',
+            'import',
+            GRAPH.target,
+            'stop',
+          ]);
+        });
+
+        it('gives the folder up also when the import fails', async () => {
+          readAndImport.and.rejectWith(new Error('broken'));
+
+          await importFromFolder();
+
+          expect(stopAccess).toHaveBeenCalledTimes(1);
+        });
+
+        it('tells when the folder cannot be opened', async () => {
+          const error = new Error('No bookmark of the folder');
+          startAccess.and.rejectWith(error);
+
+          await importFromFolder();
+
+          expect(copyFiles).not.toHaveBeenCalled();
+          expect(stopAccess).not.toHaveBeenCalled();
+          expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+            'ERROR_ON_FILE_READING',
+            error,
+          );
+          expect(await filesIn('', Directory.Cache)).toEqual([]);
+        });
+
+        it('does nothing when no folder is picked', async () => {
+          pickDirectory.and.rejectWith(new Error('pickDirectory canceled.'));
+
+          await importFromFolder();
+
+          expect(startAccess).not.toHaveBeenCalled();
+          expect(showLoadingSpinner).not.toHaveBeenCalled();
+          expect(showMessageWithDetails).not.toHaveBeenCalled();
+          expect(log.error).not.toHaveBeenCalled();
+        });
+      }
+
+      it('tells when the folder holds no Beanconqueror.zip, and imports nothing', async () => {
+        copyFiles.and.resolveTo({ results: ['absent'] });
+        const instant = watchTexts();
+
+        await importFromFolder();
+
+        expect(readAndImport).not.toHaveBeenCalled();
+        expect(instant).toHaveBeenCalledWith(
+          'FULL_IMPORT_FROM_DIRECTORY_FILE_NOT_FOUND',
+          { fileName: 'Beanconqueror.zip' },
+        );
+        expect(await filesIn('', Directory.Cache)).toEqual([]);
+      });
+
+      it('tells that the zip of the folder could not be read, as on iCloud Drive without a connection, and changes nothing', async () => {
+        copyFiles.and.resolveTo({ results: ['failed'] });
+
+        await importFromFolder();
+
+        expect(readAndImport).not.toHaveBeenCalled();
+        expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+          'FULL_IMPORT_FROM_DIRECTORY_NOT_READ',
+          jasmine.objectContaining({ code: 'FOLDER_NOT_READ' }),
+        );
+        expect(await filesIn('', Directory.Cache)).toEqual([]);
+        expect(hideLoadingSpinner).toHaveBeenCalled();
+      });
+
+      it('removes the copies of imports the app was closed in more than an hour ago', async () => {
+        await write(
+          'tempDirimport1000/Beanconqueror.zip',
+          ZIP,
+          Directory.Cache,
+        );
+
+        await importFromFolder();
+
+        expect(await filesIn('', Directory.Cache)).toEqual([]);
+      });
     });
+  }
 
-    it('says in English and German that nothing was changed when a file could not be read', () => {
-      expect(en.FULL_IMPORT_FROM_DIRECTORY_NOT_READ).toContain(
-        'No data was changed',
-      );
-      expect(de.FULL_IMPORT_FROM_DIRECTORY_NOT_READ).toContain(
-        'keine Daten geändert',
-      );
-    });
-
-    it('tells when the folder cannot be opened', async () => {
-      const error = new Error('No bookmark of the folder');
-      startAccess.and.rejectWith(error);
-
-      await page.importFromFolderIos();
-
-      expect(copyFolder).not.toHaveBeenCalled();
-      expect(stopAccess).not.toHaveBeenCalled();
-      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
-        'ERROR_ON_FILE_READING',
-        error,
-      );
-      expect(await filesIn('', Directory.Cache)).toEqual([]);
-    });
-
-    it('does nothing when no folder is picked', async () => {
-      pickDirectory.and.rejectWith(new Error('pickDirectory canceled.'));
-
-      await page.importFromFolderIos();
-
-      expect(startAccess).not.toHaveBeenCalled();
-      expect(showLoadingSpinner).not.toHaveBeenCalled();
-      expect(showMessageWithDetails).not.toHaveBeenCalled();
-      expect(log.error).not.toHaveBeenCalled();
-    });
+  it('says in English and German that nothing was changed when a file could not be read', () => {
+    expect(en.FULL_IMPORT_FROM_DIRECTORY_NOT_READ).toContain(
+      'No data was changed',
+    );
+    expect(de.FULL_IMPORT_FROM_DIRECTORY_NOT_READ).toContain(
+      'keine Daten geändert',
+    );
   });
 
   describe('importing the files of a backup', () => {
@@ -1222,8 +1381,13 @@ describe('SettingsDataComponent files of an export and an import', () => {
     }
 
     /** The lines the component lists for the files the import is missing. */
-    async function importAttachments(_directory: string): Promise<string[]> {
-      return page.missingFileLines(await commands.importFiles(_directory));
+    async function importAttachments(
+      _directory: string,
+      _staging?: Parameters<CommandsUnderTest['importFiles']>[1],
+    ): Promise<string[]> {
+      return page.missingFileLines(
+        await commands.importFiles(_directory, _staging),
+      );
     }
 
     /** Replaces the entries of a collection after the page was made. */
@@ -1293,6 +1457,93 @@ describe('SettingsDataComponent files of an export and an import', () => {
 
       expect(await read('photo_bean.jpg', Directory.Data)).toBe(
         'imported photo_bean.jpg',
+      );
+    });
+
+    it('leaves a file a folder import found unchanged, and moves one it copied into the folder', async () => {
+      await write('photo_bean.jpg', 'from before the import', Directory.Data);
+      const copier = jasmine.createSpy('copier');
+
+      expect(
+        await importAttachments(IMPORT_DIR, {
+          unchanged: new Set(['photo_bean.jpg']),
+          staged: new Set(['photo_brew.jpg']),
+          tried: new Set(SEEDED_FILES),
+          copier,
+        }),
+      ).toEqual([]);
+
+      expect(await read('photo_bean.jpg', Directory.Data)).toBe(
+        'from before the import',
+      );
+      expect(await read('photo_brew.jpg', Directory.Data)).toBe(
+        'imported photo_brew.jpg',
+      );
+      expect(
+        await read(inBackup('photo_brew.jpg'), Directory.Cache),
+      ).toBeUndefined();
+      // The others are copied as before.
+      expect(await read('photo_mill.jpg', Directory.Data)).toBe(
+        'imported photo_mill.jpg',
+      );
+      expect(copier).not.toHaveBeenCalled();
+    });
+
+    it('names a file the folder import copied as missing when it cannot be moved', async () => {
+      spyOn(FilesystemWeb.prototype, 'rename').and.rejectWith(
+        new Error('disk full'),
+      );
+
+      expect(
+        await importAttachments(IMPORT_DIR, {
+          unchanged: new Set(),
+          staged: new Set(['photo_brew.jpg']),
+          tried: new Set(SEEDED_FILES),
+          copier: jasmine.createSpy('copier'),
+        }),
+      ).toEqual([
+        'IMPORT_FILE_MISSING(IMPORT_FILE_OWNER.BREWS(date undefined)|photo_brew.jpg)',
+      ]);
+    });
+
+    it('copies out of the folder the files that only the updates of the data name', async () => {
+      await Filesystem.deleteFile({
+        path: inBackup('photo_water.jpg'),
+        directory: Directory.Cache,
+      });
+      const copier = jasmine
+        .createSpy('copier')
+        .and.callFake(async (_items: { target: string }[]) => {
+          for (const { target } of _items) {
+            await write(
+              inBackup(target),
+              'only in the folder',
+              Directory.Cache,
+            );
+          }
+          return _items.map(() => 'copied');
+        });
+
+      expect(
+        await importAttachments(IMPORT_DIR, {
+          unchanged: new Set(),
+          staged: new Set(),
+          tried: new Set(
+            SEEDED_FILES.filter((_file) => _file !== 'photo_water.jpg'),
+          ),
+          copier,
+        }),
+      ).toEqual([]);
+
+      expect(copier).toHaveBeenCalledOnceWith([
+        {
+          candidates: ['photo_water.jpg'],
+          target: 'photo_water.jpg',
+          compare: 'size',
+        },
+      ]);
+      expect(await read('photo_water.jpg', Directory.Data)).toBe(
+        'only in the folder',
       );
     });
 
@@ -1525,6 +1776,7 @@ describe('SettingsDataComponent files of an export and an import', () => {
           showMessageWithDetails,
           showLoadingSpinner,
           hideLoadingSpinner,
+          setLoadingSpinnerMessage,
           showMessageWithList,
           showConfirm: () => Promise.resolve('YES'),
         },
@@ -1576,6 +1828,134 @@ describe('SettingsDataComponent files of an export and an import', () => {
       );
       expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
       expect(log.error).not.toHaveBeenCalled();
+    });
+
+    describe('from a folder', () => {
+      let copy: jasmine.Spy;
+      let copier: FolderCopier;
+
+      /** The content of the backup, with the beans and brews seeded. */
+      function withEntries() {
+        return {
+          ...parsed(),
+          BEANS: database.values.get('BEANS'),
+          BREWS: database.values.get('BREWS'),
+        };
+      }
+
+      beforeEach(async () => {
+        await open(['capacitor', 'android']);
+        Object.assign(page, {
+          translate: {
+            instant: (_key: string, _values?: Record<string, number>) =>
+              _values ? `${_key}(${Object.values(_values).join('|')})` : _key,
+            use: () => undefined,
+          },
+        });
+        const { uri: existing } = await Filesystem.getUri({
+          path: '',
+          directory: Directory.Data,
+        });
+        copy = folderCopy(
+          Object.fromEntries(
+            SEEDED_FILES.map((_file) => [_file, `imported ${_file}`]),
+          ),
+        );
+        copier = async (_items) =>
+          (
+            (await copy({ to: IMPORT_DIR, existing, items: _items })) as {
+              results: FolderFileResult[];
+            }
+          ).results;
+      });
+
+      it('loads the photos and graphs before the data is replaced, tells how far it is, and how many were unchanged', async () => {
+        await write(
+          'photo_bean.jpg',
+          'imported photo_bean.jpg',
+          Directory.Data,
+        );
+        // The data is replaced after the files of the backup were loaded.
+        importBackup.and.callFake(() => {
+          expect(copy).toHaveBeenCalledTimes(1);
+          return Promise.resolve({ BACKUP: false });
+        });
+
+        await page.importReading(
+          commands.prepare(withEntries()),
+          IMPORT_DIR,
+          'Beanconqueror.zip',
+          copier,
+        );
+
+        expect(copy.calls.first().args[0].items.length).toBe(5);
+        expect(setLoadingSpinnerMessage.calls.allArgs()).toEqual(
+          jasmine.arrayContaining([
+            ['FULL_IMPORT_LOADING_FILES(0|5|0)', false, true],
+            ['FULL_IMPORT_LOADING_FILES(5|5|1)', false, true],
+            ['FULL_IMPORT_SAVING(0|0|1)', false, true],
+            [
+              `FULL_IMPORT_APPLYING_FILES(${SEEDED_FILES.length}|${SEEDED_FILES.length}|1)`,
+              false,
+              true,
+            ],
+          ]),
+        );
+        expect(showLoadingSpinner).toHaveBeenCalledWith('FULL_IMPORT_SAVING');
+        expect(await filesIn('', Directory.Data)).toEqual(SEEDED_FILES);
+        expect(showMessage.calls.allArgs()).toEqual([
+          ['IMPORT_SUCCESSFULLY FULL_IMPORT_UNCHANGED_SKIPPED(1)'],
+        ]);
+        expect(log.error).not.toHaveBeenCalled();
+      });
+
+      it('moves a photo two entries name into the app once and misses it for neither', async () => {
+        database.values.set('BEANS', [
+          entry('bean-1', {
+            attachments: ['photo_bean.jpg', 'photo_bean2.png'],
+          }),
+          entry('bean-2', { attachments: ['photo_bean.jpg'] }),
+        ]);
+        await TestBed.inject(UIBeanStorage).initializeStorage();
+
+        await page.importReading(
+          commands.prepare(withEntries()),
+          IMPORT_DIR,
+          'Beanconqueror.zip',
+          copier,
+        );
+
+        expect(await read('photo_bean.jpg', Directory.Data)).toBe(
+          'imported photo_bean.jpg',
+        );
+        expect(showMessageWithList).not.toHaveBeenCalled();
+        expect(log.error).not.toHaveBeenCalled();
+      });
+
+      it('changes nothing when a photo of the folder cannot be read', async () => {
+        copy.and.callFake((_options: CopyFolderFilesOptions) =>
+          Promise.resolve({
+            results: _options.items.map(({ target }) =>
+              target === 'photo_brew.jpg' ? 'failed' : 'copied',
+            ),
+          }),
+        );
+
+        await page.importReading(
+          commands.prepare(withEntries()),
+          IMPORT_DIR,
+          'Beanconqueror.zip',
+          copier,
+        );
+
+        expect(importBackup).not.toHaveBeenCalled();
+        expect(await filesIn('', Directory.Data)).toEqual([]);
+        expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+          'FULL_IMPORT_FROM_DIRECTORY_NOT_READ',
+          jasmine.any(Error),
+        );
+        expect(showMessage).not.toHaveBeenCalled();
+      });
     });
 
     it('shows the loading spinner again after reading the data hid it, until the import is finished', async () => {
@@ -2106,7 +2486,12 @@ describe('SettingsDataComponent files of an export and an import', () => {
       );
 
       expect(importJSON.calls.allArgs()).toEqual([
-        [backupWith({ BREWS: [] }), '/CACHE/picked', 'Beanconqueror.json'],
+        [
+          backupWith({ BREWS: [] }),
+          '/CACHE/picked',
+          'Beanconqueror.json',
+          undefined,
+        ],
       ]);
     });
 
@@ -2243,6 +2628,7 @@ describe('SettingsDataComponent files of an export and an import', () => {
           backupWith({ BREWS: [{ a: 1 }, { a: 2 }] }),
           '/CACHE/picked',
           'Beanconqueror.zip',
+          undefined,
         ],
       ]);
     });
@@ -2303,6 +2689,7 @@ describe('SettingsDataComponent files of an export and an import', () => {
         backupWith({ BREWS: content.BREWS }),
         '/CACHE/picked',
         'Beanconqueror.json',
+        undefined,
       );
       expect(showMessageWithDetails).not.toHaveBeenCalled();
     });
@@ -2957,6 +3344,7 @@ describe('SettingsDataComponent asking before an import', () => {
       showMessage: Promise.resolve(),
       showMessageWithDetails: Promise.resolve(),
       showConfirm: Promise.resolve(_options.choice),
+      setLoadingSpinnerMessage: undefined,
     });
     const backup = {
       savesBackupBeforeImport: () => _options.savesBackup,
@@ -3011,6 +3399,7 @@ describe('SettingsDataComponent asking before an import', () => {
       '',
       'Beanconqueror 2.zip',
       jasmine.any(Function),
+      { copier: undefined, onProgress: jasmine.any(Function) },
     );
   });
 

@@ -25,6 +25,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
 import { AndroidNativeCalls } from '../../../native/android-native-calls-plugin';
+import { FolderCopier } from '../../../native/folder-import';
 import { AnalyticsPopoverComponent } from '../../../popover/analytics-popover/analytics-popover.component';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../../../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
 import { ThemeService } from '../../../services/theme/theme.service';
@@ -39,12 +40,18 @@ import {
   BackupCommands,
   BackupReading,
   FolderExport,
+  FolderImportFrom,
   MissingFile,
 } from '../../../stores/settings/backup-commands';
 import {
   BrewByWeightMachine,
   hasMachine,
 } from '../../../stores/settings/backup-rules';
+import {
+  announcementDue,
+  ImportProgress,
+  progressDue,
+} from '../../../stores/settings/folder-import-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 /** Where an export goes when no folder is picked. */
@@ -176,23 +183,19 @@ export class SettingsDataComponent {
   }
 
   /**
-   * Runs the copy of a picked folder, which imports its zip like a picked
-   * file, or tells that the folder holds none or could not be read.
+   * Runs the import of a picked folder, which imports its zip like a picked
+   * file, or tells that the folder holds none or could not be read. The
+   * screen stays on until it is finished.
    */
   private async importFromFolder(
     logTag: string,
-    copyAndImport: (
-      importFrom: (
-        fileUri: string,
-        folder: string,
-        fileName: string,
-      ) => Promise<void>,
-    ) => Promise<boolean>,
+    copyAndImport: (importFrom: FolderImportFrom) => Promise<boolean>,
   ): Promise<void> {
+    this.uiHelper.deviceKeepAwake();
     try {
-      await this.uiAlert.showLoadingSpinner();
-      const found = await copyAndImport((fileUri, folder, fileName) =>
-        this.readAndImport('zip', fileUri, folder, fileName),
+      await this.uiAlert.showLoadingSpinner('FULL_IMPORT_READING');
+      const found = await copyAndImport((fileUri, folder, fileName, copier) =>
+        this.readAndImport('zip', fileUri, folder, fileName, copier),
       );
       if (!found) {
         await this.uiAlert.hideLoadingSpinner();
@@ -212,6 +215,7 @@ export class SettingsDataComponent {
         error,
       );
     } finally {
+      this.uiHelper.deviceAllowSleepAgain();
       await this.uiAlert.hideLoadingSpinner();
     }
   }
@@ -492,13 +496,15 @@ export class SettingsDataComponent {
 
   /**
    * `fileName` is the name of the chosen file, which the note about the
-   * import keeps (UIExportImportHelper.importBackup).
+   * import keeps (UIExportImportHelper.importBackup). `copier` copies the
+   * photos and graphs of a folder import.
    */
   private async readAndImport(
     mode: 'zip' | 'json',
     fileUri: string,
     folder: string,
     fileName: string,
+    copier?: FolderCopier,
   ): Promise<void> {
     let reading: BackupReading;
     try {
@@ -516,13 +522,14 @@ export class SettingsDataComponent {
       await this.uiAlert.showMessageWithDetails('ERROR_ON_FILE_READING', error);
       return;
     }
-    await this.importReading(reading, folder, fileName);
+    await this.importReading(reading, folder, fileName, copier);
   }
 
   private async importReading(
     reading: BackupReading,
     folder: string,
     fileName: string,
+    copier?: FolderCopier,
   ): Promise<void> {
     if (reading.kind === 'refused') {
       // Before anything is asked.
@@ -540,12 +547,13 @@ export class SettingsDataComponent {
     if (!(await this.confirmImport())) {
       return;
     }
-    await this.uiAlert.showLoadingSpinner();
+    await this.uiAlert.showLoadingSpinner('FULL_IMPORT_SAVING');
     const outcome = await this.backup.importBackup(
       reading.content,
       folder,
       fileName,
-      () => this.uiAlert.showLoadingSpinner(),
+      () => this.uiAlert.showLoadingSpinner('FULL_IMPORT_SAVING'),
+      { copier, onProgress: this.progressShower() },
     );
     if (outcome.kind === 'failed') {
       await this.uiAlert.hideLoadingSpinner();
@@ -564,12 +572,13 @@ export class SettingsDataComponent {
       // The import may hold another theme.
       await this.themeService.adjustTheme();
       await this.uiAlert.hideLoadingSpinner();
+      const result: string = this.translate.instant(
+        outcome.finished ? 'IMPORT_SUCCESSFULLY' : 'IMPORT_STORED_NOT_FINISHED',
+      );
       await this.uiAlert.showMessage(
-        this.translate.instant(
-          outcome.finished
-            ? 'IMPORT_SUCCESSFULLY'
-            : 'IMPORT_STORED_NOT_FINISHED',
-        ),
+        outcome.skipped > 0
+          ? `${result} ${this.translate.instant('FULL_IMPORT_UNCHANGED_SKIPPED', { count: outcome.skipped })}`
+          : result,
       );
     } catch (error) {
       this.uiLog.error('Error after the import', error);
@@ -598,6 +607,34 @@ export class SettingsDataComponent {
       // The data is loaded and the success was shown already.
       this.uiLog.error('Error after the import', error);
     }
+  }
+
+  /** Shows in the loading spinner how far an import is, a few times a second. */
+  private progressShower(): (progress: ImportProgress) => void {
+    const keys = {
+      load: 'FULL_IMPORT_LOADING_FILES',
+      save: 'FULL_IMPORT_SAVING',
+      apply: 'FULL_IMPORT_APPLYING_FILES',
+    } as const;
+    let last: number | undefined;
+    let spoken: ImportProgress | undefined;
+    return (progress) => {
+      const { phase, done, total, skipped } = progress;
+      const now = Date.now();
+      if (!progressDue(now, last, done, total)) {
+        return;
+      }
+      last = now;
+      const announce = announcementDue(spoken, progress);
+      if (announce) {
+        spoken = progress;
+      }
+      this.uiAlert.setLoadingSpinnerMessage(
+        this.translate.instant(keys[phase], { done, total, skipped }),
+        false,
+        announce,
+      );
+    };
   }
 
   /**

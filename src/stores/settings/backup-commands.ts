@@ -9,6 +9,11 @@ import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { resolveForStat } from '../../classes/changeTracking/attachmentRefs';
 import { AndroidNativeCalls } from '../../native/android-native-calls-plugin';
+import {
+  CopyFolderFilesOptions,
+  FolderCopier,
+  FolderFileResult,
+} from '../../native/folder-import';
 import { PickedFolder } from '../../native/picked-folder-plugin';
 import {
   AttachmentExportService,
@@ -55,6 +60,13 @@ import {
   BrewByWeightMachine,
   brewsStoppedByWeight,
 } from './backup-rules';
+import {
+  folderImportItems,
+  ImportProgress,
+  StagedFiles,
+  stageFolderFiles,
+  zipItem,
+} from './folder-import-rules';
 import { SettingsCommands } from './settings-commands';
 import { SettingsStore } from './settings.store';
 
@@ -93,12 +105,32 @@ export type ImportOutcome =
       readonly kind: 'imported';
       readonly missingFiles: readonly MissingFile[];
       readonly finished: boolean;
+      /** Photos and graphs of a folder the app had unchanged. */
+      readonly skipped: number;
     }
   | {
       readonly kind: 'failed';
       readonly messageKey: string;
       readonly cause: unknown;
     };
+
+/**
+ * Imports the zip of a folder like a chosen file; `copier` copies the
+ * photos and graphs out of the folder.
+ */
+export type FolderImportFrom = (
+  fileUri: string,
+  folder: string,
+  fileName: string,
+  copier: FolderCopier,
+) => Promise<void>;
+
+/** What a folder import copied into the cache before the data was replaced. */
+interface FolderStaging extends StagedFiles {
+  readonly copier: FolderCopier;
+  /** Every target handed to the copier. */
+  readonly tried: ReadonlySet<string>;
+}
 
 /** How an export into a picked folder ended, when not by an error. */
 export type FolderExport =
@@ -249,18 +281,56 @@ export class BackupCommands {
    * which the note about the import keeps. `afterReload` runs once the data
    * was read anew, before the files are copied: reading the data hides the
    * loading spinner (`UIUpdate.checkUpdate`), which must block the app until
-   * the import is finished. Never rejects.
+   * the import is finished. With a `copier` of a folder import, the photos
+   * and graphs that changed are copied into `folder` before anything is
+   * replaced, and the import ends without a change when one cannot be read.
+   * `onProgress` tells how far it is. Never rejects.
    */
   public async importBackup(
     content: BackupContent,
     folder: string,
     fileName: string,
     afterReload: () => Promise<void>,
+    {
+      copier,
+      onProgress = () => undefined,
+    }: {
+      copier?: FolderCopier;
+      onProgress?: (_progress: ImportProgress) => void;
+    } = {},
   ): Promise<ImportOutcome> {
     // A failure after the data was stored must not say that no data was
     // changed, or the file may be imported again.
     let stored = false;
     try {
+      let staging: FolderStaging | undefined;
+      if (copier) {
+        const items = folderImportItems(
+          this.attachmentStorages().flatMap((storage) => {
+            const collection = storage.getDBPath();
+            const entries = content[collection];
+            return Array.isArray(entries)
+              ? entries.flatMap((entry) => backupAttachments(collection, entry))
+              : [];
+          }),
+        );
+        const staged = await stageFolderFiles(items, copier, (done, skipped) =>
+          onProgress({ phase: 'load', done, total: items.length, skipped }),
+        );
+        if ('failed' in staged) {
+          return failed(
+            'FULL_IMPORT_FROM_DIRECTORY_NOT_READ',
+            new Error(`Not read from the folder: ${staged.failed}`),
+          );
+        }
+        staging = {
+          ...staged,
+          copier,
+          tried: new Set(items.map(({ target }) => target)),
+        };
+      }
+      const skipped = staging?.unchanged.size ?? 0;
+      onProgress({ phase: 'save', done: 0, total: 0, skipped });
       const imported = await this.storeHub.reload(async () => {
         const result = await this.uiExportImportHelper.importBackup(
           content,
@@ -277,7 +347,11 @@ export class BackupCommands {
         return failed('IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED', imported.cause);
       }
       await afterReload();
-      const missingFiles = await this.importFiles(folder);
+      const missingFiles = await this.importFiles(
+        folder,
+        staging,
+        (done, total) => onProgress({ phase: 'apply', done, total, skipped }),
+      );
       const millAdded = await this.brewReferences.addStandardMill();
       if (!millAdded) {
         this.uiLog.error('Import - brews not pointed at the standard mill');
@@ -290,6 +364,7 @@ export class BackupCommands {
         kind: 'imported',
         missingFiles,
         finished: millAdded && repaired,
+        skipped,
       };
     } catch (error) {
       this.uiLog.error('Error during import', error);
@@ -305,68 +380,75 @@ export class BackupCommands {
     }
   }
 
-  /**
-   * Copies the picked folder into the cache and runs `importFrom` with the
-   * zip of the copy, which is removed afterwards. False, without copying,
-   * when the folder holds no FOLDER_IMPORT_FILE.
-   */
+  /** The folder import of Android, as importThrough() runs it. */
   public async importFromFolder(
     safTreeUri: string,
-    importFrom: (
-      fileUri: string,
-      folder: string,
-      fileName: string,
-    ) => Promise<void>,
+    importFrom: FolderImportFrom,
   ): Promise<boolean> {
-    const fileName = BackupCommands.FOLDER_IMPORT_FILE;
-    const { exists } = await this.androidNativeCalls.fileExistsSaf({
-      safTreeUri,
-      pathComponents: [fileName],
-    });
-    if (!exists) {
-      return false;
-    }
-    // The import common to Android and iOS reads from a file folder.
-    await this.inCacheFolder('safImport', async (cacheDir) => {
-      await this.androidNativeCalls.copySafDirectoryToFileDirectory({
-        fromSafTreeUri: safTreeUri,
-        toDirectoryUri: cacheDir.uri,
-      });
-      await importFrom(`${cacheDir.uri}/${fileName}`, cacheDir.uri, fileName);
-    });
-    return true;
+    return this.importThrough(
+      (options) =>
+        this.androidNativeCalls.copySafFiles({ safTreeUri, ...options }),
+      importFrom,
+    );
   }
 
   /**
-   * The folder import of iOS: copies the folder of the Files app the bookmark
-   * names into the cache, files on iCloud Drive downloaded first, and runs
-   * `importFrom` as importFromFolder() does. False when the folder holds no
-   * FOLDER_IMPORT_FILE. Rejects when the folder cannot be opened or read.
+   * The folder import of iOS from the folder of the Files app the bookmark
+   * names, iCloud Drive too, as importThrough() runs it. The folder stays
+   * open until the import is finished. Rejects when it cannot be opened.
    */
   public async importFromPickedFolder(
     bookmark: string,
-    importFrom: (
-      fileUri: string,
-      folder: string,
-      fileName: string,
-    ) => Promise<void>,
+    importFrom: FolderImportFrom,
+  ): Promise<boolean> {
+    await this.pickedFolder.startAccess({ bookmark });
+    try {
+      return await this.importThrough(
+        (options) => this.pickedFolder.copyFiles(options),
+        importFrom,
+      );
+    } finally {
+      await this.stopFolderAccess();
+    }
+  }
+
+  /**
+   * Copies only the zip of the picked folder into a cache folder, so that
+   * the import asks after seconds, and runs `importFrom` with it and a
+   * copier for the photos and graphs. The cache folder is removed
+   * afterwards. False when the folder holds no FOLDER_IMPORT_FILE; rejects
+   * with the code FOLDER_NOT_READ when it cannot be read.
+   */
+  private async importThrough(
+    copy: (
+      _options: CopyFolderFilesOptions,
+    ) => Promise<{ results: FolderFileResult[] }>,
+    importFrom: FolderImportFrom,
   ): Promise<boolean> {
     const fileName = BackupCommands.FOLDER_IMPORT_FILE;
+    const { uri: existing } = await Filesystem.getUri({
+      path: '',
+      directory: this.uiFileHelper.getDataDirectory(),
+    });
     return this.inCacheFolder('import', async (cacheDir) => {
-      await this.pickedFolder.startAccess({ bookmark });
-      let found: boolean;
-      try {
-        ({ found } = await this.pickedFolder.copyFolder({
-          to: cacheDir.uri,
-          required: fileName,
-        }));
-      } finally {
-        await this.stopFolderAccess();
+      const copier: FolderCopier = async (items) =>
+        (await copy({ to: cacheDir.uri, existing, items })).results;
+      const [zip] = await copier([zipItem(fileName)]);
+      if (zip === 'absent') {
+        return false;
       }
-      if (found) {
-        await importFrom(`${cacheDir.uri}/${fileName}`, cacheDir.uri, fileName);
+      if (zip !== 'copied') {
+        throw Object.assign(new Error(`${fileName} could not be read`), {
+          code: 'FOLDER_NOT_READ',
+        });
       }
-      return found;
+      await importFrom(
+        `${cacheDir.uri}/${fileName}`,
+        cacheDir.uri,
+        fileName,
+        copier,
+      );
+      return true;
     });
   }
 
@@ -529,6 +611,7 @@ export class BackupCommands {
     name: string,
     work: (cacheDir: CreateTempCacheDirectoryResult) => Promise<T>,
   ): Promise<T> {
+    await this.uiFileHelper.removeStaleTempDirs();
     const cacheDir = await this.uiFileHelper.createTempCacheDirectory(name);
     try {
       return await work(cacheDir);
@@ -547,17 +630,69 @@ export class BackupCommands {
 
   /**
    * Copies the photos and flow profiles of the imported entries from the
-   * folder of the backup into the app, each to where its entry names it. On
-   * iOS the photos are in the folder of the app, which the user can fill in
-   * the Files app. Resolves every file that is neither in the backup nor in
-   * the app, with the entry it belongs to; nothing in the browser.
+   * folder of the backup into the app, each to where its entry names it, or
+   * moves those a folder import copied into `folder` already. On iOS the
+   * photos are in the folder of the app, which the user can fill in the
+   * Files app. Resolves every file that is neither in the backup nor in the
+   * app, with the entry it belongs to; nothing in the browser.
    */
-  private async importFiles(folder: string): Promise<MissingFile[]> {
+  private async importFiles(
+    folder: string,
+    staging?: FolderStaging,
+    onProgress: (_done: number, _total: number) => void = () => undefined,
+  ): Promise<MissingFile[]> {
     if (!this.platform.is('capacitor')) {
       return [];
     }
+    const files: {
+      collection: string;
+      entry: { name?: unknown; config: { unix_timestamp: number } };
+      file: BackupAttachment;
+    }[] = [];
+    for (const storage of this.attachmentStorages()) {
+      const collection = storage.getDBPath();
+      const entries: { name?: unknown; config: { unix_timestamp: number } }[] =
+        storage.getAllEntries();
+      for (const entry of entries) {
+        for (const file of backupAttachments(collection, entry)) {
+          files.push({ collection, entry, file });
+        }
+      }
+    }
+    if (staging) {
+      // The updates of the data can name files the backup did not, as for
+      // a photo of a bean of the first versions.
+      const rest = folderImportItems(
+        files
+          .map(({ file }) => file)
+          .filter(({ target }) => !staging.tried.has(target)),
+      );
+      if (rest.length > 0) {
+        await stageFolderFiles(rest, staging.copier, () => undefined);
+      }
+    }
     const missing: MissingFile[] = [];
-    for (const storage of [
+    onProgress(0, files.length);
+    for (const [index, { collection, entry, file }] of files.entries()) {
+      if (!(await this.importFile(file, folder, staging))) {
+        missing.push({
+          collection,
+          name:
+            typeof entry.name === 'string' && entry.name !== ''
+              ? entry.name
+              : undefined,
+          unixTimestamp: entry.config.unix_timestamp,
+          path: file.path,
+        });
+      }
+      onProgress(index + 1, files.length);
+    }
+    return missing;
+  }
+
+  /** The storages whose entries have photos or graphs. */
+  private attachmentStorages() {
+    return [
       this.uiBeanStorage,
       this.uiBrewStorage,
       this.uiPreparationStorage,
@@ -567,41 +702,39 @@ export class BackupCommands {
       this.uiWaterStorage,
       this.uiGraphStorage,
       this.uiBaristamodeBrewStorage,
-    ]) {
-      const collection = storage.getDBPath();
-      const entries: { name?: unknown; config: { unix_timestamp: number } }[] =
-        storage.getAllEntries();
-      for (const entry of entries) {
-        for (const file of backupAttachments(collection, entry)) {
-          if (!(await this.importFile(file, folder))) {
-            missing.push({
-              collection,
-              name:
-                typeof entry.name === 'string' && entry.name !== ''
-                  ? entry.name
-                  : undefined,
-              unixTimestamp: entry.config.unix_timestamp,
-              path: file.path,
-            });
-          }
-        }
-      }
-    }
-    return missing;
+    ];
   }
 
   /**
    * True when the file is in the app afterwards: copied from the first place
    * of the backup that holds it, or, as after an automatic backup, which is
-   * only the zip, still there from before. Never rejects, so the other files
-   * are still copied.
+   * only the zip, still there from before. A file a folder import found
+   * unchanged stays, one it copied into `folder` is moved: the app never
+   * keeps a file written in part. Never rejects, so the other files are
+   * still copied.
    */
   private async importFile(
     file: BackupAttachment,
     folder: string,
+    staging?: FolderStaging,
   ): Promise<boolean> {
     const dataDirectory = this.uiFileHelper.getDataDirectory();
     try {
+      if (staging?.unchanged.has(file.target)) {
+        return true;
+      }
+      if (staging?.staged.has(file.target)) {
+        await this.uiFileHelper.makeParentDirsInternal(file.target);
+        await Filesystem.rename({
+          from: `${folder}/${file.target}`,
+          to: file.target,
+          toDirectory: dataDirectory,
+        });
+        // Another entry may name the same file, which is in the app now.
+        staging.staged.delete(file.target);
+        staging.unchanged.add(file.target);
+        return true;
+      }
       for (const candidate of file.candidates) {
         const fileToImport = `${folder}/${candidate}`;
         if (!(await this.uiFileHelper.fileExists({ path: fileToImport }))) {

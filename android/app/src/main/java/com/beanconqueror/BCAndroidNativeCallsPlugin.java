@@ -14,6 +14,7 @@ import android.webkit.MimeTypeMap;
 import androidx.activity.result.ActivityResult;
 import androidx.documentfile.provider.DocumentFile;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -21,7 +22,9 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -158,56 +161,148 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
     call.resolve(result);
   }
 
+  /**
+   * Copies the items of an import out of the picked folder into the folder
+   * "to", each folder of the picked one listed once; one result for each:
+   * copied, unchanged, absent or failed (see folder-import.ts).
+   */
   @PluginMethod
-  public void copySafDirectoryToFileDirectory(PluginCall call) {
-    String fromSafTreeUriStr = call.getString("fromSafTreeUri");
-    String toDirectoryUriStr = call.getString("toDirectoryUri");
-
-    if (fromSafTreeUriStr == null) {
-      call.reject("fromSafTreeUri was null");
+  public void copySafFiles(PluginCall call) {
+    String safTreeUriStr = call.getString("safTreeUri");
+    String toStr = call.getString("to");
+    String existingStr = call.getString("existing");
+    JSArray items = call.getArray("items");
+    if (safTreeUriStr == null || toStr == null || existingStr == null || items == null) {
+      call.reject("safTreeUri, to, existing or items was null");
       return;
     }
-    if (toDirectoryUriStr == null) {
-      call.reject("toDirectoryUri was null");
-      return;
-    }
+    Uri treeUri = Uri.parse(safTreeUriStr);
+    File to = new File(Uri.parse(toStr).getPath());
+    File existing = new File(Uri.parse(existingStr).getPath());
+    new Thread(() -> {
+      try {
+        Map<String, Map<String, SafEntry>> listings = new HashMap<>();
+        JSArray results = new JSArray();
+        for (int i = 0; i < items.length(); i++) {
+          results.put(copySafFile(treeUri, listings, items.getJSONObject(i), to, existing));
+        }
+        JSObject result = new JSObject();
+        result.put("results", results);
+        call.resolve(result);
+      } catch (JSONException e) {
+        call.reject("Cannot read the items", e);
+      }
+    }).start();
+  }
 
-    Uri fromSafTreeUri = Uri.parse(fromSafTreeUriStr);
-    Uri toDirectoryUri = Uri.parse(toDirectoryUriStr);
-    File targetFile = new File(toDirectoryUri.getPath());
-    Log.d(TAG, "Got request to copy " + fromSafTreeUri + " to " + toDirectoryUri + "(resolved to" +
-      targetFile + ")");
+  /** A file or folder of the picked folder. */
+  private static final class SafEntry {
+    final String documentId;
+    final long size;
+    final boolean folder;
 
-    DocumentFile fromSafTree = DocumentFile.fromTreeUri(getContext(), fromSafTreeUri);
-
-    try {
-      copySafDirectoryToFileDirectoryRecursive(fromSafTree, targetFile);
-      call.resolve();
-    } catch (IOException e) {
-      Log.e(TAG, "Error while copying directory from SAF.", e);
-      call.reject("An error occurred while copying", e);
+    SafEntry(String documentId, long size, boolean folder) {
+      this.documentId = documentId;
+      this.size = size;
+      this.folder = folder;
     }
   }
 
-  private void copySafDirectoryToFileDirectoryRecursive(DocumentFile safDir, File targetDir)
-    throws IOException {
-    for (DocumentFile src : safDir.listFiles()) {
-      File target = new File(targetDir, src.getName());
-      if (src.isDirectory()) {
-        // create the target directory first, then recurse
-        Log.d(TAG, "Creating target directory " + target);
-        target.mkdirs();
-        copySafDirectoryToFileDirectoryRecursive(src, target);
-        continue;
+  private String copySafFile(Uri treeUri, Map<String, Map<String, SafEntry>> listings,
+                             JSONObject item, File toRoot, File existingRoot) throws JSONException {
+    String target = item.getString("target");
+    String compare = item.getString("compare");
+    JSONArray candidates = item.getJSONArray("candidates");
+    File part = new File(toRoot, target + ".part");
+    try {
+      SafEntry source = null;
+      for (int i = 0; i < candidates.length() && source == null; i++) {
+        String candidate = candidates.getString(i);
+        int slash = candidate.lastIndexOf('/');
+        SafEntry found = listing(treeUri, listings, slash < 0 ? "" : candidate.substring(0, slash))
+          .get(candidate.substring(slash + 1));
+        if (found != null && !found.folder) {
+          source = found;
+        }
       }
+      if (source == null) {
+        return "absent";
+      }
+      Uri sourceUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, source.documentId);
+      ContentResolver resolver = getContext().getContentResolver();
+      File existing = new File(existingRoot, target);
+      FolderCopyRules.Decision decision = FolderCopyRules.decide(
+        compare, existing.isFile() ? existing.length() : -1, source.size);
+      if (decision == FolderCopyRules.Decision.UNCHANGED) {
+        return "unchanged";
+      }
+      if (decision == FolderCopyRules.Decision.COMPARE_CONTENT
+        && FolderCopyRules.sameContent(open(resolver.openInputStream(sourceUri)), existing)) {
+        return "unchanged";
+      }
+      File destination = new File(toRoot, target);
+      File parent = destination.getParentFile();
+      if (parent != null) {
+        parent.mkdirs();
+      }
+      try (InputStream in = open(resolver.openInputStream(sourceUri));
+           OutputStream out = new FileOutputStream(part)) {
+        this.transferStream(in, out);
+      }
+      if (!part.renameTo(destination)) {
+        throw new IOException("Could not rename " + part);
+      }
+      return "copied";
+    } catch (IOException | RuntimeException e) {
+      Log.e(TAG, "Could not copy " + target + " out of the picked folder.", e);
+      part.delete();
+      return "failed";
+    }
+  }
 
-      // src is a file, copy it manually
-      Log.d(TAG, "Copying SAF file " + src.getUri() + " to " + target);
-      try (InputStream srcStream = getContext().getContentResolver().openInputStream(src.getUri());
-           OutputStream targetStream = new FileOutputStream(target)) {
-        this.transferStream(srcStream, targetStream);
+  /**
+   * The children of the folder at path (below the picked one) by name,
+   * listed with one query; none when there is no such folder.
+   */
+  private Map<String, SafEntry> listing(Uri treeUri, Map<String, Map<String, SafEntry>> listings,
+                                        String path) throws IOException {
+    Map<String, SafEntry> known = listings.get(path);
+    if (known != null) {
+      return known;
+    }
+    String documentId;
+    if (path.isEmpty()) {
+      documentId = DocumentsContract.getTreeDocumentId(treeUri);
+    } else {
+      int slash = path.lastIndexOf('/');
+      SafEntry folder = listing(treeUri, listings, slash < 0 ? "" : path.substring(0, slash))
+        .get(path.substring(slash + 1));
+      if (folder == null || !folder.folder) {
+        listings.put(path, new HashMap<>());
+        return listings.get(path);
+      }
+      documentId = folder.documentId;
+    }
+    Map<String, SafEntry> children = new HashMap<>();
+    Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId);
+    try (Cursor cursor = getContext().getContentResolver().query(childrenUri, new String[]{
+      DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+      DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+      DocumentsContract.Document.COLUMN_SIZE,
+      DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+      // Taken as empty, every file of the folder would count as absent.
+      if (cursor == null) {
+        throw new IOException("The storage provider did not list the folder " + path);
+      }
+      while (cursor.moveToNext()) {
+        children.put(cursor.getString(1), new SafEntry(
+          cursor.getString(0),
+          cursor.isNull(2) ? -1 : cursor.getLong(2),
+          DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(3))));
       }
     }
+    listings.put(path, children);
+    return children;
   }
 
   @PluginMethod

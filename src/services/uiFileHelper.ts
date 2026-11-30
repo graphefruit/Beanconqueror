@@ -895,6 +895,32 @@ export class UIFileHelper extends InstanceClass {
     }
   }
 
+  /**
+   * Removes the folders of createTempCacheDirectory() older than an hour,
+   * which an import or export ended by closing the app leaves behind. Never
+   * rejects.
+   */
+  public async removeStaleTempDirs(now = Date.now()): Promise<void> {
+    try {
+      const { files } = await Filesystem.readdir({
+        path: '',
+        directory: Directory.Cache,
+      });
+      for (const { name } of files) {
+        const created = /^tempDir\D*(\d+)$/.exec(name)?.[1];
+        if (created !== undefined && now - Number(created) > 60 * 60 * 1000) {
+          await Filesystem.rmdir({
+            path: name,
+            directory: Directory.Cache,
+            recursive: true,
+          });
+        }
+      }
+    } catch (error) {
+      this.uiLog.error('Could not remove old cache folders', error);
+    }
+  }
+
   public async createTempCacheDirectory(
     prefix: string,
   ): Promise<CreateTempCacheDirectoryResult> {

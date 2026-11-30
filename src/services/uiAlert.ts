@@ -96,9 +96,14 @@ export class UIAlert {
 
   /**
    * Updates the message displayed in all active loading spinner popups.
-   * Screen readers hear the new message at most every few seconds.
+   * Screen readers hear the new message at most every few seconds, and not
+   * at all without `announce`.
    */
-  public setLoadingSpinnerMessage(message: string, translate = false): void {
+  public setLoadingSpinnerMessage(
+    message: string,
+    translate = false,
+    announce = true,
+  ): void {
     if (this.existingLoadingSpinners.length > 0) {
       let internMessage = '';
       if (translate === false) {
@@ -112,7 +117,9 @@ export class UIAlert {
           internMessage,
         ),
       );
-      this.loadingAnnouncement?.update(internMessage);
+      if (announce) {
+        this.loadingAnnouncement?.update(internMessage);
+      }
     }
   }
 

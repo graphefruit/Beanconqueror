@@ -139,6 +139,7 @@ describe('BackupCommands importing a backup', () => {
       kind: 'imported',
       missingFiles: [],
       finished: true,
+      skipped: 0,
     });
     expect(brewReferences.addStandardMill).toHaveBeenCalledTimes(1);
     expect(settingsCommands.repairAfterImport).toHaveBeenCalledTimes(1);
@@ -188,6 +189,7 @@ describe('BackupCommands importing a backup', () => {
       kind: 'imported',
       missingFiles: [],
       finished: false,
+      skipped: 0,
     });
     expect(uiLog.error.calls.allArgs()).toEqual([
       ['Import - brews not pointed at the standard mill'],
