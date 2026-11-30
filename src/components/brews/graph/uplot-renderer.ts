@@ -680,15 +680,18 @@ export class UplotRenderer implements BrewChartPort {
     const inset = insetAxesPlugin({
       axes: this.layout.axes.map((axisId, i) => {
         const onAxis = this.layout.drawn.filter((d) => d.axisId === axisId);
+        // Water dispensed flow is a guest on the scale's flow axis: the axis
+        // keeps the scale's flow colour, so both lines read as one flow scale.
+        const own = onAxis.filter((d) => d.id !== 'waterDispensedFlowSecond');
+        const lead = own.length ? own : onAxis;
         const owners = [
-          ...onAxis.filter((d) => d.kind === 'live'),
-          ...onAxis.filter((d) => d.kind === 'reference'),
+          ...lead.filter((d) => d.kind === 'live'),
+          ...lead.filter((d) => d.kind === 'reference'),
         ];
         return {
           index: i + 1,
           axisId,
-          // The values take the colour of the first series drawn on the axis,
-          // so flow values in water flow colour belong to the water flow.
+          // The values take the colour of the first series drawn on the axis.
           colour: (): string => {
             if (look.ink) {
               return look.ink;

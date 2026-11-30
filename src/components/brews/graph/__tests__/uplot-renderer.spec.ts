@@ -337,11 +337,36 @@ describe('UplotRenderer', () => {
     await frames.run();
 
     expect(plot().axes[2].show).withContext('flow axis').toBeTrue();
-    expect(styles).withContext('only water flow').toContain(water);
-    expect(styles).withContext('only water flow').not.toContain(flow);
+    expect(plot().series[2].facets?.[1].scale).toBe('flow');
+    expect(plot().series[3].facets?.[1].scale).toBe('flow');
+    expect(styles).withContext('only water flow').toContain(flow);
+    expect(styles).withContext('only water flow').not.toContain(water);
   });
 
-  it('writes axis values in the colour of the drawn series, not of a shown one without data', async () => {
+  it('writes the flow axis of a machine without scale in water flow colour', async () => {
+    const styles: string[] = [];
+    spyOn(CanvasRenderingContext2D.prototype, 'fillText').and.callFake(
+      function (this: CanvasRenderingContext2D, text: string) {
+        if (/^\d+(\.\d+)?$/.test(text)) {
+          styles.push((this.fillStyle as string).toLowerCase());
+        }
+      },
+    );
+    await mount();
+    renderer.setSeries(
+      defs('live', 'waterDispensed', 'waterDispensedFlowSecond'),
+    );
+    buffer.append('waterDispensed', 0, 5);
+    buffer.append('waterDispensedFlowSecond', 0, 3);
+    await frames.run();
+
+    expect(styles).toContain(
+      COLORS.waterDispensedFlowSecond.active.light.toLowerCase(),
+    );
+    expect(styles).toContain(COLORS.waterDispensed.active.light.toLowerCase());
+  });
+
+  it('writes the flow axis in flow colour while only water flow has data', async () => {
     const styles: string[] = [];
     spyOn(CanvasRenderingContext2D.prototype, 'fillText').and.callFake(
       function (this: CanvasRenderingContext2D, text: string) {
@@ -361,8 +386,8 @@ describe('UplotRenderer', () => {
     expect(plot().series[2].show).withContext('flow line').toBeFalse();
     const flow = COLORS.flowPerSecond.active.light.toLowerCase();
     const water = COLORS.waterDispensedFlowSecond.active.light.toLowerCase();
-    expect(styles).toContain(water);
-    expect(styles).not.toContain(flow);
+    expect(styles).withContext('flow axis keeps flow colour').toContain(flow);
+    expect(styles).not.toContain(water);
   });
 
   it('redraws in the other theme when the app theme changes', async () => {
