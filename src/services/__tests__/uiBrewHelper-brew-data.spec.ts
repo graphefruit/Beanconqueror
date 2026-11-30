@@ -560,11 +560,12 @@ describe('UIBrewHelper brew data', () => {
       expect(stored(source)).toEqual(stored(recordedBrew()));
     });
 
-    it('leaves out an archived bean', () => {
+    it('leaves out an archived bean, which fast repeat stops at before', () => {
       bean.finished = true;
 
       const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
 
+      expect(helper.repeatBeansState(link(recordedBrew()))).toBe('archived');
       expect(repeat.bean).toBe('');
       expect(repeat.mill).toBe('mill-1');
       expect(repeat.method_of_preparation).toBe('preparation-1');
@@ -601,30 +602,37 @@ describe('UIBrewHelper brew data', () => {
         expect(repeat.bean_parts).not.toBe(source.bean_parts);
       });
 
-      it('keeps the whole dose with an empty place for an archived bean', () => {
+      it('takes only the open bean with the whole dose when the other is archived', () => {
         other.finished = true;
 
         const repeat = helper.copyBrewToRepeat(mixed());
 
         expect(repeat.bean).toBe('bean-1');
         expect(repeat.grind_weight).toBe(18);
-        expect(repeat.bean_parts).toEqual([
-          { bean: 'bean-1', grind_weight: 9 },
-          { bean: '', grind_weight: 9 },
-        ]);
+        expect(repeat.bean_parts).toBeUndefined();
+        expect(helper.repeatBeansState(mixed())).toBe('archived');
       });
 
-      it('moves the open bean first when the first one is archived', () => {
+      it('takes the second bean alone when the first one is archived', () => {
         bean.finished = true;
 
         const repeat = helper.copyBrewToRepeat(mixed());
 
         expect(repeat.bean).toBe('bean-2');
         expect(repeat.grind_weight).toBe(18);
-        expect(repeat.bean_parts).toEqual([
-          { bean: 'bean-2', grind_weight: 9 },
-          { bean: '', grind_weight: 9 },
-        ]);
+        expect(repeat.bean_parts).toBeUndefined();
+        expect(helper.repeatBeansState(mixed())).toBe('archived');
+      });
+
+      it('does not copy a brew whose second bean was deleted', () => {
+        beans.entries = [bean];
+
+        expect(helper.copyBrewToRepeat(mixed())).toBeUndefined();
+        expect(helper.repeatBeansState(mixed())).toBe('gone');
+      });
+
+      it('repeats as it is while every bean is open', () => {
+        expect(helper.repeatBeansState(mixed())).toBe('open');
       });
     });
 

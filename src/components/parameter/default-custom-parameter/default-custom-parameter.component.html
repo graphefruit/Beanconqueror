@@ -12,7 +12,10 @@
   <ion-item tappable>
     <ion-checkbox label-placement='start' [ngModel]='data().default_last_coffee_parameters.bean_type'
                   (ngModelChange)='toggle("default_last_coffee_parameters", "bean_type", $event)'>
-       <div class='ion-label'>{{"BREW_DATA_BEAN_TYPE" | translate}}</div>
+       <div class='ion-label'>
+         <div class="field-label">{{"BREW_DATA_BEAN_TYPE" | translate}}</div>
+         <p>{{"BREW_PARAMETER_SEVERAL_BEANS_HINT" | translate}}</p>
+       </div>
     </ion-checkbox>
   </ion-item>
   <ion-item tappable>

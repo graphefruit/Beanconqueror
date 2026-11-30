@@ -442,6 +442,16 @@ export class BrewInformationComponent implements OnInit {
         BREW_TRACKING.TITLE,
         BREW_TRACKING.ACTIONS.FAST_REPEAT,
       );
+      // Without the archived bean it would be another brew; "Repeat" lets the user choose.
+      if (this.uiBrewHelper.repeatBeansState(this.brew()) === 'archived') {
+        await this.uiAlert.showMessage(
+          'BREW_REPEAT_ARCHIVED_BEAN',
+          undefined,
+          undefined,
+          true,
+        );
+        return;
+      }
       const repeatBrew = this.uiBrewHelper.copyBrewToRepeat(this.brew());
       if (!repeatBrew) {
         await this.uiAlert.showMessage(

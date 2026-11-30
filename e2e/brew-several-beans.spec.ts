@@ -185,3 +185,47 @@ test('repeating a brew of two beans with only the bean repeated takes both beans
     { bean: await uuidOfBean(page, second), grind_weight: 0 },
   ]);
 });
+
+test('the last values of a brew of two open beans prefill both beans with their doses', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  await openAddBrew(page);
+  const first = await chosenBean(page);
+  const second = await useSecondBean(page);
+  for (const [name, grams] of [
+    [first, '9'],
+    [second, '8,5'],
+  ] as const) {
+    await page
+      .getByRole('group', { name, exact: true })
+      .getByRole('textbox', { name: DOSE, disabled: false })
+      .fill(grams);
+    await page.keyboard.press('Tab');
+  }
+  await saveBrew(page);
+
+  await openBrewParameterPage(page, 'Define default parameters');
+  await setParameter(page, 'Preset Values?', true);
+  // The hint is read with the switch, not as a stop of its own.
+  await expect(
+    page.getByRole('checkbox', { name: 'Bean Type', exact: true }),
+  ).toHaveAccessibleDescription(
+    'If you brewed with several beans, they are all prefilled unless one of them is archived.',
+  );
+  await backToBrews(page);
+  const before = (await storedBrews(page)).map((brew) => brew.config.uuid);
+
+  await openAddBrew(page);
+  await expect(page.getByText('Multiple beans: 2')).toBeVisible();
+  await saveBrew(page);
+
+  const added = (await storedBrews(page)).find(
+    (brew) => !before.includes(brew.config.uuid),
+  ) as unknown as Record<string, unknown>;
+  expect(added.grind_weight).toBe(17.5);
+  expect(added.bean_parts).toEqual([
+    { bean: await uuidOfBean(page, first), grind_weight: 9 },
+    { bean: await uuidOfBean(page, second), grind_weight: 8.5 },
+  ]);
+});
