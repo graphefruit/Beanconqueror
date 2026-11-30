@@ -19,14 +19,13 @@ interface Call {
 }
 
 /** A chart as the draw hook sees it: 200 × 100 CSS px at pixel ratio 2. */
-function fakeChart(
-  shown: Record<number, boolean>,
-  gridAxis: number,
-): {
+function fakeChart(shown: Record<number, boolean>): {
   u: uPlot;
   calls: Call[];
+  lines: number[][][];
 } {
   const calls: Call[] = [];
+  const lines: number[][][] = [];
   const ctx = {
     canvas: { width: 400 },
     font: '',
@@ -40,6 +39,20 @@ function fakeChart(
     restore: () => undefined,
     // Every character 6 canvas px wide.
     measureText: (text: string) => ({ width: text.length * 6 }),
+    beginPath: () => lines.push([]),
+    moveTo: (x: number, y: number) => lines[lines.length - 1].push([x, y]),
+    lineTo: (x: number, y: number) => lines[lines.length - 1].push([x, y]),
+    stroke() {
+      lines[lines.length - 1].push([this.lineWidth, NaN]);
+      calls.push({
+        op: 'stroke',
+        text: '',
+        x: NaN,
+        y: NaN,
+        style: this.strokeStyle,
+        baseline: '',
+      });
+    },
     strokeText(text: string, x: number, y: number) {
       calls.push({
         op: 'stroke',
@@ -67,7 +80,6 @@ function fakeChart(
     bbox: { left: 20, top: 10, width: 360, height: 160 },
     axes: [0, 1, 2, 3].map((i) => ({
       show: shown[i] ?? true,
-      grid: { show: i === 0 || i === gridAxis },
     })),
     scales: {
       weight: { min: 0, max: 100 },
@@ -77,26 +89,30 @@ function fakeChart(
     // Value v of any scale at 170 - v canvas px.
     valToPos: (v: number) => 170 - v,
   } as unknown as uPlot;
-  return { u, calls };
+  return { u, calls, lines };
 }
 
-function drawWith(
-  shown: Record<number, boolean> = {},
-  halo: string | null = '#ffffff',
-  gridAxis = 1,
-): Call[] {
-  const { plugin, values } = insetAxesPlugin({
+function pluginWith(halo: string | null = '#ffffff') {
+  return insetAxesPlugin({
     axes: [
       { index: 1, axisId: 'weight', colour: '#aa0000' },
       { index: 2, axisId: 'pressure', colour: '#00aa00' },
       { index: 3, axisId: 'flow', colour: '#0000aa' },
     ],
     halo,
+    baseline: '#767676',
     font: 'sans-serif',
     format: (v) => String(v),
     k: 1,
   });
-  const { u, calls } = fakeChart(shown, gridAxis);
+}
+
+function drawWith(
+  shown: Record<number, boolean> = {},
+  halo: string | null = '#ffffff',
+): Call[] {
+  const { plugin, values } = pluginWith(halo);
+  const { u, calls } = fakeChart(shown);
   expect(values(u, [0, 50, 100], 1, 0, 0)).toEqual([null, null, null]);
   values(u, [0, 6, 12], 2, 0, 0);
   values(u, [0, 5], 3, 0, 0);
@@ -127,18 +143,11 @@ describe('inset axes', () => {
     expect(insetColumns([], 300, 'right', 1)).toEqual([]);
   });
 
-  it('sets a value just above its grid line and keeps the top one inside', () => {
+  it('centres a value on its height, inside the plot', () => {
     const plot = { top: 10, bottom: 170 };
-    expect(labelY(100, plot, 1, true)).toBe(98);
-    expect(labelY(160, plot, 2, true)).toBe(156);
-    expect(labelY(12, plot, 1, true)).toBe(21);
-  });
-
-  it('centres a value without grid line on its height, inside the plot', () => {
-    const plot = { top: 10, bottom: 170 };
-    expect(labelY(100, plot, 1, false)).toBe(100);
-    expect(labelY(12, plot, 1, false)).toBe(15.5);
-    expect(labelY(170, plot, 2, false)).toBe(159);
+    expect(labelY(100, plot, 1)).toBe(100);
+    expect(labelY(12, plot, 1)).toBe(15.5);
+    expect(labelY(170, plot, 2)).toBe(159);
   });
 
   it('finds the first ground behind the chart', () => {
@@ -194,7 +203,7 @@ describe('inset axes', () => {
     expect(column('#aa0000')).toEqual([28]);
     expect(column('#0000aa')).toEqual([372]);
     expect(column('#00aa00')).toEqual([372 - 6 - 12]);
-    // Pressure has no grid line: its value stands centred on its height.
+    // A value stands centred on the height it marks.
     const twelve = fills.find((c) => c.text === '12');
     expect(twelve?.y).toBe(170 - 12);
     expect(twelve?.baseline).toBe('middle');
@@ -202,10 +211,9 @@ describe('inset axes', () => {
     expect(fills.find((c) => c.text === '0' && c.style === '#00aa00')?.y).toBe(
       170 - 11,
     );
-    // Weight sits just above its grid line.
     const weight = fills.find((c) => c.text === '50' && c.style === '#aa0000');
-    expect(weight?.y).toBe(170 - 50 - 4);
-    expect(weight?.baseline).toBe('bottom');
+    expect(weight?.y).toBe(170 - 50);
+    expect(weight?.baseline).toBe('middle');
   });
 
   it('draws no halo on a clear picture', () => {
@@ -215,13 +223,22 @@ describe('inset axes', () => {
     expect(calls.length).toBe(3 + 3 + 2);
   });
 
-  it('sets the values above the lines of the axis that draws the grid', () => {
-    const fills = drawWith({ 1: false }, null, 2);
+  it('draws the x and y base lines just outside the bottom and left plot edge', () => {
+    const { plugin } = pluginWith();
+    // Hidden axes keep the base lines.
+    const { u, calls, lines } = fakeChart({ 1: false, 2: false, 3: false });
+    (plugin.hooks.drawAxes as (u: uPlot) => void)(u);
 
-    const six = fills.find((c) => c.text === '6');
-    expect(six?.baseline).toBe('bottom');
-    expect(six?.y).toBe(170 - 6 - 4);
-    expect(fills.find((c) => c.text === '5')?.baseline).toBe('middle');
+    // Ratio 2: two canvas px wide, centred one px outside the edges.
+    expect(lines).toEqual([
+      [
+        [19, 10],
+        [19, 171],
+        [380, 171],
+        [2, NaN],
+      ],
+    ]);
+    expect(calls.map((c) => c.style)).toEqual(['#767676']);
   });
 
   it('leaves out a hidden axis and gives its column to the next', () => {

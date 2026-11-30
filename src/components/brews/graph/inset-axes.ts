@@ -22,8 +22,6 @@ const FONT_PX = 11;
 /** CSS pixels between the edge and the first column, and between columns. */
 const EDGE_PX = 4;
 const COLUMN_GAP_PX = 6;
-/** CSS pixels a value stands above its grid line. */
-const LIFT_PX = 2;
 
 export function insetSide(axisId: AxisId): InsetSide {
   return axisId === 'weight' ? 'left' : 'right';
@@ -55,19 +53,14 @@ export function insetColumns(
 }
 
 /**
- * Where a value's text stands, kept inside the plot: on an axis with grid
- * lines just above its line (baseline bottom), on one without centred on its
- * height (baseline middle), since no line shows which height it marks.
+ * Where a value's text stands: centred on the height it marks (baseline
+ * middle), kept inside the plot.
  */
 export function labelY(
   pos: number,
   plot: { top: number; bottom: number },
   px: number,
-  onGrid: boolean,
 ): number {
-  if (onGrid) {
-    return Math.max(pos - LIFT_PX * px, plot.top + FONT_PX * px);
-  }
   const half = (FONT_PX * px) / 2;
   return Math.min(Math.max(pos, plot.top + half), plot.bottom - half);
 }
@@ -103,6 +96,8 @@ export interface InsetAxesSpec {
    * it through; none on a clear picture.
    */
   halo: string | null;
+  /** Colour of the x and y base lines along the bottom and left plot edge. */
+  baseline: string;
   font: string;
   format: (value: number) => string;
   k: number;
@@ -142,13 +137,11 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
             splitsOf.has(a.index),
         )
         .sort((a, b) => insetRank(a.axisId) - insetRank(b.axisId))
-        .map((a) => ({ ...a, grid: u.axes[a.index].grid?.show === true }))
         .map((a) => ({
           colour: a.colour,
-          baseline: a.grid ? ('bottom' as const) : ('middle' as const),
           labels: (splitsOf.get(a.index) ?? []).map((v) => ({
             text: spec.format(v),
-            y: labelY(u.valToPos(v, a.axisId, true), plot, px, a.grid),
+            y: labelY(u.valToPos(v, a.axisId, true), plot, px),
           })),
         }));
       const xs = insetColumns(
@@ -160,9 +153,9 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
         px,
       );
       ctx.textAlign = side;
+      ctx.textBaseline = 'middle';
       columns.forEach((column, i) => {
         ctx.fillStyle = column.colour;
-        ctx.textBaseline = column.baseline;
         for (const label of column.labels) {
           if (spec.halo) {
             ctx.strokeText(label.text, xs[i], label.y);
@@ -173,5 +166,21 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
     }
     ctx.restore();
   };
-  return { plugin: { hooks: { draw } }, values };
+  // Under the lines, just outside the plot, so a line at zero stays visible.
+  const drawAxes = (u: uPlot): void => {
+    const ctx = u.ctx;
+    const width = Math.max(1, Math.round(spec.k * pixelRatio(u)));
+    const left = Math.round(u.bbox.left) - width / 2;
+    const bottom = Math.round(u.bbox.top + u.bbox.height) + width / 2;
+    ctx.save();
+    ctx.strokeStyle = spec.baseline;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(left, Math.round(u.bbox.top));
+    ctx.lineTo(left, bottom);
+    ctx.lineTo(Math.round(u.bbox.left + u.bbox.width), bottom);
+    ctx.stroke();
+    ctx.restore();
+  };
+  return { plugin: { hooks: { drawAxes, draw } }, values };
 }
