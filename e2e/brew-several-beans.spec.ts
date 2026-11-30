@@ -167,12 +167,13 @@ test('repeating a brew of two beans with only the bean repeated takes both beans
   await brewAction(page, 'Repeat');
 
   await expect(page.getByText('Multiple beans: 2')).toBeVisible();
+  // 0 g shows as an empty field with its placeholder, like the single dose.
   for (const name of [first, second]) {
     await expect(
       page
         .getByRole('group', { name, exact: true })
         .getByRole('textbox', { name: DOSE, disabled: false }),
-    ).toHaveValue('0');
+    ).toHaveValue('');
   }
   await saveBrew(page);
 
