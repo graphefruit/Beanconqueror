@@ -1354,7 +1354,7 @@
     "WATER_TYPE_EMPIRICAL_WATER_SPRING": "empirical water SPRING",
     "SORT_PREPARATION_TOOLS": "Sort preparation tools",
     "PREPARATION_TYPE_METICULOUS": "Meticulous",
-    "EXPORT_CAUTION": "Export just exports the database, no images, no flow-profiles, if these ones are needed, please visit Gitbook for more information",
+    "EXPORT_CAUTION": "Exports only the database, without photos and flow profiles. For everything, use the full export to a folder. More on beanconqueror.com/faq/backup-export-and-moving-to-a-new-device",
     "EXPORT_CAUTION_CREDENTIALS": "Passwords, API keys and tokens are not part of the export. Enter them again on a new device.",
     "EXPORT_PRIVACY_HINT": "The file contains your data; share it only with people you want to show it to.",
     "POPOVER_FREEZE_COFFEE_BEAN": "Freeze coffee bean",
