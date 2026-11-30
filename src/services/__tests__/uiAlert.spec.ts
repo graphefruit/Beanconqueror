@@ -145,6 +145,18 @@ describe('UIAlert loading spinner', () => {
     await drainMicrotasks();
   });
 
+  it('shows a message without announcing it when asked to', async () => {
+    void uiAlert.showLoadingSpinner('Loading', false);
+    await drainMicrotasks();
+
+    uiAlert.setLoadingSpinnerMessage('Loading: 1 of 1455', false, false);
+    await advance(PROGRESS_INTERVAL_MS);
+
+    expect(liveRegion.heard).toEqual(['Loading']);
+    void uiAlert.hideLoadingSpinner();
+    await drainMicrotasks();
+  });
+
   it('says nothing when it closes and drops a message update still waiting', async () => {
     void uiAlert.showLoadingSpinner();
     await drainMicrotasks();

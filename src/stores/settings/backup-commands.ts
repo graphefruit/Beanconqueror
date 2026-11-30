@@ -730,6 +730,9 @@ export class BackupCommands {
           to: file.target,
           toDirectory: dataDirectory,
         });
+        // Another entry may name the same file, which is in the app now.
+        staging.staged.delete(file.target);
+        staging.unchanged.add(file.target);
         return true;
       }
       for (const candidate of file.candidates) {

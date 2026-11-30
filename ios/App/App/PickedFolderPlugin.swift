@@ -109,6 +109,12 @@ class PickedFolderPlugin: CAPPlugin, CAPBridgedPlugin {
     private static func copy(_ files: [File], from folder: URL, to: URL, existing: URL) -> [String] {
         let manager = FileManager.default
         var results = Array(repeating: "absent", count: files.count)
+        do {
+            try refreshListings(of: files, in: folder)
+        } catch {
+            // Nothing counts as absent from a folder that could not be read.
+            return Array(repeating: "failed", count: files.count)
+        }
         var reads: [(index: Int, source: URL)] = []
         for (index, file) in files.enumerated() {
             guard let source = file.candidates.lazy
@@ -179,6 +185,22 @@ class PickedFolderPlugin: CAPPlugin, CAPBridgedPlugin {
         try? manager.removeItem(at: target)
         try manager.moveItem(at: part, to: target)
         return "copied"
+    }
+
+    /// A coordinated read brings the listing of the folder and of the
+    /// subfolders the files are in up to date: a file iCloud Drive has not
+    /// listed on this device yet has neither a placeholder nor a file and
+    /// would count as absent.
+    private static func refreshListings(of files: [File], in folder: URL) throws {
+        try coordinatedRead(folder) { _ in }
+        let top = folder.standardizedFileURL
+        let subfolders = Set(files.flatMap { file in
+            file.candidates.map { folder.appendingPathComponent($0).deletingLastPathComponent().standardizedFileURL }
+        })
+        for subfolder in subfolders where subfolder != top
+            && FileManager.default.fileExists(atPath: subfolder.path) {
+            try coordinatedRead(subfolder) { _ in }
+        }
     }
 
     private static func placeholder(of url: URL) -> URL {

@@ -105,3 +105,20 @@ export function progressDue(
 ): boolean {
   return done >= total || last === undefined || now - last >= PROGRESS_INTERVAL;
 }
+
+/**
+ * Whether a screen reader hears the progress, given the one it heard last:
+ * when a phase starts or ends and at each tenth of it. Spoken every few
+ * seconds, a long import would leave no pause between the messages.
+ */
+export function announcementDue(
+  last: ImportProgress | undefined,
+  next: ImportProgress,
+): boolean {
+  if (last?.phase !== next.phase || next.done >= next.total) {
+    return true;
+  }
+  const tenth = ({ done, total }: ImportProgress) =>
+    Math.floor((done * 10) / total);
+  return tenth(next) > tenth(last);
+}

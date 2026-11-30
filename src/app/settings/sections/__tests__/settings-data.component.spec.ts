@@ -1891,11 +1891,13 @@ describe('SettingsDataComponent files of an export and an import', () => {
         expect(copy.calls.first().args[0].items.length).toBe(5);
         expect(setLoadingSpinnerMessage.calls.allArgs()).toEqual(
           jasmine.arrayContaining([
-            ['FULL_IMPORT_LOADING_FILES(0|5|0)'],
-            ['FULL_IMPORT_LOADING_FILES(5|5|1)'],
-            ['FULL_IMPORT_SAVING(0|0|1)'],
+            ['FULL_IMPORT_LOADING_FILES(0|5|0)', false, true],
+            ['FULL_IMPORT_LOADING_FILES(5|5|1)', false, true],
+            ['FULL_IMPORT_SAVING(0|0|1)', false, true],
             [
               `FULL_IMPORT_APPLYING_FILES(${SEEDED_FILES.length}|${SEEDED_FILES.length}|1)`,
+              false,
+              true,
             ],
           ]),
         );
@@ -1904,6 +1906,29 @@ describe('SettingsDataComponent files of an export and an import', () => {
         expect(showMessage.calls.allArgs()).toEqual([
           ['IMPORT_SUCCESSFULLY FULL_IMPORT_UNCHANGED_SKIPPED(1)'],
         ]);
+        expect(log.error).not.toHaveBeenCalled();
+      });
+
+      it('moves a photo two entries name into the app once and misses it for neither', async () => {
+        database.values.set('BEANS', [
+          entry('bean-1', {
+            attachments: ['photo_bean.jpg', 'photo_bean2.png'],
+          }),
+          entry('bean-2', { attachments: ['photo_bean.jpg'] }),
+        ]);
+        await TestBed.inject(UIBeanStorage).initializeStorage();
+
+        await page.importReading(
+          commands.prepare(withEntries()),
+          IMPORT_DIR,
+          'Beanconqueror.zip',
+          copier,
+        );
+
+        expect(await read('photo_bean.jpg', Directory.Data)).toBe(
+          'imported photo_bean.jpg',
+        );
+        expect(showMessageWithList).not.toHaveBeenCalled();
         expect(log.error).not.toHaveBeenCalled();
       });
 

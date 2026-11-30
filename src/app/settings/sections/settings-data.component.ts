@@ -48,6 +48,7 @@ import {
   hasMachine,
 } from '../../../stores/settings/backup-rules';
 import {
+  announcementDue,
   ImportProgress,
   progressDue,
 } from '../../../stores/settings/folder-import-rules';
@@ -616,14 +617,22 @@ export class SettingsDataComponent {
       apply: 'FULL_IMPORT_APPLYING_FILES',
     } as const;
     let last: number | undefined;
-    return ({ phase, done, total, skipped }) => {
+    let spoken: ImportProgress | undefined;
+    return (progress) => {
+      const { phase, done, total, skipped } = progress;
       const now = Date.now();
       if (!progressDue(now, last, done, total)) {
         return;
       }
       last = now;
+      const announce = announcementDue(spoken, progress);
+      if (announce) {
+        spoken = progress;
+      }
       this.uiAlert.setLoadingSpinnerMessage(
         this.translate.instant(keys[phase], { done, total, skipped }),
+        false,
+        announce,
       );
     };
   }

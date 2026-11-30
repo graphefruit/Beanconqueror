@@ -4,6 +4,7 @@ import {
 } from '../../../native/folder-import';
 import { backupAttachments } from '../../../services/attachmentManifest/backup-attachment-rules';
 import {
+  announcementDue,
   folderImportItems,
   progressDue,
   stageFolderFiles,
@@ -172,5 +173,36 @@ describe('progressDue', () => {
 
   it('always shows that it is done', () => {
     expect(progressDue(1001, 1000, 100, 100)).toBeTrue();
+  });
+});
+
+describe('announcementDue', () => {
+  const at = (_done: number, _phase: 'load' | 'save' | 'apply' = 'load') => ({
+    phase: _phase,
+    done: _done,
+    total: 1455,
+    skipped: 0,
+  });
+
+  it('tells when a phase starts', () => {
+    expect(announcementDue(undefined, at(0))).toBeTrue();
+    expect(announcementDue(at(1455), at(0, 'apply'))).toBeTrue();
+  });
+
+  it('tells each tenth of a phase only', () => {
+    expect(announcementDue(at(0), at(145))).toBeFalse();
+    expect(announcementDue(at(0), at(146))).toBeTrue();
+    expect(announcementDue(at(146), at(290))).toBeFalse();
+    expect(announcementDue(at(146), at(291))).toBeTrue();
+  });
+
+  it('always tells that a phase is done, also an empty one', () => {
+    expect(announcementDue(at(1400), at(1455))).toBeTrue();
+    expect(
+      announcementDue(
+        { phase: 'save', done: 0, total: 0, skipped: 0 },
+        { phase: 'save', done: 0, total: 0, skipped: 0 },
+      ),
+    ).toBeTrue();
   });
 });
