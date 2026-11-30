@@ -366,7 +366,7 @@ describe('UplotRenderer', () => {
     expect(styles).toContain(COLORS.waterDispensed.active.light.toLowerCase());
   });
 
-  it('writes the flow axis in flow colour while only water flow has data', async () => {
+  it('writes the flow axis in water flow colour while no scale delivers flow', async () => {
     const styles: string[] = [];
     spyOn(CanvasRenderingContext2D.prototype, 'fillText').and.callFake(
       function (this: CanvasRenderingContext2D, text: string) {
@@ -379,6 +379,31 @@ describe('UplotRenderer', () => {
     renderer.setSeries(
       defs('live', 'weight', 'flowPerSecond', 'waterDispensedFlowSecond'),
     );
+    renderer.setAwaited(new Set(['waterDispensedFlowSecond']));
+    buffer.append('waterDispensedFlowSecond', 0, 3);
+    await frames.run();
+
+    const flow = COLORS.flowPerSecond.active.light.toLowerCase();
+    const water = COLORS.waterDispensedFlowSecond.active.light.toLowerCase();
+    expect(styles).toContain(water);
+    expect(styles).not.toContain(flow);
+  });
+
+  it('writes the flow axis in flow colour while the scale has not sent flow yet', async () => {
+    const styles: string[] = [];
+    spyOn(CanvasRenderingContext2D.prototype, 'fillText').and.callFake(
+      function (this: CanvasRenderingContext2D, text: string) {
+        if (/^\d+(\.\d+)?$/.test(text)) {
+          styles.push((this.fillStyle as string).toLowerCase());
+        }
+      },
+    );
+    await mount();
+    renderer.setSeries(
+      defs('live', 'weight', 'flowPerSecond', 'waterDispensedFlowSecond'),
+    );
+    renderer.setAwaited(new Set(['weight', 'flowPerSecond']));
+    renderer.setVisible('flowPerSecond', false);
     buffer.append('weight', 0, 1);
     buffer.append('waterDispensedFlowSecond', 0, 3);
     await frames.run();

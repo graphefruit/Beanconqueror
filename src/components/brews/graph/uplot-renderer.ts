@@ -680,14 +680,14 @@ export class UplotRenderer implements BrewChartPort {
     const inset = insetAxesPlugin({
       axes: this.layout.axes.map((axisId, i) => {
         const onAxis = this.layout.drawn.filter((d) => d.axisId === axisId);
-        // Water dispensed flow is a guest on the scale's flow axis: the axis
-        // keeps the scale's flow colour, so both lines read as one flow scale.
-        const own = onAxis.filter((d) => d.id !== 'waterDispensedFlowSecond');
-        const lead = own.length ? own : onAxis;
         const owners = [
-          ...lead.filter((d) => d.kind === 'live'),
-          ...lead.filter((d) => d.kind === 'reference'),
+          ...onAxis.filter((d) => d.kind === 'live'),
+          ...onAxis.filter((d) => d.kind === 'reference'),
         ];
+        // Water dispensed flow is a guest on the scale's flow axis: while the
+        // scale delivers flow, even hidden, the axis keeps the flow colour.
+        const host = (d: SeriesDef): boolean =>
+          d.id !== 'waterDispensedFlowSecond' && this.drawnOrAwaited(d);
         return {
           index: i + 1,
           axisId,
@@ -698,6 +698,8 @@ export class UplotRenderer implements BrewChartPort {
             }
             const shown = owners.filter((d) => !this.hidden.has(d.id));
             const owner =
+              shown.find(host) ??
+              owners.find(host) ??
               shown.find((d) => this.drawnOrAwaited(d)) ??
               shown[0] ??
               owners[0];
