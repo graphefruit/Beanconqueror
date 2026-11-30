@@ -153,7 +153,6 @@ import {
   beanPartsPlace,
   formBeansOfParts,
   startBeanParts,
-  withPartWeight,
   writeBrewBeans,
 } from '../../../stores/brews/brew-bean-form-rules';
 import {
@@ -174,7 +173,7 @@ import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
 import { TimerComponent } from '../../timer/timer.component';
 import {
-  BeanPartScaleRequest,
+  BeanPartScaleTake,
   BrewBeanPartsComponent,
 } from '../brew-bean-parts/brew-bean-parts.component';
 import {
@@ -429,16 +428,19 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly beanWeightInShown = computed(() =>
     this.brewFields().before.includes('bean_weight_in'),
   );
+  protected readonly grindWeightShown = computed(() =>
+    this.brewFields().before.includes('grind_weight'),
+  );
   /** A second open bean is there to use in the same brew. */
   protected readonly anotherBeanUsable = computed(
     () =>
       this.beanStore.entries().filter((_bean) => !_bean.finished).length > 1,
   );
-  /** The part whose heading takes the focus once the parts are shown. */
+  /** The part whose tab takes the focus once the parts are shown. */
   protected beanPartToFocus: number | undefined;
-  private readonly useAnotherBeanButton = viewChild('useAnotherBeanButton', {
-    read: ElementRef,
-  });
+  private readonly beanSelect = viewChild('beanSelect', { read: ElementRef });
+  private readonly beanPartsEditor =
+    viewChild<BrewBeanPartsComponent>('beanPartsEditor');
   protected readonly whileFieldsBeforeGraph = computed(() => {
     const fields = this.brewFields().while;
     return fields.slice(0, fields.indexOf('graph'));
@@ -888,21 +890,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.checkChanges();
   }
 
-  /**
-   * With several beans each part takes its own weight from the scale; the
-   * total follows from the parts.
-   */
-  public bluetoothScaleSetPartWeight(_request: BeanPartScaleRequest) {
-    const grams = this.getActualBluetoothWeight();
-    this.beanPartsChanged(
-      withPartWeight(
-        this.data.bean_parts ?? [],
-        _request.index,
-        _request.key,
-        grams,
-      ),
-    );
-    this.speakCurrentScaleWeight(grams, `${_request.name}:`);
+  /** With several beans each part takes its own weight from the scale. */
+  public sayPartWeight(_take: BeanPartScaleTake) {
+    this.speakCurrentScaleWeight(_take.grams, `${_take.name}:`);
   }
 
   /**
@@ -942,20 +932,20 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (!hasBeanParts(this.data)) {
       // Back to one bean: the focus goes where the parts were.
       this.beanPartToFocus = undefined;
-      afterNextRender(() => void this.focusUseAnotherBean(), {
+      afterNextRender(() => void this.focusBean(), {
         injector: this.injector,
       });
     }
     this.checkChanges();
   }
 
-  private async focusUseAnotherBean() {
-    const button = this.useAnotherBeanButton()?.nativeElement as
-      HTMLIonButtonElement | undefined;
-    // Ionic shows the item and the button once both are ready.
-    await button?.closest<HTMLIonItemElement>('ion-item')?.componentOnReady?.();
-    await button?.componentOnReady?.();
-    button?.shadowRoot?.querySelector('button')?.focus();
+  private async focusBean() {
+    const select = this.beanSelect()?.nativeElement as
+      HTMLIonSelectElement | undefined;
+    // Ionic shows the item and the select once both are ready.
+    await select?.closest<HTMLIonItemElement>('ion-item')?.componentOnReady?.();
+    await select?.componentOnReady?.();
+    select?.shadowRoot?.querySelector('button')?.focus();
   }
 
   /**
@@ -1445,6 +1435,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const scale: BluetoothScale = this.bleManager.getScale();
     if (scale) {
       scale.tare();
+      this.beanPartsEditor()?.scaleTared();
       if (
         this.settings.haptic_feedback_active &&
         this.settings.haptic_feedback_tare

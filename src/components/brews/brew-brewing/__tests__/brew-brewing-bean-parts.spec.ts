@@ -71,20 +71,23 @@ describe('BrewBrewingComponent with several beans', () => {
     expect(log).toHaveBeenCalledTimes(2);
   });
 
-  it('takes the weight of one bean from the scale, says it with the bean and adds up the total', () => {
-    component().bluetoothScaleSetPartWeight({
-      index: 1,
-      key: 'grind_weight',
-      name: 'Kenya',
-    });
+  it('says the weight of one bean taken from the scale with the bean', () => {
+    component().sayPartWeight({ name: 'Kenya', grams: 7.3 });
 
-    expect(data.bean_parts).toEqual([
-      { bean: 'A', grind_weight: 9 },
-      { bean: 'B', grind_weight: 7.3 },
-    ]);
-    expect(data.grind_weight).toBe(16.3);
-    expect(data.bean).toBe('A');
     expect(said).toEqual(['Kenya: 7.3']);
+  });
+
+  it('starts the next bean from 0 once the app tared the scale', async () => {
+    const scaleTared = jasmine.createSpy('scaleTared');
+    const tare = jasmine.createSpy('tare');
+
+    await component({
+      bleManager: { getScale: () => ({ tare }) },
+      beanPartsEditor: () => ({ scaleTared }),
+    }).tareScale(undefined);
+
+    expect(tare).toHaveBeenCalled();
+    expect(scaleTared).toHaveBeenCalled();
   });
 
   it('still takes the whole dose from the scale for a single bean', () => {

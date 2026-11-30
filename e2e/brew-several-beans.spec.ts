@@ -16,8 +16,8 @@ import type { SyntheticBean } from './support/synthetic-data';
 
 /**
  * A brew can use more than one bean, each with its own dose. The form keeps
- * the single bean as before and edits the parts once a second bean is used,
- * with the keyboard and named for a screen reader.
+ * the single bean as before and edits the parts as tabs once a second bean is
+ * used, with the keyboard and named for a screen reader.
  */
 
 test.describe.configure({ timeout: 60_000 });
@@ -36,10 +36,24 @@ async function chosenBean(page: Page): Promise<string> {
   return /"Bean Type, (.+)"/.exec(await select.ariaSnapshot())![1];
 }
 
-/** Adds the first bean offered as the second bean of the brew in the form. */
+/** The tab of a bean, named by the bean and its dose. */
+function beanTab(page: Page, name: string) {
+  const bean = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return page.getByRole('tab', { name: new RegExp(`^${bean}(, |$)`) });
+}
+
+/** The dose of the bean whose tab is chosen. */
+function shownDose(page: Page) {
+  return page
+    .getByRole('tabpanel')
+    .getByRole('textbox', { name: DOSE, disabled: false });
+}
+
+/** Adds the first bean offered as another bean of the brew in the form. */
 async function useSecondBean(page: Page): Promise<string> {
   await page
     .getByRole('button', { name: 'Use another bean in this brew' })
+    .first()
     .click();
   const choice = page.locator('bean-modal-select .choice-label').first();
   const second = (await choice.textContent())!.trim();
@@ -65,27 +79,29 @@ test('a brew of two beans is made with the keyboard and saved with the dose of e
   await page.locator('bean-modal-select').getByRole('radio').first().click();
   await page.getByRole('button', { name: 'Choose', exact: true }).click();
 
-  // The new bean is announced first, before a keyboard opens on a field.
+  // The new bean is chosen and focused, before a keyboard opens on a field.
+  await expect(beanTab(page, second)).toBeFocused();
+  await expect(beanTab(page, second)).toHaveAttribute('aria-selected', 'true');
   await expect(
-    page.getByRole('heading', { name: second, level: 3 }),
-  ).toBeFocused();
-  await expect(page.getByText('Multiple beans: 2')).toBeVisible();
-  const firstGroup = page.getByRole('group', { name: first, exact: true });
-  const secondGroup = page.getByRole('group', { name: second, exact: true });
-  for (const [group, grams] of [
-    [firstGroup, '9'],
-    [secondGroup, '8,5'],
-  ] as const) {
-    const dose = group.getByRole('textbox', { name: DOSE, disabled: false });
-    await dose.fill(grams);
-    await page.keyboard.press('Tab');
-  }
-  await expect(page.getByText('Ground coffee total (g)')).toBeVisible();
-  await expect(
-    page.locator('ion-item', { hasText: 'Ground coffee total (g)' }),
-  ).toContainText('17.5');
+    page.getByRole('tablist', { name: 'Multiple beans' }),
+  ).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(2);
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(beanTab(page, first)).toBeFocused();
+  await expect(beanTab(page, first)).toHaveAttribute('aria-selected', 'true');
+  await shownDose(page).fill('9');
+  await page.keyboard.press('Tab');
+  await beanTab(page, second).click();
+  await shownDose(page).fill('8,5');
+  await page.keyboard.press('Tab');
+
+  await expect(beanTab(page, first)).toHaveAccessibleName(`${first}, 9 grams`);
+  const total = page.locator('.bean-parts-total');
+  await expect(total).toContainText('Ground coffee total (g)');
+  await expect(total).toContainText('17.5');
   // The whole dose is no field of its own any more.
-  await expect(brewField(page, DOSE)).toHaveCount(2);
+  await expect(brewField(page, DOSE)).toHaveCount(1);
 
   await saveBrew(page);
 
@@ -107,11 +123,9 @@ test('removing a bean in the form and leaving it keeps the stored brew', async (
   await openAddBrew(page);
   const first = await chosenBean(page);
   await useSecondBean(page);
-  const firstDose = page
-    .getByRole('group', { name: first, exact: true })
-    .getByRole('textbox', { name: DOSE, disabled: false });
-  await firstDose.fill('9');
-  await firstDose.blur();
+  await beanTab(page, first).click();
+  await shownDose(page).fill('9');
+  await shownDose(page).blur();
   await saveBrew(page);
   const stored = JSON.stringify(await storedBrews(page));
 
@@ -121,14 +135,14 @@ test('removing a bean in the form and leaving it keeps the stored brew', async (
   // The form takes its starting point once it has filled itself in.
   await page.waitForTimeout(1_000);
   const remove = page.getByRole('button', {
-    name: `Remove ${first} from this brew`,
+    name: `Remove this bean (${first})`,
   });
   await remove.focus();
   await page.keyboard.press('Enter');
   // One bean left: the form is the single bean form again.
-  await expect(page.getByText('Multiple beans: 2')).toHaveCount(0);
+  await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Use another bean in this brew' }),
+    page.getByRole('button', { name: /^Bean Type, / }),
   ).toBeFocused();
 
   await page.keyboard.press('Escape');
@@ -151,10 +165,8 @@ test('repeating a brew of two beans with only the bean repeated takes both beans
     [first, '9'],
     [second, '8,5'],
   ] as const) {
-    await page
-      .getByRole('group', { name, exact: true })
-      .getByRole('textbox', { name: DOSE, disabled: false })
-      .fill(grams);
+    await beanTab(page, name).click();
+    await shownDose(page).fill(grams);
     await page.keyboard.press('Tab');
   }
   await saveBrew(page);
@@ -166,14 +178,11 @@ test('repeating a brew of two beans with only the bean repeated takes both beans
   // The brew of two beans is the newest, on top of the list.
   await brewAction(page, 'Repeat');
 
-  await expect(page.getByText('Multiple beans: 2')).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(2);
   // 0 g shows as an empty field with its placeholder, like the single dose.
   for (const name of [first, second]) {
-    await expect(
-      page
-        .getByRole('group', { name, exact: true })
-        .getByRole('textbox', { name: DOSE, disabled: false }),
-    ).toHaveValue('');
+    await beanTab(page, name).click();
+    await expect(shownDose(page)).toHaveValue('');
   }
   await saveBrew(page);
 
@@ -184,4 +193,29 @@ test('repeating a brew of two beans with only the bean repeated takes both beans
     { bean: await uuidOfBean(page, first), grind_weight: 0 },
     { bean: await uuidOfBean(page, second), grind_weight: 0 },
   ]);
+});
+
+test('on a small screen the tabs scroll and adding a bean stays in reach', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await startWithBrews(page);
+  await openAddBrew(page);
+  await useSecondBean(page);
+  const third = await useSecondBean(page);
+
+  await expect(page.getByRole('tab')).toHaveCount(3);
+  await expect(beanTab(page, third)).toBeFocused();
+  await expect(beanTab(page, third)).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.getByRole('button', { name: 'Use another bean in this brew' }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  const add = await page
+    .getByRole('button', { name: 'Use another bean in this brew' })
+    .boundingBox();
+  expect(add!.width).toBeGreaterThanOrEqual(44);
+  expect(add!.height).toBeGreaterThanOrEqual(44);
 });
