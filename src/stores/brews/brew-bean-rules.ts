@@ -373,14 +373,15 @@ export function beansFromPreviousBrew(
 
 /**
  * Whether the beans of a brew let it be repeated as it is: 'gone' when one
- * was deleted, 'archived' when one is archived, else 'open'.
+ * was deleted, 'archived' when one is archived, else 'open'. An empty place
+ * counts as archived: older repeats left one where the bean was archived.
  */
 export function repeatBeansState(
   brew: BrewBeanFields,
   beanOf: (_uuid: string) => { readonly finished?: unknown } | undefined,
 ): 'open' | 'archived' | 'gone' {
   const beans = beanPartsOfBrew(brew).map((_part) =>
-    _part.bean === '' ? undefined : beanOf(_part.bean),
+    _part.bean === '' ? { finished: true } : beanOf(_part.bean),
   );
   if (beans.includes(undefined)) {
     return 'gone';

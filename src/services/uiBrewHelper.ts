@@ -277,8 +277,8 @@ export class UIBrewHelper {
   }
 
   /**
-   * Returns nothing when a bean, the preparation or the mill of the brew
-   * was deleted: a copy without them could not be shown or repeated again.
+   * Returns nothing unless every bean is open and the preparation and the
+   * mill still exist: a copy without them would be another brew.
    */
   public copyBrewToRepeat(_brewToCopy: Brew): Brew | undefined {
     const brewPreparation: IPreparation = this.uiPreparationStorage.getByUUID(
@@ -286,7 +286,7 @@ export class UIBrewHelper {
     );
     const brewMill: IMill = this.uiMillStorage.getByUUID(_brewToCopy.mill);
     if (
-      this.repeatBeansState(_brewToCopy) === 'gone' ||
+      this.repeatBeansState(_brewToCopy) !== 'open' ||
       !brewPreparation ||
       !brewMill
     ) {
@@ -297,10 +297,7 @@ export class UIBrewHelper {
     const beans = beansFromPreviousBrew(
       _brewToCopy,
       { bean_type: true, grind_weight: true, bean_weight_in: true },
-      (_uuid) => {
-        const bean = this.uiBeanStorage.getByUUID(_uuid);
-        return !!bean && !bean.finished;
-      },
+      () => true,
     );
     repeatBrew.bean = beans?.bean ?? '';
     repeatBrew.grind_size = _brewToCopy.grind_size;

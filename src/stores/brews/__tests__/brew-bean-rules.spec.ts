@@ -716,6 +716,9 @@ describe('brew bean rules', () => {
     it('stops as missing data when a bean is deleted, also before an archived one', () => {
       expect(repeatBeansState(mixed(), beanOf({ A: false }))).toBe('gone');
       expect(repeatBeansState(mixed(), beanOf({ B: true }))).toBe('gone');
+    });
+
+    it('stops as archived at an empty place or a brew without a bean, as older repeats left them', () => {
       expect(
         repeatBeansState(
           mixed({
@@ -726,8 +729,10 @@ describe('brew bean rules', () => {
           }),
           beanOf({ A: false }),
         ),
-      ).toBe('gone');
-      expect(repeatBeansState({ grind_weight: 18 }, beanOf({}))).toBe('gone');
+      ).toBe('archived');
+      expect(repeatBeansState({ grind_weight: 18 }, beanOf({}))).toBe(
+        'archived',
+      );
     });
   });
 

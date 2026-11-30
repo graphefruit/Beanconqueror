@@ -560,15 +560,11 @@ describe('UIBrewHelper brew data', () => {
       expect(stored(source)).toEqual(stored(recordedBrew()));
     });
 
-    it('leaves out an archived bean, which fast repeat stops at before', () => {
+    it('does not copy a brew whose bean is archived: it would be one without a bean', () => {
       bean.finished = true;
 
-      const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
-
+      expect(helper.copyBrewToRepeat(link(recordedBrew()))).toBeUndefined();
       expect(helper.repeatBeansState(link(recordedBrew()))).toBe('archived');
-      expect(repeat.bean).toBe('');
-      expect(repeat.mill).toBe('mill-1');
-      expect(repeat.method_of_preparation).toBe('preparation-1');
     });
 
     describe('of several beans', () => {
@@ -602,25 +598,14 @@ describe('UIBrewHelper brew data', () => {
         expect(repeat.bean_parts).not.toBe(source.bean_parts);
       });
 
-      it('takes only the open bean with the whole dose when the other is archived', () => {
+      it('does not copy the brew when the second or the first bean is archived', () => {
         other.finished = true;
-
-        const repeat = helper.copyBrewToRepeat(mixed());
-
-        expect(repeat.bean).toBe('bean-1');
-        expect(repeat.grind_weight).toBe(18);
-        expect(repeat.bean_parts).toBeUndefined();
+        expect(helper.copyBrewToRepeat(mixed())).toBeUndefined();
         expect(helper.repeatBeansState(mixed())).toBe('archived');
-      });
 
-      it('takes the second bean alone when the first one is archived', () => {
+        other.finished = false;
         bean.finished = true;
-
-        const repeat = helper.copyBrewToRepeat(mixed());
-
-        expect(repeat.bean).toBe('bean-2');
-        expect(repeat.grind_weight).toBe(18);
-        expect(repeat.bean_parts).toBeUndefined();
+        expect(helper.copyBrewToRepeat(mixed())).toBeUndefined();
         expect(helper.repeatBeansState(mixed())).toBe('archived');
       });
 

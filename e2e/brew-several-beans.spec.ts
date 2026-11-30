@@ -161,6 +161,11 @@ test('repeating a brew of two beans with only the bean repeated takes both beans
   const before = (await storedBrews(page)).map((brew) => brew.config.uuid);
 
   await openBrewParameterPage(page, 'Define repeat parameters');
+  await expect(
+    page.getByRole('checkbox', { name: 'Bean Type', exact: true }),
+  ).toHaveAccessibleDescription(
+    'If you brewed with multiple beans, they are all prefilled unless one of them is archived.',
+  );
   await setParameter(page, 'Ground Coffee', false);
   await backToBrews(page);
   // The brew of two beans is the newest, on top of the list.
@@ -211,7 +216,7 @@ test('the last values of a brew of two open beans prefill both beans with their 
   await expect(
     page.getByRole('checkbox', { name: 'Bean Type', exact: true }),
   ).toHaveAccessibleDescription(
-    'If you brewed with several beans, they are all prefilled unless one of them is archived.',
+    'If you brewed with multiple beans, they are all prefilled unless one of them is archived.',
   );
   await backToBrews(page);
   const before = (await storedBrews(page)).map((brew) => brew.config.uuid);
