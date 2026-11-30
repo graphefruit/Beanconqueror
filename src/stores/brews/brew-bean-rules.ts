@@ -325,10 +325,11 @@ export function normalizeBeanParts(
 
 /**
  * The parts a repeated brew or a brew from a template starts with: none for a
- * single bean, or unless the bean and the ground weight are repeated. A bean
- * that is no longer open becomes an empty place with its grams, so the dose
- * stays and the user sees that a bean is missing. Never for the last used
- * values of a new brew: more than one bean is a choice, not a default.
+ * single bean, or unless the bean is repeated. Each part keeps the weights
+ * that are repeated and starts at 0 g for the others. A bean that is no
+ * longer open becomes an empty place with its grams, so the dose stays and
+ * the user sees that a bean is missing. Never for the last used values of a
+ * new brew: more than one bean is a choice, not a default.
  */
 export function partsFromPreviousBrew(
   brew: BrewBeanFields,
@@ -340,14 +341,14 @@ export function partsFromPreviousBrew(
   isOpen: (_uuid: string) => boolean,
 ): IBrewBeanPart[] | undefined {
   const parts = beanPartsOfBrew(brew);
-  if (parts.length < 2 || !repeated.bean_type || !repeated.grind_weight) {
+  if (parts.length < 2 || !repeated.bean_type) {
     return undefined;
   }
   return parts.map((_part) => {
     const bean = _part.bean !== '' && isOpen(_part.bean) ? _part.bean : '';
     return singlePart(
       bean,
-      _part.grind_weight,
+      repeated.grind_weight ? _part.grind_weight : 0,
       repeated.bean_weight_in ? (_part.bean_weight_in ?? 0) : 0,
     );
   });

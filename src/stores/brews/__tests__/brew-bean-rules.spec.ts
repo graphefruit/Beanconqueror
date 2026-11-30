@@ -560,22 +560,20 @@ describe('brew bean rules', () => {
   });
 
   describe('repeating', () => {
-    it('repeats the parts only with bean and ground weight repeated', () => {
+    it('repeats the parts only with the bean repeated', () => {
       const brew = mixed();
 
       expect(partsFromPreviousBrew(brew, REPEAT_ALL, () => true)).toEqual([
         { bean: 'A', grind_weight: 9 },
         { bean: 'B', grind_weight: 9 },
       ]);
-      for (const off of ['bean_type', 'grind_weight'] as const) {
-        expect(
-          partsFromPreviousBrew(
-            brew,
-            { ...REPEAT_ALL, [off]: false },
-            () => true,
-          ),
-        ).toBeUndefined();
-      }
+      expect(
+        partsFromPreviousBrew(
+          brew,
+          { ...REPEAT_ALL, bean_type: false },
+          () => true,
+        ),
+      ).toBeUndefined();
       expect(
         partsFromPreviousBrew(
           { bean: 'A', grind_weight: 18 },
@@ -583,6 +581,45 @@ describe('brew bean rules', () => {
           () => true,
         ),
       ).toBeUndefined();
+    });
+
+    it('repeats every bean without grams when only the bean is repeated', () => {
+      const brew = mixed({
+        bean_weight_in: 19,
+        bean_parts: [
+          { bean: 'A', grind_weight: 9, bean_weight_in: 9.5 },
+          { bean: 'B', grind_weight: 9, bean_weight_in: 9.5 },
+        ],
+      });
+      const parts = partsFromPreviousBrew(
+        brew,
+        { bean_type: true, grind_weight: false, bean_weight_in: false },
+        (_uuid) => _uuid === 'B',
+      );
+
+      expect(parts).toEqual([
+        { bean: '', grind_weight: 0 },
+        { bean: 'B', grind_weight: 0 },
+      ]);
+      expect(normalizeBeanParts(parts ?? [])).toEqual({
+        bean: 'B',
+        grind_weight: 0,
+        bean_weight_in: 0,
+        bean_parts: [
+          { bean: 'B', grind_weight: 0 },
+          { bean: '', grind_weight: 0 },
+        ],
+      });
+      expect(
+        partsFromPreviousBrew(
+          brew,
+          { bean_type: true, grind_weight: false, bean_weight_in: true },
+          () => true,
+        ),
+      ).toEqual([
+        { bean: 'A', grind_weight: 0, bean_weight_in: 9.5 },
+        { bean: 'B', grind_weight: 0, bean_weight_in: 9.5 },
+      ]);
     });
 
     it('leaves an empty place for an archived bean and copies the parts', () => {
