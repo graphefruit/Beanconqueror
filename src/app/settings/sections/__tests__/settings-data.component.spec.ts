@@ -11,6 +11,8 @@ import { ShareWeb } from '@capacitor/share/dist/esm/web';
 import { FilePickerWeb } from '@capawesome/capacitor-file-picker/dist/esm/web';
 import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
 
+import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
 import { ATTACHMENT_MANIFEST_STORAGE_KEY } from '../../../../classes/changeTracking/localStorageKeys';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
@@ -138,6 +140,7 @@ interface PageUnderTest {
   exportToSafDirectoryAndroid(): Promise<void>;
   exportToFolderIos(): Promise<void>;
   importFromDirectoryAndroid(): Promise<void>;
+  importFromFolderIos(): Promise<void>;
   importBeansExcel(_kind?: 'roasted' | 'green'): Promise<void>;
   exportBrewByWeight(_machine: string): Promise<void>;
   excelExport(): Promise<void>;
@@ -1056,6 +1059,140 @@ describe('SettingsDataComponent files of an export and an import', () => {
 
       expect(showMessage.calls.allArgs()).toEqual([['EXPORT_COMPLETED']]);
       expect(log.error).toHaveBeenCalled();
+    });
+  });
+
+  describe('the import from a picked folder on iOS', () => {
+    let pickDirectory: jasmine.Spy;
+    let startAccess: jasmine.Spy;
+    let copyFolder: jasmine.Spy;
+    let stopAccess: jasmine.Spy;
+    let readAndImport: jasmine.Spy;
+    let steps: string[];
+
+    beforeEach(async () => {
+      await ios();
+      steps = [];
+      pickDirectory = spyOn(
+        FilePickerWeb.prototype,
+        'pickDirectory',
+      ).and.resolveTo({ path: 'file:///picked/', bookmark: 'Ym9va21hcms=' });
+      startAccess = jasmine
+        .createSpy('startAccess')
+        .and.resolveTo({ path: '/ICLOUD/picked' });
+      // As the device copies a folder with an export into the cache.
+      copyFolder = jasmine
+        .createSpy('copyFolder')
+        .and.callFake(async (_options: { to: string; required: string }) => {
+          steps.push('copy');
+          await write(`${_options.to}/${_options.required}`, ZIP);
+          await write(`${_options.to}/brews/brew-1_flow_profile.json`, 'graph');
+          return { found: true };
+        });
+      stopAccess = jasmine.createSpy('stopAccess').and.callFake(() => {
+        steps.push('stop');
+        return Promise.resolve();
+      });
+      assign({ pickedFolder: { startAccess, copyFolder, stopAccess } });
+      readAndImport = jasmine
+        .createSpy('readAndImport')
+        .and.callFake(async (_mode: string, _file: string, _folder: string) => {
+          steps.push('import');
+          expect(await read(_file)).toBe(ZIP);
+          expect(await read(`${_folder}/brews/brew-1_flow_profile.json`)).toBe(
+            'graph',
+          );
+        });
+      Object.assign(page, { readAndImport });
+    });
+
+    it('imports the zip of the copy of the folder as a picked file is imported, and removes the copy', async () => {
+      await page.importFromFolderIos();
+
+      expect(startAccess).toHaveBeenCalledWith({ bookmark: 'Ym9va21hcms=' });
+      expect(copyFolder).toHaveBeenCalledOnceWith({
+        to: jasmine.stringMatching(/^\/CACHE\/tempDirimport/),
+        required: 'Beanconqueror.zip',
+      });
+      const [{ to }] = copyFolder.calls.mostRecent().args as [{ to: string }];
+      expect(readAndImport).toHaveBeenCalledOnceWith(
+        'zip',
+        `${to}/Beanconqueror.zip`,
+        to,
+        'Beanconqueror.zip',
+      );
+      // The folder is given up before the import asks to replace the data.
+      expect(steps).toEqual(['copy', 'stop', 'import']);
+      expect(await filesIn('', Directory.Cache)).toEqual([]);
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
+    });
+
+    it('tells when the folder holds no Beanconqueror.zip, and imports nothing', async () => {
+      copyFolder.and.resolveTo({ found: false });
+      const instant = watchTexts();
+
+      await page.importFromFolderIos();
+
+      expect(readAndImport).not.toHaveBeenCalled();
+      expect(instant).toHaveBeenCalledWith(
+        'FULL_IMPORT_FROM_DIRECTORY_FILE_NOT_FOUND',
+        { fileName: 'Beanconqueror.zip' },
+      );
+      expect(stopAccess).toHaveBeenCalledTimes(1);
+      expect(await filesIn('', Directory.Cache)).toEqual([]);
+    });
+
+    it('tells that a file of the folder could not be read, as on iCloud Drive without a connection, and changes nothing', async () => {
+      const error = Object.assign(new Error('The file could not be read'), {
+        code: 'FOLDER_NOT_READ',
+      });
+      copyFolder.and.rejectWith(error);
+
+      await page.importFromFolderIos();
+
+      expect(readAndImport).not.toHaveBeenCalled();
+      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+        'FULL_IMPORT_FROM_DIRECTORY_NOT_READ',
+        error,
+      );
+      expect(stopAccess).toHaveBeenCalledTimes(1);
+      expect(await filesIn('', Directory.Cache)).toEqual([]);
+      expect(hideLoadingSpinner).toHaveBeenCalled();
+    });
+
+    it('says in English and German that nothing was changed when a file could not be read', () => {
+      expect(en.FULL_IMPORT_FROM_DIRECTORY_NOT_READ).toContain(
+        'No data was changed',
+      );
+      expect(de.FULL_IMPORT_FROM_DIRECTORY_NOT_READ).toContain(
+        'keine Daten geändert',
+      );
+    });
+
+    it('tells when the folder cannot be opened', async () => {
+      const error = new Error('No bookmark of the folder');
+      startAccess.and.rejectWith(error);
+
+      await page.importFromFolderIos();
+
+      expect(copyFolder).not.toHaveBeenCalled();
+      expect(stopAccess).not.toHaveBeenCalled();
+      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+        'ERROR_ON_FILE_READING',
+        error,
+      );
+      expect(await filesIn('', Directory.Cache)).toEqual([]);
+    });
+
+    it('does nothing when no folder is picked', async () => {
+      pickDirectory.and.rejectWith(new Error('pickDirectory canceled.'));
+
+      await page.importFromFolderIos();
+
+      expect(startAccess).not.toHaveBeenCalled();
+      expect(showLoadingSpinner).not.toHaveBeenCalled();
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
+      expect(log.error).not.toHaveBeenCalled();
     });
   });
 

@@ -118,7 +118,7 @@ export type FolderExport =
  */
 @Service()
 export class BackupCommands {
-  /** The zip a folder import on Android reads, beside its photos and graphs. */
+  /** The zip a folder import reads, beside its photos and graphs. */
   public static readonly FOLDER_IMPORT_FILE = 'Beanconqueror.zip';
 
   private readonly platform = inject(Platform);
@@ -338,6 +338,39 @@ export class BackupCommands {
   }
 
   /**
+   * The folder import of iOS: copies the folder of the Files app the bookmark
+   * names into the cache, files on iCloud Drive downloaded first, and runs
+   * `importFrom` as importFromFolder() does. False when the folder holds no
+   * FOLDER_IMPORT_FILE. Rejects when the folder cannot be opened or read.
+   */
+  public async importFromPickedFolder(
+    bookmark: string,
+    importFrom: (
+      fileUri: string,
+      folder: string,
+      fileName: string,
+    ) => Promise<void>,
+  ): Promise<boolean> {
+    const fileName = BackupCommands.FOLDER_IMPORT_FILE;
+    return this.inCacheFolder('import', async (cacheDir) => {
+      await this.pickedFolder.startAccess({ bookmark });
+      let found: boolean;
+      try {
+        ({ found } = await this.pickedFolder.copyFolder({
+          to: cacheDir.uri,
+          required: fileName,
+        }));
+      } finally {
+        await this.stopFolderAccess();
+      }
+      if (found) {
+        await importFrom(`${cacheDir.uri}/${fileName}`, cacheDir.uri, fileName);
+      }
+      return found;
+    });
+  }
+
+  /**
    * Writes the export into `folder`: the zip with every photo and graph
    * beside it, or only the zip when `withFiles` is false, as for the export
    * iOS shares: there the files of the app are in the documents folder.
@@ -449,10 +482,14 @@ export class BackupCommands {
         return { kind: 'exported', filesNotCopied };
       });
     } finally {
-      await this.pickedFolder.stopAccess().catch((error: unknown) => {
-        this.uiLog.error('Could not stop the access to the folder', error);
-      });
+      await this.stopFolderAccess();
     }
+  }
+
+  private async stopFolderAccess(): Promise<void> {
+    await this.pickedFolder.stopAccess().catch((error: unknown) => {
+      this.uiLog.error('Could not stop the access to the folder', error);
+    });
   }
 
   /**

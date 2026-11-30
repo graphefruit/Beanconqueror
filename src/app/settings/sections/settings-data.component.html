@@ -15,6 +15,15 @@
       <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
     </ion-item>
     }
+    @if (canPickFolderIos) {
+    <ion-item (click)="importFromFolderIos()" button tappable>
+      <ion-label>
+        <div class="field-label">{{ "FULL_IMPORT_FROM_DIRECTORY" | translate }}</div>
+        <p>{{ "FULL_IMPORT_FROM_DIRECTORY_DESCRIPTION_IOS" | translate }}</p>
+      </ion-label>
+      <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
+    </ion-item>
+    }
     <ion-item (click)="export()" button tappable>
       <ion-label>
         <div class="field-label">{{ "EXPORT" | translate }}</div>
@@ -37,7 +46,7 @@
       <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
     </ion-item>
     }
-    @if (canExportToFolderIos) {
+    @if (canPickFolderIos) {
     <ion-item (click)="exportToFolderIos()" button tappable>
       <ion-label>
         <div class="field-label">{{ "FULL_EXPORT_TO_DIRECTORY" | translate }}</div>
