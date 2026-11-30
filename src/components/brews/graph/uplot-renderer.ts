@@ -687,14 +687,17 @@ export class UplotRenderer implements BrewChartPort {
         return {
           index: i + 1,
           axisId,
-          // The values take the colour of the first series shown on the axis,
+          // The values take the colour of the first series drawn on the axis,
           // so flow values in water flow colour belong to the water flow.
           colour: (): string => {
             if (look.ink) {
               return look.ink;
             }
+            const shown = owners.filter((d) => !this.hidden.has(d.id));
             const owner =
-              owners.find((d) => !this.hidden.has(d.id)) ?? owners[0];
+              shown.find((d) => this.drawnOrAwaited(d)) ??
+              shown[0] ??
+              owners[0];
             const colour = owner
               ? seriesColour(owner, look.dark)
               : palette.text;
@@ -781,11 +784,16 @@ export class UplotRenderer implements BrewChartPort {
         : [];
     const first =
       live && this.layout.axes.find((id) => shownOn(id).length > 0) === axisId;
-    return shownOn(axisId).some(
-      (d) =>
-        first ||
-        this.hasData(d) ||
-        (live && d.kind === 'live' && this.awaited.has(d.id)),
+    return shownOn(axisId).some((d) => first || this.drawnOrAwaited(d));
+  }
+
+  /** Whether a series has data, or is live and delivered by a connected device. */
+  private drawnOrAwaited(def: SeriesDef): boolean {
+    return (
+      this.hasData(def) ||
+      (this.opts?.mode === 'live' &&
+        def.kind === 'live' &&
+        this.awaited.has(def.id))
     );
   }
 

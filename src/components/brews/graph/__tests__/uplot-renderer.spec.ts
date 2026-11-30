@@ -341,6 +341,30 @@ describe('UplotRenderer', () => {
     expect(styles).withContext('only water flow').not.toContain(flow);
   });
 
+  it('writes axis values in the colour of the drawn series, not of a shown one without data', async () => {
+    const styles: string[] = [];
+    spyOn(CanvasRenderingContext2D.prototype, 'fillText').and.callFake(
+      function (this: CanvasRenderingContext2D, text: string) {
+        if (/^\d+(\.\d+)?$/.test(text)) {
+          styles.push((this.fillStyle as string).toLowerCase());
+        }
+      },
+    );
+    await mount();
+    renderer.setSeries(
+      defs('live', 'weight', 'flowPerSecond', 'waterDispensedFlowSecond'),
+    );
+    buffer.append('weight', 0, 1);
+    buffer.append('waterDispensedFlowSecond', 0, 3);
+    await frames.run();
+
+    expect(plot().series[2].show).withContext('flow line').toBeFalse();
+    const flow = COLORS.flowPerSecond.active.light.toLowerCase();
+    const water = COLORS.waterDispensedFlowSecond.active.light.toLowerCase();
+    expect(styles).toContain(water);
+    expect(styles).not.toContain(flow);
+  });
+
   it('redraws in the other theme when the app theme changes', async () => {
     await mount('detail');
     feed(buffer, 0, 2);
