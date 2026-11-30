@@ -8,6 +8,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Brew } from '../../classes/brew/brew';
 import { DEVICE_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
 import { Settings } from '../../classes/settings/settings';
+import { EXPERIENCE_MODE_ENUM } from '../../enums/settings/experienceMode';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIHelper } from '../uiHelper';
@@ -268,6 +269,57 @@ describe('UIAnalytics keeps the sync device id out of what it sends', () => {
     await analytics.trackBulkContentImpressions([]);
 
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('reads device information only after consent', async () => {
+    analytics.disableTracking();
+    settings.matomo_analytics = false;
+    // Capacitor plugin proxies hand out new functions, so spy one level up.
+    const deviceInfo = spyOn<any>(
+      analytics,
+      'loadSystemInfo',
+    ).and.callThrough();
+
+    await analytics.initializeTracking();
+    expect(deviceInfo).not.toHaveBeenCalled();
+
+    await analytics.enableTracking();
+    expect(deviceInfo).toHaveBeenCalled();
+  });
+
+  it('sends platform, system version, mode and language with the first page view', async () => {
+    settings.language = 'de';
+    analytics.trackPage('/brews');
+
+    const [request] = await sentRequests(1);
+    expect(request).toContain('dimension10=web');
+    expect(request).toMatch(/dimension9=[\w.]+/);
+    expect(request).toContain('dimension11=beginner');
+    expect(request).toContain('dimension12=de');
+  });
+
+  it('sends a changed mode and language with the next event', async () => {
+    settings.user.experience_mode = EXPERIENCE_MODE_ENUM.ADVANCED;
+    settings.language = 'fr';
+    analytics.trackEvent('BREW', 'ADD');
+
+    const [request] = await sentRequests(1);
+    expect(request).toContain('dimension11=advanced');
+    expect(request).toContain('dimension12=fr');
+  });
+
+  it('sends the dimensions with bulk requests', async () => {
+    settings.language = 'nl';
+    await analytics.trackBulkEvents([{ category: 'BREW', action: 'ADD' }]);
+    await analytics.trackBulkContentImpressions([
+      { contentName: 'BREW', contentPiece: 'Card' },
+    ]);
+
+    expect(sent.length).toBe(2);
+    for (const request of sent) {
+      expect(request).toContain('dimension10=web');
+      expect(request).toContain('dimension12=nl');
+    }
   });
 
   it('sends nothing without consent', async () => {
