@@ -95,7 +95,7 @@ export class SettingsDataComponent {
     this.platform.is('capacitor') && this.platform.is('android');
   protected readonly isIos = this.platform.is('ios');
   // Only the app can pick a folder of the Files app.
-  protected readonly canExportToFolderIos =
+  protected readonly canPickFolderIos =
     this.platform.is('capacitor') && this.isIos;
 
   // Every change of the preparation methods, also an import, is an event.
@@ -154,12 +154,45 @@ export class SettingsDataComponent {
     if (!safTreeUri) {
       return;
     }
+    await this.importFromFolder(logTag, (importFrom) =>
+      this.backup.importFromFolder(safTreeUri, importFrom),
+    );
+  }
+
+  /** The full import from a folder of the Files app, iCloud Drive too. */
+  protected async importFromFolderIos(): Promise<void> {
+    const logTag = 'importFromFolderIos:';
+    let bookmark: string;
+    try {
+      ({ bookmark } = await FilePicker.pickDirectory());
+    } catch (error) {
+      // Closing the picker rejects as well.
+      this.uiLog.info(logTag, 'No folder picked', error);
+      return;
+    }
+    await this.importFromFolder(logTag, (importFrom) =>
+      this.backup.importFromPickedFolder(bookmark, importFrom),
+    );
+  }
+
+  /**
+   * Runs the copy of a picked folder, which imports its zip like a picked
+   * file, or tells that the folder holds none or could not be read.
+   */
+  private async importFromFolder(
+    logTag: string,
+    copyAndImport: (
+      importFrom: (
+        fileUri: string,
+        folder: string,
+        fileName: string,
+      ) => Promise<void>,
+    ) => Promise<boolean>,
+  ): Promise<void> {
     try {
       await this.uiAlert.showLoadingSpinner();
-      const found = await this.backup.importFromFolder(
-        safTreeUri,
-        (fileUri, folder, fileName) =>
-          this.readAndImport('zip', fileUri, folder, fileName),
+      const found = await copyAndImport((fileUri, folder, fileName) =>
+        this.readAndImport('zip', fileUri, folder, fileName),
       );
       if (!found) {
         await this.uiAlert.hideLoadingSpinner();
@@ -172,7 +205,12 @@ export class SettingsDataComponent {
     } catch (error) {
       this.uiLog.error(logTag, 'Import failed', error);
       await this.uiAlert.hideLoadingSpinner();
-      await this.uiAlert.showMessageWithDetails('ERROR_ON_FILE_READING', error);
+      await this.uiAlert.showMessageWithDetails(
+        (error as { code?: unknown } | undefined)?.code === 'FOLDER_NOT_READ'
+          ? 'FULL_IMPORT_FROM_DIRECTORY_NOT_READ'
+          : 'ERROR_ON_FILE_READING',
+        error,
+      );
     } finally {
       await this.uiAlert.hideLoadingSpinner();
     }
