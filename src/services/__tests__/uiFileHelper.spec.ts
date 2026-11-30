@@ -1818,4 +1818,61 @@ describe('UIFileHelper', () => {
       ).toBeRejected();
     });
   });
+
+  describe('removeStaleTempDirs', () => {
+    const NOW = 1700000000000;
+    const HOUR = 60 * 60 * 1000;
+
+    beforeEach(setupAndroid);
+
+    async function folder(_name: string): Promise<void> {
+      await Filesystem.writeFile({
+        path: `${_name}/Beanconqueror.zip`,
+        directory: Directory.Cache,
+        data: 'zip',
+        encoding: Encoding.UTF8,
+        recursive: true,
+      });
+    }
+
+    it('removes the folders of imports and exports older than an hour, with what they hold', async () => {
+      await folder(`tempDirimport${NOW - HOUR - 1}`);
+      await folder(`tempDirsafExport${NOW - 2 * HOUR}`);
+      await folder(`tempDirexport${NOW - HOUR}`);
+      await folder(`tempDirimport${NOW - 1000}`);
+
+      await fileHelper.removeStaleTempDirs(NOW);
+
+      expect(await namesIn('', Directory.Cache)).toEqual([
+        `tempDirexport${NOW - HOUR}`,
+        `tempDirimport${NOW - 1000}`,
+      ]);
+    });
+
+    it('leaves the other folders and files of the cache', async () => {
+      await folder('share');
+      await folder('tempDirwithouttime');
+      await folder('tempDir');
+
+      await fileHelper.removeStaleTempDirs(NOW);
+
+      expect(await namesIn('', Directory.Cache)).toEqual([
+        'share',
+        'tempDir',
+        'tempDirwithouttime',
+      ]);
+    });
+
+    it('logs and does not reject when the cache cannot be read', async () => {
+      const error = new Error('no cache');
+      spyOn(FilesystemWeb.prototype, 'readdir').and.rejectWith(error);
+
+      await expectAsync(fileHelper.removeStaleTempDirs(NOW)).toBeResolved();
+
+      expect(uiLog.error).toHaveBeenCalledWith(
+        'Could not remove old cache folders',
+        error,
+      );
+    });
+  });
 });
