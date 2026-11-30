@@ -10,7 +10,8 @@ import {
   BrewBeansView,
   brewBeansView,
   NamedBean,
-  partNames,
+  PartTitle,
+  partTitles,
   singleBeanView,
 } from '../../stores/brews/brew-bean-names';
 import { BrewBeanPart, hasBeanParts } from '../../stores/brews/brew-bean-rules';
@@ -35,11 +36,11 @@ export class BrewBeanNames {
   }
 
   /** The names of the parts a brew form edits. */
-  public partNames(
+  public partTitles(
     parts: readonly BrewBeanPart[],
     beanOf: (_uuid: string) => NamedBean | undefined,
-  ): string[] {
-    return partNames(parts, beanOf, this.texts());
+  ): PartTitle[] {
+    return partTitles(parts, beanOf, this.texts());
   }
 
   private texts(): BrewBeanNameTexts {

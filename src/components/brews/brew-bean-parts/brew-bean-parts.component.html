@@ -6,13 +6,16 @@
         <button #tab (click)="select(row.index)" (keydown)="tabKey($event)" [attr.aria-controls]="panelId" [attr.aria-label]="row.tabLabel"
                 [attr.aria-selected]="row.index === activeIndex()" [id]="row.tabId" [tabIndex]="row.index === activeIndex() ? 0 : -1"
                 class="bean-part-tab" role="tab" type="button">
-          <span class="bean-part-tab-name">{{ row.name }}</span>
+          <span class="bean-part-tab-name">{{ row.tabName }}</span>
+          @if (row.tabApart) {
+            <span class="bean-part-tab-apart">{{ row.tabApart }}</span>
+          }
           <span class="bean-part-tab-dose">{{ row.dose }}</span>
         </button>
       }
     </div>
     @if (anotherBeanAvailable()) {
-      <ion-button (click)="addBean()" [attr.aria-label]="'A11Y.BREW_USE_ANOTHER_BEAN' | translate" class="big-icon-only bean-part-add"
+      <ion-button (click)="addBean()" [attr.aria-label]="'A11Y.BREW_USE_ANOTHER_BEAN' | translate" class="bean-part-add"
                   fill="clear" tappable>
         <ion-icon aria-hidden="true" class="ion-color-accent" name="add-circle-outline" slot="icon-only" />
       </ion-button>
@@ -37,11 +40,13 @@
           </ion-button>
         }
       </ion-item>
-      @if (shownTake(); as take) {
-        @if (take.part === row.index && take.key === 'grind_weight') {
-          <p class="bean-part-take">{{ 'BREW_BEAN_PART_SCALE_MINUS' | translate: take }}</p>
+      <p class="bean-part-take" role="status">
+        @if (shownHint(); as hint) {
+          @if (hint.part === row.index && hint.key === 'grind_weight') {
+            {{ hint.text | translate: hint.params }}
+          }
         }
-      }
+      </p>
       @if (withBeanWeightIn()) {
         <ion-item lines="inset">
           <ion-input (ionChange)="setWeight(row.index, 'bean_weight_in', $event.detail.value)" [label]="'BREW_DATA_BEAN_WEIGHT_IN' | translate"
@@ -54,11 +59,13 @@
             </ion-button>
           }
         </ion-item>
-        @if (shownTake(); as take) {
-          @if (take.part === row.index && take.key === 'bean_weight_in') {
-            <p class="bean-part-take">{{ 'BREW_BEAN_PART_SCALE_MINUS' | translate: take }}</p>
+        <p class="bean-part-take" role="status">
+          @if (shownHint(); as hint) {
+            @if (hint.part === row.index && hint.key === 'bean_weight_in') {
+              {{ hint.text | translate: hint.params }}
+            }
           }
-        }
+        </p>
       }
       <ion-button (click)="remove(row.index)" [attr.aria-label]="'A11Y.BREW_BEAN_PART_REMOVE' | translate: { bean: row.name }"
                   class="bean-part-remove" color="accent" fill="clear" size="small" tappable>

@@ -47,6 +47,8 @@ describe('BrewBrewingComponent weight taken from the scale', () => {
       translate: { instant: (key: string) => key } as TranslateService,
       getActualBluetoothWeight: () => weight,
       checkChanges: () => undefined,
+      bleManager: { getScale: () => undefined },
+      beanScaleTakes: {},
     }) as BrewBrewingComponent;
   }
 

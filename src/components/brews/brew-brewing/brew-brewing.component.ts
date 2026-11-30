@@ -151,14 +151,23 @@ import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import {
   beanPartsPlace,
+  BeanPartWeight,
   formBeansOfParts,
   startBeanParts,
+  withPartWeight,
   writeBrewBeans,
 } from '../../../stores/brews/brew-bean-form-rules';
 import {
   hasBeanParts,
   partsFromPreviousBrew,
 } from '../../../stores/brews/brew-bean-rules';
+import {
+  NO_SCALE_TAKES,
+  scaleReading,
+  scaleTake,
+  ScaleTakes,
+  scaleTakesWithoutPart,
+} from '../../../stores/brews/brew-bean-scale-rules';
 import {
   bloomTimerShown,
   BrewSection,
@@ -173,7 +182,8 @@ import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
 import { TimerComponent } from '../../timer/timer.component';
 import {
-  BeanPartScaleTake,
+  BeanPartScaleHint,
+  BeanPartScaleRequest,
   BrewBeanPartsComponent,
 } from '../brew-bean-parts/brew-bean-parts.component';
 import {
@@ -183,6 +193,11 @@ import {
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 
 declare var cordova;
+
+const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
+  grind_weight: NO_SCALE_TAKES,
+  bean_weight_in: NO_SCALE_TAKES,
+};
 
 @Component({
   selector: 'brew-brewing',
@@ -438,9 +453,21 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   );
   /** The part whose tab takes the focus once the parts are shown. */
   protected beanPartToFocus: number | undefined;
+  /**
+   * What the scale gave the beans so far. Kept by the form, so a bean taken
+   * alone still counts once another bean is added.
+   */
+  private beanScaleTakes = NO_BEAN_SCALE_TAKES;
+  protected beanScaleHint: BeanPartScaleHint | undefined;
+  private watchedScale: BluetoothScale | undefined;
+  private beanScaleReadings: Subscription | undefined;
   private readonly beanSelect = viewChild('beanSelect', { read: ElementRef });
-  private readonly beanPartsEditor =
-    viewChild<BrewBeanPartsComponent>('beanPartsEditor');
+  private readonly grindWeightInput = viewChild('grindWeightInput', {
+    read: ElementRef,
+  });
+  private readonly beanWeightInInput = viewChild('beanWeightInInput', {
+    read: ElementRef,
+  });
   protected readonly whileFieldsBeforeGraph = computed(() => {
     const fields = this.brewFields().while;
     return fields.slice(0, fields.indexOf('graph'));
@@ -877,6 +904,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     this.data.grind_weight = this.getActualBluetoothWeight();
+    this.takenForOneBean('grind_weight', this.data.grind_weight);
     this.speakCurrentScaleWeight(this.data.grind_weight);
     this.checkChanges();
   }
@@ -886,13 +914,89 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     this.data.bean_weight_in = this.getActualBluetoothWeight();
+    this.takenForOneBean('bean_weight_in', this.data.bean_weight_in);
     this.speakCurrentScaleWeight(this.data.bean_weight_in);
     this.checkChanges();
   }
 
-  /** With several beans each part takes its own weight from the scale. */
-  public sayPartWeight(_take: BeanPartScaleTake) {
-    this.speakCurrentScaleWeight(_take.grams, `${_take.name}:`);
+  /**
+   * With several beans each part takes its own weight from the scale, less
+   * what the beans before left on it.
+   */
+  public bluetoothScaleSetPartWeight(_request: BeanPartScaleRequest) {
+    this.watchScale();
+    const parts = this.data.bean_parts ?? [];
+    const take = scaleTake(
+      this.beanScaleTakes[_request.key],
+      _request.index,
+      this.getActualBluetoothWeight(),
+    );
+    this.beanScaleTakes = {
+      ...this.beanScaleTakes,
+      [_request.key]: take.takes,
+    };
+    this.beanScaleHint = {
+      part: _request.index,
+      key: _request.key,
+      grams: take.grams ?? parts[_request.index]?.[_request.key] ?? 0,
+      take,
+    };
+    if (take.grams === undefined) {
+      this.checkChanges();
+      return;
+    }
+    this.beanPartsChanged(
+      withPartWeight(parts, _request.index, _request.key, take.grams),
+    );
+    this.speakCurrentScaleWeight(take.grams, `${_request.name}:`);
+  }
+
+  /** A part was removed: what the scale gave the later ones moves up. */
+  public beanPartRemoved(_index: number) {
+    this.changeBeanScaleTakes((_takes) =>
+      scaleTakesWithoutPart(_takes, _index),
+    );
+    this.beanScaleHint = undefined;
+  }
+
+  /** A single bean has all the scale shows; a bean added later counts from there. */
+  private takenForOneBean(_key: BeanPartWeight, _grams: number) {
+    this.watchScale();
+    this.beanScaleTakes = {
+      ...this.beanScaleTakes,
+      [_key]: scaleTake(NO_SCALE_TAKES, 0, _grams).takes,
+    };
+  }
+
+  private changeBeanScaleTakes(_change: (_takes: ScaleTakes) => ScaleTakes) {
+    this.beanScaleTakes = {
+      grind_weight: _change(this.beanScaleTakes.grind_weight),
+      bean_weight_in: _change(this.beanScaleTakes.bean_weight_in),
+    };
+  }
+
+  /**
+   * Follows the readings of the scale, which tell a scale tared in between
+   * from beans weighed one after the other. A scale connected anew may have
+   * tared itself, so the next bean counts from 0.
+   */
+  private watchScale() {
+    const scale: BluetoothScale | undefined = this.bleManager.getScale();
+    if (!scale || scale === this.watchedScale) {
+      return;
+    }
+    this.beanScaleReadings?.unsubscribe();
+    if (this.watchedScale) {
+      this.changeBeanScaleTakes((_takes) => scaleReading(_takes, 0));
+    }
+    this.watchedScale = scale;
+    this.beanScaleReadings = scale.weightChange
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((_weight) =>
+        this.changeBeanScaleTakes((_takes) =>
+          scaleReading(_takes, _weight.actual),
+        ),
+      );
   }
 
   /**
@@ -939,7 +1043,19 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.checkChanges();
   }
 
+  /** The bean, or the weight in whose place the parts were. */
   private async focusBean() {
+    const place = this.beanPartsPlace();
+    if (place !== 'bean_type') {
+      const input = (
+        place === 'grind_weight'
+          ? this.grindWeightInput()
+          : this.beanWeightInInput()
+      )?.nativeElement as HTMLIonInputElement | undefined;
+      await input?.componentOnReady?.();
+      await input?.setFocus();
+      return;
+    }
     const select = this.beanSelect()?.nativeElement as
       HTMLIonSelectElement | undefined;
     // Ionic shows the item and the select once both are ready.
@@ -1435,7 +1551,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const scale: BluetoothScale = this.bleManager.getScale();
     if (scale) {
       scale.tare();
-      this.beanPartsEditor()?.scaleTared();
+      this.beanScaleTakes = NO_BEAN_SCALE_TAKES;
+      this.beanScaleHint = undefined;
       if (
         this.settings.haptic_feedback_active &&
         this.settings.haptic_feedback_tare

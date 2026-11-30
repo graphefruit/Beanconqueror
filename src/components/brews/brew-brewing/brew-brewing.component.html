@@ -26,7 +26,7 @@
               }
             } @else {
               <ion-item lines="inset">
-                <ion-input label-placement="stacked" label='{{"BREW_DATA_GRIND_WEIGHT" | translate}}' [(ngModel)]="data.grind_weight" inputmode="decimal"
+                <ion-input #grindWeightInput label-placement="stacked" label='{{"BREW_DATA_GRIND_WEIGHT" | translate}}' [(ngModel)]="data.grind_weight" inputmode="decimal"
                            placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_GRIND_WEIGHT' | translate}}" prevent-characters remove-empty-number
                            type="text" />
                 <ion-button (click)="brewRatioCalculator()" [attr.aria-label]="'A11Y.BREW_RATIO_CALCULATOR' | translate" class="big-icon-only" fill="clear" slot="end" style="margin-left:0px;"
@@ -134,7 +134,7 @@
               }
             } @else {
             <ion-item lines="inset">
-              <ion-input label-placement="stacked" label='{{"BREW_DATA_BEAN_WEIGHT_IN" | translate}}' [(ngModel)]="data.bean_weight_in" inputmode="decimal"
+              <ion-input #beanWeightInInput label-placement="stacked" label='{{"BREW_DATA_BEAN_WEIGHT_IN" | translate}}' [(ngModel)]="data.bean_weight_in" inputmode="decimal"
                          placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BEAN_WEIGHT_IN' | translate}}" prevent-characters remove-empty-number
                          type="text" />
               @if(graph()?.uiSmartScaleConnected) {
@@ -448,7 +448,8 @@
   }
 </ng-template>
 <ng-template #beanParts>
-  <brew-bean-parts #beanPartsEditor (partsChange)="beanPartsChanged($event)" (ratioCalculatorRequested)="brewRatioCalculator()"
-                   (scaleWeightTaken)="sayPartWeight($event)" [beanWeightInShown]="beanWeightInShown()" [focusPart]="beanPartToFocus"
-                   [grindWeightShown]="grindWeightShown()" [parts]="data.bean_parts" [scaleConnected]="graph()?.uiSmartScaleConnected === true" />
+  <brew-bean-parts (partRemoved)="beanPartRemoved($event)" (partsChange)="beanPartsChanged($event)" (ratioCalculatorRequested)="brewRatioCalculator()"
+                   (scaleWeightRequested)="bluetoothScaleSetPartWeight($event)" [beanWeightInShown]="beanWeightInShown()" [focusPart]="beanPartToFocus"
+                   [grindWeightShown]="grindWeightShown()" [parts]="data.bean_parts" [scaleConnected]="graph()?.uiSmartScaleConnected === true"
+                   [scaleHint]="beanScaleHint" />
 </ng-template>

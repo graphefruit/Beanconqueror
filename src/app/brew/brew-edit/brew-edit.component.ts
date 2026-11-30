@@ -40,7 +40,6 @@ import { IBrew } from '../../../interfaces/brew/iBrew';
 import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
-import { HapticService } from '../../../services/hapticService/haptic.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
@@ -94,7 +93,6 @@ export class BrewEditComponent implements OnInit {
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiAlert = inject(UIAlert);
   private readonly visualizerService = inject(VisualizerService);
-  private readonly hapticService = inject(HapticService);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiImage = inject(UIImage);
 
@@ -201,17 +199,9 @@ export class BrewEditComponent implements OnInit {
       return false;
     }
   }
+  /** Through the form, so the beans weighed next count from 0. */
   public async tareScale() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      scale.tare();
-      if (
-        this.settings.haptic_feedback_active &&
-        this.settings.haptic_feedback_tare
-      ) {
-        this.hapticService.vibrate();
-      }
-    }
+    await this.brewBrewing?.tareScale(undefined);
   }
   public async updateBrew() {
     if (this.brewBrewing?.timer?.isTimerRunning()) {

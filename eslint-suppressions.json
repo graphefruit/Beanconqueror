@@ -139,7 +139,7 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 12
+      "count": 10
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
@@ -205,7 +205,7 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 6
+      "count": 4
     },
     "no-var": {
       "count": 1

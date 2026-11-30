@@ -1,4 +1,4 @@
-import { computed, EventEmitter, signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -9,11 +9,15 @@ import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { IBrewBeanPart } from '../../../../interfaces/brew/iBrewBeanPart';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import {
+  NO_SCALE_TAKES,
+  scaleTake,
+} from '../../../../stores/brews/brew-bean-scale-rules';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import {
-  BeanPartScaleTake,
+  BeanPartScaleRequest,
   BrewBeanPartsComponent,
 } from '../brew-bean-parts.component';
 
@@ -28,12 +32,11 @@ function bean(uuid: string, finished = false): DeepReadonly<IBean> {
 describe('BrewBeanPartsComponent', () => {
   let fixture: ComponentFixture<BrewBeanPartsComponent>;
   let emitted: IBrewBeanPart[][];
-  let said: BeanPartScaleTake[];
+  let requested: BeanPartScaleRequest[];
+  let removed: number[];
   let ratios: number;
   let chosen: string | undefined;
   let modalProps: Record<string, unknown> | undefined;
-  let reading: number;
-  let weightChange: EventEmitter<{ actual: number }>;
   const entries = signal<DeepReadonly<IBean>[]>([]);
 
   function create(
@@ -46,14 +49,20 @@ describe('BrewBeanPartsComponent', () => {
       fixture.componentRef.setInput(name, value);
     }
     emitted = [];
-    said = [];
+    requested = [];
+    removed = [];
     ratios = 0;
     fixture.componentInstance.partsChange.subscribe((_p) => {
       emitted.push(_p);
       // As the form does: the parts it is given are the ones emitted.
       fixture.componentRef.setInput('parts', _p);
     });
-    fixture.componentInstance.scaleWeightTaken.subscribe((_t) => said.push(_t));
+    fixture.componentInstance.scaleWeightRequested.subscribe((_r) =>
+      requested.push(_r),
+    );
+    fixture.componentInstance.partRemoved.subscribe((_i) =>
+      removed.push(_i + emitted.length * 10),
+    );
     fixture.componentInstance.ratioCalculatorRequested.subscribe(
       () => ratios++,
     );
@@ -86,14 +95,10 @@ describe('BrewBeanPartsComponent', () => {
     render();
   }
 
-  function takeFromScale(shows: number) {
-    reading = shows;
-    panel()
-      .querySelector<HTMLElement>(
-        '[aria-label="A11Y.SET_GRIND_DOSE_OF_BEAN_FROM_SCALE"]',
-      )
-      .click();
-    render();
+  function hint(): string {
+    return Array.from(panel().querySelectorAll('[role="status"]'))
+      .map((_status) => _status.textContent.trim())
+      .join('|');
   }
 
   const AB: IBrewBeanPart[] = [
@@ -113,9 +118,6 @@ describe('BrewBeanPartsComponent', () => {
     focus = spyOn(HTMLElement.prototype, 'focus').and.callThrough();
     chosen = undefined;
     modalProps = undefined;
-    reading = 0;
-    weightChange = new EventEmitter();
-    const scale = { weightChange };
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
@@ -129,11 +131,8 @@ describe('BrewBeanPartsComponent', () => {
           },
         },
         {
-          provide: CoffeeBluetoothDevicesService,
-          useValue: {
-            getScale: () => scale,
-            getScaleWeight: () => reading,
-          },
+          provide: UISettingsStorage,
+          useValue: { getSettings: () => ({ date_format: 'DD.MM.YYYY' }) },
         },
         {
           provide: ModalController,
@@ -207,6 +206,59 @@ describe('BrewBeanPartsComponent', () => {
     expect(panel().textContent).toContain('BREW_BEAN_PART_CHOOSE');
   });
 
+  it('tells beans of the same name apart on the tab', () => {
+    entries.set([
+      {
+        name: 'Ethiopia',
+        roastingDate: '2026-11-01',
+        config: { uuid: 'S1' },
+      } as unknown as DeepReadonly<IBean>,
+      {
+        name: 'Ethiopia',
+        roastingDate: '2026-11-15',
+        config: { uuid: 'S2' },
+      } as unknown as DeepReadonly<IBean>,
+    ]);
+    create([
+      { bean: 'S1', grind_weight: 9 },
+      { bean: 'S2', grind_weight: 0 },
+    ]);
+
+    expect(
+      tabs().map((_tab) =>
+        Array.from(_tab.children).map((_line) => _line.textContent),
+      ),
+    ).toEqual([
+      ['Ethiopia', '01.11.2026', '9 g'],
+      ['Ethiopia', '15.11.2026', '– g'],
+    ]);
+    expect(panel().textContent).toContain('Ethiopia (01.11.2026)');
+  });
+
+  it('leaves a field of the panel before showing another tab, so its value is given', () => {
+    create(AB);
+    const field = document.createElement('input');
+    panel().appendChild(field);
+    field.focus();
+    const left = jasmine.createSpy('blur');
+    field.addEventListener('blur', left);
+
+    tabs()[1].click();
+
+    expect(left).toHaveBeenCalled();
+  });
+
+  it('keeps the focus on a tab chosen with the keyboard', () => {
+    create(AB);
+    tabs()[0].focus();
+    const left = jasmine.createSpy('blur');
+    tabs()[0].addEventListener('blur', left);
+
+    tabs()[1].click();
+
+    expect(left).not.toHaveBeenCalled();
+  });
+
   it('shows the bean of the tab clicked', () => {
     create(AB);
 
@@ -271,89 +323,63 @@ describe('BrewBeanPartsComponent', () => {
   });
 
   describe('with a scale', () => {
-    it('takes off what the bean before left on the scale and says so', () => {
-      create(AB, { scaleConnected: true });
-
-      takeFromScale(9);
-      expect(panel().textContent).not.toContain('BREW_BEAN_PART_SCALE_MINUS');
-      tabs()[1].click();
-      render();
-      takeFromScale(18);
-
-      expect(emitted.at(-1)).toEqual([
-        { bean: 'A', grind_weight: 9 },
-        { bean: 'B', grind_weight: 9 },
-      ]);
-      expect(said).toEqual([
-        { name: 'Bean A', grams: 9 },
-        { name: 'Bean B', grams: 9 },
-      ]);
-      expect(panel().textContent).toContain('BREW_BEAN_PART_SCALE_MINUS');
-      tabs()[0].click();
-      render();
-      expect(panel().textContent).not.toContain('BREW_BEAN_PART_SCALE_MINUS');
-    });
-
-    it('counts from 0 once the scale showed less in between', () => {
-      create(AB, { scaleConnected: true });
-
-      takeFromScale(9);
-      weightChange.emit({ actual: 0 });
-      tabs()[1].click();
-      render();
-      takeFromScale(12);
-
-      expect(emitted.at(-1)[1].grind_weight).toBe(12);
-      expect(panel().textContent).not.toContain('BREW_BEAN_PART_SCALE_MINUS');
-    });
-
-    it('counts from 0 once the app tared the scale', () => {
-      create(AB, { scaleConnected: true });
-
-      takeFromScale(9);
-      fixture.componentInstance.scaleTared();
-      tabs()[1].click();
-      render();
-      takeFromScale(18);
-
-      expect(emitted.at(-1)[1].grind_weight).toBe(18);
-    });
-
-    it('takes the bean weight on its own', () => {
+    it('asks the form for the weight of the bean and field shown', () => {
       create(AB, { scaleConnected: true, beanWeightInShown: true });
-      takeFromScale(9);
-      reading = 20;
-
-      panel()
-        .querySelector<HTMLElement>(
-          '[aria-label="A11Y.SET_BEAN_WEIGHT_IN_OF_BEAN_FROM_SCALE"]',
-        )
-        .click();
+      tabs()[1].click();
       render();
 
-      expect(emitted.at(-1)[0]).toEqual({
-        bean: 'A',
-        grind_weight: 9,
-        bean_weight_in: 20,
-      });
+      for (const label of [
+        'A11Y.SET_GRIND_DOSE_OF_BEAN_FROM_SCALE',
+        'A11Y.SET_BEAN_WEIGHT_IN_OF_BEAN_FROM_SCALE',
+      ]) {
+        panel().querySelector<HTMLElement>(`[aria-label="${label}"]`).click();
+      }
+
+      expect(requested).toEqual([
+        { index: 1, key: 'grind_weight', name: 'Bean B' },
+        { index: 1, key: 'bean_weight_in', name: 'Bean B' },
+      ]);
     });
 
-    it('forgets what it took off once a bean is removed', () => {
-      create([...AB, { bean: 'C', grind_weight: 0 }], {
-        scaleConnected: true,
+    it('explains a take at its bean in a status, until the weight is changed', () => {
+      const take = scaleTake(scaleTake(NO_SCALE_TAKES, 0, 9).takes, 1, 18);
+      create(
+        [
+          { bean: 'A', grind_weight: 9 },
+          { bean: 'B', grind_weight: 9 },
+        ],
+        {
+          scaleConnected: true,
+          scaleHint: { part: 1, key: 'grind_weight', grams: 9, take },
+        },
+      );
+      expect(panel().querySelectorAll('[role="status"]').length).toBe(1);
+      expect(hint()).toBe('');
+
+      tabs()[1].click();
+      render();
+      expect(hint()).toBe('BREW_BEAN_PART_SCALE_MINUS');
+
+      (
+        fixture.componentInstance as unknown as {
+          setWeight: (_i: number, _k: string, _v: unknown) => void;
+        }
+      ).setWeight(1, 'grind_weight', '11');
+      render();
+      expect(hint()).toBe('');
+    });
+
+    it('says nothing for a take without a note', () => {
+      create(AB, {
+        scaleHint: {
+          part: 0,
+          key: 'grind_weight',
+          grams: 9,
+          take: scaleTake(NO_SCALE_TAKES, 0, 9),
+        },
       });
-      tabs()[2].click();
-      render();
-      takeFromScale(9);
 
-      panel().querySelector<HTMLElement>('.bean-part-remove').click();
-      render();
-      takeFromScale(18);
-
-      expect(emitted.at(-1)).toEqual([
-        { bean: 'A', grind_weight: 9 },
-        { bean: 'B', grind_weight: 9 },
-      ]);
+      expect(hint()).toBe('');
     });
   });
 
@@ -371,6 +397,8 @@ describe('BrewBeanPartsComponent', () => {
     render();
 
     expect(emitted[0]).toEqual(AB);
+    // Told before the parts without it.
+    expect(removed).toEqual([2]);
     expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
     expect(focused()).toBe(tabs()[1]);
   });

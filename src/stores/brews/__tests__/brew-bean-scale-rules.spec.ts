@@ -12,8 +12,8 @@ function weigh(
     { readonly part: number; readonly shows: number } | number
   )[],
   takes: ScaleTakes = NO_SCALE_TAKES,
-): number[] {
-  const taken: number[] = [];
+): (number | undefined)[] {
+  const taken: (number | undefined)[] = [];
   for (const step of steps) {
     if (typeof step === 'number') {
       takes = scaleReading(takes, step);
@@ -43,8 +43,22 @@ describe('brew bean scale rules', () => {
     const second = scaleTake(first.takes, 1, 18);
 
     expect(first.minus).toBe(0);
+    expect(first.note).toBeUndefined();
     expect(second).toEqual(
-      jasmine.objectContaining({ grams: 9, reading: 18, minus: 9 }),
+      jasmine.objectContaining({
+        grams: 9,
+        reading: 18,
+        minus: 9,
+        note: 'MINUS',
+      }),
+    );
+  });
+
+  it('says when it counted from 0 because the scale went down', () => {
+    const first = scaleTake(NO_SCALE_TAKES, 0, 9);
+
+    expect(scaleTake(scaleReading(first.takes, 8.2), 1, 17.2)).toEqual(
+      jasmine.objectContaining({ grams: 17.2, minus: 0, note: 'FROM_ZERO' }),
     );
   });
 
@@ -82,15 +96,39 @@ describe('brew bean scale rules', () => {
         { part: 1, shows: 18 },
         17.5,
         { part: 1, shows: 17.5 },
-        { part: 0, shows: 17.5 },
       ]),
-    ).toEqual([9, 9, 8.5, 0]);
+    ).toEqual([9, 9, 8.5]);
     expect(
       weigh([
         { part: 0, shows: 9 },
         { part: 0, shows: 9.4 },
       ]),
     ).toEqual([9, 9.4]);
+  });
+
+  it('takes nothing for a bean under beans weighed after it, so it keeps its weight', () => {
+    const first = scaleTake(NO_SCALE_TAKES, 0, 9);
+    const second = scaleTake(first.takes, 1, 18);
+
+    for (const shows of [18, 20]) {
+      expect(scaleTake(second.takes, 0, shows)).toEqual({
+        reading: shows,
+        minus: 18,
+        note: 'UNDER_LATER',
+        takes: second.takes,
+      });
+    }
+  });
+
+  it('takes nothing when nothing was added, and keeps the takes', () => {
+    const first = scaleTake(NO_SCALE_TAKES, 0, 9);
+
+    expect(scaleTake(first.takes, 1, 9)).toEqual({
+      reading: 9,
+      minus: 9,
+      note: 'NOTHING',
+      takes: first.takes,
+    });
   });
 
   it('counts a bean taken again after taring from 0', () => {
@@ -122,11 +160,11 @@ describe('brew bean scale rules', () => {
     expect(scaleTake(first.takes, 1, 18).grams).toBe(9);
   });
 
-  it('takes no gram for nothing, an invalid or a negative reading', () => {
-    expect(weigh([{ part: 0, shows: 0 }])).toEqual([0]);
-    expect(weigh([{ part: 0, shows: NaN }])).toEqual([0]);
-    expect(weigh([{ part: 0, shows: Infinity }])).toEqual([0]);
-    expect(weigh([{ part: 0, shows: -2 }])).toEqual([0]);
+  it('takes nothing for nothing, an invalid or a negative reading', () => {
+    expect(weigh([{ part: 0, shows: 0 }])).toEqual([undefined]);
+    expect(weigh([{ part: 0, shows: NaN }])).toEqual([undefined]);
+    expect(weigh([{ part: 0, shows: Infinity }])).toEqual([undefined]);
+    expect(weigh([{ part: 0, shows: -2 }])).toEqual([undefined]);
     expect(weigh([{ part: 0, shows: 9 }, NaN, { part: 1, shows: 18 }])).toEqual(
       [9, 9],
     );
@@ -153,6 +191,15 @@ describe('brew bean scale rules', () => {
       expect(scaleTakesWithoutPart(takenFor(0), 1)).toEqual(takenFor(0));
     });
 
+    it('keeps where each later part counted from', () => {
+      const first = scaleTake(NO_SCALE_TAKES, 0, 9);
+      const second = scaleTake(first.takes, 1, 18);
+      const takes = scaleTakesWithoutPart(second.takes, 0);
+
+      expect(takes.starts).toEqual({ 0: 9 });
+      expect(scaleTake(takes, 0, 18.5).grams).toBe(9.5);
+    });
+
     it('forgets the part removed, but not what is on the scale', () => {
       const takes = scaleTakesWithoutPart(takenFor(1), 1);
 
@@ -161,7 +208,7 @@ describe('brew bean scale rules', () => {
     });
 
     it('keeps no takes as they are', () => {
-      expect(scaleTakesWithoutPart(NO_SCALE_TAKES, 0)).toBe(NO_SCALE_TAKES);
+      expect(scaleTakesWithoutPart(NO_SCALE_TAKES, 0)).toEqual(NO_SCALE_TAKES);
     });
   });
 });

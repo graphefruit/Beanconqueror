@@ -210,12 +210,22 @@ test('on a small screen the tabs scroll and adding a bean stays in reach', async
   await expect(
     page.getByRole('button', { name: 'Use another bean in this brew' }),
   ).toBeInViewport({ ratio: 1 });
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(320);
+  // Ionic clips the page, so the frame itself shows a side scroll.
+  const frame = await page.locator('.bean-parts').boundingBox();
+  expect(frame!.x).toBeGreaterThanOrEqual(0);
+  expect(frame!.x + frame!.width).toBeLessThanOrEqual(320);
   const add = await page
     .getByRole('button', { name: 'Use another bean in this brew' })
     .boundingBox();
   expect(add!.width).toBeGreaterThanOrEqual(44);
   expect(add!.height).toBeGreaterThanOrEqual(44);
+
+  // With the first tab chosen, a piece of the third beyond the 16 px faded
+  // edge shows there are more.
+  await page.keyboard.press('Home');
+  const list = page.getByRole('tablist');
+  await expect(list).toHaveClass(/more-after/);
+  const shown = await list.boundingBox();
+  const cut = await page.getByRole('tab').nth(2).boundingBox();
+  expect(shown!.x + shown!.width - cut!.x).toBeGreaterThanOrEqual(24);
 });

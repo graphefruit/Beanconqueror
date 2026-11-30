@@ -16,7 +16,6 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   IonButton,
@@ -30,13 +29,10 @@ import { addIcons } from 'ionicons';
 import { addCircleOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
 
 import { BeanModalSelectComponent } from '../../../app/beans/bean-modal-select/bean-modal-select.component';
-import { BluetoothScale } from '../../../classes/devices/bluetoothDevice';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import {
   BeanPartWeight,
@@ -48,19 +44,24 @@ import {
   withPartBean,
   withPartWeight,
 } from '../../../stores/brews/brew-bean-form-rules';
-import {
-  NO_SCALE_TAKES,
-  scaleReading,
-  scaleTake,
-  ScaleTakes,
-  scaleTakesWithoutPart,
-} from '../../../stores/brews/brew-bean-scale-rules';
+import { titleText } from '../../../stores/brews/brew-bean-names';
+import { ScaleTake } from '../../../stores/brews/brew-bean-scale-rules';
 
-/** A weight of a part taken from the scale, to be said. */
-export interface BeanPartScaleTake {
-  /** How the part is named. */
+/** A part asks for its weight from the scale. */
+export interface BeanPartScaleRequest {
+  readonly index: number;
+  readonly key: BeanPartWeight;
+  /** How the part is named, to say its weight. */
   readonly name: string;
+}
+
+/** The last take from the scale that is explained at its part. */
+export interface BeanPartScaleHint {
+  readonly part: number;
+  readonly key: BeanPartWeight;
+  /** The weight of the part after the take: the hint goes once it changes. */
   readonly grams: number;
+  readonly take: ScaleTake;
 }
 
 interface BeanPartRow {
@@ -68,6 +69,10 @@ interface BeanPartRow {
   readonly tabId: string;
   /** The bean, or "Bean 2" for a place without one. */
   readonly name: string;
+  /** The bean on the tab, shortened when narrow. */
+  readonly tabName: string;
+  /** What tells the bean apart from one of the same name; '' for none. */
+  readonly tabApart: string;
   readonly chosen: boolean;
   /** The dose on the tab, e.g. "9 g". */
   readonly dose: string;
@@ -78,21 +83,8 @@ interface BeanPartRow {
   readonly others: readonly string[];
 }
 
-/** What the last take from the scale took off its reading, to be shown. */
-interface ShownTake {
-  readonly part: number;
-  readonly key: BeanPartWeight;
-  readonly reading: string;
-  readonly minus: string;
-}
-
-/** As wide as the faded edge of the tab list. */
-const TAB_PEEK = 24;
-
-const NO_TAKES: Record<BeanPartWeight, ScaleTakes> = {
-  grind_weight: NO_SCALE_TAKES,
-  bean_weight_in: NO_SCALE_TAKES,
-};
+/** Wider than the faded edge of the tab list, so a bit of the next tab is clear. */
+const TAB_PEEK = 32;
 
 /**
  * The beans of a brew made with more than one, as tabs with the doses of the
@@ -112,7 +104,6 @@ export class BrewBeanPartsComponent {
   private readonly beanStore = inject(BeanStore);
   private readonly beanNames = inject(BrewBeanNames);
   private readonly translate = inject(TranslateService);
-  private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -124,9 +115,12 @@ export class BrewBeanPartsComponent {
   public readonly scaleConnected = input(false);
   /** The part whose tab is chosen and focused once shown, e.g. a bean just added. */
   public readonly focusPart = input<number | undefined>(undefined);
+  public readonly scaleHint = input<BeanPartScaleHint | undefined>(undefined);
 
   public readonly partsChange = output<IBrewBeanPart[]>();
-  public readonly scaleWeightTaken = output<BeanPartScaleTake>();
+  public readonly scaleWeightRequested = output<BeanPartScaleRequest>();
+  /** Given before the parts without it, so the form moves what it keeps per part. */
+  public readonly partRemoved = output<number>();
   public readonly ratioCalculatorRequested = output<void>();
 
   protected readonly panelId = 'brew-bean-parts-panel';
@@ -145,19 +139,27 @@ export class BrewBeanPartsComponent {
   protected readonly rows = computed<BeanPartRow[]>(() => {
     const parts = this.parts();
     const beans = this.beanStore.byUuid();
-    const names = this.beanNames.partNames(parts, (_uuid) => beans.get(_uuid));
+    const titles = this.beanNames.partTitles(parts, (_uuid) =>
+      beans.get(_uuid),
+    );
     return parts.map((_part, _i) => {
-      const name =
+      const title =
         _part.bean === ''
-          ? (this.translate.instant('BREW_BEAN_PART_NUMBER', {
-              number: _i + 1,
-            }) as string)
-          : names[_i];
+          ? {
+              name: this.translate.instant('BREW_BEAN_PART_NUMBER', {
+                number: _i + 1,
+              }) as string,
+              apart: '',
+            }
+          : titles[_i];
+      const name = titleText(title);
       const grams = _part.grind_weight > 0 ? _part.grind_weight : 0;
       return {
         index: _i,
         tabId: `brew-bean-part-${_i}`,
         name,
+        tabName: title.name,
+        tabApart: title.apart,
         chosen: _part.bean !== '' && beans.has(_part.bean),
         dose: grams > 0 ? this.beanNames.grams(grams) : '– g',
         tabLabel:
@@ -200,11 +202,25 @@ export class BrewBeanPartsComponent {
   protected readonly moreBefore = signal(false);
   protected readonly moreAfter = signal(false);
 
-  protected readonly shownTake = signal<ShownTake | undefined>(undefined);
-
-  private takes = NO_TAKES;
-  private watchedScale: BluetoothScale | undefined;
-  private scaleReadings: Subscription | undefined;
+  /** The scale hint, while the weight it explains is still the one entered. */
+  protected readonly shownHint = computed(() => {
+    const hint = this.scaleHint();
+    if (!hint?.take.note) {
+      return undefined;
+    }
+    if ((this.parts()[hint.part]?.[hint.key] ?? 0) !== hint.grams) {
+      return undefined;
+    }
+    return {
+      part: hint.part,
+      key: hint.key,
+      text: `BREW_BEAN_PART_SCALE_${hint.take.note}`,
+      params: {
+        reading: this.beanNames.grams(hint.take.reading),
+        minus: this.beanNames.grams(hint.take.minus),
+      },
+    };
+  });
 
   private readonly tabList =
     viewChild.required<ElementRef<HTMLElement>>('tabList');
@@ -231,13 +247,8 @@ export class BrewBeanPartsComponent {
     });
   }
 
-  /** The app tared the scale: the next bean counts from 0. */
-  public scaleTared() {
-    this.takes = NO_TAKES;
-    this.shownTake.set(undefined);
-  }
-
   protected select(index: number) {
+    this.leaveField();
     this.selected.set(index);
   }
 
@@ -276,36 +287,12 @@ export class BrewBeanPartsComponent {
   }
 
   protected takeFromScale(row: BeanPartRow, key: BeanPartWeight) {
-    this.watchScale();
-    const take = scaleTake(
-      this.takes[key],
-      row.index,
-      this.bleManager.getScaleWeight(),
-    );
-    this.takes = { ...this.takes, [key]: take.takes };
-    this.shownTake.set(
-      take.minus > 0
-        ? {
-            part: row.index,
-            key,
-            reading: this.beanNames.grams(take.reading),
-            minus: this.beanNames.grams(take.minus),
-          }
-        : undefined,
-    );
-    this.partsChange.emit(
-      withPartWeight(this.parts(), row.index, key, take.grams),
-    );
-    this.scaleWeightTaken.emit({ name: row.name, grams: take.grams });
+    this.scaleWeightRequested.emit({ index: row.index, key, name: row.name });
   }
 
   protected remove(index: number) {
     const parts = withoutPart(this.parts(), index);
-    this.takes = {
-      grind_weight: scaleTakesWithoutPart(this.takes.grind_weight, index),
-      bean_weight_in: scaleTakesWithoutPart(this.takes.bean_weight_in, index),
-    };
-    this.shownTake.set(undefined);
+    this.partRemoved.emit(index);
     if (parts.length >= 2) {
       const next = Math.max(0, index - 1);
       this.selected.set(next);
@@ -326,6 +313,7 @@ export class BrewBeanPartsComponent {
   }
 
   protected async addBean() {
+    this.leaveField();
     const bean = await BeanModalSelectComponent.chooseOne(
       this.modalController,
       [],
@@ -362,26 +350,13 @@ export class BrewBeanPartsComponent {
   }
 
   /**
-   * Follows the readings of the scale, which tell a scale tared in between
-   * from beans weighed one after the other.
+   * A field gives its value only once left. WebKit keeps the focus in it when
+   * a tab is tapped, and the panel of the next tab would drop it unsaved.
    */
-  private watchScale() {
-    const scale = this.bleManager.getScale();
-    if (!scale || scale === this.watchedScale) {
-      return;
+  private leaveField() {
+    const field = document.activeElement;
+    if (field instanceof HTMLElement && field.closest('.bean-part-panel')) {
+      field.blur();
     }
-    this.scaleReadings?.unsubscribe();
-    this.watchedScale = scale;
-    this.scaleReadings = scale.weightChange
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((_weight) => {
-        this.takes = {
-          grind_weight: scaleReading(this.takes.grind_weight, _weight.actual),
-          bean_weight_in: scaleReading(
-            this.takes.bean_weight_in,
-            _weight.actual,
-          ),
-        };
-      });
   }
 }
