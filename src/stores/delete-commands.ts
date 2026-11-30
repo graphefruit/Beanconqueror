@@ -20,16 +20,20 @@ import { UIStorage } from '../services/uiStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
 import {
   beansRoastedFrom,
+  brewsAfterBeanDeleted,
   brewsDeletedWith,
   Owner,
   StoredEntry,
 } from './delete-rules';
 import { roastedOn } from './roasting-machines/roasting-machine-rules';
 
-/** One save of a collection: entries removed, or replaced by changed copies. */
+/**
+ * One save of a collection: entries removed, replaced by changed copies, or
+ * both.
+ */
 type Change = [
   storage: StorageClass,
-  change: { remove: string[] } | { update: (Bean | Brew)[] },
+  change: { remove?: string[]; update?: (Bean | Brew)[] },
 ];
 
 /**
@@ -90,6 +94,21 @@ export class DeleteCommands {
   /** The number of brews that deleting the entry now would take along. */
   public brewCount(_owner: Owner, _uuid: string): number {
     return brewsDeletedWith(_owner, _uuid, this.stored()).length;
+  }
+
+  /**
+   * For the question before deleting a bean or a green bean: the brews it
+   * would take along, and those that would keep their other beans.
+   */
+  public beanBrewCounts(
+    _owner: 'bean' | 'greenBean',
+    _uuid: string,
+  ): { deleted: number; kept: number } {
+    const brews = brewsAfterBeanDeleted(_owner, _uuid, this.stored());
+    return {
+      deleted: brews.deleteBrews.length,
+      kept: brews.rewriteBrews.length,
+    };
   }
 
   /** The bean and its brews. */
@@ -186,7 +205,7 @@ export class DeleteCommands {
         storage.getByUUID(uuid) !== undefined &&
         this.dependents(storage, uuid).every(
           ([, change]) =>
-            ('remove' in change ? change.remove : change.update).length === 0,
+            (change.remove?.length ?? 0) + (change.update?.length ?? 0) === 0,
         ) &&
         (await storage.removeManyByUUID([uuid]));
       this.uiLog.log(
@@ -238,7 +257,9 @@ export class DeleteCommands {
     const stored = this.stored();
     const brews: Change = [
       this.uiBrewStorage,
-      { remove: brewsDeletedWith(owner, _uuid, stored) },
+      owner === 'bean' || owner === 'greenBean'
+        ? this.brewsAfterBeanDeleted(owner, _uuid, stored)
+        : { remove: brewsDeletedWith(owner, _uuid, stored) },
     ];
     return owner === 'greenBean'
       ? [
@@ -249,6 +270,40 @@ export class DeleteCommands {
           ],
         ]
       : [brews];
+  }
+
+  /**
+   * The brews deleted with a bean, and in one save with them copies of the
+   * brews that keep their other beans: the brews in memory stay as they are
+   * when the save fails.
+   */
+  private brewsAfterBeanDeleted(
+    _owner: 'bean' | 'greenBean',
+    _uuid: string,
+    _stored: { beans: StoredEntry[]; brews: StoredEntry[] },
+  ): Change[1] {
+    const { deleteBrews, rewriteBrews } = brewsAfterBeanDeleted(
+      _owner,
+      _uuid,
+      _stored,
+    );
+    if (rewriteBrews.length === 0) {
+      return { remove: deleteBrews };
+    }
+    const update = rewriteBrews.map(({ uuid, beans }) => {
+      const changed = new Brew();
+      changed.initializeByObject(this.uiBrewStorage.getByUUID(uuid));
+      changed.bean = beans.bean;
+      changed.grind_weight = beans.grind_weight;
+      changed.bean_weight_in = beans.bean_weight_in;
+      if (beans.bean_parts) {
+        changed.bean_parts = beans.bean_parts;
+      } else {
+        delete changed.bean_parts;
+      }
+      return changed;
+    });
+    return { update, remove: deleteBrews };
   }
 
   private async delete(
@@ -293,9 +348,11 @@ export class DeleteCommands {
         // Looked up anew: what came to depend on the entry while the note
         // was written goes along.
         for (const [storage, change] of changes()) {
-          const saved = await ('remove' in change
-            ? storage.removeManyByUUID(change.remove)
-            : storage.updateMany(change.update));
+          const saved = await (change.update && change.remove
+            ? storage.applyChanges(change).then((_result) => _result.saved)
+            : change.remove
+              ? storage.removeManyByUUID(change.remove)
+              : storage.updateMany(change.update));
           if (!saved) {
             return false;
           }

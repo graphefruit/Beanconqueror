@@ -29,7 +29,14 @@ import { IBrewPageSort } from '../interfaces/brew/iBrewPageSort';
 import { ICupping } from '../interfaces/cupping/iCupping';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
+import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
+import { writeBeansToSave } from '../stores/brews/brew-bean-form-rules';
+import {
+  hasBeanParts,
+  normalizeBeanParts,
+  partsFromPreviousBrew,
+} from '../stores/brews/brew-bean-rules';
 import {
   brewFieldOrder,
   brewFieldVisible,
@@ -41,7 +48,6 @@ import { cuppingChartValues } from '../stores/cupping/cupping-rules';
 import { MillStore } from '../stores/mills/mill.store';
 import { PreparationStore } from '../stores/preparations/preparation.store';
 import { WaterStore } from '../stores/waters/water.store';
-import { sumUsedBeanWeight } from './beanUsage/used-bean-weight';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from './uiAlert';
 import { UIAnalytics } from './uiAnalytics';
@@ -233,10 +239,11 @@ export class UIBrewHelper {
     const bean: Bean = _bean;
     if (bean.weight > 0) {
       const beanPackageWeight = bean.weight;
-      const brews: Array<Brew> = this.uiBrewStorage
-        .getAllEntries()
-        .filter((e) => e.getBean().config.uuid === bean.config.uuid);
-      const usedWeightCount = sumUsedBeanWeight(brews);
+      // Stored brews, without building 30,000 instances; a brew of several
+      // beans takes only its share of this one.
+      const usedWeightCount =
+        buildBeanUsage(this.uiBrewStorage.getRawEntries()).get(bean.config.uuid)
+          ?.grams ?? 0;
 
       // 5 grams is threshold
       // If we just got 5 grams left, ask the user if he wants to archive his beans
@@ -333,6 +340,20 @@ export class UIBrewHelper {
     repeatBrew.vessel_name = _brewToCopy.vessel_name;
     repeatBrew.flow_profile = '';
 
+    // Several beans: a bean no longer open leaves an empty place with its
+    // grams, so the dose stays as it was.
+    const parts = partsFromPreviousBrew(
+      _brewToCopy,
+      { bean_type: true, grind_weight: true, bean_weight_in: true },
+      (_uuid) => {
+        const bean: IBean = this.uiBeanStorage.getByUUID(_uuid);
+        return !!bean && !bean.finished;
+      },
+    );
+    if (parts) {
+      Object.assign(repeatBrew, normalizeBeanParts(parts));
+    }
+
     if (
       _brewToCopy.preparationDeviceBrew &&
       _brewToCopy.preparationDeviceBrew.type &&
@@ -408,11 +429,14 @@ export class UIBrewHelper {
     );
 
     const mill: Mill = brew.getMill();
+    // The parts of several beans hold their weights also when a weight is
+    // hidden; the totals follow from them.
+    const severalBeans = hasBeanParts(brew);
 
     if (!parameters.grind_size) {
       brew.grind_size = '';
     }
-    if (!parameters.grind_weight) {
+    if (!parameters.grind_weight && !severalBeans) {
       brew.grind_weight = 0;
     }
 
@@ -474,13 +498,14 @@ export class UIBrewHelper {
     if (!parameters.water) {
       brew.water = '';
     }
-    if (!parameters.bean_weight_in) {
+    if (!parameters.bean_weight_in && !severalBeans) {
       brew.bean_weight_in = 0;
     }
     if (!parameters.vessel) {
       brew.vessel_name = '';
       brew.vessel_weight = 0;
     }
+    writeBeansToSave(brew);
   }
 
   public showSectionAfterBrew(_preparation: Preparation): boolean {

@@ -74,6 +74,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
+import { BeanStore } from '../../../../stores/beans/bean.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { TimerComponent } from '../../../timer/timer.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
@@ -227,6 +228,10 @@ describe('BrewBrewingComponent field order', () => {
         {
           provide: UIBeanStorage,
           useValue: jasmine.createSpyObj('UIBeanStorage', ['getAllEntries']),
+        },
+        {
+          provide: BeanStore,
+          useValue: { entries: signal([]), byUuid: signal(new Map()) },
         },
         {
           provide: UIWaterStorage,
@@ -792,11 +797,23 @@ describe('BrewBrewingComponent field order', () => {
     });
 
     /** The select reports the method; the sections follow its parameters. */
-    function chooseMethod(_whileShown: boolean): void {
+    function chooseMethod(
+      _whileShown: boolean,
+      _style = PREPARATION_STYLE_TYPE.POUR_OVER,
+    ): void {
+      preparation.style_type = _style;
       (component.setUIParams as jasmine.Spy).and.callFake(() => {
         sections.while.set(_whileShown);
       });
       preparationSelections.next(undefined);
+    }
+
+    /** As on opening the form, which connects the devices of the graph. */
+    function devicesConnected(): void {
+      component['graphDevices'] = {
+        graph: component.brewBrewingGraphEl,
+        espresso: false,
+      };
     }
 
     it('connects the devices of the new graph as on opening the form', () => {
@@ -804,6 +821,7 @@ describe('BrewBrewingComponent field order', () => {
       fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
       fixture.detectChanges();
       expect(component.brewBrewingGraphEl).toBeUndefined();
+      devicesConnected();
 
       chooseMethod(true);
       // The fields that read the graph are rendered again within the same
@@ -841,12 +859,25 @@ describe('BrewBrewingComponent field order', () => {
       expect(scaleButton()).not.toBeNull();
     });
 
-    it('only tells a graph that stays about the new method', () => {
-      chooseMethod(true);
+    it('switches a graph that stays from filter to espresso', () => {
+      devicesConnected();
+
+      chooseMethod(true, PREPARATION_STYLE_TYPE.ESPRESSO);
+      fixture.detectChanges();
 
       expect(graph().preparationChanged).toHaveBeenCalledTimes(1);
       expect(graph().instance).not.toHaveBeenCalled();
       expect(BrewBrewingGraphStubComponent.created).toBe(1);
+    });
+
+    it('leaves the graph alone for another filter method', () => {
+      devicesConnected();
+
+      chooseMethod(true);
+      fixture.detectChanges();
+
+      expect(graph().preparationChanged).not.toHaveBeenCalled();
+      expect(graph().instance).not.toHaveBeenCalled();
     });
   });
 

@@ -44,7 +44,7 @@ import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
-import { deleteQuestion } from '../../stores/delete-rules';
+import { deleteBeanQuestion } from '../../stores/delete-rules';
 import { GreenBeanCommands } from '../../stores/green-beans/green-bean-commands';
 import { roastUse } from '../../stores/green-beans/green-bean-rules';
 import { toLegacyGreenBean } from '../../stores/green-beans/green-bean.store';
@@ -269,13 +269,22 @@ export class GreenBeanInformationComponent {
 
   public async deleteBean(): Promise<void> {
     const uuid = this.greenBean().config.uuid;
-    const brews = this.deleteCommands.brewCount('greenBean', uuid);
-    const choice = await this.uiAlert.showConfirm(
-      deleteQuestion('DELETE_GREEN_BEAN_QUESTION', brews),
-      'SURE_QUESTION',
-      true,
-      { count: brews },
+    const [question, ...kept] = deleteBeanQuestion(
+      'DELETE_GREEN_BEAN_QUESTION',
+      this.deleteCommands.beanBrewCounts('greenBean', uuid),
     );
+    const choice =
+      kept.length === 0
+        ? await this.uiAlert.showConfirm(
+            question.key,
+            'SURE_QUESTION',
+            true,
+            question.params,
+          )
+        : await this.uiAlert.showConfirmOfTexts(
+            [question, ...kept],
+            'SURE_QUESTION',
+          );
     if (choice !== 'YES') {
       return;
     }

@@ -425,7 +425,11 @@ export class GaggimateDevice extends PreparationDevice {
         values.doseIn = Number(_brew.grind_weight);
       }
       values.grindSetting = String(_brew.grind_size ?? '').trim();
-      values.beanType = String(_brew.getBean()?.name ?? '').trim();
+      values.beanType = _brew
+        .getBeans()
+        .map((_bean) => String(_bean?.name ?? '').trim())
+        .filter((_name) => _name !== '')
+        .join(' + ');
       values.notes = String(_brew.note ?? '').trim();
 
       const changed = await this.addMissingShotNotes(params.shotId, values);

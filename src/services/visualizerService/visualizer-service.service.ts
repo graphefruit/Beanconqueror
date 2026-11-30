@@ -11,6 +11,7 @@ import { storedOrReported } from '../../classes/storedOrReported';
 import { Visualizer } from '../../classes/visualizer/visualizer';
 import { BaristamodeBrewCommands } from '../../stores/baristamode/baristamode-brew-commands';
 import { BrewCommands } from '../../stores/brews/brew-commands';
+import { BrewBeanNames } from '../brewBeanNames/brew-bean-names';
 import { UIAlert } from '../uiAlert';
 import { UIBrewHelper } from '../uiBrewHelper';
 import { UIFileHelper } from '../uiFileHelper';
@@ -28,6 +29,7 @@ export class VisualizerService {
   private readonly uiLog = inject(UILog);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiAlert = inject(UIAlert);
+  private readonly beanNames = inject(BrewBeanNames);
 
   private async readFlowProfile(
     _brew: Brew | BaristamodeBrew,
@@ -119,6 +121,7 @@ export class VisualizerService {
       } catch (ex) {}
 
       vS.mapBean(_brew.getBean());
+      vS.mapBeanShares(this.beanNames.view(_brew).sharesText);
       vS.mapWater(_brew.getWater());
       vS.mapPreparation(_brew.getPreparation());
       vS.mapMill(_brew.getMill());

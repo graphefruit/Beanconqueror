@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Platform } from '@ionic/angular';
 
 import { QueueStrategy } from '@capacitor-community/text-to-speech';
+import { Capacitor } from '@capacitor/core';
 import { StateChangeListener } from '@capacitor/screen-reader';
 import { Subject } from 'rxjs';
 
@@ -616,5 +617,23 @@ describe('TextToSpeechService', () => {
     expect(service.available).toBeFalse();
     expect(speakSynthesis).not.toHaveBeenCalled();
     expect(cancelSynthesis).not.toHaveBeenCalled();
+  });
+});
+
+describe('NATIVE_SPEECH', () => {
+  it('is not used on the web', () => {
+    spyOn(Capacitor, 'isNativePlatform').and.returnValue(false);
+
+    expect(TestBed.inject(NATIVE_SPEECH)).toBeNull();
+  });
+
+  it('offers only the used plugin methods on a device', () => {
+    spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
+
+    expect(Object.keys(TestBed.inject(NATIVE_SPEECH))).toEqual([
+      'speak',
+      'stop',
+      'isLanguageSupported',
+    ]);
   });
 });

@@ -46,4 +46,18 @@ describe('Visualizer', () => {
       expect({ ...brew.config }).toEqual({ ...before });
     });
   });
+  describe('mapBeanShares', () => {
+    it('adds the shares of several beans to the note, nothing for one bean', () => {
+      const visualizer = new Visualizer();
+      visualizer.mapBeanShares('');
+      expect(visualizer.brew.note).toBe('');
+
+      visualizer.mapBeanShares('A 9 g, B 9 g');
+      expect(visualizer.brew.note).toBe('A 9 g, B 9 g');
+
+      visualizer.brew.note = 'Sweet';
+      visualizer.mapBeanShares('A 9 g, B 9 g');
+      expect(visualizer.brew.note).toBe('Sweet\nA 9 g, B 9 g');
+    });
+  });
 });

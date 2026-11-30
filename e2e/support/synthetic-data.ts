@@ -202,6 +202,8 @@ export interface SyntheticBrew {
   cupped_flavor: CuppedFlavor;
   method_of_preparation_tools: string[];
   bean_weight_in: number;
+  /** `src/interfaces/brew/iBrewBeanPart.ts`; only with two beans or more. */
+  bean_parts?: { bean: string; grind_weight: number }[];
   favourite: boolean;
   best_brew: boolean;
   water: string;
@@ -464,6 +466,34 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
     ROASTING_MACHINES: [],
     GRAPH: [],
     BARISTAMODE_BREWS: shots,
+  };
+}
+
+/**
+ * One brew in 20 made with two beans: half of its dose from its bean, half from the bean of the
+ * brew before, as when the rest of a package is brewed with a new one. Bean, dose and the other
+ * brews stay as they are.
+ */
+export function withBrewsOfTwoBeans(data: SyntheticDataSet): SyntheticDataSet {
+  return {
+    ...data,
+    BREWS: data.BREWS.map((brew, i) => {
+      const before = data.BREWS[i - 1];
+      if (i % 20 !== 10 || !before || before.bean === brew.bean) {
+        return brew;
+      }
+      const half = Math.round(brew.grind_weight * 50) / 100;
+      return {
+        ...brew,
+        bean_parts: [
+          { bean: brew.bean, grind_weight: half },
+          {
+            bean: before.bean,
+            grind_weight: Math.round((brew.grind_weight - half) * 100) / 100,
+          },
+        ],
+      };
+    }),
   };
 }
 

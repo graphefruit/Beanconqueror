@@ -93,7 +93,7 @@ import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
-import { deleteQuestion } from '../../stores/delete-rules';
+import { deleteBeanQuestion } from '../../stores/delete-rules';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -590,16 +590,22 @@ export class BeanInformationComponent {
   }
 
   public async deleteBean(): Promise<void> {
-    const brews = this.deleteCommands.brewCount(
-      'bean',
-      this.actionBean.config.uuid,
+    const [question, ...kept] = deleteBeanQuestion(
+      'DELETE_BEAN_QUESTION',
+      this.deleteCommands.beanBrewCounts('bean', this.actionBean.config.uuid),
     );
-    const choice = await this.uiAlert.showConfirm(
-      deleteQuestion('DELETE_BEAN_QUESTION', brews),
-      'SURE_QUESTION',
-      true,
-      { count: brews },
-    );
+    const choice =
+      kept.length === 0
+        ? await this.uiAlert.showConfirm(
+            question.key,
+            'SURE_QUESTION',
+            true,
+            question.params,
+          )
+        : await this.uiAlert.showConfirmOfTexts(
+            [question, ...kept],
+            'SURE_QUESTION',
+          );
     if (choice !== 'YES') {
       return;
     }

@@ -1,3 +1,12 @@
+import {
+  beanPartsOfBrew,
+  BrewBeanFields,
+  BrewBeans,
+  hasBeanParts,
+  KnownBeans,
+  normalizeBeanParts,
+} from './brews/brew-bean-rules';
+
 /**
  * What is deleted along with an entry, as pure functions of the stored
  * entries: building a Brew for each of 30,000 entries would take longer than
@@ -13,7 +22,6 @@ export type StoredEntry = Record<string, unknown> & {
 type Entries = readonly (StoredEntry | null)[];
 
 const BREW_FIELD = {
-  bean: 'bean',
   mill: 'mill',
   preparation: 'method_of_preparation',
 } as const;
@@ -43,18 +51,121 @@ export function beansRoastedFrom(
   );
 }
 
-/** For a green bean, the brews of the beans roasted from it. */
+/**
+ * For a green bean, the brews of the beans roasted from it. A brew with
+ * another bean that stays is not deleted with a bean (`brewsAfterBeanDeleted`).
+ */
 export function brewsDeletedWith(
   _owner: Owner,
   _uuid: string,
   _stored: { beans: Entries; brews: Entries },
 ): string[] {
-  const [field, owners] =
-    _owner === 'greenBean'
-      ? [BREW_FIELD.bean, beansRoastedFrom(_stored.beans, _uuid)]
-      : [BREW_FIELD[_owner], [_uuid]];
-  const ownedBy = new Set<unknown>(owners);
-  return uuidsWhere(_stored.brews, (_brew) => ownedBy.has(_brew[field]));
+  if (_owner === 'bean' || _owner === 'greenBean') {
+    return brewsAfterBeanDeleted(_owner, _uuid, _stored).deleteBrews;
+  }
+  const field = BREW_FIELD[_owner];
+  return uuidsWhere(_stored.brews, (_brew) => _brew[field] === _uuid);
+}
+
+/**
+ * What deleting a bean, or a green bean with the beans roasted from it, does
+ * to the brews (`brewsAfterDeletedBeans`).
+ */
+export function brewsAfterBeanDeleted(
+  _owner: 'bean' | 'greenBean',
+  _uuid: string,
+  _stored: { beans: Entries; brews: Entries },
+): BrewsAfterDeletedBeans {
+  const deleted =
+    _owner === 'greenBean' ? beansRoastedFrom(_stored.beans, _uuid) : [_uuid];
+  return brewsAfterDeletedBeans(
+    _stored.brews,
+    deleted,
+    new Set(uuidsWhere(_stored.beans, () => true)),
+  );
+}
+
+export interface BrewsAfterDeletedBeans {
+  /** Brews left without any bean. */
+  deleteBrews: string[];
+  /** Brews that keep another bean, with what they store from then on. */
+  rewriteBrews: { uuid: string; beans: BrewBeans }[];
+}
+
+/**
+ * What deleting beans does to the brews: a brew left without a bean goes
+ * with them, as always. A brew with another bean stays with its dose; the
+ * part of a deleted bean becomes one without a bean, and the next bean moves
+ * to the front when the first one is deleted. For a green bean, pass the
+ * beans roasted from it. A part whose bean is not in `_storedBeans` counts as
+ * gone too (deleted by an older app version or missing from a restored
+ * backup), so such a uuid never moves up into `brew.bean`.
+ */
+export function brewsAfterDeletedBeans(
+  _brews: Entries,
+  _deletedBeans: readonly string[],
+  _storedBeans: KnownBeans,
+): BrewsAfterDeletedBeans {
+  const deleted = new Set(_deletedBeans);
+  const remains = (_uuid: string) =>
+    !deleted.has(_uuid) && _storedBeans.has(_uuid);
+  const result: BrewsAfterDeletedBeans = { deleteBrews: [], rewriteBrews: [] };
+  for (const brew of _brews) {
+    const uuid = brew?.config?.uuid;
+    if (!brew || !uuid) {
+      continue;
+    }
+    const fields = brew as BrewBeanFields;
+    if (!hasBeanParts(fields)) {
+      // A single bean, without building parts for each of 30,000 brews.
+      if (deleted.has(fields.bean as string)) {
+        result.deleteBrews.push(uuid);
+      }
+      continue;
+    }
+    const parts = beanPartsOfBrew(fields);
+    if (!parts.some((_part) => deleted.has(_part.bean))) {
+      continue;
+    }
+    const left = parts.map((_part) =>
+      remains(_part.bean) ? _part : { ..._part, bean: '' },
+    );
+    if (left.every((_part) => _part.bean === '')) {
+      result.deleteBrews.push(uuid);
+    } else {
+      result.rewriteBrews.push({ uuid, beans: normalizeBeanParts(left) });
+    }
+  }
+  return result;
+}
+
+/** A text to translate, with its parameters. */
+export interface TranslatedText {
+  readonly key: string;
+  readonly params: Record<string, unknown>;
+}
+
+/**
+ * The question before deleting a bean or a green bean: the brews that go
+ * along, then, if there are any, the brews that keep their other beans.
+ */
+export function deleteBeanQuestion(
+  _question: 'DELETE_BEAN_QUESTION' | 'DELETE_GREEN_BEAN_QUESTION',
+  _brews: { deleted: number; kept: number },
+): TranslatedText[] {
+  const texts: TranslatedText[] = [
+    {
+      key: deleteQuestion(_question, _brews.deleted),
+      params: { count: _brews.deleted },
+    },
+  ];
+  if (_brews.kept > 0) {
+    texts.push({
+      key: `DELETE_BEAN_KEEPS_BREWS_${_brews.kept === 1 ? 'ONE' : 'OTHER'}`,
+      params: { count: _brews.kept },
+    });
+  }
+  return texts;
 }
 
 /**

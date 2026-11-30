@@ -40,9 +40,11 @@ import { BrewFieldVisiblePipe } from '../../pipes/brew/brewFieldVisible';
 import { BrewFunction } from '../../pipes/brew/brewFunction';
 import { FormatDatePipe } from '../../pipes/formatDate';
 import { ToFixedPipe } from '../../pipes/toFixed';
+import { BrewBeanNames } from '../../services/brewBeanNames/brew-bean-names';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIHelper } from '../../services/uiHelper';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { BrewBeansView } from '../../stores/brews/brew-bean-names';
 import { GraphDisplayCardComponent } from '../graph-display-card/graph-display-card.component';
 
 @Component({
@@ -75,6 +77,7 @@ export class BrewGraphReferenceCardComponent implements OnInit {
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   protected readonly uiBrewHelper = inject(UIBrewHelper);
   protected readonly uiHelper = inject(UIHelper);
+  private readonly beanNames = inject(BrewBeanNames);
 
   @Input() public brew: Brew;
   @Input() public graph: Graph;
@@ -89,7 +92,9 @@ export class BrewGraphReferenceCardComponent implements OnInit {
   @ViewChild('ionItemEl', { read: ElementRef, static: false })
   public ionItemEl: ElementRef;
 
+  /** Only for a single bean: roaster and roast date belong to one. */
   public bean: Bean;
+  public beans: BrewBeansView;
   public preparation: Preparation;
   public mill: Mill;
 
@@ -111,7 +116,9 @@ export class BrewGraphReferenceCardComponent implements OnInit {
     this.settings = this.uiSettingsStorage.getSettings();
 
     if (this.brew) {
-      this.bean = this.brew.getBean();
+      this.beans = this.beanNames.view(this.brew);
+      this.bean =
+        this.beans.shares.length === 0 ? this.brew.getBean() : undefined;
       this.preparation = this.brew.getPreparation();
       this.mill = this.brew.getMill();
     }

@@ -54,6 +54,10 @@ class FakeStorage<T extends IEntry> {
     return this.entries;
   }
 
+  public getRawEntries(): T[] {
+    return this.entries;
+  }
+
   public getByUUID(uuid: string): T | undefined {
     return this.entries.find((entry) => entry.config.uuid === uuid);
   }
@@ -448,6 +452,59 @@ describe('UIBrewHelper brew data', () => {
       expect(stored(brew)).toEqual({ ...stored(recordedBrew()), note: '' });
     });
 
+    describe('a brew with several beans', () => {
+      function withParts(): Brew {
+        const brew = link(recordedBrew());
+        Object.assign(brew, {
+          bean: '',
+          grind_weight: 18,
+          bean_weight_in: 18.5,
+          bean_parts: [
+            { bean: '', grind_weight: 4, bean_weight_in: 4 },
+            { bean: 'bean-1', grind_weight: 14, bean_weight_in: 14.5 },
+          ],
+        });
+        return brew;
+      }
+
+      it('keeps the weights of the parts when the weights are hidden', () => {
+        settings.manage_parameters.grind_weight = false;
+        settings.manage_parameters.bean_weight_in = false;
+        const brew = withParts();
+
+        helper.cleanInvisibleBrewData(brew);
+
+        expect(brew.grind_weight).toBe(18);
+        expect(brew.bean_weight_in).toBe(18.5);
+      });
+
+      it('saves the first real bean first, with the totals as the sums', () => {
+        const brew = withParts();
+
+        helper.cleanInvisibleBrewData(brew);
+
+        expect(brew.bean).toBe('bean-1');
+        expect(brew.grind_weight).toBe(18);
+        expect(brew.bean_parts).toEqual([
+          { bean: 'bean-1', grind_weight: 14, bean_weight_in: 14.5 },
+          { bean: '', grind_weight: 4, bean_weight_in: 4 },
+        ]);
+      });
+
+      it('keeps a total an older version changed and spreads it over the parts', () => {
+        const brew = withParts();
+        brew.grind_weight = 17;
+
+        helper.cleanInvisibleBrewData(brew);
+
+        expect(brew.bean).toBe('bean-1');
+        expect(brew.grind_weight).toBe(17);
+        expect(brew.bean_parts.map((_part) => _part.grind_weight)).toEqual([
+          13.22, 3.78,
+        ]);
+      });
+    });
+
     it('reads the settings anew for every brew', () => {
       const replaced = new Settings();
       replaced.manage_parameters = allParameters(true);
@@ -511,6 +568,64 @@ describe('UIBrewHelper brew data', () => {
       expect(repeat.bean).toBe('');
       expect(repeat.mill).toBe('mill-1');
       expect(repeat.method_of_preparation).toBe('preparation-1');
+    });
+
+    describe('of several beans', () => {
+      let other: Bean;
+
+      function mixed(): Brew {
+        const source = link(recordedBrew());
+        source.bean = 'bean-1';
+        source.grind_weight = 18;
+        source.bean_weight_in = 0;
+        source.bean_parts = [
+          { bean: 'bean-1', grind_weight: 9 },
+          { bean: 'bean-2', grind_weight: 9 },
+        ];
+        return source;
+      }
+
+      beforeEach(() => {
+        other = withUuid(new Bean(), 'bean-2');
+        beans.entries = [bean, other];
+      });
+
+      it('takes over each bean with its share', () => {
+        const source = mixed();
+
+        const repeat = helper.copyBrewToRepeat(source);
+
+        expect(repeat.bean).toBe('bean-1');
+        expect(repeat.grind_weight).toBe(18);
+        expect(repeat.bean_parts).toEqual(source.bean_parts);
+        expect(repeat.bean_parts).not.toBe(source.bean_parts);
+      });
+
+      it('keeps the whole dose with an empty place for an archived bean', () => {
+        other.finished = true;
+
+        const repeat = helper.copyBrewToRepeat(mixed());
+
+        expect(repeat.bean).toBe('bean-1');
+        expect(repeat.grind_weight).toBe(18);
+        expect(repeat.bean_parts).toEqual([
+          { bean: 'bean-1', grind_weight: 9 },
+          { bean: '', grind_weight: 9 },
+        ]);
+      });
+
+      it('moves the open bean first when the first one is archived', () => {
+        bean.finished = true;
+
+        const repeat = helper.copyBrewToRepeat(mixed());
+
+        expect(repeat.bean).toBe('bean-2');
+        expect(repeat.grind_weight).toBe(18);
+        expect(repeat.bean_parts).toEqual([
+          { bean: 'bean-2', grind_weight: 9 },
+          { bean: '', grind_weight: 9 },
+        ]);
+      });
     });
 
     it('leaves out an archived mill but keeps its grind time and speed', () => {
@@ -667,6 +782,18 @@ describe('UIBrewHelper brew data', () => {
       expect(consumed(220)).toBeFalse();
       expect(consumed(23.01)).toBeFalse();
       expect(consumed(23)).toBeTrue();
+    });
+
+    it('counts only the share of this bean in a brew of several beans', () => {
+      const both = brewOf('bean-2', 0, 18);
+      both.bean_parts = [
+        { bean: 'bean-2', grind_weight: 9 },
+        { bean: 'bean-1', grind_weight: 9 },
+      ];
+      brews.entries = [both];
+
+      expect(consumed(14.01)).toBeFalse();
+      expect(consumed(14)).toBeTrue();
     });
 
     it('counts the dose of a brew, and the ground weight only without a dose', () => {

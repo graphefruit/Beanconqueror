@@ -17,6 +17,7 @@ import { StorageClass } from '../classes/storageClass';
 import { BEAN_ROASTING_TYPE_ENUM } from '../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../enums/beans/mix';
 import { IBeanInformation } from '../interfaces/bean/iBeanInformation';
+import { BrewBeanNames } from './brewBeanNames/brew-bean-names';
 import {
   ExcelImportIssue,
   readBeanMix,
@@ -51,6 +52,7 @@ export class UIExcel {
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiBeanHelper = inject(UIBeanHelper);
+  private readonly beanNames = inject(BrewBeanNames);
 
   private settings: Settings;
   constructor() {
@@ -602,6 +604,8 @@ export class UIExcel {
     if (waterEnabled) {
       header.push(this.translate.instant('BREW_DATA_WATER'));
     }
+    // Last, so that the columns before stay where they were.
+    header.push(this.translate.instant('BREW_BEAN_SHARES'));
 
     const millisecondsEnabled: boolean =
       this.uiSettingsStorage.getSettings().brew_milliseconds;
@@ -685,6 +689,7 @@ export class UIExcel {
         }
         entry.push(waterName);
       }
+      entry.push(this.beanNames.view(brew).sharesText);
 
       wsData.push(entry);
     }

@@ -73,6 +73,7 @@ import { BrewFunction } from '../../../pipes/brew/brewFunction';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { MillFunction } from '../../../pipes/mill/millFunction';
 import { ToFixedPipe } from '../../../pipes/toFixed';
+import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { ShareService } from '../../../services/shareService/share-service.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -178,6 +179,8 @@ export class BrewDetailComponent {
     this.data().getPreparation(),
   );
   protected readonly mill = computed(() => this.data().getMill());
+  private readonly beanNames = inject(BrewBeanNames);
+  protected readonly beans = computed(() => this.beanNames.view(this.data()));
   protected readonly uiShowSectionBeforeBrew = computed(() =>
     this.uiBrewHelper.showSectionBeforeBrew(this.choosenPreparation()),
   );
@@ -286,8 +289,12 @@ export class BrewDetailComponent {
   public copyNotesToClipboard() {
     this.uiHelper.copyToClipboard(this.data().note);
   }
-  public async detailBean() {
-    await this.uiBeanHelper.detailBean(this.data().getBean());
+  public async detailBean(uuid = this.data().bean) {
+    const bean =
+      this.data()
+        .getBeans()
+        .find((_bean) => _bean.config.uuid === uuid) ?? this.data().getBean();
+    await this.uiBeanHelper.detailBean(bean);
   }
   public async detailPreparation() {
     await this.uiPreparationHelper.detailPreparation(
@@ -358,6 +365,7 @@ export class BrewDetailComponent {
     } catch (ex) {}
 
     vS.mapBean(this.data().getBean());
+    vS.mapBeanShares(this.beans().sharesText);
     vS.mapWater(this.data().getWater());
     vS.mapPreparation(this.data().getPreparation());
     vS.mapMill(this.data().getMill());

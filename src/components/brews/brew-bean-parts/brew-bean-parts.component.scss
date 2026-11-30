@@ -1,0 +1,19 @@
+:host {
+  display: block;
+
+  // As the other fields of the brew form.
+  ion-item {
+    --border-width: 0px;
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+
+  .bean-part-heading {
+    font-weight: 600;
+    // The heading takes the focus after a bean is added; the outline shows where.
+    &:focus-visible {
+      outline: 2px solid var(--ion-color-accent);
+      outline-offset: 2px;
+    }
+  }
+}

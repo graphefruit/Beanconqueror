@@ -52,6 +52,7 @@ describe('BrewAddComponent finish', () => {
       'cleanInvisibleBrewData',
       'logUsedBrewParameters',
       'checkIfBeanPackageIsConsumed',
+      'checkIfBeanPackageIsConsumedTriggerMessageAndArchive',
     ]);
     uiBrewHelper.checkIfBeanPackageIsConsumed.and.returnValue(false);
     dismiss = jasmine.createSpy('dismiss');
@@ -171,6 +172,28 @@ describe('BrewAddComponent finish', () => {
     expect(config.unix_timestamp).toBe(moment(CUSTOM_DATE).unix());
     expect(config.rev).toBe(1);
     expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('asks about the package of each bean of the brew that looks consumed', async () => {
+    const kenya = { name: 'Kenya' };
+    const brazil = { name: 'Brazil' };
+    spyOn(Brew.prototype, 'getBeans').and.returnValue([kenya, brazil] as any);
+    component = createComponent(false);
+    const helper = (component as any).uiBrewHelper;
+    helper.checkIfBeanPackageIsConsumed.and.callFake(
+      (_bean: unknown) => _bean === brazil,
+    );
+    helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive.and.resolveTo();
+
+    await component.finish();
+
+    expect(helper.checkIfBeanPackageIsConsumed.calls.allArgs()).toEqual([
+      [kenya],
+      [brazil],
+    ]);
+    expect(
+      helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive.calls.allArgs(),
+    ).toEqual([[brazil]]);
   });
 
   it('names the bean events of a brew with water and grinder by the event title', async () => {

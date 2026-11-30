@@ -30,6 +30,7 @@ import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IMill } from '../../interfaces/mill/iMill';
 import { FormatDatePipe } from '../../pipes/formatDate';
+import { BrewBeanNames } from '../../services/brewBeanNames/brew-bean-names';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
@@ -40,6 +41,7 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
 import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
+import { hasBeanParts } from '../../stores/brews/brew-bean-rules';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
@@ -89,6 +91,7 @@ export class MillInformationCardComponent {
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiHelper = inject(UIHelper);
   private readonly beanStore = inject(BeanStore);
+  private readonly beanNames = inject(BrewBeanNames);
   private readonly brewUsageStore = inject(BrewUsageStore);
   private readonly settings = inject(SettingsStore).settings;
 
@@ -121,7 +124,12 @@ export class MillInformationCardComponent {
   });
   public readonly lastUsedBean = computed(() => {
     const brew = this.lastBrew();
-    return (brew && this.beanStore.byUuid().get(brew.bean)?.name) ?? '-';
+    if (!brew) {
+      return '-';
+    }
+    return hasBeanParts(brew)
+      ? this.beanNames.view(brew).name
+      : (this.beanStore.byUuid().get(brew.bean)?.name ?? '-');
   });
   protected readonly photos = computed(() => hasPhotos(this.mill()));
   protected readonly dateFormat = computed(() => this.settings().date_format);

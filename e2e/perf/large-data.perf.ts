@@ -13,6 +13,7 @@ import {
   isOpenBrew,
   NOTE_SEARCH_TERM,
   withBrewsLeftWithoutStandardMill,
+  withBrewsOfTwoBeans,
   type SyntheticDataSet,
 } from '../support/synthetic-data';
 import { VIRTUAL_LIST } from '../support/virtual-list';
@@ -50,7 +51,9 @@ const dataSets = new Map<PerfTier, { data: SyntheticDataSet; json: string }>();
 function dataSet(tier: PerfTier) {
   let entry = dataSets.get(tier);
   if (!entry) {
-    const data = generateDataSet({ brews: tier, endDate: END_DATE });
+    const data = withBrewsOfTwoBeans(
+      generateDataSet({ brews: tier, endDate: END_DATE }),
+    );
     entry = { data, json: JSON.stringify(data) };
     dataSets.set(tier, entry);
   }

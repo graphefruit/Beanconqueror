@@ -575,6 +575,20 @@ new code ◀─signal── CollectionStore      entries
   `PreparationStore`. The brew details hold the shown brew in a signal and
   lay out its fields from `SettingsStore` and `PreparationStore`, without
   subscriptions of their own.
+- A brew can be made with more than one bean: `bean` stays the first bean
+  and `grind_weight`/`bean_weight_in` the total dose, `bean_parts` adds the
+  share of each bean only from two beans on. Readers that need the beans of
+  a brew or the grams of one ask `src/stores/brews/brew-bean-rules.ts`
+  (`beanUuidsOfBrew`, `doseOfBeanInBrew`), not `bean`; those rules read data
+  that a version without parts changed so that `bean` and the totals win.
+  Writers save through `normalizeBeanParts`; deleting a bean keeps the brews
+  that have another bean (`brewsAfterDeletedBeans`), in the same save as the
+  brews it deletes. Loops over all brews check `hasBeanParts` first and read
+  a single bean as before, without building parts. A brew counts as archived
+  by its beans only when all of them are (`beansArchiveMark`). The list rows
+  and statistic facts keep `beans` only for a brew of several, built once;
+  filter, search and ratings read it, so a filter pass creates nothing per
+  row. Legacy code with brew instances asks `Brew.getBeans()`.
 - Rules on store data are pure functions with the time as a parameter
   (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
   name, the rule gives its result.

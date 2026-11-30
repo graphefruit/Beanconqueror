@@ -64,6 +64,7 @@ import { BrewFunction } from '../../pipes/brew/brewFunction';
 import { FormatDatePipe } from '../../pipes/formatDate';
 import { PreparationFunction } from '../../pipes/preparation/preparationFunction';
 import { ToFixedPipe } from '../../pipes/toFixed';
+import { BrewBeanNames } from '../../services/brewBeanNames/brew-bean-names';
 import { buildBrewImportProvenanceChip } from '../../services/brewImport/brew-import-provenance';
 import { BrewTrackingService } from '../../services/brewTracking/brew-tracking.service';
 import { UIAlert } from '../../services/uiAlert';
@@ -75,6 +76,7 @@ import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
 import { UIToast } from '../../services/uiToast';
 import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
+import { shareOfBean } from '../../stores/brews/brew-bean-names';
 import { BrewCommands } from '../../stores/brews/brew-commands';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -146,6 +148,7 @@ export class BrewInformationComponent implements OnInit {
   private readonly uiHealthKit = inject(UIHealthKit);
   private readonly visualizerService = inject(VisualizerService);
   private readonly uiGraphHelper = inject(UIGraphHelper);
+  private readonly beanNames = inject(BrewBeanNames);
 
   constructor() {
     addIcons({
@@ -171,6 +174,8 @@ export class BrewInformationComponent implements OnInit {
   public readonly brew = input.required<Brew>();
   public readonly layout = input('brew');
   public readonly collapsed = input(false);
+  /** The bean whose brews are listed: the card shows its share of the dose. */
+  public readonly forBean = input('');
   public readonly brewAction = output<[BREW_ACTION, Brew]>();
 
   private readonly brewInformationContainer = viewChild(
@@ -187,6 +192,22 @@ export class BrewInformationComponent implements OnInit {
   public readonly settings = this.settingsStore.settings;
 
   public readonly bean = computed(() => this.brew().getBean());
+  public readonly beans = computed(() => this.beanNames.view(this.brew()));
+  /** Frozen, roaster and age belong to one bean, so several show none. */
+  public readonly singleBean = computed(() =>
+    this.beans().shares.length === 0 ? this.bean() : undefined,
+  );
+  /** With several beans: their shares, or the one of the listed bean. */
+  protected readonly beanDose = computed((): string => {
+    const view = this.beans();
+    const own = shareOfBean(view, this.forBean());
+    return own
+      ? (this.translate.instant('BREW_DOSE_OF_TOTAL', {
+          part: this.beanNames.grams(own.grindWeight),
+          total: this.beanNames.grams(this.brew().grind_weight),
+        }) as string)
+      : view.sharesText;
+  });
   public readonly preparation = computed(() => this.brew().getPreparation());
   public readonly mill = computed(() => this.brew().getMill());
 
@@ -247,7 +268,7 @@ export class BrewInformationComponent implements OnInit {
 
   public async showBrew() {
     await this.detailBrew();
-    this.brewAction.emit([BREW_ACTION.DETAIL, this.brew()]);
+    this.emitAction(BREW_ACTION.DETAIL);
   }
 
   public async showBrewGraph() {
@@ -276,7 +297,14 @@ export class BrewInformationComponent implements OnInit {
     });
     if (role !== undefined) {
       await this.internalBrewAction(role as BREW_ACTION);
-      this.brewAction.emit([role as BREW_ACTION, this.brew()]);
+      this.emitAction(role as BREW_ACTION);
+    }
+  }
+
+  /** A deleted brew takes its card out of the list while the action is awaited. */
+  private emitAction(action: BREW_ACTION): void {
+    if (!this.destroyRef.destroyed) {
+      this.brewAction.emit([action, this.brew()]);
     }
   }
 
@@ -434,11 +462,10 @@ export class BrewInformationComponent implements OnInit {
       this.brewTracking.trackBrew(repeatBrew);
       if (
         this.settings().track_caffeine_consumption &&
-        repeatBrew.grind_weight > 0 &&
-        repeatBrew.getBean().decaffeinated === false
+        repeatBrew.getCaffeinatedAmount() > 0
       ) {
         this.uiHealthKit.trackCaffeineConsumption(
-          repeatBrew.getCaffeineAmount(),
+          repeatBrew.getCaffeinatedAmount(),
           new Date(),
         );
       }
@@ -446,9 +473,11 @@ export class BrewInformationComponent implements OnInit {
       this.uiToast.showInfoToast('TOAST_BREW_REPEATED_SUCCESSFULLY');
 
       // If fast repeat is used, also recheck if bean package is consumed
-      await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
-        this.brew().getBean(),
-      );
+      for (const bean of this.brew().getBeans()) {
+        await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
+          bean,
+        );
+      }
     }
   }
 
@@ -456,7 +485,7 @@ export class BrewInformationComponent implements OnInit {
     event.stopPropagation();
     event.stopImmediatePropagation();
     await this.editBrew();
-    this.brewAction.emit([BREW_ACTION.EDIT, this.brew()]);
+    this.emitAction(BREW_ACTION.EDIT);
   }
   public async editBrew() {
     await this.uiBrewHelper.editBrew(this.brew());

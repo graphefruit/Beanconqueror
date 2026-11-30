@@ -133,9 +133,39 @@ export class BeanModalSelectComponent implements OnInit {
 
   public static COMPONENT_ID = 'bean-modal-select';
 
+  /**
+   * Lets the user choose one open bean, apart from `excluded`; undefined when
+   * the chooser is closed without one.
+   */
+  public static async chooseOne(
+    modalController: ModalController,
+    selected: readonly string[],
+    excluded: readonly string[],
+  ): Promise<string | undefined> {
+    const modal = await modalController.create({
+      component: BeanModalSelectComponent,
+      componentProps: {
+        multiple: false,
+        selectedValues: selected,
+        showFinished: false,
+        excluded,
+      },
+      id: BeanModalSelectComponent.COMPONENT_ID,
+      showBackdrop: true,
+    });
+    await modal.present();
+    // Once closed, so that the focus the modal gives back can be moved on.
+    const { data } = await modal.onDidDismiss<{
+      selected_values?: string[];
+    }>();
+    return data?.selected_values?.[0];
+  }
+
   public readonly multiple = input(false);
   public readonly showFinished = input(false);
   public readonly selectedValues = input<readonly string[]>([]);
+  /** Beans not offered, such as the others of a brew with several beans. */
+  public readonly excluded = input<readonly string[]>([]);
 
   public readonly settings: Settings = this.uiSettingsStorage.getSettings();
 
@@ -217,6 +247,7 @@ export class BeanModalSelectComponent implements OnInit {
   private rowsOf(segment: BeanSegment): Signal<BeanChoice[]> {
     return computed(() => {
       const usage = this.beanUsageStore.usage();
+      const excluded = new Set(this.excluded());
       return this.beanSortFilterHelper
         .initializeBeansView(
           segment,
@@ -225,6 +256,7 @@ export class BeanModalSelectComponent implements OnInit {
           this.sort[segment](),
           this.filter[segment](),
         )
+        .filter((bean: Bean) => !excluded.has(bean.config.uuid))
         .map((bean: Bean) => ({
           bean,
           usedGrams: (usage.get(bean.config.uuid) ?? NO_USAGE).grams,

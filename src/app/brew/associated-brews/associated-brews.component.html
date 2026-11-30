@@ -7,7 +7,7 @@
     @if(rows().length > 0) {
       <app-virtual-list [items]="rows()" [itemKey]="rowKey" [estimateSize]="180" [clearOfAddButton]="false">
         <ng-template [appVirtualRow]="rows()" let-row>
-          <brew-information [collapsed]="false" [brew]="row | brewOfRow: shownWith()" />
+          <brew-information [collapsed]="false" [forBean]="forBean()" [brew]="row | brewOfRow: shownWith()" />
         </ng-template>
       </app-virtual-list>
     } @else {

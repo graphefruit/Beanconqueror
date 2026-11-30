@@ -8,6 +8,11 @@ import { readSettled, StoreHub } from '../core/store-hub';
 import { MillStore } from '../mills/mill.store';
 import { PreparationStore } from '../preparations/preparation.store';
 import { SettingsStore } from '../settings/settings.store';
+import {
+  beansArchiveMark,
+  beanUuidsOfBrew,
+  hasBeanParts,
+} from './brew-bean-rules';
 import { brewTime, recentBrews, StoredBrew } from './brew-overview-rules';
 
 /** What the Home tab shows of the brews. */
@@ -112,7 +117,11 @@ export class BrewOverviewStore {
     return buildBrewOverview(
       entries,
       (brew) =>
-        !beans.has(brew.bean as string) &&
+        (hasBeanParts(brew)
+          ? beansArchiveMark(beanUuidsOfBrew(brew), (_uuid) =>
+              beans.has(_uuid),
+            ) !== true
+          : !beans.has(brew.bean as string)) &&
         !mills.has(brew.mill as string) &&
         !preparations.has(brew.method_of_preparation as string),
     );

@@ -78,6 +78,18 @@ describe('AssociatedBrewsComponent', () => {
     expect(shown('x', 'bean')).toEqual(['added', 'other']);
   });
 
+  it('hands the bean to the cards only for the brews of a bean', () => {
+    const forBean = () =>
+      (
+        fixture.componentInstance as unknown as { forBean: Signal<string> }
+      ).forBean();
+
+    shown('b', 'bean');
+    expect(forBean()).toBe('b');
+    shown('m', 'mill');
+    expect(forBean()).toBe('');
+  });
+
   it('counts the opening and closes', () => {
     fixture.componentInstance.ionViewWillEnter();
     fixture.componentInstance.dismiss();

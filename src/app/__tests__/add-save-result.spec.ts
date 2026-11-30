@@ -158,6 +158,7 @@ describe('Adding an entry outside the forms', () => {
         brewComponent: {
           data: brew,
           brewBrewingGraphEl: { showShot: () => undefined },
+          keepsBeanParts: () => false,
         },
         // The form's brew is a signal field, which Object.create leaves out
         brew: signal(undefined),

@@ -52,6 +52,7 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { reconcileFormBeans } from '../../../stores/brews/brew-bean-form-rules';
 import {
   brewFormChanged,
   BrewFormState,
@@ -318,6 +319,7 @@ export class BrewEditComponent implements OnInit {
   public ngOnInit() {
     if (this.brew !== undefined) {
       this.data.initializeByObject(this.brew);
+      reconcileFormBeans(this.data);
     }
     this.uiAnalytics.trackEvent(
       BREW_TRACKING.TITLE,

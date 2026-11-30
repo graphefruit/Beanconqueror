@@ -28,6 +28,9 @@
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_GRIND_WEIGHT" | translate}}:</div>
                 <div class="field-value">{{data().grind_weight}}</div>
+                @if (beans().sharesText) {
+                  <div class="field-value">{{beans().sharesText}}</div>
+                }
               </ion-label>
             </ion-item>
           }
@@ -48,12 +51,30 @@
             </ion-item>
           }
           @case ('bean_type') {
-            <ion-item itemButton detail="true" (click)="detailBean()">
-              <ion-label>
-                <div class="field-label">{{"BREW_DATA_BEAN_TYPE" | translate}}:</div>
-                <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BEAN_NAME}}</div>
-              </ion-label>
-            </ion-item>
+            @for (share of beans().shares; track $index) {
+              @if (share.bean) {
+                <ion-item itemButton detail="true" (click)="detailBean(share.bean)">
+                  <ion-label>
+                    <div class="field-label">{{"BREW_DATA_BEAN_TYPE" | translate}}:</div>
+                    <div class="field-value">{{share.label}}</div>
+                  </ion-label>
+                </ion-item>
+              } @else {
+                <ion-item>
+                  <ion-label>
+                    <div class="field-label">{{"BREW_DATA_BEAN_TYPE" | translate}}:</div>
+                    <div class="field-value">{{share.label}}</div>
+                  </ion-label>
+                </ion-item>
+              }
+            } @empty {
+              <ion-item itemButton detail="true" (click)="detailBean()">
+                <ion-label>
+                  <div class="field-label">{{"BREW_DATA_BEAN_TYPE" | translate}}:</div>
+                  <div class="field-value">{{beans().name}}</div>
+                </ion-label>
+              </ion-item>
+            }
           }
           @case ('bean_age') {
             @if((data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_CALCULATED_BEAN_AGE)>-1) {
@@ -133,6 +154,9 @@
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_BEAN_WEIGHT_IN" | translate}}:</div>
                 <div class="field-value">{{data().bean_weight_in}}</div>
+                @if (beans().beanWeightInText) {
+                  <div class="field-value">{{beans().beanWeightInText}}</div>
+                }
               </ion-label>
             </ion-item>
           }

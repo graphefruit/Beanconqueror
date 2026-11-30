@@ -20,13 +20,34 @@ function brew(note: string, archived = false, timestamp = 0): Brew {
   const part = { finished: archived, name: note, roaster: '' };
   return {
     note,
+    bean: `bean-${note}`,
     method_of_preparation: PREPARATION,
     method_of_preparation_tools: [],
     rating: 0,
     config: { uuid: `brew-${note}`, unix_timestamp: timestamp },
     getBean: () => part,
+    getBeans: () => [part],
     getMill: () => ({ finished: false }),
     getPreparation: () => ({ finished: false, name: PREPARATION }),
+  } as unknown as Brew;
+}
+
+/** A brew of the old bag `A` and the new bag `B`, 9 g each. */
+function twoBeans(note: string, finished: [boolean, boolean]): Brew {
+  const beans = [
+    { finished: finished[0], name: 'Kenia', roaster: '' },
+    { finished: finished[1], name: 'Brasil', roaster: 'South' },
+  ];
+  return {
+    ...brew(note),
+    bean: 'A',
+    grind_weight: 18,
+    bean_parts: [
+      { bean: 'A', grind_weight: 9 },
+      { bean: 'B', grind_weight: 9 },
+    ],
+    getBean: () => beans[0],
+    getBeans: () => beans,
   } as unknown as Brew;
 }
 
@@ -132,6 +153,47 @@ describe('BrewChooseGraphReferenceComponent - the rows of the selected tab', () 
     component.research();
 
     expect(shown(component)).toEqual(['brew-newer']);
+  });
+
+  describe('with a brew of several beans', () => {
+    beforeEach(() => {
+      brews = [
+        brew('single', false, 1),
+        twoBeans('mixed', [true, false]),
+        twoBeans('done', [true, true]),
+      ];
+    });
+
+    it('keeps it current while one of its beans is', () => {
+      const component = create();
+
+      expect(shown(component)).toEqual(['brew-single', 'brew-mixed']);
+
+      component.brew_segment = 'brews-archive';
+      component.segmentChanged();
+      expect(shown(component)).toEqual(['brew-done']);
+    });
+
+    it('finds it with a filter on its second bean', () => {
+      const component = create();
+
+      component.openBrewsFilter.bean = ['B'];
+      component.research();
+
+      expect(shown(component)).toEqual(['brew-mixed']);
+    });
+
+    it('finds it by the name and roaster of its second bean', () => {
+      const component = create();
+
+      component.openBrewsFilterText = 'brasil';
+      component.research();
+      expect(shown(component)).toEqual(['brew-mixed']);
+
+      component.openBrewsFilterText = 'SOUTH';
+      component.research();
+      expect(shown(component)).toEqual(['brew-mixed']);
+    });
   });
 
   it('shows a graph added from the list, in its tab', async () => {

@@ -1,6 +1,7 @@
 import { Brew } from '../../classes/brew/brew';
 import { IBean } from '../../interfaces/bean/iBean';
 import { DeepReadonly } from '../core/read-only';
+import { beanUuidsOfBrew } from './brew-bean-rules';
 
 export interface UnwrappedStats {
   year: number;
@@ -49,6 +50,7 @@ export type UnwrappedBrew = Pick<
   | 'method_of_preparation'
   | 'mill'
   | 'bean'
+  | 'bean_parts'
   | 'rating'
   | 'getCaffeineAmount'
 >;
@@ -342,9 +344,12 @@ export function unwrappedStats(
         count(grinderMap, millName);
       }
     }
-    if (brew.bean) {
-      const beanInstance = sources.bean(brew.bean);
-      if (beanInstance) {
+    // Two beans of the same name in one brew are one use of it.
+    const names = new Set<string>();
+    for (const uuid of beanUuidsOfBrew(brew)) {
+      const beanInstance = sources.bean(uuid);
+      if (beanInstance && !names.has(beanInstance.name)) {
+        names.add(beanInstance.name);
         count(beanUsageMap, beanInstance.name);
       }
     }
@@ -379,19 +384,23 @@ export function unwrappedStats(
     stats.mostUsedBean = sortedBeans[0];
   }
 
-  // The brews of the portions of a frozen bean rate it together.
+  // The brews of the portions of a frozen bean rate it together; a brew of
+  // several beans rates each of them.
   const beanRatingMap = new Map<
     string,
     { totalRating: number; count: number; roaster: string; name: string }
   >();
 
   for (const brew of brewsInYear) {
-    if (brew.bean && brew.rating > 0) {
-      const beanInstance = sources.bean(brew.bean);
-      if (beanInstance) {
-        const key = beanInstance.frozenGroupId
-          ? beanInstance.frozenGroupId
-          : brew.bean;
+    if (!(brew.rating > 0)) {
+      continue;
+    }
+    const rated = new Set<string>();
+    for (const uuid of beanUuidsOfBrew(brew)) {
+      const beanInstance = sources.bean(uuid);
+      const key = beanInstance?.frozenGroupId || uuid;
+      if (beanInstance && !rated.has(key)) {
+        rated.add(key);
         const current = beanRatingMap.get(key) || {
           totalRating: 0,
           count: 0,

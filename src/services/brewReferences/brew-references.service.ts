@@ -2,6 +2,10 @@ import { inject, Service } from '@angular/core';
 
 import { Mill } from '../../classes/mill/mill';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
+import {
+  beanUuidsOfBrew,
+  hasBeanParts,
+} from '../../stores/brews/brew-bean-rules';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
 import { UILog } from '../uiLog';
@@ -243,7 +247,12 @@ export class BrewReferencesService {
       let mill = 0;
       let preparation = 0;
       for (const brew of brews) {
-        if (isMissing(brew?.bean, beans)) {
+        // A brew of several beans counts once when one of them is missing.
+        if (
+          hasBeanParts(brew)
+            ? beanUuidsOfBrew(brew).some((_uuid) => isMissing(_uuid, beans))
+            : isMissing(brew?.bean, beans)
+        ) {
           bean++;
         }
         if (isMissing(brew?.mill, mills)) {

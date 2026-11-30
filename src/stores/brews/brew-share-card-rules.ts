@@ -36,6 +36,15 @@ export interface BrewShareSource {
     | 'visible_list_view_parameters'
   >;
   readonly millName: string;
+  /**
+   * A brew of several beans: their names and shares. Frozen, roaster and age
+   * then belong to no single bean, so `bean` is left out.
+   */
+  readonly beans?: {
+    readonly name: string;
+    readonly roaster: string;
+    readonly shares: string;
+  };
   /** What the settings show on brew cards. */
   readonly listParameters: ListViewBrewParameter;
   /** The rating is not 1 to 5 whole stars, so it is shown as a number. */
@@ -113,6 +122,7 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
     true,
     `${source.formatNumber(brew.grind_weight)}gr / ${source.formatNumber(quantity)}${brewQuantityTypeName(unit)} (${texts.ratio})`,
   );
+  add('BREW_BEAN_SHARES', true, source.beans?.shares, true);
   add(
     'BREW_DATA_TIME',
     brew.brew_time > 0 && visible('brew_time'),
@@ -208,8 +218,8 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
       : source.bean?.isUnfrozen()
         ? 'unfrozen'
         : undefined,
-    bean: source.bean?.name ?? '',
-    roaster: source.bean?.roaster ?? '',
+    bean: source.beans?.name ?? source.bean?.name ?? '',
+    roaster: source.beans?.roaster ?? source.bean?.roaster ?? '',
     rating: brewShareRating(
       brew.rating,
       visible('rating'),
