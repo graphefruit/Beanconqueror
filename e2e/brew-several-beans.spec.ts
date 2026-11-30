@@ -2,10 +2,13 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import {
+  backToBrews,
   brewAction,
   brewField,
   openAddBrew,
+  openBrewParameterPage,
   saveBrew,
+  setParameter,
 } from './support/brew-form';
 import { startWithBrews, storedBrews } from './support/brew-list';
 import { readStoredValue } from './support/stored-values';
@@ -31,6 +34,18 @@ async function uuidOfBean(page: Page, name: string): Promise<string> {
 async function chosenBean(page: Page): Promise<string> {
   const select = page.getByRole('button', { name: /^Bean Type, / });
   return /"Bean Type, (.+)"/.exec(await select.ariaSnapshot())![1];
+}
+
+/** Adds the first bean offered as the second bean of the brew in the form. */
+async function useSecondBean(page: Page): Promise<string> {
+  await page
+    .getByRole('button', { name: 'Use another bean in this brew' })
+    .click();
+  const choice = page.locator('bean-modal-select .choice-label').first();
+  const second = (await choice.textContent())!.trim();
+  await page.locator('bean-modal-select').getByRole('radio').first().click();
+  await page.getByRole('button', { name: 'Choose', exact: true }).click();
+  return second;
 }
 
 test('a brew of two beans is made with the keyboard and saved with the dose of each', async ({
@@ -91,11 +106,7 @@ test('removing a bean in the form and leaving it keeps the stored brew', async (
   await startWithBrews(page);
   await openAddBrew(page);
   const first = await chosenBean(page);
-  await page
-    .getByRole('button', { name: 'Use another bean in this brew' })
-    .click();
-  await page.locator('bean-modal-select').getByRole('radio').first().click();
-  await page.getByRole('button', { name: 'Choose', exact: true }).click();
+  await useSecondBean(page);
   const firstDose = page
     .getByRole('group', { name: first, exact: true })
     .getByRole('textbox', { name: DOSE, disabled: false });
@@ -127,4 +138,49 @@ test('removing a bean in the form and leaving it keeps the stored brew', async (
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   expect(JSON.stringify(await storedBrews(page))).toBe(stored);
+});
+
+test('repeating a brew of two beans with only the bean repeated takes both beans', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  await openAddBrew(page);
+  const first = await chosenBean(page);
+  const second = await useSecondBean(page);
+  for (const [name, grams] of [
+    [first, '9'],
+    [second, '8,5'],
+  ] as const) {
+    await page
+      .getByRole('group', { name, exact: true })
+      .getByRole('textbox', { name: DOSE, disabled: false })
+      .fill(grams);
+    await page.keyboard.press('Tab');
+  }
+  await saveBrew(page);
+  const before = (await storedBrews(page)).map((brew) => brew.config.uuid);
+
+  await openBrewParameterPage(page, 'Define repeat parameters');
+  await setParameter(page, 'Ground Coffee', false);
+  await backToBrews(page);
+  // The brew of two beans is the newest, on top of the list.
+  await brewAction(page, 'Repeat');
+
+  await expect(page.getByText('Multiple beans: 2')).toBeVisible();
+  for (const name of [first, second]) {
+    await expect(
+      page
+        .getByRole('group', { name, exact: true })
+        .getByRole('textbox', { name: DOSE, disabled: false }),
+    ).toHaveValue('0');
+  }
+  await saveBrew(page);
+
+  const added = (await storedBrews(page)).find(
+    (brew) => !before.includes(brew.config.uuid),
+  ) as unknown as Record<string, unknown>;
+  expect(added.bean_parts).toEqual([
+    { bean: await uuidOfBean(page, first), grind_weight: 0 },
+    { bean: await uuidOfBean(page, second), grind_weight: 0 },
+  ]);
 });

@@ -192,6 +192,27 @@ describe('BrewBrewingComponent with several beans', () => {
       expect(data.grind_weight).toBe(18);
     });
 
+    it('repeats every bean of a template when only the bean is repeated', async () => {
+      const form = loading();
+      form.settings.repeat_coffee_parameters.bean_type = true;
+      form.settings.repeat_coffee_parameters.grind_weight = false;
+      form.settings.repeat_coffee_parameters.bean_weight_in = false;
+      beans.B.finished = false;
+
+      await (
+        form as unknown as {
+          __loadBrew: (_brew: Brew, _template: boolean) => Promise<void>;
+        }
+      ).__loadBrew(brewWithTwoBeans(), true);
+
+      expect(data.bean_parts).toEqual([
+        { bean: 'A', grind_weight: 0 },
+        { bean: 'B', grind_weight: 0 },
+      ]);
+      expect(data.bean).toBe('A');
+      expect(data.grind_weight).toBe(0);
+    });
+
     it('takes only the first bean and the whole dose as last used values', async () => {
       const form = loading();
       form.settings.default_last_coffee_parameters.bean_type = true;
