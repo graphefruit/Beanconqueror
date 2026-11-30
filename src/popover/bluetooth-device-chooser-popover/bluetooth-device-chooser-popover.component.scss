@@ -7,3 +7,9 @@
   vertical-align: middle;
   margin-inline-end: 8px;
 }
+
+// Ionic cuts a radio label off at one line; name, type, state and id stay readable.
+ion-radio::part(label) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

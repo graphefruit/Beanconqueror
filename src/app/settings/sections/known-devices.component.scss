@@ -15,3 +15,8 @@
 ion-list ion-item ion-button ion-icon {
   top: 0;
 }
+
+// A name with a serial number has no space to wrap at.
+ion-label {
+  overflow-wrap: anywhere;
+}

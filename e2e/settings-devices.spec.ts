@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { axe } from './support/axe';
@@ -346,6 +346,13 @@ function bluetoothCalls(page: Page): Promise<string[]> {
   );
 }
 
+function labelCutOff(radio: Locator): Promise<boolean> {
+  return radio.evaluate((element) => {
+    const label = element.shadowRoot!.querySelector('[part="label"]')!;
+    return label.scrollWidth > label.clientWidth;
+  });
+}
+
 function withKnownScales(settings: StoredSettings): void {
   settings.scale_id = 'AA:BB:CC:DD:EE:01';
   settings.scale_type = 'DECENT';
@@ -393,6 +400,10 @@ test('the known scales come first, picking one only selects it, and one not foun
   await expect(scales.nth(1)).toHaveAccessibleName(/^LUNAR-123, LUNAR/);
   await expect(known).toContainText('last connected: unknown');
   await expect(known).toContainText('last connected on');
+  // Ionic cuts a radio label off at one line; each entry stays readable in full.
+  for (const scale of await scales.all()) {
+    expect(await labelCutOff(scale)).toBe(false);
+  }
   const connect = page.getByRole('button', { name: 'Connect', exact: true });
   await expect(connect).toBeDisabled();
   // The start connection of the app tries the scale in use once; the chooser waits for it.
