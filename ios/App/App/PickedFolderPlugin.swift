@@ -109,13 +109,15 @@ class PickedFolderPlugin: CAPPlugin, CAPBridgedPlugin {
         ) else {
             throw CocoaError(.fileReadUnknown)
         }
-        let depth = folder.pathComponents.count
+        // The walker hands out paths with symlinks resolved (/var becomes
+        // /private/var on iOS), so both sides are resolved before counting.
+        let depth = folder.resolvingSymlinksInPath().pathComponents.count
         var paths: [String] = []
         for case let url as URL in walker {
             guard try url.resourceValues(forKeys: Set(keys)).isRegularFile == true else {
                 continue
             }
-            var parts = Array(url.pathComponents.dropFirst(depth))
+            var parts = Array(url.resolvingSymlinksInPath().pathComponents.dropFirst(depth))
             let name = parts.removeLast()
             if name.hasPrefix(".") {
                 guard name.hasSuffix(".icloud") else {
