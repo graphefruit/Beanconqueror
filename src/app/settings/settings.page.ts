@@ -342,6 +342,22 @@ export class SettingsPage implements OnDestroy {
       });
   }
 
+  /** While the grinder is connected its values are the source of truth, so they're shown read only. */
+  public isGrinderConnected(): boolean {
+    return !!this.bleManager.getGrinderDevice();
+  }
+
+  /** Mills that can be linked to the bluetooth grinder (active ones, plus the currently linked one) */
+  public getGrinderSyncMills(): Array<Mill> {
+    return this.uiMillStorage
+      .getAllEntries()
+      .filter(
+        (mill) =>
+          mill.finished === false ||
+          mill.config.uuid === this.settings.grinder_mill,
+      );
+  }
+
   private attachToGrinderChange(): void {
     const grinderDevice: GrinderDevice = this.bleManager.getGrinderDevice();
     this.deattachFromGrinderChange();

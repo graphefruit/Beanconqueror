@@ -47,6 +47,7 @@ import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 import { Subscription } from 'rxjs';
 
 import { BrewPopoverExtractionComponent } from 'src/app/brew/brew-popover-extraction/brew-popover-extraction.component';
+import { Grinder } from 'src/classes/devices/grinderBluetoothDevice';
 import { RefractometerDevice } from 'src/classes/devices/refractometerBluetoothDevice';
 import { BrewBeverageQuantityCalculatorComponent } from '../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { BrewBrixCalculatorComponent } from '../../../app/brew/brew-brix-calculator/brew-brix-calculator.component';
@@ -120,6 +121,11 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph/brew-brewing-gr
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 
 declare var cordova;
+
+/** Wait until the user stopped typing before writing to the grinder */
+const GRINDER_SYNC_PUSH_DEBOUNCE_MS = 500;
+/** Ignore grinder broadcasts shortly after a local edit, so they don't overwrite the user's input */
+const GRINDER_SYNC_LOCAL_EDIT_GRACE_MS = 1500;
 
 @Component({
   selector: 'brew-brewing',
@@ -253,6 +259,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public choosenPreparation: Preparation = undefined;
   public choosenMill: Mill = undefined;
+
+  private grinderChangeSubscription: Subscription = undefined;
+  private grinderSyncPushTimeout: ReturnType<typeof setTimeout> = undefined;
+  /** Set once the brew has started - from then on the grinder is left alone */
+  private grinderSyncLocked: boolean = false;
+  private lastGrinderValues: Pick<Grinder, 'burr_gap' | 'rpm_speed'> =
+    undefined;
+  private lastGrinderSyncLocalEdit: number = 0;
   protected readonly MILL_FUNCTION_PIPE_ENUM = MILL_FUNCTION_PIPE_ENUM;
 
   public uiShowSectionAfterBrew: boolean = false;
@@ -463,6 +477,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             _type === CoffeeBluetoothServiceEvent.DISCONNECTED_REFRACTOMETER
           ) {
             this.deattachToRefractometerChange();
+          } else if (_type === CoffeeBluetoothServiceEvent.CONNECTED_GRINDER) {
+            this.attachToGrinderChanges();
+          } else if (
+            _type === CoffeeBluetoothServiceEvent.DISCONNECTED_GRINDER
+          ) {
+            this.deattachToGrinderChanges();
           }
           this.setUIParams();
           this.checkChanges();
@@ -473,6 +493,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       if (this.refractometerConnected()) {
         await this.__connectRefractometerDevice(true);
       }
+
+      this.attachToGrinderChanges();
 
       // Trigger change rating
       this.changedRating();
@@ -568,6 +590,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.bluetoothSubscription = undefined;
     }
     this.deattachToRefractometerChange();
+    this.deattachToGrinderChanges();
     this.deattachToPreparationMethodFocused();
     try {
       this.brewBrewingGraphEl?.destroy();
@@ -719,6 +742,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async timerStarted(_event) {
+    // The brew has started - stop syncing with the grinder, whatever triggered the start.
+    this.lockGrinderSync();
     if (this.timer.isTimerRunning()) {
       //Maybe we got temperature threshold, bar threshold, and weight threshold, it could be three triggers. so we ignore that one
       return;
@@ -1082,6 +1107,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public async timerReset(_event) {
     await this.brewBrewingGraphEl.timerReset(_event);
+    this.unlockGrinderSync();
   }
 
   public temperatureTimeChanged(_event): void {
@@ -1854,6 +1880,243 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     } else {
       this.choosenMill = undefined;
     }
+    // Selecting the linked mill (re)starts the sync with the grinder.
+    this.startGrinderSync();
+  }
+
+  /**
+   * Called from the grind size / mill speed inputs.
+   */
+  public grinderSyncBrewValueChanged(): void {
+    this.lastGrinderSyncLocalEdit = Date.now();
+    this.scheduleGrinderPush();
+  }
+
+  /**
+   * The grinder is synced with the brew when
+   * - it's a new brew (not edit) and it has not started yet,
+   * - grinder sync is activated in the settings,
+   * - the mill linked to the grinder is selected in the brew,
+   * - and the grinder is connected.
+   */
+  private isGrinderSyncActive(): boolean {
+    if (this.isEdit || this.grinderSyncLocked) {
+      return false;
+    }
+    if (
+      this.settings?.grinder_brew_sync_active !== true ||
+      !this.settings.grinder_mill ||
+      this.data?.mill !== this.settings.grinder_mill
+    ) {
+      return false;
+    }
+    if (this.timer?.isTimerRunning()) {
+      return false;
+    }
+    return !!this.bleManager.getGrinderDevice();
+  }
+
+  /** Only sync the values the user actually sees in the brew. */
+  private getGrinderSyncFields(): { burrGap: boolean; rpm: boolean } {
+    const preparation = this.getPreparation();
+    const manageParameters = preparation?.use_custom_parameters
+      ? preparation.manage_parameters
+      : this.settings.manage_parameters;
+    return {
+      burrGap: manageParameters.grind_size === true,
+      rpm:
+        manageParameters.mill_speed === true &&
+        this.choosenMill?.has_adjustable_speed !== false,
+    };
+  }
+
+  private attachToGrinderChanges(): void {
+    this.deattachToGrinderChanges();
+    if (this.isEdit) {
+      return;
+    }
+    const grinderDevice = this.bleManager.getGrinderDevice();
+    if (!grinderDevice) {
+      return;
+    }
+    this.grinderChangeSubscription = grinderDevice.grinderChange.subscribe(
+      (grinder) => {
+        this.ngZone.run(() => {
+          this.applyGrinderValuesToBrew(grinder);
+        });
+      },
+    );
+    this.startGrinderSync();
+  }
+
+  private deattachToGrinderChanges(): void {
+    if (this.grinderChangeSubscription) {
+      this.grinderChangeSubscription.unsubscribe();
+      this.grinderChangeSubscription = undefined;
+    }
+    this.clearGrinderPush();
+    this.lastGrinderValues = undefined;
+  }
+
+  /**
+   * Initial sync: brew fields that are empty are taken over from the grinder,
+   * afterwards the brew values are written to the grinder.
+   */
+  private startGrinderSync(): void {
+    if (!this.isGrinderSyncActive()) {
+      return;
+    }
+    this.lastGrinderValues = undefined;
+    const grinderDevice = this.bleManager.getGrinderDevice();
+    if (grinderDevice.hasGrinderData()) {
+      this.applyGrinderValuesToBrew(grinderDevice.getGrinder());
+    }
+    this.scheduleGrinderPush(0);
+  }
+
+  private lockGrinderSync(): void {
+    this.grinderSyncLocked = true;
+    this.clearGrinderPush();
+  }
+
+  private unlockGrinderSync(): void {
+    if (!this.grinderSyncLocked) {
+      return;
+    }
+    this.grinderSyncLocked = false;
+    // The user may have changed the grinder while brewing, keep tracking from now on.
+    this.scheduleGrinderPush(0);
+  }
+
+  private clearGrinderPush(): void {
+    if (this.grinderSyncPushTimeout) {
+      clearTimeout(this.grinderSyncPushTimeout);
+      this.grinderSyncPushTimeout = undefined;
+    }
+  }
+
+  private scheduleGrinderPush(
+    _delay: number = GRINDER_SYNC_PUSH_DEBOUNCE_MS,
+  ): void {
+    this.clearGrinderPush();
+    if (!this.isGrinderSyncActive()) {
+      return;
+    }
+    this.grinderSyncPushTimeout = setTimeout(() => {
+      this.grinderSyncPushTimeout = undefined;
+      void this.pushBrewValuesToGrinder();
+    }, _delay);
+  }
+
+  private async pushBrewValuesToGrinder(): Promise<void> {
+    if (!this.isGrinderSyncActive()) {
+      return;
+    }
+    const current = this.bleManager.getGrinderDevice().getGrinder();
+    const fields = this.getGrinderSyncFields();
+    const attributes: Partial<Grinder> = {};
+
+    const burrGap = this.parseGrinderNumber(this.data.grind_size);
+    if (
+      fields.burrGap &&
+      burrGap !== undefined &&
+      burrGap !== current.burr_gap
+    ) {
+      attributes.burr_gap = burrGap;
+    }
+    const rpm = this.parseGrinderNumber(this.data.mill_speed);
+    if (fields.rpm && rpm !== undefined && rpm !== current.rpm_speed) {
+      attributes.rpm_speed = rpm;
+    }
+    if (Object.keys(attributes).length === 0) {
+      return;
+    }
+
+    this.uiLog.log(
+      'Grinder sync - write brew values to grinder ' +
+        JSON.stringify(attributes),
+    );
+    const success = await this.bleManager.setGrinderLiveSettings(attributes);
+    if (!success) {
+      this.uiLog.log('Grinder sync - writing values to grinder failed');
+    }
+  }
+
+  /**
+   * Takes over values that were changed on the grinder itself.
+   * Echoes of our own writes match the brew values already and are ignored.
+   */
+  private applyGrinderValuesToBrew(_grinder: Partial<Grinder>): void {
+    const previous = this.lastGrinderValues;
+    this.lastGrinderValues = {
+      burr_gap: _grinder.burr_gap,
+      rpm_speed: _grinder.rpm_speed,
+    };
+
+    if (!this.isGrinderSyncActive()) {
+      return;
+    }
+    if (
+      this.grinderSyncPushTimeout ||
+      Date.now() - this.lastGrinderSyncLocalEdit <
+        GRINDER_SYNC_LOCAL_EDIT_GRACE_MS
+    ) {
+      // The user is editing, the brew values win.
+      return;
+    }
+
+    const fields = this.getGrinderSyncFields();
+    let changed = false;
+
+    const grinderBurrGap = this.parseGrinderNumber(_grinder.burr_gap);
+    if (
+      fields.burrGap &&
+      grinderBurrGap !== undefined &&
+      grinderBurrGap !== this.parseGrinderNumber(this.data.grind_size) &&
+      (previous
+        ? previous.burr_gap !== _grinder.burr_gap
+        : this.parseGrinderNumber(this.data.grind_size) === undefined)
+    ) {
+      this.data.grind_size = String(
+        this.uiHelper.toFixedIfNecessary(grinderBurrGap, 2),
+      );
+      changed = true;
+    }
+
+    const grinderRpm = this.parseGrinderNumber(_grinder.rpm_speed);
+    if (
+      fields.rpm &&
+      grinderRpm !== undefined &&
+      grinderRpm !== this.parseGrinderNumber(this.data.mill_speed) &&
+      (previous
+        ? previous.rpm_speed !== _grinder.rpm_speed
+        : this.parseGrinderNumber(this.data.mill_speed) === undefined)
+    ) {
+      this.data.mill_speed = grinderRpm;
+      changed = true;
+    }
+
+    if (changed) {
+      this.uiLog.log(
+        'Grinder sync - took over grinder values ' + JSON.stringify(_grinder),
+      );
+      this.checkChanges();
+    }
+  }
+
+  /**
+   * Grind size is free text - only plain positive numbers ("2.5" / "2,5") are synced.
+   */
+  private parseGrinderNumber(_value: unknown): number | undefined {
+    if (_value === undefined || _value === null) {
+      return undefined;
+    }
+    const normalized = String(_value).trim().replace(',', '.');
+    if (!/^\d+(\.\d+)?$/.test(normalized)) {
+      return undefined;
+    }
+    const parsed = Number(normalized);
+    return parsed > 0 ? parsed : undefined;
   }
 
   protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;

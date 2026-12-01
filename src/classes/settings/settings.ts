@@ -255,6 +255,9 @@ export class Settings implements ISettings {
   public grinder_feedspeed: number;
   public grinder_stay_connected: boolean;
   public grinder_log: boolean;
+  public grinder_brew_sync_active: boolean;
+  /** UUID of the mill that represents the connected bluetooth grinder */
+  public grinder_mill: string;
 
   public currency: string;
   public brew_display_image_type: BREW_DISPLAY_IMAGE_TYPE;
@@ -620,6 +623,8 @@ export class Settings implements ISettings {
     this.grinder_feedspeed = 0;
     this.grinder_stay_connected = false;
     this.grinder_log = false;
+    this.grinder_brew_sync_active = false;
+    this.grinder_mill = '';
 
     this.currency = 'EUR';
     this.brew_milliseconds_leading_digits = 3;

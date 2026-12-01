@@ -1232,7 +1232,7 @@
         "DISCONNECTED_SUCCESSFULLY": "Grinder device disconnected",
         "DISCONNECTED_UNPLANNED": "Grinder device disconnected unexpectedly",
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep grinder connected even when app is in the background",
-        "INFORMATION_DESCRIPTION": "Supported devices are: BOOKOO MT80. Generic grinder discovery also matches Bluetooth devices with \"grinder\" in the advertised name.",
+        "INFORMATION_DESCRIPTION": "Supported devices are: BOOKOO MT80",
         "BLUETOOTH_SCAN_RUNNING": "Searching for grinder device for up to 60s",
         "BLUETOOTH_NOT_ENABLED": "Bluetooth not activated, please activate to work properly",
         "REQUEST_PERMISSION": {
@@ -1240,9 +1240,14 @@
             "BLUETOOTH": "To find grinder devices, the app needs access to bluetooth"
         },
         "LOG": "Activate log files for grinder device",
-        "BURR_GAP": "Burr gap",
+        "BURR_GAP": "Burr gap (µm)",
         "RPM_SPEED": "RPM speed",
-        "FEEDSPEED": "Feedspeed"
+        "FEEDSPEED": "Feedspeed",
+        "VALUES_READ_FROM_DEVICE": "These values are read from the connected grinder and can't be edited here.",
+        "BREW_SYNC_ACTIVE": "Sync grinder with brew",
+        "BREW_SYNC_ACTIVE_DESCRIPTION": "When the linked mill is selected in a brew, the grind size (burr gap in µm) and mill speed (RPM) are sent to the grinder, and changes on the grinder are taken over into the brew. Syncing stops as soon as the brew timer starts.",
+        "BREW_SYNC_MILL": "Mill linked to the grinder",
+        "BREW_SYNC_MILL_PLACEHOLDER": "Choose the mill that represents this grinder"
     },
     "COPIED_TO_CLIPBOARD_SUCCESSFULLY": "Added to clipboard",
     "COPIED_TO_CLIPBOARD_UNSUCCESSFULLY": "Could not be added to clipboard",

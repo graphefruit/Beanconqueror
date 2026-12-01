@@ -248,6 +248,8 @@ export interface ISettings {
   grinder_feedspeed: number;
   grinder_stay_connected: boolean;
   grinder_log: boolean;
+  grinder_brew_sync_active: boolean;
+  grinder_mill: string;
 
   currency: string;
   brew_display_image_type: BREW_DISPLAY_IMAGE_TYPE;

@@ -14,7 +14,10 @@ import { Logger } from 'src/classes/devices/common/logger';
 import { DifluidMicrobalance } from 'src/classes/devices/difluidMicrobalance';
 import { DiFluidR2Refractometer } from 'src/classes/devices/difluidR2Refractometer';
 import { ETITemperature } from 'src/classes/devices/etiTemperature';
-import { GrinderDevice } from 'src/classes/devices/grinderBluetoothDevice';
+import {
+  Grinder,
+  GrinderDevice,
+} from 'src/classes/devices/grinderBluetoothDevice';
 import { MeaterThermometer } from 'src/classes/devices/meaterThermometer';
 import { PressureDevice } from 'src/classes/devices/pressureBluetoothDevice';
 import { PrsPressure } from 'src/classes/devices/prsPressure';
@@ -732,6 +735,20 @@ export class CoffeeBluetoothDevicesService {
       return 0;
     } catch (ex) {
       return 0;
+    }
+  }
+
+  public async setGrinderLiveSettings(
+    attributes: Partial<Grinder>,
+  ): Promise<boolean> {
+    if (!this.grinderDevice) {
+      return false;
+    }
+    try {
+      return await this.grinderDevice.setLiveSettings(attributes);
+    } catch (ex) {
+      this.logger.error('Setting grinder live settings failed', ex);
+      return false;
     }
   }
 

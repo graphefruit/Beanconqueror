@@ -1860,20 +1860,46 @@
           </ion-checkbox>
         </ion-item>
         <ion-item>
+          <ion-checkbox label-placement='start' (ngModelChange)="saveSettings();"
+            [(ngModel)]="settings.grinder_brew_sync_active">
+            <div class="ion-label" style="white-space: normal;">
+              <h2>{{ "GRINDER.BREW_SYNC_ACTIVE" | translate }}</h2>
+              <p>{{ "GRINDER.BREW_SYNC_ACTIVE_DESCRIPTION" | translate }}</p>
+            </div>
+          </ion-checkbox>
+        </ion-item>
+        @if (settings.grinder_brew_sync_active) {
+        <ion-item>
+          <ion-select label-placement="stacked" label="{{ 'GRINDER.BREW_SYNC_MILL' | translate }}"
+            placeholder="{{ 'GRINDER.BREW_SYNC_MILL_PLACEHOLDER' | translate }}"
+            [(ngModel)]="settings.grinder_mill" (ngModelChange)="saveSettings();"
+            okText="{{ 'CHOOSE' | translate }}" cancelText="{{ 'CANCEL' | translate }}">
+            @for (mill of getGrinderSyncMills(); track mill.config.uuid) {
+            <ion-select-option [value]="mill.config.uuid">{{ mill.name }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+        }
+        <ion-item>
           <ion-input type="number" inputmode="decimal" label="{{ 'GRINDER.BURR_GAP' | translate }}"
-            label-placement="stacked" [(ngModel)]="settings.grinder_burr_gap" (ionBlur)="saveSettings()">
+            label-placement="stacked" [(ngModel)]="settings.grinder_burr_gap" [readonly]="isGrinderConnected()" (ionBlur)="saveSettings()">
           </ion-input>
         </ion-item>
         <ion-item>
           <ion-input type="number" inputmode="numeric" label="{{ 'GRINDER.RPM_SPEED' | translate }}"
-            label-placement="stacked" [(ngModel)]="settings.grinder_rpm_speed" (ionBlur)="saveSettings()">
+            label-placement="stacked" [(ngModel)]="settings.grinder_rpm_speed" [readonly]="isGrinderConnected()" (ionBlur)="saveSettings()">
           </ion-input>
         </ion-item>
         <ion-item>
           <ion-input type="number" inputmode="decimal" label="{{ 'GRINDER.FEEDSPEED' | translate }}"
-            label-placement="stacked" [(ngModel)]="settings.grinder_feedspeed" (ionBlur)="saveSettings()">
+            label-placement="stacked" [(ngModel)]="settings.grinder_feedspeed" [readonly]="isGrinderConnected()" (ionBlur)="saveSettings()">
           </ion-input>
         </ion-item>
+        @if (isGrinderConnected()) {
+        <ion-item lines="none">
+          <ion-note>{{ "GRINDER.VALUES_READ_FROM_DEVICE" | translate }}</ion-note>
+        </ion-item>
+        }
         <ion-item>
           <ion-checkbox label-placement='start' (ionBlur)="toggleLog();" [(ngModel)]="settings.grinder_log">
             <div class="ion-label" style="white-space: normal;">

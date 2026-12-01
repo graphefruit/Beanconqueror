@@ -55,6 +55,14 @@ export abstract class GrinderDevice {
     return Promise.resolve();
   }
 
+  /**
+   * Writes new grinder attributes (burr gap, rpm, ...) to the device.
+   * Devices that can't be written to keep this default and resolve false.
+   */
+  public setLiveSettings(_attributes: Partial<Grinder>): Promise<boolean> {
+    return Promise.resolve(false);
+  }
+
   public getGrinder(): Grinder {
     return { ...this.grinder };
   }

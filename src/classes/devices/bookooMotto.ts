@@ -199,7 +199,9 @@ export class BookooMotto extends GrinderDevice {
     await this.deattachNotification();
   }
 
-  public async setLiveSettings(attributes: Partial<Grinder>): Promise<boolean> {
+  public override async setLiveSettings(
+    attributes: Partial<Grinder>,
+  ): Promise<boolean> {
     if (!this.isReady) {
       this.logger.log('Ignoring Bookoo Motto settings write before ready');
       return false;
