@@ -382,10 +382,13 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
           const withoutField = bean('Old backup');
           (withoutField as unknown as Record<string, unknown>)[field] = null;
 
-          const result = sorted(
-            [withField('B', 'b'), withoutField, withField('A', 'a')],
-            after,
-          );
+          let result: ReturnType<typeof sorted> = [];
+          expect(() => {
+            result = sorted(
+              [withField('B', 'b'), withoutField, withField('A', 'a')],
+              after,
+            );
+          }).not.toThrow();
 
           expect(result.length).toBe(3);
           // Without a name, the old bean shows as null in the sort by name.

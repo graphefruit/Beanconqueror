@@ -353,16 +353,19 @@ describe('GaggiMate shot files', () => {
       'reads a shot of format 8 that current GaggiMate firmware writes',
       'rejects it as an unsupported version, the shot list stays empty',
       () => {
-        const shot = parser.parseBinaryShot(
-          shotFile({
-            version: 8,
-            fields,
-            samples: [[1_000, 935, 92, 250, 150, 362]],
-          }),
-          9,
-        );
+        let shot: ReturnType<typeof parser.parseBinaryShot> | undefined;
+        expect(() => {
+          shot = parser.parseBinaryShot(
+            shotFile({
+              version: 8,
+              fields,
+              samples: [[1_000, 935, 92, 250, 150, 362]],
+            }),
+            9,
+          );
+        }).not.toThrow();
 
-        expect(shot.samples[0].v).toBe(36.2);
+        expect(shot?.samples[0]?.v).toBe(36.2);
       },
     );
   });

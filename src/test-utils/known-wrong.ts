@@ -22,6 +22,11 @@ const specPrototype = (
  * and asks to turn it into an ordinary it(), so a fix cannot go unnoticed and
  * from then on guards the behaviour like any other spec.
  *
+ * Only failed expectations count as "wrong today". An error thrown by the code
+ * under test fails the spec, so a new crash cannot hide behind a known wrong
+ * value; where throwing is the known wrong behaviour, say so with
+ * expect(() => ...).not.toThrow().
+ *
  * @param expectation the right behaviour, worded like the name of an it()
  * @param today what the app does instead
  */
@@ -51,7 +56,7 @@ async function failuresOf(
     data,
     isError,
   ) {
-    if (passed) {
+    if (passed || isError) {
       record.call(this, passed, data, isError);
     } else {
       failures++;
@@ -59,8 +64,6 @@ async function failuresOf(
   };
   try {
     await assertions();
-  } catch {
-    failures++;
   } finally {
     specPrototype.addExpectationResult = record;
   }

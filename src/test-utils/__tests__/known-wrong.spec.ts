@@ -49,14 +49,26 @@ describe('itKnownWrong', () => {
     expect(window.fail).not.toHaveBeenCalled();
   });
 
-  it('passes while the code under test throws', async () => {
+  it('passes while an expectation about a throw fails', async () => {
     await declared(() =>
-      itKnownWrong('parses', 'throws', () => {
-        throw new Error('broken');
-      }),
+      itKnownWrong('parses', 'throws', () =>
+        expect(() => {
+          throw new Error('broken');
+        }).not.toThrow(),
+      ),
     ).body();
 
     expect(window.fail).not.toHaveBeenCalled();
+  });
+
+  it('lets an unexpected error of the code under test fail the spec', async () => {
+    await expectAsync(
+      declared(() =>
+        itKnownWrong('parses', 'returns the wrong value', () => {
+          throw new Error('crash');
+        }),
+      ).body(),
+    ).toBeRejectedWithError('crash');
   });
 
   it('fails once the expectations pass, asking for an ordinary it()', async () => {
