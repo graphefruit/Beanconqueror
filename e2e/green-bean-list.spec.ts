@@ -298,11 +298,10 @@ test('a stored sorting is used on the next start', async ({ page }) => {
   });
   await startWithGreenBeans(page, data);
 
-  expect(await greenBeanNames(page)).toEqual([
-    GREEN_BEANS.ethiopia,
-    GREEN_BEANS.brazil,
-    GREEN_BEANS.kenya,
-  ]);
+  // The list renders after the header that startWithGreenBeans waits for.
+  await expect
+    .poll(() => greenBeanNames(page))
+    .toEqual([GREEN_BEANS.ethiopia, GREEN_BEANS.brazil, GREEN_BEANS.kenya]);
   await expect(
     page.getByRole('button', { name: 'Sort green beans (active)' }),
   ).toBeVisible();
