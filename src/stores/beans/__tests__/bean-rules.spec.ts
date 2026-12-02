@@ -495,15 +495,26 @@ describe('refreshFromQrCode', () => {
     expect(bean.aromatics).toBe('cherry');
     expect(bean.roast).toBe('CITY_ROAST' as ROASTS_ENUM);
     expect(bean.url).toBe('https://roaster.example');
-    expect(bean.decaffeinated).toBeFalse();
+    expect(bean.decaffeinated).toBeTrue();
   });
 
-  it('completes the origins and keeps further ones of the user', () => {
+  it('marks a bean decaffeinated when the code says so', () => {
+    expect(
+      refreshed({ decaffeinated: false }, { decaffeinated: true })
+        .decaffeinated,
+    ).toBeTrue();
+  });
+
+  it('completes the origin of the same country and keeps further ones', () => {
     const bean = refreshed(
       {
         bean_information: [
-          origin({ country: 'Old', farm: 'My farm', purchasing_price: 9 }),
           origin({ country: 'Added by me' }),
+          origin({
+            country: 'ethiopia ',
+            farm: 'My farm',
+            purchasing_price: 9,
+          }),
         ],
       },
       { bean_information: [origin({ country: 'Ethiopia', region: 'Guji' })] },
@@ -517,6 +528,22 @@ describe('refreshFromQrCode', () => {
         purchasing_price: 9,
       }),
       origin({ country: 'Added by me' }),
+    ]);
+  });
+
+  it('never mixes an origin of another country into the one of the code', () => {
+    const bean = refreshed(
+      {
+        bean_information: [
+          origin({ country: 'Kenya', farm: 'Farm X', purchasing_price: 9 }),
+        ],
+      },
+      { bean_information: [origin({ country: 'Ethiopia', region: 'Guji' })] },
+    );
+
+    expect(bean.bean_information).toEqual([
+      origin({ country: 'Ethiopia', region: 'Guji' }),
+      origin({ country: 'Kenya', farm: 'Farm X', purchasing_price: 9 }),
     ]);
   });
 

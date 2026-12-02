@@ -12,6 +12,7 @@ import { Brew } from '../../../classes/brew/brew';
 import { BeanListViewParameter } from '../../../classes/parameter/beanListViewParameter';
 import { Settings } from '../../../classes/settings/settings';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
+import QR_TRACKING from '../../../data/tracking/qrTracking';
 import { BEAN_ACTION } from '../../../enums/beans/beanAction';
 import { BeanGroup } from '../../../interfaces/bean/beanGroup';
 import { IBean } from '../../../interfaces/bean/iBean';
@@ -1365,6 +1366,29 @@ describe('BeanInformationComponent', () => {
 
         expect(alert.showMessage).toHaveBeenCalled();
         expect(beans.update).not.toHaveBeenCalled();
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+        expect(analytics.trackEvent).not.toHaveBeenCalledWith(
+          QR_TRACKING.TITLE,
+          QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
+        );
+      });
+
+      it('reports success only once the bean is saved', async () => {
+        alert.showConfirm.and.resolveTo('YES');
+        server.getBeanInformation.and.resolveTo({ error: null });
+        spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
+          new Bean(),
+        );
+        beans.update.and.rejectWith(new Error('storage full'));
+
+        await card.showBeanActions(event());
+
+        expect(alert.showMessage).toHaveBeenCalled();
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+        expect(analytics.trackEvent).not.toHaveBeenCalledWith(
+          QR_TRACKING.TITLE,
+          QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
+        );
       });
     });
 

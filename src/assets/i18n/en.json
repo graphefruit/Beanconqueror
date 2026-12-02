@@ -921,7 +921,7 @@
     "PREPARATION_TYPE_ROK": "ROK",
     "PREPARATION_TYPE_TORNADO_DUO": "Tornado Duo",
     "PREPARATION_TYPE_TRICOLATE": "Tricolate",
-    "QR_CODE_REFRESH_DATA_MESSAGE": "The roaster's details for this bean will be updated from its QR code. Your own entries, such as rating, photos, note and an entered roast date, amount and cost, stay. Continue?",
+    "QR_CODE_REFRESH_DATA_MESSAGE": "The roaster's details for this bean, such as name, roaster, roast and aromatics, will be replaced by those from its QR code, also where you changed them. Your own entries, such as rating, photos, note and an entered roast date, amount and cost, stay. Continue?",
     "POPOVER_QR_CODE_REFRESH": "Reload data",
     "BREW_FLOW_WEIGHT_REALTIME": "Flow (Realtime)",
     "SMART_SCALE_STOP_TIMER_ON_BREW": "Stop scale timer on new brew",

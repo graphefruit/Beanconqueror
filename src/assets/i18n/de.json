@@ -921,7 +921,7 @@
     "PREPARATION_TYPE_ROK": "ROK",
     "PREPARATION_TYPE_TORNADO_DUO": "Tornado Duo",
     "PREPARATION_TYPE_TRICOLATE": "Tricolate",
-    "QR_CODE_REFRESH_DATA_MESSAGE": "Die Angaben der Rösterei zu dieser Bohne werden aus dem QR-Code aktualisiert. Deine eigenen Angaben wie Bewertung, Fotos, Notiz und ein eingetragenes Röstdatum, Menge und Kosten bleiben erhalten. Jetzt fortfahren?",
+    "QR_CODE_REFRESH_DATA_MESSAGE": "Die Angaben der Rösterei zu dieser Bohne, etwa Name, Röster, Röstgrad und Aromen, werden durch die aus dem QR-Code ersetzt, auch wenn du sie geändert hast. Deine eigenen Angaben wie Bewertung, Fotos, Notiz und ein eingetragenes Röstdatum, Menge und Kosten bleiben erhalten. Jetzt fortfahren?",
     "POPOVER_QR_CODE_REFRESH": "Daten neu laden",
     "BREW_FLOW_WEIGHT_REALTIME": "Fluss (Echtzeit)",
     "SMART_SCALE_STOP_TIMER_ON_BREW": "Waagenzeit bei neuer Brühung anhalten",

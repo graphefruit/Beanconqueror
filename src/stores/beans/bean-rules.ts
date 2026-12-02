@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBean } from '../../interfaces/bean/iBean';
+import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { DeepReadonly } from '../core/read-only';
 
 /**
@@ -205,15 +206,23 @@ type QrCodeFields =
   | (typeof OWN_FIELDS)[number]
   | 'bean_information';
 
-/** Zero and `UNKNOWN` are what the code and a new bean hold for "not given". */
+/**
+ * Zero, `false` and `UNKNOWN` are what the code and a new bean hold for "not
+ * given": a code without a word on caffeine must not undo an own "decaffeinated".
+ */
 function isBlank(value: unknown): boolean {
   return (
     value === undefined ||
     value === null ||
     value === '' ||
     value === 0 ||
+    value === false ||
     value === 'UNKNOWN'
   );
+}
+
+function countryOf(origin: IBeanInformation): string {
+  return (origin.country ?? '').trim().toLowerCase();
 }
 
 function filledIn<T extends object>(own: T, fromCode: T): T {
@@ -231,7 +240,8 @@ function filledIn<T extends object>(own: T, fromCode: T): T {
  * fields the code describes change, and only where it gives a value: the
  * user's own entries (rating, photos, archive and freezer state, a filled-in
  * roast date, amount, cost or note, origin details the code leaves blank,
- * further origins) stay.
+ * further origins) stay. An origin of the code completes the user's origin of
+ * the same country; one of another country never mixes with it.
  */
 export function refreshFromQrCode(
   own: BeanFields<QrCodeFields>,
@@ -250,11 +260,16 @@ export function refreshFromQrCode(
   }
   const ownOrigins = own.bean_information ?? [];
   const codeOrigins = fromCode.bean_information ?? [];
+  const unmatched = [...ownOrigins];
+  const fromCodeMerged = codeOrigins.map((origin) => {
+    const i = unmatched.findIndex(
+      (mine) => countryOf(mine) === countryOf(origin),
+    );
+    return i < 0 ? { ...origin } : filledIn(unmatched.splice(i, 1)[0], origin);
+  });
   changes.bean_information = [
-    ...codeOrigins.map((origin, i) =>
-      ownOrigins[i] ? filledIn(ownOrigins[i], origin) : { ...origin },
-    ),
-    ...ownOrigins.slice(codeOrigins.length).map((origin) => ({ ...origin })),
+    ...fromCodeMerged,
+    ...unmatched.map((origin) => ({ ...origin })),
   ];
   return changes as Partial<IBean>;
 }

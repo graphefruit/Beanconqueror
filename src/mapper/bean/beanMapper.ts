@@ -82,7 +82,10 @@ export class BeanMapper {
         newBean.weight = _serverResponse.weight;
         newBean.qr_code = _serverResponse.qr_code;
         newBean.cost = _serverResponse.cost;
-        newBean.cupping_points = String(_serverResponse.cupping_points ?? '');
+        // A number on the server, where 0 stands for none.
+        newBean.cupping_points = _serverResponse.cupping_points
+          ? String(_serverResponse.cupping_points)
+          : '';
         newBean.decaffeinated = _serverResponse.decaffeinated;
         newBean.ean_article_number = _serverResponse.ean_article_number;
         newBean.note = _serverResponse.note;
