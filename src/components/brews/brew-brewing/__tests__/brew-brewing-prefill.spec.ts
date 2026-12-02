@@ -1,0 +1,231 @@
+import { Brew } from '../../../../classes/brew/brew';
+import { Preparation } from '../../../../classes/preparation/preparation';
+import { Settings } from '../../../../classes/settings/settings';
+import { BREW_QUANTITY_TYPES_ENUM } from '../../../../enums/brews/brewQuantityTypes';
+import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
+import { BrewBrewingComponent } from '../brew-brewing.component';
+
+type Switches = Settings['default_last_coffee_parameters'];
+
+function allOff(switches: object): void {
+  for (const key of Object.keys(switches)) {
+    if (typeof switches[key] === 'boolean') {
+      switches[key] = false;
+    }
+  }
+}
+
+/**
+ * A new brew can start with the values of the last brew, and repeating a brew
+ * starts with the values of that brew. Each value is taken over only when its
+ * switch is on: those of a preparation with its own parameters, otherwise
+ * those of the settings.
+ */
+describe('BrewBrewingComponent values taken over from another brew', () => {
+  let component: BrewBrewingComponent;
+  let settings: Settings;
+  let preparation: Preparation;
+  let beans: Record<string, { finished: boolean; config: { uuid: string } }>;
+  let mills: Record<string, { finished: boolean; config: { uuid: string } }>;
+  let brews: Brew[];
+
+  beforeEach(() => {
+    settings = new Settings();
+    preparation = new Preparation();
+    for (const holder of [settings, preparation]) {
+      allOff(holder.default_last_coffee_parameters);
+      allOff(holder.repeat_coffee_parameters);
+    }
+    settings.manage_parameters.set_last_coffee_brew = false;
+    preparation.manage_parameters.set_last_coffee_brew = false;
+    preparation.use_custom_parameters = false;
+    beans = {};
+    mills = {};
+    brews = [];
+
+    const data = new Brew();
+    spyOn(data, 'getPreparation').and.returnValue(preparation);
+    component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
+      data,
+      settings,
+      choosenPreparation: preparation,
+      uiBeanStorage: { getByUUID: (uuid: string) => beans[uuid] },
+      uiMillStorage: { getByUUID: (uuid: string) => mills[uuid] },
+      uiBrewStorage: { getAllEntries: () => brews },
+      uiPreparationStorage: { getByUUID: () => undefined },
+    });
+  });
+
+  function source(values: Partial<Brew>): Brew {
+    return Object.assign(new Brew(), {
+      grind_size: '12',
+      grind_weight: 18,
+      note: 'Sweet',
+      brew_quantity: 250,
+      brew_quantity_type: 'ML' as BREW_QUANTITY_TYPES_ENUM,
+      brew_beverage_quantity: 36,
+      brew_beverage_quantity_type: 'GR' as BREW_QUANTITY_TYPES_ENUM,
+      ...values,
+    });
+  }
+
+  const presetFromLastBrew = (brew: Brew) =>
+    component['__loadBrew'](brew, false);
+  const repeat = (brew: Brew) => component['__loadBrew'](brew, true);
+
+  function switchOn(switches: Partial<Switches>, ...keys: (keyof Switches)[]) {
+    for (const key of keys) {
+      switches[key] = true;
+    }
+  }
+
+  describe('presetting with the last brew', () => {
+    it('takes over only the values switched on', async () => {
+      switchOn(settings.default_last_coffee_parameters, 'grind_size', 'note');
+
+      await presetFromLastBrew(source({}));
+
+      expect(component.data.grind_size).toBe('12');
+      expect(component.data.note).toBe('Sweet');
+      expect(component.data.grind_weight).toBe(0);
+      expect(component.data.brew_quantity).toBe(0);
+    });
+
+    it('takes over amounts together with their unit', async () => {
+      switchOn(
+        settings.default_last_coffee_parameters,
+        'brew_quantity',
+        'brew_beverage_quantity',
+      );
+
+      await presetFromLastBrew(source({}));
+
+      expect(component.data.brew_quantity).toBe(250);
+      expect(component.data.brew_quantity_type).toBe('ML');
+      expect(component.data.brew_beverage_quantity).toBe(36);
+      expect(component.data.brew_beverage_quantity_type).toBe('GR');
+    });
+
+    it('follows the switches of a preparation with its own parameters', async () => {
+      preparation.use_custom_parameters = true;
+      preparation.manage_parameters.set_last_coffee_brew = true;
+      switchOn(preparation.default_last_coffee_parameters, 'grind_size');
+      switchOn(settings.default_last_coffee_parameters, 'note');
+
+      await presetFromLastBrew(source({}));
+
+      expect(component.data.grind_size).toBe('12');
+      expect(component.data.note).toBe('');
+    });
+
+    it('follows the settings when the preparation with its own parameters does not preset', async () => {
+      preparation.use_custom_parameters = true;
+      preparation.manage_parameters.set_last_coffee_brew = false;
+      switchOn(preparation.default_last_coffee_parameters, 'grind_size');
+      switchOn(settings.default_last_coffee_parameters, 'note');
+
+      await presetFromLastBrew(source({}));
+
+      expect(component.data.grind_size).toBe('');
+      expect(component.data.note).toBe('Sweet');
+    });
+
+    it('leaves out an archived bean and grinder', async () => {
+      switchOn(settings.default_last_coffee_parameters, 'bean_type', 'mill');
+      beans['bean-a'] = { finished: true, config: { uuid: 'bean-a' } };
+      mills['mill-a'] = { finished: true, config: { uuid: 'mill-a' } };
+      component.data.bean = 'bean-new';
+      component.data.mill = 'mill-new';
+
+      await presetFromLastBrew(source({ bean: 'bean-a', mill: 'mill-a' }));
+
+      expect(component.data.bean).toBe('bean-new');
+      expect(component.data.mill).toBe('mill-new');
+    });
+
+    it('takes over a bean and grinder still in use', async () => {
+      switchOn(settings.default_last_coffee_parameters, 'bean_type', 'mill');
+      beans['bean-a'] = { finished: false, config: { uuid: 'bean-a' } };
+      mills['mill-a'] = { finished: false, config: { uuid: 'mill-a' } };
+
+      await presetFromLastBrew(source({ bean: 'bean-a', mill: 'mill-a' }));
+
+      expect(component.data.bean).toBe('bean-a');
+      expect(component.data.mill).toBe('mill-a');
+    });
+
+    it('starts without the graph and the reference graph of the other brew', async () => {
+      switchOn(settings.default_last_coffee_parameters, 'grind_size');
+      component.data.flow_profile = 'brews/other_flow_profile.json';
+      const other = source({ flow_profile: 'brews/other_flow_profile.json' });
+      other.reference_flow_profile.type = REFERENCE_GRAPH_TYPE.BREW;
+      other.reference_flow_profile.uuid = 'brew-0';
+
+      await presetFromLastBrew(other);
+
+      expect(component.data.flow_profile).toBe('');
+      expect(component.data.reference_flow_profile.type).toBe(
+        REFERENCE_GRAPH_TYPE.NONE,
+      );
+    });
+
+    it('presets with the newest brew when presetting is switched on', async () => {
+      settings.manage_parameters.set_last_coffee_brew = true;
+      switchOn(settings.default_last_coffee_parameters, 'grind_size');
+      const older = source({ grind_size: '10' });
+      older.config.unix_timestamp = 1000;
+      const newest = source({ grind_size: '14' });
+      newest.config.unix_timestamp = 2000;
+      brews = [older, newest];
+
+      await component['__loadLastBrew']();
+
+      expect(component.data.grind_size).toBe('14');
+    });
+
+    it('presets nothing when presetting is switched off', async () => {
+      switchOn(settings.default_last_coffee_parameters, 'grind_size');
+      brews = [source({ grind_size: '14' })];
+
+      await component['__loadLastBrew']();
+
+      expect(component.data.grind_size).toBe('');
+    });
+  });
+
+  describe('repeating a brew', () => {
+    it('takes over only the values switched on for repeating', async () => {
+      switchOn(settings.repeat_coffee_parameters, 'grind_weight');
+      switchOn(settings.default_last_coffee_parameters, 'grind_size');
+
+      await repeat(source({}));
+
+      expect(component.data.grind_weight).toBe(18);
+      expect(component.data.grind_size).toBe('');
+    });
+
+    it('follows a preparation with its own parameters that repeats', async () => {
+      preparation.use_custom_parameters = true;
+      preparation.repeat_coffee_parameters.repeat_coffee_active = true;
+      switchOn(preparation.repeat_coffee_parameters, 'note');
+      switchOn(settings.repeat_coffee_parameters, 'grind_weight');
+
+      await repeat(source({}));
+
+      expect(component.data.note).toBe('Sweet');
+      expect(component.data.grind_weight).toBe(0);
+    });
+
+    it('follows the settings when the preparation with its own parameters does not repeat', async () => {
+      preparation.use_custom_parameters = true;
+      preparation.repeat_coffee_parameters.repeat_coffee_active = false;
+      switchOn(preparation.repeat_coffee_parameters, 'note');
+      switchOn(settings.repeat_coffee_parameters, 'grind_weight');
+
+      await repeat(source({}));
+
+      expect(component.data.note).toBe('');
+      expect(component.data.grind_weight).toBe(18);
+    });
+  });
+});

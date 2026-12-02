@@ -17,6 +17,7 @@ import {
   installFakeClock,
   uninstallFakeClock,
 } from '../../../test-utils/fake-clock';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { BrewTimerComponent } from '../brew-timer.component';
 
 /**
@@ -185,6 +186,29 @@ describe('BrewTimerComponent', () => {
     expect(buttons()).toEqual(['Reset timer', 'Start timer']);
     await stop();
   });
+
+  it('shows the hours of a stored time from one hour on', async () => {
+    await open(false, { seconds: 3725 });
+
+    expect(shownTime()).toBe('1:02:05');
+    await stop();
+  });
+
+  itKnownWrong(
+    'shows the hours once the running brew time passes 59:59',
+    'starts again at 00:00',
+    async () => {
+      await open(false, { seconds: 3590 });
+      try {
+        press('Start timer');
+        await settle(15);
+
+        expect(shownTime()).toBe('1:00:05');
+      } finally {
+        await stop();
+      }
+    },
+  );
 
   it('starts at zero without a stored time', async () => {
     await open(false, { seconds: undefined });

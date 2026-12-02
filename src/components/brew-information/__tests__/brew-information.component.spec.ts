@@ -21,6 +21,8 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
 import { StorageClass } from '../../../classes/storageClass';
 import { BREW_ACTION } from '../../../enums/brews/brewAction';
+import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { BeanFunction } from '../../../pipes/bean/beanFunction';
 import { BrewFieldVisiblePipe } from '../../../pipes/brew/brewFieldVisible';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
@@ -45,6 +47,7 @@ import { VisualizerService } from '../../../services/visualizerService/visualize
 import { BrewCommands } from '../../../stores/brews/brew-commands';
 import { DeleteCommands } from '../../../stores/delete-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { ActionsPopoverComponent } from '../../actions-popover/actions-popover.component';
 import { BrewShareComponent } from '../../brew-share/brew-share.component';
 import { BrewInformationComponent } from '../brew-information.component';
@@ -979,6 +982,86 @@ describe('BrewInformationComponent', () => {
     it('hides an empty grind setting', () => {
       expect(grindColumn('')).toBeUndefined();
     });
+  });
+
+  describe('values of the card', () => {
+    /** The brew of makeBrew() with the preparation of the given style. */
+    function brewOfStyle(style: PREPARATION_STYLE_TYPE): Brew {
+      const brew = makeBrew();
+      (UIPreparationStorage as any).instance.getByUUID().style_type = style;
+      return brew;
+    }
+
+    function column(brew: Brew, headline: string): string | undefined {
+      render(brew);
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('ion-col'),
+      )
+        .find((col) => col.textContent.includes(headline))
+        ?.querySelector('ion-text')
+        .textContent.replace(/\s+/g, ' ')
+        .trim();
+    }
+    const tdsAndYield = (brew: Brew) => column(brew, 'BREW_DATA_TDS_EY');
+    const inAndOut = (brew: Brew) => column(brew, 'BREW_DATA_IN_OUT_BR');
+
+    it('shows TDS and extraction yield of a brew with TDS and beverage quantity', () => {
+      const brew = brewOfStyle(PREPARATION_STYLE_TYPE.POUR_OVER);
+      brew.tds = 1.38;
+      brew.brew_beverage_quantity = 230;
+
+      expect(tdsAndYield(brew)).toBe('1.38, %17.63');
+    });
+
+    it('takes the amount of water for the extraction yield of an immersion brew', () => {
+      const brew = brewOfStyle(PREPARATION_STYLE_TYPE.FULL_IMMERSION);
+      brew.tds = 1.3;
+      brew.brew_beverage_quantity = 250;
+
+      expect(tdsAndYield(brew)).toBe('1.3, %21.67');
+    });
+
+    it('hides TDS and extraction yield without a TDS', () => {
+      const brew = brewOfStyle(PREPARATION_STYLE_TYPE.POUR_OVER);
+      brew.brew_beverage_quantity = 230;
+
+      expect(tdsAndYield(brew)).toBeUndefined();
+    });
+
+    it('hides TDS and extraction yield without a beverage quantity, also for an immersion brew', () => {
+      const brew = brewOfStyle(PREPARATION_STYLE_TYPE.FULL_IMMERSION);
+      brew.tds = 1.3;
+
+      expect(tdsAndYield(brew)).toBeUndefined();
+    });
+
+    it('shows dose and amount of water with its unit for a filter brew', () => {
+      const brew = brewOfStyle(PREPARATION_STYLE_TYPE.POUR_OVER);
+      brew.brew_quantity_type = 'ML' as BREW_QUANTITY_TYPES_ENUM;
+      brew.brew_beverage_quantity = 280;
+
+      expect(inAndOut(brew)).toBe('18gr / 300ml (1 / 16.67)');
+    });
+
+    it('shows dose and beverage quantity with its unit for an espresso', () => {
+      const brew = brewOfStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+      brew.brew_beverage_quantity = 36;
+      brew.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
+
+      expect(inAndOut(brew)).toBe('18gr / 36gr (1 / 2.00)');
+    });
+
+    itKnownWrong(
+      'shows the unit of an espresso stored by the old barista mode',
+      'shows no unit for the stored value "gr"',
+      () => {
+        const brew = brewOfStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+        brew.brew_beverage_quantity = 36;
+        brew.brew_beverage_quantity_type = 'gr' as BREW_QUANTITY_TYPES_ENUM;
+
+        expect(inAndOut(brew)).toBe('18gr / 36gr (1 / 2.00)');
+      },
+    );
   });
 
   describe('without zone.js', () => {

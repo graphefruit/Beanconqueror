@@ -610,6 +610,32 @@ describe('BrewBrewingComponent field order', () => {
     expect(labels('BREW_HEADER_AFTER_BREW')).toEqual(['BREW_DATA_TDS']);
   });
 
+  describe('rating', () => {
+    function ratingSlider(): HTMLIonRangeElement {
+      sections.after.set(true);
+      layOut({ after: ['rating'] });
+      return card('BREW_HEADER_AFTER_BREW').querySelector('ion-range');
+    }
+
+    it('rates from -1 to 5 in whole steps with stars by default', () => {
+      const slider = ratingSlider();
+
+      expect(slider.min).toBe(-1);
+      expect(slider.max).toBe(5);
+      expect(slider.step).toBe(1);
+      expect(slider.querySelector('ngx-stars')).not.toBeNull();
+    });
+
+    it('rates in the steps set, as a number without stars', () => {
+      settings.brew_rating_steps = 0.5;
+
+      const slider = ratingSlider();
+
+      expect(slider.step).toBe(0.5);
+      expect(slider.querySelector('ngx-stars')).toBeNull();
+    });
+  });
+
   it('renders every field that can be laid out before and after brewing', () => {
     // No grinder is chosen, so the fields that depend on it are shown.
     sections.before.set(true);

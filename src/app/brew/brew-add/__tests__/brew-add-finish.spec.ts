@@ -300,4 +300,144 @@ describe('BrewAddComponent finish', () => {
     );
     expect(dismiss).toHaveBeenCalledTimes(1);
   });
+
+  describe('brew time picked by hand', () => {
+    const preparationWithOwnParameters = (setCustomBrewTime: boolean) => ({
+      getByUUID: () => ({
+        use_custom_parameters: true,
+        manage_parameters: { set_custom_brew_time: setCustomBrewTime },
+      }),
+    });
+
+    it('is stored when the preparation with its own parameters shows it, whatever the settings say', async () => {
+      component = createComponent(false);
+      Object.assign(component, {
+        uiPreparationStorage: preparationWithOwnParameters(true),
+      });
+
+      await component.finish();
+
+      const [stored] = brewStorage.getAllEntries();
+      expect(stored.config.unix_timestamp).toBe(moment(CUSTOM_DATE).unix());
+    });
+
+    it('gives way to the save time when the preparation with its own parameters hides it', async () => {
+      component = createComponent(true);
+      Object.assign(component, {
+        uiPreparationStorage: preparationWithOwnParameters(false),
+      });
+      const savedAfter = Math.floor(Date.now() / 1000);
+
+      await component.finish();
+
+      const [stored] = brewStorage.getAllEntries();
+      expect(stored.config.unix_timestamp).toBeGreaterThanOrEqual(savedAfter);
+    });
+  });
+
+  describe('opening date of the beans', () => {
+    let opened: { openDate: string };
+    let unopened: { openDate: string };
+    let update: jasmine.Spy;
+
+    beforeEach(() => {
+      opened = { openDate: '2023-12-24T10:00:00.000Z' };
+      unopened = { openDate: '' };
+      spyOn(Brew.prototype, 'getBeans').and.returnValue([
+        unopened,
+        opened,
+      ] as any);
+      update = jasmine.createSpy('update').and.resolveTo();
+    });
+
+    function withOpenDateField(shown: boolean, customDate = CUSTOM_DATE) {
+      component = createComponent(false);
+      brewing.customCreationDate = customDate;
+      component.settings.bean_manage_parameters.openDate = shown;
+      Object.assign(component, { uiBeanStorage: { update } });
+    }
+
+    it('is set to the brew date for a bean not opened yet', async () => {
+      withOpenDateField(true);
+
+      await component.finish();
+
+      expect(unopened.openDate).toBe(CUSTOM_DATE);
+      expect(opened.openDate).toBe('2023-12-24T10:00:00.000Z');
+      expect(update.calls.allArgs()).toEqual([[unopened]]);
+    });
+
+    it('is set to now without a brew date', async () => {
+      withOpenDateField(true, '');
+      const before = Date.now();
+
+      await component.finish();
+
+      expect(moment(unopened.openDate).valueOf()).toBeGreaterThanOrEqual(
+        before - 1000,
+      );
+      expect(update).toHaveBeenCalledOnceWith(unopened);
+    });
+
+    it('stays empty while the opening date field is turned off', async () => {
+      withOpenDateField(false);
+
+      await component.finish();
+
+      expect(unopened.openDate).toBe('');
+      expect(update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('caffeine for Apple Health', () => {
+    let trackCaffeineConsumption: jasmine.Spy;
+
+    function withTracking(active: boolean): void {
+      component = createComponent(false);
+      component.settings.track_caffeine_consumption = active;
+      trackCaffeineConsumption = jasmine.createSpy('trackCaffeineConsumption');
+      Object.assign(component, { uiHealthKit: { trackCaffeineConsumption } });
+    }
+
+    it('hands over 0.8 % of the dose at the brew date while tracking is on', async () => {
+      withTracking(true);
+
+      await component.finish();
+
+      expect(trackCaffeineConsumption).toHaveBeenCalledOnceWith(
+        18 * 0.008,
+        moment(CUSTOM_DATE).toDate(),
+      );
+    });
+
+    it('hands over nothing while tracking is off', async () => {
+      withTracking(false);
+
+      await component.finish();
+
+      expect(trackCaffeineConsumption).not.toHaveBeenCalled();
+    });
+
+    it('hands over nothing for a decaffeinated bean', async () => {
+      (Brew.prototype.getBean as jasmine.Spy).and.returnValue({
+        roaster: '',
+        openDate: '2024-01-01',
+        decaffeinated: true,
+      } as any);
+      withTracking(true);
+
+      await component.finish();
+
+      expect(trackCaffeineConsumption).not.toHaveBeenCalled();
+    });
+
+    it('hands over nothing without a dose', async () => {
+      withTracking(true);
+      component.data.grind_weight = 0;
+
+      await component.finish();
+
+      expect(trackCaffeineConsumption).not.toHaveBeenCalled();
+    });
+  });
 });
