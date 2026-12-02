@@ -154,6 +154,7 @@ const NEW_CODE = [
   'src/services/uiHealthKit.ts',
   'src/services/widgetSnapshot/**',
   'src/stores/**',
+  'src/test-utils/known-wrong.ts',
 ];
 const NEW_CODE_MIN_COVERAGE = 80;
 
