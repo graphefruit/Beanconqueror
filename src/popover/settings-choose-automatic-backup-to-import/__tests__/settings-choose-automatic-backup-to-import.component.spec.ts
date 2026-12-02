@@ -92,19 +92,26 @@ describe('Choosing an automatic backup file to import', () => {
     return (await listedEntries(_internalBackup)).map((_entry) => _entry.file);
   }
 
-  it('labels the backup written before the data updates instead of showing its name', async () => {
+  it('labels the backups written before the data updates or of a declined restore instead of showing their names', async () => {
+    const declined = file(
+      'Beanconqueror_declined_backup_2026-11-09_10-00-00-000Z.zip',
+      800,
+      Date.UTC(2026, 10, 9, 10),
+    );
     const entries = await listedEntries(undefined, [
       beforeDataUpdate,
+      declined,
       ...beforeImport,
     ]);
 
     expect(
-      entries.map((_entry) => [_entry.file.name, _entry.beforeDataUpdate]),
+      entries.map((_entry) => [_entry.file.name, _entry.titleKey]),
     ).toEqual([
-      [beforeImport[1].name, false],
-      [automatic[0].name, false],
-      [beforeImport[0].name, false],
-      [beforeDataUpdate.name, true],
+      [beforeImport[1].name, undefined],
+      [automatic[0].name, undefined],
+      [beforeImport[0].name, undefined],
+      [beforeDataUpdate.name, 'BACKUP_BEFORE_DATA_UPDATE'],
+      [declined.name, 'BACKUP_DECLINED_AT_START'],
     ]);
   });
 
@@ -147,7 +154,7 @@ describe('Choosing an automatic backup file to import', () => {
 
     expect(backupListEntry(backup, true, 'YYYY-MM-DD')).toEqual({
       file: backup,
-      beforeDataUpdate: false,
+      titleKey: undefined,
       latest: true,
       size: '5kB',
       date: '2026-11-27 15:23',

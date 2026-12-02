@@ -740,13 +740,29 @@ export class UIExportImportHelper {
    * The internal backup the user chose not to restore holds entries the
    * device lacks, and the next automatic backup replaces it and the backup
    * of the day. So it is written as a backup file first, listed with those
-   * to import (PreImportBackupService); no older one is removed for it.
-   * When that fails, the automatic backups leave Beanconqueror.zip alone for
-   * this session, and the next start offers it again. Never rejects.
+   * to import and never deleted by the app (PreImportBackupService
+   * .writeDeclined). Until Beanconqueror.zip changes, every start offers it
+   * again; one written since its last change is kept and no other is
+   * written. When writing fails, the automatic backups leave
+   * Beanconqueror.zip alone for this session, and the next start offers it
+   * again. Never rejects.
    */
   private async __keepDeclinedInternalBackup(_backup: unknown): Promise<void> {
     try {
-      const written = await this.preImportBackup.write(
+      const internalBackup =
+        await this.uiFileHelper.statInternalFile(INTERNAL_BACKUP_ZIP);
+      if (
+        Number.isFinite(internalBackup?.mtime) &&
+        (await this.preImportBackup.hasDeclinedBackupSince(
+          internalBackup.mtime,
+        ))
+      ) {
+        this.uiLog.log(
+          'Declined internal backup - kept at an earlier start, not written again',
+        );
+        return;
+      }
+      const written = await this.preImportBackup.writeDeclined(
         await this.buildExportZIP(_backup),
       );
       this.uiLog.log(`Declined internal backup - kept in ${written}`);

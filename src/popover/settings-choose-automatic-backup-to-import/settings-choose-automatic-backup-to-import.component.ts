@@ -34,6 +34,7 @@ import moment from 'moment';
 import { Settings } from '../../classes/settings/settings';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
+  isDeclinedBackup,
   isMigrationBackup,
   PreImportBackupService,
 } from '../../services/preImportBackup/pre-import-backup.service';
@@ -53,8 +54,11 @@ export function fileSize(bytes: number): string {
 /** A backup file as the list shows it. */
 export interface BackupListEntry {
   file: FileInfo;
-  /** Written before the data updates, shown with a label instead of its name. */
-  beforeDataUpdate: boolean;
+  /**
+   * Translation key of the label shown instead of the name, for backups
+   * written before the data updates or of a restore declined at start-up.
+   */
+  titleKey: string | undefined;
   /** The internal backup, replaced after every change. */
   latest: boolean;
   size: string;
@@ -69,7 +73,11 @@ export function backupListEntry(
 ): BackupListEntry {
   return {
     file: _file,
-    beforeDataUpdate: isMigrationBackup(_file.name),
+    titleKey: isMigrationBackup(_file.name)
+      ? 'BACKUP_BEFORE_DATA_UPDATE'
+      : isDeclinedBackup(_file.name)
+        ? 'BACKUP_DECLINED_AT_START'
+        : undefined,
     latest: _latest,
     size: fileSize(_file.size),
     date: moment(_file.mtime).format(`${_dateFormat} HH:mm`),

@@ -458,7 +458,7 @@ describe('A complete internal backup that did not get its name', () => {
 });
 
 describe('An internal backup offered at start-up', () => {
-  const DECLINED = /^pre-import\/Beanconqueror_pre_import_.*Z\.zip$/;
+  const DECLINED = /^pre-import\/Beanconqueror_declined_backup_.*Z\.zip$/;
 
   async function offered() {
     const backupData = storedDataToBackUp(30);
@@ -482,6 +482,39 @@ describe('An internal backup offered at start-up', () => {
       files.get(kept[0]) as Uint8Array<ArrayBuffer>,
     );
     expect(content.BREWS).toEqual(backupData.BREWS);
+  });
+
+  /** The kept files after a second start on the files the first one left. */
+  async function declinedAtTwoStarts(_backupChangedAfterFirst: boolean) {
+    const backupData = storedDataToBackUp(30);
+    const backup = await writeBackupFile(backupData);
+    const changedAt = Date.UTC(2020, 0, 1);
+    const first = await startApp(
+      storedDataToBackUp(20),
+      { [BACKUP]: backup },
+      true,
+      { [BACKUP]: changedAt },
+    );
+    await first.start();
+    const second = await startApp(
+      storedDataToBackUp(20),
+      Object.fromEntries(first.files),
+      true,
+      {
+        [BACKUP]: _backupChangedAfterFirst ? Date.now() + 60_000 : changedAt,
+      },
+    );
+    await second.start();
+    expect(second.popover).toHaveBeenCalledTimes(1);
+    return [...second.files.keys()].filter((_path) => DECLINED.test(_path));
+  }
+
+  it('is kept only once while it is declined at every start without a change', async () => {
+    expect((await declinedAtTwoStarts(false)).length).toBe(1);
+  });
+
+  it('is kept again when declined after it changed', async () => {
+    expect((await declinedAtTwoStarts(true)).length).toBe(2);
   });
 
   it('is left as it is for the session when it cannot be kept in a file of its own', async () => {

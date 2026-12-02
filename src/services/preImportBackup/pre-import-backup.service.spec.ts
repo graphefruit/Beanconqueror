@@ -9,6 +9,7 @@ import {
 } from './pre-import-backup-files';
 import {
   canBeImportedAgain,
+  isDeclinedBackup,
   isMigrationBackup,
   PRE_IMPORT_BACKUP_FOLDER,
   PRE_IMPORT_BACKUPS_KEPT,
@@ -28,6 +29,11 @@ function importedBackupPath(_time: string): string {
 /** Path of the backup before the data updates, `_update` the first open one. */
 function migrationBackupPath(_update: string, _time: string): string {
   return `${PRE_IMPORT_BACKUP_FOLDER}/Beanconqueror_pre_migration_${_update}_${_time}Z.zip`;
+}
+
+/** Path of an internal backup declined at start-up, written at `_time` in UTC. */
+function declinedBackupPath(_time: string): string {
+  return `${PRE_IMPORT_BACKUP_FOLDER}/Beanconqueror_declined_backup_${_time}Z.zip`;
 }
 
 /** A file system that keeps the files of the app data directory in memory. */
@@ -496,6 +502,61 @@ describe('PreImportBackupService', () => {
       'Beanconqueror_pre_import_2026-11-03_10-00-00-000Z.zip',
       'Beanconqueror_pre_migration_UPDATE_16_2026-11-01_12-00-00-000Z.zip',
     ]);
+  });
+
+  it('never deletes a declined internal backup in the rotation and lists it by its time', async () => {
+    const fake = createFakeFiles();
+    const { service } = setUp(fake.files);
+    const declined = await service.writeDeclined(
+      new Blob(['declined']),
+      new Date(Date.UTC(2026, 10, 1, 12, 0, 0, 0)),
+    );
+    expect(declined).toBe(declinedBackupPath('2026-11-01_12-00-00-000'));
+    expect(isDeclinedBackup(declined.substring(declined.indexOf('/') + 1)))
+      .withContext('declined')
+      .toBeTrue();
+
+    const written: string[] = [];
+    for (let day = 2; day <= 5; day++) {
+      const path = await service.write(new Blob(['zip']), {
+        now: new Date(Date.UTC(2026, 10, day, 10, 0, 0, 0)),
+      });
+      written.push(path);
+      await service.removeOldBackups(path);
+    }
+
+    expect([...fake.stored.keys()].sort()).toEqual(
+      [declined, ...written.slice(-PRE_IMPORT_BACKUPS_KEPT)].sort(),
+    );
+    expect((await service.list()).map((_file) => _file.name)).toEqual([
+      'Beanconqueror_pre_import_2026-11-05_10-00-00-000Z.zip',
+      'Beanconqueror_pre_import_2026-11-04_10-00-00-000Z.zip',
+      'Beanconqueror_pre_import_2026-11-03_10-00-00-000Z.zip',
+      'Beanconqueror_declined_backup_2026-11-01_12-00-00-000Z.zip',
+    ]);
+  });
+
+  it('tells whether a complete declined internal backup was written at or after a time', async () => {
+    const fake = createFakeFiles([
+      declinedBackupPath('2026-11-01_10-00-00-000'),
+      `${declinedBackupPath('2026-11-03_10-00-00-000')}.part`,
+      backupPath('2026-11-04_10-00-00-000'),
+    ]);
+    const { service, uiLog } = setUp(fake.files);
+
+    expect(
+      await service.hasDeclinedBackupSince(Date.UTC(2026, 10, 1, 10)),
+    ).toBeTrue();
+    expect(
+      await service.hasDeclinedBackupSince(Date.UTC(2026, 10, 1, 10, 0, 0, 1)),
+    ).toBeFalse();
+
+    // Then one is written: rather one too many than none.
+    fake.failing.list = true;
+    expect(
+      await service.hasDeclinedBackupSince(Date.UTC(2026, 9, 1)),
+    ).toBeFalse();
+    expect(uiLog.error).toHaveBeenCalledTimes(1);
   });
 
   it('lists nothing when the backups cannot be listed', async () => {
