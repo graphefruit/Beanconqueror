@@ -173,3 +173,88 @@ export function roastWeightLoss(
   }
   return '-';
 }
+
+/** What the roaster's code describes; a value from the code replaces the own one. */
+const ROASTER_FIELDS = [
+  'name',
+  'roaster',
+  'roast',
+  'roast_custom',
+  'roast_range',
+  'beanMix',
+  'bean_roasting_type',
+  'aromatics',
+  'cupping_points',
+  'decaffeinated',
+  'ean_article_number',
+  'url',
+  'co2e_kg',
+  'qr_code',
+] as const satisfies readonly (keyof IBean)[];
+
+/** The code may carry these too, but once filled in they are the user's own. */
+const OWN_FIELDS = [
+  'roastingDate',
+  'weight',
+  'cost',
+  'note',
+] as const satisfies readonly (keyof IBean)[];
+
+type QrCodeFields =
+  | (typeof ROASTER_FIELDS)[number]
+  | (typeof OWN_FIELDS)[number]
+  | 'bean_information';
+
+/** Zero and `UNKNOWN` are what the code and a new bean hold for "not given". */
+function isBlank(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    value === 0 ||
+    value === 'UNKNOWN'
+  );
+}
+
+function filledIn<T extends object>(own: T, fromCode: T): T {
+  const merged = { ...own };
+  for (const key of Object.keys(fromCode) as (keyof T)[]) {
+    if (!isBlank(fromCode[key])) {
+      merged[key] = fromCode[key];
+    }
+  }
+  return merged;
+}
+
+/**
+ * The changes that refreshing a bean from its roaster's QR code makes. Only
+ * fields the code describes change, and only where it gives a value: the
+ * user's own entries (rating, photos, archive and freezer state, a filled-in
+ * roast date, amount, cost or note, origin details the code leaves blank,
+ * further origins) stay.
+ */
+export function refreshFromQrCode(
+  own: BeanFields<QrCodeFields>,
+  fromCode: BeanFields<QrCodeFields>,
+): Partial<IBean> {
+  const changes: Partial<Record<QrCodeFields, unknown>> = {};
+  for (const key of ROASTER_FIELDS) {
+    if (!isBlank(fromCode[key])) {
+      changes[key] = fromCode[key];
+    }
+  }
+  for (const key of OWN_FIELDS) {
+    if (isBlank(own[key]) && !isBlank(fromCode[key])) {
+      changes[key] = fromCode[key];
+    }
+  }
+  const ownOrigins = own.bean_information ?? [];
+  const codeOrigins = fromCode.bean_information ?? [];
+  changes.bean_information = [
+    ...codeOrigins.map((origin, i) =>
+      ownOrigins[i] ? filledIn(ownOrigins[i], origin) : { ...origin },
+    ),
+    ...ownOrigins.slice(codeOrigins.length).map((origin) => ({ ...origin })),
+  ];
+  return changes as Partial<IBean>;
+}

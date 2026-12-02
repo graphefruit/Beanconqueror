@@ -1315,7 +1315,7 @@ describe('BeanInformationComponent', () => {
         ]);
       });
 
-      it('keeps the uuid of the bean', async () => {
+      it("keeps the uuid and the user's own entries", async () => {
         alert.showConfirm.and.resolveTo('YES');
         server.getBeanInformation.and.resolveTo({ error: null });
         const fromServer = new Bean();
@@ -1328,6 +1328,10 @@ describe('BeanInformationComponent', () => {
 
         expect(handed(beans.update).name).toBe('From server');
         expect(handed(beans.update).config.uuid).toBe('alpha');
+        expect(handed(beans.update).rating).toBe(4);
+        expect(handed(beans.update).weight).toBe(250);
+        expect(handed(beans.update).attachments).toEqual(['photo.jpg']);
+        expect(handed(beans.update).frozenId).toBe('F1');
         expect(alert.showMessage).not.toHaveBeenCalled();
       });
 
@@ -1343,6 +1347,19 @@ describe('BeanInformationComponent', () => {
       it('reports a failed request', async () => {
         alert.showConfirm.and.resolveTo('YES');
         server.getBeanInformation.and.rejectWith(new Error('offline'));
+
+        await card.showBeanActions(event());
+
+        expect(alert.showMessage).toHaveBeenCalled();
+        expect(beans.update).not.toHaveBeenCalled();
+      });
+
+      it('reports an answer it cannot read and keeps the bean', async () => {
+        alert.showConfirm.and.resolveTo('YES');
+        server.getBeanInformation.and.resolveTo({ error: null });
+        spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
+          null,
+        );
 
         await card.showBeanActions(event());
 

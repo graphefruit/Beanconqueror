@@ -1,5 +1,7 @@
 import { Bean } from '../../../classes/bean/bean';
+import { ROASTS_ENUM } from '../../../enums/beans/roasts';
 import { IBean } from '../../../interfaces/bean/iBean';
+import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import {
   beanAgeInDays,
@@ -11,6 +13,7 @@ import {
   isFrozen,
   isScannedBean,
   isSelfRoasted,
+  refreshFromQrCode,
   roastShownAs,
   roastTime,
   roastWeightLoss,
@@ -388,5 +391,158 @@ describe('bean rules of the details', () => {
     expect(roastWeightLoss(1000, 1200)).toBe('-');
     expect(roastWeightLoss(0, 1000)).toBe('-');
     expect(roastWeightLoss(1000, undefined)).toBe('-');
+  });
+});
+
+describe('refreshFromQrCode', () => {
+  const origin = (fields: Partial<IBeanInformation>): IBeanInformation => ({
+    country: '',
+    region: '',
+    farm: '',
+    farmer: '',
+    elevation: '',
+    harvest_time: '',
+    variety: '',
+    processing: '',
+    certification: '',
+    percentage: 0,
+    purchasing_price: 0,
+    fob_price: 0,
+    ...fields,
+  });
+
+  function refreshed(own: Partial<IBean>, fromCode: Partial<IBean>): Bean {
+    const bean = legacyBean(own);
+    Object.assign(bean, refreshFromQrCode(bean, legacyBean(fromCode)));
+    return bean;
+  }
+
+  it("keeps the user's own entries", () => {
+    const bean = refreshed(
+      {
+        name: 'Old name',
+        rating: 4,
+        favourite: true,
+        finished: true,
+        attachments: ['photo.jpg'],
+        frozenDate: '2026-01-10T10:00:00.000Z',
+        roastingDate: '2026-01-01T00:00:00.000Z',
+        weight: 250,
+        cost: 12.5,
+        note: 'my note',
+        buyDate: '2026-01-03T00:00:00.000Z',
+        openDate: '2026-01-04T00:00:00.000Z',
+      },
+      {
+        name: 'New name',
+        roastingDate: '2026-02-01T00:00:00.000Z',
+        weight: 1000,
+        cost: 30,
+        note: 'roaster text',
+      },
+    );
+
+    expect(bean.name).toBe('New name');
+    expect(bean.rating).toBe(4);
+    expect(bean.favourite).toBeTrue();
+    expect(bean.finished).toBeTrue();
+    expect(bean.attachments).toEqual(['photo.jpg']);
+    expect(bean.frozenDate).toBe('2026-01-10T10:00:00.000Z');
+    expect(bean.roastingDate).toBe('2026-01-01T00:00:00.000Z');
+    expect(bean.weight).toBe(250);
+    expect(bean.cost).toBe(12.5);
+    expect(bean.note).toBe('my note');
+    expect(bean.buyDate).toBe('2026-01-03T00:00:00.000Z');
+    expect(bean.openDate).toBe('2026-01-04T00:00:00.000Z');
+  });
+
+  it('fills in what the user left blank', () => {
+    const bean = refreshed(
+      {},
+      {
+        roastingDate: '2026-02-01T00:00:00.000Z',
+        weight: 1000,
+        cost: 30,
+        note: 'roaster text',
+      },
+    );
+
+    expect(bean.roastingDate).toBe('2026-02-01T00:00:00.000Z');
+    expect(bean.weight).toBe(1000);
+    expect(bean.cost).toBe(30);
+    expect(bean.note).toBe('roaster text');
+  });
+
+  it("takes the roaster's details only where the code gives them", () => {
+    const bean = refreshed(
+      {
+        roaster: 'My roaster',
+        aromatics: 'cherry',
+        roast: 'CITY_ROAST' as ROASTS_ENUM,
+        url: 'https://own.example',
+        decaffeinated: true,
+      },
+      {
+        roaster: 'Roaster',
+        aromatics: '',
+        roast: 'UNKNOWN' as ROASTS_ENUM,
+        url: 'https://roaster.example',
+        decaffeinated: false,
+      },
+    );
+
+    expect(bean.roaster).toBe('Roaster');
+    expect(bean.aromatics).toBe('cherry');
+    expect(bean.roast).toBe('CITY_ROAST' as ROASTS_ENUM);
+    expect(bean.url).toBe('https://roaster.example');
+    expect(bean.decaffeinated).toBeFalse();
+  });
+
+  it('completes the origins and keeps further ones of the user', () => {
+    const bean = refreshed(
+      {
+        bean_information: [
+          origin({ country: 'Old', farm: 'My farm', purchasing_price: 9 }),
+          origin({ country: 'Added by me' }),
+        ],
+      },
+      { bean_information: [origin({ country: 'Ethiopia', region: 'Guji' })] },
+    );
+
+    expect(bean.bean_information).toEqual([
+      origin({
+        country: 'Ethiopia',
+        region: 'Guji',
+        farm: 'My farm',
+        purchasing_price: 9,
+      }),
+      origin({ country: 'Added by me' }),
+    ]);
+  });
+
+  it('takes the origins of the code for a bean without any', () => {
+    const bean = refreshed(
+      { bean_information: [] },
+      { bean_information: [origin({ country: 'Kenya' })] },
+    );
+
+    expect(bean.bean_information).toEqual([origin({ country: 'Kenya' })]);
+  });
+
+  it('changes neither bean it is given', () => {
+    const own = legacyBean({
+      name: 'Old',
+      bean_information: [origin({ country: 'Old' })],
+    });
+    const fromCode = legacyBean({
+      name: 'New',
+      bean_information: [origin({ country: 'New' })],
+    });
+
+    refreshFromQrCode(own, fromCode);
+
+    expect(own.name).toBe('Old');
+    expect(own.bean_information[0].country).toBe('Old');
+    expect(fromCode.name).toBe('New');
   });
 });
