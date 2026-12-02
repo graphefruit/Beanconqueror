@@ -214,3 +214,43 @@ export function createLegacyBackup(): Record<string, any> {
   data.SETTINGS[0].visualizer_password = 'secret';
   return data;
 }
+
+/**
+ * Paths below `_path` whose value in `_expected` is not found in `_actual`.
+ * Fields `_actual` has in addition do not count.
+ */
+function lostFields(
+  _expected: unknown,
+  _actual: unknown,
+  _path = '',
+): string[] {
+  if (typeof _expected !== 'object' || _expected === null) {
+    return Object.is(_expected, _actual) ? [] : [_path];
+  }
+  if (typeof _actual !== 'object' || _actual === null) {
+    return [_path];
+  }
+  return Object.entries(_expected).flatMap(([_key, _value]) =>
+    lostFields(
+      _value,
+      (_actual as Record<string, unknown>)[_key],
+      `${_path}.${_key}`,
+    ),
+  );
+}
+
+/** Entries are found by uuid, so a removed identical copy loses nothing. */
+export function lostEntryFields(
+  _expected: Record<string, any>,
+  _actual: Record<string, any>,
+): string[] {
+  return Object.entries(_expected).flatMap(([_collection, _entries]) =>
+    (_entries as any[]).flatMap((_entry, _i) => {
+      const uuid: string | undefined = _entry?.config?.uuid || undefined;
+      const stored = (_actual[_collection] ?? []).find((_other: any) =>
+        uuid ? _other?.config?.uuid === uuid : true,
+      );
+      return lostFields(_entry, stored, `${_collection}[${uuid ?? _i}]`);
+    }),
+  );
+}

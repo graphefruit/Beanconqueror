@@ -8,7 +8,11 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { StorageClass } from '../../classes/storageClass';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { createLegacyData } from '../../test-utils/legacy-data-fixture';
+import {
+  createLegacyBackup,
+  createLegacyData,
+  lostEntryFields,
+} from '../../test-utils/legacy-data-fixture';
 import { createMockTranslateService } from '../../test-utils/mock-services';
 import { DeletionJournalService } from '../deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../deviceIdentity/device-identity.service';
@@ -210,6 +214,34 @@ describe('The data updates of 9.0', () => {
   });
 });
 
+describe('The data updates after an import of an 8.x backup', () => {
+  it('lose no field of the imported entries', async () => {
+    spyOn(StorageClass.prototype as any, 'showAlertSafely').and.resolveTo();
+    // The import stores the backup as it was written, then runs the updates.
+    const backup = createLegacyBackup();
+    const device = await startInstallation(
+      backup,
+      jasmine.createSpy('backup').and.resolveTo(true),
+    );
+
+    await TestBed.inject(UIUpdate).checkUpdate(true);
+
+    const withoutConfig = Object.fromEntries(
+      Object.entries(backup).map(([_key, _entries]) => [
+        _key,
+        _entries.map((_entry: Record<string, any>) =>
+          _entry.config
+            ? { ..._entry, config: { uuid: _entry.config.uuid } }
+            : _entry,
+        ),
+      ]),
+    );
+    expect(
+      lostEntryFields(withoutConfig, Object.fromEntries(device.data)),
+    ).toEqual([]);
+  });
+});
+
 describe('The backup before the data updates at the start', () => {
   /** What the backup was written from, and the writes before it. */
   let backedUp: { values: Record<string, unknown>; writesBefore: number }[];
@@ -240,7 +272,7 @@ describe('The backup before the data updates at the start', () => {
     device = await startInstallation(legacy, backup);
     before = structuredClone(Object.fromEntries(device.data));
     (device.database.set as jasmine.Spy).calls.reset();
-    await TestBed.inject(UIUpdate).checkUpdate();
+    return await TestBed.inject(UIUpdate).checkUpdate();
   }
 
   it('is written from the stored data before an update changes it', async () => {
@@ -262,7 +294,11 @@ describe('The backup before the data updates at the start', () => {
   });
 
   it('keeps every stored value when writing it throws', async () => {
-    await start(15, () => Promise.reject(new Error('disk full')));
+    const signal = await start(15, () =>
+      Promise.reject(new Error('disk full')),
+    );
+
+    expect(signal).toBe('backup_failed');
 
     expect(backedUp.length).toBe(1);
     expect(device.database.set).not.toHaveBeenCalled();

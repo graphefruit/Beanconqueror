@@ -143,6 +143,8 @@ export class UIUpdate {
           !version.checkIfDataVersionWasUpdated(updateVersion)
         ) {
           backupPending = false;
+          // A backup that throws counts as failed.
+          backedUp = false;
           backedUp =
             await this.uiExportImportHelper.writeBackupBeforeMigration(
               updateVersion,
