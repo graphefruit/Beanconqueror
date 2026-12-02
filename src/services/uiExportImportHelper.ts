@@ -251,6 +251,13 @@ export class UIExportImportHelper {
   private internalBackupNotRestored = false;
 
   /**
+   * Set when the user chose not to restore the internal backup at start-up
+   * and it could not be written into a backup file of its own. The
+   * automatic backups then leave Beanconqueror.zip alone for this session.
+   */
+  private declinedInternalBackupNotKept = false;
+
+  /**
    * Set when the database could not be read at start-up. Beanconqueror.zip
    * is then the only copy known to be readable, so the automatic backups
    * leave it alone until every collection was read (allCollectionsRead).
@@ -447,7 +454,7 @@ export class UIExportImportHelper {
         'Backup before migration - could not be written, nothing is changed',
         ex,
       );
-      await this.__sayBackupNotRestored('MIGRATION_BACKUP_FAILED');
+      await this.__sayAtStart('MIGRATION_BACKUP_FAILED');
       return false;
     }
   }
@@ -547,7 +554,15 @@ export class UIExportImportHelper {
     const zipFileReader = new BlobReader(readBlob);
     const zipReader = new ZipReader(zipFileReader);
 
-    const entries = await zipReader.getEntries();
+    let entries: zip.Entry[];
+    try {
+      entries = await zipReader.getEntries();
+    } catch (ex) {
+      // A cut off or empty file: nothing in it can be imported.
+      throw new NotABackupError(
+        `The zip file cannot be read: ${ex instanceof Error ? ex.message : String(ex)}`,
+      );
+    }
     if (entries.length == 0) {
       await zipReader.close();
       throw new NotABackupError('The zip file is empty');
@@ -696,6 +711,9 @@ export class UIExportImportHelper {
               dataObj,
               fileData,
             );
+            if (!importBackup) {
+              await this.__keepDeclinedInternalBackup(fileData);
+            }
           } else {
             this.uiLog.log(
               "checkBackupAndSeeIfDataAreCorrupted - Check over - we didn't find any corrupted data, don't import",
@@ -713,6 +731,29 @@ export class UIExportImportHelper {
     } catch (ex) {
       this.uiLog.log(
         'Check over - if we got a deep corruption - Result exception: ',
+        ex,
+      );
+    }
+  }
+
+  /**
+   * The internal backup the user chose not to restore holds entries the
+   * device lacks, and the next automatic backup replaces it and the backup
+   * of the day. So it is written as a backup file first, listed with those
+   * to import (PreImportBackupService); no older one is removed for it.
+   * When that fails, the automatic backups leave Beanconqueror.zip alone for
+   * this session, and the next start offers it again. Never rejects.
+   */
+  private async __keepDeclinedInternalBackup(_backup: unknown): Promise<void> {
+    try {
+      const written = await this.preImportBackup.write(
+        await this.buildExportZIP(_backup),
+      );
+      this.uiLog.log(`Declined internal backup - kept in ${written}`);
+    } catch (ex) {
+      this.declinedInternalBackupNotKept = true;
+      this.uiLog.error(
+        'Declined internal backup - could not be written, Beanconqueror.zip is kept',
         ex,
       );
     }
@@ -840,13 +881,13 @@ export class UIExportImportHelper {
           await this.uiAlert.hideLoadingSpinner();
           return;
         }
-        await this.__sayBackupNotRestored(
+        await this.__sayAtStart(
           'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
           result?.cause,
         );
       } catch (ex) {
         this.uiLog.error('Could not import the backup chosen at start-up', ex);
-        await this.__sayBackupNotRestored(
+        await this.__sayAtStart(
           ex instanceof ImportNotRolledBackError
             ? ex.messageKey
             : 'IMPORT_UNSUCCESSFULLY',
@@ -943,16 +984,14 @@ export class UIExportImportHelper {
         async (_result) => {
           if (_result?.BACKUP === false) {
             this.uiLog.log('Sucessfully imported  Backup');
-            setTimeout(() => {
-              this.uiAlert.hideLoadingSpinner();
-            }, 150);
+            await this.__sayAtStart('INTERNAL_BACKUP_RESTORED');
             resolve(null);
             return;
           }
           // Rolled back, the app starts with the stored data.
           this.internalBackupNotRestored = true;
           this.uiLog.error('Could not import  Backup, it was rolled back');
-          await this.__sayBackupNotRestored(
+          await this.__sayAtStart(
             'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
             _result?.cause,
           );
@@ -968,10 +1007,7 @@ export class UIExportImportHelper {
           } else if (_error instanceof ImportNotRolledBackError) {
             message = _error.messageKey;
           }
-          await this.__sayBackupNotRestored(
-            message,
-            importFailureCause(_error),
-          );
+          await this.__sayAtStart(message, importFailureCause(_error));
           resolve(null);
         },
       );
@@ -980,11 +1016,11 @@ export class UIExportImportHelper {
   }
 
   /**
-   * Says that restoring a backup or a data update at start-up did not
-   * happen. Otherwise the user would only see it tried again at the next
-   * start. Never rejects.
+   * Says whether restoring a backup or a data update at start-up happened.
+   * Otherwise the start would go on as if nothing had changed, or the user
+   * would only see it tried again at the next start. Never rejects.
    */
-  private async __sayBackupNotRestored(
+  private async __sayAtStart(
     _message: string,
     _details?: unknown,
   ): Promise<void> {
@@ -992,7 +1028,7 @@ export class UIExportImportHelper {
       await this.uiAlert.hideLoadingSpinner();
       await this.uiAlert.showMessageWithDetails(_message, _details);
     } catch (ex) {
-      this.uiLog.error('Could not import  Backup - message not shown', ex);
+      this.uiLog.error('Message at start-up not shown', ex);
     }
   }
 
@@ -1059,9 +1095,13 @@ export class UIExportImportHelper {
             if (hasData && !actualUIStorageDataObj.CORRUPTED) {
               this.uiLog.debug('Start writing automatic backups');
               const writes: Promise<void>[] = [];
-              if (this.internalBackupNotRestored || this.databaseNotRead) {
+              if (
+                this.internalBackupNotRestored ||
+                this.declinedInternalBackupNotKept ||
+                this.databaseNotRead
+              ) {
                 this.uiLog.info(
-                  'Internal backup kept, it was not restored at start-up or not everything was read',
+                  'Internal backup kept, it was not restored or kept at start-up, or not everything was read',
                 );
               } else {
                 writes.push(

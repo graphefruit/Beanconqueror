@@ -80,7 +80,7 @@ test('data corruption question', async ({ page }) => {
   const { answer } = await showDataCorruption(page);
   await shot(page, 'data-corruption');
   // A test must not end while the page still waits for the answer.
-  await page.getByRole('button', { name: 'Dont import backup' }).click();
+  await page.getByRole('button', { name: "Don't import backup" }).click();
   expect(await answer).toBe(false);
 });
 

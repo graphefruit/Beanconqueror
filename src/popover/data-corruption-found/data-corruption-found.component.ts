@@ -14,14 +14,11 @@ import {
   IonContent,
   IonFooter,
   IonHeader,
-  IonIcon,
   IonRow,
   IonTitle,
   ModalController,
   Platform,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { alertCircleOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -42,7 +39,6 @@ import type {
     IonContent,
     IonCard,
     IonCardContent,
-    IonIcon,
     IonFooter,
     IonRow,
     IonCol,
@@ -61,7 +57,6 @@ export class DataCorruptionFoundComponent {
   public readonly backupDataObj = input<BackupEntries>();
 
   constructor() {
-    addIcons({ alertCircleOutline });
     try {
       // Only the buttons answer the question.
       const hardwareBack = inject(Platform).backButton.subscribeWithPriority(

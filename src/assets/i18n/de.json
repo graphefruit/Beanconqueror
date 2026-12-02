@@ -1615,6 +1615,18 @@
     "IMPORT_REPLACE_ALL_DATA_QUESTION": "Alle Daten durch den Import ersetzen?",
     "PRE_IMPORT_BACKUP_HINT": "Deine aktuellen Daten werden vorher im App-Ordner „pre-import“ gesichert und lassen sich über „Suchen und Importieren einer automatischen Sicherungsdatei“ wieder importieren.",
     "PRE_IMPORT_BACKUP_HINT_BROWSER": "Im Browser wird vorher keine Sicherung deiner aktuellen Daten angelegt.",
+    "DATA_CORRUPTION_FOUND": {
+        "TITLE": "Beschädigte Daten gefunden",
+        "DESCRIPTION": "Deine aktuellen Daten scheinen beschädigt zu sein: Die interne Sicherung enthält mehr Einträge als dieses Gerät. Die Tabelle zeigt, wie viele Einträge jeweils vorhanden sind. Du kannst die Sicherung importieren oder deine aktuellen Daten behalten.",
+        "KEEP_HINT": "Importierst du sie nicht, bleibt die Sicherung erhalten und lässt sich später über „Suchen und Importieren einer automatischen Sicherungsdatei“ importieren.",
+        "CONTACT": "Wenn du unsicher bist, mache ein Bildschirmfoto dieser Ansicht, schreibe an info@beanconqueror.com und beende die App vollständig. Bis zu deiner Wahl wird nichts verändert.",
+        "ENTRIES": "Einträge",
+        "DEVICE": "Dieses Gerät",
+        "BACKUP": "Sicherung",
+        "DONT_IMPORT": "Sicherung nicht importieren",
+        "IMPORT": "Sicherung importieren"
+    },
+    "INTERNAL_BACKUP_RESTORED": "Die interne Sicherung wurde wiederhergestellt.",
     "PRE_IMPORT_BACKUP_FAILED": "Es wurde nichts importiert: Deine aktuellen Daten konnten vorher nicht gesichert werden. Bitte prüfe den freien Speicherplatz und versuche es erneut.",
     "MIGRATION_BACKUP_FAILED": "Eine Aktualisierung deiner Daten wurde nicht ausgeführt: Deine aktuellen Daten konnten vorher nicht gesichert werden. Bitte prüfe den freien Speicherplatz. Die Aktualisierung wird beim nächsten Start erneut versucht.",
     "BACKUP_BEFORE_DATA_UPDATE": "Stand vor dem Datenupdate auf 9.0",

@@ -208,35 +208,45 @@ test('the open settings show the imported settings at once', async ({
   ).not.toBeChecked();
 });
 
-test.describe('a file that cannot be read', () => {
-  // The cause is logged as well.
-  test.use({ allowedConsoleErrors: [/^Error while importing ZIP on web:/] });
+test.describe('a zip that cannot be read', () => {
+  test.use({ allowedConsoleErrors: [/^Import - refused:/] });
 
-  test('is reported with its cause set apart below', async ({ page }) => {
-    const beansBefore = await readStoredValue<StoredEntry[]>(page, 'BEANS');
+  for (const [kind, content] of [
+    ['cut off', Buffer.from('no zip')],
+    ['empty', Buffer.alloc(0)],
+  ] as const) {
+    test(`is refused when it is ${kind}, says nothing was changed and sets the cause apart below`, async ({
+      page,
+    }) => {
+      const beansBefore = await readStoredValue<StoredEntry[]>(page, 'BEANS');
 
-    await chooseFileToImport(page, Buffer.from('no zip'));
+      await chooseFileToImport(page, content);
 
-    const alert = page
-      .getByRole('alertdialog')
-      .filter({ hasText: 'Error while reading file data' });
-    await expect(alert).toBeVisible();
-    const details = alert.locator('.alert-details');
-    await expect(details.locator('p')).toHaveText(['Technical details:', /\S/]);
-    // Screen readers hear the message first, then the details.
-    await expect(alert).toHaveAccessibleDescription(
-      /^Error while reading file data\s*Technical details:\s*\S/,
-    );
-    // Set apart: below the message, with a line above it.
-    const message = await alert.locator('.alert-message').boundingBox();
-    const section = await details.boundingBox();
-    expect(section!.y).toBeGreaterThan(message!.y);
-    await expect(details).not.toHaveCSS('border-top-style', 'none');
+      const alert = page
+        .getByRole('alertdialog')
+        .filter({ hasText: 'This file is not a BeanConqueror backup.' });
+      await expect(alert).toBeVisible();
+      const details = alert.locator('.alert-details');
+      await expect(details.locator('p')).toHaveText([
+        'Technical details:',
+        /^The zip file cannot be read: \S/,
+      ]);
+      // Screen readers hear the message first, then the details.
+      await expect(alert).toHaveAccessibleDescription(
+        /^This file is not a BeanConqueror backup\. Nothing was imported, your data is unchanged\..*Technical details:\s*The zip file cannot be read: \S/,
+      );
+      // Set apart: below the message, with a line above it.
+      const message = await alert.locator('.alert-message').boundingBox();
+      const section = await details.boundingBox();
+      expect(section!.y).toBeGreaterThan(message!.y);
+      await expect(details).not.toHaveCSS('border-top-style', 'none');
+      await expect(importQuestion(page)).toHaveCount(0);
 
-    await alert.getByRole('button', { name: 'Ok' }).click();
-    await expect(alert).toBeHidden();
-    expect(await readStoredValue(page, 'BEANS')).toEqual(beansBefore);
-  });
+      await alert.getByRole('button', { name: 'Ok' }).click();
+      await expect(alert).toBeHidden();
+      expect(await readStoredValue(page, 'BEANS')).toEqual(beansBefore);
+    });
+  }
 });
 
 test.describe('a file that is no backup', () => {

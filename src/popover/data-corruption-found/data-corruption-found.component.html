@@ -1,60 +1,49 @@
 <ion-header>
-  <ion-title role="heading" aria-level="1" class="ion-text-center ion-margin-top">Data corruption found</ion-title>
+  <ion-title role="heading" aria-level="1" class="ion-text-center ion-margin-top">{{ 'DATA_CORRUPTION_FOUND.TITLE' | translate }}</ion-title>
 
 </ion-header>
 <ion-content>
   <ion-card>
     <ion-card-content>
-      It somehow looks that your current data are corrupted, we've checked the backup file, in the following list you'll see how much data you've stored actually and how many are stored in your backup.<br/>
-      You can then choose to restore this backup or not. <br/>
+      {{ 'DATA_CORRUPTION_FOUND.DESCRIPTION' | translate }}<br/>
       {{ 'PRE_IMPORT_BACKUP_HINT' | translate }}<br/>
-      If you don't feel save right now please make a screenshot of this screen, contact info&#64;beanconqueror.com and close this app completely - any issues will be prevent with this
-    </ion-card-content>
-  </ion-card>
-  <ion-card>
-    <ion-card-content>
-      <div style="text-align:center;"><ion-icon aria-hidden="true" name="alert-circle-outline" size="large" /></div>
-      Please care, this data are found inside an automatic backup file, the normal backup file which is normally checked didn't showed any issues, so it looks like the data system on your device got corrupted
+      {{ 'DATA_CORRUPTION_FOUND.KEEP_HINT' | translate }}<br/>
+      {{ 'DATA_CORRUPTION_FOUND.CONTACT' | translate }}
     </ion-card-content>
   </ion-card>
 
   <ion-card>
     <ion-card-content>
  <table>
-   <th>
-   Key</th>
-    <th>
-      Actual Storage
-   </th>
-   <th>
-     Backup
-   </th>
-
-   <tr>
-     <td>Beans</td>
-     <td>{{actualUIStorageDataObj()?.BEANS}}</td>
-     <td>{{backupDataObj()?.BEANS?.length}}</td>
-   </tr>
-   <tr>
-     <td>Brews</td>
-     <td>{{actualUIStorageDataObj()?.BREWS}}</td>
-     <td>{{backupDataObj()?.BREWS?.length}}</td>
-   </tr>
-
-   <tr>
-     <td>Preparation</td>
-     <td>{{actualUIStorageDataObj()?.PREPARATION}}</td>
-     <td>{{backupDataObj()?.PREPARATION?.length}}</td>
-   </tr>
-
-   <tr>
-     <td>Grinder</td>
-     <td>{{actualUIStorageDataObj()?.MILL}}</td>
-     <td>{{backupDataObj()?.MILL?.length}}</td>
-   </tr>
-
-
-
+   <thead>
+     <tr>
+       <th scope="col">{{ 'DATA_CORRUPTION_FOUND.ENTRIES' | translate }}</th>
+       <th scope="col">{{ 'DATA_CORRUPTION_FOUND.DEVICE' | translate }}</th>
+       <th scope="col">{{ 'DATA_CORRUPTION_FOUND.BACKUP' | translate }}</th>
+     </tr>
+   </thead>
+   <tbody>
+     <tr>
+       <th scope="row">{{ 'NAV_BEANS' | translate }}</th>
+       <td>{{actualUIStorageDataObj()?.BEANS}}</td>
+       <td>{{backupDataObj()?.BEANS?.length}}</td>
+     </tr>
+     <tr>
+       <th scope="row">{{ 'NAV_BREWS' | translate }}</th>
+       <td>{{actualUIStorageDataObj()?.BREWS}}</td>
+       <td>{{backupDataObj()?.BREWS?.length}}</td>
+     </tr>
+     <tr>
+       <th scope="row">{{ 'NAV_PREPARATION' | translate }}</th>
+       <td>{{actualUIStorageDataObj()?.PREPARATION}}</td>
+       <td>{{backupDataObj()?.PREPARATION?.length}}</td>
+     </tr>
+     <tr>
+       <th scope="row">{{ 'NAV_MILL' | translate }}</th>
+       <td>{{actualUIStorageDataObj()?.MILL}}</td>
+       <td>{{backupDataObj()?.MILL?.length}}</td>
+     </tr>
+   </tbody>
  </table>
     </ion-card-content>
   </ion-card>
@@ -64,11 +53,11 @@
   <ion-row class="ion-padding-top">
     <ion-col size="6">
       <ion-button (click)="dismiss()" color="danger" expand="block" fill="outline"
-                  tappable>Dont import backup</ion-button>
+                  tappable>{{ 'DATA_CORRUPTION_FOUND.DONT_IMPORT' | translate }}</ion-button>
     </ion-col>
     <ion-col size="6">
       <ion-button (click)="import()"  color="accent"  expand="block"
-                  tappable>Import backup</ion-button>
+                  tappable>{{ 'DATA_CORRUPTION_FOUND.IMPORT' | translate }}</ion-button>
     </ion-col>
   </ion-row>
 

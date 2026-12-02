@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 import { Storage } from '@ionic/storage';
 
+import { PRE_IMPORT_BACKUP_FILES } from '../preImportBackup/pre-import-backup-files';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -112,6 +113,15 @@ async function startApp(
         ? Promise.resolve(files.get(_name))
         : Promise.reject(new Error('File does not exist')),
     );
+  /** The backups written before an import, in the same directory. */
+  const writeBackupBeforeImport = jasmine
+    .createSpy('writeBackupBeforeImport')
+    .and.callFake(async (_path: string, _blob: Blob) => {
+      files.set(_path, new Uint8Array(await _blob.arrayBuffer()));
+    });
+  const showMessageWithDetails = jasmine
+    .createSpy('showMessageWithDetails')
+    .and.resolveTo();
   const deleteInternalFile = jasmine
     .createSpy('deleteInternalFile')
     .and.callFake((_name: string) =>
@@ -132,6 +142,30 @@ async function startApp(
         },
       },
       { provide: EventQueueService, useValue: { dispatch: () => undefined } },
+      {
+        provide: PRE_IMPORT_BACKUP_FILES,
+        useValue: {
+          isAvailable: () => true,
+          write: writeBackupBeforeImport,
+          rename: (_from: string, _to: string) => {
+            files.set(_to, files.get(_from));
+            files.delete(_from);
+            return Promise.resolve();
+          },
+          list: (_folder: string) =>
+            Promise.resolve(
+              [...files.keys()]
+                .filter((_path) => _path.startsWith(`${_folder}/`))
+                .map((_path) => ({
+                  name: _path.substring(_folder.length + 1),
+                })),
+            ),
+          remove: (_path: string) => {
+            files.delete(_path);
+            return Promise.resolve();
+          },
+        },
+      },
       {
         provide: UIHelper,
         useValue: { cloneData: <T>(v: T): T => structuredClone(v) },
@@ -188,6 +222,7 @@ async function startApp(
           showLoadingSpinner: () => Promise.resolve(),
           hideLoadingSpinner: () => Promise.resolve(),
           showIOSIndexedDBIssues: () => Promise.resolve(),
+          showMessageWithDetails,
         },
       },
       { provide: UIBrewStorage, useValue: {} },
@@ -224,6 +259,8 @@ async function startApp(
     deleteInternalFile,
     renameInternalFile,
     replaceInternalFileFromBlob,
+    writeBackupBeforeImport,
+    showMessageWithDetails,
     helper,
     popover,
     importBackup,
@@ -417,6 +454,73 @@ describe('A complete internal backup that did not get its name', () => {
     expect(renameInternalFile).not.toHaveBeenCalled();
     expect(importBackup).not.toHaveBeenCalled();
     expect(errors).toEqual([]);
+  });
+});
+
+describe('An internal backup offered at start-up', () => {
+  const DECLINED = /^pre-import\/Beanconqueror_pre_import_.*Z\.zip$/;
+
+  async function offered() {
+    const backupData = storedDataToBackUp(30);
+    const backup = await writeBackupFile(backupData);
+    const app = await startApp(storedDataToBackUp(20), { [BACKUP]: backup });
+    return { ...app, backup, backupData };
+  }
+
+  it('is kept in a backup file of its own when it is not imported, before the next automatic backup replaces it', async () => {
+    const { start, files, helper, popover, backup, backupData } =
+      await offered();
+
+    await start();
+    await helper.saveAutomaticBackups();
+
+    expect(popover).toHaveBeenCalledTimes(1);
+    expect(files.get(BACKUP)).not.toBe(backup);
+    const kept = [...files.keys()].filter((_path) => DECLINED.test(_path));
+    expect(kept.length).toBe(1);
+    const content = await helper.getJSONFromZIPArrayBufferContent(
+      files.get(kept[0]) as Uint8Array<ArrayBuffer>,
+    );
+    expect(content.BREWS).toEqual(backupData.BREWS);
+  });
+
+  it('is left as it is for the session when it cannot be kept in a file of its own', async () => {
+    const {
+      start,
+      files,
+      helper,
+      errors,
+      backup,
+      writeBackupBeforeImport,
+      replaceInternalFileFromBlob,
+    } = await offered();
+    writeBackupBeforeImport.and.rejectWith(new Error('storage full'));
+
+    await start();
+    await helper.saveAutomaticBackups();
+
+    expect(files.get(BACKUP)).toBe(backup);
+    expect(replaceInternalFileFromBlob).not.toHaveBeenCalled();
+    expect(errors.length).toBe(1);
+  });
+
+  it('is not copied when it is imported, and says it was restored', async () => {
+    const {
+      start,
+      popover,
+      importBackup,
+      writeBackupBeforeImport,
+      showMessageWithDetails,
+    } = await offered();
+    popover.and.resolveTo(true);
+
+    await start();
+
+    expect(importBackup).toHaveBeenCalledTimes(1);
+    expect(writeBackupBeforeImport).not.toHaveBeenCalled();
+    expect(showMessageWithDetails.calls.allArgs()).toEqual([
+      ['INTERNAL_BACKUP_RESTORED', undefined],
+    ]);
   });
 });
 
