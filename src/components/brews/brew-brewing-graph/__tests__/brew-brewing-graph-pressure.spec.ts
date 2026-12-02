@@ -128,3 +128,24 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
     expect(setUIParams).toHaveBeenCalled();
   });
 });
+
+describe('BrewBrewingGraphComponent live tiles', () => {
+  it('shows pressure and temperature with their unit', () => {
+    const pressure = document.createElement('div');
+    const temperature = document.createElement('div');
+    const component: BrewBrewingGraphComponent = Object.assign(
+      Object.create(BrewBrewingGraphComponent.prototype),
+      {
+        brewComponent: { maximizeFlowGraphIsShown: false },
+        pressureEl: { nativeElement: pressure },
+        temperatureEl: { nativeElement: temperature },
+      },
+    );
+
+    component.setActualPressureInformation(0);
+    component.setActualTemperatureInformation(92.5);
+
+    expect(pressure.textContent).toBe('0 bar');
+    expect(temperature.textContent).toBe('92.5 °C');
+  });
+});
