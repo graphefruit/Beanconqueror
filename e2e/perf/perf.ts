@@ -397,9 +397,10 @@ export async function scrollListBy(
       const frames: number[] = [];
       let previous = start;
       const target = startTop + scroller.clientHeight * screens;
+      // Twice the ideal step count leaves room for row height corrections; more means the list ended or got stuck.
+      const maxSteps = Math.ceil(screens / stepScreens) * 2;
       while (scroller.scrollTop < target) {
-        // Each step moves `stepScreens` screens, so this many steps mean the list ended or got stuck.
-        if (frames.length >= screens) {
+        if (frames.length >= maxSteps) {
           throw new Error(
             `scrolled only ${Math.round((scroller.scrollTop - startTop) / scroller.clientHeight)} of ${screens} screens`,
           );

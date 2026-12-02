@@ -415,7 +415,7 @@ Measure the same flows there:
      `adb shell am force-stop com.beanconqueror.app` followed by
      `adb shell am start -W -n com.beanconqueror.app/com.beanconqueror.MainActivity` prints
      `TotalTime`.
-   - Brews tab, then fling to the end of the list.
+   - Brews tab, then scroll down about 300 screens (the distance `pnpm e2e:perf` measures).
    - Search for `syrupy` in the brew list (the word occurs only in brew notes).
    - Beans tab; Profile > Statistics, then the Brews segment.
    - Settings > Export.
