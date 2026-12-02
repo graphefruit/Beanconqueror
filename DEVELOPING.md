@@ -355,12 +355,11 @@ statistics, start-up or backups.
   installation. All data migrations are marked as applied and the entries carry their change
   info, so the start includes the migration check but no migration. The import writes entries
   that already have their change info as well. The import test goes through Settings > Import with the generated ZIP.
-- Measured: start until the home screen is interactive, opening the brew list and scrolling it to
-  the end (time per screen height scrolled, slow frames, longest frame; the whole time also grows
-  with the estimated height of the rows the fling skips), search in the brew list, opening the bean list
+- Measured: start until the home screen is interactive, opening the brew list and scrolling it
+  300 screen heights (time per screen height scrolled, slow frames, longest frame), search in the brew list, opening the bean list
   (also sorted by last use),
   deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, export (from the tap until the app hands the ZIP to the
-  browser) and import (from the moment the app gets the file until the success message).
+  browser; the test waits for the download at most 10 s beyond the budget) and import (from the moment the app gets the file until the success message).
 - `e2e/perf/live-graph.perf.ts` measures the live graph while a brew runs, in the brew form and
   maximized: the browser build simulates a value every 100 ms after the timer starts, and two
   30 s windows record frame times, long tasks and how long the graph showed old values
