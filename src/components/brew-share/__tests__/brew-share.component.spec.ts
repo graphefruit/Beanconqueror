@@ -520,12 +520,19 @@ describe('BrewShareComponent', () => {
     drawn(GRAPH);
     await fixture.whenStable();
     fixture.detectChanges();
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    // Ionic hands aria-busy on to the native button after a render of its own.
+    const native = () => button.shadowRoot?.querySelector('button');
+    for (let frame = 0; frame < 100; frame++) {
+      if (native()?.getAttribute('aria-busy') === 'false') {
+        break;
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
 
+    expect(native().getAttribute('aria-busy')).toBe('false');
     // Ionic copies aria-disabled to the native button once and never again.
-    const native = button.shadowRoot.querySelector('button');
-    expect(native.getAttribute('aria-disabled')).toBeNull();
-    expect(native.getAttribute('aria-busy')).toBe('false');
+    expect(native().getAttribute('aria-disabled')).toBeNull();
+    expect(native().disabled).toBeFalse();
   });
 
   it('keeps the share button focusable while it shares', async () => {
