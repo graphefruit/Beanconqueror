@@ -196,6 +196,25 @@ test('an espresso method marks the first drip and shows the brew time after it',
   );
 });
 
+// Tapping the pressure tile zeroes the sensor; keyboard and screen reader
+// users reach the same action. The fixture fails the test on any page error.
+test('the pressure tile of an espresso method is a button that zeroes the sensor', async ({
+  page,
+}) => {
+  await addPreparationMethod(page, 'Espresso Machine');
+  await openAddBrew(page);
+  const pressure = page.getByRole('button', {
+    name: /^Pressure .*Set pressure to zero/,
+  });
+  await expect(pressure).toBeVisible();
+  await expect(pressure).toHaveAttribute('tabindex', '0');
+
+  await pressure.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press(' ');
+  await expect(pressure).toBeFocused();
+});
+
 // The fixture fails the test on any page or console error, e.g. from the
 // pressure line of a timer started before the graph is drawn.
 test('switching to an espresso method in the open form and starting at once records without errors', async ({
@@ -309,8 +328,8 @@ test('the maximized graph starts and pauses the brew while its values run', asyn
   await expectAboutText(graph.time, 5);
   // The browser build has no scale weight, but its simulated sensors send a
   // new temperature every 100 ms while the brew runs.
-  await expect(graph.weight).toHaveText('0');
-  await expect(graph.temperature).toHaveText(/^\d+$/);
+  await expect(graph.weight).toHaveText('0 g');
+  await expect(graph.temperature).toHaveText(/^\d+(\.\d+)? °C$/);
   const running = await graph.temperature.textContent();
   await expect(graph.temperature).not.toHaveText(running!);
 

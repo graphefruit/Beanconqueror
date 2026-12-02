@@ -419,6 +419,19 @@ describe('BrewTimerComponent without zone.js', () => {
     expect(buttons()).toEqual(['Reset timer', 'Start timer']);
   });
 
+  it('shows the hours of a time over an hour picked in the time dialog', async () => {
+    // The first pick finds the time field; the second runs without waiting.
+    picked = moment().startOf('day').add(75, 'seconds').toISOString();
+    await component.showTimeOverlay(new MouseEvent('click'));
+    picked = moment().startOf('day').add(3723, 'seconds').toISOString();
+
+    await component.showTimeOverlay(new MouseEvent('click'));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(component.getSeconds()).toBe(3723);
+    expect(element.querySelector('input').value).toBe('1:02:03');
+  });
+
   it('switches between ignoring and using the scale weight', async () => {
     settings.bluetooth_scale_ignore_weight_button_active = true;
     await open();
