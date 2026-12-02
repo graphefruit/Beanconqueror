@@ -194,6 +194,16 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
+  it('shows the hours once a brew runs past an hour', async () => {
+    await open(false);
+
+    fixture.componentInstance.setTime(3661);
+    await nextFrame();
+
+    expect(shownTime()).toBe('1:01:01');
+    await stop();
+  });
+
   it('offers the first drip mark only to an espresso method', async () => {
     await open(false);
     press('Start timer');

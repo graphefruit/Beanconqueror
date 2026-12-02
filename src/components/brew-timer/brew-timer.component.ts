@@ -487,24 +487,20 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   private brewTimerElementRef = undefined;
-  private displayFormat = undefined;
   public async updateBrewTimerText() {
     if (this.brewTimerElementRef === undefined) {
-      await this.timerElement.getInputElement().then((_el) => {
-        this.brewTimerElementRef = _el;
-        this.displayFormat = timerDisplayFormat(
-          this.timer.seconds >= 3600,
-          this.settings,
-        );
-      });
-    } else {
+      this.brewTimerElementRef = await this.timerElement.getInputElement();
     }
 
     const _date = moment(this.displayingTime);
+    const displayFormat = timerDisplayFormat(
+      this.timer.seconds >= 3600,
+      this.settings,
+    );
 
     if (_date.isValid()) {
       window.requestAnimationFrame(() => {
-        this.brewTimerElementRef.value = _date.format(this.displayFormat);
+        this.brewTimerElementRef.value = _date.format(displayFormat);
       });
     }
   }

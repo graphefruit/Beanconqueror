@@ -1326,7 +1326,7 @@
       "count": 7
     },
     "no-empty": {
-      "count": 3
+      "count": 2
     }
   },
   "src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts": {
