@@ -384,8 +384,7 @@ describe('BeanShareComponent', () => {
 
     // A disabled button would drop the focus to the page.
     expect(button.disabled).not.toBeTrue();
-    // Chromium hands the host's state on to the native button in its shadow.
-    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-busy')).toBe('true');
     expect(button.classList).toContain('share-busy');
     finish(true);
     await sharing;

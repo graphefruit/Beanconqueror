@@ -2,6 +2,7 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
+import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
 
 import {
   TranslateModule,
@@ -504,6 +505,29 @@ describe('BrewShareComponent', () => {
     );
   });
 
+  it('leaves the share button usable once the graph is drawn', async () => {
+    defineButton();
+    let drawn: (image: string) => void;
+    graphHelper.brewGraphImage.and.returnValue(
+      new Promise((resolve) => (drawn = resolve)),
+    );
+    const host = await show();
+    const button = host.querySelector<HTMLIonButtonElement>(
+      'ion-footer ion-button',
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+
+    drawn(GRAPH);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    // Ionic copies aria-disabled to the native button once and never again.
+    const native = button.shadowRoot.querySelector('button');
+    expect(native.getAttribute('aria-disabled')).toBeNull();
+    expect(native.getAttribute('aria-busy')).toBe('false');
+  });
+
   it('keeps the share button focusable while it shares', async () => {
     let finish: (shared: boolean) => void;
     shareService.shareElementAsImage.and.returnValue(
@@ -519,8 +543,7 @@ describe('BrewShareComponent', () => {
 
     // A disabled button would drop the focus to the page.
     expect(button.disabled).not.toBeTrue();
-    // Chromium hands the host's state on to the native button in its shadow.
-    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-busy')).toBe('true');
     expect(button.classList).toContain('share-busy');
     finish(true);
     await sharing;
