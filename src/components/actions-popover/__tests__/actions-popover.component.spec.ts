@@ -76,36 +76,42 @@ describe('ActionsPopoverComponent', () => {
     });
   });
 
-  it('takes the name Ionic moved into the shadow root of ion-button', async () => {
-    const create = jasmine.createSpy('create').and.resolveTo({
-      present: () => Promise.resolve(),
-      onWillDismiss: () => Promise.resolve({ role: 'backdrop' }),
-    });
-    const host = document.createElement('div');
-    const native = document.createElement('button');
-    native.setAttribute('aria-label', 'Options for Alpha Filter');
-    host.attachShadow({ mode: 'open' }).append(native);
-    let picked: Promise<string | undefined>;
-    host.addEventListener('click', (event) => {
-      picked = ActionsPopoverComponent.pick(
-        { create } as unknown as ModalController,
-        {
-          id: 'menu',
-          items,
-          breakpoints: [0, 1],
-          initialBreakpoint: 1,
-          openedBy: event,
-        },
-      );
-    });
+  // Ionic leaves aria-label="" on the host once it has moved a changed label.
+  for (const hostLabel of [null, '']) {
+    it(`takes the name Ionic moved into the shadow root of ion-button (host label ${JSON.stringify(hostLabel)})`, async () => {
+      const create = jasmine.createSpy('create').and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({ role: 'backdrop' }),
+      });
+      const host = document.createElement('div');
+      if (hostLabel !== null) {
+        host.setAttribute('aria-label', hostLabel);
+      }
+      const native = document.createElement('button');
+      native.setAttribute('aria-label', 'Options for Alpha Filter');
+      host.attachShadow({ mode: 'open' }).append(native);
+      let picked: Promise<string | undefined>;
+      host.addEventListener('click', (event) => {
+        picked = ActionsPopoverComponent.pick(
+          { create } as unknown as ModalController,
+          {
+            id: 'menu',
+            items,
+            breakpoints: [0, 1],
+            initialBreakpoint: 1,
+            openedBy: event,
+          },
+        );
+      });
 
-    host.click();
-    await picked;
+      host.click();
+      await picked;
 
-    expect(create.calls.mostRecent().args[0].htmlAttributes).toEqual({
-      'aria-label': 'Options for Alpha Filter',
+      expect(create.calls.mostRecent().args[0].htmlAttributes).toEqual({
+        'aria-label': 'Options for Alpha Filter',
+      });
     });
-  });
+  }
 
   describe('the menu', () => {
     const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
