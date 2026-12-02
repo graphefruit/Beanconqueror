@@ -144,7 +144,7 @@ async function measure(series: Series, data: SyntheticDataSet): Promise<void> {
 
   await tab(page, 'profile').click();
   await page.getByRole('link', { name: /^Settings/ }).click();
-  await page.getByRole('button', { name: /^Export Export just/ }).click();
+  await page.getByRole('button', { name: /^Export / }).click();
   await expect
     .poll(
       () =>

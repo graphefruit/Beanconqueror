@@ -542,7 +542,7 @@ for (const tier of TIERS) {
 
       const [download] = await Promise.all([
         page.waitForEvent('download', { timeout: 300_000 }),
-        page.getByRole('button', { name: /^Export Export just/ }).click(),
+        page.getByRole('button', { name: /^Export / }).click(),
       ]);
       // From the tap on Export until the app hands the ZIP to the browser.
       const duration = await downloadAfterInput(page);
