@@ -194,6 +194,20 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
+  it('shows the hours of a stored time of exactly one hour', async () => {
+    await open(false, { seconds: 3600 });
+
+    expect(shownTime()).toBe('1:00:00');
+    await stop();
+  });
+
+  it('shows a stored time just below an hour without hours', async () => {
+    await open(false, { seconds: 3599 });
+
+    expect(shownTime()).toBe('59:59');
+    await stop();
+  });
+
   itKnownWrong(
     'shows the hours once the running brew time passes 59:59',
     'starts again at 00:00',

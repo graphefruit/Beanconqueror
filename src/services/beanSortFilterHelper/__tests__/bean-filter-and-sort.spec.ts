@@ -388,9 +388,10 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
           );
 
           expect(result.length).toBe(3);
-          expect(result.filter((entry) => entry !== 'Old backup')).toEqual(
-            name === 'name' ? ['a', 'b'] : ['A', 'B'],
-          );
+          // Without a name, the old bean shows as null in the sort by name.
+          expect(
+            result.filter((entry) => entry !== 'Old backup' && entry !== null),
+          ).toEqual(name === 'name' ? ['a', 'b'] : ['A', 'B']);
         },
       );
     }

@@ -151,13 +151,21 @@ describe('StatisticPage - brewing time, brews over time and the bean pies', () =
       beans.set([
         bean('Blend', [{ processing: 'Washed' }, { processing: 'Natural' }]),
         bean('Single', [{ processing: 'Washed' }]),
-        bean('Without origin', []),
       ]);
 
       expect(pie('beansByProcessingChart')).toEqual([
         'Washed: 2',
         'Natural: 1',
       ]);
+    });
+
+    it('leaves out a bean without origin in the processing pie', () => {
+      beans.set([
+        bean('Single', [{ processing: 'Washed' }]),
+        bean('Without origin', []),
+      ]);
+
+      expect(pie('beansByProcessingChart')).toEqual(['Washed: 1']);
     });
 
     it('counts the beans of each roaster and leaves out beans without one', () => {
@@ -261,6 +269,35 @@ describe('StatisticPage - brewing time, brews over time and the bean pies', () =
         'February - 2026',
         'March - 2026',
       ]);
+    });
+
+    it('shows every month with brews of a period longer than a year', () => {
+      brewsAt(...months.map((at) => at.format()));
+
+      page.customStart.set('2025-01-01T00:00:00');
+      page.customEnd.set('2026-03-31T00:00:00');
+      page.onRangeModeChange('CUSTOM');
+
+      const shown = labels('brewChart');
+      expect(shown.length).toBe(14);
+      expect(shown[0]).toBe('January - 2025');
+      expect(shown[13]).toBe('March - 2026');
+    });
+
+    it('shows every day with brews of a period longer than 30 days', () => {
+      const days = Array.from({ length: 40 }, (_, i) =>
+        moment('2026-02-13T12:00:00').add(i, 'days'),
+      );
+      brewsAt(...days.map((at) => at.format()));
+
+      page.customStart.set('2026-02-13T00:00:00');
+      page.customEnd.set('2026-03-24T00:00:00');
+      page.onRangeModeChange('CUSTOM');
+
+      const shown = labels('brewsPerDayChart');
+      expect(shown.length).toBe(40);
+      expect(shown[0]).toBe('13.02.26');
+      expect(shown[39]).toBe('24.03.26');
     });
 
     it('shows the last 30 days with brews of all time, a day without brews not at all', () => {

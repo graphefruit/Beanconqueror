@@ -419,6 +419,7 @@ describe('BeansPage', () => {
     });
 
     it('stores the collapsed state of the segment shown only', async () => {
+      settings.bean_collapsed.ARCHIVED = true;
       const fixture = await enter();
       await show(fixture, 'frozen');
 
@@ -428,7 +429,7 @@ describe('BeansPage', () => {
       expect(settings.bean_collapsed).toEqual(
         jasmine.objectContaining({
           OPEN: false,
-          ARCHIVED: false,
+          ARCHIVED: true,
           FROZEN: true,
         }),
       );
@@ -507,6 +508,29 @@ describe('BeansPage', () => {
       const fixture = await enter();
       await show(fixture, 'archive');
 
+      expect((await toolbar(fixture)).search).toBeTrue();
+    });
+
+    it('shows the search field in an empty segment while only its sort is active', async () => {
+      settings.bean_sort.ARCHIVED = {
+        sort_after: BEAN_SORT_AFTER.NAME,
+        sort_order: BEAN_SORT_ORDER.ASCENDING,
+      };
+      const fixture = await enter();
+      await show(fixture, 'archive');
+
+      expect(fixture.componentInstance.isFilterActive()).toBeFalse();
+      expect((await toolbar(fixture)).search).toBeTrue();
+    });
+
+    it('keeps the search field while the default filter hides every bean of the segment', async () => {
+      // A rating above the scale, e.g. after the scale was made smaller.
+      entries.set([storedBean('Alpha Filter', { rating: 8 })]);
+      const fixture = await enter();
+
+      expect(fixture.componentInstance.shownRows()).toEqual([]);
+      expect(fixture.componentInstance.isFilterActive()).toBeFalse();
+      expect(fixture.componentInstance.isSortActive()).toBeFalse();
       expect((await toolbar(fixture)).search).toBeTrue();
     });
   });

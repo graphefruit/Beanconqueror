@@ -67,6 +67,17 @@ describe('DiFluid R2 readings', () => {
     expect(results).toHaveBeenCalledTimes(1);
   });
 
+  it('reads a test result packet as an R2 sends it, with its checksum', () => {
+    // 1.88 % TDS = 188 = 0x00bc; the checksum is the low byte of the sum of
+    // all bytes before it: 0x286 -> 0x86.
+    ble.notify([
+      0xdf, 0xdf, 0x03, 0x00, 0x07, 0x02, 0x00, 0xbc, 0, 0, 0, 0, 0x86,
+    ]);
+
+    expect(refractometer.getLastReading().tds).toBe(1.88);
+    expect(results).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores a reading with a wrong checksum', () => {
     const raw = Array.from(
       diFluid.buildRawCmd({

@@ -302,6 +302,18 @@ describe('BeanModalSelectComponent', () => {
     settings.bean_filter.OPEN = favourites;
     settings.bean_sort_selection.ARCHIVED = chooserSort;
     settings.bean_filter_selection.ARCHIVED = favourites;
+    const frozenChooserSort = {
+      sort_after: BEAN_SORT_AFTER.RATING,
+      sort_order: BEAN_SORT_ORDER.DESCENDING,
+    };
+    const frozenChooserFilter: IBeanPageFilter = {
+      ...settings.GET_BEAN_FILTER(),
+      rating: { lower: 2, upper: settings.GET_BEAN_FILTER().rating.upper },
+    };
+    settings.bean_sort.FROZEN = listSort;
+    settings.bean_filter.FROZEN = favourites;
+    settings.bean_sort_selection.FROZEN = frozenChooserSort;
+    settings.bean_filter_selection.FROZEN = frozenChooserFilter;
     const component = create();
 
     component.shownRows();
@@ -320,6 +332,13 @@ describe('BeanModalSelectComponent', () => {
     expect(archiveFilter).toEqual(favourites);
     expect(component.isSortActive()).toBeTrue();
     expect(component.isFilterActive()).toBeTrue();
+
+    component.segment.set('frozen');
+    component.shownRows();
+    const [, , , frozenSort, frozenFilter] =
+      helper.initializeBeansView.calls.mostRecent().args;
+    expect(frozenSort).toEqual(frozenChooserSort);
+    expect(frozenFilter).toEqual(frozenChooserFilter);
   });
 
   it('sorts the tab shown and stores the sort of the chooser', async () => {

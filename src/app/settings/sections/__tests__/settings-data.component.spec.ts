@@ -2644,9 +2644,19 @@ describe('SettingsDataComponent files of an export and an import', () => {
       ]);
     });
 
-    /** Reads the picked file Beanconqueror.zip as the import of a zip does. */
+    /**
+     * Reads the picked file Beanconqueror.zip as the import of a zip does. A
+     * refused reading is shown as the page does; a backup is only recorded.
+     */
     async function readPickedZip(): Promise<jasmine.Spy> {
-      const importJSON = spyOn(page, 'importReading').and.resolveTo();
+      const importReading: PageUnderTest['importReading'] =
+        page.importReading.bind(page);
+      const importJSON = spyOn(page, 'importReading').and.callFake(
+        (reading: unknown, directory: string, name: string) =>
+          (reading as { kind: string }).kind === 'refused'
+            ? importReading(reading, directory, name)
+            : Promise.resolve(),
+      );
       await page.readAndImport(
         'zip',
         '/CACHE/picked/Beanconqueror.zip',
@@ -2655,6 +2665,14 @@ describe('SettingsDataComponent files of an export and an import', () => {
       );
       return importJSON;
     }
+
+    /** The backups read from the picked file that went on to be imported. */
+    const importedBackups = (importJSON: jasmine.Spy) =>
+      importJSON.calls
+        .allArgs()
+        .filter(
+          ([reading]) => (reading as { kind: string }).kind !== 'refused',
+        );
 
     const brewsFrom = (_from: number, _count: number) =>
       JSON.stringify(
@@ -2686,7 +2704,7 @@ describe('SettingsDataComponent files of an export and an import', () => {
 
           const importJSON = await readPickedZip();
 
-          expect(importJSON).not.toHaveBeenCalled();
+          expect(importedBackups(importJSON)).toEqual([]);
           expect(database.set).not.toHaveBeenCalled();
           expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
             'IMPORT_NOT_A_BACKUP',
@@ -2710,7 +2728,7 @@ describe('SettingsDataComponent files of an export and an import', () => {
 
         const importJSON = await readPickedZip();
 
-        expect(importJSON).not.toHaveBeenCalled();
+        expect(importedBackups(importJSON)).toEqual([]);
         expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
           'IMPORT_ONLY_PART_OF_BACKUP',
           jasmine.any(String),
@@ -2731,7 +2749,7 @@ describe('SettingsDataComponent files of an export and an import', () => {
 
         const importJSON = await readPickedZip();
 
-        expect(importJSON).not.toHaveBeenCalled();
+        expect(importedBackups(importJSON)).toEqual([]);
         expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
           'IMPORT_ONLY_PART_OF_BACKUP',
           jasmine.any(String),

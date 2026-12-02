@@ -240,7 +240,21 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
 
     it('stores 0 for an implausible flow of 70 g/s or more', () => {
       expect(flowAfterRise(8, steady(8))).toBe(0);
+      expect(flowAfterRise(7, steady(7))).toBe(0);
+      expect(flowAfterRise(6.9, steady(6.9))).toBeCloseTo(69, 5);
       expect(flowAfterRise(6.5, steady(6.5))).toBeCloseTo(65, 5);
+    });
+
+    it('stores 0 for a filter brew gaining less than 0.5 g within a second of a scale with two readings a second', () => {
+      const twoReadings = (gain: number) => {
+        startBrew();
+        weighEvery(500, [0, 0]);
+        weighEvery(500, [gain, 2 * gain]);
+        weighEvery(500, [3 * gain]);
+        return flowOfSecond(1);
+      };
+      expect(twoReadings(0.2)).toBe(0);
+      expect(twoReadings(1)).toBeGreaterThan(0);
     });
 
     it('lets a Lunar jump back by one reading without dropping the flow', () => {
@@ -253,6 +267,18 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
 
       scaleType = ScaleType.LUNAR;
       expect(flowAfterRise(1, jumpBack)).toBeGreaterThan(0);
+    });
+
+    it('lets a Lunar stay one more reading at the weight it jumped back to', () => {
+      scaleType = ScaleType.LUNAR;
+      expect(
+        flowAfterRise(1, (w) => [
+          ...steady(1)(w).slice(0, 3),
+          w + 2.9,
+          w + 2.9,
+          ...steady(1)(w + 3).slice(0, 5),
+        ]),
+      ).toBeGreaterThan(0);
     });
   });
 

@@ -593,6 +593,14 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(saveSettings).toHaveBeenCalledWith(settings);
     });
 
+    it('starts learning from half a second when nothing was learned yet', async () => {
+      settings.brew_by_weight_webhook.learnedLagTime = undefined;
+
+      await component.timerPaused(undefined);
+
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.75);
+    });
+
     it('learns nothing without the predictive mode', async () => {
       settings.brew_by_weight_webhook.predictiveMode = false;
 

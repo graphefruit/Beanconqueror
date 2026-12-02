@@ -221,6 +221,18 @@ describe('Preparation method', () => {
       expect(preparation.tools.map((tool) => tool.name)).toEqual(['Gooseneck']);
     });
 
+    it('deletes only the tool with its id when two tools share a name', () => {
+      preparation.addTool('Kettle');
+      preparation.addTool('Kettle');
+      const [first, second] = preparation.tools;
+
+      expect(preparation.deleteTool(second)).toBeTrue();
+
+      expect(preparation.tools.map((tool) => tool.config.uuid)).toEqual([
+        first.config.uuid,
+      ]);
+    });
+
     it('changes and deletes nothing for a tool it does not have', () => {
       preparation.addTool('Kettle');
       const stranger = new PreparationTool();

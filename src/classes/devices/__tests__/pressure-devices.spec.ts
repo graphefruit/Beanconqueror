@@ -73,6 +73,8 @@ describe('Pressure sensors', () => {
 
     send([0, 0, 0, 0, 0x03, 0x84, 0, 0, 0, 0]); // 900
     send([0, 0, 0, 0, 0x03, 0x84]);
+    send([0, 0, 0, 0, 0x03, 0x84, 0, 0]);
+    send([0, 0, 0, 0, 0x03, 0x84, 0, 0, 0, 0, 0, 0]);
 
     expect(pressures).toEqual([9]);
   });

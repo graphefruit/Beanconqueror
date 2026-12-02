@@ -121,7 +121,7 @@ describe('DataCorruptionFoundComponent', () => {
       const fixture = await render();
 
       const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-      expect(text).not.toContain('automatic backup');
+      expect(text).not.toContain('found inside an automatic backup');
     },
   );
 

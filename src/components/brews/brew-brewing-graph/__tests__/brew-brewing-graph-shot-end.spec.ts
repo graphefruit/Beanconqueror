@@ -629,6 +629,17 @@ describe('BrewBrewingGraphComponent shot end', () => {
       expect(data.note).toMatch(/^\d+: Weight reached script - Flush \(5\)$/);
     });
 
+    it('starts the first script of the Xenia, id 1, when it is chosen for the reached weight', () => {
+      xenia.scriptList = [{ INDEX: 1, TITLE: 'Espresso' }];
+      xeniaParams().scriptAtWeightReachedId = 1;
+      component.attachToScaleWeightChange();
+
+      weigh(...repeat(0, 60), ...rise(0, 32, 1));
+
+      expect(xenia.startScript).toHaveBeenCalledOnceWith(1);
+      expect(xenia.stopScript).not.toHaveBeenCalled();
+    });
+
     it('runs the stop script at the reached weight when no script is chosen for it', () => {
       component.attachToScaleWeightChange();
 

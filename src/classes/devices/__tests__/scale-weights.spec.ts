@@ -158,6 +158,12 @@ describe('Scale weights', () => {
       expect(weightsOf(message.slice(0, 4), message.slice(4))).toEqual([36.2]);
     });
 
+    it('reads a message split after its header, before the whole weight came', () => {
+      const message = weightMessage(362, 1);
+
+      expect(weightsOf(message.slice(0, 8), message.slice(8))).toEqual([36.2]);
+    });
+
     it('skips bytes before the start of a message', () => {
       expect(weightsOf([0x01, 0x02, ...weightMessage(100, 1)])).toEqual([10]);
     });

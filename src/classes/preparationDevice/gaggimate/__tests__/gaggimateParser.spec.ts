@@ -282,6 +282,26 @@ describe('GaggiMate shot files', () => {
       expect(shot.incomplete).toBeTrue();
     });
 
+    it('marks a file with a cut off sample at its end incomplete, even when the count of the header fits', () => {
+      const shot = parser.parseBinaryShot(
+        shotFile({
+          version: 6,
+          fields,
+          sampleCount: 2,
+          duration: 500,
+          trailingBytes: 5,
+          samples: [
+            [0, 0, 0, 0, 0, 0],
+            [250, 0, 0, 0, 0, 0],
+          ],
+        }),
+        1,
+      );
+
+      expect(shot.samples.length).toBe(2);
+      expect(shot.incomplete).toBeTrue();
+    });
+
     it('rejects a file that is not a shot', () => {
       expect(() =>
         parser.parseBinaryShot(
