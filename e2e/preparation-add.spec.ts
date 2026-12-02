@@ -25,15 +25,11 @@ interface StoredParameters {
   default_last_coffee_parameters: Record<string, boolean>;
 }
 
-/**
- * The name field of the second sheet. Known gap: it points its name to an element that does not
- * exist, so it has none.
- */
+/** The name field of the second sheet. */
 const addName = (page: Page) =>
   page
     .locator('preparation-add-type')
-    .getByRole('textbox', { disabled: false })
-    .first();
+    .getByRole('textbox', { name: 'Name*', disabled: false });
 
 async function chooseType(page: Page, type: string): Promise<void> {
   await page.getByRole('button', { name: 'Add preparation method' }).click();
@@ -82,7 +78,7 @@ test('a known type is added with its name, style and tools', async ({
   await chooseType(page, 'Chemex');
   // The second sheet has neither a title nor a name.
   await expect(page.getByRole('dialog')).toHaveAccessibleName('');
-  await expect(addName(page)).toHaveAccessibleName('');
+  await expect(addName(page)).toHaveAccessibleName('Name*');
   await expect(addName(page)).toHaveValue('Chemex');
   await expect(
     page.getByRole('button', { name: /^Preparation style\*, / }),

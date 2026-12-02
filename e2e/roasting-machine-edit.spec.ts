@@ -30,12 +30,11 @@ async function openAddMachine(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Save' }).click({ trial: true });
 }
 
-/**
- * The name field of the edit dialog. Known gap: it points its name to an element that does not
- * exist, so it has no accessible name and is found by its form name.
- */
+/** The name field of the edit dialog. */
 function editName(page: Page) {
-  return page.locator('app-roasting-machine-edit input[name="name"]:enabled');
+  return page
+    .locator('app-roasting-machine-edit')
+    .getByRole('textbox', { name: 'Name*', disabled: false });
 }
 
 test('a machine is added with its name', async ({ page }) => {
@@ -155,8 +154,7 @@ test('a machine without a name is not saved', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(editName(page)).toHaveAttribute('aria-invalid', 'true');
-  // The name field has no accessible name (see editName).
-  await expect(editName(page)).toHaveAccessibleName('');
+  await expect(editName(page)).toHaveAccessibleName('Name*');
   await expect(page.getByRole('dialog', { name: 'Edit' })).toBeVisible();
   expect(await storedMachines(page)).toEqual(data.ROASTING_MACHINES);
 });
