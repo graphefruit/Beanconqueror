@@ -379,6 +379,9 @@ export const NOTE_SEARCH_TERM = 'syrupy';
 
 const DAY = 86_400;
 const DEFAULT_END_DATE = new Date('2026-11-01T18:00:00Z');
+const ANALYTICS_ASKED_LATER = Math.floor(
+  new Date('2100-01-01T00:00:00Z').getTime() / 1000,
+);
 
 export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
   const brewCount = options.brews;
@@ -445,7 +448,9 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
         language: 'en',
         welcome_page_showed: true,
         matomo_analytics: false,
-        matomo_analytics_last_question: end,
+        // The app asks again 30 days after this by the real clock; a date far
+        // ahead keeps the question away whenever the tests run.
+        matomo_analytics_last_question: ANALYTICS_ASKED_LATER,
         brew_view: '0',
         user: {
           experience_mode: 'advanced',
