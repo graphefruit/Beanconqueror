@@ -13,6 +13,7 @@ import { GaggimateDevice } from '../../../../classes/preparationDevice/gaggimate
 import { GraphDisplayCardComponent } from '../../../../components/graph-display-card/graph-display-card.component';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIHelper } from '../../../../services/uiHelper';
+import { itKnownWrong } from '../../../../test-utils/known-wrong';
 import { BrewModalImportShotGaggimateComponent } from '../brew-modal-import-shot-gaggimate.component';
 
 @Component({
@@ -45,17 +46,32 @@ describe('BrewModalImportShotGaggimateComponent', () => {
     }
   }
 
-  async function open(importedShotId = 0): Promise<HTMLElement> {
+  async function open(
+    importedShotId = 0,
+    {
+      importedShotTimestamp = 0,
+      latestShotsToImport = 10,
+      allShots = SHOTS,
+    }: {
+      importedShotTimestamp?: number;
+      latestShotsToImport?: number;
+      allShots?: typeof SHOTS;
+    } = {},
+  ): Promise<HTMLElement> {
     fixture = TestBed.createComponent(BrewModalImportShotGaggimateComponent);
     fixture.componentRef.setInput('gaggimateDevice', {
       getRecentShots: () => answer(JSON.stringify(SHOTS)),
-      getLatestShotsToImport: () => 10,
+      getLatestShotsToImport: () => latestShotsToImport,
       getShotSlog: () => answer({ samples: [], version: 1 }),
       getShotNotesFile: () => answer(null),
-      getAllShots: () => answer(SHOTS),
+      getAllShots: () => answer(allShots),
       maxShotVersionSupported: 1,
     });
     fixture.componentRef.setInput('importedShotId', importedShotId);
+    fixture.componentRef.setInput(
+      'importedShotTimestamp',
+      importedShotTimestamp,
+    );
     const element = fixture.nativeElement as HTMLElement;
     element.style.cssText =
       'display: flex; flex-direction: column; height: 800px; width: 400px';
@@ -115,4 +131,47 @@ describe('BrewModalImportShotGaggimateComponent', () => {
       BrewModalImportShotGaggimateComponent.COMPONENT_ID,
     );
   });
+
+  const listed = () =>
+    fixture.componentInstance.history().map((shot) => shot.id);
+
+  it('lists the shot imported before first, also when it is older than the latest shots', async () => {
+    await open(11, { latestShotsToImport: 1 });
+
+    expect(listed()).toEqual([11, 12]);
+    expect(fixture.componentInstance.radioSelection()).toBe(11);
+  });
+
+  it('looks up the shot imported before in all shots when it is not among the recent ones', async () => {
+    const older = { id: 3, timestamp: 1_699_000_000, profile: 'Bloom' };
+
+    await open(3, {
+      importedShotTimestamp: older.timestamp,
+      allShots: [...SHOTS, older],
+    });
+
+    expect(listed()).toEqual([3, 12, 11]);
+    expect(fixture.componentInstance.radioSelection()).toBe(3);
+  });
+
+  it('takes a shot with the id of the imported one but another start for a different shot', async () => {
+    await open(11, {
+      importedShotTimestamp: 1_600_000_000,
+      latestShotsToImport: 1,
+    });
+
+    expect(listed()).toEqual([12]);
+    expect(fixture.componentInstance.radioSelection()).toBeUndefined();
+  });
+
+  itKnownWrong(
+    'does not preselect a recent shot that reuses the id of the imported one',
+    'preselects it, only the id is compared',
+    async () => {
+      await open(11, { importedShotTimestamp: 1_600_000_000 });
+
+      expect(listed()).toEqual([12, 11]);
+      expect(fixture.componentInstance.radioSelection()).toBeUndefined();
+    },
+  );
 });

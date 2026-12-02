@@ -576,6 +576,145 @@ describe('BrewBrewingGraphComponent shot end', () => {
     expect(shotEnded()).toBeFalse();
   });
 
+  describe('with a Xenia', () => {
+    let xenia: {
+      scriptList: { INDEX: number; TITLE: string }[];
+      getResidualLagTime: () => number;
+      startScript: jasmine.Spy;
+      stopScript: jasmine.Spy;
+    };
+    let stopFetchingXenia: jasmine.Spy;
+
+    beforeEach(() => {
+      xenia = {
+        scriptList: [{ INDEX: 5, TITLE: 'Flush' }],
+        getResidualLagTime: () => 1,
+        startScript: jasmine.createSpy('startScript').and.resolveTo(),
+        stopScript: jasmine.createSpy('stopScript').and.resolveTo(),
+      };
+      prepDeviceEl.preparationDevice = xenia;
+      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
+      prepDeviceEl.getPreparationDeviceType.and.returnValue(
+        PreparationDeviceType.XENIA,
+      );
+      data.preparationDeviceBrew = {
+        type: PreparationDeviceType.XENIA,
+        params: {
+          scriptStartId: 1,
+          scriptAtWeightReachedNumber: 30,
+          scriptAtWeightReachedId: 0,
+          brew_by_weight_active: false,
+        },
+      };
+      Object.assign(component, {
+        translate: { instant: (key: string) => key },
+      });
+      stopFetchingXenia = spyOn(
+        component,
+        'stopFetchingAndSettingDataFromXenia',
+      ).and.callThrough();
+    });
+
+    const xeniaParams = () =>
+      data.preparationDeviceBrew.params as unknown as Record<string, unknown>;
+
+    it('starts the script chosen for the reached weight once and notes it', () => {
+      xeniaParams().scriptAtWeightReachedId = 5;
+      component.attachToScaleWeightChange();
+
+      weigh(...repeat(0, 60), ...rise(0, 32, 1));
+
+      expect(xenia.startScript).toHaveBeenCalledOnceWith(5);
+      expect(xenia.stopScript).not.toHaveBeenCalled();
+      expect(data.note).toMatch(/^\d+: Weight reached script - Flush \(5\)$/);
+    });
+
+    it('runs the stop script at the reached weight when no script is chosen for it', () => {
+      component.attachToScaleWeightChange();
+
+      weigh(...repeat(0, 60), ...rise(0, 29, 1));
+      expect(xenia.stopScript).not.toHaveBeenCalled();
+
+      weigh(30, 31);
+
+      expect(xenia.stopScript).toHaveBeenCalledTimes(1);
+      expect(xenia.startScript).not.toHaveBeenCalled();
+      expect(data.note).toContain(
+        'Stop script (Weight reached) - PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_STOP (0)',
+      );
+    });
+
+    it('keeps notes written before', () => {
+      data.note = 'sweet';
+      component.attachToScaleWeightChange();
+
+      weigh(...repeat(0, 60), ...rise(0, 31, 1));
+
+      expect(data.note).toMatch(/^sweet\r\n\d+: Stop script/);
+    });
+
+    it('ends polling and timer at once without stopping on a steady weight', () => {
+      settings.bluetooth_scale_espresso_stop_on_no_weight_change = false;
+      component.attachToScaleWeightChange();
+
+      weigh(...repeat(0, 60), ...rise(0, 31, 1));
+
+      expect(stopFetchingXenia).toHaveBeenCalled();
+      expect(timer.pauseTimer).toHaveBeenCalledWith('xenia');
+    });
+
+    it('keeps the timer at the reached weight while it stops on a steady weight', () => {
+      component.attachToScaleWeightChange();
+
+      weigh(...repeat(0, 60), ...rise(0, 31, 1));
+
+      expect(xenia.stopScript).toHaveBeenCalled();
+      expect(timer.pauseTimer).not.toHaveBeenCalled();
+    });
+
+    it('stops polling the machine and the timer when the shot ends by weight', () => {
+      xeniaParams().scriptAtWeightReachedNumber = 0;
+      component.attachToScaleWeightChange();
+
+      weigh(...repeat(0, 60), ...rise(0, 36), ...repeat(36, 12));
+
+      expect(stopFetchingXenia).toHaveBeenCalled();
+      expect(shotEnded()).toBeTrue();
+      expect(xenia.stopScript).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('with a Move 2', () => {
+    let move2: { getResidualLagTime: () => number };
+    let stopFetchingMove2: jasmine.Spy;
+
+    beforeEach(() => {
+      move2 = { getResidualLagTime: () => 0.9 };
+      prepDeviceEl.preparationDevice = move2;
+      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
+      prepDeviceEl.getPreparationDeviceType.and.returnValue(
+        PreparationDeviceType.MOVE2,
+      );
+      data.preparationDeviceBrew = {
+        type: PreparationDeviceType.MOVE2,
+        params: { stopAtWeight: 0 },
+      };
+      stopFetchingMove2 = spyOn(
+        component,
+        'stopFetchingDataFromMove2',
+      ).and.callThrough();
+    });
+
+    it('stops polling the machine and the timer when the shot ends by weight', () => {
+      component.attachToScaleWeightChange();
+
+      weigh(...repeat(0, 60), ...rise(0, 36), ...repeat(36, 12));
+
+      expect(stopFetchingMove2).toHaveBeenCalled();
+      expect(shotEnded()).toBeTrue();
+    });
+  });
+
   describe('with a Meticulous', () => {
     let shotData: MeticulousShotData;
 

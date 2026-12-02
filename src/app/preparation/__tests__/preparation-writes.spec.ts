@@ -1,3 +1,7 @@
+// Loaded first: preparation.ts and this helper import each other through the
+// brew detail page, which needs the finished Preparation class on load.
+import '../../../services/uiPreparationHelper';
+
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -189,6 +193,36 @@ describe('Saving preparation methods', () => {
           .find((entry) => entry.config.uuid === added.config.uuid),
       );
       expect(added.manage_parameters.brew_beverage_quantity).toBeTrue();
+    });
+
+    it('opens the connection right after adding a method of a connectable machine only', async () => {
+      const machines = [
+        PREPARATION_TYPES.METICULOUS,
+        PREPARATION_TYPES.XENIA,
+        PREPARATION_TYPES.SANREMO_YOU,
+        PREPARATION_TYPES.GAGGIUINO,
+        PREPARATION_TYPES.MOVE2,
+        PREPARATION_TYPES.GAGGIMATE,
+      ];
+      for (const type of Object.values(PREPARATION_TYPES)) {
+        connectDevice.calls.reset();
+
+        await form(type).addPreparation();
+
+        expect(connectDevice.calls.count())
+          .withContext(type)
+          .toBe(machines.includes(type) ? 1 : 0);
+      }
+    });
+
+    it('names a new method after its type, a method of its own stays unnamed', () => {
+      expect(form(PREPARATION_TYPES.GAGGIMATE).data.name).toBe(
+        'PREPARATION_TYPE_GAGGIMATE',
+      );
+      expect(form(PREPARATION_TYPES.GAGGIMATE).data.style_type).toBe(
+        PREPARATION_STYLE_TYPE.ESPRESSO,
+      );
+      expect(form(PREPARATION_TYPES.CUSTOM_PREPARATION).data.name).toBe('');
     });
 
     it('stores nothing and asks for the name when the form is not valid', async () => {
