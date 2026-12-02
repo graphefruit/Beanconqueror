@@ -504,6 +504,28 @@ describe('BrewShareComponent', () => {
     );
   });
 
+  it('keeps the share button focusable while it shares', async () => {
+    let finish: (shared: boolean) => void;
+    shareService.shareElementAsImage.and.returnValue(
+      new Promise((resolve) => (finish = resolve)),
+    );
+    const host = await show();
+    const button = host.querySelector<HTMLIonButtonElement>(
+      'ion-footer ion-button',
+    );
+
+    const sharing = (fixture.componentInstance as any).share();
+    fixture.detectChanges();
+
+    // A disabled button would drop the focus to the page.
+    expect(button.disabled).not.toBeTrue();
+    expect(button.classList).toContain('share-busy');
+    finish(true);
+    await sharing;
+    fixture.detectChanges();
+    expect(button.classList).not.toContain('share-busy');
+  });
+
   it('shares once while a picture is being drawn', async () => {
     let finish: (shared: boolean) => void;
     shareService.shareElementAsImage.and.returnValue(

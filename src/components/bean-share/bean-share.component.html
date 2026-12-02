@@ -150,7 +150,8 @@
   <ion-button
     expand="block"
     color="accent"
-    [disabled]="busy()"
+    [class.share-busy]="busy()"
+    [attr.aria-disabled]="busy() ? 'true' : null"
     [attr.aria-busy]="busy()"
     (click)="share()"
   >
