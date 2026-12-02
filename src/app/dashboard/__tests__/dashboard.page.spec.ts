@@ -413,6 +413,73 @@ describe('DashboardPage', () => {
     });
   });
 
+  describe('opening the year review', () => {
+    /** The page with a recap for each year in `recaps`. */
+    function withRecaps(recaps: Record<number, UnwrappedStats>) {
+      const present = jasmine.createSpy('present').and.resolveTo();
+      const create = jasmine.createSpy('create').and.resolveTo({ present });
+      const t = setUp([
+        { provide: ModalController, useValue: { create } },
+        {
+          provide: UnwrappedService,
+          useValue: {
+            getUnwrappedData: (year: number) => recaps[year] ?? null,
+            hasUnwrappedData: (year: number) => !!recaps[year],
+            getAvailableYears: () =>
+              Object.keys(recaps)
+                .map(Number)
+                .sort((a, b) => b - a),
+          },
+        },
+      ]);
+      const opened = (): unknown[] =>
+        create.calls
+          .allArgs()
+          .map(
+            ([options]: [{ componentProps: { stats: UnwrappedStats } }]) =>
+              options.componentProps.stats,
+          );
+      return { page: t.page(), opened, present };
+    }
+
+    const recap = (year: number) => ({ year }) as UnwrappedStats;
+
+    it('opens the recap of the chosen year', async () => {
+      const t = withRecaps({ 2025: recap(2025), 2026: recap(2026) });
+
+      await t.page.openUnwrapped(2025);
+
+      expect(t.opened()).toEqual([recap(2025)]);
+      expect(t.present).toHaveBeenCalled();
+    });
+
+    it('opens nothing for a year without data while the flag is off', async () => {
+      const t = withRecaps({ 2025: recap(2025) });
+
+      await t.page.openUnwrapped(2026);
+
+      expect(t.opened()).toEqual([]);
+    });
+
+    it('opens the newest year with beans when the flag shows the review and the year has no data', async () => {
+      environment.SHOW_UNWRAPPED = true;
+      const t = withRecaps({ 2024: recap(2024), 2025: recap(2025) });
+
+      await t.page.openUnwrapped(2026);
+
+      expect(t.opened()).toEqual([recap(2025)]);
+    });
+
+    it('opens nothing with the flag when there is no data at all', async () => {
+      environment.SHOW_UNWRAPPED = true;
+      const t = withRecaps({});
+
+      await t.page.openUnwrapped(2026);
+
+      expect(t.opened()).toEqual([]);
+    });
+  });
+
   describe('adding a brew', () => {
     let addBrew: jasmine.Spy;
     let longPressAddBrew: jasmine.Spy;

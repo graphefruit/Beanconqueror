@@ -285,6 +285,43 @@ describe('BeanModalSelectComponent', () => {
     );
   });
 
+  it('opens with the sort and filter stored for the chooser of each tab, not those of the bean list', () => {
+    const listSort = {
+      sort_after: BEAN_SORT_AFTER.NAME,
+      sort_order: BEAN_SORT_ORDER.DESCENDING,
+    };
+    const chooserSort = {
+      sort_after: BEAN_SORT_AFTER.ROASTER,
+      sort_order: BEAN_SORT_ORDER.ASCENDING,
+    };
+    const favourites: IBeanPageFilter = {
+      ...settings.GET_BEAN_FILTER(),
+      favourite: true,
+    };
+    settings.bean_sort.OPEN = listSort;
+    settings.bean_filter.OPEN = favourites;
+    settings.bean_sort_selection.ARCHIVED = chooserSort;
+    settings.bean_filter_selection.ARCHIVED = favourites;
+    const component = create();
+
+    component.shownRows();
+    const [, , , openSort, openFilter] =
+      helper.initializeBeansView.calls.mostRecent().args;
+    expect(openSort).toEqual(settings.bean_sort_selection.OPEN);
+    expect(openFilter).toEqual(settings.GET_BEAN_FILTER());
+    expect(component.isSortActive()).toBeFalse();
+    expect(component.isFilterActive()).toBeFalse();
+
+    component.segment.set('archive');
+    component.shownRows();
+    const [, , , archiveSort, archiveFilter] =
+      helper.initializeBeansView.calls.mostRecent().args;
+    expect(archiveSort).toEqual(chooserSort);
+    expect(archiveFilter).toEqual(favourites);
+    expect(component.isSortActive()).toBeTrue();
+    expect(component.isFilterActive()).toBeTrue();
+  });
+
   it('sorts the tab shown and stores the sort of the chooser', async () => {
     const sort = {
       sort_after: BEAN_SORT_AFTER.NAME,

@@ -118,6 +118,19 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
       ]);
     });
 
+    itKnownWrong(
+      'leaves out no bean once all chosen roasters are deselected again',
+      'an empty choice of roasters hides every bean',
+      () => {
+        const beans = [
+          bean('North', { roaster: 'Nord' }),
+          bean('South', { roaster: 'Süd' }),
+        ];
+
+        expect(shown(beans, { bean_roaster: [] })).toEqual(['North', 'South']);
+      },
+    );
+
     it('keeps only the chosen roasting types', () => {
       const beans = [
         bean('Filter', { bean_roasting_type: 'FILTER' as never }),
@@ -344,6 +357,61 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
         );
       });
     }
+
+    const missingTextFields: [string, BEAN_SORT_AFTER, keyof Bean][] = [
+      ['name', BEAN_SORT_AFTER.NAME, 'name'],
+      ['roaster', BEAN_SORT_AFTER.ROASTER, 'roaster'],
+      ['aromatics', BEAN_SORT_AFTER.AROMATICS, 'aromatics'],
+      [
+        'roasting type',
+        BEAN_SORT_AFTER.BEAN_ROASTING_TYPE,
+        'bean_roasting_type',
+      ],
+    ];
+
+    for (const [name, after, field] of missingTextFields) {
+      itKnownWrong(
+        `keeps a bean without ${name} from an old backup in the list sorted by ${name}`,
+        'the sort fails and the list stays empty',
+        () => {
+          const withField = (label: string, value: string) => {
+            const entry = bean(label);
+            (entry as unknown as Record<string, unknown>)[field] = value;
+            return entry;
+          };
+          const withoutField = bean('Old backup');
+          (withoutField as unknown as Record<string, unknown>)[field] = null;
+
+          const result = sorted(
+            [withField('B', 'b'), withoutField, withField('A', 'a')],
+            after,
+          );
+
+          expect(result.length).toBe(3);
+          expect(result.filter((entry) => entry !== 'Old backup')).toEqual(
+            name === 'name' ? ['a', 'b'] : ['A', 'B'],
+          );
+        },
+      );
+    }
+
+    itKnownWrong(
+      'sorts by the country of the first variety although a bean has no origin',
+      'a bean without origin stops the sort, the order stays mixed',
+      () => {
+        const beans = [
+          bean('Kenya', { bean_information: origin({ country: 'Kenya' }) }),
+          bean('No origin', { bean_information: [] }),
+          bean('Brazil', { bean_information: origin({ country: 'Brazil' }) }),
+        ];
+
+        expect(
+          sorted(beans, BEAN_SORT_AFTER.INFORMATION_COUNTRY).filter(
+            (entry) => entry !== 'No origin',
+          ),
+        ).toEqual(['Brazil', 'Kenya']);
+      },
+    );
 
     itKnownWrong(
       'sorts names as the language does, an umlaut with its letter',

@@ -342,6 +342,40 @@ describe('BrewPage', () => {
     expect(settings().brew_sort.OPEN).toEqual(newSort);
   });
 
+  it('sorts, stores and collapses each segment by its own setting', async () => {
+    const oldestFirst = {
+      sort_after: BREW_SORT_AFTER.BREW_DATE,
+      sort_order: BREW_SORT_ORDER.ASCENDING,
+    };
+    showSort.and.resolveTo(oldestFirst);
+    const shown = page();
+    brews.change([
+      storedBrew('a', 1),
+      storedBrew('b', 2),
+      storedBrew('x', 3, 'done'),
+      storedBrew('y', 4, 'done'),
+    ]);
+    shown.segment.set('archive');
+    shown.segmentChanged();
+
+    await shown.showSort();
+    await shown.toggleCollapseBrews();
+
+    expect(settings().brew_sort.ARCHIVED).toEqual(oldestFirst);
+    expect(settings().brew_sort.OPEN).toEqual(new Settings().brew_sort.OPEN);
+    expect(settings().brew_collapsed.ARCHIVED).toBeTrue();
+    expect(settings().brew_collapsed.OPEN).toBeFalse();
+    expect(uuids(shown.shownRows())).toEqual(['x', 'y']);
+    expect(shown.isSortActive()).toBeTrue();
+    expect(shown.isCollapseActive()).toBeTrue();
+
+    shown.segment.set('open');
+    shown.segmentChanged();
+    expect(uuids(shown.shownRows())).toEqual(['b', 'a']);
+    expect(shown.isSortActive()).toBeFalse();
+    expect(shown.isCollapseActive()).toBeFalse();
+  });
+
   it('keeps the filter the filter sheet returns, for its segment', async () => {
     const filter = { ...new Settings().GET_BREW_FILTER(), favourite: true };
     const dismissed = [{ data: { brew_filter: filter } }, { data: {} }];

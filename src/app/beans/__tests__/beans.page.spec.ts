@@ -19,10 +19,15 @@ import en from '../../../assets/i18n/en.json';
 import { Bean } from '../../../classes/bean/bean';
 import { Settings } from '../../../classes/settings/settings';
 import { BeanInformationComponent } from '../../../components/bean-information/bean-information.component';
+import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
+import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { BeanGroup } from '../../../interfaces/bean/beanGroup';
 import { IBean } from '../../../interfaces/bean/iBean';
+import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
+import { IBeanPageSort } from '../../../interfaces/bean/iBeanPageSort';
 import { AppleIntelligenceAIBeanImportService } from '../../../services/aiBeanImport/apple-intelligence-ai-bean-import.service';
 import { CloudAIBeanImportService } from '../../../services/aiBeanImport/cloud-ai-bean-import.service';
+import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { IntentHandlerService } from '../../../services/intentHandler/intent-handler.service';
 import { NfcService } from '../../../services/nfcService/nfc-service.service';
 import { QrScannerService } from '../../../services/qrScanner/qr-scanner.service';
@@ -105,10 +110,12 @@ function readable(element: Element | null): string {
 describe('BeansPage', () => {
   let settings: Settings;
   let entries: ReturnType<typeof signal<IBean[]>>;
+  let saveSettings: jasmine.Spy;
 
   beforeEach(() => {
     settings = new Settings();
     entries = signal<IBean[]>([]);
+    saveSettings = jasmine.createSpy('saveSettings').and.resolveTo();
     TestBed.configureTestingModule({
       imports: [BeansPage, TranslateModule.forRoot()],
       providers: [
@@ -120,7 +127,7 @@ describe('BeansPage', () => {
         },
         {
           provide: UISettingsStorage,
-          useValue: { getSettings: () => settings },
+          useValue: { getSettings: () => settings, saveSettings },
         },
         {
           provide: UIHelper,
@@ -295,6 +302,276 @@ describe('BeansPage', () => {
     expect(await toolbar(fixture)).toEqual({
       search: true,
       buttons: ['Filter beans', 'Sort beans', 'Collapse bean list items'],
+    });
+  });
+  describe('sort, filter and collapsed state of each segment', () => {
+    const byNameDescending: IBeanPageSort = {
+      sort_after: BEAN_SORT_AFTER.NAME,
+      sort_order: BEAN_SORT_ORDER.DESCENDING,
+    };
+
+    function favouritesOnly(): IBeanPageFilter {
+      return { ...settings.GET_BEAN_FILTER(), favourite: true };
+    }
+
+    beforeEach(() => {
+      settings.freeze_coffee_beans = true;
+      entries.set(BEANS);
+    });
+
+    it('restores the sort, filter and collapsed state each segment was left with', async () => {
+      settings.bean_sort.OPEN = byNameDescending;
+      settings.bean_filter.ARCHIVED = {
+        ...settings.GET_BEAN_FILTER(),
+        favourite: true,
+      };
+      entries.set([
+        ...BEANS,
+        storedBean('Mu Archiv', { finished: true, favourite: true }),
+      ]);
+      settings.bean_collapsed.FROZEN = true;
+
+      const fixture = await enter();
+      const page = fixture.componentInstance;
+
+      // Without the umlaut, whose place the sort spec covers.
+      expect(listed(fixture).filter((name) => !name.startsWith('Ä'))).toEqual([
+        'Zeta Original',
+        'Theta Aufgetaut',
+        'Gamma Blend',
+        'Epsilon Rest',
+        'Delta Minus',
+        'Alpha Filter',
+      ]);
+      expect(page.isSortActive()).toBeTrue();
+      expect(page.isFilterActive()).toBeFalse();
+      expect(page.isCollapseActive()).toBeFalse();
+
+      await show(fixture, 'archive');
+      expect(listed(fixture)).toEqual(['Mu Archiv']);
+      expect(page.isFilterActive()).toBeTrue();
+      expect(page.isSortActive()).toBeFalse();
+
+      await show(fixture, 'frozen');
+      expect(page.isCollapseActive()).toBeTrue();
+      expect(page.isFilterActive()).toBeFalse();
+    });
+
+    it('stores a new sort for the segment shown and keeps it for the next visit', async () => {
+      const fixture = await enter();
+      await show(fixture, 'archive');
+      spyOn(
+        TestBed.inject(BeanSortFilterHelperService),
+        'showSort',
+      ).and.resolveTo(byNameDescending);
+
+      await fixture.componentInstance.showSort();
+
+      expect(saveSettings).toHaveBeenCalledWith(settings);
+      expect(settings.bean_sort.ARCHIVED).toEqual(byNameDescending);
+      expect(settings.bean_sort.OPEN.sort_after).toBe(BEAN_SORT_AFTER.UNKOWN);
+      expect(settings.bean_sort.FROZEN.sort_after).toBe(BEAN_SORT_AFTER.UNKOWN);
+      expect(listed(fixture)).toEqual([
+        'Lambda Archiv',
+        'Kappa Archiv Frost',
+        'Iota Archiv',
+      ]);
+
+      const next = await enter();
+      await show(next, 'archive');
+      expect(next.componentInstance.isSortActive()).toBeTrue();
+      await show(next, 'open');
+      expect(next.componentInstance.isSortActive()).toBeFalse();
+    });
+
+    it('keeps the stored sort when the sort dialog is closed without a choice', async () => {
+      settings.bean_sort.OPEN = byNameDescending;
+      const fixture = await enter();
+      spyOn(
+        TestBed.inject(BeanSortFilterHelperService),
+        'showSort',
+      ).and.resolveTo(undefined);
+
+      await fixture.componentInstance.showSort();
+
+      expect(saveSettings).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.isSortActive()).toBeTrue();
+    });
+
+    it('stores a new filter for the segment shown only', async () => {
+      const fixture = await enter();
+      spyOn(
+        TestBed.inject(BeanSortFilterHelperService),
+        'showFilter',
+      ).and.resolveTo(favouritesOnly());
+
+      await fixture.componentInstance.showFilter();
+
+      expect(saveSettings).toHaveBeenCalledWith(settings);
+      expect(settings.bean_filter.OPEN.favourite).toBeTrue();
+      expect(settings.bean_filter.ARCHIVED).toEqual(settings.GET_BEAN_FILTER());
+      expect(settings.bean_filter.FROZEN).toEqual(settings.GET_BEAN_FILTER());
+      expect(listed(fixture)).toEqual(['Alpha Filter']);
+      expect(fixture.componentInstance.isFilterActive()).toBeTrue();
+
+      await show(fixture, 'archive');
+      expect(fixture.componentInstance.isFilterActive()).toBeFalse();
+    });
+
+    it('stores the collapsed state of the segment shown only', async () => {
+      const fixture = await enter();
+      await show(fixture, 'frozen');
+
+      fixture.componentInstance.toggleCollapseBeans();
+
+      expect(saveSettings).toHaveBeenCalledWith(settings);
+      expect(settings.bean_collapsed).toEqual(
+        jasmine.objectContaining({
+          OPEN: false,
+          ARCHIVED: false,
+          FROZEN: true,
+        }),
+      );
+      expect(fixture.componentInstance.isCollapseActive()).toBeTrue();
+      await show(fixture, 'open');
+      expect(fixture.componentInstance.isCollapseActive()).toBeFalse();
+    });
+
+    it('keeps the search of each segment apart until the page is closed', async () => {
+      const fixture = await enter();
+      const page = fixture.componentInstance;
+
+      page.uiSearchText.set('alpha');
+      page.research();
+      await fixture.whenStable();
+      expect(listed(fixture)).toEqual(['Alpha Filter']);
+
+      await show(fixture, 'archive');
+      expect(page.uiSearchText()).toBe('');
+      expect(listed(fixture).length).toBe(3);
+
+      await show(fixture, 'open');
+      expect(page.uiSearchText()).toBe('alpha');
+      expect(listed(fixture)).toEqual(['Alpha Filter']);
+      expect(page.isTextSearchActive()).toBeTrue();
+
+      const reopened = await enter();
+      expect(reopened.componentInstance.uiSearchText()).toBe('');
+      expect(listed(reopened).length).toBe(7);
+    });
+  });
+
+  describe('whether a filter or sort is active', () => {
+    beforeEach(() => entries.set([storedBean('Alpha Filter')]));
+
+    it('counts a filter as active only when it differs from the default of the rating scale', async () => {
+      settings.bean_filter.OPEN = settings.GET_BEAN_FILTER();
+      expect((await enter()).componentInstance.isFilterActive()).toBeFalse();
+
+      // A filter stored for a 1-5 scale hides the beans rated above 5 once
+      // the scale goes up to 10.
+      settings.bean_rating = 10;
+      expect((await enter()).componentInstance.isFilterActive()).toBeTrue();
+    });
+
+    it('counts a sort as active only with both a criterion and a direction', async () => {
+      settings.bean_sort.OPEN = {
+        sort_after: BEAN_SORT_AFTER.NAME,
+        sort_order: BEAN_SORT_ORDER.UNKOWN,
+      };
+      expect((await enter()).componentInstance.isSortActive()).toBeFalse();
+
+      settings.bean_sort.OPEN = {
+        sort_after: BEAN_SORT_AFTER.UNKOWN,
+        sort_order: BEAN_SORT_ORDER.ASCENDING,
+      };
+      expect((await enter()).componentInstance.isSortActive()).toBeFalse();
+    });
+
+    it('keeps the search field while a filter hides every bean', async () => {
+      settings.bean_filter.OPEN = {
+        ...settings.GET_BEAN_FILTER(),
+        favourite: true,
+      };
+      const fixture = await enter();
+
+      expect(fixture.componentInstance.shownRows()).toEqual([]);
+      expect((await toolbar(fixture)).search).toBeTrue();
+    });
+
+    it('shows the search field in an empty segment while its filter or sort is active', async () => {
+      settings.bean_filter.ARCHIVED = {
+        ...settings.GET_BEAN_FILTER(),
+        favourite: true,
+      };
+      const fixture = await enter();
+      await show(fixture, 'archive');
+
+      expect((await toolbar(fixture)).search).toBeTrue();
+    });
+  });
+
+  describe('frozen portions with a filter or search', () => {
+    beforeEach(() => {
+      settings.freeze_coffee_beans = true;
+    });
+
+    function portions(favourites: string[]): IBean[] {
+      return ['ZP1', 'ZP2', 'ZP3'].map((frozenId) =>
+        storedBean(`Zeta Portion ${frozenId}`, {
+          frozenDate: FROZEN,
+          frozenId,
+          frozenGroupId: 'zeta',
+          favourite: favourites.includes(frozenId),
+        }),
+      );
+    }
+
+    async function frozenRows() {
+      const fixture = await enter();
+      await show(fixture, 'frozen');
+      return fixture.componentInstance
+        .shownRows()
+        .map((row) =>
+          'beans' in row
+            ? row.beans.map((bean) => bean.frozenId)
+            : row.frozenId,
+        );
+    }
+
+    it('groups only the portions the filter lets through', async () => {
+      entries.set(portions(['ZP1', 'ZP3']));
+      settings.bean_filter.FROZEN = {
+        ...settings.GET_BEAN_FILTER(),
+        favourite: true,
+      };
+
+      expect(await frozenRows()).toEqual([['ZP1', 'ZP3']]);
+    });
+
+    it('shows a single portion the filter lets through as a bean, not a group', async () => {
+      entries.set(portions(['ZP2']));
+      settings.bean_filter.FROZEN = {
+        ...settings.GET_BEAN_FILTER(),
+        favourite: true,
+      };
+
+      expect(await frozenRows()).toEqual(['ZP2']);
+    });
+
+    it('groups only the portions the search finds', async () => {
+      entries.set(portions([]));
+      const fixture = await enter();
+      await show(fixture, 'frozen');
+      fixture.componentInstance.uiSearchText.set('zp1, zp3');
+      fixture.componentInstance.research();
+      await fixture.whenStable();
+
+      const [group] = fixture.componentInstance.shownRows();
+      expect('beans' in group && group.beans.map((b) => b.frozenId)).toEqual([
+        'ZP1',
+        'ZP3',
+      ]);
     });
   });
 });
