@@ -4,12 +4,15 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
+import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { DataCorruptionFoundComponent } from '../data-corruption-found.component';
 
 describe('DataCorruptionFoundComponent', () => {
   let dismiss: jasmine.Spy;
   let unsubscribe: jasmine.Spy;
+  let backButtonHandler: (() => void) | undefined;
 
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
@@ -21,7 +24,15 @@ describe('DataCorruptionFoundComponent', () => {
         {
           provide: Platform,
           useValue: {
-            backButton: { subscribeWithPriority: () => ({ unsubscribe }) },
+            backButton: {
+              subscribeWithPriority: (
+                _priority: number,
+                _handler: () => void,
+              ) => {
+                backButtonHandler = _handler;
+                return { unsubscribe };
+              },
+            },
           },
         },
       ],
@@ -93,4 +104,59 @@ describe('DataCorruptionFoundComponent', () => {
     fixture.destroy();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
+
+  it('stays open when the back button is pressed, only its buttons answer the question', async () => {
+    await render();
+
+    backButtonHandler?.();
+
+    expect(backButtonHandler).toBeDefined();
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  itKnownWrong(
+    'does not say that the data was found in an automatic backup, as it comes from the backup file',
+    'always says it was found inside an automatic backup file',
+    async () => {
+      const fixture = await render();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).not.toContain('automatic backup');
+    },
+  );
+
+  itKnownWrong(
+    'shows its heading, explanation and buttons in the language of the app',
+    'shows them in English in every language',
+    async () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('de', de);
+      translate.use('de');
+      const fixture = await render();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      for (const english of [
+        'Data corruption found',
+        'Import backup',
+        'Dont import backup',
+        'how much data',
+      ]) {
+        expect(text).withContext(english).not.toContain(english);
+      }
+    },
+  );
+
+  itKnownWrong(
+    'names the columns of the comparison in a header row, so screen readers read each number with its column',
+    'puts the column names straight into the table without a header row',
+    async () => {
+      const fixture = await render();
+
+      const table = (fixture.nativeElement as HTMLElement).querySelector(
+        'table',
+      );
+      expect(table?.querySelectorAll('thead tr th').length).toBe(3);
+      expect(table?.querySelectorAll('tbody tr').length).toBe(4);
+    },
+  );
 });

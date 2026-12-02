@@ -38,6 +38,7 @@ import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachine
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { StoreHub } from '../../../../stores/core/store-hub';
 import { BackupCommands } from '../../../../stores/settings/backup-commands';
+import { itKnownWrong } from '../../../../test-utils/known-wrong';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { SettingsDataComponent } from '../settings-data.component';
 
@@ -2551,11 +2552,21 @@ describe('SettingsDataComponent files of an export and an import', () => {
       _name: string,
       _files: Record<string, string>,
     ): Promise<void> {
+      await writeBytes(_name, await zipBytes(_files));
+    }
+
+    async function zipBytes(
+      _files: Record<string, string>,
+    ): Promise<Uint8Array> {
       const writer = new ZipWriter(new Uint8ArrayWriter());
       for (const [name, text] of Object.entries(_files)) {
         await writer.add(name, new TextReader(text));
       }
-      const bytes = await writer.close();
+      return writer.close();
+    }
+
+    /** Writes these bytes as a file to the picked folder. */
+    async function writeBytes(_name: string, bytes: Uint8Array): Promise<void> {
       await Filesystem.writeFile({
         path: `picked/${_name}`,
         directory: Directory.Cache,
@@ -2631,6 +2642,120 @@ describe('SettingsDataComponent files of an export and an import', () => {
           undefined,
         ],
       ]);
+    });
+
+    /** Reads the picked file Beanconqueror.zip as the import of a zip does. */
+    async function readPickedZip(): Promise<jasmine.Spy> {
+      const importJSON = spyOn(page, 'importReading').and.resolveTo();
+      await page.readAndImport(
+        'zip',
+        '/CACHE/picked/Beanconqueror.zip',
+        '/CACHE/picked',
+        'Beanconqueror.zip',
+      );
+      return importJSON;
+    }
+
+    const brewsFrom = (_from: number, _count: number) =>
+      JSON.stringify(
+        Array.from({ length: _count }, (_, i) => ({ i: _from + i })),
+      );
+
+    for (const [name, bytes] of [
+      [
+        'a file that is no zip',
+        () => Promise.resolve(new TextEncoder().encode('Beanconqueror backup')),
+      ],
+      [
+        'a zip cut off while it was copied',
+        async () => {
+          const whole = await zipBytes({
+            'Beanconqueror.json': `{"SETTINGS":[{}],"BREWS":${brewsFrom(0, 50)}}`,
+          });
+          return whole.slice(0, Math.floor(whole.length / 2));
+        },
+      ],
+    ] as [string, () => Promise<Uint8Array>][]) {
+      itKnownWrong(
+        `refuses ${name} as no backup, so the data stays as it is`,
+        'reports only that the file could not be read',
+        async () => {
+          await android();
+          readZipsForReal();
+          await writeBytes('Beanconqueror.zip', await bytes());
+
+          const importJSON = await readPickedZip();
+
+          expect(importJSON).not.toHaveBeenCalled();
+          expect(database.set).not.toHaveBeenCalled();
+          expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+            'IMPORT_NOT_A_BACKUP',
+            jasmine.any(String),
+          );
+        },
+      );
+    }
+
+    itKnownWrong(
+      'refuses a split export in which a part is missing, so no data is replaced with a part of the backup',
+      'imports the brews up to the missing part and leaves out the rest',
+      async () => {
+        await android();
+        readZipsForReal();
+        await writeZip('Beanconqueror.zip', {
+          'Beanconqueror.json': `{"SETTINGS":[{}],"BREWS":${brewsFrom(0, 500)}}`,
+          'Beanconqueror_Brews_1.json': brewsFrom(500, 500),
+          'Beanconqueror_Brews_3.json': brewsFrom(1500, 10),
+        });
+
+        const importJSON = await readPickedZip();
+
+        expect(importJSON).not.toHaveBeenCalled();
+        expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+          'IMPORT_ONLY_PART_OF_BACKUP',
+          jasmine.any(String),
+        );
+      },
+    );
+
+    itKnownWrong(
+      'refuses a split export whose main file lacks the list continued in the other files',
+      'fails with a TypeError and reports only that the file could not be read',
+      async () => {
+        await android();
+        readZipsForReal();
+        await writeZip('Beanconqueror.zip', {
+          'Beanconqueror.json': '{"SETTINGS":[{}],"BEANS":[]}',
+          'Beanconqueror_Brews_1.json': brewsFrom(500, 3),
+        });
+
+        const importJSON = await readPickedZip();
+
+        expect(importJSON).not.toHaveBeenCalled();
+        expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+          'IMPORT_ONLY_PART_OF_BACKUP',
+          jasmine.any(String),
+        );
+      },
+    );
+
+    it('imports every part of a split export in their order', async () => {
+      await android();
+      readZipsForReal();
+      await writeZip('Beanconqueror.zip', {
+        'Beanconqueror.json': `{"SETTINGS":[{}],"BREWS":${brewsFrom(0, 500)}}`,
+        'Beanconqueror_Brews_2.json': brewsFrom(1000, 2),
+        'Beanconqueror_Brews_1.json': brewsFrom(500, 500),
+      });
+
+      const importJSON = await readPickedZip();
+
+      const [[reading]] = importJSON.calls.allArgs() as [
+        { content: { BREWS: { i: number }[] } },
+      ][];
+      expect(reading.content.BREWS.map((b) => b.i)).toEqual(
+        Array.from({ length: 1002 }, (_, i) => i),
+      );
     });
 
     for (const [list, size] of [

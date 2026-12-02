@@ -32,6 +32,7 @@ import { UiVersionStorage } from '../../../services/uiVersionStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { CollectionStore } from '../../../stores/core/collection-store';
 import { StoreHub } from '../../../stores/core/store-hub';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { createLegacyData } from '../../../test-utils/legacy-data-fixture';
 import { BackupCommands } from '../backup-commands';
 
@@ -387,6 +388,38 @@ describe('BackupCommands reading a backup', () => {
       messageKey: 'INVALID_FILE_DATA',
       problem: jasmine.any(TypeError),
     });
+  });
+
+  itKnownWrong(
+    'replaces also the grinders and barista brews of the device when the backup holds none',
+    'leaves them stored, so the imported brews point at grinders of the device',
+    () => {
+      const { commands } = commandsWith({});
+
+      const reading = commands.prepare({ SETTINGS: [{}], BREWS: [] });
+
+      const content = (reading as { content: Record<string, unknown> }).content;
+      expect(content.MILL).withContext('MILL').toEqual([]);
+      expect(content.BARISTAMODE_BREWS)
+        .withContext('BARISTAMODE_BREWS')
+        .toEqual([]);
+    },
+  );
+
+  it('keeps the grinders and barista brews the backup holds', () => {
+    const { commands } = commandsWith({});
+    const mill = { config: { uuid: 'mill' } };
+    const barista = { config: { uuid: 'barista' } };
+
+    const reading = commands.prepare({
+      SETTINGS: [{}],
+      MILL: [mill],
+      BARISTAMODE_BREWS: [barista],
+    });
+
+    const content = (reading as { content: Record<string, unknown> }).content;
+    expect(content.MILL).toEqual([mill]);
+    expect(content.BARISTAMODE_BREWS).toEqual([barista]);
   });
 });
 
