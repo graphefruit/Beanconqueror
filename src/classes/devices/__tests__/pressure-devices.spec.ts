@@ -1,9 +1,9 @@
+import { FakeBle, settle } from '../../../test-utils/fake-ble';
 import { BookooPressure } from '../bookooPressure';
 import { PopsiclePressure } from '../popsiclePressure';
 import { PressureDevice, psiToBar } from '../pressureBluetoothDevice';
 import { PrsPressure } from '../prsPressure';
 import { TransducerDirectPressure } from '../transducerDirectPressure';
-import { FakeBle, settle } from './fake-ble';
 
 describe('Pressure sensors', () => {
   const peripheral = { id: 'AA:BB', name: 'Sensor', rssi: -50 } as never;

@@ -1,6 +1,6 @@
+import { FakeBle, settle } from '../../../test-utils/fake-ble';
 import { diFluid } from '../diFluid/protocol';
 import { DiFluidR2Refractometer } from '../difluidR2Refractometer';
-import { FakeBle, settle } from './fake-ble';
 
 describe('DiFluid R2 readings', () => {
   let ble: FakeBle;

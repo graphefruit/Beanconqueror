@@ -1,9 +1,9 @@
+import { FakeBle, settle } from '../../../test-utils/fake-ble';
 import { Button, DecoderResultType, Message } from '../acaia/common';
 import { Decoder } from '../acaia/decoder';
 import { WeightChangeEvent } from '../bluetoothDevice';
 import { DecentScale } from '../decentScale';
 import { ScaleType } from '../types';
-import { FakeBle, settle } from './fake-ble';
 
 describe('Scale weights', () => {
   describe('of a Decent scale', () => {
