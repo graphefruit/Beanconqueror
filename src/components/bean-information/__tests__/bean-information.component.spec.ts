@@ -31,6 +31,7 @@ import { UIToast } from '../../../services/uiToast';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { DeleteCommands, Deletion } from '../../../stores/delete-commands';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { BeanShareComponent } from '../../bean-share/bean-share.component';
 import {
   BeanActionEvent,
@@ -422,7 +423,6 @@ describe('BeanInformationComponent', () => {
         weight: 250,
         cost: 12.5,
       }),
-      // Known defect: a bean without a roasting date is "0 days old".
       storedBean('ethiopia', { name: 'Äthiopien', weight: 0 }),
       // Known defect: more used than the bag held leaves a negative rest.
       storedBean('overused', {
@@ -448,11 +448,51 @@ describe('BeanInformationComponent', () => {
 
     const ethiopia = await render(beans.entries[1] as IBean);
     expect(value(ethiopia, 'Roast date')).toBe('-');
-    expect(value(ethiopia, 'Roasted before')).toBe('0 days old');
     expect(value(ethiopia, 'Consumed')).toBe('0g of 0g (0g)');
 
     const overused = await render(beans.entries[2] as IBean);
     expect(value(overused, 'Consumed')).toBe('120g of 100g (-20g)');
+  });
+
+  itKnownWrong(
+    'shows no age for a bean without a roasting date',
+    'it is "0 days old", also after an import from Excel',
+    async () => {
+      inEnglish();
+      beans.change([storedBean('undated', { name: 'Undated', weight: 250 })]);
+
+      const card = await render(beans.entries[0] as IBean);
+
+      expect(['', '-']).toContain(value(card, 'Roasted before'));
+    },
+  );
+
+  it('shows the price per kilogram rounded to two digits', async () => {
+    inEnglish();
+    beans.change([
+      storedBean('third', { name: 'Third', weight: 300, cost: 10 }),
+      storedBean('small', { name: 'Small', weight: 125, cost: 7.99 }),
+    ]);
+
+    expect(value(await render(beans.entries[0] as IBean), 'Cost')).toBe(
+      '10 (33.33 €/kg)',
+    );
+    expect(value(await render(beans.entries[1] as IBean), 'Cost')).toBe(
+      '7.99 (63.92 €/kg)',
+    );
+  });
+
+  it('shows no price per kilogram for a bag of one kilogram or without weight, and no cost without one', async () => {
+    inEnglish();
+    beans.change([
+      storedBean('kilo', { name: 'Kilo', weight: 1000, cost: 30 }),
+      storedBean('unweighed', { name: 'Unweighed', weight: 0, cost: 9 }),
+      storedBean('free', { name: 'Free', weight: 250, cost: 0 }),
+    ]);
+
+    expect(value(await render(beans.entries[0] as IBean), 'Cost')).toBe('30');
+    expect(value(await render(beans.entries[1] as IBean), 'Cost')).toBe('9');
+    expect(value(await render(beans.entries[2] as IBean), 'Cost')).toBe('');
   });
 
   it('numbers the fields of the varieties of a blend', async () => {
@@ -1349,6 +1389,77 @@ describe('BeanInformationComponent', () => {
         expect(alert.showMessage).toHaveBeenCalled();
         expect(beans.update).not.toHaveBeenCalled();
       });
+
+      /** The roaster's answer, as the mapper makes a bean of it. */
+      function serverSends(name: string): void {
+        alert.showConfirm.and.resolveTo('YES');
+        server.getBeanInformation.and.resolveTo({ error: null });
+        const fromServer = new Bean();
+        fromServer.name = name;
+        fromServer.roaster = 'Roastery';
+        fromServer.qr_code = 'qr';
+        spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
+          fromServer,
+        );
+      }
+
+      itKnownWrong(
+        "overwrites only the roaster's data and keeps what the user added",
+        'the whole bean is replaced, only its uuid is kept',
+        async () => {
+          beans.change([
+            storedBean('alpha', {
+              ...alpha,
+              favourite: true,
+              finished: true,
+              frozenDate: '2026-02-01T10:00:00.000Z',
+              unfrozenDate: '2026-02-20T10:00:00.000Z',
+              frozenGroupId: 'group-1',
+              frozenNote: 'Top drawer',
+              internal_share_code: 'INTERNAL-1',
+              bean_roast_information: {
+                ...new Bean().bean_roast_information,
+                bean_uuid: 'green',
+              },
+              config: { ...alpha.config, unix_timestamp: 1700000000 },
+            }),
+          ]);
+          await fixture.whenStable();
+          serverSends('From server');
+
+          await card.showBeanActions(event());
+
+          const refreshed = handed(beans.update);
+          expect(refreshed.name).toBe('From server');
+          expect(refreshed.rating).toBe(4);
+          expect(refreshed.favourite).toBeTrue();
+          expect(refreshed.finished).toBeTrue();
+          expect(refreshed.frozenId).toBe('F1');
+          expect(refreshed.frozenDate).toBe('2026-02-01T10:00:00.000Z');
+          expect(refreshed.unfrozenDate).toBe('2026-02-20T10:00:00.000Z');
+          expect(refreshed.frozenGroupId).toBe('group-1');
+          expect(refreshed.frozenNote).toBe('Top drawer');
+          expect(refreshed.attachments).toEqual(['photo.jpg']);
+          expect(refreshed.bean_roast_information.bean_uuid).toBe('green');
+          expect(refreshed.internal_share_code).toBe('INTERNAL-1');
+          expect(refreshed.config.unix_timestamp).toBe(1700000000);
+        },
+      );
+
+      itKnownWrong(
+        'tells that the data was refreshed only once the bean is stored',
+        'the success toast comes before the save, also when the save fails',
+        async () => {
+          serverSends('From server');
+          beans.update.and.resolveTo(false);
+
+          await card.showBeanActions(event());
+
+          expect(toast.showInfoToast).not.toHaveBeenCalledWith(
+            'QR.BEAN_SUCCESSFULLY_REFRESHED',
+          );
+        },
+      );
     });
 
     it('open the detail on a tap', async () => {

@@ -7,7 +7,10 @@ import { TestBed } from '@angular/core/testing';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
+import moment from 'moment';
+
 import { Bean } from '../../../../classes/bean/bean';
+import { BeanRoastInformation } from '../../../../classes/bean/beanRoastInformation';
 import { GreenBean } from '../../../../classes/green-bean/green-bean';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
@@ -212,6 +215,129 @@ describe('BeansAddComponent', () => {
     const form = await open({ bean_template: template });
 
     expect(form.data.attachments).toEqual([]);
+  });
+
+  it('repeats the data of a bean, but not what belongs to the bag that was used', async () => {
+    const cupping = { ...new Bean().cupping, body: 4, notes: 'Juicy' };
+    const flavor = {
+      predefined_flavors: { 3: true },
+      custom_flavors: ['Plum'],
+    };
+    const template = Object.assign(new Bean(), {
+      name: 'Guji',
+      roaster: 'Nord',
+      roastingDate: '2026-02-01T08:00:00.000Z',
+      note: 'Fruity',
+      roast: 'CITY_ROAST',
+      roast_custom: 'House',
+      roast_range: 2,
+      beanMix: 'BLEND',
+      aromatics: 'Berry',
+      weight: 250,
+      cost: 12.5,
+      bean_roasting_type: 'FILTER',
+      decaffeinated: true,
+      url: 'https://roaster.example/guji',
+      ean_article_number: '4006381333931',
+      co2e_kg: 1.2,
+      cupping_points: '88',
+      bean_information: [sort('Ethiopia')],
+      cupping,
+      cupped_flavor: flavor,
+      qr_code: 'QR-1',
+      // What belongs to the bag that was used:
+      rating: 4,
+      favourite: true,
+      finished: true,
+      frozenDate: '2026-02-10T08:00:00.000Z',
+      unfrozenDate: '2026-02-20T08:00:00.000Z',
+      frozenId: 'F1',
+      frozenGroupId: 'group-1',
+      frozenNote: 'Top drawer',
+      bean_roast_information: Object.assign(new BeanRoastInformation(), {
+        bean_uuid: 'green',
+        green_bean_weight: 300,
+      }),
+    });
+    template.config.uuid = 'used-bag';
+
+    const form = await open({ bean_template: template });
+
+    expect(form.data).toEqual(
+      jasmine.objectContaining({
+        name: 'Guji',
+        roaster: 'Nord',
+        roastingDate: '2026-02-01T08:00:00.000Z',
+        note: 'Fruity',
+        roast: 'CITY_ROAST' as never,
+        roast_custom: 'House',
+        roast_range: 2,
+        beanMix: 'BLEND' as never,
+        aromatics: 'Berry',
+        weight: 250,
+        cost: 12.5,
+        bean_roasting_type: 'FILTER' as never,
+        decaffeinated: true,
+        url: 'https://roaster.example/guji',
+        ean_article_number: '4006381333931',
+        co2e_kg: 1.2,
+        cupping_points: '88',
+        cupping,
+        cupped_flavor: flavor,
+        qr_code: 'QR-1',
+      }),
+    );
+    expect(form.data.bean_information).toEqual([sort('Ethiopia')]);
+    expect(form.data.bean_information).not.toBe(template.bean_information);
+    const fresh = new Bean();
+    expect(form.data.rating).toBe(fresh.rating);
+    expect(form.data.favourite).toBeFalse();
+    expect(form.data.finished).toBeFalse();
+    expect(form.data.frozenDate).toBe(fresh.frozenDate);
+    expect(form.data.unfrozenDate).toBe(fresh.unfrozenDate);
+    expect(form.data.frozenId).toBe(fresh.frozenId);
+    expect(form.data.frozenGroupId).toBe(fresh.frozenGroupId);
+    expect(form.data.frozenNote).toBe(fresh.frozenNote);
+    expect(form.data.bean_roast_information).toEqual(
+      new BeanRoastInformation(),
+    );
+    expect(form.data.config.uuid).not.toBe('used-bag');
+  });
+
+  it('starts a bean roasted from a green bean today, linked to it and with its data', async () => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2026, 2, 1, 19, 30));
+    try {
+      const greenBean = Object.assign(new GreenBean(), {
+        name: 'Raw Kenya',
+        cupping_points: '86',
+        ean_article_number: '4001234',
+        url: 'https://importer.example/kenya',
+        decaffeinated: true,
+        aromatics: 'Blackcurrant',
+        note: 'Lot 7',
+        bean_information: [sort('Kenya')],
+      });
+      greenBean.config.uuid = 'green';
+
+      const form = await open({ greenBean });
+
+      expect(form.data.bean_roast_information.bean_uuid).toBe('green');
+      expect(form.data.name).toBe('Raw Kenya');
+      expect(form.data.cupping_points).toBe('86');
+      expect(form.data.ean_article_number).toBe('4001234');
+      expect(form.data.url).toBe('https://importer.example/kenya');
+      expect(form.data.decaffeinated).toBeTrue();
+      expect(form.data.aromatics).toBe('Blackcurrant');
+      expect(form.data.note).toBe('Lot 7');
+      expect(form.data.bean_information).toEqual([sort('Kenya')]);
+      expect(form.data.beanMix).toBe('SINGLE_ORIGIN' as never);
+      expect(moment(form.data.roastingDate).format('YYYY-MM-DD')).toBe(
+        '2026-03-01',
+      );
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 
   it('turns the varieties on when a repeated bean has some and the user agrees', async () => {

@@ -172,6 +172,17 @@ describe('bean share card rules', () => {
     expect(rows().map(([label]) => label)).not.toContain('ROASTED_BEFORE');
   });
 
+  it('shows no age for a bean without a roasting date', () => {
+    parameters.roastingDate = true;
+    for (const roastingDate of ['', null, undefined]) {
+      bean.roastingDate = roastingDate;
+
+      expect(rows().map(([label]) => label))
+        .withContext(String(roastingDate))
+        .not.toContain('ROASTED_BEFORE');
+    }
+  });
+
   it('shows the origins the settings show, numbered in a blend', () => {
     parameters.bean_information = true;
     parameters.country = true;

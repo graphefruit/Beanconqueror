@@ -12,6 +12,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../classes/bean/bean';
 import { Settings } from '../../classes/settings/settings';
+import { BeanProto } from '../../generated/src/classes/bean/bean';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIFileHelper } from '../uiFileHelper';
@@ -494,6 +495,72 @@ describe('ShareService', () => {
       expect(uiLog.debug).toHaveBeenCalledOnceWith(
         `Share bean link (${text.length} chars)`,
       );
+    });
+
+    /** The bean as the receiver reads it back from the shared link. */
+    async function received(_bean: Bean) {
+      Object.assign(TestBed.inject(UIHelper), {
+        encode: (bytes: Uint8Array) => UIHelper.prototype.encode(bytes),
+      });
+      await service.shareBean(_bean);
+      const [{ text }] = share.calls.mostRecent().args;
+      // Read as written: the code holds "+" and "=", which a URL decoder
+      // would change.
+      const parts = (text as string)
+        .slice(text.indexOf('?') + 1)
+        .split('&')
+        .map((param) => [
+          param.slice(0, param.indexOf('=')),
+          param.slice(param.indexOf('=') + 1),
+        ]);
+      const code = parts.map(([, part]) => part).join('');
+      return {
+        parts,
+        bean: BeanProto.decode(UIHelper.prototype.decode(code)),
+      };
+    }
+
+    it('leaves out the uuid, the photos, the favourite, the rating and the archive of the bean', async () => {
+      const bean = Object.assign(new Bean(), {
+        name: 'Guji',
+        roaster: 'Nord',
+        weight: 250,
+        rating: 4,
+        favourite: true,
+        finished: true,
+        attachments: ['photo.jpg'],
+      });
+      bean.config.uuid = 'my-bean';
+
+      const { bean: shared } = await received(bean);
+
+      expect(shared.name).toBe('Guji');
+      expect(shared.roaster).toBe('Nord');
+      expect(shared.weight).toBe(250);
+      expect(shared.config?.uuid ?? '').toBe('');
+      expect(shared.attachments).toEqual([]);
+      expect(shared.favourite ?? false).toBeFalse();
+      expect(shared.rating ?? 0).toBe(0);
+      expect(shared.finished ?? false).toBeFalse();
+    });
+
+    it('splits the code into numbered parts of 400 characters', async () => {
+      const bean = Object.assign(new Bean(), {
+        name: 'Guji',
+        note: 'A long note. '.repeat(60),
+      });
+
+      const { parts, bean: shared } = await received(bean);
+
+      expect(parts.length).toBeGreaterThan(1);
+      expect(parts.map(([name]) => name)).toEqual(
+        parts.map((_, index) => `shareUserBean${index}`),
+      );
+      for (const [, part] of parts.slice(0, -1)) {
+        expect(part.length).toBe(400);
+      }
+      expect(parts[parts.length - 1][1].length).toBeLessThanOrEqual(400);
+      expect(shared.note).toBe(bean.note);
     });
   });
 

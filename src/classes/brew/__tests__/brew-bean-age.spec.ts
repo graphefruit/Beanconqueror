@@ -1,5 +1,6 @@
 import moment from 'moment';
 
+import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { Bean } from '../../bean/bean';
 import { Brew } from '../brew';
 
@@ -88,4 +89,36 @@ describe('Brew bean age on the day of the brew', () => {
       }),
     ).toBe(2 + 0 + 1);
   });
+
+  itKnownWrong(
+    'counts only the days up to a brew made before the bean was frozen',
+    'the days up to the freezing count also for an earlier brew',
+    () => {
+      const roasted = '2026-11-01';
+
+      expect(
+        ageOn(day(roasted, 5), {
+          roastingDate: roasted,
+          frozenDate: day(roasted, 30),
+        }),
+      ).toBe(5);
+    },
+  );
+
+  itKnownWrong(
+    'keeps the age of a brew made straight from the freezer when the bean is thawed later',
+    'the days after thawing are counted back from the brew, the age gets negative',
+    () => {
+      const roasted = '2026-11-01';
+      const frozen = day(roasted, 4);
+
+      expect(
+        ageOn(day(frozen, 6), {
+          roastingDate: roasted,
+          frozenDate: frozen,
+          unfrozenDate: day(frozen, 96),
+        }),
+      ).toBe(4);
+    },
+  );
 });

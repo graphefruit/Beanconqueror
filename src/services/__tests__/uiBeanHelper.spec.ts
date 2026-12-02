@@ -42,6 +42,7 @@ import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { BeanProto } from '../../generated/src/classes/bean/bean';
 import { ServerBean } from '../../models/bean/serverBean';
 import { QrCodeScannerPopoverComponent } from '../../popover/qr-code-scanner-popover/qr-code-scanner-popover.component';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { MemoryDatabase } from '../../test-utils/memory-database';
 import { ShareService } from '../shareService/share-service.service';
 import { UIAlert } from '../uiAlert';
@@ -714,17 +715,21 @@ describe('UIBeanHelper', () => {
       expect(bean.attachments).toEqual([]);
     });
 
-    it('known gap: the name of a custom roast of the roaster is dropped', async () => {
-      settings.qr_scanner_information = true;
+    itKnownWrong(
+      'takes over the name of a custom roast of the roaster',
+      'the name is dropped, the key CUSTOM_ROAST is compared with the value Custom',
+      async () => {
+        settings.qr_scanner_information = true;
 
-      await helper.addScannedQRBean(
-        serverBean({ roast: 13, roast_custom: 'Extra dark' }),
-      );
+        await helper.addScannedQRBean(
+          serverBean({ roast: 13, roast_custom: 'Extra dark' }),
+        );
 
-      const bean = opened()[0].componentProps.bean_template as Bean;
-      expect(bean.roast).toBe('CUSTOM_ROAST');
-      expect(bean.roast_custom).toBe('');
-    });
+        const bean = opened()[0].componentProps.bean_template as Bean;
+        expect(bean.roast).toBe('CUSTOM_ROAST' as never);
+        expect(bean.roast_custom).toBe('Extra dark');
+      },
+    );
 
     it('tells that the scan worked and counts it, without what was scanned', async () => {
       settings.qr_scanner_information = true;
@@ -785,18 +790,22 @@ describe('UIBeanHelper', () => {
       expect(steps).toEqual(['spinner', 'spinner hidden', 'message']);
     });
 
-    it('known gap: counts and announces an answer that cannot be read as a successful scan', async () => {
-      settings.qr_scanner_information = true;
+    itKnownWrong(
+      'neither counts nor announces an answer that cannot be read as a successful scan',
+      'it is counted and announced as successful before it is read',
+      async () => {
+        settings.qr_scanner_information = true;
 
-      await helper.addScannedQRBean(
-        serverBean({ bean_information: undefined }),
-      );
+        await helper.addScannedQRBean(
+          serverBean({ bean_information: undefined }),
+        );
 
-      expect(showInfoToast.calls.allArgs()).toEqual([
-        ['QR.BEAN_SUCCESSFULLY_SCANNED'],
-      ]);
-      expect(trackEvent.calls.allArgs()).toEqual([['QR', 'SCAN_SUCCESSFULLY']]);
-    });
+        expect(showInfoToast).not.toHaveBeenCalledWith(
+          'QR.BEAN_SUCCESSFULLY_SCANNED',
+        );
+        expect(trackEvent).not.toHaveBeenCalledWith('QR', 'SCAN_SUCCESSFULLY');
+      },
+    );
 
     it('says that a bean is not approved yet', async () => {
       await helper.addScannedQRBean(
