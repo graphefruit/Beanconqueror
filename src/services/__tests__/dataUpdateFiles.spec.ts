@@ -6,6 +6,7 @@ import { Storage } from '@ionic/storage';
 import { FilesystemWeb } from '@capacitor/filesystem/dist/esm/web';
 import { TranslateService } from '@ngx-translate/core';
 
+import { FAILED_DATA_UPDATE_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
 import { StorageClass } from '../../classes/storageClass';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import {
@@ -193,7 +194,10 @@ describe('The data updates of 9.0', () => {
 
     await TestBed.inject(UIUpdate).checkUpdate();
 
-    expect(writeBackupBeforeMigration).toHaveBeenCalledOnceWith('UPDATE_16');
+    expect(writeBackupBeforeMigration).toHaveBeenCalledOnceWith(
+      'UPDATE_16',
+      true,
+    );
     const done = (
       device.data.get('VERSION') as { updatedDataVersions: string[] }[]
     )[0].updatedDataVersions;
@@ -248,28 +252,36 @@ describe('The backup before the data updates at the start', () => {
   let device: Installation;
   /** The stored values when the check starts. */
   let before: Record<string, unknown>;
+  let backup: jasmine.Spy;
 
   beforeEach(() => {
     spyOn(StorageClass.prototype as any, 'showAlertSafely').and.resolveTo();
     backedUp = [];
   });
 
-  /** Data of 8.8, stored as done after the updates up to UPDATE_`_done`. */
-  async function start(_done: number, _backupResult: () => Promise<boolean>) {
+  /**
+   * Data of 8.8, stored as done after the updates up to UPDATE_`_done`,
+   * together with the values `_more`.
+   */
+  async function start(
+    _done: number,
+    _backupResult: () => Promise<boolean>,
+    _more: Record<string, unknown> = {},
+  ) {
     const legacy = createLegacyData({
       brews: 20,
       beans: 4,
       dataUpdatesDone: _done,
     });
     legacy.BEANS.push(structuredClone(legacy.BEANS[1]));
-    const backup = jasmine.createSpy('backup').and.callFake(() => {
+    backup = jasmine.createSpy('backup').and.callFake(() => {
       backedUp.push({
         values: structuredClone(Object.fromEntries(device.data)),
         writesBefore: (device.database.set as jasmine.Spy).calls.count(),
       });
       return _backupResult();
     });
-    device = await startInstallation(legacy, backup);
+    device = await startInstallation({ ...legacy, ..._more }, backup);
     before = structuredClone(Object.fromEntries(device.data));
     (device.database.set as jasmine.Spy).calls.reset();
     return await TestBed.inject(UIUpdate).checkUpdate();
@@ -323,6 +335,21 @@ describe('The backup before the data updates at the start', () => {
     expect(backedUp.length).toBe(1);
     expect(backedUp[0]?.writesBefore).toBe(0);
     expect(backedUp[0]?.values).toEqual(before);
+  });
+
+  it('is written anew for brews stored without a done update, also when an earlier start wrote one', async () => {
+    // VERSION can be lost again after the updates of an earlier loss ran.
+    await start(0, () => Promise.resolve(true));
+
+    expect(backup).toHaveBeenCalledOnceWith('UPDATE_1', false);
+  });
+
+  it('is kept from the last start for brews stored without a done update when the first update stayed open there', async () => {
+    await start(0, () => Promise.resolve(true), {
+      [FAILED_DATA_UPDATE_STORAGE_KEY]: { update: 'UPDATE_1', starts: 1 },
+    });
+
+    expect(backup).toHaveBeenCalledOnceWith('UPDATE_1', true);
   });
 
   it('keeps every stored value when the backup of brews stored without a done update could not be written', async () => {

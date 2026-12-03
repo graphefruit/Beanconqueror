@@ -2,6 +2,7 @@ import {
   DATA_UPDATES,
   dataUpdateSignal,
   isBackedUpBefore,
+  keepsEarlierMigrationBackup,
   nextFailedDataUpdate,
   showsFailedDataUpdateHint,
 } from './data-update-rules';
@@ -30,6 +31,34 @@ describe('Data update rules', () => {
       DATA_UPDATES.filter((_update) => isBackedUpBefore(_update, true)),
     ).toEqual([...DATA_UPDATES]);
     expect(isBackedUpBefore('UPDATE_16_FIX', true)).toBeFalse();
+  });
+
+  it('keeps a backup of an earlier start for the updates from UPDATE_16 on', () => {
+    expect(
+      keepsEarlierMigrationBackup('UPDATE_16', false, undefined),
+    ).toBeTrue();
+  });
+
+  it('keeps a backup before the first update only when it stayed open at the last start', () => {
+    expect(
+      keepsEarlierMigrationBackup('UPDATE_1', true, undefined),
+    ).toBeFalse();
+    expect(keepsEarlierMigrationBackup('UPDATE_1', true, null)).toBeFalse();
+    expect(keepsEarlierMigrationBackup('UPDATE_1', true, 'broken')).toBeFalse();
+    expect(
+      keepsEarlierMigrationBackup(
+        'UPDATE_1',
+        true,
+        nextFailedDataUpdate(null, 'UPDATE_16'),
+      ),
+    ).toBeFalse();
+    expect(
+      keepsEarlierMigrationBackup(
+        'UPDATE_1',
+        true,
+        nextFailedDataUpdate(null, 'UPDATE_1'),
+      ),
+    ).toBeTrue();
   });
 
   it('counts the starts in a row at which the same update stayed open', () => {

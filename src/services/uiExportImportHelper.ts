@@ -415,21 +415,27 @@ export class UIExportImportHelper {
    * a start change entries, of which `_update` is the first one still open:
    * the same content as before an import, in a file of its own that is
    * listed with the backups to import and never deleted by the app
-   * (PreImportBackupService.writeBeforeMigration). When an earlier start
-   * wrote one for the same `_update` and its updates did not finish, that
-   * one is kept and no other is written. Resolves false when the data could
+   * (PreImportBackupService.writeBeforeMigration). When `_keepEarlier` and
+   * an earlier start wrote one for the same `_update`, that one is kept and
+   * no other is written. Resolves false when the data could
    * not be read or the file not written, after telling the user; the caller
    * then changes nothing. True in the browser, where no file can be written
    * (see importBackup()).
    */
-  public async writeBackupBeforeMigration(_update: string): Promise<boolean> {
+  public async writeBackupBeforeMigration(
+    _update: string,
+    _keepEarlier: boolean,
+  ): Promise<boolean> {
     if (!this.preImportBackup.isAvailable()) {
       this.uiLog.info(
         'Backup before migration - skipped, there is no file system in the browser',
       );
       return true;
     }
-    if (await this.preImportBackup.hasMigrationBackup(_update)) {
+    if (
+      _keepEarlier &&
+      (await this.preImportBackup.hasMigrationBackup(_update))
+    ) {
       this.uiLog.info(
         `Backup before migration - kept the one written before ${_update} at an earlier start`,
       );

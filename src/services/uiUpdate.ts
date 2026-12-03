@@ -27,6 +27,7 @@ import {
   DataUpdateSignal,
   dataUpdateSignal,
   isBackedUpBefore,
+  keepsEarlierMigrationBackup,
   nextFailedDataUpdate,
   showsFailedDataUpdateHint,
 } from './dataUpdates/data-update-rules';
@@ -83,7 +84,8 @@ export class UIUpdate {
    *
    * Before the first open update that isBackedUpBefore() the current data is
    * written into a backup file, once; for data without any done update
-   * before the first one. When it cannot be written, none of
+   * before the first one, see keepsEarlierMigrationBackup(). When it cannot
+   * be written, none of
    * them runs and the next start tries again. Not for an empty database,
    * and not for UPDATE_18 opened again by an import: the imported file holds
    * that data, and the data before the import was backed up already.
@@ -149,10 +151,17 @@ export class UIUpdate {
           backupPending = false;
           // A backup that throws counts as failed.
           backedUp = false;
-          backedUp =
-            await this.uiExportImportHelper.writeBackupBeforeMigration(
+          const previousFailed: unknown = noneDone
+            ? await this.uiStorage.get(FAILED_DATA_UPDATE_STORAGE_KEY)
+            : undefined;
+          backedUp = await this.uiExportImportHelper.writeBackupBeforeMigration(
+            updateVersion,
+            keepsEarlierMigrationBackup(
               updateVersion,
-            );
+              noneDone,
+              previousFailed,
+            ),
+          );
           if (!backedUp) {
             break;
           }

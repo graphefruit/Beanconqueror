@@ -1132,7 +1132,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
     await uiUpdate.checkUpdate();
 
     expect(calls).toEqual(['backup', 'UPDATE_19']);
-    expect(backup).toHaveBeenCalledOnceWith('UPDATE_19');
+    expect(backup).toHaveBeenCalledOnceWith('UPDATE_19', true);
   });
 
   it('runs none of them when the backup could not be written, and tries again at the next start', async () => {
@@ -1289,9 +1289,9 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
     // One backup for all these starts: the first open update stayed the same.
     expect(backup).toHaveBeenCalledTimes(3);
     expect(backup.calls.allArgs()).toEqual([
-      ['UPDATE_16'],
-      ['UPDATE_16'],
-      ['UPDATE_16'],
+      ['UPDATE_16', true],
+      ['UPDATE_16', true],
+      ['UPDATE_16', true],
     ]);
 
     update16Done = true;

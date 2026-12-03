@@ -1028,7 +1028,10 @@ there like every backup in that list, and is never deleted by the app: the
 rotation after an import (`removeOldBackups`) only deletes the backups before
 an import. When a file for the same first open update is there already, from
 a start whose updates did not finish, no other is written, so failing starts
-do not fill the storage. It is written under a name ending in `.part` and
+do not fill the storage. For data without any done update that file is kept
+only when the last start noted `UPDATE_1` as still open (`FAILED_DATA_UPDATE`,
+`keepsEarlierMigrationBackup()`): `VERSION` can be lost again after the updates
+ran, and an older file would then not hold the current data. It is written under a name ending in `.part` and
 renamed when complete, so a full storage leaves no backup that looks complete.
 
 When it cannot be written, none of the updates runs, an alert says so and

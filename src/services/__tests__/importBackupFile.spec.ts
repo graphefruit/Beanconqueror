@@ -2098,7 +2098,7 @@ describe('The backup before a start migration', () => {
     const device = await startDevice(before);
 
     expect(
-      await device.helper.writeBackupBeforeMigration('UPDATE_16'),
+      await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
     ).toBeTrue();
 
     expect(writtenBackups(device)).toEqual([]);
@@ -2116,21 +2116,34 @@ describe('The backup before a start migration', () => {
 
     for (let start = 0; start < 10; start++) {
       expect(
-        await device.helper.writeBackupBeforeMigration('UPDATE_16'),
+        await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
       ).toBeTrue();
     }
     expect(migrationBackups(device).length).toBe(1);
 
     expect(
-      await device.helper.writeBackupBeforeMigration('UPDATE_17'),
+      await device.helper.writeBackupBeforeMigration('UPDATE_17', true),
     ).toBeTrue();
+    expect(migrationBackups(device).length).toBe(2);
+  });
+
+  it('writes another backup for the same update when an earlier one is not to be kept', async () => {
+    const device = await startDevice(storedData('own'));
+    await device.helper.writeBackupBeforeMigration('UPDATE_1', true);
+    // A new millisecond, so the next backup gets a name of its own.
+    await new Promise((_resolve) => setTimeout(_resolve, 2));
+
+    expect(
+      await device.helper.writeBackupBeforeMigration('UPDATE_1', false),
+    ).toBeTrue();
+
     expect(migrationBackups(device).length).toBe(2);
   });
 
   it('keeps the backup before the data updates through several imports', async () => {
     const before = storedData('own');
     const device = await startDevice(before);
-    await device.helper.writeBackupBeforeMigration('UPDATE_16');
+    await device.helper.writeBackupBeforeMigration('UPDATE_16', true);
     const [file] = migrationBackups(device);
 
     for (const name of ['a', 'b', 'c', 'd']) {
@@ -2151,7 +2164,7 @@ describe('The backup before a start migration', () => {
     device.directory.failing.write = true;
 
     expect(
-      await device.helper.writeBackupBeforeMigration('UPDATE_16'),
+      await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
     ).toBeFalse();
 
     expect([...device.directory.stored.keys()]).toEqual([]);
@@ -2167,7 +2180,7 @@ describe('The backup before a start migration', () => {
     device.failingReads.count = 1;
 
     expect(
-      await device.helper.writeBackupBeforeMigration('UPDATE_16'),
+      await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
     ).toBeFalse();
 
     expect(device.directory.files.write).not.toHaveBeenCalled();
@@ -2183,7 +2196,7 @@ describe('The backup before a start migration', () => {
     device.uiAlert.showMessageWithDetails.and.rejectWith(new Error('no alert'));
 
     expect(
-      await device.helper.writeBackupBeforeMigration('UPDATE_16'),
+      await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
     ).toBeFalse();
   });
 
@@ -2191,7 +2204,7 @@ describe('The backup before a start migration', () => {
     const device = await startDevice(storedData('own'), { fileSystem: false });
 
     expect(
-      await device.helper.writeBackupBeforeMigration('UPDATE_16'),
+      await device.helper.writeBackupBeforeMigration('UPDATE_16', true),
     ).toBeTrue();
 
     expect(device.directory.files.write).not.toHaveBeenCalled();

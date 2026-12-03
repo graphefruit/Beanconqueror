@@ -40,6 +40,26 @@ export function isBackedUpBefore(_update: string, _noneDone: boolean): boolean {
 }
 
 /**
+ * Whether a backup written before `_update` at an earlier start is kept
+ * instead of a new one. An update from UPDATE_16 on runs once, so such a
+ * backup holds the data before it. Data without a done update can lose its
+ * VERSION again after its updates finished: then that backup is of older
+ * data, and it is kept only when `_previousFailed`, what the last start
+ * stored by nextFailedDataUpdate(), says `_update` stayed open.
+ */
+export function keepsEarlierMigrationBackup(
+  _update: string,
+  _noneDone: boolean,
+  _previousFailed: unknown,
+): boolean {
+  return (
+    !_noneDone ||
+    (_previousFailed as Partial<FailedDataUpdate> | null | undefined)
+      ?.update === _update
+  );
+}
+
+/**
  * The data update that stayed open at the last starts in a row, stored on
  * this installation only.
  */
