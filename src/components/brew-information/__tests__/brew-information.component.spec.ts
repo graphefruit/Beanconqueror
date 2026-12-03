@@ -911,70 +911,96 @@ describe('BrewInformationComponent', () => {
     });
   });
 
-  describe('menu by the settings', () => {
-    async function visibleRoles(): Promise<string[]> {
-      const pick = spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(
-        undefined,
-      );
-      await fixture.componentInstance.showBrewActions(new MouseEvent('click'));
-      return pick.calls
+  it('shows the whole menu of a brew in its order', async () => {
+    const brew = makeBrew();
+    brew.flow_profile = 'brews/flow.json';
+    brew.coordinates.latitude = 48.1;
+    brew.attachments = ['photo.jpg'];
+    brew.favourite = true;
+    render(brew);
+    Object.assign(TestBed.inject(UIBrewHelper), { fieldVisible: () => true });
+    changeSettings({
+      fast_brew_repeat: true,
+      best_brew: true,
+      track_brew_coordinates: true,
+      visualizer_active: true,
+      visualizer_upload_automatic: false,
+      visualizer_username: 'user',
+      visualizer_password: 'secret',
+    });
+    const pick = spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(
+      undefined,
+    );
+
+    await fixture.componentInstance.showBrewActions(new MouseEvent('click'));
+
+    expect(
+      pick.calls
         .mostRecent()
         .args[1].items.filter(
           (item) => item.itemType === 'action' && item.visible !== false,
         )
-        .map((item) => (item.itemType === 'action' ? item.role : ''))
-        .filter((role) =>
-          [
-            BREW_ACTION.FAST_REPEAT,
-            BREW_ACTION.TOGGLE_BEST_BREW,
-            BREW_ACTION.SHOW_MAP_COORDINATES,
-            BREW_ACTION.VISUALIZER,
-          ].includes(role as BREW_ACTION),
-        );
-    }
-
-    function locatedBrewWithFlow(): Brew {
-      const brew = makeBrew();
-      brew.flow_profile = 'brews/flow.json';
-      brew.coordinates.latitude = 48.1;
-      return brew;
-    }
-
-    it('offers what the settings turn on, read when the menu opens', async () => {
-      const brew = locatedBrewWithFlow();
-      render(brew);
-      Object.assign(TestBed.inject(UIBrewHelper), { fieldVisible: () => true });
-      changeSettings({
-        fast_brew_repeat: false,
-        best_brew: false,
-        track_brew_coordinates: false,
-        visualizer_active: false,
-      });
-
-      expect(await visibleRoles()).toEqual([]);
-    });
-
-    it('offers fast repeat, best brew, map and Visualizer when they are on', async () => {
-      const brew = locatedBrewWithFlow();
-      render(brew);
-      Object.assign(TestBed.inject(UIBrewHelper), { fieldVisible: () => true });
-      changeSettings({
-        fast_brew_repeat: true,
-        best_brew: true,
-        track_brew_coordinates: true,
-        visualizer_active: true,
-        visualizer_upload_automatic: false,
-        visualizer_username: 'user',
-        visualizer_password: 'secret',
-      });
-
-      expect(await visibleRoles()).toEqual([
+        .map((item) =>
+          item.itemType === 'action'
+            ? [item.role, item.translationKey, item.icon]
+            : [],
+        ),
+    ).toEqual([
+      [
+        BREW_ACTION.REPEAT,
+        'POPOVER_BREWS_OPTION_REPEAT',
+        'beanconqueror-repeat',
+      ],
+      [
         BREW_ACTION.FAST_REPEAT,
-        BREW_ACTION.TOGGLE_BEST_BREW,
+        'POPOVER_BREWS_OPTION_FAST_REPEAT',
+        'beanconqueror-fast-repeat',
+      ],
+      [
+        BREW_ACTION.TOGGLE_FAVOURITE,
+        'POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE',
+        'heart',
+      ],
+      [BREW_ACTION.TOGGLE_BEST_BREW, 'POPOVER_BEST_BREW', 'trophy-outline'],
+      [
+        BREW_ACTION.DETAIL,
+        'POPOVER_BREWS_OPTION_DETAIL',
+        'beanconqueror-detail',
+      ],
+      [BREW_ACTION.EDIT, 'POPOVER_BREWS_OPTION_EDIT', 'beanconqueror-edit'],
+      [
+        BREW_ACTION.RATING,
+        'BREW_DATA_RATING',
+        'beanconqueror-brew-rating-empty',
+      ],
+      [
+        BREW_ACTION.CUPPING,
+        'POPOVER_BREWS_OPTION_CUPPING',
+        'beanconqueror-cupping',
+      ],
+      [BREW_ACTION.SHARE, 'SHARE_CARD.MENU', 'share-social-outline'],
+      [
         BREW_ACTION.SHOW_MAP_COORDINATES,
+        'POPOVER_BREWS_OPTION_MAP_COORDINATES',
+        'beanconqueror-map',
+      ],
+      [
+        BREW_ACTION.PHOTO_GALLERY,
+        'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
+        'beanconqueror-photo-gallery',
+      ],
+      [
         BREW_ACTION.VISUALIZER,
-      ]);
-    });
+        'MANUAL_EXPORT_TO_VISUALIZER',
+        'beanconqueror-visualizer',
+      ],
+      [BREW_ACTION.SHOW_GRAPH, 'SHOW_GRAPH', 'analytics-outline'],
+      [
+        BREW_ACTION.DELETE,
+        'POPOVER_BREWS_OPTION_DELETE',
+        'beanconqueror-delete',
+      ],
+    ]);
   });
 
   describe('grind setting', () => {

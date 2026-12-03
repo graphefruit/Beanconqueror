@@ -76,6 +76,7 @@ import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
 import { UIToast } from '../../services/uiToast';
 import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
+import { brewActions } from '../../stores/brews/brew-action-rules';
 import { shareOfBean } from '../../stores/brews/brew-bean-names';
 import { BrewCommands } from '../../stores/brews/brew-commands';
 import { DeleteCommands } from '../../stores/delete-commands';
@@ -83,7 +84,6 @@ import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
   popoverAction,
-  PopoverAction,
 } from '../actions-popover/actions-popover.component';
 import { AsyncImageComponent } from '../async-image/async-image.component';
 import { BrewShareComponent } from '../brew-share/brew-share.component';
@@ -291,7 +291,15 @@ export class BrewInformationComponent implements OnInit {
     const role = await ActionsPopoverComponent.pick(this.modalCtrl, {
       id: 'brew-popover-actions',
       openedBy: event,
-      items: this.buildBrewActions(),
+      items: brewActions(this.brew(), {
+        settings: this.settings(),
+        ratingVisible: this.uiBrewHelper.fieldVisible(
+          this.settings().manage_parameters.rating,
+          this.brew().getPreparation().manage_parameters.rating,
+          this.brew().getPreparation().use_custom_parameters,
+        ),
+        archived: this.brew().isArchived(),
+      }).map((entry) => popoverAction(entry)),
       breakpoints: [0, 0.75, 1],
       initialBreakpoint: 1,
     });
@@ -306,116 +314,6 @@ export class BrewInformationComponent implements OnInit {
     if (!this.destroyRef.destroyed) {
       this.brewAction.emit([action, this.brew()]);
     }
-  }
-
-  private buildBrewActions(): PopoverAction[] {
-    const preparation = this.brew().getPreparation();
-    const hasFlowProfile =
-      !!this.brew().flow_profile && this.brew().flow_profile.length > 0;
-    const hasVisualizerId = !!this.brew().customInformation?.visualizer_id;
-    const hasCoordinates =
-      this.settings().track_brew_coordinates &&
-      this.brew().coordinates.latitude !== undefined &&
-      this.brew().coordinates.latitude !== null &&
-      this.brew().coordinates.latitude !== 0;
-    const ratingEnabled = this.uiBrewHelper.fieldVisible(
-      this.settings().manage_parameters.rating,
-      preparation.manage_parameters.rating,
-      preparation.use_custom_parameters,
-    );
-    const canExportToVisualizer =
-      hasFlowProfile &&
-      this.settings().visualizer_active &&
-      this.settings().visualizer_upload_automatic === false &&
-      !!this.settings().visualizer_username &&
-      !!this.settings().visualizer_password &&
-      !hasVisualizerId;
-
-    return [
-      popoverAction({
-        role: BREW_ACTION.REPEAT,
-        translationKey: 'POPOVER_BREWS_OPTION_REPEAT',
-        icon: 'beanconqueror-repeat',
-      }),
-      popoverAction({
-        role: BREW_ACTION.FAST_REPEAT,
-        translationKey: 'POPOVER_BREWS_OPTION_FAST_REPEAT',
-        icon: 'beanconqueror-fast-repeat',
-        visible: this.settings().fast_brew_repeat && !this.brew().isArchived(),
-      }),
-      popoverAction({
-        role: BREW_ACTION.TOGGLE_FAVOURITE,
-        translationKey: 'POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE',
-        icon: this.brew().favourite ? 'heart' : 'heart-outline',
-      }),
-      popoverAction({
-        role: BREW_ACTION.TOGGLE_BEST_BREW,
-        translationKey: 'POPOVER_BEST_BREW',
-        icon: this.brew().best_brew ? 'trophy' : 'trophy-outline',
-        visible: this.settings().best_brew,
-      }),
-      popoverAction({
-        role: BREW_ACTION.DETAIL,
-        translationKey: 'POPOVER_BREWS_OPTION_DETAIL',
-        icon: 'beanconqueror-detail',
-      }),
-      popoverAction({
-        role: BREW_ACTION.EDIT,
-        translationKey: 'POPOVER_BREWS_OPTION_EDIT',
-        icon: 'beanconqueror-edit',
-      }),
-      popoverAction({
-        role: BREW_ACTION.RATING,
-        translationKey: 'BREW_DATA_RATING',
-        icon: 'beanconqueror-brew-rating-empty',
-        visible: ratingEnabled,
-      }),
-      popoverAction({
-        role: BREW_ACTION.CUPPING,
-        translationKey: 'POPOVER_BREWS_OPTION_CUPPING',
-        icon: 'beanconqueror-cupping',
-      }),
-      popoverAction({
-        role: BREW_ACTION.SHARE,
-        translationKey: 'SHARE_CARD.MENU',
-        icon: 'share-social-outline',
-      }),
-      popoverAction({
-        role: BREW_ACTION.SHOW_MAP_COORDINATES,
-        translationKey: 'POPOVER_BREWS_OPTION_MAP_COORDINATES',
-        icon: 'beanconqueror-map',
-        visible: hasCoordinates,
-      }),
-      popoverAction({
-        role: BREW_ACTION.PHOTO_GALLERY,
-        translationKey: 'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
-        icon: 'beanconqueror-photo-gallery',
-        visible: this.brew().attachments.length > 0,
-      }),
-      popoverAction({
-        role: BREW_ACTION.VISUALIZER,
-        translationKey: 'MANUAL_EXPORT_TO_VISUALIZER',
-        icon: 'beanconqueror-visualizer',
-        visible: canExportToVisualizer,
-      }),
-      popoverAction({
-        role: BREW_ACTION.SHOW_VISUALIZER,
-        translationKey: 'SHOW_VISUALIZER',
-        icon: 'beanconqueror-visualizer-logo',
-        visible: hasVisualizerId,
-      }),
-      popoverAction({
-        role: BREW_ACTION.SHOW_GRAPH,
-        translationKey: 'SHOW_GRAPH',
-        icon: 'analytics-outline',
-        visible: !!this.brew().flow_profile,
-      }),
-      popoverAction({
-        role: BREW_ACTION.DELETE,
-        translationKey: 'POPOVER_BREWS_OPTION_DELETE',
-        icon: 'beanconqueror-delete',
-      }),
-    ];
   }
 
   public async showVisualizerShot() {

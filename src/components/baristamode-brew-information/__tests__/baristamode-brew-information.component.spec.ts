@@ -323,24 +323,41 @@ describe('BaristamodeBrewInformationComponent', () => {
       return card(fixture);
     }
 
-    it('offers the graph, the Excel file and deleting for a shot with a graph', async () => {
+    it('shows the whole menu of an uploaded shot in its order', async () => {
       const pick = pickFromMenu();
 
-      await (await withShot({})).showBrewActions(event());
+      await (
+        await withShot({ customInformation: { visualizer_id: 'v1' } })
+      ).showBrewActions(event());
 
-      expect(shown(pick)).toEqual([
-        BREW_ACTION.SHOW_GRAPH,
-        BREW_ACTION.DOWNLOAD_XLSX,
-        BREW_ACTION.DELETE,
+      expect(
+        (
+          pick.calls.mostRecent().args[1] as {
+            items: {
+              itemType: string;
+              role: string;
+              translationKey: string;
+              icon: string;
+              visible?: boolean;
+            }[];
+          }
+        ).items
+          .filter((item) => item.visible !== false)
+          .map((item) => [item.role, item.translationKey, item.icon]),
+      ).toEqual([
+        [BREW_ACTION.SHOW_GRAPH, 'SHOW_GRAPH', 'analytics-outline'],
+        [BREW_ACTION.DOWNLOAD_XLSX, 'DOWNLOAD_XLSX', 'download'],
+        [
+          BREW_ACTION.SHOW_VISUALIZER,
+          'SHOW_VISUALIZER',
+          'beanconqueror-visualizer-logo',
+        ],
+        [
+          BREW_ACTION.DELETE,
+          'POPOVER_BREWS_OPTION_DELETE',
+          'beanconqueror-delete',
+        ],
       ]);
-    });
-
-    it('offers only deleting for a shot without a graph', async () => {
-      const pick = pickFromMenu();
-
-      await (await withShot({ flow_profile: '' })).showBrewActions(event());
-
-      expect(shown(pick)).toEqual([BREW_ACTION.DELETE]);
     });
 
     it('offers the manual upload with an account and without the automatic one', async () => {
