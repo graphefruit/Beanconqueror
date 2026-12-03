@@ -6,14 +6,17 @@ import { BlobReader, configure, TextWriter, ZipReader } from '@zip.js/zip.js';
 import { expect, test } from '../fixtures';
 import { buildBackupZip } from '../support/backup-zip';
 import { tabName } from '../support/beans';
+import {
+  brewField,
+  fillBrewField,
+  timeParameterHint,
+} from '../support/brew-form';
 import { completeFirstRun } from '../support/first-run';
 import { readStoredValue } from '../support/stored-values';
 import {
-  generateDataSet,
   isOpenBrew,
   NOTE_SEARCH_TERM,
   withBrewsLeftWithoutStandardMill,
-  withBrewsOfTwoBeans,
   withBusyBean,
   type SyntheticDataSet,
 } from '../support/synthetic-data';
@@ -28,10 +31,10 @@ import {
   measureMachineLoad,
   report,
   scrollListBy,
-  seedDatabase,
   throttleCpu,
   waitUntilSettled,
 } from './perf';
+import { dataSet, END_DATE, startWithData, tabBar } from './start';
 
 /**
  * How the app copes with the data of long-time users: start, lists, search, statistics, export
@@ -42,30 +45,6 @@ import {
 
 const TIERS = (process.env.PERF_TIERS?.split(',').map(Number) ??
   Object.keys(BUDGETS).map(Number)) as PerfTier[];
-
-// The data ends at the start of today (UTC), so the newest brews are from yesterday and "time
-// since the last brew" and the analytics reminder behave like for an active user. Within one day
-// the data is the same on every run.
-const END_DATE = new Date(new Date().setUTCHours(0, 0, 0, 0));
-
-const dataSets = new Map<PerfTier, { data: SyntheticDataSet; json: string }>();
-function dataSet(tier: PerfTier) {
-  let entry = dataSets.get(tier);
-  if (!entry) {
-    const data = withBrewsOfTwoBeans(
-      generateDataSet({ brews: tier, endDate: END_DATE }),
-    );
-    entry = { data, json: JSON.stringify(data) };
-    dataSets.set(tier, entry);
-  }
-  return entry;
-}
-
-function tabBar(page: Page) {
-  return page.getByRole('tablist').filter({
-    has: page.getByRole('tab', { name: 'Home', exact: true }),
-  });
-}
 
 /** Brews of the bean that the deletion test removes. */
 const BREWS_OF_DELETED_BEAN = 200;
@@ -87,26 +66,6 @@ function dataSetWithBusyBean(tier: PerfTier) {
   return { data, json: JSON.stringify(data) };
 }
 
-/** Seeds the database, throttles the CPU and starts the app until the home screen is interactive. */
-async function startWithData(
-  page: Page,
-  tier: PerfTier,
-  testInfo: TestInfo,
-  { data, json } = dataSet(tier),
-) {
-  await measureMachineLoad(testInfo, 'before');
-  await installPerfObserver(page);
-  await seedDatabase(page, data, json);
-  await throttleCpu(page);
-  await page.goto('/');
-  const start = await waitUntilSettled(
-    page,
-    { selector: '.card-title-text', text: String(tier) },
-    'navigation',
-  );
-  return { data, start };
-}
-
 /**
  * Screen heights the brew list test scrolls: fewer than the list of 7,000 brews has, so every
  * tier scrolls the same distance in a few seconds instead of up to two minutes to its end.
@@ -117,6 +76,9 @@ const SCROLL_SCREENS = 300;
 const EXPORT_TIMEOUT_RESERVE = 10_000;
 
 const delays: Partial<Record<keyof Budget, number>> = FIXED_DELAYS;
+
+/** `sleep(50)` in `BrewAddComponent` after the spinner shows, before the brew is stored. */
+const BREW_SAVE_DELAY = 50;
 
 /** Compares a value with its budget, after taking off the app's fixed wait in that flow. */
 function checkBudget(
@@ -283,6 +245,71 @@ for (const tier of TIERS) {
       if (checkBudgets) {
         checkBudget('search', search.settled, budget, testInfo);
       }
+    });
+
+    // Saving writes the brew collection, and adding checks whether the bean's package is used
+    // up, over all brews. No budget yet: it is set from the first runs on an idle machine.
+    test('saving a new brew', async ({ page }, testInfo) => {
+      await startWithData(page, tier, testInfo);
+      await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
+      await page
+        .getByRole('button', { name: 'Add brew' })
+        .filter({ visible: true })
+        .click();
+      const form = brewField(page, 'Creation Date');
+      const hint = timeParameterHint(page);
+      await expect(form.or(hint)).toBeVisible();
+      if (await hint.isVisible()) {
+        await hint.getByRole('button', { name: 'Not now' }).click();
+      }
+      await expect(form).toBeVisible();
+      const save = page.getByRole('button', { name: 'Save' });
+      // A trial click waits until the form has finished sliding in.
+      await save.click({ trial: true });
+      await save.click();
+      // From the tap until the toast says so and the main thread is quiet.
+      const saved = await waitUntilSettled(
+        page,
+        { selector: 'ion-toast' },
+        'input',
+      );
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'brew save', {
+        ...saved,
+        work: saved.settled - BREW_SAVE_DELAY,
+      });
+      expect((await readStoredValue<unknown[]>(page, 'BREWS'))?.length).toBe(
+        tier + 1,
+      );
+    });
+
+    test('saving an edited brew', async ({ page }, testInfo) => {
+      const { data } = await startWithData(page, tier, testInfo);
+      const open = data.BREWS.filter((b) => isOpenBrew(data, b));
+      const newest = open[open.length - 1];
+
+      await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
+      await page
+        .locator(`${VIRTUAL_LIST} [id="brew-${newest.config.uuid}"]`)
+        .getByRole('button', { name: /^Options for the brew of / })
+        .click();
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
+      const grams = Math.round(newest.grind_weight) + 1;
+      await fillBrewField(page, /^Ground Coffee/, String(grams));
+      await page.getByRole('button', { name: 'Save' }).click();
+      const saved = await waitUntilSettled(
+        page,
+        { selector: 'ion-toast' },
+        'input',
+      );
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'brew edit', { ...saved });
+      const brews = await readStoredValue<
+        { config: { uuid: string }; grind_weight: number }[]
+      >(page, 'BREWS');
+      expect(
+        brews?.find((b) => b.config.uuid === newest.config.uuid)?.grind_weight,
+      ).toBe(grams);
     });
 
     test('bean list opens', async ({ page }, testInfo) => {
