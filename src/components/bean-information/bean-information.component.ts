@@ -86,6 +86,7 @@ import {
   isFrozen,
   isScannedBean,
   isSelfRoasted,
+  refreshFromQrCode,
   roastShownAs,
   showsCostPerKg,
 } from '../../stores/beans/bean-rules';
@@ -558,20 +559,19 @@ export class BeanInformationComponent {
           this.actionBean.qr_code,
         );
       if (_scannedQRBean.error === null) {
+        const fromCode: Bean = await new BeanMapper().mapServerToClientBean(
+          _scannedQRBean,
+        );
+        Object.assign(
+          this.actionBean,
+          refreshFromQrCode(this.actionBean, fromCode),
+        );
+        await this.uiBeanStorage.update(this.actionBean);
         this.uiAnalytics.trackEvent(
           QR_TRACKING.TITLE,
           QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
         );
         this.uiToast.showInfoToast('QR.BEAN_SUCCESSFULLY_REFRESHED');
-        await this.uiAlert.showLoadingSpinner();
-        // Get the new bean from server, just save the uuid, all other information will be overwritten
-        const newMapper = new BeanMapper();
-        const newBean: Bean =
-          await newMapper.mapServerToClientBean(_scannedQRBean);
-        const savedUUID = this.actionBean.config.uuid;
-        this.actionBean = newBean;
-        this.actionBean.config.uuid = savedUUID;
-        await this.uiBeanStorage.update(this.actionBean);
       } else {
         errorOccured = true;
       }

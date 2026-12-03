@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBean } from '../../interfaces/bean/iBean';
+import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { DeepReadonly } from '../core/read-only';
 
 /**
@@ -172,4 +173,103 @@ export function roastWeightLoss(
     return `${pct.toFixed(2)}% (${loss.toFixed(1)}g)`;
   }
   return '-';
+}
+
+/** What the roaster's code describes; a value from the code replaces the own one. */
+const ROASTER_FIELDS = [
+  'name',
+  'roaster',
+  'roast',
+  'roast_custom',
+  'roast_range',
+  'beanMix',
+  'bean_roasting_type',
+  'aromatics',
+  'cupping_points',
+  'decaffeinated',
+  'ean_article_number',
+  'url',
+  'co2e_kg',
+  'qr_code',
+] as const satisfies readonly (keyof IBean)[];
+
+/** The code may carry these too, but once filled in they are the user's own. */
+const OWN_FIELDS = [
+  'roastingDate',
+  'weight',
+  'cost',
+  'note',
+] as const satisfies readonly (keyof IBean)[];
+
+type QrCodeFields =
+  | (typeof ROASTER_FIELDS)[number]
+  | (typeof OWN_FIELDS)[number]
+  | 'bean_information';
+
+/**
+ * Zero, `false` and `UNKNOWN` are what the code and a new bean hold for "not
+ * given": a code without a word on caffeine must not undo an own "decaffeinated".
+ */
+function isBlank(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    value === 0 ||
+    value === false ||
+    value === 'UNKNOWN'
+  );
+}
+
+function countryOf(origin: IBeanInformation): string {
+  return (origin.country ?? '').trim().toLowerCase();
+}
+
+function filledIn<T extends object>(own: T, fromCode: T): T {
+  const merged = { ...own };
+  for (const key of Object.keys(fromCode) as (keyof T)[]) {
+    if (!isBlank(fromCode[key])) {
+      merged[key] = fromCode[key];
+    }
+  }
+  return merged;
+}
+
+/**
+ * The changes that refreshing a bean from its roaster's QR code makes. Only
+ * fields the code describes change, and only where it gives a value: the
+ * user's own entries (rating, photos, archive and freezer state, a filled-in
+ * roast date, amount, cost or note, origin details the code leaves blank,
+ * further origins) stay. An origin of the code completes the user's origin of
+ * the same country; one of another country never mixes with it.
+ */
+export function refreshFromQrCode(
+  own: BeanFields<QrCodeFields>,
+  fromCode: BeanFields<QrCodeFields>,
+): Partial<IBean> {
+  const changes: Partial<Record<QrCodeFields, unknown>> = {};
+  for (const key of ROASTER_FIELDS) {
+    if (!isBlank(fromCode[key])) {
+      changes[key] = fromCode[key];
+    }
+  }
+  for (const key of OWN_FIELDS) {
+    if (isBlank(own[key]) && !isBlank(fromCode[key])) {
+      changes[key] = fromCode[key];
+    }
+  }
+  const ownOrigins = own.bean_information ?? [];
+  const codeOrigins = fromCode.bean_information ?? [];
+  const unmatched = [...ownOrigins];
+  const fromCodeMerged = codeOrigins.map((origin) => {
+    const i = unmatched.findIndex(
+      (mine) => countryOf(mine) === countryOf(origin),
+    );
+    return i < 0 ? { ...origin } : filledIn(unmatched.splice(i, 1)[0], origin);
+  });
+  changes.bean_information = [
+    ...fromCodeMerged,
+    ...unmatched.map((origin) => ({ ...origin })),
+  ];
+  return changes as Partial<IBean>;
 }

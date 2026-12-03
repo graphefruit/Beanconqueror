@@ -12,6 +12,7 @@ import { Brew } from '../../../classes/brew/brew';
 import { BeanListViewParameter } from '../../../classes/parameter/beanListViewParameter';
 import { Settings } from '../../../classes/settings/settings';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
+import QR_TRACKING from '../../../data/tracking/qrTracking';
 import { BEAN_ACTION } from '../../../enums/beans/beanAction';
 import { BeanGroup } from '../../../interfaces/bean/beanGroup';
 import { IBean } from '../../../interfaces/bean/iBean';
@@ -1355,7 +1356,7 @@ describe('BeanInformationComponent', () => {
         ]);
       });
 
-      it('keeps the uuid of the bean', async () => {
+      it("keeps the uuid and the user's own entries", async () => {
         alert.showConfirm.and.resolveTo('YES');
         server.getBeanInformation.and.resolveTo({ error: null });
         const fromServer = new Bean();
@@ -1368,6 +1369,10 @@ describe('BeanInformationComponent', () => {
 
         expect(handed(beans.update).name).toBe('From server');
         expect(handed(beans.update).config.uuid).toBe('alpha');
+        expect(handed(beans.update).rating).toBe(4);
+        expect(handed(beans.update).weight).toBe(250);
+        expect(handed(beans.update).attachments).toEqual(['photo.jpg']);
+        expect(handed(beans.update).frozenId).toBe('F1');
         expect(alert.showMessage).not.toHaveBeenCalled();
       });
 
@@ -1460,6 +1465,42 @@ describe('BeanInformationComponent', () => {
           );
         },
       );
+
+      it('reports an answer it cannot read and keeps the bean', async () => {
+        alert.showConfirm.and.resolveTo('YES');
+        server.getBeanInformation.and.resolveTo({ error: null });
+        spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
+          null,
+        );
+
+        await card.showBeanActions(event());
+
+        expect(alert.showMessage).toHaveBeenCalled();
+        expect(beans.update).not.toHaveBeenCalled();
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+        expect(analytics.trackEvent).not.toHaveBeenCalledWith(
+          QR_TRACKING.TITLE,
+          QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
+        );
+      });
+
+      it('reports success only once the bean is saved', async () => {
+        alert.showConfirm.and.resolveTo('YES');
+        server.getBeanInformation.and.resolveTo({ error: null });
+        spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
+          new Bean(),
+        );
+        beans.update.and.rejectWith(new Error('storage full'));
+
+        await card.showBeanActions(event());
+
+        expect(alert.showMessage).toHaveBeenCalled();
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+        expect(analytics.trackEvent).not.toHaveBeenCalledWith(
+          QR_TRACKING.TITLE,
+          QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
+        );
+      });
     });
 
     it('open the detail on a tap', async () => {
