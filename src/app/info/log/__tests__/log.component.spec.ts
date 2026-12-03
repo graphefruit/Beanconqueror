@@ -20,8 +20,12 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UILog } from '../../../../services/uiLog';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
-import { LOG_PAGE_SIZE, LogContentComponent } from '../log-content.component';
+import { LogContentComponent } from '../log-content.component';
 import { LogTextComponent } from '../log-text/log-text.component';
+import {
+  LOG_PAGE_SIZE,
+  LogViewComponent,
+} from '../log-view/log-view.component';
 import { LogComponent } from '../log.component';
 
 function entry(_message: string): LogEntry {
@@ -70,6 +74,7 @@ describe('Opening the log', () => {
       providers: [
         LogComponent,
         LogContentComponent,
+        LogViewComponent,
         LogTextComponent,
         { provide: UILog, useValue: fakeLog() },
         { provide: ShareService, useValue: {} },
@@ -95,16 +100,51 @@ describe('Opening the log', () => {
     await expectAsync(page.ionViewDidEnter()).toBeResolved();
   });
 
-  it('shows the entries of earlier sessions on the log page', async () => {
-    const component = TestBed.inject(LogContentComponent);
+  it('shows the entries of earlier sessions on the page of the entries', async () => {
+    const component = TestBed.inject(LogViewComponent);
 
     component.ngOnInit();
     await settled();
 
-    expect(component.lines().map((_line) => _line.text)).toEqual([
-      '01.01.2026 10:00:00:000 - Log - Now',
-      '01.01.2026 10:00:00:000 - Log - Yesterday',
+    expect(component.lines()).toEqual([
+      { head: '01.01.2026 10:00:00:000 · Log', message: 'Now', error: false },
+      {
+        head: '01.01.2026 10:00:00:000 · Log',
+        message: 'Yesterday',
+        error: false,
+      },
     ]);
+  });
+
+  it('shares the logs from the page of the entries, too', async () => {
+    const shareLogs = jasmine.createSpy('shareLogs').and.resolveTo();
+    TestBed.overrideProvider(ShareService, { useValue: { shareLogs } });
+
+    await TestBed.inject(LogViewComponent).share();
+
+    expect(shareLogs).toHaveBeenCalledOnceWith();
+  });
+
+  it('shows only the errors when asked, again from the newest page', () => {
+    const logs = [
+      entry('Fine'),
+      { ...entry('Broken'), level: LogLevel.ERR },
+      entry('Fine again'),
+    ];
+    TestBed.overrideProvider(UILog, {
+      useValue: { getLogs: () => logs, loadEarlier: () => Promise.resolve() },
+    });
+    const component = TestBed.inject(LogViewComponent);
+    component.ngOnInit();
+
+    component.choose('errors');
+
+    expect(component.lines().map((line) => line.message)).toEqual(['Broken']);
+    expect(component.hasEarlier()).toBeFalse();
+
+    component.choose('all');
+
+    expect(component.lines().length).toBe(3);
   });
 
   it('shows the entries of earlier sessions in the log text', async () => {
@@ -129,14 +169,12 @@ describe('Opening the log', () => {
         error,
       },
     });
-    const component = TestBed.inject(LogContentComponent);
+    const component = TestBed.inject(LogViewComponent);
 
     component.ngOnInit();
     await settled();
 
-    expect(component.lines().map((_line) => _line.text)).toEqual([
-      '01.01.2026 10:00:00:000 - Log - Now',
-    ]);
+    expect(component.lines().map((_line) => _line.message)).toEqual(['Now']);
     expect(component.earlierFailed()).toBeTrue();
     expect(error).toHaveBeenCalledOnceWith(
       'Logs - earlier log entries not read',
@@ -191,18 +229,18 @@ describe('Opening the log', () => {
         loadEarlier: () => Promise.resolve(),
       },
     });
-    const component = TestBed.inject(LogContentComponent);
+    const component = TestBed.inject(LogViewComponent);
     component.ngOnInit();
 
     expect(component.lines().length).toBe(LOG_PAGE_SIZE);
-    expect(component.lines()[0].text).toContain(`Entry ${LOG_PAGE_SIZE * 2}`);
+    expect(component.lines()[0].message).toBe(`Entry ${LOG_PAGE_SIZE * 2}`);
     expect(component.hasEarlier()).toBe(true);
 
     component.showEarlier();
     component.showEarlier();
 
     expect(component.lines().length).toBe(LOG_PAGE_SIZE * 2 + 1);
-    expect(component.lines().at(-1)?.text).toContain('Entry 0');
+    expect(component.lines().at(-1)?.message).toBe('Entry 0');
     expect(component.hasEarlier()).toBe(false);
   });
 
@@ -233,7 +271,7 @@ describe('Opening the log', () => {
     expect(changeLog).toHaveBeenCalledOnceWith({ pressure_log: true });
   });
 
-  it('names the level of an entry, not only its color', () => {
+  it('names the level of an entry, not only its colour', () => {
     TestBed.overrideProvider(UILog, {
       useValue: {
         getLogs: () => [
@@ -242,33 +280,16 @@ describe('Opening the log', () => {
         loadEarlier: () => Promise.resolve(),
       },
     });
-    const component = TestBed.inject(LogContentComponent);
+    const component = TestBed.inject(LogViewComponent);
     component.ngOnInit();
 
     expect(component.lines()).toEqual([
       {
-        text: '01.01.2026 10:00:00:000 - Error - Broken - [{"id":1}]',
-        color: 'var(--bq-text-accent)',
+        head: '01.01.2026 10:00:00:000 · Error',
+        message: 'Broken - [{"id":1}]',
+        error: true,
       },
     ]);
-  });
-
-  it('colours every level with a text token, readable in light and dark mode', () => {
-    TestBed.overrideProvider(UILog, {
-      useValue: {
-        getLogs: () =>
-          [LogLevel.LOG, LogLevel.INFO, LogLevel.WARN, LogLevel.ERR].map(
-            (level) => ({ ...entry('Entry'), level }),
-          ),
-        loadEarlier: () => Promise.resolve(),
-      },
-    });
-    const component = TestBed.inject(LogContentComponent);
-    component.ngOnInit();
-
-    for (const { color } of component.lines()) {
-      expect(color).toMatch(/^var\(--bq-text-(primary|secondary|accent)\)$/);
-    }
   });
 });
 

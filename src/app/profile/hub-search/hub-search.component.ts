@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -37,6 +38,7 @@ import {
 import {
   fieldPatch,
   hitGroups,
+  markHits,
   searchSettings,
 } from '../../../stores/settings/settings-search';
 import { SettingsEditor } from '../../settings/settings-editor';
@@ -55,6 +57,7 @@ export const HITS_ANNOUNCE_DELAY_MS = 500;
   styleUrl: '../profile.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
     IonList,
     IonItem,
@@ -104,12 +107,19 @@ export class HubSearchComponent {
     }
     const { dict, en } = dictionaries;
     const settings = this.editor.settings();
+    const query = this.query();
     return hitGroups(
-      searchSettings(this.query(), dict, en, settings, this.capabilities()),
+      searchSettings(query, dict, en, settings, this.capabilities()),
       dict,
       en,
       settings,
-    );
+    ).map((group) => ({
+      ...group,
+      rows: group.rows.map((row) => ({
+        ...row,
+        labelParts: markHits(row.label, query),
+      })),
+    }));
   });
 
   private readonly hitCount = computed(() =>

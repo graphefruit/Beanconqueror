@@ -47,9 +47,14 @@ $bq-on-action-primary: #ffffff;
 
   // Surfaces
   --bq-surface-mid: var(--bq-palette-sand-400);
-  // Tile behind a decorative row icon (caramel tint, handoff settings rows).
-  // The icon on it carries the contrast, not the tile.
-  --bq-surface-icon: rgba(194, 133, 89, 0.12);
+  // Fill of the redesigned screens: tile behind a row icon, search field,
+  // chosen row. Lighter than the page and off the white card (handoff fill
+  // #F3E9DC); the icon on it carries the contrast, not the tile.
+  --bq-surface-icon: color-mix(
+    in srgb,
+    var(--bq-palette-cream-200) 60%,
+    var(--bq-palette-white)
+  );
   // Status and navigation bar, browser theme-color: the page colour of each
   // mode. Both live on :root so the theme service can read the target mode's
   // value before the palette class switches. Native plugins take plain hex, so

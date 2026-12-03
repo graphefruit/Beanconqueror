@@ -37,3 +37,18 @@ export async function readAppVersion(
     return undefined;
   }
 }
+
+/** The address of the support. */
+const SUPPORT_EMAIL = 'info@beanconqueror.com';
+
+/**
+ * A mail to the support with the version and the system in the subject, so
+ * the first answer need not ask for them. Nothing else about the device.
+ */
+export function supportMailUrl(app: AppVersion | undefined): string {
+  const subject =
+    app === undefined
+      ? 'BeanConqueror'
+      : `BeanConqueror ${app.version} (${app.build}) · ${app.system}`;
+  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
+}

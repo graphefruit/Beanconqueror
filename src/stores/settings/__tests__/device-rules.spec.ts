@@ -6,6 +6,7 @@ import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDev
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../../core/read-only';
 import {
+  activeDeviceLastConnected,
   activeDeviceName,
   DEVICE_RESET_FIELDS,
   deviceConnection,
@@ -53,6 +54,45 @@ describe('device rules', () => {
       expect(deviceConnection(withScale, BluetoothTypes.SCALE, true)).toBe(
         'connected',
       );
+    });
+  });
+
+  describe('activeDeviceLastConnected', () => {
+    const known = {
+      kind: BluetoothTypes.SCALE as KnownDeviceKind,
+      type: ScaleType.LUNAR,
+      id: 'S1',
+      name: 'PEARLS-5A1B2C',
+      label: '',
+      last_connected: 1700000000,
+      platform: '' as const,
+    };
+
+    it('is 0 without a device in use', () => {
+      expect(
+        activeDeviceLastConnected(
+          settings({ known_bluetooth_devices: [known] }),
+          BluetoothTypes.SCALE,
+        ),
+      ).toBe(0);
+    });
+
+    it('is the last connection of the device in use', () => {
+      expect(
+        activeDeviceLastConnected(
+          settings({ scale_id: 'S1', known_bluetooth_devices: [known] }),
+          BluetoothTypes.SCALE,
+        ),
+      ).toBe(1700000000);
+    });
+
+    it('is 0 for a device in use the list does not hold', () => {
+      expect(
+        activeDeviceLastConnected(
+          settings({ scale_id: 'S2', known_bluetooth_devices: [known] }),
+          BluetoothTypes.SCALE,
+        ),
+      ).toBe(0);
     });
   });
 

@@ -4,13 +4,17 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { NavController } from '@ionic/angular';
+import { NavController, Platform } from '@ionic/angular';
 
+import { AppLauncher } from '@capacitor/app-launcher';
+import { AppLauncherWeb } from '@capacitor/app-launcher/dist/esm/web';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { ShareService } from '../../../../services/shareService/share-service.service';
+import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIHelper } from '../../../../services/uiHelper';
+import { UILog } from '../../../../services/uiLog';
 import { ContactComponent } from '../contact.component';
 
 describe('ContactComponent', () => {
@@ -18,8 +22,14 @@ describe('ContactComponent', () => {
   let shareLogs: jasmine.Spy;
   let openExternalWebpage: jasmine.Spy;
   let trackEvent: jasmine.Spy;
+  let showMessage: jasmine.Spy;
+  let logError: jasmine.Spy;
 
   beforeEach(async () => {
+    // Capacitor loads the web plugin on the first call; later calls reach the spies at once.
+    await AppLauncher.canOpenUrl({ url: 'mailto:' });
+    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
+    logError = jasmine.createSpy('error');
     shareLogs = jasmine.createSpy('shareLogs').and.resolveTo();
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     trackEvent = jasmine.createSpy('trackEvent');
@@ -31,6 +41,9 @@ describe('ContactComponent', () => {
         { provide: ShareService, useValue: { shareLogs } },
         { provide: UIHelper, useValue: { openExternalWebpage } },
         { provide: UIAnalytics, useValue: { trackEvent } },
+        { provide: UIAlert, useValue: { showMessage } },
+        { provide: UILog, useValue: { error: logError } },
+        { provide: Platform, useValue: { is: () => false } },
       ],
     });
     TestBed.overrideComponent(ContactComponent, {
@@ -71,4 +84,34 @@ describe('ContactComponent', () => {
       expect(trackEvent).toHaveBeenCalledOnceWith('LINK', action);
     });
   }
+
+  it('writes to the support from the mail app, the version in the subject', async () => {
+    const openUrl = spyOn(AppLauncherWeb.prototype, 'openUrl').and.resolveTo({
+      completed: true,
+    });
+
+    row('INFO_HELP.EMAIL_SUPPORT').click();
+    await fixture.whenStable();
+
+    expect(openUrl).toHaveBeenCalledOnceWith({
+      url: 'mailto:info@beanconqueror.com?subject=BeanConqueror',
+    });
+    expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('says where to write when no mail app opens', async () => {
+    spyOn(AppLauncherWeb.prototype, 'openUrl').and.rejectWith(
+      new Error('No activity'),
+    );
+
+    await fixture.componentInstance.mailSupport();
+
+    expect(logError).toHaveBeenCalled();
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'INFO_HELP.EMAIL_SUPPORT_FAILED',
+      undefined,
+      undefined,
+      true,
+    );
+  });
 });

@@ -130,7 +130,18 @@ describe('ImportSheetComponent', () => {
     translate.use('en');
   });
 
+  it('names today and yesterday in the comparison, with the time', async () => {
+    spyOn(Date, 'now').and.returnValue(new Date(2026, 11, 4, 8, 0).getTime());
+    await create({});
+    expect(
+      [...element().querySelectorAll('tbody tr:last-child .date')].map((each) =>
+        each.textContent.trim(),
+      ),
+    ).toEqual(['DATA_BACKUP.YESTERDAY', '12:04', '28.11.2026', '09:30']);
+  });
+
   it('compares the device and the file and warns that the file is older', async () => {
+    spyOn(Date, 'now').and.returnValue(new Date(2026, 11, 10, 8, 0).getTime());
     await create({});
 
     expect(title().textContent).toBe('DATA_BACKUP.REPLACE_TITLE');

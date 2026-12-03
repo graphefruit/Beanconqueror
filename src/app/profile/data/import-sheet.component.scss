@@ -16,9 +16,10 @@
     overflow-wrap: anywhere;
   }
 
-  // Date and time on lines of their own.
+  // Date and time on lines of their own, neither broken inside.
   .date {
     display: block;
+    white-space: nowrap;
   }
 
   // Small column heads, the counts stand out.
@@ -30,6 +31,8 @@
   }
 
   th[scope='row'] {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
     font-weight: normal;
     color: var(--bq-text-secondary);
   }

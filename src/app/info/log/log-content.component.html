@@ -12,27 +12,14 @@
 </ion-list>
 <app-section-title>{{ 'INFO_HELP.SECTION_SUPPORT' | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
-  <div class="bq-block">
+  <div class="bq-block" role="listitem">
     <ion-button class="bq-primary" color="accent" (click)="share()">
       <ion-icon slot="start" name="share-outline" aria-hidden="true" />
       {{ 'INFO_HELP.SHARE_LOGS' | translate }}
     </ion-button>
     <p class="bq-state">{{ 'INFO_HELP.SHARE_HINT' | translate }}</p>
   </div>
-</ion-list>
-<app-section-title>{{ 'INFO_HELP.LOG_ENTRIES' | translate }}</app-section-title>
-<ion-list class="bq-rows" inset>
-  <div class="bq-block">
-    @if (earlierFailed()) {
-      <p role="status">{{ 'INFO_HELP.LOG_EARLIER_FAILED' | translate }}</p>
-    }
-    <ol>
-      @for (line of lines(); track $index) {
-        <li [style.color]="line.color">{{ line.text }}</li>
-      }
-    </ol>
-    @if (hasEarlier()) {
-      <ion-button class="bq-secondary" fill="outline" (click)="showEarlier()">{{ 'LOG_SHOW_EARLIER' | translate }}</ion-button>
-    }
-  </div>
+  <ion-item [routerLink]="viewLink" detail="true" lines="none">
+    <ion-label>{{ 'INFO_HELP.VIEW_LOGS' | translate }}</ion-label>
+  </ion-item>
 </ion-list>

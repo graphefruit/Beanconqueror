@@ -7,7 +7,7 @@
 
 // The pages of the profile hub, the device pages, the info pages and the
 // import sheet.
-$hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, contact, about, app-import-sheet';
+$hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log-view, contact, about, app-import-sheet';
 
 :root {
   // ── What every hub page shares ────────────────────────────────────────────
@@ -81,6 +81,12 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, contact
     // ion-accordion clips its header row, so the focus ring sits inside.
     ion-accordion > ion-item[slot='header'].ion-focused {
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+
+    // Quiet like the chevron of a row. Ionic adds the icon itself, so no
+    // component style reaches it.
+    ion-accordion > ion-item[slot='header'] .ion-accordion-toggle-icon {
+      color: var(--bq-text-secondary);
     }
   }
 
@@ -225,6 +231,7 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, contact
     }
 
     // What is no row inside a card: a main button with its note under it.
+    // The card is a list, so it is a list item (role="listitem") all the same.
     .bq-block {
       display: flex;
       flex-direction: column;
@@ -233,10 +240,11 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, contact
       padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-3);
     }
 
-    // State line under the label, e.g. "Acaia Pearl S connected".
+    // State line under the label, e.g. "Acaia Pearl S connected": quiet and
+    // small, clearly below the label.
     .bq-state {
       margin: 0;
-      font-size: var(--bq-type-caption);
+      font-size: var(--bq-type-micro);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
     }
@@ -303,12 +311,20 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, contact
   ion-modal.bq-sheet {
     --height: auto;
     --max-height: calc(100% - var(--bq-space-8));
-    --background: var(--bq-surface-overlay);
+    // The sheet surface of the concept: between page and card, lighter than
+    // the page in light mode and darker than a card in dark mode.
+    --background: color-mix(
+      in srgb,
+      var(--bq-surface-page) 40%,
+      var(--bq-surface-card)
+    );
 
-    // The sheet lies above the page in the surface of the overlays, not in
-    // the colour of the page behind it.
     :is(ion-content, ion-toolbar) {
-      --background: var(--bq-surface-overlay);
+      --background: color-mix(
+        in srgb,
+        var(--bq-surface-page) 40%,
+        var(--bq-surface-card)
+      );
     }
   }
 
@@ -338,9 +354,10 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, contact
   }
 
   // A list beside its detail takes the full width of a tablet, not the
-  // reading column of app.scss: the detail gets what the list leaves.
+  // reading column of app.scss: the detail gets what the list leaves. Each
+  // column keeps the gutter of its cards only, as on the tablet frame.
   &.bq-tablet .ion-page.bq-split-page {
-    --bq-content-inset: var(--bq-content-gutter);
+    --bq-content-inset: 0px;
   }
 
   // ── Reading column: running text stops at about 68 characters ────────────

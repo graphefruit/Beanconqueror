@@ -84,15 +84,22 @@ describe('DataBackupComponent date of the automatic backup', () => {
   });
 
   it('names what the device holds under it, and reads that again with it', async () => {
+    // As seen: the comma is for screen readers only.
     const inventory = () =>
-      harness.element.querySelector('.status .bq-state').textContent;
-    expect(inventory()).toBe('Brews: 6012 · Beans: 12');
+      [
+        ...harness.element.querySelectorAll(
+          '.status .bq-state span:not(.visually-hidden)',
+        ),
+      ]
+        .map((part) => part.textContent)
+        .join('');
+    expect(inventory()).toBe('6012 brews · 12 beans');
 
-    brews = 6013;
+    brews = 1;
     harness.element.dispatchEvent(new CustomEvent('ionViewWillEnter'));
     await harness.settle();
 
-    expect(inventory()).toBe('Brews: 6013 · Beans: 12');
+    expect(inventory()).toBe('1 brew · 12 beans');
   });
 
   it('shows a shield while there is a backup, and a warning without one', async () => {

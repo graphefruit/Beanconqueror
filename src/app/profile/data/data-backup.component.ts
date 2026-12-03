@@ -176,7 +176,16 @@ export class DataBackupComponent {
       return undefined;
     }
     const { BREWS, BEANS } = this.lastBackup.value().held;
-    return { brews: BREWS, beans: BEANS };
+    return [
+      {
+        key: `DATA_BACKUP.BREWS_${BREWS === 1 ? 'ONE' : 'OTHER'}`,
+        count: BREWS,
+      },
+      {
+        key: `DATA_BACKUP.BEANS_${BEANS === 1 ? 'ONE' : 'OTHER'}`,
+        count: BEANS,
+      },
+    ];
   });
 
   public constructor() {

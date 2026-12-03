@@ -35,7 +35,7 @@
           @for (when of [dates().device, dates().file]; track $index) {
             <td>
               @if (when) {
-                <span class="date">{{ when.date }} </span><span class="date">{{ when.time }}</span>
+                <span class="date">{{ when.dayKey ? (when.dayKey | translate) : when.date }} </span><span class="date">{{ when.time }}</span>
               } @else {
                 {{ 'DATA_BACKUP.UNKNOWN' | translate }}
               }

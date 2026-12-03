@@ -16,7 +16,7 @@
   flex: none;
   width: 10px;
   height: 10px;
-  margin-inline-end: var(--bq-space-2);
+  margin-inline-end: var(--bq-space-1);
   border: 2px solid var(--bq-text-secondary);
   border-radius: var(--bq-radius-pill);
   vertical-align: middle;
@@ -31,11 +31,12 @@
   white-space: normal;
 }
 
-// A note at the end of a page, e.g. which devices are supported.
+// A note at the end of a page, e.g. which devices are supported: small and
+// quiet, clear of the card above.
 .note {
   margin: 0;
   padding: var(--bq-space-4) var(--bq-space-4) 0;
-  font-size: var(--bq-type-caption);
+  font-size: var(--bq-type-micro);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
@@ -65,8 +66,12 @@ ion-accordion {
     border-radius: var(--bq-radius-card);
   }
 
-  // Quiet like the chevron of a row, not in ink at the edge.
-  .ion-accordion-toggle-icon {
+  // How many values it holds, quiet under the title.
+  > ion-item[slot='header'] .bq-state {
+    margin: 0;
+    font-size: var(--bq-type-micro);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
     color: var(--bq-text-secondary);
   }
 

@@ -1,22 +1,22 @@
 <app-section-title>{{ 'DATA_BACKUP.SECTION_STATUS' | translate }}</app-section-title>
 <ion-list class="bq-rows status" inset>
-  <ion-item lines="none">
+  <ion-item>
     <span class="bq-iconcircle" slot="start" aria-hidden="true">
       <ion-icon [name]="backupStatus().icon" aria-hidden="true" />
     </span>
     <ion-label>
       <p class="bq-status">{{ backupStatus().key | translate: backupStatus().params }}</p>
       @if (inventory(); as counts) {
-        <p class="bq-state">{{ 'DATA_BACKUP.INVENTORY' | translate: counts }}</p>
+        <p class="bq-state">@for (part of counts; track part.key) {@if (!$first) {<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>}<span>{{ part.key | translate: part }}</span>}</p>
       }
     </ion-label>
   </ion-item>
-  <div class="bq-block">
+  <div class="bq-block" role="listitem">
     <ion-button id="data.export" class="bq-primary" (click)="export()" color="accent">
       {{ 'DATA_BACKUP.EXPORT_NOW' | translate }}
     </ion-button>
-    <p class="bq-state">{{ 'DATA_BACKUP.EXPORT_HINT' | translate }}</p>
-    <p class="bq-state">{{ 'EXPORT_PRIVACY_HINT' | translate }}</p>
+    <!-- One note: what the file holds, and that it is shared with care. -->
+    <p class="bq-state">{{ 'DATA_BACKUP.EXPORT_HINT' | translate }} {{ 'EXPORT_PRIVACY_HINT' | translate }}</p>
   </div>
 </ion-list>
 
