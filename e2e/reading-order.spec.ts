@@ -7,6 +7,7 @@ import {
   BREW_TEST_START,
   brewAction,
   brewField,
+  dragParameterAbove,
   openAddBrew,
   openAddBrewWithoutTime,
   openBrewParameterPage,
@@ -42,35 +43,7 @@ async function top(locator: Locator): Promise<number> {
 /** Drags "Brew Temperature" above "Bean Type" in the global sort order. */
 async function sortBrewTemperatureFirst(page: Page): Promise<void> {
   await openBrewParameterPage(page, 'Sort parameters');
-  // See brew-parameters.spec.ts: the drag handle is hidden from screen readers.
-  const row = (label: string) =>
-    page.locator('ion-item').filter({
-      has: page.getByText(label, { exact: true }),
-    });
-  const handle = row('Brew Temperature').locator('ion-reorder');
-  const target = row('Bean Type');
-
-  // hover() waits until the page transition has settled.
-  await target.hover();
-  await handle.hover();
-  const from = (await handle.boundingBox())!;
-  const to = (await target.boundingBox())!;
-  const x = from.x + from.width / 2;
-  const startY = from.y + from.height / 2;
-  // Drop above the first row, which the group clamps to the first position.
-  const endY = to.y - 20;
-  await page.mouse.move(x, startY);
-  await page.mouse.down();
-  const steps = 12;
-  for (let i = 1; i <= steps; i++) {
-    await page.mouse.move(x, startY + ((endY - startY) * i) / steps);
-  }
-  // Ionic applies moves once per frame; release only after the row has
-  // visibly passed the first one, or the drop lands one row too low.
-  await expect(async () => {
-    expect(await top(row('Brew Temperature'))).toBeLessThan(await top(target));
-  }).toPass();
-  await page.mouse.up();
+  await dragParameterAbove(page, 'Brew Temperature', 'Bean Type');
   await expect(
     page.getByRole('main').filter({ hasText: 'Before brewing' }),
   ).toContainText(/Before brewing\s*Brew Temperature\s*Bean Type/);
