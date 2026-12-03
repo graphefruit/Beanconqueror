@@ -36,3 +36,79 @@ export function axe(page: Page): AxeBuilder {
     'meta-viewport',
   ]);
 }
+
+const WCAG_TAGS = [
+  'wcag2a',
+  'wcag2aa',
+  'wcag21a',
+  'wcag21aa',
+  'wcag22aa',
+  'best-practice',
+];
+
+// Angular derives these attribute names from the component's template and styles, so they
+// change with unrelated edits and would churn the baseline.
+const EMULATED_ENCAPSULATION_ATTRIBUTE = /\[_ng(?:content|host)-[^\]]*\]/g;
+
+/**
+ * Lets entry and theme transitions finish so axe does not measure half-faded colours.
+ * Transitions only exist after the next style recalculation, hence the frames first, and
+ * `document.getAnimations()` leaves out those inside Ionic's shadow roots (e.g. segments).
+ * Ionic hides the page left behind only a frame or more after its animation ended; until
+ * then axe would scan both pages.
+ */
+export async function settle(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const nextFrame = () =>
+      new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    const collect = (root: Document | ShadowRoot): Animation[] => [
+      ...root.getAnimations(),
+      ...[...root.querySelectorAll('*')].flatMap((element) =>
+        element.shadowRoot ? collect(element.shadowRoot) : [],
+      ),
+    ];
+    const running = () =>
+      collect(document).filter(
+        (animation) =>
+          animation.playState === 'running' &&
+          animation.effect?.getComputedTiming().iterations !== Infinity,
+      );
+    const leftPageShown = () =>
+      [...document.querySelectorAll('ion-router-outlet')].some(
+        (outlet) =>
+          outlet.querySelectorAll(':scope > .ion-page:not(.ion-page-hidden)')
+            .length > 1,
+      );
+    await nextFrame();
+    await nextFrame();
+    for (
+      let pending = running();
+      pending.length > 0 || leftPageShown();
+      pending = running()
+    ) {
+      await Promise.all(
+        pending.map((animation) => animation.finished.catch(() => undefined)),
+      );
+      await nextFrame();
+    }
+  });
+}
+
+/**
+ * The axe violations of the screen as "<rule id> | <target selector>", the keys of
+ * `accessibility-baseline.json`.
+ */
+export async function scan(page: Page): Promise<string[]> {
+  await settle(page);
+  const results = await axe(page).withTags(WCAG_TAGS).analyze();
+  const keys = results.violations.flatMap((violation) =>
+    violation.nodes.map(
+      (node) =>
+        `${violation.id} | ${node.target
+          .map(String)
+          .join(' >>> ')
+          .replace(EMULATED_ENCAPSULATION_ATTRIBUTE, '')}`,
+    ),
+  );
+  return [...new Set(keys)].sort();
+}
