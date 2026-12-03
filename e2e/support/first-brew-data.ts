@@ -187,6 +187,7 @@ export const FIRST_BREW_DATA = {
       attachments: [],
       has_adjustable_speed: false,
       has_timer: false,
+      events: [],
     },
   ],
   PREPARATION: [
