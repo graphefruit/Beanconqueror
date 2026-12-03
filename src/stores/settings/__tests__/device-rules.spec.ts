@@ -12,6 +12,7 @@ import {
   deviceReset,
   devicesOverview,
   marksReached,
+  undoUnchanged,
 } from '../device-rules';
 
 function settings(fields: Partial<ISettings> = {}): DeepReadonly<ISettings> {
@@ -220,6 +221,53 @@ describe('device rules', () => {
       expect(undo.graph_pressure).toEqual({ upper: 12, lower: 1 });
       expect(undo.graph_pressure).not.toBe(current.graph_pressure);
       expect(reset.graph_pressure).toEqual(new Settings().graph_pressure);
+    });
+
+    it('takes back only the values that still have what the reset wrote', () => {
+      const { reset, undo } = deviceReset(
+        settings({
+          bluetooth_command_delay: 400,
+          bluetooth_scale_tare_on_brew: false,
+        }),
+        BluetoothTypes.SCALE,
+      );
+      // Changed again while "Undo" was offered.
+      const now = settings({
+        ...(reset as Partial<ISettings>),
+        bluetooth_command_delay: 120,
+      });
+
+      const back = undoUnchanged(undo, reset, now);
+
+      expect('bluetooth_command_delay' in back).toBeFalse();
+      expect(back.bluetooth_scale_tare_on_brew).toBeFalse();
+      expect(Object.keys(back).length).toBe(Object.keys(undo).length - 1);
+    });
+
+    it('compares nested values by their content', () => {
+      const { reset, undo } = deviceReset(
+        settings({ graph_pressure: { upper: 12, lower: 1 } }),
+        BluetoothTypes.PRESSURE,
+      );
+
+      expect(
+        undoUnchanged(
+          undo,
+          reset,
+          settings({ ...(reset as Partial<ISettings>) }),
+        ).graph_pressure,
+      ).toEqual({ upper: 12, lower: 1 });
+      expect(
+        'graph_pressure' in
+          undoUnchanged(
+            undo,
+            reset,
+            settings({
+              ...(reset as Partial<ISettings>),
+              graph_pressure: { upper: 9, lower: 0 },
+            }),
+          ),
+      ).toBeFalse();
     });
 
     it('counts nothing when every field has its default', () => {

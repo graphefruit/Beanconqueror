@@ -198,6 +198,24 @@ export function deviceReset(
   };
 }
 
+/**
+ * The part of `undo` whose fields still hold what `reset` wrote: a value
+ * changed again while "Undo" was offered is kept.
+ */
+export function undoUnchanged(
+  undo: SettingsPatch,
+  reset: SettingsPatch,
+  settings: DeepReadonly<ISettings>,
+): SettingsPatch {
+  return Object.fromEntries(
+    Object.entries(undo).filter(
+      ([field]) =>
+        JSON.stringify(settings[field as keyof ISettings]) ===
+        JSON.stringify(reset[field as keyof SettingsPatch]),
+    ),
+  ) as SettingsPatch;
+}
+
 /** A weight the scale page marks, e.g. the timer start. */
 export interface WeightMark {
   readonly key: string;

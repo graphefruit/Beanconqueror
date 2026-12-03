@@ -189,7 +189,9 @@ export class KnownDevicesComponent {
         name: row.title,
       }))
     ) {
-      await this.devices.restore(entry);
+      if (await this.devices.restore(entry)) {
+        this.uiToast.announceUndone();
+      }
     }
   }
 

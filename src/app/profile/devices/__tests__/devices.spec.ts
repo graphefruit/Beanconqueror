@@ -73,6 +73,7 @@ describe('devices group', () => {
   let confirm: jasmine.Spy;
   let undo: jasmine.Spy;
   let infoToast: jasmine.Spy;
+  let announceUndone: jasmine.Spy;
   let announce: jasmine.Spy;
 
   async function show<T>(
@@ -85,6 +86,7 @@ describe('devices group', () => {
     confirm = jasmine.createSpy('confirm').and.resolveTo('YES');
     undo = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     infoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+    announceUndone = jasmine.createSpy('announceUndone');
     announce = jasmine.createSpy('announce').and.returnValue(true);
     harness = new SectionHarness<unknown>(component, [
       provideRouter([]),
@@ -92,7 +94,11 @@ describe('devices group', () => {
       { provide: UIPreparationHelper, useValue: { connectDevice } },
       {
         provide: UIToast,
-        useValue: { showUndoToast: undo, showInfoToast: infoToast },
+        useValue: {
+          showUndoToast: undo,
+          showInfoToast: infoToast,
+          announceUndone,
+        },
       },
       { provide: Announcer, useValue: { announce } },
       { provide: NavController, useValue: {} },
@@ -335,6 +341,27 @@ describe('devices group', () => {
       expect(stored.scale_id).toBe('S1');
       expect(stored.scale_log).toBeTrue();
       expect(stored.bluetooth_scale_maximize_on_start_timer).toBeTrue();
+    });
+
+    it('takes back only the values not changed again while Undo was offered, and says so', async () => {
+      await show(ScaleDeviceComponent, {
+        bluetooth_command_delay: 400,
+        bluetooth_scale_tare_on_brew: false,
+      });
+      undo.and.callFake(async () => {
+        await TestBed.inject(SettingsStore).update((draft) => {
+          draft.bluetooth_command_delay = 120;
+        });
+        return true;
+      });
+
+      item('Reset to defaults').click();
+      await until(() => announceUndone.calls.count() > 0);
+      await harness.fixture.whenStable();
+
+      const stored = harness.stored();
+      expect(stored.bluetooth_command_delay).toBe(120);
+      expect(stored.bluetooth_scale_tare_on_brew).toBeFalse();
     });
 
     it('keeps the defaults when the reset is not undone', async () => {

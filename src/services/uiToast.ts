@@ -150,6 +150,7 @@ export class UIToast {
     params?: Record<string, string>,
   ): Promise<boolean> {
     const message = this.translate.instant(_message, params) as string;
+    const undo = this.translate.instant('UNDO') as string;
     const toast = await this.toastController.create({
       message: message,
       duration: this.screenReader.on()
@@ -157,14 +158,17 @@ export class UIToast {
         : UNDO_TOAST_MS,
       position: 'bottom',
       animated: false,
-      buttons: [
-        { text: this.translate.instant('UNDO') as string, role: 'undo' },
-        this.closeButton(),
-      ],
+      buttons: [{ text: undo, role: 'undo' }, this.closeButton()],
     });
-    await this.present(toast, message);
+    // Said with the button, which a screen reader user has to find in time.
+    await this.present(toast, `${message}, ${undo}`);
     const { role } = await toast.onDidDismiss();
     return role === 'undo';
+  }
+
+  /** After "Undo" was carried out: the toast is gone, so this is said. */
+  public announceUndone(): void {
+    this.announcer.announce(this.translate.instant('UNDONE') as string);
   }
 
   /** Shows "X"; screen readers say what it does, in the app language. */

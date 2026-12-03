@@ -36,6 +36,7 @@ const TRANSLATIONS: Record<string, string> = {
   SAVE_NOW: 'Save now',
   CLOSE: 'Schließen',
   UNDO: 'Undo',
+  UNDONE: 'Undone',
   RESET_DONE: 'Reset: {{name}}',
 };
 
@@ -249,12 +250,23 @@ describe('UIToast', () => {
       { text: 'Undo', role: 'undo' },
       jasmine.objectContaining({ role: 'cancel' }),
     ]);
+    // Said with the button, which a screen reader user has to find in time.
     expect(liveRegion.heard).toEqual([
-      { message: 'Reset: Scale', politeness: 'polite' },
+      { message: 'Reset: Scale, Undo', politeness: 'polite' },
     ]);
 
     toast.close('undo');
     expect(await undone).toBeTrue();
+  });
+
+  it('says briefly that the change was taken back', () => {
+    const uiToast = createService();
+
+    uiToast.announceUndone();
+
+    expect(liveRegion.heard).toEqual([
+      { message: 'Undone', politeness: 'polite' },
+    ]);
   });
 
   it('resolves false when the undo toast times out', async () => {

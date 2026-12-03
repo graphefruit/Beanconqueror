@@ -2295,6 +2295,7 @@
         "SECTIONS": "Sections"
     },
     "UNDO": "Undo",
+    "UNDONE": "Undone",
     "DEVICES": {
         "KIND": {
             "SCALE": "Scale",

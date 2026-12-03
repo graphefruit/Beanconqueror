@@ -2295,6 +2295,7 @@
         "SECTIONS": "Bereiche"
     },
     "UNDO": "Rückgängig",
+    "UNDONE": "Rückgängig gemacht",
     "DEVICES": {
         "KIND": {
             "SCALE": "Waage",

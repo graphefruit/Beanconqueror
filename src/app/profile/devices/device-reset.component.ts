@@ -13,7 +13,10 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
-import { deviceReset } from '../../../stores/settings/device-rules';
+import {
+  deviceReset,
+  undoUnchanged,
+} from '../../../stores/settings/device-rules';
 import { SettingsPatch } from '../../../stores/settings/settings-rules';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DEVICE_KIND_TITLE } from './devices';
@@ -70,10 +73,13 @@ export class DeviceResetComponent {
       return;
     }
     this.changed.emit(reset);
-    if (await this.uiToast.showUndoToast('DEVICES.RESET_DONE', { name })) {
-      if (await this.editor.change(undo)) {
-        this.changed.emit(undo);
-      }
+    if (!(await this.uiToast.showUndoToast('DEVICES.RESET_DONE', { name }))) {
+      return;
+    }
+    const back = undoUnchanged(undo, reset, this.editor.settings());
+    if (await this.editor.change(back)) {
+      this.changed.emit(back);
+      this.uiToast.announceUndone();
     }
   }
 }

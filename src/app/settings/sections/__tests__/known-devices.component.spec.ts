@@ -54,6 +54,7 @@ describe('KnownDevicesComponent', () => {
   let alertAnswer: { role: string; data?: unknown };
   let alertOptions: AlertOptions[];
   let undoToast: jasmine.Spy;
+  let announceUndone: jasmine.Spy;
 
   async function show(
     section: Type<unknown>,
@@ -64,9 +65,13 @@ describe('KnownDevicesComponent', () => {
     alertOptions = [];
     alertAnswer = { role: 'cancel' };
     undoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
+    announceUndone = jasmine.createSpy('announceUndone');
     harness = new SectionHarness<unknown>(section, [
       provideRouter([]),
-      { provide: UIToast, useValue: { showUndoToast: undoToast } },
+      {
+        provide: UIToast,
+        useValue: { showUndoToast: undoToast, announceUndone },
+      },
       ...(belowTitle ? [{ provide: HEADING_OFFSET, useValue: 1 }] : []),
       {
         provide: AlertController,
@@ -294,6 +299,7 @@ describe('KnownDevicesComponent', () => {
     expect(
       harness.stored().known_bluetooth_devices.map((each) => each.id),
     ).toEqual(['T1', 'P1', 'T2']);
+    expect(announceUndone).toHaveBeenCalledTimes(1);
   });
 
   it('offers Undo also for the device in use taken over from older settings, not yet in the list', async () => {
