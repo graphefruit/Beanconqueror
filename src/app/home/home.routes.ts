@@ -75,6 +75,14 @@ export const routes: Routes = [
     redirectTo: 'profile',
     pathMatch: 'full',
   },
+  // The pages of the devices group; the group itself is the route below.
+  {
+    path: 'profile/settings/geraete',
+    loadChildren: () =>
+      import('../profile/devices/devices.routes').then(
+        (module) => module.DEVICE_ROUTES,
+      ),
+  },
   {
     path: 'profile/settings/:group',
     canActivate: [knownGroup],

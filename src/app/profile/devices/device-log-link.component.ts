@@ -1,0 +1,50 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { IonItem, IonLabel } from '@ionic/angular';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
+import { LOGS_PATH } from '../../../stores/settings/settings-registry';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { DEVICE_LOG_OF_KIND } from './devices';
+
+/**
+ * The log of a device is switched on the logs page in Info & help, with the
+ * other three; the device page links there and says whether it is on.
+ */
+@Component({
+  selector: 'app-device-log-link',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, TranslatePipe, IonItem, IonLabel],
+  template: `
+    <ion-item
+      button
+      detail="true"
+      [routerLink]="logsPath"
+      [queryParams]="{ focus: log().id }"
+    >
+      <ion-label class="ion-text-wrap">
+        {{ 'DEVICES.LOG' | translate }}
+        <p class="bq-state">{{ state() | translate }}</p>
+      </ion-label>
+    </ion-item>
+  `,
+})
+export class DeviceLogLinkComponent {
+  public readonly kind = input.required<KnownDeviceKind>();
+
+  private readonly settings = inject(SettingsStore).settings;
+  protected readonly logsPath = LOGS_PATH;
+  protected readonly log = computed(() => DEVICE_LOG_OF_KIND[this.kind()]);
+  protected readonly state = computed(() =>
+    this.settings()[this.log().field] ? 'DEVICES.LOG_ON' : 'DEVICES.LOG_OFF',
+  );
+}

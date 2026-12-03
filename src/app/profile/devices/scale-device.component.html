@@ -3,7 +3,7 @@
 <app-live-weight />
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().bluetooth_scale_stay_connected"
+    <ion-toggle id="scale.stayConnected" justify="space-between" [checked]="settings().bluetooth_scale_stay_connected"
       (ionChange)="editor.change({ bluetooth_scale_stay_connected: $event.detail.checked })">
       {{ "SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE" | translate }}
     </ion-toggle>
@@ -13,19 +13,19 @@
 <h2 class="bq-section-title">{{ "DEVICES.SECTION.ON_OPEN" | translate }}</h2>
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().bluetooth_scale_tare_on_brew"
+    <ion-toggle id="scale.tareOnOpen" justify="space-between" [checked]="settings().bluetooth_scale_tare_on_brew"
       (ionChange)="editor.change({ bluetooth_scale_tare_on_brew: $event.detail.checked })">
       {{ "SMART_SCALE_TARE_ON_BREW" | translate }}
     </ion-toggle>
   </ion-item>
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().bluetooth_scale_stop_timer_on_brew"
+    <ion-toggle id="scale.stopTimerOnOpen" justify="space-between" [checked]="settings().bluetooth_scale_stop_timer_on_brew"
       (ionChange)="editor.change({ bluetooth_scale_stop_timer_on_brew: $event.detail.checked })">
       {{ "SMART_SCALE_STOP_TIMER_ON_BREW" | translate }}
     </ion-toggle>
   </ion-item>
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().bluetooth_scale_reset_timer_on_brew"
+    <ion-toggle id="scale.resetTimerOnOpen" justify="space-between" [checked]="settings().bluetooth_scale_reset_timer_on_brew"
       (ionChange)="editor.change({ bluetooth_scale_reset_timer_on_brew: $event.detail.checked })">
       {{ "SMART_SCALE_RESET_TIMER_ON_BREW" | translate }}
     </ion-toggle>
@@ -35,13 +35,13 @@
 <h2 class="bq-section-title">{{ "DEVICES.SECTION.ON_TIMER_START" | translate }}</h2>
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().bluetooth_scale_tare_on_start_timer"
+    <ion-toggle id="scale.tareOnTimerStart" justify="space-between" [checked]="settings().bluetooth_scale_tare_on_start_timer"
       (ionChange)="editor.change({ bluetooth_scale_tare_on_start_timer: $event.detail.checked })">
       {{ "SMART_SCALE_TARE_ON_START_TIMER" | translate }}
     </ion-toggle>
   </ion-item>
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().bluetooth_scale_listening_threshold_active"
+    <ion-toggle id="scale.startAtWeight" justify="space-between" [checked]="settings().bluetooth_scale_listening_threshold_active"
       [helperText]="'SMART_SCALE_AUTO_START_LISTENING_DESCRIPTION' | translate"
       (ionChange)="editor.change({ bluetooth_scale_listening_threshold_active: $event.detail.checked })">
       {{ "SMART_SCALE_AUTO_START_LISTENING" | translate }}
@@ -49,7 +49,7 @@
   </ion-item>
   @if (settings().bluetooth_scale_listening_threshold_active) {
   <ion-item>
-    <ion-range labelPlacement="stacked" [label]="'A11Y.START_TIMER_AT_WEIGHT' | translate"
+    <ion-range id="scale.startAtWeightValue" labelPlacement="stacked" [label]="'A11Y.START_TIMER_AT_WEIGHT' | translate"
       [rangeLabel]="'A11Y.START_TIMER_AT_WEIGHT' | translate" rangeUnit="g" [disabled]="scrolling()"
       min="0.1" max="5" step="0.1" snaps="true"
       [ngModel]="settings().bluetooth_scale_listening_threshold_start"
@@ -59,7 +59,7 @@
   </ion-item>
   }
   <ion-item>
-    <ion-range labelPlacement="stacked" [label]="'SMART_SCALE_FIRST_DRIP_THRESHOLD' | translate"
+    <ion-range id="scale.firstDrip" labelPlacement="stacked" [label]="'SMART_SCALE_FIRST_DRIP_THRESHOLD' | translate"
       [rangeLabel]="'SMART_SCALE_FIRST_DRIP_THRESHOLD' | translate" rangeUnit="g" [disabled]="scrolling()"
       min="0.1" max="2" step="0.1" snaps="true"
       [ngModel]="settings().bluetooth_scale_first_drip_threshold"
@@ -78,7 +78,7 @@
 <h2 class="bq-section-title">{{ "DEVICES.SECTION.ESPRESSO" | translate }}</h2>
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().bluetooth_scale_espresso_stop_on_no_weight_change"
+    <ion-toggle id="scale.espressoStop" justify="space-between" [checked]="settings().bluetooth_scale_espresso_stop_on_no_weight_change"
       [helperText]="'SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION' | translate"
       (ionChange)="editor.change({ bluetooth_scale_espresso_stop_on_no_weight_change: $event.detail.checked })">
       {{ "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE" | translate }}
@@ -86,7 +86,7 @@
   </ion-item>
   @if (settings().bluetooth_scale_espresso_stop_on_no_weight_change === true) {
   <ion-item>
-    <ion-range labelPlacement="stacked" [label]="'A11Y.STOP_AT_MIN_FLOW' | translate"
+    <ion-range id="scale.espressoStopMinFlow" labelPlacement="stacked" [label]="'A11Y.STOP_AT_MIN_FLOW' | translate"
       [rangeLabel]="'A11Y.STOP_AT_MIN_FLOW' | translate" rangeUnit="g/s" [disabled]="scrolling()"
       min="0.05" max="1" step="0.01" snaps="true" [pin]="true" [pinFormatter]="pinFormatter"
       [ngModel]="settings().bluetooth_scale_espresso_stop_on_no_weight_change_min_flow"
@@ -101,7 +101,7 @@
   </ion-item>
   }
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().bluetooth_scale_espresso_just_one_cup"
+    <ion-toggle id="scale.espressoOneCup" justify="space-between" [checked]="settings().bluetooth_scale_espresso_just_one_cup"
       [helperText]="'SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION' | translate"
       (ionChange)="editor.change({ bluetooth_scale_espresso_just_one_cup: $event.detail.checked })">
       {{ "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_TITLE" | translate }}
@@ -112,20 +112,20 @@
 <h2 class="bq-section-title">{{ "DEVICES.SECTION.READINGS" | translate }}</h2>
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().bluetooth_scale_ignore_weight_button_active"
+    <ion-toggle id="scale.ignoreWeightButton" justify="space-between" [checked]="settings().bluetooth_scale_ignore_weight_button_active"
       [helperText]="'SMART_SCALE_IGNORE_INCOMING_WEIGHT_TOOLTIP' | translate"
       (ionChange)="editor.change({ bluetooth_scale_ignore_weight_button_active: $event.detail.checked })">
       {{ "SMART_SCALE_IGNORE_INCOMING_WEIGHT" | translate }}
     </ion-toggle>
   </ion-item>
   <ion-item>
-    <ion-toggle justify="space-between" disabled="true" [checked]="settings().bluetooth_ignore_negative_values"
+    <ion-toggle id="scale.ignoreNegative" justify="space-between" disabled="true" [checked]="settings().bluetooth_ignore_negative_values"
       [helperText]="'BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED' | translate">
       {{ "IGNORE_NEGATIVE_VALUES" | translate }}
     </ion-toggle>
   </ion-item>
   <ion-item>
-    <ion-toggle justify="space-between" disabled="true" [checked]="settings().bluetooth_ignore_anomaly_values"
+    <ion-toggle id="scale.ignoreAnomalies" justify="space-between" disabled="true" [checked]="settings().bluetooth_ignore_anomaly_values"
       [helperText]="'BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED' | translate">
       {{ "IGNORE_ANOMALY_VALUES" | translate }}
     </ion-toggle>
@@ -142,7 +142,7 @@
     </ion-item>
     <ion-list slot="content" class="bq-rows" inset>
       <ion-item>
-        <ion-range labelPlacement="stacked" [label]="'SMART_SCALE_COMMAND_DELAY' | translate"
+        <ion-range id="scale.commandDelay" labelPlacement="stacked" [label]="'SMART_SCALE_COMMAND_DELAY' | translate"
           [rangeLabel]="'SMART_SCALE_COMMAND_DELAY' | translate" rangeUnit="ms" [disabled]="scrolling()"
           min="50" max="1000" step="1" snaps="true"
           [ngModel]="settings().bluetooth_command_delay"
@@ -157,7 +157,7 @@
       </ion-item>
       @if (isIos) {
       <ion-item>
-        <ion-select [label]="'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE' | translate" labelPlacement="stacked"
+        <ion-select id="scale.acaiaConnectionMode" [label]="'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE' | translate" labelPlacement="stacked"
           [ngModel]="settings().bluetooth_scale_acaia_connection_mode"
           (ngModelChange)="editor.change({ bluetooth_scale_acaia_connection_mode: $event })"
           [cancelText]="'CANCEL' | translate" [okText]="'CHOOSE' | translate">
@@ -172,7 +172,7 @@
       </ion-item>
       }
       <ion-item>
-        <ion-range labelPlacement="stacked" [label]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
+        <ion-range id="scale.acaiaHeartbeat" labelPlacement="stacked" [label]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
           [rangeLabel]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate" rangeUnit="ms" [disabled]="scrolling()"
           min="200" max="1000" step="1" snaps="true"
           [ngModel]="settings().acaia_heartbeat_command_delay"
@@ -185,12 +185,7 @@
           <p>{{ "SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP" | translate }}</p>
         </ion-label>
       </ion-item>
-      <ion-item>
-        <ion-toggle justify="space-between" [checked]="settings().scale_log"
-          (ionChange)="devices.changeLog({ scale_log: $event.detail.checked })">
-          {{ "SMART_SCALE_LOG" | translate }}
-        </ion-toggle>
-      </ion-item>
+      <app-device-log-link [kind]="kind" />
       <app-device-reset [kind]="kind" />
     </ion-list>
   </ion-accordion>

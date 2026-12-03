@@ -15,6 +15,8 @@ import { DeviceState } from '../../../stores/devices/device-state';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { devicesOverview } from '../../../stores/settings/device-rules';
 import { MAX_KNOWN_DEVICES_PER_KIND } from '../../../stores/settings/known-device-rules';
+import { LOGS_PATH } from '../../../stores/settings/settings-registry';
+import { activeDeviceLogs } from '../../../stores/settings/settings-rules';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DEVICE_STATE_KEY } from './device-connection.component';
 import {
@@ -46,6 +48,7 @@ export class DevicesOverviewComponent {
   protected readonly maxKnown = MAX_KNOWN_DEVICES_PER_KIND;
   protected readonly knownLink = `${DEVICES_PATH}/bekannte-geraete`;
   protected readonly liveGraphLink = `${DEVICES_PATH}/live-graph`;
+  protected readonly logsLink = LOGS_PATH;
 
   private readonly overview = computed(() =>
     devicesOverview(this.settings(), this.preparations(), (kind) =>
@@ -71,6 +74,9 @@ export class DevicesOverviewComponent {
     })),
   );
   protected readonly knownCount = computed(() => this.overview().knownCount);
+  protected readonly activeLogs = computed(() =>
+    activeDeviceLogs(this.settings()),
+  );
   protected readonly liveGraphState = computed(() =>
     liveGraphStateKey(this.settings()),
   );

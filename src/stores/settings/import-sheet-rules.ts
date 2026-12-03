@@ -188,18 +188,25 @@ export function nothingChanged(messageKey: string): boolean {
 /** When the newest automatic backup was written, for the sentence on top. */
 export type BackupDay = 'none' | 'today' | 'yesterday' | 'earlier';
 
-/** Compares calendar days in the local time zone. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whole calendar days in the local time zone from `written` to `now`, never
+ * negative: a clock set back counts as today.
+ */
+export function calendarDaysSince(written: number, now: number): number {
+  const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0);
+  // Rounded: a day with a clock change has 23 or 25 hours.
+  return Math.max(
+    0,
+    Math.round((startOfDay(now) - startOfDay(written)) / DAY_MS),
+  );
+}
+
 export function backupDay(written: number | undefined, now: number): BackupDay {
   if (written === undefined) {
     return 'none';
   }
-  const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0);
-  const today = startOfDay(now);
-  const day = startOfDay(written);
-  if (day >= today) {
-    return 'today';
-  }
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  return day >= yesterday.getTime() ? 'yesterday' : 'earlier';
+  const days = calendarDaysSince(written, now);
+  return days === 0 ? 'today' : days === 1 ? 'yesterday' : 'earlier';
 }

@@ -7,7 +7,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -39,16 +38,14 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { BluetoothTypes } from '../../classes/devices/types';
 import { HeaderComponent } from '../../components/header/header.component';
 import LINK_TRACKING from '../../data/tracking/linkTracking';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
-import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIExportImportHelper } from '../../services/uiExportImportHelper';
 import { UIHelper } from '../../services/uiHelper';
+import { DeviceState } from '../../stores/devices/device-state';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import {
@@ -68,13 +65,13 @@ import {
   roastingEntries,
   StateLine,
 } from '../../stores/profile-hub-rules';
-import {
-  deviceTitle,
-  knownOfKind,
-} from '../../stores/settings/known-device-rules';
+import { BackupCommands } from '../../stores/settings/backup-commands';
+import { devicesOverview } from '../../stores/settings/device-rules';
 import {
   GROUP_LABEL_KEYS,
   settingEntry,
+  settingPath,
+  SETTINGS_PATH,
   SettingsGroup,
 } from '../../stores/settings/settings-registry';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -160,15 +157,14 @@ export class ProfilePage {
   private readonly preparationEntries = inject(PreparationStore).entries;
   private readonly millEntries = inject(MillStore).entries;
   private readonly waterEntries = inject(WaterStore).entries;
-  private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
+  private readonly deviceState = inject(DeviceState);
   private readonly speechAvailable = inject(TextToSpeechService).available;
-  private readonly exportImport = inject(UIExportImportHelper);
+  private readonly backup = inject(BackupCommands);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiHelper = inject(UIHelper);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  private readonly devicesChanged = toSignal(this.bluetooth.attachOnEvent());
   /** Read again each time the hub shows (ionViewWillEnter). */
   private readonly backupAt = signal<number | undefined>(undefined);
   private readonly now = signal(Date.now());
@@ -215,27 +211,14 @@ export class ProfilePage {
     countLine('PROFILE_WATERS', this.waterEntries()),
   );
 
-  private readonly scale = computed(() => {
-    const settings = this.settings();
-    this.devicesChanged();
-    if (settings.scale_id === '') {
-      return undefined;
-    }
-    const [inUse] = knownOfKind(
-      settings.known_bluetooth_devices ?? [],
-      BluetoothTypes.SCALE,
-      settings,
-    );
-    return {
-      title: deviceTitle(inUse),
-      connected: this.bluetooth.getScale() !== undefined,
-    };
-  });
-
   public readonly groupRows = computed<GroupRow[]>(() => {
     const settings = this.settings();
     const states: Record<SettingsGroup, StateLine> = {
-      geraete: devicesState(this.scale(), this.preparationEntries()),
+      geraete: devicesState(
+        devicesOverview(settings, this.preparationEntries(), (kind) =>
+          this.deviceState.connected(kind),
+        ),
+      ),
       bruehen: brewingState(settings),
       bohnen: beansState(settings),
       daten: backupState(this.backupAt(), this.now()),
@@ -272,7 +255,7 @@ export class ProfilePage {
 
   public async ionViewWillEnter(): Promise<void> {
     this.now.set(Date.now());
-    this.backupAt.set(await this.exportImport.lastAutomaticBackupAt());
+    this.backupAt.set(await this.backup.lastAutomaticBackup());
   }
 
   public search(value: string | null | undefined): void {
@@ -293,10 +276,10 @@ export class ProfilePage {
     if (entry === undefined) {
       return;
     }
-    if (!this.split()) {
-      await this.router.navigate(['/home/profile/settings', entry.group], {
-        queryParams: { focus: id },
-      });
+    const path = settingPath(entry);
+    // A device or the logs have a page of their own, also on a tablet.
+    if (!this.split() || path !== `${SETTINGS_PATH}/${entry.group}`) {
+      await this.router.navigate([path], { queryParams: { focus: id } });
       return;
     }
     this.selected.set(entry.group);

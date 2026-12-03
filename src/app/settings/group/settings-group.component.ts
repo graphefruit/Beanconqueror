@@ -9,20 +9,15 @@ import { TextToSpeechService } from '../../../services/textToSpeech/text-to-spee
 import { SettingsGroup } from '../../../stores/settings/settings-registry';
 import { InfoHelpComponent } from '../../info/info-help.component';
 import { DataBackupComponent } from '../../profile/data/data-backup.component';
+import { DevicesOverviewComponent } from '../../profile/devices/devices-overview.component';
 import { SettingsAiComponent } from '../sections/settings-ai.component';
 import { SettingsArchiveComponent } from '../sections/settings-archive.component';
 import { SettingsFeaturesComponent } from '../sections/settings-features.component';
 import { SettingsGeneralComponent } from '../sections/settings-general.component';
-import { SettingsGraphColorsComponent } from '../sections/settings-graph-colors.component';
 import { SettingsHapticComponent } from '../sections/settings-haptic.component';
-import { SettingsPressureComponent } from '../sections/settings-pressure.component';
-import { SettingsRefractometerComponent } from '../sections/settings-refractometer.component';
-import { SettingsScaleGraphsComponent } from '../sections/settings-scale-graphs.component';
-import { SettingsScaleComponent } from '../sections/settings-scale.component';
 import { SettingsSectionsComponent } from '../sections/settings-sections.component';
 import { SettingsSpeechComponent } from '../sections/settings-speech.component';
 import { SettingsStatisticsComponent } from '../sections/settings-statistics.component';
-import { SettingsTemperatureComponent } from '../sections/settings-temperature.component';
 import { SettingsVisualizerComponent } from '../sections/settings-visualizer.component';
 import { SettingsWebhookComponent } from '../sections/settings-webhook.component';
 
@@ -41,21 +36,16 @@ import { SettingsWebhookComponent } from '../sections/settings-webhook.component
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DataBackupComponent,
+    DevicesOverviewComponent,
     InfoHelpComponent,
     SettingsAiComponent,
     SettingsArchiveComponent,
     SettingsFeaturesComponent,
     SettingsGeneralComponent,
-    SettingsGraphColorsComponent,
     SettingsHapticComponent,
-    SettingsPressureComponent,
-    SettingsRefractometerComponent,
-    SettingsScaleGraphsComponent,
-    SettingsScaleComponent,
     SettingsSectionsComponent,
     SettingsSpeechComponent,
     SettingsStatisticsComponent,
-    SettingsTemperatureComponent,
     SettingsVisualizerComponent,
     SettingsWebhookComponent,
   ],

@@ -203,23 +203,40 @@ export function forgottenDevice(type: BluetoothTypes): SettingsPatch {
 
 /** The switches of the device logs, with the name of their device. */
 export const DEVICE_LOGS = [
-  { field: 'scale_log', labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE' },
-  { field: 'pressure_log', labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE' },
   {
+    id: 'logs.scale',
+    field: 'scale_log',
+    labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE',
+  },
+  {
+    id: 'logs.pressure',
+    field: 'pressure_log',
+    labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE',
+  },
+  {
+    id: 'logs.temperature',
     field: 'temperature_log',
     labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE',
   },
   {
+    id: 'logs.refractometer',
     field: 'refractometer_log',
     labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_REFRACTOMETER',
   },
 ] as const satisfies readonly {
+  /** The id of the setting in the registry, the jump target. */
+  id: string;
   field: keyof ISettings;
   labelKey: string;
 }[];
 
 /** The names of the devices whose log is switched on. */
-export function activeDeviceLogs(settings: DeepReadonly<ISettings>): string[] {
+export function activeDeviceLogs(
+  settings: Pick<
+    DeepReadonly<ISettings>,
+    (typeof DEVICE_LOGS)[number]['field']
+  >,
+): string[] {
   return DEVICE_LOGS.filter(({ field }) => settings[field] === true).map(
     ({ labelKey }) => labelKey,
   );

@@ -31,6 +31,7 @@ import { SettingsEditor } from '../../settings/settings-editor';
     <ion-list class="bq-rows" inset>
       <ion-item>
         <ion-toggle
+          id="scale.maximizeOnTimerStart"
           justify="space-between"
           [checked]="settings().bluetooth_scale_maximize_on_start_timer"
           [helperText]="'DEVICES.MAXIMIZE_APPLIES' | translate"
@@ -45,6 +46,7 @@ import { SettingsEditor } from '../../settings/settings-editor';
       </ion-item>
       <ion-item>
         <ion-toggle
+          id="scale.hideValueCards"
           justify="space-between"
           [checked]="settings().maximize_hide_value_cards_on_maximize_screen"
           (ionChange)="

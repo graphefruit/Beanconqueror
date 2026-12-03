@@ -1,12 +1,14 @@
-import type { PreparationDeviceType } from '../classes/preparationDevice';
+import { BluetoothTypes } from '../classes/devices/types';
 import { PREPARATION_TYPES } from '../enums/preparations/preparationTypes';
 import { AI_PROVIDER_ENUM } from '../enums/settings/aiProvider';
 import { STARTUP_VIEW_ENUM } from '../enums/settings/startupView';
 import { THEME_MODE_ENUM } from '../enums/settings/themeMode';
 import { ISettings } from '../interfaces/settings/iSettings';
 import { DeepReadonly } from './core/read-only';
+import { DevicesOverview } from './settings/device-rules';
+import { calendarDaysSince } from './settings/import-sheet-rules';
 import { SettingsGroup } from './settings/settings-registry';
-import { SettingsPatch } from './settings/settings-rules';
+import { activeDeviceLogs, SettingsPatch } from './settings/settings-rules';
 
 /** A translation key and its parameters. */
 export interface StatePart {
@@ -96,8 +98,6 @@ const THEME_KEYS: Readonly<Record<THEME_MODE_ENUM, string>> = {
   [THEME_MODE_ENUM.DARK]: 'PAGE_SETTINGS_THEME_MODE_DARK',
   [THEME_MODE_ENUM.DEVICE]: 'PAGE_SETTINGS_THEME_MODE_DEVICE',
 };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function plural(prefix: string, count: number): CountLine {
   return {
@@ -206,37 +206,24 @@ export function sectionSwitch(field: SectionField, on: boolean): SettingsPatch {
     : { [field]: on };
 }
 
-/** The scale in use as the user knows it, and whether it is connected now. */
-export interface ScaleState {
-  title: string;
-  connected: boolean;
-}
-
 /** Devices: the scale and how many methods are linked to a machine. */
 export function devicesState(
-  scale: ScaleState | undefined,
-  preparations: readonly {
-    readonly finished: boolean;
-    readonly connectedPreparationDevice?: {
-      readonly type: PreparationDeviceType;
-    };
-  }[],
+  overview: Pick<DevicesOverview, 'bluetooth' | 'machines'>,
 ): StateLine {
+  const scale = overview.bluetooth.find(
+    (row) => row.kind === BluetoothTypes.SCALE,
+  );
   const scalePart: StatePart =
-    scale === undefined
+    scale === undefined || scale.connection === 'none'
       ? { key: 'PROFILE_HUB.NO_SCALE' }
       : {
-          key: scale.connected
-            ? 'PROFILE_HUB.SCALE_CONNECTED'
-            : 'PROFILE_HUB.SCALE_SAVED',
-          params: { name: scale.title },
+          key:
+            scale.connection === 'connected'
+              ? 'PROFILE_HUB.SCALE_CONNECTED'
+              : 'PROFILE_HUB.SCALE_SAVED',
+          params: { name: scale.name },
         };
-  // The value of PreparationDeviceType.NONE: its module loads every device.
-  const machines = preparations.filter(
-    (preparation) =>
-      !preparation.finished &&
-      (preparation.connectedPreparationDevice?.type ?? 'NONE') !== 'NONE',
-  ).length;
+  const machines = overview.machines.length;
   return machines === 0
     ? [scalePart]
     : [scalePart, plural('PROFILE_HUB.MACHINES', machines)];
@@ -287,7 +274,7 @@ export function backupState(
   if (backupAt === undefined) {
     return [{ key: 'PROFILE_HUB.BACKUP_NONE' }];
   }
-  const days = Math.max(0, Math.floor((now - backupAt) / DAY_MS));
+  const days = calendarDaysSince(backupAt, now);
   return days === 0
     ? [{ key: 'PROFILE_HUB.BACKUP_TODAY' }]
     : [plural('PROFILE_HUB.BACKUP_DAYS', days)];
@@ -345,17 +332,9 @@ export function privacyState(
 
 /** Info: how many device logs are switched on. */
 export function infoState(
-  settings: Pick<
-    SettingsView,
-    'scale_log' | 'pressure_log' | 'temperature_log' | 'refractometer_log'
-  >,
+  settings: Parameters<typeof activeDeviceLogs>[0],
 ): StateLine {
-  const on = [
-    settings.scale_log,
-    settings.pressure_log,
-    settings.temperature_log,
-    settings.refractometer_log,
-  ].filter(Boolean).length;
+  const on = activeDeviceLogs(settings).length;
   return on === 0
     ? [{ key: 'PROFILE_HUB.LOGS_OFF' }]
     : [plural('PROFILE_HUB.LOGS_ON', on)];

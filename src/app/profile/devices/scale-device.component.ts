@@ -30,9 +30,9 @@ import { SelectLabelDirective } from '../../../directive/select-label.directive'
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { UIHelper } from '../../../services/uiHelper';
 import { rangePin } from '../../../stores/settings/settings-rules';
-import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DeviceConnectionComponent } from './device-connection.component';
+import { DeviceLogLinkComponent } from './device-log-link.component';
 import { DeviceResetComponent } from './device-reset.component';
 import { DEVICES_PATH, liveGraphStateKey } from './devices';
 import { LiveWeightComponent } from './live-weight.component';
@@ -45,6 +45,7 @@ import { LiveWeightComponent } from './live-weight.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DeviceConnectionComponent,
+    DeviceLogLinkComponent,
     DeviceResetComponent,
     LiveWeightComponent,
     FormsModule,
@@ -73,7 +74,6 @@ export class ScaleDeviceComponent {
 
   protected readonly kind = BluetoothTypes.SCALE;
   protected readonly editor = new SettingsEditor();
-  protected readonly devices = new SettingsDevices(this.editor);
   protected readonly settings = this.editor.settings;
   protected readonly isIos = inject(Platform).is('ios');
   /** Command delay, heartbeat and log; the connection mode only on iOS. */

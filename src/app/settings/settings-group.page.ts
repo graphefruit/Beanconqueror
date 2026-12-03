@@ -3,7 +3,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  ElementRef,
   inject,
   signal,
 } from '@angular/core';
@@ -13,7 +12,6 @@ import { ActivatedRoute } from '@angular/router';
 import { IonBackButton, IonContent, IonHeader } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { map } from 'rxjs';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import { isSettingsGroup } from '../../stores/profile-hub-rules';
@@ -21,7 +19,7 @@ import {
   GROUP_LABEL_KEYS,
   SettingsGroup,
 } from '../../stores/settings/settings-registry';
-import { focusSetting } from './group/focus-setting';
+import { focusOnEnter } from './group/focus-on-enter';
 import { SettingsGroupComponent } from './group/settings-group.component';
 
 /**
@@ -45,17 +43,11 @@ import { SettingsGroupComponent } from './group/settings-group.component';
 })
 export class SettingsGroupPage {
   private readonly route = inject(ActivatedRoute);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
-  private readonly focus = toSignal(
-    this.route.queryParamMap.pipe(map((query) => query.get('focus'))),
-    { initialValue: this.route.snapshot.queryParamMap.get('focus') },
-  );
-  /** The setting focused last; going back to the page keeps focus where it was. */
-  private focused: string | null = null;
+  private readonly focusTarget = focusOnEnter();
 
   /** The route guard lets only groups through (home.routes.ts). */
   public readonly group = computed<SettingsGroup>(() => {
@@ -73,14 +65,8 @@ export class SettingsGroupPage {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.scrollEndTimer));
   }
 
-  /** After the transition: focus set earlier would be lost with it. */
   public async ionViewDidEnter(): Promise<void> {
-    const id = this.focus();
-    if (id === null || id === this.focused) {
-      return;
-    }
-    this.focused = id;
-    await focusSetting(this.host.nativeElement, id);
+    await this.focusTarget();
   }
 
   public handleScrollStart(): void {

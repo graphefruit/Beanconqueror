@@ -19,6 +19,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { BluetoothTypes } from '../../../classes/devices/types';
+import { focusOnEnter } from '../../settings/group/focus-on-enter';
 import { DEVICE_KIND_TITLE, DevicePage, DEVICES_PATH } from './devices';
 import { KnownDevicesAllComponent } from './known-devices-all.component';
 import { LiveGraphSettingsComponent } from './live-graph-settings.component';
@@ -36,7 +37,10 @@ const TITLES: Readonly<Record<DevicePage, string>> = {
   'live-graph': 'DEVICES.LIVE_GRAPH',
 };
 
-/** A page below the devices group; the route data names which. */
+/**
+ * A page below the devices group; the route data names which. With
+ * `?focus=<setting id>` that control takes focus once the page is in.
+ */
 @Component({
   selector: 'app-device-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -108,8 +112,14 @@ export class DevicePageComponent {
   protected readonly scrolling = signal(false);
   private scrollEndTimer: ReturnType<typeof setTimeout> | undefined;
 
+  private readonly focusTarget = focusOnEnter();
+
   public constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.scrollEndTimer));
+  }
+
+  public async ionViewDidEnter(): Promise<void> {
+    await this.focusTarget();
   }
 
   protected scrollStart(): void {

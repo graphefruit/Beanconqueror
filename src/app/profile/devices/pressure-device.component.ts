@@ -24,9 +24,9 @@ import { BluetoothTypes } from '../../../classes/devices/types';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { rangePin } from '../../../stores/settings/settings-rules';
-import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DeviceConnectionComponent } from './device-connection.component';
+import { DeviceLogLinkComponent } from './device-log-link.component';
 import { DeviceResetComponent } from './device-reset.component';
 import { DEVICES_PATH, liveGraphStateKey } from './devices';
 
@@ -38,6 +38,7 @@ import { DEVICES_PATH, liveGraphStateKey } from './devices';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DeviceConnectionComponent,
+    DeviceLogLinkComponent,
     DeviceResetComponent,
     FormsModule,
     RouterLink,
@@ -60,7 +61,6 @@ export class PressureDeviceComponent {
 
   protected readonly kind = BluetoothTypes.PRESSURE;
   protected readonly editor = new SettingsEditor();
-  protected readonly devices = new SettingsDevices(this.editor);
   protected readonly settings = this.editor.settings;
   protected readonly pinFormatter = rangePin;
   protected readonly liveGraphLink = `${DEVICES_PATH}/live-graph`;

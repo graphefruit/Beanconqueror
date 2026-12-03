@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -48,14 +49,15 @@ import { UiVersionStorage } from '../../../services/uiVersionStorage';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../../stores/settings/backup-commands';
 import { accessibleName } from '../../../test-utils';
 import { FakeHealthPort } from '../../../test-utils/fake-health-port';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { InfoHelpComponent } from '../../info/info-help.component';
 import { DataBackupComponent } from '../../profile/data/data-backup.component';
+import { DevicesOverviewComponent } from '../../profile/devices/devices-overview.component';
 import { SettingsGeneralComponent } from '../sections/settings-general.component';
-import { SettingsScaleComponent } from '../sections/settings-scale.component';
 import { SettingsGroupPage } from '../settings-group.page';
 
 /** A settings group page with its sections, as rendered. */
@@ -164,6 +166,7 @@ describe('SettingsGroupPage rendered', () => {
           provide: PreparationCommands,
           useValue: { recordWater: () => Promise.resolve(true) },
         },
+        { provide: PreparationStore, useValue: { entries: signal([]) } },
         {
           provide: BackupCommands,
           useValue: { lastAutomaticBackup: () => Promise.resolve(undefined) },
@@ -244,20 +247,19 @@ describe('SettingsGroupPage rendered', () => {
     });
   }
 
-  it('shows Info & help and Data & backup with their own components', async () => {
-    group = 'info';
-    await render();
-    expect(
-      fixture.debugElement.query(By.directive(InfoHelpComponent)),
-    ).not.toBeNull();
-
-    group = 'daten';
-    fixture.destroy();
-    await render();
-    expect(
-      fixture.debugElement.query(By.directive(DataBackupComponent)),
-    ).not.toBeNull();
-  });
+  for (const [name, component] of [
+    ['info', InfoHelpComponent],
+    ['daten', DataBackupComponent],
+    ['geraete', DevicesOverviewComponent],
+  ] as const) {
+    it(`shows the group ${name} with its own component`, async () => {
+      group = name;
+      await render();
+      expect(
+        fixture.debugElement.query(By.directive(component)),
+      ).not.toBeNull();
+    });
+  }
 
   it('titles the page with the group', async () => {
     group = 'datenschutz';
@@ -265,17 +267,6 @@ describe('SettingsGroupPage rendered', () => {
     expect(page.querySelector('[role="heading"]')?.textContent).toBe(
       t('SETTINGS_GROUP.PRIVACY'),
     );
-  });
-
-  it('shows the devices with the scale first', async () => {
-    group = 'geraete';
-    await render();
-    expect(
-      fixture.debugElement.query(By.directive(SettingsScaleComponent)),
-    ).not.toBeNull();
-    expect(
-      fixture.debugElement.query(By.directive(SettingsGeneralComponent)),
-    ).toBeNull();
   });
 
   it('shows each setting once: the section switches only in General', async () => {

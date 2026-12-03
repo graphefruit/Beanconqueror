@@ -1,7 +1,7 @@
 <h2 class="bq-section-title">{{ 'DATA_BACKUP.SECTION_STATUS' | translate }}</h2>
 <div class="status">
   <p>{{ backupStatus().key | translate: backupStatus().params }}</p>
-  <ion-button (click)="export()" color="accent" expand="block">
+  <ion-button id="data.export" (click)="export()" color="accent" expand="block">
     <ion-icon slot="start" name="archive-outline" aria-hidden="true" />
     {{ 'DATA_BACKUP.EXPORT_NOW' | translate }}
   </ion-button>
@@ -17,7 +17,7 @@
   <h2 class="bq-section-title">{{ 'DATA_BACKUP.SECTION_SAVE' | translate }}</h2>
   <ion-list class="bq-rows" inset>
     @if (isAndroid) {
-      <ion-item (click)="exportToSafDirectoryAndroid()" button>
+      <ion-item id="data.folderExport" (click)="exportToSafDirectoryAndroid()" button>
         <ion-label>
           {{ 'FULL_EXPORT_TO_DIRECTORY' | translate }}
           <p class="bq-state">{{ 'FULL_EXPORT_TO_DIRECTORY_DESCRIPTION' | translate }}</p>
@@ -26,7 +26,7 @@
       </ion-item>
     }
     @if (canPickFolderIos) {
-      <ion-item (click)="exportToFolderIos()" button>
+      <ion-item id="data.folderExport" (click)="exportToFolderIos()" button>
         <ion-label>
           {{ 'FULL_EXPORT_TO_DIRECTORY' | translate }}
           <p class="bq-state">{{ 'FULL_EXPORT_TO_DIRECTORY_DESCRIPTION_IOS' | translate }}</p>
@@ -39,7 +39,7 @@
 
 <h2 class="bq-section-title">{{ 'DATA_BACKUP.SECTION_RESTORE' | translate }}</h2>
 <ion-list class="bq-rows" inset>
-  <ion-item (click)="import()" button>
+  <ion-item id="data.import" (click)="import()" button>
     <ion-icon slot="start" name="document-outline" aria-hidden="true" />
     <ion-label>
       {{ 'DATA_BACKUP.IMPORT_FILE' | translate }}
@@ -47,7 +47,7 @@
     </ion-label>
   </ion-item>
   @if (isAndroid) {
-    <ion-item (click)="importFromDirectoryAndroid()" button>
+    <ion-item id="data.folderImport" (click)="importFromDirectoryAndroid()" button>
       <ion-icon slot="start" name="folder-open-outline" aria-hidden="true" />
       <ion-label>
         {{ 'FULL_IMPORT_FROM_DIRECTORY' | translate }}
@@ -56,7 +56,7 @@
     </ion-item>
   }
   @if (canPickFolderIos) {
-    <ion-item (click)="importFromFolderIos()" button>
+    <ion-item id="data.folderImport" (click)="importFromFolderIos()" button>
       <ion-icon slot="start" name="folder-open-outline" aria-hidden="true" />
       <ion-label>
         {{ 'FULL_IMPORT_FROM_DIRECTORY' | translate }}
@@ -64,7 +64,7 @@
       </ion-label>
     </ion-item>
   }
-  <ion-item (click)="findAndImportAutomaticBackupFile()" button lines="none">
+  <ion-item id="data.findBackups" (click)="findAndImportAutomaticBackupFile()" button lines="none">
     <ion-icon slot="start" name="refresh-outline" aria-hidden="true" />
     <ion-label>
       {{ 'FIND_AUTOMATIC_BACKUP_FILES' | translate }}
@@ -75,18 +75,18 @@
 
 <h2 class="bq-section-title">{{ 'DATA_BACKUP.SECTION_EXCEL' | translate }}</h2>
 <ion-list class="bq-rows" inset>
-  <ion-item (click)="excelExport()" button>
+  <ion-item id="data.excelExport" (click)="excelExport()" button>
     <ion-label>{{ 'EXCEL_EXPORT' | translate }}</ion-label>
   </ion-item>
-  <ion-item (click)="importBeansExcel()" button>
+  <ion-item id="data.beansExcelImport" (click)="importBeansExcel()" button>
     <ion-label>{{ 'IMPORT_ROASTED_BEANS_EXCEL' | translate }}</ion-label>
   </ion-item>
   @if (settings().show_roasting_section) {
-    <ion-item (click)="importBeansExcel('green')" button>
+    <ion-item id="data.greenBeansExcelImport" (click)="importBeansExcel('green')" button>
       <ion-label>{{ 'IMPORT_GREEN_BEANS_EXCEL' | translate }}</ion-label>
     </ion-item>
   }
-  <ion-item (click)="downloadImportExcelTemplates()" button lines="none">
+  <ion-item id="data.excelTemplates" (click)="downloadImportExcelTemplates()" button lines="none">
     <ion-label>{{ 'DOWNLOAD_IMPORT_EXCEL_TEMPLATES' | translate }}</ion-label>
   </ion-item>
 </ion-list>

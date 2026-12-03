@@ -1,11 +1,6 @@
 @switch (group()) {
   @case ('geraete') {
-    <app-settings-scale [scrolling]="scrolling()" />
-    <app-settings-scale-graphs [scrolling]="scrolling()" />
-    <app-settings-graph-colors />
-    <app-settings-pressure [scrolling]="scrolling()" />
-    <app-settings-temperature [scrolling]="scrolling()" />
-    <app-settings-refractometer [scrolling]="scrolling()" />
+    <app-devices-overview />
   }
   @case ('bohnen') {
     <app-settings-general group="bohnen" [scrolling]="scrolling()" />

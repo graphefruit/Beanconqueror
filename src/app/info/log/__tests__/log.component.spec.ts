@@ -1,8 +1,10 @@
 import {
   CUSTOM_ELEMENTS_SCHEMA,
+  ElementRef,
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
@@ -49,6 +51,12 @@ const SWITCH_PROVIDERS = [
   { provide: UIAlert, useValue: {} },
   { provide: CoffeeBluetoothDevicesService, useValue: {} },
   { provide: EventQueueService, useValue: {} },
+  // The page takes focus for a search hit (focusOnEnter).
+  {
+    provide: ActivatedRoute,
+    useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+  },
+  { provide: ElementRef, useValue: new ElementRef(document.body) },
 ];
 
 function settled(): Promise<void> {

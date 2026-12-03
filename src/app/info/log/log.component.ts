@@ -31,6 +31,7 @@ import { LogEntry } from '../../../interfaces/log/log-entry';
 import { ShareService } from '../../../services/shareService/share-service.service';
 import { UILog } from '../../../services/uiLog';
 import { DEVICE_LOGS } from '../../../stores/settings/settings-rules';
+import { focusOnEnter } from '../../settings/group/focus-on-enter';
 import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 
@@ -99,6 +100,8 @@ export class LogComponent implements OnInit {
   /** The four log switches in one place; the device pages link here. */
   protected readonly deviceLogs = DEVICE_LOGS;
 
+  private readonly focusTarget = focusOnEnter();
+
   private readonly entries = signal<LogEntry[]>([]);
   private readonly shown = signal(LOG_PAGE_SIZE);
 
@@ -117,6 +120,11 @@ export class LogComponent implements OnInit {
 
   constructor() {
     addIcons({ sendOutline });
+  }
+
+  /** A search hit for a log switch opens this page with `?focus=<id>`. */
+  public async ionViewDidEnter(): Promise<void> {
+    await this.focusTarget();
   }
 
   public ngOnInit(): void {

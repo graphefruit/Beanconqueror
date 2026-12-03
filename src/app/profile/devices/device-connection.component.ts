@@ -21,6 +21,7 @@ import {
 import { KnownDevicesComponent } from '../../settings/sections/known-devices.component';
 import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
+import { DEVICE_SETTING_ID } from './devices';
 
 /** The state line of a device, also used by the overview. */
 export const DEVICE_STATE_KEY = {
@@ -65,13 +66,19 @@ export const DEVICE_STATE_KEY = {
           button
           detail="false"
           aria-haspopup="dialog"
+          [id]="settingId()"
           (click)="devices.connect(kind())"
         >
           <ion-label>{{ 'CONNECT' | translate }}</ion-label>
           <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
         </ion-item>
       } @else {
-        <ion-item button detail="false" (click)="devices.disconnect(kind())">
+        <ion-item
+          button
+          detail="false"
+          [id]="settingId()"
+          (click)="devices.disconnect(kind())"
+        >
           <ion-label>{{ 'DISCONNECT' | translate }}</ion-label>
           <ion-icon
             slot="end"
@@ -120,6 +127,8 @@ export class DeviceConnectionComponent {
   protected readonly stateKey = computed(
     () => DEVICE_STATE_KEY[this.connection()],
   );
+  /** A search hit for the device lands on its first action. */
+  protected readonly settingId = computed(() => DEVICE_SETTING_ID[this.kind()]);
 
   public constructor() {
     addIcons({ bluetoothOutline });

@@ -229,6 +229,21 @@ describe('devices group', () => {
       expect(nameOf(item('No machine connected'))).toBeTruthy();
     });
 
+    it('says when every device log is off', async () => {
+      await show(DevicesOverviewComponent);
+      expect(nameOf(item('Device logs'))).toContain('Device logs off');
+    });
+
+    it('names the devices whose log is on', async () => {
+      await show(DevicesOverviewComponent, {
+        scale_log: true,
+        refractometer_log: true,
+      });
+      expect(nameOf(item('Device logs'))).toContain(
+        'Bluetooth scale, Refractometer device',
+      );
+    });
+
     it('switches the connection messages for all devices', async () => {
       await show(DevicesOverviewComponent);
 
@@ -434,8 +449,24 @@ describe('devices group', () => {
       expect(
         toggles().filter((each) => nameOf(each).includes('Maximize')),
       ).toEqual([]);
-      await switchTo('Activate log files for pressure device', true);
-      expect(harness.stored().pressure_log).toBeTrue();
+    });
+
+    it('links the log of a device to the logs page and says whether it is on', async () => {
+      await show(PressureDeviceComponent, { pressure_log: true });
+      const navigate = spyOn(
+        TestBed.inject(Router),
+        'navigateByUrl',
+      ).and.resolveTo(true);
+
+      const log = item('Log of this device');
+      expect(nameOf(log)).toContain('On · in Info & help › Logs');
+      expect(toggles().filter((each) => nameOf(each).includes('log'))).toEqual(
+        [],
+      );
+      log.click();
+      expect(navigate.calls.mostRecent().args[0].toString()).toBe(
+        '/home/profile/info/logs?focus=logs.pressure',
+      );
     });
 
     it('stores the values of the thermometer', async () => {

@@ -1,28 +1,26 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { BluetoothScale, BluetoothTypes } from '../../../../classes/devices';
 import { Logger } from '../../../../classes/devices/common/logger';
-import { RefractometerDevice } from '../../../../classes/devices/refractometerBluetoothDevice';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
 import { AppEventType } from '../../../../enums/appEvent/appEvent';
-import { TEST_TYPE_ENUM } from '../../../../enums/settings/refractometer';
 import { UIHelper } from '../../../../services/uiHelper';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
+import { ScaleDeviceComponent } from '../../../profile/devices/scale-device.component';
 import { SettingsDevices } from '../../settings-devices';
 import { SettingsEditor } from '../../settings-editor';
 import { SettingsGraphColorsComponent } from '../settings-graph-colors.component';
-import { SettingsPressureComponent } from '../settings-pressure.component';
-import { SettingsRefractometerComponent } from '../settings-refractometer.component';
 import { SettingsScaleGraphsComponent } from '../settings-scale-graphs.component';
-import { SettingsScaleComponent } from '../settings-scale.component';
-import { SettingsTemperatureComponent } from '../settings-temperature.component';
 
-describe('settings sections of the Bluetooth tabs', () => {
+describe('settings of the Bluetooth devices', () => {
   describe('scale', () => {
-    let harness: SectionHarness<SettingsScaleComponent>;
+    let harness: SectionHarness<ScaleDeviceComponent>;
+    let devices: SettingsDevices;
 
     beforeEach(async () => {
-      harness = new SectionHarness(SettingsScaleComponent, [
+      harness = new SectionHarness(ScaleDeviceComponent, [
+        provideRouter([]),
         {
           provide: UIHelper,
           useValue: {
@@ -38,6 +36,9 @@ describe('settings sections of the Bluetooth tabs', () => {
       harness.configure();
       harness.given({ scale_id: 'scale-1', scale_log: false });
       await harness.render();
+      devices = TestBed.runInInjectionContext(
+        () => new SettingsDevices(new SettingsEditor()),
+      );
     });
 
     it('stores the lowest flow with two decimals', async () => {
@@ -51,9 +52,7 @@ describe('settings sections of the Bluetooth tabs', () => {
     });
 
     it('lets the chooser connect a scale', async () => {
-      await harness
-        .field<SettingsDevices>('devices')
-        .connect(BluetoothTypes.SCALE);
+      await devices.connect(BluetoothTypes.SCALE);
 
       expect(harness.modalCtrl.create.calls.mostRecent().args).toEqual([
         jasmine.objectContaining({
@@ -66,9 +65,7 @@ describe('settings sections of the Bluetooth tabs', () => {
     it('disconnects the connected scale and forgets it', async () => {
       harness.bluetooth.getScale.and.returnValue({} as BluetoothScale);
 
-      await harness
-        .field<SettingsDevices>('devices')
-        .disconnect(BluetoothTypes.SCALE);
+      await devices.disconnect(BluetoothTypes.SCALE);
 
       expect(harness.eventQueue.dispatch.calls.mostRecent().args).toEqual([
         jasmine.objectContaining({
@@ -87,9 +84,7 @@ describe('settings sections of the Bluetooth tabs', () => {
       harness.bluetooth.getScale.and.returnValue({} as BluetoothScale);
       harness.bluetooth.disconnect.and.resolveTo(false);
 
-      await harness
-        .field<SettingsDevices>('devices')
-        .disconnect(BluetoothTypes.SCALE);
+      await devices.disconnect(BluetoothTypes.SCALE);
 
       expect(harness.stored().scale_id).toBe('scale-1');
     });
@@ -98,48 +93,37 @@ describe('settings sections of the Bluetooth tabs', () => {
       const enable = spyOn(Logger, 'enableLog');
       const disable = spyOn(Logger, 'disableLog');
 
-      await harness
-        .field<SettingsDevices>('devices')
-        .changeLog({ scale_log: true });
+      await devices.changeLog({ scale_log: true });
       expect(harness.stored().scale_log).toBeTrue();
       expect(enable.calls.count()).toBe(1);
 
-      await harness
-        .field<SettingsDevices>('devices')
-        .changeLog({ scale_log: false });
+      await devices.changeLog({ scale_log: false });
       expect(disable.calls.count()).toBe(1);
     });
   });
 
-  for (const [section, type, id, disconnect, event] of [
+  for (const [type, id, disconnect, event] of [
     [
-      SettingsPressureComponent,
       BluetoothTypes.PRESSURE,
       'pressure_id',
       'disconnectPressureDevice',
       AppEventType.BLUETOOTH_PRESSURE_DEVICE_DISCONNECT,
     ],
     [
-      SettingsTemperatureComponent,
       BluetoothTypes.TEMPERATURE,
       'temperature_id',
       'disconnectTemperatureDevice',
       AppEventType.BLUETOOTH_TEMPERATURE_DEVICE_DISCONNECT,
     ],
     [
-      SettingsRefractometerComponent,
       BluetoothTypes.TDS,
       'refractometer_id',
       'disconnectRefractometerDevice',
       AppEventType.BLUETOOTH_REFRACTOMETER_DEVICE_DISCONNECT,
     ],
   ] as const) {
-    it(`${section.name} forgets a device that is not connected`, async () => {
-      const harness = new SectionHarness<
-        | SettingsPressureComponent
-        | SettingsTemperatureComponent
-        | SettingsRefractometerComponent
-      >(section);
+    it(`forgets a ${id} that is not connected`, async () => {
+      const harness = new SectionHarness(SettingsScaleGraphsComponent);
       harness.configure();
       harness.given({ [id]: 'device-1' });
       await harness.render();
@@ -149,7 +133,9 @@ describe('settings sections of the Bluetooth tabs', () => {
         return Promise.resolve();
       });
 
-      await harness.field<SettingsDevices>('devices').disconnect(type);
+      await TestBed.runInInjectionContext(() =>
+        new SettingsDevices(new SettingsEditor()).disconnect(type),
+      );
 
       expect(harness.eventQueue.dispatch.calls.mostRecent().args).toEqual([
         jasmine.objectContaining({ type: event }),
@@ -164,29 +150,6 @@ describe('settings sections of the Bluetooth tabs', () => {
       expect(storedWhenDisconnected).toBe('');
     });
   }
-
-  it('sets a connected refractometer to the stored test', async () => {
-    const harness = new SectionHarness(SettingsRefractometerComponent);
-    harness.configure();
-    await harness.render();
-    const device = jasmine.createSpyObj<RefractometerDevice>(
-      'RefractometerDevice',
-      ['setAutoTest', 'setTestType', 'setTestNumber'],
-    );
-
-    await harness.call('changeAutoTest', true);
-    harness.bluetooth.getRefractometerDevice.and.returnValue(device);
-    await harness.call('changeAutoTest', false);
-    await harness.call('changeTestType', TEST_TYPE_ENUM.AVERAGE);
-    await harness.call('changeTestNumber', 3);
-
-    expect(device.setAutoTest.calls.allArgs()).toEqual([[false]]);
-    expect(device.setTestType.calls.mostRecent().args).toEqual([
-      TEST_TYPE_ENUM.AVERAGE,
-    ]);
-    expect(device.setTestNumber.calls.mostRecent().args).toEqual([3]);
-    expect(harness.stored().refractometer_test_number).toBe(3);
-  });
 
   it('shows the graphs of the second weight only for a scale that has it', async () => {
     const harness = new SectionHarness(SettingsScaleGraphsComponent);

@@ -46,8 +46,20 @@
       <p class="bq-state">{{ liveGraphState() | translate }}</p>
     </ion-label>
   </ion-item>
+  <ion-item button [routerLink]="logsLink">
+    <ion-label class="ion-text-wrap">
+      {{ "DEVICES.LOGS" | translate }}
+      <p class="bq-state">
+        @for (log of activeLogs(); track log) {
+        {{ log | translate }}{{ $last ? "" : ", " }}
+        } @empty {
+        {{ "INFO_HELP.LOGS_ALL_OFF" | translate }}
+        }
+      </p>
+    </ion-label>
+  </ion-item>
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().bluetooth_devices_show_connection_messages"
+    <ion-toggle id="devices.connectionMessages" justify="space-between" [checked]="settings().bluetooth_devices_show_connection_messages"
       [helperText]="'BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_DESCRIPTION' | translate"
       (ionChange)="editor.change({ bluetooth_devices_show_connection_messages: $event.detail.checked })">
       {{ "BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_TITLE" | translate }}

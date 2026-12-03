@@ -2,7 +2,7 @@
 <app-device-connection [kind]="kind" />
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().temperature_stay_connected"
+    <ion-toggle id="temperature.stayConnected" justify="space-between" [checked]="settings().temperature_stay_connected"
       (ionChange)="editor.change({ temperature_stay_connected: $event.detail.checked })">
       {{ "TEMPERATURE.STAY_CONNECTED_ON_APP_MINIMIZE" | translate }}
     </ion-toggle>
@@ -12,14 +12,14 @@
 <h2 class="bq-section-title">{{ "DEVICES.SECTION.AUTOMATION" | translate }}</h2>
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle justify="space-between" [checked]="settings().temperature_threshold_active"
+    <ion-toggle id="temperature.startAtTemperature" justify="space-between" [checked]="settings().temperature_threshold_active"
       (ionChange)="editor.change({ temperature_threshold_active: $event.detail.checked })">
       {{ "TEMPERATURE.THRESHOLD_ACTIVE" | translate }}
     </ion-toggle>
   </ion-item>
   @if (settings().temperature_threshold_active) {
   <ion-item>
-    <ion-range labelPlacement="stacked" [label]="'TEMPERATURE.THRESHOLD_TEMP' | translate"
+    <ion-range id="temperature.startAtTemperatureValue" labelPlacement="stacked" [label]="'TEMPERATURE.THRESHOLD_TEMP' | translate"
       [rangeLabel]="'TEMPERATURE.THRESHOLD_TEMP' | translate" rangeUnit="°C" [disabled]="scrolling()"
       min="60" max="100" step="0.1" snaps="true"
       [ngModel]="settings().temperature_threshold_temp"
@@ -39,12 +39,7 @@
       </ion-label>
     </ion-item>
     <ion-list slot="content" class="bq-rows" inset>
-      <ion-item>
-        <ion-toggle justify="space-between" [checked]="settings().temperature_log"
-          (ionChange)="devices.changeLog({ temperature_log: $event.detail.checked })">
-          {{ "TEMPERATURE.LOG" | translate }}
-        </ion-toggle>
-      </ion-item>
+      <app-device-log-link [kind]="kind" />
       <app-device-reset [kind]="kind" />
     </ion-list>
   </ion-accordion>

@@ -30,12 +30,12 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIExportImportHelper } from '../../../services/uiExportImportHelper';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { BackupCommands } from '../../../stores/settings/backup-commands';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsGroup } from '../../../stores/settings/settings-registry';
 import {
@@ -149,8 +149,8 @@ describe('ProfilePage', () => {
         },
         { provide: TextToSpeechService, useValue: { available: false } },
         {
-          provide: UIExportImportHelper,
-          useValue: { lastAutomaticBackupAt: () => Promise.resolve(backupAt) },
+          provide: BackupCommands,
+          useValue: { lastAutomaticBackup: () => Promise.resolve(backupAt) },
         },
         { provide: TabletLayoutService, useValue: { split } },
         {
@@ -506,9 +506,14 @@ describe('ProfilePage', () => {
       true,
     );
 
+    await page.openSetting('brew.wakeLock');
+    expect(navigate).toHaveBeenCalledWith(['/home/profile/settings/bruehen'], {
+      queryParams: { focus: 'brew.wakeLock' },
+    });
+    // A device setting is on the page of its device.
     await page.openSetting('scale.tareOnOpen');
     expect(navigate).toHaveBeenCalledWith(
-      ['/home/profile/settings', 'geraete'],
+      ['/home/profile/settings/geraete/waage'],
       { queryParams: { focus: 'scale.tareOnOpen' } },
     );
 
@@ -526,6 +531,12 @@ describe('ProfilePage', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.selected()).toBe('datenschutz');
     expect(navigate).not.toHaveBeenCalled();
+
+    // The page of a device opens on its own, also on a tablet.
+    await fixture.componentInstance.openSetting('logs.scale');
+    expect(navigate).toHaveBeenCalledWith(['/home/profile/info/logs'], {
+      queryParams: { focus: 'logs.scale' },
+    });
   });
 
   it('shows the hits instead of the hub while searching', async () => {

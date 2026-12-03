@@ -26,9 +26,9 @@ import { SelectLabelDirective } from '../../../directive/select-label.directive'
 import { TEST_TYPE_ENUM } from '../../../enums/settings/refractometer';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { SettingsPatch } from '../../../stores/settings/settings-rules';
-import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DeviceConnectionComponent } from './device-connection.component';
+import { DeviceLogLinkComponent } from './device-log-link.component';
 import { DeviceResetComponent } from './device-reset.component';
 
 /** The refractometer: connection and how it measures. */
@@ -39,6 +39,7 @@ import { DeviceResetComponent } from './device-reset.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DeviceConnectionComponent,
+    DeviceLogLinkComponent,
     DeviceResetComponent,
     FormsModule,
     TranslatePipe,
@@ -63,7 +64,6 @@ export class RefractometerDeviceComponent {
 
   protected readonly kind = BluetoothTypes.TDS;
   protected readonly editor = new SettingsEditor();
-  protected readonly devices = new SettingsDevices(this.editor);
   protected readonly settings = this.editor.settings;
   protected readonly TEST_TYPE_ENUM = TEST_TYPE_ENUM;
 

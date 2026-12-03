@@ -1,3 +1,4 @@
+import { BluetoothTypes } from '../../classes/devices/types';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
@@ -21,6 +22,11 @@ import {
   roastingEntries,
   sectionSwitch,
 } from '../profile-hub-rules';
+import {
+  BluetoothDeviceRow,
+  DeviceConnection,
+  MachineRow,
+} from '../settings/device-rules';
 
 const entry = (finished = false) => ({ finished });
 const method = (type: PREPARATION_TYPES, finished = false) => ({
@@ -91,29 +97,42 @@ describe('profile hub rules', () => {
   });
 
   it('says which scale is set up and how many machines are linked', () => {
-    const linked = (type: PreparationDeviceType, finished = false) => ({
-      finished,
-      connectedPreparationDevice: { type },
+    const scale = (
+      connection: DeviceConnection,
+      name = '',
+    ): BluetoothDeviceRow => ({ kind: BluetoothTypes.SCALE, connection, name });
+    const machine = (type: PreparationDeviceType): MachineRow => ({
+      preparationUuid: type,
+      preparationName: type,
+      type,
+      bluetooth: type === PreparationDeviceType.MOVE2,
     });
-    expect(devicesState(undefined, [])).toEqual([
+    expect(devicesState({ bluetooth: [], machines: [] })).toEqual([
+      { key: 'PROFILE_HUB.NO_SCALE' },
+    ]);
+    expect(devicesState({ bluetooth: [scale('none')], machines: [] })).toEqual([
       { key: 'PROFILE_HUB.NO_SCALE' },
     ]);
     expect(
-      devicesState({ title: 'Acaia Pearl S', connected: true }, [
-        linked(PreparationDeviceType.SANREMO_YOU),
-        linked(PreparationDeviceType.MOVE2, true),
-        linked(PreparationDeviceType.NONE),
-        { finished: false },
-      ]),
+      devicesState({
+        bluetooth: [scale('connected', 'Acaia Pearl S')],
+        machines: [machine(PreparationDeviceType.SANREMO_YOU)],
+      }),
     ).toEqual([
       { key: 'PROFILE_HUB.SCALE_CONNECTED', params: { name: 'Acaia Pearl S' } },
       { key: 'PROFILE_HUB.MACHINES_ONE', params: { count: 1 } },
     ]);
     expect(
-      devicesState({ title: 'Decent', connected: false }, [
-        linked(PreparationDeviceType.XENIA),
-        linked(PreparationDeviceType.MOVE2),
-      ]),
+      devicesState({
+        bluetooth: [
+          { kind: BluetoothTypes.PRESSURE, connection: 'connected', name: 'P' },
+          scale('saved', 'Decent'),
+        ],
+        machines: [
+          machine(PreparationDeviceType.XENIA),
+          machine(PreparationDeviceType.MOVE2),
+        ],
+      }),
     ).toEqual([
       { key: 'PROFILE_HUB.SCALE_SAVED', params: { name: 'Decent' } },
       { key: 'PROFILE_HUB.MACHINES_OTHER', params: { count: 2 } },
@@ -158,6 +177,11 @@ describe('profile hub rules', () => {
       { key: 'PROFILE_HUB.BACKUP_TODAY' },
     ]);
     expect(backupState(hours(30), now)).toEqual([
+      { key: 'PROFILE_HUB.BACKUP_DAYS_ONE', params: { count: 1 } },
+    ]);
+    // Calendar days: a backup late yesterday is a day old.
+    const midnight = new Date(now).setHours(0, 0, 0, 0);
+    expect(backupState(midnight - 60_000, now)).toEqual([
       { key: 'PROFILE_HUB.BACKUP_DAYS_ONE', params: { count: 1 } },
     ]);
     expect(backupState(hours(14 * 24), now)).toEqual([

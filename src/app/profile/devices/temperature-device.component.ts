@@ -16,9 +16,9 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { BluetoothTypes } from '../../../classes/devices/types';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
-import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DeviceConnectionComponent } from './device-connection.component';
+import { DeviceLogLinkComponent } from './device-log-link.component';
 import { DeviceResetComponent } from './device-reset.component';
 
 /** The thermometer: connection and timer start by temperature. */
@@ -29,6 +29,7 @@ import { DeviceResetComponent } from './device-reset.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DeviceConnectionComponent,
+    DeviceLogLinkComponent,
     DeviceResetComponent,
     FormsModule,
     TranslatePipe,
@@ -49,6 +50,5 @@ export class TemperatureDeviceComponent {
 
   protected readonly kind = BluetoothTypes.TEMPERATURE;
   protected readonly editor = new SettingsEditor();
-  protected readonly devices = new SettingsDevices(this.editor);
   protected readonly settings = this.editor.settings;
 }
