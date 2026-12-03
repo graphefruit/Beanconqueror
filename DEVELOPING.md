@@ -851,7 +851,7 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - Why: 332 of 1,913 keys do not appear literally in the code. When the English text changes, the
   other languages keep the old meaning.
 - Enforced by: the key spec in `e2e/source.check.ts` (`pnpm test:e2e-tools`). It finds keys in
-  translated template expressions (ternaries included), in the first argument of
+  translated template expressions (ternaries and the pipe's translated parameters included), in the first argument of
   `translate.instant`/`get`/`stream` and of the message calls, as the text value of `key`, `label`
   or `title` properties, and given to the functions in `KEY_COMPOSERS` (with their plural endings).
   A prefix such as `'BEAN_MIX_' + …` needs at least one key that completes it. A new function that

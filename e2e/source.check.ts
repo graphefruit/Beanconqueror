@@ -167,7 +167,15 @@ function translatedExpressions(code: string): string[] {
   for (const match of code.matchAll(/\{\{([\s\S]*?)\}\}|=\s*"([^"]*)"/g)) {
     const expression = (match[1] ?? match[2]).replace(
       /\|\s*translate\s*:\s*\{(?:[^{}]|\{[^{}]*\})*\}/g,
-      '| translate',
+      (parameters) => {
+        // A parameter can be a key translated on its own.
+        for (const inner of parameters.matchAll(
+          /(['"])[^'"]*\1\s*\|\s*translate\b/g,
+        )) {
+          expressions.push(inner[0]);
+        }
+        return '| translate';
+      },
     );
     const last = expression.search(
       /\|\s*translate\b(?![\s\S]*\|\s*translate\b)/,
@@ -265,6 +273,13 @@ describe('texts in the source', () => {
       }
     }
     assert.deepEqual([...new Set(missing)], []);
+  });
+
+  test('keys translated in the parameters of the pipe are found too', () => {
+    const keys = keysUsed(
+      `<div [attr.aria-label]="'A.OUTER' | translate: { graph: ('A.INNER' | translate) }"></div>`,
+    ).map(([key]) => key);
+    assert.deepEqual(keys.sort(), ['A.INNER', 'A.OUTER']);
   });
 
   // Lokalise starts from the English keys; German is kept by hand alongside.
