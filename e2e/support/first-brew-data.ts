@@ -917,6 +917,7 @@ export const FIRST_BREW_DATA = {
       bluetooth_devices_show_connection_messages: true,
       brew_display_image_type: 'PREPARATION',
       theme_mode: 'LIGHT',
+      reduce_motion: false,
       graph_colors: {
         weight: {
           active: {
