@@ -35,7 +35,8 @@ import { UIToast } from '../../services/uiToast';
 import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { DeepReadonly } from '../../stores/core/read-only';
-import { DeleteCommands, Deletion } from '../../stores/delete-commands';
+import { DeleteCommands } from '../../stores/delete-commands';
+import { confirmAndDelete } from '../../stores/delete-flow';
 import { RoastingMachineCommands } from '../../stores/roasting-machines/roasting-machine-commands';
 import { roastTotals } from '../../stores/roasting-machines/roasting-machine-rules';
 import { toLegacyRoastingMachine } from '../../stores/roasting-machines/roasting-machine.store';
@@ -216,33 +217,22 @@ export class RoastingMachineInformationCardComponent {
   }
 
   public async delete(): Promise<void> {
-    const choice = await this.uiAlert.showConfirm(
-      'DELETE_ROASTING_MACHINE_QUESTION',
-      'SURE_QUESTION',
-      true,
-    );
-    if (choice !== 'YES') {
-      return;
-    }
-    const uuid = this.roastingMachine().config.uuid;
-    const deletion = await this.uiAlert.withLoadingSpinner(
-      async (): Promise<Deletion> => {
-        this.uiAnalytics.trackEvent(
-          ROASTING_MACHINE_TRACKING.TITLE,
-          ROASTING_MACHINE_TRACKING.ACTIONS.DELETE,
-        );
-        const result = await this.deleteCommands.deleteRoastingMachine(uuid);
-        if (result === 'deleted') {
-          this.uiToast.showInfoToast(
-            'TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY',
-          );
-        }
-        return result;
+    await confirmAndDelete(
+      { alert: this.uiAlert, toast: this.uiToast },
+      {
+        question: 'DELETE_ROASTING_MACHINE_QUESTION',
+        track: () =>
+          this.uiAnalytics.trackEvent(
+            ROASTING_MACHINE_TRACKING.TITLE,
+            ROASTING_MACHINE_TRACKING.ACTIONS.DELETE,
+          ),
+        run: () =>
+          this.deleteCommands.deleteRoastingMachine(
+            this.roastingMachine().config.uuid,
+          ),
+        toast: 'TOAST_ROASTING_MACHINE_DELETED_SUCCESSFULLY',
+        spinner: 'PLEASE_WAIT',
       },
     );
-    // After 'reported' the user has been told already.
-    if (deletion === 'failed') {
-      await this.uiAlert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
-    }
   }
 }

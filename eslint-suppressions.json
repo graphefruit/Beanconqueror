@@ -141,7 +141,7 @@
   },
   "e2e/brew-parameters.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 1
     }
   },
   "e2e/brew-several-beans.spec.ts": {
@@ -370,7 +370,7 @@
   },
   "e2e/reading-order.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 3
     }
   },
   "e2e/roasting-machine-edit.spec.ts": {
@@ -2288,9 +2288,6 @@
     }
   },
   "src/components/baristamode-brew-information/baristamode-brew-information.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "no-empty": {
       "count": 3
     }
@@ -2300,7 +2297,7 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 6
+      "count": 5
     },
     "eqeqeq": {
       "count": 1
@@ -2335,11 +2332,6 @@
   "src/components/brew-information/brew-information.component.html": {
     "@angular-eslint/template/eqeqeq": {
       "count": 1
-    }
-  },
-  "src/components/brew-information/brew-information.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
     }
   },
   "src/components/brew-share/__tests__/brew-share.component.spec.ts": {
@@ -2542,7 +2534,7 @@
   },
   "src/components/green-bean-information/green-bean-information.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/header/header-button.component.ts": {
@@ -2557,7 +2549,7 @@
   },
   "src/components/mill-information-card/mill-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/parameter/default-custom-parameter/default-custom-parameter.component.html": {
@@ -2577,12 +2569,12 @@
   },
   "src/components/preparation-information-card/preparation-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 9
+      "count": 8
     }
   },
   "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/suggestion-list/suggestion-list.component.ts": {
@@ -2606,7 +2598,7 @@
   },
   "src/components/water-information-card/water-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/data/ai-import/__tests__/ai-field-prompts.spec.ts": {

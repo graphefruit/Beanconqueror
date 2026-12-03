@@ -177,6 +177,53 @@ export async function openBrewParameterPage(
 }
 
 /**
+ * On "Sort parameters", drags the row `label` above the row `above` with its
+ * drag handle, which is hidden from screen readers (their users move rows
+ * with the move buttons instead), so it is found by its element.
+ */
+export async function dragParameterAbove(
+  page: Page,
+  label: string,
+  above: string,
+): Promise<void> {
+  const row = (text: string) =>
+    // eslint-disable-next-line playwright/no-raw-locators -- the sort rows have no role of their own
+    page.locator('ion-item').filter({
+      has: page.getByText(text, { exact: true }),
+    });
+  // eslint-disable-next-line playwright/no-raw-locators -- the handle is hidden from screen readers
+  const handle = row(label).locator('ion-reorder');
+  const target = row(above);
+  const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+
+  // hover() waits until the page transition has settled. On a short screen
+  // (iPhone) bringing the handle into view could scroll the target above
+  // the screen, where no pointer reaches it: the target goes to the top.
+  await target.hover();
+  await target.evaluate((element) => element.scrollIntoView());
+  await handle.hover();
+  const from = (await handle.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  expect(to.y, `${above} is on screen`).toBeGreaterThanOrEqual(0);
+  const x = from.x + from.width / 2;
+  const startY = from.y + from.height / 2;
+  // Drop above the target row, which the group clamps to the first position.
+  const endY = to.y - 20;
+  await page.mouse.move(x, startY);
+  await page.mouse.down();
+  const steps = 12;
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(x, startY + ((endY - startY) * i) / steps);
+  }
+  // Ionic applies moves once per frame; release only after the row has
+  // visibly passed the target, or the drop lands one row too low.
+  await expect(async () => {
+    expect(await top(row(label))).toBeLessThan(await top(target));
+  }).toPass();
+  await page.mouse.up();
+}
+
+/**
  * Leaves a brew parameter page and returns to the brew list through the
  * profile.
  */
