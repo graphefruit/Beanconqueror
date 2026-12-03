@@ -15,7 +15,7 @@
 
         @for (entry of foundBackupFiles(); track entry.file.uri) {
           @let file = entry.file;
-          @let title = entry.beforeDataUpdate ? ('BACKUP_BEFORE_DATA_UPDATE' | translate) : file.name;
+          @let title = entry.titleKey ? (entry.titleKey | translate) : file.name;
           <ion-item tappable>
             <ion-radio [value]="file.uri" justify='start' label-placement='end'>
               <ion-label>

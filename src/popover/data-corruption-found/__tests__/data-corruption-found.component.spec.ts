@@ -38,9 +38,7 @@ describe('DataCorruptionFoundComponent', () => {
       ],
     });
     const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('en', {
-      PRE_IMPORT_BACKUP_HINT: en.PRE_IMPORT_BACKUP_HINT,
-    });
+    translate.setTranslation('en', en);
     translate.use('en');
   });
 
@@ -69,20 +67,48 @@ describe('DataCorruptionFoundComponent', () => {
     expect(text).toContain(en.PRE_IMPORT_BACKUP_HINT);
   });
 
-  it('compares the entries of the device with those of the backup', async () => {
+  it('says, translated, that a backup not imported is kept, and claims no automatic backup', async () => {
+    const fixture = await render();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain(en.DATA_CORRUPTION_FOUND.KEEP_HINT);
+    expect(element.textContent).not.toContain('automatic backup file, the');
+    expect(
+      [...element.querySelectorAll('ion-button')].map((_button) =>
+        _button.textContent.trim(),
+      ),
+    ).toEqual([
+      en.DATA_CORRUPTION_FOUND.DONT_IMPORT,
+      en.DATA_CORRUPTION_FOUND.IMPORT,
+    ]);
+  });
+
+  it('compares the entries of the device with those of the backup, with column and row headers', async () => {
     const fixture = await render();
 
     const rows = [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll('tr'),
     ].map((_row) =>
-      [..._row.querySelectorAll('td')].map((_cell) => _cell.textContent),
+      [..._row.querySelectorAll('th, td')].map((_cell) =>
+        _cell.textContent.trim(),
+      ),
     );
     expect(rows).toEqual([
-      ['Beans', '1', '1'],
-      ['Brews', '2', '5'],
-      ['Preparation', '1', '1'],
-      ['Grinder', '1', '1'],
+      [
+        en.DATA_CORRUPTION_FOUND.ENTRIES,
+        en.DATA_CORRUPTION_FOUND.DEVICE,
+        en.DATA_CORRUPTION_FOUND.BACKUP,
+      ],
+      [en.NAV_BEANS, '1', '1'],
+      [en.NAV_BREWS, '2', '5'],
+      [en.NAV_PREPARATION, '1', '1'],
+      [en.NAV_MILL, '1', '1'],
     ]);
+    expect(
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('th')].map(
+        (_cell) => _cell.getAttribute('scope'),
+      ),
+    ).toEqual(['col', 'col', 'col', 'row', 'row', 'row', 'row']);
   });
 
   it('answers whether to import, and lets the back button go once closed', async () => {

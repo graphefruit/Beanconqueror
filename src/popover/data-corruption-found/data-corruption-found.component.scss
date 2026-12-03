@@ -3,6 +3,12 @@
     width: 100%;
     text-align: left;
   }
+  th {
+    text-align: left;
+  }
+  th[scope='row'] {
+    font-weight: normal;
+  }
   ion-header {
     background-color: var(--ion-background-color);
   }

@@ -252,7 +252,7 @@ test.describe('dialogs of a damaged installation', () => {
     await expect(page.locator('log-text')).toBeVisible();
   });
 
-  for (const choice of ['Import backup', 'Dont import backup'] as const) {
+  for (const choice of ['Import backup', "Don't import backup"] as const) {
     test(`the data corruption question compares the counts and answers "${choice}"`, async ({
       page,
     }) => {
@@ -262,11 +262,16 @@ test.describe('dialogs of a damaged installation', () => {
       ).toBeVisible();
       await expect(page.getByText(/"pre-import"/)).toBeVisible();
       await expect(page.getByRole('row')).toHaveText([
+        /Entries\s*This device\s*Backup/,
         /Beans\s*1\s*2/,
         /Brews\s*0\s*3/,
-        /Preparation\s*1\s*1/,
-        /Grinder\s*1\s*1/,
+        /Methods\s*1\s*1/,
+        /Grinders\s*1\s*1/,
       ]);
+      await expect(
+        page.getByRole('rowheader', { name: 'Brews', exact: true }),
+      ).toBeVisible();
+      await expect(page.getByText(/the backup is kept/)).toBeVisible();
 
       await page.getByRole('button', { name: choice, exact: true }).click();
       expect(await answer).toBe(choice === 'Import backup');

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
+import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
@@ -373,6 +374,30 @@ describe('BackupCommands reading a backup', () => {
     expect((content.SETTINGS as { brew_view: string }[])[0].brew_view).toBe(
       '2',
     );
+  });
+
+  it('refuses a zip that is cut off or empty, as nothing in it can be imported', async () => {
+    const { commands } = commandsWith({});
+    // Reads the zip as the app does; nothing else of the helper is needed.
+    Object.assign(commands, {
+      uiExportImportHelper: Object.create(UIExportImportHelper.prototype),
+    });
+    const zipWriter = new ZipWriter(new BlobWriter());
+    await zipWriter.add('Beanconqueror.json', new TextReader('{"BREWS":[]}'));
+    const complete = new Uint8Array(
+      await (await zipWriter.close()).arrayBuffer(),
+    );
+
+    for (const bytes of [
+      complete.slice(0, complete.length / 2),
+      new Uint8Array(0),
+    ]) {
+      expect(await commands.readZip(bytes)).toEqual({
+        kind: 'refused',
+        messageKey: 'IMPORT_NOT_A_BACKUP',
+        problem: jasmine.stringMatching(/^The zip file cannot be read: /),
+      });
+    }
   });
 
   it('refuses a file that is no backup, and one without settings', () => {
