@@ -94,6 +94,11 @@ export interface SplitLayout {
   group: { left: number; right: number; sideways: boolean };
   /** Rows and full-width buttons of the detail that reach beyond its pane. */
   outside: number;
+  /** Card gutter inside each column (--bq-space-3). */
+  cardInset: number;
+  /** Left edge of the hub's first card and right edge of the group's first card. */
+  hubCardLeft: number;
+  groupCardRight: number;
 }
 
 /**
@@ -119,12 +124,25 @@ export async function measureSplit(detail: Locator): Promise<SplitLayout> {
         ({ width, left, right }) =>
           width > 0 && (left < group.left - 1 || right > group.right + 1),
       ).length;
-    const gutter = parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue(
-        '--bq-content-gutter',
-      ),
-    );
-    return { gutter, viewportWidth: window.innerWidth, hub, group, outside };
+    const tokens = getComputedStyle(document.documentElement);
+    const gutter = parseFloat(tokens.getPropertyValue('--bq-content-gutter'));
+    const cardInset = parseFloat(tokens.getPropertyValue('--bq-space-3'));
+    // Cards of the page that sit outside the group pane belong to the hub.
+    const cards = [...document.querySelectorAll('ion-list, ion-card')]
+      .filter((list) => list.getBoundingClientRect().width > 0)
+      .map((list) => ({ list, rect: list.getBoundingClientRect() }));
+    const hubCard = cards.find(({ list }) => !pane.contains(list))!;
+    const groupCard = cards.find(({ list }) => pane.contains(list))!;
+    return {
+      gutter,
+      viewportWidth: window.innerWidth,
+      hub,
+      group,
+      outside,
+      cardInset,
+      hubCardLeft: hubCard.rect.left,
+      groupCardRight: groupCard.rect.right,
+    };
   });
 }
 
