@@ -1,5 +1,5 @@
 @let bean = shown();
-@let customRatingRange = settings.bean_rating !== 5 || settings.bean_rating_steps !== 1;
+@let customRatingRange = settings().bean_rating !== 5 || settings().bean_rating_steps !== 1;
 <ion-card class="long-card" tappable (click)="showBean()" (long-press)="longPressEditBean($event)"
   [class.group-card]="beanGroup()" [class.group-child-card]="isGroupChild()">
   <ion-card-content class="no-ion-col-vertical-padding ion-padding-top">
@@ -37,8 +37,8 @@
               <div class="expand-fill-space no-overflow-ellipsis" style="margin-right:-5px;">
                 <!-- Two spaces wide before the roasting type, one of them hidden: the
                      name gets one. -->
-                {{bean.name}}@if (!roastingTypeUnknown() && (settings | beanFieldVisiblePipe:
-                [settings.bean_visible_list_view_parameters.bean_roasting_type])) {<span aria-hidden="true">&nbsp;</span>&ngsp;<span>({{"BEAN_ROASTING_TYPE_" + bean.bean_roasting_type | translate}})</span>}
+                {{bean.name}}@if (!roastingTypeUnknown() && (settings() | beanFieldVisiblePipe:
+                [settings().bean_visible_list_view_parameters.bean_roasting_type])) {<span aria-hidden="true">&nbsp;</span>&ngsp;<span>({{"BEAN_ROASTING_TYPE_" + bean.bean_roasting_type | translate}})</span>}
               </div>
             </div>
           </div>
@@ -52,18 +52,18 @@
             </div>
           </div>
           }
-          @if (bean?.roast_range !== 0 && (settings | beanFieldVisiblePipe:
-          [settings.bean_visible_list_view_parameters.roast_range])) {
+          @if (bean?.roast_range !== 0 && (settings() | beanFieldVisiblePipe:
+          [settings().bean_visible_list_view_parameters.roast_range])) {
           <ngx-stars #beanStars [starsName]="'BEAN_DATA_ROAST_NAME' | translate" [initialStars]="bean.roast_range" [readonly]="true" [size]="1"
             class="bean-display ion-float-right" />
           }
-          @if (bean?.rating !== 0 && (settings | beanFieldVisiblePipe:
-          [settings.bean_visible_list_view_parameters.rating]) && customRatingRange === false) {
+          @if (bean?.rating !== 0 && (settings() | beanFieldVisiblePipe:
+          [settings().bean_visible_list_view_parameters.rating]) && customRatingRange === false) {
           <ngx-stars #beanRating [color]="'#BFB9B0'" [initialStars]="bean.rating" [maxStars]="5" [readonly]="true"
             [wholeStars]="true" class="ion-float-right brew-stars" />
           }
-          @if (bean?.rating > 0 && (settings | beanFieldVisiblePipe:
-          [settings.bean_visible_list_view_parameters.rating]) && customRatingRange === true) {
+          @if (bean?.rating > 0 && (settings() | beanFieldVisiblePipe:
+          [settings().bean_visible_list_view_parameters.rating]) && customRatingRange === true) {
           <div class="ion-text-right">
             <ion-badge>{{bean.rating| toFixed: 2}}</ion-badge>
           </div>
@@ -93,7 +93,7 @@
     <ion-grid class="no-ion-col-vertical-padding limit-grid-overflow">
       <ion-row class="ion-padding-bottom-half">
         <ion-col
-          [size]="(photos() && (settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.attachments]))?9:12"
+          [size]="(photos() && (settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.attachments]))?9:12"
           class="ion-no-padding-right">
           <ion-grid class="ion-no-padding">
             @if (frozenInformation()) {
@@ -101,13 +101,13 @@
               @if (bean.frozenDate) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEAN_DATA_FROZEN_DATE" | translate}}</ion-label>
-                <ion-text>{{bean.frozenDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</ion-text>
+                <ion-text>{{bean.frozenDate | formatDate:[$safeNavigationMigration(settings().date_format)]}}</ion-text>
               </ion-col>
               }
               @if (bean.unfrozenDate) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEAN_DATA_UNFROZEN_DATE" | translate}}</ion-label>
-                <ion-text>{{bean.unfrozenDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</ion-text>
+                <ion-text>{{bean.unfrozenDate | formatDate:[$safeNavigationMigration(settings().date_format)]}}</ion-text>
               </ion-col>
               }
               @if (bean.frozenStorageType && bean.frozenStorageType !== beanFreezingStorageTypeEnum.UNKNOWN) {
@@ -127,13 +127,13 @@
             </ion-row>
             }
             <ion-row>
-              @if ((settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.roastingDate])) {
+              @if ((settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.roastingDate])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEAN_DATA_ROASTING_DATE" | translate}}</ion-label>
                 <br />
                 @if (bean?.roastingDate) {
                 <ion-text>
-                  {{bean.roastingDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</ion-text>
+                  {{bean.roastingDate | formatDate:[$safeNavigationMigration(settings().date_format)]}}</ion-text>
                 }
                 @if (!bean?.roastingDate) {
                 <ion-text>
@@ -142,13 +142,13 @@
                 }
               </ion-col>
               }
-              @if ((settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.bestDate])) {
+              @if ((settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.bestDate])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEAN_DATA_BEST_DATE" | translate}}</ion-label>
                 <br />
                 @if (bean?.bestDate) {
                 <ion-text>
-                  {{bean.bestDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</ion-text>
+                  {{bean.bestDate | formatDate:[$safeNavigationMigration(settings().date_format)]}}</ion-text>
                 }
                 @if (!bean?.bestDate) {
                 <ion-text>
@@ -157,13 +157,13 @@
                 }
               </ion-col>
               }
-              @if ((settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.openDate])) {
+              @if ((settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.openDate])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEAN_DATA_OPEN_DATE" | translate}}</ion-label>
                 <br />
                 @if (bean?.openDate) {
                 <ion-text>
-                  {{bean.openDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</ion-text>
+                  {{bean.openDate | formatDate:[$safeNavigationMigration(settings().date_format)]}}</ion-text>
                 }
                 @if (!bean?.openDate) {
                 <ion-text>
@@ -172,7 +172,7 @@
                 }
               </ion-col>
               }
-              @if ((settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.roaster])) {
+              @if ((settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.roaster])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEAN_DATA_ROASTER" | translate}}</ion-label>
                 <br />
@@ -187,7 +187,7 @@
                 }
               </ion-col>
               }
-              @if ((settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.roast])) {
+              @if ((settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.roast])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEAN_DATA_ROAST_NAME_TYPE" | translate}}</ion-label>
                 <br />
@@ -212,7 +212,7 @@
                 <br />
                 <ion-text>{{usage().brews}}</ion-text>
               </ion-col>
-              @if ((settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.roastingDate])) {
+              @if ((settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.roastingDate])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{"ROASTED_BEFORE" | translate}}</ion-label>
                 <br />
@@ -229,7 +229,7 @@
                 }
               </ion-col>
               }
-              @if ((settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.weight])) {
+              @if ((settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.weight])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{"BEANS_AMOUNT_USED" | translate}}</ion-label>
                 <br />
@@ -243,21 +243,21 @@
                 <ion-text class="ion-text-wrap">{{flavors()}}</ion-text>
               </ion-col>
               }
-              @if (bean?.buyDate !== '' &&(settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.buyDate])) {
+              @if (bean?.buyDate !== '' &&(settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.buyDate])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{'BEAN_DATA_BUY_DATE' | translate}}</ion-label><br />
-                <ion-text>{{$safeNavigationMigration(bean?.buyDate) | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</ion-text>
+                <ion-text>{{$safeNavigationMigration(bean?.buyDate) | formatDate:[$safeNavigationMigration(settings().date_format)]}}</ion-text>
               </ion-col>
               }
-              @if ((settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.beanMix])) {
+              @if ((settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.beanMix])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{'BEAN_SORT_MIX' | translate}}</ion-label><br />
                 <ion-text>{{"BEAN_MIX_" + bean.beanMix | translate}}</ion-text>
               </ion-col>
               }
-              @if (bean?.cost > 0 && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.cost])) {
+              @if (bean?.cost > 0 && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.cost])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{'BEAN_DATA_COST' | translate}}</ion-label><br />
                 <ion-text>{{bean?.cost}}@if (costPerKg() !== undefined) {
@@ -265,42 +265,42 @@
                   }</ion-text>
               </ion-col>
               }
-              @if (bean?.cupping_points !== '' && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.cupping_points])) {
+              @if (bean?.cupping_points !== '' && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.cupping_points])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{'BEAN_DATA_CUPPING_POINTS' | translate}}</ion-label><br />
                 <ion-text>{{bean?.cupping_points}}</ion-text>
               </ion-col>
               }
-              @if ((settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.decaffeinated])) {
+              @if ((settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.decaffeinated])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{'BEAN_DATA_DECAFFEINATED' | translate}}</ion-label><br />
                 <ion-text>{{bean?.decaffeinated?('YES' | translate):('NO' | translate)}}</ion-text>
               </ion-col>
               }
-              @if (bean?.url !== '' && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.url])) {
+              @if (bean?.url !== '' && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.url])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{'BEAN_DATA_URL' | translate}}</ion-label><br />
                 <ion-text>{{bean?.url}}</ion-text>
               </ion-col>
               }
-              @if (bean?.ean_article_number !== '' && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.ean_article_number])) {
+              @if (bean?.ean_article_number !== '' && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.ean_article_number])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{'BEAN_DATA_EAN' | translate}}</ion-label><br />
                 <ion-text>{{bean?.ean_article_number}}</ion-text>
               </ion-col>
               }
-              @if (bean?.aromatics !== '' && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.aromatics])) {
+              @if (bean?.aromatics !== '' && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.aromatics])) {
               <ion-col size="12">
                 <ion-label class="card-headline">{{'BEAN_DATA_AROMATICS' | translate}}</ion-label><br />
                 <ion-text class="ion-text-wrap">{{bean?.aromatics}}</ion-text>
               </ion-col>
               }
-              @if (bean?.note !== '' && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.note])) {
+              @if (bean?.note !== '' && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.note])) {
               <ion-col size="12">
                 <ion-label class="card-headline">{{'NOTES' | translate}}</ion-label><br />
                 <ion-text>
@@ -308,97 +308,97 @@
                 </ion-text>
               </ion-col>
               }
-              @if ((settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.bean_information])) {
+              @if ((settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.bean_information])) {
               @for (info of bean?.bean_information; track info; let i = $index) {
-              @if (info?.country && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.country])) {
+              @if (info?.country && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.country])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'.
                   ':''}}{{'BEAN_DATA_COUNTRY' | translate}}</ion-label><br />
                 <ion-text>{{info.country}}</ion-text>
               </ion-col>
               }
-              @if (info?.region && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.region])) {
+              @if (info?.region && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.region])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'.
                   ':''}}{{'BEAN_DATA_REGION' | translate}}</ion-label><br />
                 <ion-text>{{info.region}}</ion-text>
               </ion-col>
               }
-              @if (info?.farm && (settings | beanFieldVisiblePipe: [settings.bean_visible_list_view_parameters.farm])) {
+              @if (info?.farm && (settings() | beanFieldVisiblePipe: [settings().bean_visible_list_view_parameters.farm])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'. ':''}}{{'BEAN_DATA_FARM'
                   | translate}}</ion-label><br />
                 <ion-text>{{info.farm}}</ion-text>
               </ion-col>
               }
-              @if (info?.farmer && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.farmer])) {
+              @if (info?.farmer && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.farmer])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'.
                   ':''}}{{'BEAN_DATA_FARMER' | translate}}</ion-label><br />
                 <ion-text>{{info.farmer}}</ion-text>
               </ion-col>
               }
-              @if (info?.elevation && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.elevation])) {
+              @if (info?.elevation && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.elevation])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'.
                   ':''}}{{'BEAN_DATA_ELEVATION' | translate}}</ion-label><br />
                 <ion-text>{{info.elevation}}</ion-text>
               </ion-col>
               }
-              @if (info?.variety && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.variety])) {
+              @if (info?.variety && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.variety])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'.
                   ':''}}{{'BEAN_DATA_VARIETY' | translate}}</ion-label><br />
                 <ion-text>{{info.variety}}</ion-text>
               </ion-col>
               }
-              @if (info?.processing && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.processing])) {
+              @if (info?.processing && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.processing])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'.
                   ':''}}{{'BEAN_DATA_PROCESSING' | translate}}</ion-label><br />
                 <ion-text>{{info.processing}}</ion-text>
               </ion-col>
               }
-              @if (info?.harvest_time && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.harvest_time])) {
+              @if (info?.harvest_time && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.harvest_time])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'.
                   ':''}}{{'BEAN_DATA_HARVEST_TIME' | translate}}</ion-label><br />
                 <ion-text>{{info.harvest_time}}</ion-text>
               </ion-col>
               }
-              @if (info?.percentage && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.percentage])) {
+              @if (info?.percentage && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.percentage])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'.
                   ':''}}{{'BEAN_DATA_PERCENTAGE' | translate}}</ion-label><br />
                 <ion-text>{{info.percentage}}</ion-text>
               </ion-col>
               }
-              @if (info?.certification && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.certification])) {
+              @if (info?.certification && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.certification])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'.
                   ':''}}{{'BEAN_DATA_CERTIFICATION' | translate}}</ion-label><br />
                 <ion-text>{{info.certification}}</ion-text>
               </ion-col>
               }
-              @if (info?.purchasing_price && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.purchasing_price])) {
+              @if (info?.purchasing_price && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.purchasing_price])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'.
                   ':''}}{{'BEAN_DATA_PURCHASING_PRICE' | translate}}</ion-label><br />
                 <ion-text>{{info.purchasing_price}}</ion-text>
               </ion-col>
               }
-              @if (info?.fob_price && (settings | beanFieldVisiblePipe:
-              [settings.bean_visible_list_view_parameters.fob_price])) {
+              @if (info?.fob_price && (settings() | beanFieldVisiblePipe:
+              [settings().bean_visible_list_view_parameters.fob_price])) {
               <ion-col size="6">
                 <ion-label class="card-headline">{{bean?.beanMix?.toString() === 'BLEND'?i+1+'.
                   ':''}}{{'BEAN_DATA_FOB_PRICE' | translate}}</ion-label><br />
@@ -410,8 +410,8 @@
             </ion-row>
           </ion-grid>
         </ion-col>
-        @if (photos() && (settings | beanFieldVisiblePipe:
-        [settings.bean_visible_list_view_parameters.attachments])) {
+        @if (photos() && (settings() | beanFieldVisiblePipe:
+        [settings().bean_visible_list_view_parameters.attachments])) {
         <ion-col (click)="showPhoto($event)" class="ion-no-padding" size="3">
           <div style="margin: 0 auto;height: 100%;display: flex;align-items: center;" tappable>
             <async-image [filePath]="bean.attachments[0]" class="bean-slider" />

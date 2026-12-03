@@ -46,7 +46,6 @@ import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
-import { Settings } from '../../classes/settings/settings';
 import BEAN_TRACKING from '../../data/tracking/beanTracking';
 import QR_TRACKING from '../../data/tracking/qrTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
@@ -95,6 +94,7 @@ import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteBeanQuestion } from '../../stores/delete-rules';
+import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -157,6 +157,7 @@ export class BeanInformationComponent {
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly beanCommands = inject(BeanCommands);
   private readonly beanUsageStore = inject(BeanUsageStore);
+  protected readonly settings = inject(SettingsStore).settings;
 
   /**
    * The bean to show; legacy hosts hand in a `Bean`. Shown is the stored
@@ -182,7 +183,6 @@ export class BeanInformationComponent {
 
   public beanFreezingStorageTypeEnum = BEAN_FREEZING_STORAGE_ENUM;
   public roast_enum = ROASTS_ENUM;
-  public settings: Settings = null;
   protected readonly currencySymbol: string =
     this.currencyService.getActualCurrencySymbol();
 
@@ -195,7 +195,8 @@ export class BeanInformationComponent {
   /** Names the bean in its buttons with what the card shows of it. */
   protected readonly entryName = computed(() => {
     const bean = this.shown();
-    const visible = this.settings.bean_visible_list_view_parameters;
+    const settings = this.settings();
+    const visible = settings.bean_visible_list_view_parameters;
     const details = !this.collapsed();
     return beanEntryName(bean, {
       roaster: details && visible.roaster,
@@ -203,7 +204,7 @@ export class BeanInformationComponent {
         details &&
         visible.roastingDate &&
         !!bean.roastingDate &&
-        moment(bean.roastingDate).format(this.settings.date_format),
+        moment(bean.roastingDate).format(settings.date_format),
     });
   });
   protected readonly frozen = computed(() => isFrozen(this.shown()));
@@ -248,7 +249,6 @@ export class BeanInformationComponent {
   private actionBean: Bean;
 
   constructor() {
-    this.settings = this.uiSettingsStorage.getSettings();
     addIcons({
       fileTrayFullOutline,
       moon,
@@ -297,7 +297,7 @@ export class BeanInformationComponent {
       id: 'bean-popover-actions',
       openedBy: event,
       items: beanActions(this.actionBean, {
-        freezeEnabled: this.settings.freeze_coffee_beans === true,
+        freezeEnabled: this.settings().freeze_coffee_beans === true,
         hasActiveBrews: this.hasActiveBrews(),
       }).map((entry) => popoverAction(entry)),
       breakpoints: [0, 0.75, 1],
@@ -513,7 +513,10 @@ export class BeanInformationComponent {
   }
 
   public async repeatLastOrBestBrew() {
-    const choice = pickRepeatBrew(this.activeBrews(), this.settings.best_brew);
+    const choice = pickRepeatBrew(
+      this.activeBrews(),
+      this.settings().best_brew,
+    );
     if (!choice) {
       return;
     }
@@ -631,7 +634,7 @@ export class BeanInformationComponent {
   }
 
   private async resetSettings() {
-    const settings: Settings = this.uiSettingsStorage.getSettings();
+    const settings = this.uiSettingsStorage.getSettings();
     settings.resetBeanFilter();
     await this.uiSettingsStorage.saveSettings(settings);
   }

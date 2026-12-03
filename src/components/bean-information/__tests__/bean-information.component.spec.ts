@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ActionSheetController, ModalController } from '@ionic/angular';
@@ -32,6 +32,7 @@ import { UIToast } from '../../../services/uiToast';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { DeleteCommands, Deletion } from '../../../stores/delete-commands';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { BeanShareComponent } from '../../bean-share/bean-share.component';
 import {
@@ -120,6 +121,7 @@ describe('BeanInformationComponent', () => {
   let analytics: Record<string, jasmine.Spy>;
   let settingsStorage: jasmine.SpyObj<UISettingsStorage>;
   let settings: Settings;
+  let storedSettings: ReturnType<typeof signal<Settings>>;
   let helper: Record<string, jasmine.Spy>;
   let alert: Record<string, jasmine.Spy>;
   let toast: Record<string, jasmine.Spy>;
@@ -160,6 +162,7 @@ describe('BeanInformationComponent', () => {
     }
     settings.freeze_coffee_beans = true;
     settings.best_brew = true;
+    storedSettings = signal(settings);
     settingsStorage = jasmine.createSpyObj('UISettingsStorage', [
       'getSettings',
       'saveSettings',
@@ -212,6 +215,7 @@ describe('BeanInformationComponent', () => {
         { provide: UIBeanStorage, useValue: beans },
         { provide: UIBrewStorage, useValue: brews },
         { provide: UISettingsStorage, useValue: settingsStorage },
+        { provide: SettingsStore, useValue: { settings: storedSettings } },
         { provide: UIBeanHelper, useValue: helper },
         { provide: UIAlert, useValue: alert },
         { provide: UIToast, useValue: toast },
@@ -310,7 +314,7 @@ describe('BeanInformationComponent', () => {
     ).not.toBeNull();
   });
 
-  it('names the options after the bean with the roaster and the roasting date it shows', async () => {
+  it('names the options after the bean with the roaster and the roasting date it shows, also after the settings changed', async () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       A11Y: { OPTIONS_FOR: 'Options for {{name}}' },
@@ -343,6 +347,25 @@ describe('BeanInformationComponent', () => {
     expect(await options(await render(bean, { collapsed: true }))).toBe(
       'Options for Brazil Cerrado',
     );
+
+    const fixture = await render(bean);
+    expect(value(fixture, 'BEAN_DATA_ROASTER')).toBe('Hill');
+    const changed = Object.assign(new Settings(), settings);
+    changed.date_format = 'YYYY-MM-DD';
+    changed.bean_visible_list_view_parameters = Object.assign(
+      new BeanListViewParameter(),
+      settings.bean_visible_list_view_parameters,
+      { roaster: false },
+    );
+    storedSettings.set(changed);
+    await fixture.whenStable();
+    // Ionic hands a changed name to its button with the next frame.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(await options(fixture)).toBe(
+      'Options for Brazil Cerrado, 2026-02-19',
+    );
+    expect(value(fixture, 'BEAN_DATA_ROASTER')).toBe('');
   });
 
   it('shows the QR symbol only for a bean with a code', async () => {
