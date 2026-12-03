@@ -7,7 +7,12 @@ import { FilesystemWeb } from '@capacitor/filesystem/dist/esm/web';
 import { TranslateService } from '@ngx-translate/core';
 
 import { StorageClass } from '../../classes/storageClass';
-import { createLegacyData } from '../../test-utils/legacy-data-fixture';
+import { itKnownWrong } from '../../test-utils/known-wrong';
+import {
+  createLegacyBackup,
+  createLegacyData,
+  lostEntryFields,
+} from '../../test-utils/legacy-data-fixture';
 import { createMockTranslateService } from '../../test-utils/mock-services';
 import { DeletionJournalService } from '../deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../deviceIdentity/device-identity.service';
@@ -88,6 +93,75 @@ const STORAGES = [
   UiVersionStorage,
 ];
 
+/**
+ * An installation storing `_stored`, with the real storages and data
+ * updates; `_backup` stands for UIExportImportHelper.writeBackupBeforeMigration.
+ */
+async function startInstallation(
+  _stored: Record<string, unknown>,
+  _backup: jasmine.Spy,
+  _fileHelper: Record<string, jasmine.Spy> = {},
+) {
+  const device = createDeviceDatabase(_stored);
+  spyOn(device.database, 'set').and.callThrough();
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: Storage,
+        useValue: { create: () => Promise.resolve(device.database) },
+      },
+      { provide: EventQueueService, useValue: { dispatch: () => undefined } },
+      { provide: TranslateService, useValue: createMockTranslateService() },
+      {
+        provide: DeviceIdentityService,
+        useValue: { getDeviceId: () => 'device-a' },
+      },
+      {
+        provide: DeletionJournalService,
+        useValue: {
+          record: () => Promise.resolve(),
+          forgetExistingEntries: () => Promise.resolve(),
+        },
+      },
+      {
+        provide: UILog,
+        useValue: {
+          log: () => undefined,
+          info: () => undefined,
+          error: () => undefined,
+          debug: () => undefined,
+        },
+      },
+      { provide: UIFileHelper, useValue: _fileHelper },
+      {
+        provide: UIExportImportHelper,
+        useValue: { writeBackupBeforeMigration: _backup },
+      },
+      { provide: Platform, useValue: { is: () => true } },
+      { provide: ModalController, useValue: {} },
+      {
+        provide: UIAlert,
+        useValue: {
+          showLoadingSpinner: () => Promise.resolve(),
+          hideLoadingSpinner: () => Promise.resolve(),
+          isLoadingSpinnerShown: () => false,
+          showConfirmWithYesNoTranslation: () => Promise.resolve('NO'),
+        },
+      },
+      { provide: ShareService, useValue: {} },
+    ],
+  });
+  await TestBed.inject(UIStorage).init();
+  for (const type of STORAGES) {
+    const storage = TestBed.inject<StorageClass>(type);
+    await storage.initializeStorage();
+  }
+  return device;
+}
+
+type Installation = Awaited<ReturnType<typeof startInstallation>>;
+
 describe('The data updates of 9.0', () => {
   beforeEach(() => {
     // Failed writes show an alert; that is not part of these tests.
@@ -100,7 +174,6 @@ describe('The data updates of 9.0', () => {
     const legacy = createLegacyData({ brews: 20, beans: 4 });
     legacy.BEANS.push(structuredClone(legacy.BEANS[1]));
     legacy.MILL.push(structuredClone(legacy.MILL[0]));
-    const device = createDeviceDatabase(legacy);
     const fileHelper: Record<string, jasmine.Spy> = Object.fromEntries(
       FILE_CHANGES.map((_method) => [_method, jasmine.createSpy(_method)]),
     );
@@ -112,58 +185,11 @@ describe('The data updates of 9.0', () => {
     const writeBackupBeforeMigration = jasmine
       .createSpy('writeBackupBeforeMigration')
       .and.resolveTo(true);
-
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [
-        {
-          provide: Storage,
-          useValue: { create: () => Promise.resolve(device.database) },
-        },
-        { provide: EventQueueService, useValue: { dispatch: () => undefined } },
-        { provide: TranslateService, useValue: createMockTranslateService() },
-        {
-          provide: DeviceIdentityService,
-          useValue: { getDeviceId: () => 'device-a' },
-        },
-        {
-          provide: DeletionJournalService,
-          useValue: {
-            record: () => Promise.resolve(),
-            forgetExistingEntries: () => Promise.resolve(),
-          },
-        },
-        {
-          provide: UILog,
-          useValue: {
-            log: () => undefined,
-            info: () => undefined,
-            error: () => undefined,
-            debug: () => undefined,
-          },
-        },
-        { provide: UIFileHelper, useValue: fileHelper },
-        {
-          provide: UIExportImportHelper,
-          useValue: { writeBackupBeforeMigration },
-        },
-        { provide: Platform, useValue: { is: () => true } },
-        { provide: ModalController, useValue: {} },
-        {
-          provide: UIAlert,
-          useValue: {
-            isLoadingSpinnerShown: () => false,
-            showConfirmWithYesNoTranslation: () => Promise.resolve('NO'),
-          },
-        },
-        { provide: ShareService, useValue: {} },
-      ],
-    });
-    await TestBed.inject(UIStorage).init();
-    for (const type of STORAGES) {
-      const storage = TestBed.inject<StorageClass>(type);
-      await storage.initializeStorage();
-    }
+    const device = await startInstallation(
+      legacy,
+      writeBackupBeforeMigration,
+      fileHelper,
+    );
 
     await TestBed.inject(UIUpdate).checkUpdate();
 
@@ -186,4 +212,120 @@ describe('The data updates of 9.0', () => {
       expect(spy).withContext(FILE_SYSTEM_CHANGES[i]).not.toHaveBeenCalled();
     }
   });
+});
+
+describe('The data updates after an import of an 8.x backup', () => {
+  it('lose no field of the imported entries', async () => {
+    spyOn(StorageClass.prototype as any, 'showAlertSafely').and.resolveTo();
+    // The import stores the backup as it was written, then runs the updates.
+    const backup = createLegacyBackup();
+    const device = await startInstallation(
+      backup,
+      jasmine.createSpy('backup').and.resolveTo(true),
+    );
+
+    await TestBed.inject(UIUpdate).checkUpdate(true);
+
+    const withoutConfig = Object.fromEntries(
+      Object.entries(backup).map(([_key, _entries]) => [
+        _key,
+        _entries.map((_entry: Record<string, any>) =>
+          _entry.config
+            ? { ..._entry, config: { uuid: _entry.config.uuid } }
+            : _entry,
+        ),
+      ]),
+    );
+    expect(
+      lostEntryFields(withoutConfig, Object.fromEntries(device.data)),
+    ).toEqual([]);
+  });
+});
+
+describe('The backup before the data updates at the start', () => {
+  /** What the backup was written from, and the writes before it. */
+  let backedUp: { values: Record<string, unknown>; writesBefore: number }[];
+  let device: Installation;
+  /** The stored values when the check starts. */
+  let before: Record<string, unknown>;
+
+  beforeEach(() => {
+    spyOn(StorageClass.prototype as any, 'showAlertSafely').and.resolveTo();
+    backedUp = [];
+  });
+
+  /** Data of 8.8, stored as done after the updates up to UPDATE_`_done`. */
+  async function start(_done: number, _backupResult: () => Promise<boolean>) {
+    const legacy = createLegacyData({
+      brews: 20,
+      beans: 4,
+      dataUpdatesDone: _done,
+    });
+    legacy.BEANS.push(structuredClone(legacy.BEANS[1]));
+    const backup = jasmine.createSpy('backup').and.callFake(() => {
+      backedUp.push({
+        values: structuredClone(Object.fromEntries(device.data)),
+        writesBefore: (device.database.set as jasmine.Spy).calls.count(),
+      });
+      return _backupResult();
+    });
+    device = await startInstallation(legacy, backup);
+    before = structuredClone(Object.fromEntries(device.data));
+    (device.database.set as jasmine.Spy).calls.reset();
+    return await TestBed.inject(UIUpdate).checkUpdate();
+  }
+
+  it('is written from the stored data before an update changes it', async () => {
+    await start(15, () => Promise.resolve(true));
+
+    expect(backedUp.length).toBe(1);
+    expect(backedUp[0].writesBefore).toBe(0);
+    expect(backedUp[0].values).toEqual(before);
+    // The updates did change the data the backup holds.
+    expect(Object.fromEntries(device.data)).not.toEqual(before);
+  });
+
+  it('keeps every stored value when it could not be written', async () => {
+    await start(15, () => Promise.resolve(false));
+
+    expect(backedUp.length).toBe(1);
+    expect(device.database.set).not.toHaveBeenCalled();
+    expect(Object.fromEntries(device.data)).toEqual(before);
+  });
+
+  it('keeps every stored value when writing it throws', async () => {
+    const signal = await start(15, () =>
+      Promise.reject(new Error('disk full')),
+    );
+
+    expect(signal).toBe('backup_failed');
+
+    expect(backedUp.length).toBe(1);
+    expect(device.database.set).not.toHaveBeenCalled();
+    expect(Object.fromEntries(device.data)).toEqual(before);
+  });
+
+  itKnownWrong(
+    'is written before the updates up to UPDATE_15 change the data',
+    'they change it without a backup, the first one is written before UPDATE_16',
+    async () => {
+      await start(1, () => Promise.resolve(true));
+
+      expect(backedUp.length).toBe(1);
+      expect(backedUp[0]?.writesBefore).toBe(0);
+      expect(backedUp[0]?.values).toEqual(before);
+    },
+  );
+
+  itKnownWrong(
+    'is written before the updates change brews stored without a done update',
+    'the data counts as empty, every update runs without a backup',
+    async () => {
+      await start(0, () => Promise.resolve(true));
+
+      expect(backedUp.length).toBe(1);
+      expect(backedUp[0]?.writesBefore).toBe(0);
+      expect(backedUp[0]?.values).toEqual(before);
+    },
+  );
 });

@@ -142,3 +142,115 @@ export function createLegacyData(
     BARISTAMODE_BREWS: baristamodeBrews,
   };
 }
+
+/** Brew that keeps the field forms of older app versions. */
+export const LEGACY_OLD_FORMS_BREW_UUID = 'brew-1';
+/** Bean that keeps the field forms of older app versions. */
+export const LEGACY_OLD_FORMS_BEAN_UUID = 'bean-1';
+
+/**
+ * A backup file of 8.x as an import reads it: the data of createLegacyData()
+ * with the forms older versions left in stored entries. Numbers stored as
+ * text (what Brew/Bean.fixDataTypes() repair), filled nested values, empty
+ * and null values, attachments with and without a leading slash, a
+ * reference to an imported flow profile, and a field this app version does
+ * not know, which a backup has to carry along all the same. The settings
+ * hold a password, which backup files leave out.
+ */
+export function createLegacyBackup(): Record<string, any> {
+  const data = createLegacyData();
+  const brew = data.BREWS.find(
+    (_brew: StoredEntry) => _brew.config.uuid === LEGACY_OLD_FORMS_BREW_UUID,
+  );
+  Object.assign(brew, {
+    grind_size: '2.5',
+    grind_weight: '18.5',
+    brew_quantity: '250',
+    brew_temperature: '93',
+    brew_time: '185',
+    mill_speed: '',
+    coffee_blooming_time: '30',
+    coffee_first_drip_time: null,
+    tds: 1.35,
+    rating: 4.5,
+    note: 'Ümlaut, emoji ☕ and\nnew line',
+    attachments: ['/brew_a.jpg', 'brew_b.jpg'],
+    method_of_preparation_tools: ['tool-0', 'tool-1'],
+    coordinates: { latitude: 52.52, longitude: 13.405, accuracy: 12 },
+    reference_flow_profile: {
+      type: 'IMPORTED_GRAPH',
+      uuid: 'graph-0',
+    },
+    legacy_unknown_field: { nested: [1, 'a', null, { deep: true }] },
+  });
+  brew.cupped_flavor.custom_flavors = ['plum', 'cocoa'];
+  brew.cupped_flavor.predefined_flavors = { 12: true };
+
+  const bean = data.BEANS.find(
+    (_bean: StoredEntry) => _bean.config.uuid === LEGACY_OLD_FORMS_BEAN_UUID,
+  );
+  Object.assign(bean, {
+    cost: '12.50',
+    weight: '250',
+    roastingDate: '2020-09-01T00:00:00.000Z',
+    frozenDate: '2020-09-05T00:00:00.000Z',
+    frozenNote: '',
+    url: null,
+    attachments: ['/bean_a.jpg'],
+    bean_information: [
+      {
+        country: 'Ethiopia',
+        region: 'Guji',
+        variety: 'Heirloom',
+        percentage: 60,
+      },
+      { country: 'Kenya', variety: 'SL28', percentage: '40' },
+    ],
+  });
+  bean.cupped_flavor.custom_flavors = ['jasmine'];
+
+  data.SETTINGS[0].brew_order.before.grind_size = 3;
+  data.SETTINGS[0].graph_colors = { weight: '#123456' };
+  data.SETTINGS[0].visualizer_password = 'secret';
+  return data;
+}
+
+/**
+ * Paths below `_path` whose value in `_expected` is not found in `_actual`.
+ * Fields `_actual` has in addition do not count.
+ */
+function lostFields(
+  _expected: unknown,
+  _actual: unknown,
+  _path = '',
+): string[] {
+  if (typeof _expected !== 'object' || _expected === null) {
+    return Object.is(_expected, _actual) ? [] : [_path];
+  }
+  if (typeof _actual !== 'object' || _actual === null) {
+    return [_path];
+  }
+  return Object.entries(_expected).flatMap(([_key, _value]) =>
+    lostFields(
+      _value,
+      (_actual as Record<string, unknown>)[_key],
+      `${_path}.${_key}`,
+    ),
+  );
+}
+
+/** Entries are found by uuid, so a removed identical copy loses nothing. */
+export function lostEntryFields(
+  _expected: Record<string, any>,
+  _actual: Record<string, any>,
+): string[] {
+  return Object.entries(_expected).flatMap(([_collection, _entries]) =>
+    (_entries as any[]).flatMap((_entry, _i) => {
+      const uuid: string | undefined = _entry?.config?.uuid || undefined;
+      const stored = (_actual[_collection] ?? []).find((_other: any) =>
+        uuid ? _other?.config?.uuid === uuid : true,
+      );
+      return lostFields(_entry, stored, `${_collection}[${uuid ?? _i}]`);
+    }),
+  );
+}

@@ -15,6 +15,7 @@ import {
 import {
   DELETION_JOURNAL_STORAGE_KEY,
   DEVICE_STORAGE_KEY,
+  isLocalOnlyStorageKey,
   LAST_RESTORE_STORAGE_KEY,
 } from '../../classes/changeTracking/localStorageKeys';
 import { withoutSettingsSecrets } from '../../classes/settings/settingsSecrets';
@@ -24,6 +25,12 @@ import {
   RESTORE_SOURCE,
 } from '../../interfaces/changeTracking/iRestoreNote';
 import { createMockTranslateService } from '../../test-utils';
+import {
+  createLegacyBackup,
+  LEGACY_OLD_FORMS_BEAN_UUID,
+  LEGACY_OLD_FORMS_BREW_UUID,
+  lostEntryFields,
+} from '../../test-utils/legacy-data-fixture';
 import { DeletionJournalService } from '../deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../deviceIdentity/device-identity.service';
 import {
@@ -2167,5 +2174,90 @@ describe('The backup before a start migration', () => {
     ).toBeTrue();
 
     expect(device.directory.files.write).not.toHaveBeenCalled();
+  });
+});
+
+describe('A backup of 8.x imported, exported and imported again', () => {
+  /** The stored values an export or import works on. */
+  function storedValues(_device: Device): Record<string, any> {
+    return Object.fromEntries(
+      [..._device.data].filter(([_key]) => !isLocalOnlyStorageKey(_key)),
+    );
+  }
+
+  async function exportOf(_device: Device): Promise<Record<string, any>> {
+    const exported: Record<string, any> =
+      await _device.helper.getJSONFromZIPArrayBufferContent(
+        await (await _device.helper.buildExportZIP()).arrayBuffer(),
+      );
+    return exported;
+  }
+
+  it('stores every field of the backup, in the forms it was written', async () => {
+    const backup = createLegacyBackup();
+    const device = await startDevice({});
+
+    await device.helper.importBackup(structuredClone(backup), 'import');
+
+    const stored = storedValues(device);
+    expect(lostEntryFields(backup, stored)).toEqual([]);
+    const brew = stored.BREWS.find(
+      (_brew: any) => _brew.config.uuid === LEGACY_OLD_FORMS_BREW_UUID,
+    );
+    expect(brew.grind_weight).toBe('18.5');
+    expect(brew.legacy_unknown_field).toEqual(
+      backup.BREWS[1].legacy_unknown_field,
+    );
+    const bean = stored.BEANS.find(
+      (_bean: any) => _bean.config.uuid === LEGACY_OLD_FORMS_BEAN_UUID,
+    );
+    expect(bean.attachments).toEqual(['/bean_a.jpg']);
+  });
+
+  it('loses no field when its export is imported again on the same device', async () => {
+    const device = await startDevice({});
+    await device.helper.importBackup(createLegacyBackup(), 'import');
+    const imported = structuredClone(storedValues(device));
+
+    await device.helper.importBackup(await exportOf(device), 'import');
+
+    // The device keeps its own credentials, which the file leaves out.
+    expect(storedValues(device)).toEqual(imported);
+  });
+
+  it('loses no field but the credentials when its export is imported on another device', async () => {
+    const device = await startDevice({});
+    await device.helper.importBackup(createLegacyBackup(), 'import');
+    const imported = storedValues(device);
+    const exported = await exportOf(device);
+    const other = await startDevice({});
+
+    await other.helper.importBackup(exported, 'import');
+
+    expect(storedValues(other)).toEqual({
+      ...imported,
+      SETTINGS: imported.SETTINGS.map(withoutSettingsSecrets),
+    });
+    // The brews fill more than one file of the export.
+    expect(imported.BREWS.length).toBeGreaterThan(500);
+  });
+
+  it('exports every field, with the credentials left out', async () => {
+    const device = await startDevice({});
+    await device.helper.importBackup(createLegacyBackup(), 'import');
+    const imported = storedValues(device);
+
+    const exported = await exportOf(device);
+
+    expect(
+      lostEntryFields(
+        {
+          ...imported,
+          SETTINGS: imported.SETTINGS.map(withoutSettingsSecrets),
+        },
+        exported,
+      ),
+    ).toEqual([]);
+    expect(exported.SETTINGS[0].visualizer_password).toBe('');
   });
 });
