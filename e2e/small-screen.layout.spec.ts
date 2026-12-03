@@ -5,6 +5,7 @@ import { seedFirstBrew } from './support/first-brew';
 import {
   expectNoClippedText,
   expectNoHorizontalOverflow,
+  expectRowsInset,
   expectTapTargets,
   screenParts,
 } from './support/small-screen';
@@ -18,14 +19,18 @@ import {
 
 // Apple's minimum; WCAG 2.5.5 asks the same.
 const MIN_TARGET = 44;
+// The padding of a row in a card (--bq-space-4).
+const ROW_INSET = 16;
 
-type Check = 'overflow' | 'text' | 'targets';
+type Check = 'overflow' | 'text' | 'targets' | 'rows';
 
 interface Screen {
   name: string;
   open: (page: Page) => Promise<void>;
   /** Findings not fixed yet, per check: the test is fixme with this reason. */
   known?: Partial<Record<Check, string>>;
+  /** Shows rows in cards (ion-list.bq-rows), whose inset is checked. */
+  rows?: boolean;
 }
 
 const CARD_MENU =
@@ -82,6 +87,18 @@ const SCREENS: Screen[] = [
   {
     name: 'info',
     open: fromProfile('settings/info', 'app-settings-group-page'),
+    rows: true,
+  },
+  {
+    name: 'logs',
+    open: async (page) => {
+      await fromProfile('settings/info', 'app-settings-group-page')(page);
+      // eslint-disable-next-line playwright/no-raw-locators -- the row by its target, not its text
+      await page.locator('app-info-help [data-pane-page="logs"]').click();
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+      await expect(page.locator('log ion-content')).toBeVisible();
+    },
+    rows: true,
   },
   {
     name: 'contact',
@@ -106,6 +123,11 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    name: 'devices',
+    open: fromProfile('settings/geraete', 'app-settings-group-page'),
+    rows: true,
+  },
+  {
     name: 'scale',
     open: async (page) => {
       await fromProfile('settings/geraete', 'app-settings-group-page')(page);
@@ -117,10 +139,12 @@ const SCREENS: Screen[] = [
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       await expect(page.locator('app-device-page ion-content')).toBeVisible();
     },
+    rows: true,
   },
   {
     name: 'data',
     open: fromProfile('settings/daten', 'app-settings-group-page'),
+    rows: true,
   },
 ];
 
@@ -174,5 +198,11 @@ for (const screen of SCREENS) {
     check('targets', `has tap targets of at least ${MIN_TARGET} px`, (page) =>
       expectTapTargets(page, MIN_TARGET),
     );
+
+    if (screen.rows) {
+      check('rows', 'keeps the rows of its cards off the card edge', (page) =>
+        expectRowsInset(page, ROW_INSET),
+      );
+    }
   });
 }

@@ -89,6 +89,12 @@ test('a search without hits says so, and clearing it shows the hub again', async
 }) => {
   await startWithSkippedFirstRun(page);
   await showProfileHub(page);
+  // Named on the native field itself: Ionic names it "search text" and passes
+  // no name on from its host (the placeholder alone is no name for TalkBack).
+  await expect(searchField(page)).toHaveAttribute(
+    'aria-label',
+    'Search settings',
+  );
 
   await searchField(page).fill('xylophone');
   await expect(

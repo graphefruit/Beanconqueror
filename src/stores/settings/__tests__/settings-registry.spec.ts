@@ -175,8 +175,6 @@ const PARAMETER_PAGES =
 /** Inventory values the registry leaves out on purpose. */
 const EXEMPT: Record<string, string> = {
   show_cupping_section: 'no control and nothing reads it',
-  show_archived_green_beans:
-    'no control: the green beans row writes show_archived_mills',
   show_archived_waters: 'no control',
   brew_timer_show_hours: 'set in the time popover of the brew form',
   brew_timer_show_minutes: 'set in the time popover of the brew form',

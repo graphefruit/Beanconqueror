@@ -99,9 +99,13 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
     border: 1px solid var(--bq-border-card);
     border-radius: var(--bq-radius-card);
 
+    // app.scss takes the padding off every row; a card keeps its text and
+    // controls off its edge.
     ion-item {
       --background: var(--bq-surface-card);
       --min-height: 48px;
+      --padding-start: var(--bq-space-4);
+      --inner-padding-end: var(--bq-space-4);
     }
 
     // State line under the label, e.g. "Acaia Pearl S connected".
@@ -129,13 +133,15 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
     }
 
     > ion-item:first-of-type::part(native),
-    > ion-item:first-of-type > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+    > ion-item:first-of-type
+      > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
       border-start-start-radius: var(--bq-radius-card);
       border-start-end-radius: var(--bq-radius-card);
     }
 
     > ion-item:last-of-type::part(native),
-    > ion-item:last-of-type > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+    > ion-item:last-of-type
+      > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
       border-end-start-radius: var(--bq-radius-card);
       border-end-end-radius: var(--bq-radius-card);
     }
@@ -212,28 +218,31 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
   position: relative;
 }
 
-// The stripe on the start side, also right to left.
-:root .bq-jump-target::before {
-  content: '';
+// The stripe on the start side, also right to left. It lies in the padding of
+// the row, clear of the rounded corners of its card, and above the native box
+// of the row (z-index 1 in Ionic), which would cover it.
+:root .bq-jump-target::before,
+:root .bq-jump-target::after {
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inline-size: 3px;
+  inset-block: var(--bq-space-2);
+  inset-inline-start: var(--bq-space-1);
+  z-index: 2;
+  border-radius: var(--bq-radius-pill);
   background: var(--bq-text-primary);
   pointer-events: none;
+}
+
+:root .bq-jump-target::before {
+  content: '';
+  inline-size: 3px;
 }
 
 // The pulse fades a wider stripe in and out: opacity stays on the compositor.
 @media (prefers-reduced-motion: no-preference) {
   :root .bq-jump-target::after {
     content: '';
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
     inline-size: 6px;
-    background: var(--bq-text-primary);
     opacity: 0;
-    pointer-events: none;
     animation: bq-jump-pulse 1s ease-out 2;
   }
 }

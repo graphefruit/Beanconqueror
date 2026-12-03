@@ -267,6 +267,40 @@ describe('devices group', () => {
   });
 
   describe('scale', () => {
+    function actions(): string[] {
+      return [
+        ...harness.element.querySelectorAll<HTMLElement>(
+          'app-device-connection ion-item[button]',
+        ),
+      ].map((each) => nameOf(each).trim());
+    }
+
+    it('offers to connect a scale that is not set up', async () => {
+      await show(ScaleDeviceComponent);
+
+      expect(actions()).toEqual(['Connect']);
+    });
+
+    it('offers to connect a saved scale that is not connected, not to disconnect it', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        known_bluetooth_devices: [known({})],
+      });
+
+      expect(actions()).toEqual(['Connect']);
+    });
+
+    it('offers to disconnect a connected scale or switch to another', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        known_bluetooth_devices: [known({})],
+      });
+      TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
+      await harness.settle();
+
+      expect(actions()).toEqual(['Disconnect', 'Switch device']);
+    });
+
     it('stores a switch at once', async () => {
       await show(ScaleDeviceComponent, { scale_id: 'S1' });
 

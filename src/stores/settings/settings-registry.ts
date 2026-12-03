@@ -783,11 +783,10 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'show_archived_beans',
       labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_BEANS',
     },
-    // Today this row writes the grinder field, not show_archived_green_beans.
     {
       id: 'archive.greenBeans',
       kind: 'toggle',
-      field: 'show_archived_mills',
+      field: 'show_archived_green_beans',
       labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_GREEN_BEANS',
       visible: (s) => s.show_roasting_section,
       parent: 'sections.roasting',

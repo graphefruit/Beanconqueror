@@ -33,7 +33,8 @@ export const DEVICE_STATE_KEY = {
 /**
  * The connection of a device kind on its page: the state as text with a dot
  * (connected) or ring (saved), connecting and disconnecting, and the known
- * devices of the kind.
+ * devices of the kind. Only a connected device can be disconnected; a saved
+ * one is forgotten in the list of known devices.
  */
 @Component({
   selector: 'app-device-connection',
@@ -61,18 +62,7 @@ export const DEVICE_STATE_KEY = {
           {{ stateKey() | translate: { name: name() } }}
         </ion-label>
       </ion-item>
-      @if (connection() === 'none') {
-        <ion-item
-          button
-          detail="false"
-          aria-haspopup="dialog"
-          [id]="settingId()"
-          (click)="devices.connect(kind())"
-        >
-          <ion-label>{{ 'CONNECT' | translate }}</ion-label>
-          <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
-        </ion-item>
-      } @else {
+      @if (connection() === 'connected') {
         <ion-item
           button
           detail="false"
@@ -93,6 +83,17 @@ export const DEVICE_STATE_KEY = {
           (click)="devices.connect(kind())"
         >
           <ion-label>{{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}</ion-label>
+          <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
+        </ion-item>
+      } @else {
+        <ion-item
+          button
+          detail="false"
+          aria-haspopup="dialog"
+          [id]="settingId()"
+          (click)="devices.connect(kind())"
+        >
+          <ion-label>{{ 'CONNECT' | translate }}</ion-label>
           <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
         </ion-item>
       }
