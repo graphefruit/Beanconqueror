@@ -1,0 +1,274 @@
+import { ISettings } from '../../interfaces/settings/iSettings';
+import { DeepReadonly } from '../core/read-only';
+import {
+  GROUP_LABEL_KEYS,
+  SettingEntry,
+  settingEntry,
+  SETTINGS_REGISTRY,
+} from './settings-registry';
+
+/** A translation file as ngx-translate loads it. */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- imported JSON is assignable to a type literal only
+export type Translations = {
+  readonly [key: string]: Translation;
+};
+type Translation = string | readonly string[] | Translations;
+
+export type MatchField =
+  'name' | 'search' | 'description' | 'group' | 'enName' | 'enSearch';
+
+export interface SettingHit {
+  readonly id: string;
+  readonly score: number;
+  readonly matchedIn: readonly MatchField[];
+  /** The name is shown in English (lang="en"): the translation is missing. */
+  readonly usedEnglishFallback: boolean;
+}
+
+const WEIGHTS: Readonly<Record<MatchField, number>> = {
+  name: 100,
+  search: 60,
+  description: 30,
+  group: 20,
+  enName: 15,
+  enSearch: 12,
+};
+
+/** Share of the weight for a hit inside a word instead of at its start. */
+const INSIDE_WORD = 0.75;
+/** Share of the weight for a shortened query word. */
+const SHORTENED = 0.5;
+const SHORTEN_FROM = 4;
+const SHORTEST = 3;
+
+/** English texts are searched always, but never with shortened words. */
+const ACTIVE_FIELDS: readonly MatchField[] = [
+  'name',
+  'search',
+  'description',
+  'group',
+];
+
+interface IndexedEntry {
+  readonly entry: SettingEntry;
+  readonly texts: readonly (readonly [MatchField, string])[];
+  readonly usedEnglishFallback: boolean;
+}
+
+interface WordMatch {
+  readonly score: number;
+  readonly field: MatchField;
+}
+
+function isTranslations(value: Translation | undefined): value is Translations {
+  return typeof value === 'object' && !Array.isArray(value);
+}
+
+/** The text of a dotted key, or undefined when it is missing or empty. */
+export function translated(
+  dict: Translations,
+  key: string,
+): string | undefined {
+  let value: Translation | undefined = dict;
+  for (const part of key.split('.')) {
+    value = isTranslations(value) ? value[part] : undefined;
+  }
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/**
+ * Text as the search compares it: NFKC (full width becomes half width), lower
+ * case, without accents, ß as ss and katakana as hiragana.
+ */
+export function normalizeForSearch(text: string): string {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[ァ-ヶ]/g, (kana) =>
+      String.fromCharCode(kana.charCodeAt(0) - 0x60),
+    )
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/ß/g, 'ss');
+}
+
+const indexes = new WeakMap<
+  Translations,
+  WeakMap<Translations, readonly IndexedEntry[]>
+>();
+
+function buildIndex(
+  dict: Translations,
+  enDict: Translations,
+): readonly IndexedEntry[] {
+  return SETTINGS_REGISTRY.map((entry) => {
+    const name = translated(dict, entry.labelKey);
+    const shown = (key: string | undefined): string | undefined =>
+      key === undefined
+        ? undefined
+        : (translated(dict, key) ?? translated(enDict, key));
+    const texts: [MatchField, string | undefined][] = [
+      ['name', name ?? translated(enDict, entry.labelKey) ?? entry.labelKey],
+      [
+        'search',
+        entry.searchKey === undefined
+          ? undefined
+          : translated(dict, entry.searchKey),
+      ],
+      ['description', shown(entry.descKey)],
+      ['group', shown(GROUP_LABEL_KEYS[entry.group])],
+      ['enName', translated(enDict, entry.labelKey)],
+      [
+        'enSearch',
+        entry.searchKey === undefined
+          ? undefined
+          : translated(enDict, entry.searchKey),
+      ],
+    ];
+    return {
+      entry,
+      texts: texts
+        .filter((text): text is [MatchField, string] => text[1] !== undefined)
+        .map(([field, text]) => [field, normalizeForSearch(text)] as const),
+      usedEnglishFallback: name === undefined,
+    };
+  });
+}
+
+function indexFor(
+  dict: Translations,
+  enDict: Translations,
+): readonly IndexedEntry[] {
+  let byEnglish = indexes.get(dict);
+  if (byEnglish === undefined) {
+    byEnglish = new WeakMap();
+    indexes.set(dict, byEnglish);
+  }
+  let index = byEnglish.get(enDict);
+  if (index === undefined) {
+    index = buildIndex(dict, enDict);
+    byEnglish.set(enDict, index);
+  }
+  return index;
+}
+
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+
+function atWordStart(text: string, at: number): boolean {
+  return at === 0 || !LETTER_OR_DIGIT.test(text[at - 1]);
+}
+
+/** 1 at the start of a word, INSIDE_WORD inside one, 0 for no hit. */
+function hitShare(text: string, word: string, startOnly: boolean): number {
+  let share = 0;
+  for (
+    let at = text.indexOf(word);
+    at !== -1;
+    at = text.indexOf(word, at + 1)
+  ) {
+    if (atWordStart(text, at)) {
+      return 1;
+    }
+    share = startOnly ? 0 : INSIDE_WORD;
+  }
+  return share;
+}
+
+function bestMatch(
+  item: IndexedEntry,
+  word: string,
+  shortened: boolean,
+): WordMatch | undefined {
+  let best: WordMatch | undefined;
+  for (const [field, text] of item.texts) {
+    if (shortened && !ACTIVE_FIELDS.includes(field)) {
+      continue;
+    }
+    const share = hitShare(text, word, shortened);
+    const score = share * WEIGHTS[field] * (shortened ? SHORTENED : 1);
+    if (score > 0 && (best === undefined || score > best.score)) {
+      best = { score, field };
+    }
+  }
+  return best;
+}
+
+/**
+ * The matches of one query word. A word of four or more characters that hits
+ * nothing is shortened one character at a time (to three at least) and then
+ * counts at the start of a word of the active language, at half weight.
+ */
+function wordMatches(
+  index: readonly IndexedEntry[],
+  word: string,
+): (WordMatch | undefined)[] {
+  const direct = index.map((item) => bestMatch(item, word, false));
+  const characters = [...word];
+  if (direct.some(Boolean) || characters.length < SHORTEN_FROM) {
+    return direct;
+  }
+  for (let length = characters.length - 1; length >= SHORTEST; length--) {
+    const prefix = characters.slice(0, length).join('');
+    const shortened = index.map((item) => bestMatch(item, prefix, true));
+    if (shortened.some(Boolean)) {
+      return shortened;
+    }
+  }
+  return direct;
+}
+
+/** The entry itself, or the nearest switch that shows it while it is hidden. */
+function shownEntry(
+  entry: SettingEntry | undefined,
+  settings: DeepReadonly<ISettings>,
+): SettingEntry | undefined {
+  while (entry?.visible !== undefined && !entry.visible(settings)) {
+    entry = entry.parent === undefined ? undefined : settingEntry(entry.parent);
+  }
+  return entry;
+}
+
+/**
+ * The settings matching `query`, best first. Every word of the query has to
+ * occur; the active language counts more than English (`enDict`). A hidden
+ * row is found as the switch that shows it, which is not switched on.
+ */
+export function searchSettings(
+  query: string,
+  dict: Translations,
+  enDict: Translations,
+  settings: DeepReadonly<ISettings>,
+): SettingHit[] {
+  const words = normalizeForSearch(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) {
+    return [];
+  }
+  const index = indexFor(dict, enDict);
+  const perWord = words.map((word) => wordMatches(index, word));
+  // By registry position, so that equal scores keep the order of the hub.
+  const hits: SettingHit[] = [];
+  index.forEach((item, order) => {
+    const matches = perWord
+      .map((wordHits) => wordHits[order])
+      .filter((match): match is WordMatch => match !== undefined);
+    if (matches.length < words.length) {
+      return;
+    }
+    const target = shownEntry(item.entry, settings);
+    if (target === undefined) {
+      return;
+    }
+    const score = matches.reduce((sum, match) => sum + match.score, 0);
+    const at = index.findIndex((other) => other.entry === target);
+    if ((hits[at]?.score ?? 0) >= score) {
+      return;
+    }
+    hits[at] = {
+      id: target.id,
+      score,
+      matchedIn: [...new Set(matches.map((match) => match.field))],
+      usedEnglishFallback: index[at].usedEnglishFallback,
+    };
+  });
+  return hits.filter(Boolean).sort((a, b) => b.score - a.score);
+}
