@@ -86,7 +86,6 @@ import {
   isFrozen,
   isScannedBean,
   isSelfRoasted,
-  refreshFromQrCode,
   roastShownAs,
   showsCostPerKg,
 } from '../../stores/beans/bean-rules';
@@ -562,16 +561,20 @@ export class BeanInformationComponent {
         const fromCode: Bean = await new BeanMapper().mapServerToClientBean(
           _scannedQRBean,
         );
-        Object.assign(
-          this.actionBean,
-          refreshFromQrCode(this.actionBean, fromCode),
-        );
-        await this.uiBeanStorage.update(this.actionBean);
-        this.uiAnalytics.trackEvent(
-          QR_TRACKING.TITLE,
-          QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
-        );
-        this.uiToast.showInfoToast('QR.BEAN_SUCCESSFULLY_REFRESHED');
+        if (
+          await this.beanCommands.refreshFromQrCode(
+            this.actionBean.config.uuid,
+            fromCode,
+          )
+        ) {
+          this.uiAnalytics.trackEvent(
+            QR_TRACKING.TITLE,
+            QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
+          );
+          this.uiToast.showInfoToast('QR.BEAN_SUCCESSFULLY_REFRESHED');
+        } else {
+          errorOccured = true;
+        }
       } else {
         errorOccured = true;
       }

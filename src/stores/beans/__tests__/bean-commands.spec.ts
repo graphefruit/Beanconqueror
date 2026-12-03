@@ -325,4 +325,33 @@ describe('BeanCommands', () => {
       expect(stored('a').internal_share_code).toBe('');
     });
   });
+  describe('refresh from the QR code', () => {
+    const fromCode = (): IBean => {
+      const bean = new Bean();
+      bean.name = 'From the roaster';
+      bean.roaster = 'Roastery';
+      bean.note = 'Roaster note';
+      return bean;
+    };
+
+    it("stores the roaster's data and keeps the user's own", async () => {
+      expect(await commands.refreshFromQrCode('a', fromCode())).toBeTrue();
+
+      const bean = stored('a');
+      expect(bean.name).toBe('From the roaster');
+      expect(bean.roaster).toBe('Roastery');
+      expect(bean.note).toBe('old');
+      expect(bean.rating).toBe(2);
+      expect(stored('b').name).toBe('Beta');
+    });
+
+    it('changes nothing when it could not be saved', async () => {
+      const before = stored('a');
+      db.failingWrites.add('BEANS');
+
+      expect(await commands.refreshFromQrCode('a', fromCode())).toBeFalse();
+
+      expect(stored('a')).toEqual(before);
+    });
+  });
 });
