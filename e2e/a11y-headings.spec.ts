@@ -9,6 +9,7 @@ import {
   headingsInButtons,
   outlineProblems,
 } from './support/headings';
+import { showScreen as show } from './support/navigation';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 import { startsWith, text, type Language } from './support/texts';
@@ -103,29 +104,6 @@ async function start(page: Page, language: Language): Promise<void> {
   ).toBeVisible();
 }
 
-/** Shows a screen the way the router does, without a reload. */
-async function show(page: Page, route: string): Promise<void> {
-  const shown = page.locator('[data-e2e-shown]');
-  await page
-    .getByRole('heading', { level: 1 })
-    .evaluateAll((headings) =>
-      headings
-        .filter((heading) => heading.checkVisibility())
-        .forEach((heading) => heading.setAttribute('data-e2e-shown', '')),
-    );
-  await page.evaluate((path) => {
-    history.pushState({}, '', path);
-    dispatchEvent(new PopStateEvent('popstate'));
-  }, route);
-  await expect(page).toHaveURL(new RegExp(`${route}$`));
-  // The URL changes at once, the screen only after the router and the
-  // transition; until then the checks would see the screen before.
-  await expect(shown.filter({ visible: true })).toHaveCount(0);
-  await shown.evaluateAll((headings) =>
-    headings.forEach((heading) => heading.removeAttribute('data-e2e-shown')),
-  );
-}
-
 async function expectOutline(page: Page, view: string): Promise<void> {
   await expect
     .poll(async () => outlineProblems(await headingOutline(page)), {
@@ -163,7 +141,9 @@ for (const language of ['en', 'de'] as const) {
     test('every screen has its title as the one level-1 heading', async ({
       page,
     }) => {
-      test.slow();
+      // 36 screens; every screen shown by popstate stays in Ionic's stack
+      // (since Ionic 9.0.13), so the later checks walk a larger page.
+      test.setTimeout(180_000);
       await start(page, language);
       // Lists without entries in the data set get one through their form.
       await show(page, '/roasting-section/dashboard');

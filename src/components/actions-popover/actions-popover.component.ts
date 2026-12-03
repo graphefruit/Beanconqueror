@@ -84,14 +84,14 @@ export function popoverDivider(
 
 /**
  * The name of a button. Ionic moves it from ion-button to the button in its
- * shadow root.
+ * shadow root and leaves an empty aria-label on the host.
  */
 function buttonName(button: Element): string | null {
   return (
-    button.getAttribute('aria-label') ??
+    button.getAttribute('aria-label') ||
     button.shadowRoot
       ?.querySelector('[aria-label]')
-      ?.getAttribute('aria-label') ??
+      ?.getAttribute('aria-label') ||
     null
   );
 }

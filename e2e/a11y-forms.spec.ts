@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { showScreen as show } from './support/navigation';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
@@ -36,15 +37,9 @@ async function start(
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', language);
   await expect(page).toHaveURL(/\/home\/dashboard$/);
-}
-
-/** Shows a screen the way the router does, without a reload. */
-async function show(page: Page, route: string): Promise<void> {
-  await page.evaluate((path) => {
-    history.pushState({}, '', path);
-    dispatchEvent(new PopStateEvent('popstate'));
-  }, route);
-  await expect(page).toHaveURL(new RegExp(`${route}$`));
+  await expect(
+    page.getByRole('heading', { level: 1, name: text(language, 'OVERVIEW') }),
+  ).toBeVisible();
 }
 
 function visible(locator: Locator): Locator {
