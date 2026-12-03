@@ -33,9 +33,9 @@ import { UiVersionStorage } from '../../../services/uiVersionStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { CollectionStore } from '../../../stores/core/collection-store';
 import { StoreHub } from '../../../stores/core/store-hub';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { createLegacyData } from '../../../test-utils/legacy-data-fixture';
 import { BackupCommands } from '../backup-commands';
+import { BackupContent } from '../backup-rules';
 
 /** What an import of a prepared backup uses; the commands are not injected. */
 function commandsWith(_options: {
@@ -415,21 +415,17 @@ describe('BackupCommands reading a backup', () => {
     });
   });
 
-  itKnownWrong(
-    'replaces also the grinders and barista brews of the device when the backup holds none',
-    'leaves them stored, so the imported brews point at grinders of the device',
-    () => {
-      const { commands } = commandsWith({});
+  it('replaces also the grinders and barista brews of the device when the backup holds none', () => {
+    const { commands } = commandsWith({});
 
-      const reading = commands.prepare({ SETTINGS: [{}], BREWS: [] });
+    const reading = commands.prepare({ SETTINGS: [{}], BREWS: [] });
 
-      const content = (reading as { content: Record<string, unknown> }).content;
-      expect(content.MILL).withContext('MILL').toEqual([]);
-      expect(content.BARISTAMODE_BREWS)
-        .withContext('BARISTAMODE_BREWS')
-        .toEqual([]);
-    },
-  );
+    const content = (reading as { content: Record<string, unknown> }).content;
+    expect(content.MILL).withContext('MILL').toEqual([]);
+    expect(content.BARISTAMODE_BREWS)
+      .withContext('BARISTAMODE_BREWS')
+      .toEqual([]);
+  });
 
   it('keeps the grinders and barista brews the backup holds', () => {
     const { commands } = commandsWith({});
@@ -445,6 +441,141 @@ describe('BackupCommands reading a backup', () => {
     const content = (reading as { content: Record<string, unknown> }).content;
     expect(content.MILL).toEqual([mill]);
     expect(content.BARISTAMODE_BREWS).toEqual([barista]);
+  });
+});
+
+describe('BackupCommands replacing the data of the device with a backup', () => {
+  class TestStorage extends StorageClass {
+    public constructor(_path: string) {
+      super(_path);
+    }
+  }
+
+  const FIELDS: Record<string, string> = {
+    uiBeanStorage: 'BEANS',
+    uiPreparationStorage: 'PREPARATION',
+    uiSettingsStorage: 'SETTINGS',
+    uiBrewStorage: 'BREWS',
+    uiMillStorage: 'MILL',
+    uiVersionStorage: 'VERSION',
+    uiGreenBeanStorage: 'GREEN_BEANS',
+    uiRoastingMachineStorage: 'ROASTING_MACHINES',
+    uiWaterStorage: 'WATER',
+    uiGraphStorage: 'GRAPH',
+    uiBaristamodeBrewStorage: 'BARISTAMODE_BREWS',
+  };
+
+  const entry = (_uuid: string, _fields: object = {}) => ({
+    ..._fields,
+    config: { uuid: _uuid, unix_timestamp: 1 },
+  });
+
+  /**
+   * Imports `file` over a device that holds `device`, with real collections
+   * over one database. Like UIStorage.import(), the import writes only the
+   * collections the prepared content holds.
+   */
+  async function importOver(
+    _device: Record<string, unknown[]>,
+    _file: Record<string, unknown>,
+  ) {
+    const database: Record<string, unknown> = structuredClone(_device);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: UIStorage,
+          useValue: {
+            getOrFail: (_key: string) =>
+              Promise.resolve(structuredClone(database[_key] ?? null)),
+            set: (_key: string, _value: unknown) => {
+              database[_key] = structuredClone(_value);
+              return Promise.resolve(true);
+            },
+          },
+        },
+        {
+          provide: UILog,
+          useValue: jasmine.createSpyObj('UILog', [
+            'log',
+            'info',
+            'debug',
+            'error',
+          ]),
+        },
+      ],
+    });
+    const { commands, afterReload } = commandsWith({
+      importBackup: jasmine
+        .createSpy('importBackup')
+        .and.callFake((_content: Record<string, unknown>) => {
+          Object.assign(database, structuredClone(_content));
+          return Promise.resolve({ BACKUP: false });
+        }),
+    });
+    const fields = commands as unknown as Record<string, unknown>;
+    for (const [field, path] of Object.entries(FIELDS)) {
+      const storage = TestBed.runInInjectionContext(
+        () => new TestStorage(path),
+      );
+      await storage.initializeStorage();
+      fields[field] = storage;
+    }
+    const brewReferences = Object.create(BrewReferencesService.prototype);
+    Object.assign(brewReferences, {
+      uiBrewStorage: fields.uiBrewStorage,
+      uiMillStorage: fields.uiMillStorage,
+    });
+    fields.brewReferences = brewReferences;
+
+    const reading = commands.prepare(_file);
+    expect(reading.kind).toBe('backup');
+    const outcome = await commands.importBackup(
+      (reading as { content: BackupContent }).content,
+      '',
+      'Beanconqueror.zip',
+      afterReload,
+    );
+    expect(outcome.kind).toBe('imported');
+    return database;
+  }
+
+  it('leaves only the grinder "Standard", with every imported brew on it, when the backup holds no grinders', async () => {
+    const database = await importOver(
+      {
+        MILL: [entry('niche', { name: 'Niche' }), entry('comandante')],
+        BREWS: [entry('brew-of-device', { mill: 'niche' })],
+      },
+      {
+        SETTINGS: [{}],
+        BREWS: [entry('imported-1', { mill: '' }), entry('imported-2')],
+      },
+    );
+
+    const mills = database.MILL as { name: string; config: { uuid: string } }[];
+    expect(mills.map((_mill) => _mill.name)).toEqual(['Standard']);
+    const brews = database.BREWS as {
+      mill: string;
+      config: { uuid: string };
+    }[];
+    expect(brews.map((_brew) => _brew.config.uuid)).toEqual([
+      'imported-1',
+      'imported-2',
+    ]);
+    for (const brew of brews) {
+      expect(brew.mill)
+        .withContext(brew.config.uuid)
+        .toBe(mills[0].config.uuid);
+    }
+  });
+
+  it('removes the barista brews of the device when the backup holds none', async () => {
+    const database = await importOver(
+      { BARISTAMODE_BREWS: [entry('shot-1'), entry('shot-2')] },
+      { SETTINGS: [{}], BREWS: [] },
+    );
+
+    expect(database.BARISTAMODE_BREWS).toEqual([]);
   });
 });
 
