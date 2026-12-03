@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -160,12 +161,23 @@ export class BrewDetailComponent {
 
   public static readonly COMPONENT_ID = 'brew-detail';
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  /** The shown brew; a new instance after each change. */
-  public readonly data = signal(new Brew());
+  public readonly brew = input<IBrew>();
+  /**
+   * The shown brew; a new instance after each change. Taken from the input at
+   * once: repeat and edit in the header can be tapped while the modal still
+   * opens.
+   */
+  public readonly data = linkedSignal(() => {
+    const data = new Brew();
+    const brew = this.brew();
+    if (brew) {
+      data.initializeByObject(this.uiHelper.copyData(brew));
+    }
+    return data;
+  });
 
   private readonly cuppingChart =
     viewChild<ElementRef<HTMLCanvasElement>>('cuppingChart');
-  public readonly brew = input<IBrew>();
   public readonly loaded = signal(false);
 
   /** The graph of the brew as read from its file; undefined while it is read. */
@@ -260,13 +272,6 @@ export class BrewDetailComponent {
       BREW_TRACKING.TITLE,
       BREW_TRACKING.ACTIONS.DETAIL,
     );
-    const brew = this.brew();
-    if (brew) {
-      const copy: IBrew = this.uiHelper.copyData(brew);
-      const data = new Brew();
-      data.initializeByObject(copy);
-      this.data.set(data);
-    }
     this.loaded.set(true);
     await this.loadFlow();
   }
