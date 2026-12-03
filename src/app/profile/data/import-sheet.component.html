@@ -1,0 +1,84 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    @if (phase() !== 'running') {
+      <ion-buttons slot="start">
+        <ion-button (click)="close()" [attr.aria-label]="'CLOSE' | translate">
+          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+        </ion-button>
+      </ion-buttons>
+    }
+    <ion-title>
+      <span #title role="heading" aria-level="1" tabindex="-1">{{ titleKey() | translate }}</span>
+    </ion-title>
+  </ion-toolbar>
+</ion-header>
+<ion-content class="ion-padding">
+  @if (phase() === 'confirm') {
+    <table>
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col">{{ 'DATA_CORRUPTION_FOUND.DEVICE' | translate }}</th>
+          <th scope="col">{{ 'DATA_BACKUP.IN_FILE' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.labelKey) {
+          <tr>
+            <th scope="row">{{ row.labelKey | translate }}</th>
+            <td>{{ row.device }}</td>
+            <td>{{ row.file }}</td>
+          </tr>
+        }
+        <tr>
+          <th scope="row">{{ 'DATA_BACKUP.LAST_CHANGE' | translate }}</th>
+          <td>{{ dates().device ?? ('DATA_BACKUP.UNKNOWN' | translate) }}</td>
+          <td>{{ dates().file ?? ('DATA_BACKUP.UNKNOWN' | translate) }}</td>
+        </tr>
+      </tbody>
+    </table>
+    @if (warning(); as warning) {
+      <p class="warning">{{ warning.key | translate: warning.params }}</p>
+    }
+    <p>{{ (savesBackup() ? 'PRE_IMPORT_BACKUP_HINT' : 'PRE_IMPORT_BACKUP_HINT_BROWSER') | translate }}</p>
+    <div class="actions">
+      <ion-button (click)="replace()" fill="outline" expand="block">
+        <ion-icon slot="start" name="refresh-outline" aria-hidden="true" />
+        {{ 'DATA_BACKUP.BACKUP_AND_REPLACE' | translate }}
+      </ion-button>
+      <ion-button (click)="close()" fill="clear" expand="block">{{ 'CANCEL' | translate }}</ion-button>
+    </div>
+  } @else {
+    <ol class="steps">
+      @for (step of steps(); track step.labelKey) {
+        <li>
+          <span class="step">{{ step.labelKey | translate }}</span>
+          <span class="state" [class.failed]="step.state === 'failed'">
+            {{ 'DATA_BACKUP.STATE.' + step.state | translate }}
+            @if (step.count; as count) {
+              · {{ count.done }} / {{ count.total }}
+            }
+          </span>
+        </li>
+      }
+    </ol>
+    @if (result(); as result) {
+      <p>{{ result.key | translate }}</p>
+      @if (result.skipped > 0) {
+        <p>{{ 'FULL_IMPORT_UNCHANGED_SKIPPED' | translate: { count: result.skipped } }}</p>
+      }
+    }
+    @if (phase() === 'done') {
+      <div class="actions">
+        <ion-button (click)="close()" color="accent" expand="block">{{ 'DATA_BACKUP.DONE' | translate }}</ion-button>
+        @if (savesBackup()) {
+          <ion-button (click)="close(true)" fill="clear" expand="block">{{ 'DATA_BACKUP.RESTORE_PREVIOUS' | translate }}</ion-button>
+        }
+      </div>
+    } @else if (phase() === 'failed') {
+      <div class="actions">
+        <ion-button (click)="close()" fill="outline" expand="block">{{ 'CLOSE' | translate }}</ion-button>
+      </div>
+    }
+  }
+</ion-content>

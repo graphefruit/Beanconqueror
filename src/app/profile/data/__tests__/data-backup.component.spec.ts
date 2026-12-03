@@ -37,10 +37,21 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { StoreHub } from '../../../../stores/core/store-hub';
-import { BackupCommands } from '../../../../stores/settings/backup-commands';
+import {
+  BackupCommands,
+  ImportOutcome,
+} from '../../../../stores/settings/backup-commands';
+import { ImportProgress } from '../../../../stores/settings/folder-import-rules';
+import { DataSummary } from '../../../../stores/settings/import-sheet-rules';
 import { itKnownWrong } from '../../../../test-utils/known-wrong';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
-import { SettingsDataComponent } from '../settings-data.component';
+import { DataBackupComponent } from '../data-backup.component';
+import {
+  IMPORT_SHEET_ID,
+  ImportRun,
+  ImportSheetComponent,
+  ImportSheetResult,
+} from '../import-sheet.component';
 
 const EXPORT_DIR = 'Download/Beanconqueror_export';
 const ZIP = 'the zip with the data';
@@ -213,7 +224,7 @@ interface CommandsUnderTest {
   ): Promise<unknown[]>;
 }
 
-describe('SettingsDataComponent files of an export and an import', () => {
+describe('DataBackupComponent files of an export and an import', () => {
   let database: MemoryDatabase;
   let page: PageUnderTest;
   let commands: CommandsUnderTest;
@@ -223,7 +234,6 @@ describe('SettingsDataComponent files of an export and an import', () => {
   let showMessageWithList: jasmine.Spy;
   let hideLoadingSpinner: jasmine.Spy;
   let showLoadingSpinner: jasmine.Spy;
-  let setLoadingSpinnerMessage: jasmine.Spy;
   let deviceKeepAwake: jasmine.Spy;
   let deviceAllowSleepAgain: jasmine.Spy;
   let share: jasmine.Spy;
@@ -313,7 +323,6 @@ describe('SettingsDataComponent files of an export and an import', () => {
       showMessageWithDetails,
       showLoadingSpinner,
       hideLoadingSpinner,
-      setLoadingSpinnerMessage,
       withLoadingSpinner: <T>(_work: () => Promise<T>) => _work(),
     };
     const providers = database.providers();
@@ -375,7 +384,7 @@ describe('SettingsDataComponent files of an export and an import', () => {
       uiSettingsStorage: { getDBPath: () => 'SETTINGS' },
       uiVersionStorage: { getDBPath: () => 'VERSION' },
     });
-    const created = Object.create(SettingsDataComponent.prototype) as Record<
+    const created = Object.create(DataBackupComponent.prototype) as Record<
       string,
       unknown
     >;
@@ -435,7 +444,6 @@ describe('SettingsDataComponent files of an export and an import', () => {
     hideLoadingSpinner = jasmine
       .createSpy('hideLoadingSpinner')
       .and.resolveTo();
-    setLoadingSpinnerMessage = jasmine.createSpy('setLoadingSpinnerMessage');
     deviceKeepAwake = jasmine.createSpy('deviceKeepAwake');
     deviceAllowSleepAgain = jasmine.createSpy('deviceAllowSleepAgain');
     buildExportZIP = jasmine
@@ -1749,6 +1757,16 @@ describe('SettingsDataComponent files of an export and an import', () => {
     let importBackup: jasmine.Spy;
     let repairAfterImport: jasmine.Spy;
     let settings: Settings;
+    /** Agrees at once and runs the import, as the sheet does. */
+    let sheet: jasmine.Spy;
+    let progress: ImportProgress[];
+
+    /** What the sheet showed when the import had run. */
+    async function outcome(): Promise<ImportOutcome | undefined> {
+      const result = (await sheet.calls.mostRecent()
+        .returnValue) as ImportSheetResult;
+      return result.outcome;
+    }
 
     /** The page after the question was answered with yes. */
     async function open(_platforms: string[]): Promise<void> {
@@ -1765,21 +1783,35 @@ describe('SettingsDataComponent files of an export and an import', () => {
       settings.matomo_analytics = false;
       importBackup = jasmine
         .createSpy('importBackup')
-        .and.resolveTo({ BACKUP: false });
+        .and.callFake(
+          (...args: [unknown, unknown, unknown, unknown, () => void]) => {
+            // The current data is saved, the data is replaced.
+            args[4]();
+            return Promise.resolve({ BACKUP: false });
+          },
+        );
+      progress = [];
+      sheet = jasmine
+        .createSpy('showImportSheet')
+        .and.callFake(
+          async (_file: DataSummary, _fromFolder: boolean, run: ImportRun) => ({
+            outcome: await run((each) => progress.push(each)),
+          }),
+        );
       repairAfterImport = jasmine
         .createSpy('repairAfterImport')
         .and.resolveTo(true);
       assign({
         settingsStore: { settings: () => settings },
+        settings: () => settings,
+        showImportSheet: sheet,
         settingsCommands: { repairAfterImport },
         uiAlert: {
           showMessage,
           showMessageWithDetails,
           showLoadingSpinner,
           hideLoadingSpinner,
-          setLoadingSpinnerMessage,
           showMessageWithList,
-          showConfirm: () => Promise.resolve('YES'),
         },
         uiHelper: {
           setMomentLocale: () => undefined,
@@ -1827,7 +1859,10 @@ describe('SettingsDataComponent files of an export and an import', () => {
       expect(await read('photo_water.jpg', Directory.Data)).toBe(
         'imported photo_water.jpg',
       );
-      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(await outcome()).toEqual(
+        jasmine.objectContaining({ kind: 'imported', finished: true }),
+      );
+      expect(showMessage).not.toHaveBeenCalled();
       expect(log.error).not.toHaveBeenCalled();
     });
 
@@ -1877,10 +1912,13 @@ describe('SettingsDataComponent files of an export and an import', () => {
           Directory.Data,
         );
         // The data is replaced after the files of the backup were loaded.
-        importBackup.and.callFake(() => {
-          expect(copy).toHaveBeenCalledTimes(1);
-          return Promise.resolve({ BACKUP: false });
-        });
+        importBackup.and.callFake(
+          (...args: [unknown, unknown, unknown, unknown, () => void]) => {
+            expect(copy).toHaveBeenCalledTimes(1);
+            args[4]();
+            return Promise.resolve({ BACKUP: false });
+          },
+        );
 
         await page.importReading(
           commands.prepare(withEntries()),
@@ -1890,23 +1928,23 @@ describe('SettingsDataComponent files of an export and an import', () => {
         );
 
         expect(copy.calls.first().args[0].items.length).toBe(5);
-        expect(setLoadingSpinnerMessage.calls.allArgs()).toEqual(
+        expect(sheet.calls.first().args[1]).toBeTrue();
+        const total = SEEDED_FILES.length;
+        expect(progress).toEqual(
           jasmine.arrayContaining([
-            ['FULL_IMPORT_LOADING_FILES(0|5|0)', false, true],
-            ['FULL_IMPORT_LOADING_FILES(5|5|1)', false, true],
-            ['FULL_IMPORT_SAVING(0|0|1)', false, true],
-            [
-              `FULL_IMPORT_APPLYING_FILES(${SEEDED_FILES.length}|${SEEDED_FILES.length}|1)`,
-              false,
-              true,
-            ],
+            { phase: 'load', done: 0, total: 5, skipped: 0 },
+            { phase: 'load', done: 5, total: 5, skipped: 1 },
+            { phase: 'backup', done: 0, total: 0, skipped: 1 },
+            { phase: 'save', done: 0, total: 0, skipped: 1 },
+            { phase: 'apply', done: total, total, skipped: 1 },
           ]),
         );
-        expect(showLoadingSpinner).toHaveBeenCalledWith('FULL_IMPORT_SAVING');
+        expect(showLoadingSpinner).not.toHaveBeenCalled();
         expect(await filesIn('', Directory.Data)).toEqual(SEEDED_FILES);
-        expect(showMessage.calls.allArgs()).toEqual([
-          ['IMPORT_SUCCESSFULLY FULL_IMPORT_UNCHANGED_SKIPPED(1)'],
-        ]);
+        expect(await outcome()).toEqual(
+          jasmine.objectContaining({ kind: 'imported', skipped: 1 }),
+        );
+        expect(showMessage).not.toHaveBeenCalled();
         expect(log.error).not.toHaveBeenCalled();
       });
 
@@ -1951,36 +1989,24 @@ describe('SettingsDataComponent files of an export and an import', () => {
 
         expect(importBackup).not.toHaveBeenCalled();
         expect(await filesIn('', Directory.Data)).toEqual([]);
-        expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
-          'FULL_IMPORT_FROM_DIRECTORY_NOT_READ',
-          jasmine.any(Error),
-        );
+        expect(await outcome()).toEqual({
+          kind: 'failed',
+          messageKey: 'FULL_IMPORT_FROM_DIRECTORY_NOT_READ',
+          cause: jasmine.any(Error),
+        });
+        expect(showMessageWithDetails).not.toHaveBeenCalled();
         expect(showMessage).not.toHaveBeenCalled();
       });
     });
 
-    it('shows the loading spinner again after reading the data hid it, until the import is finished', async () => {
+    it('hides the spinner of reading the file before the sheet opens, and shows none while the sheet imports', async () => {
       await open(['capacitor', 'android']);
-      const steps: string[] = [];
-      showLoadingSpinner.and.callFake(async () => {
-        steps.push('show');
-      });
-      hideLoadingSpinner.and.callFake(async () => {
-        steps.push('hide');
-      });
-      repairAfterImport.and.callFake(async () => {
-        steps.push(
-          `repair, ${(await filesIn('', Directory.Data)).length} files`,
-        );
-        return true;
-      });
-      // Reading the data anew ends with the update check, which hides it.
-      assign({
-        reinitializeStorages: async () => {
-          steps.push('reload');
-          await hideLoadingSpinner();
+      sheet.and.callFake(
+        async (_file: DataSummary, _folder: boolean, run: ImportRun) => {
+          expect(hideLoadingSpinner).toHaveBeenCalled();
+          return { outcome: await run(() => undefined) };
         },
-      });
+      );
 
       await page.importReading(
         commands.prepare(parsed()),
@@ -1988,16 +2014,48 @@ describe('SettingsDataComponent files of an export and an import', () => {
         'Beanconqueror.zip',
       );
 
-      // Hidden while the question is open.
-      expect(steps).toEqual([
-        'hide',
-        'show',
-        'reload',
-        'hide',
-        'show',
-        `repair, ${SEEDED_FILES.length} files`,
-        'hide',
-      ]);
+      expect(sheet).toHaveBeenCalledTimes(1);
+      expect(showLoadingSpinner).not.toHaveBeenCalled();
+      expect(repairAfterImport).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the automatic backups after the import when the sheet asks for the data from before', async () => {
+      await open(['capacitor', 'android']);
+      sheet.and.callFake(
+        async (_file: DataSummary, _folder: boolean, run: ImportRun) => ({
+          outcome: await run(() => undefined),
+          restore: true,
+        }),
+      );
+      const backups = spyOn(
+        page as unknown as {
+          findAndImportAutomaticBackupFile(): Promise<void>;
+        },
+        'findAndImportAutomaticBackupFile',
+      ).and.resolveTo();
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+
+      expect(backups).toHaveBeenCalledTimes(1);
+    });
+
+    it('imports nothing when the sheet is closed without agreeing', async () => {
+      await open(['capacitor', 'android']);
+      sheet.and.resolveTo({});
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+
+      expect(importBackup).not.toHaveBeenCalled();
+      expect(showMessageWithList).not.toHaveBeenCalled();
+      expect(database.set).not.toHaveBeenCalled();
     });
 
     it('calls the import a success also when files of the backup are missing, and lists them after it', async () => {
@@ -2016,7 +2074,10 @@ describe('SettingsDataComponent files of an export and an import', () => {
 
       expect(await filesIn('', Directory.Data)).toEqual([]);
       expect(log.error).toHaveBeenCalledTimes(SEEDED_FILES.length);
-      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(await outcome()).toEqual(
+        jasmine.objectContaining({ kind: 'imported', finished: true }),
+      );
+      expect(showMessage).not.toHaveBeenCalled();
       expect(showMessageWithList).toHaveBeenCalledOnceWith(
         'IMPORT_FILES_MISSING',
         'IMPORT_FILES_MISSING_TITLE',
@@ -2026,7 +2087,7 @@ describe('SettingsDataComponent files of an export and an import', () => {
       expect(showMessageWithList.calls.argsFor(0)[3].length).toBe(
         SEEDED_FILES.length,
       );
-      expect(showMessage).toHaveBeenCalledBefore(showMessageWithList);
+      expect(sheet).toHaveBeenCalledBefore(showMessageWithList);
     });
 
     it('does not list a file the backup lacks while the app still has it, but lists one missing in both with its entry', async () => {
@@ -2062,7 +2123,10 @@ describe('SettingsDataComponent files of an export and an import', () => {
           '; Skipping import.',
         ],
       ]);
-      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(await outcome()).toEqual(
+        jasmine.objectContaining({ kind: 'imported', finished: true }),
+      );
+      expect(showMessage).not.toHaveBeenCalled();
       expect(showMessageWithList.calls.argsFor(0)[3]).toEqual([
         'IMPORT_FILE_MISSING',
       ]);
@@ -2094,7 +2158,10 @@ describe('SettingsDataComponent files of an export and an import', () => {
 
       expect(await filesIn('', Directory.Data)).toEqual(SEEDED_FILES);
       expect(log.error).not.toHaveBeenCalled();
-      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(await outcome()).toEqual(
+        jasmine.objectContaining({ kind: 'imported', finished: true }),
+      );
+      expect(showMessage).not.toHaveBeenCalled();
       expect(showMessageWithList).not.toHaveBeenCalled();
     });
 
@@ -2119,7 +2186,10 @@ describe('SettingsDataComponent files of an export and an import', () => {
       expect(await filesIn('', Directory.Data)).toEqual(
         SEEDED_FILES.filter((_file) => _file !== 'photo_water.jpg'),
       );
-      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(await outcome()).toEqual(
+        jasmine.objectContaining({ kind: 'imported', finished: true }),
+      );
+      expect(showMessage).not.toHaveBeenCalled();
       expect(showMessageWithList.calls.argsFor(0)[3]).toEqual([
         'IMPORT_FILE_MISSING',
       ]);
@@ -2159,7 +2229,10 @@ describe('SettingsDataComponent files of an export and an import', () => {
         'Beanconqueror.zip',
       );
 
-      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(await outcome()).toEqual(
+        jasmine.objectContaining({ kind: 'imported', finished: true }),
+      );
+      expect(showMessage).not.toHaveBeenCalled();
       expect(showMessageWithList.calls.argsFor(0)[3]).toEqual([
         'IMPORT_FILE_MISSING',
       ]);
@@ -2178,7 +2251,10 @@ describe('SettingsDataComponent files of an export and an import', () => {
       expect(await filesIn('', Directory.Documents)).toEqual([]);
       // It does not even try.
       expect(log.error).not.toHaveBeenCalled();
-      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(await outcome()).toEqual(
+        jasmine.objectContaining({ kind: 'imported', finished: true }),
+      );
+      expect(showMessage).not.toHaveBeenCalled();
       expect(showMessageWithList).not.toHaveBeenCalled();
     });
 
@@ -2196,9 +2272,11 @@ describe('SettingsDataComponent files of an export and an import', () => {
       expect(await filesIn('', Directory.Data)).toEqual([]);
       expect(repairAfterImport).not.toHaveBeenCalled();
       expect(showMessage).not.toHaveBeenCalled();
-      expect(showMessageWithDetails.calls.allArgs()).toEqual([
-        ['IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED', cause],
-      ]);
+      expect(await outcome()).toEqual({
+        kind: 'failed',
+        messageKey: 'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
+        cause,
+      });
     });
 
     it('hands the settings on with the view as text', async () => {
@@ -2309,7 +2387,10 @@ describe('SettingsDataComponent files of an export and an import', () => {
       expect(use).toHaveBeenCalledOnceWith('de');
       expect(setMomentLocale).toHaveBeenCalledOnceWith('de');
       expect(adjustTheme).toHaveBeenCalledTimes(1);
-      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(await outcome()).toEqual(
+        jasmine.objectContaining({ kind: 'imported', finished: true }),
+      );
+      expect(showMessage).not.toHaveBeenCalled();
       expect(question).toHaveBeenCalledTimes(1);
     });
 
@@ -2327,9 +2408,9 @@ describe('SettingsDataComponent files of an export and an import', () => {
         'Beanconqueror.zip',
       );
 
-      expect(showMessage.calls.allArgs()).toEqual([
-        ['IMPORT_STORED_NOT_FINISHED'],
-      ]);
+      expect(await outcome()).toEqual(
+        jasmine.objectContaining({ kind: 'imported', finished: false }),
+      );
       expect(showMessageWithDetails).not.toHaveBeenCalled();
       expect(enableTracking).toHaveBeenCalledTimes(1);
     });
@@ -2362,17 +2443,21 @@ describe('SettingsDataComponent files of an export and an import', () => {
       );
 
       expect(showMessage).not.toHaveBeenCalled();
-      expect(showMessageWithDetails.calls.allArgs()).toEqual([
-        ['IMPORT_STORED_RELOAD_FAILED', error],
-      ]);
+      expect(await outcome()).toEqual({
+        kind: 'failed',
+        messageKey: 'IMPORT_STORED_RELOAD_FAILED',
+        cause: error,
+      });
     });
 
     it('does not report a failure when a step after the success message fails', async () => {
       await open(['capacitor', 'ios']);
-      spyOn(
-        page as unknown as { reportFilesNotCopied(): Promise<void> },
-        'reportFilesNotCopied',
-      ).and.rejectWith(new Error('alert not shown'));
+      assign({
+        uiAnalytics: {
+          disableTracking: () => undefined,
+          enableTracking: () => Promise.reject(new Error('not tracked')),
+        },
+      });
 
       await page.importReading(
         commands.prepare(parsed()),
@@ -2380,7 +2465,10 @@ describe('SettingsDataComponent files of an export and an import', () => {
         'Beanconqueror.zip',
       );
 
-      expect(showMessage.calls.allArgs()).toEqual([['IMPORT_SUCCESSFULLY']]);
+      expect(await outcome()).toEqual(
+        jasmine.objectContaining({ kind: 'imported', finished: true }),
+      );
+      expect(showMessage).not.toHaveBeenCalled();
       expect(showMessageWithDetails).not.toHaveBeenCalled();
     });
 
@@ -2395,18 +2483,13 @@ describe('SettingsDataComponent files of an export and an import', () => {
     ] as [string, unknown, string][]) {
       it(`refuses ${name} as no backup before anything is asked or imported`, async () => {
         await open(['capacitor', 'android']);
-        const { uiAlert } = page as unknown as {
-          uiAlert: { showConfirm: () => Promise<string> };
-        };
-        const confirm = spyOn(uiAlert, 'showConfirm').and.resolveTo('YES');
-
         await page.importReading(
           commands.prepare(content),
           IMPORT_DIR,
           'Beanconqueror.zip',
         );
 
-        expect(confirm).not.toHaveBeenCalled();
+        expect(sheet).not.toHaveBeenCalled();
         expect(importBackup).not.toHaveBeenCalled();
         expect(showMessage).not.toHaveBeenCalled();
         expect(hideLoadingSpinner).toHaveBeenCalled();
@@ -3471,32 +3554,38 @@ describe('SettingsDataComponent files of an export and an import', () => {
   });
 });
 
-describe('SettingsDataComponent asking before an import', () => {
+describe('DataBackupComponent opening the import sheet', () => {
+  const DEVICE: DataSummary = {
+    counts: { BREWS: 6, BEANS: 2, PREPARATION: 1, MILL: 1 },
+    newest: 2000,
+  };
+
   function componentWith(_options: {
-    savesBackup: boolean;
-    choice: 'YES' | 'NO';
-    outcome?: unknown;
+    savesBackup?: boolean;
+    tablet?: boolean;
+    result?: ImportSheetResult;
   }) {
     const uiAlert = jasmine.createSpyObj('UIAlert', {
-      showLoadingSpinner: Promise.resolve(),
       hideLoadingSpinner: Promise.resolve(),
       showMessage: Promise.resolve(),
       showMessageWithDetails: Promise.resolve(),
-      showConfirm: Promise.resolve(_options.choice),
-      setLoadingSpinnerMessage: undefined,
     });
-    const backup = {
-      savesBackupBeforeImport: () => _options.savesBackup,
-      importBackup: jasmine.createSpy('importBackup').and.resolveTo(
-        _options.outcome ?? {
-          kind: 'failed',
-          messageKey: 'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
-          cause: undefined,
-        },
-      ),
+    const modal = {
+      present: jasmine.createSpy('present').and.resolveTo(),
+      onWillDismiss: () => Promise.resolve({ data: _options.result }),
     };
+    const modalCtrl = {
+      create: jasmine.createSpy('create').and.resolveTo(modal),
+    };
+    const backup = {
+      savesBackupBeforeImport: () => _options.savesBackup ?? true,
+      deviceSummary: () => DEVICE,
+      importBackup: jasmine.createSpy('importBackup'),
+    };
+    const settings = new Settings();
+    settings.date_format = 'YYYY-MM-DD';
     // Only what the import of a read file uses; it is not rendered.
-    const component = Object.create(SettingsDataComponent.prototype) as {
+    const component = Object.create(DataBackupComponent.prototype) as {
       importReading(
         _reading: unknown,
         _folder: string,
@@ -3506,93 +3595,111 @@ describe('SettingsDataComponent asking before an import', () => {
     Object.assign(component, {
       uiAlert,
       backup,
+      modalCtrl,
+      settings: () => settings,
+      tabletLayout: { tablet: () => _options.tablet ?? false },
       uiLog: { log: () => undefined, error: () => undefined },
       translate: { instant: (_key: string) => _key },
     });
-    const reading = { kind: 'backup', content: { SETTINGS: [{}] } };
-    const run = () =>
-      component.importReading(reading, '', 'Beanconqueror 2.zip');
-    return { run, uiAlert, importBackup: backup.importBackup, reading };
+    const run = (_content: unknown = { SETTINGS: [{}], BREWS: [{}, {}] }) =>
+      component.importReading(
+        { kind: 'backup', content: _content },
+        '',
+        'Beanconqueror 2.zip',
+      );
+    return {
+      run,
+      uiAlert,
+      modalCtrl,
+      modal,
+      importBackup: backup.importBackup,
+    };
   }
 
-  it('asks before the import and says where the current data is saved', async () => {
-    const { run, uiAlert, importBackup, reading } = componentWith({
-      savesBackup: true,
-      choice: 'YES',
-    });
+  it('opens the sheet with the file and the device after hiding the spinner, as a sheet on a phone', async () => {
+    const { run, uiAlert, modalCtrl, modal } = componentWith({});
 
     await run();
 
-    expect(uiAlert.showConfirm).toHaveBeenCalledOnceWith(
-      'PRE_IMPORT_BACKUP_HINT',
-      'IMPORT_REPLACE_ALL_DATA_QUESTION',
-      true,
-    );
-    // No spinner while the question is open, the import starts after it.
-    expect(
-      uiAlert.hideLoadingSpinner.calls.first().invocationOrder,
-    ).toBeLessThan(uiAlert.showConfirm.calls.first().invocationOrder);
-    expect(uiAlert.showConfirm).toHaveBeenCalledBefore(importBackup);
-    expect(importBackup).toHaveBeenCalledOnceWith(
-      reading.content,
-      '',
-      'Beanconqueror 2.zip',
-      jasmine.any(Function),
-      { copier: undefined, onProgress: jasmine.any(Function) },
-    );
+    expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledBefore(modalCtrl.create);
+    const [options] = modalCtrl.create.calls.first().args as [
+      {
+        component: unknown;
+        id: string;
+        cssClass: string;
+        breakpoints?: number[];
+        componentProps: Record<string, unknown>;
+      },
+    ];
+    expect(options.component).toBe(ImportSheetComponent);
+    expect(options.id).toBe(IMPORT_SHEET_ID);
+    expect(options.cssClass).toBe('bq-sheet');
+    expect(options.breakpoints).toEqual([0, 1]);
+    expect(options.componentProps).toEqual({
+      file: {
+        counts: { BREWS: 2, BEANS: 0, PREPARATION: 0, MILL: 0 },
+        newest: undefined,
+      },
+      device: DEVICE,
+      fromFolder: false,
+      savesBackup: true,
+      run: jasmine.any(Function),
+      dateFormat: 'YYYY-MM-DD',
+    });
+    expect(modal.present).toHaveBeenCalledTimes(1);
   });
 
-  it('says that no backup file is written in the browser', async () => {
-    const { run, uiAlert, importBackup } = componentWith({
+  it('opens a dialog without breakpoints on a tablet, and says when no backup is written', async () => {
+    const { run, modalCtrl } = componentWith({
+      tablet: true,
       savesBackup: false,
-      choice: 'YES',
     });
 
     await run();
 
-    expect(uiAlert.showConfirm).toHaveBeenCalledOnceWith(
-      'PRE_IMPORT_BACKUP_HINT_BROWSER',
-      'IMPORT_REPLACE_ALL_DATA_QUESTION',
-      true,
-    );
-    expect(importBackup).toHaveBeenCalledTimes(1);
+    const [options] = modalCtrl.create.calls.first().args as [
+      { breakpoints?: number[]; componentProps: { savesBackup: boolean } },
+    ];
+    expect(options.breakpoints).toBeUndefined();
+    expect(options.componentProps.savesBackup).toBeFalse();
   });
 
-  it('imports nothing when the question is declined', async () => {
-    const { run, uiAlert, importBackup } = componentWith({
-      savesBackup: true,
-      choice: 'NO',
-    });
+  it('imports nothing and shows no message when the sheet is closed', async () => {
+    const { run, uiAlert, importBackup } = componentWith({ result: undefined });
 
     await run();
 
     expect(importBackup).not.toHaveBeenCalled();
-    expect(uiAlert.showLoadingSpinner).not.toHaveBeenCalled();
     expect(uiAlert.showMessage).not.toHaveBeenCalled();
     expect(uiAlert.showMessageWithDetails).not.toHaveBeenCalled();
   });
 
-  it('tells what became of the data when the import failed, with its error, and nothing of a success', async () => {
-    const cause = new Error('disk full');
+  it('shows no message of its own after a failed import: the sheet showed it', async () => {
     const { run, uiAlert } = componentWith({
-      savesBackup: true,
-      choice: 'YES',
-      outcome: {
-        kind: 'failed',
-        messageKey: 'PRE_IMPORT_BACKUP_FAILED',
-        cause,
+      result: {
+        outcome: {
+          kind: 'failed',
+          messageKey: 'PRE_IMPORT_BACKUP_FAILED',
+          cause: new Error('disk full'),
+        },
       },
     });
 
     await run();
 
-    expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledBefore(
-      uiAlert.showMessageWithDetails,
-    );
-    expect(uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
-      'PRE_IMPORT_BACKUP_FAILED',
-      cause,
-    );
     expect(uiAlert.showMessage).not.toHaveBeenCalled();
+    expect(uiAlert.showMessageWithDetails).not.toHaveBeenCalled();
+  });
+
+  it('refuses a file whose lists are broken before the sheet opens', async () => {
+    const { run, uiAlert, modalCtrl } = componentWith({});
+
+    await run({ SETTINGS: [{}], BREWS: 'not a list' });
+
+    expect(modalCtrl.create).not.toHaveBeenCalled();
+    expect(uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
+      'INVALID_FILE_DATA',
+      'BREWS is no list',
+    );
   });
 });

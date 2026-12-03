@@ -169,7 +169,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expectFocusRing(page, page.getByRole('tab', { name: 'General' }));
     await expectFocusRing(
       page,
-      page.getByRole('button', { name: 'Import', exact: true }),
+      page.getByRole('button', { name: /^Import from file/ }),
     );
     await expectFocusRing(
       page,

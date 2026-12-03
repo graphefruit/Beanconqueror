@@ -67,8 +67,12 @@ import {
   stageFolderFiles,
   zipItem,
 } from './folder-import-rules';
+import { DataSummary, summarize } from './import-sheet-rules';
 import { SettingsCommands } from './settings-commands';
 import { SettingsStore } from './settings.store';
+
+/** The backup the app writes after every change (UIExportImportHelper). */
+const INTERNAL_BACKUP_FILE = 'Beanconqueror.zip';
 
 /** A chosen file read for an import, or why it is not imported. */
 export type BackupReading =
@@ -181,6 +185,25 @@ export class BackupCommands {
   /** Whether an import saves the current data first; not in the browser. */
   public savesBackupBeforeImport(): boolean {
     return this.uiExportImportHelper.savesBackupBeforeImport();
+  }
+
+  /** What the device holds, compared with a file before an import. */
+  public deviceSummary(): DataSummary {
+    return summarize({
+      BREWS: this.uiBrewStorage.getAllEntries(),
+      BEANS: this.uiBeanStorage.getAllEntries(),
+      PREPARATION: this.uiPreparationStorage.getAllEntries(),
+      MILL: this.uiMillStorage.getAllEntries(),
+    });
+  }
+
+  /**
+   * When the internal backup, which the app writes after every change, was
+   * written last; undefined when there is none, as in the browser.
+   */
+  public async lastAutomaticBackup(): Promise<number | undefined> {
+    return (await this.uiFileHelper.statInternalFile(INTERNAL_BACKUP_FILE))
+      ?.mtime;
   }
 
   /**
@@ -330,12 +353,14 @@ export class BackupCommands {
         };
       }
       const skipped = staging?.unchanged.size ?? 0;
-      onProgress({ phase: 'save', done: 0, total: 0, skipped });
+      onProgress({ phase: 'backup', done: 0, total: 0, skipped });
       const imported = await this.storeHub.reload(async () => {
         const result = await this.uiExportImportHelper.importBackup(
           content,
           'import',
           fileName,
+          false,
+          () => onProgress({ phase: 'save', done: 0, total: 0, skipped }),
         );
         if (result.BACKUP === false) {
           stored = true;

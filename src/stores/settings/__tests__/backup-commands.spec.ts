@@ -127,7 +127,45 @@ describe('BackupCommands importing a backup', () => {
       prepared(),
       'import',
       'Beanconqueror 2.zip',
+      false,
+      jasmine.any(Function),
     );
+  });
+
+  it('tells that it saves the current data, and that it replaces the data only once the helper says so', async () => {
+    const phases: string[] = [];
+    let replacing: () => void = () => undefined;
+    const { commands } = commandsWith({
+      importBackup: jasmine
+        .createSpy('importBackup')
+        .and.callFake(
+          (
+            _data: unknown,
+            _source: string,
+            _fileName: string,
+            _unreadable: boolean,
+            _replacing: () => void,
+          ) => {
+            replacing = _replacing;
+            phases.push('helper');
+            return Promise.resolve({ BACKUP: true });
+          },
+        ),
+    });
+
+    await commands.importBackup(
+      prepared(),
+      '',
+      'a.zip',
+      () => Promise.resolve(),
+      {
+        onProgress: ({ phase }) => phases.push(phase),
+      },
+    );
+    expect(phases).toEqual(['backup', 'helper']);
+
+    replacing();
+    expect(phases).toEqual(['backup', 'helper', 'save']);
   });
 
   it('points imported brews at the standard mill and repairs the settings', async () => {

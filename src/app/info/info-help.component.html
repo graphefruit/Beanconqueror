@@ -1,0 +1,40 @@
+<h2 class="bq-section-title">{{ 'INFO_HELP.SECTION_HELP' | translate }}</h2>
+<ion-list class="bq-rows" inset>
+  <ion-item [routerLink]="links.contact" detail="true">
+    <ion-label>{{ 'INFO_HELP.SUPPORT' | translate }}</ion-label>
+  </ion-item>
+  <ion-item (click)="shareLogs()" button detail="false">
+    <ion-label>
+      {{ 'INFO_HELP.SHARE_LOGS' | translate }}
+      <p class="bq-state">{{ 'INFO_HELP.SHARE_LOGS_DESCRIPTION' | translate }}</p>
+    </ion-label>
+  </ion-item>
+  <ion-item [routerLink]="links.logs" detail="true" lines="none">
+    <ion-label>
+      {{ 'NAV_LOGS' | translate }}
+      <p class="bq-state">
+        @for (log of activeLogs(); track log) {
+          {{ log | translate }}{{ $last ? '' : ', ' }}
+        } @empty {
+          {{ 'INFO_HELP.LOGS_ALL_OFF' | translate }}
+        }
+      </p>
+    </ion-label>
+  </ion-item>
+</ion-list>
+
+<h2 class="bq-section-title">{{ 'INFO_HELP.SECTION_APP' | translate }}</h2>
+<ion-list class="bq-rows" inset>
+  <ion-item [routerLink]="links.about" detail="true" lines="none">
+    <ion-label>{{ 'NAV_ABOUT_US' | translate }}</ion-label>
+  </ion-item>
+</ion-list>
+
+<h2 class="bq-section-title">{{ 'INFO_HELP.SECTION_LEGAL' | translate }}</h2>
+<ion-list class="bq-rows" inset>
+  @for (entry of links.legal; track entry.link) {
+    <ion-item [routerLink]="entry.link" detail="true" [lines]="$last ? 'none' : undefined">
+      <ion-label>{{ entry.labelKey | translate }}</ion-label>
+    </ion-item>
+  }
+</ion-list>

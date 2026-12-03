@@ -21,9 +21,9 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderComponent } from '../../components/header/header.component';
 import { TabPanelDirective } from '../../directive/tab-panel.directive';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
+import { DataBackupComponent } from '../profile/data/data-backup.component';
 import { SettingsAiComponent } from './sections/settings-ai.component';
 import { SettingsArchiveComponent } from './sections/settings-archive.component';
-import { SettingsDataComponent } from './sections/settings-data.component';
 import { SettingsFeaturesComponent } from './sections/settings-features.component';
 import { SettingsGeneralComponent } from './sections/settings-general.component';
 import { SettingsGraphColorsComponent } from './sections/settings-graph-colors.component';
@@ -53,7 +53,7 @@ import { SettingsWebhookComponent } from './sections/settings-webhook.component'
     IonSegment,
     IonSegmentButton,
     IonLabel,
-    SettingsDataComponent,
+    DataBackupComponent,
     SettingsGeneralComponent,
     SettingsFeaturesComponent,
     SettingsArchiveComponent,

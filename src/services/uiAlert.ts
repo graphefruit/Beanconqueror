@@ -4,7 +4,6 @@ import { AlertController, ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { LogTextComponent } from '../app/info/log/log-text/log-text.component';
 import { AppEvent } from '../classes/appEvent/appEvent';
 import { AppEventType } from '../enums/appEvent/appEvent';
 import { FilesystemErrorPopoverComponent } from '../popover/filesystem-error-popover/filesystem-error-popover.component';
@@ -263,14 +262,6 @@ export class UIAlert {
    * Shows a modal with the current log content.
    * Resolves after the modal was dismissed.
    */
-  public async copyLogfiles(): Promise<void> {
-    const modal = await this.modalController.create({
-      component: LogTextComponent,
-    });
-    await modal.present();
-    await modal.onWillDismiss();
-  }
-
   /**
    * Shows a an alert modal for iOS IndexedDB failures. The modal will reload
    * the page when its button is pressed.

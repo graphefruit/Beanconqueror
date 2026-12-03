@@ -43,6 +43,7 @@ import { UIUpdate } from '../../../services/uiUpdate';
 import { UiVersionStorage } from '../../../services/uiVersionStorage';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { BackupCommands } from '../../../stores/settings/backup-commands';
 import { accessibleName } from '../../../test-utils';
 import { FakeHealthPort } from '../../../test-utils/fake-health-port';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
@@ -138,6 +139,10 @@ describe('SettingsPage rendered', () => {
         UIHealthKit,
         { provide: HEALTH_PORT, useFactory: () => new FakeHealthPort() },
         { provide: TextToSpeechService, useValue: { available: true } },
+        {
+          provide: BackupCommands,
+          useValue: { lastAutomaticBackup: () => Promise.resolve(undefined) },
+        },
       ],
     });
     const storage = TestBed.inject(UISettingsStorage);
@@ -176,7 +181,6 @@ describe('SettingsPage rendered', () => {
       ),
     ).toEqual(
       [
-        'PAGE_SETTINGS_TRANSFER',
         'PAGE_SETTINGS_GENERAL',
         'PAGE_SETTINGS_MANAGE_FEATURES',
         'PAGE_SETTINGS_MANAGE_ARCHIVE',

@@ -114,7 +114,7 @@ const FORMER_MENU_PAGES = [
   {
     entry: 'Info & support',
     url: /\/home\/profile\/info$/,
-    title: 'About Beanconqueror',
+    title: 'Info & help',
   },
   {
     entry: 'Water',
@@ -243,7 +243,7 @@ for (const { from, to, title } of [
     title: 'Bean parameters',
   },
   { from: '/settings', to: '/home/profile/settings', title: 'Settings' },
-  { from: '/info', to: '/home/profile/info', title: 'About Beanconqueror' },
+  { from: '/info', to: '/home/profile/info', title: 'Info & help' },
   { from: '/info/about', to: '/home/profile/info/about', title: 'About us' },
   { from: '/water-section', to: '/home/profile/water', title: 'Water' },
   { from: '/water-section/water', to: '/home/profile/water', title: 'Water' },

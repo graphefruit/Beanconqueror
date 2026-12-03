@@ -9,43 +9,62 @@ import {
 } from './support/first-run-data';
 import type { NativeBoundary } from './support/native';
 import { openFromProfile } from './support/profile';
+import { readStoredValue } from './support/stored-values';
 
-/** The info pages of the profile: legal texts, about, contact, licences and logs. */
+/** Info & help in the profile: support, logs, about and the legal texts. */
 
 // Once tracking is on, the analytics script cannot set its cookies on localhost.
 test.use({
   allowedConsoleErrors: [/^There was an error setting cookie `_pk_/],
 });
 
+/** The pages in the order the info page lists them; `link` names the entry. */
 const PAGES = [
   {
-    entry: 'Impressum',
+    link: 'Support & contact',
+    title: 'Contact',
+    url: /\/home\/profile\/info\/contact$/,
+  },
+  {
+    link: 'Logs Device logs off',
+    title: 'Logs',
+    url: /\/home\/profile\/info\/logs$/,
+  },
+  {
+    link: 'About us',
+    title: 'About us',
+    url: /\/home\/profile\/info\/about$/,
+  },
+  {
+    link: 'Impressum',
+    title: 'Impressum',
     url: /\/home\/profile\/info\/impressum$/,
     heading: 'Legal disclosure in accordance with §5 TMG',
   },
   {
-    entry: 'Privacy',
+    link: 'Privacy',
+    title: 'Privacy',
     url: /\/home\/profile\/info\/privacy$/,
     heading: 'Privacy Policy of beanconqueror.com',
   },
   {
-    entry: 'Terms & Conditions',
+    link: 'Terms & Conditions',
+    title: 'Terms & Conditions',
     url: /\/home\/profile\/info\/terms$/,
     heading: 'Terms & Conditions',
   },
   {
-    entry: 'Cookies',
+    link: 'Cookies',
+    title: 'Cookies',
     url: /\/home\/profile\/info\/cookie$/,
     heading: 'Cookie Policy of beanconqueror.com',
   },
-  { entry: 'About us', url: /\/home\/profile\/info\/about$/ },
-  { entry: 'Contact', url: /\/home\/profile\/info\/contact$/ },
   {
-    entry: 'OSS Licenses',
+    link: 'OSS Licenses',
+    title: 'OSS Licenses',
     url: /\/home\/profile\/info\/licences$/,
     heading: 'Ionic Framework',
   },
-  { entry: 'Logs', url: /\/home\/profile\/info\/logs$/ },
 ] as const;
 
 function infoLinks(page: Page) {
@@ -56,16 +75,20 @@ async function openInfo(page: Page): Promise<void> {
   await openFromProfile(page, 'Info & support');
   await expect(page).toHaveURL(/\/home\/profile\/info$/);
   await expect(
-    page.getByRole('banner').getByText('About Beanconqueror', { exact: true }),
+    page.getByRole('banner').getByText('Info & help', { exact: true }),
   ).toBeVisible();
 }
 
-async function openInfoPage(page: Page, entry: string): Promise<void> {
+async function openInfoPage(
+  page: Page,
+  link: string,
+  title: string = link,
+): Promise<void> {
   await infoLinks(page)
-    .and(page.getByRole('link', { name: entry, exact: true }))
+    .and(page.getByRole('link', { name: link, exact: true }))
     .click();
   await expect(
-    page.getByRole('banner').getByText(entry, { exact: true }),
+    page.getByRole('banner').getByText(title, { exact: true }),
   ).toBeVisible();
 }
 
@@ -87,21 +110,30 @@ async function recordOpenedUrls(native: NativeBoundary): Promise<string[]> {
   return opened;
 }
 
-test('the info page lists the legal texts, about, contact, licences and logs', async ({
+test('the info page groups help, the app and the legal texts', async ({
   page,
 }) => {
   await startAtInfo(page);
+  const content = page.locator('info ion-content');
+  await expect(content.getByRole('heading', { level: 2 })).toHaveText([
+    'Help',
+    'App',
+    'Legal',
+  ]);
   const links = infoLinks(page);
   await expect(links).toHaveCount(PAGES.length);
-  for (const [index, { entry }] of PAGES.entries()) {
-    await expect(links.nth(index)).toHaveAccessibleName(entry);
+  for (const [index, { link }] of PAGES.entries()) {
+    await expect(links.nth(index)).toHaveAccessibleName(link);
   }
+  await expect(
+    content.getByRole('button', { name: /^Share logs …/ }),
+  ).toBeVisible();
 });
 
-for (const { entry, url, ...rest } of PAGES) {
-  test(`${entry} opens from the info page and leads back`, async ({ page }) => {
+for (const { link, title, url, ...rest } of PAGES) {
+  test(`${title} opens from the info page and leads back`, async ({ page }) => {
     await startAtInfo(page);
-    await openInfoPage(page, entry);
+    await openInfoPage(page, link, title);
     await expect(page).toHaveURL(url);
     if ('heading' in rest) {
       await expect(
@@ -110,7 +142,7 @@ for (const { entry, url, ...rest } of PAGES) {
     }
     await page
       .getByRole('banner')
-      .filter({ hasText: entry })
+      .filter({ hasText: title })
       .getByRole('button', { name: 'back' })
       .click();
     await expect(page).toHaveURL(/\/home\/profile\/info$/);
@@ -156,7 +188,7 @@ test('contact opens the website and GitHub in the browser', async ({
 }) => {
   const opened = await recordOpenedUrls(native);
   await startAtInfo(page);
-  await openInfoPage(page, 'Contact');
+  await openInfoPage(page, 'Support & contact', 'Contact');
   const content = page.locator('contact ion-content');
   await expect(
     content.getByText('Suggestions, questions, bugs or requests?'),
@@ -183,19 +215,60 @@ test('a licence opens its text and its project page', async ({
   const content = page.locator('licences ion-content');
   const first = content.locator('ion-card').first();
   const text = first.getByText('Copyright 2015-present Drifty Co.');
+  const toggle = first.getByRole('button', {
+    name: 'Licence text of Ionic Framework',
+  });
 
   await expect(
     first.getByRole('heading', { level: 2, name: 'Ionic Framework' }),
   ).toBeVisible();
   await expect(text).toHaveCount(0);
-  await first.getByRole('button', { name: 'More information' }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
   await expect(text).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   // Only the licence tapped opens.
   await expect(content.getByText(/^Copyright/)).toHaveCount(1);
-  await first.getByRole('button', { name: 'More information' }).click();
+  await toggle.click();
   await expect(text).toHaveCount(0);
 
-  await first.getByRole('button', { name: 'Ionic Framework' }).click();
+  await first
+    .getByRole('button', { name: 'Website of Ionic Framework' })
+    .click();
   await expect.poll(() => opened).toEqual(['https://ionicframework.com/']);
   await expect(page).toHaveURL(/\/home\/profile\/info\/licences$/);
+});
+
+test('the log page switches the device logs in one place, and the info page names them', async ({
+  page,
+}) => {
+  await startAtInfo(page);
+  await openInfoPage(page, 'Logs Device logs off', 'Logs');
+  const scale = page
+    .locator('log ion-content')
+    .getByRole('checkbox', { name: 'Bluetooth scale' });
+  await expect(
+    page.locator('log ion-content').getByRole('checkbox'),
+  ).toHaveCount(4);
+
+  await scale.click();
+  await expect(scale).toBeChecked();
+  await expect
+    .poll(
+      async () =>
+        (await readStoredValue<{ scale_log: boolean }[]>(page, 'SETTINGS'))?.[0]
+          .scale_log,
+    )
+    .toBe(true);
+
+  await page
+    .getByRole('banner')
+    .filter({ hasText: 'Logs' })
+    .getByRole('button', { name: 'back' })
+    .click();
+  await expect(
+    infoLinks(page).and(
+      page.getByRole('link', { name: 'Logs Bluetooth scale' }),
+    ),
+  ).toBeVisible();
 });

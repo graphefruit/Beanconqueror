@@ -29,21 +29,21 @@ test('info pages', async ({ page }) => {
   await startWith(page);
   await startDone(page);
   await openFromProfile(page, 'Info & support');
-  await expect(page.getByRole('link', { name: 'Logs' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Logs/ })).toBeVisible();
   await shot(page, 'info');
 
-  for (const [entry, name] of [
-    ['Impressum', 'impressum'],
-    ['Privacy', 'privacy'],
-    ['Terms & Conditions', 'terms'],
-    ['Cookies', 'cookie'],
-    ['About us', 'about'],
-    ['Contact', 'contact'],
-    ['OSS Licenses', 'licences'],
+  for (const [link, entry, name] of [
+    ['Impressum', 'Impressum', 'impressum'],
+    ['Privacy', 'Privacy', 'privacy'],
+    ['Terms & Conditions', 'Terms & Conditions', 'terms'],
+    ['Cookies', 'Cookies', 'cookie'],
+    ['About us', 'About us', 'about'],
+    ['Support & contact', 'Contact', 'contact'],
+    ['OSS Licenses', 'OSS Licenses', 'licences'],
   ] as const) {
     await page
       .locator('info ion-content')
-      .getByRole('link', { name: entry, exact: true })
+      .getByRole('link', { name: link, exact: true })
       .click();
     await expect(
       page.getByRole('banner').getByText(entry, { exact: true }),
@@ -51,8 +51,7 @@ test('info pages', async ({ page }) => {
     await shot(page, name);
     if (name === 'licences') {
       await page
-        .getByRole('button', { name: 'More information' })
-        .first()
+        .getByRole('button', { name: 'Licence text of Ionic Framework' })
         .click();
       await expect(
         page.getByText('Copyright 2015-present Drifty Co.'),

@@ -149,7 +149,7 @@ export class ShareService {
    * Shares the log files and the support info after the user agreed to what
    * they can contain. In the browser or without readable files, the log in
    * memory is shared as one file instead; when that cannot be written either,
-   * it is shown as text to copy.
+   * the log, earlier sessions included, is copied to the clipboard.
    */
   public async shareLogs(): Promise<void> {
     const choice = await this.uiAlert.showConfirmWithYesNoTranslation(
@@ -172,8 +172,18 @@ export class ShareService {
           'SHARE_LOGS_PREPARING',
         );
     if (!shared) {
-      await this.uiAlert.copyLogfiles();
+      await this.copyLogs();
     }
+  }
+
+  private async copyLogs(): Promise<void> {
+    try {
+      await this.uiLog.loadEarlier();
+    } catch (ex) {
+      // The entries of this session still help.
+      this.uiLog.error('Share - earlier log entries not read', ex);
+    }
+    await this.uiHelper.copyToClipboard(stringify(this.uiLog.getLogs()));
   }
 
   /** Resolves false when neither the files nor the log in memory were shared. */

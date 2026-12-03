@@ -1,0 +1,56 @@
+:host {
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: var(--bq-space-1) var(--bq-space-2) var(--bq-space-1) 0;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  th[scope='row'] {
+    font-weight: normal;
+    color: var(--bq-text-secondary);
+  }
+
+  .warning {
+    font-weight: 600;
+  }
+
+  .steps {
+    margin: 0;
+    padding-inline-start: var(--bq-space-6);
+
+    li {
+      padding: var(--bq-space-2) 0;
+    }
+  }
+
+  .step,
+  .state {
+    display: block;
+  }
+
+  .state {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  .state.failed {
+    font-weight: 600;
+    color: var(--bq-control-error);
+  }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bq-space-2);
+    max-width: var(--bq-button-max-width);
+    margin-top: var(--bq-space-4);
+  }
+}

@@ -179,6 +179,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/app/mill/': ['@mill'],
   'src/app/preparation/': ['@preparation'],
   'src/app/profile/': ['@profile'],
+  'src/app/profile/data/': ['@profile', '@settings', '@import'],
   'src/app/roasting-section/': ['@app', '@bean', '@roasting'],
   'src/app/settings/': ['@settings'],
   'src/app/statistic/': ['@app', '@statistic'],

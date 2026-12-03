@@ -17,10 +17,10 @@ import { VisualizerService } from '../../../../services/visualizerService/visual
 import { BackupCommands } from '../../../../stores/settings/backup-commands';
 import { accessibleName } from '../../../../test-utils/accessible-name';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
+import { DataBackupComponent } from '../../../profile/data/data-backup.component';
 import { SettingsEditor } from '../../settings-editor';
 import { SettingsAiComponent } from '../settings-ai.component';
 import { SettingsArchiveComponent } from '../settings-archive.component';
-import { SettingsDataComponent } from '../settings-data.component';
 import { SettingsFeaturesComponent } from '../settings-features.component';
 import { SettingsHapticComponent } from '../settings-haptic.component';
 import { SettingsSpeechComponent } from '../settings-speech.component';
@@ -85,8 +85,13 @@ describe('settings sections of the general tab', () => {
     for (const language of ['en', 'de'] as const) {
       for (const platform of ['android', 'ios']) {
         it(`on ${platform} says with each export in ${language} that the file contains your data`, async () => {
-          const harness = new SectionHarness(SettingsDataComponent, [
-            { provide: BackupCommands, useValue: {} },
+          const harness = new SectionHarness(DataBackupComponent, [
+            {
+              provide: BackupCommands,
+              useValue: {
+                lastAutomaticBackup: () => Promise.resolve(undefined),
+              },
+            },
             { provide: UIAnalytics, useValue: {} },
             { provide: UIExcel, useValue: {} },
             { provide: UIFileHelper, useValue: {} },
@@ -100,24 +105,23 @@ describe('settings sections of the general tab', () => {
           harness.platforms = ['capacitor', platform];
           harness.configure();
           await harness.render(language);
-          const exports = [
+          const hint = harness.t('EXPORT_PRIVACY_HINT');
+
+          // The one main action: the hint follows it in the reading order.
+          const status = harness.element.querySelector('.status');
+          expect(status.querySelector('ion-button').textContent).toContain(
+            harness.t('DATA_BACKUP.EXPORT_NOW'),
+          );
+          expect(status.textContent).toContain(hint);
+          // The full export: part of the item's name, so the screen reader
+          // reads it with the export.
+          const folderExport = [
             ...harness.element.querySelectorAll('ion-item'),
           ].filter((item) =>
-            [
-              harness.t('EXPORT'),
-              harness.t('FULL_EXPORT_TO_DIRECTORY'),
-            ].includes(
-              item.querySelector('.field-label')?.textContent.trim() ?? '',
-            ),
+            item.textContent.includes(harness.t('FULL_EXPORT_TO_DIRECTORY')),
           );
-
-          expect(exports.length).toBe(2);
-          for (const item of exports) {
-            // Part of the item's name, so the screen reader reads it with the export.
-            expect(accessibleName(item)).toContain(
-              harness.t('EXPORT_PRIVACY_HINT'),
-            );
-          }
+          expect(folderExport.length).toBe(1);
+          expect(accessibleName(folderExport[0])).toContain(hint);
         });
       }
     }
