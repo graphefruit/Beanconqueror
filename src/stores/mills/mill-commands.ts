@@ -27,7 +27,8 @@ export class MillCommands {
    * is counted up by the storage. The events stay the stored ones; when the
    * scale of a grinder with brews really changed, "scale changed" with the
    * old scale joins them in the same write, so its older brews are still
-   * read in the scale they were made in.
+   * read in the scale they were made in. A first scale after free text is
+   * no change: the old texts that fit it count in it from now on.
    */
   public edit(mill: IMill): Promise<boolean> {
     const fields: Partial<IMill> = JSON.parse(JSON.stringify(mill)) as IMill;
@@ -40,7 +41,7 @@ export class MillCommands {
       Object.assign(stored, fields);
       const changed =
         JSON.stringify(grindScaleOf(stored)) !== JSON.stringify(before);
-      if (hasBrews && changed) {
+      if (hasBrews && changed && before.kind !== 'text') {
         appendEvent(stored, {
           id: crypto.randomUUID(),
           kind: 'scale',

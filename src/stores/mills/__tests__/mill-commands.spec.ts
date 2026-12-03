@@ -148,26 +148,38 @@ describe('MillCommands', () => {
     return form;
   }
 
-  it('enters "scale changed" with the old scale in the same write when a grinder with brews gets another scale', async () => {
-    const writes = db.writes('MILL');
-
+  it('sets up the first scale of a grinder with brews without an event, so its old free-text values count in it', async () => {
     expect(
       await commands.edit(formOf('a', { grind_scale: CLICKS })),
     ).toBeTrue();
 
-    expect(db.writes('MILL')).toBe(writes + 1);
     expect(storedOne('a').grind_scale).toEqual(CLICKS);
+    expect(storedOne('a').events).toEqual([]);
+  });
+
+  it('enters "scale changed" with the old scale in the same write when a grinder with brews gets another scale', async () => {
+    await commands.edit(formOf('a', { grind_scale: CLICKS }));
+    const writes = db.writes('MILL');
+
+    expect(
+      await commands.edit(formOf('a', { grind_scale: RED_CLIX })),
+    ).toBeTrue();
+
+    expect(db.writes('MILL')).toBe(writes + 1);
+    expect(storedOne('a').grind_scale).toEqual(RED_CLIX);
     expect(storedOne('a').events).toEqual([
       {
         id: jasmine.any(String),
         kind: 'scale',
         at: NOW / 1000,
-        old_scale: { kind: 'text' },
+        old_scale: CLICKS,
       },
     ]);
   });
 
   it('enters no event when the scale ends as it was stored or the grinder has no brews', async () => {
+    await commands.edit(formOf('a', { grind_scale: CLICKS }));
+    await commands.edit(formOf('a', { grind_scale: RED_CLIX }));
     await commands.edit(formOf('a', { grind_scale: CLICKS }));
     const form = formOf('a', { grind_scale: RED_CLIX });
     form.grind_scale = { ...CLICKS };
@@ -178,7 +190,7 @@ describe('MillCommands', () => {
       await commands.edit(formOf('b', { grind_scale: RED_CLIX })),
     ).toBeTrue();
 
-    expect(storedOne('a').events.length).toBe(1);
+    expect(storedOne('a').events.length).toBe(2);
     expect(storedOne('a').name).toBe('Renamed');
     expect(storedOne('b').grind_scale).toEqual(RED_CLIX);
     expect(storedOne('b').events).toEqual([]);
