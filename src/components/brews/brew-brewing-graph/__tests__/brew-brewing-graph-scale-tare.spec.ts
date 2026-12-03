@@ -123,6 +123,14 @@ describe('BrewBrewingGraphComponent taring the scale', () => {
 
       expect(attachWeights).not.toHaveBeenCalled();
     });
+
+    it('records no weights when the brew opens, even with a running timer', async () => {
+      timerRunning = true;
+
+      await connect(true);
+
+      expect(attachWeights).not.toHaveBeenCalled();
+    });
   });
 
   describe('before the start', () => {
@@ -148,6 +156,17 @@ describe('BrewBrewingGraphComponent taring the scale', () => {
       expect(started).toBeFalse();
 
       await weigh(0);
+      expect(started).toBeTrue();
+      await advance(3000);
+    });
+
+    it('tares a scale standing below 0 g', async () => {
+      scale.getWeight.and.returnValue(-2);
+
+      await start();
+      expect(scale.tare).toHaveBeenCalledTimes(1);
+
+      await weigh(0, 0, 0);
       expect(started).toBeTrue();
       await advance(3000);
     });
@@ -206,6 +225,14 @@ describe('BrewBrewingGraphComponent taring the scale', () => {
     };
 
     it('tares a loaded scale', async () => {
+      await startOnTemperature();
+
+      expect(scale.tare).toHaveBeenCalledTimes(1);
+    });
+
+    it('tares a scale standing below 0 g', async () => {
+      scale.getWeight.and.returnValue(-1.5);
+
       await startOnTemperature();
 
       expect(scale.tare).toHaveBeenCalledTimes(1);

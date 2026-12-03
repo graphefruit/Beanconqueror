@@ -228,6 +228,10 @@ describe('BrewBrewingGraphComponent filter of the scale weights', () => {
       expect(filter({ actual: 6553.5, old: 7 }, [20, 21]).actual).toBe(21);
     });
 
+    it('replaces a weight above 5000 g by the old weight of the scale while nothing is recorded', () => {
+      expect(filter({ actual: 6553.5, old: 7 }, []).actual).toBe(7);
+    });
+
     it('does not take the unfiltered weight when it sticks below zero', () => {
       expect(
         filter({ actual: -25.9, notMutatedWeight: 0.4 }, [10, 11, 12]).actual,

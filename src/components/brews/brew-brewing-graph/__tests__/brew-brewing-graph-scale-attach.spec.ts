@@ -417,6 +417,19 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
           },
         );
         Object.assign(component, { baristamode: true });
+        // The graph marks the running program in the page; without these
+        // elements its silent catch would end the step early.
+        for (const program of [1, 2, 3, 4]) {
+          const phase = document.createElement('div');
+          phase.id = 'statusPhase' + program;
+          document.body.appendChild(phase);
+        }
+      });
+
+      afterEach(() => {
+        for (const program of [1, 2, 3, 4]) {
+          document.getElementById('statusPhase' + program)?.remove();
+        }
       });
 
       for (const [program, target] of [
@@ -434,6 +447,11 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
           expect(lagByProgram).toHaveBeenCalledWith(program);
           expect(stopAsked()).toEqual([[25, program / 10, target, true]]);
           expect(component.baristaModeTargetWeight).toBe(target);
+          expect(
+            document
+              .getElementById('statusPhase' + program)
+              .classList.contains('active'),
+          ).toBeTrue();
         });
       }
 
