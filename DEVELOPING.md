@@ -59,14 +59,12 @@ pnpm test
 pnpm test:coverage # as in CI; the HTML report lands in coverage/
 ```
 
-`pnpm test:coverage` fails when a file of new code has less than 80 % of its statements or lines
-covered, or when no unit test loads it. New code is listed in `NEW_CODE` at the top of
-`src/karma.conf.js`, and every new code structure must be added there in the commit that creates
-it: a new folder as `'src/services/<feature>/**'`, a new file in a folder that is not listed with
-its own path. Spec files, `__tests__` folders and files without code of their own (only types,
-re-exports or an `export default` value without functions) are skipped.
-An entry that matches no file fails as well, so rename or remove entries together with their
-folders. The rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#coverage-of-new-code).
+`pnpm test:coverage` fails when a TypeScript file under `src/` has less than 80 % of its statements
+or lines covered, or when no unit test loads it. New files need no list entry. Only the old code in
+`tools/coverage-old-code.json` is exempt, and that list may only shrink: an entry that reaches 80 %
+or no longer exists fails the run until it is removed, and `pnpm check:ratchets` fails a new entry.
+Spec files, `__tests__` folders and files without code of their own (only types, re-exports or an
+`export default` value without functions) are skipped. The rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#coverage).
 
 Unit tests run zoneless (the TestBed default), as the app does. Do not add
 `provideZoneChangeDetection()` to a spec. Render with `await fixture.whenStable()` instead of
@@ -86,10 +84,19 @@ so only new errors fail. If you fix existing errors, shrink the file and commit 
 
 ```shell
 pnpm lint
-pnpm exec eslint "src/**/*.ts" "src/**/*.html" --prune-suppressions
+pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --prune-suppressions
 ```
 
-Do not regenerate the file with `--suppress-all` to hide new errors.
+Do not regenerate the file with `--suppress-all` to hide new errors. Suppressions may only shrink;
+freezing happens only in the separate commit of a newly enabled rule:
+
+```shell
+pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <rule id>
+```
+
+`pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
+`origin/feature/relaunch` and fails when a rule has more suppressions, unless that commit did not
+report the rule as an error yet.
 
 Every new component must be `OnPush`: `@angular-eslint/prefer-on-push-component-change-detection`
 fails a component with `ChangeDetectionStrategy.Eager`, and the existing ones are suppressed.
@@ -100,6 +107,11 @@ only when a migrated component's suppression is pruned.
 `pnpm lint` also runs Stylelint on `src/**/*.scss`: `font`, `font-size` and `line-height` must not use `px`
 (use the `--bq-type-*` tokens, `rem` or `em`); an exception needs a
 `stylelint-disable-next-line … -- <reason>` comment.
+
+Old styling may only shrink. `pnpm check:ratchets` counts `!important` declarations, `style="…"` in
+templates, `px` in `margin`, `padding` and `gap`, and the lines of `src/app/app.scss`, and fails when a
+count differs from `tools/style-ratchet.json`. When a count falls, lower it there in the same commit;
+the file may not raise a value of the commit where the branch left `feature/relaunch`.
 
 ### Browser end-to-end tests
 
@@ -121,6 +133,7 @@ pnpm e2e
 pnpm e2e --repeat-each=5              # check a new test for flakiness
 pnpm exec playwright show-report      # inspect traces and screenshots of failures
 pnpm e2e:affected                     # only the specs of the areas changed since feature/relaunch
+TZ=UTC pnpm e2e:area @date --project='*-chromium'  # the date specs in UTC, as CI runs them
 ```
 
 `pnpm e2e:affected` compares the branch, including uncommitted and new files, with
@@ -129,6 +142,13 @@ further options on to Playwright. The areas of the specs and of the source folde
 `e2e/tools/areas.ts`; a changed file outside those folders (shared components, styles,
 translations, test support) runs the full suite. A new spec needs an entry there, which
 `pnpm test:e2e-tools` checks in CI.
+
+CI runs the suite in Berlin time and, in Chromium, the specs tagged `@date` in
+`e2e/tools/areas.ts` in UTC as well; the nightly run covers the full suite in UTC
+(`TZ=UTC pnpm e2e --project='*-chromium'`). Tag a spec `@date` when it reads or shows a date or
+time, a bean's age, a sort by date, the daily statistics or an Excel file. `pnpm test:e2e-tools`
+fails for a spec with a typical date hint (for example `support/local-time.ts` or a
+`DD.MM.YYYY` text) that lacks the tag.
 
 - Import `test`/`expect` from `e2e/fixtures.ts`. Each test starts with empty storage, `en-US`
   locale and no permissions. Page errors, console errors and requests leaving the app fail the
@@ -151,11 +171,33 @@ translations, test support) runs the full suite. A new spec needs an entry there
   `e2e/support/keyboard.ts` to move focus like a keyboard user.
 - Browser emulation does not replace testing on a real device (BLE, NFC, camera, filesystem).
 
+#### Test API
+
+Roles and accessible names are the interface between the app and its tests: a screen may change
+its markup and styles freely as long as they stay. `pnpm lint` checks `e2e/` with
+`eslint-plugin-playwright` and fails new CSS locators, fixed waits, forced clicks, element handles
+and unawaited Playwright calls; the existing ones are frozen in `eslint-suppressions.json`. A
+locator by tag or class that a test still needs lives in `e2e/support`, next to the screen's other
+helpers, until the screen gives the element a role and name.
+
+`expectScreenContract(page, { heading, items })` from `e2e/support/a11y-contract.ts` checks the
+view on top against the contract every screen keeps, and runs axe on it, which must find nothing:
+
+- exactly one level-1 heading, the screen's name;
+- each entry of a list is a `listitem` of a `list`, with a button "Options for <name>";
+- a chip that does something is a named button reached with Tab (`chipButton`); a chip that only
+  shows information has no role;
+- whatever opens and closes (`aria-expanded`) is a button.
+
+The rules are pure functions in `e2e/support/a11y-contract-rules.ts`, tested by
+`e2e/a11y-contract.check.ts`. Call it in the list test of a new or redesigned screen.
+
 #### Accessibility baseline
 
 `e2e/accessibility.spec.ts` runs axe (WCAG 2.2 AA and best practices) on the main areas in light
 and dark. Known violations are listed per area and theme in `e2e/accessibility-baseline.json` as
-`<rule id> | <selector>`. Like the lint suppressions, the file may only shrink:
+`<rule id> | <selector>`. Like the lint suppressions, the file may only shrink. Entries are added
+only in the own commit of a newly checked rule, or when a known violation moves (see below):
 
 - A violation not in the baseline fails the test. Fix it rather than adding it.
 - A baseline entry that no longer occurs fails the test as well ("please remove from
@@ -554,6 +596,249 @@ them holds the entries alone, so a file an update changed could not be brought b
 `src/services/__tests__/dataUpdateFiles.spec.ts` runs the updates of 9.0 on data of 8.8 and fails
 when a file is changed. A data update that has to change files needs its own backup of those files
 first and is planned as a change of its own.
+
+## Relaunch rules
+
+These rules apply to new code and to code that is rebuilt for the redesign of the screens (the
+relaunch). Existing code is not rebuilt only to satisfy them, except as preparation for a redesigned
+screen, in a change of its own. The layers, folders and names they refer to are described in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#layers).
+
+Each rule says why it exists and what enforces it. "Planned" means the check does not run yet: a
+gate for a folder that does not exist yet (`src/components/ui/`) is switched on by the change that
+creates the folder, and every newly enabled lint rule freezes the existing violations in a commit
+of its own. The numbers were counted on the code base in December 2026.
+
+A new test shows that it fails without the change; the failing run is part of the change's
+description. Lint suppressions follow [Running tests](#running-tests).
+
+### Structure
+
+**R1. Shared building blocks need two consumers today.**
+
+- Rule: Shared presentation lives in `src/components/ui/`. A building block is `OnPush`, takes its
+  data through `input()` and reports through `output()`, has a unit test and an axe check, and works
+  at 320 px width, 200 % text size and right-to-left. It is created with the first screen that
+  needs it, and only when two screens use it today. It is reviewed on that real screen; there is no
+  catalogue page. Screens do not build their own variants of a building block.
+- Why: Today 7 card components, 390 `ion-col` and 220 `ion-card` each build their own grid.
+- Enforced by: planned: an axe check and an `e2e/screens` case per building block.
+
+**R2. Layers point one way, one write path per collection.**
+
+- Rule: Pages read stores and write through the `*-commands.ts` of a store. Building blocks inject
+  nothing except the `TranslatePipe`. New UI files use no `UI*Storage` service and no legacy
+  instance (`Brew`, `Bean`). When the last screen of a collection has moved, the old path of that
+  collection is blocked for all UI files in the same branch.
+- Why: Two write paths overwrite each other silently. In the UI folders (`src/app`,
+  `src/components`, `src/popover`) `UIBrewStorage` is used in 14 files and `UISettingsStorage` in 31.
+- Enforced by: planned: `no-restricted-imports` for `src/components/ui/**` and the redesigned
+  folders; per collection for all UI folders once its last screen has moved.
+
+**R3. One way to change data, no global bus, everything that runs has an end.**
+
+- Rule:
+  - Only store commands change data; the UI reads store signals. New code does not subscribe to
+    `attachOnEvent` or `attachOnRemove` and imports neither `EventQueueService` nor `AppEvent`.
+  - A child reports to its parent through `output()`, never through a service bus or an emitter
+    passed in `componentProps`. Whoever deletes an old screen replaces its bus listeners in the same
+    branch.
+  - Device state comes from `DeviceState` (`src/stores/devices/device-state.ts`). Measurement
+    streams (weight, flow, pressure, temperature) stay typed observables at the service boundary.
+    High-frequency values may still go straight into the DOM, because a signal per reading would
+    redraw the view too often.
+  - App-wide side effects (automatic backup, widget) hang on exactly one typed change stream in the
+    store core that carries the collection and the uuids, also for an import.
+  - A collection of more than 1,000 entries is walked through raw at most once per change; everything
+    else derives from it with `computed()`.
+  - Every timer, plugin listener and subscription ends through `DestroyRef` (app-wide singletons
+    excepted). Values from callbacks go into signals or straight into the DOM, never into plain
+    fields, because the app runs zoneless.
+- Why: At least five channels run side by side: `EventQueueService` (9 event types in 10 production
+  files), `attachOnEvent` (25 listening files plus 8 subscriptions of the collection stores) and
+  `attachOnRemove` per collection, `StoreHub.reloads`, the Bluetooth `eventSubject` next to
+  `DeviceState`, and `EventEmitter` used as a bus. Every save is reported twice, and a delete in
+  `applyChanges` does not report the deleted uuids. One change of a brew can start up to 11 full
+  passes over all brews (derived from the code, not measured), a risk at 30,000 brews. 4 event types
+  have no listener at all.
+- Enforced by: today `takeUntilDestroyed` and review. Planned: `no-restricted-imports` for the
+  queue service and `AppEvent`, first for the redesigned folders and `src/stores/**`;
+  `no-restricted-syntax` for `attachOnEvent`/`attachOnRemove` outside `src/stores/core/**` and
+  `src/classes/storageClass.ts`; the `@Output` decorator in the redesigned folders; the existing uses
+  frozen in `eslint-suppressions.json`; a store core spec that one save raises the brew `version`
+  exactly once.
+
+**R4. Dependencies point down only.**
+
+- Rule:
+  - The layers from bottom to top are listed in
+    [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#layers). Imports point down only.
+  - `src/classes/**`, `src/interfaces/**` and `*-rules.ts` import nothing from `src/services/**`, no
+    store and no UI. What they need comes in as a parameter.
+  - Storage knows no store, no helper and no UI. Errors go up as a result or a signal.
+  - Helpers, commands and runners import no screen class. A screen is opened by the page or the
+    overlay helper.
+  - New and moved code uses no `getInstance()`, no static `instance` and no `await import()` to get
+    around an import cycle. `injector.get` only for late creation, with a comment.
+- Why: There is no cycle between services through `inject()` (113 services, 377 edges). The cycles
+  come from data classes that fetch services with `getInstance()` (29 calls), from helpers that
+  import the screens which inject the helper again (34 edges), and from `UIAlert`, whose popovers
+  lead back through sharing, helpers and storage. Together they tie 204 of 763 modules into one
+  knot, with 113 cycles. They have already caused "Class extends value undefined", teardown errors
+  in tests and an undefined base class; 34 spec files patch `instance` or `getInstance`. A storage
+  error is reported through `UIAlert.getInstance()?.` and is lost silently while `UIAlert` does not
+  exist yet (`src/classes/storageClass.ts`, `src/services/uiStorage.ts`).
+- Enforced by: planned, without a new package: `no-restricted-imports` with `patterns` per `files`
+  block, `no-restricted-syntax` for `getInstance` and `static instance`, and
+  `@typescript-eslint/consistent-type-imports`, so edges made of types alone disappear; the existing
+  uses frozen as suppressions. A ratchet on the number of cycles in `pnpm lint` (madge, 113 today,
+  may only fall).
+
+**R5. Pin domain logic before it moves; known wrong behaviour stays executable.**
+
+- Rule:
+  - Before domain logic moves, a characterisation test pins its current output; it is green before
+    and after the move ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-testing-rules)). This holds in
+    particular for the scale logic, the data updates, the Excel import and the backup import, fed
+    with recorded readings or fixtures. A change of behaviour is never a side effect of the redesign;
+    it is decided on its own.
+  - When a domain rule moves into a `*-rules.ts`, the old method delegates to it in the same commit
+    or is deleted.
+  - Known wrong behaviour gets a spec with one mechanism: `itKnownWrong(expectation, today, …)`
+    from `src/test-utils/known-wrong.ts` in a unit test. It fails as soon as the bug is fixed, and
+    on every exception. Playwright gets no pattern of its own and no `test.fail()`, which stays green
+    on any other failure too; end-to-end tests only check what is right. Ticket numbers do not belong
+    in the code.
+- Why: The overall unit test coverage is 60.6 %. The protection logic of the scale (outlier filter,
+  barista mode, tare) sits in methods of 152 and 283 lines.
+- Enforced by: review; the failing run is part of the change's description.
+
+**R6. Strangler: one screen per branch, the old one goes in the same branch.**
+
+- Rule: The branch that rebuilds a screen deletes the old component, template, SCSS, global
+  classes, specs, route, en/de keys and test locators. There is no runtime switch between old and
+  new. A rejected review is fixed in the branch; the branch is merged only after approval. Exception:
+  live brewing is cut inside, step by step, with a test that the old and the new part do not
+  overwrite the same brew.
+- Why: A switch doubles the test surface. The largest clones today (brew timer and timer, 227 lines)
+  are old parallel variants.
+- Enforced by: review; the sign-off of each screen lists what was deleted.
+
+**R7. Size and clones are limited.**
+
+- Rule: `max-lines-per-function` and `complexity` are errors, with thresholds set after a trial run
+  (proposal: 60 lines and 15). jscpd runs in `pnpm lint`. No commented-out code; a TODO names the
+  condition under which it is done. Names and folders follow
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#names-and-places). Stored fields are never renamed.
+- Why: 155 functions have more than 60 lines; the migration switch in `src/services/uiUpdate.ts`
+  has more than 600. New code grows as well: `src/stores/settings/backup-commands.ts` has 844
+  lines.
+- Enforced by: planned: ESLint with the existing violations frozen, jscpd. `max-lines` and
+  `max-depth` are left out: the first never fires on a growing legacy file, the second is covered by
+  `complexity`.
+
+### Data and robustness
+
+**R8. Data is only added to; data updates are pure and backed up.**
+
+- Rule: New fields are optional and have a default. Device state goes into the local-only keys
+  (`LOCAL_ONLY_STORAGE_KEYS`, `src/classes/changeTracking/localStorageKeys.ts`). Values the user
+  changed (e.g. `graph_colors`) are not overwritten. A new data update is a function from stored data
+  to stored data in a file of its own and runs only through the start-up update, which writes a
+  backup first ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#backup-before-the-first-open-update)).
+  Its spec covers running twice equals running once, empty and broken data, a large data set, and
+  that the backup is written before the update. A backup of 8.x survives an import and export
+  without loss.
+- Why: The backup format carries no version mark (`src/services/backup-format-rules.ts`). The data
+  updates are a switch of about 630 lines.
+- Enforced by: specs; `src/services/__tests__/uiUpdate.spec.ts` already checks that the backup is
+  written before the first open update.
+
+**R9. One write per user decision.**
+
+- Rule: A value is saved per released slider or switch, or per confirmed input, never per key
+  press. Where a screen saves at once, as the profile hub does, it saves exactly this way, without
+  a save button. A
+  bulk action is one command with one write per collection. Every screen with inline editing defines
+  what happens to unsaved input on `pause`.
+- Why: Every change writes the whole array of a collection, unmeasured at 30,000 brews. Today 5
+  places react to `pause`, none of them in an input screen.
+- Enforced by: a unit test per command with a spy on `UIStorage.set`: exactly one call.
+
+### Angular and templates
+
+**R10. Templates without calculations and without legacy.**
+
+- Rule: In new templates, property bindings and interpolations call no function with an argument
+  (event bindings like `(click)="open(brew)"` are fine). No `$safeNavigationMigration`, no
+  `brewFunction`/`beanFunction` pipes and no `[innerHTML]` with translations. `@for` tracks a stable
+  key; `track $index` only for rows of text that never change. New forms bind a plain data model and
+  save through commands; the first form (the grinder) pilots Signal Forms.
+- Why: About 131 calls with an argument in `[prop]` or `{{ }}`, 120 `$safeNavigationMigration` and
+  561 `ngModel` today.
+- Enforced by: planned with the first building block: `no-restricted-syntax` through the
+  angular-eslint template parser; a check script only if that is not enough
+  (`@angular-eslint/template/no-call-expression` offers only allow lists).
+
+### Look, motion and speed
+
+**R11. One set of tokens; SCSS only through tokens.**
+
+- Rule: The only source is `src/theme/bq-tokens.scss`; values of the design handoff are mapped
+  there. New SCSS has no hex colour, no `!important`, no `::ng-deep`, no `style="…"`, spacing only
+  through `--bq-space-*`, and logical properties only. A test checks the native copies (widgets,
+  splash, system bars) against the tokens. `variables.scss` is deleted at the end. The existing uses
+  may only shrink.
+- Why: Three palettes, 220 `!important`, 433 inline styles; of 556 spacing values 19 use tokens, and
+  252 physical directions break right-to-left.
+- Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`. Planned: a
+  count ratchet on the existing uses, and a Stylelint override for new paths with the built-in
+  `property-disallowed-list` (no plugin).
+
+**R12. Motion only on the compositor, and it can be switched off, in Ionic too.**
+
+- Rule: Transitions use only `transform` and `opacity`; no `backdrop-filter`; no `infinite` unless
+  it is bound to a running process. `shouldReduceMotion(system, setting)` sets
+  `data-pref-reduce-motion` and controls `animated` on the router outlet and on overlays. Durations
+  only as `--motion-*` tokens. Every swipe action has an alternative without the gesture.
+- Why: Reduced motion is part of the decided design, but the code has no `reduced-motion` at all, and
+  `animated: true` is fixed in `src/main.ts`. The Pixel 2 XL stutters with blur and layout
+  animation.
+- Enforced by: planned: Stylelint, a unit test of the four cases of `shouldReduceMotion`, and a
+  Playwright case with `emulateMedia({ reducedMotion })`.
+
+**R13. Lists are virtual, transitions are measured.**
+
+- Rule: Collection lists use only `app-virtual-list` with the anchors `data-virtual-list` and
+  `id="brew-<uuid>"`. Every new screen with a transition gets a case in
+  `e2e/perf/transitions.perf.ts`; it runs on a quiet machine, not on every push.
+- Why: At 30,000 brews the budgets are 810 ms to open the brew list, 24 ms per scrolled screen and
+  200 ms for a search; nobody measures transitions today.
+- Enforced by: the perf specs and `e2e/perf/budgets.ts` ([Performance budgets](#performance-budgets));
+  the transitions spec is planned.
+
+### Tests and texts
+
+**R14. Roles and names are the API of the tests.**
+
+- Rule: Specs use only roles and accessible names; tag and CSS locators live only in
+  `e2e/support/<screen>.ts` and move there when the screen is rebuilt. Every screen has one `h1`; a
+  card is a button with `aria-expanded`. The axe baseline may only shrink
+  ([Accessibility baseline](#accessibility-baseline)). Layout specs also run at 320 × 568, 200 % text
+  and `dir="rtl"`, in German (the longest texts).
+- Why: About 2,000 `getByRole` survive the redesign; about 280 tag locators in about 90 files do
+  not.
+- Enforced by: today the axe baseline. Planned: `eslint-plugin-playwright` for `e2e/` and a layout
+  project in Playwright.
+
+**R15. Translations can be checked.**
+
+- Rule: Keys carry a prefix per area and are not assembled from parts. A new meaning gets a new
+  key. Keys no longer used are removed in the same branch. A spec checks that every key that can be
+  found statically exists in `en.json` and `de.json`.
+- Why: 332 of 1,913 keys do not appear literally in the code. When the English text changes, the
+  other languages keep the old meaning.
+- Enforced by: planned: the key spec.
 
 ## Building and Running Beanconqueror
 

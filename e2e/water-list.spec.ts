@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { expectScreenContract } from './support/a11y-contract';
 import { beanCardValue, showTab } from './support/beans';
 import { headingOutline } from './support/headings';
 import {
@@ -41,6 +42,10 @@ test('the water page lists the current waters by name with their use', async ({
       { level: 2, name: WATERS.tap },
     ]),
   );
+  await expectScreenContract(page, {
+    heading: 'Water',
+    items: [WATERS.bottled, WATERS.spring, WATERS.tap],
+  });
 
   const values = (name: string) => {
     const card = waterCard(page, name);
