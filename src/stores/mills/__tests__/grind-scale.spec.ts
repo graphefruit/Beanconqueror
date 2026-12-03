@@ -1,0 +1,239 @@
+import { IGrindScale } from '../../../interfaces/mill/iMill';
+import {
+  clampGrind,
+  formatGrind,
+  grindScaleOf,
+  hearGrind,
+  hearGrindSetting,
+  parseGrind,
+  stepGrind,
+  TEXT_SCALE,
+} from '../grind-scale';
+
+const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
+const NICHE: IGrindScale = { kind: 'number', step: 0.5, min: 0, max: 50 };
+const J_MAX: IGrindScale = { kind: 'turns', turns: 3, numbers: 9, ticks: 10 };
+const MOTTO: IGrindScale = { kind: 'micron', step: 10, min: 0, max: 1000 };
+
+/** What brews of old versions, the Excel import and devices carry. */
+const STORED = [
+  24,
+  null,
+  undefined,
+  '',
+  '  ',
+  '24 fein',
+  '23-24',
+  '2,5',
+  '2.4.7',
+  '12 @ 900',
+  { grind: 24 },
+  ['24'],
+  true,
+  Number.NaN,
+  Number.POSITIVE_INFINITY,
+  -3,
+  '1e3',
+];
+
+describe('grindScaleOf', () => {
+  it('reads free text for a grinder without a scale or with a damaged one', () => {
+    for (const grindScale of [
+      undefined,
+      null,
+      'clicks',
+      42,
+      {},
+      { kind: 'gears' },
+    ]) {
+      expect(grindScaleOf({ grind_scale: grindScale })).toEqual(TEXT_SCALE);
+    }
+    expect(grindScaleOf(undefined)).toEqual(TEXT_SCALE);
+    expect(grindScaleOf(null)).toEqual(TEXT_SCALE);
+  });
+
+  it('fills in what a stored scale lacks or has damaged', () => {
+    expect(
+      grindScaleOf({ grind_scale: { kind: 'clicks', max: 40.4 } }),
+    ).toEqual({ kind: 'clicks', step: 1, min: 0, max: 40, rc: false });
+    expect(
+      grindScaleOf({
+        grind_scale: { kind: 'number', step: -1, min: 'x', max: -5 },
+      }),
+    ).toEqual({ kind: 'number', step: 1, min: 0, max: 0 });
+    expect(grindScaleOf({ grind_scale: { kind: 'turns', turns: 0 } })).toEqual({
+      kind: 'turns',
+      turns: 3,
+      numbers: 10,
+      ticks: 10,
+    });
+    expect(
+      grindScaleOf({ grind_scale: { kind: 'micron', min: 0, max: 1000 } }),
+    ).toEqual({ kind: 'micron', step: 1, min: 0, max: 1000 });
+  });
+});
+
+describe('parseGrind', () => {
+  it('never throws, whatever a brew carries, in any scale', () => {
+    for (const scale of [TEXT_SCALE, CLICKS, NICHE, J_MAX, MOTTO]) {
+      for (const raw of STORED) {
+        expect(() => parseGrind(raw, scale)).not.toThrow();
+      }
+    }
+  });
+
+  it('reads nothing as a setting of free text', () => {
+    for (const raw of STORED) {
+      expect(parseGrind(raw, TEXT_SCALE)).toBeUndefined();
+    }
+  });
+
+  it('reads whole clicks within the scale, with or without the unit', () => {
+    expect(parseGrind('24', CLICKS)).toBe(24);
+    expect(parseGrind(' 24 ', CLICKS)).toBe(24);
+    expect(parseGrind('24 Klicks', CLICKS)).toBe(24);
+    expect(parseGrind('24 clicks', CLICKS)).toBe(24);
+    expect(parseGrind(24, CLICKS)).toBe(24);
+    expect(parseGrind('0', CLICKS)).toBe(0);
+    expect(parseGrind('40', CLICKS)).toBe(40);
+  });
+
+  it('does not fit what is ambiguous, outside the scale or not a setting', () => {
+    for (const raw of [
+      '24 fein',
+      '23-24',
+      '2,5',
+      '2.4.7',
+      '12 @ 900',
+      '41',
+      '1e3',
+      -3,
+      null,
+      undefined,
+      '',
+      '  ',
+      true,
+      Number.NaN,
+    ]) {
+      expect(parseGrind(raw, CLICKS)).withContext(String(raw)).toBeUndefined();
+    }
+  });
+
+  it('reads decimals with a point or a comma on the steps of the scale', () => {
+    expect(parseGrind('12,5', NICHE)).toBe(12.5);
+    expect(parseGrind('12.5', NICHE)).toBe(12.5);
+    expect(parseGrind('2,5', NICHE)).toBe(2.5);
+    expect(parseGrind(12, NICHE)).toBe(12);
+    expect(parseGrind('12.25', NICHE)).toBeUndefined();
+    expect(parseGrind('50.5', NICHE)).toBeUndefined();
+  });
+
+  it('reads turns as the ticks from 0.0.0, also without the tick', () => {
+    expect(parseGrind('2.4.7', J_MAX)).toBe((2 * 9 + 4) * 10 + 7);
+    expect(parseGrind('2,4,7', J_MAX)).toBe(227);
+    expect(parseGrind('2,5', J_MAX)).toBe((2 * 9 + 5) * 10);
+    expect(parseGrind('0.0.0', J_MAX)).toBe(0);
+    expect(parseGrind('3.0.0', J_MAX)).toBeUndefined();
+    expect(parseGrind('1.9.0', J_MAX)).toBeUndefined();
+    expect(parseGrind('1.2.10', J_MAX)).toBeUndefined();
+    expect(parseGrind('24', J_MAX)).toBeUndefined();
+    expect(parseGrind(24, J_MAX)).toBeUndefined();
+  });
+
+  it('reads micrometres with or without the unit on the steps', () => {
+    expect(parseGrind('420', MOTTO)).toBe(420);
+    expect(parseGrind('420 µm', MOTTO)).toBe(420);
+    expect(parseGrind('420um', MOTTO)).toBe(420);
+    expect(parseGrind('425', MOTTO)).toBeUndefined();
+  });
+
+  it('reads a damaged stored scale as the scale it stands for', () => {
+    const scale = grindScaleOf({ grind_scale: { kind: 'turns' } });
+    expect(parseGrind('2.9.9', scale)).toBe(299);
+  });
+});
+
+describe('formatGrind', () => {
+  it('writes a setting as it is stored at a brew', () => {
+    expect(formatGrind(24, CLICKS)).toBe('24');
+    expect(formatGrind(12.5, NICHE)).toBe('12.5');
+    expect(formatGrind(12, NICHE)).toBe('12');
+    expect(formatGrind(227, J_MAX)).toBe('2.4.7');
+    expect(formatGrind(0, J_MAX)).toBe('0.0.0');
+    expect(formatGrind(420, MOTTO)).toBe('420');
+  });
+
+  it('shows decimals with the separator of the language', () => {
+    expect(formatGrind(12.5, NICHE, ',')).toBe('12,5');
+    expect(formatGrind(0.1 + 0.2, { ...NICHE, step: 0.1 }, ',')).toBe('0,3');
+  });
+
+  it('reads back what it wrote', () => {
+    for (const [value, scale] of [
+      [24, CLICKS],
+      [12.5, NICHE],
+      [227, J_MAX],
+      [420, MOTTO],
+    ] as const) {
+      expect(parseGrind(formatGrind(value, scale), scale)).toBe(value);
+    }
+  });
+});
+
+describe('stepGrind and clampGrind', () => {
+  it('goes finer with negative steps and coarser with positive ones', () => {
+    expect(stepGrind(24, CLICKS, -1)).toBe(23);
+    expect(stepGrind(24, CLICKS, 10)).toBe(34);
+    expect(stepGrind(12.5, NICHE, 1)).toBe(13);
+    expect(stepGrind(227, J_MAX, 3)).toBe(230);
+    expect(formatGrind(stepGrind(229, J_MAX, 1), J_MAX)).toBe('2.5.0');
+    expect(stepGrind(420, MOTTO, -2)).toBe(400);
+  });
+
+  it('stays within the scale', () => {
+    expect(stepGrind(0, CLICKS, -1)).toBe(0);
+    expect(stepGrind(40, CLICKS, 10)).toBe(40);
+    expect(stepGrind(269, J_MAX, 1)).toBe(269);
+  });
+
+  it('moves a value to the nearest step', () => {
+    expect(clampGrind(12.3, NICHE)).toBe(12.5);
+    expect(clampGrind(12.2, NICHE)).toBe(12);
+    expect(clampGrind(0.1 + 0.2, { ...NICHE, step: 0.1 })).toBe(0.3);
+    expect(clampGrind(-4, NICHE)).toBe(0);
+  });
+});
+
+describe('hearGrind', () => {
+  it('says the setting with its unit', () => {
+    expect(hearGrind(24, CLICKS)).toEqual({
+      key: 'MILL_GRIND_SAY_CLICKS',
+      params: { value: 24 },
+    });
+    expect(hearGrind(227, J_MAX)).toEqual({
+      key: 'MILL_GRIND_SAY_TURNS',
+      params: { turn: 2, number: 4, tick: 7 },
+    });
+    expect(hearGrind(12.5, NICHE, ',')).toEqual({
+      key: 'MILL_GRIND_SAY_NUMBER',
+      params: { value: '12,5' },
+    });
+    expect(hearGrind(420, MOTTO)).toEqual({
+      key: 'MILL_GRIND_SAY_MICRON',
+      params: { value: '420' },
+    });
+  });
+});
+
+describe('hearGrindSetting', () => {
+  it('says the grind size and the speed of the short form "12 @ 900"', () => {
+    expect(hearGrindSetting({ grind_size: '12', mill_speed: 900 })).toEqual({
+      key: 'MILL_GRIND_SETTING_SAY',
+      params: { grind: '12', speed: 900 },
+    });
+    expect(hearGrindSetting({ grind_size: '12', mill_speed: 0 })).toEqual({
+      key: 'MILL_GRIND_SIZE_SAY',
+      params: { grind: '12' },
+    });
+  });
+});

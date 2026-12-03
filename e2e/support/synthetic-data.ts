@@ -273,6 +273,7 @@ export interface SyntheticMill {
   attachments: string[];
   has_adjustable_speed: boolean;
   has_timer: boolean;
+  events: [];
 }
 
 /** `src/classes/water/water.ts`. */
@@ -954,6 +955,7 @@ function createMill(
       attachments: [],
       has_adjustable_speed: template.hasAdjustableSpeed,
       has_timer: template.hasTimer,
+      events: [],
     },
   };
 }

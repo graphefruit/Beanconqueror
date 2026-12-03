@@ -1,0 +1,249 @@
+import { IBrew } from '../../interfaces/brew/iBrew';
+import { IGrindScale } from '../../interfaces/mill/iMill';
+import { TranslatedText } from '../delete-rules';
+
+/**
+ * The grind scale of a grinder as pure functions. A setting is a number in
+ * the scale: the setting itself for number, clicks and micron, the count of
+ * ticks from 0.0.0 for turns. Smaller is always finer. A brew keeps its grind
+ * size as the text it was saved with; it is only read, never rewritten.
+ */
+
+/** Free text, what every grinder without a scale has. */
+export const TEXT_SCALE: IGrindScale = { kind: 'text' };
+
+interface Turns {
+  readonly turns: number;
+  readonly numbers: number;
+  readonly ticks: number;
+}
+
+const DEFAULT_TURNS: Turns = { turns: 3, numbers: 10, ticks: 10 };
+
+/** A whole or decimal number, with a point or a comma, nothing else. */
+const NUMBER_TEXT = /^\d+(?:[.,]\d+)?$/;
+/** Two or three whole numbers with points or commas between: "2.4" or "2.4.7". */
+const TURNS_TEXT = /^(\d+)[.,](\d+)(?:[.,](\d+))?$/;
+const UNIT_SUFFIX: Partial<Record<IGrindScale['kind'], RegExp>> = {
+  clicks: /\s*(?:clicks?|klicks?)$/i,
+  micron: /\s*(?:µm|μm|um)$/i,
+};
+
+function positive(value: unknown, missing: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : missing;
+}
+
+function finite(value: unknown, missing: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : missing;
+}
+
+/**
+ * The scale of a grinder, with every missing or damaged part filled in. A
+ * grinder without a scale, or with one that is no object or of no known
+ * kind (a newer app, a broken sync), reads its settings as free text.
+ */
+export function grindScaleOf(
+  mill: { readonly grind_scale?: unknown } | null | undefined,
+): IGrindScale {
+  const scale = mill?.grind_scale as Partial<IGrindScale> | null | undefined;
+  if (!scale || typeof scale !== 'object') {
+    return TEXT_SCALE;
+  }
+  switch (scale.kind) {
+    case 'number':
+    case 'micron': {
+      const min = finite(scale.min, 0);
+      return {
+        kind: scale.kind,
+        step: positive(scale.step, 1),
+        min,
+        max: Math.max(min, finite(scale.max, min)),
+      };
+    }
+    case 'clicks': {
+      const min = Math.round(finite(scale.min, 0));
+      return {
+        kind: 'clicks',
+        step: 1,
+        min,
+        max: Math.max(min, Math.round(finite(scale.max, min))),
+        rc: scale.rc === true,
+      };
+    }
+    case 'turns':
+      return { kind: 'turns', ...turnsOf(scale) };
+    default:
+      return TEXT_SCALE;
+  }
+}
+
+function turnsOf(scale: Partial<IGrindScale>): Turns {
+  return {
+    turns: Math.round(positive(scale.turns, DEFAULT_TURNS.turns)),
+    numbers: Math.round(positive(scale.numbers, DEFAULT_TURNS.numbers)),
+    ticks: Math.round(positive(scale.ticks, DEFAULT_TURNS.ticks)),
+  };
+}
+
+/** The finest and the coarsest setting of a scale with settings. */
+function bounds(scale: IGrindScale): { min: number; max: number } {
+  if (scale.kind === 'turns') {
+    const { turns, numbers, ticks } = turnsOf(scale);
+    return { min: 0, max: turns * numbers * ticks - 1 };
+  }
+  return { min: scale.min ?? 0, max: scale.max ?? 0 };
+}
+
+function stepOf(scale: IGrindScale): number {
+  return scale.kind === 'number' || scale.kind === 'micron'
+    ? (scale.step ?? 1)
+    : 1;
+}
+
+/** Whether `value` lies on a step of the scale, against rounding errors. */
+function onStep(value: number, scale: IGrindScale): boolean {
+  const steps = (value - bounds(scale).min) / stepOf(scale);
+  return Math.abs(steps - Math.round(steps)) < 1e-6;
+}
+
+function inScale(value: number, scale: IGrindScale): boolean {
+  const { min, max } = bounds(scale);
+  return value >= min - 1e-9 && value <= max + 1e-9 && onStep(value, scale);
+}
+
+/**
+ * A stored grind size read in `scale`: the setting, or undefined when it does
+ * not fit the scale. Takes whatever a brew carries (text, a number of an old
+ * version or the Excel import, null, undefined) and never throws. Free text
+ * fits no scale.
+ */
+export function parseGrind(
+  raw: unknown,
+  scale: IGrindScale,
+): number | undefined {
+  if (scale.kind === 'text') {
+    return undefined;
+  }
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw >= 0 && scale.kind !== 'turns'
+      ? fitting(raw, scale)
+      : undefined;
+  }
+  if (typeof raw !== 'string') {
+    return undefined;
+  }
+  const unit = UNIT_SUFFIX[scale.kind];
+  const text = unit ? raw.trim().replace(unit, '') : raw.trim();
+  if (scale.kind === 'turns') {
+    return parseTurns(text, turnsOf(scale));
+  }
+  return NUMBER_TEXT.test(text)
+    ? fitting(Number(text.replace(',', '.')), scale)
+    : undefined;
+}
+
+function fitting(value: number, scale: IGrindScale): number | undefined {
+  return inScale(value, scale) ? value : undefined;
+}
+
+function parseTurns(text: string, scale: Turns): number | undefined {
+  const parts = TURNS_TEXT.exec(text);
+  if (!parts) {
+    return undefined;
+  }
+  const [turn, number, tick] = [parts[1], parts[2], parts[3] ?? '0'].map(
+    Number,
+  );
+  if (turn >= scale.turns || number >= scale.numbers || tick >= scale.ticks) {
+    return undefined;
+  }
+  return (turn * scale.numbers + number) * scale.ticks + tick;
+}
+
+function turnParts(value: number, scale: IGrindScale) {
+  const { numbers, ticks } = turnsOf(scale);
+  const tick = value % ticks;
+  const rest = (value - tick) / ticks;
+  return { turn: Math.floor(rest / numbers), number: rest % numbers, tick };
+}
+
+/** Enough decimals for the step, without trailing zeros. */
+function decimalText(value: number, scale: IGrindScale, decimal: string) {
+  const step = String(stepOf(scale));
+  const places = step.includes('.') ? step.split('.')[1].length : 0;
+  return String(Number(value.toFixed(places))).replace('.', decimal);
+}
+
+/**
+ * A setting as text: "24", "12.5", "2.4.7". With the default point, the form
+ * in which the setting is stored at a brew; `decimal` is for showing it.
+ */
+export function formatGrind(
+  value: number,
+  scale: IGrindScale,
+  decimal = '.',
+): string {
+  if (scale.kind === 'turns') {
+    const { turn, number, tick } = turnParts(value, scale);
+    return `${turn}.${number}.${tick}`;
+  }
+  return decimalText(value, scale, decimal);
+}
+
+/** The setting `steps` steps away, within the scale; negative is finer. */
+export function stepGrind(
+  value: number,
+  scale: IGrindScale,
+  steps: number,
+): number {
+  return clampGrind(value + steps * stepOf(scale), scale);
+}
+
+/** The nearest setting of the scale. */
+export function clampGrind(value: number, scale: IGrindScale): number {
+  const { min, max } = bounds(scale);
+  const step = stepOf(scale);
+  const onGrid = min + Math.round((value - min) / step) * step;
+  return Number(Math.min(max, Math.max(min, onGrid)).toFixed(6));
+}
+
+/** What a screen reader says for a setting, e.g. "24 clicks". */
+export function hearGrind(
+  value: number,
+  scale: IGrindScale,
+  decimal = '.',
+): TranslatedText {
+  switch (scale.kind) {
+    case 'clicks':
+      return { key: 'MILL_GRIND_SAY_CLICKS', params: { value } };
+    case 'micron':
+      return {
+        key: 'MILL_GRIND_SAY_MICRON',
+        params: { value: decimalText(value, scale, decimal) },
+      };
+    case 'turns':
+      return { key: 'MILL_GRIND_SAY_TURNS', params: turnParts(value, scale) };
+    default:
+      return {
+        key: 'MILL_GRIND_SAY_NUMBER',
+        params: { value: decimalText(value, scale, decimal) },
+      };
+  }
+}
+
+/**
+ * What a screen reader says for the short form "12 @ 900" of `grindSetting`:
+ * "Grind size 12, speed 900 revolutions per minute".
+ */
+export function hearGrindSetting(
+  brew: Pick<IBrew, 'grind_size' | 'mill_speed'>,
+): TranslatedText {
+  return brew.mill_speed > 0
+    ? {
+        key: 'MILL_GRIND_SETTING_SAY',
+        params: { grind: brew.grind_size, speed: brew.mill_speed },
+      }
+    : { key: 'MILL_GRIND_SIZE_SAY', params: { grind: brew.grind_size } };
+}

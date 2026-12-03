@@ -21,7 +21,38 @@ describe('ingestMill', () => {
       attachments: [],
       has_adjustable_speed: true,
       has_timer: true,
+      events: [],
     } as IMill);
+  });
+
+  it('keeps the scale, the events and fields it does not know', () => {
+    const stored = {
+      name: 'J-Max',
+      note: '',
+      finished: true,
+      config: { uuid: 'j', unix_timestamp: 1 },
+      attachments: ['a.jpg'],
+      has_adjustable_speed: false,
+      has_timer: false,
+      model: '1zpresso-j-max',
+      grind_scale: { kind: 'turns', turns: 3, numbers: 9, ticks: 10 },
+      events: [
+        {
+          id: 'e1',
+          kind: 'scale',
+          at: 1_700_000_000,
+          old_scale: { kind: 'text' },
+        },
+      ],
+      from_a_newer_app: [1, 2],
+    };
+
+    expect(ingestMill(JSON.stringify(stored))).toEqual(stored as IMill);
+    expect(
+      JSON.parse(
+        JSON.stringify(toLegacyMill(ingestMill(JSON.stringify(stored)))),
+      ),
+    ).toEqual(stored);
   });
 });
 
