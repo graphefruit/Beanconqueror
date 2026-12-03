@@ -73,6 +73,14 @@ export default defineConfig(
       // End of overrides that DOWNGRADE default rules to warnings
 
       // Block for overrides that CHANGE the OPTIONS of default rules
+      // A type check is switched off only with a reason; never by @ts-ignore.
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        {
+          'ts-expect-error': 'allow-with-description',
+          minimumDescriptionLength: 10,
+        },
+      ],
       // End of overrides that CHANGE the OPTIONS of default rules
     },
   },
