@@ -37,6 +37,14 @@
       </ion-select>
     </ion-item>
     <ion-item>
+      <ion-checkbox label-placement='start' [ngModel]="settings().reduce_motion" (ngModelChange)="editor.change({ reduce_motion: $event })">
+        <div class="ion-label">
+          <div class="field-label">{{ "PAGE_SETTINGS_REDUCE_MOTION" | translate }}</div>
+          <p>{{ "PAGE_SETTINGS_REDUCE_MOTION_DESCRIPTION" | translate }}</p>
+        </div>
+      </ion-checkbox>
+    </ion-item>
+    <ion-item>
       <ion-select [ngModel]="settings().startup_view" (ngModelChange)="editor.change({ startup_view: $event })"
         cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}">
         <div slot="label">{{ "PAGE_SETTINGS_STARTUP_VIEW" | translate }}</div>
