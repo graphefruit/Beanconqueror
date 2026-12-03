@@ -122,6 +122,7 @@
     "lint-staged": "^16.4.0",
     "postcss-scss": "4.0.9",
     "prettier": "^3.10.1",
+    "sass": "1.108.2",
     "skwas-cordova-plugin-datetimepicker": "^3.0.2",
     "stylelint": "18.1.0",
     "ts-proto": "^2.23.9",

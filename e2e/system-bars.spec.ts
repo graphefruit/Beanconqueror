@@ -66,7 +66,7 @@ async function expectBarsMatchPage(page: Page, colour: string): Promise<void> {
 }
 
 const CREAM = '#ead9c4';
-const ESPRESSO = '#211914';
+const DARK_PAGE = '#16110e';
 // The card surface the settings rows sit on.
 const WHITE_ROW = 'rgb(255, 255, 255)';
 const DARK_ROW = 'rgb(42, 33, 26)';
@@ -82,7 +82,7 @@ test('theme-color follows the page colour of the chosen mode', async ({
   await expect.poll(() => settingsRowBackgrounds(page)).toEqual([WHITE_ROW]);
   await chooseThemeMode(page, 'Dark mode');
   await expect(page.locator('html')).toHaveClass(/ion-palette-dark/);
-  await expectBarsMatchPage(page, ESPRESSO);
+  await expectBarsMatchPage(page, DARK_PAGE);
   // The open settings page takes the new colours at once, not after a restart.
   await expect.poll(() => settingsRowBackgrounds(page)).toEqual([DARK_ROW]);
 
@@ -102,7 +102,7 @@ test('theme-color follows the system scheme live in system mode', async ({
   await expectBarsMatchPage(page, CREAM);
 
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expectBarsMatchPage(page, ESPRESSO);
+  await expectBarsMatchPage(page, DARK_PAGE);
   await expect.poll(() => settingsRowBackgrounds(page)).toEqual([DARK_ROW]);
 
   await page.emulateMedia({ colorScheme: 'light' });

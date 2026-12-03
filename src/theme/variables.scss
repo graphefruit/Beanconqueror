@@ -18,14 +18,6 @@
   --ion-color-primary-shade: #282013;
   --ion-color-primary-tint: #282013;
 
-  /** tertiary **/
-  --ion-color-tertiary: #7044ff;
-  --ion-color-tertiary-rgb: 112, 68, 255;
-  --ion-color-tertiary-contrast: #ffffff;
-  --ion-color-tertiary-contrast-rgb: 255, 255, 255;
-  --ion-color-tertiary-shade: #633ce0;
-  --ion-color-tertiary-tint: #7e57ff;
-
   /** warning **/
   --ion-color-warning: #bd3d35;
   --ion-color-warning-rgb: 255, 206, 0;
@@ -93,14 +85,6 @@
   --ion-color-base: var(--ion-color-inactive);
 }
 
-.ion-color-background-highlight {
-  background-color: var(--beanconqueror-background-highlight-color);
-}
-
-.ion-color-background-inactive {
-  background-color: var(--ion-color-inactive);
-}
-
 .text-color-inactive {
   color: var(--ion-color-inactive);
 }
@@ -116,13 +100,6 @@
   --ion-color-primary-contrast-rgb: 255, 255, 255;
   --ion-color-primary-shade: #313337;
   --ion-color-primary-tint: #4c4f54;
-
-  --ion-color-tertiary: #6a64ff;
-  --ion-color-tertiary-rgb: 106, 100, 255;
-  --ion-color-tertiary-contrast: #ffffff;
-  --ion-color-tertiary-contrast-rgb: 255, 255, 255;
-  --ion-color-tertiary-shade: #5d58e0;
-  --ion-color-tertiary-tint: #7974ff;
 
   --ion-color-warning: #ffd534;
   --ion-color-warning-rgb: 255, 213, 52;
@@ -146,18 +123,16 @@
   --ion-color-medium-tint: #a2a4ab;
 
   --beanconqueror-highlight-color-item: #383a3e;
-  // Cream: 11.44:1 on cards, 12.54:1 on the page. White glyphs would fade on
+  // Cream: 11.44:1 on cards, 13.58:1 on the page. White glyphs would fade on
   // it (1.38:1), so the glyph turns espresso (12.54:1).
   --beanconqueror-icon-color: var(--bq-palette-cream-200);
   --beanconqueror-icon-glyph-color: var(--bq-palette-espresso-900);
   // The disc fades into the cards (1.31:1), so inactive icons get an edge:
-  // 3.24:1 on cards, 3.55:1 on the page. Light mode needs none.
+  // 3.84:1 on cards, 4.56:1 on the page. Light mode needs none.
   --beanconqueror-icon-color-inactive: #363636;
   --beanconqueror-icon-edge-inactive: var(--bq-border-strong);
   --beanconqueror-icon-star-full-color: #bdb5a8;
   --beanconqueror-icon-star-empty-color: #38342e;
-  --beanconqueror-background-highlight-color: #ffacab;
 
-  --ion-color-accent-secondary: #b88265;
   --ion-color-inactive: #555555;
 }

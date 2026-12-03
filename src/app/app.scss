@@ -67,7 +67,7 @@ ion-icon {
 // icon colour (3.31:1 on coral light, 3.78:1 dark).
 ion-button.button-solid.ion-color-accent ion-icon,
 ion-fab-button ion-icon {
-  color: var(--bq-text-on-accent);
+  color: var(--bq-action-primary-contrast);
 }
 .ion-page {
   padding-bottom: constant(safe-area-inset-bottom);

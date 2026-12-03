@@ -63,7 +63,7 @@ test('a brew is shared as a picture of its card, in a colour of choice', async (
     'rgb(234, 217, 196)',
   );
   await colours.getByRole('radio', { name: 'App dark' }).check();
-  await expect(picture(page)).toHaveCSS('background-color', 'rgb(33, 25, 20)');
+  await expect(picture(page)).toHaveCSS('background-color', 'rgb(22, 17, 14)');
   await colours.getByRole('radio', { name: 'Sage' }).check();
   await expect(picture(page)).toHaveCSS('background-color', 'rgb(47, 94, 76)');
   // The keyboard moves through the colours with the arrow keys.

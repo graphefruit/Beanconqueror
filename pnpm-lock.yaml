@@ -287,6 +287,9 @@ importers:
       prettier:
         specifier: ^3.10.1
         version: 3.10.1
+      sass:
+        specifier: 1.108.2
+        version: 1.108.2
       skwas-cordova-plugin-datetimepicker:
         specifier: ^3.0.2
         version: 3.0.2(patch_hash=55f95e24a2b8fe4845095133603a0013540616f0c4b3a61393357867a63706a3)
