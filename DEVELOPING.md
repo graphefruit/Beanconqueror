@@ -708,9 +708,10 @@ description. Lint suppressions follow [Running tests](#running-tests).
   Its spec covers running twice equals running once, empty and broken data, a large data set, and
   that the backup is written before the update. A backup of 8.x survives an import and export
   without loss.
-- Why: The backup format carries no version mark (`src/services/backup-format-rules.ts`). The data updates are a
-  switch of about 630 lines. No spec checks today that the backup is written before an update.
-- Enforced by: specs.
+- Why: The backup format carries no version mark (`src/services/backup-format-rules.ts`). The data
+  updates are a switch of about 630 lines.
+- Enforced by: specs; `src/services/__tests__/uiUpdate.spec.ts` already checks that the backup is
+  written before the first open update.
 
 **R9. One write per user decision.**
 
