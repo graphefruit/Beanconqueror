@@ -1,5 +1,5 @@
 <ion-header>
-  <app-header [title]="'CONTACT' | translate">
+  <app-header singleLine [title]="'CONTACT' | translate">
     <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile/info" />
   </app-header>
 </ion-header>
@@ -12,13 +12,13 @@
       <ion-item tappable button (click)="openWebsite()">
 
         <ion-icon aria-hidden="true" name="beanconqueror-website" slot="start" />
-        <span>{{"WEBSITE" | translate}}</span>
+        <ion-label class="ion-text-wrap">{{"WEBSITE" | translate}}</ion-label>
         <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
       </ion-item>
         <ion-item tappable button (click)="openGithub()">
 
           <ion-icon aria-hidden="true" name="logo-github" slot="start" />
-          <span>Github</span>
+          <ion-label class="ion-text-wrap">Github</ion-label>
           <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
         </ion-item>
 

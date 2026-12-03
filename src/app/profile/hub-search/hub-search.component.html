@@ -1,0 +1,32 @@
+@if (groups(); as groups) {
+  @for (group of groups; track group.group) {
+    <h2 class="group-title">{{ group.labelKey | translate }}</h2>
+    <ion-list class="group-card" lines="full">
+      @for (row of group.rows; track row.id) {
+        @if (row.toggle; as toggle) {
+          <ion-item>
+            <ion-toggle justify="space-between" [checked]="toggle.on"
+              [helperText]="row.path + (row.also ? ' · ' + ('PROFILE_HUB.ALSO' | translate: { word: row.also }) : '')"
+              (ionChange)="switchInPlace(toggle.field, $event.detail.checked)">
+              <span [attr.lang]="row.lang">{{ row.label }}</span>
+            </ion-toggle>
+            <ion-button slot="end" fill="clear" class="open-setting"
+              [attr.aria-label]="'PROFILE_HUB.OPEN_IN_SETTINGS' | translate: { name: row.label }"
+              (click)="open.emit(row.id)">
+              <ion-icon slot="icon-only" name="chevron-forward-outline" aria-hidden="true" />
+            </ion-button>
+          </ion-item>
+        } @else {
+          <ion-item button detail="true" (click)="open.emit(row.id)">
+            <ion-label>
+              <span [attr.lang]="row.lang">{{ row.label }}</span>
+              <p>{{ row.path }}@if (row.also) {<span> · {{ "PROFILE_HUB.ALSO" | translate: { word: row.also } }}</span>}</p>
+            </ion-label>
+          </ion-item>
+        }
+      }
+    </ion-list>
+  } @empty {
+    <p class="no-hits">{{ "PROFILE_HUB.NO_HITS" | translate: { query: query().trim() } }}</p>
+  }
+}

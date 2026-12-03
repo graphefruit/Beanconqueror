@@ -26,7 +26,7 @@ async function motionState(page: Page): Promise<{
 }
 
 test('the app setting turns the motion off', async ({ page }) => {
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Appearance & accessibility');
   expect(await motionState(page)).toEqual({
     attribute: 'false',
     ionicAnimated: true,
@@ -39,9 +39,24 @@ test('the app setting turns the motion off', async ({ page }) => {
     attribute: 'true',
     ionicAnimated: false,
   });
+  // Also a component rule with an id loses its animation.
+  expect(
+    await page.evaluate(() => {
+      const style = document.createElement('style');
+      style.textContent =
+        '@keyframes motion-probe { to { opacity: 0; } } #motion-probe { animation: motion-probe 1s infinite; }';
+      const probe = document.createElement('div');
+      probe.id = 'motion-probe';
+      document.body.append(style, probe);
+      const running = probe.getAnimations().length;
+      style.remove();
+      probe.remove();
+      return running;
+    }),
+  ).toBe(0);
   // A page change then runs without an animation.
   await pressHardwareBack(page);
-  await expect(page).not.toHaveURL(/\/settings$/);
+  await expect(page).not.toHaveURL(/\/settings\/darstellung$/);
   expect(
     await page.evaluate(
       () =>

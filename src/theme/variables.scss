@@ -141,11 +141,13 @@
 // animations and transitions. Ionic's page changes and overlays run through
 // the Web Animations API, which this does not reach; they are turned off
 // through Ionic's config instead.
+// Two never-matching id selectors (#\#) lift the rule above any component
+// rule with up to one id, instead of !important (style ratchet).
 :root[data-pref-reduce-motion='true'] {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
+  *:not(#\#):not(#\#),
+  *:not(#\#):not(#\#)::before,
+  *:not(#\#):not(#\#)::after {
+    animation: none;
+    transition: none;
   }
 }

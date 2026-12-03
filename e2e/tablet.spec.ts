@@ -6,12 +6,13 @@ import { startWithSkippedFirstRun } from './support/first-run';
 import {
   measureLayout,
   measureSheet,
+  measureSplit,
   openImportSheet,
   openTab,
   shortenViewportForKeyboard,
   waitForAnimations,
 } from './support/layout';
-import { openFromProfile } from './support/profile';
+import { openFromProfile, profileHub, showProfileHub } from './support/profile';
 
 /**
  * Tablet layout rules (tablet projects in playwright.config.ts): content sits in a centred
@@ -66,15 +67,6 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
-    name: 'settings',
-    open: async (page) => {
-      await openFromProfile(page, 'Settings');
-      await expect(
-        page.getByRole('button', { name: /^Language Settings/ }),
-      ).toBeVisible();
-    },
-  },
-  {
     name: 'add bean',
     open: async (page) => {
       await openTab(page, 'Beans');
@@ -95,6 +87,57 @@ for (const area of areas) {
     await expectTabletLayout(page);
   });
 }
+
+/** From this width the Profile tab shows the hub beside its group (TabletLayoutService). */
+const SPLIT_MIN_WIDTH = 900;
+
+test('settings keep their content in the centred column, or beside the hub on a wide tablet', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+  if (page.viewportSize()!.width < SPLIT_MIN_WIDTH) {
+    await openFromProfile(page, 'General');
+    await expect(
+      page.getByRole('button', { name: /^Language Settings/ }),
+    ).toBeVisible();
+    await expectTabletLayout(page);
+    return;
+  }
+
+  await showProfileHub(page);
+  await profileHub(page)
+    .getByRole('button', { name: /^General/ })
+    .click();
+  const group = profileHub(page).getByRole('region');
+  await expect(
+    group.getByRole('button', { name: /^Language Settings/ }),
+  ).toBeVisible();
+  await waitForAnimations(page);
+
+  // The hub and its group share the width between the gutters, the group
+  // gets what the hub leaves, and neither scrolls sideways.
+  const split = await measureSplit(group);
+  expect(split.hub.left).toBeGreaterThanOrEqual(split.gutter - 1);
+  expect(split.group.right).toBeLessThanOrEqual(
+    split.viewportWidth - split.gutter + 1,
+  );
+  expect(split.group.right).toBeGreaterThanOrEqual(
+    split.viewportWidth - split.gutter - 1,
+  );
+  expect(split.group.left).toBeGreaterThanOrEqual(split.hub.right - 1);
+  expect(split.group.right - split.group.left).toBeGreaterThan(
+    split.hub.right - split.hub.left,
+  );
+  expect([split.hub.sideways, split.group.sideways]).toEqual([false, false]);
+  expect(split.outside, 'rows of the group outside its pane').toBe(0);
+  const layout = await measureLayout(page);
+  expect(layout.overflowing, 'horizontal scrolling').toEqual([]);
+  for (const button of layout.blockButtons) {
+    expect(button.width, `"${button.name}" width`).toBeLessThanOrEqual(
+      layout.buttonMaxWidth + 1,
+    );
+  }
+});
 
 test('a sheet opens as a centred panel narrower than the screen', async ({
   page,

@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { seedDatabase } from './support/seed';
+import { settingsPage } from './support/settings';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
 import { mainTabName, startsWith, text, type Language } from './support/texts';
@@ -366,8 +367,8 @@ for (const language of ['en', 'de'] as const) {
       page,
     }) => {
       await start(page, language);
-      await openFromProfile(page, language, 'NAV_SETTINGS');
-      const settings = page.locator('settings');
+      await openFromProfile(page, language, 'SETTINGS_GROUP.PRIVACY');
+      const settings = settingsPage(page);
       const name = t('PAGE_SETTINGS_ANALYTICS_INFORMATION');
       const checkbox = settings.getByRole('checkbox', { name, exact: true });
       const row = settings.locator('ion-item').filter({

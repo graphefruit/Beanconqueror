@@ -4,6 +4,68 @@
     padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-6);
   }
 
+  .settings-search {
+    padding: var(--bq-space-2) 0;
+  }
+
+  .no-hits {
+    margin: var(--bq-space-4) 0;
+    color: var(--bq-text-secondary);
+  }
+
+  // Wide tablets: the hub beside the chosen group (.bq-split, _bq-blocks).
+  .pane {
+    height: 100%;
+  }
+
+  .group-pane {
+    padding: 0 var(--bq-space-2) var(--bq-space-6);
+  }
+
+  // Title of the group, or of a page below it with Back and its action.
+  .pane-head {
+    display: flex;
+    align-items: center;
+    margin: var(--bq-space-4) var(--bq-space-2) 0;
+  }
+
+  .pane-action {
+    flex-shrink: 0;
+    min-width: var(--bq-touch-target);
+    height: var(--bq-touch-target);
+    margin: 0;
+  }
+
+  .pane-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0 var(--bq-space-2);
+    font-size: var(--bq-type-subhead);
+    font-weight: 700;
+    line-height: var(--bq-leading-subhead);
+    color: var(--bq-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // The group shown beside the hub: a stripe on the start side, not only a
+  // colour.
+  ion-item.selected {
+    --background: var(--bq-surface-mid);
+    position: relative;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      inline-size: 3px;
+      background: var(--bq-text-primary);
+      pointer-events: none;
+    }
+  }
+
   .group-title {
     margin: var(--bq-space-4) 0 var(--bq-space-2);
     font-size: var(--bq-type-subhead);

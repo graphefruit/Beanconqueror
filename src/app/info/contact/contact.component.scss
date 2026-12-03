@@ -1,0 +1,5 @@
+// A long word wraps at 200 % text on the smallest phone instead of being cut.
+ion-label {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}

@@ -9,3 +9,11 @@ import type { Locator, Page } from '@playwright/test';
 export function toast(page: Page, text: string): Locator {
   return page.getByRole('status').filter({ hasText: text });
 }
+
+/** The CDK live region; it has no role of its own. */
+const LIVE_ANNOUNCER = '.cdk-live-announcer-element';
+
+/** The live region the app speaks its status messages through. */
+export function liveAnnouncer(page: Page): Locator {
+  return page.locator(LIVE_ANNOUNCER);
+}

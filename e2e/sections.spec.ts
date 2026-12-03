@@ -2,13 +2,17 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
-import { openFromProfile } from './support/profile';
+import {
+  openSettings,
+  sectionSwitches,
+  sectionToggles,
+} from './support/settings';
 import { readStoredValue } from './support/stored-values';
 import { mainTabName } from './support/texts';
 
 /**
- * The optional sections are switched on a page of their own in the profile:
- * roasting, water and graphs. Grinders are always there and have no switch.
+ * The optional sections are switched in the settings group General of the
+ * profile: roasting, water and graphs. Grinders are always there and have no switch.
  * That the settings no longer repeat the switches is checked by their unit
  * tests.
  */
@@ -24,8 +28,7 @@ async function storedSettings(page: Page): Promise<StoredSettings> {
 }
 
 async function openSections(page: Page): Promise<void> {
-  await openFromProfile(page, 'More sections');
-  await expect(page).toHaveURL(/\/home\/profile\/sections$/);
+  await openSettings(page, 'General');
 }
 
 const SWITCHES = [
@@ -40,11 +43,8 @@ test('the profile opens the section switches and leads back', async ({
   await startWithSkippedFirstRun(page);
   await openSections(page);
 
-  const banner = page.getByRole('banner').filter({ hasText: 'More sections' });
-  await expect(
-    banner.getByText('More sections', { exact: true }),
-  ).toBeVisible();
-  const switches = page.locator('app-sections').getByRole('switch');
+  const banner = page.getByRole('banner').filter({ hasText: 'General' });
+  const switches = sectionSwitches(page);
   await expect(switches).toHaveCount(SWITCHES.length);
   // As in the profile hub, the description is part of each switch's name.
   for (const [index, { name, description }] of SWITCHES.entries()) {
@@ -108,7 +108,7 @@ test('the switches are not cut off at 200 % text size', async ({ page }) => {
     document.documentElement.style.fontSize = '200%';
   });
 
-  const switches = page.locator('app-sections ion-toggle');
+  const switches = sectionToggles(page);
   await expect(switches).toHaveCount(SWITCHES.length);
   const clipped = await switches.evaluateAll((toggles) =>
     toggles.flatMap((toggle) =>

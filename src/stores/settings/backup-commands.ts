@@ -30,10 +30,12 @@ import {
   splitExportPartProblem,
 } from '../../services/backup-format-rules';
 import { BrewReferencesService } from '../../services/brewReferences/brew-references.service';
+import { ExcelImportIssue } from '../../services/excel-import-rules';
 import { PreImportBackupError } from '../../services/preImportBackup/pre-import-backup.service';
 import { UIBaristamodeBrewStorage } from '../../services/uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { UIExcel } from '../../services/uiExcel';
 import {
   importFailureCause,
   ImportNotRolledBackError,
@@ -67,8 +69,12 @@ import {
   stageFolderFiles,
   zipItem,
 } from './folder-import-rules';
+import { DataSummary, summarize } from './import-sheet-rules';
 import { SettingsCommands } from './settings-commands';
 import { SettingsStore } from './settings.store';
+
+/** The backup the app writes after every change (UIExportImportHelper). */
+const INTERNAL_BACKUP_FILE = 'Beanconqueror.zip';
 
 /** A chosen file read for an import, or why it is not imported. */
 export type BackupReading =
@@ -173,14 +179,47 @@ export class BackupCommands {
   private readonly uiLog = inject(UILog);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
+  private readonly uiExcel = inject(UIExcel);
   private readonly brewReferences = inject(BrewReferencesService);
   private readonly storeHub = inject(StoreHub);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settingsCommands = inject(SettingsCommands);
 
+  /**
+   * Adds the roasted or green beans of an Excel file (`UIExcel`, which tells
+   * the user what was imported and what not).
+   */
+  public importBeansFromExcel(
+    bytes: ArrayBuffer,
+    kind: 'roasted' | 'green',
+  ): Promise<ExcelImportIssue[]> {
+    return kind === 'roasted'
+      ? this.uiExcel.importBeansByExcel(bytes)
+      : this.uiExcel.importGreenBeansByExcel(bytes);
+  }
+
   /** Whether an import saves the current data first; not in the browser. */
   public savesBackupBeforeImport(): boolean {
     return this.uiExportImportHelper.savesBackupBeforeImport();
+  }
+
+  /** What the device holds, compared with a file before an import. */
+  public deviceSummary(): DataSummary {
+    return summarize({
+      BREWS: this.uiBrewStorage.getAllEntries(),
+      BEANS: this.uiBeanStorage.getAllEntries(),
+      PREPARATION: this.uiPreparationStorage.getAllEntries(),
+      MILL: this.uiMillStorage.getAllEntries(),
+    });
+  }
+
+  /**
+   * When the internal backup, which the app writes after every change, was
+   * written last; undefined when there is none, as in the browser.
+   */
+  public async lastAutomaticBackup(): Promise<number | undefined> {
+    return (await this.uiFileHelper.statInternalFile(INTERNAL_BACKUP_FILE))
+      ?.mtime;
   }
 
   /**
@@ -278,10 +317,7 @@ export class BackupCommands {
    * The photos and graphs of the backup are copied from `folder`, imported
    * brews get the standard grinder and the imported settings are repaired
    * (`repairImportedSettings`). `fileName` is the name of the chosen file,
-   * which the note about the import keeps. `afterReload` runs once the data
-   * was read anew, before the files are copied: reading the data hides the
-   * loading spinner (`UIUpdate.checkUpdate`), which must block the app until
-   * the import is finished. With a `copier` of a folder import, the photos
+   * which the note about the import keeps. With a `copier` of a folder import, the photos
    * and graphs that changed are copied into `folder` before anything is
    * replaced, and the import ends without a change when one cannot be read.
    * `onProgress` tells how far it is. Never rejects.
@@ -290,7 +326,6 @@ export class BackupCommands {
     content: BackupContent,
     folder: string,
     fileName: string,
-    afterReload: () => Promise<void>,
     {
       copier,
       onProgress = () => undefined,
@@ -318,10 +353,9 @@ export class BackupCommands {
           onProgress({ phase: 'load', done, total: items.length, skipped }),
         );
         if ('failed' in staged) {
-          return failed(
-            'FULL_IMPORT_FROM_DIRECTORY_NOT_READ',
-            new Error(`Not read from the folder: ${staged.failed}`),
-          );
+          const cause = new Error(`Not read from the folder: ${staged.failed}`);
+          this.uiLog.error('Import - file of the folder not read', cause);
+          return failed('FULL_IMPORT_FROM_DIRECTORY_NOT_READ', cause);
         }
         staging = {
           ...staged,
@@ -330,12 +364,14 @@ export class BackupCommands {
         };
       }
       const skipped = staging?.unchanged.size ?? 0;
-      onProgress({ phase: 'save', done: 0, total: 0, skipped });
+      onProgress({ phase: 'backup', done: 0, total: 0, skipped });
       const imported = await this.storeHub.reload(async () => {
         const result = await this.uiExportImportHelper.importBackup(
           content,
           'import',
           fileName,
+          false,
+          () => onProgress({ phase: 'save', done: 0, total: 0, skipped }),
         );
         if (result.BACKUP === false) {
           stored = true;
@@ -346,7 +382,6 @@ export class BackupCommands {
       if (imported.BACKUP !== false) {
         return failed('IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED', imported.cause);
       }
-      await afterReload();
       const missingFiles = await this.importFiles(
         folder,
         staging,

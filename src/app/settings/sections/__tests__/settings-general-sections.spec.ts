@@ -1,4 +1,6 @@
-import { NEVER, Subject } from 'rxjs';
+import { TestBed } from '@angular/core/testing';
+
+import { Subject } from 'rxjs';
 
 import { AI_PROVIDER_ENUM } from '../../../../enums/settings/aiProvider';
 import { VISUALIZER_SERVER_ENUM } from '../../../../enums/settings/visualizerServer';
@@ -11,16 +13,17 @@ import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIExcel } from '../../../../services/uiExcel';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHelper } from '../../../../services/uiHelper';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../../../stores/settings/backup-commands';
+import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { accessibleName } from '../../../../test-utils/accessible-name';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
+import { DataBackupComponent } from '../../../profile/data/data-backup.component';
 import { SettingsEditor } from '../../settings-editor';
 import { SettingsAiComponent } from '../settings-ai.component';
 import { SettingsArchiveComponent } from '../settings-archive.component';
-import { SettingsDataComponent } from '../settings-data.component';
 import { SettingsFeaturesComponent } from '../settings-features.component';
 import { SettingsHapticComponent } from '../settings-haptic.component';
 import { SettingsSpeechComponent } from '../settings-speech.component';
@@ -85,39 +88,40 @@ describe('settings sections of the general tab', () => {
     for (const language of ['en', 'de'] as const) {
       for (const platform of ['android', 'ios']) {
         it(`on ${platform} says with each export in ${language} that the file contains your data`, async () => {
-          const harness = new SectionHarness(SettingsDataComponent, [
-            { provide: BackupCommands, useValue: {} },
+          const harness = new SectionHarness(DataBackupComponent, [
+            {
+              provide: BackupCommands,
+              useValue: {
+                lastAutomaticBackup: () => Promise.resolve(undefined),
+              },
+            },
             { provide: UIAnalytics, useValue: {} },
             { provide: UIExcel, useValue: {} },
             { provide: UIFileHelper, useValue: {} },
             { provide: UIHelper, useValue: {} },
             { provide: ThemeService, useValue: {} },
-            {
-              provide: UIPreparationStorage,
-              useValue: { getAllEntries: () => [], attachOnEvent: () => NEVER },
-            },
+            { provide: PreparationStore, useValue: { entries: () => [] } },
           ]);
           harness.platforms = ['capacitor', platform];
           harness.configure();
           await harness.render(language);
-          const exports = [
+          const hint = harness.t('EXPORT_PRIVACY_HINT');
+
+          // The one main action: the hint follows it in the reading order.
+          const status = harness.element.querySelector('.status');
+          expect(status.querySelector('ion-button').textContent).toContain(
+            harness.t('DATA_BACKUP.EXPORT_NOW'),
+          );
+          expect(status.textContent).toContain(hint);
+          // The full export: part of the item's name, so the screen reader
+          // reads it with the export.
+          const folderExport = [
             ...harness.element.querySelectorAll('ion-item'),
           ].filter((item) =>
-            [
-              harness.t('EXPORT'),
-              harness.t('FULL_EXPORT_TO_DIRECTORY'),
-            ].includes(
-              item.querySelector('.field-label')?.textContent.trim() ?? '',
-            ),
+            item.textContent.includes(harness.t('FULL_EXPORT_TO_DIRECTORY')),
           );
-
-          expect(exports.length).toBe(2);
-          for (const item of exports) {
-            // Part of the item's name, so the screen reader reads it with the export.
-            expect(accessibleName(item)).toContain(
-              harness.t('EXPORT_PRIVACY_HINT'),
-            );
-          }
+          expect(folderExport.length).toBe(1);
+          expect(accessibleName(folderExport[0])).toContain(hint);
         });
       }
     }
@@ -270,6 +274,33 @@ describe('settings sections of the general tab', () => {
       );
       expect(harness.element.textContent).toContain(
         harness.t('BREW_BY_WEIGHT_WEBHOOK.HTTP_AUTH_WARNING'),
+      );
+    });
+
+    it('saves a typed address once, when the field is left, not per key', async () => {
+      const change = spyOn(
+        TestBed.inject(SettingsCommands),
+        'change',
+      ).and.callThrough();
+      const field = harness.element.querySelector<
+        HTMLElement & { value: string }
+      >('ion-input[id="webhook.url"]');
+      for (const value of ['1', '10', '10.0.0.1']) {
+        field.value = value;
+        field.dispatchEvent(new CustomEvent('ionInput', { detail: { value } }));
+      }
+      await harness.settle();
+      expect(change).not.toHaveBeenCalled();
+
+      field.dispatchEvent(new CustomEvent('ionBlur'));
+      await harness.settle();
+
+      expect(change.calls.allArgs()).toEqual([
+        [{ brew_by_weight_webhook: { url: '10.0.0.1' } }],
+        [{ brew_by_weight_webhook: { url: 'http://10.0.0.1' } }],
+      ]);
+      expect(harness.stored().brew_by_weight_webhook.url).toBe(
+        'http://10.0.0.1',
       );
     });
 

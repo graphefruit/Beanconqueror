@@ -1,0 +1,38 @@
+@switch (group()) {
+  @case ('geraete') {
+    <app-devices-overview />
+  }
+  @case ('bohnen') {
+    <app-settings-general group="bohnen" [scrolling]="scrolling()" />
+    <app-settings-features />
+  }
+  @case ('daten') {
+    <app-data-backup />
+    <app-settings-general group="daten" [scrolling]="scrolling()" />
+  }
+  @case ('allgemein') {
+    <app-settings-general group="allgemein" [scrolling]="scrolling()" />
+    <app-settings-sections />
+    <app-settings-archive />
+    <app-settings-statistics />
+  }
+  @case ('darstellung') {
+    <app-settings-general group="darstellung" [scrolling]="scrolling()" />
+    @if (speechAvailable) {
+      <app-settings-speech [scrolling]="scrolling()" />
+    }
+    <app-settings-haptic />
+  }
+  @case ('datenschutz') {
+    <app-settings-general group="datenschutz" [scrolling]="scrolling()" />
+    <app-settings-visualizer />
+    <app-settings-webhook />
+    <app-settings-ai />
+  }
+  @case ('info') {
+    <app-info-help />
+  }
+  @case ('bruehen') {
+    <app-settings-general group="bruehen" [scrolling]="scrolling()" />
+  }
+}

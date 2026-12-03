@@ -158,38 +158,6 @@ for (const language of ['en', 'de'] as const) {
         }
       }
 
-      await show(page, '/home/profile/settings');
-      const settings = page.locator('settings');
-      const general = settings.getByRole('tab', {
-        name: t('PAGE_SETTINGS_TAB_GENERAL'),
-      });
-      const scale = settings.getByRole('tab', {
-        name: t('PAGE_SETTINGS_TAB_BLUETOOTH_SCALE'),
-      });
-      await expect(
-        settings.getByRole('tabpanel', {
-          name: t('PAGE_SETTINGS_TAB_GENERAL'),
-        }),
-      ).toBeVisible();
-
-      // Ionic: arrow keys move focus, Enter selects.
-      await general.focus();
-      await page.keyboard.press('ArrowRight');
-      await expect(scale).toBeFocused();
-      await expect(general).toHaveAttribute('aria-selected', 'true');
-      await page.keyboard.press('Enter');
-      await expect(scale).toHaveAttribute('aria-selected', 'true');
-      await expect(settings.getByRole('tabpanel')).toHaveCount(1);
-      await expect(settings.getByRole('tabpanel')).toHaveAccessibleName(
-        t('PAGE_SETTINGS_TAB_BLUETOOTH_SCALE'),
-      );
-      // The selected tab points to its panel.
-      expect(
-        await scale.evaluate(
-          (tab) => tab.ariaControlsElements?.[0]?.getAttribute('role') ?? null,
-        ),
-      ).toBe('tabpanel');
-
       await show(page, '/roasting-section/roasting-machine');
       await expect(
         page
@@ -332,11 +300,14 @@ for (const language of ['en', 'de'] as const) {
         .click();
       const link = page
         .locator('app-profile')
-        .getByRole('link', { name: startsWith(t('NAV_SETTINGS')) });
+        .getByRole('link', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
       await link.focus();
       await page.keyboard.press('Enter');
       await expect(
-        page.getByRole('heading', { level: 1, name: t('NAV_SETTINGS') }),
+        page.getByRole('heading', {
+          level: 1,
+          name: t('SETTINGS_GROUP.GENERAL'),
+        }),
       ).toBeFocused();
 
       await page.keyboard.press(tabKey(page, true));
@@ -362,12 +333,12 @@ for (const language of ['en', 'de'] as const) {
         .click();
       const link = page
         .locator('app-profile')
-        .getByRole('link', { name: startsWith(t('NAV_SETTINGS')) });
+        .getByRole('link', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
       await link.focus();
       await page.keyboard.press('Enter');
       const title = page.getByRole('heading', {
         level: 1,
-        name: t('NAV_SETTINGS'),
+        name: t('SETTINGS_GROUP.GENERAL'),
       });
       await expect(title).toBeFocused();
 
@@ -391,7 +362,7 @@ for (const language of ['en', 'de'] as const) {
         'ION-ITEM',
       );
 
-      await expect(page).toHaveURL(/\/settings$/);
+      await expect(page).toHaveURL(/\/settings\/allgemein$/);
       await expect(page.locator('app-profile')).toBeHidden();
       await expect(title).toBeFocused();
     });

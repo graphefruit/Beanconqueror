@@ -1,0 +1,8 @@
+<ion-header>
+  <app-header singleLine [title]="title() | translate">
+    <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
+  </app-header>
+</ion-header>
+<ion-content [scrollEvents]="true" (ionScrollStart)="scroll.start()" (ionScrollEnd)="scroll.end()">
+  <app-settings-group [group]="group()" [scrolling]="scroll.scrolling()" />
+</ion-content>

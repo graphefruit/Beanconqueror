@@ -18,6 +18,13 @@ export const INFO_TOAST_DURATION_MS = 2000;
 export const INFO_TOAST_DURATION_SCREEN_READER_MS = 7000;
 
 /**
+ * A message with "Undo" stays this long, and longer while a screen reader is
+ * on: the user has to reach the button before it is gone (W12, WCAG 2.2.1).
+ */
+export const UNDO_TOAST_MS = 8000;
+export const UNDO_TOAST_SCREEN_READER_MS = 15000;
+
+/**
  * Live regions in the shadow root of an Ionic toast. Ionic 9 renders one, the
  * role="status" element around the message; the selector also catches others
  * a later version might add.
@@ -131,6 +138,37 @@ export class UIToast {
       buttons: [this.closeButton()],
     });
     void this.present(toast, message);
+  }
+
+  /**
+   * Says what was just done and offers to take it back; resolves whether
+   * "Undo" was chosen. The message stays in the overlay, so it is not lost
+   * when the page under it renders again.
+   */
+  public async showUndoToast(
+    _message: string,
+    params?: Record<string, string>,
+  ): Promise<boolean> {
+    const message = this.translate.instant(_message, params) as string;
+    const undo = this.translate.instant('UNDO') as string;
+    const toast = await this.toastController.create({
+      message: message,
+      duration: this.screenReader.on()
+        ? UNDO_TOAST_SCREEN_READER_MS
+        : UNDO_TOAST_MS,
+      position: 'bottom',
+      animated: false,
+      buttons: [{ text: undo, role: 'undo' }, this.closeButton()],
+    });
+    // Said with the button, which a screen reader user has to find in time.
+    await this.present(toast, `${message}, ${undo}`);
+    const { role } = await toast.onDidDismiss();
+    return role === 'undo';
+  }
+
+  /** After "Undo" was carried out: the toast is gone, so this is said. */
+  public announceUndone(): void {
+    this.announcer.announce(this.translate.instant('UNDONE') as string);
   }
 
   /** Shows "X"; screen readers say what it does, in the app language. */

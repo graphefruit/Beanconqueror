@@ -250,7 +250,7 @@ export async function startWithGreenBeans(
   await page.clock.install({ time: BEAN_TEST_NOW });
   await seedDatabase(page, data);
   await page.goto('/');
-  await openFromProfile(page, 'Bean Roasting');
+  await openFromProfile(page, 'Green beans');
   await expect(
     page.getByRole('button', { name: 'Add green bean' }),
   ).toBeVisible();

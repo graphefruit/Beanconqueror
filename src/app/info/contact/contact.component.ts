@@ -9,6 +9,7 @@ import {
   IonHeader,
   IonIcon,
   IonItem,
+  IonLabel,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronForwardOutline, logoGithub } from 'ionicons/icons';
@@ -35,6 +36,7 @@ import { UIHelper } from '../../../services/uiHelper';
     IonCardContent,
     IonItem,
     IonIcon,
+    IonLabel,
     HeaderComponent,
   ],
 })

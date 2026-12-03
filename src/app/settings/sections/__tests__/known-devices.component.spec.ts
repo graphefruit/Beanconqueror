@@ -1,9 +1,12 @@
+import { Component, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { AlertController, AlertOptions } from '@ionic/angular';
 
 import { BluetoothTypes } from '../../../../classes/devices';
 import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBluetoothDevice';
+import { UIToast } from '../../../../services/uiToast';
 import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { KnownDeviceRow } from '../../../../stores/settings/known-device-rules';
@@ -12,11 +15,20 @@ import {
   SectionHarness,
   until,
 } from '../../../../test-utils/settings-section-harness';
+import { KnownDevicesAllComponent } from '../../../profile/devices/known-devices-all.component';
+import { PressureDeviceComponent } from '../../../profile/devices/pressure-device.component';
+import { TemperatureDeviceComponent } from '../../../profile/devices/temperature-device.component';
+import { HEADING_OFFSET } from '../../group/section-title.component';
 import { KnownDevicesComponent } from '../known-devices.component';
-import { SettingsPressureComponent } from '../settings-pressure.component';
-import { SettingsTemperatureComponent } from '../settings-temperature.component';
 
 const LAST = 1_764_000_000;
+
+/** The page of all known devices, by its tag as in the app. */
+@Component({
+  template: '<app-known-devices-all />',
+  imports: [KnownDevicesAllComponent],
+})
+class AllKnownDevicesPage {}
 
 function known(fields: Partial<IKnownBluetoothDevice>): IKnownBluetoothDevice {
   return {
@@ -38,23 +50,29 @@ const THERMOMETERS = [
 ];
 
 describe('KnownDevicesComponent', () => {
-  let harness: SectionHarness<
-    SettingsTemperatureComponent | SettingsPressureComponent
-  >;
+  let harness: SectionHarness<unknown>;
   let alertAnswer: { role: string; data?: unknown };
   let alertOptions: AlertOptions[];
+  let undoToast: jasmine.Spy;
+  let announceUndone: jasmine.Spy;
 
   async function show(
-    section:
-      typeof SettingsTemperatureComponent | typeof SettingsPressureComponent,
+    section: Type<unknown>,
     settings: Record<string, unknown>,
     platforms: string[] = [],
+    belowTitle = false,
   ) {
     alertOptions = [];
     alertAnswer = { role: 'cancel' };
-    harness = new SectionHarness<
-      SettingsTemperatureComponent | SettingsPressureComponent
-    >(section, [
+    undoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
+    announceUndone = jasmine.createSpy('announceUndone');
+    harness = new SectionHarness<unknown>(section, [
+      provideRouter([]),
+      {
+        provide: UIToast,
+        useValue: { showUndoToast: undoToast, announceUndone },
+      },
+      ...(belowTitle ? [{ provide: HEADING_OFFSET, useValue: 1 }] : []),
       {
         provide: AlertController,
         useValue: {
@@ -119,7 +137,7 @@ describe('KnownDevicesComponent', () => {
   }
 
   it('lists the known devices of the kind under a heading, the one in use first', async () => {
-    await show(SettingsTemperatureComponent, {
+    await show(TemperatureDeviceComponent, {
       temperature_id: 'T2',
       temperature_type: 'MEATER',
       known_bluetooth_devices: THERMOMETERS,
@@ -143,9 +161,22 @@ describe('KnownDevicesComponent', () => {
     expect(buttonName(1, 'forget')).toBe('Forget MEATER 1');
   });
 
-  it('shows the device in use as connected and dims one of another phone', async () => {
+  it('goes one heading level down where the page is shown below another title', async () => {
     await show(
-      SettingsPressureComponent,
+      TemperatureDeviceComponent,
+      { known_bluetooth_devices: THERMOMETERS },
+      [],
+      true,
+    );
+
+    const heading = harness.element.querySelector('app-known-devices h4');
+    expect(heading.textContent.trim()).toBe('Known devices');
+    expect(list().getAttribute('aria-labelledby')).toBe(heading.id);
+  });
+
+  it('shows the device in use as connected and says, without dimming, that one is of another phone', async () => {
+    await show(
+      PressureDeviceComponent,
       {
         pressure_id: 'P1',
         pressure_type: 'POPSICLE',
@@ -168,20 +199,20 @@ describe('KnownDevicesComponent', () => {
     expect(rowText(0)).toMatch(
       /^MEATER 1, POPSICLE connected, last connected on/,
     );
-    expect(rows()[0].classList).not.toContain('known-other-phone');
-    expect(rows()[1].classList).toContain('known-other-phone');
+    // Dimming would cost contrast; the text says it.
+    expect(getComputedStyle(rows()[1]).opacity).toBe('1');
     expect(rowText(1)).toMatch(/^PRS, POPSICLE from another phone, /);
   });
 
   it('shows nothing without known devices', async () => {
-    await show(SettingsTemperatureComponent, {});
+    await show(TemperatureDeviceComponent, {});
 
     expect(harness.element.querySelector('app-known-devices h3')).toBeNull();
     expect(list()).toBeNull();
   });
 
   it('renames a device in a dialog with a named field, and blank shows its name again', async () => {
-    await show(SettingsTemperatureComponent, {
+    await show(TemperatureDeviceComponent, {
       known_bluetooth_devices: THERMOMETERS,
     });
 
@@ -209,7 +240,7 @@ describe('KnownDevicesComponent', () => {
   });
 
   it('keeps the name when renaming is cancelled', async () => {
-    await show(SettingsTemperatureComponent, {
+    await show(TemperatureDeviceComponent, {
       known_bluetooth_devices: THERMOMETERS,
     });
 
@@ -220,7 +251,7 @@ describe('KnownDevicesComponent', () => {
   });
 
   it('forgets a device not in use after asking, and focus goes to the device at its place', async () => {
-    await show(SettingsTemperatureComponent, {
+    await show(TemperatureDeviceComponent, {
       temperature_id: 'T1',
       temperature_type: 'MEATER',
       known_bluetooth_devices: [
@@ -252,10 +283,59 @@ describe('KnownDevicesComponent', () => {
     ).toBeFalse();
     await until(() => document.activeElement === button(1, 'rename'));
     expect(document.activeElement).toBe(button(1, 'rename'));
+    expect(undoToast).toHaveBeenCalledOnceWith('KNOWN_DEVICES.FORGOTTEN', {
+      name: 'Kitchen',
+    });
+  });
+
+  it('lists the forgotten device again on Undo', async () => {
+    await show(TemperatureDeviceComponent, {
+      known_bluetooth_devices: THERMOMETERS,
+    });
+    undoToast.and.resolveTo(true);
+
+    await devices().forget(shownRows()[1], 1);
+
+    expect(
+      harness.stored().known_bluetooth_devices.map((each) => each.id),
+    ).toEqual(['T1', 'P1', 'T2']);
+    expect(announceUndone).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Undo also for the device in use taken over from older settings, not yet in the list', async () => {
+    await show(TemperatureDeviceComponent, {
+      temperature_id: 'T9',
+      temperature_type: 'MEATER',
+      known_bluetooth_devices: THERMOMETERS,
+    });
+    harness.showConfirm.and.resolveTo('YES');
+    undoToast.and.resolveTo(true);
+
+    await devices().forget(shownRows()[0], 0);
+
+    expect(harness.stored().temperature_id).toBe('');
+    expect(undoToast).toHaveBeenCalledTimes(1);
+    expect(
+      harness.stored().known_bluetooth_devices.map((each) => each.id),
+    ).toEqual(['T1', 'T2', 'P1', 'T9']);
+  });
+
+  it('puts focus on the note that none is left when the last known device is forgotten', async () => {
+    await show(AllKnownDevicesPage, {
+      known_bluetooth_devices: [THERMOMETERS[0]],
+    });
+
+    await tap(button(0, 'forget'));
+    await until(() => harness.stored().known_bluetooth_devices.length === 0);
+    await harness.settle();
+
+    const note = harness.element.querySelector('.known-empty');
+    await until(() => document.activeElement === note);
+    expect(document.activeElement).toBe(note);
   });
 
   it('forgets the thermometer in use that is offline: disconnected by its id, cleared and gone from the list', async () => {
-    await show(SettingsTemperatureComponent, {
+    await show(TemperatureDeviceComponent, {
       temperature_id: 'T1',
       temperature_type: 'MEATER',
       known_bluetooth_devices: [THERMOMETERS[0], THERMOMETERS[2]],
@@ -292,7 +372,7 @@ describe('KnownDevicesComponent', () => {
   });
 
   it('keeps the connected device in use listed when it could not be disconnected', async () => {
-    await show(SettingsPressureComponent, {
+    await show(PressureDeviceComponent, {
       pressure_id: 'P1',
       pressure_type: 'POPSICLE',
       known_bluetooth_devices: THERMOMETERS,
@@ -314,7 +394,7 @@ describe('KnownDevicesComponent', () => {
   });
 
   it('forgets the connected device in use once it was disconnected', async () => {
-    await show(SettingsPressureComponent, {
+    await show(PressureDeviceComponent, {
       pressure_id: 'P1',
       pressure_type: 'POPSICLE',
       known_bluetooth_devices: THERMOMETERS,

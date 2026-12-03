@@ -15,6 +15,15 @@ export type SettingsGroup =
   | 'datenschutz'
   | 'info';
 
+/**
+ * What a row needs of the device or platform to be shown at all: speech
+ * output (iOS and Android), its voice controls (not in release builds),
+ * Apple Health, iOS, folder access (Android, iOS app) and a scale that
+ * weighs twice.
+ */
+export type SettingCapability =
+  'speech' | 'speechVoice' | 'health' | 'ios' | 'folders' | 'secondWeight';
+
 export type SettingKind =
   'toggle' | 'select' | 'number' | 'text' | 'color' | 'action';
 
@@ -40,6 +49,13 @@ export interface SettingEntry {
   readonly field?: SettingsField;
   readonly visible?: (settings: SettingsView) => boolean;
   readonly parent?: string;
+  readonly requires?: SettingCapability;
+  /**
+   * Changing it does more than store the value (a question, a permission, a
+   * device or other data), so a search hit leads to it instead of switching
+   * it.
+   */
+  readonly onlyInPlace?: true;
 }
 
 type Row = Omit<SettingEntry, 'group' | 'section'>;
@@ -81,31 +97,7 @@ const WEBHOOK = 'BREW_BY_WEIGHT_WEBHOOK.';
 
 /** Every setting with a control today, in the order of the hub. */
 export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
-  ...rows('geraete', 'pairing', [
-    {
-      id: 'devices.scale',
-      kind: 'action',
-      field: 'scale_id',
-      labelKey: `${DEVICES}SCALE`,
-    },
-    {
-      id: 'devices.pressure',
-      kind: 'action',
-      field: 'pressure_id',
-      labelKey: `${DEVICES}PRESSURE`,
-    },
-    {
-      id: 'devices.temperature',
-      kind: 'action',
-      field: 'temperature_id',
-      labelKey: `${DEVICES}TEMPERATURE`,
-    },
-    {
-      id: 'devices.refractometer',
-      kind: 'action',
-      field: 'refractometer_id',
-      labelKey: `${DEVICES}REFRACTOMETER`,
-    },
+  ...rows('geraete', 'all-devices', [
     {
       id: 'devices.connectionMessages',
       kind: 'toggle',
@@ -115,6 +107,12 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
   ]),
   ...rows('geraete', 'scale', [
+    {
+      id: 'devices.scale',
+      kind: 'action',
+      field: 'scale_id',
+      labelKey: `${DEVICES}SCALE`,
+    },
     {
       id: 'scale.stayConnected',
       kind: 'toggle',
@@ -146,18 +144,6 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'bluetooth_scale_tare_on_start_timer',
       labelKey: 'SMART_SCALE_TARE_ON_START_TIMER',
       searchKey: 'SETTINGS_SEARCH.TARE',
-    },
-    {
-      id: 'scale.maximizeOnTimerStart',
-      kind: 'toggle',
-      field: 'bluetooth_scale_maximize_on_start_timer',
-      labelKey: 'SMART_SCALE_MAXIMIZE_ON_START_TIMER',
-    },
-    {
-      id: 'scale.hideValueCards',
-      kind: 'toggle',
-      field: 'maximize_hide_value_cards_on_maximize_screen',
-      labelKey: 'HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN',
     },
     {
       id: 'scale.startAtWeight',
@@ -195,6 +181,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'scale.ignoreNegative',
       kind: 'toggle',
+      // Fixed off in the app; the search must not switch it either.
+      onlyInPlace: true,
       field: 'bluetooth_ignore_negative_values',
       labelKey: 'IGNORE_NEGATIVE_VALUES',
       descKey: 'IGNORE_NEGATIVE_VALUES_DESCRIPTION',
@@ -202,6 +190,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'scale.ignoreAnomalies',
       kind: 'toggle',
+      // Fixed off in the app; the search must not switch it either.
+      onlyInPlace: true,
       field: 'bluetooth_ignore_anomaly_values',
       labelKey: 'IGNORE_ANOMALY_VALUES',
       descKey: 'IGNORE_ANOMALY_VALUES_DESCRIPTION',
@@ -238,6 +228,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'scale.acaiaConnectionMode',
+      requires: 'ios',
       kind: 'select',
       field: 'bluetooth_scale_acaia_connection_mode',
       labelKey: 'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE',
@@ -252,6 +243,12 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
   ]),
   ...rows('geraete', 'pressure', [
+    {
+      id: 'devices.pressure',
+      kind: 'action',
+      field: 'pressure_id',
+      labelKey: `${DEVICES}PRESSURE`,
+    },
     {
       id: 'pressure.stayConnected',
       kind: 'toggle',
@@ -287,8 +284,21 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       visible: (s) => s.pressure_threshold_stop_shot_active === true,
       parent: 'pressure.stopAtPressure',
     },
+    {
+      id: 'graph.pressureAxis',
+      kind: 'number',
+      field: 'graph_pressure',
+      labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE_GRAPHS_AXIS_RANGE',
+      descKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE_GRAPHS_AXIS_DESCRIPTION',
+    },
   ]),
   ...rows('geraete', 'temperature', [
+    {
+      id: 'devices.temperature',
+      kind: 'action',
+      field: 'temperature_id',
+      labelKey: `${DEVICES}TEMPERATURE`,
+    },
     {
       id: 'temperature.stayConnected',
       kind: 'toggle',
@@ -312,6 +322,12 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ]),
   ...rows('geraete', 'refractometer', [
     {
+      id: 'devices.refractometer',
+      kind: 'action',
+      field: 'refractometer_id',
+      labelKey: `${DEVICES}REFRACTOMETER`,
+    },
+    {
       id: 'refractometer.stayConnected',
       kind: 'toggle',
       field: 'refractometer_stay_connected',
@@ -319,6 +335,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'refractometer.autoTest',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'refractometer_auto_test',
       labelKey: 'REFRACTOMETER.AUTO_TEST',
@@ -337,6 +354,20 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       labelKey: 'REFRACTOMETER.TEST_NUMBER',
       visible: (s) => s.refractometer_test_type === TEST_TYPE_ENUM.AVERAGE,
       parent: 'refractometer.testType',
+    },
+  ]),
+  ...rows('geraete', 'live-graph', [
+    {
+      id: 'scale.maximizeOnTimerStart',
+      kind: 'toggle',
+      field: 'bluetooth_scale_maximize_on_start_timer',
+      labelKey: 'SMART_SCALE_MAXIMIZE_ON_START_TIMER',
+    },
+    {
+      id: 'scale.hideValueCards',
+      kind: 'toggle',
+      field: 'maximize_hide_value_cards_on_maximize_screen',
+      labelKey: 'HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN',
     },
   ]),
   ...rows('geraete', 'filter-curves', [
@@ -360,12 +391,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'graph.filterWeightSecond',
+      requires: 'secondWeight',
       kind: 'toggle',
       field: 'graph.FILTER.weightSecond',
       labelKey: 'BREW_FLOW_WEIGHT_SECOND',
     },
     {
       id: 'graph.filterRealtimeFlowSecond',
+      requires: 'secondWeight',
       kind: 'toggle',
       field: 'graph.FILTER.realtime_flowSecond',
       labelKey: 'BREW_FLOW_WEIGHT_REALTIME_SECOND',
@@ -447,13 +480,6 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'graph_time.ESPRESSO.FULL_SCREEN',
       labelKey: `${AXES}TIME_ESPRESSO_AXIS_FULL_SCREEN_SCREEN`,
       descKey: `${AXES}TIME_START_DESCRIPTION`,
-    },
-    {
-      id: 'graph.pressureAxis',
-      kind: 'number',
-      field: 'graph_pressure',
-      labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE_GRAPHS_AXIS_RANGE',
-      descKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE_GRAPHS_AXIS_DESCRIPTION',
     },
   ]),
   ...rows('geraete', 'colors', [
@@ -635,21 +661,28 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
   ]),
   ...rows('daten', 'transfer', [
-    { id: 'data.import', kind: 'action', labelKey: 'IMPORT' },
+    {
+      id: 'data.import',
+      kind: 'action',
+      labelKey: 'DATA_BACKUP.IMPORT_FILE',
+      descKey: 'DATA_BACKUP.REPLACES_ALL',
+    },
     {
       id: 'data.export',
       kind: 'action',
-      labelKey: 'EXPORT',
+      labelKey: 'DATA_BACKUP.EXPORT_NOW',
       descKey: 'EXPORT_CAUTION',
     },
     {
       id: 'data.folderImport',
+      requires: 'folders',
       kind: 'action',
       labelKey: 'FULL_IMPORT_FROM_DIRECTORY',
       descKey: 'FULL_IMPORT_FROM_DIRECTORY_DESCRIPTION',
     },
     {
       id: 'data.folderExport',
+      requires: 'folders',
       kind: 'action',
       labelKey: 'FULL_EXPORT_TO_DIRECTORY',
       descKey: 'FULL_EXPORT_TO_DIRECTORY_DESCRIPTION',
@@ -729,6 +762,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'sections.water',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'show_water_section',
       labelKey: 'NAV_WATER_SECTION',
@@ -749,11 +783,10 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'show_archived_beans',
       labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_BEANS',
     },
-    // Today this row writes the grinder field, not show_archived_green_beans.
     {
       id: 'archive.greenBeans',
       kind: 'toggle',
-      field: 'show_archived_mills',
+      field: 'show_archived_green_beans',
       labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_GREEN_BEANS',
       visible: (s) => s.show_roasting_section,
       parent: 'sections.roasting',
@@ -832,12 +865,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ...rows('darstellung', 'speech', [
     {
       id: 'speech.active',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_active',
       labelKey: 'TEXT_TO_SPEECH.ACTIVATE',
     },
     {
       id: 'speech.weight',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_weight',
       labelKey: 'TEXT_TO_SPEECH.WEIGHT',
@@ -846,6 +881,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.wholeGrams',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_whole_grams',
       labelKey: 'TEXT_TO_SPEECH.WHOLE_GRAMS',
@@ -855,6 +891,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.weightInterval',
+      requires: 'speech',
       kind: 'number',
       field: 'text_to_speech_interval_rate',
       labelKey: 'TEXT_TO_SPEECH.SPEAK_EVERY_MS',
@@ -863,6 +900,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.brewTime',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_brew_time',
       labelKey: 'TEXT_TO_SPEECH.BREW_TIME',
@@ -871,6 +909,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.brewTimeInterval',
+      requires: 'speech',
       kind: 'number',
       field: 'text_to_speech_brew_time_interval',
       labelKey: 'TEXT_TO_SPEECH.BREW_TIME_EVERY',
@@ -879,6 +918,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.startEnd',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_brew_start_end',
       labelKey: 'TEXT_TO_SPEECH.BREW_START_END',
@@ -887,6 +927,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.pitch',
+      requires: 'speechVoice',
       kind: 'number',
       field: 'text_to_speech_pitch',
       labelKey: 'TEXT_TO_SPEECH.PITCH',
@@ -895,6 +936,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.rate',
+      requires: 'speechVoice',
       kind: 'number',
       field: 'text_to_speech_rate',
       labelKey: 'TEXT_TO_SPEECH.RATE',
@@ -937,12 +979,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ...rows('datenschutz', 'analytics', [
     {
       id: 'privacy.analytics',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'matomo_analytics',
       labelKey: 'PAGE_SETTINGS_ANALYTICS_INFORMATION',
     },
     {
       id: 'privacy.brewCoordinates',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'track_brew_coordinates',
       labelKey: 'PAGE_SETTINGS_TRACK_BREW_COORDINATES',
@@ -950,6 +994,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'privacy.caffeine',
+      onlyInPlace: true,
+      requires: 'health',
       kind: 'toggle',
       field: 'track_caffeine_consumption',
       labelKey: 'PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION',
@@ -1131,24 +1177,28 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ...rows('info', 'logs', [
     {
       id: 'logs.scale',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'scale_log',
       labelKey: 'SMART_SCALE_LOG',
     },
     {
       id: 'logs.pressure',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'pressure_log',
       labelKey: 'PRESSURE_LOG',
     },
     {
       id: 'logs.temperature',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'temperature_log',
       labelKey: 'TEMPERATURE.LOG',
     },
     {
       id: 'logs.refractometer',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'refractometer_log',
       labelKey: 'REFRACTOMETER.LOG',
@@ -1160,4 +1210,68 @@ const BY_ID = new Map(SETTINGS_REGISTRY.map((entry) => [entry.id, entry]));
 
 export function settingEntry(id: string): SettingEntry | undefined {
   return BY_ID.get(id);
+}
+
+export const SETTINGS_PATH = '/home/profile/settings';
+
+/** The page with the four log switches in Info & help. */
+export const LOGS_PATH = '/home/profile/info/logs';
+
+/** Sections whose controls are on a page of their own, not on the group page. */
+const SECTION_PAGES: Readonly<Record<string, string>> = {
+  scale: `${SETTINGS_PATH}/geraete/waage`,
+  'scale-expert': `${SETTINGS_PATH}/geraete/waage`,
+  pressure: `${SETTINGS_PATH}/geraete/drucksensor`,
+  temperature: `${SETTINGS_PATH}/geraete/thermometer`,
+  refractometer: `${SETTINGS_PATH}/geraete/refraktometer`,
+  'live-graph': `${SETTINGS_PATH}/geraete/live-graph`,
+  'filter-curves': `${SETTINGS_PATH}/geraete/live-graph`,
+  'espresso-curves': `${SETTINGS_PATH}/geraete/live-graph`,
+  axes: `${SETTINGS_PATH}/geraete/live-graph`,
+  colors: `${SETTINGS_PATH}/geraete/live-graph`,
+  logs: LOGS_PATH,
+};
+
+const LIVE_GRAPH_TITLE = 'DEVICES.LIVE_GRAPH';
+
+/** The page below the group, and the title within it, of a section. */
+const SECTION_PATH_KEYS: Readonly<Record<string, readonly string[]>> = {
+  scale: ['DEVICES.KIND.SCALE'],
+  'scale-expert': ['DEVICES.KIND.SCALE', 'DEVICES.SECTION.EXPERT'],
+  pressure: ['DEVICES.KIND.PRESSURE'],
+  temperature: ['DEVICES.KIND.TEMPERATURE'],
+  refractometer: ['DEVICES.KIND.REFRACTOMETER'],
+  'live-graph': [LIVE_GRAPH_TITLE],
+  'filter-curves': [
+    LIVE_GRAPH_TITLE,
+    'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_FILTER',
+  ],
+  'espresso-curves': [
+    LIVE_GRAPH_TITLE,
+    'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO',
+  ],
+  axes: [LIVE_GRAPH_TITLE, 'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_AXIS'],
+  colors: [LIVE_GRAPH_TITLE, 'GRAPH_COLORS'],
+  logs: ['NAV_LOGS'],
+};
+
+/**
+ * Where a setting is, as text keys: its group, the page and title it is under,
+ * and the setting that shows it. It tells apart settings of the same name.
+ */
+export function settingPathKeys(entry: SettingEntry): string[] {
+  const parent =
+    entry.parent === undefined ? undefined : settingEntry(entry.parent);
+  return [
+    GROUP_LABEL_KEYS[entry.group],
+    ...(SECTION_PATH_KEYS[entry.section] ?? []),
+    ...(parent === undefined ? [] : [parent.labelKey]),
+  ];
+}
+
+/** The page that holds the control of a setting: its group or a page below. */
+export function settingPath(
+  entry: Pick<SettingEntry, 'group' | 'section'>,
+): string {
+  return SECTION_PAGES[entry.section] ?? `${SETTINGS_PATH}/${entry.group}`;
 }

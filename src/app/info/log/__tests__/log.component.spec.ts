@@ -1,19 +1,28 @@
 import {
   CUSTOM_ELEMENTS_SCHEMA,
+  ElementRef,
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
 
+import { Settings } from '../../../../classes/settings/settings';
 import { LogLevel } from '../../../../enums/logs/log-level';
 import { LogEntry } from '../../../../interfaces/log/log-entry';
+import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { EventQueueService } from '../../../../services/queueService/queue-service.service';
 import { ShareService } from '../../../../services/shareService/share-service.service';
+import { UIAlert } from '../../../../services/uiAlert';
 import { UILog } from '../../../../services/uiLog';
+import { SettingsCommands } from '../../../../stores/settings/settings-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { LOG_PAGE_SIZE, LogContentComponent } from '../log-content.component';
 import { LogTextComponent } from '../log-text/log-text.component';
-import { LOG_PAGE_SIZE, LogComponent } from '../log.component';
+import { LogComponent } from '../log.component';
 
 function entry(_message: string): LogEntry {
   return {
@@ -36,6 +45,21 @@ function fakeLog(): Pick<UILog, 'getLogs' | 'loadEarlier'> {
   };
 }
 
+/** What the log switches use; switching itself has tests of its own. */
+const SWITCH_PROVIDERS = [
+  { provide: SettingsStore, useValue: { settings: () => new Settings() } },
+  { provide: SettingsCommands, useValue: {} },
+  { provide: UIAlert, useValue: {} },
+  { provide: CoffeeBluetoothDevicesService, useValue: {} },
+  { provide: EventQueueService, useValue: {} },
+  // The page takes focus for a search hit (focusOnEnter).
+  {
+    provide: ActivatedRoute,
+    useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+  },
+  { provide: ElementRef, useValue: new ElementRef(document.body) },
+];
+
 function settled(): Promise<void> {
   return new Promise((_resolve) => setTimeout(_resolve));
 }
@@ -45,16 +69,29 @@ describe('Opening the log', () => {
     TestBed.configureTestingModule({
       providers: [
         LogComponent,
+        LogContentComponent,
         LogTextComponent,
         { provide: UILog, useValue: fakeLog() },
         { provide: ShareService, useValue: {} },
         { provide: ModalController, useValue: {} },
+        ...SWITCH_PROVIDERS,
       ],
     });
   });
 
+  it('sends the logs from the page through the share service', async () => {
+    const shareLogs = jasmine.createSpy('shareLogs').and.resolveTo();
+    TestBed.overrideProvider(ShareService, { useValue: { shareLogs } });
+    const page = TestBed.inject(LogComponent);
+
+    await page.ionViewDidEnter();
+    await page.send();
+
+    expect(shareLogs).toHaveBeenCalledOnceWith();
+  });
+
   it('shows the entries of earlier sessions on the log page', async () => {
-    const component = TestBed.inject(LogComponent);
+    const component = TestBed.inject(LogContentComponent);
 
     component.ngOnInit();
     await settled();
@@ -76,6 +113,55 @@ describe('Opening the log', () => {
         (_entry) => _entry.message,
       ),
     ).toEqual(['Yesterday', 'Now']);
+  });
+
+  it('keeps the entries of this session and says so when earlier ones cannot be read', async () => {
+    const error = jasmine.createSpy('error');
+    TestBed.overrideProvider(UILog, {
+      useValue: {
+        getLogs: () => [entry('Now')],
+        loadEarlier: () => Promise.reject(new Error('unreadable')),
+        error,
+      },
+    });
+    const component = TestBed.inject(LogContentComponent);
+
+    component.ngOnInit();
+    await settled();
+
+    expect(component.lines().map((_line) => _line.text)).toEqual([
+      '01.01.2026 10:00:00:000 - Log - Now',
+    ]);
+    expect(component.earlierFailed()).toBeTrue();
+    expect(error).toHaveBeenCalledOnceWith(
+      'Logs - earlier log entries not read',
+      jasmine.any(Error),
+    );
+  });
+
+  it('keeps the log text of this session when earlier entries cannot be read', async () => {
+    const error = jasmine.createSpy('error');
+    TestBed.overrideProvider(UILog, {
+      useValue: {
+        getLogs: () => [entry('Now')],
+        loadEarlier: () => Promise.reject(new Error('unreadable')),
+        error,
+      },
+    });
+    const component = TestBed.inject(LogTextComponent);
+
+    component.ngOnInit();
+    await settled();
+
+    expect(
+      (JSON.parse(component.logString()) as LogEntry[]).map(
+        (_entry) => _entry.message,
+      ),
+    ).toEqual(['Now']);
+    expect(error).toHaveBeenCalledOnceWith(
+      'Logs - earlier log entries not read',
+      jasmine.any(Error),
+    );
   });
 
   it('shows the current session in the log text while earlier ones load', () => {
@@ -100,7 +186,7 @@ describe('Opening the log', () => {
         loadEarlier: () => Promise.resolve(),
       },
     });
-    const component = TestBed.inject(LogComponent);
+    const component = TestBed.inject(LogContentComponent);
     component.ngOnInit();
 
     expect(component.lines().length).toBe(LOG_PAGE_SIZE);
@@ -115,6 +201,33 @@ describe('Opening the log', () => {
     expect(component.hasEarlier()).toBe(false);
   });
 
+  it('offers the four device log switches in one place, with the stored values', () => {
+    const component = TestBed.inject(LogContentComponent) as unknown as {
+      deviceLogs: readonly { field: string }[];
+      settings: () => Settings;
+    };
+
+    expect(component.deviceLogs.map(({ field }) => field)).toEqual([
+      'scale_log',
+      'pressure_log',
+      'temperature_log',
+      'refractometer_log',
+    ]);
+    expect(component.settings().scale_log).toBeFalse();
+  });
+
+  it('switches a device log through the device commands', async () => {
+    const component = TestBed.inject(LogContentComponent) as unknown as {
+      devices: { changeLog: (patch: object) => Promise<void> };
+      switchLog: (field: string, on: boolean) => Promise<void>;
+    };
+    const changeLog = spyOn(component.devices, 'changeLog').and.resolveTo();
+
+    await component.switchLog('pressure_log', true);
+
+    expect(changeLog).toHaveBeenCalledOnceWith({ pressure_log: true });
+  });
+
   it('names the level of an entry, not only its color', () => {
     TestBed.overrideProvider(UILog, {
       useValue: {
@@ -124,15 +237,33 @@ describe('Opening the log', () => {
         loadEarlier: () => Promise.resolve(),
       },
     });
-    const component = TestBed.inject(LogComponent);
+    const component = TestBed.inject(LogContentComponent);
     component.ngOnInit();
 
     expect(component.lines()).toEqual([
       {
         text: '01.01.2026 10:00:00:000 - Error - Broken - [{"id":1}]',
-        color: 'var(--ion-color-danger)',
+        color: 'var(--bq-text-accent)',
       },
     ]);
+  });
+
+  it('colours every level with a text token, readable in light and dark mode', () => {
+    TestBed.overrideProvider(UILog, {
+      useValue: {
+        getLogs: () =>
+          [LogLevel.LOG, LogLevel.INFO, LogLevel.WARN, LogLevel.ERR].map(
+            (level) => ({ ...entry('Entry'), level }),
+          ),
+        loadEarlier: () => Promise.resolve(),
+      },
+    });
+    const component = TestBed.inject(LogContentComponent);
+    component.ngOnInit();
+
+    for (const { color } of component.lines()) {
+      expect(color).toMatch(/^var\(--bq-text-(primary|secondary|accent)\)$/);
+    }
   });
 });
 

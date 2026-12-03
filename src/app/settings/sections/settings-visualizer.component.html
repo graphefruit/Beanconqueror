@@ -2,7 +2,7 @@
   <ion-card-content>
     <ion-card-title>{{ "PAGE_SETTINGS_VISUALIZER_SECTION" | translate }}</ion-card-title>
     <ion-item>
-      <ion-checkbox label-placement='start'
+      <ion-checkbox id="visualizer.active" label-placement='start'
         [ngModel]="settings().visualizer_active" (ngModelChange)="editor.change({ visualizer_active: $event })">
         <div class='ion-label'>{{ "VISUALIZER.ACTIVATE" | translate }}</div>
       </ion-checkbox>
@@ -10,7 +10,7 @@
     @if (settings().visualizer_active) {
     <div>
       <ion-item>
-        <ion-select label-placement="stacked" label='{{"VISUALIZER.CHOOSE_SERVER" | translate}}'
+        <ion-select id="visualizer.server" label-placement="stacked" label='{{"VISUALIZER.CHOOSE_SERVER" | translate}}'
           [ngModel]="settings().visualizer_server" (ngModelChange)="changeServer($event)" cancelText="{{'CANCEL'| translate }}" name="visualizer_server"
           okText="{{'CHOOSE'| translate }}" placeholder="{{'VISUALIZER.CHOOSE_SERVER' | translate}}"
           style="padding-left:0px!important;width: 100%; min-width: 100%;">
@@ -20,9 +20,9 @@
         </ion-select>
       </ion-item>
       <ion-item>
-        <ion-input [disabled]='settings().visualizer_server === visualizerServerEnum.VISUALIZER'
+        <ion-input id="visualizer.url" [disabled]='settings().visualizer_server === visualizerServerEnum.VISUALIZER'
           (ionBlur)="normalizeUrl()" label-placement="stacked"
-          label='{{"VISUALIZER.URL" | translate}}' [ngModel]="settings().visualizer_url" (ngModelChange)="editor.change({ visualizer_url: $event })"
+          label='{{"VISUALIZER.URL" | translate}}' [ngModel]="settings().visualizer_url" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_url: $event })"
           autocapitalize="sentences" name="visualizer_url" placeholder="{{'VISUALIZER.URL' | translate}}"
           spellcheck="false" type="text" />
 
@@ -33,18 +33,18 @@
       </ion-item>
 
       <ion-item>
-        <ion-input label-placement="stacked" label='{{"VISUALIZER.USERNAME" | translate}}' [ngModel]="settings().visualizer_username" (ngModelChange)="editor.change({ visualizer_username: $event })"
+        <ion-input id="visualizer.username" label-placement="stacked" label='{{"VISUALIZER.USERNAME" | translate}}' [ngModel]="settings().visualizer_username" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_username: $event })"
           name="visualizer_username" placeholder="{{'VISUALIZER.USERNAME' | translate}}" spellcheck="false"
           type="text" />
       </ion-item>
 
       <ion-item>
-        <ion-input label-placement="stacked" label='{{"VISUALIZER.PASSWORD" | translate}}' [ngModel]="settings().visualizer_password" (ngModelChange)="editor.change({ visualizer_password: $event })"
+        <ion-input id="visualizer.password" label-placement="stacked" label='{{"VISUALIZER.PASSWORD" | translate}}' [ngModel]="settings().visualizer_password" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_password: $event })"
           name="visualizer_password" placeholder="{{'VISUALIZER.PASSWORD' | translate}}" spellcheck="false"
           type="password" />
       </ion-item>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="visualizer.uploadAutomatic" label-placement='start'
           [ngModel]="settings().visualizer_upload_automatic" (ngModelChange)="editor.change({ visualizer_upload_automatic: $event })">
           <div class='ion-label'>
             <div class="field-label">{{ "VISUALIZER.UPLOAD_AUTOMATIC" | translate }}</div>

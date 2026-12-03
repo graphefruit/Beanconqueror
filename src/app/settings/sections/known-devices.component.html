@@ -1,8 +1,13 @@
 @if (rows().length > 0) {
-<h3 class="known-heading field-label" [id]="headingId()">{{ "BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES" | translate }}</h3>
+<!-- One level below the section title, which goes down beside the hub (HEADING_OFFSET). -->
+@if (belowTitle) {
+<h4 class="known-heading field-label" [id]="headingId()">{{ heading() | translate }}</h4>
+} @else {
+<h3 class="known-heading field-label" [id]="headingId()">{{ heading() | translate }}</h3>
+}
 <ion-list role="list" [attr.aria-labelledby]="headingId()">
   @for (row of rows(); track row.id; let index = $index) {
-  <ion-item role="listitem" lines="full" [class.known-other-phone]="row.status === 'other-phone'">
+  <ion-item role="listitem" lines="full">
     <ion-label class="ion-text-wrap">
       <div class="field-label">{{ row.title }}@if (row.showType) {<span>, {{ row.type }}</span>}</div>
       <p>

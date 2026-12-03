@@ -5,13 +5,15 @@ import { dialogsClosed } from '../support/beans';
 import { openAddBrew } from '../support/brew-form';
 import {
   choose,
+  devicePage,
+  openDevicePage,
+  openSettings,
   scrollSettingsBy,
-  SETTINGS_TABS,
+  SETTINGS_GROUPS,
   settingsHeights,
-  showSettingsTab,
   startOnSettings,
   switchOn,
-  type SettingsTab,
+  type SettingsGroup,
 } from '../support/settings';
 import { mainTabName } from '../support/texts';
 
@@ -28,15 +30,18 @@ test.use({
 const shot = (page: Page, name: string) =>
   expect(page).toHaveScreenshot(`${name}.png`);
 
-const FILE_NAMES: Record<SettingsTab, string> = {
+const FILE_NAMES: Record<SettingsGroup, string> = {
+  Devices: 'devices',
+  Brewing: 'brewing',
+  Beans: 'beans',
+  'Data & backup': 'data',
   General: 'general',
-  'Bluetooth scale': 'scale',
-  'Pressure device': 'pressure',
-  'Temperature device': 'temperature',
-  'Refractometer device': 'refractometer',
+  'Appearance & accessibility': 'appearance',
+  'Privacy & connections': 'privacy',
+  'Info & help': 'info',
 };
 
-/** The whole tab, a screen at a time from the top. */
+/** The whole group, a screen at a time from the top. */
 async function shotsWhileScrolling(page: Page, name: string): Promise<void> {
   const { screen, content, top } = await settingsHeights(page);
   await scrollSettingsBy(page, -top);
@@ -47,60 +52,72 @@ async function shotsWhileScrolling(page: Page, name: string): Promise<void> {
     }
     await shot(page, `${name}-${index + 1}`);
   }
-  // Back at the top, the next tab does not start with a scroll of its own.
+  // Back at the top, the next group does not start with a scroll of its own.
   await scrollSettingsBy(page, -content);
 }
 
-test('settings tabs', async ({ page }) => {
+test('settings groups', async ({ page }) => {
   test.setTimeout(300_000);
   await startOnSettings(page);
-  for (const tab of SETTINGS_TABS) {
-    await showSettingsTab(page, tab);
-    await shotsWhileScrolling(page, FILE_NAMES[tab]);
+  for (const group of Object.keys(SETTINGS_GROUPS) as SettingsGroup[]) {
+    await openSettings(page, group);
+    await shotsWhileScrolling(page, FILE_NAMES[group]);
   }
 });
 
 test('settings with their further fields shown', async ({ page }) => {
   test.setTimeout(300_000);
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Brewing');
   for (const name of [
     'Milliseconds?',
     'Start brew delay',
     'Save brew automatically',
+  ]) {
+    await switchOn(page.getByRole('checkbox', { name }));
+  }
+  await shotsWhileScrolling(page, 'brewing-expanded');
+
+  await openSettings(page, 'Appearance & accessibility');
+  for (const name of ['Activate Text to speech', 'Activate haptic feedback']) {
+    await switchOn(page.getByRole('checkbox', { name }));
+  }
+  await shotsWhileScrolling(page, 'appearance-expanded');
+
+  await openSettings(page, 'Privacy & connections');
+  for (const name of [
     'Activate Visualizer',
     'Enable webhook on target weight reached',
-    'Activate Text to speech',
-    'Activate haptic feedback',
   ]) {
     await switchOn(page.getByRole('checkbox', { name }));
   }
   await choose(page, 'Provider', 'OpenAI');
-  await shotsWhileScrolling(page, 'general-expanded');
+  await shotsWhileScrolling(page, 'privacy-expanded');
 
-  await showSettingsTab(page, 'Bluetooth scale');
+  await openDevicePage(page, 'Scale');
   await switchOn(
-    page.getByRole('checkbox', { name: 'Start timer automatically?' }),
+    page.getByRole('switch', { name: 'Start timer automatically?' }),
   );
   await switchOn(
-    page.getByRole('checkbox', { name: /^Espresso - Automatically stop brew/ }),
+    page.getByRole('switch', { name: /^Espresso - Automatically stop brew/ }),
   );
-  await page.getByRole('button', { name: /^Weight Reset colors/ }).click();
   await shotsWhileScrolling(page, 'scale-expanded');
 
-  await showSettingsTab(page, 'Pressure device');
+  await openDevicePage(page, 'Live graph');
+  await page.getByRole('button', { name: /^Weight Reset colors/ }).click();
+  await shotsWhileScrolling(page, 'live-graph-expanded');
+
+  await openDevicePage(page, 'Pressure sensor');
   await switchOn(
-    page.getByRole('checkbox', {
-      name: 'Start timer with predefined pressure',
-    }),
+    page.getByRole('switch', { name: 'Start timer with predefined pressure' }),
   );
   await switchOn(
-    page.getByRole('checkbox', { name: 'Stop timer with predefined pressure' }),
+    page.getByRole('switch', { name: 'Stop timer with predefined pressure' }),
   );
   await shotsWhileScrolling(page, 'pressure-expanded');
 
-  await showSettingsTab(page, 'Temperature device');
+  await openDevicePage(page, 'Thermometer');
   await switchOn(
-    page.getByRole('checkbox', {
+    page.getByRole('switch', {
       name: 'Start timer with predefined temperature',
     }),
   );
@@ -108,10 +125,14 @@ test('settings with their further fields shown', async ({ page }) => {
 });
 
 test('settings dialogs', async ({ page }) => {
-  await startOnSettings(page, (settings) => {
-    settings.scale_id = 'AA:BB:CC:DD:EE:01';
-    settings.scale_type = 'DECENT';
-  });
+  await startOnSettings(
+    page,
+    (settings) => {
+      settings.scale_id = 'AA:BB:CC:DD:EE:01';
+      settings.scale_type = 'DECENT';
+    },
+    'Data & backup',
+  );
 
   await page
     .getByRole('button', { name: /^Find and import an automatic backup/ })
@@ -123,17 +144,20 @@ test('settings dialogs', async ({ page }) => {
   await page.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
 
+  await openSettings(page, 'General');
   await page.getByRole('button', { name: /^Date format, / }).press('Enter');
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await shot(page, 'choice');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await dialogsClosed(page);
 
-  await showSettingsTab(page, 'Bluetooth scale');
+  await openSettings(page, 'Devices');
   await shot(page, 'scale-connected');
 
-  await showSettingsTab(page, 'Pressure device');
-  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await openDevicePage(page, 'Pressure sensor');
+  await devicePage(page)
+    .getByRole('button', { name: 'Connect', exact: true })
+    .click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await shot(page, 'bluetooth-off');
   await page.getByRole('button', { name: 'Ok' }).click();

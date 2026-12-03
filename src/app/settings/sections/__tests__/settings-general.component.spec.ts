@@ -1,3 +1,5 @@
+import { provideRouter } from '@angular/router';
+
 import { CheckboxCustomEvent } from '@ionic/angular';
 
 import { StorageClass } from '../../../../classes/storageClass';
@@ -39,6 +41,7 @@ describe('SettingsGeneralComponent', () => {
     brews = [];
     beans = [];
     harness = new SectionHarness(SettingsGeneralComponent, [
+      provideRouter([]),
       { provide: CurrencyService, useValue: { getCurrencies: () => ({}) } },
       { provide: UIAnalytics, useValue: analytics },
       { provide: UIHelper, useValue: uiHelper },
@@ -49,6 +52,8 @@ describe('SettingsGeneralComponent', () => {
       { provide: HEALTH_PORT, useFactory: () => health },
     ]);
     harness.configure();
+    // Analytics, location and caffeine; tests of other rows pick their group.
+    harness.inputs = { group: 'datenschutz' };
   });
 
   /** TalkBack and VoiceOver read the description of a control. */
@@ -60,6 +65,24 @@ describe('SettingsGeneralComponent', () => {
       .join(' ')
       .trim();
   }
+
+  it('shows only the rows of its group', async () => {
+    for (const [group, key] of [
+      ['bruehen', 'PAGE_SETTINGS_BREW_RATING_STEPS'],
+      ['bohnen', 'PAGE_SETTINGS_CURRENCY'],
+      ['allgemein', 'PAGE_SETTINGS_LANGUAGE'],
+      ['darstellung', 'PAGE_SETTINGS_THEME_MODE'],
+    ] as const) {
+      harness.inputs = { group };
+      const page = await harness.render();
+      const labels = [...page.querySelectorAll('[slot="label"]')].map((each) =>
+        each.textContent.trim(),
+      );
+      expect(labels).withContext(group).toContain(harness.t(key));
+      expect(labels.length).withContext(group).toBeLessThanOrEqual(3);
+      harness.fixture.destroy();
+    }
+  });
 
   for (const language of ['en', 'de'] as const) {
     describe(language, () => {
@@ -90,6 +113,7 @@ describe('SettingsGeneralComponent', () => {
       });
 
       it('makes an info icon a button named after its topic that opens by keyboard', async () => {
+        harness.inputs = { group: 'daten' };
         await harness.render(language);
         const name = harness.t('A11Y.MORE_INFORMATION_ABOUT', {
           topic: harness.t('PAGE_SETTINGS_IMAGE_QUALITY'),
@@ -113,6 +137,7 @@ describe('SettingsGeneralComponent', () => {
   }
 
   it('switches a settings checkbox on and off and stores it', async () => {
+    harness.inputs = { group: 'bruehen' };
     await harness.render();
     const fastRepeat = harness.checkbox(harness.t('PAGE_SETTINGS_FAST_REPEAT'));
 
@@ -126,6 +151,7 @@ describe('SettingsGeneralComponent', () => {
   });
 
   it('tells when a switch could not be stored and shows it as stored', async () => {
+    harness.inputs = { group: 'bruehen' };
     await harness.render();
     harness.db.failingWrites.add('SETTINGS');
     const shown = StorageClass.getMessagesShown();

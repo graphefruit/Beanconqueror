@@ -1,0 +1,68 @@
+<app-section-title>{{ "DEVICES.SECTION.BLUETOOTH" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  @for (row of bluetoothRows(); track row.kind) {
+  <ion-item button [attr.data-pane-page]="row.page" [routerLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
+    <ion-label class="ion-text-wrap">
+      {{ row.title | translate }}
+      <p class="bq-state">
+        @if (row.connection !== "none") {
+        <span class="state-dot" [class.connected]="row.connection === 'connected'" aria-hidden="true"></span>
+        }
+        {{ row.stateKey | translate: { name: row.name } }}
+      </p>
+    </ion-label>
+  </ion-item>
+  }
+</ion-list>
+
+<app-section-title>{{ "DEVICES.SECTION.MACHINES" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  @for (machine of machineRows(); track machine.preparationUuid) {
+  <ion-item button aria-haspopup="dialog" (click)="openMachine(machine.preparationUuid)">
+    <ion-label class="ion-text-wrap">
+      {{ machine.typeKey | translate }}
+      <p class="bq-state">{{ machine.connectionKey | translate: { preparation: machine.preparationName } }}</p>
+    </ion-label>
+  </ion-item>
+  } @empty {
+  <ion-item>
+    <ion-label class="ion-text-wrap">{{ "DEVICES.NO_MACHINE" | translate }}</ion-label>
+  </ion-item>
+  }
+</ion-list>
+<p class="note">{{ "DEVICES.MACHINES_NOTE" | translate }}</p>
+
+<app-section-title>{{ "DEVICES.SECTION.ALL_DEVICES" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item button data-pane-page="bekannte-geraete" [routerLink]="pane ? null : knownLink" (click)="pane?.open('bekannte-geraete')">
+    <ion-label class="ion-text-wrap">
+      {{ "DEVICES.KNOWN" | translate }}
+      <p class="bq-state">{{ "DEVICES.KNOWN_STATE" | translate: { count: knownCount(), max: maxKnown } }}</p>
+    </ion-label>
+  </ion-item>
+  <ion-item button data-pane-page="live-graph" [routerLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
+    <ion-label class="ion-text-wrap">
+      {{ "DEVICES.LIVE_GRAPH" | translate }}
+      <p class="bq-state">{{ liveGraphState() | translate }}</p>
+    </ion-label>
+  </ion-item>
+  <ion-item button data-pane-page="logs" [routerLink]="pane ? null : logsLink" (click)="pane?.open('logs')">
+    <ion-label class="ion-text-wrap">
+      {{ "DEVICES.LOGS" | translate }}
+      <p class="bq-state">
+        @for (log of activeLogs(); track log) {
+        {{ log | translate }}{{ $last ? "" : ", " }}
+        } @empty {
+        {{ "INFO_HELP.LOGS_ALL_OFF" | translate }}
+        }
+      </p>
+    </ion-label>
+  </ion-item>
+  <ion-item>
+    <ion-toggle id="devices.connectionMessages" justify="space-between" [checked]="settings().bluetooth_devices_show_connection_messages"
+      [helperText]="'BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_DESCRIPTION' | translate"
+      (ionChange)="editor.change({ bluetooth_devices_show_connection_messages: $event.detail.checked })">
+      {{ "BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_TITLE" | translate }}
+    </ion-toggle>
+  </ion-item>
+</ion-list>

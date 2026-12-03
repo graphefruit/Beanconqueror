@@ -5,6 +5,7 @@ import { ISettings } from '../../../interfaces/settings/iSettings';
 import {
   GROUP_LABEL_KEYS,
   settingEntry,
+  settingPath,
   SETTINGS_REGISTRY,
 } from '../settings-registry';
 import { translated, Translations } from '../settings-search';
@@ -175,8 +176,6 @@ const PARAMETER_PAGES =
 /** Inventory values the registry leaves out on purpose. */
 const EXEMPT: Record<string, string> = {
   show_cupping_section: 'no control and nothing reads it',
-  show_archived_green_beans:
-    'no control: the green beans row writes show_archived_mills',
   show_archived_waters: 'no control',
   brew_timer_show_hours: 'set in the time popover of the brew form',
   brew_timer_show_minutes: 'set in the time popover of the brew form',
@@ -269,5 +268,39 @@ describe('settings registry', () => {
         .withContext(entry.id)
         .toBe('boolean');
     }
+  });
+
+  it('opens a setting on its group page or on the device or log page that holds it', () => {
+    const path = (id: string) => settingPath(settingEntry(id));
+    expect(path('brew.wakeLock')).toBe('/home/profile/settings/bruehen');
+    expect(path('devices.connectionMessages')).toBe(
+      '/home/profile/settings/geraete',
+    );
+    expect(path('devices.scale')).toBe('/home/profile/settings/geraete/waage');
+    expect(path('scale.commandDelay')).toBe(
+      '/home/profile/settings/geraete/waage',
+    );
+    expect(path('graph.pressureAxis')).toBe(
+      '/home/profile/settings/geraete/drucksensor',
+    );
+    expect(path('devices.temperature')).toBe(
+      '/home/profile/settings/geraete/thermometer',
+    );
+    expect(path('refractometer.autoTest')).toBe(
+      '/home/profile/settings/geraete/refraktometer',
+    );
+    expect(path('scale.maximizeOnTimerStart')).toBe(
+      '/home/profile/settings/geraete/live-graph',
+    );
+    expect(path('graph.colorWeight')).toBe(
+      '/home/profile/settings/geraete/live-graph',
+    );
+    expect(path('logs.scale')).toBe('/home/profile/info/logs');
+    expect(settingEntry('logs.scale')?.group).toBe('info');
+  });
+
+  it('lets the search not switch the value filters that are fixed off', () => {
+    expect(settingEntry('scale.ignoreNegative')?.onlyInPlace).toBeTrue();
+    expect(settingEntry('scale.ignoreAnomalies')?.onlyInPlace).toBeTrue();
   });
 });

@@ -45,3 +45,9 @@
     }
   }
 }
+
+// The lead text of a card, e.g. what the section switches do.
+.intro {
+  margin: 0 0 var(--bq-space-2);
+  color: var(--bq-text-secondary);
+}

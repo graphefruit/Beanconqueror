@@ -2,12 +2,65 @@
 import eslint from '@eslint/js';
 import angular from 'angular-eslint';
 import prettier from 'eslint-config-prettier/flat';
+import playwright from 'eslint-plugin-playwright';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+/** Imports the redesigned screens and building blocks do without (DEVELOPING.md, R2-R4, R12). */
+const REDESIGN_IMPORTS = [
+  {
+    group: [
+      '**/ui*Storage',
+      '**/ui*Storage.*',
+      '**/uiStorage',
+      '**/storageClass',
+    ],
+    message: 'Read a store and write through its commands (R2).',
+  },
+  {
+    group: ['**/coffeeBluetoothDevices/**', 'cordova-plugin-ble-central'],
+    message: 'Device state comes from DeviceState (R3).',
+  },
+  {
+    group: ['**/queueService/**', '**/appEvent/**'],
+    message: 'Changes come from store signals, not from a bus (R3).',
+  },
+  {
+    group: ['@angular/animations', '@angular/animations/**'],
+    message: 'Motion is CSS on transform and opacity (R12).',
+  },
+];
+
+/** Code the redesigned screens and building blocks do without. */
+const REDESIGN_SYNTAX = [
+  {
+    selector: 'NewExpression[callee.name="EventEmitter"]',
+    message: 'Report to the parent through output() (R3).',
+  },
+  {
+    selector: 'NewExpression[callee.name="Chart"]',
+    message:
+      'Graphs draw with the uPlot renderer (src/components/brews/graph), not Chart.js.',
+  },
+  {
+    selector:
+      'CallExpression[callee.object.name="Camera"][callee.property.name="getPhoto"]',
+    message: 'Photos go through UIImage and its error handling.',
+  },
+  {
+    selector: 'MemberExpression[property.name=/^bypassSecurityTrust/]',
+    message: 'No bypass of Angular sanitising in new code.',
+  },
+];
+
 export default defineConfig(
   {
+    // A disable comment that no longer disables anything fails, so it cannot outlive its reason.
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+  },
+  {
     files: ['**/*.ts'],
+    ignores: ['e2e/**'],
     extends: [
       eslint.configs.recommended,
       ...tseslint.configs.recommendedTypeChecked,
@@ -24,13 +77,15 @@ export default defineConfig(
     rules: {
       // Block for overrides that ENABLE non-default rules.
       eqeqeq: ['error'], // prefer '===' over '=='
+      '@angular-eslint/prefer-signals': ['error'],
+      '@angular-eslint/prefer-output-emitter-ref': ['error'],
+      '@angular-eslint/prefer-signal-model': ['error'],
       // End of overrides that ENABLE non-default rules.
 
       // Block for overrides that DISABLE default rules.
       // This is used for rules that cause too many linter errors in the current
       // codebase. If a higher degree of safety is desired, these will have to
       // be enabled step by step again when most of the errors are fixed.
-      '@typescript-eslint/no-explicit-any': ['off'],
       '@typescript-eslint/no-unsafe-argument': ['off'],
       '@typescript-eslint/no-unsafe-assignment': ['off'],
       '@typescript-eslint/no-unsafe-call': ['off'],
@@ -71,7 +126,66 @@ export default defineConfig(
       // End of overrides that DOWNGRADE default rules to warnings
 
       // Block for overrides that CHANGE the OPTIONS of default rules
+      // A type check is switched off only with a reason; never by @ts-ignore.
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        {
+          'ts-expect-error': 'allow-with-description',
+          minimumDescriptionLength: 10,
+        },
+      ],
       // End of overrides that CHANGE the OPTIONS of default rules
+    },
+  },
+  {
+    // Redesigned screens read stores and write through store commands (R2, R3, R4 in
+    // DEVELOPING.md); building blocks get their data only through inputs (R1, R2).
+    files: [
+      'src/components/ui/**/*.ts',
+      'src/app/profile/**/*.ts',
+      'src/app/settings/group/**/*.ts',
+      'src/app/settings/settings-group.page.ts',
+      'src/app/info/info-help.component.ts',
+      'src/app/info/log/log-content.component.ts',
+    ],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: REDESIGN_IMPORTS }],
+      'no-restricted-syntax': ['error', ...REDESIGN_SYNTAX],
+    },
+  },
+  {
+    files: ['src/components/ui/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...REDESIGN_IMPORTS,
+            {
+              group: ['**/stores/**', '**/services/**'],
+              message:
+                'A building block gets its data through input() and reports through output().',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        ...REDESIGN_SYNTAX,
+        {
+          selector: 'CallExpression[callee.name="inject"]',
+          message:
+            'A building block injects nothing; it gets its data through input().',
+        },
+        {
+          selector:
+            'MethodDefinition[kind="constructor"] > FunctionExpression[params.length>0]',
+          message:
+            'A building block injects nothing; it gets its data through input().',
+        },
+      ],
     },
   },
   {
@@ -80,6 +194,31 @@ export default defineConfig(
       // jasmine assertions return lots of floating promises, which is fine
       // in test code
       '@typescript-eslint/no-floating-promises': ['off'],
+    },
+  },
+  {
+    // Roles and accessible names are the interface between app and tests (DEVELOPING.md, "Test
+    // API"); fixed waits and CSS locators break with every markup change.
+    files: ['e2e/**/*.ts'],
+    extends: [playwright.configs['flat/recommended']],
+    languageOptions: { parser: tseslint.parser },
+    rules: {
+      // Helpers named expect… assert as well (e2e/support).
+      'playwright/expect-expect': [
+        'warn',
+        { assertFunctionPatterns: ['^expect'] },
+      ],
+      'playwright/missing-playwright-await': ['error'],
+      'playwright/no-element-handle': ['error'],
+      'playwright/no-focused-test': ['error'],
+      'playwright/no-force-option': ['error'],
+      'playwright/no-raw-locators': ['error'],
+      'playwright/no-wait-for-selector': ['error'],
+      'playwright/no-wait-for-timeout': ['error'],
+      'playwright/prefer-native-locators': ['error'],
+      'playwright/prefer-web-first-assertions': ['error'],
+      // test.fixme quarantines a flaky test with its cause (CLAUDE.md), so it stays visible only.
+      'playwright/no-skipped-test': ['warn'],
     },
   },
   {

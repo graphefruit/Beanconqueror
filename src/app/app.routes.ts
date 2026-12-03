@@ -54,7 +54,7 @@ export const routes: Routes = withAppReadyResolver([
   },
   // Former pages of the side menu, kept for existing links.
   movedToProfile('statistic'),
-  movedToProfile('settings'),
+  { path: 'settings', redirectTo: '/home/profile', pathMatch: 'full' },
   movedToProfile('info'),
   movedToProfile('info/:page'),
   movedToProfile('brew-parameter'),

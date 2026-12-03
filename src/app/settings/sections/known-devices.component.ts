@@ -26,12 +26,14 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { UIAlert } from '../../../services/uiAlert';
+import { UIToast } from '../../../services/uiToast';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
   KnownDeviceRow,
   knownDeviceRows,
   phonePlatform,
 } from '../../../stores/settings/known-device-rules';
+import { HEADING_OFFSET } from '../group/section-title.component';
 import { SettingsDevices } from '../settings-devices';
 import { SettingsEditor } from '../settings-editor';
 
@@ -83,13 +85,18 @@ function statusKey(row: KnownDeviceRow): string | undefined {
 })
 export class KnownDevicesComponent {
   public readonly kind = input.required<KnownDeviceKind>();
+  /** The heading of the list; the page of all kinds names the kind. */
+  public readonly heading = input('BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES');
 
   private readonly alertCtrl = inject(AlertController);
   private readonly translate = inject(TranslateService);
   private readonly deviceState = inject(DeviceState);
   private readonly uiAlert = inject(UIAlert);
+  private readonly uiToast = inject(UIToast);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  protected readonly belowTitle =
+    (inject(HEADING_OFFSET, { optional: true }) ?? 0) > 0;
   private readonly platform = phonePlatform(inject(Platform));
 
   private readonly editor = new SettingsEditor();
@@ -157,7 +164,11 @@ export class KnownDevicesComponent {
     }
   }
 
-  /** After asking; focus then goes to the device at its place, else to Connect. */
+  /**
+   * After asking; focus then goes to the device at its place, else to Connect
+   * or to the note that none is left. Undo lists the device again; the one in
+   * use stays disconnected.
+   */
   public async forget(row: KnownDeviceRow, index: number): Promise<void> {
     const answer = await this.uiAlert.showConfirm(
       row.active
@@ -167,17 +178,37 @@ export class KnownDevicesComponent {
       true,
       { name: row.title },
     );
+    const entry = this.devices.known(this.kind(), row.id);
     if (answer !== 'YES' || !(await this.devices.forget(this.kind(), row.id))) {
       return;
     }
+    this.focusAfterForget(index);
+    if (
+      entry &&
+      (await this.uiToast.showUndoToast('KNOWN_DEVICES.FORGOTTEN', {
+        name: row.title,
+      }))
+    ) {
+      if (await this.devices.restore(entry)) {
+        this.uiToast.announceUndone();
+      }
+    }
+  }
+
+  private focusAfterForget(index: number): void {
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
         const buttons = host.querySelectorAll<HTMLElement>('.known-rename');
-        const list = host.closest('ion-card');
+        // The section of the settings page, or the page of the device.
+        const list = host.closest(
+          'ion-card, app-device-connection, app-known-devices-all',
+        );
         focusWhenShown(
           buttons[Math.min(index, buttons.length - 1)] ??
-            list?.querySelector<HTMLElement>('ion-item[button]') ??
+            list?.querySelector<HTMLElement>(
+              'ion-item[button], .known-rename, .known-empty',
+            ) ??
             null,
         );
       },

@@ -1,11 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   IonButton,
@@ -15,17 +18,22 @@ import {
   IonItem,
   IonLabel,
   IonList,
+  IonSearchbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  appsOutline,
+  bluetoothOutline,
   calculatorOutline,
   codeSlashOutline,
+  contrastOutline,
   informationCircleOutline,
   logoDiscord,
   logoFacebook,
   logoInstagram,
-  settingsOutline,
+  optionsOutline,
+  saveOutline,
+  sendOutline,
+  shieldCheckmarkOutline,
   statsChartOutline,
   waterOutline,
 } from 'ionicons/icons';
@@ -34,18 +42,64 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import LINK_TRACKING from '../../data/tracking/linkTracking';
+import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
+import { ShareService } from '../../services/shareService/share-service.service';
+import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
+import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIHelper } from '../../services/uiHelper';
+import { DeviceState } from '../../stores/devices/device-state';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import {
+  appearanceState,
+  backupState,
   baristaModeEntry,
+  beansState,
+  brewingState,
   countLine,
-  HubEntry,
-  hubSections,
+  devicesState,
+  generalState,
+  GROUP_ICONS,
+  HUB_GROUPS,
+  infoState,
+  insightEntries,
+  privacyState,
+  roastingEntries,
+  StateLine,
 } from '../../stores/profile-hub-rules';
+import { BackupCommands } from '../../stores/settings/backup-commands';
+import { devicesOverview } from '../../stores/settings/device-rules';
+import {
+  GROUP_LABEL_KEYS,
+  settingEntry,
+  settingPath,
+  SETTINGS_PATH,
+  SettingsGroup,
+} from '../../stores/settings/settings-registry';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
+import { LogContentComponent } from '../info/log/log-content.component';
+import {
+  focusControl,
+  focusSetting,
+  whenShown,
+} from '../settings/group/focus-setting';
+import { saveInputOnPause } from '../settings/group/save-input-on-pause';
+import { scrollLock } from '../settings/group/scroll-lock';
+import { SettingsGroupComponent } from '../settings/group/settings-group.component';
+import {
+  DEVICE_PAGE_TITLES,
+  DeviceContentComponent,
+} from './devices/device-content.component';
+import { HubSearchComponent } from './hub-search/hub-search.component';
+import {
+  PANE_PAGE_ATTRIBUTE,
+  PanePage,
+  panePageOf,
+  ProfilePane,
+} from './profile-pane';
+import { SubordinateHeadingsDirective } from './subordinate-headings.directive';
 
 interface SocialLink {
   name: string;
@@ -54,20 +108,13 @@ interface SocialLink {
   trackingAction: string;
 }
 
-const APP_ENTRIES: HubEntry[] = [
-  {
-    link: '/home/profile/settings',
-    icon: 'settings-outline',
-    title: 'NAV_SETTINGS',
-    description: 'PROFILE_SETTINGS_DESCRIPTION',
-  },
-  {
-    link: '/home/profile/info',
-    icon: 'information-circle-outline',
-    title: 'PROFILE_INFO_SUPPORT',
-    description: 'PROFILE_INFO_SUPPORT_DESCRIPTION',
-  },
-];
+/** A settings group in the hub, with its state as a sentence. */
+interface GroupRow {
+  group: SettingsGroup;
+  icon: string;
+  title: string;
+  state: StateLine;
+}
 
 const SOCIAL_LINKS: SocialLink[] = [
   {
@@ -97,20 +144,25 @@ const SOCIAL_LINKS: SocialLink[] = [
 ];
 
 /**
- * Profile tab: the hub for everything that is not a tab of its own. Equipment
- * (preparation methods, grinders, water, barista mode), the app's sections,
- * settings and info, and at the bottom the community links and the legal
- * pages. Optional sections are listed only while they are switched on.
+ * Profile tab: the one place for everything that is not a tab of its own.
+ * A search over all settings, the equipment, the insights and the eight
+ * settings groups, each row with its state as a sentence. On a wide tablet
+ * the chosen group shows beside the hub. The states are computed when the
+ * hub shows, not at the start of the app.
  */
 @Component({
   selector: 'app-profile',
   templateUrl: './profile.page.html',
   styleUrls: ['./profile.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [ProfilePane],
+  // Hub and group side by side take the full width, not the reading column.
+  host: { '[class.bq-split-page]': 'split()' },
   imports: [
     NgTemplateOutlet,
     RouterLink,
     TranslatePipe,
+    SearchbarNameDirective,
     IonHeader,
     IonContent,
     IonList,
@@ -118,7 +170,13 @@ const SOCIAL_LINKS: SocialLink[] = [
     IonIcon,
     IonLabel,
     IonButton,
+    IonSearchbar,
     HeaderComponent,
+    HubSearchComponent,
+    SettingsGroupComponent,
+    DeviceContentComponent,
+    LogContentComponent,
+    SubordinateHeadingsDirective,
   ],
 })
 export class ProfilePage {
@@ -126,21 +184,61 @@ export class ProfilePage {
   private readonly preparationEntries = inject(PreparationStore).entries;
   private readonly millEntries = inject(MillStore).entries;
   private readonly waterEntries = inject(WaterStore).entries;
+  private readonly deviceState = inject(DeviceState);
+  private readonly speechAvailable = inject(TextToSpeechService).available;
+  private readonly backup = inject(BackupCommands);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiHelper = inject(UIHelper);
+  private readonly router = inject(Router);
+  private readonly shareService = inject(ShareService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly pane = inject(ProfilePane);
+
+  /** The page just closed by "Back", until the pane has rendered. */
+  private backFrom: { page: PanePage | undefined } | undefined;
+
+  /** Read again each time the hub shows (ionViewWillEnter). */
+  private readonly backupAt = signal<number | undefined>(undefined);
+  private readonly now = signal(Date.now());
+
+  /** Beside the hub, sliders are locked while the page scrolls. */
+  protected readonly scroll = scrollLock();
+
+  /** Hub and group side by side (TabletLayoutService.split). */
+  public readonly split = inject(TabletLayoutService).split;
+  /** The group shown beside the hub on a wide tablet. */
+  public readonly selected = signal<SettingsGroup>(HUB_GROUPS[0]);
+  /** A page below the group, shown in its place beside the hub (ProfilePane). */
+  public readonly panePage = computed(() => this.pane.target()?.page);
+  public readonly devicePage = computed(() => {
+    const page = this.panePage();
+    return page === 'logs' ? undefined : page;
+  });
+  public readonly paneTitle = computed(() => {
+    const page = this.panePage();
+    if (page === undefined) {
+      return GROUP_LABEL_KEYS[this.selected()];
+    }
+    return page === 'logs' ? 'NAV_LOGS' : DEVICE_PAGE_TITLES[page];
+  });
+
+  public readonly query = signal('');
+  public readonly searching = computed(() => this.query().trim() !== '');
+
+  public readonly nickname = computed(
+    () => this.settings().user?.nickname || undefined,
+  );
 
   /** Water is an opt-in section; it is listed only once it is switched on in the settings. */
   public readonly waterSectionVisible = computed(
     () => this.settings().show_water_section,
   );
-
+  public readonly roasting = computed(() => roastingEntries(this.settings()));
   /** Listed while an active Sanremo YOU preparation method exists. */
   public readonly baristaMode = computed(() =>
     baristaModeEntry(this.preparationEntries()),
   );
-
-  public readonly sections = computed(() => hubSections(this.settings()));
-  public readonly appEntries = APP_ENTRIES;
+  public readonly insights = computed(() => insightEntries(this.settings()));
   public readonly socialLinks = SOCIAL_LINKS;
 
   /**
@@ -158,19 +256,144 @@ export class ProfilePage {
     countLine('PROFILE_WATERS', this.waterEntries()),
   );
 
+  public readonly groupRows = computed<GroupRow[]>(() => {
+    const settings = this.settings();
+    const states: Record<SettingsGroup, StateLine> = {
+      geraete: devicesState(
+        devicesOverview(settings, this.preparationEntries(), (kind) =>
+          this.deviceState.connected(kind),
+        ),
+      ),
+      bruehen: brewingState(settings),
+      bohnen: beansState(settings),
+      daten: backupState(this.backupAt(), this.now()),
+      allgemein: generalState(settings),
+      darstellung: appearanceState(settings, this.speechAvailable),
+      datenschutz: privacyState(settings),
+      info: infoState(settings),
+    };
+    return HUB_GROUPS.map((group) => ({
+      group,
+      icon: GROUP_ICONS[group],
+      title: GROUP_LABEL_KEYS[group],
+      state: states[group],
+    }));
+  });
+
   constructor() {
-    addIcons({
-      appsOutline,
-      calculatorOutline,
-      waterOutline,
-      statsChartOutline,
-      settingsOutline,
-      informationCircleOutline,
-      logoInstagram,
-      logoFacebook,
-      codeSlashOutline,
-      logoDiscord,
+    // Text fields of a group beside the hub save on blur.
+    saveInputOnPause();
+    // Once a page opened in the pane has rendered, its title takes focus so
+    // it is read, or the control a search hit asked for does.
+    // Back from a page, the row that opened it takes focus instead.
+    afterRenderEffect(() => {
+      const target = this.pane.target();
+      const back = this.backFrom;
+      this.backFrom = undefined;
+      if (back !== undefined) {
+        void this.focusRowOf(back.page);
+      } else if (target !== undefined) {
+        void this.focusInPane(target.focus);
+      }
     });
+    addIcons({
+      bluetoothOutline,
+      calculatorOutline,
+      codeSlashOutline,
+      contrastOutline,
+      informationCircleOutline,
+      logoDiscord,
+      logoFacebook,
+      logoInstagram,
+      optionsOutline,
+      saveOutline,
+      sendOutline,
+      shieldCheckmarkOutline,
+      statsChartOutline,
+      waterOutline,
+    });
+  }
+
+  public async ionViewWillEnter(): Promise<void> {
+    this.now.set(Date.now());
+    this.backupAt.set(await this.backup.lastAutomaticBackup());
+  }
+
+  public search(value: string | null | undefined): void {
+    this.query.set(value ?? '');
+  }
+
+  /** On a wide tablet: shows `group` beside the hub. */
+  public select(group: SettingsGroup): void {
+    this.pane.close();
+    this.selected.set(group);
+  }
+
+  /**
+   * Back one level from a page in the pane, with focus on the row that opened
+   * the page, or on the title when that row is gone.
+   */
+  public closePage(): void {
+    this.backFrom = { page: this.pane.back() };
+  }
+
+  public async sendLogs(): Promise<void> {
+    await this.shareService.shareLogs();
+  }
+
+  /**
+   * Opens the control of setting `id` in its group: beside the hub on a wide
+   * tablet, else as the group's page, where focus goes to it.
+   */
+  public async openSetting(id: string): Promise<void> {
+    const entry = settingEntry(id);
+    if (entry === undefined) {
+      return;
+    }
+    const path = settingPath(entry);
+    const page = panePageOf(path);
+    if (
+      !this.split() ||
+      (page === undefined && path !== `${SETTINGS_PATH}/${entry.group}`)
+    ) {
+      await this.router.navigate([path], { queryParams: { focus: id } });
+      return;
+    }
+    this.selected.set(entry.group);
+    this.pane.close();
+    if (page === undefined) {
+      await this.focusInPane(id);
+    } else {
+      this.pane.open(page, id);
+    }
+  }
+
+  /** Focus on control `id` in the pane, or on the pane's title; call after the render. */
+  private async focusInPane(id: string | undefined): Promise<void> {
+    const pane = this.host.nativeElement.querySelector('.group-pane');
+    if (!pane) {
+      return;
+    }
+    if (id === undefined) {
+      const title = pane.querySelector<HTMLElement>('.pane-title');
+      if (title) {
+        await whenShown(title);
+        title.focus();
+      }
+      return;
+    }
+    await focusSetting(pane, id);
+  }
+
+  private async focusRowOf(page: PanePage | undefined): Promise<void> {
+    const row = this.host.nativeElement.querySelector<HTMLElement>(
+      `.group-pane [${PANE_PAGE_ATTRIBUTE}="${page}"]`,
+    );
+    if (row) {
+      await focusControl(row);
+    } else {
+      await this.focusInPane(undefined);
+    }
   }
 
   public openSocialLink(link: SocialLink) {

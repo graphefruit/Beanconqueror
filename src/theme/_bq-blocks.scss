@@ -5,7 +5,62 @@
 // Rules sit under :root so they win over the app-wide component rules in
 // app.scss whatever their order.
 
+// The pages of the profile hub, the device pages, the logs and the import
+// sheet.
+$hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-import-sheet';
+
 :root {
+  // ── What every hub page shares ────────────────────────────────────────────
+  :is(#{$hub-pages}) {
+    // A long word breaks with a hyphen at large text sizes (html[lang]).
+    hyphens: auto;
+
+    // Ionic ends the label of a switch or select in "…" (white-space: nowrap
+    // in its shadow root); at large text sizes it wraps instead, and gives way
+    // to the track of a switch, which keeps its size.
+    :is(ion-toggle, ion-select)::part(label) {
+      min-width: 0;
+      white-space: normal;
+      overflow: visible;
+      overflow-wrap: anywhere;
+    }
+
+    // The handle slides in a box as wide as the track; shifted to the end it
+    // would reach past the row as empty overflow.
+    ion-toggle::part(track) {
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    // Every button is a touch target, not the 40px of the legacy screens.
+    ion-button {
+      height: auto;
+      min-height: var(--bq-touch-target);
+      min-width: var(--bq-touch-target);
+    }
+
+    // Without a colour, Ionic draws outline and clear buttons in its primary,
+    // which is close to the background in dark mode; they are drawn in ink.
+    ion-button:not([color]):is(.button-clear, .button-outline) {
+      --color: var(--bq-text-primary);
+      --border-color: var(--bq-text-primary);
+    }
+
+    // ion-accordion clips its header row, so the focus ring sits inside.
+    ion-accordion > ion-item[slot='header'].ion-focused {
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+  }
+
+  // Ionic sets the room for the icon and the clear button in rem, which grows
+  // with the text size and leaves little for the text. It follows the icons.
+  ion-searchbar.settings-search.md .searchbar-input {
+    padding-inline-start: calc(
+      var(--bq-space-4) + 1.3125rem + var(--bq-space-2)
+    );
+    padding-inline-end: calc(var(--bq-space-3) + 1.375rem + var(--bq-space-2));
+  }
+
   // ── Head: ion-toolbar.bq-head ─────────────────────────────────────────────
   // One line in every width: a long title ends in an ellipsis instead of
   // wrapping into the buttons. Bar chrome keeps its size at large text sizes
@@ -44,9 +99,13 @@
     border: 1px solid var(--bq-border-card);
     border-radius: var(--bq-radius-card);
 
+    // app.scss takes the padding off every row; a card keeps its text and
+    // controls off its edge.
     ion-item {
       --background: var(--bq-surface-card);
       --min-height: 48px;
+      --padding-start: var(--bq-space-4);
+      --inner-padding-end: var(--bq-space-4);
     }
 
     // State line under the label, e.g. "Acaia Pearl S connected".
@@ -57,38 +116,68 @@
       color: var(--bq-text-secondary);
     }
 
-    // The inset list clips its rows, so the focus ring of a row sits inside.
+    // The inset list clips its rows, so the focus ring sits inside the row,
+    // or inside the switch or box that fills it. Ionic raises the native box
+    // of a row above the row itself, which would hide a ring on the row; it
+    // is drawn on that box. The outer rows round their corners like the card,
+    // and the ring follows them instead of being cut off there.
     ion-item.ion-focused {
+      outline: none;
+    }
+
+    ion-item.ion-focused::part(native),
+    :is(ion-toggle, ion-checkbox, ion-radio):focus-visible,
+    :is(ion-radio, ion-select).ion-focused {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
     }
 
-    // Switches in ink: the coral is kept for the one call to action.
-    ion-toggle {
-      --track-background-checked: var(--bq-text-primary);
-      --handle-background-checked: var(--bq-surface-card);
+    > ion-item:first-of-type::part(native),
+    > ion-item:first-of-type
+      > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+      border-start-start-radius: var(--bq-radius-card);
+      border-start-end-radius: var(--bq-radius-card);
     }
 
-    // A choice sheet: rows with ion-radio, the chosen one in ink.
+    > ion-item:last-of-type::part(native),
+    > ion-item:last-of-type
+      > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+      border-end-start-radius: var(--bq-radius-card);
+      border-end-end-radius: var(--bq-radius-card);
+    }
+
+    // A choice sheet: rows with ion-radio, the chosen one in ink; boxes, too.
     ion-radio {
       --color-checked: var(--bq-text-primary);
     }
+
+    ion-checkbox {
+      --checkbox-background-checked: var(--bq-text-primary);
+      --border-color-checked: var(--bq-text-primary);
+      --checkmark-color: var(--bq-surface-card);
+    }
   }
 
-  // ── Sheet: ion-modal.bq-sheet (options from bqSheetOptions) ───────────────
+  // Switches in ink: the coral is kept for the one call to action. Also in the
+  // search hits and the sections of General, which are cards of their own.
+  :is(ion-list.bq-rows, ion-list.group-card, app-settings-sections) ion-toggle {
+    --track-background-checked: var(--bq-text-primary);
+    --handle-background-checked: var(--bq-surface-card);
+  }
+
+  // ── Sheet: ion-modal.bq-sheet (opened by data-backup.component.ts) ────────
   // As high as its content, at most the screen; an ion-content inside sizes to
   // its content because --height is auto.
   ion-modal.bq-sheet {
     --height: auto;
-    --min-height: auto !important;
     --max-height: calc(100% - var(--bq-space-8));
     --background: var(--bq-surface-page);
   }
 
-  // Tablets: an input sheet is a centred dialog (W14). bqSheetOptions opens
-  // it without breakpoints there, so it is no .modal-sheet.
+  // Tablets: an input sheet is a centred dialog (W14). It opens without
+  // breakpoints there, so it is no .modal-sheet.
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
     --width: min(440px, calc(100% - 2 * var(--bq-content-gutter)));
-    --min-width: auto !important;
     --max-height: 80%;
     --border-radius: var(--bq-radius-card);
   }
@@ -110,8 +199,56 @@
     }
   }
 
+  // A list beside its detail takes the full width of a tablet, not the
+  // reading column of app.scss: the detail gets what the list leaves.
+  &.bq-tablet .ion-page.bq-split-page {
+    --bq-content-inset: var(--bq-content-gutter);
+  }
+
   // ── Reading column: running text stops at about 68 characters ────────────
   .bq-measure {
     max-width: 68ch;
+  }
+}
+
+// ── The row a jump from the search led to (focus-setting.ts) ──────────────
+// Area and ink stripe, no coral; it pulses only where motion is wanted.
+:root .bq-jump-target {
+  --background: var(--bq-surface-mid);
+  position: relative;
+}
+
+// The stripe on the start side, also right to left. It lies in the padding of
+// the row, clear of the rounded corners of its card, and above the native box
+// of the row (z-index 1 in Ionic), which would cover it.
+:root .bq-jump-target::before,
+:root .bq-jump-target::after {
+  position: absolute;
+  inset-block: var(--bq-space-2);
+  inset-inline-start: var(--bq-space-1);
+  z-index: 2;
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-text-primary);
+  pointer-events: none;
+}
+
+:root .bq-jump-target::before {
+  content: '';
+  inline-size: 3px;
+}
+
+// The pulse fades a wider stripe in and out: opacity stays on the compositor.
+@media (prefers-reduced-motion: no-preference) {
+  :root .bq-jump-target::after {
+    content: '';
+    inline-size: 6px;
+    opacity: 0;
+    animation: bq-jump-pulse 1s ease-out 2;
+  }
+}
+
+@keyframes bq-jump-pulse {
+  50% {
+    opacity: 1;
   }
 }

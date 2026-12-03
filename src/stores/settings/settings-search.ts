@@ -2,10 +2,15 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
 import {
   GROUP_LABEL_KEYS,
+  SettingCapability,
   SettingEntry,
   settingEntry,
+  settingPathKeys,
   SETTINGS_REGISTRY,
+  SettingsField,
+  SettingsGroup,
 } from './settings-registry';
+import { SettingsPatch } from './settings-rules';
 
 /** A translation file as ngx-translate loads it. */
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- imported JSON is assignable to a type literal only
@@ -231,13 +236,15 @@ function shownEntry(
 /**
  * The settings matching `query`, best first. Every word of the query has to
  * occur; the active language counts more than English (`enDict`). A hidden
- * row is found as the switch that shows it, which is not switched on.
+ * row is found as the switch that shows it, which is not switched on. A row
+ * that needs what the device lacks (`available`) is never found.
  */
 export function searchSettings(
   query: string,
   dict: Translations,
   enDict: Translations,
   settings: DeepReadonly<ISettings>,
+  available?: ReadonlySet<SettingCapability>,
 ): SettingHit[] {
   const words = normalizeForSearch(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) {
@@ -251,7 +258,11 @@ export function searchSettings(
     const matches = perWord
       .map((wordHits) => wordHits[order])
       .filter((match): match is WordMatch => match !== undefined);
-    if (matches.length < words.length) {
+    if (
+      matches.length < words.length ||
+      (item.entry.requires !== undefined &&
+        available?.has(item.entry.requires) === false)
+    ) {
       return;
     }
     const target = shownEntry(item.entry, settings);
@@ -271,4 +282,106 @@ export function searchSettings(
     };
   });
   return hits.filter(Boolean).sort((a, b) => b.score - a.score);
+}
+
+/** A hit as the hub lists it. */
+export interface HitRow {
+  readonly id: string;
+  /** In the active language, or in English (`lang` is then "en"). */
+  readonly label: string;
+  /** Where it is, e.g. "Devices › Scale", in the active language. */
+  readonly path: string;
+  readonly lang?: 'en';
+  /** The search word the hit came from, e.g. "Tara", when not the name. */
+  readonly also?: string;
+  /** A switch that can be switched in the hit, with its state. */
+  readonly toggle?: { readonly field: SettingsField; readonly on: boolean };
+}
+
+/** The hits of one group, in the order of the hits. */
+export interface HitGroup {
+  readonly group: SettingsGroup;
+  readonly labelKey: string;
+  readonly rows: readonly HitRow[];
+}
+
+/** The stored value of a field, nested ones by their dotted path. */
+export function fieldValue(
+  settings: DeepReadonly<ISettings>,
+  field: SettingsField,
+): unknown {
+  let value: unknown = settings;
+  for (const part of field.split('.')) {
+    value =
+      value !== null && typeof value === 'object'
+        ? (value as Readonly<Record<string, unknown>>)[part]
+        : undefined;
+  }
+  return value;
+}
+
+/** The patch that stores `value` in a field, nested ones by their dotted path. */
+export function fieldPatch(
+  field: SettingsField,
+  value: unknown,
+): SettingsPatch {
+  return field
+    .split('.')
+    .reduceRight<unknown>((inner, part) => ({ [part]: inner }), value);
+}
+
+/** The first of the comma-separated search words, e.g. "Tara". */
+function firstWord(text: string | undefined): string | undefined {
+  return text?.split(',')[0].trim() || undefined;
+}
+
+/**
+ * The hits grouped as the hub lists them: groups in the order of their best
+ * hit, a switch to switch in place where storing the value is all it does.
+ */
+export function hitGroups(
+  hits: readonly SettingHit[],
+  dict: Translations,
+  enDict: Translations,
+  settings: DeepReadonly<ISettings>,
+): HitGroup[] {
+  const groups = new Map<SettingsGroup, HitRow[]>();
+  for (const hit of hits) {
+    const entry = settingEntry(hit.id);
+    if (entry === undefined) {
+      continue;
+    }
+    const value =
+      entry.field === undefined ? undefined : fieldValue(settings, entry.field);
+    const also =
+      hit.matchedIn.includes('name') || entry.searchKey === undefined
+        ? undefined
+        : firstWord(
+            translated(dict, entry.searchKey) ??
+              translated(enDict, entry.searchKey),
+          );
+    const row: HitRow = {
+      id: entry.id,
+      label:
+        translated(hit.usedEnglishFallback ? enDict : dict, entry.labelKey) ??
+        entry.labelKey,
+      path: settingPathKeys(entry)
+        .map((key) => translated(dict, key) ?? translated(enDict, key) ?? key)
+        .join(' › '),
+      ...(hit.usedEnglishFallback ? { lang: 'en' as const } : {}),
+      ...(also === undefined ? {} : { also }),
+      ...(entry.kind === 'toggle' &&
+      entry.onlyInPlace !== true &&
+      entry.field !== undefined &&
+      typeof value === 'boolean'
+        ? { toggle: { field: entry.field, on: value } }
+        : {}),
+    };
+    groups.set(entry.group, [...(groups.get(entry.group) ?? []), row]);
+  }
+  return [...groups].map(([group, rows]) => ({
+    group,
+    labelKey: GROUP_LABEL_KEYS[group],
+    rows,
+  }));
 }

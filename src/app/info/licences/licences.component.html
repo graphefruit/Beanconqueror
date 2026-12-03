@@ -1,32 +1,29 @@
 <ion-header>
-  <app-header [title]="'NAV_LICENCES' | translate">
+  <app-header singleLine [title]="'NAV_LICENCES' | translate">
     <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile/info" />
   </app-header>
 </ion-header>
 <ion-content>
-
   @for (licence of licences; track licence.title; let index = $index) {
+    @let open = opened()[index];
     <ion-card>
-      <!-- The heading wraps the button: VoiceOver ignores headings inside a button. -->
-      <div role="heading" aria-level="2">
-        <ion-item (click)="openLink($event, licence.link)" button tappable>
-          <ion-title>{{ licence.title }}</ion-title>
-          <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
-        </ion-item>
-      </div>
-      <ion-item (click)="toggle(index)" button lines="none" tappable>
-        @if (opened()[index]) {
+      <h2 class="bq-section-title">{{ licence.title }}</h2>
+      <!-- Each toggle names its licence: 16 buttons called "More information" could not be told apart. -->
+      <ion-item itemButton [itemExpanded]="open" [attr.aria-controls]="'licence-' + index" (click)="toggle(index)" tappable>
+@if (open) {
           <ion-icon aria-hidden="true" name="chevron-up-outline" slot="start" />
         } @else {
           <ion-icon aria-hidden="true" name="chevron-down-outline" slot="start" />
         }
-        <ion-label>{{"MORE_INFORMATION" | translate}}</ion-label>
+        <ion-label>{{ 'INFO_HELP.LICENCE_TEXT' | translate: { name: licence.title } }}</ion-label>
       </ion-item>
-      @if (opened()[index]) {
-        <ion-card-content [innerHTML]="licence.description"
-          class="white-space-normal"
-          style="border-top: 1px solid rgba(0, 0, 0, 0.3);padding-top: 10px;" />
+      @if (open) {
+        <ion-card-content [id]="'licence-' + index" [innerHTML]="licence.description" class="bq-measure white-space-normal" />
       }
+      <ion-item (click)="openLink($event, licence.link)" button lines="none" tappable>
+        <ion-label>{{ 'INFO_HELP.LICENCE_PAGE' | translate: { name: licence.title } }}</ion-label>
+        <ion-icon aria-hidden="true" name="open-outline" slot="end" />
+      </ion-item>
     </ion-card>
   }
 </ion-content>

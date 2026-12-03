@@ -184,7 +184,7 @@ test('the machine page counts a bean on its new machine', async ({ page }) => {
   await chooser.getByRole('button', { name: 'Choose' }).click();
   await saveBean(page);
 
-  await openFromProfile(page, 'Bean Roasting');
+  await openFromProfile(page, 'Green beans');
   await openRoastingMachinePage(page);
   const roasts = (name: string) =>
     beanCardValue(machineCard(page, name), 'Number of roasts');

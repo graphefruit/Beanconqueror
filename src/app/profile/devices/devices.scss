@@ -1,0 +1,68 @@
+// The pages of the devices group. Rows, heads and section titles are the
+// building blocks of _bq-blocks.scss.
+:host {
+  display: block;
+  padding-bottom: var(--bq-space-8);
+}
+
+// Connected: a filled dot; saved: a ring. The shape carries the state, the
+// text says it; the dot itself is hidden from screen readers.
+.state-dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: var(--bq-space-2);
+  border: 2px solid var(--bq-text-secondary);
+  border-radius: var(--bq-radius-pill);
+  vertical-align: middle;
+
+  &.connected {
+    border-color: var(--bq-text-primary);
+    background: var(--bq-text-primary);
+  }
+}
+
+.bq-state {
+  white-space: normal;
+}
+
+// A note under a card, e.g. where machines are connected.
+.note {
+  margin: 0;
+  padding: var(--bq-space-2) var(--bq-space-4) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+ion-item ion-label {
+  white-space: normal;
+}
+
+// A slider on its own row under its label.
+ion-range {
+  --bar-background-active: var(--bq-text-primary);
+  --knob-background: var(--bq-text-primary);
+  width: 100%;
+}
+
+// The expert values: one row that opens the rest (K5-07).
+ion-accordion-group {
+  display: block;
+  margin: var(--bq-space-6) var(--bq-space-4) 0;
+}
+
+ion-accordion {
+  background: none;
+
+  > ion-item[slot='header'] {
+    --background: var(--bq-surface-card);
+    border: 1px solid var(--bq-border-card);
+    border-radius: var(--bq-radius-card);
+  }
+
+  ion-list.bq-rows {
+    margin-inline: 0;
+  }
+}

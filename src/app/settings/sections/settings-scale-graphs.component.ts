@@ -26,6 +26,7 @@ import { ControlDescriptionDirective } from '../../../directive/control-descript
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
 import { SettingsEditor } from '../settings-editor';
 
 /** Which graphs of the scale are shown and the ranges of their axes. */
@@ -35,6 +36,7 @@ import { SettingsEditor } from '../settings-editor';
   styleUrl: './settings-section.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SaveOnReleaseDirective,
     FormsModule,
     TranslatePipe,
     ToFixedPipe,

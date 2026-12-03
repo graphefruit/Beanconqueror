@@ -1,0 +1,243 @@
+import { formatNumber } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  LOCALE_ID,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+
+import { IonButton } from '@ionic/angular';
+
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { EMPTY, map, switchMap } from 'rxjs';
+
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { UILog } from '../../../services/uiLog';
+import { UIToast } from '../../../services/uiToast';
+import { DeviceState } from '../../../stores/devices/device-state';
+import {
+  marksReached,
+  WeightMark,
+} from '../../../stores/settings/device-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+
+const DRIP = 'DEVICES.LIVE.DRIP_REACHED';
+const START = 'DEVICES.LIVE.START_REACHED';
+
+/**
+ * The weight of the connected scale with the first drip and timer start
+ * thresholds as marks. The weight is no live region, it is read on request;
+ * only reaching a mark is announced, once, and shown below.
+ */
+@Component({
+  selector: 'app-live-weight',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TranslatePipe, IonButton],
+  template: `
+    @if (connected()) {
+      <div class="weight-row">
+        <p class="weight">
+          {{ 'DEVICES.LIVE.WEIGHT' | translate: { weight: shown() } }}
+        </p>
+        <ion-button fill="outline" size="small" (click)="tare()">
+          {{ 'A11Y.TARE_SCALE' | translate }}
+        </ion-button>
+        <ion-button fill="clear" size="small" (click)="announce()">
+          {{ 'DEVICES.LIVE.ANNOUNCE' | translate }}
+        </ion-button>
+      </div>
+      <div class="bar" aria-hidden="true">
+        <span class="fill" [style.width.%]="fill()"></span>
+        @for (mark of placedMarks(); track mark.key) {
+          <span
+            class="mark"
+            [class.start]="mark.key === start"
+            [style.inset-inline-start.%]="mark.at"
+          ></span>
+        }
+      </div>
+      <ul class="legend">
+        <li>
+          {{ 'DEVICES.LIVE.DRIP_MARK' | translate: { weight: dripShown() } }}
+        </li>
+        @if (startShown(); as startWeight) {
+          <li>
+            {{ 'DEVICES.LIVE.START_MARK' | translate: { weight: startWeight } }}
+          </li>
+        } @else {
+          <li>{{ 'DEVICES.LIVE.START_OFF' | translate }}</li>
+        }
+      </ul>
+    } @else {
+      <p class="hint">{{ 'DEVICES.LIVE.NOT_CONNECTED' | translate }}</p>
+    }
+    <p class="reached">{{ reachedText() }}</p>
+  `,
+  styles: `
+    :host {
+      display: block;
+      padding: var(--bq-space-2) var(--bq-space-4);
+    }
+    .weight-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--bq-space-2);
+    }
+    .weight {
+      flex: 1 1 auto;
+      margin: 0;
+      font-size: var(--bq-type-headline);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--bq-text-primary);
+    }
+    .bar {
+      position: relative;
+      height: 8px;
+      margin: var(--bq-space-3) 0;
+      border-radius: var(--bq-radius-pill);
+      background: var(--bq-surface-mid);
+    }
+    .fill {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--bq-text-secondary);
+    }
+    .mark {
+      position: absolute;
+      top: -4px;
+      width: 2px;
+      height: 16px;
+      background: var(--bq-text-primary);
+    }
+    .mark.start {
+      width: 4px;
+      background: var(--bq-text-accent);
+    }
+    .legend,
+    .hint,
+    .reached {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+    .reached:empty {
+      display: none;
+    }
+  `,
+})
+export class LiveWeightComponent {
+  private readonly deviceState = inject(DeviceState);
+  private readonly settings = inject(SettingsStore).settings;
+  private readonly translate = inject(TranslateService);
+  private readonly announcer = inject(Announcer);
+  private readonly uiLog = inject(UILog);
+  private readonly uiToast = inject(UIToast);
+  private readonly locale = inject(LOCALE_ID);
+
+  protected readonly start = START;
+  protected readonly connected = this.deviceState.scaleConnected;
+
+  private readonly weight = signal(0);
+  protected readonly reachedText = signal('');
+  private reached: ReadonlySet<string> = new Set();
+
+  private readonly marks = computed((): WeightMark[] => {
+    const settings = this.settings();
+    const marks = [
+      { key: DRIP, grams: settings.bluetooth_scale_first_drip_threshold },
+    ];
+    if (settings.bluetooth_scale_listening_threshold_active) {
+      marks.push({
+        key: START,
+        grams: settings.bluetooth_scale_listening_threshold_start,
+      });
+    }
+    return marks;
+  });
+
+  /** The bar ends well above the highest mark, at 3 g at least. */
+  private readonly barMax = computed(() =>
+    Math.max(3, ...this.marks().map((mark) => mark.grams * 1.5)),
+  );
+
+  protected readonly fill = computed(() =>
+    Math.max(0, Math.min(100, (this.weight() / this.barMax()) * 100)),
+  );
+  protected readonly placedMarks = computed(() =>
+    this.marks().map((mark) => ({
+      key: mark.key,
+      at: Math.min(100, (mark.grams / this.barMax()) * 100),
+    })),
+  );
+  protected readonly shown = computed(() => this.format(this.weight()));
+  protected readonly dripShown = computed(() =>
+    this.format(this.settings().bluetooth_scale_first_drip_threshold),
+  );
+  protected readonly startShown = computed(() => {
+    const settings = this.settings();
+    return settings.bluetooth_scale_listening_threshold_active
+      ? this.format(settings.bluetooth_scale_listening_threshold_start)
+      : '';
+  });
+
+  public constructor() {
+    toObservable(this.deviceState.scale)
+      .pipe(
+        switchMap((scale) =>
+          scale ? scale.weightChange.pipe(map((event) => event.actual)) : EMPTY,
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((weight) => this.show(weight));
+  }
+
+  private show(weight: number): void {
+    this.weight.set(weight);
+    const { reached, crossed } = marksReached(
+      weight,
+      this.marks(),
+      this.reached,
+    );
+    this.reached = reached;
+    const last = crossed.at(-1);
+    if (last) {
+      const text = this.translate.instant(last.key, {
+        weight: this.format(last.grams),
+      }) as string;
+      this.reachedText.set(text);
+      this.announcer.announce(text);
+    } else if (reached.size === 0) {
+      this.reachedText.set('');
+    }
+  }
+
+  public async tare(): Promise<void> {
+    try {
+      await this.deviceState.scale()?.tare();
+    } catch (error: unknown) {
+      this.uiLog.error('Taring the scale failed', error);
+      await this.uiToast.showInfoToast('DEVICES.LIVE.TARE_FAILED');
+    }
+  }
+
+  public announce(): void {
+    this.announcer.announce(
+      this.translate.instant('DEVICES.LIVE.WEIGHT_SPOKEN', {
+        weight: this.shown(),
+      }) as string,
+    );
+  }
+
+  private format(grams: number): string {
+    return formatNumber(grams, this.locale, '1.1-1');
+  }
+}

@@ -5,8 +5,6 @@
 // file can hold Sass mixins, functions, and placeholder classes to be imported
 // and used throughout the application.
 
-@use '../theme/bq-blocks';
-
 ion-title {
   font-size: var(--bq-type-headline);
   color: var(--ion-text-color);
@@ -205,12 +203,12 @@ ion-label {
     white-space: normal;
   }
 }
-ion-modal {
+ion-modal:not(.bq-sheet) {
   --min-height: 100% !important;
 }
 // Sheets keep Ionic's own width (full width on phones), so tablets can show
 // them as a narrower panel.
-ion-modal:not(.modal-sheet) {
+ion-modal:not(.modal-sheet, .bq-sheet) {
   --min-width: 100% !important;
 }
 
@@ -360,7 +358,7 @@ ion-alert {
         line-height: var(--bq-leading-caption);
         text-overflow: inherit;
         overflow: inherit;
-        color: var(--ion-color-step-600, #666666);
+        color: var(--bq-text-secondary);
       }
     }
   }

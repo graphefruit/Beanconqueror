@@ -22,7 +22,7 @@ export async function measureLayout(page: Page): Promise<Layout> {
       parseFloat(
         getComputedStyle(document.documentElement).getPropertyValue(name),
       );
-    const describe = (element: Element) =>
+    const nameOf = (element: Element) =>
       [element.tagName.toLowerCase(), element.classList[0]]
         .filter(Boolean)
         .join('.');
@@ -52,14 +52,14 @@ export async function measureLayout(page: Page): Promise<Layout> {
         .filter(visible)
         .map((child) => {
           const rect = child.getBoundingClientRect();
-          return { name: describe(child), left: rect.left, right: rect.right };
+          return { name: nameOf(child), left: rect.left, right: rect.right };
         }),
     );
 
     const blockButtons = [...front.querySelectorAll('ion-button.button-block')]
       .filter(visible)
       .map((button) => ({
-        name: button.textContent?.trim() ?? describe(button),
+        name: button.textContent?.trim() ?? nameOf(button),
         width: button.getBoundingClientRect().width,
       }));
 
@@ -73,7 +73,7 @@ export async function measureLayout(page: Page): Promise<Layout> {
     ];
     const overflowing = scrollers
       .filter((element) => element.scrollWidth > element.clientWidth + 1)
-      .map(describe);
+      .map(nameOf);
 
     return {
       viewportWidth: window.innerWidth,
@@ -83,6 +83,48 @@ export async function measureLayout(page: Page): Promise<Layout> {
       blockButtons,
       overflowing,
     };
+  });
+}
+
+export interface SplitLayout {
+  gutter: number;
+  viewportWidth: number;
+  /** The list (the hub) and its detail (the group): edges and sideways scrolling. */
+  hub: { left: number; right: number; sideways: boolean };
+  group: { left: number; right: number; sideways: boolean };
+  /** Rows and full-width buttons of the detail that reach beyond its pane. */
+  outside: number;
+}
+
+/**
+ * Measures a list beside its detail on a wide tablet (.bq-split), given the
+ * detail's pane.
+ */
+export async function measureSplit(detail: Locator): Promise<SplitLayout> {
+  return detail.evaluate((pane) => {
+    const grid = pane.parentElement!;
+    const [hub, group] = [...grid.children].map((pane) => {
+      const { left, right } = pane.getBoundingClientRect();
+      return {
+        left,
+        right,
+        sideways: pane.scrollWidth > pane.clientWidth + 1,
+      };
+    });
+    const outside = [
+      ...pane.querySelectorAll('ion-item, ion-button.button-block'),
+    ]
+      .map((element) => element.getBoundingClientRect())
+      .filter(
+        ({ width, left, right }) =>
+          width > 0 && (left < group.left - 1 || right > group.right + 1),
+      ).length;
+    const gutter = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        '--bq-content-gutter',
+      ),
+    );
+    return { gutter, viewportWidth: window.innerWidth, hub, group, outside };
   });
 }
 

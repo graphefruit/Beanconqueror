@@ -7,13 +7,13 @@ export const FOLDER_IMPORT_PORTION = 50;
 /** How often the progress of an import is shown at most, in milliseconds. */
 export const PROGRESS_INTERVAL = 250;
 
-/** What an import is doing, for the loading spinner. */
+/** What an import is doing, for the import sheet. */
 export interface ImportProgress {
   /**
-   * Loading the photos and graphs of a folder, saving and replacing the
-   * data, or putting the photos and graphs into the app.
+   * Loading the photos and graphs of a folder, saving the current data,
+   * replacing the data, or putting the photos and graphs into the app.
    */
-  readonly phase: 'load' | 'save' | 'apply';
+  readonly phase: 'load' | 'backup' | 'save' | 'apply';
   readonly done: number;
   readonly total: number;
   /** Files the app has unchanged, which were not copied. */
@@ -104,21 +104,4 @@ export function progressDue(
   total: number,
 ): boolean {
   return done >= total || last === undefined || now - last >= PROGRESS_INTERVAL;
-}
-
-/**
- * Whether a screen reader hears the progress, given the one it heard last:
- * when a phase starts or ends and at each tenth of it. Spoken every few
- * seconds, a long import would leave no pause between the messages.
- */
-export function announcementDue(
-  last: ImportProgress | undefined,
-  next: ImportProgress,
-): boolean {
-  if (last?.phase !== next.phase || next.done >= next.total) {
-    return true;
-  }
-  const tenth = ({ done, total }: ImportProgress) =>
-    Math.floor((done * 10) / total);
-  return tenth(next) > tenth(last);
 }

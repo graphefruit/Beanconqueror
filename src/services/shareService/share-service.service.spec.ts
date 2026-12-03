@@ -33,7 +33,6 @@ describe('ShareService', () => {
     Pick<
       UIAlert,
       | 'showConfirmWithYesNoTranslation'
-      | 'copyLogfiles'
       | 'withLoadingSpinner'
       | 'isLoadingSpinnerShown'
     >
@@ -46,27 +45,31 @@ describe('ShareService', () => {
   let share: jasmine.Spy;
   let uiLog: {
     getLogs: () => unknown[];
+    loadEarlier: jasmine.Spy;
     error: jasmine.Spy;
     writeToFile: jasmine.Spy;
     info: jasmine.Spy;
     debug: jasmine.Spy;
   };
   let flush: jasmine.Spy;
+  /** Copies the log to the clipboard; checks that no spinner hides its toast. */
+  let copyToClipboard: jasmine.Spy;
+  let loadEarlier: jasmine.Spy;
 
   function setup(answer: 'YES' | 'NO'): void {
     uiAlert = jasmine.createSpyObj('UIAlert', [
       'showConfirmWithYesNoTranslation',
-      'copyLogfiles',
       'withLoadingSpinner',
       'isLoadingSpinnerShown',
     ]);
     uiAlert.showConfirmWithYesNoTranslation.and.resolveTo(answer);
     uiAlert.isLoadingSpinnerShown.and.returnValue(false);
     spinnerShown = false;
-    uiAlert.copyLogfiles.and.callFake(() => {
-      expect(spinnerShown).withContext('spinner over the log text').toBe(false);
+    copyToClipboard = jasmine.createSpy('copyToClipboard').and.callFake(() => {
+      expect(spinnerShown).withContext('spinner over the toast').toBe(false);
       return Promise.resolve();
     });
+    loadEarlier = jasmine.createSpy('loadEarlier').and.resolveTo();
     uiAlert.withLoadingSpinner.and.callFake(async (_action) => {
       spinnerShown = true;
       try {
@@ -88,6 +91,7 @@ describe('ShareService', () => {
       writeToFile: jasmine.createSpy('writeToFile').and.resolveTo(),
       info: jasmine.createSpy('info'),
       debug: jasmine.createSpy('debug'),
+      loadEarlier,
     };
 
     TestBed.configureTestingModule({
@@ -97,7 +101,7 @@ describe('ShareService', () => {
         { provide: UIFileHelper, useValue: fileHelper },
         { provide: UILog, useValue: uiLog },
         { provide: TranslateService, useValue: {} },
-        { provide: UIHelper, useValue: {} },
+        { provide: UIHelper, useValue: { copyToClipboard } },
         { provide: UIAnalytics, useValue: {} },
         {
           provide: UISettingsStorage,
@@ -186,7 +190,7 @@ describe('ShareService', () => {
       });
       expect(flush).not.toHaveBeenCalled();
       expect(fileHelper.writeFileForSharing).not.toHaveBeenCalled();
-      expect(uiAlert.copyLogfiles).not.toHaveBeenCalled();
+      expect(copyToClipboard).not.toHaveBeenCalled();
     });
 
     it('shows and announces a loading message from the answer until the share dialog closes', async () => {
@@ -296,7 +300,7 @@ describe('ShareService', () => {
       expect(share).toHaveBeenCalledOnceWith({ url: SHARED_FILE.fullpath });
     });
 
-    it('shares the log in memory when there is no log file, else shows it as text', async () => {
+    it('shares the log in memory when there is no log file, else copies it', async () => {
       setup('YES');
       readdir.and.resolveTo({ files: [file('other.txt')] });
       fileHelper.writeFileForSharing.and.rejectWith(new Error('disk full'));
@@ -304,7 +308,7 @@ describe('ShareService', () => {
       await service.shareLogs();
 
       expect(fileHelper.writeFileForSharing).toHaveBeenCalledTimes(1);
-      expect(uiAlert.copyLogfiles).toHaveBeenCalledTimes(1);
+      expect(copyToClipboard).toHaveBeenCalledTimes(1);
       expect(share).not.toHaveBeenCalled();
     });
 
@@ -316,7 +320,7 @@ describe('ShareService', () => {
 
       expect(share).toHaveBeenCalledTimes(1);
       expect(fileHelper.writeFileForSharing).not.toHaveBeenCalled();
-      expect(uiAlert.copyLogfiles).not.toHaveBeenCalled();
+      expect(copyToClipboard).not.toHaveBeenCalled();
     });
   });
 
@@ -357,7 +361,7 @@ describe('ShareService', () => {
       expect(fileHelper.clearShareDirectory).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the log as text when it cannot be turned into a file', async () => {
+    it('copies the log when it cannot be turned into a file', async () => {
       setup('YES');
       spyOn(FileReader.prototype, 'readAsDataURL').and.callFake(function (
         this: FileReader,
@@ -367,27 +371,47 @@ describe('ShareService', () => {
 
       await service.shareLogs();
 
-      expect(uiAlert.copyLogfiles).toHaveBeenCalledTimes(1);
+      expect(copyToClipboard).toHaveBeenCalledTimes(1);
       expect(share).not.toHaveBeenCalled();
     });
 
-    it('shows the log as text when the file cannot be written', async () => {
+    it('copies the log when the file cannot be written', async () => {
       setup('YES');
       fileHelper.writeFileForSharing.and.rejectWith(new Error('disk full'));
 
       await service.shareLogs();
 
-      expect(uiAlert.copyLogfiles).toHaveBeenCalledTimes(1);
+      expect(copyToClipboard).toHaveBeenCalledTimes(1);
       expect(share).not.toHaveBeenCalled();
     });
 
-    it('does not show the log as text when the user cancels the share dialog', async () => {
+    it('copies the log with the entries of earlier sessions, read first', async () => {
+      setup('YES');
+      fileHelper.writeFileForSharing.and.rejectWith(new Error('disk full'));
+
+      await service.shareLogs();
+
+      expect(loadEarlier).toHaveBeenCalledBefore(copyToClipboard);
+      expect(JSON.parse(copyToClipboard.calls.first().args[0])).toEqual(LOGS);
+    });
+
+    it('still copies this session when the earlier entries cannot be read', async () => {
+      setup('YES');
+      fileHelper.writeFileForSharing.and.rejectWith(new Error('disk full'));
+      loadEarlier.and.rejectWith(new Error('no folder'));
+
+      await service.shareLogs();
+
+      expect(copyToClipboard).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not copy the log when the user cancels the share dialog', async () => {
       setup('YES');
       share.and.rejectWith(new Error('Share canceled'));
 
       await service.shareLogs();
 
-      expect(uiAlert.copyLogfiles).not.toHaveBeenCalled();
+      expect(copyToClipboard).not.toHaveBeenCalled();
       expect(uiLog.error).not.toHaveBeenCalled();
     });
   });
