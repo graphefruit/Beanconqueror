@@ -24,3 +24,8 @@ patchedDependencies:
   '@capacitor-community/text-to-speech@8.0.2': patches/@capacitor-community__text-to-speech@8.0.2.patch
   # Imports UIKit in a header that compiled only through the CocoaPods prefix header.
   'skwas-cordova-plugin-datetimepicker@3.0.2': patches/skwas-cordova-plugin-datetimepicker@3.0.2.patch
+
+overrides:
+  # engine.io-client (via @meticulous-home/espresso-api) and engine.io (karma) still
+  # pin ws ~8.21, which has a memory-exhaustion DoS fixed in 8.23 (same major).
+  'ws@^8': ^8.23.0

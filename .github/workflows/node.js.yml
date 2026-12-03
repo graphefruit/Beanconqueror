@@ -52,6 +52,14 @@ jobs:
       # Once per run instead of in every E2E job; Playwright itself runs the specs without it.
       - run: pnpm exec tsc -p e2e/tsconfig.json
         timeout-minutes: 3
+      # Known vulnerabilities in the shipped dependencies go to the job summary; only a critical one
+      # fails. Dev tooling (karma, @capacitor/cli) stays out: it never reaches the app. An outage of
+      # the audit service does not fail the run.
+      - name: pnpm audit --prod
+        timeout-minutes: 2
+        run: |
+          { echo '### pnpm audit --prod'; echo '```'; pnpm audit --prod 2>&1 || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          pnpm audit --prod --audit-level critical --ignore-registry-errors
 
   e2e:
     runs-on: ubuntu-latest
