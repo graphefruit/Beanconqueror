@@ -174,7 +174,7 @@ for (const theme of ['light', 'dark'] as const) {
     await openFromProfile(page, 'Data & backup');
     await expectFocusRing(
       page,
-      page.getByRole('button', { name: 'Import', exact: true }),
+      page.getByRole('button', { name: /^Import from file/ }),
     );
     await expectFocusRing(page, page.getByRole('slider').first());
 

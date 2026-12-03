@@ -8,10 +8,10 @@ import { openSettings } from './support/settings';
 import { readStoredValue } from './support/stored-values';
 
 /**
- * An import replaces all data. It asks first and says what happens to the
- * current data. In the app that data is saved into a backup file first; the
- * browser has no file system, so no file is written there and the import
- * still runs.
+ * An import replaces all data. A sheet compares the device and the file and
+ * says what happens to the current data. In the app that data is saved into a
+ * backup file first; the browser has no file system, so no file is written
+ * there and the import still runs.
  */
 
 interface StoredEntry {
@@ -68,7 +68,7 @@ async function chooseFileToImport(page: Page, zip: Buffer): Promise<void> {
   await expect(page).toHaveURL(/\/settings\/daten$/);
 
   const fileChooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('button', { name: /^Import from file/ }).click();
   await (
     await fileChooser
   ).setFiles({
@@ -78,20 +78,23 @@ async function chooseFileToImport(page: Page, zip: Buffer): Promise<void> {
   });
 }
 
+/** The sheet while it asks, before anything is replaced. */
 function importQuestion(page: Page) {
-  return page.getByRole('alertdialog', {
-    name: 'Replace all data with the import?',
+  return page.locator('app-import-sheet').filter({
+    has: page.getByRole('heading', { name: 'Replace all data?' }),
   });
 }
 
-/** Confirms the import and closes the messages that follow it. */
+/** Replaces the data, waits for the end and closes what follows it. */
 async function confirmImport(page: Page): Promise<void> {
-  await importQuestion(page).getByRole('button', { name: 'Yes' }).click();
-  await page
-    .getByRole('alertdialog')
-    .filter({ hasText: 'Import successful' })
-    .getByRole('button', { name: 'Ok' })
-    .click();
+  const sheet = page.locator('app-import-sheet');
+  await sheet.getByRole('button', { name: 'Back up and replace' }).click();
+  const done = sheet.getByRole('heading', { name: 'Import finished' });
+  await expect(done).toBeVisible();
+  // The title takes the focus, so it is read first.
+  await expect(done).toBeFocused();
+  await expect(sheet.getByText('Import successful')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: "Don't activate" }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
@@ -100,7 +103,7 @@ test.beforeEach(async ({ page }) => {
   await startWithFirstBrew(page);
 });
 
-test('an import asks first and says that the browser saves no backup', async ({
+test('an import compares device and file first and says that the browser saves no backup', async ({
   page,
 }) => {
   const { zip } = await backupOfStoredData(page);
@@ -110,10 +113,14 @@ test('an import asks first and says that the browser saves no backup', async ({
 
   const question = importQuestion(page);
   await expect(question).toBeVisible();
+  // The file holds what the device holds.
+  await expect(question.getByRole('row', { name: /^Brews/ })).toHaveText(
+    /Brews\s*1\s*1/,
+  );
   await expect(question).toContainText(
     'In the browser, no backup of your current data is saved first.',
   );
-  await question.getByRole('button', { name: 'No' }).click();
+  await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(question).toBeHidden();
 
   // Declined: nothing was imported.

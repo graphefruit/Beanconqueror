@@ -8,10 +8,16 @@ import { ModalController } from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
 
+import { Settings } from '../../../../classes/settings/settings';
 import { LogLevel } from '../../../../enums/logs/log-level';
 import { LogEntry } from '../../../../interfaces/log/log-entry';
+import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { EventQueueService } from '../../../../services/queueService/queue-service.service';
 import { ShareService } from '../../../../services/shareService/share-service.service';
+import { UIAlert } from '../../../../services/uiAlert';
 import { UILog } from '../../../../services/uiLog';
+import { SettingsCommands } from '../../../../stores/settings/settings-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { LogTextComponent } from '../log-text/log-text.component';
 import { LOG_PAGE_SIZE, LogComponent } from '../log.component';
 
@@ -36,6 +42,15 @@ function fakeLog(): Pick<UILog, 'getLogs' | 'loadEarlier'> {
   };
 }
 
+/** What the log switches use; switching itself has tests of its own. */
+const SWITCH_PROVIDERS = [
+  { provide: SettingsStore, useValue: { settings: () => new Settings() } },
+  { provide: SettingsCommands, useValue: {} },
+  { provide: UIAlert, useValue: {} },
+  { provide: CoffeeBluetoothDevicesService, useValue: {} },
+  { provide: EventQueueService, useValue: {} },
+];
+
 function settled(): Promise<void> {
   return new Promise((_resolve) => setTimeout(_resolve));
 }
@@ -49,6 +64,7 @@ describe('Opening the log', () => {
         { provide: UILog, useValue: fakeLog() },
         { provide: ShareService, useValue: {} },
         { provide: ModalController, useValue: {} },
+        ...SWITCH_PROVIDERS,
       ],
     });
   });
@@ -113,6 +129,33 @@ describe('Opening the log', () => {
     expect(component.lines().length).toBe(LOG_PAGE_SIZE * 2 + 1);
     expect(component.lines().at(-1)?.text).toContain('Entry 0');
     expect(component.hasEarlier()).toBe(false);
+  });
+
+  it('offers the four device log switches in one place, with the stored values', () => {
+    const component = TestBed.inject(LogComponent) as unknown as {
+      deviceLogs: readonly { field: string }[];
+      settings: () => Settings;
+    };
+
+    expect(component.deviceLogs.map(({ field }) => field)).toEqual([
+      'scale_log',
+      'pressure_log',
+      'temperature_log',
+      'refractometer_log',
+    ]);
+    expect(component.settings().scale_log).toBeFalse();
+  });
+
+  it('switches a device log through the device commands', async () => {
+    const component = TestBed.inject(LogComponent) as unknown as {
+      devices: { changeLog: (patch: object) => Promise<void> };
+      switchLog: (field: string, on: boolean) => Promise<void>;
+    };
+    const changeLog = spyOn(component.devices, 'changeLog').and.resolveTo();
+
+    await component.switchLog('pressure_log', true);
+
+    expect(changeLog).toHaveBeenCalledOnceWith({ pressure_log: true });
   });
 
   it('names the level of an entry, not only its color', () => {

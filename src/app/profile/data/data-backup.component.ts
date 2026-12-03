@@ -3,31 +3,40 @@ import {
   Component,
   computed,
   inject,
+  resource,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import {
-  IonCard,
-  IonCardContent,
-  IonCardTitle,
+  IonButton,
   IonIcon,
   IonItem,
   IonLabel,
+  IonList,
   ModalController,
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline } from 'ionicons/icons';
+import {
+  archiveOutline,
+  chevronForwardOutline,
+  documentOutline,
+  folderOpenOutline,
+  refreshOutline,
+} from 'ionicons/icons';
 
 import { Directory } from '@capacitor/filesystem';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
+import { bqSheetOptions } from '../../../components/ui/sheet-options';
 import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
 import { AndroidNativeCalls } from '../../../native/android-native-calls-plugin';
 import { FolderCopier } from '../../../native/folder-import';
 import { AnalyticsPopoverComponent } from '../../../popover/analytics-popover/analytics-popover.component';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../../../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -41,18 +50,26 @@ import {
   BackupReading,
   FolderExport,
   FolderImportFrom,
+  ImportOutcome,
   MissingFile,
 } from '../../../stores/settings/backup-commands';
 import {
+  BackupContent,
   BrewByWeightMachine,
   hasMachine,
 } from '../../../stores/settings/backup-rules';
 import {
-  announcementDue,
-  ImportProgress,
-  progressDue,
-} from '../../../stores/settings/folder-import-rules';
+  backupDay,
+  DataSummary,
+  importSummary,
+} from '../../../stores/settings/import-sheet-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import {
+  IMPORT_SHEET_ID,
+  ImportRun,
+  ImportSheetComponent,
+  ImportSheetResult,
+} from './import-sheet.component';
 
 /** Where an export goes when no folder is picked. */
 const DEFAULT_EXPORT_FOLDER = {
@@ -60,32 +77,33 @@ const DEFAULT_EXPORT_FOLDER = {
   directory: Directory.External,
 };
 
+const BACKUP_DAY_KEYS = {
+  none: 'DATA_BACKUP.STATUS_NONE',
+  today: 'DATA_BACKUP.STATUS_TODAY',
+  yesterday: 'DATA_BACKUP.STATUS_YESTERDAY',
+  earlier: 'DATA_BACKUP.STATUS_EARLIER',
+} as const;
+
 /**
- * Import, export and the automatic backups. An import replaces all data, so
- * it is asked first, with where the current data is saved before.
+ * The group "Data & backup" (K5, section 6): the state of the backups on top
+ * with "Export now" as the one main action, then the ways to replace all data
+ * as rows. Each replacing way opens the import sheet, which compares device
+ * and file and saves the current data before anything is replaced. Only
+ * content: the page around it brings header and ion-content.
  */
 @Component({
-  selector: 'app-settings-data',
-  templateUrl: './settings-data.component.html',
-  styleUrl: './settings-section.scss',
+  selector: 'app-data-backup',
+  templateUrl: './data-backup.component.html',
+  styleUrl: './data-backup.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    TranslatePipe,
-    IonCard,
-    IonCardContent,
-    IonCardTitle,
-    IonItem,
-    IonLabel,
-    IonIcon,
-  ],
+  imports: [TranslatePipe, IonList, IonItem, IonLabel, IonIcon, IonButton],
 })
-export class SettingsDataComponent {
+export class DataBackupComponent {
   private readonly platform = inject(Platform);
   // A field, because the plugin proxy cannot be spied on and unit tests
   // replace it here.
   private readonly androidNativeCalls = AndroidNativeCalls;
   private readonly backup = inject(BackupCommands);
-  private readonly settingsStore = inject(SettingsStore);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiExcel = inject(UIExcel);
@@ -96,8 +114,9 @@ export class SettingsDataComponent {
   private readonly modalCtrl = inject(ModalController);
   private readonly themeService = inject(ThemeService);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly tabletLayout = inject(TabletLayoutService);
 
-  protected readonly settings = this.settingsStore.settings;
+  protected readonly settings = inject(SettingsStore).settings;
   protected readonly isAndroid =
     this.platform.is('capacitor') && this.platform.is('android');
   protected readonly isIos = this.platform.is('ios');
@@ -118,8 +137,32 @@ export class SettingsDataComponent {
     };
   });
 
+  private readonly lastBackup = resource({
+    loader: () => this.backup.lastAutomaticBackup(),
+  });
+  /** The sentence on top: when the newest automatic backup was written. */
+  protected readonly backupStatus = computed(() => {
+    const written = this.lastBackup.hasValue()
+      ? this.lastBackup.value()
+      : undefined;
+    const at = moment(written);
+    return {
+      key: BACKUP_DAY_KEYS[backupDay(written, Date.now())],
+      params: {
+        time: at.format('HH:mm'),
+        date: at.format(this.settings().date_format),
+      },
+    };
+  });
+
   public constructor() {
-    addIcons({ chevronForwardOutline });
+    addIcons({
+      archiveOutline,
+      chevronForwardOutline,
+      documentOutline,
+      folderOpenOutline,
+      refreshOutline,
+    });
   }
 
   protected async import(): Promise<void> {
@@ -544,61 +587,114 @@ export class SettingsDataComponent {
       );
       return;
     }
-    if (!(await this.confirmImport())) {
-      return;
-    }
-    await this.uiAlert.showLoadingSpinner('FULL_IMPORT_SAVING');
-    const outcome = await this.backup.importBackup(
-      reading.content,
-      folder,
-      fileName,
-      () => this.uiAlert.showLoadingSpinner('FULL_IMPORT_SAVING'),
-      { copier, onProgress: this.progressShower() },
-    );
-    if (outcome.kind === 'failed') {
-      await this.uiAlert.hideLoadingSpinner();
+    const summary = importSummary(reading.content);
+    // Reading the file may have shown the spinner; the sheet takes over.
+    await this.uiAlert.hideLoadingSpinner();
+    if (summary.kind === 'broken') {
+      this.uiLog.error(`Import - refused: ${summary.problem}`);
       await this.uiAlert.showMessageWithDetails(
-        outcome.messageKey,
-        outcome.cause,
+        'INVALID_FILE_DATA',
+        summary.problem,
       );
       return;
     }
-    const settings = this.settingsStore.settings();
+    const result = await this.showImportSheet(
+      summary.summary,
+      copier !== undefined,
+      (onProgress) =>
+        this.runImport(reading.content, folder, fileName, copier, onProgress),
+    );
+    const outcome = result?.outcome;
+    if (outcome?.kind === 'imported') {
+      await this.afterImport(outcome.missingFiles);
+    }
+    if (result?.restore) {
+      await this.findAndImportAutomaticBackupFile();
+    }
+  }
+
+  /**
+   * Opens the import sheet, which runs `run` once the user agreed, and
+   * resolves how it was closed.
+   */
+  private async showImportSheet(
+    file: DataSummary,
+    fromFolder: boolean,
+    run: ImportRun,
+  ): Promise<ImportSheetResult | undefined> {
+    const modal = await this.modalCtrl.create({
+      component: ImportSheetComponent,
+      id: IMPORT_SHEET_ID,
+      ...bqSheetOptions(this.tabletLayout.tablet()),
+      componentProps: {
+        file,
+        device: this.backup.deviceSummary(),
+        fromFolder,
+        savesBackup: this.backup.savesBackupBeforeImport(),
+        run,
+        dateFormat: this.settings().date_format,
+      },
+    });
+    await modal.present();
+    const { data } = await modal.onWillDismiss<ImportSheetResult>();
+    return data;
+  }
+
+  /**
+   * Replaces the data (BackupCommands.importBackup, which saves the current
+   * data first) and applies the language and theme of the imported settings.
+   */
+  private async runImport(
+    content: BackupContent,
+    folder: string,
+    fileName: string,
+    copier: FolderCopier | undefined,
+    onProgress: Parameters<ImportRun>[0],
+  ): Promise<ImportOutcome> {
+    const outcome = await this.backup.importBackup(
+      content,
+      folder,
+      fileName,
+      // The sheet blocks the app while it imports; no spinner to show again.
+      () => Promise.resolve(),
+      { copier, onProgress },
+    );
+    if (outcome.kind === 'failed') {
+      return outcome;
+    }
     try {
+      const settings = this.settings();
       // Nothing is tracked until the imported settings tell whether to.
       this.uiAnalytics.disableTracking();
       this.translate.use(settings.language);
       this.uiHelper.setMomentLocale(settings.language);
       // The import may hold another theme.
       await this.themeService.adjustTheme();
-      await this.uiAlert.hideLoadingSpinner();
-      const result: string = this.translate.instant(
-        outcome.finished ? 'IMPORT_SUCCESSFULLY' : 'IMPORT_STORED_NOT_FINISHED',
-      );
-      await this.uiAlert.showMessage(
-        outcome.skipped > 0
-          ? `${result} ${this.translate.instant('FULL_IMPORT_UNCHANGED_SKIPPED', { count: outcome.skipped })}`
-          : result,
-      );
     } catch (error) {
       this.uiLog.error('Error after the import', error);
-      await this.uiAlert.hideLoadingSpinner();
-      await this.uiAlert.showMessageWithDetails(
-        'IMPORT_STORED_RELOAD_FAILED',
-        error,
-      );
-      return;
+      return {
+        kind: 'failed',
+        messageKey: 'IMPORT_STORED_RELOAD_FAILED',
+        cause: error,
+      };
     }
+    return outcome;
+  }
+
+  /** Lists the missing files and asks about analytics when the import does not tell. */
+  private async afterImport(
+    missingFiles: readonly MissingFile[],
+  ): Promise<void> {
     try {
-      if (outcome.missingFiles.length > 0) {
+      if (missingFiles.length > 0) {
         await this.uiAlert.showMessageWithList(
           'IMPORT_FILES_MISSING',
           'IMPORT_FILES_MISSING_TITLE',
           'IMPORT_FILES_MISSING_LIST',
-          this.missingFileLines(outcome.missingFiles),
+          this.missingFileLines(missingFiles),
         );
       }
-      if (settings.matomo_analytics === undefined) {
+      if (this.settings().matomo_analytics === undefined) {
         await this.showAnalyticsInformation();
       } else {
         await this.uiAnalytics.enableTracking();
@@ -607,52 +703,6 @@ export class SettingsDataComponent {
       // The data is loaded and the success was shown already.
       this.uiLog.error('Error after the import', error);
     }
-  }
-
-  /** Shows in the loading spinner how far an import is, a few times a second. */
-  private progressShower(): (progress: ImportProgress) => void {
-    const keys = {
-      load: 'FULL_IMPORT_LOADING_FILES',
-      save: 'FULL_IMPORT_SAVING',
-      apply: 'FULL_IMPORT_APPLYING_FILES',
-    } as const;
-    let last: number | undefined;
-    let spoken: ImportProgress | undefined;
-    return (progress) => {
-      const { phase, done, total, skipped } = progress;
-      const now = Date.now();
-      if (!progressDue(now, last, done, total)) {
-        return;
-      }
-      last = now;
-      const announce = announcementDue(spoken, progress);
-      if (announce) {
-        spoken = progress;
-      }
-      this.uiAlert.setLoadingSpinnerMessage(
-        this.translate.instant(keys[phase], { done, total, skipped }),
-        false,
-        announce,
-      );
-    };
-  }
-
-  /**
-   * The question says where the current data is saved before, or that
-   * nothing is saved in the browser.
-   */
-  private async confirmImport(): Promise<boolean> {
-    // Reading the file may have shown the spinner; no spinner while the
-    // question waits for an answer.
-    await this.uiAlert.hideLoadingSpinner();
-    const choice = await this.uiAlert.showConfirm(
-      this.backup.savesBackupBeforeImport()
-        ? 'PRE_IMPORT_BACKUP_HINT'
-        : 'PRE_IMPORT_BACKUP_HINT_BROWSER',
-      'IMPORT_REPLACE_ALL_DATA_QUESTION',
-      true,
-    );
-    return choice === 'YES';
   }
 
   private async showAnalyticsInformation(): Promise<void> {

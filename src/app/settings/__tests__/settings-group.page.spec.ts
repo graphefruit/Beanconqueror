@@ -48,9 +48,12 @@ import { UiVersionStorage } from '../../../services/uiVersionStorage';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import { BackupCommands } from '../../../stores/settings/backup-commands';
 import { accessibleName } from '../../../test-utils';
 import { FakeHealthPort } from '../../../test-utils/fake-health-port';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
+import { InfoHelpComponent } from '../../info/info-help.component';
+import { DataBackupComponent } from '../../profile/data/data-backup.component';
 import { SettingsGeneralComponent } from '../sections/settings-general.component';
 import { SettingsScaleComponent } from '../sections/settings-scale.component';
 import { SettingsGroupPage } from '../settings-group.page';
@@ -161,6 +164,10 @@ describe('SettingsGroupPage rendered', () => {
           provide: PreparationCommands,
           useValue: { recordWater: () => Promise.resolve(true) },
         },
+        {
+          provide: BackupCommands,
+          useValue: { lastAutomaticBackup: () => Promise.resolve(undefined) },
+        },
       ],
     });
     const storage = TestBed.inject(UISettingsStorage);
@@ -208,7 +215,7 @@ describe('SettingsGroupPage rendered', () => {
       'SETTINGS_SECTION.FIELDS',
       'PAGE_SETTINGS_MANAGE_FEATURES',
     ],
-    daten: ['PAGE_SETTINGS_TRANSFER', 'SETTINGS_SECTION.STORAGE'],
+    daten: ['SETTINGS_SECTION.STORAGE'],
     allgemein: [
       'SETTINGS_SECTION.LANGUAGE',
       'SETTINGS_SECTION.START',
@@ -237,25 +244,19 @@ describe('SettingsGroupPage rendered', () => {
     });
   }
 
-  it('shows the links of Info & help', async () => {
+  it('shows Info & help and Data & backup with their own components', async () => {
     group = 'info';
-    const page = await render();
+    await render();
     expect(
-      [...page.querySelectorAll('app-info-links ion-item')].map((item) =>
-        item.textContent.trim(),
-      ),
-    ).toEqual(
-      [
-        'NAV_IMPRESSUM',
-        'NAV_PRIVACY',
-        'NAV_TERMS',
-        'NAV_COOKIE',
-        'NAV_ABOUT_US',
-        'NAV_CONTACT',
-        'NAV_LICENCES',
-        'NAV_LOGS',
-      ].map(t),
-    );
+      fixture.debugElement.query(By.directive(InfoHelpComponent)),
+    ).not.toBeNull();
+
+    group = 'daten';
+    fixture.destroy();
+    await render();
+    expect(
+      fixture.debugElement.query(By.directive(DataBackupComponent)),
+    ).not.toBeNull();
   });
 
   it('titles the page with the group', async () => {

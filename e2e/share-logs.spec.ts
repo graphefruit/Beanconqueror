@@ -1,3 +1,4 @@
+import type { ClipboardPlugin } from '@capacitor/clipboard';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
@@ -17,18 +18,24 @@ const HINT = /^The log helps to find errors\..*do not post it publicly\.$/;
 async function openLogs(page: Page): Promise<void> {
   await openFromProfile(page, 'Info & help');
   await page
-    .locator('app-settings-group-page:not(.ion-page-hidden) app-info-links')
-    .getByRole('link', { name: 'Logs', exact: true })
+    .locator('app-settings-group-page:not(.ion-page-hidden) app-info-help')
+    .getByRole('link', { name: /^Logs/ })
     .click();
   await expect(page).toHaveURL(/\/info\/logs$/);
 }
 
-test('the log page asks before it shares the log', async ({ page }) => {
+test('the log page asks before it shares the log', async ({ page, native }) => {
+  const copied: string[] = [];
+  await native.mockCapacitor<ClipboardPlugin>('Clipboard', {
+    write: ({ string }) => {
+      copied.push(string ?? '');
+    },
+  });
   await startWithSkippedFirstRun(page);
   await openLogs(page);
   // The entries are a short list: thousands of them at once left VoiceOver
   // nothing to read or tap on this page.
-  const entries = page.locator('log').getByRole('listitem');
+  const entries = page.locator('log ol').getByRole('listitem');
   await expect(entries.first()).toBeVisible();
   expect(await entries.count()).toBeLessThanOrEqual(100);
   const send = page.getByRole('button', { name: 'Send logs' });
@@ -50,23 +57,18 @@ test('the log page asks before it shares the log', async ({ page }) => {
   await question.getByRole('button', { name: 'Share' }).click();
   await expect(question).toHaveCount(0);
 
-  // The browser cannot write the file to share, so the log is shown as text
-  // to copy instead.
-  const logText = page.locator('log-text');
-  await expect(logText.getByText(HINT)).toBeVisible();
-  // The text holds the log entries, the earlier ones read from the device included.
-  await expect(logText.getByRole('textbox')).toHaveValue(
-    /^\[.*App finished loading.*\]$/s,
-  );
-  await logText.getByRole('button', { name: 'Close' }).click();
-  await expect(logText).toHaveCount(0);
+  // The browser cannot write the file to share, so the log is copied to the
+  // clipboard instead, the earlier entries read from the device included.
+  await expect(page.getByText('Added to clipboard')).toBeVisible();
+  expect(copied).toHaveLength(1);
+  expect(copied[0]).toMatch(/^\[.*App finished loading.*\]$/s);
 
   // The log shows that only the second request, the one agreed to, tried to
   // write the file.
   await page.getByRole('button', { name: 'back' }).click();
   await page
-    .locator('app-settings-group-page:not(.ion-page-hidden) app-info-links')
-    .getByRole('link', { name: 'Logs', exact: true })
+    .locator('app-settings-group-page:not(.ion-page-hidden) app-info-help')
+    .getByRole('link', { name: /^Logs/ })
     .click();
   await expect(
     page.getByText(

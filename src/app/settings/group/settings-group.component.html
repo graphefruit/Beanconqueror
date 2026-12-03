@@ -12,7 +12,7 @@
     <app-settings-features />
   }
   @case ('daten') {
-    <app-settings-data />
+    <app-data-backup />
     <app-settings-general group="daten" [scrolling]="scrolling()" />
   }
   @case ('allgemein') {
@@ -35,7 +35,7 @@
     <app-settings-ai />
   }
   @case ('info') {
-    <app-info-links />
+    <app-info-help />
   }
   @case ('bruehen') {
     <app-settings-general group="bruehen" [scrolling]="scrolling()" />

@@ -7,10 +7,10 @@ import {
 
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { SettingsGroup } from '../../../stores/settings/settings-registry';
-import { InfoLinksComponent } from '../../info/info-links.component';
+import { InfoHelpComponent } from '../../info/info-help.component';
+import { DataBackupComponent } from '../../profile/data/data-backup.component';
 import { SettingsAiComponent } from '../sections/settings-ai.component';
 import { SettingsArchiveComponent } from '../sections/settings-archive.component';
-import { SettingsDataComponent } from '../sections/settings-data.component';
 import { SettingsFeaturesComponent } from '../sections/settings-features.component';
 import { SettingsGeneralComponent } from '../sections/settings-general.component';
 import { SettingsGraphColorsComponent } from '../sections/settings-graph-colors.component';
@@ -40,10 +40,10 @@ import { SettingsWebhookComponent } from '../sections/settings-webhook.component
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    InfoLinksComponent,
+    DataBackupComponent,
+    InfoHelpComponent,
     SettingsAiComponent,
     SettingsArchiveComponent,
-    SettingsDataComponent,
     SettingsFeaturesComponent,
     SettingsGeneralComponent,
     SettingsGraphColorsComponent,
