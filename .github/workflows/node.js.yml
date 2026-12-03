@@ -43,6 +43,9 @@ jobs:
         timeout-minutes: 6
       - run: pnpm test:e2e-tools
         timeout-minutes: 2
+      # Once per run instead of in every E2E job; Playwright itself runs the specs without it.
+      - run: pnpm exec tsc -p e2e/tsconfig.json
+        timeout-minutes: 3
 
   e2e:
     runs-on: ubuntu-latest
@@ -82,8 +85,6 @@ jobs:
           node-version-file: .nvmrc
           cache: 'pnpm'
       - run: pnpm install
-        timeout-minutes: 3
-      - run: pnpm exec tsc -p e2e/tsconfig.json
         timeout-minutes: 3
       # The image sets its own TZ; a zone that is not applied would quietly test only one zone.
       - run: node -e "const z = Intl.DateTimeFormat().resolvedOptions().timeZone; console.log(z); if (z !== process.env.TZ) process.exit(1)"
