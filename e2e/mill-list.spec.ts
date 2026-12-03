@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { expectScreenContract } from './support/a11y-contract';
 import { beanCardValue, showTab } from './support/beans';
 import { headingOutline } from './support/headings';
 import {
@@ -41,6 +42,10 @@ test('the grinder page lists the current grinders by name with their use', async
       { level: 2, name: MILLS.unused },
     ]),
   );
+  await expectScreenContract(page, {
+    heading: 'Grinders',
+    items: [MILLS.electric, MILLS.hand, MILLS.unused],
+  });
 
   const values = (name: string) => {
     const card = millCard(page, name);
