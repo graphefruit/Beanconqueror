@@ -1,13 +1,30 @@
 import { TestBed } from '@angular/core/testing';
 
 import { Mill } from '../../../classes/mill/mill';
-import { IMill } from '../../../interfaces/mill/iMill';
+import { IGrindScale, IMill } from '../../../interfaces/mill/iMill';
+import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { MillCommands } from '../mill-commands';
 import { MillStore } from '../mill.store';
 
 const NOW = Date.parse('2026-04-01T09:00:00.000Z');
+const CLICKS: IGrindScale = {
+  kind: 'clicks',
+  step: 1,
+  min: 0,
+  max: 40,
+  rc: false,
+};
+/** An event of a newer app, of a kind this one does not know. */
+const NEWER_EVENT = { id: 'n', kind: 'cleaning', at: 5 };
+const RED_CLIX: IGrindScale = {
+  kind: 'clicks',
+  step: 1,
+  min: 0,
+  max: 80,
+  rc: true,
+};
 
 function storedMill(uuid: string, fields: Partial<IMill> = {}): IMill {
   const mill = new Mill();
@@ -35,13 +52,20 @@ describe('MillCommands', () => {
     db.values.set('MILL', [
       storedMill('a', { name: 'Hand', note: 'old', attachments: ['a.jpg'] }),
       storedMill('b', { name: 'Electric', finished: true }),
+      storedMill('c', { events: 'broken' as unknown as [] }),
+      storedMill('d', { events: [NEWER_EVENT] as unknown as [] }),
     ]);
+    // Grinder "a" has a brew, "b" has none.
+    db.values.set('BREWS', [
+      { mill: 'a', grind_size: '24', config: { uuid: 'x', unix_timestamp: 1 } },
+    ]);
+    await TestBed.inject(UIBrewStorage).initializeStorage();
     storage = TestBed.inject(UIMillStorage);
     await storage.initializeStorage();
     commands = TestBed.inject(MillCommands);
     // The store has read the collection.
     await Promise.resolve();
-    expect(TestBed.inject(MillStore).entries().length).toBe(2);
+    expect(TestBed.inject(MillStore).entries().length).toBe(4);
   });
 
   it('adds a grinder with a uuid and time of its own, with one save', async () => {
@@ -53,7 +77,7 @@ describe('MillCommands', () => {
     expect(await commands.add(mill)).toBeTrue();
 
     expect(db.writes('MILL')).toBe(writes + 1);
-    const added = stored()[2];
+    const added = stored()[4];
     expect(added.name).toBe('New');
     expect(added.has_timer).toBeFalse();
     expect(added.config.uuid).toMatch(/.+/);
@@ -113,7 +137,116 @@ describe('MillCommands', () => {
 
     expect(storage.getByUUID('a').finished).toBeFalse();
     expect(storage.getByUUID('a').name).toBe('Hand');
-    expect(storage.getAllEntries().length).toBe(2);
-    expect(stored().length).toBe(2);
+    expect(storage.getAllEntries().length).toBe(4);
+    expect(stored().length).toBe(4);
+  });
+
+  function formOf(uuid: string, fields: Partial<IMill> = {}): Mill {
+    const form = new Mill();
+    form.initializeByObject(JSON.parse(JSON.stringify(storedOne(uuid))));
+    Object.assign(form, fields);
+    return form;
+  }
+
+  it('enters "scale changed" with the old scale in the same write when a grinder with brews gets another scale', async () => {
+    const writes = db.writes('MILL');
+
+    expect(
+      await commands.edit(formOf('a', { grind_scale: CLICKS })),
+    ).toBeTrue();
+
+    expect(db.writes('MILL')).toBe(writes + 1);
+    expect(storedOne('a').grind_scale).toEqual(CLICKS);
+    expect(storedOne('a').events).toEqual([
+      {
+        id: jasmine.any(String),
+        kind: 'scale',
+        at: NOW / 1000,
+        old_scale: { kind: 'text' },
+      },
+    ]);
+  });
+
+  it('enters no event when the scale ends as it was stored or the grinder has no brews', async () => {
+    await commands.edit(formOf('a', { grind_scale: CLICKS }));
+    const form = formOf('a', { grind_scale: RED_CLIX });
+    form.grind_scale = { ...CLICKS };
+    form.name = 'Renamed';
+
+    expect(await commands.edit(form)).toBeTrue();
+    expect(
+      await commands.edit(formOf('b', { grind_scale: RED_CLIX })),
+    ).toBeTrue();
+
+    expect(storedOne('a').events.length).toBe(1);
+    expect(storedOne('a').name).toBe('Renamed');
+    expect(storedOne('b').grind_scale).toEqual(RED_CLIX);
+    expect(storedOne('b').events).toEqual([]);
+  });
+
+  it('keeps the stored events when the form brings an older copy of them', async () => {
+    await commands.addEvent('a', { kind: 'zero', day: '2026-03-30' });
+    const form = formOf('a');
+    form.events = [];
+
+    expect(await commands.edit(form)).toBeTrue();
+
+    expect(storedOne('a').events.length).toBe(1);
+  });
+
+  it('restores an archived grinder', async () => {
+    expect(await commands.unarchive('b')).toBeTrue();
+
+    expect(storedOne('b').finished).toBeFalse();
+  });
+
+  it('enters an event by hand from 00:00 of its day, in one write', async () => {
+    const writes = db.writes('MILL');
+
+    expect(
+      await commands.addEvent('a', {
+        kind: 'burrs',
+        day: '2026-03-30',
+        note: ' SSP ',
+      }),
+    ).toBeTrue();
+
+    expect(db.writes('MILL')).toBe(writes + 1);
+    expect(storedOne('a').events).toEqual([
+      {
+        id: jasmine.any(String),
+        kind: 'burrs',
+        at: new Date(2026, 2, 30).getTime() / 1000,
+        note: 'SSP',
+      },
+    ]);
+  });
+
+  it('stores no event for a day that does not exist or a damaged list', async () => {
+    const writes = db.writes('MILL');
+
+    expect(
+      await commands.addEvent('a', { kind: 'zero', day: '2026-02-30' }),
+    ).toBeFalse();
+    expect(
+      await commands.addEvent('c', { kind: 'zero', day: '2026-03-30' }),
+    ).toBeFalse();
+
+    expect(db.writes('MILL')).toBe(writes);
+    expect(storedOne('c').events as unknown).toBe('broken');
+  });
+
+  it('takes an event back and keeps the ones it does not know', async () => {
+    await commands.addEvent('d', { kind: 'zero', day: '2026-03-30' });
+    const [, added] = storedOne('d').events;
+    const writes = db.writes('MILL');
+
+    expect(await commands.removeEvent('d', 'unknown')).toBeFalse();
+    expect(await commands.removeEvent('x', added.id)).toBeFalse();
+    expect(db.writes('MILL')).toBe(writes);
+    expect(await commands.removeEvent('d', added.id)).toBeTrue();
+
+    expect(storedOne('d').events as unknown).toEqual([NEWER_EVENT]);
+    expect(db.writes('MILL')).toBe(writes + 1);
   });
 });

@@ -2306,6 +2306,48 @@ describe('A backup of 8.x imported, exported and imported again', () => {
     expect(imported.BREWS.length).toBeGreaterThan(500);
   });
 
+  it('keeps scale, model, speed range and events of a grinder and fields it does not know', async () => {
+    const backup = createLegacyBackup();
+    const [first, second] = backup.MILL;
+    const grinder = {
+      ...first,
+      model: 'comandante-c40',
+      grind_scale: { kind: 'clicks', step: 1, min: 0, max: 80, rc: true },
+      speed_range: { min: 300, max: 1200, step: 50 },
+      events: [
+        {
+          id: 'e1',
+          kind: 'scale',
+          at: 1_700_000_000,
+          old_scale: { kind: 'clicks', step: 1, min: 0, max: 40, rc: false },
+        },
+        { id: 'e2', kind: 'burrs', at: 1_700_100_000, note: 'SSP' },
+        { id: 'e3', kind: 'from-a-newer-app', at: 1_700_200_000 },
+      ],
+      bluetooth: true,
+      from_a_newer_app: { kept: [1, 2] },
+    };
+    // A grinder as 8.x stored it, without any of the new fields.
+    const older = { ...second };
+    delete older.events;
+    backup.MILL = [grinder, older];
+    const device = await startDevice({});
+    await device.helper.importBackup(structuredClone(backup), 'import');
+    const other = await startDevice({});
+
+    await other.helper.importBackup(await exportOf(device), 'import');
+
+    const mills = storedValues(other).MILL as Record<string, unknown>[];
+    const byUuid = (_uuid: unknown) =>
+      mills.find((_mill) => (_mill.config as { uuid: string }).uuid === _uuid);
+    const grinderFields: Record<string, unknown> = { ...grinder };
+    delete grinderFields.config;
+    expect(byUuid(grinder.config.uuid)).toEqual(
+      jasmine.objectContaining(grinderFields),
+    );
+    expect(byUuid(older.config.uuid)?.events).toBeUndefined();
+  });
+
   it('exports every field, with the credentials left out', async () => {
     const device = await startDevice({});
     await device.helper.importBackup(createLegacyBackup(), 'import');
