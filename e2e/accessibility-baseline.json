@@ -16,8 +16,12 @@
     "dark": ["color-contrast | .text-color-inactive"]
   },
   "mills": {
-    "light": ["color-contrast | .text-color-inactive.ion-margin-top"],
-    "dark": ["color-contrast | .text-color-inactive.ion-margin-top"]
+    "light": [
+      "color-contrast | .panel > .ion-padding.ion-text-center > .text-color-inactive.ion-margin-top"
+    ],
+    "dark": [
+      "color-contrast | .panel > .ion-padding.ion-text-center > .text-color-inactive.ion-margin-top"
+    ]
   },
   "preparations": {
     "light": ["color-contrast | .text-color-inactive.ion-margin-top"],
