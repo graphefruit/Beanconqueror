@@ -1423,15 +1423,29 @@ describe('UIFileHelper', () => {
         expect(await exported()).toEqual(['other']);
       });
 
-      // Unlike listAutomaticBackupFiles, a folder that is only missing
-      // counts as an error here.
-      it('logs and rejects when the folder cannot be read, also when it is missing (OS-PLUG-FILE-0008)', async () => {
-        const error = errorWithCode('OS-PLUG-FILE-0008');
+      // On a first start the folder is not there yet.
+      it('does nothing and logs no error when the folder is missing (OS-PLUG-FILE-0008)', async () => {
+        const deleteFile = spyOn(FilesystemWeb.prototype, 'deleteFile');
+        spyOn(FilesystemWeb.prototype, 'readdir').and.rejectWith(
+          errorWithCode('OS-PLUG-FILE-0008'),
+        );
+
+        await expectAsync(
+          fileHelper.deleteOldAutomaticBackups(),
+        ).toBeResolved();
+        expect(deleteFile).not.toHaveBeenCalled();
+        expect(uiLog.error).not.toHaveBeenCalled();
+      });
+
+      it('logs and rejects when the folder cannot be read', async () => {
+        const deleteFile = spyOn(FilesystemWeb.prototype, 'deleteFile');
+        const error = errorWithCode('OS-PLUG-FILE-0007');
         spyOn(FilesystemWeb.prototype, 'readdir').and.rejectWith(error);
 
         await expectAsync(
           fileHelper.deleteOldAutomaticBackups(),
         ).toBeRejectedWith(error);
+        expect(deleteFile).not.toHaveBeenCalled();
         expect(uiLog.error).toHaveBeenCalledTimes(1);
       });
     });

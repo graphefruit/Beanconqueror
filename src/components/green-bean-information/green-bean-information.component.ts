@@ -44,6 +44,7 @@ import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
+import { confirmAndDelete } from '../../stores/delete-flow';
 import { deleteBeanQuestion } from '../../stores/delete-rules';
 import { GreenBeanCommands } from '../../stores/green-beans/green-bean-commands';
 import { roastUse } from '../../stores/green-beans/green-bean-rules';
@@ -269,42 +270,24 @@ export class GreenBeanInformationComponent {
 
   public async deleteBean(): Promise<void> {
     const uuid = this.greenBean().config.uuid;
-    const [question, ...kept] = deleteBeanQuestion(
-      'DELETE_GREEN_BEAN_QUESTION',
-      this.deleteCommands.beanBrewCounts('greenBean', uuid),
+    await confirmAndDelete(
+      { alert: this.uiAlert, toast: this.uiToast },
+      {
+        question: deleteBeanQuestion(
+          'DELETE_GREEN_BEAN_QUESTION',
+          this.deleteCommands.beanBrewCounts('greenBean', uuid),
+        ),
+        track: () =>
+          this.uiAnalytics.trackEvent(
+            GREEN_BEAN_TRACKING.TITLE,
+            GREEN_BEAN_TRACKING.ACTIONS.DELETE,
+          ),
+        run: () => this.deleteCommands.deleteGreenBean(uuid),
+        toast: 'TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY',
+        afterDeleted: () => this.resetSettings(),
+        spinner: 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
+      },
     );
-    const choice =
-      kept.length === 0
-        ? await this.uiAlert.showConfirm(
-            question.key,
-            'SURE_QUESTION',
-            true,
-            question.params,
-          )
-        : await this.uiAlert.showConfirmOfTexts(
-            [question, ...kept],
-            'SURE_QUESTION',
-          );
-    if (choice !== 'YES') {
-      return;
-    }
-
-    const deletion = await this.uiAlert.withLoadingSpinner(async () => {
-      this.uiAnalytics.trackEvent(
-        GREEN_BEAN_TRACKING.TITLE,
-        GREEN_BEAN_TRACKING.ACTIONS.DELETE,
-      );
-      const result = await this.deleteCommands.deleteGreenBean(uuid);
-      if (result === 'deleted') {
-        this.uiToast.showInfoToast('TOAST_GREEN_BEAN_DELETED_SUCCESSFULLY');
-        await this.resetSettings();
-      }
-      return result;
-    }, 'PLEASE_WAIT_DO_NOT_CLOSE_APP');
-    // After 'reported' the user has been told already.
-    if (deletion === 'failed') {
-      await this.uiAlert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
-    }
   }
 
   public async repeatBean() {

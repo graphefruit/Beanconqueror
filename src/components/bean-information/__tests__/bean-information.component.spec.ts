@@ -32,7 +32,6 @@ import { UIToast } from '../../../services/uiToast';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { DeleteCommands, Deletion } from '../../../stores/delete-commands';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { BeanShareComponent } from '../../bean-share/bean-share.component';
 import {
   BeanActionEvent,
@@ -1364,12 +1363,12 @@ describe('BeanInformationComponent', () => {
 
         await card.showBeanActions(event());
 
-        expect(handed(beans.update).name).toBe('From server');
-        expect(handed(beans.update).config.uuid).toBe('alpha');
-        expect(handed(beans.update).rating).toBe(4);
-        expect(handed(beans.update).weight).toBe(250);
-        expect(handed(beans.update).attachments).toEqual(['photo.jpg']);
-        expect(handed(beans.update).frozenId).toBe('F1');
+        expect((beans.entries[0] as IBean).name).toBe('From server');
+        expect((beans.entries[0] as IBean).config.uuid).toBe('alpha');
+        expect((beans.entries[0] as IBean).rating).toBe(4);
+        expect((beans.entries[0] as IBean).weight).toBe(250);
+        expect((beans.entries[0] as IBean).attachments).toEqual(['photo.jpg']);
+        expect((beans.entries[0] as IBean).frozenId).toBe('F1');
         expect(alert.showMessage).not.toHaveBeenCalled();
       });
 
@@ -1389,7 +1388,7 @@ describe('BeanInformationComponent', () => {
         await card.showBeanActions(event());
 
         expect(alert.showMessage).toHaveBeenCalled();
-        expect(beans.update).not.toHaveBeenCalled();
+        expect(beanWrites).not.toHaveBeenCalled();
       });
 
       /** The roaster's answer, as the mapper makes a bean of it. */
@@ -1428,7 +1427,7 @@ describe('BeanInformationComponent', () => {
 
         await card.showBeanActions(event());
 
-        const refreshed = handed(beans.update);
+        const refreshed = beans.entries[0] as IBean;
         expect(refreshed.name).toBe('From server');
         expect(refreshed.rating).toBe(4);
         expect(refreshed.favourite).toBeTrue();
@@ -1444,20 +1443,20 @@ describe('BeanInformationComponent', () => {
         expect(refreshed.config.unix_timestamp).toBe(1700000000);
       });
 
-      itKnownWrong(
-        'tells that the data was refreshed only once the bean is stored',
-        'the success toast comes before the save, also when the save fails',
-        async () => {
-          serverSends('From server');
-          beans.update.and.resolveTo(false);
+      it('reports a failed save and leaves the stored bean as it was', async () => {
+        serverSends('From server');
+        beanWrites.and.resolveTo({ saved: false, added: [] });
 
-          await card.showBeanActions(event());
+        await card.showBeanActions(event());
 
-          expect(toast.showInfoToast).not.toHaveBeenCalledWith(
-            'QR.BEAN_SUCCESSFULLY_REFRESHED',
-          );
-        },
-      );
+        expect((beans.entries[0] as IBean).name).toBe('Alpha');
+        expect(alert.showMessage).toHaveBeenCalled();
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+        expect(analytics.trackEvent).not.toHaveBeenCalledWith(
+          QR_TRACKING.TITLE,
+          QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
+        );
+      });
 
       it('reports an answer it cannot read and keeps the bean', async () => {
         alert.showConfirm.and.resolveTo('YES');
@@ -1469,7 +1468,7 @@ describe('BeanInformationComponent', () => {
         await card.showBeanActions(event());
 
         expect(alert.showMessage).toHaveBeenCalled();
-        expect(beans.update).not.toHaveBeenCalled();
+        expect(beanWrites).not.toHaveBeenCalled();
         expect(toast.showInfoToast).not.toHaveBeenCalled();
         expect(analytics.trackEvent).not.toHaveBeenCalledWith(
           QR_TRACKING.TITLE,
@@ -1483,7 +1482,7 @@ describe('BeanInformationComponent', () => {
         spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
           new Bean(),
         );
-        beans.update.and.rejectWith(new Error('storage full'));
+        beanWrites.and.rejectWith(new Error('storage full'));
 
         await card.showBeanActions(event());
 
