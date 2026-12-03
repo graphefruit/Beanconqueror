@@ -1,4 +1,4 @@
-<h2 class="bq-section-title">{{ 'DATA_BACKUP.SECTION_STATUS' | translate }}</h2>
+<app-section-title>{{ 'DATA_BACKUP.SECTION_STATUS' | translate }}</app-section-title>
 <div class="status">
   <p>{{ backupStatus().key | translate: backupStatus().params }}</p>
   <ion-button id="data.export" (click)="export()" color="accent" expand="block">
@@ -14,7 +14,7 @@
 </div>
 
 @if (isAndroid || canPickFolderIos) {
-  <h2 class="bq-section-title">{{ 'DATA_BACKUP.SECTION_SAVE' | translate }}</h2>
+  <app-section-title>{{ 'DATA_BACKUP.SECTION_SAVE' | translate }}</app-section-title>
   <ion-list class="bq-rows" inset>
     @if (isAndroid) {
       <ion-item id="data.folderExport" (click)="exportToSafDirectoryAndroid()" button>
@@ -37,7 +37,7 @@
   </ion-list>
 }
 
-<h2 class="bq-section-title">{{ 'DATA_BACKUP.SECTION_RESTORE' | translate }}</h2>
+<app-section-title>{{ 'DATA_BACKUP.SECTION_RESTORE' | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item id="data.import" (click)="import()" button>
     <ion-icon slot="start" name="document-outline" aria-hidden="true" />
@@ -73,7 +73,7 @@
   </ion-item>
 </ion-list>
 
-<h2 class="bq-section-title">{{ 'DATA_BACKUP.SECTION_EXCEL' | translate }}</h2>
+<app-section-title>{{ 'DATA_BACKUP.SECTION_EXCEL' | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item id="data.excelExport" (click)="excelExport()" button>
     <ion-label>{{ 'EXCEL_EXPORT' | translate }}</ion-label>
@@ -92,7 +92,7 @@
 </ion-list>
 
 @if (machines().xenia || machines().sanremo) {
-  <h2 class="bq-section-title">{{ 'DATA_BACKUP.SECTION_MACHINES' | translate }}</h2>
+  <app-section-title>{{ 'DATA_BACKUP.SECTION_MACHINES' | translate }}</app-section-title>
   <ion-list class="bq-rows" inset>
     @if (machines().xenia) {
       <ion-item (click)="exportBrewByWeight('xenia')" button>

@@ -1,10 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -31,6 +34,7 @@ import {
   logoInstagram,
   optionsOutline,
   saveOutline,
+  sendOutline,
   shieldCheckmarkOutline,
   statsChartOutline,
   waterOutline,
@@ -41,6 +45,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderComponent } from '../../components/header/header.component';
 import LINK_TRACKING from '../../data/tracking/linkTracking';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
+import { ShareService } from '../../services/shareService/share-service.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -76,9 +81,16 @@ import {
 } from '../../stores/settings/settings-registry';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
-import { focusSetting } from '../settings/group/focus-setting';
+import { LogContentComponent } from '../info/log/log-content.component';
+import { focusSetting, whenShown } from '../settings/group/focus-setting';
 import { SettingsGroupComponent } from '../settings/group/settings-group.component';
+import {
+  DEVICE_PAGE_TITLES,
+  DeviceContentComponent,
+} from './devices/device-content.component';
 import { HubSearchComponent } from './hub-search/hub-search.component';
+import { panePageOf, ProfilePane } from './profile-pane';
+import { SubordinateHeadingsDirective } from './subordinate-headings.directive';
 
 interface SocialLink {
   name: string;
@@ -134,6 +146,7 @@ const SOCIAL_LINKS: SocialLink[] = [
   templateUrl: './profile.page.html',
   styleUrls: ['./profile.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [ProfilePane],
   imports: [
     NgTemplateOutlet,
     RouterLink,
@@ -150,6 +163,9 @@ const SOCIAL_LINKS: SocialLink[] = [
     HeaderComponent,
     HubSearchComponent,
     SettingsGroupComponent,
+    DeviceContentComponent,
+    LogContentComponent,
+    SubordinateHeadingsDirective,
   ],
 })
 export class ProfilePage {
@@ -163,7 +179,10 @@ export class ProfilePage {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiHelper = inject(UIHelper);
   private readonly router = inject(Router);
+  private readonly shareService = inject(ShareService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly pane = inject(ProfilePane);
+  private readonly injector = inject(Injector);
 
   /** Read again each time the hub shows (ionViewWillEnter). */
   private readonly backupAt = signal<number | undefined>(undefined);
@@ -173,9 +192,19 @@ export class ProfilePage {
   public readonly split = inject(TabletLayoutService).split;
   /** The group shown beside the hub on a wide tablet. */
   public readonly selected = signal<SettingsGroup>(HUB_GROUPS[0]);
-  public readonly selectedTitle = computed(
-    () => GROUP_LABEL_KEYS[this.selected()],
-  );
+  /** A page below the group, shown in its place beside the hub (ProfilePane). */
+  public readonly panePage = computed(() => this.pane.target()?.page);
+  public readonly devicePage = computed(() => {
+    const page = this.panePage();
+    return page === 'logs' ? undefined : page;
+  });
+  public readonly paneTitle = computed(() => {
+    const page = this.panePage();
+    if (page === undefined) {
+      return GROUP_LABEL_KEYS[this.selected()];
+    }
+    return page === 'logs' ? 'NAV_LOGS' : DEVICE_PAGE_TITLES[page];
+  });
 
   public readonly query = signal('');
   public readonly searching = computed(() => this.query().trim() !== '');
@@ -236,6 +265,14 @@ export class ProfilePage {
   });
 
   constructor() {
+    // Once a page opened in the pane has rendered, its title takes focus so
+    // it is read, or the control a search hit asked for does.
+    afterRenderEffect(() => {
+      const target = this.pane.target();
+      if (target !== undefined) {
+        void this.focusInPane(target.focus);
+      }
+    });
     addIcons({
       bluetoothOutline,
       calculatorOutline,
@@ -247,6 +284,7 @@ export class ProfilePage {
       logoInstagram,
       optionsOutline,
       saveOutline,
+      sendOutline,
       shieldCheckmarkOutline,
       statsChartOutline,
       waterOutline,
@@ -264,7 +302,20 @@ export class ProfilePage {
 
   /** On a wide tablet: shows `group` beside the hub. */
   public select(group: SettingsGroup): void {
+    this.pane.close();
     this.selected.set(group);
+  }
+
+  /** Back from a page in the pane to its group, with focus on the group's title. */
+  public closePage(): void {
+    this.pane.close();
+    afterNextRender(() => void this.focusInPane(undefined), {
+      injector: this.injector,
+    });
+  }
+
+  public async sendLogs(): Promise<void> {
+    await this.shareService.shareLogs();
   }
 
   /**
@@ -277,16 +328,38 @@ export class ProfilePage {
       return;
     }
     const path = settingPath(entry);
-    // A device or the logs have a page of their own, also on a tablet.
-    if (!this.split() || path !== `${SETTINGS_PATH}/${entry.group}`) {
+    const page = panePageOf(path);
+    if (
+      !this.split() ||
+      (page === undefined && path !== `${SETTINGS_PATH}/${entry.group}`)
+    ) {
       await this.router.navigate([path], { queryParams: { focus: id } });
       return;
     }
     this.selected.set(entry.group);
-    const pane = this.host.nativeElement.querySelector('.group-pane');
-    if (pane) {
-      await focusSetting(pane, id);
+    if (page === undefined) {
+      this.pane.close();
+      await this.focusInPane(id);
+    } else {
+      this.pane.open(page, id);
     }
+  }
+
+  /** Focus on control `id` in the pane, or on the pane's title; call after the render. */
+  private async focusInPane(id: string | undefined): Promise<void> {
+    const pane = this.host.nativeElement.querySelector('.group-pane');
+    if (!pane) {
+      return;
+    }
+    if (id === undefined) {
+      const title = pane.querySelector<HTMLElement>('.pane-title');
+      if (title) {
+        await whenShown(title);
+        title.focus();
+      }
+      return;
+    }
+    await focusSetting(pane, id);
   }
 
   public openSocialLink(link: SocialLink) {

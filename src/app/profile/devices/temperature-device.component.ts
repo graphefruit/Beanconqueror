@@ -16,6 +16,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { BluetoothTypes } from '../../../classes/devices/types';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
+import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DeviceConnectionComponent } from './device-connection.component';
 import { DeviceLogLinkComponent } from './device-log-link.component';
@@ -28,6 +29,7 @@ import { DeviceResetComponent } from './device-reset.component';
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SectionTitleComponent,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,
     DeviceResetComponent,

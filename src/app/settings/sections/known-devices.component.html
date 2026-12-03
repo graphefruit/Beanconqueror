@@ -1,5 +1,10 @@
 @if (rows().length > 0) {
+<!-- One level below the section title, which goes down beside the hub (HEADING_OFFSET). -->
+@if (belowTitle) {
+<h4 class="known-heading field-label" [id]="headingId()">{{ heading() | translate }}</h4>
+} @else {
 <h3 class="known-heading field-label" [id]="headingId()">{{ heading() | translate }}</h3>
+}
 <ion-list role="list" [attr.aria-labelledby]="headingId()">
   @for (row of rows(); track row.id; let index = $index) {
   <ion-item role="listitem" lines="full" [class.known-other-phone]="row.status === 'other-phone'">

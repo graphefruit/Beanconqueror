@@ -1,4 +1,4 @@
-<h2 class="bq-section-title">{{ "DEVICES.SECTION.CONNECTION" | translate }}</h2>
+<app-section-title>{{ "DEVICES.SECTION.CONNECTION" | translate }}</app-section-title>
 <app-device-connection [kind]="kind" />
 <app-live-weight />
 <ion-list class="bq-rows" inset>
@@ -10,7 +10,7 @@
   </ion-item>
 </ion-list>
 
-<h2 class="bq-section-title">{{ "DEVICES.SECTION.ON_OPEN" | translate }}</h2>
+<app-section-title>{{ "DEVICES.SECTION.ON_OPEN" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-toggle id="scale.tareOnOpen" justify="space-between" [checked]="settings().bluetooth_scale_tare_on_brew"
@@ -32,7 +32,7 @@
   </ion-item>
 </ion-list>
 
-<h2 class="bq-section-title">{{ "DEVICES.SECTION.ON_TIMER_START" | translate }}</h2>
+<app-section-title>{{ "DEVICES.SECTION.ON_TIMER_START" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-toggle id="scale.tareOnTimerStart" justify="space-between" [checked]="settings().bluetooth_scale_tare_on_start_timer"
@@ -67,7 +67,7 @@
       <span slot="end" aria-hidden="true">≥ {{ settings().bluetooth_scale_first_drip_threshold | toFixed: 1 }} g</span>
     </ion-range>
   </ion-item>
-  <ion-item button [routerLink]="liveGraphLink">
+  <ion-item button [routerLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.LIVE_GRAPH" | translate }}
       <p class="bq-state">{{ liveGraphState() | translate }}</p>
@@ -75,7 +75,7 @@
   </ion-item>
 </ion-list>
 
-<h2 class="bq-section-title">{{ "DEVICES.SECTION.ESPRESSO" | translate }}</h2>
+<app-section-title>{{ "DEVICES.SECTION.ESPRESSO" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-toggle id="scale.espressoStop" justify="space-between" [checked]="settings().bluetooth_scale_espresso_stop_on_no_weight_change"
@@ -109,7 +109,7 @@
   </ion-item>
 </ion-list>
 
-<h2 class="bq-section-title">{{ "DEVICES.SECTION.READINGS" | translate }}</h2>
+<app-section-title>{{ "DEVICES.SECTION.READINGS" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-toggle id="scale.ignoreWeightButton" justify="space-between" [checked]="settings().bluetooth_scale_ignore_weight_button_active"

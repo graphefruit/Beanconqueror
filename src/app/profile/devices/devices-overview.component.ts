@@ -17,7 +17,9 @@ import { devicesOverview } from '../../../stores/settings/device-rules';
 import { MAX_KNOWN_DEVICES_PER_KIND } from '../../../stores/settings/known-device-rules';
 import { LOGS_PATH } from '../../../stores/settings/settings-registry';
 import { activeDeviceLogs } from '../../../stores/settings/settings-rules';
+import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
+import { ProfilePane } from '../profile-pane';
 import { DEVICE_STATE_KEY } from './device-connection.component';
 import {
   DEVICE_KIND_TITLE,
@@ -36,13 +38,23 @@ import {
   templateUrl: './devices-overview.component.html',
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, RouterLink, IonList, IonItem, IonLabel, IonToggle],
+  imports: [
+    SectionTitleComponent,
+    TranslatePipe,
+    RouterLink,
+    IonList,
+    IonItem,
+    IonLabel,
+    IonToggle,
+  ],
 })
 export class DevicesOverviewComponent {
   private readonly deviceState = inject(DeviceState);
   private readonly preparations = inject(PreparationStore).entries;
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
 
+  /** Beside the hub on a wide tablet, a row opens its page there. */
+  protected readonly pane = inject(ProfilePane, { optional: true });
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
   protected readonly maxKnown = MAX_KNOWN_DEVICES_PER_KIND;
@@ -61,6 +73,7 @@ export class DevicesOverviewComponent {
       ...row,
       title: DEVICE_KIND_TITLE[row.kind],
       stateKey: DEVICE_STATE_KEY[row.connection],
+      page: DEVICE_PAGE_OF_KIND[row.kind],
       link: `${DEVICES_PATH}/${DEVICE_PAGE_OF_KIND[row.kind]}`,
     })),
   );

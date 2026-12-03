@@ -32,6 +32,7 @@ import {
   knownDeviceRows,
   phonePlatform,
 } from '../../../stores/settings/known-device-rules';
+import { HEADING_OFFSET } from '../group/section-title.component';
 import { SettingsDevices } from '../settings-devices';
 import { SettingsEditor } from '../settings-editor';
 
@@ -92,6 +93,8 @@ export class KnownDevicesComponent {
   private readonly uiAlert = inject(UIAlert);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  protected readonly belowTitle =
+    (inject(HEADING_OFFSET, { optional: true }) ?? 0) > 0;
   private readonly platform = phonePlatform(inject(Platform));
 
   private readonly editor = new SettingsEditor();

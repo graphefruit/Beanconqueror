@@ -247,7 +247,8 @@ test('a graph colour is stored and reset after the question', async ({
   >;
   const original = before.weight.active.light;
 
-  await page.getByRole('button', { name: /^Weight Reset colors/ }).click();
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: 'Weight', exact: true }).click();
   const colour = page.locator(
     'ion-accordion[value="weight"] input[type=color]',
   );

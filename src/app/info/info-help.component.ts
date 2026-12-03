@@ -13,6 +13,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ShareService } from '../../services/shareService/share-service.service';
 import { activeDeviceLogs } from '../../stores/settings/settings-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { ProfilePane } from '../profile/profile-pane';
+import { SectionTitleComponent } from '../settings/group/section-title.component';
 
 const INFO = '/home/profile/info';
 
@@ -26,11 +28,20 @@ const INFO = '/home/profile/info';
   selector: 'app-info-help',
   templateUrl: './info-help.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslatePipe, IonList, IonItem, IonLabel],
+  imports: [
+    SectionTitleComponent,
+    RouterLink,
+    TranslatePipe,
+    IonList,
+    IonItem,
+    IonLabel,
+  ],
 })
 export class InfoHelpComponent {
   private readonly shareService = inject(ShareService);
   private readonly settings = inject(SettingsStore).settings;
+  /** Beside the hub on a wide tablet, the logs open there. */
+  protected readonly pane = inject(ProfilePane, { optional: true });
 
   protected readonly links = {
     contact: `${INFO}/contact`,

@@ -7,6 +7,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Settings } from '../../../classes/settings/settings';
 import { ShareService } from '../../../services/shareService/share-service.service';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { ProfilePane } from '../../profile/profile-pane';
 import { InfoHelpComponent } from '../info-help.component';
 
 describe('InfoHelpComponent', () => {
@@ -81,5 +82,38 @@ describe('InfoHelpComponent', () => {
     share.click();
 
     expect(shareLogs).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('InfoHelpComponent beside the hub on a wide tablet', () => {
+  it('opens the logs in the pane, as a button instead of a link', async () => {
+    TestBed.configureTestingModule({
+      imports: [InfoHelpComponent, TranslateModule.forRoot()],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        ProfilePane,
+        { provide: ShareService, useValue: {} },
+        {
+          provide: SettingsStore,
+          useValue: { settings: signal(new Settings()) },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(InfoHelpComponent);
+    await fixture.whenStable();
+    const logs = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        'ion-item',
+      ),
+    ][2];
+
+    expect(logs.getAttribute('href')).toBeNull();
+    logs.click();
+
+    expect(TestBed.inject(ProfilePane).target()).toEqual({
+      page: 'logs',
+      focus: undefined,
+    });
   });
 });

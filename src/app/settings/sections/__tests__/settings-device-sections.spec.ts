@@ -262,6 +262,12 @@ describe('settings of the Bluetooth devices', () => {
       ).toBe(4);
     });
 
+    it('keeps the reset out of the accordion header, which is a button itself', () => {
+      expect(
+        harness.element.querySelector('ion-item[slot="header"] ion-button'),
+      ).toBeNull();
+    });
+
     it('names the reset of each graph after the graph', () => {
       // Ionic hands the name on to the button in its shadow root.
       const names = [...harness.element.querySelectorAll('ion-button')].map(

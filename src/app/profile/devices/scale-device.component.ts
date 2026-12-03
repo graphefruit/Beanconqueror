@@ -30,7 +30,9 @@ import { SelectLabelDirective } from '../../../directive/select-label.directive'
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { UIHelper } from '../../../services/uiHelper';
 import { rangePin } from '../../../stores/settings/settings-rules';
+import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
+import { ProfilePane } from '../profile-pane';
 import { DeviceConnectionComponent } from './device-connection.component';
 import { DeviceLogLinkComponent } from './device-log-link.component';
 import { DeviceResetComponent } from './device-reset.component';
@@ -44,6 +46,7 @@ import { LiveWeightComponent } from './live-weight.component';
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SectionTitleComponent,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,
     DeviceResetComponent,
@@ -76,10 +79,12 @@ export class ScaleDeviceComponent {
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
   protected readonly isIos = inject(Platform).is('ios');
-  /** Command delay, heartbeat and log; the connection mode only on iOS. */
-  protected readonly expertCount = this.isIos ? 4 : 3;
+  /** Command delay and heartbeat; the connection mode only on iOS. The log link is no value. */
+  protected readonly expertCount = this.isIos ? 3 : 2;
   protected readonly pinFormatter = rangePin;
   protected readonly liveGraphLink = `${DEVICES_PATH}/live-graph`;
+  /** Beside the hub on a wide tablet, the live graph opens there. */
+  protected readonly pane = inject(ProfilePane, { optional: true });
   protected readonly liveGraphState = computed(() =>
     liveGraphStateKey(this.settings()),
   );

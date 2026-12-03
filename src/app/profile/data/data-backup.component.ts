@@ -63,6 +63,7 @@ import {
   importSummary,
 } from '../../../stores/settings/import-sheet-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import {
   IMPORT_SHEET_ID,
   ImportRun,
@@ -95,7 +96,15 @@ const BACKUP_DAY_KEYS = {
   templateUrl: './data-backup.component.html',
   styleUrl: './data-backup.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonList, IonItem, IonLabel, IonIcon, IonButton],
+  imports: [
+    SectionTitleComponent,
+    TranslatePipe,
+    IonList,
+    IonItem,
+    IonLabel,
+    IonIcon,
+    IonButton,
+  ],
 })
 export class DataBackupComponent {
   private readonly platform = inject(Platform);

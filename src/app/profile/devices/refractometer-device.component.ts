@@ -26,6 +26,7 @@ import { SelectLabelDirective } from '../../../directive/select-label.directive'
 import { TEST_TYPE_ENUM } from '../../../enums/settings/refractometer';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { SettingsPatch } from '../../../stores/settings/settings-rules';
+import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DeviceConnectionComponent } from './device-connection.component';
 import { DeviceLogLinkComponent } from './device-log-link.component';
@@ -38,6 +39,7 @@ import { DeviceResetComponent } from './device-reset.component';
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SectionTitleComponent,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,
     DeviceResetComponent,

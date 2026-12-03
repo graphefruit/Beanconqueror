@@ -15,6 +15,7 @@ import {
 } from '../../../../test-utils/settings-section-harness';
 import { PressureDeviceComponent } from '../../../profile/devices/pressure-device.component';
 import { TemperatureDeviceComponent } from '../../../profile/devices/temperature-device.component';
+import { HEADING_OFFSET } from '../../group/section-title.component';
 import { KnownDevicesComponent } from '../known-devices.component';
 
 const LAST = 1_764_000_000;
@@ -49,6 +50,7 @@ describe('KnownDevicesComponent', () => {
     section: typeof TemperatureDeviceComponent | typeof PressureDeviceComponent,
     settings: Record<string, unknown>,
     platforms: string[] = [],
+    belowTitle = false,
   ) {
     alertOptions = [];
     alertAnswer = { role: 'cancel' };
@@ -56,6 +58,7 @@ describe('KnownDevicesComponent', () => {
       TemperatureDeviceComponent | PressureDeviceComponent
     >(section, [
       provideRouter([]),
+      ...(belowTitle ? [{ provide: HEADING_OFFSET, useValue: 1 }] : []),
       {
         provide: AlertController,
         useValue: {
@@ -142,6 +145,19 @@ describe('KnownDevicesComponent', () => {
     expect(rows()[0].querySelector('.known-id').textContent).toBe('T2');
     expect(buttonName(0, 'rename')).toBe('Rename Kitchen');
     expect(buttonName(1, 'forget')).toBe('Forget MEATER 1');
+  });
+
+  it('goes one heading level down where the page is shown below another title', async () => {
+    await show(
+      TemperatureDeviceComponent,
+      { known_bluetooth_devices: THERMOMETERS },
+      [],
+      true,
+    );
+
+    const heading = harness.element.querySelector('app-known-devices h4');
+    expect(heading.textContent.trim()).toBe('Known devices');
+    expect(list().getAttribute('aria-labelledby')).toBe(heading.id);
   });
 
   it('shows the device in use as connected and dims one of another phone', async () => {

@@ -21,6 +21,25 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
+function shown(element: HTMLElement): boolean {
+  return (
+    element.getClientRects().length > 0 &&
+    getComputedStyle(element).visibility === 'visible'
+  );
+}
+
+/**
+ * Waits until `element` is shown, a few frames at most. Ionic hides its
+ * controls until they have rendered, and a hidden element takes no focus:
+ * content shown in place, e.g. beside the hub, has no page transition that
+ * would cover that time.
+ */
+export async function whenShown(element: HTMLElement): Promise<void> {
+  for (let frame = 0; frame < SHOWN_WITHIN_FRAMES && !shown(element); frame++) {
+    await nextFrame();
+  }
+}
+
 /**
  * Scrolls the control of setting `id` (its element id is the registry id)
  * into view, opens the folded part that holds it, puts focus on it and marks
@@ -47,6 +66,7 @@ export async function focusSetting(
     accordionGroup.value = accordion.value;
   }
   await control.componentOnReady?.();
+  await whenShown(control);
   control.scrollIntoView({ block: 'center' });
   if (typeof control.setFocus === 'function') {
     await control.setFocus();

@@ -22,8 +22,24 @@
     padding: 0 var(--bq-space-2) var(--bq-space-6);
   }
 
+  // Title of the group, or of a page below it with Back and its action.
+  .pane-head {
+    display: flex;
+    align-items: center;
+    margin: var(--bq-space-4) var(--bq-space-2) 0;
+  }
+
+  .pane-action {
+    flex-shrink: 0;
+    min-width: var(--bq-touch-target);
+    height: var(--bq-touch-target);
+    margin: 0;
+  }
+
   .pane-title {
-    margin: var(--bq-space-4) var(--bq-space-4) 0;
+    flex: 1;
+    min-width: 0;
+    margin: 0 var(--bq-space-2);
     font-size: var(--bq-type-subhead);
     font-weight: 700;
     line-height: var(--bq-leading-subhead);

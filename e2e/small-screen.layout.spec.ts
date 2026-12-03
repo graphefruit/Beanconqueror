@@ -75,8 +75,14 @@ const SCREENS: Screen[] = [
         'graph buttons 66×40, unit selects gr/ml 24–40 px wide, Cancel/Save 40 px high',
     },
   },
-  { name: 'settings', open: fromProfile('settings', 'settings') },
-  { name: 'info', open: fromProfile('info', 'info') },
+  {
+    name: 'settings',
+    open: fromProfile('settings/allgemein', 'app-settings-group-page'),
+  },
+  {
+    name: 'info',
+    open: fromProfile('settings/info', 'app-settings-group-page'),
+  },
 ];
 
 // A fixed date keeps dates and the seasonal cards of the home screen the same on every run.

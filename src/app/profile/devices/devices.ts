@@ -33,6 +33,15 @@ export type DevicePage =
   | 'bekannte-geraete'
   | 'live-graph';
 
+export const DEVICE_PAGES: readonly DevicePage[] = [
+  'waage',
+  'drucksensor',
+  'thermometer',
+  'refraktometer',
+  'bekannte-geraete',
+  'live-graph',
+];
+
 export const DEVICE_PAGE_OF_KIND: Readonly<
   Record<KnownDeviceKind, DevicePage>
 > = {

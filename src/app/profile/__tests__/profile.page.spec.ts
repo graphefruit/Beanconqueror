@@ -26,6 +26,7 @@ import { ISettings } from '../../../interfaces/settings/iSettings';
 import { IWater } from '../../../interfaces/water/iWater';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { ShareService } from '../../../services/shareService/share-service.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -45,8 +46,14 @@ import {
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { WaterStore } from '../../../stores/waters/water.store';
 import { accessibleName } from '../../../test-utils';
+import { until } from '../../../test-utils/settings-section-harness';
 import { AppComponent } from '../../app.component';
+import { LogContentComponent } from '../../info/log/log-content.component';
+import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsGroupComponent } from '../../settings/group/settings-group.component';
+import { DeviceContentComponent } from '../devices/device-content.component';
+import { DevicePage } from '../devices/devices';
+import { ProfilePane } from '../profile-pane';
 import { ProfilePage } from '../profile.page';
 
 /** The group beside the hub; its sections have tests of their own. */
@@ -54,6 +61,24 @@ import { ProfilePage } from '../profile.page';
 class GroupStub {
   public readonly group = input.required<SettingsGroup>();
 }
+
+/** A device page beside the hub, with a section title as on its own page. */
+@Component({
+  selector: 'app-device-content',
+  imports: [SectionTitleComponent],
+  template:
+    '<app-section-title>Connection</app-section-title><span id="scale.tareOnOpen" tabindex="0"></span>',
+})
+class DeviceContentStub {
+  public readonly page = input.required<DevicePage>();
+}
+
+/** The logs beside the hub. */
+@Component({
+  selector: 'app-log-content',
+  template: '<h2>Record logs for</h2>',
+})
+class LogContentStub {}
 
 function archived<T extends { finished: boolean }>(entry: T): T {
   entry.finished = true;
@@ -102,6 +127,7 @@ describe('ProfilePage', () => {
   let trackEvent: jasmine.Spy;
   let openExternalWebpage: jasmine.Spy;
   let announce: jasmine.Spy;
+  let shareLogs: jasmine.Spy;
   const split = signal(false);
   let backupAt: number | undefined;
   const stored = {
@@ -127,6 +153,7 @@ describe('ProfilePage', () => {
     trackEvent = jasmine.createSpy('trackEvent');
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     announce = jasmine.createSpy('announce');
+    shareLogs = jasmine.createSpy('shareLogs').and.resolveTo();
     split.set(false);
     backupAt = undefined;
 
@@ -164,6 +191,7 @@ describe('ProfilePage', () => {
         { provide: Platform, useValue: { is: () => false } },
         { provide: Announcer, useValue: { announce } },
         { provide: UIAlert, useValue: {} },
+        { provide: ShareService, useValue: { shareLogs } },
         {
           provide: SettingsCommands,
           useValue: {
@@ -177,8 +205,14 @@ describe('ProfilePage', () => {
       ],
     });
     TestBed.overrideComponent(ProfilePage, {
-      remove: { imports: [SettingsGroupComponent] },
-      add: { imports: [GroupStub] },
+      remove: {
+        imports: [
+          SettingsGroupComponent,
+          DeviceContentComponent,
+          LogContentComponent,
+        ],
+      },
+      add: { imports: [GroupStub, DeviceContentStub, LogContentStub] },
     });
     useLanguage('en');
   });
@@ -532,11 +566,79 @@ describe('ProfilePage', () => {
     expect(fixture.componentInstance.selected()).toBe('datenschutz');
     expect(navigate).not.toHaveBeenCalled();
 
-    // The page of a device opens on its own, also on a tablet.
+    // The logs and the page of a device open beside the hub as well.
     await fixture.componentInstance.openSetting('logs.scale');
-    expect(navigate).toHaveBeenCalledWith(['/home/profile/info/logs'], {
-      queryParams: { focus: 'logs.scale' },
-    });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selected()).toBe('info');
+    expect(fixture.componentInstance.panePage()).toBe('logs');
+
+    await fixture.componentInstance.openSetting('scale.tareOnOpen');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selected()).toBe('geraete');
+    expect(fixture.componentInstance.devicePage()).toBe('waage');
+    expect(navigate).not.toHaveBeenCalled();
+    const page = fixture.nativeElement as HTMLElement;
+    await until(() => document.activeElement?.id === 'scale.tareOnOpen');
+    expect(page.querySelector('#profile-group-title')?.textContent).toBe(
+      'Scale',
+    );
+  });
+
+  it('opens a device page beside the hub on a wide tablet, and back leads to the devices', async () => {
+    split.set(true);
+    const fixture = open();
+    const page = fixture.nativeElement as HTMLElement;
+    const pane = fixture.debugElement.injector.get(ProfilePane);
+    const title = () => page.querySelector<HTMLElement>('#profile-group-title');
+    // Ionic hands the name on to the button in its shadow root.
+    const back = () =>
+      [...page.querySelectorAll('.pane-head ion-button')].find(
+        (button) =>
+          (button.getAttribute('aria-label') ??
+            button.shadowRoot
+              ?.querySelector('button')
+              ?.getAttribute('aria-label')) === 'Back',
+      );
+    expect(back()).toBeUndefined();
+
+    pane.open('waage');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await until(() => document.activeElement === title());
+    expect(title()?.textContent).toBe('Scale');
+    expect(title()?.tagName).toBe('H2');
+    expect(document.activeElement).toBe(title());
+    // One level below the pane title, as h2 below the h1 of its own page.
+    expect(
+      page.querySelector('app-device-content .bq-section-title')?.tagName,
+    ).toBe('H3');
+
+    (back() as HTMLElement).click();
+    TestBed.tick();
+    await fixture.whenStable();
+    expect(title()?.textContent).toBe('Devices');
+    expect(document.activeElement).toBe(title());
+    expect(page.querySelector('app-settings-group')).not.toBeNull();
+  });
+
+  it('shows the logs beside the hub with a button that sends them', async () => {
+    split.set(true);
+    const fixture = open();
+    const page = fixture.nativeElement as HTMLElement;
+    fixture.debugElement.injector.get(ProfilePane).open('logs');
+    fixture.detectChanges();
+
+    expect(page.querySelector('#profile-group-title')?.textContent).toBe(
+      'Logs',
+    );
+    expect(page.querySelector('app-log-content')).not.toBeNull();
+    await fixture.componentInstance.sendLogs();
+    expect(shareLogs).toHaveBeenCalledOnceWith();
+
+    // Another group closes the page.
+    fixture.componentInstance.select('bruehen');
+    fixture.detectChanges();
+    expect(page.querySelector('app-log-content')).toBeNull();
   });
 
   it('shows the hits instead of the hub while searching', async () => {

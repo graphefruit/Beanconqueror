@@ -155,15 +155,59 @@ test.describe('wide tablet', () => {
     await expect(pane.getByRole('checkbox', { name: wakeLock })).toBeFocused();
     await expect(page).toHaveURL(/\/home\/profile$/);
 
-    // A device setting is on the page of its device, also on a tablet.
+    // A device setting opens on the page of its device, beside the hub too.
     await searchField(page).fill('tara');
     await hub(page)
       .getByRole('button', { name: `Open ${HIT} in the settings` })
       .click();
-    await expect(page).toHaveURL(/\/geraete\/waage\?focus=scale\.tareOnOpen$/);
     await expect(
-      devicePage(page).getByRole('switch', { name: HIT }),
-    ).toBeFocused();
+      pane.getByRole('heading', { level: 2, name: 'Scale', exact: true }),
+    ).toBeVisible();
+    await expect(pane.getByRole('switch', { name: HIT })).toBeFocused();
+    await expect(page).toHaveURL(/\/home\/profile$/);
     await expectNoSidewaysScroll(page);
+  });
+
+  test('opens the pages of the devices and the logs beside the hub, one heading level below its title', async ({
+    page,
+  }) => {
+    await startWithSkippedFirstRun(page);
+    await showProfileHub(page);
+    const pane = hub(page).getByRole('region');
+    const title = (name: string) =>
+      pane.getByRole('heading', { level: 2, name, exact: true });
+
+    // One h1 for the screen; the group's sections one level below its title.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(
+      pane.getByRole('heading', { level: 3, name: 'Bluetooth devices' }),
+    ).toBeVisible();
+    await expect(pane.getByRole('heading', { level: 2 })).toHaveCount(1);
+
+    for (const [row, heading] of [
+      [/^Scale/, 'Scale'],
+      [/^Pressure sensor/, 'Pressure sensor'],
+      [/^Thermometer/, 'Thermometer'],
+      [/^Refractometer/, 'Refractometer'],
+      [/^Known devices/, 'Known devices'],
+      [/^Live graph/, 'Live graph'],
+      [/^Device logs/, 'Logs'],
+    ] as const) {
+      await pane.getByRole('button', { name: row }).click();
+      await expect(title(heading)).toBeFocused();
+      await expect(page).toHaveURL(/\/home\/profile$/);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+      await expect(pane.getByRole('heading', { level: 2 })).toHaveCount(1);
+      await expectNoAxeViolations(page);
+
+      // Back in the pane leads to the devices, the hub stays.
+      await pane.getByRole('button', { name: 'Back', exact: true }).click();
+      await expect(title('Devices')).toBeFocused();
+    }
+
+    // The live graph section stays one level below as well.
+    await pane.getByRole('button', { name: /^Live graph/ }).click();
+    await expect(pane.getByRole('heading', { level: 3 }).first()).toBeVisible();
+    await expect(pane.getByRole('heading', { level: 2 })).toHaveCount(1);
   });
 });

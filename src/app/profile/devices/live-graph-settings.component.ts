@@ -4,6 +4,7 @@ import { IonItem, IonList, IonToggle } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsGraphColorsComponent } from '../../settings/sections/settings-graph-colors.component';
 import { SettingsScaleGraphsComponent } from '../../settings/sections/settings-scale-graphs.component';
 import { SettingsEditor } from '../../settings/settings-editor';
@@ -17,6 +18,7 @@ import { SettingsEditor } from '../../settings/settings-editor';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './devices.scss',
   imports: [
+    SectionTitleComponent,
     TranslatePipe,
     SettingsScaleGraphsComponent,
     SettingsGraphColorsComponent,
@@ -25,9 +27,9 @@ import { SettingsEditor } from '../../settings/settings-editor';
     IonToggle,
   ],
   template: `
-    <h2 class="bq-section-title">
+    <app-section-title>
       {{ 'DEVICES.SECTION.FULL_SCREEN' | translate }}
-    </h2>
+    </app-section-title>
     <ion-list class="bq-rows" inset>
       <ion-item>
         <ion-toggle

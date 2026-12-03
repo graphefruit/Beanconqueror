@@ -1,7 +1,7 @@
-<h2 class="bq-section-title">{{ "DEVICES.SECTION.BLUETOOTH" | translate }}</h2>
+<app-section-title>{{ "DEVICES.SECTION.BLUETOOTH" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   @for (row of bluetoothRows(); track row.kind) {
-  <ion-item button [routerLink]="row.link">
+  <ion-item button [routerLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
     <ion-label class="ion-text-wrap">
       {{ row.title | translate }}
       <p class="bq-state">
@@ -15,7 +15,7 @@
   }
 </ion-list>
 
-<h2 class="bq-section-title">{{ "DEVICES.SECTION.MACHINES" | translate }}</h2>
+<app-section-title>{{ "DEVICES.SECTION.MACHINES" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   @for (machine of machineRows(); track machine.preparationUuid) {
   <ion-item button aria-haspopup="dialog" (click)="openMachine(machine.preparationUuid)">
@@ -32,21 +32,21 @@
 </ion-list>
 <p class="note">{{ "DEVICES.MACHINES_NOTE" | translate }}</p>
 
-<h2 class="bq-section-title">{{ "DEVICES.SECTION.ALL_DEVICES" | translate }}</h2>
+<app-section-title>{{ "DEVICES.SECTION.ALL_DEVICES" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
-  <ion-item button [routerLink]="knownLink">
+  <ion-item button [routerLink]="pane ? null : knownLink" (click)="pane?.open('bekannte-geraete')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.KNOWN" | translate }}
       <p class="bq-state">{{ "DEVICES.KNOWN_STATE" | translate: { count: knownCount(), max: maxKnown } }}</p>
     </ion-label>
   </ion-item>
-  <ion-item button [routerLink]="liveGraphLink">
+  <ion-item button [routerLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.LIVE_GRAPH" | translate }}
       <p class="bq-state">{{ liveGraphState() | translate }}</p>
     </ion-label>
   </ion-item>
-  <ion-item button [routerLink]="logsLink">
+  <ion-item button [routerLink]="pane ? null : logsLink" (click)="pane?.open('logs')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.LOGS" | translate }}
       <p class="bq-state">

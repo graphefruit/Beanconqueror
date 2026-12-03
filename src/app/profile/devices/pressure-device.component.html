@@ -1,4 +1,4 @@
-<h2 class="bq-section-title">{{ "DEVICES.SECTION.CONNECTION" | translate }}</h2>
+<app-section-title>{{ "DEVICES.SECTION.CONNECTION" | translate }}</app-section-title>
 <app-device-connection [kind]="kind" />
 <ion-list class="bq-rows" inset>
   <ion-item>
@@ -9,7 +9,7 @@
   </ion-item>
 </ion-list>
 
-<h2 class="bq-section-title">{{ "DEVICES.SECTION.AUTOMATION" | translate }}</h2>
+<app-section-title>{{ "DEVICES.SECTION.AUTOMATION" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-toggle id="pressure.startAtPressure" justify="space-between" [checked]="settings().pressure_threshold_active"
@@ -46,7 +46,7 @@
     </ion-range>
   </ion-item>
   }
-  <ion-item button [routerLink]="liveGraphLink">
+  <ion-item button [routerLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.LIVE_GRAPH" | translate }}
       <p class="bq-state">{{ liveGraphState() | translate }}</p>
@@ -54,7 +54,7 @@
   </ion-item>
 </ion-list>
 
-<h2 class="bq-section-title">{{ "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE_GRAPHS_AXIS" | translate }}</h2>
+<app-section-title>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE_GRAPHS_AXIS" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-range id="graph.pressureAxis" labelPlacement="stacked" [label]="'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE_GRAPHS_AXIS_RANGE' | translate"
@@ -76,10 +76,7 @@
 <ion-accordion-group>
   <ion-accordion value="expert">
     <ion-item slot="header">
-      <ion-label class="ion-text-wrap">
-        {{ "DEVICES.SECTION.EXPERT" | translate }}
-        <p class="bq-state">{{ "DEVICES.EXPERT_COUNT_ONE" | translate }}</p>
-      </ion-label>
+      <ion-label class="ion-text-wrap">{{ "DEVICES.SECTION.EXPERT" | translate }}</ion-label>
     </ion-item>
     <ion-list slot="content" class="bq-rows" inset>
       <app-device-log-link [kind]="kind" />

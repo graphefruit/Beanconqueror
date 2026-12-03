@@ -24,6 +24,7 @@ import {
   SectionHarness,
 } from '../../../../test-utils/settings-section-harness';
 import { routes as homeRoutes } from '../../../home/home.routes';
+import { ProfilePane } from '../../profile-pane';
 import { DevicePageComponent } from '../device-page.component';
 import { DevicesOverviewComponent } from '../devices-overview.component';
 import { KnownDevicesAllComponent } from '../known-devices-all.component';
@@ -76,7 +77,7 @@ describe('devices group', () => {
   async function show<T>(
     component: new (...args: never[]) => T,
     settings: Record<string, unknown> = {},
-    options: { platforms?: string[]; page?: string } = {},
+    options: { platforms?: string[]; page?: string; pane?: boolean } = {},
   ): Promise<HTMLElement> {
     preparations = signal([]);
     connectDevice = jasmine.createSpy('connectDevice').and.resolveTo();
@@ -98,6 +99,8 @@ describe('devices group', () => {
         provide: ActivatedRoute,
         useValue: { snapshot: { data: { page: options.page ?? 'waage' } } },
       },
+      // Beside the hub on a wide tablet, the profile page provides the pane.
+      ...(options.pane ? [ProfilePane] : []),
     ]);
     harness.platforms = options.platforms ?? [];
     harness.configure();
@@ -279,16 +282,22 @@ describe('devices group', () => {
       );
     });
 
-    it('counts three expert values off iOS', async () => {
+    it('counts two expert values off iOS, without the log link', async () => {
       await show(ScaleDeviceComponent);
+
+      expect(nameOf(item('Troubleshooting & expert'))).toContain('2 values');
+    });
+
+    it('counts the connection mode on iOS as a third', async () => {
+      await show(ScaleDeviceComponent, {}, { platforms: ['ios'] });
 
       expect(nameOf(item('Troubleshooting & expert'))).toContain('3 values');
     });
 
-    it('counts the connection mode on iOS as a fourth', async () => {
-      await show(ScaleDeviceComponent, {}, { platforms: ['ios'] });
+    it('counts no value for the pressure sensor, whose expert part holds only the log and the reset', async () => {
+      await show(PressureDeviceComponent);
 
-      expect(nameOf(item('Troubleshooting & expert'))).toContain('4 values');
+      expect(nameOf(item('Troubleshooting & expert'))).not.toMatch(/value/);
     });
 
     it('resets its values after asking, with one write, and takes it back', async () => {
@@ -540,6 +549,43 @@ describe('devices group', () => {
       await show(KnownDevicesAllComponent);
 
       expect(harness.element.textContent).toContain('No devices saved.');
+    });
+  });
+
+  describe('beside the hub on a wide tablet', () => {
+    it('opens the page of a row in the pane instead of leaving the hub', async () => {
+      await show(DevicesOverviewComponent, {}, { pane: true });
+      const pane = TestBed.inject(ProfilePane);
+
+      for (const [row, page] of [
+        ['Scale', 'waage'],
+        ['Known devices', 'bekannte-geraete'],
+        ['Live graph', 'live-graph'],
+        ['Device logs', 'logs'],
+      ] as const) {
+        expect(item(row).getAttribute('href')).withContext(row).toBeNull();
+        item(row).click();
+        expect(pane.target()).withContext(row).toEqual({
+          page,
+          focus: undefined,
+        });
+      }
+    });
+
+    it('opens the logs with focus on the switch of the device and the live graph from a device', async () => {
+      await show(ScaleDeviceComponent, {}, { pane: true });
+      const pane = TestBed.inject(ProfilePane);
+
+      item('Log of this device').click();
+      expect(pane.target()).toEqual({ page: 'logs', focus: 'logs.scale' });
+      item('Live graph').click();
+      expect(pane.target()).toEqual({ page: 'live-graph', focus: undefined });
+    });
+
+    it('leaves the rows as links on a phone', async () => {
+      await show(DevicesOverviewComponent);
+
+      expect(item('Scale').getAttribute('href')).toContain('/geraete/waage');
     });
   });
 

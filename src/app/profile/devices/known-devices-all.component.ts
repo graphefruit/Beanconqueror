@@ -10,6 +10,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { DEVICE_KINDS } from '../../../stores/settings/device-rules';
 import { knownOfKind } from '../../../stores/settings/known-device-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { KnownDevicesComponent } from '../../settings/sections/known-devices.component';
 import { DEVICE_KIND_TITLE } from './devices';
 
@@ -22,11 +23,11 @@ import { DEVICE_KIND_TITLE } from './devices';
   selector: 'app-known-devices-all',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './devices.scss',
-  imports: [TranslatePipe, KnownDevicesComponent],
+  imports: [SectionTitleComponent, TranslatePipe, KnownDevicesComponent],
   template: `
-    <h2 class="bq-section-title">
+    <app-section-title>
       {{ 'DEVICES.SECTION.BLUETOOTH' | translate }}
-    </h2>
+    </app-section-title>
     @if (empty()) {
       <p class="note">{{ 'DEVICES.KNOWN_EMPTY' | translate }}</p>
     }

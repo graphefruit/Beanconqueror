@@ -8,8 +8,29 @@
         <ng-container [ngTemplateOutlet]="hub" />
       </div>
       <section class="pane group-pane" aria-labelledby="profile-group-title">
-        <h2 id="profile-group-title" class="pane-title" tabindex="-1">{{ selectedTitle() | translate }}</h2>
-        <app-settings-group [group]="selected()" />
+        <div class="pane-head">
+          @if (panePage()) {
+            <ion-button fill="clear" class="pane-action" [attr.aria-label]="'BACK' | translate" (click)="closePage()">
+              <ion-icon slot="icon-only" name="beanconqueror-back" aria-hidden="true" />
+            </ion-button>
+          }
+          <h2 id="profile-group-title" class="pane-title" tabindex="-1">{{ paneTitle() | translate }}</h2>
+          @if (panePage() === 'logs') {
+            <ion-button fill="clear" class="pane-action" [attr.aria-label]="'SEND_LOGS' | translate" (click)="sendLogs()">
+              <ion-icon slot="icon-only" name="send-outline" aria-hidden="true" />
+            </ion-button>
+          }
+        </div>
+        <!-- One level below the pane title: section titles are h3 here, h2 on a page of their own. -->
+        <div appSubordinateHeadings>
+          @if (devicePage(); as page) {
+            <app-device-content [page]="page" />
+          } @else if (panePage() === 'logs') {
+            <app-log-content />
+          } @else {
+            <app-settings-group [group]="selected()" />
+          }
+        </div>
       </section>
     </div>
   } @else {

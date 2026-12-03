@@ -1,4 +1,4 @@
-import { NEVER, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 
 import { AI_PROVIDER_ENUM } from '../../../../enums/settings/aiProvider';
 import { VISUALIZER_SERVER_ENUM } from '../../../../enums/settings/visualizerServer';
@@ -11,9 +11,9 @@ import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIExcel } from '../../../../services/uiExcel';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHelper } from '../../../../services/uiHelper';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../../../stores/settings/backup-commands';
 import { accessibleName } from '../../../../test-utils/accessible-name';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
@@ -97,10 +97,7 @@ describe('settings sections of the general tab', () => {
             { provide: UIFileHelper, useValue: {} },
             { provide: UIHelper, useValue: {} },
             { provide: ThemeService, useValue: {} },
-            {
-              provide: UIPreparationStorage,
-              useValue: { getAllEntries: () => [], attachOnEvent: () => NEVER },
-            },
+            { provide: PreparationStore, useValue: { entries: () => [] } },
           ]);
           harness.platforms = ['capacitor', platform];
           harness.configure();

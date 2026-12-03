@@ -20,8 +20,9 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UILog } from '../../../../services/uiLog';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { LOG_PAGE_SIZE, LogContentComponent } from '../log-content.component';
 import { LogTextComponent } from '../log-text/log-text.component';
-import { LOG_PAGE_SIZE, LogComponent } from '../log.component';
+import { LogComponent } from '../log.component';
 
 function entry(_message: string): LogEntry {
   return {
@@ -68,6 +69,7 @@ describe('Opening the log', () => {
     TestBed.configureTestingModule({
       providers: [
         LogComponent,
+        LogContentComponent,
         LogTextComponent,
         { provide: UILog, useValue: fakeLog() },
         { provide: ShareService, useValue: {} },
@@ -77,8 +79,19 @@ describe('Opening the log', () => {
     });
   });
 
+  it('sends the logs from the page through the share service', async () => {
+    const shareLogs = jasmine.createSpy('shareLogs').and.resolveTo();
+    TestBed.overrideProvider(ShareService, { useValue: { shareLogs } });
+    const page = TestBed.inject(LogComponent);
+
+    await page.ionViewDidEnter();
+    await page.send();
+
+    expect(shareLogs).toHaveBeenCalledOnceWith();
+  });
+
   it('shows the entries of earlier sessions on the log page', async () => {
-    const component = TestBed.inject(LogComponent);
+    const component = TestBed.inject(LogContentComponent);
 
     component.ngOnInit();
     await settled();
@@ -124,7 +137,7 @@ describe('Opening the log', () => {
         loadEarlier: () => Promise.resolve(),
       },
     });
-    const component = TestBed.inject(LogComponent);
+    const component = TestBed.inject(LogContentComponent);
     component.ngOnInit();
 
     expect(component.lines().length).toBe(LOG_PAGE_SIZE);
@@ -140,7 +153,7 @@ describe('Opening the log', () => {
   });
 
   it('offers the four device log switches in one place, with the stored values', () => {
-    const component = TestBed.inject(LogComponent) as unknown as {
+    const component = TestBed.inject(LogContentComponent) as unknown as {
       deviceLogs: readonly { field: string }[];
       settings: () => Settings;
     };
@@ -155,7 +168,7 @@ describe('Opening the log', () => {
   });
 
   it('switches a device log through the device commands', async () => {
-    const component = TestBed.inject(LogComponent) as unknown as {
+    const component = TestBed.inject(LogContentComponent) as unknown as {
       devices: { changeLog: (patch: object) => Promise<void> };
       switchLog: (field: string, on: boolean) => Promise<void>;
     };
@@ -175,7 +188,7 @@ describe('Opening the log', () => {
         loadEarlier: () => Promise.resolve(),
       },
     });
-    const component = TestBed.inject(LogComponent);
+    const component = TestBed.inject(LogContentComponent);
     component.ngOnInit();
 
     expect(component.lines()).toEqual([

@@ -18,24 +18,12 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { BluetoothTypes } from '../../../classes/devices/types';
 import { focusOnEnter } from '../../settings/group/focus-on-enter';
-import { DEVICE_KIND_TITLE, DevicePage, DEVICES_PATH } from './devices';
-import { KnownDevicesAllComponent } from './known-devices-all.component';
-import { LiveGraphSettingsComponent } from './live-graph-settings.component';
-import { PressureDeviceComponent } from './pressure-device.component';
-import { RefractometerDeviceComponent } from './refractometer-device.component';
-import { ScaleDeviceComponent } from './scale-device.component';
-import { TemperatureDeviceComponent } from './temperature-device.component';
-
-const TITLES: Readonly<Record<DevicePage, string>> = {
-  waage: DEVICE_KIND_TITLE[BluetoothTypes.SCALE],
-  drucksensor: DEVICE_KIND_TITLE[BluetoothTypes.PRESSURE],
-  thermometer: DEVICE_KIND_TITLE[BluetoothTypes.TEMPERATURE],
-  refraktometer: DEVICE_KIND_TITLE[BluetoothTypes.TDS],
-  'bekannte-geraete': 'DEVICES.KNOWN',
-  'live-graph': 'DEVICES.LIVE_GRAPH',
-};
+import {
+  DEVICE_PAGE_TITLES,
+  DeviceContentComponent,
+} from './device-content.component';
+import { DevicePage, DEVICES_PATH } from './devices';
 
 /**
  * A page below the devices group; the route data names which. With
@@ -52,12 +40,7 @@ const TITLES: Readonly<Record<DevicePage, string>> = {
     IonBackButton,
     IonTitle,
     IonContent,
-    ScaleDeviceComponent,
-    PressureDeviceComponent,
-    TemperatureDeviceComponent,
-    RefractometerDeviceComponent,
-    KnownDevicesAllComponent,
-    LiveGraphSettingsComponent,
+    DeviceContentComponent,
   ],
   template: `
     <ion-header>
@@ -79,33 +62,14 @@ const TITLES: Readonly<Record<DevicePage, string>> = {
       (ionScrollStart)="scrollStart()"
       (ionScrollEnd)="scrollEnd()"
     >
-      @switch (page) {
-        @case ('waage') {
-          <app-scale-device [scrolling]="scrolling()" />
-        }
-        @case ('drucksensor') {
-          <app-pressure-device [scrolling]="scrolling()" />
-        }
-        @case ('thermometer') {
-          <app-temperature-device [scrolling]="scrolling()" />
-        }
-        @case ('refraktometer') {
-          <app-refractometer-device [scrolling]="scrolling()" />
-        }
-        @case ('bekannte-geraete') {
-          <app-known-devices-all />
-        }
-        @case ('live-graph') {
-          <app-live-graph-settings [scrolling]="scrolling()" />
-        }
-      }
+      <app-device-content [page]="page" [scrolling]="scrolling()" />
     </ion-content>
   `,
 })
 export class DevicePageComponent {
   protected readonly page = inject(ActivatedRoute).snapshot.data
     .page as DevicePage;
-  protected readonly title = TITLES[this.page];
+  protected readonly title = DEVICE_PAGE_TITLES[this.page];
   protected readonly backHref = DEVICES_PATH;
 
   /** Sliders take no touch while the page scrolls and shortly after. */

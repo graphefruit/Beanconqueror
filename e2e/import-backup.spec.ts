@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { createBackupZip } from './support/backup-file';
 import { startWithFirstBrew } from './support/first-brew';
+import { importSheet } from './support/import-sheet';
 import { openAutomaticBackups } from './support/overlays';
 import { openSettings } from './support/settings';
 import { readStoredValue } from './support/stored-values';
@@ -80,14 +81,14 @@ async function chooseFileToImport(page: Page, zip: Buffer): Promise<void> {
 
 /** The sheet while it asks, before anything is replaced. */
 function importQuestion(page: Page) {
-  return page.getByRole('dialog').filter({
+  return importSheet(page).filter({
     has: page.getByRole('heading', { name: 'Replace all data?' }),
   });
 }
 
 /** Replaces the data, waits for the end and closes what follows it. */
 async function confirmImport(page: Page): Promise<void> {
-  const sheet = page.getByRole('dialog');
+  const sheet = importSheet(page);
   await sheet.getByRole('button', { name: 'Back up and replace' }).click();
   const done = sheet.getByRole('heading', { name: 'Import finished' });
   await expect(done).toBeVisible();

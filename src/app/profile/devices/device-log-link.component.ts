@@ -14,6 +14,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { LOGS_PATH } from '../../../stores/settings/settings-registry';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { ProfilePane } from '../profile-pane';
 import { DEVICE_LOG_OF_KIND } from './devices';
 
 /**
@@ -28,8 +29,9 @@ import { DEVICE_LOG_OF_KIND } from './devices';
     <ion-item
       button
       detail="true"
-      [routerLink]="logsPath"
+      [routerLink]="pane ? null : logsPath"
       [queryParams]="{ focus: log().id }"
+      (click)="pane?.open('logs', log().id)"
     >
       <ion-label class="ion-text-wrap">
         {{ 'DEVICES.LOG' | translate }}
@@ -42,6 +44,8 @@ export class DeviceLogLinkComponent {
   public readonly kind = input.required<KnownDeviceKind>();
 
   private readonly settings = inject(SettingsStore).settings;
+  /** Beside the hub on a wide tablet, the logs open there. */
+  protected readonly pane = inject(ProfilePane, { optional: true });
   protected readonly logsPath = LOGS_PATH;
   protected readonly log = computed(() => DEVICE_LOG_OF_KIND[this.kind()]);
   protected readonly state = computed(() =>

@@ -2322,7 +2322,6 @@
             "MEASURING": "Messen",
             "FULL_SCREEN": "Vollbild"
         },
-        "EXPERT_COUNT_ONE": "1 Wert",
         "EXPERT_COUNT_OTHER": "{{count}} Werte",
         "MACHINE_BLUETOOTH": "Bluetooth · an „{{preparation}}“",
         "MACHINE_NETWORK": "WLAN · an „{{preparation}}“",
