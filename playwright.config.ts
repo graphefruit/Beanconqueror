@@ -12,6 +12,16 @@ const PHONE_LANDSCAPE_SPECS = /phone-landscape\.spec\.ts$/;
 // Lists whose scroller narrows once a classic scrollbar appears.
 const SCROLLBAR_SPECS = /brew-list\.spec\.ts$/;
 // Names, roles, focus and announcements also run in WebKit: VoiceOver on iOS reads what Safari exposes.
+// Layout rules on the smallest phone; they run only in the layout projects below.
+const LAYOUT_SPECS = /\.layout\.spec\.ts$/;
+// iPhone SE (1st gen.) is the narrowest supported screen. The iPhone 15 keeps a current Safari
+// user agent: the SE's own one is iOS 10.
+const SMALLEST_PHONE = {
+  ...devices['iPhone 15'],
+  viewport: { width: 320, height: 568 },
+  screen: { width: 320, height: 568 },
+  deviceScaleFactor: 2,
+};
 const A11Y_SPECS =
   /(a11y|accessibility|announcements|keyboard-focus|reading-order)[\w-]*\.spec\.ts$/;
 
@@ -47,7 +57,7 @@ export default defineConfig<HarnessOptions>({
     {
       name: 'pixel-7-chromium',
       use: { ...devices['Pixel 7'] },
-      testIgnore: [TABLET_SPECS, PHONE_LANDSCAPE_SPECS],
+      testIgnore: [TABLET_SPECS, PHONE_LANDSCAPE_SPECS, LAYOUT_SPECS],
     },
     // Tablet layout rules only: the journeys above do not change with the screen width.
     // The screen is set explicitly: the tablet rules depend on it, not on the viewport.
@@ -90,6 +100,19 @@ export default defineConfig<HarnessOptions>({
       name: 'iphone-15-webkit',
       use: { ...devices['iPhone 15'] },
       testMatch: A11Y_SPECS,
+    },
+    // 200 % text as the user's text size sets it (the app does not zoom), German for the longest
+    // texts, Arabic for right to left. Named without a browser suffix: CI runs them in a step of
+    // their own, outside the shards.
+    {
+      name: 'layout-320-de',
+      use: { ...SMALLEST_PHONE, textSize: '200%', appLanguage: 'de' },
+      testMatch: LAYOUT_SPECS,
+    },
+    {
+      name: 'layout-320-rtl',
+      use: { ...SMALLEST_PHONE, textSize: '200%', appLanguage: 'ar' },
+      testMatch: LAYOUT_SPECS,
     },
   ],
   // Serving the build instead of `ng serve` keeps the compile out of every run; under load the

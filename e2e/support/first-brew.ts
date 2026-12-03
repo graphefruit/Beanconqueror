@@ -69,6 +69,20 @@ export async function startWithFirstBrew(
   now: Date = new Date(),
   change?: (data: FirstBrewData) => void,
 ): Promise<void> {
+  await seedFirstBrew(page, now, change);
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Brews' }).click();
+  await expect(
+    page.getByRole('tab', { name: 'Brews', selected: true }),
+  ).toBeVisible();
+}
+
+/** Writes what `completeFirstRunWithBrew` stores, without starting the app; see `startWithFirstBrew`. */
+export async function seedFirstBrew(
+  page: Page,
+  now: Date = new Date(),
+  change?: (data: FirstBrewData) => void,
+): Promise<void> {
   const data = structuredClone(FIRST_BREW_DATA);
   change?.(data);
   const shift = now.getTime() - FIRST_BREW_DATA.BREWS[0].config.created_at;
@@ -82,9 +96,4 @@ export async function startWithFirstBrew(
     return key === 'created_at' || key === 'updated_at' ? value + shift : value;
   });
   await seedDatabase(page, {}, json);
-  await page.goto('/');
-  await page.getByRole('tab', { name: 'Brews' }).click();
-  await expect(
-    page.getByRole('tab', { name: 'Brews', selected: true }),
-  ).toBeVisible();
 }

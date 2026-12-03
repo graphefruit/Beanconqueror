@@ -113,6 +113,15 @@ jobs:
           # Playwright update; an unread variable only falls back to even shards. Derived 28.11.2026
           # from the e2e step times of three green feature/relaunch runs; WebKit was already even.
           PWTEST_SHARD_WEIGHTS: ${{ matrix.run.browser == 'chromium' && !matrix.run.area && '7:5:7:6' || '' }}
+      # Layout rules on the smallest phone at 200 % text (layout projects in playwright.config.ts).
+      # Outside the shards, so their weights stay; in the WebKit job with the most room (about 4
+      # instead of 6 minutes). Own output folders: a run empties test-results/ first.
+      - run: pnpm e2e --project='layout-*' --workers=2 --output=test-results-layout
+        if: ${{ !cancelled() && matrix.run.browser == 'webkit' && matrix.run.shard == '2/2' }}
+        timeout-minutes: 4
+        env:
+          TZ: ${{ matrix.tz }}
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-layout
       # Traces and screenshots only contain synthetic test data; external requests are blocked.
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -121,4 +130,6 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            playwright-report-layout/
+            test-results-layout/
           retention-days: 7

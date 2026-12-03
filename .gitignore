@@ -45,7 +45,9 @@ UserInterfaceState.xcuserstate
 
 # Playwright
 /test-results/
+/test-results-layout/
 /playwright-report/
+/playwright-report-layout/
 /blob-report/
 /playwright/.cache/
 
