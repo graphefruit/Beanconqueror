@@ -1,4 +1,5 @@
 import { signal, Type } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
   convertToParamMap,
@@ -9,7 +10,6 @@ import { AlertController, NavController } from '@ionic/angular';
 
 import { NEVER } from 'rxjs';
 
-import { BluetoothScale } from '../../../classes/devices';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import { TEST_TYPE_ENUM } from '../../../enums/settings/refractometer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../enums/settings/webhookAuthType';
@@ -42,6 +42,8 @@ import { UIUpdate } from '../../../services/uiUpdate';
 import { UiVersionStorage } from '../../../services/uiVersionStorage';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { FakeScale } from '../../../stores/devices/__tests__/fake-devices';
+import { DeviceState } from '../../../stores/devices/device-state';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../../stores/settings/backup-commands';
@@ -206,9 +208,11 @@ async function idsOn(
   harness.platforms = ['ios', 'capacitor'];
   harness.inputs = inputs;
   harness.configure();
-  harness.bluetooth.getScale.and.returnValue({
-    supportsTwoWeights: true,
-  } as BluetoothScale);
+  // The search asks DeviceState, the old live graph section the Bluetooth service.
+  const scale = new FakeScale();
+  scale.supportsTwoWeights = true;
+  harness.bluetooth.getScale.and.returnValue(scale);
+  TestBed.inject(DeviceState).setScale(scale);
   harness.given({
     ...settings,
     brew_by_weight_webhook: {

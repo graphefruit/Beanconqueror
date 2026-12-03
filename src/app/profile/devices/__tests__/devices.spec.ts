@@ -503,7 +503,7 @@ describe('devices group', () => {
         device as unknown as { setAutoTest(value: boolean): void },
         'setAutoTest',
       );
-      harness.bluetooth.getRefractometerDevice.and.returnValue(device);
+      TestBed.inject(DeviceState).setRefractometerDevice(device);
 
       await switchTo('Auto Test', false);
       expect(harness.stored().refractometer_auto_test).toBeFalse();

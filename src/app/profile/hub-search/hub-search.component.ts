@@ -31,9 +31,9 @@ import { combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { Announcer } from '../../../services/a11y/announcer.service';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIHealthKit } from '../../../services/uiHealthKit';
+import { DeviceState } from '../../../stores/devices/device-state';
 import {
   SettingCapability,
   SettingsField,
@@ -73,7 +73,7 @@ export class HubSearchComponent {
   private readonly loader = inject(TranslateLoader);
   private readonly announcer = inject(Announcer);
   private readonly platform = inject(Platform);
-  private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
+  private readonly scale = inject(DeviceState).scale;
   private readonly speech = inject(TextToSpeechService);
   private readonly editor = new SettingsEditor();
   private readonly health = signal(false);
@@ -173,7 +173,7 @@ export class HubSearchComponent {
       ...(app && (ios || this.platform.is('android'))
         ? (['folders'] as const)
         : []),
-      ...(this.bluetooth.getScale()?.supportsTwoWeights === true
+      ...(this.scale()?.supportsTwoWeights === true
         ? (['secondWeight'] as const)
         : []),
     ]);

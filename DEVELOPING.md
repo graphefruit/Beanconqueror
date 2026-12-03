@@ -632,8 +632,12 @@ description. Lint suppressions follow [Running tests](#running-tests).
   collection is blocked for all UI files in the same branch.
 - Why: Two write paths overwrite each other silently. In the UI folders (`src/app`,
   `src/components`, `src/popover`) `UIBrewStorage` is used in 14 files and `UISettingsStorage` in 31.
-- Enforced by: planned: `no-restricted-imports` for `src/components/ui/**` and the redesigned
-  folders; per collection for all UI folders once its last screen has moved.
+- Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and the
+  redesigned folders (`src/app/profile/**`, `src/app/settings/group/**`, the settings group page and
+  Info & help): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
+  `@angular/animations`, no `new EventEmitter`, `new Chart`, `Camera.getPhoto` or
+  `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Planned:
+  per collection for all UI folders once its last screen has moved.
 
 **R3. One way to change data, no global bus, everything that runs has an end.**
 
@@ -661,8 +665,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `applyChanges` does not report the deleted uuids. One change of a brew can start up to 11 full
   passes over all brews (derived from the code, not measured), a risk at 30,000 brews. 4 event types
   have no listener at all.
-- Enforced by: today `takeUntilDestroyed` and review. Planned: `no-restricted-imports` for the
-  queue service and `AppEvent`, first for the redesigned folders and `src/stores/**`;
+- Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders, ESLint against the
+  queue service, `AppEvent` and `new EventEmitter` (see R2). Planned: the same for `src/stores/**`;
   `no-restricted-syntax` for `attachOnEvent`/`attachOnRemove` outside `src/stores/core/**` and
   `src/classes/storageClass.ts`; the `@Output` decorator in the redesigned folders; the existing uses
   frozen in `eslint-suppressions.json`; a store core spec that one save raises the brew `version`

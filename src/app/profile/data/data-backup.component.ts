@@ -5,7 +5,6 @@ import {
   inject,
   resource,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 
 import {
   IonButton,
@@ -44,7 +43,7 @@ import { UIExcel } from '../../../services/uiExcel';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import {
   BackupCommands,
   BackupReading,
@@ -113,7 +112,7 @@ export class DataBackupComponent {
   private readonly translate = inject(TranslateService);
   private readonly modalCtrl = inject(ModalController);
   private readonly themeService = inject(ThemeService);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
+  private readonly preparations = inject(PreparationStore).entries;
   private readonly tabletLayout = inject(TabletLayoutService);
 
   protected readonly settings = inject(SettingsStore).settings;
@@ -124,13 +123,8 @@ export class DataBackupComponent {
   protected readonly canPickFolderIos =
     this.platform.is('capacitor') && this.isIos;
 
-  // Every change of the preparation methods, also an import, is an event.
-  private readonly preparationChanges = toSignal(
-    this.uiPreparationStorage.attachOnEvent(),
-  );
   protected readonly machines = computed(() => {
-    this.preparationChanges();
-    const preparations = this.uiPreparationStorage.getAllEntries();
+    const preparations = this.preparations();
     return {
       xenia: hasMachine('xenia', preparations),
       sanremo: hasMachine('sanremo', preparations),

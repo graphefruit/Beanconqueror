@@ -24,7 +24,7 @@ import { BluetoothTypes } from '../../../classes/devices/types';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { TEST_TYPE_ENUM } from '../../../enums/settings/refractometer';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { DeviceState } from '../../../stores/devices/device-state';
 import { SettingsPatch } from '../../../stores/settings/settings-rules';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DeviceConnectionComponent } from './device-connection.component';
@@ -57,7 +57,7 @@ import { DeviceResetComponent } from './device-reset.component';
   ],
 })
 export class RefractometerDeviceComponent {
-  private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
+  private readonly refractometer = inject(DeviceState).refractometerDevice;
 
   /** Sliders take no touch while the page scrolls. */
   public readonly scrolling = input(false);
@@ -75,7 +75,7 @@ export class RefractometerDeviceComponent {
 
   /** A connected refractometer measures with the settings at once. */
   protected applyToConnected(patch: SettingsPatch): void {
-    const device = this.bluetooth.getRefractometerDevice();
+    const device = this.refractometer();
     if (!device) {
       return;
     }
