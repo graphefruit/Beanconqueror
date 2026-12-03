@@ -23,8 +23,19 @@ import {
 import {
   INFO_TOAST_DURATION_MS,
   INFO_TOAST_DURATION_SCREEN_READER_MS,
+  infoToastDuration,
   UIToast,
 } from '../uiToast';
+
+describe('infoToastDuration', () => {
+  it('shows a message for 8 s', () => {
+    expect(infoToastDuration(false)).toBe(8000);
+  });
+
+  it('shows it for 15 s while a screen reader is on', () => {
+    expect(infoToastDuration(true)).toBe(15000);
+  });
+});
 
 const TRANSLATIONS: Record<string, string> = {
   TOAST_BREW_ADDED_SUCCESSFULLY: 'Brew added successfully',
