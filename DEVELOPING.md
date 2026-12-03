@@ -121,7 +121,7 @@ pnpm e2e
 pnpm e2e --repeat-each=5              # check a new test for flakiness
 pnpm exec playwright show-report      # inspect traces and screenshots of failures
 pnpm e2e:affected                     # only the specs of the areas changed since feature/relaunch
-TZ=UTC pnpm e2e:area @date            # the date specs in UTC, as CI runs them
+TZ=UTC pnpm e2e:area @date --project='*-chromium'  # the date specs in UTC, as CI runs them
 ```
 
 `pnpm e2e:affected` compares the branch, including uncommitted and new files, with
