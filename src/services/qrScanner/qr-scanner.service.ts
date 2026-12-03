@@ -8,7 +8,6 @@ import {
 
 import QR_TRACKING from '../../data/tracking/qrTracking';
 import { UIAnalytics } from '../uiAnalytics';
-import { scannedCodeKind } from './scanned-code-kind';
 
 @Service()
 export class QrScannerService {
@@ -22,7 +21,7 @@ export class QrScannerService {
     this.uiAnalytics.trackEvent(
       QR_TRACKING.TITLE,
       QR_TRACKING.ACTIONS.SCANNED_LINK.CATEGORY,
-      scannedCodeKind(scanResult.ScanResult),
+      scanResult.ScanResult,
     );
     return scanResult.ScanResult;
   }
