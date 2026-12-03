@@ -9,7 +9,6 @@ import { HeaderComponent } from '../../../components/header/header.component';
 @Component({
   selector: 'privacy',
   templateUrl: './privacy.component.html',
-  styleUrls: ['./privacy.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,

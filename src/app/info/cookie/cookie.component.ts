@@ -9,7 +9,6 @@ import { HeaderComponent } from '../../../components/header/header.component';
 @Component({
   selector: 'app-cookie',
   templateUrl: './cookie.component.html',
-  styleUrls: ['./cookie.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,

@@ -34,7 +34,6 @@ import { SettingsStore } from '../../stores/settings/settings.store';
 @Component({
   selector: 'app-please-activate-analytics-popover',
   templateUrl: './please-activate-analytics-popover.component.html',
-  styleUrls: ['./please-activate-analytics-popover.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,

@@ -246,20 +246,11 @@ function keysUsed(source: string): [string, boolean][] {
   return keys;
 }
 
-/**
- * Keys that are known to be missing, each with the reason they are not
- * added. The component is never shown (AppComponent returns before it).
- */
-const KNOWN_MISSING_KEYS = new Set(['METICULOUS_NEEDS_HELP_TITLE']);
-
 describe('texts in the source', () => {
   test('every key the app shows exists in English and German', () => {
     const missing: string[] = [];
     for (const { path, text: source } of sources(/\.(html|ts)$/)) {
       for (const [key, prefix] of keysUsed(withoutComments(source))) {
-        if (KNOWN_MISSING_KEYS.has(key)) {
-          continue;
-        }
         for (const language of ['en', 'de'] as const) {
           const keys = KEYS_OF[language];
           // A prefix needs at least one key to complete it.

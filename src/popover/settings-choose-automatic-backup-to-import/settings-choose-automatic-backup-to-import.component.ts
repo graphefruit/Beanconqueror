@@ -87,7 +87,6 @@ export function backupListEntry(
 @Component({
   selector: 'app-settings-choose-automatic-backup-to-import',
   templateUrl: './settings-choose-automatic-backup-to-import.component.html',
-  styleUrls: ['./settings-choose-automatic-backup-to-import.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,

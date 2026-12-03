@@ -16,7 +16,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 @Component({
   selector: 'app-baristamode',
   templateUrl: './baristamode.page.html',
-  styleUrls: ['./baristamode.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,

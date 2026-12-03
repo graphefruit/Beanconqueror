@@ -32,7 +32,6 @@ import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTo
 @Component({
   selector: 'app-preparation-sort-tools',
   templateUrl: './preparation-sort-tools.component.html',
-  styleUrls: ['./preparation-sort-tools.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReorderButtonsComponent,

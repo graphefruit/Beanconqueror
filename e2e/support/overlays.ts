@@ -18,17 +18,6 @@ interface AngularDevHooks {
   getComponent(element: Element): unknown;
 }
 
-/** Resolves once the start has asked all its questions. */
-export async function appReady(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const ng = (window as unknown as { ng: AngularDevHooks }).ng;
-    const app = ng.getComponent(document.querySelector('app-root')!) as {
-      uiHelper: { isBeanconqurorAppReady(): Promise<void> };
-    };
-    return app.uiHelper.isBeanconqurorAppReady();
-  });
-}
-
 /**
  * Opens the dialog that the start shows when a collection cannot be read. The browser cannot
  * get there: a read that fails ends in the database question first.
