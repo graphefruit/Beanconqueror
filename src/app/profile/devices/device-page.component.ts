@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import {
@@ -19,6 +13,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { focusOnEnter } from '../../settings/group/focus-on-enter';
+import { scrollLock } from '../../settings/group/scroll-lock';
 import {
   DEVICE_PAGE_TITLES,
   DeviceContentComponent,
@@ -59,10 +54,10 @@ import { DevicePage, DEVICES_PATH } from './devices';
     </ion-header>
     <ion-content
       [scrollEvents]="true"
-      (ionScrollStart)="scrollStart()"
-      (ionScrollEnd)="scrollEnd()"
+      (ionScrollStart)="scroll.start()"
+      (ionScrollEnd)="scroll.end()"
     >
-      <app-device-content [page]="page" [scrolling]="scrolling()" />
+      <app-device-content [page]="page" [scrolling]="scroll.scrolling()" />
     </ion-content>
   `,
 })
@@ -72,28 +67,11 @@ export class DevicePageComponent {
   protected readonly title = DEVICE_PAGE_TITLES[this.page];
   protected readonly backHref = DEVICES_PATH;
 
-  /** Sliders take no touch while the page scrolls and shortly after. */
-  protected readonly scrolling = signal(false);
-  private scrollEndTimer: ReturnType<typeof setTimeout> | undefined;
-
+  protected readonly scroll = scrollLock();
   private readonly focusTarget = focusOnEnter();
-
-  public constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.scrollEndTimer));
-  }
 
   public async ionViewDidEnter(): Promise<void> {
     await this.focusTarget();
-  }
-
-  protected scrollStart(): void {
-    clearTimeout(this.scrollEndTimer);
-    this.scrolling.set(true);
-  }
-
-  protected scrollEnd(): void {
-    clearTimeout(this.scrollEndTimer);
-    this.scrollEndTimer = setTimeout(() => this.scrolling.set(false), 1000);
   }
 }
 

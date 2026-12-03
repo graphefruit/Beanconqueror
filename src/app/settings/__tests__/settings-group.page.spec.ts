@@ -355,7 +355,11 @@ describe('SettingsGroupPage rendered', () => {
       fixture.destroy();
       jasmine.clock().tick(1000);
 
-      expect(page.isScrolling()).toBeTrue();
+      expect(
+        (
+          page as unknown as { scroll: { scrolling(): boolean } }
+        ).scroll.scrolling(),
+      ).toBeTrue();
     });
   });
 });

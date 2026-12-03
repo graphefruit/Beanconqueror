@@ -2,9 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   inject,
-  signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -20,6 +18,7 @@ import {
   SettingsGroup,
 } from '../../stores/settings/settings-registry';
 import { focusOnEnter } from './group/focus-on-enter';
+import { scrollLock } from './group/scroll-lock';
 import { SettingsGroupComponent } from './group/settings-group.component';
 
 /**
@@ -56,29 +55,10 @@ export class SettingsGroupPage {
   });
   public readonly title = computed(() => GROUP_LABEL_KEYS[this.group()]);
 
-  /** Sliders take no touch while the page scrolls and shortly after. */
-  public readonly isScrolling = signal(false);
-
-  private scrollEndTimer: ReturnType<typeof setTimeout> | undefined;
-
-  public constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.scrollEndTimer));
-  }
+  protected readonly scroll = scrollLock();
 
   public async ionViewDidEnter(): Promise<void> {
     await this.focusTarget();
-  }
-
-  public handleScrollStart(): void {
-    clearTimeout(this.scrollEndTimer);
-    this.isScrolling.set(true);
-  }
-
-  public handleScrollEnd(): void {
-    clearTimeout(this.scrollEndTimer);
-    this.scrollEndTimer = setTimeout(() => {
-      this.isScrolling.set(false);
-    }, 1000);
   }
 }
 

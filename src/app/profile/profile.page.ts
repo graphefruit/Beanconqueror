@@ -85,6 +85,7 @@ import {
   focusSetting,
   whenShown,
 } from '../settings/group/focus-setting';
+import { scrollLock } from '../settings/group/scroll-lock';
 import { SettingsGroupComponent } from '../settings/group/settings-group.component';
 import {
   DEVICE_PAGE_TITLES,
@@ -196,6 +197,9 @@ export class ProfilePage {
   /** Read again each time the hub shows (ionViewWillEnter). */
   private readonly backupAt = signal<number | undefined>(undefined);
   private readonly now = signal(Date.now());
+
+  /** Beside the hub, sliders are locked while the page scrolls. */
+  protected readonly scroll = scrollLock();
 
   /** Hub and group side by side (TabletLayoutService.split). */
   public readonly split = inject(TabletLayoutService).split;

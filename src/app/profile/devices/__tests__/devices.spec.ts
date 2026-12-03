@@ -24,6 +24,7 @@ import {
   SectionHarness,
 } from '../../../../test-utils/settings-section-harness';
 import { routes as homeRoutes } from '../../../home/home.routes';
+import { ScrollLock } from '../../../settings/group/scroll-lock';
 import { ProfilePane } from '../../profile-pane';
 import { DevicePageComponent } from '../device-page.component';
 import { DevicesOverviewComponent } from '../devices-overview.component';
@@ -617,22 +618,20 @@ describe('devices group', () => {
 
     it('holds the sliders while the page scrolls', async () => {
       await show(DevicePageComponent, {}, { page: 'live-graph' });
-      const page = harness.component as {
-        scrolling: () => boolean;
-        scrollStart(): void;
-        scrollEnd(): void;
+      const { scroll } = harness.component as {
+        scroll: ScrollLock;
       };
 
-      page.scrollStart();
-      expect(page.scrolling()).toBeTrue();
+      scroll.start();
+      expect(scroll.scrolling()).toBeTrue();
       jasmine.clock().install();
       try {
-        page.scrollEnd();
+        scroll.end();
         jasmine.clock().tick(1000);
       } finally {
         jasmine.clock().uninstall();
       }
-      expect(page.scrolling()).toBeFalse();
+      expect(scroll.scrolling()).toBeFalse();
     });
   });
 });

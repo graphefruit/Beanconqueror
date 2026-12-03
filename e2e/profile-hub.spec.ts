@@ -200,9 +200,11 @@ test.describe('wide tablet', () => {
       await expect(pane.getByRole('heading', { level: 2 })).toHaveCount(1);
       await expectNoAxeViolations(page);
 
-      // Back in the pane leads to the devices, the hub stays.
+      // Back in the pane leads to the devices, on the row that opened the
+      // page; the hub stays.
       await pane.getByRole('button', { name: 'Back', exact: true }).click();
-      await expect(title('Devices')).toBeFocused();
+      await expect(title('Devices')).toBeVisible();
+      await expect(pane.getByRole('button', { name: row })).toBeFocused();
     }
 
     // The live graph section stays one level below as well.

@@ -1,7 +1,7 @@
 <ion-header>
   <app-header [title]="'NAV_PROFILE' | translate" [subtitle]="nickname()" />
 </ion-header>
-<ion-content>
+<ion-content [scrollEvents]="split()" (ionScrollStart)="scroll.start()" (ionScrollEnd)="scroll.end()">
   @if (split()) {
     <div class="bq-split">
       <div class="pane">
@@ -24,11 +24,11 @@
         <!-- One level below the pane title: section titles are h3 here, h2 on a page of their own. -->
         <div appSubordinateHeadings>
           @if (devicePage(); as page) {
-            <app-device-content [page]="page" />
+            <app-device-content [page]="page" [scrolling]="scroll.scrolling()" />
           } @else if (panePage() === 'logs') {
             <app-log-content />
           } @else {
-            <app-settings-group [group]="selected()" />
+            <app-settings-group [group]="selected()" [scrolling]="scroll.scrolling()" />
           }
         </div>
       </section>
