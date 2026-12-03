@@ -12,10 +12,10 @@
         </ion-item>
         <div class="ion-padding" slot="content">
           @if (graph.sanremoOnly) {
-          <ion-note color="medium" class="ion-margin-bottom" style="display: block;">
+          <p class="intro">
             <ion-icon aria-hidden="true" name="information-circle-outline" />
             {{ "SANREMO_YOU_EXCLUSIVE_METRIC_HINT" | translate }}
-          </ion-note>
+          </p>
           }
           @for (color of colors; track color.title) {
           <ion-item lines="none">

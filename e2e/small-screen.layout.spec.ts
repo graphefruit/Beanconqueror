@@ -84,6 +84,16 @@ const SCREENS: Screen[] = [
     open: fromProfile('settings/info', 'app-settings-group-page'),
   },
   {
+    name: 'contact',
+    open: async (page) => {
+      await fromProfile('settings/info', 'app-settings-group-page')(page);
+      // eslint-disable-next-line playwright/no-raw-locators -- the row by its target, not its text
+      await page.locator('a[href="/home/profile/info/contact"]').click();
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+      await expect(page.locator('contact ion-content')).toBeVisible();
+    },
+  },
+  {
     name: 'hub with search hits',
     open: async (page) => {
       await tab('profile')(page);

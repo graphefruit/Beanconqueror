@@ -11,7 +11,6 @@ import {
   IonInput,
   IonItem,
   IonLabel,
-  IonNote,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { informationCircleOutline, refreshOutline } from 'ionicons/icons';
@@ -87,7 +86,6 @@ const COLORS: readonly { use: Use; theme: Theme; title: string }[] = [
     IonLabel,
     IonButton,
     IonIcon,
-    IonNote,
     IonInput,
   ],
 })

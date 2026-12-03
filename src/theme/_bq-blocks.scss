@@ -112,14 +112,43 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
       color: var(--bq-text-secondary);
     }
 
-    // The inset list clips its rows, so the focus ring of a row sits inside.
+    // The inset list clips its rows, so the focus ring sits inside the row,
+    // or inside the switch or box that fills it. Ionic raises the native box
+    // of a row above the row itself, which would hide a ring on the row; it
+    // is drawn on that box. The outer rows round their corners like the card,
+    // and the ring follows them instead of being cut off there.
     ion-item.ion-focused {
+      outline: none;
+    }
+
+    ion-item.ion-focused::part(native),
+    :is(ion-toggle, ion-checkbox, ion-radio):focus-visible,
+    :is(ion-radio, ion-select).ion-focused {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
     }
 
-    // A choice sheet: rows with ion-radio, the chosen one in ink.
+    > ion-item:first-of-type::part(native),
+    > ion-item:first-of-type > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+      border-start-start-radius: var(--bq-radius-card);
+      border-start-end-radius: var(--bq-radius-card);
+    }
+
+    > ion-item:last-of-type::part(native),
+    > ion-item:last-of-type > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+      border-end-start-radius: var(--bq-radius-card);
+      border-end-end-radius: var(--bq-radius-card);
+    }
+
+    // A choice sheet: rows with ion-radio, the chosen one in ink; boxes, too.
     ion-radio {
       --color-checked: var(--bq-text-primary);
+    }
+
+    ion-checkbox {
+      --checkbox-background-checked: var(--bq-text-primary);
+      --border-color-checked: var(--bq-text-primary);
+      --checkmark-color: var(--bq-surface-card);
     }
   }
 

@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { expectNoAxeViolations } from './support/axe';
+import { expectNoAxeViolations, setDarkTheme } from './support/axe';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { logPage } from './support/info';
 import { profileHub as hub, showProfileHub } from './support/profile';
@@ -11,6 +11,7 @@ import {
   openSettings,
   SETTINGS_GROUPS,
   SettingsGroup,
+  settingsPage,
   storedSetting,
 } from './support/settings';
 import { liveAnnouncer as liveRegion } from './support/toast';
@@ -249,4 +250,55 @@ test('every settings group, the logs and the folded rows of the devices pass axe
     devicePage(page).getByRole('slider', { name: /command delay/i }),
   ).toBeEnabled();
   await expectNoAxeViolations(page);
+});
+
+test('the hint of a Sanremo graph is readable and the log boxes fill in ink', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+  await openDevicePage(page, 'Live graph');
+  await devicePage(page)
+    .getByRole('button', { name: 'Water dispensed', exact: true })
+    .click();
+  await expect(
+    devicePage(page)
+      .getByText(/supported for the Sanremo YOU/)
+      .first(),
+  ).toBeVisible();
+  // The hint's contrast, in light and dark.
+  await expectNoAxeViolations(page);
+
+  await devicePage(page).getByRole('button', { name: 'Back' }).click();
+  await settingsPage(page)
+    .getByRole('link', { name: /^Device logs/ })
+    .click();
+  const scale = logPage(page).getByRole('checkbox', {
+    name: 'Bluetooth scale',
+  });
+  await scale.click();
+  await expect(scale).toBeChecked();
+  // The coral is kept for the one call to action, as for switches.
+  const fillAndInk = () =>
+    scale.evaluate((box) => {
+      const probe = document.createElement('div');
+      probe.style.color = 'var(--bq-text-primary)';
+      document.body.append(probe);
+      const ink = getComputedStyle(probe).color;
+      probe.remove();
+      const icon = box.shadowRoot!.querySelector('.checkbox-icon')!;
+      return [getComputedStyle(icon).backgroundColor, ink];
+    });
+  for (const dark of [false, true]) {
+    await setDarkTheme(page, dark);
+    // Ionic fades the fill when the theme changes.
+    await expect
+      .poll(
+        async () => {
+          const [fill, ink] = await fillAndInk();
+          return fill === ink ? 'ink' : `${fill} instead of ${ink}`;
+        },
+        { message: dark ? 'dark' : 'light' },
+      )
+      .toBe('ink');
+  }
 });

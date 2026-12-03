@@ -210,12 +210,19 @@ for (const theme of ['light', 'dark'] as const) {
 /**
  * Names the ancestors that cut off part of the ring around the focused item
  * that holds `target`: an overflow clip or paint containment (Ionic lists
- * use `contain: content`) whose box does not hold the whole ring.
+ * use `contain: content`) whose box, with its rounded corners, does not hold
+ * the whole ring. The ring follows the item's own corners.
  */
 async function ringClippedBy(target: Locator): Promise<string[]> {
   return target.evaluate((element) => {
     const root = element.getRootNode();
-    const item = root instanceof ShadowRoot ? root.host : element;
+    // The ring sits on the control itself (e.g. the native box of a row) or
+    // on the component that owns it.
+    const item =
+      getComputedStyle(element).outlineStyle !== 'none' ||
+      !(root instanceof ShadowRoot)
+        ? element
+        : root.host;
     // Focus scrolls a row at the bottom only just into view (WebKit leaves a
     // fraction of a pixel below the edge); that edge is the screen, not a clip.
     item.scrollIntoView({ block: 'center' });
@@ -228,6 +235,60 @@ async function ringClippedBy(target: Locator): Promise<string[]> {
       top: box.top - reach,
       right: box.right + reach,
       bottom: box.bottom + reach,
+    };
+
+    const corners = [
+      ['TopLeft', 1, 1],
+      ['TopRight', -1, 1],
+      ['BottomRight', -1, -1],
+      ['BottomLeft', 1, -1],
+    ] as const;
+    // The ring's corner arcs, sampled, as points the clip has to hold.
+    const ringRadius = (corner: string) =>
+      Math.max(
+        0,
+        parseFloat(style.getPropertyValue(`border-${corner}-radius`)) + reach,
+      );
+    const arcPoints = corners.flatMap(([corner, sx, sy]) => {
+      const r = ringRadius(
+        corner.replace(/([a-z])([A-Z])/, '$1-$2').toLowerCase(),
+      );
+      const cx = (sx > 0 ? ring.left : ring.right) + sx * r;
+      const cy = (sy > 0 ? ring.top : ring.bottom) + sy * r;
+      return Array.from({ length: 10 }, (_, step) => {
+        const angle = (step / 9) * (Math.PI / 2);
+        return {
+          x: cx - sx * r * Math.cos(angle),
+          y: cy - sy * r * Math.sin(angle),
+        };
+      });
+    });
+    const cutByCorner = (node: Element, inner: typeof ring): boolean => {
+      const css = getComputedStyle(node);
+      return corners.some(([corner, sx, sy]) => {
+        const name = corner.replace(/([a-z])([A-Z])/, '$1-$2').toLowerCase();
+        const border = Math.max(
+          parseFloat(
+            css.getPropertyValue(`border-${name.split('-')[0]}-width`),
+          ),
+          parseFloat(
+            css.getPropertyValue(`border-${name.split('-')[1]}-width`),
+          ),
+        );
+        const r =
+          parseFloat(css.getPropertyValue(`border-${name}-radius`)) - border;
+        if (!(r > 0.5)) {
+          return false;
+        }
+        const cx = (sx > 0 ? inner.left : inner.right) + sx * r;
+        const cy = (sy > 0 ? inner.top : inner.bottom) + sy * r;
+        return arcPoints.some(
+          ({ x, y }) =>
+            sx * (x - cx) < 0 &&
+            sy * (y - cy) < 0 &&
+            Math.hypot(x - cx, y - cy) > r + 0.5,
+        );
+      });
     };
 
     const clippers: string[] = [];
@@ -262,7 +323,8 @@ async function ringClippedBy(target: Locator): Promise<string[]> {
         ring.left < inner.left - 0.5 ||
         ring.top < inner.top - 0.5 ||
         ring.right > inner.right + 0.5 ||
-        ring.bottom > inner.bottom + 0.5
+        ring.bottom > inner.bottom + 0.5 ||
+        cutByCorner(node, inner)
       ) {
         clippers.push(`${node.tagName.toLowerCase()}.${node.className}`);
       }
@@ -325,6 +387,70 @@ for (const theme of ['light', 'dark'] as const) {
     await expectFocusRing(page, expert);
     // The accordion clips its header, so the ring sits inside the row.
     expect(await ringClippedBy(expert)).toEqual([]);
+  });
+}
+
+/**
+ * Share of the pixels along the top edge of `target` that show the ring
+ * colour on screen: a ring in the computed style can still lie under
+ * content Ionic raises above it.
+ */
+async function ringPainted(page: Page, target: Locator): Promise<number> {
+  const png = (await target.screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const probe = document.createElement('div');
+    probe.style.color = 'var(--bq-focus-ring)';
+    document.body.append(probe);
+    const [r, g, b] = getComputedStyle(probe).color.match(/\d+/g)!.map(Number);
+    probe.remove();
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    // The best line of the top band where the inset ring lies; the edge
+    // itself may fall between two device pixels.
+    const isRing = (data: Uint8ClampedArray, index: number) =>
+      Math.abs(data[index] - r) +
+        Math.abs(data[index + 1] - g) +
+        Math.abs(data[index + 2] - b) <
+      60;
+    let best = 0;
+    for (let y = 0; y < Math.min(12, image.height); y++) {
+      const line = context.getImageData(0, y, image.width, 1).data;
+      let ring = 0;
+      for (let index = 0; index < line.length; index += 4) {
+        ring += isRing(line, index) ? 1 : 0;
+      }
+      best = Math.max(best, ring / image.width);
+    }
+    return best;
+  }, png);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the ring of the first and last row of a card keeps its rounded corners (${theme})`, async ({
+    page,
+  }) => {
+    await startWithSkippedFirstRun(page);
+    await setTheme(page, theme);
+    await openFromProfile(page, 'Devices');
+
+    // Scale opens the first card, Refractometer closes it; a switch closes
+    // the last one.
+    for (const row of [
+      page.getByRole('link', { name: /^Scale/ }),
+      page.getByRole('link', { name: /^Refractometer/ }),
+      page.getByRole('switch', { name: /^Bluetooth device connection/ }),
+    ]) {
+      await expectFocusRing(page, row);
+      expect(await ringClippedBy(row), String(row)).toEqual([]);
+      // The ring is seen across the row, not only at its rounded ends.
+      expect(await ringPainted(page, row), String(row)).toBeGreaterThan(0.8);
+    }
   });
 }
 
