@@ -1,9 +1,9 @@
-import { inject, Service, Signal, signal } from '@angular/core';
+import { inject, Service, Signal } from '@angular/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
-import { readSettled, StoreHub } from '../core/store-hub';
+import { collectionVersion, readSettled, StoreHub } from '../core/store-hub';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
 
@@ -151,7 +151,7 @@ export function buildBrewsByRef(
 export class BrewUsageStore {
   private readonly brews = inject(UIBrewStorage);
   private readonly hub = inject(StoreHub);
-  private readonly version = signal(0);
+  private readonly version = collectionVersion(this.brews);
 
   public readonly byMill = this.usageBy('mill');
   public readonly byPreparation = this.usageBy('method_of_preparation');
@@ -166,14 +166,6 @@ export class BrewUsageStore {
     method_of_preparation: this.brewsBy('method_of_preparation'),
     water: this.brewsBy('water'),
   };
-
-  public constructor() {
-    const markStale = () => this.version.update((version) => version + 1);
-    // Stores live as long as the app, so there is nothing to unsubscribe.
-    this.brews.attachOnEvent().subscribe(markStale);
-    // The first read of the brews sends no event.
-    this.brews.storageReady().then(markStale, markStale);
-  }
 
   /**
    * The brews of one bean, grinder, method or water as new instances, built

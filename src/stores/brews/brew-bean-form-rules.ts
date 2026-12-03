@@ -5,6 +5,7 @@ import {
   BrewBeans,
   hasBeanParts,
   normalizeBeanParts,
+  roundGrams,
 } from './brew-bean-rules';
 
 /**
@@ -15,10 +16,6 @@ import {
  */
 
 export type BeanPartWeight = 'grind_weight' | 'bean_weight_in';
-
-function round(grams: number): number {
-  return Math.round(grams * 100) / 100;
-}
 
 function weight(value: unknown): number {
   const grams = typeof value === 'string' ? gramsOfText(value) : value;
@@ -36,7 +33,7 @@ export function gramsOfText(text: string | number | null | undefined): number {
     typeof text === 'number'
       ? text
       : parseFloat(String(text ?? '').replace(/,/g, '.'));
-  return Number.isFinite(grams) && grams > 0 ? round(grams) : 0;
+  return Number.isFinite(grams) && grams > 0 ? roundGrams(grams) : 0;
 }
 
 /**
@@ -125,7 +122,7 @@ export function withoutPart(
  */
 export function formBeansOfParts(parts: readonly IBrewBeanPart[]): BrewBeans {
   const sum = (_key: BeanPartWeight) =>
-    round(parts.reduce((_s, _part) => _s + weight(_part[_key]), 0));
+    roundGrams(parts.reduce((_s, _part) => _s + weight(_part[_key]), 0));
   const beans: BrewBeans = {
     bean: parts[0]?.bean ?? '',
     grind_weight: sum('grind_weight'),

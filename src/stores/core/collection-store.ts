@@ -1,4 +1,4 @@
-import { computed, signal, Signal } from '@angular/core';
+import { computed, Signal } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
@@ -8,7 +8,7 @@ import type {
 } from '../../classes/storageClass';
 import type { UILog } from '../../services/uiLog';
 import { DeepReadonly, freezeInDev } from './read-only';
-import { readSettled, StoreHub } from './store-hub';
+import { collectionVersion, readSettled, StoreHub } from './store-hub';
 import { isStoredObject } from './stored-entry-fields';
 
 /** What a store reads from a legacy collection; every `StorageClass` has it. */
@@ -51,7 +51,7 @@ interface Snapshot<T> {
  * entry changed, and several changes before a read cost one comparison.
  */
 export class CollectionStore<T extends StoredEntry> {
-  private readonly version = signal(0);
+  private readonly version: Signal<number>;
   private readonly snapshot: Signal<Snapshot<T>>;
   private skipped = 0;
   private lastWrite: Promise<unknown> = Promise.resolve();
@@ -84,6 +84,7 @@ export class CollectionStore<T extends StoredEntry> {
     private readonly toStored: (entry: T) => unknown,
     hub: StoreHub,
   ) {
+    this.version = collectionVersion(source);
     const empty: Snapshot<T> = { entries: [], prints: [] };
     this.snapshot = readSettled(
       hub,
@@ -95,12 +96,7 @@ export class CollectionStore<T extends StoredEntry> {
     );
     this.entries = computed(() => this.snapshot().entries);
     this.isRead = readSettled(hub, source, this.version, () => true, false);
-    const markStale = () => this.version.update((version) => version + 1);
     this.changes = source.attachOnEvent();
-    // Stores live as long as the app, so there is nothing to unsubscribe.
-    this.changes.subscribe(markStale);
-    // The first read of the collection sends no event.
-    source.storageReady().then(markStale, markStale);
   }
 
   /**
