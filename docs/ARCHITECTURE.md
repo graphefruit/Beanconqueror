@@ -1485,34 +1485,32 @@ check against the synthetic test data.
 Browser test conventions (fixtures, native boundary, axe baseline) are described
 in `DEVELOPING.md`.
 
-### Coverage of new code
+### Coverage
 
-New code is listed in `NEW_CODE` at the top of `src/karma.conf.js`, as globs
-relative to the repository root. `pnpm test:coverage` runs the unit tests with
-coverage (CI runs it instead of `pnpm test`) and fails when a TypeScript file
-matched by the list
+`pnpm test:coverage` runs the unit tests with coverage (CI runs it instead of
+`pnpm test`) and fails when a TypeScript file under `src/`
 
 - has less than 80 % of its statements or of its lines covered, or
 - is not loaded by any unit test.
 
-Every file has to reach the threshold on its own. Spec files, helpers in
-`__tests__` folders and files without code of their own (only types,
-re-exports or an `export default` value without functions) are not checked,
-whether a test loads them or not. Legacy code has no threshold; the overall figure in
-the summary includes it. The HTML report lands in `coverage/`, which is not
-committed.
+Every file has to reach the threshold on its own; a new file needs no entry
+anywhere. Spec files, helpers in `__tests__` folders and files without code of
+their own (only types, re-exports or an `export default` value without
+functions) are not checked, whether a test loads them or not. The HTML report
+lands in `coverage/`, which is not committed.
 
-Every new code structure **must** be added to the list in the commit that
-creates it:
+Old code below the threshold is frozen in `tools/coverage-old-code.json`. The
+list only shrinks:
 
-- a new folder: its glob, e.g. `'src/services/<feature>/**'`;
-- a new file in a folder that is not listed: its path, e.g.
-  `'src/services/theme/theme-plugins.ts'`.
+- an entry that reaches 80 % or no longer exists fails the run until it is
+  removed;
+- `pnpm check:ratchets` (in CI) fails an entry that `feature/relaunch` does not
+  list.
 
-An entry that matches no file fails the run as well, so a renamed or removed
-folder cannot drop out of the check unnoticed. Only code under `src/` can be
-listed: the test build instruments nothing else, so the test tooling in `e2e/`
-and `tools/` is outside this rule.
+`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites the list from the run; review
+the diff, it may only remove lines. Only code under `src/` is checked: the test
+build instruments nothing else, so the test tooling in `e2e/` and `tools/` is
+outside this rule.
 
 ### Performance budgets
 
