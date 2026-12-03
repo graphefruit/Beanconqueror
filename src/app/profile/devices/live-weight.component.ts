@@ -30,7 +30,7 @@ const START = 'DEVICES.LIVE.START_REACHED';
 /**
  * The weight of the connected scale with the first drip and timer start
  * thresholds as marks. The weight is no live region, it is read on request;
- * only reaching a mark is announced, once, through the status line.
+ * only reaching a mark is announced, once, and shown below.
  */
 @Component({
   selector: 'app-live-weight',
@@ -55,7 +55,7 @@ const START = 'DEVICES.LIVE.START_REACHED';
           <span
             class="mark"
             [class.start]="mark.key === start"
-            [style.left.%]="mark.at"
+            [style.inset-inline-start.%]="mark.at"
           ></span>
         }
       </div>
@@ -74,7 +74,7 @@ const START = 'DEVICES.LIVE.START_REACHED';
     } @else {
       <p class="hint">{{ 'DEVICES.LIVE.NOT_CONNECTED' | translate }}</p>
     }
-    <p class="reached" role="status">{{ reachedText() }}</p>
+    <p class="reached">{{ reachedText() }}</p>
   `,
   styles: `
     :host {
@@ -210,11 +210,11 @@ export class LiveWeightComponent {
     this.reached = reached;
     const last = crossed.at(-1);
     if (last) {
-      this.reachedText.set(
-        this.translate.instant(last.key, {
-          weight: this.format(last.grams),
-        }) as string,
-      );
+      const text = this.translate.instant(last.key, {
+        weight: this.format(last.grams),
+      }) as string;
+      this.reachedText.set(text);
+      this.announcer.announce(text);
     } else if (reached.size === 0) {
       this.reachedText.set('');
     }

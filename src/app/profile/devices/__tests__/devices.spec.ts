@@ -400,17 +400,31 @@ describe('devices group', () => {
         await harness.settle();
       };
       const live = harness.element.querySelector('app-live-weight');
-      const status = () => live.querySelector('[role="status"]').textContent;
+      const reached = () => live.querySelector('.reached').textContent;
 
       await weigh(0.5);
       expect(live.querySelector('.weight').textContent).toContain('0.5 g');
-      expect(live.querySelector('.weight').closest('[aria-live]')).toBeNull();
-      expect(status()).toBe('First drip detected from 0.2 g');
+      // Only the Announcer speaks: no live region of its own.
+      expect(live.querySelector('[role="status"], [aria-live]')).toBeNull();
+      expect(reached()).toBe('First drip detected from 0.2 g');
+      expect(announce.calls.allArgs()).toEqual([
+        ['First drip detected from 0.2 g'],
+      ]);
 
+      await weigh(0.6);
       await weigh(1.2);
-      expect(status()).toBe('The timer would start now (from 1.0 g)');
-      expect(live.querySelectorAll('.mark').length).toBe(2);
+      expect(reached()).toBe('The timer would start now (from 1.0 g)');
+      expect(announce.calls.allArgs()).toEqual([
+        ['First drip detected from 0.2 g'],
+        ['The timer would start now (from 1.0 g)'],
+      ]);
+      const marks = [...live.querySelectorAll<HTMLElement>('.mark')];
+      expect(marks.length).toBe(2);
+      // Placed from the start side, as the fill grows, also right to left.
+      expect(marks[0].style.insetInlineStart).not.toBe('');
+      expect(marks[0].style.left).toBe('');
 
+      announce.calls.reset();
       (
         [...live.querySelectorAll('ion-button')].find((each) =>
           each.textContent.includes('Announce'),
