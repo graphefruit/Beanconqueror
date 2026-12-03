@@ -45,8 +45,8 @@ import { IonButtons, IonTitle, IonToolbar } from '@ionic/angular';
   `,
 })
 export class HeaderComponent {
-  title = input.required<string>();
-  subtitle = input<string>();
+  public readonly title = input.required<string>();
+  public readonly subtitle = input<string>();
   /** The title of a redesigned page: one line, ending in an ellipsis (K5). */
-  singleLine = input(false, { transform: booleanAttribute });
+  public readonly singleLine = input(false, { transform: booleanAttribute });
 }

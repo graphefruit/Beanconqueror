@@ -154,6 +154,12 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
     }
   }
 
+  // A list beside its detail takes the full width of a tablet, not the
+  // reading column of app.scss: the detail gets what the list leaves.
+  &.bq-tablet .ion-page.bq-split-page {
+    --bq-content-inset: var(--bq-content-gutter);
+  }
+
   // ── Reading column: running text stops at about 68 characters ────────────
   .bq-measure {
     max-width: 68ch;
