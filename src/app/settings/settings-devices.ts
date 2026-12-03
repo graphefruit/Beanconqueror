@@ -124,6 +124,29 @@ export class SettingsDevices {
       : this.editor.change(removed);
   }
 
+  /** The stored entry of a known device, e.g. to restore it after `forget`. */
+  public known(
+    type: DeviceType,
+    id: string,
+  ): IKnownBluetoothDevice | undefined {
+    return (this.editor.settings().known_bluetooth_devices ?? []).find(
+      (entry) => sameDevice(entry, { kind: type, id }),
+    );
+  }
+
+  /** Lists a forgotten device again, as it was stored. */
+  public restore(entry: IKnownBluetoothDevice): Promise<boolean> {
+    return this.editor.change({
+      known_bluetooth_devices: [
+        ...withoutDevice(
+          this.editor.settings().known_bluetooth_devices ?? [],
+          entry,
+        ),
+        entry,
+      ] as IKnownBluetoothDevice[],
+    });
+  }
+
   /** Stores the user's name of a known device; blank removes it. */
   public rename(type: DeviceType, id: string, label: string): Promise<boolean> {
     return this.editor.change({

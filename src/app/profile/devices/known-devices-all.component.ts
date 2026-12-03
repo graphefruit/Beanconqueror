@@ -29,7 +29,10 @@ import { DEVICE_KIND_TITLE } from './devices';
       {{ 'DEVICES.SECTION.BLUETOOTH' | translate }}
     </app-section-title>
     @if (empty()) {
-      <p class="note">{{ 'DEVICES.KNOWN_EMPTY' | translate }}</p>
+      <!-- Takes focus when the last known device was forgotten. -->
+      <p class="note known-empty" tabindex="-1">
+        {{ 'DEVICES.KNOWN_EMPTY' | translate }}
+      </p>
     }
     @for (kind of kinds; track kind) {
       <div class="kind">

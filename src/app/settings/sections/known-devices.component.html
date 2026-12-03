@@ -7,7 +7,7 @@
 }
 <ion-list role="list" [attr.aria-labelledby]="headingId()">
   @for (row of rows(); track row.id; let index = $index) {
-  <ion-item role="listitem" lines="full" [class.known-other-phone]="row.status === 'other-phone'">
+  <ion-item role="listitem" lines="full">
     <ion-label class="ion-text-wrap">
       <div class="field-label">{{ row.title }}@if (row.showType) {<span>, {{ row.type }}</span>}</div>
       <p>

@@ -1513,7 +1513,8 @@
         "LABEL": "Name des Geräts",
         "FORGET_TITLE": "Gerät vergessen?",
         "FORGET_QUESTION": "{{name}} wird aus den bekannten Geräten entfernt. Eine neue Suche findet es wieder.",
-        "FORGET_ACTIVE_QUESTION": "{{name}} wird getrennt und aus den bekannten Geräten entfernt. Eine neue Suche findet es wieder."
+        "FORGET_ACTIVE_QUESTION": "{{name}} wird getrennt und aus den bekannten Geräten entfernt. Eine neue Suche findet es wieder.",
+        "FORGOTTEN": "{{name}} vergessen"
     },
     "BLUETOOTH_SWITCH_DEVICE": "Gerät wechseln",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "Generiere QR-Code \/ NFC",

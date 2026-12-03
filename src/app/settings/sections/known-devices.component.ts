@@ -26,6 +26,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { UIAlert } from '../../../services/uiAlert';
+import { UIToast } from '../../../services/uiToast';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
   KnownDeviceRow,
@@ -91,6 +92,7 @@ export class KnownDevicesComponent {
   private readonly translate = inject(TranslateService);
   private readonly deviceState = inject(DeviceState);
   private readonly uiAlert = inject(UIAlert);
+  private readonly uiToast = inject(UIToast);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   protected readonly belowTitle =
@@ -162,7 +164,11 @@ export class KnownDevicesComponent {
     }
   }
 
-  /** After asking; focus then goes to the device at its place, else to Connect. */
+  /**
+   * After asking; focus then goes to the device at its place, else to Connect
+   * or to the note that none is left. Undo lists the device again; the one in
+   * use stays disconnected.
+   */
   public async forget(row: KnownDeviceRow, index: number): Promise<void> {
     const answer = await this.uiAlert.showConfirm(
       row.active
@@ -172,9 +178,22 @@ export class KnownDevicesComponent {
       true,
       { name: row.title },
     );
+    const entry = this.devices.known(this.kind(), row.id);
     if (answer !== 'YES' || !(await this.devices.forget(this.kind(), row.id))) {
       return;
     }
+    this.focusAfterForget(index);
+    if (
+      entry &&
+      (await this.uiToast.showUndoToast('KNOWN_DEVICES.FORGOTTEN', {
+        name: row.title,
+      }))
+    ) {
+      await this.devices.restore(entry);
+    }
+  }
+
+  private focusAfterForget(index: number): void {
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
@@ -186,7 +205,7 @@ export class KnownDevicesComponent {
         focusWhenShown(
           buttons[Math.min(index, buttons.length - 1)] ??
             list?.querySelector<HTMLElement>(
-              'ion-item[button], .known-rename',
+              'ion-item[button], .known-rename, .known-empty',
             ) ??
             null,
         );

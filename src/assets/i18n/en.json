@@ -1513,7 +1513,8 @@
         "LABEL": "Name of the device",
         "FORGET_TITLE": "Forget device?",
         "FORGET_QUESTION": "{{name}} is removed from the known devices. A new search finds it again.",
-        "FORGET_ACTIVE_QUESTION": "{{name}} is disconnected and removed from the known devices. A new search finds it again."
+        "FORGET_ACTIVE_QUESTION": "{{name}} is disconnected and removed from the known devices. A new search finds it again.",
+        "FORGOTTEN": "{{name}} forgotten"
     },
     "BLUETOOTH_SWITCH_DEVICE": "Switch device",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "Generate share code \/ nfc",
