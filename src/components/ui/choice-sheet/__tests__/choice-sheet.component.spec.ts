@@ -84,6 +84,33 @@ describe('ChoiceSheetComponent', () => {
     expect(modal.dismiss).toHaveBeenCalledOnceWith('LIGHT', CHOSEN_ROLE);
   });
 
+  it('stays open while the arrow keys move through the values, so a keyboard reaches every one', () => {
+    const group = element().querySelector('ion-radio-group');
+    // Ionic checks the next radio on an arrow key and reports it as a change.
+    group.dispatchEvent(
+      new CustomEvent('ionChange', {
+        detail: {
+          value: 'LIGHT',
+          event: new KeyboardEvent('keydown', { key: 'ArrowUp' }),
+        },
+      }),
+    );
+
+    expect(modal.dismiss).not.toHaveBeenCalled();
+  });
+
+  for (const key of ['Enter', ' ']) {
+    it(`closes with the focused value on ${key === ' ' ? 'Space' : key}`, () => {
+      const radio = element().querySelector('ion-radio') as HTMLElement & {
+        value: string;
+      };
+      radio.value = 'LIGHT';
+      radio.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+      expect(modal.dismiss).toHaveBeenCalledOnceWith('LIGHT', CHOSEN_ROLE);
+    });
+  }
+
   it('closes without a value from its close button', () => {
     const close = element().querySelector('ion-buttons ion-button');
     expect(close.getAttribute('aria-label')).toBe('Close');

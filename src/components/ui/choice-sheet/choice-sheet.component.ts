@@ -74,7 +74,11 @@ export const CHOSEN_ROLE = 'choose';
     </ion-header>
     <ion-content>
       <ion-list class="bq-rows" inset>
-        <ion-radio-group [value]="value()" (ionChange)="choose($event)">
+        <ion-radio-group
+          [value]="value()"
+          (ionChange)="choose($event)"
+          (keydown)="chooseByKey($event)"
+        >
           @for (option of options(); track $index) {
             <ion-item>
               <ion-radio [value]="option.value" justify="space-between">
@@ -118,7 +122,20 @@ export class ChoiceSheetComponent<T> {
   }
 
   protected choose(event: RadioGroupCustomEvent<T>): void {
+    // Ionic checks the next radio on an arrow key; closing then would leave
+    // a keyboard only the neighbour of the chosen value. Keys choose below.
+    if (event.detail.event instanceof KeyboardEvent) {
+      return;
+    }
     void this.close(event.target, event.detail.value, CHOSEN_ROLE);
+  }
+
+  protected chooseByKey(event: KeyboardEvent): void {
+    const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
+    if (radio && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      void this.close(radio, radio.value as T, CHOSEN_ROLE);
+    }
   }
 
   /** Closes the sheet the element sits in. */
