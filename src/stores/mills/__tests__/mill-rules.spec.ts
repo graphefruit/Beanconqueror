@@ -1,4 +1,11 @@
-import { grindSetting, millChoices, millLists } from '../mill-rules';
+import { IGrindScale } from '../../../interfaces/mill/iMill';
+import {
+  grindSetting,
+  millChoices,
+  millFieldStates,
+  millLists,
+  scaleFit,
+} from '../mill-rules';
 
 describe('millLists', () => {
   // Stored data may lack a name or have no boolean as `finished`.
@@ -153,5 +160,87 @@ describe('millChoices', () => {
         photos: false,
       },
     ] as never);
+  });
+});
+
+describe('millFieldStates', () => {
+  it('hides a field whose switch is off, whatever the brews have', () => {
+    expect(
+      millFieldStates(
+        { has_adjustable_speed: false, has_timer: false },
+        { speedUsed: true, timerUsed: true },
+      ),
+    ).toEqual({ speed: 'hidden', timer: 'hidden' });
+  });
+
+  it('folds a field that is on but has no value at any brew yet', () => {
+    expect(
+      millFieldStates(
+        { has_adjustable_speed: true, has_timer: true },
+        { speedUsed: false, timerUsed: true },
+      ),
+    ).toEqual({ speed: 'collapsed', timer: 'open' });
+  });
+
+  it('changes nothing at the grinder: the stored switch stays as it is', () => {
+    const mill = Object.freeze({ has_adjustable_speed: true, has_timer: true });
+
+    millFieldStates(mill, { speedUsed: false, timerUsed: false });
+
+    expect(mill).toEqual({ has_adjustable_speed: true, has_timer: true });
+  });
+});
+
+describe('scaleFit', () => {
+  const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
+  const brews = (...grinds: unknown[]) =>
+    grinds.map((grind_size) => Object.freeze({ grind_size }));
+
+  it('counts the grind sizes that fit and names the most frequent that do not', () => {
+    const fit = scaleFit(
+      brews(
+        '24',
+        '24',
+        24,
+        ' 25 ',
+        '24 fein',
+        '24 fein',
+        '24 fein',
+        '23-24',
+        '23-24',
+        '2,5',
+        'x',
+        '',
+        '  ',
+        null,
+        undefined,
+      ),
+      CLICKS,
+    );
+
+    expect(fit).toEqual({
+      fitting: 4,
+      unfitting: 7,
+      examples: [
+        { text: '24 fein', count: 3 },
+        { text: '23-24', count: 2 },
+        { text: '2,5', count: 1 },
+      ],
+    });
+  });
+
+  it('fits nothing to free text and skips damaged entries', () => {
+    const fit = scaleFit([null, 'x', ...brews('24', { a: 1 })], {
+      kind: 'text',
+    });
+
+    expect([fit.fitting, fit.unfitting]).toEqual([0, 1]);
+  });
+
+  it('only reads: the brews stay as they were', () => {
+    const stored = brews('24 fein');
+
+    expect(() => scaleFit(stored, CLICKS)).not.toThrow();
+    expect(stored).toEqual([{ grind_size: '24 fein' }]);
   });
 });

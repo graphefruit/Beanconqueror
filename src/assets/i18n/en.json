@@ -1733,6 +1733,7 @@
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "Russian",
     "MILL_HAS_ADJUSTABLE_SPEED": "Has adjustable speed",
     "MILL_HAS_TIMER": "Has timer",
+    "MILL_ADD_EVENT": "Add event",
     "MILL_GRIND_SAY_NUMBER": "{{value}}",
     "MILL_GRIND_SAY_CLICKS": "{{value}} clicks",
     "MILL_GRIND_SAY_MICRON": "{{value}} micrometres",
