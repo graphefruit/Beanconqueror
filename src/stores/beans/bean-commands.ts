@@ -10,6 +10,7 @@ import {
   needsFrozenId,
   newFrozenId,
 } from './bean-form-rules';
+import { refreshFromQrCode } from './bean-rules';
 import { BeanStore, toLegacyBean } from './bean.store';
 
 /**
@@ -70,6 +71,13 @@ export class BeanCommands {
       stored = bean.internal_share_code;
     });
     return saved ? stored : undefined;
+  }
+
+  /** The bean as the roaster's QR code describes it now; see `refreshFromQrCode`. */
+  public refreshFromQrCode(uuid: string, fromCode: IBean): Promise<boolean> {
+    return this.beans.update(uuid, (bean) => {
+      Object.assign(bean, refreshFromQrCode(bean, fromCode));
+    });
   }
 
   /** Stores the bean of the add form as a new bean; `bean` stays as it is. */
