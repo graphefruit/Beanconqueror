@@ -104,6 +104,23 @@ describe('Settings', () => {
     });
   });
 
+  describe('pitch of the voice', () => {
+    it('is normal for a new installation', () => {
+      expect(new Settings().text_to_speech_pitch).toBe(1);
+    });
+
+    it('keeps a stored pitch outside the range the voice takes', () => {
+      const settings = new Settings();
+
+      settings.initializeByObject({
+        ...JSON.parse(JSON.stringify(new Settings())),
+        text_to_speech_pitch: 3,
+      });
+
+      expect(settings.text_to_speech_pitch).toBe(3);
+    });
+  });
+
   describe('user profile', () => {
     function storedSettingsWithUser(_user: unknown): Settings {
       const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;

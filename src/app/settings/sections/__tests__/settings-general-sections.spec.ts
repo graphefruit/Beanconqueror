@@ -58,6 +58,20 @@ describe('settings sections of the general tab', () => {
       });
     }
 
+    it('show archived green beans with their own switch', async () => {
+      const harness = new SectionHarness(SettingsArchiveComponent);
+      harness.configure();
+      harness.given({ show_roasting_section: true });
+      await harness.render();
+
+      await harness.tap(
+        harness.checkbox(harness.t('PAGE_SETTINGS_SHOW_ARCHIVED_GREEN_BEANS')),
+      );
+
+      expect(harness.stored().show_archived_green_beans).toBeFalse();
+      expect(harness.stored().show_archived_mills).toBeTrue();
+    });
+
     it('name the archive checkboxes of the statistics after their section', async () => {
       const harness = new SectionHarness(SettingsStatisticsComponent);
       harness.configure();
@@ -389,6 +403,17 @@ describe('settings sections of the general tab', () => {
       expect(shown()).not.toContain(
         harness.t('TEXT_TO_SPEECH.ANDROID_RATE_HINT'),
       );
+    });
+
+    it('offers the pitch the voice takes and shows a stored one out of it at the nearest', async () => {
+      harness.given({ text_to_speech_pitch: 3 });
+      await openSpeech();
+
+      const pitch = harness.element.querySelectorAll('ion-range')[2];
+      expect(pitch.getAttribute('min')).toBe('0.5');
+      expect(pitch.getAttribute('max')).toBe('2');
+      expect(pitch.querySelector('.ion-label').textContent.trim()).toBe('2');
+      expect(harness.stored().text_to_speech_pitch).toBe(3);
     });
 
     it('leaves pitch and rate to the device in a store build', async () => {
