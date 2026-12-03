@@ -43,6 +43,7 @@ import { VisualizerService } from '../../services/visualizerService/visualizer-s
 import { BaristamodeBrewCommands } from '../../stores/baristamode/baristamode-brew-commands';
 import { toLegacyShot } from '../../stores/baristamode/baristamode-brew.store';
 import { shotActions } from '../../stores/brews/brew-action-rules';
+import { confirmAndDelete } from '../../stores/delete-flow';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
@@ -144,7 +145,7 @@ export class BaristamodeBrewInformationComponent {
     }
   }
 
-  public async showBrewActions(event): Promise<void> {
+  public async showBrewActions(event: Event): Promise<void> {
     event.stopPropagation();
     event.stopImmediatePropagation();
     const role = await ActionsPopoverComponent.pick(this.modalCtrl, {
@@ -164,7 +165,7 @@ export class BaristamodeBrewInformationComponent {
   private async internalBrewAction(action: BREW_ACTION) {
     switch (action) {
       case BREW_ACTION.DELETE:
-        await this.deleteBrew();
+        await this.deleteShot();
         break;
       case BREW_ACTION.VISUALIZER:
         await this.shareToVisualizer();
@@ -183,23 +184,22 @@ export class BaristamodeBrewInformationComponent {
     }
   }
 
-  public async deleteBrew(): Promise<void> {
-    const choice = await this.uiAlert.showConfirm(
-      'DELETE_BREW_QUESTION',
-      'SURE_QUESTION',
-      true,
-    );
-    if (choice !== 'YES') {
-      return;
-    }
+  private deleteShot(): Promise<void> {
     const uuid = this.brew().config.uuid;
-    if (
-      await storedOrReported(this.uiAlert, () =>
-        this.baristamodeBrewCommands.deleteShot(uuid),
-      )
-    ) {
-      this.uiToast.showInfoToast('TOAST_BREW_DELETED_SUCCESSFULLY');
-    }
+    return confirmAndDelete(
+      { alert: this.uiAlert, toast: this.uiToast },
+      {
+        question: 'DELETE_BREW_QUESTION',
+        // A shot that could not be removed has told the user already.
+        run: async () =>
+          (await storedOrReported(this.uiAlert, () =>
+            this.baristamodeBrewCommands.deleteShot(uuid),
+          ))
+            ? 'deleted'
+            : 'reported',
+        toast: 'TOAST_BREW_DELETED_SUCCESSFULLY',
+      },
+    );
   }
 
   public async shareToVisualizer() {

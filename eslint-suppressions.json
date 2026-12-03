@@ -2288,9 +2288,6 @@
     }
   },
   "src/components/baristamode-brew-information/baristamode-brew-information.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "no-empty": {
       "count": 3
     }
@@ -2335,11 +2332,6 @@
   "src/components/brew-information/brew-information.component.html": {
     "@angular-eslint/template/eqeqeq": {
       "count": 1
-    }
-  },
-  "src/components/brew-information/brew-information.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
     }
   },
   "src/components/brew-share/__tests__/brew-share.component.spec.ts": {

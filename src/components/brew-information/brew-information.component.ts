@@ -46,8 +46,6 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { Brew } from '../../classes/brew/brew';
-import { storedOrReported } from '../../classes/storedOrReported';
-import BREW_TRACKING from '../../data/tracking/brewTracking';
 import { ChipButtonDirective } from '../../directive/chip-button.directive';
 import { LongPressDirective } from '../../directive/long-press.directive';
 import { StarsNameDirective } from '../../directive/stars-name.directive';
@@ -66,21 +64,10 @@ import { PreparationFunction } from '../../pipes/preparation/preparationFunction
 import { ToFixedPipe } from '../../pipes/toFixed';
 import { BrewBeanNames } from '../../services/brewBeanNames/brew-bean-names';
 import { buildBrewImportProvenanceChip } from '../../services/brewImport/brew-import-provenance';
-import { BrewTrackingService } from '../../services/brewTracking/brew-tracking.service';
-import { UIAlert } from '../../services/uiAlert';
-import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBrewHelper } from '../../services/uiBrewHelper';
-import { UIGraphHelper } from '../../services/uiGraphHelper';
-import { UIHealthKit } from '../../services/uiHealthKit';
-import { UIHelper } from '../../services/uiHelper';
-import { UIImage } from '../../services/uiImage';
-import { UIToast } from '../../services/uiToast';
-import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
 import { brewActions } from '../../stores/brews/brew-action-rules';
+import { BrewActionRunner } from '../../stores/brews/brew-action-runner';
 import { shareOfBean } from '../../stores/brews/brew-bean-names';
-import { BrewCommands } from '../../stores/brews/brew-commands';
-import { DeleteCommands } from '../../stores/delete-commands';
-import { confirmAndDelete } from '../../stores/delete-flow';
+import { brewFieldVisible } from '../../stores/brews/brew-visibility-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
@@ -135,20 +122,9 @@ export class BrewInformationComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly settingsStore = inject(SettingsStore);
-  readonly uiBrewHelper = inject(UIBrewHelper);
-  private readonly brewCommands = inject(BrewCommands);
-  private readonly deleteCommands = inject(DeleteCommands);
-  private readonly uiToast = inject(UIToast);
-  private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiAlert = inject(UIAlert);
-  private readonly uiImage = inject(UIImage);
+  private readonly runner = inject(BrewActionRunner);
   private readonly modalCtrl = inject(ModalController);
-  readonly uiHelper = inject(UIHelper);
   private readonly translate = inject(TranslateService);
-  private readonly brewTracking = inject(BrewTrackingService);
-  private readonly uiHealthKit = inject(UIHealthKit);
-  private readonly visualizerService = inject(VisualizerService);
-  private readonly uiGraphHelper = inject(UIGraphHelper);
   private readonly beanNames = inject(BrewBeanNames);
 
   constructor() {
@@ -268,46 +244,45 @@ export class BrewInformationComponent implements OnInit {
   }
 
   public async showBrew() {
-    await this.detailBrew();
+    await this.runner.run(BREW_ACTION.DETAIL, this.brew());
     this.emitAction(BREW_ACTION.DETAIL);
-  }
-
-  public async showBrewGraph() {
-    await this.uiGraphHelper.detailBrewGraph(this.brew());
   }
 
   public openImportedProvenance(event: Event, sourceUrl: string): void {
     event.stopPropagation();
     event.stopImmediatePropagation();
-    this.uiHelper.openExternalWebpage(sourceUrl);
+    this.runner.openLink(sourceUrl);
   }
 
-  public async showBrewActions(event): Promise<void> {
+  public async showBrewActions(event: Event): Promise<void> {
     event.stopPropagation();
     event.stopImmediatePropagation();
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      BREW_TRACKING.ACTIONS.POPOVER_ACTIONS,
-    );
-    const role = await ActionsPopoverComponent.pick(this.modalCtrl, {
+    this.runner.trackMenu();
+    const brew = this.brew();
+    const preparation = brew.getPreparation();
+    const role = (await ActionsPopoverComponent.pick(this.modalCtrl, {
       id: 'brew-popover-actions',
       openedBy: event,
-      items: brewActions(this.brew(), {
+      items: brewActions(brew, {
         settings: this.settings(),
-        ratingVisible: this.uiBrewHelper.fieldVisible(
+        ratingVisible: brewFieldVisible(
           this.settings().manage_parameters.rating,
-          this.brew().getPreparation().manage_parameters.rating,
-          this.brew().getPreparation().use_custom_parameters,
+          preparation.manage_parameters.rating,
+          preparation.use_custom_parameters,
         ),
-        archived: this.brew().isArchived(),
+        archived: brew.isArchived(),
       }).map((entry) => popoverAction(entry)),
       breakpoints: [0, 0.75, 1],
       initialBreakpoint: 1,
-    });
-    if (role !== undefined) {
-      await this.internalBrewAction(role as BREW_ACTION);
-      this.emitAction(role as BREW_ACTION);
+    })) as BREW_ACTION | undefined;
+    if (role === undefined) {
+      return;
     }
+    await this.runner.run(role, brew);
+    if (role === BREW_ACTION.SHARE) {
+      await BrewShareComponent.open(this.modalCtrl, brew);
+    }
+    this.emitAction(role);
   }
 
   /** A deleted brew takes its card out of the list while the action is awaited. */
@@ -317,232 +292,11 @@ export class BrewInformationComponent implements OnInit {
     }
   }
 
-  public async showVisualizerShot() {
-    this.uiHelper.openExternalWebpage(
-      // Visualizer URL should be in the right format due to checkVisualizerURL method in settings.ts
-      this.settings().visualizer_url +
-        'shots/' +
-        this.brew().customInformation.visualizer_id,
-    );
-  }
-  public async shareToVisualizer() {
-    try {
-      await this.uiAlert.withLoadingSpinner(() =>
-        this.visualizerService.uploadToVisualizer(this.brew()),
-      );
-    } catch {
-      // The service has logged the failure and told the user.
-    }
-  }
-
-  public async fastRepeatBrew() {
-    if (this.uiBrewHelper.canBrewIfNotShowMessage()) {
-      this.uiAnalytics.trackEvent(
-        BREW_TRACKING.TITLE,
-        BREW_TRACKING.ACTIONS.FAST_REPEAT,
-      );
-      // Without the archived bean it would be another brew; "Repeat" lets the user choose.
-      if (this.uiBrewHelper.repeatBeansState(this.brew()) === 'archived') {
-        await this.uiAlert.showMessage(
-          'BREW_REPEAT_ARCHIVED_BEAN',
-          undefined,
-          undefined,
-          true,
-        );
-        return;
-      }
-      const repeatBrew = this.uiBrewHelper.copyBrewToRepeat(this.brew());
-      if (!repeatBrew) {
-        await this.uiAlert.showMessage(
-          'BREW_REPEAT_MISSING_DATA',
-          undefined,
-          undefined,
-          true,
-        );
-        return;
-      }
-      const saved = await storedOrReported(this.uiAlert, () =>
-        this.brewCommands.repeat(repeatBrew),
-      );
-      if (!saved) {
-        return;
-      }
-
-      this.brewTracking.trackBrew(repeatBrew);
-      if (
-        this.settings().track_caffeine_consumption &&
-        repeatBrew.getCaffeinatedAmount() > 0
-      ) {
-        this.uiHealthKit.trackCaffeineConsumption(
-          repeatBrew.getCaffeinatedAmount(),
-          new Date(),
-        );
-      }
-
-      this.uiToast.showInfoToast('TOAST_BREW_REPEATED_SUCCESSFULLY');
-
-      // If fast repeat is used, also recheck if bean package is consumed
-      for (const bean of this.brew().getBeans()) {
-        await this.uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(
-          bean,
-        );
-      }
-    }
-  }
-
-  public async longPressEditBrew(event) {
+  public async longPressEditBrew(event: Event) {
     event.stopPropagation();
     event.stopImmediatePropagation();
-    await this.editBrew();
+    await this.runner.run(BREW_ACTION.EDIT, this.brew());
     this.emitAction(BREW_ACTION.EDIT);
-  }
-  public async editBrew() {
-    await this.uiBrewHelper.editBrew(this.brew());
-  }
-  public async ratingBrew() {
-    await this.uiBrewHelper.rateBrew(this.brew());
-  }
-  public async repeatBrew() {
-    if (this.uiBrewHelper.canBrewIfNotShowMessage()) {
-      this.uiAnalytics.trackEvent(
-        BREW_TRACKING.TITLE,
-        BREW_TRACKING.ACTIONS.REPEAT,
-      );
-      await this.uiBrewHelper.repeatBrew(this.brew());
-    }
-  }
-
-  /**
-   * The card shows the change with the brew it gets anew once it is saved,
-   * as do the other places that show the brew.
-   */
-  public async toggleFavourite() {
-    const favourite = !this.brew().favourite;
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      favourite
-        ? BREW_TRACKING.ACTIONS.ADD_FAVOURITE
-        : BREW_TRACKING.ACTIONS.REMOVE_FAVOURITE,
-    );
-    const saved = await storedOrReported(this.uiAlert, () =>
-      this.brewCommands.setFavourite(this.brew().config.uuid, favourite),
-    );
-    if (saved) {
-      this.uiToast.showInfoToast(
-        favourite
-          ? 'TOAST_BREW_FAVOURITE_ADDED'
-          : 'TOAST_BREW_FAVOURITE_REMOVED',
-      );
-    }
-  }
-
-  public async toggleBestBrew() {
-    await storedOrReported(this.uiAlert, () =>
-      this.brewCommands.setBestBrew(
-        this.brew().config.uuid,
-        !this.brew().best_brew,
-      ),
-    );
-  }
-
-  public async detailBrew() {
-    await this.uiBrewHelper.detailBrew(this.brew());
-  }
-
-  public async cupBrew() {
-    await this.uiBrewHelper.cupBrew(this.brew());
-  }
-
-  public async showMapCoordinates() {
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      BREW_TRACKING.ACTIONS.SHOW_MAP,
-    );
-    this.uiHelper.openExternalWebpage(this.brew().getCoordinateMapLink());
-  }
-
-  public async viewPhotos() {
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      BREW_TRACKING.ACTIONS.PHOTO_VIEW,
-    );
-    await this.uiImage.viewPhotos(this.brew());
-  }
-
-  private async internalBrewAction(action: BREW_ACTION) {
-    switch (action) {
-      case BREW_ACTION.REPEAT:
-        await this.repeatBrew();
-        break;
-      case BREW_ACTION.DETAIL:
-        await this.detailBrew();
-        break;
-      case BREW_ACTION.EDIT:
-        await this.editBrew();
-        break;
-      case BREW_ACTION.DELETE:
-        await this.deleteBrew();
-        break;
-      case BREW_ACTION.PHOTO_GALLERY:
-        await this.viewPhotos();
-        break;
-      case BREW_ACTION.CUPPING:
-        await this.cupBrew();
-        break;
-      case BREW_ACTION.SHOW_MAP_COORDINATES:
-        await this.showMapCoordinates();
-        break;
-      case BREW_ACTION.FAST_REPEAT:
-        await this.fastRepeatBrew();
-        break;
-      case BREW_ACTION.TOGGLE_FAVOURITE:
-        await this.toggleFavourite();
-        break;
-      case BREW_ACTION.SHARE:
-        await this.share();
-        break;
-      case BREW_ACTION.VISUALIZER:
-        await this.shareToVisualizer();
-        break;
-      case BREW_ACTION.RATING:
-        await this.ratingBrew();
-        break;
-      case BREW_ACTION.TOGGLE_BEST_BREW:
-        await this.toggleBestBrew();
-        break;
-      case BREW_ACTION.SHOW_VISUALIZER:
-        await this.showVisualizerShot();
-        break;
-      case BREW_ACTION.SHOW_GRAPH:
-        await this.showBrewGraph();
-        break;
-      default:
-        break;
-    }
-  }
-
-  public async share() {
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      BREW_TRACKING.ACTIONS.SHARE,
-    );
-    await BrewShareComponent.open(this.modalCtrl, this.brew());
-  }
-
-  public async deleteBrew(): Promise<void> {
-    await confirmAndDelete(
-      { alert: this.uiAlert, toast: this.uiToast },
-      {
-        question: 'DELETE_BREW_QUESTION',
-        track: () =>
-          this.uiAnalytics.trackEvent(
-            BREW_TRACKING.TITLE,
-            BREW_TRACKING.ACTIONS.DELETE,
-          ),
-        run: () => this.deleteCommands.deleteBrew(this.brew().config.uuid),
-        toast: 'TOAST_BREW_DELETED_SUCCESSFULLY',
-      },
-    );
   }
 
   protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;

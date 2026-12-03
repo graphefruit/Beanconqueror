@@ -64,6 +64,12 @@ describe('confirmAndDelete', () => {
     ]);
   });
 
+  it('deletes an entry nothing tracks', async () => {
+    await run(flow('deleted', { track: undefined }));
+
+    expect(steps).toEqual(['run', 'toast']);
+  });
+
   it('asks a single text with its parameters', async () => {
     await run(
       flow('deleted', {

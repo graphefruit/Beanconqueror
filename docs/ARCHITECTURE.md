@@ -1506,6 +1506,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/classes/, src/inte
   signal.
 - Commands, runners and helpers import no screen class; the page or the overlay
   helper opens screens.
+  Example: `BrewActionRunner` (`src/stores/brews/brew-action-runner.ts`) runs
+  the actions of the brew card; the card opens the menu and the share screen.
 - Data changes reach the UI through store signals, not through
   `EventQueueService` or `attachOnEvent` (rule R3).
 

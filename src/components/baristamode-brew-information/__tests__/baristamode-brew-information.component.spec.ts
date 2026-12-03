@@ -251,11 +251,22 @@ describe('BaristamodeBrewInformationComponent', () => {
     expect(text(fixture)).toContain('00:31');
   });
 
-  describe('deleting', () => {
+  describe('deleting from the menu', () => {
+    /** Picks "Delete" in the menu of the shot. */
+    async function deleteShotFromMenu(
+      fixture: ComponentFixture<OnPushHostComponent>,
+    ): Promise<void> {
+      spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(BREW_ACTION.DELETE);
+      await card(fixture).showBrewActions({
+        stopPropagation: () => undefined,
+        stopImmediatePropagation: () => undefined,
+      } as unknown as Event);
+    }
+
     it('deletes the shot after the question and says so', async () => {
       const fixture = await render();
 
-      await card(fixture).deleteBrew();
+      await deleteShotFromMenu(fixture);
 
       expect(showConfirm).toHaveBeenCalledOnceWith(
         'DELETE_BREW_QUESTION',
@@ -272,7 +283,7 @@ describe('BaristamodeBrewInformationComponent', () => {
       showConfirm.and.resolveTo('NO');
       const fixture = await render();
 
-      await card(fixture).deleteBrew();
+      await deleteShotFromMenu(fixture);
 
       expect(deleteShot).not.toHaveBeenCalled();
       expect(showInfoToast).not.toHaveBeenCalled();
@@ -282,7 +293,7 @@ describe('BaristamodeBrewInformationComponent', () => {
       deleteShot.and.resolveTo(false);
       const fixture = await render();
 
-      await card(fixture).deleteBrew();
+      await deleteShotFromMenu(fixture);
 
       expect(showInfoToast).not.toHaveBeenCalled();
       expect(showMessage).toHaveBeenCalledOnceWith(
@@ -422,16 +433,6 @@ describe('BaristamodeBrewInformationComponent', () => {
       expect(flow.weight).toEqual([
         { actual_weight: 36 } as BrewFlow['weight'][0],
       ]);
-    });
-
-    it('asks before deleting from the menu', async () => {
-      showConfirm.and.resolveTo('NO');
-      pickFromMenu(BREW_ACTION.DELETE);
-
-      await (await withShot({})).showBrewActions(event());
-
-      expect(showConfirm).toHaveBeenCalledTimes(1);
-      expect(deleteShot).not.toHaveBeenCalled();
     });
 
     it('does nothing when the menu is closed', async () => {

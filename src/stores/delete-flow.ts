@@ -7,7 +7,7 @@ import type { TranslatedText } from './delete-rules';
 export interface DeleteFlow {
   /** A translation key, or texts with their parameters asked as one. */
   readonly question: string | readonly TranslatedText[];
-  readonly track: () => void;
+  readonly track?: () => void;
   /** Called only once the user agreed: reads the entry as it is then. */
   readonly run: () => Promise<Deletion>;
   readonly toast: string;
@@ -51,7 +51,7 @@ export async function confirmAndDelete(
   }
 
   const remove = async (): Promise<Deletion> => {
-    _flow.track();
+    _flow.track?.();
     const deletion = await _flow.run();
     if (deletion === 'deleted') {
       void _ui.toast.showInfoToast(_flow.toast);
