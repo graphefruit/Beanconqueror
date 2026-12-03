@@ -456,18 +456,14 @@ describe('BeanInformationComponent', () => {
     expect(value(overused, 'Consumed')).toBe('120g of 100g (-20g)');
   });
 
-  itKnownWrong(
-    'shows no age for a bean without a roasting date',
-    'it is "0 days old", also after an import from Excel',
-    async () => {
-      inEnglish();
-      beans.change([storedBean('undated', { name: 'Undated', weight: 250 })]);
+  it('shows no age for a bean without a roasting date', async () => {
+    inEnglish();
+    beans.change([storedBean('undated', { name: 'Undated', weight: 250 })]);
 
-      const card = await render(beans.entries[0] as IBean);
+    const card = await render(beans.entries[0] as IBean);
 
-      expect(['', '-']).toContain(value(card, 'Roasted before'));
-    },
-  );
+    expect(['', '-']).toContain(value(card, 'Roasted before'));
+  });
 
   it('shows the price per kilogram rounded to two digits', async () => {
     inEnglish();
@@ -1409,48 +1405,44 @@ describe('BeanInformationComponent', () => {
         );
       }
 
-      itKnownWrong(
-        "overwrites only the roaster's data and keeps what the user added",
-        'the whole bean is replaced, only its uuid is kept',
-        async () => {
-          beans.change([
-            storedBean('alpha', {
-              ...alpha,
-              favourite: true,
-              finished: true,
-              frozenDate: '2026-02-01T10:00:00.000Z',
-              unfrozenDate: '2026-02-20T10:00:00.000Z',
-              frozenGroupId: 'group-1',
-              frozenNote: 'Top drawer',
-              internal_share_code: 'INTERNAL-1',
-              bean_roast_information: {
-                ...new Bean().bean_roast_information,
-                bean_uuid: 'green',
-              },
-              config: { ...alpha.config, unix_timestamp: 1700000000 },
-            }),
-          ]);
-          await fixture.whenStable();
-          serverSends('From server');
+      it("overwrites only the roaster's data and keeps what the user added", async () => {
+        beans.change([
+          storedBean('alpha', {
+            ...alpha,
+            favourite: true,
+            finished: true,
+            frozenDate: '2026-02-01T10:00:00.000Z',
+            unfrozenDate: '2026-02-20T10:00:00.000Z',
+            frozenGroupId: 'group-1',
+            frozenNote: 'Top drawer',
+            internal_share_code: 'INTERNAL-1',
+            bean_roast_information: {
+              ...new Bean().bean_roast_information,
+              bean_uuid: 'green',
+            },
+            config: { ...alpha.config, unix_timestamp: 1700000000 },
+          }),
+        ]);
+        await fixture.whenStable();
+        serverSends('From server');
 
-          await card.showBeanActions(event());
+        await card.showBeanActions(event());
 
-          const refreshed = handed(beans.update);
-          expect(refreshed.name).toBe('From server');
-          expect(refreshed.rating).toBe(4);
-          expect(refreshed.favourite).toBeTrue();
-          expect(refreshed.finished).toBeTrue();
-          expect(refreshed.frozenId).toBe('F1');
-          expect(refreshed.frozenDate).toBe('2026-02-01T10:00:00.000Z');
-          expect(refreshed.unfrozenDate).toBe('2026-02-20T10:00:00.000Z');
-          expect(refreshed.frozenGroupId).toBe('group-1');
-          expect(refreshed.frozenNote).toBe('Top drawer');
-          expect(refreshed.attachments).toEqual(['photo.jpg']);
-          expect(refreshed.bean_roast_information.bean_uuid).toBe('green');
-          expect(refreshed.internal_share_code).toBe('INTERNAL-1');
-          expect(refreshed.config.unix_timestamp).toBe(1700000000);
-        },
-      );
+        const refreshed = handed(beans.update);
+        expect(refreshed.name).toBe('From server');
+        expect(refreshed.rating).toBe(4);
+        expect(refreshed.favourite).toBeTrue();
+        expect(refreshed.finished).toBeTrue();
+        expect(refreshed.frozenId).toBe('F1');
+        expect(refreshed.frozenDate).toBe('2026-02-01T10:00:00.000Z');
+        expect(refreshed.unfrozenDate).toBe('2026-02-20T10:00:00.000Z');
+        expect(refreshed.frozenGroupId).toBe('group-1');
+        expect(refreshed.frozenNote).toBe('Top drawer');
+        expect(refreshed.attachments).toEqual(['photo.jpg']);
+        expect(refreshed.bean_roast_information.bean_uuid).toBe('green');
+        expect(refreshed.internal_share_code).toBe('INTERNAL-1');
+        expect(refreshed.config.unix_timestamp).toBe(1700000000);
+      });
 
       itKnownWrong(
         'tells that the data was refreshed only once the bean is stored',

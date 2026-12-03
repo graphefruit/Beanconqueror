@@ -2694,24 +2694,20 @@ describe('SettingsDataComponent files of an export and an import', () => {
         },
       ],
     ] as [string, () => Promise<Uint8Array>][]) {
-      itKnownWrong(
-        `refuses ${name} as no backup, so the data stays as it is`,
-        'reports only that the file could not be read',
-        async () => {
-          await android();
-          readZipsForReal();
-          await writeBytes('Beanconqueror.zip', await bytes());
+      it(`refuses ${name} as no backup, so the data stays as it is`, async () => {
+        await android();
+        readZipsForReal();
+        await writeBytes('Beanconqueror.zip', await bytes());
 
-          const importJSON = await readPickedZip();
+        const importJSON = await readPickedZip();
 
-          expect(importedBackups(importJSON)).toEqual([]);
-          expect(database.set).not.toHaveBeenCalled();
-          expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
-            'IMPORT_NOT_A_BACKUP',
-            jasmine.any(String),
-          );
-        },
-      );
+        expect(importedBackups(importJSON)).toEqual([]);
+        expect(database.set).not.toHaveBeenCalled();
+        expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+          'IMPORT_NOT_A_BACKUP',
+          jasmine.any(String),
+        );
+      });
     }
 
     itKnownWrong(

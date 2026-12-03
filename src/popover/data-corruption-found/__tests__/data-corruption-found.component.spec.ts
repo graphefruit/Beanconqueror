@@ -6,7 +6,6 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { DataCorruptionFoundComponent } from '../data-corruption-found.component';
 
 describe('DataCorruptionFoundComponent', () => {
@@ -140,49 +139,35 @@ describe('DataCorruptionFoundComponent', () => {
     expect(dismiss).not.toHaveBeenCalled();
   });
 
-  itKnownWrong(
-    'does not say that the data was found in an automatic backup, as it comes from the backup file',
-    'always says it was found inside an automatic backup file',
-    async () => {
-      const fixture = await render();
+  it('does not say that the data was found in an automatic backup, as it comes from the backup file', async () => {
+    const fixture = await render();
 
-      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-      expect(text).not.toContain('found inside an automatic backup');
-    },
-  );
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toContain('found inside an automatic backup');
+  });
 
-  itKnownWrong(
-    'shows its heading, explanation and buttons in the language of the app',
-    'shows them in English in every language',
-    async () => {
-      const translate = TestBed.inject(TranslateService);
-      translate.setTranslation('de', de);
-      translate.use('de');
-      const fixture = await render();
+  it('shows its heading, explanation and buttons in the language of the app', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', de);
+    translate.use('de');
+    const fixture = await render();
 
-      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-      for (const english of [
-        'Data corruption found',
-        'Import backup',
-        'Dont import backup',
-        'how much data',
-      ]) {
-        expect(text).withContext(english).not.toContain(english);
-      }
-    },
-  );
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    for (const english of [
+      'Data corruption found',
+      'Import backup',
+      'Dont import backup',
+      'how much data',
+    ]) {
+      expect(text).withContext(english).not.toContain(english);
+    }
+  });
 
-  itKnownWrong(
-    'names the columns of the comparison in a header row, so screen readers read each number with its column',
-    'puts the column names straight into the table without a header row',
-    async () => {
-      const fixture = await render();
+  it('names the columns of the comparison in a header row, so screen readers read each number with its column', async () => {
+    const fixture = await render();
 
-      const table = (fixture.nativeElement as HTMLElement).querySelector(
-        'table',
-      );
-      expect(table?.querySelectorAll('thead tr th').length).toBe(3);
-      expect(table?.querySelectorAll('tbody tr').length).toBe(4);
-    },
-  );
+    const table = (fixture.nativeElement as HTMLElement).querySelector('table');
+    expect(table?.querySelectorAll('thead tr th').length).toBe(3);
+    expect(table?.querySelectorAll('tbody tr').length).toBe(4);
+  });
 });

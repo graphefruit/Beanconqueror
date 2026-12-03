@@ -1,7 +1,6 @@
 import { Subject } from 'rxjs';
 
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
-import { itKnownWrong } from '../../../../test-utils/known-wrong';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 /** The average flow and the live pressure tile above the graph. */
@@ -59,15 +58,11 @@ describe('BrewBrewingGraphComponent live tiles', () => {
   });
 
   describe('pressure', () => {
-    itKnownWrong(
-      'shows the live pressure with its unit bar',
-      "shows the bare number, '0' instead of '0 bar'",
-      () => {
-        component.setActualPressureInformation(0);
+    it('shows the live pressure with its unit bar', () => {
+      component.setActualPressureInformation(0);
 
-        expect(tile.textContent).toBe('0 bar');
-      },
-    );
+      expect(tile.textContent).toBe('0 bar');
+    });
 
     it('hands the live pressure to the maximized graph while it is open', () => {
       const shown: number[] = [];
