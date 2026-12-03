@@ -742,7 +742,9 @@ describe('VirtualListComponent', () => {
       await settle();
       await scrollTo(0);
 
-      // Nothing but the content above lies at the top of the list.
+      // Nothing but the content above lies at the top of the list. Hit
+      // testing finds only what is in the viewport.
+      scroller().scrollIntoView();
       const above = fixture.nativeElement.querySelector('.above');
       above.style.visibility = 'hidden';
       const { left, right } = scroller().getBoundingClientRect();

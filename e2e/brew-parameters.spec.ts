@@ -9,6 +9,7 @@ import {
   brewAction,
   brewField,
   chooseInBrewSelect,
+  dragParameterAbove,
   fillBrewField,
   openAddBrew,
   openBrewParameterPage,
@@ -207,39 +208,11 @@ test('sorted parameters change the order of the brew form', async ({
   page,
 }) => {
   await openBrewParameterPage(page, 'Sort parameters');
-  // The drag handle is hidden from screen readers, whose users move rows with
-  // the move buttons instead, so it is found by its element.
-  const row = (label: string) =>
-    page.locator('ion-item').filter({
-      has: page.getByText(label, { exact: true }),
-    });
-  const handle = row('Brew Temperature').locator('ion-reorder');
-  const target = row('Bean Type');
   await expect(
     page.getByRole('main').filter({ hasText: 'Before brewing' }),
   ).toContainText(/Before brewing\s*Bean Type\s*Bean weight/);
 
-  // hover() waits until the page transition has settled.
-  await target.hover();
-  await handle.hover();
-  const from = (await handle.boundingBox())!;
-  const to = (await target.boundingBox())!;
-  const x = from.x + from.width / 2;
-  const startY = from.y + from.height / 2;
-  // Drop above the first row, which the group clamps to the first position.
-  const endY = to.y - 20;
-  await page.mouse.move(x, startY);
-  await page.mouse.down();
-  const steps = 12;
-  for (let i = 1; i <= steps; i++) {
-    await page.mouse.move(x, startY + ((endY - startY) * i) / steps);
-  }
-  // Ionic applies moves once per frame; release only after the row has
-  // visibly passed the first one, or the drop lands one row too low.
-  await expect(async () => {
-    expect(await top(row('Brew Temperature'))).toBeLessThan(await top(target));
-  }).toPass();
-  await page.mouse.up();
+  await dragParameterAbove(page, 'Brew Temperature', 'Bean Type');
   // The dropped row is moved in the markup once the drop has completed.
   await expect(
     page.getByRole('main').filter({ hasText: 'Before brewing' }),
