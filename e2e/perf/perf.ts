@@ -355,14 +355,11 @@ export function busyNote(testInfo: TestInfo): string {
 }
 
 export interface ScrollResult {
-  /** From the first scroll step until the last entry is rendered. */
+  /** From the first scroll step until the screen heights asked for are scrolled. */
   duration: number;
-  /** Screen heights scrolled, which grow with the entries and their height. */
+  /** Screen heights scrolled. */
   screens: number;
-  /**
-   * `duration` per screen height scrolled: the cost of a screen, apart from how long the list
-   * is. The total time also grows when the rows get taller, without any row costing more.
-   */
+  /** `duration` per screen height scrolled: the cost of a screen. */
   perScreen: number;
   frames: number;
   /** Frames that took longer than 50 ms (below 20 fps). */
@@ -373,17 +370,17 @@ export interface ScrollResult {
 
 /**
  * Scrolls the virtual list that contains `firstItemId` down by `stepScreens` screen heights per
- * frame until the element `lastItemId` is rendered at the bottom, like a fast fling. The list is
- * the building block `app-virtual-list`, whose `ion-content` scrolls.
+ * frame until `screens` screen heights are scrolled, like a fast fling. The list is the building
+ * block `app-virtual-list`, whose `ion-content` scrolls. Fails if the list ends before.
  */
-export async function scrollListToEnd(
+export async function scrollListBy(
   page: Page,
   firstItemId: string,
-  lastItemId: string,
+  screens: number,
   stepScreens = 3,
 ): Promise<ScrollResult> {
   return page.evaluate(
-    async ({ firstItemId, lastItemId, stepScreens }) => {
+    async ({ firstItemId, screens, stepScreens }) => {
       const perf = (window as unknown as PerfWindow).__perf;
       const scroller = document
         .getElementById(firstItemId)
@@ -399,15 +396,14 @@ export async function scrollListToEnd(
       const start = performance.now();
       const frames: number[] = [];
       let previous = start;
-      for (;;) {
-        const atBottom =
-          scroller.scrollTop + scroller.clientHeight >=
-          scroller.scrollHeight - 2;
-        if (atBottom && document.getElementById(lastItemId)) {
-          break;
-        }
-        if (performance.now() - start > 600_000) {
-          throw new Error(`#${lastItemId} not reached after 10 minutes`);
+      const target = startTop + scroller.clientHeight * screens;
+      // Twice the ideal step count leaves room for row height corrections; more means the list ended or got stuck.
+      const maxSteps = Math.ceil(screens / stepScreens) * 2;
+      while (scroller.scrollTop < target) {
+        if (frames.length >= maxSteps) {
+          throw new Error(
+            `scrolled only ${Math.round((scroller.scrollTop - startTop) / scroller.clientHeight)} of ${screens} screens`,
+          );
         }
         scroller.scrollTop += scroller.clientHeight * stepScreens;
         await nextFrame();
@@ -416,21 +412,21 @@ export async function scrollListToEnd(
         previous = now;
       }
       const end = performance.now();
-      const screens = (scroller.scrollTop - startTop) / scroller.clientHeight;
+      const scrolled = (scroller.scrollTop - startTop) / scroller.clientHeight;
       const tasks = perf.longTasks
         .filter((t) => t.end > start && t.start < end)
         .map((t) => t.end - t.start);
       return {
         duration: Math.round(end - start),
-        screens: Math.round(screens),
-        perScreen: Math.round(((end - start) / screens) * 10) / 10,
+        screens: Math.round(scrolled),
+        perScreen: Math.round(((end - start) / scrolled) * 10) / 10,
         frames: frames.length,
         slowFrames: frames.filter((f) => f > 50).length,
         longestFrame: Math.round(Math.max(0, ...frames)),
         longestTask: Math.round(Math.max(0, ...tasks)),
       };
     },
-    { firstItemId, lastItemId, stepScreens },
+    { firstItemId, screens, stepScreens },
   );
 }
 

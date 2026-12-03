@@ -27,7 +27,7 @@ import {
   markFileChange,
   measureMachineLoad,
   report,
-  scrollListToEnd,
+  scrollListBy,
   seedDatabase,
   throttleCpu,
   waitUntilSettled,
@@ -106,6 +106,15 @@ async function startWithData(
   );
   return { data, start };
 }
+
+/**
+ * Screen heights the brew list test scrolls: fewer than the list of 7,000 brews has, so every
+ * tier scrolls the same distance in a few seconds instead of up to two minutes to its end.
+ */
+const SCROLL_SCREENS = 300;
+
+/** The export test waits for the download this long beyond the export budget. */
+const EXPORT_TIMEOUT_RESERVE = 10_000;
 
 const delays: Partial<Record<keyof Budget, number>> = FIXED_DELAYS;
 
@@ -195,13 +204,12 @@ for (const tier of TIERS) {
       }
     });
 
-    test('brew list opens and scrolls to the end', async ({
+    test(`brew list opens and scrolls ${SCROLL_SCREENS} screens`, async ({
       page,
     }, testInfo) => {
       const { data } = await startWithData(page, tier, testInfo);
       const open = data.BREWS.filter((b) => isOpenBrew(data, b));
       const newest = open[open.length - 1];
-      const oldest = open[0];
 
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
       const list = await waitUntilSettled(
@@ -212,10 +220,10 @@ for (const tier of TIERS) {
       await expect(
         page.getByRole('tab', { name: tabName(`Current ( ${open.length} )`) }),
       ).toBeVisible();
-      const scroll = await scrollListToEnd(
+      const scroll = await scrollListBy(
         page,
         `brew-${newest.config.uuid}`,
-        `brew-${oldest.config.uuid}`,
+        SCROLL_SCREENS,
       );
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'brew list', {
@@ -540,9 +548,14 @@ for (const tier of TIERS) {
       await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
       await page.getByRole('link', { name: /^Settings/ }).click();
 
+      const exportButton = page.getByRole('button', { name: /^Export / });
+      await expect(exportButton).toBeVisible();
+      // A missing or slow download fails within seconds of its budget, not after minutes.
       const [download] = await Promise.all([
-        page.waitForEvent('download', { timeout: 300_000 }),
-        page.getByRole('button', { name: /^Export / }).click(),
+        page.waitForEvent('download', {
+          timeout: (budget?.export ?? 300_000) + EXPORT_TIMEOUT_RESERVE,
+        }),
+        exportButton.click(),
       ]);
       // From the tap on Export until the app hands the ZIP to the browser.
       const duration = await downloadAfterInput(page);
