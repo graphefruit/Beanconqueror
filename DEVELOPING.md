@@ -89,7 +89,15 @@ pnpm lint
 pnpm exec eslint "src/**/*.ts" "src/**/*.html" --prune-suppressions
 ```
 
-Do not regenerate the file with `--suppress-all` to hide new errors.
+Do not regenerate the file with `--suppress-all` to hide new errors. Suppressions may only shrink;
+existing errors are frozen only in the own commit of a newly enabled rule:
+
+```shell
+pnpm exec eslint "src/**/*.ts" "src/**/*.html" --suppress-rule <rule id>
+```
+
+`pnpm check:ratchets` (also in CI) compares the file with `origin/feature/relaunch` and fails when a
+rule has more suppressions there, unless `feature/relaunch` does not report that rule as an error yet.
 
 Every new component must be `OnPush`: `@angular-eslint/prefer-on-push-component-change-detection`
 fails a component with `ChangeDetectionStrategy.Eager`, and the existing ones are suppressed.
@@ -155,7 +163,8 @@ translations, test support) runs the full suite. A new spec needs an entry there
 
 `e2e/accessibility.spec.ts` runs axe (WCAG 2.2 AA and best practices) on the main areas in light
 and dark. Known violations are listed per area and theme in `e2e/accessibility-baseline.json` as
-`<rule id> | <selector>`. Like the lint suppressions, the file may only shrink:
+`<rule id> | <selector>`. Like the lint suppressions, the file may only shrink. Entries are added
+only in the own commit of a newly checked rule, or when a known violation moves (see below):
 
 - A violation not in the baseline fails the test. Fix it rather than adding it.
 - A baseline entry that no longer occurs fails the test as well ("please remove from

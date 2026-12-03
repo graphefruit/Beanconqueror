@@ -157,7 +157,8 @@ layer").
 - Component and directive selectors use the `app` prefix (`eslint.config.mjs`);
   older code does not always follow it, which is why the rule is a warning.
 - ESLint errors that already existed are recorded in `eslint-suppressions.json`;
-  the file may only shrink (`DEVELOPING.md`).
+  the file may only shrink. Errors are frozen only in the own commit of a newly
+  enabled rule; `pnpm check:ratchets` enforces this in CI (`DEVELOPING.md`).
 - Formatting and import order come from Prettier (`package.json`, `prettier`),
   run on staged files by lint-staged.
 - Unit tests live in a `__tests__` folder next to the code they test
