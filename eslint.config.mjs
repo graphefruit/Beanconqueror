@@ -7,6 +7,10 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
   {
+    // A disable comment that no longer disables anything fails, so it cannot outlive its reason.
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+  },
+  {
     files: ['**/*.ts'],
     extends: [
       eslint.configs.recommended,
