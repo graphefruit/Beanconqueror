@@ -82,7 +82,8 @@ export class UIUpdate {
    * backup restored at the start goes by its VERSION entry alone.
    *
    * Before the first open update that isBackedUpBefore() the current data is
-   * written into a backup file, once. When it cannot be written, none of
+   * written into a backup file, once; for data without any done update
+   * before the first one. When it cannot be written, none of
    * them runs and the next start tries again. Not for an empty database,
    * and not for UPDATE_18 opened again by an import: the imported file holds
    * that data, and the data before the import was backed up already.
@@ -107,6 +108,9 @@ export class UIUpdate {
     const isOpen = (_update: string) =>
       !this.uiVersionStorage.getVersion().checkIfDataVersionWasUpdated(_update);
     const openAtStart = hasData && DATA_UPDATES.some(isOpen);
+    const noneDone = DATA_UPDATES.every(isOpen);
+    const backsUpBefore = (_update: string) =>
+      isBackedUpBefore(_update, noneDone);
     let backedUp = true;
     this.unsavedUpdate = undefined;
 
@@ -115,7 +119,7 @@ export class UIUpdate {
         hasData &&
         DATA_UPDATES.some(
           (_update) =>
-            isBackedUpBefore(_update) &&
+            backsUpBefore(_update) &&
             !this.uiVersionStorage
               .getVersion()
               .checkIfDataVersionWasUpdated(_update),
@@ -139,7 +143,7 @@ export class UIUpdate {
       for (const updateVersion of DATA_UPDATES) {
         if (
           backupPending &&
-          isBackedUpBefore(updateVersion) &&
+          backsUpBefore(updateVersion) &&
           !version.checkIfDataVersionWasUpdated(updateVersion)
         ) {
           backupPending = false;
@@ -166,7 +170,7 @@ export class UIUpdate {
       // data is backed up, which only holds for an update backed up before.
       if (backedUp && hasData && !_afterImport) {
         await this.__noteFailedUpdate(
-          failedUpdate !== undefined && isBackedUpBefore(failedUpdate)
+          failedUpdate !== undefined && backsUpBefore(failedUpdate)
             ? failedUpdate
             : undefined,
         );

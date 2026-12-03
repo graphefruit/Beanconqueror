@@ -26,7 +26,7 @@ import { UiVersionStorage } from '../uiVersionStorage';
  */
 function createDeviceDatabase(
   _initial: Record<string, unknown>,
-  _state: { readable: boolean },
+  _state: { readable: boolean; unreadableKeys?: string[] },
 ) {
   const data = new Map<string, unknown>(
     Object.entries(structuredClone(_initial)),
@@ -39,7 +39,7 @@ function createDeviceDatabase(
       return Promise.resolve();
     },
     get: (key: string) =>
-      _state.readable
+      _state.readable && !_state.unreadableKeys?.includes(key)
         ? Promise.resolve(data.has(key) ? structuredClone(data.get(key)) : null)
         : unreadable(),
     forEach: (cb: (value: unknown, key: string, i: number) => void) => {
@@ -750,7 +750,9 @@ describe('UIStorage', () => {
 
   async function createStorage(
     _stored: Record<string, unknown>,
-    _state = { readable: true },
+    _state: { readable: boolean; unreadableKeys?: string[] } = {
+      readable: true,
+    },
   ) {
     const log = createLog();
     TestBed.resetTestingModule();
@@ -797,6 +799,61 @@ describe('UIStorage', () => {
 
       expect(await noUpdates.uiStorage.getDataState()).toBe('empty');
       expect(await noList.uiStorage.getDataState()).toBe('empty');
+    });
+
+    it('is "empty" when the collections are stored without entries', async () => {
+      const { uiStorage } = await createStorage({
+        VERSION: [{ updatedDataVersions: [] }],
+        BREWS: [],
+        BEANS: [],
+        PREPARATION: [],
+        MILL: [],
+      });
+
+      expect(await uiStorage.getDataState()).toBe('empty');
+    });
+
+    // VERSION can be lost by the IndexedDB issue of iOS or be of a very old
+    // app: the data updates must not take the entries for an empty database.
+    it('is "data" when entries are stored and no data update is noted as done', async () => {
+      const brews = await createStorage({
+        VERSION: [{ updatedDataVersions: [] }],
+        BREWS: [{}],
+      });
+      const beans = await createStorage({ VERSION: [{}], BEANS: [{}] });
+
+      expect(await brews.uiStorage.getDataState()).toBe('data');
+      expect(await beans.uiStorage.getDataState()).toBe('data');
+    });
+
+    it('is "data" when entries are stored without VERSION', async () => {
+      const preparations = await createStorage({ PREPARATION: [{}] });
+      const mills = await createStorage({ MILL: [{}] });
+
+      expect(await preparations.uiStorage.getDataState()).toBe('data');
+      expect(await mills.uiStorage.getDataState()).toBe('data');
+    });
+
+    it('is "data" when entries are stored beside a broken VERSION', async () => {
+      for (const version of ['broken', [null], [{ updatedDataVersions: 7 }]]) {
+        const { uiStorage } = await createStorage({
+          VERSION: version,
+          BREWS: [{}],
+        });
+
+        expect(await uiStorage.getDataState())
+          .withContext(JSON.stringify(version))
+          .toBe('data');
+      }
+    });
+
+    it('is "unknown" when a collection cannot be read and no data update is noted as done', async () => {
+      const { uiStorage } = await createStorage(
+        { VERSION: [{ updatedDataVersions: [] }], BREWS: [{}] },
+        { readable: true, unreadableKeys: ['BREWS'] },
+      );
+
+      expect(await uiStorage.getDataState()).toBe('unknown');
     });
 
     it('is "unknown" and not "empty" when the database cannot be read', async () => {

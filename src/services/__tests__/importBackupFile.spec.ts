@@ -1179,24 +1179,45 @@ describe('Restoring the internal backup at start-up', () => {
 
   it('keeps the internal backup also when it was to be restored without asking', async () => {
     const internalBackup = await internalBackupWithMoreBrews();
-    // The list of data updates is lost, so the app restores without asking.
-    const stored = completeData('own');
-    delete stored.VERSION;
-    const device = await startDevice(stored, { internalBackup });
+    // Neither data updates nor entries are stored, so the app restores
+    // without asking.
+    const own = completeData('own');
+    const device = await startDevice(
+      { SETTINGS: own.SETTINGS },
+      { internalBackup },
+    );
     device.directory.failing.write = true;
     await device.helper.checkBackup();
     expect(device.uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
       'PRE_IMPORT_BACKUP_FAILED',
       jasmine.anything(),
     );
-    // The start writes the list of data updates again.
-    device.data.set('VERSION', [{ updatedDataVersions: ['UPDATE_1'] }]);
+    // The start writes the list of data updates, the user adds entries.
+    for (const [key, value] of Object.entries(own)) {
+      device.data.set(key, value);
+    }
 
     await writeAutomaticBackups(device);
 
     expect(
       device.fileHelper.replaceInternalFileFromBlob,
     ).not.toHaveBeenCalled();
+  });
+
+  it('asks before it restores over entries stored without a done data update', async () => {
+    const internalBackup = await internalBackupWithMoreBrews();
+    const stored = completeData('own');
+    delete stored.VERSION;
+    const device = await startDevice(stored, { internalBackup });
+    const popover = spyOn(
+      device.helper,
+      'showDataCorruptionPopover',
+    ).and.resolveTo(false);
+
+    await device.helper.checkBackup();
+
+    expect(popover).toHaveBeenCalledTimes(1);
+    expect(device.data.get('BREWS')).toEqual(stored.BREWS);
   });
 
   it('keeps the internal backup when importing it was rolled back', async () => {

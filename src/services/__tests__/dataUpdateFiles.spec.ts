@@ -317,15 +317,19 @@ describe('The backup before the data updates at the start', () => {
     },
   );
 
-  itKnownWrong(
-    'is written before the updates change brews stored without a done update',
-    'the data counts as empty, every update runs without a backup',
-    async () => {
-      await start(0, () => Promise.resolve(true));
+  it('is written before the updates change brews stored without a done update', async () => {
+    await start(0, () => Promise.resolve(true));
 
-      expect(backedUp.length).toBe(1);
-      expect(backedUp[0]?.writesBefore).toBe(0);
-      expect(backedUp[0]?.values).toEqual(before);
-    },
-  );
+    expect(backedUp.length).toBe(1);
+    expect(backedUp[0]?.writesBefore).toBe(0);
+    expect(backedUp[0]?.values).toEqual(before);
+  });
+
+  it('keeps every stored value when the backup of brews stored without a done update could not be written', async () => {
+    await start(0, () => Promise.resolve(false));
+
+    expect(backedUp.length).toBe(1);
+    expect(device.database.set).not.toHaveBeenCalled();
+    expect(Object.fromEntries(device.data)).toEqual(before);
+  });
 });

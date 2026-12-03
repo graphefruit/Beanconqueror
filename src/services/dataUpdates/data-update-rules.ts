@@ -27,11 +27,16 @@ const FIRST_UPDATE_BACKED_UP_BEFORE = 16;
 /**
  * Whether the current data is written into a backup file before `_update`
  * runs: every update from UPDATE_16 on, also each one added later, so a new
- * update can never run without one.
+ * update can never run without one. Before every update when `_noneDone`:
+ * data stored without a done update has lost its VERSION or is of a very
+ * old app, and the earlier updates change it as well.
  */
-export function isBackedUpBefore(_update: string): boolean {
+export function isBackedUpBefore(_update: string, _noneDone: boolean): boolean {
   const match = /^UPDATE_(\d+)$/.exec(_update);
-  return match !== null && Number(match[1]) >= FIRST_UPDATE_BACKED_UP_BEFORE;
+  return (
+    match !== null &&
+    (_noneDone || Number(match[1]) >= FIRST_UPDATE_BACKED_UP_BEFORE)
+  );
 }
 
 /**

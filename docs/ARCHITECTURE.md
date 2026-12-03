@@ -228,7 +228,10 @@ UIStorage                            (src/services/uiStorage.ts)
     the import would store them over the imported ones with its next write.
   - `UIStorage.getDataState()` tells whether the database holds data of a
     used installation: `'data'`, `'empty'` or `'unknown'` when it could not
-    be read. It reads with the attempts of `get` (reconnecting after 11),
+    be read. `'data'` when `VERSION` lists a done data update or, as
+    `VERSION` can be lost or be of a very old app, brews, beans,
+    preparations or mills are stored; these are only read when `VERSION`
+    lists none. It reads with the attempts of `get` (reconnecting after 11),
     but shows no dialog itself. `checkDatabaseReadable`, `checkBackup` and
     `saveAutomaticBackups` neither import nor write a backup for
     `'unknown'`.
@@ -1015,8 +1018,10 @@ the current data into a backup file, once for all of them
 (`UIExportImportHelper.writeBackupBeforeMigration()`). Which updates get the
 backup follows from their number (`isBackedUpBefore()` in
 `src/services/dataUpdates/data-update-rules.ts`), so a new update cannot run
-without it. The content is that of the backup before an import, the file is
-its own: `pre-import/Beanconqueror_pre_migration_<first open update>_<UTC>.zip`
+without it. Data stored without any done update (its `VERSION` was lost or
+is of a very old app) is backed up before the first update instead, as the
+earlier updates change it as well. The content is that of the backup before
+an import, the file is its own: `pre-import/Beanconqueror_pre_migration_<first open update>_<UTC>.zip`
 (`PreImportBackupService.writeBeforeMigration()`). It is listed with the
 backups to import as "Data before the update to 9.0", can be shared from
 there like every backup in that list, and is never deleted by the app: the

@@ -292,7 +292,10 @@ export class UIStorage {
 
   /**
    * Whether the database holds data of a used installation: a VERSION entry
-   * with at least one finished data update.
+   * with at least one finished data update, or else brews, beans,
+   * preparations or mills. VERSION can be lost (IndexedDB issue of iOS) or
+   * be of a very old app while the entries are stored; the collections are
+   * only read then, as they can be large.
    *
    * Read with the attempts of get(). A database that still could not be
    * read is 'unknown' and never taken for an empty one: the entries can
@@ -300,14 +303,21 @@ export class UIStorage {
    * what it shows then.
    */
   public async getDataState(): Promise<'data' | 'empty' | 'unknown'> {
-    const version = await this.__getWithRetries('VERSION', false);
-    if (!version.read) {
-      this.uiLog.error('UIStorage - Data state - could not be read');
-      return 'unknown';
+    for (const key of ['VERSION', 'BREWS', 'BEANS', 'PREPARATION', 'MILL']) {
+      const stored = await this.__getWithRetries(key, false);
+      if (!stored.read) {
+        this.uiLog.error('UIStorage - Data state - could not be read');
+        return 'unknown';
+      }
+      const entries =
+        key === 'VERSION'
+          ? stored.value?.[0]?.updatedDataVersions
+          : stored.value;
+      if (entries?.length > 0) {
+        return 'data';
+      }
     }
-    return version.value?.[0]?.updatedDataVersions?.length > 0
-      ? 'data'
-      : 'empty';
+    return 'empty';
   }
 
   /**
