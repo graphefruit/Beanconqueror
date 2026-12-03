@@ -185,7 +185,7 @@ for (const theme of ['light', 'dark'] as const) {
     await openFromProfile(page, 'Privacy & connections');
     await expectFocusRing(
       page,
-      page.getByRole('checkbox', { name: 'Analytics' }),
+      page.getByRole('switch', { name: 'Usage analytics (Matomo)' }),
     );
   });
 }

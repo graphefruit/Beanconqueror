@@ -8,15 +8,13 @@ import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardTitle,
-  IonCheckbox,
   IonIcon,
   IonInput,
   IonItem,
   IonLabel,
+  IonList,
   IonNote,
+  IonToggle,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { flashOutline } from 'ionicons/icons';
@@ -39,6 +37,7 @@ import {
   webhookUrlWithScheme,
 } from '../../../stores/settings/settings-rules';
 import { openChoice } from '../group/open-choice';
+import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
 
 const AUTH_TYPES: readonly ChoiceOption<WEBHOOK_AUTH_TYPE_ENUM>[] = [
@@ -70,12 +69,11 @@ const AUTH_TYPES: readonly ChoiceOption<WEBHOOK_AUTH_TYPE_ENUM>[] = [
     TranslatePipe,
     ControlDescriptionDirective,
     ChoiceRowComponent,
-    IonCard,
-    IonCardContent,
-    IonCardTitle,
-    IonCheckbox,
+    SectionTitleComponent,
+    IonList,
     IonItem,
     IonLabel,
+    IonToggle,
     IonInput,
     IonNote,
     IonButton,

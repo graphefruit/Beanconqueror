@@ -1,59 +1,49 @@
-<ion-card class="margin-top-20">
-  <ion-card-content>
-    <ion-card-title>{{ "PAGE_SETTINGS_VISUALIZER_SECTION" | translate }}</ion-card-title>
-    <ion-item>
-      <ion-checkbox id="visualizer.active" label-placement='start'
-        [ngModel]="settings().visualizer_active" (ngModelChange)="editor.change({ visualizer_active: $event })">
-        <div class='ion-label'>{{ "VISUALIZER.ACTIVATE" | translate }}</div>
-      </ion-checkbox>
-    </ion-item>
-    @if (settings().visualizer_active) {
-    <div>
-      <ion-item>
-        <app-choice-row controlId="visualizer.server" [label]="'VISUALIZER.CHOOSE_SERVER' | translate"
-          [valueLabel]="serverLabel() | translate" (opened)="chooseServer()" />
-      </ion-item>
-      <ion-item>
-        <ion-input id="visualizer.url" [disabled]='settings().visualizer_server === visualizerServerEnum.VISUALIZER'
-          (ionBlur)="normalizeUrl()" label-placement="stacked"
-          label='{{"VISUALIZER.URL" | translate}}' [ngModel]="settings().visualizer_url" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_url: $event })"
-          autocapitalize="sentences" name="visualizer_url" placeholder="{{'VISUALIZER.URL' | translate}}"
-          spellcheck="false" type="text" />
-
-        <ion-button (click)="checkConnection()" [attr.aria-label]="'A11Y.CHECK_CONNECTION' | translate" class="big-icon-only" fill="clear" slot="end"
-          style="margin-left:0px;" tappable>
-          <ion-icon aria-hidden="true" class="ion-color-accent" name="checkmark-circle-outline" slot="icon-only" />
-        </ion-button>
-      </ion-item>
-
-      <ion-item>
-        <ion-input id="visualizer.username" label-placement="stacked" label='{{"VISUALIZER.USERNAME" | translate}}' [ngModel]="settings().visualizer_username" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_username: $event })"
-          name="visualizer_username" placeholder="{{'VISUALIZER.USERNAME' | translate}}" spellcheck="false"
-          type="text" />
-      </ion-item>
-
-      <ion-item>
-        <ion-input id="visualizer.password" label-placement="stacked" label='{{"VISUALIZER.PASSWORD" | translate}}' [ngModel]="settings().visualizer_password" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_password: $event })"
-          name="visualizer_password" placeholder="{{'VISUALIZER.PASSWORD' | translate}}" spellcheck="false"
-          type="password" />
-      </ion-item>
-      <ion-item>
-        <ion-checkbox id="visualizer.uploadAutomatic" label-placement='start'
-          [ngModel]="settings().visualizer_upload_automatic" (ngModelChange)="editor.change({ visualizer_upload_automatic: $event })">
-          <div class='ion-label'>
-            <div class="field-label">{{ "VISUALIZER.UPLOAD_AUTOMATIC" | translate }}</div>
-            <p>{{ "VISUALIZER.UPLOAD_AUTOMATIC_TOOLTIP" | translate }}</p>
-          </div>
-        </ion-checkbox>
-      </ion-item>
-      @if (brewsToUpload() > 0 && settings().visualizer_password && settings().visualizer_username) {
-      <ion-item [button]="true" tappable (click)="uploadBrews()">
-        <ion-icon aria-hidden="true" slot="start" name="cloud-upload-outline" />
-        <ion-label>{{ "VISUALIZER.UPLOAD_ALL" | translate }}</ion-label>
-        <ion-note slot="end">{{ brewsToUpload() }}</ion-note>
-      </ion-item>
-      }
-    </div>
-    }
-  </ion-card-content>
-</ion-card>
+<app-section-title>{{ "PAGE_SETTINGS_VISUALIZER_SECTION" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item>
+    <ion-toggle id="visualizer.active" justify="space-between" [checked]="settings().visualizer_active"
+      (ionChange)="editor.change({ visualizer_active: $event.detail.checked })">
+      {{ "VISUALIZER.ACTIVATE" | translate }}
+    </ion-toggle>
+  </ion-item>
+  @if (settings().visualizer_active) {
+  <ion-item>
+    <app-choice-row controlId="visualizer.server" [label]="'VISUALIZER.CHOOSE_SERVER' | translate"
+      [valueLabel]="serverLabel() | translate" (opened)="chooseServer()" />
+  </ion-item>
+  <ion-item>
+    <ion-input id="visualizer.url" [disabled]="settings().visualizer_server === visualizerServerEnum.VISUALIZER"
+      (ionBlur)="normalizeUrl()" labelPlacement="stacked"
+      [label]="'VISUALIZER.URL' | translate" [ngModel]="settings().visualizer_url" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_url: $event })"
+      autocapitalize="sentences" name="visualizer_url" [placeholder]="'VISUALIZER.URL' | translate"
+      spellcheck="false" type="text" />
+    <ion-button (click)="checkConnection()" [attr.aria-label]="'A11Y.CHECK_CONNECTION' | translate" fill="clear" slot="end">
+      <ion-icon aria-hidden="true" name="checkmark-circle-outline" slot="icon-only" />
+    </ion-button>
+  </ion-item>
+  <ion-item>
+    <ion-input id="visualizer.username" labelPlacement="stacked" [label]="'VISUALIZER.USERNAME' | translate"
+      [ngModel]="settings().visualizer_username" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_username: $event })"
+      name="visualizer_username" [placeholder]="'VISUALIZER.USERNAME' | translate" spellcheck="false" type="text" />
+  </ion-item>
+  <ion-item>
+    <ion-input id="visualizer.password" labelPlacement="stacked" [label]="'VISUALIZER.PASSWORD' | translate"
+      [ngModel]="settings().visualizer_password" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_password: $event })"
+      name="visualizer_password" [placeholder]="'VISUALIZER.PASSWORD' | translate" spellcheck="false" type="password" />
+  </ion-item>
+  <ion-item>
+    <ion-toggle id="visualizer.uploadAutomatic" justify="space-between" [checked]="settings().visualizer_upload_automatic"
+      (ionChange)="editor.change({ visualizer_upload_automatic: $event.detail.checked })">
+      <span class="field-label">{{ "VISUALIZER.UPLOAD_AUTOMATIC" | translate }}</span>
+      <p class="bq-state">{{ "VISUALIZER.UPLOAD_AUTOMATIC_TOOLTIP" | translate }}</p>
+    </ion-toggle>
+  </ion-item>
+  @if (brewsToUpload() > 0 && settings().visualizer_password && settings().visualizer_username) {
+  <ion-item [button]="true" (click)="uploadBrews()">
+    <ion-icon aria-hidden="true" slot="start" name="cloud-upload-outline" />
+    <ion-label>{{ "VISUALIZER.UPLOAD_ALL" | translate }}</ion-label>
+    <ion-note slot="end">{{ brewsToUpload() }}</ion-note>
+  </ion-item>
+  }
+  }
+</ion-list>

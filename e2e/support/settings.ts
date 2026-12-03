@@ -159,15 +159,23 @@ export function storedSetting(page: Page, key: string): () => Promise<unknown> {
   return async () => (await storedSettings(page))[key];
 }
 
-/** Ionic reports the new state after the click; check() would not wait for it. */
-export async function switchOn(checkbox: Locator): Promise<void> {
-  await checkbox.click();
-  await expect(checkbox).toBeChecked();
+/** A switch of the settings, found by its name as a screen reader reads it. */
+export function settingSwitch(
+  scope: Page | Locator,
+  name: string | RegExp,
+): Locator {
+  return scope.getByRole('switch', { name, exact: typeof name === 'string' });
 }
 
-export async function switchOff(checkbox: Locator): Promise<void> {
-  await checkbox.click();
-  await expect(checkbox).not.toBeChecked();
+/** Ionic reports the new state after the click; check() would not wait for it. */
+export async function switchOn(control: Locator): Promise<void> {
+  await control.click();
+  await expect(control).toBeChecked();
+}
+
+export async function switchOff(control: Locator): Promise<void> {
+  await control.click();
+  await expect(control).not.toBeChecked();
 }
 
 /**

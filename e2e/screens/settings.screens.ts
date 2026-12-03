@@ -11,6 +11,7 @@ import {
   scrollSettingsBy,
   SETTINGS_GROUPS,
   settingsHeights,
+  settingSwitch,
   startOnSettings,
   switchOn,
   type SettingsGroup,
@@ -80,7 +81,7 @@ test('settings with their further fields shown', async ({ page }) => {
 
   await openSettings(page, 'Appearance & accessibility');
   for (const name of ['Activate Text to speech', 'Activate haptic feedback']) {
-    await switchOn(page.getByRole('checkbox', { name }));
+    await switchOn(settingSwitch(page, name));
   }
   await shotsWhileScrolling(page, 'appearance-expanded');
 
@@ -89,7 +90,7 @@ test('settings with their further fields shown', async ({ page }) => {
     'Activate Visualizer',
     'Enable webhook on target weight reached',
   ]) {
-    await switchOn(page.getByRole('checkbox', { name }));
+    await switchOn(settingSwitch(page, name));
   }
   await choose(page, 'Provider', 'OpenAI');
   await shotsWhileScrolling(page, 'privacy-expanded');

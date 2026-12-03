@@ -2,7 +2,9 @@ import { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { CheckboxCustomEvent } from '@ionic/angular';
+import { ToggleCustomEvent } from '@ionic/angular';
+
+import { NEVER } from 'rxjs';
 
 import { StorageClass } from '../../../../classes/storageClass';
 import { STARTUP_VIEW_ENUM } from '../../../../enums/settings/startupView';
@@ -18,7 +20,6 @@ import { UIHealthKit } from '../../../../services/uiHealthKit';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FakeHealthPort } from '../../../../test-utils/fake-health-port';
 import {
-  nameOf,
   SectionHarness,
   until,
 } from '../../../../test-utils/settings-section-harness';
@@ -49,8 +50,15 @@ describe('SettingsGeneralComponent', () => {
       { provide: UIAnalytics, useValue: analytics },
       { provide: UIHelper, useValue: uiHelper },
       { provide: ThemeService, useValue: theme },
-      { provide: UIBrewStorage, useValue: { getRawEntries: () => [] } },
-      { provide: UIBeanStorage, useValue: { getRawEntries: () => [] } },
+      // Privacy shows Visualizer, AI and webhook, which read the brews.
+      ...[UIBrewStorage, UIBeanStorage].map((provide) => ({
+        provide,
+        useValue: {
+          getRawEntries: () => [],
+          getAllEntries: () => [],
+          attachOnEvent: () => NEVER,
+        },
+      })),
       UIHealthKit,
       { provide: HEALTH_PORT, useFactory: () => health },
     ]);
@@ -237,60 +245,85 @@ describe('SettingsGeneralComponent', () => {
 
   for (const language of ['en', 'de'] as const) {
     describe(language, () => {
-      it('makes analytics one checkbox that says it opens a question', async () => {
+      it('makes analytics one switch that says what it sends and that it opens a question', async () => {
         await harness.render(language);
-        const name = harness.t('PAGE_SETTINGS_ANALYTICS_INFORMATION');
 
-        const checkbox = harness.checkbox(name);
-        expect(checkbox).toBeDefined();
-        expect(description(checkbox)).toBe(harness.t('A11Y.OPENS_QUESTION'));
-        expect(checkbox.hasAttribute('aria-haspopup')).toBeFalse();
-        expect(checkbox.getAttribute('aria-checked')).toBe('false');
+        const analytics = harness.switch(harness.t('SETTINGS_ROW.ANALYTICS'));
+        expect(analytics).toBeDefined();
+        expect(description(analytics)).toBe(
+          `${harness.t('SETTINGS_ROW.ANALYTICS_HINT')} ${harness.t('A11Y.OPENS_QUESTION')}`,
+        );
+        expect(analytics.hasAttribute('aria-haspopup')).toBeFalse();
+        expect(analytics.getAttribute('aria-checked')).toBe('false');
       });
 
-      it('names checkboxes by their title and describes them by their explanation', async () => {
+      it('names switches by their title and describes them by their explanation', async () => {
         await harness.render(language);
 
-        const coordinates = harness.checkbox(
-          harness.t('PAGE_SETTINGS_TRACK_BREW_COORDINATES'),
+        const location = harness.switch(
+          harness.t('SETTINGS_ROW.BREW_LOCATION'),
         );
-        expect(description(coordinates)).toBe(
-          harness.t('PAGE_SETTINGS_TRACK_BREW_COORDINATES_DESCRIPTION'),
+        expect(description(location)).toBe(
+          harness.t('SETTINGS_ROW.BREW_LOCATION_HINT'),
         );
-        for (const each of harness.checkboxes()) {
+        for (const each of harness.switches()) {
           const name = each.getAttribute('aria-label') ?? '';
           expect(name.length).withContext(name).toBeLessThanOrEqual(80);
         }
       });
 
-      it('makes an info icon a button named after its topic that opens by keyboard', async () => {
+      it('explains the image quality in its card, without an info button', async () => {
         harness.inputs = { group: 'daten' };
-        await harness.render(language);
-        const name = harness.t('A11Y.MORE_INFORMATION_ABOUT', {
-          topic: harness.t('PAGE_SETTINGS_IMAGE_QUALITY'),
-        });
+        const page = await harness.render(language);
 
-        const info = [
-          ...harness.element.querySelectorAll<HTMLElement>('[role="button"]'),
-        ].filter((each) => nameOf(each) === name);
-        expect(info.length).toBe(1);
-        for (const key of ['Enter', ' ']) {
-          harness.showMessage.calls.reset();
-          info[0].dispatchEvent(
-            new KeyboardEvent('keydown', { key, cancelable: true }),
-          );
-          expect(harness.showMessage.calls.allArgs())
-            .withContext(key)
-            .toEqual([[harness.t('PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP')]]);
-        }
+        expect(page.querySelectorAll('[role="button"]').length).toBe(0);
+        expect(
+          [...page.querySelectorAll('.bq-state')].map((each) =>
+            each.textContent.trim(),
+          ),
+        ).toContain(harness.t('PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP'));
       });
     });
   }
 
-  it('switches a settings checkbox on and off and stores it', async () => {
+  describe('nickname', () => {
+    beforeEach(() => {
+      harness.inputs = { group: 'allgemein' };
+    });
+
+    it('is a field of the group General', async () => {
+      const page = await harness.render();
+
+      expect(
+        page.querySelector('ion-input[id="general.nickname"]'),
+      ).not.toBeNull();
+    });
+
+    it('stores the name without spaces around it', async () => {
+      await harness.render();
+
+      await harness.call('changeNickname', '  Lars ');
+
+      expect(harness.stored().user.nickname).toBe('Lars');
+    });
+
+    it('writes nothing when the name is unchanged', async () => {
+      harness.given({
+        user: { ...harness.initial.user, nickname: 'Lars' },
+      });
+      await harness.render();
+      harness.db.set.calls.reset();
+
+      await harness.call('changeNickname', 'Lars ');
+
+      expect(harness.db.set.calls.any()).toBeFalse();
+    });
+  });
+
+  it('switches a setting on and off and stores it', async () => {
     harness.inputs = { group: 'bruehen' };
     await harness.render();
-    const fastRepeat = harness.checkbox(harness.t('PAGE_SETTINGS_FAST_REPEAT'));
+    const fastRepeat = harness.switch(harness.t('PAGE_SETTINGS_FAST_REPEAT'));
 
     await harness.tap(fastRepeat);
     expect(fastRepeat.getAttribute('aria-checked')).toBe('true');
@@ -306,7 +339,7 @@ describe('SettingsGeneralComponent', () => {
     await harness.render();
     harness.db.failingWrites.add('SETTINGS');
     const shown = StorageClass.getMessagesShown();
-    const fastRepeat = harness.checkbox(harness.t('PAGE_SETTINGS_FAST_REPEAT'));
+    const fastRepeat = harness.switch(harness.t('PAGE_SETTINGS_FAST_REPEAT'));
 
     await harness.tap(fastRepeat);
     await until(() => StorageClass.getMessagesShown() > shown);
@@ -318,7 +351,20 @@ describe('SettingsGeneralComponent', () => {
     expect(fastRepeat.getAttribute('aria-checked')).toBe('false');
   });
 
-  it('only asks about analytics and keeps the checkbox as stored', async () => {
+  it('stores bean freezing in the group Beans', async () => {
+    harness.inputs = { group: 'bohnen' };
+    await harness.render();
+
+    await harness.tap(
+      harness.switch(harness.t('ACTIVE_BEAN_FREEZING_FEATURE')),
+    );
+
+    expect(harness.stored().freeze_coffee_beans).toBe(
+      !harness.initial.freeze_coffee_beans,
+    );
+  });
+
+  it('only asks about analytics and keeps the switch as stored', async () => {
     await harness.render();
     const target = { checked: true };
 
@@ -421,19 +467,19 @@ describe('SettingsGeneralComponent', () => {
         event: {
           target,
           detail: { checked },
-        } as unknown as CheckboxCustomEvent,
+        } as unknown as ToggleCustomEvent,
       };
     }
 
     it('is offered only where Apple Health is available', async () => {
-      const name = () => harness.t('PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION');
+      const name = () => harness.t('SETTINGS_ROW.CAFFEINE');
       await harness.render();
-      expect(harness.checkbox(name())).toBeUndefined();
+      expect(harness.switch(name())).toBeUndefined();
 
       health.available = true;
       harness.fixture.destroy();
       await harness.render();
-      expect(harness.checkbox(name())).toBeDefined();
+      expect(harness.switch(name())).toBeDefined();
     });
 
     it('turns on once writing caffeine is allowed', async () => {

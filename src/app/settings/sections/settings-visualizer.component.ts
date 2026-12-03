@@ -9,15 +9,13 @@ import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardTitle,
-  IonCheckbox,
   IonIcon,
   IonInput,
   IonItem,
   IonLabel,
+  IonList,
   IonNote,
+  IonToggle,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { checkmarkCircleOutline, cloudUploadOutline } from 'ionicons/icons';
@@ -42,6 +40,7 @@ import {
   visualizerServerChange,
 } from '../../../stores/settings/settings-rules';
 import { openChoice } from '../group/open-choice';
+import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
 
 const SERVERS: readonly ChoiceOption<VISUALIZER_SERVER_ENUM>[] = Object.values(
@@ -58,12 +57,11 @@ const SERVERS: readonly ChoiceOption<VISUALIZER_SERVER_ENUM>[] = Object.values(
     TranslatePipe,
     ControlDescriptionDirective,
     ChoiceRowComponent,
-    IonCard,
-    IonCardContent,
-    IonCardTitle,
-    IonCheckbox,
+    SectionTitleComponent,
+    IonList,
     IonItem,
     IonLabel,
+    IonToggle,
     IonInput,
     IonButton,
     IonIcon,

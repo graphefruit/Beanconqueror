@@ -153,12 +153,6 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
     margin-top: var(--bq-space-4);
   }
 
-  // Older section cards on the group pages keep the same side gutter as the
-  // row cards until they are rebuilt on bq-rows.
-  app-settings-group ion-card {
-    margin-inline: var(--bq-space-3);
-  }
-
   // ── Rows in a card: ion-list.bq-rows[inset] with ion-item ─────────────────
   // The section title above sets the gap to the card; Ionic's inset margin
   // and list padding would leave the title floating. Cards keep the page
@@ -304,9 +298,8 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
     }
   }
 
-  // Switches in ink: the coral is kept for the one call to action. Also in the
-  // search hits and the sections of General, which are cards of their own.
-  :is(ion-list.bq-rows, app-settings-sections) ion-toggle {
+  // Switches in ink: the coral is kept for the one call to action.
+  ion-list.bq-rows ion-toggle {
     --track-background-checked: var(--bq-text-primary);
     --handle-background-checked: var(--bq-surface-card);
   }

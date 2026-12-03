@@ -6,21 +6,15 @@ import {
   inject,
   input,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
-  IonCard,
-  IonCardContent,
-  IonCardTitle,
-  IonCheckbox,
-  IonIcon,
   IonItem,
   IonLabel,
+  IonList,
   IonRange,
+  IonToggle,
   Platform,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { chevronForwardOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -35,6 +29,7 @@ import {
 } from '../../../stores/settings/settings-view-rules';
 import { announceStep } from '../group/open-choice';
 import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
+import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
 
 @Component({
@@ -44,20 +39,17 @@ import { SettingsEditor } from '../settings-editor';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     SaveOnReleaseDirective,
-    FormsModule,
     DecimalPipe,
     TranslatePipe,
     ControlDescriptionDirective,
     RangeNameDirective,
     StepperComponent,
-    IonCard,
-    IonCardContent,
-    IonCardTitle,
-    IonCheckbox,
+    SectionTitleComponent,
+    IonList,
     IonItem,
     IonLabel,
     IonRange,
-    IonIcon,
+    IonToggle,
   ],
 })
 export class SettingsSpeechComponent {
@@ -77,10 +69,6 @@ export class SettingsSpeechComponent {
   protected readonly isAndroidSpeechHintShown = inject(Platform).is('android');
   /** Development builds keep pitch and rate to try the voice without a screen reader. */
   protected readonly isSpeechVoiceAdjustable = !environment.production;
-
-  public constructor() {
-    addIcons({ chevronForwardOutline });
-  }
 
   protected testSpeak(): void {
     this.textToSpeech.speakInFull('182.5', '28', '1072', '1.2', '0.1', '203.5');

@@ -10,20 +10,16 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import {
-  CheckboxCustomEvent,
-  IonCard,
-  IonCardContent,
-  IonCardTitle,
-  IonCheckbox,
-  IonIcon,
+  IonInput,
   IonItem,
   IonLabel,
+  IonList,
   IonRange,
+  IonToggle,
   ModalController,
   Platform,
+  ToggleCustomEvent,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { informationOutline } from 'ionicons/icons';
 
 import { Geolocation } from '@capacitor/geolocation';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -38,7 +34,6 @@ import { StepperComponent } from '../../../components/ui/stepper/stepper.compone
 import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
-import { TooltipDirective } from '../../../directive/tooltip.directive';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../../enums/brews/brewDisplayImageType';
 import { STARTUP_VIEW_ENUM } from '../../../enums/settings/startupView';
 import { THEME_MODE_ENUM } from '../../../enums/settings/themeMode';
@@ -63,8 +58,12 @@ import {
 } from '../../../stores/settings/settings-view-rules';
 import { announceStep, openChoice } from '../group/open-choice';
 import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
+import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
 import { RatingScaleComponent } from './rating-scale.component';
+import { SettingsAiComponent } from './settings-ai.component';
+import { SettingsVisualizerComponent } from './settings-visualizer.component';
+import { SettingsWebhookComponent } from './settings-webhook.component';
 
 /** Lets the choice close before the colors change. */
 const THEME_CHANGE_DELAY_MS = 150;
@@ -136,20 +135,21 @@ export type GeneralSettingsGroup = Exclude<SettingsGroup, 'geraete' | 'info'>;
     FormsModule,
     RouterLink,
     TranslatePipe,
-    TooltipDirective,
     RangeNameDirective,
     ChoiceRowComponent,
     StepperComponent,
     RatingScaleComponent,
+    SectionTitleComponent,
+    SettingsVisualizerComponent,
+    SettingsAiComponent,
+    SettingsWebhookComponent,
     ControlDescriptionDirective,
-    IonCard,
-    IonCardContent,
-    IonCardTitle,
+    IonList,
     IonItem,
     IonLabel,
-    IonIcon,
+    IonInput,
     IonRange,
-    IonCheckbox,
+    IonToggle,
   ],
 })
 export class SettingsGeneralComponent {
@@ -236,7 +236,6 @@ export class SettingsGeneralComponent {
   );
 
   public constructor() {
-    addIcons({ informationOutline });
     this.uiHealthKit.isAvailable().then(
       () => this.isHealthSectionAvailable.set(true),
       () => this.isHealthSectionAvailable.set(false),
@@ -315,8 +314,8 @@ export class SettingsGeneralComponent {
     }
   }
 
-  /** Consent is given in the question, so a tap leaves the checkbox as stored. */
-  protected async askAboutAnalytics(event: CheckboxCustomEvent): Promise<void> {
+  /** Consent is given in the question, so a tap leaves the switch as stored. */
+  protected async askAboutAnalytics(event: ToggleCustomEvent): Promise<void> {
     event.target.checked = this.settings().matomo_analytics === true;
     const modal = await this.modalCtrl.create({
       component: AnalyticsPopoverComponent,
@@ -324,6 +323,19 @@ export class SettingsGeneralComponent {
     });
     await modal.present();
     await modal.onWillDismiss();
+  }
+
+  /** Saved once the field is left; an unchanged name is not written again. */
+  protected async changeNickname(typed: string): Promise<void> {
+    const nickname = (typed ?? '').trim();
+    if (nickname !== this.settings().user.nickname) {
+      await this.editor.change({ user: { nickname } });
+    }
+  }
+
+  /** Enter confirms the field like leaving it, which saves it. */
+  protected leaveField(event: Event): void {
+    (event.target as HTMLElement).blur();
   }
 
   /** Android asks for the location once the brews are to keep it. */
@@ -355,11 +367,11 @@ export class SettingsGeneralComponent {
   }
 
   /**
-   * Turned on only once Health allows writing the caffeine, so the checkbox
+   * Turned on only once Health allows writing the caffeine, so the switch
    * shows the stored value until then.
    */
   protected async changeCaffeineTracking(
-    event: CheckboxCustomEvent,
+    event: ToggleCustomEvent,
   ): Promise<void> {
     if (!event.detail.checked) {
       await this.editor.change({ track_caffeine_consumption: false });

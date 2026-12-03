@@ -1,20 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
-import {
-  IonCard,
-  IonCardContent,
-  IonCardTitle,
-  IonItem,
-  IonToggle,
-} from '@ionic/angular';
+import { IonItem, IonLabel, IonList, IonToggle } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { UIAlert } from '../../../services/uiAlert';
 import { UILog } from '../../../services/uiLog';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { SectionField, sectionSwitch } from '../../../stores/profile-hub-rules';
+import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
 
 /** A section that can be switched on; title and description are translation keys. */
@@ -58,10 +54,11 @@ const SECTIONS: Section[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    IonCard,
-    IonCardContent,
-    IonCardTitle,
+    ControlDescriptionDirective,
+    SectionTitleComponent,
     IonItem,
+    IonLabel,
+    IonList,
     IonToggle,
   ],
 })

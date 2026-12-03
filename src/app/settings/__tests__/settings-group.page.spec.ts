@@ -14,6 +14,7 @@ import {
   Platform,
 } from '@ionic/angular';
 import { defineCustomElement as defineCheckbox } from '@ionic/core/components/ion-checkbox.js';
+import { defineCustomElement as defineToggle } from '@ionic/core/components/ion-toggle.js';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NEVER, of } from 'rxjs';
@@ -115,6 +116,7 @@ describe('SettingsGroupPage rendered', () => {
 
   beforeAll(() => {
     defineCheckbox();
+    defineToggle();
   });
 
   beforeEach(async () => {
@@ -182,8 +184,8 @@ describe('SettingsGroupPage rendered', () => {
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     await until(() =>
-      [...page.querySelectorAll('ion-checkbox')].every(
-        (each) => each.getAttribute('role') === 'checkbox',
+      [...page.querySelectorAll('ion-checkbox, ion-toggle')].every((each) =>
+        each.hasAttribute('role'),
       ),
     );
     await new Promise((resolve) => setTimeout(resolve));
@@ -191,26 +193,27 @@ describe('SettingsGroupPage rendered', () => {
     return page;
   }
 
-  function cardTitles(page: HTMLElement): string[] {
-    return [...page.querySelectorAll('ion-card-title')].map((each) =>
-      each.textContent.trim(),
-    );
+  /** The titles of the settings sections; Data shows its backup above them. */
+  function sectionTitles(page: HTMLElement): string[] {
+    return [...page.querySelectorAll('.bq-section-title')]
+      .filter((each) => !each.closest('app-data-backup'))
+      .map((each) => each.textContent.trim());
   }
 
   const GROUPS: Record<string, string[]> = {
     bruehen: [
+      'SETTINGS_SECTION.TIMER',
+      'SETTINGS_SECTION.CARD_FIELDS',
       'SETTINGS_SECTION.RATING',
-      'SETTINGS_SECTION.WHILE_BREWING',
-      'SETTINGS_SECTION.FORM',
-      'SETTINGS_SECTION.FIELDS',
     ],
     bohnen: [
+      'SETTINGS_SECTION.STOCK',
       'SETTINGS_SECTION.RATING',
       'SETTINGS_SECTION.FIELDS',
-      'PAGE_SETTINGS_MANAGE_FEATURES',
     ],
     daten: ['SETTINGS_SECTION.STORAGE'],
     allgemein: [
+      'SETTINGS_SECTION.YOU',
       'SETTINGS_SECTION.LANGUAGE',
       'SETTINGS_SECTION.START',
       'SETTINGS_SECTION.SECTIONS',
@@ -223,10 +226,11 @@ describe('SettingsGroupPage rendered', () => {
       'PAGE_SETTINGS_HAPTIC_FEEDBACK_SECTION',
     ],
     datenschutz: [
-      'SETTINGS_SECTION.ANALYTICS',
+      'SETTINGS_SECTION.LEAVES_DEVICE',
       'PAGE_SETTINGS_VISUALIZER_SECTION',
-      'PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION',
       'AI_PROVIDER_SETTINGS_TITLE',
+      'PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION',
+      'SETTINGS_SECTION.STAYS_ON_DEVICE',
     ],
   };
 
@@ -234,7 +238,7 @@ describe('SettingsGroupPage rendered', () => {
     it(`shows the sections of the group ${name} by moment`, async () => {
       group = name;
       const page = await render();
-      expect(cardTitles(page)).toEqual(titles.map(t));
+      expect(sectionTitles(page)).toEqual(titles.map(t));
     });
   }
 
@@ -268,7 +272,7 @@ describe('SettingsGroupPage rendered', () => {
         each.textContent.trim(),
       ),
     ).toContain(t('PAGE_SETTINGS_LANGUAGE'));
-    expect(page.querySelectorAll('ion-toggle').length).toBe(3);
+    expect(page.querySelectorAll('ion-toggle[id^="sections."]').length).toBe(3);
   });
 
   it('puts focus on the control a search hit leads to, once the page is in', async () => {

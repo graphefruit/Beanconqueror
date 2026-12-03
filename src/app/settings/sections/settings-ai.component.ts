@@ -8,12 +8,10 @@ import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardTitle,
   IonIcon,
   IonInput,
   IonItem,
+  IonList,
   IonTextarea,
   ModalController,
   Platform,
@@ -35,6 +33,7 @@ import {
   modelPlaceholder,
 } from '../../../stores/settings/settings-rules';
 import { openChoice } from '../group/open-choice';
+import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
 
 const PROVIDERS: readonly ChoiceOption<AI_PROVIDER_ENUM>[] = [
@@ -60,9 +59,8 @@ const PROVIDERS: readonly ChoiceOption<AI_PROVIDER_ENUM>[] = [
     FormsModule,
     TranslatePipe,
     ChoiceRowComponent,
-    IonCard,
-    IonCardContent,
-    IonCardTitle,
+    SectionTitleComponent,
+    IonList,
     IonItem,
     IonInput,
     IonTextarea,

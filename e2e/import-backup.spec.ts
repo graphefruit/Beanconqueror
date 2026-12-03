@@ -6,7 +6,7 @@ import { createBackupZip } from './support/backup-file';
 import { startWithFirstBrew } from './support/first-brew';
 import { importSheet } from './support/import-sheet';
 import { openAutomaticBackups } from './support/overlays';
-import { openSettings } from './support/settings';
+import { openSettings, settingSwitch } from './support/settings';
 import { readStoredValue } from './support/stored-values';
 
 /**
@@ -222,9 +222,7 @@ test('the open settings show the imported settings at once', async ({
     page.getByRole('button', { name: 'Currency, USD ($)', exact: true }),
   ).toBeVisible();
   await openSettings(page, 'General');
-  await expect(
-    page.getByRole('checkbox', { name: 'Show archived beans', exact: true }),
-  ).not.toBeChecked();
+  await expect(settingSwitch(page, 'Show archived beans')).not.toBeChecked();
 });
 
 test.describe('a zip that cannot be read', () => {

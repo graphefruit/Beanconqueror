@@ -556,7 +556,7 @@ describe('BackupCommands replacing the data of the device with a backup', () => 
         },
       ],
     });
-    const { commands, afterReload } = commandsWith({
+    const { commands } = commandsWith({
       importBackup: jasmine
         .createSpy('importBackup')
         .and.callFake((_content: Record<string, unknown>) => {
@@ -585,7 +585,6 @@ describe('BackupCommands replacing the data of the device with a backup', () => 
       (reading as { content: BackupContent }).content,
       '',
       'Beanconqueror.zip',
-      afterReload,
     );
     expect(outcome.kind).toBe('imported');
     return database;

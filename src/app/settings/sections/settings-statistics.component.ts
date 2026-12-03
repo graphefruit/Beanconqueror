@@ -4,15 +4,8 @@ import {
   computed,
   inject,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
-import {
-  IonCard,
-  IonCardContent,
-  IonCardTitle,
-  IonCheckbox,
-  IonItem,
-} from '@ionic/angular';
+import { IonItem, IonList, IonToggle } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -21,9 +14,9 @@ import {
   choiceLabel,
   ChoiceOption,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
-import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
 import { openChoice } from '../group/open-choice';
+import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
 
 const BEAN_DATE_FIELDS: readonly ChoiceOption<STATISTIC_BEAN_DATE_FIELD_ENUM>[] =
@@ -49,15 +42,12 @@ const BEAN_DATE_FIELDS: readonly ChoiceOption<STATISTIC_BEAN_DATE_FIELD_ENUM>[] 
   styleUrl: './settings-section.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
     TranslatePipe,
-    ControlDescriptionDirective,
     ChoiceRowComponent,
-    IonCard,
-    IonCardContent,
-    IonCardTitle,
-    IonCheckbox,
+    SectionTitleComponent,
     IonItem,
+    IonList,
+    IonToggle,
   ],
 })
 export class SettingsStatisticsComponent {

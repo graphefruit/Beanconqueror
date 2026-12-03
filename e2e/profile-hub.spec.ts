@@ -12,6 +12,7 @@ import {
   SETTINGS_GROUPS,
   SettingsGroup,
   settingsPage,
+  settingSwitch,
   storedSetting,
 } from './support/settings';
 import { liveAnnouncer as liveRegion } from './support/toast';
@@ -167,7 +168,7 @@ test.describe('wide tablet', () => {
     await expect(
       pane.getByRole('heading', { level: 2, name: 'Brewing', exact: true }),
     ).toBeVisible();
-    await expect(pane.getByRole('checkbox', { name: wakeLock })).toBeFocused();
+    await expect(settingSwitch(pane, wakeLock)).toBeFocused();
     await expect(page).toHaveURL(/\/home\/profile$/);
 
     // A device setting opens on the page of its device, beside the hub too.

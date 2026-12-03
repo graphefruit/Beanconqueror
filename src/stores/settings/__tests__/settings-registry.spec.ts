@@ -15,6 +15,7 @@ import { translated, Translations } from '../settings-search';
  * inventory of the redesign (the device pairing row split per device).
  */
 const INVENTORY = [
+  'user.nickname',
   'language',
   'date_format',
   'startup_view',

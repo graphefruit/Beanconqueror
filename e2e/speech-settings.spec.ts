@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { BREW_TEST_START, openAddBrew } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
 import { openFromProfile } from './support/profile';
+import { settingSwitch } from './support/settings';
 import { mainTabName } from './support/texts';
 
 /**
@@ -32,9 +33,7 @@ async function switchOn(checkbox: Locator): Promise<void> {
 
 async function openSpeechSettings(page: Page): Promise<void> {
   await openFromProfile(page, 'Appearance & accessibility');
-  await switchOn(
-    page.getByRole('checkbox', { name: 'Activate Text to speech' }),
-  );
+  await switchOn(settingSwitch(page, 'Activate Text to speech'));
 }
 
 const weightEvery = (page: Page) =>

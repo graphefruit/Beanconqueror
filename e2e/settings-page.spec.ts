@@ -7,6 +7,7 @@ import {
   moveSlider,
   openSettings,
   SETTINGS_GROUPS,
+  settingSwitch,
   startOnSettings,
   storedSettings,
   switchOff,
@@ -29,10 +30,11 @@ import { toast } from './support/toast';
 /** The section headings of the groups, below the page title (web build). */
 const SECTIONS: Record<SettingsGroup, string[]> = {
   Devices: ['Bluetooth devices', 'Machines', 'For all devices'],
-  Brewing: ['Rating', 'While brewing', 'Brew form and list', 'Fields'],
-  Beans: ['Rating', 'Fields', 'Manage features'],
+  Brewing: ['Timer', 'Card & fields', 'Rating'],
+  Beans: ['Stock', 'Rating', 'Fields'],
   'Data & backup': ['Status', 'Restore', 'Excel', 'On this device'],
   General: [
+    'You',
     'Language & region',
     'Start',
     'Sections',
@@ -45,10 +47,11 @@ const SECTIONS: Record<SettingsGroup, string[]> = {
     'Haptic feedback',
   ],
   'Privacy & connections': [
-    'Usage analysis and location',
+    'What leaves the device',
     'Visualizer',
-    'Brew by Weight Webhook',
     'AI Bean Import',
+    'Brew by Weight Webhook',
+    'Stays on the device',
   ],
   'Info & help': ['Help', 'App', 'Legal'],
 };
@@ -115,9 +118,7 @@ test('general settings are stored at once and kept after a restart', async ({
 }) => {
   await startOnSettings(page, undefined, 'Brewing');
   // A new installation keeps the display on; switched off here.
-  await switchOff(
-    page.getByRole('checkbox', { name: 'Keep display active while brewing' }),
-  );
+  await switchOff(settingSwitch(page, 'Keep display active while brewing'));
   await openSettings(page, 'General');
   await choose(page, 'Starting Page', 'Beans');
   await choose(page, 'Date format', 'YYYY-MM-DD');
@@ -147,7 +148,7 @@ test('general settings are stored at once and kept after a restart', async ({
   ).toHaveAttribute('aria-selected', 'true');
   await openSettings(page, 'Brewing');
   await expect(
-    page.getByRole('checkbox', { name: 'Keep display active while brewing' }),
+    settingSwitch(page, 'Keep display active while brewing'),
   ).not.toBeChecked();
   await openSettings(page, 'General');
   await expect(
@@ -166,27 +167,21 @@ test('general settings are stored at once and kept after a restart', async ({
   ).toHaveAttribute('aria-valuenow', '98');
 });
 
-test('feature, archive and statistics settings are stored and kept after a restart', async ({
+test('bean freezing, archive and statistics settings are stored and kept after a restart', async ({
   page,
 }) => {
   await startOnSettings(page, undefined, 'Beans');
-  const freezing = () =>
-    page.getByRole('checkbox', { name: 'Activate bean freezing' });
-  const archivedBeans = () =>
-    page.getByRole('checkbox', { name: 'Show archived beans', exact: true });
+  const freezing = () => settingSwitch(page, 'Activate bean freezing');
+  const archivedBeans = () => settingSwitch(page, 'Show archived beans');
   const statisticsGrinders = () =>
-    page.getByRole('checkbox', {
-      name: 'Show archived grinders, Manage statistics',
-    });
+    settingSwitch(page, 'Count archived grinders');
   await switchOn(freezing());
   await openSettings(page, 'General');
   await switchOff(archivedBeans());
   await choose(page, 'Bean date field', 'Roast date');
   await switchOff(statisticsGrinders());
-  // The archive switch of the same name is a switch of its own.
-  await expect(
-    page.getByRole('checkbox', { name: 'Show archived grinders', exact: true }),
-  ).toBeChecked();
+  // The archive has a switch of its own for the grinders.
+  await expect(settingSwitch(page, 'Show archived grinders')).toBeChecked();
 
   const expected = {
     freeze_coffee_beans: true,
@@ -233,16 +228,10 @@ test('a switch with its value is one stepper with off, the time display one choi
   await choose(page, 'Time display', '0.1 s');
 
   await openSettings(page, 'Appearance & accessibility');
-  const brewStart = page.getByRole('checkbox', {
-    name: 'Vibrate on brew start',
-  });
+  const brewStart = settingSwitch(page, 'Vibrate on brew start');
   await expect(brewStart).toHaveCount(0);
-  await switchOn(
-    page.getByRole('checkbox', { name: 'Activate haptic feedback' }),
-  );
-  await expect(
-    page.getByRole('checkbox', { name: /^Vibrate on / }),
-  ).toHaveCount(3);
+  await switchOn(settingSwitch(page, 'Activate haptic feedback'));
+  await expect(settingSwitch(page, /^Vibrate on /)).toHaveCount(3);
   await switchOn(brewStart);
 
   const expected = {
@@ -300,7 +289,7 @@ test('Visualizer and webhook fields are stored as typed and kept after a restart
   });
   await startOnSettings(page, undefined, 'Privacy & connections');
 
-  await switchOn(page.getByRole('checkbox', { name: 'Activate Visualizer' }));
+  await switchOn(settingSwitch(page, 'Activate Visualizer'));
   await expect(
     page.getByRole('button', {
       name: 'Choose server, Visualizer server',
@@ -318,9 +307,7 @@ test('Visualizer and webhook fields are stored as typed and kept after a restart
   await textField(page, 'Password').fill('secret');
 
   await switchOn(
-    page.getByRole('checkbox', {
-      name: 'Enable webhook on target weight reached',
-    }),
+    settingSwitch(page, 'Enable webhook on target weight reached'),
   );
   const url = textField(page, 'Webhook URL');
   await url.fill(relay);

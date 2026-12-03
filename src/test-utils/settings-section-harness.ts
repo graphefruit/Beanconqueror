@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 import { defineCustomElement as defineCheckbox } from '@ionic/core/components/ion-checkbox.js';
+import { defineCustomElement as defineToggle } from '@ionic/core/components/ion-toggle.js';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
@@ -109,6 +110,7 @@ export class SectionHarness<T> {
   /** Call inside `beforeEach`. */
   public configure(): void {
     defineCheckbox();
+    defineToggle();
     this.given({});
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -172,8 +174,8 @@ export class SectionHarness<T> {
     this.fixture.detectChanges();
     await this.fixture.whenStable();
     await until(() =>
-      [...this.element.querySelectorAll('ion-checkbox')].every(
-        (each) => each.getAttribute('role') === 'checkbox',
+      [...this.element.querySelectorAll('ion-checkbox, ion-toggle')].every(
+        (each) => each.hasAttribute('role'),
       ),
     );
     // Ionic writes a changed control, e.g. a checkbox set back after a failed
@@ -195,7 +197,15 @@ export class SectionHarness<T> {
     return this.checkboxes().find((each) => nameOf(each) === name);
   }
 
-  /** Taps the checkbox and waits until the change is stored. */
+  public switches(): HTMLElement[] {
+    return [...this.element.querySelectorAll<HTMLElement>('ion-toggle')];
+  }
+
+  public switch(name: string): HTMLElement | undefined {
+    return this.switches().find((each) => nameOf(each) === name);
+  }
+
+  /** Taps the checkbox or switch and waits until the change is stored. */
   public async tap(element: HTMLElement): Promise<void> {
     const before = element.getAttribute('aria-checked');
     element.click();

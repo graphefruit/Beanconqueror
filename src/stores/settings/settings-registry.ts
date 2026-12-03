@@ -508,23 +508,6 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       descKey: 'GRAPH_COLORS',
     },
   ]),
-  ...rows('bruehen', 'rating', [
-    {
-      id: 'brew.rating',
-      kind: 'select',
-      field: 'brew_rating',
-      alsoField: 'brew_rating_steps',
-      labelKey: 'PAGE_SETTINGS_BREW_RATING',
-      descKey: 'PAGE_SETTINGS_BREW_RATING_TOOLTIP',
-    },
-    {
-      id: 'brew.best',
-      kind: 'toggle',
-      field: 'best_brew',
-      labelKey: 'PAGE_SETTINGS_BEST_BREW',
-      descKey: 'PAGE_SETTINGS_BEST_BREW_DESCRIPTION',
-    },
-  ]),
   ...rows('bruehen', 'timer', [
     {
       id: 'brew.milliseconds',
@@ -562,17 +545,24 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ]),
   ...rows('bruehen', 'card', [
     {
-      id: 'brew.fastRepeat',
+      id: 'brew.best',
       kind: 'toggle',
-      field: 'fast_brew_repeat',
-      labelKey: 'PAGE_SETTINGS_FAST_REPEAT',
-      descKey: 'PAGE_SETTINGS_FAST_REPEAT_DESCRIPTION',
+      field: 'best_brew',
+      labelKey: 'PAGE_SETTINGS_BEST_BREW',
+      descKey: 'PAGE_SETTINGS_BEST_BREW_DESCRIPTION',
     },
     {
       id: 'brew.imageType',
       kind: 'select',
       field: 'brew_display_image_type',
       labelKey: 'PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_TITLE',
+    },
+    {
+      id: 'brew.fastRepeat',
+      kind: 'toggle',
+      field: 'fast_brew_repeat',
+      labelKey: 'PAGE_SETTINGS_FAST_REPEAT',
+      descKey: 'PAGE_SETTINGS_FAST_REPEAT_DESCRIPTION',
     },
     {
       id: 'brew.numericGrindKeyboard',
@@ -583,17 +573,17 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       searchKey: 'SETTINGS_SEARCH.NUMERIC_KEYBOARD',
     },
   ]),
-  ...rows('bohnen', 'rating', [
+  ...rows('bruehen', 'rating', [
     {
-      id: 'beans.rating',
+      id: 'brew.rating',
       kind: 'select',
-      field: 'bean_rating',
-      alsoField: 'bean_rating_steps',
-      labelKey: 'PAGE_SETTINGS_BEAN_RATING',
-      descKey: 'PAGE_SETTINGS_BEAN_RATING_TOOLTIP',
+      field: 'brew_rating',
+      alsoField: 'brew_rating_steps',
+      labelKey: 'PAGE_SETTINGS_BREW_RATING',
+      descKey: 'PAGE_SETTINGS_BREW_RATING_TOOLTIP',
     },
   ]),
-  ...rows('bohnen', 'beans', [
+  ...rows('bohnen', 'stock', [
     {
       id: 'beans.currency',
       kind: 'select',
@@ -605,6 +595,16 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       kind: 'toggle',
       field: 'freeze_coffee_beans',
       labelKey: 'ACTIVE_BEAN_FREEZING_FEATURE',
+    },
+  ]),
+  ...rows('bohnen', 'rating', [
+    {
+      id: 'beans.rating',
+      kind: 'select',
+      field: 'bean_rating',
+      alsoField: 'bean_rating_steps',
+      labelKey: 'PAGE_SETTINGS_BEAN_RATING',
+      descKey: 'PAGE_SETTINGS_BEAN_RATING_TOOLTIP',
     },
   ]),
   ...rows('daten', 'transfer', [
@@ -675,6 +675,15 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'show_backup_issues',
       labelKey: 'PAGE_SETTINGS_SHOW_BACKUP_ISSUES',
       descKey: 'PAGE_SETTINGS_SHOW_BACKUP_ISSUES_DESCRIPTION',
+    },
+  ]),
+  ...rows('allgemein', 'you', [
+    {
+      id: 'general.nickname',
+      kind: 'text',
+      field: 'user.nickname',
+      labelKey: 'SETTINGS_ROW.NICKNAME',
+      descKey: 'SETTINGS_ROW.NICKNAME_HINT',
     },
   ]),
   ...rows('allgemein', 'language', [
@@ -783,15 +792,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       id: 'statistics.archivedPreparations',
       kind: 'toggle',
       field: 'statistics.show_archived_preparations',
-      labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_PREPARATIONS',
-      descKey: 'PAGE_SETTINGS_MANAGE_STATISTICS',
+      labelKey: 'SETTINGS_ROW.COUNT_ARCHIVED_PREPARATIONS',
     },
     {
       id: 'statistics.archivedMills',
       kind: 'toggle',
       field: 'statistics.show_archived_mills',
-      labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_MILLS',
-      descKey: 'PAGE_SETTINGS_MANAGE_STATISTICS',
+      labelKey: 'SETTINGS_ROW.COUNT_ARCHIVED_MILLS',
     },
   ]),
   ...rows('darstellung', 'appearance', [
@@ -902,21 +909,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       parent: 'haptic.active',
     },
   ]),
-  ...rows('datenschutz', 'analytics', [
+  ...rows('datenschutz', 'leaves-device', [
     {
       id: 'privacy.analytics',
       onlyInPlace: true,
       kind: 'toggle',
       field: 'matomo_analytics',
-      labelKey: 'PAGE_SETTINGS_ANALYTICS_INFORMATION',
-    },
-    {
-      id: 'privacy.brewCoordinates',
-      onlyInPlace: true,
-      kind: 'toggle',
-      field: 'track_brew_coordinates',
-      labelKey: 'PAGE_SETTINGS_TRACK_BREW_COORDINATES',
-      descKey: 'PAGE_SETTINGS_TRACK_BREW_COORDINATES_DESCRIPTION',
+      labelKey: 'SETTINGS_ROW.ANALYTICS',
+      descKey: 'SETTINGS_ROW.ANALYTICS_HINT',
     },
     {
       id: 'privacy.caffeine',
@@ -924,8 +924,9 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       requires: 'health',
       kind: 'toggle',
       field: 'track_caffeine_consumption',
-      labelKey: 'PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION',
-      descKey: 'PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION_DESCRIPTION',
+      labelKey: 'SETTINGS_ROW.CAFFEINE',
+      descKey: 'SETTINGS_ROW.CAFFEINE_HINT',
+      searchKey: 'PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION',
     },
   ]),
   ...rows('datenschutz', 'visualizer', [
@@ -975,6 +976,46 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       descKey: 'VISUALIZER.UPLOAD_AUTOMATIC_TOOLTIP',
       visible: visualizerOn,
       parent: 'visualizer.active',
+    },
+  ]),
+  ...rows('datenschutz', 'ai', [
+    {
+      id: 'ai.provider',
+      kind: 'select',
+      field: 'ai_provider',
+      labelKey: 'AI_PROVIDER',
+    },
+    {
+      id: 'ai.apiKey',
+      kind: 'text',
+      field: 'cloud_ai_api_key',
+      labelKey: 'CLOUD_AI_API_KEY',
+      visible: cloudAi,
+      parent: 'ai.provider',
+    },
+    {
+      id: 'ai.model',
+      kind: 'text',
+      field: 'cloud_ai_model',
+      labelKey: 'CLOUD_AI_MODEL',
+      visible: cloudAi,
+      parent: 'ai.provider',
+    },
+    {
+      id: 'ai.promptAppendix',
+      kind: 'text',
+      field: 'cloud_ai_prompt_appendix',
+      labelKey: 'CLOUD_AI_PROMPT_APPENDIX',
+      visible: cloudAi,
+      parent: 'ai.provider',
+    },
+    {
+      id: 'ai.baseUrl',
+      kind: 'text',
+      field: 'cloud_ai_base_url',
+      labelKey: 'CLOUD_AI_BASE_URL',
+      visible: (s) => s.ai_provider === AI_PROVIDER_ENUM.CUSTOM,
+      parent: 'ai.provider',
     },
   ]),
   ...rows('datenschutz', 'webhook', [
@@ -1060,44 +1101,15 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       parent: 'webhook.authType',
     },
   ]),
-  ...rows('datenschutz', 'ai', [
+  ...rows('datenschutz', 'stays-on-device', [
     {
-      id: 'ai.provider',
-      kind: 'select',
-      field: 'ai_provider',
-      labelKey: 'AI_PROVIDER',
-    },
-    {
-      id: 'ai.apiKey',
-      kind: 'text',
-      field: 'cloud_ai_api_key',
-      labelKey: 'CLOUD_AI_API_KEY',
-      visible: cloudAi,
-      parent: 'ai.provider',
-    },
-    {
-      id: 'ai.model',
-      kind: 'text',
-      field: 'cloud_ai_model',
-      labelKey: 'CLOUD_AI_MODEL',
-      visible: cloudAi,
-      parent: 'ai.provider',
-    },
-    {
-      id: 'ai.promptAppendix',
-      kind: 'text',
-      field: 'cloud_ai_prompt_appendix',
-      labelKey: 'CLOUD_AI_PROMPT_APPENDIX',
-      visible: cloudAi,
-      parent: 'ai.provider',
-    },
-    {
-      id: 'ai.baseUrl',
-      kind: 'text',
-      field: 'cloud_ai_base_url',
-      labelKey: 'CLOUD_AI_BASE_URL',
-      visible: (s) => s.ai_provider === AI_PROVIDER_ENUM.CUSTOM,
-      parent: 'ai.provider',
+      id: 'privacy.brewCoordinates',
+      onlyInPlace: true,
+      kind: 'toggle',
+      field: 'track_brew_coordinates',
+      labelKey: 'SETTINGS_ROW.BREW_LOCATION',
+      descKey: 'SETTINGS_ROW.BREW_LOCATION_HINT',
+      searchKey: 'PAGE_SETTINGS_TRACK_BREW_COORDINATES',
     },
   ]),
   ...rows('info', 'logs', [

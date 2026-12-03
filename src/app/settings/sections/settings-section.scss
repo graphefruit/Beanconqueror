@@ -1,53 +1,5 @@
-// The sections of the settings page.
+// The sections of a settings group: their titles and cards lay out as if they
+// were in the page itself. The cards are ion-list.bq-rows (_bq-blocks.scss).
 :host {
-  // The cards lay out as if they were in the page itself.
   display: contents;
-
-  ion-accordion.accordion-expanded {
-    div[slot='content'] {
-      border: 1px solid var(--ion-color-accent-secondary);
-    }
-  }
-  ion-accordion {
-    background-color: inherit !important;
-  }
-  ion-list {
-    background: none;
-    margin: 0px;
-    padding: 0px;
-
-    ion-item {
-      --background: none;
-      --padding-start: 0px;
-      --padding-end: 0px;
-      --inner-padding-end: 0px;
-      font-size: var(--bq-type-caption);
-      --min-height: 0px;
-
-      ion-icon {
-        top: 4px;
-        position: relative;
-        /* stylelint-disable-next-line declaration-property-unit-disallowed-list -- Icon size, not text. */
-        font-size: 17px;
-        margin-right: 0px;
-        margin-top: 0px;
-        margin-bottom: 0px;
-      }
-    }
-  }
-
-  .ion-label {
-    white-space: break-spaces;
-
-    .field-label {
-      text-overflow: clip;
-      white-space: break-spaces;
-    }
-  }
-}
-
-// The lead text of a card, e.g. what the section switches do.
-.intro {
-  margin: 0 0 var(--bq-space-2);
-  color: var(--bq-text-secondary);
 }
