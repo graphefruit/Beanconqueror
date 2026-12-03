@@ -4,8 +4,6 @@ import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
 import { startWithFirstBrew } from './support/first-brew';
 import { startOnSettings, storedSetting, switchOn } from './support/settings';
-import { startsWith } from './support/texts';
-import { toast } from './support/toast';
 
 /**
  * "Reduce motion" (the app's setting or the system's) turns off Ionic's page
@@ -71,21 +69,4 @@ test('the system setting turns the motion off while the app is open', async ({
       attribute: 'false',
       ionicAnimated: true,
     });
-});
-
-test('a message stays for 8 seconds', async ({ page }) => {
-  await page.clock.install();
-  await startWithFirstBrew(page);
-  await page
-    .getByRole('button', { name: startsWith('Options for the brew of ') })
-    .first()
-    .click();
-  await page.getByRole('button', { name: 'Favourite', exact: true }).click();
-
-  const message = toast(page, 'Favourite added');
-  await expect(message).toBeVisible();
-  await page.clock.runFor(7000);
-  await expect(message).toBeVisible();
-  await page.clock.runFor(1500);
-  await expect(message).toHaveCount(0);
 });

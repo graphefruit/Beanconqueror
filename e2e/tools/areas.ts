@@ -129,6 +129,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/preparation-tools.spec.ts': ['@preparation', '@brew', '@data'],
   'e2e/profile.spec.ts': ['@profile'],
   'e2e/reading-order.spec.ts': ['@a11y', '@brew'],
+  'e2e/reduce-motion.spec.ts': ['@a11y', '@layout'],
   'e2e/roasting-machine-actions.spec.ts': ['@roasting', '@bean'],
   'e2e/roasting-machine-edit.spec.ts': ['@roasting'],
   'e2e/roasting-machine-list.spec.ts': ['@roasting'],
