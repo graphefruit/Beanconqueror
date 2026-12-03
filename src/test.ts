@@ -22,3 +22,7 @@ const noScrollbars = document.createElement('style');
 noScrollbars.textContent =
   '*, ion-content::part(scroll) { scrollbar-width: none; }';
 document.head.append(noScrollbars);
+
+// Focus moves of earlier tests scroll the page; a test that needs its element
+// in view (an IntersectionObserver) would otherwise see it above the viewport.
+beforeEach(() => window.scrollTo(0, 0));

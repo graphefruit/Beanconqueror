@@ -141,7 +141,7 @@
   },
   "e2e/brew-parameters.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 1
     }
   },
   "e2e/brew-several-beans.spec.ts": {
@@ -370,7 +370,7 @@
   },
   "e2e/reading-order.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 3
     }
   },
   "e2e/roasting-machine-edit.spec.ts": {
