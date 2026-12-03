@@ -2208,5 +2208,65 @@
     "SETTINGS_SEARCH": {
         "TARE": "zero, reset weight",
         "NUMERIC_KEYBOARD": "number pad, digits"
+    },
+    "UNDO": "Undo",
+    "DEVICES": {
+        "KIND": {
+            "SCALE": "Scale",
+            "PRESSURE": "Pressure sensor",
+            "TEMPERATURE": "Thermometer",
+            "REFRACTOMETER": "Refractometer"
+        },
+        "STATE": {
+            "CONNECTED": "{{name}} connected",
+            "SAVED": "{{name}} saved, not connected",
+            "NONE": "Not set up"
+        },
+        "SECTION": {
+            "BLUETOOTH": "Bluetooth devices",
+            "MACHINES": "Machines",
+            "ALL_DEVICES": "For all devices",
+            "CONNECTION": "Connection",
+            "ON_OPEN": "When opening a brew",
+            "ON_TIMER_START": "When the timer starts",
+            "ESPRESSO": "Espresso",
+            "READINGS": "Readings",
+            "EXPERT": "Troubleshooting & expert",
+            "AUTOMATION": "Automation",
+            "MEASURING": "Measuring",
+            "FULL_SCREEN": "Full screen"
+        },
+        "EXPERT_COUNT_ONE": "1 value",
+        "EXPERT_COUNT_OTHER": "{{count}} values",
+        "MACHINE_BLUETOOTH": "Bluetooth · on “{{preparation}}”",
+        "MACHINE_NETWORK": "Wi-Fi · on “{{preparation}}”",
+        "NO_MACHINE": "No machine connected",
+        "MACHINES_NOTE": "A machine is connected on its preparation method, as before.",
+        "KNOWN": "Known devices",
+        "KNOWN_STATE": "{{count}} saved · up to {{max}} per kind",
+        "KNOWN_EMPTY": "No devices saved.",
+        "KNOWN_NOTE": "Stays on this phone and is not synced. Forgetting disconnects the device; brews and values stay.",
+        "LIVE_GRAPH": "Live graph",
+        "MAXIMIZE_ON": "Full screen on timer start: on",
+        "MAXIMIZE_OFF": "Full screen on timer start: off",
+        "MAXIMIZE_APPLIES": "Applies to scale and pressure sensor",
+        "RESET": "Reset to defaults",
+        "RESET_DESCRIPTION": "Sets the values of this device back. The device, the known devices and the logs stay.",
+        "RESET_TITLE": "Reset to defaults?",
+        "RESET_QUESTION": "The values of the {{name}} that differ from the default ({{count}}) are set back.",
+        "RESET_DONE": "{{name}}: reset to defaults",
+        "RESET_NOTHING": "All values already have their defaults.",
+        "LIVE": {
+            "WEIGHT": "{{weight}} g",
+            "WEIGHT_SPOKEN": "{{weight}} grams",
+            "ANNOUNCE": "Announce",
+            "DRIP_MARK": "First drip from {{weight}} g",
+            "START_MARK": "Timer start from {{weight}} g",
+            "START_OFF": "Timer start by weight: off",
+            "DRIP_REACHED": "First drip detected from {{weight}} g",
+            "START_REACHED": "The timer would start now (from {{weight}} g)",
+            "NOT_CONNECTED": "When the scale is connected, its live weight shows here with your thresholds.",
+            "TARE_FAILED": "The scale could not be tared."
+        }
     }
 }

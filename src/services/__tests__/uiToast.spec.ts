@@ -24,6 +24,8 @@ import {
   INFO_TOAST_DURATION_MS,
   INFO_TOAST_DURATION_SCREEN_READER_MS,
   UIToast,
+  UNDO_TOAST_MS,
+  UNDO_TOAST_SCREEN_READER_MS,
 } from '../uiToast';
 
 const TRANSLATIONS: Record<string, string> = {
@@ -33,6 +35,8 @@ const TRANSLATIONS: Record<string, string> = {
   CANCEL: 'Cancel',
   SAVE_NOW: 'Save now',
   CLOSE: 'Schließen',
+  UNDO: 'Undo',
+  RESET_DONE: 'Reset: {{name}}',
 };
 
 class FakeLiveRegion implements LiveRegion {
@@ -232,6 +236,37 @@ describe('UIToast', () => {
     ]);
   });
 
+  it('offers to undo and tells whether it was chosen', async () => {
+    const uiToast = createService();
+
+    const undone = uiToast.showUndoToast('RESET_DONE', { name: 'Scale' });
+    await drainMicrotasks();
+    const [toast] = toasts;
+    expect(toast.message).toBe('Reset: Scale');
+    expect(toast.duration).toBe(UNDO_TOAST_MS);
+    expect(toast.liveWhenPresented).toBe('off');
+    expect(toast.buttons).toEqual([
+      { text: 'Undo', role: 'undo' },
+      jasmine.objectContaining({ role: 'cancel' }),
+    ]);
+    expect(liveRegion.heard).toEqual([
+      { message: 'Reset: Scale', politeness: 'polite' },
+    ]);
+
+    toast.close('undo');
+    expect(await undone).toBeTrue();
+  });
+
+  it('resolves false when the undo toast times out', async () => {
+    const uiToast = createService();
+
+    const undone = uiToast.showUndoToast('RESET_DONE');
+    await drainMicrotasks();
+    toasts[0].close('timeout');
+
+    expect(await undone).toBeFalse();
+  });
+
   describe('with a screen reader', () => {
     let stateChange: StateChangeListener | undefined;
 
@@ -300,6 +335,20 @@ describe('UIToast', () => {
         INFO_TOAST_DURATION_MS,
         INFO_TOAST_DURATION_MS,
       ]);
+    });
+
+    it('keeps the undo toast longer while it is on', async () => {
+      const uiToast = createService(
+        screenReader(Promise.resolve({ value: true })),
+      );
+      await drainMicrotasks();
+
+      void uiToast.showUndoToast('RESET_DONE');
+      await drainMicrotasks();
+
+      expect(toasts[0].duration).toBe(UNDO_TOAST_SCREEN_READER_MS);
+      toasts[0].close('cancel');
+      await drainMicrotasks();
     });
 
     it('does not change the duration of the automatic save countdown', async () => {

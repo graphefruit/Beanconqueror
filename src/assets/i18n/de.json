@@ -2208,5 +2208,65 @@
     "SETTINGS_SEARCH": {
         "TARE": "Tara, tarieren, nullen",
         "NUMERIC_KEYBOARD": "Zahlentastatur, Ziffern"
+    },
+    "UNDO": "Rückgängig",
+    "DEVICES": {
+        "KIND": {
+            "SCALE": "Waage",
+            "PRESSURE": "Drucksensor",
+            "TEMPERATURE": "Thermometer",
+            "REFRACTOMETER": "Refraktometer"
+        },
+        "STATE": {
+            "CONNECTED": "{{name}} verbunden",
+            "SAVED": "{{name}} gespeichert, nicht verbunden",
+            "NONE": "Nicht eingerichtet"
+        },
+        "SECTION": {
+            "BLUETOOTH": "Bluetooth-Geräte",
+            "MACHINES": "Maschinen",
+            "ALL_DEVICES": "Für alle Geräte",
+            "CONNECTION": "Verbindung",
+            "ON_OPEN": "Beim Öffnen einer Brühung",
+            "ON_TIMER_START": "Beim Timer-Start",
+            "ESPRESSO": "Espresso",
+            "READINGS": "Messwerte",
+            "EXPERT": "Fehlersuche & Experten",
+            "AUTOMATION": "Automatik",
+            "MEASURING": "Messen",
+            "FULL_SCREEN": "Vollbild"
+        },
+        "EXPERT_COUNT_ONE": "1 Wert",
+        "EXPERT_COUNT_OTHER": "{{count}} Werte",
+        "MACHINE_BLUETOOTH": "Bluetooth · an „{{preparation}}“",
+        "MACHINE_NETWORK": "WLAN · an „{{preparation}}“",
+        "NO_MACHINE": "Keine Maschine verbunden",
+        "MACHINES_NOTE": "Verbunden wird an der Zubereitung, wie bisher.",
+        "KNOWN": "Bekannte Geräte",
+        "KNOWN_STATE": "{{count}} gespeichert · bis {{max}} je Art",
+        "KNOWN_EMPTY": "Keine Geräte gespeichert.",
+        "KNOWN_NOTE": "Bleibt auf diesem Gerät und wird nicht synchronisiert. Vergessen trennt das Gerät; Brühungen und Werte bleiben.",
+        "LIVE_GRAPH": "Live-Graph",
+        "MAXIMIZE_ON": "Vollbild beim Timer-Start: an",
+        "MAXIMIZE_OFF": "Vollbild beim Timer-Start: aus",
+        "MAXIMIZE_APPLIES": "Gilt für Waage und Drucksensor",
+        "RESET": "Auf Standard zurücksetzen",
+        "RESET_DESCRIPTION": "Setzt die Werte dieses Geräts zurück. Gerät, bekannte Geräte und Logs bleiben.",
+        "RESET_TITLE": "Auf Standard zurücksetzen?",
+        "RESET_QUESTION": "Die Werte für {{name}}, die vom Standard abweichen ({{count}}), werden zurückgesetzt.",
+        "RESET_DONE": "{{name}}: auf Standard zurückgesetzt",
+        "RESET_NOTHING": "Alle Werte stehen schon auf Standard.",
+        "LIVE": {
+            "WEIGHT": "{{weight}} g",
+            "WEIGHT_SPOKEN": "{{weight}} Gramm",
+            "ANNOUNCE": "Ansagen",
+            "DRIP_MARK": "Erster Tropfen ab {{weight}} g",
+            "START_MARK": "Timer-Start ab {{weight}} g",
+            "START_OFF": "Timer-Start nach Gewicht: aus",
+            "DRIP_REACHED": "Erster Tropfen erkannt ab {{weight}} g",
+            "START_REACHED": "Der Timer würde jetzt starten (ab {{weight}} g)",
+            "NOT_CONNECTED": "Ist die Waage verbunden, steht hier das Live-Gewicht mit deinen Schwellen.",
+            "TARE_FAILED": "Die Waage konnte nicht tariert werden."
+        }
     }
 }

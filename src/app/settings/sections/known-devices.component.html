@@ -1,5 +1,5 @@
 @if (rows().length > 0) {
-<h3 class="known-heading field-label" [id]="headingId()">{{ "BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES" | translate }}</h3>
+<h3 class="known-heading field-label" [id]="headingId()">{{ heading() | translate }}</h3>
 <ion-list role="list" [attr.aria-labelledby]="headingId()">
   @for (row of rows(); track row.id; let index = $index) {
   <ion-item role="listitem" lines="full" [class.known-other-phone]="row.status === 'other-phone'">

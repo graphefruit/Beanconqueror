@@ -1,0 +1,127 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
+
+import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { bluetoothOutline } from 'ionicons/icons';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
+import { DeviceState } from '../../../stores/devices/device-state';
+import {
+  activeDeviceName,
+  deviceConnection,
+} from '../../../stores/settings/device-rules';
+import { KnownDevicesComponent } from '../../settings/sections/known-devices.component';
+import { SettingsDevices } from '../../settings/settings-devices';
+import { SettingsEditor } from '../../settings/settings-editor';
+
+/** The state line of a device, also used by the overview. */
+export const DEVICE_STATE_KEY = {
+  connected: 'DEVICES.STATE.CONNECTED',
+  saved: 'DEVICES.STATE.SAVED',
+  none: 'DEVICES.STATE.NONE',
+} as const;
+
+/**
+ * The connection of a device kind on its page: the state as text with a dot
+ * (connected) or ring (saved), connecting and disconnecting, and the known
+ * devices of the kind.
+ */
+@Component({
+  selector: 'app-device-connection',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './devices.scss',
+  imports: [
+    TranslatePipe,
+    KnownDevicesComponent,
+    IonList,
+    IonItem,
+    IonLabel,
+    IonIcon,
+  ],
+  template: `
+    <ion-list class="bq-rows" inset>
+      <ion-item>
+        <ion-label>
+          @if (connection() !== 'none') {
+            <span
+              class="state-dot"
+              [class.connected]="connection() === 'connected'"
+              aria-hidden="true"
+            ></span>
+          }
+          {{ stateKey() | translate: { name: name() } }}
+        </ion-label>
+      </ion-item>
+      @if (connection() === 'none') {
+        <ion-item
+          button
+          detail="false"
+          aria-haspopup="dialog"
+          (click)="devices.connect(kind())"
+        >
+          <ion-label>{{ 'CONNECT' | translate }}</ion-label>
+          <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
+        </ion-item>
+      } @else {
+        <ion-item button detail="false" (click)="devices.disconnect(kind())">
+          <ion-label>{{ 'DISCONNECT' | translate }}</ion-label>
+          <ion-icon
+            slot="end"
+            name="beanconqueror-bluetooth-off"
+            aria-hidden="true"
+          />
+        </ion-item>
+        <ion-item
+          button
+          detail="false"
+          aria-haspopup="dialog"
+          (click)="devices.connect(kind())"
+        >
+          <ion-label>{{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}</ion-label>
+          <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
+        </ion-item>
+      }
+    </ion-list>
+    <div class="known">
+      <app-known-devices [kind]="kind()" />
+    </div>
+  `,
+  styles: `
+    .known {
+      padding: 0 var(--bq-space-4);
+    }
+  `,
+})
+export class DeviceConnectionComponent {
+  public readonly kind = input.required<KnownDeviceKind>();
+
+  private readonly deviceState = inject(DeviceState);
+  private readonly editor = new SettingsEditor();
+  protected readonly devices = new SettingsDevices(this.editor);
+
+  protected readonly connection = computed(() =>
+    deviceConnection(
+      this.editor.settings(),
+      this.kind(),
+      this.deviceState.connected(this.kind()),
+    ),
+  );
+  protected readonly name = computed(() =>
+    activeDeviceName(this.editor.settings(), this.kind()),
+  );
+  protected readonly stateKey = computed(
+    () => DEVICE_STATE_KEY[this.connection()],
+  );
+
+  public constructor() {
+    addIcons({ bluetoothOutline });
+  }
+}

@@ -1,0 +1,56 @@
+<h2 class="bq-section-title">{{ "DEVICES.SECTION.BLUETOOTH" | translate }}</h2>
+<ion-list class="bq-rows" inset>
+  @for (row of bluetoothRows(); track row.kind) {
+  <ion-item button [routerLink]="row.link">
+    <ion-label class="ion-text-wrap">
+      {{ row.title | translate }}
+      <p class="bq-state">
+        @if (row.connection !== "none") {
+        <span class="state-dot" [class.connected]="row.connection === 'connected'" aria-hidden="true"></span>
+        }
+        {{ row.stateKey | translate: { name: row.name } }}
+      </p>
+    </ion-label>
+  </ion-item>
+  }
+</ion-list>
+
+<h2 class="bq-section-title">{{ "DEVICES.SECTION.MACHINES" | translate }}</h2>
+<ion-list class="bq-rows" inset>
+  @for (machine of machineRows(); track machine.preparationUuid) {
+  <ion-item button aria-haspopup="dialog" (click)="openMachine(machine.preparationUuid)">
+    <ion-label class="ion-text-wrap">
+      {{ machine.typeKey | translate }}
+      <p class="bq-state">{{ machine.connectionKey | translate: { preparation: machine.preparationName } }}</p>
+    </ion-label>
+  </ion-item>
+  } @empty {
+  <ion-item>
+    <ion-label class="ion-text-wrap">{{ "DEVICES.NO_MACHINE" | translate }}</ion-label>
+  </ion-item>
+  }
+</ion-list>
+<p class="note">{{ "DEVICES.MACHINES_NOTE" | translate }}</p>
+
+<h2 class="bq-section-title">{{ "DEVICES.SECTION.ALL_DEVICES" | translate }}</h2>
+<ion-list class="bq-rows" inset>
+  <ion-item button [routerLink]="knownLink">
+    <ion-label class="ion-text-wrap">
+      {{ "DEVICES.KNOWN" | translate }}
+      <p class="bq-state">{{ "DEVICES.KNOWN_STATE" | translate: { count: knownCount(), max: maxKnown } }}</p>
+    </ion-label>
+  </ion-item>
+  <ion-item button [routerLink]="liveGraphLink">
+    <ion-label class="ion-text-wrap">
+      {{ "DEVICES.LIVE_GRAPH" | translate }}
+      <p class="bq-state">{{ liveGraphState() | translate }}</p>
+    </ion-label>
+  </ion-item>
+  <ion-item>
+    <ion-toggle justify="space-between" [checked]="settings().bluetooth_devices_show_connection_messages"
+      [helperText]="'BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_DESCRIPTION' | translate"
+      (ionChange)="editor.change({ bluetooth_devices_show_connection_messages: $event.detail.checked })">
+      {{ "BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_TITLE" | translate }}
+    </ion-toggle>
+  </ion-item>
+</ion-list>
