@@ -30,7 +30,6 @@ export default defineConfig(
       // This is used for rules that cause too many linter errors in the current
       // codebase. If a higher degree of safety is desired, these will have to
       // be enabled step by step again when most of the errors are fixed.
-      '@typescript-eslint/no-explicit-any': ['off'],
       '@typescript-eslint/no-unsafe-argument': ['off'],
       '@typescript-eslint/no-unsafe-assignment': ['off'],
       '@typescript-eslint/no-unsafe-call': ['off'],
