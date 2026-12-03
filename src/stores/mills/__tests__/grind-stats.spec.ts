@@ -1,6 +1,6 @@
 import { IGrindScale, IMillEvent } from '../../../interfaces/mill/iMill';
 import {
-  brewTime,
+  brewSeconds,
   lastSeparation,
   millEventsOf,
   millGrindStats,
@@ -63,18 +63,18 @@ const deepFreeze = <T>(value: T): T => {
   return value;
 };
 
-describe('brewTime', () => {
+describe('brewSeconds', () => {
   it('reads unix seconds, old milliseconds and a missing time', () => {
-    expect(brewTime({ config: { unix_timestamp: 1_700_000_000 } })).toBe(
+    expect(brewSeconds({ config: { unix_timestamp: 1_700_000_000 } })).toBe(
       1_700_000_000,
     );
-    expect(brewTime({ config: { unix_timestamp: 1_700_000_000_123 } })).toBe(
+    expect(brewSeconds({ config: { unix_timestamp: 1_700_000_000_123 } })).toBe(
       1_700_000_000,
     );
-    expect(brewTime({ config: {} })).toBe(0);
-    expect(brewTime({ config: null })).toBe(0);
-    expect(brewTime({})).toBe(0);
-    expect(brewTime({ config: { unix_timestamp: '1' } })).toBe(0);
+    expect(brewSeconds({ config: {} })).toBe(0);
+    expect(brewSeconds({ config: null })).toBe(0);
+    expect(brewSeconds({})).toBe(0);
+    expect(brewSeconds({ config: { unix_timestamp: '1' } })).toBe(0);
   });
 });
 

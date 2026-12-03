@@ -28,7 +28,7 @@ type MillOf<K extends keyof IMill> = Pick<DeepReadonly<IMill>, K>;
  * The time of a stored brew in unix seconds. Some old brews carry
  * milliseconds; a brew without a time counts as the oldest.
  */
-export function brewTime(brew: Record<string, unknown>): number {
+export function brewSeconds(brew: Record<string, unknown>): number {
   const config = field(brew, 'config', null) as {
     unix_timestamp?: unknown;
   } | null;
@@ -208,7 +208,7 @@ function asBest(
   brew: Record<string, unknown>,
   scaleAt: (at: number) => IGrindScale,
 ): BestBrew {
-  const at = brewTime(brew);
+  const at = brewSeconds(brew);
   const raw = field(brew, 'grind_size', '');
   const rating = field(brew, 'rating', 0);
   const config = field(brew, 'config', null) as { uuid?: unknown } | null;

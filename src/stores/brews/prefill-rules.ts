@@ -1,5 +1,5 @@
 import { field, isStoredObject } from '../core/stored-entry-fields';
-import { brewTime } from '../mills/grind-stats';
+import { brewSeconds } from '../mills/grind-stats';
 
 /**
  * Prefilling a new brew from earlier ones, as pure functions of the stored
@@ -128,7 +128,7 @@ export function prefillIndex(
     if (grind === undefined && speed === undefined && timer === undefined) {
       continue;
     }
-    const at = brewTime(brew);
+    const at = brewSeconds(brew);
     const config = field(brew, 'config', null) as { uuid?: unknown } | null;
     const uuid = textOf(config?.uuid);
     const millPreparation = key(
