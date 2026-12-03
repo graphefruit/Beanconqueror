@@ -5,7 +5,7 @@ import { suggestionField } from './support/beans';
 import { setParameter } from './support/brew-form';
 import { contrast, firstColour } from './support/colour';
 import { startWithSkippedFirstRun } from './support/first-run';
-import { openFromProfile } from './support/profile';
+import { openFromProfile, settingsGroupPage } from './support/profile';
 import { readStoredValue } from './support/stored-values';
 
 interface StoredBean {
@@ -55,9 +55,8 @@ async function enableVarietyInformation(page: Page): Promise<void> {
     .click();
   // The parameters open from the settings group Beans; back to the hub.
   await expect(page).toHaveURL(/\/home\/profile\/settings\/bohnen$/);
-  await page
+  await settingsGroupPage(page)
     .getByRole('banner')
-    .filter({ hasText: 'Beans' })
     .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/profile$/);

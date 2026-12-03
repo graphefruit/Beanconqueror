@@ -25,6 +25,11 @@ export function profileHub(page: Page): Locator {
   return page.locator(PROFILE_PAGE);
 }
 
+/** The settings group page on show. */
+export function settingsGroupPage(page: Page): Locator {
+  return page.locator(GROUP_PAGE);
+}
+
 function startsWith(text: string): RegExp {
   return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 }
@@ -57,8 +62,7 @@ export async function openFromProfile(
     .getByRole('link', { name: startsWith(group ?? entry) })
     .click();
   if (group !== undefined) {
-    await page
-      .locator(GROUP_PAGE)
+    await settingsGroupPage(page)
       .getByRole('link', { name: startsWith(entry) })
       .click();
   }
