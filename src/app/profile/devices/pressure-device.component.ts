@@ -25,6 +25,7 @@ import { BluetoothTypes } from '../../../classes/devices/types';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { rangePin } from '../../../stores/settings/settings-rules';
+import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
@@ -40,6 +41,7 @@ import { DEVICES_PATH, liveGraphStateKey } from './devices';
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SaveOnReleaseDirective,
     SectionTitleComponent,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,

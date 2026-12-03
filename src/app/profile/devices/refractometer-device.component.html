@@ -31,9 +31,9 @@
     <ion-range id="refractometer.testNumber" labelPlacement="stacked" [label]="'REFRACTOMETER.TEST_NUMBER' | translate"
       [rangeLabel]="'REFRACTOMETER.TEST_NUMBER' | translate" [disabled]="scrolling()"
       min="1" max="10" step="1" snaps="true"
-      [ngModel]="settings().refractometer_test_number"
-      (ngModelChange)="changeConnected({ refractometer_test_number: $event })">
-      <span slot="end" aria-hidden="true">{{ settings().refractometer_test_number }}</span>
+      #testNumberRange="bqRange" [appSaveOnRelease]="settings().refractometer_test_number"
+      (released)="changeConnected({ refractometer_test_number: $event })">
+      <span slot="end" aria-hidden="true">{{ testNumberRange.shown() }}</span>
     </ion-range>
   </ion-item>
   }

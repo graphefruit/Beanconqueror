@@ -39,8 +39,8 @@
       <ion-item style="top:-10px;">
         <ion-range id="speech.weightInterval" [rangeLabel]="'TEXT_TO_SPEECH.SPEAK_EVERY_MS' | translate" rangeUnit="ms" [disabled]="scrolling()"
           style="padding-left:20px;padding-top:0;padding-bottom:0px;padding-right:0px;" min="250" snaps="true"
-          max="1000" step="50" [ngModel]="settings().text_to_speech_interval_rate" (ngModelChange)="editor.change({ text_to_speech_interval_rate: $event })">
-          <div class='ion-label' slot="end">{{ settings().text_to_speech_interval_rate | number : '.0' }}</div>
+          max="1000" step="50" #weightIntervalRange="bqRange" [appSaveOnRelease]="settings().text_to_speech_interval_rate" (released)="editor.change({ text_to_speech_interval_rate: $event })">
+          <div class='ion-label' slot="end">{{ weightIntervalRange.shown() | number : '.0' }}</div>
         </ion-range>
       </ion-item>
       }
@@ -59,8 +59,8 @@
       <ion-item style="top:-10px;">
         <ion-range id="speech.brewTimeInterval" [rangeLabel]="'TEXT_TO_SPEECH.BREW_TIME_EVERY' | translate" rangeUnit="s" [disabled]="scrolling()"
           style="padding-left:20px;padding-top:0;padding-bottom:0px;padding-right:0px;" min="0.25" snaps="true"
-          max="5" step="0.25" [ngModel]="settings().text_to_speech_brew_time_interval" (ngModelChange)="editor.change({ text_to_speech_brew_time_interval: $event })">
-          <div class='ion-label' slot="end">{{ settings().text_to_speech_brew_time_interval | number : '1.0-2' }} s</div>
+          max="5" step="0.25" #brewTimeIntervalRange="bqRange" [appSaveOnRelease]="settings().text_to_speech_brew_time_interval" (released)="editor.change({ text_to_speech_brew_time_interval: $event })">
+          <div class='ion-label' slot="end">{{ brewTimeIntervalRange.shown() | number : '1.0-2' }} s</div>
         </ion-range>
       </ion-item>
       }
@@ -79,8 +79,8 @@
       <ion-item style="top:-10px;">
         <ion-range id="speech.pitch" [rangeLabel]="'TEXT_TO_SPEECH.PITCH' | translate" [disabled]="scrolling()"
           style="padding-left:20px;padding-top:0;padding-bottom:0px;padding-right:0px;" min="0" snaps="true" max="2"
-          step="0.1" [ngModel]="settings().text_to_speech_pitch" (ngModelChange)="editor.change({ text_to_speech_pitch: $event })">
-          <div class='ion-label' slot="end">{{ settings().text_to_speech_pitch | number : '.0-1' }}</div>
+          step="0.1" #pitchRange="bqRange" [appSaveOnRelease]="settings().text_to_speech_pitch" (released)="editor.change({ text_to_speech_pitch: $event })">
+          <div class='ion-label' slot="end">{{ pitchRange.shown() | number : '.0-1' }}</div>
         </ion-range>
       </ion-item>
       <ion-item lines='none'>
@@ -91,8 +91,8 @@
       <ion-item style="top:-10px;">
         <ion-range id="speech.rate" [rangeLabel]="'TEXT_TO_SPEECH.RATE' | translate" [disabled]="scrolling()"
           style="padding-left:20px;padding-top:0;padding-bottom:0px;padding-right:0px;" min="0.1" snaps="true"
-          max="10" step="0.1" [ngModel]="settings().text_to_speech_rate" (ngModelChange)="editor.change({ text_to_speech_rate: $event })">
-          <div class='ion-label' slot="end">{{ settings().text_to_speech_rate | number : '.0-1' }}</div>
+          max="10" step="0.1" #rateRange="bqRange" [appSaveOnRelease]="settings().text_to_speech_rate" (released)="editor.change({ text_to_speech_rate: $event })">
+          <div class='ion-label' slot="end">{{ rateRange.shown() | number : '.0-1' }}</div>
         </ion-range>
       </ion-item>
       }

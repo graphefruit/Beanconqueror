@@ -27,6 +27,7 @@ import { ControlDescriptionDirective } from '../../../directive/control-descript
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { environment } from '../../../environments/environment';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
+import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
 import { SettingsEditor } from '../settings-editor';
 
 @Component({
@@ -35,6 +36,7 @@ import { SettingsEditor } from '../settings-editor';
   styleUrl: './settings-section.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SaveOnReleaseDirective,
     FormsModule,
     DecimalPipe,
     TranslatePipe,

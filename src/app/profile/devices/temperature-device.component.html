@@ -22,9 +22,9 @@
     <ion-range id="temperature.startAtTemperatureValue" labelPlacement="stacked" [label]="'TEMPERATURE.THRESHOLD_TEMP' | translate"
       [rangeLabel]="'TEMPERATURE.THRESHOLD_TEMP' | translate" rangeUnit="°C" [disabled]="scrolling()"
       min="60" max="100" step="0.1" snaps="true"
-      [ngModel]="settings().temperature_threshold_temp"
-      (ngModelChange)="editor.change({ temperature_threshold_temp: $event })">
-      <span slot="end" aria-hidden="true">{{ settings().temperature_threshold_temp | toFixed: 1 }} °C</span>
+      #startAtTemperatureValueRange="bqRange" [appSaveOnRelease]="settings().temperature_threshold_temp"
+      (released)="editor.change({ temperature_threshold_temp: $event })">
+      <span slot="end" aria-hidden="true">{{ startAtTemperatureValueRange.shown() | toFixed: 1 }} °C</span>
     </ion-range>
   </ion-item>
   }

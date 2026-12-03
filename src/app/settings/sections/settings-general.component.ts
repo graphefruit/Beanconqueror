@@ -55,6 +55,7 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { LANGUAGES } from '../../../stores/profile-hub-rules';
 import { SettingsGroup } from '../../../stores/settings/settings-registry';
+import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
 import { SettingsEditor } from '../settings-editor';
 
 /** Waits for the slider to settle before telling about hidden entries. */
@@ -75,6 +76,7 @@ export type GeneralSettingsGroup = Exclude<SettingsGroup, 'geraete' | 'info'>;
   styleUrl: './settings-section.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SaveOnReleaseDirective,
     FormsModule,
     RouterLink,
     TranslatePipe,

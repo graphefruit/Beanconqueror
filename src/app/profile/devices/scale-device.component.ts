@@ -30,6 +30,7 @@ import { SelectLabelDirective } from '../../../directive/select-label.directive'
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { UIHelper } from '../../../services/uiHelper';
 import { rangePin } from '../../../stores/settings/settings-rules';
+import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
@@ -46,6 +47,7 @@ import { LiveWeightComponent } from './live-weight.component';
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SaveOnReleaseDirective,
     SectionTitleComponent,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,

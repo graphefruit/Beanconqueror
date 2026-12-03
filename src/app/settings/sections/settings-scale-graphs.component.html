@@ -83,7 +83,7 @@
       </ion-item>
       <ion-item style="top:-10px;">
         <ion-range id="graph.filterWeightAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_WEIGHT' | translate" rangeUnit="g" [disabled]="scrolling()" min="0" dualKnobs="true" snaps="true"
-          [max]="300" step="1" [ngModel]="settings().graph_weight.FILTER" (ngModelChange)="editor.change({ graph_weight: { FILTER: $event } })" />
+          [max]="300" step="1" #filterWeightAxisRange="bqRange" [appSaveOnRelease]="settings().graph_weight.FILTER" (released)="editor.change({ graph_weight: { FILTER: $event } })" />
       </ion-item>
       <ion-item lines="none">
         <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_FLOW" | translate }}&nbsp;<ion-badge
@@ -94,7 +94,7 @@
       </ion-item>
       <ion-item style="top:-10px;">
         <ion-range id="graph.filterFlowAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_FLOW' | translate" rangeUnit="g/s" [disabled]="scrolling()" min="0" dualKnobs="true" snaps="true"
-          [max]="20" step="0.1" [ngModel]="settings().graph_flow.FILTER" (ngModelChange)="editor.change({ graph_flow: { FILTER: $event } })" />
+          [max]="20" step="0.1" #filterFlowAxisRange="bqRange" [appSaveOnRelease]="settings().graph_flow.FILTER" (released)="editor.change({ graph_flow: { FILTER: $event } })" />
       </ion-item>
       <ion-item lines="none">
         <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_WEIGHT" | translate }}&nbsp;<ion-badge
@@ -105,7 +105,7 @@
       </ion-item>
       <ion-item style="top:-10px;">
         <ion-range id="graph.espressoWeightAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_WEIGHT' | translate" rangeUnit="g" [disabled]="scrolling()" min="0" dualKnobs="true" snaps="true"
-          [max]="70" step="1" [ngModel]="settings().graph_weight.ESPRESSO" (ngModelChange)="editor.change({ graph_weight: { ESPRESSO: $event } })" />
+          [max]="70" step="1" #espressoWeightAxisRange="bqRange" [appSaveOnRelease]="settings().graph_weight.ESPRESSO" (released)="editor.change({ graph_weight: { ESPRESSO: $event } })" />
       </ion-item>
       <ion-item lines="none">
         <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW" | translate }}&nbsp;<ion-badge
@@ -116,7 +116,7 @@
       </ion-item>
       <ion-item style="top:-10px;">
         <ion-range id="graph.espressoFlowAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW' | translate" rangeUnit="g/s" [disabled]="scrolling()" min="0" dualKnobs="true" snaps="true"
-          [max]="10" step="0.1" [ngModel]="settings().graph_flow.ESPRESSO" (ngModelChange)="editor.change({ graph_flow: { ESPRESSO: $event } })" />
+          [max]="10" step="0.1" #espressoFlowAxisRange="bqRange" [appSaveOnRelease]="settings().graph_flow.ESPRESSO" (released)="editor.change({ graph_flow: { ESPRESSO: $event } })" />
       </ion-item>
     </ion-list>
   </ion-card-content>
@@ -136,7 +136,7 @@
       </ion-item>
       <ion-item style="top:-10px;">
         <ion-range id="graph.filterTimeAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_NORMAL_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()" min="20" snaps="true" [max]="40"
-          step="1" [ngModel]="settings().graph_time.FILTER.NORMAL_SCREEN" (ngModelChange)="editor.change({ graph_time: { FILTER: { NORMAL_SCREEN: $event } } })" />
+          step="1" #filterTimeAxisRange="bqRange" [appSaveOnRelease]="settings().graph_time.FILTER.NORMAL_SCREEN" (released)="editor.change({ graph_time: { FILTER: { NORMAL_SCREEN: $event } } })" />
       </ion-item>
       <ion-item lines="none">
         <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_FULL_SCREEN_SCREEN" | translate
@@ -146,7 +146,7 @@
       </ion-item>
       <ion-item style="top:-10px;">
         <ion-range id="graph.filterTimeAxisFullScreen" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_FULL_SCREEN_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()" min="30" snaps="true" [max]="60"
-          step="1" [ngModel]="settings().graph_time.FILTER.FULL_SCREEN" (ngModelChange)="editor.change({ graph_time: { FILTER: { FULL_SCREEN: $event } } })" />
+          step="1" #filterTimeAxisFullScreenRange="bqRange" [appSaveOnRelease]="settings().graph_time.FILTER.FULL_SCREEN" (released)="editor.change({ graph_time: { FILTER: { FULL_SCREEN: $event } } })" />
       </ion-item>
       <ion-item lines="none">
         <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_NORMAL_SCREEN" | translate
@@ -156,7 +156,7 @@
       </ion-item>
       <ion-item style="top:-10px;">
         <ion-range id="graph.espressoTimeAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_NORMAL_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()" min="20" snaps="true" [max]="40"
-          step="1" [ngModel]="settings().graph_time.ESPRESSO.NORMAL_SCREEN" (ngModelChange)="editor.change({ graph_time: { ESPRESSO: { NORMAL_SCREEN: $event } } })" />
+          step="1" #espressoTimeAxisRange="bqRange" [appSaveOnRelease]="settings().graph_time.ESPRESSO.NORMAL_SCREEN" (released)="editor.change({ graph_time: { ESPRESSO: { NORMAL_SCREEN: $event } } })" />
       </ion-item>
       <ion-item lines="none">
         <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_FULL_SCREEN_SCREEN" | translate
@@ -166,7 +166,7 @@
       </ion-item>
       <ion-item style="top:-10px;">
         <ion-range id="graph.espressoTimeAxisFullScreen" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_FULL_SCREEN_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()" min="30" snaps="true" [max]="60"
-          step="1" [ngModel]="settings().graph_time.ESPRESSO.FULL_SCREEN" (ngModelChange)="editor.change({ graph_time: { ESPRESSO: { FULL_SCREEN: $event } } })" />
+          step="1" #espressoTimeAxisFullScreenRange="bqRange" [appSaveOnRelease]="settings().graph_time.ESPRESSO.FULL_SCREEN" (released)="editor.change({ graph_time: { ESPRESSO: { FULL_SCREEN: $event } } })" />
       </ion-item>
     </ion-list>
   </ion-card-content>
