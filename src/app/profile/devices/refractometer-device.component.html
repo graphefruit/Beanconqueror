@@ -1,0 +1,62 @@
+<h2 class="bq-section-title">{{ "DEVICES.SECTION.CONNECTION" | translate }}</h2>
+<app-device-connection [kind]="kind" />
+<ion-list class="bq-rows" inset>
+  <ion-item>
+    <ion-toggle justify="space-between" [checked]="settings().refractometer_stay_connected"
+      (ionChange)="editor.change({ refractometer_stay_connected: $event.detail.checked })">
+      {{ "REFRACTOMETER.STAY_CONNECTED_ON_APP_MINIMIZE" | translate }}
+    </ion-toggle>
+  </ion-item>
+</ion-list>
+
+<h2 class="bq-section-title">{{ "DEVICES.SECTION.MEASURING" | translate }}</h2>
+<ion-list class="bq-rows" inset>
+  <ion-item>
+    <ion-toggle justify="space-between" [checked]="settings().refractometer_auto_test"
+      [helperText]="'REFRACTOMETER.AUTO_TEST_DESCRIPTION' | translate"
+      (ionChange)="changeConnected({ refractometer_auto_test: $event.detail.checked })">
+      {{ "REFRACTOMETER.AUTO_TEST" | translate }}
+    </ion-toggle>
+  </ion-item>
+  <ion-item>
+    <ion-select [label]="'REFRACTOMETER.TEST_TYPE' | translate" labelPlacement="stacked"
+      [ngModel]="settings().refractometer_test_type"
+      (ngModelChange)="changeConnected({ refractometer_test_type: $event })"
+      [cancelText]="'CANCEL' | translate" [okText]="'CHOOSE' | translate">
+      <ion-select-option [value]="TEST_TYPE_ENUM.SINGLE">{{ "REFRACTOMETER.TEST_TYPES.SINGLE" | translate }}</ion-select-option>
+    </ion-select>
+  </ion-item>
+  @if (settings().refractometer_test_type === TEST_TYPE_ENUM.AVERAGE) {
+  <ion-item>
+    <ion-range labelPlacement="stacked" [label]="'REFRACTOMETER.TEST_NUMBER' | translate"
+      [rangeLabel]="'REFRACTOMETER.TEST_NUMBER' | translate" [disabled]="scrolling()"
+      min="1" max="10" step="1" snaps="true"
+      [ngModel]="settings().refractometer_test_number"
+      (ngModelChange)="changeConnected({ refractometer_test_number: $event })">
+      <span slot="end" aria-hidden="true">{{ settings().refractometer_test_number }}</span>
+    </ion-range>
+  </ion-item>
+  }
+</ion-list>
+
+<ion-accordion-group>
+  <ion-accordion value="expert">
+    <ion-item slot="header">
+      <ion-label class="ion-text-wrap">
+        {{ "DEVICES.SECTION.EXPERT" | translate }}
+        <p class="bq-state">{{ "DEVICES.EXPERT_COUNT_ONE" | translate }}</p>
+      </ion-label>
+    </ion-item>
+    <ion-list slot="content" class="bq-rows" inset>
+      <ion-item>
+        <ion-toggle justify="space-between" [checked]="settings().refractometer_log"
+          (ionChange)="devices.changeLog({ refractometer_log: $event.detail.checked })">
+          {{ "REFRACTOMETER.LOG" | translate }}
+        </ion-toggle>
+      </ion-item>
+      <app-device-reset [kind]="kind" (changed)="applyToConnected($event)" />
+    </ion-list>
+  </ion-accordion>
+</ion-accordion-group>
+
+<p class="note">{{ "REFRACTOMETER.INFORMATION_DESCRIPTION" | translate }}</p>

@@ -83,6 +83,8 @@ function statusKey(row: KnownDeviceRow): string | undefined {
 })
 export class KnownDevicesComponent {
   public readonly kind = input.required<KnownDeviceKind>();
+  /** The heading of the list; the page of all kinds names the kind. */
+  public readonly heading = input('BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES');
 
   private readonly alertCtrl = inject(AlertController);
   private readonly translate = inject(TranslateService);
@@ -174,10 +176,15 @@ export class KnownDevicesComponent {
       () => {
         const host = this.host.nativeElement;
         const buttons = host.querySelectorAll<HTMLElement>('.known-rename');
-        const list = host.closest('ion-card');
+        // The section of the settings page, or the page of the device.
+        const list = host.closest(
+          'ion-card, app-device-connection, app-known-devices-all',
+        );
         focusWhenShown(
           buttons[Math.min(index, buttons.length - 1)] ??
-            list?.querySelector<HTMLElement>('ion-item[button]') ??
+            list?.querySelector<HTMLElement>(
+              'ion-item[button], .known-rename',
+            ) ??
             null,
         );
       },
