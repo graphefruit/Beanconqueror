@@ -178,6 +178,8 @@ const EXEMPT: Record<string, string> = {
   show_archived_green_beans:
     'no control: the green beans row writes show_archived_mills',
   show_archived_waters: 'no control',
+  bluetooth_ignore_negative_values:
+    'its control was fixed off and is gone; the value stays stored',
   brew_timer_show_hours: 'set in the time popover of the brew form',
   brew_timer_show_minutes: 'set in the time popover of the brew form',
   known_bluetooth_devices: 'listed inside the pairing entry of each device',
@@ -222,7 +224,9 @@ describe('settings registry', () => {
   }
 
   it('covers every value of the inventory that has a control', () => {
-    const covered = new Set(SETTINGS_REGISTRY.map((entry) => entry.field));
+    const covered = new Set(
+      SETTINGS_REGISTRY.flatMap((entry) => [entry.field, entry.alsoField]),
+    );
     const missing = INVENTORY.filter(
       (field) => !covered.has(field as never) && EXEMPT[field] === undefined,
     );
@@ -231,7 +235,10 @@ describe('settings registry', () => {
 
   it('exempts only values the registry does not cover', () => {
     const covered = new Set<string>(
-      SETTINGS_REGISTRY.map((entry) => entry.field ?? ''),
+      SETTINGS_REGISTRY.flatMap((entry) => [
+        entry.field ?? '',
+        entry.alsoField ?? '',
+      ]),
     );
     expect(Object.keys(EXEMPT).filter((field) => covered.has(field))).toEqual(
       [],
@@ -300,8 +307,19 @@ describe('settings registry', () => {
     expect(settingEntry('logs.scale')?.group).toBe('info');
   });
 
-  it('lets the search not switch the value filters that are fixed off', () => {
-    expect(settingEntry('scale.ignoreNegative')?.onlyInPlace).toBeTrue();
+  it('lets the search not switch the value filter that is fixed off', () => {
     expect(settingEntry('scale.ignoreAnomalies')?.onlyInPlace).toBeTrue();
+  });
+
+  it('lets the search not switch a switch that sets two values', () => {
+    expect(settingEntry('scale.timerOnOpen')?.onlyInPlace).toBeTrue();
+  });
+
+  it('shows the two scale timer switches on their own only while they differ', () => {
+    const stop = settingEntry('scale.stopTimerOnOpen');
+    expect(stop?.visible?.(settings())).toBeFalse();
+    expect(
+      stop?.visible?.(settings({ bluetooth_scale_reset_timer_on_brew: false })),
+    ).toBeTrue();
   });
 });

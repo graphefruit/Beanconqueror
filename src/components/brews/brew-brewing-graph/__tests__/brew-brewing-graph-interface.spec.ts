@@ -27,6 +27,7 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import type { Viewport } from '../../graph/brew-chart-port';
 import type { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import type { SeriesDef } from '../../graph/series-def';
@@ -114,6 +115,8 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   let showInfoToast: jasmine.Spy;
   let modalResult: unknown;
   let storedBrews: Record<string, Brew>;
+  /** The stored brews of the preparation method of the form. */
+  let methodBrews: unknown[];
 
   function internals(): Record<string, unknown> {
     return component as unknown as Record<string, unknown>;
@@ -140,6 +143,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
     modalResult = undefined;
     storedBrews = {};
+    methodBrews = [];
     const preparation = new Preparation();
     preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
 
@@ -178,6 +182,10 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         },
         { provide: Platform, useValue: { is: () => true } },
         { provide: ThemeService, useValue: { dark } },
+        {
+          provide: BrewUsageStore,
+          useValue: { storedBrewsOf: () => methodBrews },
+        },
         {
           provide: TranslateService,
           useValue: { instant: (key: string) => key },
@@ -358,6 +366,26 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         mode: 'grow',
         startSec: settings.graph_time.ESPRESSO.NORMAL_SCREEN,
       });
+    });
+
+    it('starts weight and time from the last brews of the method', async () => {
+      methodBrews = [30, 36, 40].map((time, index) => ({
+        config: { unix_timestamp: index },
+        brew_time: time,
+        brew_beverage_quantity: time + 2,
+      }));
+
+      await draw();
+
+      expect(lastViewport()).toEqual({ mode: 'grow', startSec: 40 });
+      const mounted = port.mount.calls.mostRecent().args[1] as {
+        axisSettings: Settings;
+      };
+      expect(mounted.axisSettings.graph_weight.ESPRESSO).toEqual({
+        lower: settings.graph_weight.ESPRESSO.lower,
+        upper: 42,
+      });
+      expect(mounted.axisSettings.graph_flow).toEqual(settings.graph_flow);
     });
 
     it('shows the whole brew once the timer is paused, without any device', async () => {

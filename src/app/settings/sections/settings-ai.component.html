@@ -2,20 +2,8 @@
   <ion-card-content>
     <ion-card-title>{{ "AI_PROVIDER_SETTINGS_TITLE" | translate }}</ion-card-title>
     <ion-item>
-      <ion-select id="ai.provider" [ngModel]="settings().ai_provider" (ngModelChange)="editor.change(aiProviderChange($event))"
-        cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}">
-        <div slot="label">{{ "AI_PROVIDER" | translate }}</div>
-        <ion-select-option value="{{aiProviderEnum.NO_PROVIDER}}">{{ "AI_PROVIDER_DISABLED" | translate }}</ion-select-option>
-        @if (isAppleIntelligenceAvailable) {
-        <ion-select-option value="{{aiProviderEnum.APPLE_INTELLIGENCE}}">{{ "AI_PROVIDER_APPLE_INTELLIGENCE" | translate }}</ion-select-option>
-        }
-        <ion-select-option value="{{aiProviderEnum.OPENAI}}">{{ "AI_PROVIDER_OPENAI" | translate }}</ion-select-option>
-        <ion-select-option value="{{aiProviderEnum.GOOGLE}}">{{ "AI_PROVIDER_GOOGLE" | translate }}</ion-select-option>
-        <ion-select-option value="{{aiProviderEnum.ANTHROPIC}}">{{ "AI_PROVIDER_ANTHROPIC" | translate }}</ion-select-option>
-        <ion-select-option value="{{aiProviderEnum.MISTRAL}}">{{ "AI_PROVIDER_MISTRAL" | translate }}</ion-select-option>
-        <ion-select-option value="{{aiProviderEnum.OPENROUTER}}">{{ "AI_PROVIDER_OPENROUTER" | translate }}</ion-select-option>
-        <ion-select-option value="{{aiProviderEnum.CUSTOM}}">{{ "AI_PROVIDER_CUSTOM" | translate }}</ion-select-option>
-      </ion-select>
+      <app-choice-row controlId="ai.provider" [label]="'AI_PROVIDER' | translate"
+        [valueLabel]="providerLabel() | translate" (opened)="chooseProvider()" />
     </ion-item>
     @if (settings().ai_provider !== aiProviderEnum.APPLE_INTELLIGENCE && settings().ai_provider !== aiProviderEnum.NO_PROVIDER) {
     <ion-item>

@@ -12,40 +12,26 @@
 <app-section-title>{{ "DEVICES.SECTION.AUTOMATION" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle id="pressure.startAtPressure" justify="space-between" [checked]="settings().pressure_threshold_active"
-      (ionChange)="editor.change({ pressure_threshold_active: $event.detail.checked })">
-      {{ "PRESSURE_THRESHOLD_ACTIVE" | translate }}
-    </ion-toggle>
+    <div class="bq-stepper-row">
+      <span class="bq-stepper-label">{{ "SETTINGS_STEPPER.TIMER_START_AT_PRESSURE" | translate }}</span>
+      <app-stepper controlId="pressure.startAtPressure" [label]="'SETTINGS_STEPPER.TIMER_START_AT_PRESSURE' | translate"
+        unit="bar" [unitName]="'SETTINGS_STEPPER.UNIT_BAR' | translate" [min]="0.1" [max]="12" [step]="0.1"
+        [value]="steppers().pressureStart.value" [off]="steppers().pressureStart.off"
+        (valueChange)="editor.change(offPatch('pressureStart', $event))" (announce)="announce($event)" />
+    </div>
   </ion-item>
-  @if (settings().pressure_threshold_active) {
   <ion-item>
-    <ion-range id="pressure.startAtPressureValue" labelPlacement="stacked" [label]="'PRESSURE_THRESHOLD_BAR' | translate"
-      [rangeLabel]="'PRESSURE_THRESHOLD_BAR' | translate" rangeUnit="bar" [disabled]="scrolling()"
-      min="0.1" max="12" step="0.1" snaps="true"
-      #startAtPressureValueRange="bqRange" [appSaveOnRelease]="settings().pressure_threshold_bar"
-      (released)="editor.change({ pressure_threshold_bar: $event })">
-      <span slot="end" aria-hidden="true">≥ {{ startAtPressureValueRange.shown() | toFixed: 1 }} bar</span>
-    </ion-range>
+    <div class="bq-stepper-row">
+      <div class="bq-stepper-label">
+        {{ "SETTINGS_STEPPER.TIMER_STOP_BELOW_PRESSURE" | translate }}
+        <p>{{ "PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION" | translate }}</p>
+      </div>
+      <app-stepper controlId="pressure.stopAtPressure" [label]="'SETTINGS_STEPPER.TIMER_STOP_BELOW_PRESSURE' | translate"
+        unit="bar" [unitName]="'SETTINGS_STEPPER.UNIT_BAR' | translate" [min]="0.1" [max]="9" [step]="0.1"
+        [value]="steppers().pressureStop.value" [off]="steppers().pressureStop.off"
+        (valueChange)="editor.change(offPatch('pressureStop', $event))" (announce)="announce($event)" />
+    </div>
   </ion-item>
-  }
-  <ion-item>
-    <ion-toggle id="pressure.stopAtPressure" justify="space-between" [checked]="settings().pressure_threshold_stop_shot_active"
-      [helperText]="'PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION' | translate"
-      (ionChange)="editor.change({ pressure_threshold_stop_shot_active: $event.detail.checked })">
-      {{ "PRESSURE_THRESHOLD_STOP_ACTIVE" | translate }}
-    </ion-toggle>
-  </ion-item>
-  @if (settings().pressure_threshold_stop_shot_active === true) {
-  <ion-item>
-    <ion-range id="pressure.stopAtPressureValue" labelPlacement="stacked" [label]="'PRESSURE_THRESHOLD_BAR' | translate"
-      [rangeLabel]="'PRESSURE_THRESHOLD_BAR' | translate" rangeUnit="bar" [disabled]="scrolling()"
-      min="0" max="9" step="0.1" snaps="true" [pin]="true" [pinFormatter]="pinFormatter"
-      #stopAtPressureValueRange="bqRange" [appSaveOnRelease]="settings().pressure_threshold_stop_shot_bar"
-      (released)="editor.change({ pressure_threshold_stop_shot_bar: $event })">
-      <span slot="end" aria-hidden="true">≤ {{ stopAtPressureValueRange.shown() | number: '.0-1' }} bar</span>
-    </ion-range>
-  </ion-item>
-  }
   <ion-item button data-pane-page="live-graph" [routerLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.LIVE_GRAPH" | translate }}

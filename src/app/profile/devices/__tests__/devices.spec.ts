@@ -522,11 +522,16 @@ describe('devices group', () => {
     });
 
     it('stores the values of the thermometer', async () => {
-      await show(TemperatureDeviceComponent);
+      await show(TemperatureDeviceComponent, {
+        temperature_threshold_temp: 90,
+      });
+      const field = harness.stepper('Start timer from');
+      expect(field?.value).toBe('Off');
 
-      await switchTo('Start timer with predefined temperature', true);
+      await harness.typeInto(field, '93,5');
 
       expect(harness.stored().temperature_threshold_active).toBeTrue();
+      expect(harness.stored().temperature_threshold_temp).toBe(93.5);
       expect(headings()).toContain('Automation');
     });
 

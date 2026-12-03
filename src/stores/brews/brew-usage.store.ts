@@ -188,6 +188,11 @@ export class BrewUsageStore {
     });
   }
 
+  /** The stored brews of one bean, grinder, method or water, as stored. */
+  public storedBrewsOf(key: BrewRefKey, uuid: string): readonly unknown[] {
+    return this.brewsByRef[key]().get(uuid) ?? [];
+  }
+
   private brewsBy(
     key: BrewRefKey,
   ): Signal<ReadonlyMap<unknown, readonly unknown[]>> {

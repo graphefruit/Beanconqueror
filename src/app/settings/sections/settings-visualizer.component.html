@@ -10,14 +10,8 @@
     @if (settings().visualizer_active) {
     <div>
       <ion-item>
-        <ion-select id="visualizer.server" label-placement="stacked" label='{{"VISUALIZER.CHOOSE_SERVER" | translate}}'
-          [ngModel]="settings().visualizer_server" (ngModelChange)="changeServer($event)" cancelText="{{'CANCEL'| translate }}" name="visualizer_server"
-          okText="{{'CHOOSE'| translate }}" placeholder="{{'VISUALIZER.CHOOSE_SERVER' | translate}}"
-          style="padding-left:0px!important;width: 100%; min-width: 100%;">
-          @for (key of visualizerServerEnum | keys; track key) {
-          <ion-select-option value="{{key}}">{{ "VISUALIZER.SERVER." + key | translate }}</ion-select-option>
-          }
-        </ion-select>
+        <app-choice-row controlId="visualizer.server" [label]="'VISUALIZER.CHOOSE_SERVER' | translate"
+          [valueLabel]="serverLabel() | translate" (opened)="chooseServer()" />
       </ion-item>
       <ion-item>
         <ion-input id="visualizer.url" [disabled]='settings().visualizer_server === visualizerServerEnum.VISUALIZER'

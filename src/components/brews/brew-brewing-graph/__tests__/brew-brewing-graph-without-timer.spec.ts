@@ -79,6 +79,7 @@ describe('BrewBrewingGraphComponent without the brew time parameter', () => {
       maximizedRenderer: renderer,
       liveBuffer: new FlowSeriesBuffer(),
       recording: false,
+      brewUsage: { storedBrewsOf: () => [] },
       settings: {
         graph_time: {
           ESPRESSO: { NORMAL_SCREEN: 60, FULL_SCREEN: 90 },

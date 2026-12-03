@@ -18,19 +18,20 @@ import {
   IonItem,
   IonLabel,
   IonNote,
-  IonSelect,
-  IonSelectOption,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { checkmarkCircleOutline, cloudUploadOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs/operators';
 
+import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
+import {
+  choiceLabel,
+  ChoiceOption,
+} from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
-import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { VISUALIZER_SERVER_ENUM } from '../../../enums/settings/visualizerServer';
-import { KeysPipe } from '../../../pipes/keys';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIToast } from '../../../services/uiToast';
@@ -40,7 +41,12 @@ import {
   notUploadedToVisualizer,
   visualizerServerChange,
 } from '../../../stores/settings/settings-rules';
+import { openChoice } from '../group/open-choice';
 import { SettingsEditor } from '../settings-editor';
+
+const SERVERS: readonly ChoiceOption<VISUALIZER_SERVER_ENUM>[] = Object.values(
+  VISUALIZER_SERVER_ENUM,
+).map((server) => ({ value: server, label: `VISUALIZER.SERVER.${server}` }));
 
 @Component({
   selector: 'app-settings-visualizer',
@@ -50,17 +56,14 @@ import { SettingsEditor } from '../settings-editor';
   imports: [
     FormsModule,
     TranslatePipe,
-    KeysPipe,
     ControlDescriptionDirective,
-    SelectLabelDirective,
+    ChoiceRowComponent,
     IonCard,
     IonCardContent,
     IonCardTitle,
     IonCheckbox,
     IonItem,
     IonLabel,
-    IonSelect,
-    IonSelectOption,
     IonInput,
     IonButton,
     IonIcon,
@@ -72,6 +75,8 @@ export class SettingsVisualizerComponent {
   private readonly visualizerService = inject(VisualizerService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
+  private readonly translate = inject(TranslateService);
+  private readonly openChoice = openChoice();
 
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
@@ -90,10 +95,22 @@ export class SettingsVisualizerComponent {
     addIcons({ checkmarkCircleOutline, cloudUploadOutline });
   }
 
-  protected changeServer(server: VISUALIZER_SERVER_ENUM): void {
-    void this.editor.change(
-      visualizerServerChange(server, this.settings().visualizer_url),
+  protected readonly serverLabel = computed(() =>
+    choiceLabel(SERVERS, this.settings().visualizer_server),
+  );
+
+  protected async chooseServer(): Promise<void> {
+    const current = this.settings().visualizer_server;
+    const server = await this.openChoice(
+      this.translate.instant('VISUALIZER.CHOOSE_SERVER'),
+      SERVERS,
+      current,
     );
+    if (server !== undefined && server !== current) {
+      await this.editor.change(
+        visualizerServerChange(server, this.settings().visualizer_url),
+      );
+    }
   }
 
   protected normalizeUrl(): void {

@@ -211,18 +211,25 @@ test('feature, archive and statistics settings are stored and kept after a resta
   await expect(statisticsGrinders()).not.toBeChecked();
 });
 
-test('switches that bring further fields: timer delays, milliseconds and haptic feedback', async ({
+test('a switch with its value is one stepper with off, the time display one choice', async ({
   page,
 }) => {
   await startOnSettings(page, undefined, 'Brewing');
-  const delay = page.getByRole('slider', { name: 'Start brew delay' });
-  await expect(delay).toHaveCount(0);
-  await switchOn(page.getByRole('checkbox', { name: 'Start brew delay' }));
-  await moveSlider(delay, 'ArrowRight', 2);
-  await expect(delay).toHaveAttribute('aria-valuenow', '3');
+  const delay = page.getByRole('textbox', { name: 'Start delay, seconds' });
+  await expect(delay).toHaveValue('Off');
+  await page
+    .getByRole('button', { name: 'Start delay: off, increase' })
+    .click();
+  await expect(delay).toHaveValue('1');
+  await page
+    .getByRole('button', { name: 'Start delay 1 seconds, increase' })
+    .click();
+  await page
+    .getByRole('button', { name: 'Start delay 2 seconds, increase' })
+    .click();
+  await expect(delay).toHaveValue('3');
 
-  await switchOn(page.getByRole('checkbox', { name: 'Milliseconds?' }));
-  await choose(page, 'How many decimal points should be displayed?', '1');
+  await choose(page, 'Time display', '0.1 s');
 
   await openSettings(page, 'Appearance & accessibility');
   const brewStart = page.getByRole('checkbox', {
@@ -253,17 +260,16 @@ test('switches that bring further fields: timer delays, milliseconds and haptic 
   await restart(page, 'Appearance & accessibility');
   await expect(brewStart).toBeChecked();
   await openSettings(page, 'Brewing');
-  await expect(delay).toHaveAttribute('aria-valuenow', '3');
+  await expect(delay).toHaveValue('3');
   await expect(
-    page.getByRole('button', {
-      name: 'How many decimal points should be displayed?, 1',
-      exact: true,
-    }),
+    page.getByRole('button', { name: 'Time display, 0.1 s', exact: true }),
   ).toBeVisible();
 
-  // Switched off, the fields leave again and their values stay stored.
-  await switchOff(page.getByRole('checkbox', { name: 'Start brew delay' }));
-  await expect(delay).toHaveCount(0);
+  // Typing 0 switches off; the value stays stored for the next time.
+  await delay.fill('0');
+  await delay.press('Enter');
+  await delay.blur();
+  await expect(delay).toHaveValue('Off');
   await expect
     .poll(() =>
       stored(page, [

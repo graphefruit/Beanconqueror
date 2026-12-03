@@ -5,7 +5,6 @@ import { BluetoothScale, BluetoothTypes } from '../../../../classes/devices';
 import { Logger } from '../../../../classes/devices/common/logger';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
 import { AppEventType } from '../../../../enums/appEvent/appEvent';
-import { UIHelper } from '../../../../services/uiHelper';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
 import { ScaleDeviceComponent } from '../../../profile/devices/scale-device.component';
 import { SettingsDevices } from '../../settings-devices';
@@ -19,20 +18,7 @@ describe('settings of the Bluetooth devices', () => {
     let devices: SettingsDevices;
 
     beforeEach(async () => {
-      harness = new SectionHarness(ScaleDeviceComponent, [
-        provideRouter([]),
-        {
-          provide: UIHelper,
-          useValue: {
-            toFixedIfNecessary: (value: unknown, digits: number) =>
-              UIHelper.prototype.toFixedIfNecessary.call(
-                undefined,
-                value,
-                digits,
-              ) as number,
-          },
-        },
-      ]);
+      harness = new SectionHarness(ScaleDeviceComponent, [provideRouter([])]);
       harness.configure();
       harness.given({ scale_id: 'scale-1', scale_log: false });
       await harness.render();
@@ -41,14 +27,63 @@ describe('settings of the Bluetooth devices', () => {
       );
     });
 
-    it('stores the lowest flow with two decimals', async () => {
-      harness.call('changeMinFlow', 0.60000001);
-      await harness.fixture.whenStable();
+    it('stores the lowest flow with two decimals and switches the stop on', async () => {
+      const field = harness.stepper('Espresso stops below');
+      expect(field?.value).toBe('Off');
+
+      await harness.typeInto(field, '0.60000001');
 
       expect(
         harness.stored()
           .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
       ).toBe(0.6);
+      expect(
+        harness.stored().bluetooth_scale_espresso_stop_on_no_weight_change,
+      ).toBeTrue();
+    });
+
+    it('stops and resets the scale timer with one switch', async () => {
+      const toggle = harness.element.querySelector<HTMLElement>(
+        '[id="scale.timerOnOpen"]',
+      );
+      expect(toggle?.getAttribute('aria-checked') ?? 'true').toBe('true');
+      expect(
+        harness.element.querySelector('[id="scale.stopTimerOnOpen"]'),
+      ).toBeNull();
+
+      toggle?.dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked: false } }),
+      );
+      await harness.settle();
+      await harness.fixture.whenStable();
+
+      expect(harness.stored().bluetooth_scale_stop_timer_on_brew).toBeFalse();
+      expect(harness.stored().bluetooth_scale_reset_timer_on_brew).toBeFalse();
+    });
+
+    it('shows both scale timer switches under expert while they differ', async () => {
+      await harness.field<SettingsEditor>('editor').change({
+        bluetooth_scale_stop_timer_on_brew: true,
+        bluetooth_scale_reset_timer_on_brew: false,
+      });
+      await harness.settle();
+
+      expect(
+        harness.element.querySelector('[id="scale.stopTimerOnOpen"]'),
+      ).not.toBeNull();
+      expect(
+        harness.element.querySelector('[id="scale.resetTimerOnOpen"]'),
+      ).not.toBeNull();
+      const toggle = harness.element.querySelector('[id="scale.timerOnOpen"]');
+      expect((toggle as HTMLElement & { helperText?: string }).helperText).toBe(
+        harness.t('SMART_SCALE_TIMER_ON_BREW_MIXED'),
+      );
+    });
+
+    it('no longer shows the negative values filter, which was fixed off', () => {
+      expect(
+        harness.element.querySelector('[id="scale.ignoreNegative"]'),
+      ).toBeNull();
     });
 
     it('lets the chooser connect a scale', async () => {

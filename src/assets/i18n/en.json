@@ -890,7 +890,6 @@
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "List view parameters",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Decide which parameters should be displayed on the list view tiles",
     "BREW_DATA_VESSEL_NAME_WEIGHT": "Vessel Name\/Weight",
-    "IGNORE_NEGATIVE_VALUES": "Ignore negative weight values",
     "IGNORE_ANOMALY_VALUES": "Ignore anomaly values",
     "TOAST_BEAN_FAVOURITE_ADDED": "Favourite added",
     "TOAST_BEAN_FAVOURITE_REMOVED": "Favourite removed",
@@ -925,13 +924,10 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Temperature device",
     "PRESSURE_LOG": "Activate log files for pressure device",
     "PRESSURE_THRESHOLD_ACTIVE": "Start timer with predefined pressure",
-    "PRESSURE_THRESHOLD_BAR": "Threshold pressure",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Milliseconds?",
-    "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS_DESCRIPTION": "Use milliseconds to even more accurately analyze your brews",
     "PAGE_SETTINGS_BEAN_RATING": "Bean rating",
     "PAGE_SETTINGS_BEAN_RATING_TOOLTIP": "Is the default '0 to 5' not the right rating for you? You can instead use a '0 to 100' scale",
-    "PAGE_SETTINGS_BEAN_RATING_STEPS": "Bean rating steps",
     "COFFEE_GRAMS_BREWED": "Grams brewed",
     "SMART_SCALE_MAXIMIZE_ON_START_TIMER": "Maximize realtime graphic on timer start",
     "PRESSURE": {
@@ -948,7 +944,6 @@
     "POPOVER_SHOW_BREWS": "Show brews",
     "LAST_USED_GRIND_SIZE_SETTING": "Last grind setting",
     "LAST_USED_BEAN": "Last bean",
-    "PAGE_SETTINGS_BREW_MILLISECONDS_DECIMAL_PLACES_DESCRIPTION": "How many decimal points should be displayed?",
     "SMART_SCALE_COMMAND_DELAY": "Command delay",
     "SMART_SCALE_COMMAND_DELAY_TOOLTIP": "How much time should pass between each bluetooth command?",
     "DOWNLOAD_XLSX": "Download excel",
@@ -1139,8 +1134,7 @@
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep thermometer connected even when app is in the background",
         "INFORMATION_DESCRIPTION": "Supported devices are: ETI Ltd BLE Thermometers (ThermaQ Blue, BlueTherm, etc), Combustion Inc., Meater (not Meater+ or Meater 2)",
         "LOG": "Activate log files for temperature device",
-        "THRESHOLD_ACTIVE": "Start timer with predefined temperature",
-        "THRESHOLD_TEMP": "Threshold temperature"
+        "THRESHOLD_ACTIVE": "Start timer with predefined temperature"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Reconnect temperature device",
     "PRESSURE_DEVICE_JUST_VISIBLE_ON_ESPRESSO": "Pressure device is only usable with the preparation style 'Espresso'",
@@ -1330,7 +1324,6 @@
         "MAGIC_TAP_STOPPED": "Stopped at {{time}}",
         "MAGIC_TAP_STOPPED_WITH_WEIGHT": "Stopped at {{time}}, {{weight}} grams",
         "TIME": "Time",
-        "SPEAK_EVERY_MS": "Speak every selected millisecond",
         "FOLLOWING_NUMBERS_WILL_BE_TEST_SPOKEN": "Following numbers will be test spoken",
         "TEST_SPEAK": "Start test speak",
         "PITCH": "Pitch",
@@ -1338,7 +1331,6 @@
         "SCREEN_READER_HINT": "Speaking rate and pitch come from your device’s voice output, such as VoiceOver or TalkBack. While a screen reader is on, each announcement interrupts what it is reading.",
         "WEIGHT": "Announce weight",
         "BREW_TIME": "Announce brew time",
-        "BREW_TIME_EVERY": "Brew time every",
         "BREW_START_END": "Announce brew start and brew end",
         "WHOLE_GRAMS": "Speak whole grams",
         "WHOLE_GRAMS_DESCRIPTION": "Applies to all preparation methods and every weight announcement: the weight is spoken without decimal places, which keeps each announcement shorter.",
@@ -1401,10 +1393,7 @@
     "BEAN_FREEZING_STORAGE_TYPE_VACUUM_SEALED": "Vacuum sealed",
     "BEAN_FREEZING_STORAGE_TYPE_TUBE": "Tube",
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Freezing storage type",
-    "PAGE_SETTINGS_BREW_RATING_CHANGED_BREWS_NOT_VISIBLE": "You've changed your brew maximum rating, but you've already rated brews higher then your actual maximum, so they won't be displayed with the normal filter settings.",
-    "PAGE_SETTINGS_BEAN_RATING_CHANGED_BEANS_NOT_VISIBLE": "You've changed your bean maximum rating, but you've already rated beans higher then your actual maximum, so they won't be displayed with the normal filter settings.",
     "BEAN_DATA_FROZEN_NOTE": "Frozen notes",
-    "IGNORE_NEGATIVE_VALUES_DESCRIPTION": "Activating this, results into a graph which will be one second behind",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Activating this, results into a graph which will be one second behind",
     "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Save the machine logs when saving a brew",
     "IMPORT_SHOT_FROM_METICULOUS": "Import a shot",
@@ -1642,15 +1631,15 @@
     "IMPORT_FILES_MISSING_LIST": "Missing files and their entries",
     "IMPORT_FILE_MISSING": "{{owner}}: {{file}}",
     "IMPORT_FILE_OWNER": {
-      "BEANS": "Bean \"{{name}}\"",
-      "BREWS": "Brew of {{name}}",
-      "PREPARATION": "Preparation method \"{{name}}\"",
-      "MILL": "Grinder \"{{name}}\"",
-      "GREEN_BEANS": "Green bean \"{{name}}\"",
-      "ROASTING_MACHINES": "Roasting machine \"{{name}}\"",
-      "WATER": "Water \"{{name}}\"",
-      "GRAPH": "Graph \"{{name}}\"",
-      "BARISTAMODE_BREWS": "Barista mode brew of {{name}}"
+        "BEANS": "Bean \"{{name}}\"",
+        "BREWS": "Brew of {{name}}",
+        "PREPARATION": "Preparation method \"{{name}}\"",
+        "MILL": "Grinder \"{{name}}\"",
+        "GREEN_BEANS": "Green bean \"{{name}}\"",
+        "ROASTING_MACHINES": "Roasting machine \"{{name}}\"",
+        "WATER": "Water \"{{name}}\"",
+        "GRAPH": "Graph \"{{name}}\"",
+        "BARISTAMODE_BREWS": "Barista mode brew of {{name}}"
     },
     "CLIPBOARD": "Clipboard",
     "NO_IMAGE_IN_CLIPBOARD": "No image in clipboard",
@@ -2152,8 +2141,6 @@
         "RANGE_TO_VALUE": "to {{value}}",
         "CUT_RESULT": "new duration {{duration}}, new weight {{weight}}",
         "RANGE_VALUE_OF_MAX": "{{value}} of {{max}}",
-        "START_TIMER_AT_WEIGHT": "Start the timer at this weight",
-        "STOP_AT_MIN_FLOW": "Stop the brew below this flow",
         "EDIT_TOOL": "Edit tool: {{tool}}",
         "REMOVE_TOOL": "Remove tool: {{tool}}",
         "ROAST_DATE_FROM": "Roast date from",
@@ -2174,7 +2161,12 @@
         "STEP_OF": "Step {{step}} of {{count}}",
         "OPENS_QUESTION": "Opens a question",
         "TAB_HINT_NO_BEAN": "{{tab}}, no available bean",
-        "TAB_HINT_NO_PREPARATION_OR_MILL": "{{tab}}, a preparation method or grinder is missing"
+        "TAB_HINT_NO_PREPARATION_OR_MILL": "{{tab}}, a preparation method or grinder is missing",
+        "STEPPER_DECREASE": "{{name}} {{value}}, decrease",
+        "STEPPER_INCREASE": "{{name}} {{value}}, increase",
+        "STEPPER_OFF_DECREASE": "{{name}}: off, decrease",
+        "STEPPER_OFF_INCREASE": "{{name}}: off, increase",
+        "STEPPER_OFF_SAID": "{{name}}: off"
     },
     "DATA_BACKUP": {
         "SECTION_STATUS": "Status",
@@ -2356,6 +2348,51 @@
             "START_REACHED": "The timer would start now (from {{weight}} g)",
             "NOT_CONNECTED": "When the scale is connected, its live weight shows here with your thresholds.",
             "TARE_FAILED": "The scale could not be tared."
-        }
-    }
+        },
+        "AXES_FROM_BREWS": "Weight and time start from your last 5 brews with the preparation method. The values below apply while there are fewer than 3."
+    },
+    "STEPPER": {
+        "OFF": "Off"
+    },
+    "SETTINGS_STEPPER": {
+        "START_DELAY": "Start delay",
+        "SAVE_AUTOMATIC": "Save automatically after",
+        "SPEAK_WEIGHT": "Announce weight every",
+        "SPEAK_BREW_TIME": "Announce brew time every",
+        "TIMER_START_AT_WEIGHT": "Start timer from",
+        "ESPRESSO_STOP_BELOW": "Espresso stops below",
+        "TIMER_START_AT_PRESSURE": "Start timer from pressure",
+        "TIMER_STOP_BELOW_PRESSURE": "Stop timer below",
+        "TIMER_START_AT_TEMPERATURE": "Start timer from",
+        "UNIT_GRAMS": "grams",
+        "UNIT_GRAMS_PER_SECOND": "grams per second",
+        "UNIT_SECONDS": "seconds",
+        "UNIT_MILLISECONDS": "milliseconds",
+        "UNIT_BAR": "bar",
+        "UNIT_DEGREES": "degrees Celsius"
+    },
+    "SETTINGS_RATING": {
+        "STARS_5": "5 stars",
+        "STARS_5_HALF": "5 stars with halves",
+        "POINTS_10": "10 points",
+        "POINTS_100": "100 points",
+        "CUSTOM": "Custom",
+        "SHOWN_AS": "Shown as {{sample}}",
+        "SHOWN_AS_STARS": "Shown as stars with {{sample}}",
+        "CUSTOM_VALUE": "Up to {{max}} in steps of {{step}}",
+        "MAX": "Highest rating",
+        "BREWS_ABOVE": "Brews rated higher than {{max}}: {{count}}. They stay stored unchanged and are then shown as above the scale.",
+        "BEANS_ABOVE": "Beans rated higher than {{max}}: {{count}}. They stay stored unchanged and are then shown as above the scale.",
+        "LOWER_TO": "Lower to {{max}}"
+    },
+    "SETTINGS_TIME": {
+        "DISPLAY": "Time display",
+        "DISPLAY_DESCRIPTION": "How exactly the brew time is shown",
+        "SECONDS": "Seconds",
+        "TENTHS": "0.1 s",
+        "HUNDREDTHS": "0.01 s",
+        "THOUSANDTHS": "0.001 s"
+    },
+    "SMART_SCALE_STOP_AND_RESET_TIMER_ON_BREW": "Stop and reset the scale timer on a new brew",
+    "SMART_SCALE_TIMER_ON_BREW_MIXED": "Set differently: see Troubleshooting & expert"
 }

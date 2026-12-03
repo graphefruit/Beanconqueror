@@ -170,7 +170,10 @@ export async function switchOff(checkbox: Locator): Promise<void> {
   await expect(checkbox).not.toBeChecked();
 }
 
-/** Picks `option` in the select named `name` (opened by keyboard, as screen reader users do). */
+/**
+ * Picks `option` in the choice row named `name`: opened by keyboard, as screen
+ * reader users do, the sheet closes once a value is chosen.
+ */
 export async function choose(
   page: Page,
   name: string,
@@ -179,9 +182,8 @@ export async function choose(
   await page
     .getByRole('button', { name: new RegExp(`^${escape(name)}, `) })
     .press('Enter');
-  const question = page.getByRole('alertdialog', { name });
-  await question.getByRole('radio', { name: option, exact: true }).click();
-  await question.getByRole('button', { name: 'Choose' }).click();
+  await expect(page.getByRole('dialog', { name })).toBeVisible();
+  await page.getByRole('radio', { name: option, exact: true }).click();
   await dialogsClosed(page);
   await expect(
     page.getByRole('button', { name: `${name}, ${option}`, exact: true }),

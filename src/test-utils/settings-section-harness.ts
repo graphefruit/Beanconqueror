@@ -205,6 +205,61 @@ export class SectionHarness<T> {
     this.fixture.detectChanges();
   }
 
+  /** The button of the choice row of a setting, found by its shown name. */
+  public choiceRow(name: string): HTMLButtonElement | undefined {
+    return [
+      ...this.element.querySelectorAll<HTMLButtonElement>(
+        'app-choice-row button',
+      ),
+    ].find((each) => each.querySelector('.label')?.textContent.trim() === name);
+  }
+
+  /**
+   * Opens the choice of a row, chooses `value` in its sheet (or closes it
+   * without one) and waits until the page is settled.
+   */
+  public async choose(name: string, value?: unknown): Promise<void> {
+    this.modal.onWillDismiss.and.resolveTo(
+      value === undefined
+        ? { data: undefined, role: 'cancel' }
+        : { data: value, role: 'choose' },
+    );
+    const row = this.choiceRow(name);
+    if (!row) {
+      throw new Error(`No choice row named ${name}`);
+    }
+    row.click();
+    await this.settle();
+    await this.fixture.whenStable();
+    await this.settle();
+  }
+
+  /** The options the last opened choice offered, and the value it marked. */
+  public offered(): { options: { value: unknown }[]; value: unknown } {
+    const props = (
+      this.modalCtrl.create.calls.mostRecent().args[0] as {
+        componentProps: { options: { value: unknown }[]; value: unknown };
+      }
+    ).componentProps;
+    return { options: props.options, value: props.value };
+  }
+
+  /** The value field of the stepper of a setting, found by its name. */
+  public stepper(name: string): HTMLInputElement | undefined {
+    return [
+      ...this.element.querySelectorAll<HTMLInputElement>('app-stepper input'),
+    ].find((each) => each.getAttribute('aria-label')?.split(',')[0] === name);
+  }
+
+  /** Types a value into a stepper and waits until the page is settled. */
+  public async typeInto(field: HTMLInputElement, text: string): Promise<void> {
+    field.value = text;
+    field.dispatchEvent(new Event('change'));
+    await this.settle();
+    await this.fixture.whenStable();
+    await this.settle();
+  }
+
   /** A field of the section that its template uses. */
   public field<F>(name: string): F {
     return (this.component as unknown as Record<string, F>)[name];

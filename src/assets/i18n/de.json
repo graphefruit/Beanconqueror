@@ -890,7 +890,6 @@
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "Ansichtsparameter",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Entscheide welche Parameter der Kaffeebrühung auf den Übersichtskacheln angezeigt werden sollen",
     "BREW_DATA_VESSEL_NAME_WEIGHT": "Gefäß Name\/Gewicht",
-    "IGNORE_NEGATIVE_VALUES": "Ignoriere negative Gewichtswerte",
     "IGNORE_ANOMALY_VALUES": "Ignoriere Anomaliewerte",
     "TOAST_BEAN_FAVOURITE_ADDED": "Favorit hinzugefügt",
     "TOAST_BEAN_FAVOURITE_REMOVED": "Favorit entfernt",
@@ -925,13 +924,10 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Temperaturgerät",
     "PRESSURE_LOG": "Logfiles für Druck aktivieren",
     "PRESSURE_THRESHOLD_ACTIVE": "Zeit starten ab bestimmten Druck?",
-    "PRESSURE_THRESHOLD_BAR": "Schwellenwert Druck",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Millisekunden?",
-    "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS_DESCRIPTION": "Verwende Millisekunden um noch akkurater deine Brühungen zu Analysieren",
     "PAGE_SETTINGS_BEAN_RATING": "Bohnenbewertung",
     "PAGE_SETTINGS_BEAN_RATING_TOOLTIP": "0 bis 5 sind dir zu wenig zur Bewertung deiner Bohne? Du kannst bis zu 100 'Punkten' vergeben",
-    "PAGE_SETTINGS_BEAN_RATING_STEPS": "Bohnen Bewertungsschritte",
     "COFFEE_GRAMS_BREWED": "Gramm gebrüht",
     "SMART_SCALE_MAXIMIZE_ON_START_TIMER": "Bei Zeitstart Echtzeitgrafik maximieren",
     "PRESSURE": {
@@ -948,7 +944,6 @@
     "POPOVER_SHOW_BREWS": "Zugehörige Brühungen",
     "LAST_USED_GRIND_SIZE_SETTING": "Letzter Mahlgrad",
     "LAST_USED_BEAN": "Letzte Bohne",
-    "PAGE_SETTINGS_BREW_MILLISECONDS_DECIMAL_PLACES_DESCRIPTION": "Wieviele Nachkommastellen sollen angezeigt werden?",
     "SMART_SCALE_COMMAND_DELAY": "Kommando Verzug",
     "SMART_SCALE_COMMAND_DELAY_TOOLTIP": "Wieviel Zeit soll zwischen den jeweiligen Bluetooth Befehlen gewartet werden?",
     "DOWNLOAD_XLSX": "Excel herunterladen",
@@ -1139,8 +1134,7 @@
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Temperaturgerät verbunden lassen bei App minimierung\/inaktivität",
         "INFORMATION_DESCRIPTION": "Unterstützte Geräte sind: ETI Ltd BLE Thermometer (ThermaQ Blue, BlueTherm, etc), Combustion Inc., Meater (nicht Meater+ oder Meater 2)",
         "LOG": "Logfiles für Temperaturgeräte aktivieren",
-        "THRESHOLD_ACTIVE": "Zeit starten mit einer vordefinierten Temperatur",
-        "THRESHOLD_TEMP": "Schwellenwert Temperatur"
+        "THRESHOLD_ACTIVE": "Zeit starten mit einer vordefinierten Temperatur"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Temperaturgerät neu verbinden",
     "PRESSURE_DEVICE_JUST_VISIBLE_ON_ESPRESSO": "Druckgerät ist nur Verwendbar bei Zubereitungsmethoden der Zubereitungsart 'Espresso'",
@@ -1330,7 +1324,6 @@
         "MAGIC_TAP_STOPPED": "Gestoppt bei {{time}}",
         "MAGIC_TAP_STOPPED_WITH_WEIGHT": "Gestoppt bei {{time}}, {{weight}} Gramm",
         "TIME": "Zeit",
-        "SPEAK_EVERY_MS": "Jede ausgewählte Millisekunde sprechen",
         "FOLLOWING_NUMBERS_WILL_BE_TEST_SPOKEN": "Folgende Nummern werden testgesprochen",
         "TEST_SPEAK": "Sprachtest starten",
         "PITCH": "Tonhöhe",
@@ -1338,7 +1331,6 @@
         "SCREEN_READER_HINT": "Sprechgeschwindigkeit und Tonhöhe übernimmt die Sprachausgabe des Geräts, etwa VoiceOver oder TalkBack. Ist ein Screenreader an, unterbricht jede Ansage, was er gerade vorliest.",
         "WEIGHT": "Gewicht ansagen",
         "BREW_TIME": "Brühzeit ansagen",
-        "BREW_TIME_EVERY": "Brühzeit alle",
         "BREW_START_END": "Brühbeginn und Brühende ansagen",
         "WHOLE_GRAMS": "Ganze Gramm ansagen",
         "WHOLE_GRAMS_DESCRIPTION": "Gilt für alle Zubereitungsarten und jede Gewichtsansage: Das Gewicht wird ohne Nachkommastelle angesagt; so ist jede Ansage kürzer.",
@@ -1401,10 +1393,7 @@
     "BEAN_FREEZING_STORAGE_TYPE_VACUUM_SEALED": "Vakuumiert",
     "BEAN_FREEZING_STORAGE_TYPE_TUBE": "Rohr",
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Behälter für das Einfrieren",
-    "PAGE_SETTINGS_BREW_RATING_CHANGED_BREWS_NOT_VISIBLE": "Du hast deine maximale Bewertung für Brühungen geändert, aber du hast bereits Brühungen höher bewertet als dein tatsächliches Maximum, sodass sie mit den normalen Filtereinstellungen nicht angezeigt werden.",
-    "PAGE_SETTINGS_BEAN_RATING_CHANGED_BEANS_NOT_VISIBLE": "Du hast deine maximale Bewertung für Bohnen geändert, aber du hast bereits Bohnen höher bewertet als dein tatsächliches Maximum, sodass sie mit den normalen Filtereinstellungen nicht angezeigt werden.",
     "BEAN_DATA_FROZEN_NOTE": "Notizen zum Einfrieren",
-    "IGNORE_NEGATIVE_VALUES_DESCRIPTION": "Wenn diese Option aktiviert ist, wird ein Diagramm erstellt, das eine Sekunde zurückliegt",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Wenn diese Option aktiviert ist, wird ein Diagramm erstellt, das eine Sekunde zurückliegt",
     "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Maschinenprotokolle speichern, wenn die Brühung gespeichert wird",
     "IMPORT_SHOT_FROM_METICULOUS": "Bezug importieren",
@@ -1642,15 +1631,15 @@
     "IMPORT_FILES_MISSING_LIST": "Fehlende Dateien und ihre Einträge",
     "IMPORT_FILE_MISSING": "{{owner}}: {{file}}",
     "IMPORT_FILE_OWNER": {
-      "BEANS": "Bohne „{{name}}“",
-      "BREWS": "Brühung vom {{name}}",
-      "PREPARATION": "Zubereitungsmethode „{{name}}“",
-      "MILL": "Mühle „{{name}}“",
-      "GREEN_BEANS": "Rohkaffee „{{name}}“",
-      "ROASTING_MACHINES": "Röstmaschine „{{name}}“",
-      "WATER": "Wasser „{{name}}“",
-      "GRAPH": "Graph „{{name}}“",
-      "BARISTAMODE_BREWS": "Barista-Modus-Brühung vom {{name}}"
+        "BEANS": "Bohne „{{name}}“",
+        "BREWS": "Brühung vom {{name}}",
+        "PREPARATION": "Zubereitungsmethode „{{name}}“",
+        "MILL": "Mühle „{{name}}“",
+        "GREEN_BEANS": "Rohkaffee „{{name}}“",
+        "ROASTING_MACHINES": "Röstmaschine „{{name}}“",
+        "WATER": "Wasser „{{name}}“",
+        "GRAPH": "Graph „{{name}}“",
+        "BARISTAMODE_BREWS": "Barista-Modus-Brühung vom {{name}}"
     },
     "CLIPBOARD": "Zwischenablage",
     "NO_IMAGE_IN_CLIPBOARD": "Kein Bild in der Zwischenablage",
@@ -2152,8 +2141,6 @@
         "RANGE_TO_VALUE": "bis {{value}}",
         "CUT_RESULT": "neue Dauer {{duration}}, neues Gewicht {{weight}}",
         "RANGE_VALUE_OF_MAX": "{{value}} von {{max}}",
-        "START_TIMER_AT_WEIGHT": "Timer bei diesem Gewicht starten",
-        "STOP_AT_MIN_FLOW": "Brühung unter diesem Durchfluss stoppen",
         "EDIT_TOOL": "Werkzeug bearbeiten: {{tool}}",
         "REMOVE_TOOL": "Werkzeug entfernen: {{tool}}",
         "ROAST_DATE_FROM": "Röstdatum von",
@@ -2174,7 +2161,12 @@
         "STEP_OF": "Schritt {{step}} von {{count}}",
         "OPENS_QUESTION": "Öffnet eine Frage",
         "TAB_HINT_NO_BEAN": "{{tab}}, keine verfügbare Bohne",
-        "TAB_HINT_NO_PREPARATION_OR_MILL": "{{tab}}, eine Zubereitungsmethode oder Mühle fehlt"
+        "TAB_HINT_NO_PREPARATION_OR_MILL": "{{tab}}, eine Zubereitungsmethode oder Mühle fehlt",
+        "STEPPER_DECREASE": "{{name}} {{value}}, verringern",
+        "STEPPER_INCREASE": "{{name}} {{value}}, erhöhen",
+        "STEPPER_OFF_DECREASE": "{{name}}: aus, verringern",
+        "STEPPER_OFF_INCREASE": "{{name}}: aus, erhöhen",
+        "STEPPER_OFF_SAID": "{{name}}: aus"
     },
     "DATA_BACKUP": {
         "SECTION_STATUS": "Stand",
@@ -2356,6 +2348,51 @@
             "START_REACHED": "Der Timer würde jetzt starten (ab {{weight}} g)",
             "NOT_CONNECTED": "Ist die Waage verbunden, steht hier das Live-Gewicht mit deinen Schwellen.",
             "TARE_FAILED": "Die Waage konnte nicht tariert werden."
-        }
-    }
+        },
+        "AXES_FROM_BREWS": "Gewicht und Zeit richten sich nach deinen letzten 5 Brühungen mit der Zubereitung. Die Werte unten gelten, solange es weniger als 3 sind."
+    },
+    "STEPPER": {
+        "OFF": "Aus"
+    },
+    "SETTINGS_STEPPER": {
+        "START_DELAY": "Startverzögerung",
+        "SAVE_AUTOMATIC": "Automatisch speichern nach",
+        "SPEAK_WEIGHT": "Gewicht ansagen alle",
+        "SPEAK_BREW_TIME": "Brühzeit ansagen alle",
+        "TIMER_START_AT_WEIGHT": "Timer-Start ab",
+        "ESPRESSO_STOP_BELOW": "Espresso stoppt unter",
+        "TIMER_START_AT_PRESSURE": "Timer-Start ab Druck",
+        "TIMER_STOP_BELOW_PRESSURE": "Timer-Stopp unter",
+        "TIMER_START_AT_TEMPERATURE": "Timer-Start ab",
+        "UNIT_GRAMS": "Gramm",
+        "UNIT_GRAMS_PER_SECOND": "Gramm pro Sekunde",
+        "UNIT_SECONDS": "Sekunden",
+        "UNIT_MILLISECONDS": "Millisekunden",
+        "UNIT_BAR": "bar",
+        "UNIT_DEGREES": "Grad Celsius"
+    },
+    "SETTINGS_RATING": {
+        "STARS_5": "5 Sterne",
+        "STARS_5_HALF": "5 Sterne mit halben",
+        "POINTS_10": "10 Punkte",
+        "POINTS_100": "100 Punkte",
+        "CUSTOM": "Eigene",
+        "SHOWN_AS": "Anzeige: {{sample}}",
+        "SHOWN_AS_STARS": "Anzeige: Sterne mit {{sample}}",
+        "CUSTOM_VALUE": "Bis {{max}} in Schritten von {{step}}",
+        "MAX": "Höchste Bewertung",
+        "BREWS_ABOVE": "Brühungen mit höherer Bewertung als {{max}}: {{count}}. Sie bleiben unverändert gespeichert und heißen dann „über Skala“.",
+        "BEANS_ABOVE": "Bohnen mit höherer Bewertung als {{max}}: {{count}}. Sie bleiben unverändert gespeichert und heißen dann „über Skala“.",
+        "LOWER_TO": "Auf {{max}} senken"
+    },
+    "SETTINGS_TIME": {
+        "DISPLAY": "Zeitanzeige",
+        "DISPLAY_DESCRIPTION": "Wie genau die Brühzeit erscheint",
+        "SECONDS": "Sekunden",
+        "TENTHS": "0,1 s",
+        "HUNDREDTHS": "0,01 s",
+        "THOUSANDTHS": "0,001 s"
+    },
+    "SMART_SCALE_STOP_AND_RESET_TIMER_ON_BREW": "Waagen-Timer bei neuer Brühung anhalten und zurücksetzen",
+    "SMART_SCALE_TIMER_ON_BREW_MIXED": "Verschieden eingestellt: siehe Fehlersuche & Experten"
 }

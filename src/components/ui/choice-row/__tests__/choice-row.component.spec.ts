@@ -1,0 +1,78 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { ChoiceRowComponent } from '../choice-row.component';
+
+@Component({
+  imports: [ChoiceRowComponent],
+  template: `<app-choice-row
+      controlId="general.dateFormat"
+      label="Date format"
+      [valueLabel]="value()"
+      [description]="description()"
+      [describedFrom]="warning()"
+      (opened)="opened = opened + 1"
+    />
+    <p id="warning">Lowering hides ratings.</p>`,
+})
+class HostComponent {
+  public readonly value = signal('YYYY-MM-DD');
+  public readonly description = signal('');
+  public readonly warning = signal<string | null>(null);
+  public opened = 0;
+}
+
+describe('ChoiceRowComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+
+  function button(): HTMLButtonElement {
+    return (fixture.nativeElement as HTMLElement).querySelector('button');
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ imports: [HostComponent] });
+    fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  it('is a native button named with the setting and its value', () => {
+    expect(button().type).toBe('button');
+    expect(button().id).toBe('general.dateFormat');
+    expect(button().getAttribute('aria-label')).toBe('Date format, YYYY-MM-DD');
+    expect(button().getAttribute('aria-haspopup')).toBe('dialog');
+    expect(button().getAttribute('aria-describedby')).toBeNull();
+    expect(button().querySelector('svg')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+  });
+
+  it('follows the chosen value', async () => {
+    fixture.componentInstance.value.set('DD.MM.YYYY');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(button().getAttribute('aria-label')).toBe('Date format, DD.MM.YYYY');
+    expect(button().querySelector('.value')?.textContent).toBe('DD.MM.YYYY');
+  });
+
+  it('is described by its quiet line and a further text', async () => {
+    fixture.componentInstance.description.set('As on the brew card');
+    fixture.componentInstance.warning.set('warning');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(button().getAttribute('aria-describedby')).toBe(
+      'general.dateFormat-description warning',
+    );
+    expect(
+      button().querySelector('[id="general.dateFormat-description"]')
+        ?.textContent,
+    ).toContain('As on the brew card');
+  });
+
+  it('reports a tap, so the page opens the choice', () => {
+    button().click();
+    expect(fixture.componentInstance.opened).toBe(1);
+  });
+});

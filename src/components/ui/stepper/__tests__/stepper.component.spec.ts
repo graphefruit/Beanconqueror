@@ -1,0 +1,274 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import {
+  parseStepperValue,
+  steppedValue,
+  StepperComponent,
+} from '../stepper.component';
+
+@Component({
+  imports: [StepperComponent],
+  template: `<app-stepper
+    label="Timer-Start ab"
+    unit="g"
+    unitName="Gramm"
+    language="de"
+    controlId="scale.startAtWeight"
+    [min]="0.1"
+    [max]="1"
+    [step]="0.1"
+    [value]="weight()"
+    [off]="off()"
+    (valueChange)="changed($event)"
+    (announce)="heard.push($event)"
+  />`,
+})
+class HostComponent {
+  public readonly weight = signal(0.5);
+  public readonly off = signal<boolean | null>(null);
+  public readonly heard: string[] = [];
+
+  public changed(next: number | null): void {
+    if (next === null) {
+      this.off.set(true);
+      return;
+    }
+    if (this.off() !== null) {
+      this.off.set(false);
+    }
+    this.weight.set(next);
+  }
+}
+
+describe('StepperComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function host(): HostComponent {
+    return fixture.componentInstance;
+  }
+
+  function buttons(): HTMLButtonElement[] {
+    return [...element().querySelectorAll('button')];
+  }
+
+  function field(): HTMLInputElement {
+    return element().querySelector('input');
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  async function type(text: string): Promise<void> {
+    field().value = text;
+    field().dispatchEvent(new Event('change'));
+    await settle();
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent, TranslateModule.forRoot()],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      STEPPER: { OFF: 'Aus' },
+      A11Y: {
+        STEPPER_DECREASE: '{{name}} {{value}}, verringern',
+        STEPPER_INCREASE: '{{name}} {{value}}, erhöhen',
+        STEPPER_OFF_DECREASE: '{{name}}: aus, verringern',
+        STEPPER_OFF_INCREASE: '{{name}}: aus, erhöhen',
+        STEPPER_OFF_SAID: '{{name}}: aus',
+      },
+    });
+    translate.use('de');
+    fixture = TestBed.createComponent(HostComponent);
+    await settle();
+  });
+
+  it('names the buttons with the value instead of minus and plus', () => {
+    expect(
+      buttons().map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'Timer-Start ab 0,5 Gramm, verringern',
+      'Timer-Start ab 0,5 Gramm, erhöhen',
+    ]);
+    expect(field().value).toBe('0,5');
+    expect(field().id).toBe('scale.startAtWeight');
+    expect(field().getAttribute('aria-label')).toBe('Timer-Start ab, Gramm');
+    expect(field().inputMode).toBe('decimal');
+    expect(element().querySelector('.unit')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+  });
+
+  it('is operated in the order −, value, + with native buttons', () => {
+    const order = [...element().querySelectorAll('button, input')].map(
+      (control) => control.tagName,
+    );
+    expect(order).toEqual(['BUTTON', 'INPUT', 'BUTTON']);
+    for (const button of buttons()) {
+      expect(button.type).toBe('button');
+    }
+  });
+
+  it('steps the value and reports what to announce', async () => {
+    buttons()[1].click();
+    await settle();
+    expect(host().weight()).toBe(0.6);
+    expect(host().heard).toEqual(['Timer-Start ab 0,6 Gramm']);
+    expect(buttons()[1].getAttribute('aria-label')).toBe(
+      'Timer-Start ab 0,6 Gramm, erhöhen',
+    );
+    buttons()[0].click();
+    await settle();
+    buttons()[0].click();
+    await settle();
+    expect(host().weight()).toBe(0.4);
+  });
+
+  it('keeps a button at its end focusable and does nothing there', async () => {
+    host().weight.set(1);
+    await settle();
+    const increase = buttons()[1];
+    expect(increase.getAttribute('aria-disabled')).toBe('true');
+    expect(increase.disabled).toBeFalse();
+    increase.click();
+    await settle();
+    expect(host().weight()).toBe(1);
+    expect(host().heard).toEqual([]);
+    expect(buttons()[0].getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('stops at the smallest value when it cannot be switched off', async () => {
+    host().weight.set(0.1);
+    await settle();
+    expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
+    buttons()[0].click();
+    await settle();
+    expect(host().weight()).toBe(0.1);
+  });
+
+  it('takes a typed value within its bounds', async () => {
+    await type('0,8');
+    expect(host().weight()).toBe(0.8);
+    expect(host().heard).toEqual(['Timer-Start ab 0,8 Gramm']);
+    await type('7');
+    expect(host().weight()).toBe(1);
+    expect(field().value).toBe('1');
+  });
+
+  it('shows the current value again for a typed text that is no number', async () => {
+    await type('viel');
+    expect(host().weight()).toBe(0.5);
+    expect(field().value).toBe('0,5');
+    expect(host().heard).toEqual([]);
+  });
+
+  describe('with off', () => {
+    beforeEach(async () => {
+      host().off.set(false);
+      host().weight.set(0.1);
+      await settle();
+    });
+
+    it('switches off below the smallest value and says so', async () => {
+      expect(buttons()[0].getAttribute('aria-disabled')).toBe('false');
+      buttons()[0].click();
+      await settle();
+      expect(host().off()).toBeTrue();
+      expect(host().weight()).toBe(0.1);
+      expect(field().value).toBe('Aus');
+      expect(element().querySelector('.unit')).toBeNull();
+      expect(host().heard).toEqual(['Timer-Start ab: aus']);
+      expect(
+        buttons().map((button) => button.getAttribute('aria-label')),
+      ).toEqual([
+        'Timer-Start ab: aus, verringern',
+        'Timer-Start ab: aus, erhöhen',
+      ]);
+      expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('switches on with the stored value', async () => {
+      host().off.set(true);
+      host().weight.set(0.7);
+      await settle();
+      buttons()[1].click();
+      await settle();
+      expect(host().off()).toBeFalse();
+      expect(host().weight()).toBe(0.7);
+      expect(host().heard).toEqual(['Timer-Start ab 0,7 Gramm']);
+    });
+
+    it('switches off when 0 or the word for off is typed', async () => {
+      await type('0');
+      expect(host().off()).toBeTrue();
+      expect(field().value).toBe('Aus');
+      host().off.set(false);
+      await settle();
+      await type('aus');
+      expect(host().off()).toBeTrue();
+    });
+
+    it('switches on with a typed value', async () => {
+      host().off.set(true);
+      await settle();
+      await type('0,3');
+      expect(host().off()).toBeFalse();
+      expect(host().weight()).toBe(0.3);
+    });
+  });
+});
+
+describe('parseStepperValue', () => {
+  const bounds = { min: 0.5, max: 10, step: 0.5 };
+
+  it('reads a decimal comma or point', () => {
+    expect(parseStepperValue('2,5', bounds)).toBe(2.5);
+    expect(parseStepperValue(' 2.5 ', bounds)).toBe(2.5);
+  });
+
+  it('keeps the value within the bounds and the decimals of the step', () => {
+    expect(parseStepperValue('-3', bounds)).toBe(0.5);
+    expect(parseStepperValue('0', bounds)).toBe(0.5);
+    expect(parseStepperValue('12', bounds)).toBe(10);
+    expect(parseStepperValue('2,345', bounds)).toBe(2.3);
+  });
+
+  it('gives undefined for an empty or wrong text', () => {
+    expect(parseStepperValue('', bounds)).toBeUndefined();
+    expect(parseStepperValue('aus', bounds)).toBeUndefined();
+    expect(parseStepperValue('', bounds, 'Aus')).toBeUndefined();
+  });
+
+  it('reads 0 and the word for off as off where it can be switched off', () => {
+    expect(parseStepperValue('0', bounds, 'Aus')).toBeNull();
+    expect(parseStepperValue('0,0', bounds, 'Aus')).toBeNull();
+    expect(parseStepperValue('AUS', bounds, 'Aus')).toBeNull();
+    expect(parseStepperValue('3', bounds, 'Aus')).toBe(3);
+  });
+});
+
+describe('steppedValue', () => {
+  const bounds = { min: 1, max: 10, step: 1 };
+
+  it('steps within the bounds', () => {
+    expect(steppedValue(3, false, 1, bounds, true)).toBe(4);
+    expect(steppedValue(10, false, 1, bounds, true)).toBe(10);
+    expect(steppedValue(1, false, -1, bounds, false)).toBe(1);
+  });
+
+  it('switches off below the smallest value and on with the stored one', () => {
+    expect(steppedValue(1, false, -1, bounds, true)).toBeNull();
+    expect(steppedValue(6, true, 1, bounds, true)).toBe(6);
+    expect(steppedValue(6, true, -1, bounds, true)).toBeNull();
+  });
+});

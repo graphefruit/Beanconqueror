@@ -82,6 +82,21 @@ describe('settings sections of the general tab', () => {
       );
       expect(harness.stored().statistics.show_archived_mills).toBeFalse();
     });
+
+    it('stores the bean date of the statistics chosen in its sheet', async () => {
+      const harness = new SectionHarness(SettingsStatisticsComponent);
+      harness.configure();
+      await harness.render();
+      const name = harness.t('PAGE_SETTINGS_STATISTIC_BEAN_DATE_FIELD');
+
+      await harness.choose(name, 'ROAST');
+
+      expect(harness.stored().statistics.bean_date_field).toBe('ROAST');
+      expect(harness.offered().options.length).toBe(4);
+      expect(harness.choiceRow(name)?.textContent).toContain(
+        harness.t('BEAN_DATA_ROASTING_DATE'),
+      );
+    });
   });
 
   describe('data', () => {
@@ -184,8 +199,10 @@ describe('settings sections of the general tab', () => {
     });
 
     it('takes the address of visualizer.coffee with that server', async () => {
-      harness.call('changeServer', VISUALIZER_SERVER_ENUM.VISUALIZER);
-      await harness.fixture.whenStable();
+      await harness.choose(
+        harness.t('VISUALIZER.CHOOSE_SERVER'),
+        VISUALIZER_SERVER_ENUM.VISUALIZER,
+      );
 
       expect(harness.stored().visualizer_server).toBe(
         VISUALIZER_SERVER_ENUM.VISUALIZER,
@@ -367,19 +384,21 @@ describe('settings sections of the general tab', () => {
       await harness.tap(harness.checkbox(harness.t('TEXT_TO_SPEECH.ACTIVATE')));
     }
 
-    it('on Android offers a switch for each brew value as before, with the hints and the voice', async () => {
+    /** The value a stepper of a brew value shows. */
+    function stepped(key: string): string | undefined {
+      return harness.stepper(harness.t(key))?.value;
+    }
+
+    it('on Android offers each brew value with its interval, the hints and the voice', async () => {
       harness.platforms = ['android'];
       await openSpeech();
 
-      expect(state('TEXT_TO_SPEECH.WEIGHT')).toBe('true');
+      expect(stepped('SETTINGS_STEPPER.SPEAK_WEIGHT')).toBe('500');
       expect(state('TEXT_TO_SPEECH.WHOLE_GRAMS')).toBe('false');
-      expect(state('TEXT_TO_SPEECH.BREW_TIME')).toBe('true');
+      expect(stepped('SETTINGS_STEPPER.SPEAK_BREW_TIME')).toBe('5');
       expect(state('TEXT_TO_SPEECH.BREW_START_END')).toBe('true');
       expect(shown()).toEqual(
         jasmine.arrayContaining([
-          harness.t('TEXT_TO_SPEECH.SPEAK_EVERY_MS'),
-          harness.t('TEXT_TO_SPEECH.BREW_TIME_EVERY'),
-          '5 s',
           harness.t('TEXT_TO_SPEECH.ANDROID_RATE_HINT'),
           harness.t('TEXT_TO_SPEECH.SCREEN_READER_HINT'),
           harness.t('TEXT_TO_SPEECH.PITCH'),
@@ -392,14 +411,18 @@ describe('settings sections of the general tab', () => {
       harness.platforms = ['android'];
       await openSpeech();
 
-      await harness.tap(
-        harness.checkbox(harness.t('TEXT_TO_SPEECH.BREW_TIME')),
+      await harness.typeInto(
+        harness.stepper(harness.t('SETTINGS_STEPPER.SPEAK_BREW_TIME')),
+        '0',
       );
-      expect(shown()).not.toContain(
-        harness.t('TEXT_TO_SPEECH.BREW_TIME_EVERY'),
-      );
+      expect(harness.stored().text_to_speech_brew_time).toBeFalse();
+      expect(harness.stored().text_to_speech_brew_time_interval).toBe(5);
 
-      await harness.tap(harness.checkbox(harness.t('TEXT_TO_SPEECH.WEIGHT')));
+      await harness.typeInto(
+        harness.stepper(harness.t('SETTINGS_STEPPER.SPEAK_WEIGHT')),
+        harness.t('STEPPER.OFF'),
+      );
+      expect(harness.stored().text_to_speech_weight).toBeFalse();
       expect(harness.checkbox(harness.t('TEXT_TO_SPEECH.WHOLE_GRAMS'))).toBe(
         undefined,
       );
@@ -467,14 +490,14 @@ describe('settings sections of the general tab', () => {
 
     it('offers Apple Intelligence only in the iOS app', async () => {
       await harness.render();
-      expect(harness.element.innerHTML).not.toContain(
-        'AI_PROVIDER_APPLE_INTELLIGENCE',
-      );
+      await harness.choose(harness.t('AI_PROVIDER'));
+      expect(harness.offered().options.length).toBe(7);
       harness.fixture.destroy();
 
       harness.platforms = ['ios', 'capacitor'];
-      const translate = await harness.render();
-      expect(translate.querySelectorAll('ion-select-option').length).toBe(8);
+      await harness.render();
+      await harness.choose(harness.t('AI_PROVIDER'));
+      expect(harness.offered().options.length).toBe(8);
     });
 
     it('stores the model chosen in the list', async () => {

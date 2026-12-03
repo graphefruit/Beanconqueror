@@ -19,12 +19,8 @@
     </ion-toggle>
   </ion-item>
   <ion-item>
-    <ion-select id="refractometer.testType" [label]="'REFRACTOMETER.TEST_TYPE' | translate" labelPlacement="stacked"
-      [ngModel]="settings().refractometer_test_type"
-      (ngModelChange)="changeConnected({ refractometer_test_type: $event })"
-      [cancelText]="'CANCEL' | translate" [okText]="'CHOOSE' | translate">
-      <ion-select-option [value]="TEST_TYPE_ENUM.SINGLE">{{ "REFRACTOMETER.TEST_TYPES.SINGLE" | translate }}</ion-select-option>
-    </ion-select>
+    <app-choice-row controlId="refractometer.testType" [label]="'REFRACTOMETER.TEST_TYPE' | translate"
+      [valueLabel]="testTypeLabel() | translate" (opened)="chooseTestType()" />
   </ion-item>
   @if (settings().refractometer_test_type === TEST_TYPE_ENUM.AVERAGE) {
   <ion-item>

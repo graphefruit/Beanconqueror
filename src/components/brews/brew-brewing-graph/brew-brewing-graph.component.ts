@@ -115,6 +115,7 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   hasShotEndedByPressure,
   hasShotEndedByWeight,
@@ -124,6 +125,11 @@ import {
   shotEndMinimumWeight,
 } from '../../../stores/brews/shot-end-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
+import {
+  StartAxes,
+  startAxes,
+  withStartAxes,
+} from '../../../stores/settings/settings-view-rules';
 import { BrewBrewingComponent } from '../brew-brewing/brew-brewing.component';
 import { FlowProfileReader } from '../graph/flow-profile-reader.service';
 import { FlowSeriesBuffer } from '../graph/flow-series-buffer';
@@ -197,6 +203,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   private readonly announcer = inject(Announcer);
   private readonly theme = inject(ThemeService);
   private readonly flowReader = inject(FlowProfileReader);
+  private readonly brewUsage = inject(BrewUsageStore);
+  /** The start axes of the method last asked for, read once per method. */
+  private startAxesOf:
+    { method: string; espresso: boolean; axes: StartAxes } | undefined;
 
   @ViewChild('smartScaleWeight', { read: ElementRef })
   public smartScaleWeightEl: ElementRef;
@@ -749,6 +759,30 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     return this.data.getPreparation();
   }
 
+  /**
+   * The axis settings with weight and time from the last brews of the chosen
+   * method, from their stored values only, never their graph files.
+   */
+  private liveAxisSettings() {
+    const method = this.data?.method_of_preparation ?? '';
+    const espresso =
+      this.getPreparation()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO;
+    if (
+      this.startAxesOf?.method !== method ||
+      this.startAxesOf.espresso !== espresso
+    ) {
+      this.startAxesOf = {
+        method,
+        espresso,
+        axes: startAxes(
+          this.brewUsage.storedBrewsOf('method_of_preparation', method),
+          espresso,
+        ),
+      };
+    }
+    return withStartAxes(this.settings, espresso, this.startAxesOf.axes);
+  }
+
   public resetPressure() {
     if (this.pressureDeviceConnected()) {
       const pressureDevice: PressureDevice =
@@ -957,7 +991,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         height,
         dark: this.theme.dark(),
         mode: 'live',
-        axisSettings: this.settings,
+        axisSettings: this.liveAxisSettings(),
         style: this.getPreparation().style_type,
       });
       return true;
@@ -1356,7 +1390,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   public updateChart(): void {
     const viewport = (maximized: boolean) =>
       liveViewport({
-        graphTime: this.settings.graph_time,
+        graphTime: this.liveAxisSettings().graph_time,
         style: this.getPreparation().style_type,
         maximized,
         timerRunning:

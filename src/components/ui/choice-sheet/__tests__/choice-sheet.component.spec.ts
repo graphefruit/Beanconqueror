@@ -1,0 +1,101 @@
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import {
+  choiceLabel,
+  ChoiceOption,
+  ChoiceSheetComponent,
+  CHOSEN_ROLE,
+} from '../choice-sheet.component';
+
+const OPTIONS: readonly ChoiceOption<string>[] = [
+  { value: 'LIGHT', label: 'LIGHT_KEY' },
+  { value: 'DARK', label: 'DARK_KEY', hint: 'HINT_KEY' },
+];
+
+describe('ChoiceSheetComponent', () => {
+  let fixture: ComponentFixture<ChoiceSheetComponent<string>>;
+  let modal: HTMLElement & { dismiss: jasmine.Spy };
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [ChoiceSheetComponent, TranslateModule.forRoot()],
+    });
+    TestBed.overrideComponent(ChoiceSheetComponent, {
+      set: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      CLOSE: 'Close',
+      LIGHT_KEY: 'Light',
+      DARK_KEY: 'Dark',
+      HINT_KEY: 'Easy on the eyes',
+    });
+    translate.use('en');
+    fixture = TestBed.createComponent(ChoiceSheetComponent<string>);
+    fixture.componentRef.setInput('title', 'Appearance');
+    fixture.componentRef.setInput('options', OPTIONS);
+    fixture.componentRef.setInput('value', 'DARK');
+    // The sheet sits in the modal that opened it.
+    modal = Object.assign(document.createElement('ion-modal'), {
+      dismiss: jasmine.createSpy('dismiss').and.resolveTo(true),
+    });
+    modal.append(fixture.nativeElement as HTMLElement);
+    document.body.append(modal);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    modal.remove();
+  });
+
+  it('shows the setting as title and its values as radio buttons, the chosen one marked', () => {
+    expect(element().querySelector('[role="heading"]')?.textContent).toBe(
+      'Appearance',
+    );
+    const radios = [...element().querySelectorAll('ion-radio')];
+    expect(
+      radios.map((radio) =>
+        [...radio.querySelectorAll('span')].map((each) => each.textContent),
+      ),
+    ).toEqual([['Light'], ['Dark', 'Easy on the eyes']]);
+    expect(
+      (
+        element().querySelector('ion-radio-group') as HTMLElement & {
+          value: string;
+        }
+      ).value,
+    ).toBe('DARK');
+  });
+
+  it('closes with the chosen value', () => {
+    const group = element().querySelector('ion-radio-group');
+    group.dispatchEvent(
+      new CustomEvent('ionChange', { detail: { value: 'LIGHT' } }),
+    );
+
+    expect(modal.dismiss).toHaveBeenCalledOnceWith('LIGHT', CHOSEN_ROLE);
+  });
+
+  it('closes without a value from its close button', () => {
+    const close = element().querySelector('ion-buttons ion-button');
+    expect(close.getAttribute('aria-label')).toBe('Close');
+    (close as HTMLElement).click();
+
+    expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+  });
+});
+
+describe('choiceLabel', () => {
+  it('names the chosen value, or shows the value without an option', () => {
+    expect(choiceLabel(OPTIONS, 'DARK')).toBe('DARK_KEY');
+    expect(choiceLabel(OPTIONS, 'SEPIA')).toBe('SEPIA');
+  });
+});

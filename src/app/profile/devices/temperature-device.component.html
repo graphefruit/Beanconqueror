@@ -12,22 +12,14 @@
 <app-section-title>{{ "DEVICES.SECTION.AUTOMATION" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle id="temperature.startAtTemperature" justify="space-between" [checked]="settings().temperature_threshold_active"
-      (ionChange)="editor.change({ temperature_threshold_active: $event.detail.checked })">
-      {{ "TEMPERATURE.THRESHOLD_ACTIVE" | translate }}
-    </ion-toggle>
+    <div class="bq-stepper-row">
+      <span class="bq-stepper-label">{{ "SETTINGS_STEPPER.TIMER_START_AT_TEMPERATURE" | translate }}</span>
+      <app-stepper controlId="temperature.startAtTemperature" [label]="'SETTINGS_STEPPER.TIMER_START_AT_TEMPERATURE' | translate"
+        unit="°C" [unitName]="'SETTINGS_STEPPER.UNIT_DEGREES' | translate" [min]="60" [max]="100" [step]="0.1"
+        [value]="steppers().temperatureStart.value" [off]="steppers().temperatureStart.off"
+        (valueChange)="editor.change(offPatch('temperatureStart', $event))" (announce)="announce($event)" />
+    </div>
   </ion-item>
-  @if (settings().temperature_threshold_active) {
-  <ion-item>
-    <ion-range id="temperature.startAtTemperatureValue" labelPlacement="stacked" [label]="'TEMPERATURE.THRESHOLD_TEMP' | translate"
-      [rangeLabel]="'TEMPERATURE.THRESHOLD_TEMP' | translate" rangeUnit="°C" [disabled]="scrolling()"
-      min="60" max="100" step="0.1" snaps="true"
-      #startAtTemperatureValueRange="bqRange" [appSaveOnRelease]="settings().temperature_threshold_temp"
-      (released)="editor.change({ temperature_threshold_temp: $event })">
-      <span slot="end" aria-hidden="true">{{ startAtTemperatureValueRange.shown() | toFixed: 1 }} °C</span>
-    </ion-range>
-  </ion-item>
-  }
 </ion-list>
 
 <ion-accordion-group>

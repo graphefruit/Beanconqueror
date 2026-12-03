@@ -14,8 +14,6 @@ import {
   IonIcon,
   IonInput,
   IonItem,
-  IonSelect,
-  IonSelectOption,
   IonTextarea,
   ModalController,
   Platform,
@@ -23,16 +21,35 @@ import {
 import { addIcons } from 'ionicons';
 import { listOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { CloudModelPickerComponent } from '../../../components/cloud-model-picker/cloud-model-picker.component';
-import { SelectLabelDirective } from '../../../directive/select-label.directive';
+import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
+import {
+  choiceLabel,
+  ChoiceOption,
+} from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import {
   aiProviderChange,
   modelPlaceholder,
 } from '../../../stores/settings/settings-rules';
+import { openChoice } from '../group/open-choice';
 import { SettingsEditor } from '../settings-editor';
+
+const PROVIDERS: readonly ChoiceOption<AI_PROVIDER_ENUM>[] = [
+  { value: AI_PROVIDER_ENUM.NO_PROVIDER, label: 'AI_PROVIDER_DISABLED' },
+  {
+    value: AI_PROVIDER_ENUM.APPLE_INTELLIGENCE,
+    label: 'AI_PROVIDER_APPLE_INTELLIGENCE',
+  },
+  { value: AI_PROVIDER_ENUM.OPENAI, label: 'AI_PROVIDER_OPENAI' },
+  { value: AI_PROVIDER_ENUM.GOOGLE, label: 'AI_PROVIDER_GOOGLE' },
+  { value: AI_PROVIDER_ENUM.ANTHROPIC, label: 'AI_PROVIDER_ANTHROPIC' },
+  { value: AI_PROVIDER_ENUM.MISTRAL, label: 'AI_PROVIDER_MISTRAL' },
+  { value: AI_PROVIDER_ENUM.OPENROUTER, label: 'AI_PROVIDER_OPENROUTER' },
+  { value: AI_PROVIDER_ENUM.CUSTOM, label: 'AI_PROVIDER_CUSTOM' },
+];
 
 @Component({
   selector: 'app-settings-ai',
@@ -42,13 +59,11 @@ import { SettingsEditor } from '../settings-editor';
   imports: [
     FormsModule,
     TranslatePipe,
-    SelectLabelDirective,
+    ChoiceRowComponent,
     IonCard,
     IonCardContent,
     IonCardTitle,
     IonItem,
-    IonSelect,
-    IonSelectOption,
     IonInput,
     IonTextarea,
     IonButton,
@@ -58,19 +73,41 @@ import { SettingsEditor } from '../settings-editor';
 export class SettingsAiComponent {
   private readonly modalCtrl = inject(ModalController);
   private readonly platform = inject(Platform);
+  private readonly translate = inject(TranslateService);
+  private readonly openChoice = openChoice();
 
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
   protected readonly aiProviderEnum = AI_PROVIDER_ENUM;
-  protected readonly aiProviderChange = aiProviderChange;
-  protected readonly isAppleIntelligenceAvailable =
+  private readonly isAppleIntelligenceAvailable =
     this.platform.is('ios') && this.platform.is('capacitor');
+  /** Apple Intelligence only on iOS; a stored choice still shows its name. */
+  private readonly providers = PROVIDERS.filter(
+    ({ value }) =>
+      value !== AI_PROVIDER_ENUM.APPLE_INTELLIGENCE ||
+      this.isAppleIntelligenceAvailable,
+  );
+  protected readonly providerLabel = computed(() =>
+    choiceLabel(PROVIDERS, this.settings().ai_provider),
+  );
   protected readonly modelPlaceholder = computed(() =>
     modelPlaceholder(this.settings().ai_provider),
   );
 
   public constructor() {
     addIcons({ listOutline });
+  }
+
+  protected async chooseProvider(): Promise<void> {
+    const current = this.settings().ai_provider;
+    const provider = await this.openChoice(
+      this.translate.instant('AI_PROVIDER'),
+      this.providers,
+      current,
+    );
+    if (provider !== undefined && provider !== current) {
+      await this.editor.change(aiProviderChange(provider));
+    }
   }
 
   protected async openModelPicker(): Promise<void> {

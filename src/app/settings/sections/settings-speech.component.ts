@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
 } from '@angular/core';
@@ -23,10 +24,16 @@ import { chevronForwardOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { environment } from '../../../environments/environment';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
+import {
+  offStepperPatch,
+  offStepperStates,
+} from '../../../stores/settings/settings-view-rules';
+import { announceStep } from '../group/open-choice';
 import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
 import { SettingsEditor } from '../settings-editor';
 
@@ -42,6 +49,7 @@ import { SettingsEditor } from '../settings-editor';
     TranslatePipe,
     ControlDescriptionDirective,
     RangeNameDirective,
+    StepperComponent,
     IonCard,
     IonCardContent,
     IonCardTitle,
@@ -60,6 +68,11 @@ export class SettingsSpeechComponent {
 
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
+  protected readonly steppers = computed(() =>
+    offStepperStates(this.settings()),
+  );
+  protected readonly offPatch = offStepperPatch;
+  protected readonly announce = announceStep();
   /** The Android voice service takes about a second for every announcement. */
   protected readonly isAndroidSpeechHintShown = inject(Platform).is('android');
   /** Development builds keep pitch and rate to try the voice without a screen reader. */

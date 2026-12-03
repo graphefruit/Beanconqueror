@@ -3,18 +3,8 @@
     <ion-card-title>{{ "PAGE_SETTINGS_MANAGE_STATISTICS" | translate }}</ion-card-title>
     <!-- The archive has checkboxes of the same title; these name the section. -->
     <ion-item>
-      <ion-select id="statistics.beanDateField" [ngModel]="settings().statistics.bean_date_field" (ngModelChange)="editor.change({ statistics: { bean_date_field: $event } })"
-        cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}">
-        <div slot="label">{{ "PAGE_SETTINGS_STATISTIC_BEAN_DATE_FIELD" | translate }}</div>
-        <ion-select-option value="{{STATISTIC_BEAN_DATE_FIELD_ENUM.ADDED}}">{{
-          "PAGE_SETTINGS_STATISTIC_BEAN_DATE_FIELD_ADDED" | translate }}</ion-select-option>
-        <ion-select-option value="{{STATISTIC_BEAN_DATE_FIELD_ENUM.ROAST}}">{{
-          "BEAN_DATA_ROASTING_DATE" | translate }}</ion-select-option>
-        <ion-select-option value="{{STATISTIC_BEAN_DATE_FIELD_ENUM.BUY}}">{{
-          "BEAN_DATA_BUY_DATE" | translate }}</ion-select-option>
-        <ion-select-option value="{{STATISTIC_BEAN_DATE_FIELD_ENUM.OPEN}}">{{
-          "BEAN_DATA_OPEN_DATE" | translate }}</ion-select-option>
-      </ion-select>
+      <app-choice-row controlId="statistics.beanDateField" [label]="'PAGE_SETTINGS_STATISTIC_BEAN_DATE_FIELD' | translate"
+        [valueLabel]="beanDateFieldLabel() | translate" (opened)="chooseBeanDateField()" />
     </ion-item>
     <ion-item>
       <ion-checkbox id="statistics.archivedPreparations" label-placement='start'

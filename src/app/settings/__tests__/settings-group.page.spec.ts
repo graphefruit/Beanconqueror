@@ -51,7 +51,6 @@ import { VisualizerService } from '../../../services/visualizerService/visualize
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../../stores/settings/backup-commands';
-import { accessibleName } from '../../../test-utils';
 import { FakeHealthPort } from '../../../test-utils/fake-health-port';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { InfoHelpComponent } from '../../info/info-help.component';
@@ -106,14 +105,6 @@ async function until(condition: () => boolean): Promise<void> {
   for (let frame = 0; frame < 120 && !condition(); frame++) {
     await new Promise((resolve) => requestAnimationFrame(resolve));
   }
-}
-
-/**
- * The name a screen reader reads: Ionic's aria-labelledby points into its
- * shadow root and is not followed, so aria-label or else the slotted text.
- */
-function nameOf(element: Element): string {
-  return element.getAttribute('aria-label') ?? accessibleName(element);
 }
 
 describe('SettingsGroupPage rendered', () => {
@@ -273,7 +264,9 @@ describe('SettingsGroupPage rendered', () => {
     group = 'allgemein';
     const page = await render();
     expect(
-      [...page.querySelectorAll('ion-select [slot="label"]')].map(nameOf),
+      [...page.querySelectorAll('app-choice-row .label')].map((each) =>
+        each.textContent.trim(),
+      ),
     ).toContain(t('PAGE_SETTINGS_LANGUAGE'));
     expect(page.querySelectorAll('ion-toggle').length).toBe(3);
   });
