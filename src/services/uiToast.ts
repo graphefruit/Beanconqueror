@@ -7,11 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Announcer } from './a11y/announcer.service';
 import { ScreenReaderState } from './a11y/screen-reader-state.service';
 
-/**
- * Long enough to read a message and to reach the toast's buttons without
- * hurry; every info toast can be closed early.
- */
-export const INFO_TOAST_DURATION_MS = 8000;
+export const INFO_TOAST_DURATION_MS = 2000;
 
 /**
  * An info toast stays this long while VoiceOver or TalkBack is on. The toast
@@ -19,14 +15,7 @@ export const INFO_TOAST_DURATION_MS = 8000;
  * the screen reader has finished what it is saying; the user then needs time
  * to swipe to the toast or its close button (WCAG 2.2.1).
  */
-export const INFO_TOAST_DURATION_SCREEN_READER_MS = 15000;
-
-/** How long an info toast stays. */
-export function infoToastDuration(screenReaderOn: boolean): number {
-  return screenReaderOn
-    ? INFO_TOAST_DURATION_SCREEN_READER_MS
-    : INFO_TOAST_DURATION_MS;
-}
+export const INFO_TOAST_DURATION_SCREEN_READER_MS = 7000;
 
 /**
  * Live regions in the shadow root of an Ionic toast. Ionic 9 renders one, the
@@ -124,7 +113,7 @@ export class UIToast {
     }
     const toast = await this.toastController.create({
       message: message,
-      duration: infoToastDuration(this.screenReader.on()),
+      duration: this.infoToastDuration(),
       position: 'top',
       animated: false,
       buttons: [this.closeButton()],
@@ -136,7 +125,7 @@ export class UIToast {
     const message = this.translate.instant(_message);
     const toast = await this.toastController.create({
       message: message,
-      duration: infoToastDuration(this.screenReader.on()),
+      duration: this.infoToastDuration(),
       position: 'bottom',
       animated: false,
       buttons: [this.closeButton()],
@@ -152,6 +141,12 @@ export class UIToast {
       role: 'cancel',
       htmlAttributes: { 'aria-label': this.translate.instant('CLOSE') },
     };
+  }
+
+  private infoToastDuration(): number {
+    return this.screenReader.on()
+      ? INFO_TOAST_DURATION_SCREEN_READER_MS
+      : INFO_TOAST_DURATION_MS;
   }
 
   private present(toast: HTMLIonToastElement, message: string): Promise<void> {
