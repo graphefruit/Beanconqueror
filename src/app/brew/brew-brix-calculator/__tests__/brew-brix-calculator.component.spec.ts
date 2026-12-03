@@ -16,7 +16,7 @@ describe('Brix calculator', () => {
     );
   });
 
-  async function tdsFor(brix: number): Promise<number> {
+  async function tdsFor(brix: number | string): Promise<number> {
     component.brix = brix;
     await component.setBrix();
     return (dismiss.calls.mostRecent().args[0] as { tds: number }).tds;
@@ -31,6 +31,18 @@ describe('Brix calculator', () => {
   it('gives a TDS of 0 for a Brix of 0, never a negative one', async () => {
     expect(await tdsFor(0)).toBe(0);
     expect(await tdsFor(0.005)).toBe(0);
+  });
+
+  it('reads a Brix typed with a decimal comma or as text', async () => {
+    expect(await tdsFor('8,5')).toBe(6.97);
+    expect(await tdsFor('1.8')).toBe(1.43);
+  });
+
+  it('hands no TDS back for a Brix it cannot read', async () => {
+    component.brix = 'abc';
+    await component.setBrix();
+
+    expect(dismiss.calls.mostRecent().args[0]).toEqual({ dismissed: true });
   });
 
   it('hands the TDS to the brew form', async () => {

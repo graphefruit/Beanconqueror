@@ -33,6 +33,24 @@ describe('BrewBrewingComponent calculators', () => {
     expect(checkChanges).toHaveBeenCalled();
   });
 
+  it('keeps the TDS already entered when the Brix calculator is cancelled', async () => {
+    component.data.tds = 1.42;
+    dismissedWith = { dismissed: true };
+    await component.calculateBrixToTds();
+
+    expect(component.data.tds).toBe(1.42);
+    expect(checkChanges).not.toHaveBeenCalled();
+  });
+
+  it('replaces the TDS already entered with the one taken over', async () => {
+    component.data.tds = 1.42;
+    dismissedWith = { tds: 0, dismissed: true };
+    await component.calculateBrixToTds();
+
+    expect(component.data.tds).toBe(0);
+    expect(checkChanges).toHaveBeenCalled();
+  });
+
   it('shows the beverage quantity taken over from its calculator', async () => {
     dismissedWith = { brew_beverage_quantity: 36.4 };
     await component.calculateBrewBeverageQuantity();

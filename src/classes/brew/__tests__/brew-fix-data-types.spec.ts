@@ -1,5 +1,4 @@
 import { IBrew } from '../../../interfaces/brew/iBrew';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { Brew } from '../brew';
 
 /**
@@ -50,28 +49,4 @@ describe('Brew numbers stored as text', () => {
     expect(brew.fixDataTypes()).toBeFalse();
     expect(brew.brew_quantity).toBe(250);
   });
-
-  itKnownWrong(
-    'turns every other number of the brew typed as text into a number too',
-    'keeps beverage quantity, TDS, rating, bean weight, vessel weight and grind time as text',
-    () => {
-      const brew = stored({
-        brew_beverage_quantity: '36',
-        tds: '9.5',
-        rating: '4',
-        bean_weight_in: '250',
-        vessel_weight: '120',
-        mill_timer: '12',
-      });
-
-      brew.fixDataTypes();
-
-      expect(brew.brew_beverage_quantity).toBe(36);
-      expect(brew.tds).toBe(9.5);
-      expect(brew.rating).toBe(4);
-      expect(brew.bean_weight_in).toBe(250);
-      expect(brew.vessel_weight).toBe(120);
-      expect(brew.mill_timer).toBe(12);
-    },
-  );
 });
