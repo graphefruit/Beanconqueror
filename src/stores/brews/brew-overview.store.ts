@@ -1,10 +1,10 @@
-import { computed, inject, Service, Signal, signal } from '@angular/core';
+import { computed, inject, Service, Signal } from '@angular/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { BeanStore } from '../beans/bean.store';
-import { readSettled, StoreHub } from '../core/store-hub';
+import { collectionVersion, readSettled, StoreHub } from '../core/store-hub';
 import { MillStore } from '../mills/mill.store';
 import { PreparationStore } from '../preparations/preparation.store';
 import { SettingsStore } from '../settings/settings.store';
@@ -92,7 +92,7 @@ export class BrewOverviewStore {
   private readonly beans = inject(BeanStore);
   private readonly mills = inject(MillStore);
   private readonly preparations = inject(PreparationStore);
-  private readonly version = signal(0);
+  private readonly version = collectionVersion(this.brews);
 
   // A new object after each change, so that the overview is built anew.
   private readonly stored = readSettled(
@@ -126,12 +126,4 @@ export class BrewOverviewStore {
         !preparations.has(brew.method_of_preparation as string),
     );
   });
-
-  public constructor() {
-    const markStale = () => this.version.update((version) => version + 1);
-    // Stores live as long as the app, so there is nothing to unsubscribe.
-    this.brews.attachOnEvent().subscribe(markStale);
-    // The first read of the brews sends no event.
-    this.brews.storageReady().then(markStale, markStale);
-  }
 }
