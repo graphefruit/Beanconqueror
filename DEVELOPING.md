@@ -94,6 +94,10 @@ freezing happens only in the separate commit of a newly enabled rule:
 pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <rule id>
 ```
 
+`pnpm lint` also runs `pnpm lint:clones`: jscpd fails on any block of 60 tokens or more that occurs
+twice in `src/stores` or `src/brew-session`, test files excepted. Move the shared part into a
+function both use; add a new folder of new code to the script.
+
 `pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
 `origin/feature/relaunch` and fails when a rule has more suppressions, unless that commit did not
 report the rule as an error yet.
@@ -737,16 +741,17 @@ description. Lint suppressions follow [Running tests](#running-tests).
 
 **R7. Size and clones are limited.**
 
-- Rule: `max-lines-per-function` and `complexity` are errors, with thresholds set after a trial run
-  (proposal: 60 lines and 15). jscpd runs in `pnpm lint`. No commented-out code; a TODO names the
+- Rule: Outside test files a function has at most 60 lines (blank and comment lines do not count)
+  and a complexity of at most 15. `src/stores` and `src/brew-session` hold no copied code. No commented-out code; a TODO names the
   condition under which it is done. Names and folders follow
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#names-and-places). Stored fields are never renamed.
 - Why: 155 functions have more than 60 lines; the migration switch in `src/services/uiUpdate.ts`
   has more than 600. New code grows as well: `src/stores/settings/backup-commands.ts` has 844
   lines.
-- Enforced by: planned: ESLint with the existing violations frozen, jscpd. `max-lines` and
-  `max-depth` are left out: the first never fires on a growing legacy file, the second is covered by
-  `complexity`.
+- Enforced by: ESLint (`max-lines-per-function`, `complexity`; the 127 longer and 76 more complex
+  functions of the trial run on 03.12.2026 are frozen) and `pnpm lint:clones` (jscpd, 60 tokens),
+  both in `pnpm lint`. `max-lines` and `max-depth` are left out: the first never fires on a growing
+  legacy file, the second is covered by `complexity`.
 
 ### Data and robustness
 
