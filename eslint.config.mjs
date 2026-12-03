@@ -38,6 +38,7 @@ export default defineConfig(
         'error',
         { max: 60, skipBlankLines: true, skipComments: true },
       ],
+      complexity: ['error', 15],
       // End of overrides that ENABLE non-default rules.
 
       // Block for overrides that DISABLE default rules.
@@ -101,8 +102,9 @@ export default defineConfig(
       // jasmine assertions return lots of floating promises, which is fine
       // in test code
       '@typescript-eslint/no-floating-promises': ['off'],
-      // A describe block holds all tests of a unit.
+      // Size limits are for production code; a describe block holds all tests of a unit.
       'max-lines-per-function': ['off'],
+      complexity: ['off'],
     },
   },
   {
