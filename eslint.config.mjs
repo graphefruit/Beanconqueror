@@ -146,6 +146,7 @@ export default defineConfig(
       'src/app/settings/group/**/*.ts',
       'src/app/settings/settings-group.page.ts',
       'src/app/info/info-help.component.ts',
+      'src/app/info/log/log-content.component.ts',
     ],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {

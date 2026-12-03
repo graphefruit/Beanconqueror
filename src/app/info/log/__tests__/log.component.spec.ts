@@ -194,9 +194,27 @@ describe('Opening the log', () => {
     expect(component.lines()).toEqual([
       {
         text: '01.01.2026 10:00:00:000 - Error - Broken - [{"id":1}]',
-        color: 'var(--ion-color-danger)',
+        color: 'var(--bq-text-accent)',
       },
     ]);
+  });
+
+  it('colours every level with a text token, readable in light and dark mode', () => {
+    TestBed.overrideProvider(UILog, {
+      useValue: {
+        getLogs: () =>
+          [LogLevel.LOG, LogLevel.INFO, LogLevel.WARN, LogLevel.ERR].map(
+            (level) => ({ ...entry('Entry'), level }),
+          ),
+        loadEarlier: () => Promise.resolve(),
+      },
+    });
+    const component = TestBed.inject(LogContentComponent);
+    component.ngOnInit();
+
+    for (const { color } of component.lines()) {
+      expect(color).toMatch(/^var\(--bq-text-(primary|secondary|accent)\)$/);
+    }
   });
 });
 

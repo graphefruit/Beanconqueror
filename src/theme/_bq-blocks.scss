@@ -5,7 +5,52 @@
 // Rules sit under :root so they win over the app-wide component rules in
 // app.scss whatever their order.
 
+// The pages of the profile hub, the device pages, the logs and the import
+// sheet.
+$hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-import-sheet';
+
 :root {
+  // ── What every hub page shares ────────────────────────────────────────────
+  :is(#{$hub-pages}) {
+    // A long word breaks with a hyphen at large text sizes (html[lang]).
+    hyphens: auto;
+
+    // Ionic ends the label of a switch or select in "…" (white-space: nowrap
+    // in its shadow root); at large text sizes it wraps instead.
+    :is(ion-toggle, ion-select)::part(label) {
+      white-space: normal;
+      overflow: visible;
+    }
+
+    // Every button is a touch target, not the 40px of the legacy screens.
+    ion-button {
+      height: auto;
+      min-height: var(--bq-touch-target);
+      min-width: var(--bq-touch-target);
+    }
+
+    // Without a colour, Ionic draws outline and clear buttons in its primary,
+    // which is close to the background in dark mode; they are drawn in ink.
+    ion-button:not([color]):is(.button-clear, .button-outline) {
+      --color: var(--bq-text-primary);
+      --border-color: var(--bq-text-primary);
+    }
+
+    // ion-accordion clips its header row, so the focus ring sits inside.
+    ion-accordion > ion-item[slot='header'].ion-focused {
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+  }
+
+  // Ionic sets the room for the icon and the clear button in rem, which grows
+  // with the text size and leaves little for the text. It follows the icons.
+  ion-searchbar.settings-search.md .searchbar-input {
+    padding-inline-start: calc(
+      var(--bq-space-4) + 1.3125rem + var(--bq-space-2)
+    );
+    padding-inline-end: calc(var(--bq-space-3) + 1.375rem + var(--bq-space-2));
+  }
+
   // ── Head: ion-toolbar.bq-head ─────────────────────────────────────────────
   // One line in every width: a long title ends in an ellipsis instead of
   // wrapping into the buttons. Bar chrome keeps its size at large text sizes
@@ -62,19 +107,20 @@
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
     }
 
-    // Switches in ink: the coral is kept for the one call to action.
-    ion-toggle {
-      --track-background-checked: var(--bq-text-primary);
-      --handle-background-checked: var(--bq-surface-card);
-    }
-
     // A choice sheet: rows with ion-radio, the chosen one in ink.
     ion-radio {
       --color-checked: var(--bq-text-primary);
     }
   }
 
-  // ── Sheet: ion-modal.bq-sheet (options from bqSheetOptions) ───────────────
+  // Switches in ink: the coral is kept for the one call to action. Also in the
+  // search hits and the sections of General, which are cards of their own.
+  :is(ion-list.bq-rows, ion-list.group-card, app-settings-sections) ion-toggle {
+    --track-background-checked: var(--bq-text-primary);
+    --handle-background-checked: var(--bq-surface-card);
+  }
+
+  // ── Sheet: ion-modal.bq-sheet (opened by data-backup.component.ts) ────────
   // As high as its content, at most the screen; an ion-content inside sizes to
   // its content because --height is auto.
   ion-modal.bq-sheet {
@@ -83,8 +129,8 @@
     --background: var(--bq-surface-page);
   }
 
-  // Tablets: an input sheet is a centred dialog (W14). bqSheetOptions opens
-  // it without breakpoints there, so it is no .modal-sheet.
+  // Tablets: an input sheet is a centred dialog (W14). It opens without
+  // breakpoints there, so it is no .modal-sheet.
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
     --width: min(440px, calc(100% - 2 * var(--bq-content-gutter)));
     --max-height: 80%;
@@ -119,7 +165,17 @@
 :root .bq-jump-target {
   --background: var(--bq-surface-mid);
   position: relative;
-  box-shadow: inset 3px 0 0 var(--bq-text-primary);
+}
+
+// The stripe on the start side, also right to left.
+:root .bq-jump-target::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 3px;
+  background: var(--bq-text-primary);
+  pointer-events: none;
 }
 
 // The pulse fades a wider stripe in and out: opacity stays on the compositor.

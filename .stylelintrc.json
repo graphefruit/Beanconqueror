@@ -12,6 +12,7 @@
   "overrides": [
     {
       "files": [
+        "src/app/info/**/*.scss",
         "src/app/profile/**/*.scss",
         "src/app/settings/group/**/*.scss",
         "src/components/ui/**/*.scss",

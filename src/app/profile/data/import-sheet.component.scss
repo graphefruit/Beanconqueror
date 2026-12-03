@@ -1,6 +1,9 @@
 :host {
+  // Three equal columns that never grow past the sheet, also at large text
+  // sizes: both states must be seen before anything is replaced.
   table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     font-variant-numeric: tabular-nums;
   }
@@ -10,6 +13,12 @@
     padding: var(--bq-space-1) var(--bq-space-2) var(--bq-space-1) 0;
     text-align: start;
     vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  // Date and time on lines of their own.
+  .date {
+    display: block;
   }
 
   th[scope='row'] {

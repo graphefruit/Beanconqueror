@@ -32,8 +32,15 @@
         }
         <tr>
           <th scope="row">{{ 'DATA_BACKUP.LAST_CHANGE' | translate }}</th>
-          <td>{{ dates().device ?? ('DATA_BACKUP.UNKNOWN' | translate) }}</td>
-          <td>{{ dates().file ?? ('DATA_BACKUP.UNKNOWN' | translate) }}</td>
+          @for (when of [dates().device, dates().file]; track $index) {
+            <td>
+              @if (when) {
+                <span class="date">{{ when.date }} </span><span class="date">{{ when.time }}</span>
+              } @else {
+                {{ 'DATA_BACKUP.UNKNOWN' | translate }}
+              }
+            </td>
+          }
         </tr>
       </tbody>
     </table>
@@ -54,7 +61,7 @@
         <li>
           <span class="step">{{ step.labelKey | translate }}</span>
           <span class="state" [class.failed]="step.state === 'failed'">
-            {{ 'DATA_BACKUP.STATE.' + step.state | translate }}
+            {{ step.stateKey | translate }}
             @if (step.count; as count) {
               · {{ count.done }} / {{ count.total }}
             }

@@ -39,6 +39,7 @@ import {
   nothingChanged,
   olderFileWarning,
   stepOfPhase,
+  StepState,
   stepStates,
   SUMMARY_COLLECTIONS,
 } from '../../../stores/settings/import-sheet-rules';
@@ -64,6 +65,14 @@ const STEP_KEYS: Readonly<Record<ImportStep, string>> = {
   backup: 'DATA_BACKUP.STEP_BACKUP',
   replace: 'DATA_BACKUP.STEP_REPLACE',
   files: 'DATA_BACKUP.STEP_FILES',
+};
+
+export const STATE_KEYS: Readonly<Record<StepState, string>> = {
+  waiting: 'DATA_BACKUP.STATE.waiting',
+  running: 'DATA_BACKUP.STATE.running',
+  done: 'DATA_BACKUP.STATE.done',
+  failed: 'DATA_BACKUP.STATE.failed',
+  notRun: 'DATA_BACKUP.STATE.notRun',
 };
 
 type Phase = 'confirm' | 'running' | 'done' | 'failed';
@@ -150,6 +159,7 @@ export class ImportSheetComponent {
     return this.stepIds().map((id, index) => ({
       labelKey: STEP_KEYS[id],
       state: states[index],
+      stateKey: STATE_KEYS[states[index]],
       count:
         states[index] === 'running' &&
         progress !== undefined &&
@@ -292,9 +302,14 @@ export class ImportSheetComponent {
     );
   }
 
-  private formatDate(time: number | undefined): string | undefined {
-    return time === undefined
-      ? undefined
-      : moment(time).format(`${this.dateFormat()} HH:mm`);
+  /** Date and time apart, so that each fits a narrow column. */
+  private formatDate(
+    time: number | undefined,
+  ): { date: string; time: string } | undefined {
+    if (time === undefined) {
+      return undefined;
+    }
+    const when = moment(time);
+    return { date: when.format(this.dateFormat()), time: when.format('HH:mm') };
   }
 }

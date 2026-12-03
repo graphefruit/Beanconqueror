@@ -44,17 +44,18 @@ function formatLogEntry(log: LogEntry): string {
   return formattedMessage;
 }
 
+/**
+ * The colour of a line: text tokens only, readable in light and dark mode.
+ * The level is part of the text, so the colour is no more than a hint.
+ */
 function levelToColor(level: LogLevel): string {
   switch (level) {
-    case LogLevel.LOG:
-      return 'dark';
     case LogLevel.ERR:
-      return 'danger';
+      return 'var(--bq-text-accent)';
     case LogLevel.WARN:
-      return 'warning';
-    case LogLevel.INFO:
+      return 'var(--bq-text-secondary)';
     default:
-      return 'primary';
+      return 'var(--bq-text-primary)';
   }
 }
 
@@ -98,7 +99,7 @@ export class LogContentComponent implements OnInit {
       .reverse()
       .map((_log) => ({
         text: formatLogEntry(_log),
-        color: `var(--ion-color-${levelToColor(_log.level)})`,
+        color: levelToColor(_log.level),
       })),
   );
   public readonly hasEarlier = computed(

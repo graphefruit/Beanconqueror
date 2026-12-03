@@ -144,6 +144,15 @@ describe('ImportSheetComponent', () => {
       ['NAV_MILL', '2', '2'],
       ['DATA_BACKUP.LAST_CHANGE', '03.12.2026 12:04', '28.11.2026 09:30'],
     ]);
+    // Date and time on lines of their own, to fit a narrow column.
+    expect(
+      [...element().querySelectorAll('tbody tr:last-child .date')].map((each) =>
+        each.textContent.trim(),
+      ),
+    ).toEqual(['03.12.2026', '12:04', '28.11.2026', '09:30']);
+    expect(getComputedStyle(element().querySelector('table')).tableLayout).toBe(
+      'fixed',
+    );
     expect(element().querySelector('.warning').textContent).toBe(
       'Lacks 32 brews and 3 beans.',
     );

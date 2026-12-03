@@ -49,10 +49,21 @@
     text-overflow: ellipsis;
   }
 
-  // The group shown beside the hub: a stripe, not only a colour.
+  // The group shown beside the hub: a stripe on the start side, not only a
+  // colour.
   ion-item.selected {
     --background: var(--bq-surface-mid);
-    box-shadow: inset 3px 0 0 var(--bq-text-primary);
+    position: relative;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      inline-size: 3px;
+      background: var(--bq-text-primary);
+      pointer-events: none;
+    }
   }
 
   .group-title {
