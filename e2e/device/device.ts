@@ -288,7 +288,6 @@ export async function instrument(page: Page): Promise<void> {
       return call(plugin, method, options);
     };
     // Called with the store as `this` below.
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (
       this: IDBObjectStore,
