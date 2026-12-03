@@ -84,14 +84,14 @@ so only new errors fail. If you fix existing errors, shrink the file and commit 
 
 ```shell
 pnpm lint
-pnpm exec eslint "src/**/*.ts" "src/**/*.html" --prune-suppressions
+pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --prune-suppressions
 ```
 
 Do not regenerate the file with `--suppress-all` to hide new errors. Suppressions may only shrink;
 existing errors are frozen only in the own commit of a newly enabled rule:
 
 ```shell
-pnpm exec eslint "src/**/*.ts" "src/**/*.html" --suppress-rule <rule id>
+pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <rule id>
 ```
 
 `pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
@@ -162,6 +162,27 @@ translations, test support) runs the full suite. A new spec needs an entry there
 - In WebKit, Tab passes over buttons and links as in Safari; press `tabKey(page)` from
   `e2e/support/keyboard.ts` to move focus like a keyboard user.
 - Browser emulation does not replace testing on a real device (BLE, NFC, camera, filesystem).
+
+#### Test API
+
+Roles and accessible names are the interface between the app and its tests: a screen may change
+its markup and styles freely as long as they stay. `pnpm lint` checks `e2e/` with
+`eslint-plugin-playwright` and fails new CSS locators, fixed waits, forced clicks, element handles
+and unawaited Playwright calls; the existing ones are frozen in `eslint-suppressions.json`. A
+locator by tag or class that a test still needs lives in `e2e/support`, next to the screen's other
+helpers, until the screen gives the element a role and name.
+
+`expectScreenContract(page, { heading, items })` from `e2e/support/a11y-contract.ts` checks the
+view on top against the contract every screen keeps, and runs axe on it, which must find nothing:
+
+- exactly one level-1 heading, the screen's name;
+- each entry of a list is a `listitem` of a `list`, with a button "Options for <name>";
+- a chip that does something is a named button reached with Tab (`chipButton`); a chip that only
+  shows information has no role;
+- whatever opens and closes (`aria-expanded`) is a button.
+
+The rules are pure functions in `e2e/support/a11y-contract-rules.ts`, tested by
+`e2e/a11y-contract.check.ts`. Call it in the list test of a new or redesigned screen.
 
 #### Accessibility baseline
 

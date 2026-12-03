@@ -3,6 +3,7 @@ import eslint from '@eslint/js';
 import angular from 'angular-eslint';
 import prettier from 'eslint-config-prettier/flat';
 import { defineConfig } from 'eslint/config';
+import playwright from 'eslint-plugin-playwright';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
@@ -12,6 +13,7 @@ export default defineConfig(
   },
   {
     files: ['**/*.ts'],
+    ignores: ['e2e/**'],
     extends: [
       eslint.configs.recommended,
       ...tseslint.configs.recommendedTypeChecked,
@@ -94,6 +96,28 @@ export default defineConfig(
       // jasmine assertions return lots of floating promises, which is fine
       // in test code
       '@typescript-eslint/no-floating-promises': ['off'],
+    },
+  },
+  {
+    // Roles and accessible names are the interface between app and tests (DEVELOPING.md, "Test
+    // API"); fixed waits and CSS locators break with every markup change.
+    files: ['e2e/**/*.ts'],
+    extends: [playwright.configs['flat/recommended']],
+    languageOptions: { parser: tseslint.parser },
+    rules: {
+      // Helpers named expect… assert as well (e2e/support).
+      'playwright/expect-expect': ['warn', { assertFunctionPatterns: ['^expect'] }],
+      'playwright/missing-playwright-await': ['error'],
+      'playwright/no-element-handle': ['error'],
+      'playwright/no-focused-test': ['error'],
+      'playwright/no-force-option': ['error'],
+      'playwright/no-raw-locators': ['error'],
+      'playwright/no-wait-for-selector': ['error'],
+      'playwright/no-wait-for-timeout': ['error'],
+      'playwright/prefer-native-locators': ['error'],
+      'playwright/prefer-web-first-assertions': ['error'],
+      // test.fixme quarantines a flaky test with its cause (CLAUDE.md), so it stays visible only.
+      'playwright/no-skipped-test': ['warn'],
     },
   },
   {
