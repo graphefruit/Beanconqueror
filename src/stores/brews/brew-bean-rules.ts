@@ -38,7 +38,7 @@ export interface BrewBeans {
 }
 
 /** Grams to the hundredth, so that 17.999999 is 18. */
-function round(grams: number): number {
+export function roundGrams(grams: number): number {
   return Math.round(grams * 100) / 100;
 }
 
@@ -68,12 +68,12 @@ function uuidOf(value: unknown): string {
 function distribute(total: number, weights: readonly number[]): number[] {
   const sum = weights.reduce((_a, _b) => _a + _b, 0);
   if (total <= 0 || sum <= 0) {
-    return weights.map((_weight, _i) => (_i === 0 ? round(total) : 0));
+    return weights.map((_weight, _i) => (_i === 0 ? roundGrams(total) : 0));
   }
-  const shares = weights.map((_weight) => round((_weight * total) / sum));
+  const shares = weights.map((_weight) => roundGrams((_weight * total) / sum));
   const largest = shares.indexOf(Math.max(...shares));
-  const rest = round(total) - shares.reduce((_a, _b) => _a + _b, 0);
-  shares[largest] = round(shares[largest] + rest);
+  const rest = roundGrams(total) - shares.reduce((_a, _b) => _a + _b, 0);
+  shares[largest] = roundGrams(shares[largest] + rest);
   return shares;
 }
 
@@ -234,7 +234,7 @@ export function beanPartsProblems(brew: BrewBeanFields): BeanPartsProblem[] {
   };
   const beans = parts.map((_part) => uuidOf(_part.bean));
   const sum = (_key: 'grind_weight' | 'bean_weight_in') =>
-    round(parts.reduce((_s, _part) => _s + grams(_part[_key]), 0));
+    roundGrams(parts.reduce((_s, _part) => _s + grams(_part[_key]), 0));
   const withWeightIn = parts.filter(
     (_part) => givenGrams(_part.bean_weight_in) !== undefined,
   ).length;
@@ -255,13 +255,13 @@ export function beanPartsProblems(brew: BrewBeanFields): BeanPartsProblem[] {
   );
   add(
     'grind-weight-sum',
-    sum('grind_weight') !== round(grams(brew.grind_weight)),
+    sum('grind_weight') !== roundGrams(grams(brew.grind_weight)),
   );
   add('mixed-bean-weight-in', withWeightIn > 0 && withWeightIn < parts.length);
   add(
     'bean-weight-in-sum',
     (withWeightIn > 0 || grams(brew.bean_weight_in) > 0) &&
-      sum('bean_weight_in') !== round(grams(brew.bean_weight_in)),
+      sum('bean_weight_in') !== roundGrams(grams(brew.bean_weight_in)),
   );
   return problems;
 }
@@ -286,8 +286,9 @@ export function normalizeBeanParts(
       const weightIn = givenGrams(_part.bean_weight_in);
       return {
         bean: uuidOf(_part.bean),
-        grind_weight: round(grams(_part.grind_weight)),
-        bean_weight_in: weightIn === undefined ? undefined : round(weightIn),
+        grind_weight: roundGrams(grams(_part.grind_weight)),
+        bean_weight_in:
+          weightIn === undefined ? undefined : roundGrams(weightIn),
       };
     }),
   );
@@ -300,8 +301,8 @@ export function normalizeBeanParts(
   const stored = ordered.map((_part) =>
     singlePart(
       _part.bean,
-      round(_part.grind_weight),
-      withWeightIn ? round(_part.bean_weight_in ?? _part.grind_weight) : 0,
+      roundGrams(_part.grind_weight),
+      withWeightIn ? roundGrams(_part.bean_weight_in ?? _part.grind_weight) : 0,
     ),
   );
   if (withWeightIn) {
@@ -311,7 +312,7 @@ export function normalizeBeanParts(
     }
   }
   const total = (_key: 'grind_weight' | 'bean_weight_in') =>
-    round(stored.reduce((_sum, _part) => _sum + (_part[_key] ?? 0), 0));
+    roundGrams(stored.reduce((_sum, _part) => _sum + (_part[_key] ?? 0), 0));
   const brewBeans: BrewBeans = {
     bean: stored[0]?.bean ?? '',
     grind_weight: total('grind_weight'),
