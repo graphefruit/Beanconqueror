@@ -27,21 +27,37 @@ type Use = 'active' | 'reference';
 type Theme = 'light' | 'dark';
 
 const GRAPHS: readonly {
+  /** The id of the colours in the settings registry. */
+  id: string;
   key: keyof IGraphColors;
   title: string;
   sanremoOnly?: boolean;
 }[] = [
-  { key: 'weight', title: 'BREW_FLOW_WEIGHT' },
-  { key: 'flowPerSecond', title: 'BREW_FLOW_WEIGHT_PER_SECOND' },
-  { key: 'realtimeFlow', title: 'BREW_FLOW_WEIGHT_REALTIME' },
-  { key: 'pressure', title: 'BREW_PRESSURE_FLOW' },
-  { key: 'temperature', title: 'BREW_TEMPERATURE_REALTIME' },
+  { id: 'graph.colorWeight', key: 'weight', title: 'BREW_FLOW_WEIGHT' },
   {
+    id: 'graph.colorFlow',
+    key: 'flowPerSecond',
+    title: 'BREW_FLOW_WEIGHT_PER_SECOND',
+  },
+  {
+    id: 'graph.colorRealtimeFlow',
+    key: 'realtimeFlow',
+    title: 'BREW_FLOW_WEIGHT_REALTIME',
+  },
+  { id: 'graph.colorPressure', key: 'pressure', title: 'BREW_PRESSURE_FLOW' },
+  {
+    id: 'graph.colorTemperature',
+    key: 'temperature',
+    title: 'BREW_TEMPERATURE_REALTIME',
+  },
+  {
+    id: 'graph.colorWaterDispensed',
     key: 'waterDispensed',
     title: 'BREW_FLOW_WATER_DISPENSED_VOLUME',
     sanremoOnly: true,
   },
   {
+    id: 'graph.colorWaterFlow',
     key: 'waterDispensedFlowSecond',
     title: 'BREW_FLOW_WATER_DISPENSED_REALTIME',
     sanremoOnly: true,

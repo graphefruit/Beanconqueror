@@ -1,22 +1,32 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { dialogsClosed, showTab } from './beans';
+import { dialogsClosed } from './beans';
 import { BREW_TEST_START } from './brew-form';
 import { startWithFirstBrew, type FirstBrewData } from './first-brew';
-import { openFromProfile } from './profile';
+import { openFromProfile, showProfileHub } from './profile';
 import { readStoredValue } from './stored-values';
 
-/** Helpers for the settings page (Profile > Settings) and its five tabs. */
+/**
+ * Helpers for the settings: the groups of the Profile hub, each a page of its
+ * own on a phone (`/home/profile/settings/<group>`).
+ */
 
-export const SETTINGS_TABS = [
-  'General',
-  'Bluetooth scale',
-  'Pressure device',
-  'Temperature device',
-  'Refractometer device',
-] as const;
+/** The groups as the hub names them, everyday ones first. */
+export const SETTINGS_GROUPS = {
+  Devices: 'geraete',
+  Brewing: 'bruehen',
+  Beans: 'bohnen',
+  'Data & backup': 'daten',
+  General: 'allgemein',
+  'Appearance & accessibility': 'darstellung',
+  'Privacy & connections': 'datenschutz',
+  'Info & help': 'info',
+} as const;
 
-export type SettingsTab = (typeof SETTINGS_TABS)[number];
+export type SettingsGroup = keyof typeof SETTINGS_GROUPS;
+
+/** The page of a settings group. */
+export const SETTINGS_PAGE = 'app-settings-group-page';
 
 /** The stored settings, as far as a test reads them. */
 export type StoredSettings = Record<string, unknown>;
@@ -27,38 +37,67 @@ export function seededSettings(data: FirstBrewData): StoredSettings {
 }
 
 /**
- * Starts the app with the first brew's data and the clock at its brew, and opens the settings.
+ * Starts the app with the first brew's data and the clock at its brew, and opens a settings group.
  * `change` adjusts the data before it is written, e.g. to add a connected scale.
  */
 export async function startOnSettings(
   page: Page,
   change?: (settings: StoredSettings) => void,
+  group: SettingsGroup = 'General',
 ): Promise<void> {
   await page.clock.install({ time: BREW_TEST_START });
   await startWithFirstBrew(page, BREW_TEST_START, (data) =>
     change?.(seededSettings(data)),
   );
-  await openSettings(page);
+  await openSettings(page, group);
 }
 
-export async function openSettings(page: Page): Promise<void> {
-  await openFromProfile(page, 'Settings');
-  await expect(page).toHaveURL(/\/settings$/);
-  await expect(settingsTab(page, 'General')).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-}
-
-export function settingsTab(page: Page, name: SettingsTab): Locator {
-  return page.locator('settings').getByRole('tab', { name, exact: true });
-}
-
-export async function showSettingsTab(
+/**
+ * Opens the settings group `group` from the Profile hub, as users do, or only
+ * the hub without a group.
+ */
+export async function openSettings(
   page: Page,
-  name: SettingsTab,
+  group?: SettingsGroup,
 ): Promise<void> {
-  await showTab(settingsTab(page, name));
+  if (group === undefined) {
+    await showProfileHub(page);
+    return;
+  }
+  await openFromProfile(page, group);
+  await expect(page).toHaveURL(
+    new RegExp(`/home/profile/settings/${SETTINGS_GROUPS[group]}$`),
+  );
+  await expect(
+    page.locator(SETTINGS_PAGE).getByRole('heading', { level: 1 }),
+  ).toHaveText(group);
+}
+
+/** The devices in the group Devices, each a section of its own. */
+export type DeviceSection =
+  | 'Bluetooth scale'
+  | 'Pressure device'
+  | 'Temperature device'
+  | 'Refractometer device';
+
+/** The section of a device in the group Devices, by its heading. */
+export function deviceSection(page: Page, name: DeviceSection): Locator {
+  return settingsPage(page)
+    .locator('ion-card')
+    .filter({ has: page.getByRole('heading', { name, exact: true }) });
+}
+
+/** Scrolls the section of a device into view. */
+export async function showDeviceSection(
+  page: Page,
+  name: DeviceSection,
+): Promise<void> {
+  await deviceSection(page, name).scrollIntoViewIfNeeded();
+}
+
+/** The settings group page on show. */
+export function settingsPage(page: Page): Locator {
+  return page.locator(`${SETTINGS_PAGE}:not(.ion-page-hidden)`);
 }
 
 export async function storedSettings(page: Page): Promise<StoredSettings> {
@@ -110,16 +149,16 @@ type IonContent = HTMLElement & {
  * the scroll would come before the page has even marked them.
  */
 export async function scrollSettingsBy(page: Page, by: number): Promise<void> {
-  const moved = await page
-    .locator('settings ion-content')
+  const moved = await settingsPage(page)
+    .locator('ion-content')
     .evaluate(async (content: IonContent, delta) => {
       const scroller = await content.getScrollElement();
       const before = scroller.scrollTop;
       scroller.scrollTop = before + delta;
       return scroller.scrollTop !== before;
     }, by);
-  const disabled = page.locator('settings ion-range.range-disabled');
-  if (moved && (await page.locator('settings ion-range').count()) > 0) {
+  const disabled = settingsPage(page).locator('ion-range.range-disabled');
+  if (moved && (await settingsPage(page).locator('ion-range').count()) > 0) {
     await expect(disabled).not.toHaveCount(0);
   }
   await expect(disabled).toHaveCount(0);
@@ -129,8 +168,8 @@ export async function scrollSettingsBy(page: Page, by: number): Promise<void> {
 export async function settingsHeights(
   page: Page,
 ): Promise<{ screen: number; content: number; top: number }> {
-  return page
-    .locator('settings ion-content')
+  return settingsPage(page)
+    .locator('ion-content')
     .evaluate(async (content: IonContent) => {
       const scroller = await content.getScrollElement();
       return {

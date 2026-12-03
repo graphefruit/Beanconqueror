@@ -5,9 +5,11 @@ import { startWithSkippedFirstRun } from './support/first-run';
 
 /**
  * The profile tab is a hub: everything that is not a tab of its own sits in
- * three groups, each entry with an icon, a title and a count or a short
- * description that screen readers hear as part of the link. Below them are the
- * community links and the legal pages.
+ * three groups (equipment, insights, the settings groups), each entry with an
+ * icon, a title and a count, a state or a short description that screen
+ * readers hear as part of the link. Below them are the community links and
+ * the legal pages. The search and the tablet layout are in
+ * profile-hub.spec.ts.
  */
 
 type Theme = 'light' | 'dark';
@@ -26,7 +28,7 @@ async function setTheme(page: Page, theme: Theme): Promise<void> {
 }
 
 async function switchOnWater(page: Page): Promise<void> {
-  await page.getByRole('link', { name: /^More sections/ }).click();
+  await page.getByRole('link', { name: /^General/ }).click();
   const water = page.getByRole('switch', { name: 'Water' });
   await water.click();
   await expect(water).toBeChecked();
@@ -73,25 +75,39 @@ function entries(page: Page) {
   return page.locator('app-profile ion-list').getByRole('link');
 }
 
+/** The entries of a fresh install; a settings group says its state. */
 const ENTRY_NAMES = [
   'Preparation methods None added yet',
   'Grinders None added yet',
   'Statistics Your brews and beans in numbers',
-  'Brewing Parameters Which fields a brew records',
-  'Bean parameters Which fields a bean records',
   'Calculations Brew ratio, water hardness',
-  'More sections Roasting, water, graphs',
-  'Settings Language, appearance, devices, backup',
-  'Info & support Impressum, privacy, contact, logs',
+  'Devices No scale set up',
+  // Screen readers pause between the parts of a state.
+  /^Brewing Rating up to \d+ ?, Autosave (off|after \d+ s)$/,
+  /^Beans Currency \w+ ?, Rating up to \d+$/,
+  /^Data & backup \w/,
+  /^General English ?, Starts with Home$/,
+  /^Appearance & accessibility \w/,
+  /^Privacy & connections (Nothing leaves the device|Sends: )/,
+  'Info & help Device logs off',
 ];
 
-test('graphs and roasting join the sections once switched on', async ({
+test('the hub lists equipment, insights and the eight settings groups with their state', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
   await openProfile(page);
+  await expect(entries(page)).toHaveCount(ENTRY_NAMES.length);
+  for (const [index, name] of ENTRY_NAMES.entries()) {
+    await expect(entries(page).nth(index)).toHaveAccessibleName(name);
+  }
+});
 
-  await page.getByRole('link', { name: /^More sections/ }).click();
+test('graphs and roasting join the hub once switched on', async ({ page }) => {
+  await startWithSkippedFirstRun(page);
+  await openProfile(page);
+
+  await page.getByRole('link', { name: /^General/ }).click();
   for (const name of ['Graphs', 'Bean Roasting']) {
     const toggle = page.getByRole('switch', { name });
     await toggle.click();
@@ -100,12 +116,15 @@ test('graphs and roasting join the sections once switched on', async ({
   await page.goBack();
   await expect(page).toHaveURL(/\/home\/profile$/);
 
-  await expect(entries(page)).toHaveCount(ENTRY_NAMES.length + 2);
+  await expect(entries(page)).toHaveCount(ENTRY_NAMES.length + 3);
+  await expect(entries(page).nth(2)).toHaveAccessibleName(
+    'Green beans Green beans and roasts',
+  );
+  await expect(entries(page).nth(3)).toHaveAccessibleName(
+    'Roasting Machines Your roasting machines',
+  );
   await expect(entries(page).nth(6)).toHaveAccessibleName(
     'Graphs Reference curves for brewing',
-  );
-  await expect(entries(page).nth(7)).toHaveAccessibleName(
-    'Bean Roasting Green beans, roasting machines',
   );
 });
 
@@ -217,10 +236,10 @@ for (const { entry, url, shows, back } of [
     back: 'history',
   },
   {
-    entry: /^Settings/,
-    url: /\/home\/profile\/settings$/,
+    entry: /^General/,
+    url: /\/home\/profile\/settings\/allgemein$/,
     shows: { role: 'button', name: /^Language Settings/ },
-    back: 'history',
+    back: 'button',
   },
 ] as const) {
   test(`the entry ${String(entry)} opens its page and leads back`, async ({

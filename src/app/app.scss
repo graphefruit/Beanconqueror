@@ -360,7 +360,8 @@ ion-alert {
         line-height: var(--bq-leading-caption);
         text-overflow: inherit;
         overflow: inherit;
-        color: var(--ion-color-step-600, #666666);
+        // Ionic sets no step colours; the fallback grey failed in dark mode.
+        color: var(--bq-text-secondary);
       }
     }
   }

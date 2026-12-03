@@ -53,6 +53,13 @@ async function enableVarietyInformation(page: Page): Promise<void> {
     .filter({ hasText: 'Bean parameters' })
     .getByRole('button', { name: 'Back', exact: true })
     .click();
+  // The parameters open from the settings group Beans; back to the hub.
+  await expect(page).toHaveURL(/\/home\/profile\/settings\/bohnen$/);
+  await page
+    .getByRole('banner')
+    .filter({ hasText: 'Beans' })
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 }
 

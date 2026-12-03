@@ -19,7 +19,7 @@ test('profile hub and section switches', async ({ page }) => {
   await expect(page).toHaveURL(/\/home\/profile$/);
   await shot(page, 'hub-fresh');
 
-  await page.getByRole('link', { name: /^More sections/ }).click();
+  await page.getByRole('link', { name: /^General/ }).click();
   await expect(page.getByRole('switch', { name: 'Water' })).toBeVisible();
   await shot(page, 'sections-off');
   for (const name of ['Bean Roasting', 'Water', 'Graphs']) {

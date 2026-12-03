@@ -15,6 +15,15 @@ export type SettingsGroup =
   | 'datenschutz'
   | 'info';
 
+/**
+ * What a row needs of the device or platform to be shown at all: speech
+ * output (iOS and Android), its voice controls (not in release builds),
+ * Apple Health, iOS, folder access (Android, iOS app) and a scale that
+ * weighs twice.
+ */
+export type SettingCapability =
+  'speech' | 'speechVoice' | 'health' | 'ios' | 'folders' | 'secondWeight';
+
 export type SettingKind =
   'toggle' | 'select' | 'number' | 'text' | 'color' | 'action';
 
@@ -40,6 +49,13 @@ export interface SettingEntry {
   readonly field?: SettingsField;
   readonly visible?: (settings: SettingsView) => boolean;
   readonly parent?: string;
+  readonly requires?: SettingCapability;
+  /**
+   * Changing it does more than store the value (a question, a permission, a
+   * device or other data), so a search hit leads to it instead of switching
+   * it.
+   */
+  readonly onlyInPlace?: true;
 }
 
 type Row = Omit<SettingEntry, 'group' | 'section'>;
@@ -238,6 +254,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'scale.acaiaConnectionMode',
+      requires: 'ios',
       kind: 'select',
       field: 'bluetooth_scale_acaia_connection_mode',
       labelKey: 'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE',
@@ -319,6 +336,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'refractometer.autoTest',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'refractometer_auto_test',
       labelKey: 'REFRACTOMETER.AUTO_TEST',
@@ -360,12 +378,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'graph.filterWeightSecond',
+      requires: 'secondWeight',
       kind: 'toggle',
       field: 'graph.FILTER.weightSecond',
       labelKey: 'BREW_FLOW_WEIGHT_SECOND',
     },
     {
       id: 'graph.filterRealtimeFlowSecond',
+      requires: 'secondWeight',
       kind: 'toggle',
       field: 'graph.FILTER.realtime_flowSecond',
       labelKey: 'BREW_FLOW_WEIGHT_REALTIME_SECOND',
@@ -644,12 +664,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'data.folderImport',
+      requires: 'folders',
       kind: 'action',
       labelKey: 'FULL_IMPORT_FROM_DIRECTORY',
       descKey: 'FULL_IMPORT_FROM_DIRECTORY_DESCRIPTION',
     },
     {
       id: 'data.folderExport',
+      requires: 'folders',
       kind: 'action',
       labelKey: 'FULL_EXPORT_TO_DIRECTORY',
       descKey: 'FULL_EXPORT_TO_DIRECTORY_DESCRIPTION',
@@ -729,6 +751,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'sections.water',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'show_water_section',
       labelKey: 'NAV_WATER_SECTION',
@@ -825,12 +848,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ...rows('darstellung', 'speech', [
     {
       id: 'speech.active',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_active',
       labelKey: 'TEXT_TO_SPEECH.ACTIVATE',
     },
     {
       id: 'speech.weight',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_weight',
       labelKey: 'TEXT_TO_SPEECH.WEIGHT',
@@ -839,6 +864,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.wholeGrams',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_whole_grams',
       labelKey: 'TEXT_TO_SPEECH.WHOLE_GRAMS',
@@ -848,6 +874,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.weightInterval',
+      requires: 'speech',
       kind: 'number',
       field: 'text_to_speech_interval_rate',
       labelKey: 'TEXT_TO_SPEECH.SPEAK_EVERY_MS',
@@ -856,6 +883,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.brewTime',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_brew_time',
       labelKey: 'TEXT_TO_SPEECH.BREW_TIME',
@@ -864,6 +892,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.brewTimeInterval',
+      requires: 'speech',
       kind: 'number',
       field: 'text_to_speech_brew_time_interval',
       labelKey: 'TEXT_TO_SPEECH.BREW_TIME_EVERY',
@@ -872,6 +901,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.startEnd',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_brew_start_end',
       labelKey: 'TEXT_TO_SPEECH.BREW_START_END',
@@ -880,6 +910,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.pitch',
+      requires: 'speechVoice',
       kind: 'number',
       field: 'text_to_speech_pitch',
       labelKey: 'TEXT_TO_SPEECH.PITCH',
@@ -888,6 +919,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.rate',
+      requires: 'speechVoice',
       kind: 'number',
       field: 'text_to_speech_rate',
       labelKey: 'TEXT_TO_SPEECH.RATE',
@@ -930,12 +962,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ...rows('datenschutz', 'analytics', [
     {
       id: 'privacy.analytics',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'matomo_analytics',
       labelKey: 'PAGE_SETTINGS_ANALYTICS_INFORMATION',
     },
     {
       id: 'privacy.brewCoordinates',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'track_brew_coordinates',
       labelKey: 'PAGE_SETTINGS_TRACK_BREW_COORDINATES',
@@ -943,6 +977,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'privacy.caffeine',
+      onlyInPlace: true,
+      requires: 'health',
       kind: 'toggle',
       field: 'track_caffeine_consumption',
       labelKey: 'PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION',
@@ -1121,27 +1157,33 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       parent: 'ai.provider',
     },
   ]),
-  ...rows('info', 'logs', [
+  // The device sections hold the log switches until Info & help has its own
+  // page for the logs.
+  ...rows('geraete', 'logs', [
     {
       id: 'logs.scale',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'scale_log',
       labelKey: 'SMART_SCALE_LOG',
     },
     {
       id: 'logs.pressure',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'pressure_log',
       labelKey: 'PRESSURE_LOG',
     },
     {
       id: 'logs.temperature',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'temperature_log',
       labelKey: 'TEMPERATURE.LOG',
     },
     {
       id: 'logs.refractometer',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'refractometer_log',
       labelKey: 'REFRACTOMETER.LOG',

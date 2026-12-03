@@ -5,6 +5,9 @@ import ja from '../../../assets/i18n/ja.json';
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import {
+  fieldPatch,
+  fieldValue,
+  hitGroups,
   normalizeForSearch,
   searchSettings,
   SettingHit,
@@ -151,6 +154,20 @@ describe('settings search', () => {
     ).toBeDefined();
   });
 
+  it('finds no row the device cannot show', () => {
+    const on = settings({ text_to_speech_active: true });
+    const everywhere = searchSettings('speech', en, en, on);
+    expect(hit(everywhere, 'speech.active')).toBeDefined();
+
+    const web = searchSettings('speech', en, en, on, new Set());
+    expect(hit(web, 'speech.active')).toBeUndefined();
+    expect(hit(web, 'speech.pitch')).toBeUndefined();
+
+    const phone = searchSettings('speech', en, en, on, new Set(['speech']));
+    expect(hit(phone, 'speech.active')).toBeDefined();
+    expect(hit(phone, 'speech.pitch')).toBeUndefined();
+  });
+
   it('sorts by score, best first', () => {
     const hits = searchSettings('scale', en, en, defaults);
     const scores = hits.map((found) => found.score);
@@ -165,5 +182,70 @@ describe('settings search', () => {
       searchSettings(queries[i % queries.length], de, en, defaults);
     }
     expect(performance.now() - start).toBeLessThan(200);
+  });
+});
+
+describe('hitGroups', () => {
+  const on = settings({ bluetooth_scale_tare_on_brew: true });
+
+  it('groups the hits and offers plain switches in place', () => {
+    const groups = hitGroups(searchSettings('tara', de, en, on), de, en, on);
+    expect(groups[0].group).toBe('geraete');
+    expect(groups[0].labelKey).toBe('SETTINGS_GROUP.DEVICES');
+    const tare = groups[0].rows.find((row) => row.id === 'scale.tareOnOpen');
+    expect(tare).toEqual({
+      id: 'scale.tareOnOpen',
+      label: de.SMART_SCALE_TARE_ON_BREW,
+      also: 'Tara',
+      toggle: { field: 'bluetooth_scale_tare_on_brew', on: true },
+    });
+  });
+
+  it('leads switches with more to them and other controls to their place', () => {
+    const analytics = hitGroups(
+      searchSettings('analytics', en, en, on),
+      en,
+      en,
+      on,
+    )
+      .flatMap((group) => group.rows)
+      .find((row) => row.id === 'privacy.analytics');
+    expect(analytics?.toggle).toBeUndefined();
+
+    const language = hitGroups(
+      searchSettings('language', en, en, on),
+      en,
+      en,
+      on,
+    )
+      .flatMap((group) => group.rows)
+      .find((row) => row.id === 'general.language');
+    expect(language).toEqual({
+      id: 'general.language',
+      label: en.PAGE_SETTINGS_LANGUAGE,
+    });
+  });
+
+  it('shows the English name marked as English where the translation is missing', () => {
+    const dict = JSON.parse(JSON.stringify(de)) as Record<string, unknown>;
+    delete dict.SMART_SCALE_TARE_ON_BREW;
+    const hits = searchSettings('tare', dict as Translations, en, on);
+    const row = hitGroups(hits, dict as Translations, en, on)
+      .flatMap((group) => group.rows)
+      .find((each) => each.id === 'scale.tareOnOpen');
+    expect(row?.label).toBe(en.SMART_SCALE_TARE_ON_BREW);
+    expect(row?.lang).toBe('en');
+  });
+
+  it('reads and writes nested fields by their dotted path', () => {
+    const graphs = settings();
+    expect(fieldValue(graphs, 'graph.FILTER.weight')).toBe(
+      graphs.graph.FILTER.weight,
+    );
+    expect(fieldValue(graphs, 'graph.NOPE.weight')).toBeUndefined();
+    expect(fieldPatch('graph.FILTER.weight', false)).toEqual({
+      graph: { FILTER: { weight: false } },
+    });
+    expect(fieldPatch('wake_lock', true)).toEqual({ wake_lock: true });
   });
 });

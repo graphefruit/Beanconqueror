@@ -277,7 +277,7 @@ test('editing a brew keeps its time and asks for a reset before the timer starts
 test('in millisecond mode the timer shows, saves and edits milliseconds', async ({
   page,
 }) => {
-  await openFromProfile(page, 'Settings');
+  await openFromProfile(page, 'Brewing');
   const milliseconds = page.getByRole('checkbox', { name: /^Milliseconds\?/ });
   await milliseconds.click();
   await expect(milliseconds).toBeChecked();

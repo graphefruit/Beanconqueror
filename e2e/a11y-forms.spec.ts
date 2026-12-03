@@ -82,8 +82,8 @@ for (const language of ['en', 'de'] as const) {
       page,
     }) => {
       await start(page, language);
-      await show(page, '/home/profile/settings');
-      const settings = page.locator('settings');
+      await show(page, '/home/profile/settings/daten');
+      const settings = page.locator('app-settings-group-page');
       const quality = settings.getByRole('slider', {
         name: t('PAGE_SETTINGS_IMAGE_QUALITY'),
         exact: true,

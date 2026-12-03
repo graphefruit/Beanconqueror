@@ -1,11 +1,4 @@
-<ion-header>
-  <app-header [title]="'NAV_INFORMATION_TO_APP' | translate">
-    <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
-  </app-header>
-</ion-header>
-<ion-content>
-
-  <ion-card>
+<ion-card>
     <ion-item [routerLink]="['/home/profile/info/impressum']">
       <ion-label>{{"NAV_IMPRESSUM" | translate}}</ion-label>
       <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
@@ -24,7 +17,6 @@
     </ion-item>
   </ion-card>
 
-
   <ion-card>
 
     <ion-item [routerLink]="['/home/profile/info/about']">
@@ -37,7 +29,6 @@
     </ion-item>
   </ion-card>
 
-
   <ion-card>
 
     <ion-item [routerLink]="['/home/profile/info/licences']">
@@ -49,5 +40,3 @@
       <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
     </ion-item>
   </ion-card>
-
-</ion-content>

@@ -28,7 +28,7 @@ async function back(page: Page, title: string): Promise<void> {
 test('info pages', async ({ page }) => {
   await startWith(page);
   await startDone(page);
-  await openFromProfile(page, 'Info & support');
+  await openFromProfile(page, 'Info & help');
   await expect(page.getByRole('link', { name: 'Logs' })).toBeVisible();
   await shot(page, 'info');
 
@@ -42,7 +42,7 @@ test('info pages', async ({ page }) => {
     ['OSS Licenses', 'licences'],
   ] as const) {
     await page
-      .locator('info ion-content')
+      .locator('app-settings-group-page:not(.ion-page-hidden) app-info-links')
       .getByRole('link', { name: entry, exact: true })
       .click();
     await expect(

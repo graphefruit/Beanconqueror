@@ -189,6 +189,14 @@ export async function backToBrews(page: Page): Promise<void> {
     .filter({ hasText: 'Brewing Parameters' })
     .getByRole('button', { name: 'Back', exact: true })
     .click();
+  // The parameters open from the settings group Brewing; back to the hub, so
+  // the Profile tab shows the hub again.
+  await expect(page).toHaveURL(/\/home\/profile\/settings\/bruehen$/);
+  await page
+    .getByRole('banner')
+    .filter({ hasText: 'Brewing' })
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/home\/profile$/);
   await showBrewsTab(page);
 }

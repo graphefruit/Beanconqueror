@@ -1,6 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
 
 import {
   AlertController,
@@ -11,7 +15,7 @@ import {
 import { defineCustomElement as defineCheckbox } from '@ionic/core/components/ion-checkbox.js';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { NEVER } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 
 import en from '../../../assets/i18n/en.json';
 import { Settings } from '../../../classes/settings/settings';
@@ -43,14 +47,15 @@ import { UIUpdate } from '../../../services/uiUpdate';
 import { UiVersionStorage } from '../../../services/uiVersionStorage';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { accessibleName } from '../../../test-utils';
 import { FakeHealthPort } from '../../../test-utils/fake-health-port';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { SettingsGeneralComponent } from '../sections/settings-general.component';
 import { SettingsScaleComponent } from '../sections/settings-scale.component';
-import { SettingsPage } from '../settings.page';
+import { SettingsGroupPage } from '../settings-group.page';
 
-/** The rendered settings page with its sections. */
+/** A settings group page with its sections, as rendered. */
 
 /** Answers every call and property with itself, for the services the shown controls do not use. */
 function anything(): unknown {
@@ -106,9 +111,11 @@ function nameOf(element: Element): string {
   return element.getAttribute('aria-label') ?? accessibleName(element);
 }
 
-describe('SettingsPage rendered', () => {
+describe('SettingsGroupPage rendered', () => {
   let db: MemoryDatabase;
-  let fixture: ComponentFixture<SettingsPage>;
+  let fixture: ComponentFixture<SettingsGroupPage>;
+  let group = 'allgemein';
+  let focus: string | null = null;
 
   beforeAll(() => {
     defineCheckbox();
@@ -127,6 +134,18 @@ describe('SettingsPage rendered', () => {
               (provider as { provide?: unknown }).provide !== TranslateService,
           ),
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useFactory: () => {
+            const params = convertToParamMap({ group });
+            const query = convertToParamMap(focus === null ? {} : { focus });
+            return {
+              paramMap: of(params),
+              queryParamMap: of(query),
+              snapshot: { paramMap: params, queryParamMap: query },
+            };
+          },
+        },
         ...STORAGES.map((token) => ({
           provide: token,
           useValue: { getAllEntries: () => [], attachOnEvent: () => NEVER },
@@ -138,6 +157,10 @@ describe('SettingsPage rendered', () => {
         UIHealthKit,
         { provide: HEALTH_PORT, useFactory: () => new FakeHealthPort() },
         { provide: TextToSpeechService, useValue: { available: true } },
+        {
+          provide: PreparationCommands,
+          useValue: { recordWater: () => Promise.resolve(true) },
+        },
       ],
     });
     const storage = TestBed.inject(UISettingsStorage);
@@ -153,7 +176,7 @@ describe('SettingsPage rendered', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
     translate.use('en');
-    fixture = TestBed.createComponent(SettingsPage);
+    fixture = TestBed.createComponent(SettingsGroupPage);
     fixture.detectChanges();
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
@@ -167,63 +190,124 @@ describe('SettingsPage rendered', () => {
     return page;
   }
 
-  it('shows the data and then the sections of the general tab in order', async () => {
-    const page = await render();
+  function cardTitles(page: HTMLElement): string[] {
+    return [...page.querySelectorAll('ion-card-title')].map((each) =>
+      each.textContent.trim(),
+    );
+  }
 
+  const GROUPS: Record<string, string[]> = {
+    bruehen: [
+      'SETTINGS_SECTION.RATING',
+      'SETTINGS_SECTION.WHILE_BREWING',
+      'SETTINGS_SECTION.FORM',
+      'SETTINGS_SECTION.FIELDS',
+    ],
+    bohnen: [
+      'SETTINGS_SECTION.RATING',
+      'SETTINGS_SECTION.FIELDS',
+      'PAGE_SETTINGS_MANAGE_FEATURES',
+    ],
+    daten: ['PAGE_SETTINGS_TRANSFER', 'SETTINGS_SECTION.STORAGE'],
+    allgemein: [
+      'SETTINGS_SECTION.LANGUAGE',
+      'SETTINGS_SECTION.START',
+      'SETTINGS_SECTION.SECTIONS',
+      'PAGE_SETTINGS_MANAGE_ARCHIVE',
+      'PAGE_SETTINGS_MANAGE_STATISTICS',
+    ],
+    darstellung: [
+      'SETTINGS_SECTION.APPEARANCE',
+      'PAGE_SETTINGS_TEXT_TO_SPEECH_SECTION',
+      'PAGE_SETTINGS_HAPTIC_FEEDBACK_SECTION',
+    ],
+    datenschutz: [
+      'SETTINGS_SECTION.ANALYTICS',
+      'PAGE_SETTINGS_VISUALIZER_SECTION',
+      'PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION',
+      'AI_PROVIDER_SETTINGS_TITLE',
+    ],
+  };
+
+  for (const [name, titles] of Object.entries(GROUPS)) {
+    it(`shows the sections of the group ${name} by moment`, async () => {
+      group = name;
+      const page = await render();
+      expect(cardTitles(page)).toEqual(titles.map(t));
+    });
+  }
+
+  it('shows the links of Info & help', async () => {
+    group = 'info';
+    const page = await render();
     expect(
-      [...page.querySelectorAll('ion-card-title')].map((each) =>
-        each.textContent.trim(),
+      [...page.querySelectorAll('app-info-links ion-item')].map((item) =>
+        item.textContent.trim(),
       ),
     ).toEqual(
       [
-        'PAGE_SETTINGS_TRANSFER',
-        'PAGE_SETTINGS_GENERAL',
-        'PAGE_SETTINGS_MANAGE_FEATURES',
-        'PAGE_SETTINGS_MANAGE_ARCHIVE',
-        'PAGE_SETTINGS_MANAGE_STATISTICS',
-        'PAGE_SETTINGS_VISUALIZER_SECTION',
-        'PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION',
-        'PAGE_SETTINGS_TEXT_TO_SPEECH_SECTION',
-        'PAGE_SETTINGS_HAPTIC_FEEDBACK_SECTION',
-        'AI_PROVIDER_SETTINGS_TITLE',
+        'NAV_IMPRESSUM',
+        'NAV_PRIVACY',
+        'NAV_TERMS',
+        'NAV_COOKIE',
+        'NAV_ABOUT_US',
+        'NAV_CONTACT',
+        'NAV_LICENCES',
+        'NAV_LOGS',
       ].map(t),
     );
   });
 
-  it('no longer repeats the switches of the sections', async () => {
+  it('titles the page with the group', async () => {
+    group = 'datenschutz';
     const page = await render();
-
-    expect(
-      [...page.querySelectorAll('ion-select [slot="label"]')].map(nameOf),
-    ).toContain(t('PAGE_SETTINGS_LANGUAGE'));
-    expect(accessibleName(page)).not.toContain(
-      t('PAGE_SETTINGS_MANAGE_SECTIONS'),
+    expect(page.querySelector('[role="heading"]')?.textContent).toBe(
+      t('SETTINGS_GROUP.PRIVACY'),
     );
-    expect(
-      [...page.querySelectorAll('ion-checkbox')]
-        .map(nameOf)
-        .filter((name) => /^Activate .* section$/.test(name)),
-    ).toEqual([]);
   });
 
-  it('shows the sections of the tab chosen', async () => {
-    const page = await render();
-
-    fixture.componentInstance.settings_segment.set('bluetoothscale');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(
-      [...page.querySelectorAll('ion-card-title')].map((each) =>
-        each.textContent.trim(),
-      ),
-    ).toContain(t('GRAPH_COLORS'));
+  it('shows the devices with the scale first', async () => {
+    group = 'geraete';
+    await render();
     expect(
       fixture.debugElement.query(By.directive(SettingsScaleComponent)),
     ).not.toBeNull();
     expect(
       fixture.debugElement.query(By.directive(SettingsGeneralComponent)),
     ).toBeNull();
+  });
+
+  it('shows each setting once: the section switches only in General', async () => {
+    group = 'allgemein';
+    const page = await render();
+    expect(
+      [...page.querySelectorAll('ion-select [slot="label"]')].map(nameOf),
+    ).toContain(t('PAGE_SETTINGS_LANGUAGE'));
+    expect(page.querySelectorAll('ion-toggle').length).toBe(3);
+  });
+
+  it('puts focus on the control a search hit leads to, once the page is in', async () => {
+    group = 'bruehen';
+    focus = 'brew.wakeLock';
+    const page = await render();
+    const control = page.querySelector('[id="brew.wakeLock"]');
+    expect(control).not.toBeNull();
+
+    await fixture.componentInstance.ionViewDidEnter();
+    expect(control.contains(document.activeElement)).toBeTrue();
+    expect(control.closest('ion-item')?.classList).toContain('bq-jump-target');
+
+    // Back on the page focus stays where the user left it.
+    (document.activeElement as HTMLElement).blur();
+    await fixture.componentInstance.ionViewDidEnter();
+    expect(control.contains(document.activeElement)).toBeFalse();
+  });
+
+  afterEach(() => {
+    group = 'allgemein';
+    focus = null;
+    // The jump scrolls the test page; later specs measure the viewport.
+    document.scrollingElement?.scrollTo(0, 0);
   });
 
   describe('while scrolling', () => {

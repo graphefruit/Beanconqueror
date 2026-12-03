@@ -52,10 +52,14 @@ async function backupContent(
 test('the export downloads the data without the passwords, which stay in the app', async ({
   page,
 }) => {
-  await startOnSettings(page, (settings) => {
-    settings.visualizer_password = 'secret';
-    settings.cloud_ai_api_key = 'sk-test';
-  });
+  await startOnSettings(
+    page,
+    (settings) => {
+      settings.visualizer_password = 'secret';
+      settings.cloud_ai_api_key = 'sk-test';
+    },
+    'Data & backup',
+  );
 
   const download = await downloaded(page, () =>
     page.getByRole('button', { name: /^Export / }).click(),
@@ -79,7 +83,7 @@ test('the export downloads the data without the passwords, which stay in the app
 test('the Excel export downloads a table named with the date and time', async ({
   page,
 }) => {
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Data & backup');
   const download = await downloaded(page, () =>
     page.getByRole('button', { name: 'Excel export' }).click(),
   );
@@ -100,7 +104,7 @@ test.describe('the search for automatic backups in the browser', () => {
   });
 
   test('finds none and offers nothing to import', async ({ page }) => {
-    await startOnSettings(page);
+    await startOnSettings(page, undefined, 'Data & backup');
     await page
       .getByRole('button', { name: /^Find and import an automatic backup/ })
       .click();
@@ -125,7 +129,7 @@ test.describe('the search for automatic backups in the browser', () => {
 });
 
 test('the Excel import of roasted beans asks for a file', async ({ page }) => {
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Data & backup');
   const chooser = page.waitForEvent('filechooser');
   await page
     .getByRole('button', { name: 'Import roasted beans via Excel table' })
@@ -134,9 +138,13 @@ test('the Excel import of roasted beans asks for a file', async ({ page }) => {
 });
 
 test('the Excel import of green beans asks for a file', async ({ page }) => {
-  await startOnSettings(page, (settings) => {
-    settings.show_roasting_section = true;
-  });
+  await startOnSettings(
+    page,
+    (settings) => {
+      settings.show_roasting_section = true;
+    },
+    'Data & backup',
+  );
   const chooser = page.waitForEvent('filechooser');
   await page
     .getByRole('button', { name: 'Import green beans via Excel table' })
@@ -151,7 +159,7 @@ test('the import templates open on the documentation site', async ({
   await context.route('https://beanconqueror.gitbook.io/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>files</title>' }),
   );
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Data & backup');
   const opened = context.waitForEvent('page');
   await page.getByRole('button', { name: 'Download import templates' }).click();
   expect((await opened).url()).toBe(

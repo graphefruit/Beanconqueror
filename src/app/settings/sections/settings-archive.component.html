@@ -2,35 +2,35 @@
   <ion-card-content>
     <ion-card-title>{{ "PAGE_SETTINGS_MANAGE_ARCHIVE" | translate }}</ion-card-title>
     <ion-item>
-      <ion-checkbox label-placement='start'
+      <ion-checkbox id="archive.beans" label-placement='start'
         [ngModel]="settings().show_archived_beans" (ngModelChange)="editor.change({ show_archived_beans: $event })">
         <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS" | translate }}</div>
       </ion-checkbox>
     </ion-item>
     @if (settings().show_roasting_section) {
     <ion-item>
-      <ion-checkbox label-placement='start'
+      <ion-checkbox id="archive.greenBeans" label-placement='start'
         [ngModel]="settings().show_archived_mills" (ngModelChange)="editor.change({ show_archived_mills: $event })">
         <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_GREEN_BEANS" | translate }}</div>
       </ion-checkbox>
     </ion-item>
     }
     <ion-item>
-      <ion-checkbox label-placement='start'
+      <ion-checkbox id="archive.brews" label-placement='start'
         [ngModel]="settings().show_archived_brews" (ngModelChange)="editor.change({ show_archived_brews: $event })">
         <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS" | translate }}</div>
       </ion-checkbox>
     </ion-item>
     @if (settings().show_graph_section) {
     <ion-item>
-      <ion-checkbox label-placement='start'
+      <ion-checkbox id="archive.graphs" label-placement='start'
         [ngModel]="settings().show_archived_graphs" (ngModelChange)="editor.change({ show_archived_graphs: $event })">
         <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS" | translate }}</div>
       </ion-checkbox>
     </ion-item>
     }
     <ion-item>
-      <ion-checkbox label-placement='start'
+      <ion-checkbox id="archive.brewsOnHome" label-placement='start'
         [ngModel]="settings().show_archived_brews_on_dashboard" (ngModelChange)="editor.change({ show_archived_brews_on_dashboard: $event })">
         <div class="ion-label">
           <div class="field-label">{{ "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD" | translate }}</div>
@@ -39,13 +39,13 @@
       </ion-checkbox>
     </ion-item>
     <ion-item>
-      <ion-checkbox label-placement='start'
+      <ion-checkbox id="archive.preparations" label-placement='start'
         [ngModel]="settings().show_archived_preparations" (ngModelChange)="editor.change({ show_archived_preparations: $event })">
         <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_PREPARATIONS" | translate }}</div>
       </ion-checkbox>
     </ion-item>
     <ion-item lines="none">
-      <ion-checkbox label-placement='start'
+      <ion-checkbox id="archive.mills" label-placement='start'
         [ngModel]="settings().show_archived_mills" (ngModelChange)="editor.change({ show_archived_mills: $event })">
         <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_MILLS" | translate }}</div>
       </ion-checkbox>

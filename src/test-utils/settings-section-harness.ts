@@ -150,6 +150,9 @@ export class SectionHarness<T> {
     });
   }
 
+  /** Inputs of the section, set before it renders, e.g. its group. */
+  public inputs: Readonly<Record<string, unknown>> = {};
+
   public async render(language: 'en' | 'de' = 'en'): Promise<HTMLElement> {
     const storage = TestBed.inject(UISettingsStorage);
     await storage.initializeStorage();
@@ -158,6 +161,9 @@ export class SectionHarness<T> {
     translate.setTranslation(language, language === 'en' ? en : de);
     translate.use(language);
     this.fixture = TestBed.createComponent(this.section);
+    for (const [name, value] of Object.entries(this.inputs)) {
+      this.fixture.componentRef.setInput(name, value);
+    }
     await this.settle();
     return this.element;
   }

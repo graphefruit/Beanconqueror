@@ -35,7 +35,7 @@ async function renderedFontsOfText(page: Page, text: string) {
 }
 
 async function openSettings(page: Page): Promise<void> {
-  await openFromProfile(page, 'Settings');
+  await openFromProfile(page, 'General');
 }
 
 test('English text is set in the bundled Inter font', async ({ page }) => {

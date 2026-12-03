@@ -115,3 +115,22 @@
     max-width: 68ch;
   }
 }
+
+// ── The row a jump from the search led to (focus-setting.ts) ──────────────
+// Area and ink stripe, no coral; it pulses only where motion is wanted.
+:root .bq-jump-target {
+  --background: var(--bq-surface-mid);
+  box-shadow: inset 3px 0 0 var(--bq-text-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root .bq-jump-target {
+    animation: bq-jump-pulse 1s ease-out 2;
+  }
+}
+
+@keyframes bq-jump-pulse {
+  50% {
+    box-shadow: inset 6px 0 0 var(--bq-text-primary);
+  }
+}

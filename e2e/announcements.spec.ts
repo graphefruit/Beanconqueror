@@ -121,10 +121,8 @@ async function forgetRecorded(page: Page): Promise<void> {
 }
 
 async function openSettings(page: Page): Promise<void> {
-  await openFromProfile(page, 'Settings');
-  await expect(
-    page.getByRole('button', { name: /^Language Settings/ }),
-  ).toBeVisible();
+  await openFromProfile(page, 'Data & backup');
+  await expect(page.getByRole('button', { name: /^Export\b/ })).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => {

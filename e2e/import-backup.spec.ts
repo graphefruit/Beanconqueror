@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { createBackupZip } from './support/backup-file';
 import { startWithFirstBrew } from './support/first-brew';
 import { openAutomaticBackups } from './support/overlays';
+import { openSettings } from './support/settings';
 import { readStoredValue } from './support/stored-values';
 
 /**
@@ -63,8 +64,8 @@ async function chooseFileToImport(page: Page, zip: Buffer): Promise<void> {
     .filter({ has: page.getByRole('tab', { name: 'Home', exact: true }) })
     .getByRole('tab', { name: 'Profile' })
     .click();
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await expect(page).toHaveURL(/\/settings$/);
+  await page.getByRole('link', { name: /^Data & backup/ }).click();
+  await expect(page).toHaveURL(/\/settings\/daten$/);
 
   const fileChooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Import', exact: true }).click();
@@ -199,10 +200,12 @@ test('the open settings show the imported settings at once', async ({
   await chooseFileToImport(page, zip);
   await confirmImport(page);
 
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/settings\/daten$/);
+  await openSettings(page, 'Beans');
   await expect(
     page.getByRole('button', { name: 'Currency, USD ($)', exact: true }),
   ).toBeVisible();
+  await openSettings(page, 'General');
   await expect(
     page.getByRole('checkbox', { name: 'Show archived beans', exact: true }),
   ).not.toBeChecked();

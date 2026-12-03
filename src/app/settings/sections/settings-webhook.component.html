@@ -2,7 +2,7 @@
   <ion-card-content>
     <ion-card-title>{{ "PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION" | translate }}</ion-card-title>
     <ion-item>
-      <ion-checkbox label-placement="start"
+      <ion-checkbox id="webhook.active" label-placement="start"
         [ngModel]="settings().brew_by_weight_webhook.active" (ngModelChange)="editor.change({ brew_by_weight_webhook: { active: $event } })">
         <div class="ion-label">
           <div class="field-label">{{ "BREW_BY_WEIGHT_WEBHOOK.ACTIVATE" | translate }}</div>
@@ -14,7 +14,7 @@
     <div>
       <!-- Default target weight — pre-fills brew_beverage_quantity each shot -->
       <ion-item>
-        <ion-input label-placement="stacked"
+        <ion-input id="webhook.defaultTargetWeight" label-placement="stacked"
           label='{{ "BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT" | translate }}'
           [ngModel]="settings().brew_by_weight_webhook.defaultTargetWeight" (ngModelChange)="editor.change({ brew_by_weight_webhook: { defaultTargetWeight: $event } })"
           name="brew_by_weight_webhook_default_target"
@@ -25,7 +25,7 @@
 
       <!-- Predictive mode toggle -->
       <ion-item>
-        <ion-checkbox label-placement="start"
+        <ion-checkbox id="webhook.predictiveMode" label-placement="start"
           [ngModel]="settings().brew_by_weight_webhook.predictiveMode" (ngModelChange)="editor.change({ brew_by_weight_webhook: { predictiveMode: $event } })">
           <div class="ion-label">
             <div class="field-label">{{ "BREW_BY_WEIGHT_WEBHOOK.PREDICTIVE_MODE" | translate }}</div>
@@ -36,7 +36,7 @@
 
       <!-- URL + clearly labelled test button -->
       <ion-item>
-        <ion-input label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.URL" | translate }}' (ionBlur)="normalizeUrl()"
+        <ion-input id="webhook.url" label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.URL" | translate }}' (ionBlur)="normalizeUrl()"
           [ngModel]="settings().brew_by_weight_webhook.url" (ngModelChange)="editor.change({ brew_by_weight_webhook: { url: $event } })"
           name="brew_by_weight_webhook_url"
           placeholder='{{ "BREW_BY_WEIGHT_WEBHOOK.URL_PLACEHOLDER" | translate }}'
@@ -51,7 +51,7 @@
 
       <!-- Auth type selector -->
       <ion-item>
-        <ion-select label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.AUTH_TYPE" | translate }}' [ngModel]="settings().brew_by_weight_webhook.authType" (ngModelChange)="editor.change({ brew_by_weight_webhook: { authType: $event } })"
+        <ion-select id="webhook.authType" label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.AUTH_TYPE" | translate }}' [ngModel]="settings().brew_by_weight_webhook.authType" (ngModelChange)="editor.change({ brew_by_weight_webhook: { authType: $event } })"
           name="brew_by_weight_webhook_auth_type"
           cancelText="{{ 'CANCEL' | translate }}" okText="{{ 'CHOOSE' | translate }}"
           style="padding-left:0px!important;width:100%;min-width:100%;">
@@ -75,7 +75,7 @@
       <!-- Bearer token -->
       @if (settings().brew_by_weight_webhook.authType === webhookAuthTypeEnum.BEARER) {
       <ion-item>
-        <ion-input label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.BEARER_TOKEN" | translate }}' [ngModel]="settings().brew_by_weight_webhook.bearerToken" (ngModelChange)="editor.change({ brew_by_weight_webhook: { bearerToken: $event } })"
+        <ion-input id="webhook.bearerToken" label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.BEARER_TOKEN" | translate }}' [ngModel]="settings().brew_by_weight_webhook.bearerToken" (ngModelChange)="editor.change({ brew_by_weight_webhook: { bearerToken: $event } })"
           name="brew_by_weight_webhook_bearer" spellcheck="false" type="password" />
       </ion-item>
       }
@@ -83,11 +83,11 @@
       <!-- Basic auth -->
       @if (settings().brew_by_weight_webhook.authType === webhookAuthTypeEnum.BASIC) {
       <ion-item>
-        <ion-input label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.BASIC_USERNAME" | translate }}' [ngModel]="settings().brew_by_weight_webhook.basicUsername" (ngModelChange)="editor.change({ brew_by_weight_webhook: { basicUsername: $event } })"
+        <ion-input id="webhook.basicUsername" label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.BASIC_USERNAME" | translate }}' [ngModel]="settings().brew_by_weight_webhook.basicUsername" (ngModelChange)="editor.change({ brew_by_weight_webhook: { basicUsername: $event } })"
           name="brew_by_weight_webhook_basic_user" spellcheck="false" autocapitalize="none" type="text" />
       </ion-item>
       <ion-item>
-        <ion-input label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.BASIC_PASSWORD" | translate }}' [ngModel]="settings().brew_by_weight_webhook.basicPassword" (ngModelChange)="editor.change({ brew_by_weight_webhook: { basicPassword: $event } })"
+        <ion-input id="webhook.basicPassword" label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.BASIC_PASSWORD" | translate }}' [ngModel]="settings().brew_by_weight_webhook.basicPassword" (ngModelChange)="editor.change({ brew_by_weight_webhook: { basicPassword: $event } })"
           name="brew_by_weight_webhook_basic_pass" spellcheck="false" type="password" />
       </ion-item>
       }
@@ -95,12 +95,12 @@
       <!-- Custom header -->
       @if (settings().brew_by_weight_webhook.authType === webhookAuthTypeEnum.HEADER) {
       <ion-item>
-        <ion-input label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.CUSTOM_HEADER_NAME" | translate }}' [ngModel]="settings().brew_by_weight_webhook.customHeaderName" (ngModelChange)="editor.change({ brew_by_weight_webhook: { customHeaderName: $event } })"
+        <ion-input id="webhook.customHeaderName" label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.CUSTOM_HEADER_NAME" | translate }}' [ngModel]="settings().brew_by_weight_webhook.customHeaderName" (ngModelChange)="editor.change({ brew_by_weight_webhook: { customHeaderName: $event } })"
           name="brew_by_weight_webhook_header_name" spellcheck="false" autocapitalize="none" type="text"
           placeholder='{{ "BREW_BY_WEIGHT_WEBHOOK.CUSTOM_HEADER_NAME_PLACEHOLDER" | translate }}' />
       </ion-item>
       <ion-item>
-        <ion-input label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.CUSTOM_HEADER_VALUE" | translate }}' [ngModel]="settings().brew_by_weight_webhook.customHeaderValue" (ngModelChange)="editor.change({ brew_by_weight_webhook: { customHeaderValue: $event } })"
+        <ion-input id="webhook.customHeaderValue" label-placement="stacked" label='{{ "BREW_BY_WEIGHT_WEBHOOK.CUSTOM_HEADER_VALUE" | translate }}' [ngModel]="settings().brew_by_weight_webhook.customHeaderValue" (ngModelChange)="editor.change({ brew_by_weight_webhook: { customHeaderValue: $event } })"
           name="brew_by_weight_webhook_header_value" spellcheck="false" type="password" />
       </ion-item>
       }

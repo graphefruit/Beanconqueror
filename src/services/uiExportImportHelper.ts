@@ -278,6 +278,15 @@ export class UIExportImportHelper {
   }
 
   /** Whether importBackup() writes the current data into a file first. */
+  /**
+   * When the app last saved its automatic backup (Beanconqueror.zip), as the
+   * file's time of change; undefined when there is none. Never rejects.
+   */
+  public async lastAutomaticBackupAt(): Promise<number | undefined> {
+    const file = await this.uiFileHelper.statInternalFile(INTERNAL_BACKUP_ZIP);
+    return Number.isFinite(file?.mtime) ? file.mtime : undefined;
+  }
+
   public savesBackupBeforeImport(): boolean {
     return this.preImportBackup.isAvailable();
   }

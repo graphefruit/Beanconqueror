@@ -4,6 +4,41 @@
     padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-6);
   }
 
+  .settings-search {
+    padding: var(--bq-space-2) 0;
+  }
+
+  .no-hits {
+    margin: var(--bq-space-4) 0;
+    color: var(--bq-text-secondary);
+  }
+
+  // Wide tablets: the hub beside the chosen group (.bq-split, _bq-blocks).
+  .pane {
+    height: 100%;
+  }
+
+  .group-pane {
+    padding: 0 var(--bq-space-2) var(--bq-space-6);
+  }
+
+  .pane-title {
+    margin: var(--bq-space-4) var(--bq-space-4) 0;
+    font-size: var(--bq-type-subhead);
+    font-weight: 700;
+    line-height: var(--bq-leading-subhead);
+    color: var(--bq-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // The group shown beside the hub: a stripe, not only a colour.
+  ion-item.selected {
+    --background: var(--bq-surface-mid);
+    box-shadow: inset 3px 0 0 var(--bq-text-primary);
+  }
+
   .group-title {
     margin: var(--bq-space-4) 0 var(--bq-space-2);
     font-size: var(--bq-type-subhead);

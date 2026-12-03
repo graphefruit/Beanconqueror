@@ -68,7 +68,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
   {
     name: 'settings',
     open: async (page) => {
-      await openFromProfile(page, 'Settings');
+      await openFromProfile(page, 'General');
       await expect(
         page.getByRole('button', { name: /^Language Settings/ }),
       ).toBeVisible();

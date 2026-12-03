@@ -232,7 +232,7 @@ test('deleting a green bean removes it, the beans roasted from it and their brew
     ],
     SETTINGS: [{ ...base.SETTINGS[0], show_roasting_section: true }],
   });
-  const open = () => openFromProfile(page, 'Bean Roasting');
+  const open = () => openFromProfile(page, 'Green beans');
   await open();
 
   await deleteAndCheck(page, {

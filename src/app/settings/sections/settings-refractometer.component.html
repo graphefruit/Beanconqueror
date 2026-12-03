@@ -5,7 +5,7 @@
     </ion-card-title>
     <ion-list>
       @if (settings().refractometer_id === '') {
-      <ion-item lines="full" (click)="devices.connect(BluetoothTypes.TDS)" tappable button>
+      <ion-item id="devices.refractometer" lines="full" (click)="devices.connect(BluetoothTypes.TDS)" tappable button>
         <ion-label>
           <div class="field-label">{{ "CONNECT" | translate }}</div>
         </ion-label>
@@ -13,7 +13,7 @@
       </ion-item>
       }
       @if (settings().refractometer_id !== '') {
-      <ion-item (click)="devices.disconnect(BluetoothTypes.TDS)" tappable button>
+      <ion-item id="devices.refractometer" (click)="devices.disconnect(BluetoothTypes.TDS)" tappable button>
         <ion-label>
           <div class="field-label">{{ "DISCONNECT" | translate }}</div>
         </ion-label>
@@ -30,7 +30,7 @@
     <app-known-devices [kind]="BluetoothTypes.TDS" />
     <ion-list>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="refractometer.stayConnected" label-placement='start'
           [ngModel]="settings().refractometer_stay_connected" (ngModelChange)="editor.change({ refractometer_stay_connected: $event })">
           <div class="ion-label" style="white-space: normal;">
             <div class="field-label">{{ "REFRACTOMETER.STAY_CONNECTED_ON_APP_MINIMIZE" | translate }}</div>
@@ -38,7 +38,7 @@
         </ion-checkbox>
       </ion-item>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="refractometer.autoTest" label-placement='start'
           [ngModel]="settings().refractometer_auto_test" (ngModelChange)="changeAutoTest($event)">
           <div class="ion-label" style="white-space: normal;">
             <div class="field-label">{{ "REFRACTOMETER.AUTO_TEST" | translate }}</div>
@@ -47,7 +47,7 @@
         </ion-checkbox>
       </ion-item>
       <ion-item>
-        <ion-select
+        <ion-select id="refractometer.testType"
           [ngModel]="settings().refractometer_test_type" (ngModelChange)="changeTestType($event)" cancelText="{{'CANCEL'| translate }}"
           okText="{{'CHOOSE'| translate }}">
           <div slot="label">{{ "REFRACTOMETER.TEST_TYPE" | translate }}</div>
@@ -66,7 +66,7 @@
         </ion-label>
       </ion-item>
       <ion-item style="top:-10px;">
-        <ion-range [rangeLabel]="'REFRACTOMETER.TEST_NUMBER' | translate" [disabled]="scrolling()"
+        <ion-range id="refractometer.testNumber" [rangeLabel]="'REFRACTOMETER.TEST_NUMBER' | translate" [disabled]="scrolling()"
           style="padding-left:20px;padding-top:0;padding-bottom:15px;padding-right:0px;" min="1" snaps="true" max="10"
           step="1" [ngModel]="settings().refractometer_test_number" (ngModelChange)="changeTestNumber($event)">
           <div class='ion-label' slot="end">{{ settings().refractometer_test_number }}</div>
@@ -74,7 +74,7 @@
       </ion-item>
       }
       <ion-item>
-        <ion-checkbox label-placement='start' [ngModel]="settings().refractometer_log" (ngModelChange)="devices.changeLog({ refractometer_log: $event })">
+        <ion-checkbox id="logs.refractometer" label-placement='start' [ngModel]="settings().refractometer_log" (ngModelChange)="devices.changeLog({ refractometer_log: $event })">
           <div class="ion-label" style="white-space: normal;">
             <div class="field-label">{{ "REFRACTOMETER.LOG" | translate }}</div>
           </div>

@@ -5,7 +5,7 @@
     </ion-card-title>
     <ion-list>
       @if (settings().scale_id === '') {
-      <ion-item lines="full" (click)="devices.connect(BluetoothTypes.SCALE)" tappable button>
+      <ion-item id="devices.scale" lines="full" (click)="devices.connect(BluetoothTypes.SCALE)" tappable button>
         <ion-label>
           <div class="field-label">{{ "CONNECT" | translate }}</div>
         </ion-label>
@@ -13,7 +13,7 @@
       </ion-item>
       }
       @if (settings().scale_id !== '') {
-      <ion-item (click)="devices.disconnect(BluetoothTypes.SCALE)" tappable button>
+      <ion-item id="devices.scale" (click)="devices.disconnect(BluetoothTypes.SCALE)" tappable button>
         <ion-label>
           <div class="field-label">{{ "DISCONNECT" | translate }}</div>
         </ion-label>
@@ -30,7 +30,7 @@
     <app-known-devices [kind]="BluetoothTypes.SCALE" />
     <ion-list>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="scale.stayConnected" label-placement='start'
           [ngModel]="settings().bluetooth_scale_stay_connected" (ngModelChange)="editor.change({ bluetooth_scale_stay_connected: $event })">
           <div class='ion-label' style="white-space: normal;">
             <div class="field-label">{{ "SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE" | translate }}</div>
@@ -38,7 +38,7 @@
         </ion-checkbox>
       </ion-item>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="scale.tareOnOpen" label-placement='start'
           [ngModel]="settings().bluetooth_scale_tare_on_brew" (ngModelChange)="editor.change({ bluetooth_scale_tare_on_brew: $event })">
           <div class="ion-label" style="white-space: normal;">
             <div class="field-label">{{ "SMART_SCALE_TARE_ON_BREW" | translate }}</div>
@@ -46,7 +46,7 @@
         </ion-checkbox>
       </ion-item>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="scale.stopTimerOnOpen" label-placement='start'
           [ngModel]="settings().bluetooth_scale_stop_timer_on_brew" (ngModelChange)="editor.change({ bluetooth_scale_stop_timer_on_brew: $event })">
           <div class="ion-label" style="white-space: normal;">
             <div class="field-label">{{ "SMART_SCALE_STOP_TIMER_ON_BREW" | translate }}</div>
@@ -54,7 +54,7 @@
         </ion-checkbox>
       </ion-item>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="scale.resetTimerOnOpen" label-placement='start'
           [ngModel]="settings().bluetooth_scale_reset_timer_on_brew" (ngModelChange)="editor.change({ bluetooth_scale_reset_timer_on_brew: $event })">
           <div class="ion-label" style="white-space: normal;">
             <div class="field-label">{{ "SMART_SCALE_RESET_TIMER_ON_BREW" | translate }}</div>
@@ -62,7 +62,7 @@
         </ion-checkbox>
       </ion-item>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="scale.tareOnTimerStart" label-placement='start'
           [ngModel]="settings().bluetooth_scale_tare_on_start_timer" (ngModelChange)="editor.change({ bluetooth_scale_tare_on_start_timer: $event })">
           <div class="ion-label" style="white-space: normal;">
             <div class="field-label">{{ "SMART_SCALE_TARE_ON_START_TIMER" | translate }}</div>
@@ -78,7 +78,7 @@
         </ion-checkbox>
       </ion-item>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="scale.hideValueCards" label-placement='start'
           [ngModel]="settings().maximize_hide_value_cards_on_maximize_screen" (ngModelChange)="editor.change({ maximize_hide_value_cards_on_maximize_screen: $event })">
           <div class='ion-label' style="white-space: normal;">
             <div class="field-label">{{ "HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN" | translate }}</div>
@@ -86,7 +86,7 @@
         </ion-checkbox>
       </ion-item>
       <ion-item [lines]="settings().bluetooth_scale_listening_threshold_active?'none':'full'">
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="scale.startAtWeight" label-placement='start'
           [ngModel]="settings().bluetooth_scale_listening_threshold_active" (ngModelChange)="editor.change({ bluetooth_scale_listening_threshold_active: $event })">
           <div class='ion-label' style="white-space: normal;">
             <div class="field-label">{{ "SMART_SCALE_AUTO_START_LISTENING" | translate }}</div>
@@ -102,7 +102,7 @@
       }
       @if (settings().bluetooth_scale_listening_threshold_active) {
       <ion-item>
-        <ion-range [rangeLabel]="'A11Y.START_TIMER_AT_WEIGHT' | translate" rangeUnit="g" [disabled]="scrolling()"
+        <ion-range id="scale.startAtWeightValue" [rangeLabel]="'A11Y.START_TIMER_AT_WEIGHT' | translate" rangeUnit="g" [disabled]="scrolling()"
           style="padding-left:20px;padding-top:0;padding-bottom:15px;padding-right:0px;" min="0.1" snaps="true"
           max="5" step="0.1"
           [ngModel]="settings().bluetooth_scale_listening_threshold_start" (ngModelChange)="editor.change({ bluetooth_scale_listening_threshold_start: $event })">
@@ -112,7 +112,7 @@
       </ion-item>
       }
       <ion-item [lines]="settings().bluetooth_scale_espresso_stop_on_no_weight_change?'none':'full'">
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="scale.espressoStop" label-placement='start'
           [ngModel]="settings().bluetooth_scale_espresso_stop_on_no_weight_change" (ngModelChange)="editor.change({ bluetooth_scale_espresso_stop_on_no_weight_change: $event })">
           <div class='ion-label' style="white-space: normal;">
             <div class="field-label">{{ "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE" | translate }}</div>
@@ -130,7 +130,7 @@
       }
       @if (settings().bluetooth_scale_espresso_stop_on_no_weight_change === true) {
       <ion-item>
-        <ion-range [rangeLabel]="'A11Y.STOP_AT_MIN_FLOW' | translate" rangeUnit="g/s" [disabled]="scrolling()" style="padding-left:20px;padding-bottom:0px;padding-right:0px;" min="0.05"
+        <ion-range id="scale.espressoStopMinFlow" [rangeLabel]="'A11Y.STOP_AT_MIN_FLOW' | translate" rangeUnit="g/s" [disabled]="scrolling()" style="padding-left:20px;padding-bottom:0px;padding-right:0px;" min="0.05"
           snaps="true" max="1" [pinFormatter]="pinFormatter" [pin]="true" step="0.01"
           [ngModel]="settings().bluetooth_scale_espresso_stop_on_no_weight_change_min_flow" (ngModelChange)="changeMinFlow($event)">
           <div class='ion-label' slot="end">{{ settings().bluetooth_scale_espresso_stop_on_no_weight_change_min_flow |
@@ -141,7 +141,7 @@
       </ion-item>
       }
       <ion-item lines="none">
-        <ion-checkbox disabled="true" label-placement='start'
+        <ion-checkbox id="scale.ignoreNegative" disabled="true" label-placement='start'
           [ngModel]="settings().bluetooth_ignore_negative_values" (ngModelChange)="editor.change({ bluetooth_ignore_negative_values: $event })">
           <div class="ion-label" style="white-space: normal;">
             <div class="field-label">{{ "IGNORE_NEGATIVE_VALUES" | translate }}</div>
@@ -153,7 +153,7 @@
         <ion-label>{{ "BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED" | translate }}</ion-label>
       </ion-item>
       <ion-item lines="none">
-        <ion-checkbox disabled="true" label-placement='start'
+        <ion-checkbox id="scale.ignoreAnomalies" disabled="true" label-placement='start'
           [ngModel]="settings().bluetooth_ignore_anomaly_values" (ngModelChange)="editor.change({ bluetooth_ignore_anomaly_values: $event })">
           <div class='ion-label'>
             <div class="field-label">{{ "IGNORE_ANOMALY_VALUES" | translate }}</div>
@@ -166,7 +166,7 @@
         <ion-label>{{ "BLUETOOTH_NEGATIVE_OR_ANOMALY_VALUES_DISABLED" | translate }}</ion-label>
       </ion-item>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="scale.ignoreWeightButton" label-placement='start'
           [ngModel]="settings().bluetooth_scale_ignore_weight_button_active" (ngModelChange)="editor.change({ bluetooth_scale_ignore_weight_button_active: $event })">
           <div class="ion-label" style="white-space: normal;">
             <div class="field-label">{{ "SMART_SCALE_IGNORE_INCOMING_WEIGHT" | translate }}</div>
@@ -182,7 +182,7 @@
         </ion-label>
       </ion-item>
       <ion-item style="top:-10px;">
-        <ion-range [rangeLabel]="'SMART_SCALE_FIRST_DRIP_THRESHOLD' | translate" rangeUnit="g" [disabled]="scrolling()"
+        <ion-range id="scale.firstDrip" [rangeLabel]="'SMART_SCALE_FIRST_DRIP_THRESHOLD' | translate" rangeUnit="g" [disabled]="scrolling()"
           style="padding-left:20px;padding-top:0;padding-bottom:15px;padding-right:0px;" min="0.1" snaps="true"
           max="2" step="0.1"
           [ngModel]="settings().bluetooth_scale_first_drip_threshold" (ngModelChange)="editor.change({ bluetooth_scale_first_drip_threshold: $event })">
@@ -191,7 +191,7 @@
       </ion-item>
 
       <ion-item [lines]="'full'">
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="scale.espressoOneCup" label-placement='start'
           [ngModel]="settings().bluetooth_scale_espresso_just_one_cup" (ngModelChange)="editor.change({ bluetooth_scale_espresso_just_one_cup: $event })">
           <div class='ion-label' style="white-space: normal;">
             <div class="field-label">{{ "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_TITLE" | translate }}</div>
@@ -200,7 +200,7 @@
         </ion-checkbox>
       </ion-item>
       <ion-item [lines]="'full'">
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="devices.connectionMessages" label-placement='start'
           [ngModel]="settings().bluetooth_devices_show_connection_messages" (ngModelChange)="editor.change({ bluetooth_devices_show_connection_messages: $event })">
           <div class='ion-label' style="white-space: normal;">
             <div class="field-label">{{ "BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_TITLE" | translate }}</div>
@@ -218,7 +218,7 @@
           [tooltipTopic]="'SMART_SCALE_COMMAND_DELAY' | translate" />
       </ion-item>
       <ion-item style="top:-10px;">
-        <ion-range [rangeLabel]="'SMART_SCALE_COMMAND_DELAY' | translate" rangeUnit="ms" [disabled]="scrolling()"
+        <ion-range id="scale.commandDelay" [rangeLabel]="'SMART_SCALE_COMMAND_DELAY' | translate" rangeUnit="ms" [disabled]="scrolling()"
           style="padding-left:20px;padding-top:0;padding-bottom:15px;padding-right:0px;" min="50" snaps="true"
           max="1000" step="1" [ngModel]="settings().bluetooth_command_delay" (ngModelChange)="editor.change({ bluetooth_command_delay: $event })">
           <div class='ion-label' slot="end">{{ settings().bluetooth_command_delay }} ms</div>
@@ -234,7 +234,7 @@
       </ion-item>
       @if (isIos) {
       <ion-item>
-        <ion-select [ngModel]="settings().bluetooth_scale_acaia_connection_mode" (ngModelChange)="editor.change({ bluetooth_scale_acaia_connection_mode: $event })"
+        <ion-select id="scale.acaiaConnectionMode" [ngModel]="settings().bluetooth_scale_acaia_connection_mode" (ngModelChange)="editor.change({ bluetooth_scale_acaia_connection_mode: $event })"
           cancelText="{{'CANCEL'| translate }}" cancelText="{{'CANCEL'| translate }}"
           okText="{{'CHOOSE'| translate }}" okText="{{'CHOOSE'| translate }}">
           <ion-select-option value="V2">{{ "SMART_SCALE_ACAIA_CONNECTION_MODE_V2" | translate }}
@@ -253,7 +253,7 @@
           [tooltipTopic]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate" />
       </ion-item>
       <ion-item style="top:-10px;">
-        <ion-range [rangeLabel]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate" rangeUnit="ms" [disabled]="scrolling()"
+        <ion-range id="scale.acaiaHeartbeat" [rangeLabel]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate" rangeUnit="ms" [disabled]="scrolling()"
           style="padding-left:20px;padding-top:0;padding-bottom:15px;padding-right:0px;" min="200" snaps="true"
           max="1000" step="1" [ngModel]="settings().acaia_heartbeat_command_delay" (ngModelChange)="editor.change({ acaia_heartbeat_command_delay: $event })">
           <div class='ion-label' slot="end">{{ settings().acaia_heartbeat_command_delay }} ms</div>
@@ -261,7 +261,7 @@
       </ion-item>
 
       <ion-item>
-        <ion-checkbox label-placement='start' [ngModel]="settings().scale_log" (ngModelChange)="devices.changeLog({ scale_log: $event })">
+        <ion-checkbox id="logs.scale" label-placement='start' [ngModel]="settings().scale_log" (ngModelChange)="devices.changeLog({ scale_log: $event })">
           <div class="ion-label" style="white-space: normal;">
             <div class="field-label">{{ "SMART_SCALE_LOG" | translate }}</div>
           </div>

@@ -1,10 +1,16 @@
-import { signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
+import { Platform } from '@ionic/angular';
 import { defineCustomElement as defineIcon } from 'ionicons/components/ion-icon.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import {
+  TranslateLoader,
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
+import { NEVER, of } from 'rxjs';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
@@ -18,16 +24,36 @@ import { IMill } from '../../../interfaces/mill/iMill';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { IWater } from '../../../interfaces/water/iWater';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
+import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
+import { UIExportImportHelper } from '../../../services/uiExportImportHelper';
+import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
+import { SettingsGroup } from '../../../stores/settings/settings-registry';
+import {
+  translated,
+  Translations,
+} from '../../../stores/settings/settings-search';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { WaterStore } from '../../../stores/waters/water.store';
 import { accessibleName } from '../../../test-utils';
 import { AppComponent } from '../../app.component';
+import { SettingsGroupComponent } from '../../settings/group/settings-group.component';
 import { ProfilePage } from '../profile.page';
+
+/** The group beside the hub; its sections have tests of their own. */
+@Component({ selector: 'app-settings-group', template: '' })
+class GroupStub {
+  public readonly group = input.required<SettingsGroup>();
+}
 
 function archived<T extends { finished: boolean }>(entry: T): T {
   entry.finished = true;
@@ -48,17 +74,24 @@ function entries(page: HTMLElement): HTMLElement[] {
   return [...page.querySelectorAll<HTMLElement>('ion-list ion-item')];
 }
 
-/** Names of the entries of a fresh install, title then description. */
+/** Names of the entries of a fresh install, title then state or description. */
 const ENTRY_NAMES = [
   'Preparation methods None added yet',
   'Grinders None added yet',
   'Statistics Your brews and beans in numbers',
-  'Brewing Parameters Which fields a brew records',
-  'Bean parameters Which fields a bean records',
   'Calculations Brew ratio, water hardness',
-  'More sections Roasting, water, graphs',
-  'Settings Language, appearance, devices, backup',
-  'Info & support Impressum, privacy, contact, logs',
+];
+
+/** The settings groups, everyday ones first. */
+const GROUP_NAMES = [
+  'Devices',
+  'Brewing',
+  'Beans',
+  'Data & backup',
+  'General',
+  'Appearance & accessibility',
+  'Privacy & connections',
+  'Info & help',
 ];
 
 describe('ProfilePage', () => {
@@ -68,6 +101,9 @@ describe('ProfilePage', () => {
   let waters: Water[];
   let trackEvent: jasmine.Spy;
   let openExternalWebpage: jasmine.Spy;
+  let announce: jasmine.Spy;
+  const split = signal(false);
+  let backupAt: number | undefined;
   const stored = {
     settings: signal(plain<ISettings>(new Settings())),
     preparations: signal<readonly DeepReadonly<IPreparation>[]>([]),
@@ -90,6 +126,9 @@ describe('ProfilePage', () => {
     waters = [];
     trackEvent = jasmine.createSpy('trackEvent');
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
+    announce = jasmine.createSpy('announce');
+    split.set(false);
+    backupAt = undefined;
 
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -104,7 +143,42 @@ describe('ProfilePage', () => {
         },
         { provide: MillStore, useValue: { entries: stored.mills } },
         { provide: WaterStore, useValue: { entries: stored.waters } },
+        {
+          provide: CoffeeBluetoothDevicesService,
+          useValue: { attachOnEvent: () => NEVER, getScale: () => undefined },
+        },
+        { provide: TextToSpeechService, useValue: { available: false } },
+        {
+          provide: UIExportImportHelper,
+          useValue: { lastAutomaticBackupAt: () => Promise.resolve(backupAt) },
+        },
+        { provide: TabletLayoutService, useValue: { split } },
+        {
+          provide: TranslateLoader,
+          useValue: { getTranslation: () => of(en) },
+        },
+        {
+          provide: UIHealthKit,
+          useValue: { isAvailable: () => Promise.reject(new Error('none')) },
+        },
+        { provide: Platform, useValue: { is: () => false } },
+        { provide: Announcer, useValue: { announce } },
+        { provide: UIAlert, useValue: {} },
+        {
+          provide: SettingsCommands,
+          useValue: {
+            change: (patch: Partial<ISettings>) => {
+              Object.assign(settings, patch);
+              saved();
+              return Promise.resolve(true);
+            },
+          },
+        },
       ],
+    });
+    TestBed.overrideComponent(ProfilePage, {
+      remove: { imports: [SettingsGroupComponent] },
+      add: { imports: [GroupStub] },
     });
     useLanguage('en');
   });
@@ -138,10 +212,14 @@ describe('ProfilePage', () => {
     ).toEqual([
       ['1', 'Profile'],
       ['2', 'Equipment'],
-      ['2', 'Sections'],
-      ['2', 'App'],
+      ['2', 'Insights'],
+      ['2', 'Settings'],
     ]);
-    expect(entries(page).map(accessibleName)).toEqual(ENTRY_NAMES);
+    const names = entries(page).map(accessibleName);
+    expect(names.slice(0, ENTRY_NAMES.length)).toEqual(ENTRY_NAMES);
+    expect(
+      names.slice(ENTRY_NAMES.length).map((name) => name.split(' ')[0]),
+    ).toEqual(GROUP_NAMES.map((name) => name.split(' ')[0]));
     // The dot before "None added yet" is not read.
     for (const dot of page.querySelectorAll('.setup-dot')) {
       expect(dot.getAttribute('aria-hidden')).toBe('true');
@@ -152,7 +230,11 @@ describe('ProfilePage', () => {
     settings.show_water_section = true;
     const page = render();
 
-    expect(entries(page).map(accessibleName)).toEqual([
+    expect(
+      entries(page)
+        .map(accessibleName)
+        .slice(0, ENTRY_NAMES.length + 1),
+    ).toEqual([
       ...ENTRY_NAMES.slice(0, 2),
       'Water None added yet',
       ...ENTRY_NAMES.slice(2),
@@ -168,7 +250,8 @@ describe('ProfilePage', () => {
       [0, 'Zubereitungsmethoden'],
       [1, 'Mühlen'],
       [2, 'Statistiken'],
-      [7, 'Einstellungen'],
+      [4, 'Geräte'],
+      [11, 'Info'],
     ] as const) {
       expect(names[index]).toMatch(new RegExp(`^${term} `));
     }
@@ -191,7 +274,8 @@ describe('ProfilePage', () => {
       const icons = [
         ...page.querySelectorAll<HTMLElement>('.entry-icon ion-icon'),
       ];
-      expect(icons.length).toBe(ENTRY_NAMES.length + 4);
+      // Water, reference graphs, green beans, roasting machines, barista mode.
+      expect(icons.length).toBe(ENTRY_NAMES.length + GROUP_NAMES.length + 5);
       const drawn = (icon: HTMLElement) =>
         (icon.shadowRoot?.querySelector('svg')?.childElementCount ?? 0) > 0;
       for (let wait = 0; wait < 1000 && !icons.every(drawn); wait++) {
@@ -319,37 +403,24 @@ describe('ProfilePage', () => {
     expect(page.baristaMode()).toBeUndefined();
   });
 
-  it('lists graphs and roasting only while they are switched on, between the fixed sections and their switches', () => {
+  it('lists roasting and reference graphs only while they are switched on', () => {
     const page = open().componentInstance;
-    const fixed = [
+    const links = (entries: readonly { link: string }[]) =>
+      entries.map((entry) => entry.link);
+    expect(links(page.roasting())).toEqual([]);
+    expect(links(page.insights())).toEqual([
       '/home/profile/statistic',
-      '/home/profile/brew-parameter',
-      '/home/profile/bean-parameter',
       '/helper',
-    ];
-    const switches = '/home/profile/sections';
-    expect(page.sections().map((entry) => entry.link)).toEqual([
-      ...fixed,
-      switches,
     ]);
 
     settings.show_graph_section = true;
     settings.show_roasting_section = true;
     saved();
-    expect(page.sections().map((entry) => entry.link)).toEqual([
-      ...fixed,
-      '/home/profile/graph',
-      '/roasting-section',
-      switches,
+    expect(links(page.roasting())).toEqual([
+      '/roasting-section/dashboard',
+      '/roasting-section/roasting-machine',
     ]);
-
-    settings.show_graph_section = false;
-    saved();
-    expect(page.sections().map((entry) => entry.link)).toEqual([
-      ...fixed,
-      '/roasting-section',
-      switches,
-    ]);
+    expect(links(page.insights())).toContain('/home/profile/graph');
   });
 
   it('only uses entry texts that exist in English', () => {
@@ -358,18 +429,142 @@ describe('ProfilePage', () => {
     settings.show_roasting_section = true;
     const page = open().componentInstance;
 
-    const texts: Record<string, unknown> = en;
+    const texts = en as Translations;
     for (const entry of [
       page.baristaMode(),
-      ...page.sections(),
-      ...page.appEntries,
+      ...page.roasting(),
+      ...page.insights(),
     ]) {
       for (const key of [entry.title, entry.description]) {
-        expect(typeof texts[key])
-          .withContext(key)
-          .toBe('string');
+        expect(translated(texts, key)).withContext(key).toBeDefined();
       }
     }
+    for (const row of page.groupRows()) {
+      for (const key of [row.title, ...row.state.map((part) => part.key)]) {
+        expect(translated(texts, key)).withContext(key).toBeDefined();
+      }
+    }
+  });
+
+  it('says the state of each group as a sentence', async () => {
+    useLanguage('de');
+    settings.brew_rating = 5;
+    settings.brew_save_automatic_active = false;
+    backupAt = Date.now() - 14 * 24 * 60 * 60 * 1000 - 1000;
+    const fixture = open();
+    await fixture.componentInstance.ionViewWillEnter();
+    fixture.detectChanges();
+    const names = entries(fixture.nativeElement as HTMLElement).map(
+      accessibleName,
+    );
+
+    expect(names).toContain('Geräte Keine Waage eingerichtet');
+    expect(names).toContain('Brühen Bewertung bis 5 , Autospeichern aus');
+    expect(names).toContain('Daten & Sicherung Keine Sicherung seit 14 Tagen');
+    expect(names).toContain(
+      'Datenschutz & Verbindungen Nichts verlässt das Gerät',
+    );
+  });
+
+  it('opens a group as its own page on a phone', () => {
+    const page = render();
+    const rows = [...page.querySelectorAll('ion-item')].filter((item) =>
+      accessibleName(item).startsWith('Brewing'),
+    );
+    expect(rows.length).toBe(1);
+    expect(page.querySelector('app-settings-group')).toBeNull();
+  });
+
+  it('shows the chosen group beside the hub on a wide tablet', () => {
+    split.set(true);
+    const fixture = open();
+    const page = fixture.nativeElement as HTMLElement;
+
+    const current = () =>
+      [...page.querySelectorAll('ion-item[aria-current="true"]')].map(
+        (item) => accessibleName(item).split(' ')[0],
+      );
+    expect(current()).toEqual(['Devices']);
+    expect(
+      accessibleName(page.querySelector('ion-item[aria-current="true"]')),
+    ).toMatch(/current$/);
+    expect(page.querySelector('#profile-group-title')?.textContent).toBe(
+      'Devices',
+    );
+
+    fixture.componentInstance.select('daten');
+    fixture.detectChanges();
+    expect(current()).toEqual(['Data']);
+    expect(page.querySelector('#profile-group-title')?.textContent).toBe(
+      'Data & backup',
+    );
+  });
+
+  it('opens a search hit in its group with focus on the setting', async () => {
+    const page = open().componentInstance;
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+      true,
+    );
+
+    await page.openSetting('scale.tareOnOpen');
+    expect(navigate).toHaveBeenCalledWith(
+      ['/home/profile/settings', 'geraete'],
+      { queryParams: { focus: 'scale.tareOnOpen' } },
+    );
+
+    navigate.calls.reset();
+    await page.openSetting('no.such.setting');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('opens a search hit beside the hub on a wide tablet', async () => {
+    split.set(true);
+    const fixture = open();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate');
+
+    await fixture.componentInstance.openSetting('privacy.analytics');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selected()).toBe('datenschutz');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('shows the hits instead of the hub while searching', async () => {
+    const fixture = open();
+    const page = fixture.nativeElement as HTMLElement;
+    fixture.componentInstance.search('tare scale on new brew');
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(page.querySelector('app-hub-search')).not.toBeNull();
+    expect(page.textContent).not.toContain('Equipment');
+    const toggle = page.querySelector('app-hub-search ion-toggle');
+    expect(toggle?.textContent?.trim()).toBe(en.SMART_SCALE_TARE_ON_BREW);
+
+    // The count is said once typing has paused.
+    expect(announce).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(announce).toHaveBeenCalledOnceWith('1 result');
+
+    fixture.componentInstance.search(null);
+    fixture.detectChanges();
+    expect(page.querySelector('app-hub-search')).toBeNull();
+  });
+
+  it('switches a plain switch right in the hit', async () => {
+    const fixture = open();
+    fixture.componentInstance.search('tare scale on new brew');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const toggle = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-hub-search ion-toggle',
+    );
+    toggle.dispatchEvent(
+      new CustomEvent('ionChange', { detail: { checked: true } }),
+    );
+    await fixture.whenStable();
+    expect(settings.bluetooth_scale_tare_on_brew).toBeTrue();
   });
 
   it('opens a community link in the browser and counts the click', () => {

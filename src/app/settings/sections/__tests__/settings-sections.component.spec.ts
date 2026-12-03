@@ -14,9 +14,9 @@ import {
   withPatch,
 } from '../../../../stores/settings/settings-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
-import { SectionsPage } from '../sections.page';
+import { SettingsSectionsComponent } from '../settings-sections.component';
 
-describe('SectionsPage', () => {
+describe('SettingsSectionsComponent', () => {
   const stored = signal<DeepReadonly<ISettings>>(new Settings());
   let saves: boolean;
   let change: jasmine.Spy<(patch: SettingsPatch) => Promise<boolean>>;
@@ -45,9 +45,9 @@ describe('SectionsPage', () => {
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     logError = jasmine.createSpy('error');
 
-    // The template only renders the page's fields; e2e/profile.spec.ts checks
+    // The template only renders the page's fields; e2e/profile-hub.spec.ts checks
     // the rendered switches in the browser.
-    TestBed.overrideTemplate(SectionsPage, '');
+    TestBed.overrideTemplate(SettingsSectionsComponent, '');
     TestBed.configureTestingModule({
       providers: [
         { provide: SettingsStore, useValue: { settings: stored } },
@@ -62,8 +62,8 @@ describe('SectionsPage', () => {
     });
   });
 
-  function open(): SectionsPage {
-    const fixture = TestBed.createComponent(SectionsPage);
+  function open(): SettingsSectionsComponent {
+    const fixture = TestBed.createComponent(SettingsSectionsComponent);
     fixture.detectChanges();
     return fixture.componentInstance;
   }

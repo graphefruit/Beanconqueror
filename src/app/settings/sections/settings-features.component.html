@@ -2,7 +2,7 @@
   <ion-card-content>
     <ion-card-title>{{ "PAGE_SETTINGS_MANAGE_FEATURES" | translate }}</ion-card-title>
     <ion-item lines="none">
-      <ion-checkbox label-placement='start'
+      <ion-checkbox id="beans.freeze" label-placement='start'
         [ngModel]="settings().freeze_coffee_beans" (ngModelChange)="editor.change({ freeze_coffee_beans: $event })">
         <div class='ion-label'>{{ "ACTIVE_BEAN_FREEZING_FEATURE" | translate }}</div>
       </ion-checkbox>

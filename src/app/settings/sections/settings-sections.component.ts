@@ -1,26 +1,26 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import {
-  IonBackButton,
-  IonContent,
-  IonHeader,
+  IonCard,
+  IonCardContent,
+  IonCardTitle,
   IonItem,
-  IonList,
   IonToggle,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
-import { HeaderComponent } from '../../../components/header/header.component';
 import { UIAlert } from '../../../services/uiAlert';
 import { UILog } from '../../../services/uiLog';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { SectionField, sectionSwitch } from '../../../stores/profile-hub-rules';
-import { SettingsEditor } from '../../settings/settings-editor';
+import { SettingsEditor } from '../settings-editor';
 
 /** A section that can be switched on; title and description are translation keys. */
 interface Section {
+  /** The id of the switch in the settings registry. */
+  id: string;
   field: SectionField;
   title: string;
   description: string;
@@ -28,16 +28,19 @@ interface Section {
 
 const SECTIONS: Section[] = [
   {
+    id: 'sections.roasting',
     field: 'show_roasting_section',
     title: 'NAV_ROASTING_SECTION',
     description: 'PROFILE_ROASTING_DESCRIPTION',
   },
   {
+    id: 'sections.water',
     field: 'show_water_section',
     title: 'NAV_WATER_SECTION',
     description: 'PROFILE_WATER_DESCRIPTION',
   },
   {
+    id: 'sections.graphs',
     field: 'show_graph_section',
     title: 'NAV_GRAPH_SECTION',
     description: 'PROFILE_GRAPHS_DESCRIPTION',
@@ -49,22 +52,20 @@ const SECTIONS: Section[] = [
  * part of the app and have no switch.
  */
 @Component({
-  selector: 'app-sections',
-  templateUrl: './sections.page.html',
-  styleUrls: ['./sections.page.scss'],
+  selector: 'app-settings-sections',
+  templateUrl: './settings-sections.component.html',
+  styleUrl: './settings-section.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    HeaderComponent,
-    IonHeader,
-    IonBackButton,
-    IonContent,
-    IonList,
+    IonCard,
+    IonCardContent,
+    IonCardTitle,
     IonItem,
     IonToggle,
   ],
 })
-export class SectionsPage {
+export class SettingsSectionsComponent {
   private readonly preparationCommands = inject(PreparationCommands);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
@@ -99,5 +100,3 @@ export class SectionsPage {
     }
   }
 }
-
-export default SectionsPage;

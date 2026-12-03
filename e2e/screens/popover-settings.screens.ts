@@ -6,7 +6,7 @@ import { BREW_TEST_START, brewField, openAddBrew } from '../support/brew-form';
 import { startWithFirstBrew } from '../support/first-brew';
 import { seedDatabase } from '../support/seed';
 import {
-  showSettingsTab,
+  deviceSection,
   startOnSettings,
   switchOff,
   switchOn,
@@ -68,9 +68,10 @@ test.describe('Bluetooth search', () => {
   test.use({ allowedConsoleErrors: [/startScanWithOptions/] });
 
   test('finds nothing', async ({ page }) => {
-    await startOnSettings(page);
-    await showSettingsTab(page, 'Bluetooth scale');
-    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    await startOnSettings(page, undefined, 'Devices');
+    await deviceSection(page, 'Bluetooth scale')
+      .getByRole('button', { name: 'Connect', exact: true })
+      .click();
     const notOn = page.getByRole('alertdialog').filter({
       hasText: 'Bluetooth not activated, please activate to work properly',
     });

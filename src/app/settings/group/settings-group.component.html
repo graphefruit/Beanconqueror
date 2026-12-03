@@ -1,0 +1,43 @@
+@switch (group()) {
+  @case ('geraete') {
+    <app-settings-scale [scrolling]="scrolling()" />
+    <app-settings-scale-graphs [scrolling]="scrolling()" />
+    <app-settings-graph-colors />
+    <app-settings-pressure [scrolling]="scrolling()" />
+    <app-settings-temperature [scrolling]="scrolling()" />
+    <app-settings-refractometer [scrolling]="scrolling()" />
+  }
+  @case ('bohnen') {
+    <app-settings-general group="bohnen" [scrolling]="scrolling()" />
+    <app-settings-features />
+  }
+  @case ('daten') {
+    <app-settings-data />
+    <app-settings-general group="daten" [scrolling]="scrolling()" />
+  }
+  @case ('allgemein') {
+    <app-settings-general group="allgemein" [scrolling]="scrolling()" />
+    <app-settings-sections />
+    <app-settings-archive />
+    <app-settings-statistics />
+  }
+  @case ('darstellung') {
+    <app-settings-general group="darstellung" [scrolling]="scrolling()" />
+    @if (speechAvailable) {
+      <app-settings-speech [scrolling]="scrolling()" />
+    }
+    <app-settings-haptic />
+  }
+  @case ('datenschutz') {
+    <app-settings-general group="datenschutz" [scrolling]="scrolling()" />
+    <app-settings-visualizer />
+    <app-settings-webhook />
+    <app-settings-ai />
+  }
+  @case ('info') {
+    <app-info-links />
+  }
+  @case ('bruehen') {
+    <app-settings-general group="bruehen" [scrolling]="scrolling()" />
+  }
+}

@@ -1,8 +1,16 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
+
+import { isSettingsGroup } from '../../stores/profile-hub-rules';
 
 const statistics = () => import('../statistic/statistic.page');
 const brewParameters = () => import('../brew-parameter/brew-parameter.routes');
 const beanParameters = () => import('../bean-parameter/bean-parameter.routes');
+
+/** A group of the settings exists; any other path opens the hub. */
+const knownGroup: CanActivateFn = (route) =>
+  isSettingsGroup(route.paramMap.get('group')) ||
+  inject(Router).parseUrl('/home/profile');
 
 export const routes: Routes = [
   {
@@ -43,9 +51,11 @@ export const routes: Routes = [
     path: 'profile/mills',
     loadComponent: () => import('../mill/mill.page'),
   },
+  // The section switches are part of the group General.
   {
     path: 'profile/sections',
-    loadComponent: () => import('../profile/sections/sections.page'),
+    redirectTo: 'profile/settings/allgemein',
+    pathMatch: 'full',
   },
   {
     path: 'profile/statistic',
@@ -59,9 +69,16 @@ export const routes: Routes = [
     path: 'profile/bean-parameter',
     loadChildren: beanParameters,
   },
+  // The settings are groups in the hub itself.
   {
     path: 'profile/settings',
-    loadComponent: () => import('../settings/settings.page'),
+    redirectTo: 'profile',
+    pathMatch: 'full',
+  },
+  {
+    path: 'profile/settings/:group',
+    canActivate: [knownGroup],
+    loadComponent: () => import('../settings/settings-group.page'),
   },
   {
     path: 'profile/info',

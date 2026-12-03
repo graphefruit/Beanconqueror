@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import {
   CheckboxCustomEvent,
@@ -52,6 +53,8 @@ import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
+import { LANGUAGES } from '../../../stores/profile-hub-rules';
+import { SettingsGroup } from '../../../stores/settings/settings-registry';
 import { SettingsEditor } from '../settings-editor';
 
 /** Waits for the slider to settle before telling about hidden entries. */
@@ -59,6 +62,13 @@ const RATING_HINT_DELAY_MS = 500;
 /** Lets the choice close before the colors change. */
 const THEME_CHANGE_DELAY_MS = 150;
 
+/** The groups that hold general settings. */
+export type GeneralSettingsGroup = Exclude<SettingsGroup, 'geraete' | 'info'>;
+
+/**
+ * The settings without a section of their own, shown in the group of the
+ * profile hub they belong to.
+ */
 @Component({
   selector: 'app-settings-general',
   templateUrl: './settings-general.component.html',
@@ -66,6 +76,7 @@ const THEME_CHANGE_DELAY_MS = 150;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
+    RouterLink,
     TranslatePipe,
     KeysPipe,
     ToFixedPipe,
@@ -104,9 +115,11 @@ export class SettingsGeneralComponent {
 
   /** Sliders take no touch while the page scrolls. */
   public readonly scrolling = input(false);
+  public readonly group = input.required<GeneralSettingsGroup>();
 
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
+  protected readonly languages = LANGUAGES;
   protected readonly currencies = inject(CurrencyService).getCurrencies();
   protected readonly isHealthSectionAvailable = signal(false);
 

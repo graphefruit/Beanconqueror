@@ -15,9 +15,9 @@ test.use({ allowedConsoleErrors: [/^Share - could not write the file /] });
 const HINT = /^The log helps to find errors\..*do not post it publicly\.$/;
 
 async function openLogs(page: Page): Promise<void> {
-  await openFromProfile(page, 'Info & support');
+  await openFromProfile(page, 'Info & help');
   await page
-    .locator('info ion-content')
+    .locator('app-settings-group-page:not(.ion-page-hidden) app-info-links')
     .getByRole('link', { name: 'Logs', exact: true })
     .click();
   await expect(page).toHaveURL(/\/info\/logs$/);
@@ -65,7 +65,7 @@ test('the log page asks before it shares the log', async ({ page }) => {
   // write the file.
   await page.getByRole('button', { name: 'back' }).click();
   await page
-    .locator('info ion-content')
+    .locator('app-settings-group-page:not(.ion-page-hidden) app-info-links')
     .getByRole('link', { name: 'Logs', exact: true })
     .click();
   await expect(

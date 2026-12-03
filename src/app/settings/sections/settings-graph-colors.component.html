@@ -6,7 +6,7 @@
     <ion-accordion-group>
       @for (graph of graphs; track graph.key) {
       <ion-accordion [attr.value]="graph.key">
-        <ion-item slot="header" color="light">
+        <ion-item slot="header" color="light" [id]="graph.id">
           <ion-label>{{ graph.title | translate }}</ion-label>
           <ion-button fill="clear" slot="end"
             [attr.aria-label]="'A11Y.RESET_GRAPH_COLORS' | translate: { graph: graph.title | translate }"

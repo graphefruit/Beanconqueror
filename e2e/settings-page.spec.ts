@@ -6,54 +6,49 @@ import {
   choose,
   moveSlider,
   openSettings,
-  SETTINGS_TABS,
-  settingsTab,
-  showSettingsTab,
+  SETTINGS_GROUPS,
   startOnSettings,
   storedSettings,
   switchOff,
   switchOn,
-  type SettingsTab,
+  type SettingsGroup,
   type StoredSettings,
 } from './support/settings';
 import { mainTabName } from './support/texts';
 import { toast } from './support/toast';
 
 /**
- * How the settings page works today: its tabs and sections, and for each section a switch, a
- * choice, a slider or a text field that is stored at once and still set after a restart. The
- * Bluetooth tabs are in settings-devices.spec.ts, import and export in settings-data.spec.ts and
- * import-backup.spec.ts, the spoken values in speech-settings.spec.ts.
+ * How the settings groups work: each group shows its sections by the moment
+ * they are needed, and each section a switch, a choice, a slider or a text
+ * field that is stored at once and still set after a restart. The devices are
+ * in settings-devices.spec.ts, import and export in settings-data.spec.ts and
+ * import-backup.spec.ts, the spoken values in speech-settings.spec.ts, the
+ * hub and its search in profile-hub.spec.ts.
  */
 
-/** The section headings of each tab, below the page title. */
-const SECTIONS: Record<SettingsTab, string[]> = {
+/** The section headings of the groups, below the page title (web build). */
+const SECTIONS: Partial<Record<SettingsGroup, string[]>> = {
+  Brewing: ['Rating', 'While brewing', 'Brew form and list', 'Fields'],
+  Beans: ['Rating', 'Fields', 'Manage features'],
+  'Data & backup': ['Transfer Data', 'On this device'],
   General: [
-    'Transfer Data',
-    'General settings',
-    'Manage features',
+    'Language & region',
+    'Start',
+    'Sections',
     'Manage archive',
     'Manage statistics',
-    'Visualizer',
-    'Brew by Weight Webhook',
+  ],
+  'Appearance & accessibility': [
+    'Appearance',
     'Text to speech',
     'Haptic feedback',
+  ],
+  'Privacy & connections': [
+    'Usage analysis and location',
+    'Visualizer',
+    'Brew by Weight Webhook',
     'AI Bean Import',
   ],
-  'Bluetooth scale': [
-    'Bluetooth scale',
-    'Show graphs for filter',
-    'Show graphs for espresso',
-    'Define the starting axes of the graph Set the starting size of the axes for both filter and espresso.',
-    'Time axis at the start The graph starts with this many seconds and compresses as the brew goes on.',
-    'Graph colors',
-  ],
-  'Pressure device': [
-    'Pressure device',
-    'Define the axes for the pressure graph Set the starting and end size of the axes for pressure',
-  ],
-  'Temperature device': ['Temperature device'],
-  'Refractometer device': ['Refractometer device'],
 };
 
 /** The stored values of `keys`, nested ones as `parent.child`. */
@@ -83,47 +78,49 @@ function textField(page: Page, name: string | RegExp) {
   return page.getByRole('textbox', { name, disabled: false });
 }
 
-async function restart(page: Page): Promise<void> {
+async function restart(page: Page, group: SettingsGroup): Promise<void> {
   await page.reload();
-  await openSettings(page);
+  await openSettings(page, group);
 }
 
-test('the tabs show their sections in order, the general tab first', async ({
-  page,
-}) => {
-  await startOnSettings(page);
-  const tabs = page.locator('settings').getByRole('tab');
-  await expect(tabs).toHaveCount(SETTINGS_TABS.length);
-  for (const [index, name] of SETTINGS_TABS.entries()) {
-    await expect(tabs.nth(index)).toHaveAccessibleName(name);
-  }
-
-  for (const tab of SETTINGS_TABS) {
-    await showSettingsTab(page, tab);
-    await expect(page.getByRole('tabpanel', { name: tab })).toBeVisible();
+for (const [group, sections] of Object.entries(SECTIONS)) {
+  test(`the group ${group} shows its sections by moment`, async ({ page }) => {
+    await startOnSettings(page, undefined, group as SettingsGroup);
     await expect
       .poll(() => headingOutline(page))
       .toEqual([
-        { level: 1, name: 'Settings' },
-        ...SECTIONS[tab].map((name) => ({ level: 2, name })),
+        { level: 1, name: group },
+        ...sections.map((name) => ({ level: 2, name })),
       ]);
-  }
+  });
+}
 
-  // The tab shown is not kept: the page opens on the general tab again.
-  await page.locator('settings ion-back-button').click();
-  await openSettings(page);
+test('every group opens from the hub and leads back', async ({ page }) => {
+  await startOnSettings(page, undefined, 'Devices');
+  for (const group of Object.keys(SETTINGS_GROUPS) as SettingsGroup[]) {
+    await openSettings(page, group);
+    await page
+      .getByRole('banner')
+      .filter({ hasText: group })
+      .getByRole('button', { name: 'back' })
+      .click();
+    await expect(page).toHaveURL(/\/home\/profile$/);
+  }
 });
 
 test('general settings are stored at once and kept after a restart', async ({
   page,
 }) => {
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Brewing');
   await switchOn(
     page.getByRole('checkbox', { name: 'Keep display active while brewing' }),
   );
+  await openSettings(page, 'General');
   await choose(page, 'Starting Page', 'Beans');
   await choose(page, 'Date format', 'YYYY-MM-DD');
+  await openSettings(page, 'Beans');
   await choose(page, 'Currency', 'USD ($)');
+  await openSettings(page, 'Data & backup');
   const quality = page.getByRole('slider', { name: 'Image quality' });
   await moveSlider(quality, 'ArrowLeft', 2);
   await expect(quality).toHaveAttribute('aria-valuenow', '98');
@@ -145,19 +142,22 @@ test('general settings are stored at once and kept after a restart', async ({
   await expect(
     page.getByRole('tab', { name: mainTabName('Beans') }),
   ).toHaveAttribute('aria-selected', 'true');
-  await openSettings(page);
+  await openSettings(page, 'Brewing');
   await expect(
     page.getByRole('checkbox', { name: 'Keep display active while brewing' }),
   ).toBeChecked();
+  await openSettings(page, 'General');
   await expect(
     page.getByRole('button', { name: 'Starting Page, Beans', exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Date format, YYYY-MM-DD', exact: true }),
   ).toBeVisible();
+  await openSettings(page, 'Beans');
   await expect(
     page.getByRole('button', { name: 'Currency, USD ($)', exact: true }),
   ).toBeVisible();
+  await openSettings(page, 'Data & backup');
   await expect(
     page.getByRole('slider', { name: 'Image quality' }),
   ).toHaveAttribute('aria-valuenow', '98');
@@ -166,7 +166,7 @@ test('general settings are stored at once and kept after a restart', async ({
 test('feature, archive and statistics settings are stored and kept after a restart', async ({
   page,
 }) => {
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Beans');
   const freezing = () =>
     page.getByRole('checkbox', { name: 'Activate bean freezing' });
   const archivedBeans = () =>
@@ -176,6 +176,7 @@ test('feature, archive and statistics settings are stored and kept after a resta
       name: 'Show archived grinders, Manage statistics',
     });
   await switchOn(freezing());
+  await openSettings(page, 'General');
   await switchOff(archivedBeans());
   await choose(page, 'Bean date field', 'Roast date');
   await switchOff(statisticsGrinders());
@@ -195,8 +196,9 @@ test('feature, archive and statistics settings are stored and kept after a resta
     .poll(() => stored(page, Object.keys(expected)))
     .toEqual(expected);
 
-  await restart(page);
+  await restart(page, 'Beans');
   await expect(freezing()).toBeChecked();
+  await openSettings(page, 'General');
   await expect(archivedBeans()).not.toBeChecked();
   await expect(
     page.getByRole('button', {
@@ -210,7 +212,7 @@ test('feature, archive and statistics settings are stored and kept after a resta
 test('switches that bring further fields: timer delays, milliseconds and haptic feedback', async ({
   page,
 }) => {
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Brewing');
   const delay = page.getByRole('slider', { name: 'Start brew delay' });
   await expect(delay).toHaveCount(0);
   await switchOn(page.getByRole('checkbox', { name: 'Start brew delay' }));
@@ -220,6 +222,7 @@ test('switches that bring further fields: timer delays, milliseconds and haptic 
   await switchOn(page.getByRole('checkbox', { name: 'Milliseconds?' }));
   await choose(page, 'How many decimal points should be displayed?', '1');
 
+  await openSettings(page, 'Appearance & accessibility');
   const brewStart = page.getByRole('checkbox', {
     name: 'Vibrate on brew start',
   });
@@ -245,7 +248,9 @@ test('switches that bring further fields: timer delays, milliseconds and haptic 
     .poll(() => stored(page, Object.keys(expected)))
     .toEqual(expected);
 
-  await restart(page);
+  await restart(page, 'Appearance & accessibility');
+  await expect(brewStart).toBeChecked();
+  await openSettings(page, 'Brewing');
   await expect(delay).toHaveAttribute('aria-valuenow', '3');
   await expect(
     page.getByRole('button', {
@@ -253,7 +258,6 @@ test('switches that bring further fields: timer delays, milliseconds and haptic 
       exact: true,
     }),
   ).toBeVisible();
-  await expect(brewStart).toBeChecked();
 
   // Switched off, the fields leave again and their values stay stored.
   await switchOff(page.getByRole('checkbox', { name: 'Start brew delay' }));
@@ -285,7 +289,7 @@ test('Visualizer and webhook fields are stored as typed and kept after a restart
       body: 'ok',
     });
   });
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Privacy & connections');
 
   await switchOn(page.getByRole('checkbox', { name: 'Activate Visualizer' }));
   await expect(
@@ -331,7 +335,7 @@ test('Visualizer and webhook fields are stored as typed and kept after a restart
     .poll(() => stored(page, Object.keys(expected)))
     .toEqual(expected);
 
-  await restart(page);
+  await restart(page, 'Privacy & connections');
   await expect(textField(page, 'Username')).toHaveValue('barista');
   await expect(textField(page, 'Password')).toHaveValue('secret');
   await expect(textField(page, 'Webhook URL')).toHaveValue(relay);
@@ -346,7 +350,7 @@ test('Visualizer and webhook fields are stored as typed and kept after a restart
 test('a chosen AI provider asks for its key and model, which are stored', async ({
   page,
 }) => {
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Privacy & connections');
   await expect(textField(page, 'API Key')).toHaveCount(0);
   await choose(page, 'Provider', 'OpenAI');
   await textField(page, 'API Key').fill('sk-test');
@@ -362,7 +366,7 @@ test('a chosen AI provider asks for its key and model, which are stored', async 
     .poll(() => stored(page, ['cloud_ai_api_key']))
     .toEqual({ cloud_ai_api_key: 'sk-test' });
 
-  await restart(page);
+  await restart(page, 'Privacy & connections');
   await expect(
     page.getByRole('button', { name: 'Provider, OpenAI', exact: true }),
   ).toBeVisible();
@@ -380,16 +384,4 @@ test('a chosen AI provider asks for its key and model, which are stored', async 
       cloud_ai_model: '',
       cloud_ai_base_url: '',
     });
-});
-
-test('a tab is reached with the keyboard', async ({ page }) => {
-  await startOnSettings(page);
-  await settingsTab(page, 'Pressure device').press('Enter');
-  await expect(settingsTab(page, 'Pressure device')).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await expect(
-    page.getByRole('tabpanel', { name: 'Pressure device' }),
-  ).toBeVisible();
 });

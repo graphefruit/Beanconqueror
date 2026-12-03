@@ -5,9 +5,10 @@ import { axe } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import { BREW_TEST_START, openAddBrew } from './support/brew-form';
 import {
+  deviceSection,
   moveSlider,
   openSettings,
-  showSettingsTab,
+  showDeviceSection,
   startOnSettings,
   storedSetting,
   storedSettings,
@@ -17,7 +18,7 @@ import {
 import { mainTabName } from './support/texts';
 
 /**
- * The Bluetooth tabs of the settings and the device menu of the brew form
+ * The devices group of the settings and the device menu of the brew form
  * (settings-popover-bluetooth-actions), as far as the browser can show them:
  * it has no Bluetooth, so connecting ends in the search dialog that finds
  * nothing, and a device is "connected" by the stored settings alone.
@@ -82,12 +83,12 @@ async function searchFindsNothing(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Close' }).click();
 }
 
-test('the device tabs store their switches and sliders and keep them after a restart', async ({
+test('the device sections store their switches and sliders and keep them after a restart', async ({
   page,
 }) => {
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Devices');
 
-  await showSettingsTab(page, 'Bluetooth scale');
+  await showDeviceSection(page, 'Bluetooth scale');
   await switchOn(
     page.getByRole('checkbox', {
       name: 'Keep scale connected even when app is in the background',
@@ -105,7 +106,7 @@ test('the device tabs store their switches and sliders and keep them after a res
   await moveSlider(firstDrip, 'ArrowRight', 1);
   await expect(page.getByText('>= 0.2g', { exact: true })).toBeVisible();
 
-  await showSettingsTab(page, 'Pressure device');
+  await showDeviceSection(page, 'Pressure device');
   const pressure = page.getByRole('slider', { name: 'Threshold pressure' });
   await expect(pressure).toHaveCount(0);
   await switchOn(
@@ -115,7 +116,7 @@ test('the device tabs store their switches and sliders and keep them after a res
   );
   await expect(pressure).toBeVisible();
 
-  await showSettingsTab(page, 'Temperature device');
+  await showDeviceSection(page, 'Temperature device');
   await switchOn(
     page.getByRole('checkbox', {
       name: 'Start timer with predefined temperature',
@@ -128,7 +129,7 @@ test('the device tabs store their switches and sliders and keep them after a res
   await moveSlider(temperature, 'ArrowRight', 1);
   await expect(temperature).toHaveAttribute('aria-valuenow', '92.1');
 
-  await showSettingsTab(page, 'Refractometer device');
+  await showDeviceSection(page, 'Refractometer device');
   await switchOn(page.getByRole('checkbox', { name: /^Auto Test/ }));
   // Single is the only test type.
   await expect(
@@ -154,8 +155,8 @@ test('the device tabs store their switches and sliders and keep them after a res
     .toEqual(expected);
 
   await page.reload();
-  await openSettings(page);
-  await showSettingsTab(page, 'Bluetooth scale');
+  await openSettings(page, 'Devices');
+  await showDeviceSection(page, 'Bluetooth scale');
   await expect(
     page.getByRole('checkbox', {
       name: 'Keep scale connected even when app is in the background',
@@ -163,9 +164,9 @@ test('the device tabs store their switches and sliders and keep them after a res
   ).toBeChecked();
   await expect(startWeight).toBeVisible();
   await expect(page.getByText('>= 0.2g', { exact: true })).toBeVisible();
-  await showSettingsTab(page, 'Temperature device');
+  await showDeviceSection(page, 'Temperature device');
   await expect(temperature).toHaveAttribute('aria-valuenow', '92.1');
-  await showSettingsTab(page, 'Refractometer device');
+  await showDeviceSection(page, 'Refractometer device');
   await expect(
     page.getByRole('checkbox', { name: /^Auto Test/ }),
   ).toBeChecked();
@@ -174,8 +175,8 @@ test('the device tabs store their switches and sliders and keep them after a res
 test('a graph colour is stored and reset after the question', async ({
   page,
 }) => {
-  await startOnSettings(page);
-  await showSettingsTab(page, 'Bluetooth scale');
+  await startOnSettings(page, undefined, 'Devices');
+  await showDeviceSection(page, 'Bluetooth scale');
   const before = (await storedSettings(page)).graph_colors as Record<
     string,
     { active: { light: string } }
@@ -218,30 +219,30 @@ test('a graph colour is stored and reset after the question', async ({
 test('connecting a scale in the browser ends in a search that finds nothing', async ({
   page,
 }) => {
-  await startOnSettings(page);
-  await showSettingsTab(page, 'Bluetooth scale');
-  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await startOnSettings(page, undefined, 'Devices');
+  const scale = deviceSection(page, 'Bluetooth scale');
+  await scale.getByRole('button', { name: 'Connect', exact: true }).click();
   await searchFindsNothing(page);
   await dialogsClosed(page);
 
   expect(await storedSetting(page, 'scale_id')()).toBe('');
   await expect(
-    page.getByRole('button', { name: 'Connect', exact: true }),
+    scale.getByRole('button', { name: 'Connect', exact: true }),
   ).toBeVisible();
 });
 
 test('a connected scale is forgotten with Disconnect, the pressure device stays', async ({
   page,
 }) => {
-  await startOnSettings(page, withScaleAndPressureDevice);
-  await showSettingsTab(page, 'Bluetooth scale');
+  await startOnSettings(page, withScaleAndPressureDevice, 'Devices');
+  const scale = deviceSection(page, 'Bluetooth scale');
   await expect(
-    page.getByRole('button', { name: 'Connect', exact: true }),
+    scale.getByRole('button', { name: 'Connect', exact: true }),
   ).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await scale.getByRole('button', { name: 'Disconnect', exact: true }).click();
   await expect(
-    page.getByRole('button', { name: 'Connect', exact: true }),
+    scale.getByRole('button', { name: 'Connect', exact: true }),
   ).toBeVisible();
   await expect
     .poll(async () => {
@@ -255,23 +256,27 @@ test('a connected scale is forgotten with Disconnect, the pressure device stays'
     })
     .toEqual(['', null, 'AA:BB:CC:DD:EE:02', 'POPSICLE']);
 
-  await showSettingsTab(page, 'Pressure device');
   await expect(
-    page.getByRole('button', { name: 'Disconnect', exact: true }),
+    deviceSection(page, 'Pressure device').getByRole('button', {
+      name: 'Disconnect',
+      exact: true,
+    }),
   ).toBeVisible();
 
   await page.reload();
-  await openSettings(page);
-  await showSettingsTab(page, 'Bluetooth scale');
+  await openSettings(page, 'Devices');
   await expect(
-    page.getByRole('button', { name: 'Connect', exact: true }),
+    deviceSection(page, 'Bluetooth scale').getByRole('button', {
+      name: 'Connect',
+      exact: true,
+    }),
   ).toBeVisible();
 });
 
 test('the device menu of the brew form disconnects and connects devices', async ({
   page,
 }) => {
-  await startOnSettings(page, withScaleAndPressureDevice);
+  await startOnSettings(page, withScaleAndPressureDevice, 'Devices');
   await page.getByRole('tab', { name: mainTabName('Brews') }).click();
   await openAddBrew(page);
   await page.getByRole('button', { name: 'Brew options' }).click();
@@ -382,9 +387,8 @@ test('the known scales come first, picking one only selects it, and one not foun
   page,
 }) => {
   await bluetoothOnFindingNothing(page);
-  await startOnSettings(page, withKnownScales);
-  await showSettingsTab(page, 'Bluetooth scale');
-  await page
+  await startOnSettings(page, withKnownScales, 'Devices');
+  await deviceSection(page, 'Bluetooth scale')
     .getByRole('button', { name: 'Switch device', exact: true })
     .click();
 
@@ -482,8 +486,8 @@ test('the known thermometers are renamed and forgotten with the keyboard, the on
   page,
 }) => {
   await bluetoothOnFindingNothing(page);
-  await startOnSettings(page, withKnownThermometers);
-  await showSettingsTab(page, 'Temperature device');
+  await startOnSettings(page, withKnownThermometers, 'Devices');
+  await showDeviceSection(page, 'Temperature device');
   // The start connection of the app tries the thermometer in use once.
   await expect.poll(() => bluetoothCalls(page)).toEqual(['connect']);
 
@@ -543,7 +547,10 @@ test('the known thermometers are renamed and forgotten with the keyboard, the on
   await question.getByRole('button', { name: 'Yes' }).press('Enter');
   await dialogsClosed(page);
   await expect(known).toHaveCount(0);
-  const connect = page.getByRole('button', { name: 'Connect', exact: true });
+  const connect = deviceSection(page, 'Temperature device').getByRole(
+    'button',
+    { name: 'Connect', exact: true },
+  );
   await expect(connect).toBeFocused();
   await expect
     .poll(() => bluetoothCalls(page))

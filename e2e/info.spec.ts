@@ -49,14 +49,16 @@ const PAGES = [
 ] as const;
 
 function infoLinks(page: Page) {
-  return page.locator('info ion-content').getByRole('link');
+  return page
+    .locator('app-settings-group-page:not(.ion-page-hidden) app-info-links')
+    .getByRole('link');
 }
 
 async function openInfo(page: Page): Promise<void> {
-  await openFromProfile(page, 'Info & support');
-  await expect(page).toHaveURL(/\/home\/profile\/info$/);
+  await openFromProfile(page, 'Info & help');
+  await expect(page).toHaveURL(/\/home\/profile\/settings\/info$/);
   await expect(
-    page.getByRole('banner').getByText('About Beanconqueror', { exact: true }),
+    page.getByRole('banner').getByText('Info & help', { exact: true }),
   ).toBeVisible();
 }
 
@@ -113,7 +115,7 @@ for (const { entry, url, ...rest } of PAGES) {
       .filter({ hasText: entry })
       .getByRole('button', { name: 'back' })
       .click();
-    await expect(page).toHaveURL(/\/home\/profile\/info$/);
+    await expect(page).toHaveURL(/\/home\/profile\/settings\/info$/);
   });
 }
 

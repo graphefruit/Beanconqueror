@@ -31,7 +31,7 @@ async function switchOn(checkbox: Locator): Promise<void> {
 }
 
 async function openSpeechSettings(page: Page): Promise<void> {
-  await openFromProfile(page, 'Settings');
+  await openFromProfile(page, 'Appearance & accessibility');
   await switchOn(
     page.getByRole('checkbox', { name: 'Activate Text to speech' }),
   );

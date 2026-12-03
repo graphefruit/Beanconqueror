@@ -366,8 +366,8 @@ for (const language of ['en', 'de'] as const) {
       page,
     }) => {
       await start(page, language);
-      await openFromProfile(page, language, 'NAV_SETTINGS');
-      const settings = page.locator('settings');
+      await openFromProfile(page, language, 'SETTINGS_GROUP.PRIVACY');
+      const settings = page.locator('app-settings-group-page');
       const name = t('PAGE_SETTINGS_ANALYTICS_INFORMATION');
       const checkbox = settings.getByRole('checkbox', { name, exact: true });
       const row = settings.locator('ion-item').filter({

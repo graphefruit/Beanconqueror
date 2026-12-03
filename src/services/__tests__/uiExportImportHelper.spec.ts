@@ -134,3 +134,33 @@ describe('UIExportImportHelper backup round trip', () => {
     });
   });
 });
+
+describe('UIExportImportHelper last automatic backup', () => {
+  function helperWith(stat: () => Promise<{ mtime?: number } | undefined>) {
+    TestBed.configureTestingModule({
+      providers: [
+        UIExportImportHelper,
+        { provide: UIStorage, useValue: {} },
+        { provide: UIHelper, useValue: {} },
+        { provide: Platform, useValue: { is: () => false } },
+        { provide: UILog, useValue: {} },
+        { provide: UISettingsStorage, useValue: {} },
+        { provide: UIFileHelper, useValue: { statInternalFile: stat } },
+        { provide: UIAlert, useValue: {} },
+        { provide: UIBrewStorage, useValue: {} },
+        { provide: ModalController, useValue: {} },
+      ],
+    });
+    return TestBed.inject(UIExportImportHelper);
+  }
+
+  it('is the time of change of the backup file', async () => {
+    const helper = helperWith(() => Promise.resolve({ mtime: 1234 }));
+    expect(await helper.lastAutomaticBackupAt()).toBe(1234);
+  });
+
+  it('is unknown without a backup file', async () => {
+    const helper = helperWith(() => Promise.resolve(undefined));
+    expect(await helper.lastAutomaticBackupAt()).toBeUndefined();
+  });
+});

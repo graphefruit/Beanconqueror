@@ -7,7 +7,7 @@
       <p style="display: inline;">{{ "EXPERIMENTAL_FEATURE_DISCLAIMER" | translate }}</p>
     </ion-item>
     <ion-item>
-      <ion-checkbox label-placement='start'
+      <ion-checkbox id="haptic.active" label-placement='start'
         [ngModel]="settings().haptic_feedback_active" (ngModelChange)="editor.change({ haptic_feedback_active: $event })">
         <div class='ion-label'>{{ "HAPTIC_FEEDBACK.ACTIVATE" | translate }}</div>
       </ion-checkbox>
@@ -15,20 +15,20 @@
     @if (settings().haptic_feedback_active) {
     <div>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="haptic.brewStarted" label-placement='start'
           [ngModel]="settings().haptic_feedback_brew_started" (ngModelChange)="editor.change({ haptic_feedback_brew_started: $event })">
           <div class='ion-label'>{{ "HAPTIC_FEEDBACK.BREW_STARTED" | translate }}</div>
         </ion-checkbox>
       </ion-item>
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="haptic.brewStopped" label-placement='start'
           [ngModel]="settings().haptic_feedback_brew_stopped" (ngModelChange)="editor.change({ haptic_feedback_brew_stopped: $event })">
           <div class='ion-label'>{{ "HAPTIC_FEEDBACK.BREW_STOPPED" | translate }}</div>
         </ion-checkbox>
       </ion-item>
 
       <ion-item>
-        <ion-checkbox label-placement='start'
+        <ion-checkbox id="haptic.tare" label-placement='start'
           [ngModel]="settings().haptic_feedback_tare" (ngModelChange)="editor.change({ haptic_feedback_tare: $event })">
           <div class='ion-label'>{{ "HAPTIC_FEEDBACK.TARE" | translate }}</div>
         </ion-checkbox>

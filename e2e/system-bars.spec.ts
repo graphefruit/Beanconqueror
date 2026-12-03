@@ -10,7 +10,7 @@ import { openFromProfile } from './support/profile';
  * colour of the active mode, also when the app setting differs from the system.
  */
 async function openSettings(page: Page): Promise<void> {
-  await openFromProfile(page, 'Settings');
+  await openFromProfile(page, 'Appearance & accessibility');
 }
 
 async function chooseThemeMode(page: Page, mode: string): Promise<void> {
@@ -48,7 +48,7 @@ async function pageColour(page: Page): Promise<string> {
 /** Every distinct background of the settings rows (Ionic paints it inside the item), as rgb(). */
 async function settingsRowBackgrounds(page: Page): Promise<string[]> {
   return page
-    .locator('settings ion-item')
+    .locator('app-settings-group-page:not(.ion-page-hidden) ion-item')
     .evaluateAll((items) => [
       ...new Set(
         items.map(

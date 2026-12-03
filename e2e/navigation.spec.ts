@@ -30,7 +30,7 @@ async function openProfile(page: Page): Promise<void> {
 
 /** Switches the app to German in the settings and returns to the profile. */
 async function switchToGermanFromProfile(page: Page): Promise<void> {
-  await page.getByRole('link', { name: /^Settings/ }).click();
+  await page.getByRole('link', { name: /^General/ }).click();
   await page.getByRole('button', { name: /^Language Settings/ }).press('Enter');
   await page.getByRole('radio', { name: 'German' }).click();
   await page.getByRole('button', { name: 'Choose' }).click();
@@ -72,7 +72,7 @@ test('preparation methods and grinders open from the profile and lead back', asy
 
 /** Switches optional sections on in the settings and returns to the profile. */
 async function switchOnSections(page: Page, toggles: string[]): Promise<void> {
-  await page.getByRole('link', { name: /^More sections/ }).click();
+  await page.getByRole('link', { name: /^General/ }).click();
   for (const name of toggles) {
     const toggle = page.getByRole('switch', { name });
     await toggle.click();
@@ -94,15 +94,18 @@ const FORMER_MENU_PAGES = [
     url: /\/home\/profile\/statistic$/,
     title: 'Statistics',
   },
+  // The fields of a brew and a bean open from their settings group.
   {
     entry: 'Brewing Parameters',
     url: /\/home\/profile\/brew-parameter$/,
     title: 'Brewing Parameters',
+    backTo: /\/home\/profile\/settings\/bruehen$/,
   },
   {
     entry: 'Bean parameters',
     url: /\/home\/profile\/bean-parameter$/,
     title: 'Bean parameters',
+    backTo: /\/home\/profile\/settings\/bohnen$/,
   },
   {
     entry: 'Calculations',
@@ -110,11 +113,15 @@ const FORMER_MENU_PAGES = [
     title: 'Brew Ratio',
     ownTabBar: true,
   },
-  { entry: 'Settings', url: /\/home\/profile\/settings$/, title: 'Settings' },
   {
-    entry: 'Info & support',
-    url: /\/home\/profile\/info$/,
-    title: 'About Beanconqueror',
+    entry: 'General',
+    url: /\/home\/profile\/settings\/allgemein$/,
+    title: 'General',
+  },
+  {
+    entry: 'Info & help',
+    url: /\/home\/profile\/settings\/info$/,
+    title: 'Info & help',
   },
   {
     entry: 'Water',
@@ -129,7 +136,7 @@ const FORMER_MENU_PAGES = [
     switchOn: 'Graphs',
   },
   {
-    entry: 'Bean Roasting',
+    entry: 'Green beans',
     url: /\/roasting-section\/dashboard$/,
     title: 'Green Beans',
     switchOn: 'Bean Roasting',
@@ -159,7 +166,9 @@ for (const target of FORMER_MENU_PAGES) {
 
     // The arrow in the header leads back to the profile.
     await banner.getByRole('button', { name: 'back' }).click();
-    await expect(page).toHaveURL(/\/home\/profile$/);
+    await expect(page).toHaveURL(
+      'backTo' in target ? target.backTo : /\/home\/profile$/,
+    );
     await expectProfileTabSelected(page);
   });
 }
@@ -172,7 +181,7 @@ test('water is listed in the profile once the section is switched on', async ({
   await openProfile(page);
   await expect(page.getByRole('link', { name: /^Water/ })).toHaveCount(0);
 
-  await page.getByRole('link', { name: /^More sections/ }).click();
+  await page.getByRole('link', { name: /^General/ }).click();
   const water = page.getByRole('switch', { name: 'Water' });
   await water.click();
   await expect(water).toBeChecked();
@@ -242,8 +251,8 @@ for (const { from, to, title } of [
     to: '/home/profile/bean-parameter',
     title: 'Bean parameters',
   },
-  { from: '/settings', to: '/home/profile/settings', title: 'Settings' },
-  { from: '/info', to: '/home/profile/info', title: 'About Beanconqueror' },
+  { from: '/settings', to: '/home/profile', title: 'Profile' },
+  { from: '/info', to: '/home/profile/settings/info', title: 'Info & help' },
   { from: '/info/about', to: '/home/profile/info/about', title: 'About us' },
   { from: '/water-section', to: '/home/profile/water', title: 'Water' },
   { from: '/water-section/water', to: '/home/profile/water', title: 'Water' },
@@ -301,7 +310,8 @@ test('the brewing parameters page still links to the preparation methods', async
     .filter({ hasText: 'Methods' })
     .getByRole('button', { name: 'back' })
     .click();
-  await expect(page).toHaveURL(/\/home\/profile$/);
+  // The parameters page gave way to the methods; back is the group it came from.
+  await expect(page).toHaveURL(/\/home\/profile\/settings\/bruehen$/);
 });
 
 /** Whether Ionic ellipsizes the screen title shown in the header. */
@@ -532,6 +542,7 @@ test.describe('the Android back key', () => {
     page,
     native,
   }) => {
+    await page.getByRole('link', { name: /^Brewing/ }).click();
     await page.getByRole('link', { name: /^Brewing Parameters/ }).click();
     await page.getByText('Manage parameters', { exact: true }).click();
     await expect(page).toHaveURL(/\/home\/profile\/brew-parameter\/manage$/);
@@ -568,6 +579,7 @@ test.describe('the Android back key', () => {
       }
       await openFromProfile(page, target.entry);
       await expect(page).toHaveURL(target.url);
+      // The Android back key goes one level up the address.
       await pressHardwareBack(page);
       await expect(page).toHaveURL(/\/home\/profile$/);
     }

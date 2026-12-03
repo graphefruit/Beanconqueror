@@ -8,7 +8,7 @@ import { mainTabName } from './support/texts';
 
 /**
  * Keyboard and switch users must see where focus is (WCAG 2.4.7, 1.4.11).
- * Walks Home, the profile and Settings with the Tab key only and checks that each
+ * Walks Home, the profile and its settings groups with the Tab key only and checks that each
  * stop draws the focus ring token (espresso in light, white in dark) instead of
  * one of Ionic's faint background tints.
  */
@@ -159,23 +159,26 @@ for (const theme of ['light', 'dark'] as const) {
     );
     await page.keyboard.press(' ');
     await expect(page).toHaveURL(/\/home\/profile$/);
-    const settingsEntry = page.getByRole('link', { name: /^Settings/ });
-    await expectFocusRing(page, settingsEntry);
+    const general = page.getByRole('link', { name: /^General/ });
+    await expectFocusRing(page, general);
     await page.keyboard.press('Enter');
     await expect(
       page.getByRole('button', { name: /^Language Settings/ }),
     ).toBeVisible();
-
-    await expectFocusRing(page, page.getByRole('tab', { name: 'General' }));
-    await expectFocusRing(
-      page,
-      page.getByRole('button', { name: 'Import', exact: true }),
-    );
     await expectFocusRing(
       page,
       page.getByRole('button', { name: /^Language Settings/ }),
     );
+    await expectFocusRing(page, page.getByRole('switch', { name: 'Water' }));
+
+    await openFromProfile(page, 'Data & backup');
+    await expectFocusRing(
+      page,
+      page.getByRole('button', { name: 'Import', exact: true }),
+    );
     await expectFocusRing(page, page.getByRole('slider').first());
+
+    await openFromProfile(page, 'Privacy & connections');
     await expectFocusRing(
       page,
       page.getByRole('checkbox', { name: 'Analytics' }),
@@ -274,7 +277,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page).toHaveURL(/\/home\/profile$/);
     // Water is opt-in; switched on it closes the equipment card instead of
     // the grinders, so its ring has to survive the card's rounded edge.
-    await page.getByRole('link', { name: /^More sections/ }).click();
+    await page.getByRole('link', { name: /^General/ }).click();
     const water = page.getByRole('switch', { name: 'Water' });
     await water.click();
     await expect(water).toBeChecked();
@@ -286,12 +289,15 @@ for (const theme of ['light', 'dark'] as const) {
       /^Grinders/,
       /^Water/,
       /^Statistics/,
-      /^Brewing Parameters/,
-      /^Bean parameters/,
       /^Calculations/,
-      /^More sections/,
-      /^Settings/,
-      /^Info & support/,
+      /^Devices/,
+      /^Brewing/,
+      /^Beans/,
+      /^Data & backup/,
+      /^General/,
+      /^Appearance & accessibility/,
+      /^Privacy & connections/,
+      /^Info & help/,
     ]) {
       const entry = page.getByRole('link', { name });
       await expectFocusRing(page, entry);
@@ -361,7 +367,7 @@ test('tapping a settings slider does not draw the keyboard focus ring', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
-  await openFromProfile(page, 'Settings');
+  await openFromProfile(page, 'Data & backup');
 
   const slider = page.getByRole('slider').first();
   await slider.scrollIntoViewIfNeeded();
