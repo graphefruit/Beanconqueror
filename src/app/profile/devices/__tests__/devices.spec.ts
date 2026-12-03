@@ -320,6 +320,29 @@ describe('devices group', () => {
       expect(actions()).toEqual(['Connect']);
     });
 
+    it('says under a saved scale when it last connected, not under a connected one', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        date_format: 'YYYY-MM-DD',
+        known_bluetooth_devices: [
+          known({
+            last_connected: new Date(2025, 10, 24, 12).getTime() / 1000,
+          }),
+        ],
+      });
+      const state = () =>
+        nameOf(item('Decent Scale')).replace(/\s+/g, ' ').trim();
+
+      expect(state()).toBe(
+        'Decent Scale saved, not connected last connected on 2025-11-24',
+      );
+
+      TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
+      await harness.settle();
+
+      expect(state()).toBe('Decent Scale connected');
+    });
+
     it('offers to disconnect a connected scale or switch to another', async () => {
       await show(ScaleDeviceComponent, {
         scale_id: 'S1',
@@ -358,27 +381,31 @@ describe('devices group', () => {
       expect(
         toggles().filter((each) => nameOf(each).includes('Maximize')),
       ).toEqual([]);
-      expect(nameOf(item('Live graph'))).toContain(
-        'Full screen on timer start: on',
+      expect(nameOf(item('Live graph'))).toContain('Full screen on');
+    });
+
+    it('counts the rarely used rows off iOS: two values, the log and the reset', async () => {
+      await show(ScaleDeviceComponent);
+
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '4 rarely used',
       );
     });
 
-    it('counts two expert values off iOS, without the log link', async () => {
-      await show(ScaleDeviceComponent);
-
-      expect(nameOf(item('Troubleshooting & expert'))).toContain('2 values');
-    });
-
-    it('counts the connection mode on iOS as a third', async () => {
+    it('counts the connection mode on iOS as a fifth', async () => {
       await show(ScaleDeviceComponent, {}, { platforms: ['ios'] });
 
-      expect(nameOf(item('Troubleshooting & expert'))).toContain('3 values');
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '5 rarely used',
+      );
     });
 
-    it('counts no value for the pressure sensor, whose expert part holds only the log and the reset', async () => {
+    it('counts the log and the reset of the pressure sensor', async () => {
       await show(PressureDeviceComponent);
 
-      expect(nameOf(item('Troubleshooting & expert'))).not.toMatch(/value/);
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '2 rarely used',
+      );
     });
 
     it('resets its values after asking, with one write, and takes it back', async () => {

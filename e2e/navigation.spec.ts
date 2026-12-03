@@ -253,7 +253,11 @@ for (const { from, to, title } of [
   },
   { from: '/settings', to: '/home/profile', title: 'Profile' },
   { from: '/info', to: '/home/profile/settings/info', title: 'Info & help' },
-  { from: '/info/about', to: '/home/profile/info/about', title: 'About us' },
+  {
+    from: '/info/about',
+    to: '/home/profile/info/about',
+    title: 'About BeanConqueror',
+  },
   { from: '/water-section', to: '/home/profile/water', title: 'Water' },
   { from: '/water-section/water', to: '/home/profile/water', title: 'Water' },
   { from: '/graph-section', to: '/home/profile/graph', title: 'Graphs' },

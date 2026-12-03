@@ -34,6 +34,8 @@ import {
   progressDue,
 } from '../../../stores/settings/folder-import-rules';
 import {
+  BackupDay,
+  backupDay,
   DataSummary,
   ImportStep,
   importSteps,
@@ -74,6 +76,12 @@ export const STATE_KEYS: Readonly<Record<StepState, string>> = {
   done: 'DATA_BACKUP.STATE.done',
   failed: 'DATA_BACKUP.STATE.failed',
   notRun: 'DATA_BACKUP.STATE.notRun',
+};
+
+/** Days said by name in the comparison; other days show their date. */
+const DAY_KEYS: Partial<Record<BackupDay, string>> = {
+  today: 'TODAY',
+  yesterday: 'DATA_BACKUP.YESTERDAY',
 };
 
 type Phase = 'confirm' | 'running' | 'done' | 'failed';
@@ -314,14 +322,22 @@ export class ImportSheetComponent {
     );
   }
 
-  /** Date and time apart, so that each fits a narrow column. */
+  /**
+   * Day and time apart, so that each fits a narrow column; today and
+   * yesterday by name. The time stays: it tells which is newer on one day.
+   */
   private formatDate(
     time: number | undefined,
-  ): { date: string; time: string } | undefined {
+  ): { date: string; dayKey?: string; time: string } | undefined {
     if (time === undefined) {
       return undefined;
     }
     const when = moment(time);
-    return { date: when.format(this.dateFormat()), time: when.format('HH:mm') };
+    const dayKey = DAY_KEYS[backupDay(time, Date.now())];
+    return {
+      date: when.format(this.dateFormat()),
+      ...(dayKey === undefined ? {} : { dayKey }),
+      time: when.format('HH:mm'),
+    };
   }
 }

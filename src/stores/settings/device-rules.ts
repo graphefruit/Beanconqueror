@@ -74,6 +74,22 @@ export function activeDeviceName(
   return deviceTitle(active);
 }
 
+/** When the device in use of a kind last connected, in Unix seconds; 0 when not known. */
+export function activeDeviceLastConnected(
+  settings: DeepReadonly<ISettings>,
+  kind: KnownDeviceKind,
+): number {
+  if (activeId(settings, kind) === '') {
+    return 0;
+  }
+  const [active] = knownOfKind(
+    settings.known_bluetooth_devices ?? [],
+    kind,
+    settings,
+  );
+  return active.last_connected;
+}
+
 /**
  * The devices group: the Bluetooth devices of the settings, the machines
  * connected to a method in use (they are connected there, as before) and how

@@ -34,12 +34,12 @@ test('info pages', async ({ page }) => {
 
   for (const [link, entry, name] of [
     ['Impressum', 'Impressum', 'impressum'],
-    ['Privacy', 'Privacy', 'privacy'],
+    ['Privacy policy', 'Privacy policy', 'privacy'],
     ['Terms & Conditions', 'Terms & Conditions', 'terms'],
     ['Cookies', 'Cookies', 'cookie'],
-    ['About us', 'About us', 'about'],
-    ['Support & contact', 'Contact', 'contact'],
-    ['OSS Licenses', 'OSS Licenses', 'licences'],
+    ['About BeanConqueror', 'About BeanConqueror', 'about'],
+    ['Support & contact', 'Support & contact', 'contact'],
+    ['Open source licences', 'Open source licences', 'licences'],
   ] as const) {
     await page
       .locator('app-settings-group-page:not(.ion-page-hidden) app-info-help')

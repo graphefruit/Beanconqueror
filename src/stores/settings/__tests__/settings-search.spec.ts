@@ -8,6 +8,7 @@ import {
   fieldPatch,
   fieldValue,
   hitGroups,
+  markHits,
   normalizeForSearch,
   searchSettings,
   SettingHit,
@@ -283,5 +284,37 @@ describe('hitGroups', () => {
       graph: { FILTER: { weight: false } },
     });
     expect(fieldPatch('wake_lock', true)).toEqual({ wake_lock: true });
+  });
+});
+
+describe('markHits', () => {
+  it('marks the first occurrence of each query word, folded as the search folds', () => {
+    expect(markHits('Tare scale on new brew', 'tare')).toEqual([
+      { text: 'Tare', hit: true },
+      { text: ' scale on new brew', hit: false },
+    ]);
+    expect(markHits('Größe der Grafik', 'grosse graf')).toEqual([
+      { text: 'Größe', hit: true },
+      { text: ' der ', hit: false },
+      { text: 'Graf', hit: true },
+      { text: 'ik', hit: false },
+    ]);
+  });
+
+  it('marks a shortened word at the start of a word, as the search finds it', () => {
+    expect(markHits('Timer starten', 'startx')).toEqual([
+      { text: 'Timer ', hit: false },
+      { text: 'start', hit: true },
+      { text: 'en', hit: false },
+    ]);
+    expect(markHits('Restart', 'startx')).toEqual([
+      { text: 'Restart', hit: false },
+    ]);
+  });
+
+  it('marks nothing without a query or a hit', () => {
+    expect(markHits('Timer', '')).toEqual([{ text: 'Timer', hit: false }]);
+    expect(markHits('Timer', 'scale')).toEqual([{ text: 'Timer', hit: false }]);
+    expect(markHits('', 'scale')).toEqual([]);
   });
 });

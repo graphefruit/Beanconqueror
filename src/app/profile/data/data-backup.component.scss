@@ -2,18 +2,8 @@
   display: block;
 }
 
+// Short sentences in a narrow card: a word breaks only where it has to, not
+// at a syllable.
 .status {
-  max-width: var(--bq-button-max-width);
-  padding: 0 var(--bq-space-4);
-
-  p {
-    margin: 0 0 var(--bq-space-3);
-  }
-
-  .hint {
-    margin: var(--bq-space-2) 0 0;
-    font-size: var(--bq-type-caption);
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
-  }
+  hyphens: manual;
 }

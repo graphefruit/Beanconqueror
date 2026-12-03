@@ -149,7 +149,7 @@ test('the footer names the community links and opens the legal pages', async ({
 
   for (const { name, url } of [
     { name: 'Impressum', url: /\/info\/impressum$/ },
-    { name: 'Privacy', url: /\/info\/privacy$/ },
+    { name: 'Privacy policy', url: /\/info\/privacy$/ },
   ]) {
     await content.getByRole('link', { name, exact: true }).click();
     await expect(page).toHaveURL(url);

@@ -15,11 +15,6 @@
             </ion-button>
           }
           <h2 id="profile-group-title" class="pane-title" tabindex="-1">{{ paneTitle() | translate }}</h2>
-          @if (panePage() === 'logs') {
-            <ion-button fill="clear" class="pane-action" [attr.aria-label]="'SEND_LOGS' | translate" (click)="sendLogs()">
-              <ion-icon slot="icon-only" name="send-outline" aria-hidden="true" />
-            </ion-button>
-          }
         </div>
         <!-- One level below the pane title: section titles are h3 here, h2 on a page of their own. -->
         <div class="pane-column" appSubordinateHeadings>

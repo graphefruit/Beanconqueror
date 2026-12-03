@@ -81,8 +81,8 @@ export class ScaleDeviceComponent {
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
   protected readonly isIos = inject(Platform).is('ios');
-  /** Command delay and heartbeat; the connection mode only on iOS. The log link is no value. */
-  protected readonly expertCount = this.isIos ? 3 : 2;
+  /** The rows behind Troubleshooting: command delay, heartbeat, log and reset; the connection mode only on iOS. */
+  protected readonly expertCount = this.isIos ? 5 : 4;
   protected readonly pinFormatter = rangePin;
   protected readonly liveGraphLink = `${DEVICES_PATH}/live-graph`;
   /** Beside the hub on a wide tablet, the live graph opens there. */

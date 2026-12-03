@@ -19,5 +19,5 @@ export function logPage(page: Page): Locator {
 /** The entries of the log, newest first. */
 export function logEntries(page: Page): Locator {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
-  return page.locator('log ol').getByRole('listitem');
+  return page.locator('app-log-view ol').getByRole('listitem');
 }

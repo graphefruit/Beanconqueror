@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
-import { infoHelp, logEntries } from './support/info';
+import { infoHelp, logEntries, logPage } from './support/info';
 import { openFromProfile } from './support/profile';
 
 /**
@@ -22,6 +22,11 @@ async function openLogs(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/info\/logs$/);
 }
 
+async function openEntries(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'View logs' }).click();
+  await expect(page).toHaveURL(/\/info\/logs\/view$/);
+}
+
 test('the log page asks before it shares the log', async ({ page, native }) => {
   const copied: string[] = [];
   await native.mockCapacitor<ClipboardPlugin>('Clipboard', {
@@ -31,12 +36,22 @@ test('the log page asks before it shares the log', async ({ page, native }) => {
   });
   await startWithSkippedFirstRun(page);
   await openLogs(page);
-  // The entries are a short list: thousands of them at once left VoiceOver
-  // nothing to read or tap on this page.
+  // The entries are a page of their own and a short list: thousands of them
+  // at once left VoiceOver nothing to read or tap.
+  await openEntries(page);
   const entries = logEntries(page);
   await expect(entries.first()).toBeVisible();
   expect(await entries.count()).toBeLessThanOrEqual(100);
-  const send = page.getByRole('button', { name: 'Send logs' });
+  await page
+    .getByRole('banner')
+    .filter({ hasText: 'View logs' })
+    .getByRole('button', { name: 'back' })
+    .click();
+  await expect(page).toHaveURL(/\/info\/logs$/);
+  const send = logPage(page).getByRole('button', {
+    name: 'Share logs …',
+    exact: true,
+  });
 
   await send.click();
   const question = page.getByRole('alertdialog', { name: 'Share log?' });
@@ -63,8 +78,7 @@ test('the log page asks before it shares the log', async ({ page, native }) => {
 
   // The log shows that only the second request, the one agreed to, tried to
   // write the file.
-  await page.getByRole('button', { name: 'back' }).click();
-  await infoHelp(page).getByRole('link', { name: /^Logs/ }).click();
+  await openEntries(page);
   await expect(
     page.getByText(
       /writeFileForSharing for path - \["share\/Beanconqueror_logs_\d+\.json"\]/,
@@ -77,7 +91,10 @@ test('the question names what is shared and gives the focus back', async ({
 }) => {
   await startWithSkippedFirstRun(page);
   await openLogs(page);
-  const send = page.getByRole('button', { name: 'Send logs' });
+  const send = logPage(page).getByRole('button', {
+    name: 'Share logs …',
+    exact: true,
+  });
 
   await send.focus();
   await page.keyboard.press('Enter');
