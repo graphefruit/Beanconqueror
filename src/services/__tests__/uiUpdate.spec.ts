@@ -1263,6 +1263,14 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
     expect(calls).toEqual(['backup', 'UPDATE_17', 'UPDATE_18', 'UPDATE_19']);
   });
 
+  it('writes a new backup after an import, a kept one holds other data', async () => {
+    markDone(16);
+
+    await uiUpdate.checkUpdate(true);
+
+    expect(backup).toHaveBeenCalledOnceWith('UPDATE_17', false);
+  });
+
   it('tells the user once when the same update stayed open at the second start in a row', async () => {
     markDone(15);
     update16Done = false;
@@ -1299,7 +1307,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
     expect(stored.has(FAILED_DATA_UPDATE_STORAGE_KEY)).toBeFalse();
   });
 
-  it('gives no hint for an update before UPDATE_16, no backup holds the data before it', async () => {
+  it('backs up before an update up to UPDATE_15 and gives the hint when it stayed open', async () => {
     markDone(14);
     spyOn(
       uiUpdate as unknown as {
@@ -1313,9 +1321,15 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
     await uiUpdate.checkUpdate();
     await uiUpdate.checkUpdate();
 
-    expect(backup).not.toHaveBeenCalled();
-    expect(confirm).not.toHaveBeenCalled();
-    expect(stored.has(FAILED_DATA_UPDATE_STORAGE_KEY)).toBeFalse();
+    expect(backup.calls.allArgs()).toEqual([
+      ['UPDATE_15', true],
+      ['UPDATE_15', true],
+    ]);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(stored.get(FAILED_DATA_UPDATE_STORAGE_KEY)).toEqual({
+      update: 'UPDATE_15',
+      starts: 2,
+    });
   });
 
   it('shares the logs from the hint when the user wants to', async () => {

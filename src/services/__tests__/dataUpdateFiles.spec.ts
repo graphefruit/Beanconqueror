@@ -8,7 +8,6 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { FAILED_DATA_UPDATE_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
 import { StorageClass } from '../../classes/storageClass';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import {
   createLegacyBackup,
   createLegacyData,
@@ -317,17 +316,13 @@ describe('The backup before the data updates at the start', () => {
     expect(Object.fromEntries(device.data)).toEqual(before);
   });
 
-  itKnownWrong(
-    'is written before the updates up to UPDATE_15 change the data',
-    'they change it without a backup, the first one is written before UPDATE_16',
-    async () => {
-      await start(1, () => Promise.resolve(true));
+  it('is written before the updates up to UPDATE_15 change the data', async () => {
+    await start(1, () => Promise.resolve(true));
 
-      expect(backedUp.length).toBe(1);
-      expect(backedUp[0]?.writesBefore).toBe(0);
-      expect(backedUp[0]?.values).toEqual(before);
-    },
-  );
+    expect(backup).toHaveBeenCalledOnceWith('UPDATE_2', true);
+    expect(backedUp[0]?.writesBefore).toBe(0);
+    expect(backedUp[0]?.values).toEqual(before);
+  });
 
   it('is written before the updates change brews stored without a done update', async () => {
     await start(0, () => Promise.resolve(true));

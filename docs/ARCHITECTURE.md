@@ -1011,16 +1011,12 @@ is not recorded when the save failed. A second run finds nothing more to
 change. The log line carries numbers only (brews, repaired, grinders named
 "Standard").
 
-#### Backup before `UPDATE_16` and every later update
+#### Backup before the first open update
 
-Before the first open update from `UPDATE_16` on runs, `checkUpdate()` writes
+Before the first open update runs, whichever it is, `checkUpdate()` writes
 the current data into a backup file, once for all of them
-(`UIExportImportHelper.writeBackupBeforeMigration()`). Which updates get the
-backup follows from their number (`isBackedUpBefore()` in
-`src/services/dataUpdates/data-update-rules.ts`), so a new update cannot run
-without it. Data stored without any done update (its `VERSION` was lost or
-is of a very old app) is backed up before the first update instead, as the
-earlier updates change it as well. The content is that of the backup before
+(`UIExportImportHelper.writeBackupBeforeMigration()`), so no update, also
+none added later, changes data that is not backed up. The content is that of the backup before
 an import, the file is its own: `pre-import/Beanconqueror_pre_migration_<first open update>_<UTC>.zip`
 (`PreImportBackupService.writeBeforeMigration()`). It is listed with the
 backups to import as "Data before the update to 9.0", can be shared from
@@ -1031,7 +1027,9 @@ a start whose updates did not finish, no other is written, so failing starts
 do not fill the storage. For data without any done update that file is kept
 only when the last start noted `UPDATE_1` as still open (`FAILED_DATA_UPDATE`,
 `keepsEarlierMigrationBackup()`): `VERSION` can be lost again after the updates
-ran, and an older file would then not hold the current data. It is written under a name ending in `.part` and
+ran, and an older file would then not hold the current data. After an
+import in the settings a new file is always written: the data was just
+replaced, and a file kept from an earlier start holds other data. It is written under a name ending in `.part` and
 renamed when complete, so a full storage leaves no backup that looks complete.
 
 When it cannot be written, none of the updates runs, an alert says so and
@@ -1044,8 +1042,7 @@ imported file holds that data, and the data before the import was backed up
 already. When `getDataState()` is `'unknown'` (the database could not be
 read), neither the backup nor an update runs at that start.
 
-When the same update from `UPDATE_16` on stays open at two starts in a row
-(only these are backed up before they run), the user is told
+When the same update stays open at two starts in a row, the user is told
 once that the data from before it is backed up, with the choice to share the
 logs (`DATA_UPDATE_FAILED`). The count is stored under `FAILED_DATA_UPDATE`,
 a key of this installation only that is never exported

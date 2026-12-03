@@ -21,31 +21,13 @@ export const DATA_UPDATES: readonly string[] = [
   'UPDATE_19',
 ];
 
-/** The updates before it were released before the backup existed. */
-const FIRST_UPDATE_BACKED_UP_BEFORE = 16;
-
-/**
- * Whether the current data is written into a backup file before `_update`
- * runs: every update from UPDATE_16 on, also each one added later, so a new
- * update can never run without one. Before every update when `_noneDone`:
- * data stored without a done update has lost its VERSION or is of a very
- * old app, and the earlier updates change it as well.
- */
-export function isBackedUpBefore(_update: string, _noneDone: boolean): boolean {
-  const match = /^UPDATE_(\d+)$/.exec(_update);
-  return (
-    match !== null &&
-    (_noneDone || Number(match[1]) >= FIRST_UPDATE_BACKED_UP_BEFORE)
-  );
-}
-
 /**
  * Whether a backup written before `_update` at an earlier start is kept
- * instead of a new one. An update from UPDATE_16 on runs once, so such a
- * backup holds the data before it. Data without a done update can lose its
- * VERSION again after its updates finished: then that backup is of older
- * data, and it is kept only when `_previousFailed`, what the last start
- * stored by nextFailedDataUpdate(), says `_update` stayed open.
+ * instead of a new one. An update runs once, so such a backup holds the
+ * data before it. Data without a done update can lose its VERSION again
+ * after its updates finished: then that backup is of older data, and it is
+ * kept only when `_previousFailed`, what the last start stored by
+ * nextFailedDataUpdate(), says `_update` stayed open.
  */
 export function keepsEarlierMigrationBackup(
   _update: string,

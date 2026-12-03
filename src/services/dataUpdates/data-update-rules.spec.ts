@@ -1,39 +1,13 @@
 import {
   DATA_UPDATES,
   dataUpdateSignal,
-  isBackedUpBefore,
   keepsEarlierMigrationBackup,
   nextFailedDataUpdate,
   showsFailedDataUpdateHint,
 } from './data-update-rules';
 
 describe('Data update rules', () => {
-  it('backs the data up before every update from UPDATE_16 on', () => {
-    expect(
-      DATA_UPDATES.filter((_update) => isBackedUpBefore(_update, false)),
-    ).toEqual(['UPDATE_16', 'UPDATE_17', 'UPDATE_18', 'UPDATE_19']);
-  });
-
-  it('backs the data up before an update added later', () => {
-    expect(isBackedUpBefore('UPDATE_20', false)).toBeTrue();
-    expect(isBackedUpBefore('UPDATE_100', false)).toBeTrue();
-  });
-
-  it('does not back up before the updates released earlier or an unknown name', () => {
-    expect(isBackedUpBefore('UPDATE_15', false)).toBeFalse();
-    expect(isBackedUpBefore('UPDATE_1', false)).toBeFalse();
-    expect(isBackedUpBefore('UPDATE_16_FIX', false)).toBeFalse();
-    expect(isBackedUpBefore('', false)).toBeFalse();
-  });
-
-  it('backs the data up before every update when no update was done', () => {
-    expect(
-      DATA_UPDATES.filter((_update) => isBackedUpBefore(_update, true)),
-    ).toEqual([...DATA_UPDATES]);
-    expect(isBackedUpBefore('UPDATE_16_FIX', true)).toBeFalse();
-  });
-
-  it('keeps a backup of an earlier start for the updates from UPDATE_16 on', () => {
+  it('keeps a backup of an earlier start when an update was done', () => {
     expect(
       keepsEarlierMigrationBackup('UPDATE_16', false, undefined),
     ).toBeTrue();

@@ -26,7 +26,6 @@ import {
   DATA_UPDATES,
   DataUpdateSignal,
   dataUpdateSignal,
-  isBackedUpBefore,
   keepsEarlierMigrationBackup,
   nextFailedDataUpdate,
   showsFailedDataUpdateHint,
@@ -82,13 +81,13 @@ export class UIUpdate {
    * it comes from had run, but UPDATE_18 runs on each of these backups. A
    * backup restored at the start goes by its VERSION entry alone.
    *
-   * Before the first open update that isBackedUpBefore() the current data is
-   * written into a backup file, once; for data without any done update
-   * before the first one, see keepsEarlierMigrationBackup(). When it cannot
-   * be written, none of
-   * them runs and the next start tries again. Not for an empty database,
-   * and not for UPDATE_18 opened again by an import: the imported file holds
-   * that data, and the data before the import was backed up already.
+   * Before the first open update the current data is written into a backup
+   * file, once; whether one of an earlier start is kept, see
+   * keepsEarlierMigrationBackup(), after an import never. When it cannot be
+   * written, none of them runs and the next start tries again. Not for an
+   * empty database, and not for UPDATE_18 opened again by an import: the
+   * imported file holds that data, and the data before the import was
+   * backed up already.
    *
    * When the stored data cannot be read, neither the backup nor an update
    * runs; the next start tries again.
@@ -111,21 +110,11 @@ export class UIUpdate {
       !this.uiVersionStorage.getVersion().checkIfDataVersionWasUpdated(_update);
     const openAtStart = hasData && DATA_UPDATES.some(isOpen);
     const noneDone = DATA_UPDATES.every(isOpen);
-    const backsUpBefore = (_update: string) =>
-      isBackedUpBefore(_update, noneDone);
     let backedUp = true;
     this.unsavedUpdate = undefined;
 
     try {
-      let backupPending =
-        hasData &&
-        DATA_UPDATES.some(
-          (_update) =>
-            backsUpBefore(_update) &&
-            !this.uiVersionStorage
-              .getVersion()
-              .checkIfDataVersionWasUpdated(_update),
-        );
+      let backupPending = openAtStart;
       if (_afterImport) {
         await this.__reopenDataVersion('UPDATE_18');
       }
@@ -145,7 +134,6 @@ export class UIUpdate {
       for (const updateVersion of DATA_UPDATES) {
         if (
           backupPending &&
-          backsUpBefore(updateVersion) &&
           !version.checkIfDataVersionWasUpdated(updateVersion)
         ) {
           backupPending = false;
@@ -156,11 +144,13 @@ export class UIUpdate {
             : undefined;
           backedUp = await this.uiExportImportHelper.writeBackupBeforeMigration(
             updateVersion,
-            keepsEarlierMigrationBackup(
-              updateVersion,
-              noneDone,
-              previousFailed,
-            ),
+            // The data was just replaced, a kept backup holds other data.
+            !_afterImport &&
+              keepsEarlierMigrationBackup(
+                updateVersion,
+                noneDone,
+                previousFailed,
+              ),
           );
           if (!backedUp) {
             break;
@@ -175,14 +165,9 @@ export class UIUpdate {
           break;
         }
       }
-      // The user was told already when the backup failed. The hint says the
-      // data is backed up, which only holds for an update backed up before.
+      // The user was told already when the backup failed.
       if (backedUp && hasData && !_afterImport) {
-        await this.__noteFailedUpdate(
-          failedUpdate !== undefined && backsUpBefore(failedUpdate)
-            ? failedUpdate
-            : undefined,
-        );
+        await this.__noteFailedUpdate(failedUpdate);
       }
     } catch (ex) {
       if (this.uiAlert.isLoadingSpinnerShown()) {
