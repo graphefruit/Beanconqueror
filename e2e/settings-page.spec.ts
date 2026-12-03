@@ -27,10 +27,11 @@ import { toast } from './support/toast';
  */
 
 /** The section headings of the groups, below the page title (web build). */
-const SECTIONS: Partial<Record<SettingsGroup, string[]>> = {
+const SECTIONS: Record<SettingsGroup, string[]> = {
+  Devices: ['Bluetooth devices', 'Machines', 'For all devices'],
   Brewing: ['Rating', 'While brewing', 'Brew form and list', 'Fields'],
   Beans: ['Rating', 'Fields', 'Manage features'],
-  'Data & backup': ['Transfer Data', 'On this device'],
+  'Data & backup': ['Status', 'Restore', 'Excel', 'On this device'],
   General: [
     'Language & region',
     'Start',
@@ -49,6 +50,7 @@ const SECTIONS: Partial<Record<SettingsGroup, string[]>> = {
     'Brew by Weight Webhook',
     'AI Bean Import',
   ],
+  'Info & help': ['Help', 'App', 'Legal'],
 };
 
 /** The stored values of `keys`, nested ones as `parent.child`. */

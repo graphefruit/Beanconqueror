@@ -9,12 +9,20 @@ import {
 } from '@zip.js/zip.js';
 
 import { expect, test } from './fixtures';
+import { doubleTextSize, expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
-import { startOnSettings, storedSettings } from './support/settings';
+import { measureLayout } from './support/layout';
+import { showProfileHub } from './support/profile';
+import {
+  openSettings,
+  settingsPage,
+  startOnSettings,
+  storedSettings,
+} from './support/settings';
 import { readStoredValue } from './support/stored-values';
 
 /**
- * The transfer section of the settings in the browser: the export downloads
+ * The group Data & backup in the browser: its state, then the export downloads
  * the backup file, the Excel export a table, and the search for automatic
  * backups finds none, as the browser has no file system. Importing a backup is
  * in import-backup.spec.ts.
@@ -49,6 +57,41 @@ async function backupContent(
   return JSON.parse(text) as Record<string, unknown[]>;
 }
 
+test('the group Data & backup says how old the backup is and stays readable in light, dark and at 200 % text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await startOnSettings(page);
+  await showProfileHub(page);
+  // The browser keeps no automatic backup.
+  await expect(
+    page.locator('app-profile').getByRole('link', { name: /^Data & backup/ }),
+  ).toHaveAccessibleName(/No automatic backup yet/);
+
+  await openSettings(page, 'Data & backup');
+  const group = settingsPage(page);
+  await expect(group.getByRole('heading', { level: 2 })).toHaveText([
+    'Status',
+    'Restore',
+    'Excel',
+    'On this device',
+  ]);
+  await expect(
+    group.getByText('There is no automatic backup on this device yet.'),
+  ).toBeVisible();
+  // The export is the one main action, first after the status.
+  await expect(
+    group.getByRole('button', { name: /^Export now \(ZIP\)/ }),
+  ).toBeVisible();
+  await expect(
+    group.getByRole('button', { name: /^Import from file/ }),
+  ).toHaveAccessibleName(/Replaces all data on this device/);
+  await expectNoAxeViolations(page);
+
+  await doubleTextSize(page);
+  expect((await measureLayout(page)).overflowing).toEqual([]);
+});
+
 test('the export downloads the data without the passwords, which stay in the app', async ({
   page,
 }) => {
@@ -62,7 +105,7 @@ test('the export downloads the data without the passwords, which stay in the app
   );
 
   const download = await downloaded(page, () =>
-    page.getByRole('button', { name: /^Export / }).click(),
+    page.getByRole('button', { name: /^Export now/ }).click(),
   );
   expect(download.suggestedFilename()).toBe('Beanconqueror.zip');
 

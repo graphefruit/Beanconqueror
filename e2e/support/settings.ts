@@ -73,31 +73,56 @@ export async function openSettings(
   ).toHaveText(group);
 }
 
-/** The devices in the group Devices, each a section of its own. */
-export type DeviceSection =
-  | 'Bluetooth scale'
-  | 'Pressure device'
-  | 'Temperature device'
-  | 'Refractometer device';
+/** The pages below the group Devices, by the name of their row and title. */
+export const DEVICE_PAGES = {
+  Scale: 'waage',
+  'Pressure sensor': 'drucksensor',
+  Thermometer: 'thermometer',
+  Refractometer: 'refraktometer',
+  'Known devices': 'bekannte-geraete',
+  'Live graph': 'live-graph',
+} as const;
 
-/** The section of a device in the group Devices, by its heading. */
-export function deviceSection(page: Page, name: DeviceSection): Locator {
-  return settingsPage(page)
-    .locator('ion-card')
-    .filter({ has: page.getByRole('heading', { name, exact: true }) });
+export type DevicePage = keyof typeof DEVICE_PAGES;
+
+/** The page of a device on show. */
+export function devicePage(page: Page): Locator {
+  return page.locator('app-device-page:not(.ion-page-hidden)');
 }
 
-/** Scrolls the section of a device into view. */
-export async function showDeviceSection(
+/**
+ * Opens the page `name` from the group Devices, as users do; the group opens
+ * from the hub first unless it is on show.
+ */
+export async function openDevicePage(
   page: Page,
-  name: DeviceSection,
+  name: DevicePage,
 ): Promise<void> {
-  await deviceSection(page, name).scrollIntoViewIfNeeded();
+  if (!page.url().endsWith('/home/profile/settings/geraete')) {
+    await openSettings(page, 'Devices');
+  }
+  await settingsPage(page)
+    .getByRole('link', { name: new RegExp(`^${escape(name)}`) })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`/home/profile/settings/geraete/${DEVICE_PAGES[name]}$`),
+  );
+  await expect(devicePage(page).getByRole('heading', { level: 1 })).toHaveText(
+    name,
+  );
 }
 
-/** The settings group page on show. */
+/** Back from a device page to the group Devices. */
+export async function backToDevices(page: Page): Promise<void> {
+  await devicePage(page).getByRole('button', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete$/);
+}
+
+/** The settings group page or device page on show. */
 export function settingsPage(page: Page): Locator {
-  return page.locator(`${SETTINGS_PAGE}:not(.ion-page-hidden)`);
+  return page.locator(
+    `${SETTINGS_PAGE}:not(.ion-page-hidden), app-device-page:not(.ion-page-hidden)`,
+  );
 }
 
 export async function storedSettings(page: Page): Promise<StoredSettings> {

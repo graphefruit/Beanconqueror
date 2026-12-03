@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 
 import { isSettingsGroup } from '../../stores/profile-hub-rules';
+import { DEVICE_ROUTES } from '../profile/devices/devices.routes';
 
 const statistics = () => import('../statistic/statistic.page');
 const brewParameters = () => import('../brew-parameter/brew-parameter.routes');
@@ -76,13 +77,10 @@ export const routes: Routes = [
     pathMatch: 'full',
   },
   // The pages of the devices group; the group itself is the route below.
-  {
-    path: 'profile/settings/geraete',
-    loadChildren: () =>
-      import('../profile/devices/devices.routes').then(
-        (module) => module.DEVICE_ROUTES,
-      ),
-  },
+  ...DEVICE_ROUTES.map((route) => ({
+    ...route,
+    path: `profile/settings/geraete/${route.path}`,
+  })),
   {
     path: 'profile/settings/:group',
     canActivate: [knownGroup],

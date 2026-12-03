@@ -23,6 +23,7 @@ import {
   nameOf,
   SectionHarness,
 } from '../../../../test-utils/settings-section-harness';
+import { routes as homeRoutes } from '../../../home/home.routes';
 import { DevicePageComponent } from '../device-page.component';
 import { DevicesOverviewComponent } from '../devices-overview.component';
 import { KnownDevicesAllComponent } from '../known-devices-all.component';
@@ -581,3 +582,23 @@ async function until(condition: () => boolean): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve));
   }
 }
+
+describe('routes of the devices group', () => {
+  it('hangs a page per device below the group, before the group route', async () => {
+    const paths = homeRoutes.map((route) => route.path);
+    const group = paths.indexOf('profile/settings/:group');
+    for (const page of ['waage', 'live-graph', 'bekannte-geraete']) {
+      const index = paths.indexOf(`profile/settings/geraete/${page}`);
+      expect(index).withContext(page).toBeGreaterThan(-1);
+      expect(index).withContext(page).toBeLessThan(group);
+      expect(homeRoutes[index].data).toEqual({ page });
+    }
+    const loaded = await homeRoutes
+      .find((route) => route.path === 'profile/settings/geraete/waage')
+      .loadComponent();
+    // The router takes the default export of the module.
+    expect(
+      (loaded as { default: unknown }).default === DevicePageComponent,
+    ).toBeTrue();
+  });
+});

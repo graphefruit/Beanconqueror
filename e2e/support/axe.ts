@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /**
  * axe with "page-has-heading-one" checked for real. axe passes the rule
@@ -78,5 +78,47 @@ export async function settleAnimations(page: Page): Promise<void> {
       );
       await nextFrame();
     }
+  });
+}
+
+/** Switches the app to the dark palette and back, as the theme setting does. */
+export async function setDarkTheme(page: Page, dark: boolean): Promise<void> {
+  await page.evaluate(
+    (on) => document.documentElement.classList.toggle('ion-palette-dark', on),
+    dark,
+  );
+}
+
+/**
+ * axe finds nothing on the screen in light and in dark; `exclude` names
+ * selectors of known findings, each with its reason at the call.
+ */
+export async function expectNoAxeViolations(
+  page: Page,
+  ...exclude: string[]
+): Promise<void> {
+  for (const dark of [false, true]) {
+    await setDarkTheme(page, dark);
+    await settleAnimations(page);
+    let builder = axe(page);
+    for (const selector of exclude) {
+      builder = builder.exclude(selector);
+    }
+    const results = await builder.analyze();
+    expect(
+      results.violations.map(
+        ({ id, nodes }) =>
+          `${id}: ${nodes.map((node) => node.target.join(' ')).join(' | ')}`,
+      ),
+      dark ? 'dark' : 'light',
+    ).toEqual([]);
+  }
+  await setDarkTheme(page, false);
+}
+
+/** Text at 200 %, as with the largest text size of the system. */
+export async function doubleTextSize(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
   });
 }

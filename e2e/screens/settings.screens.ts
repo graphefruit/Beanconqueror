@@ -5,12 +5,12 @@ import { dialogsClosed } from '../support/beans';
 import { openAddBrew } from '../support/brew-form';
 import {
   choose,
-  deviceSection,
+  devicePage,
+  openDevicePage,
   openSettings,
   scrollSettingsBy,
   SETTINGS_GROUPS,
   settingsHeights,
-  showDeviceSection,
   startOnSettings,
   switchOn,
   type SettingsGroup,
@@ -93,31 +93,31 @@ test('settings with their further fields shown', async ({ page }) => {
   await choose(page, 'Provider', 'OpenAI');
   await shotsWhileScrolling(page, 'privacy-expanded');
 
-  await openSettings(page, 'Devices');
-  await showDeviceSection(page, 'Bluetooth scale');
+  await openDevicePage(page, 'Scale');
   await switchOn(
-    page.getByRole('checkbox', { name: 'Start timer automatically?' }),
+    page.getByRole('switch', { name: 'Start timer automatically?' }),
   );
   await switchOn(
-    page.getByRole('checkbox', { name: /^Espresso - Automatically stop brew/ }),
+    page.getByRole('switch', { name: /^Espresso - Automatically stop brew/ }),
   );
-  await page.getByRole('button', { name: /^Weight Reset colors/ }).click();
   await shotsWhileScrolling(page, 'scale-expanded');
 
-  await showDeviceSection(page, 'Pressure device');
+  await openDevicePage(page, 'Live graph');
+  await page.getByRole('button', { name: /^Weight Reset colors/ }).click();
+  await shotsWhileScrolling(page, 'live-graph-expanded');
+
+  await openDevicePage(page, 'Pressure sensor');
   await switchOn(
-    page.getByRole('checkbox', {
-      name: 'Start timer with predefined pressure',
-    }),
+    page.getByRole('switch', { name: 'Start timer with predefined pressure' }),
   );
   await switchOn(
-    page.getByRole('checkbox', { name: 'Stop timer with predefined pressure' }),
+    page.getByRole('switch', { name: 'Stop timer with predefined pressure' }),
   );
   await shotsWhileScrolling(page, 'pressure-expanded');
 
-  await showDeviceSection(page, 'Temperature device');
+  await openDevicePage(page, 'Thermometer');
   await switchOn(
-    page.getByRole('checkbox', {
+    page.getByRole('switch', {
       name: 'Start timer with predefined temperature',
     }),
   );
@@ -154,8 +154,8 @@ test('settings dialogs', async ({ page }) => {
   await openSettings(page, 'Devices');
   await shot(page, 'scale-connected');
 
-  await showDeviceSection(page, 'Pressure device');
-  await deviceSection(page, 'Pressure device')
+  await openDevicePage(page, 'Pressure sensor');
+  await devicePage(page)
     .getByRole('button', { name: 'Connect', exact: true })
     .click();
   await expect(page.getByRole('alertdialog')).toBeVisible();

@@ -1,3 +1,18 @@
+// The list is a card of rows (_bq-blocks.scss) on the page background.
+ion-list {
+  background: var(--bq-surface-card);
+  border: 1px solid var(--bq-border-card);
+  border-radius: var(--bq-radius-card);
+}
+
+ion-item {
+  --background: var(--bq-surface-card);
+}
+
+ion-label p {
+  color: var(--bq-text-secondary);
+}
+
 .known-heading {
   margin: 12px 0 4px;
   font-size: var(--bq-type-body);
