@@ -7,6 +7,7 @@ import {
   startDone,
   startWith,
 } from './support/first-run-data';
+import { infoHelp, logPage } from './support/info';
 import type { NativeBoundary } from './support/native';
 import { openFromProfile } from './support/profile';
 import { readStoredValue } from './support/stored-values';
@@ -68,9 +69,7 @@ const PAGES = [
 ] as const;
 
 function infoLinks(page: Page) {
-  return page
-    .locator('app-settings-group-page:not(.ion-page-hidden) app-info-help')
-    .getByRole('link');
+  return infoHelp(page).getByRole('link');
 }
 
 async function openInfo(page: Page): Promise<void> {
@@ -116,9 +115,7 @@ test('the info page groups help, the app and the legal texts', async ({
   page,
 }) => {
   await startAtInfo(page);
-  const content = page.locator(
-    'app-settings-group-page:not(.ion-page-hidden) app-info-help',
-  );
+  const content = infoHelp(page);
   await expect(content.getByRole('heading', { level: 2 })).toHaveText([
     'Help',
     'App',
@@ -248,12 +245,10 @@ test('the log page switches the device logs in one place, and the info page name
 }) => {
   await startAtInfo(page);
   await openInfoPage(page, 'Logs Device logs off', 'Logs');
-  const scale = page
-    .locator('log ion-content')
-    .getByRole('checkbox', { name: 'Bluetooth scale' });
-  await expect(
-    page.locator('log ion-content').getByRole('checkbox'),
-  ).toHaveCount(4);
+  const scale = logPage(page).getByRole('checkbox', {
+    name: 'Bluetooth scale',
+  });
+  await expect(logPage(page).getByRole('checkbox')).toHaveCount(4);
 
   await scale.click();
   await expect(scale).toBeChecked();

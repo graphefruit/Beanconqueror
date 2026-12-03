@@ -79,7 +79,6 @@
   // its content because --height is auto.
   ion-modal.bq-sheet {
     --height: auto;
-    --min-height: auto !important;
     --max-height: calc(100% - var(--bq-space-8));
     --background: var(--bq-surface-page);
   }
@@ -88,7 +87,6 @@
   // it without breakpoints there, so it is no .modal-sheet.
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
     --width: min(440px, calc(100% - 2 * var(--bq-content-gutter)));
-    --min-width: auto !important;
     --max-height: 80%;
     --border-radius: var(--bq-radius-card);
   }

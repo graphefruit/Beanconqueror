@@ -22,7 +22,7 @@ export async function measureLayout(page: Page): Promise<Layout> {
       parseFloat(
         getComputedStyle(document.documentElement).getPropertyValue(name),
       );
-    const describe = (element: Element) =>
+    const nameOf = (element: Element) =>
       [element.tagName.toLowerCase(), element.classList[0]]
         .filter(Boolean)
         .join('.');
@@ -52,14 +52,14 @@ export async function measureLayout(page: Page): Promise<Layout> {
         .filter(visible)
         .map((child) => {
           const rect = child.getBoundingClientRect();
-          return { name: describe(child), left: rect.left, right: rect.right };
+          return { name: nameOf(child), left: rect.left, right: rect.right };
         }),
     );
 
     const blockButtons = [...front.querySelectorAll('ion-button.button-block')]
       .filter(visible)
       .map((button) => ({
-        name: button.textContent?.trim() ?? describe(button),
+        name: button.textContent?.trim() ?? nameOf(button),
         width: button.getBoundingClientRect().width,
       }));
 
@@ -73,7 +73,7 @@ export async function measureLayout(page: Page): Promise<Layout> {
     ];
     const overflowing = scrollers
       .filter((element) => element.scrollWidth > element.clientWidth + 1)
-      .map(describe);
+      .map(nameOf);
 
     return {
       viewportWidth: window.innerWidth,

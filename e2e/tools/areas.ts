@@ -1,6 +1,7 @@
 /**
  * Areas of the app and the E2E specs that cover them, so a local run can stay with the specs of
- * the changed area (`pnpm e2e:affected`). CI still runs the full suite.
+ * the changed area (`pnpm e2e:affected`). CI still runs the full suite in Berlin time, and the
+ * `@date` specs in UTC as well (`pnpm e2e:area`).
  *
  * The tags live here rather than in the specs: most specs have no describe block of their own,
  * and wrapping them in one would re-indent every file.
@@ -12,6 +13,9 @@ export type Area =
   | '@bean'
   | '@brew'
   | '@data'
+  // Not an area of the app: specs that read or show dates, ages, date sorting, daily statistics
+  // or Excel files. CI runs them in UTC as well (`pnpm e2e:area @date`).
+  | '@date'
   | '@graph'
   | '@import'
   | '@info'
@@ -28,37 +32,37 @@ export type Area =
 export const SMOKE_SPEC = 'e2e/smoke.spec.ts';
 
 export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
-  'e2e/a11y-bean-filter.spec.ts': ['@a11y', '@bean'],
+  'e2e/a11y-bean-filter.spec.ts': ['@a11y', '@bean', '@date'],
   'e2e/a11y-brew-form.spec.ts': ['@a11y', '@brew'],
-  'e2e/a11y-forms.spec.ts': ['@a11y', '@bean', '@brew'],
+  'e2e/a11y-forms.spec.ts': ['@a11y', '@bean', '@brew', '@date'],
   'e2e/a11y-headings.spec.ts': ['@a11y'],
   'e2e/a11y-tabs.spec.ts': ['@a11y'],
-  'e2e/a11y-texts.spec.ts': ['@a11y'],
+  'e2e/a11y-texts.spec.ts': ['@a11y', '@date'],
   'e2e/accessibility.spec.ts': ['@a11y'],
   'e2e/announcements.spec.ts': ['@a11y', '@brew'],
-  'e2e/baristamode.spec.ts': ['@barista'],
-  'e2e/bean-add.spec.ts': ['@bean'],
+  'e2e/baristamode.spec.ts': ['@barista', '@date'],
+  'e2e/bean-add.spec.ts': ['@bean', '@date'],
   'e2e/bean-archive.spec.ts': ['@bean'],
   'e2e/bean-blend.spec.ts': ['@bean'],
   'e2e/bean-delete.spec.ts': ['@bean', '@data'],
-  'e2e/bean-detail.spec.ts': ['@bean'],
+  'e2e/bean-detail.spec.ts': ['@bean', '@date'],
   'e2e/bean-edit.spec.ts': ['@bean'],
-  'e2e/bean-freeze.spec.ts': ['@bean'],
-  'e2e/bean-list.spec.ts': ['@bean'],
-  'e2e/bean-parameter.spec.ts': ['@bean', '@profile'],
+  'e2e/bean-freeze.spec.ts': ['@bean', '@date'],
+  'e2e/bean-list.spec.ts': ['@bean', '@date'],
+  'e2e/bean-parameter.spec.ts': ['@bean', '@profile', '@date'],
   'e2e/bean-photo.spec.ts': ['@bean', '@overlay'],
-  'e2e/bean-search-filter-sort.spec.ts': ['@bean'],
+  'e2e/bean-search-filter-sort.spec.ts': ['@bean', '@date'],
   'e2e/bean-select.spec.ts': ['@bean'],
   'e2e/bean-varieties.spec.ts': ['@bean'],
   'e2e/brew-add-button.spec.ts': ['@brew', '@layout'],
-  'e2e/brew-card-actions.spec.ts': ['@brew'],
+  'e2e/brew-card-actions.spec.ts': ['@brew', '@date'],
   'e2e/brew-detail-graph.spec.ts': ['@brew', '@graph'],
   'e2e/brew-form-graph.spec.ts': ['@brew'],
   'e2e/brew-form-methods.spec.ts': ['@brew', '@preparation'],
   'e2e/brew-cut.spec.ts': ['@brew', '@a11y'],
   'e2e/brew-foreign-tools.spec.ts': ['@brew', '@preparation', '@data'],
-  'e2e/brew-journey.spec.ts': ['@brew'],
-  'e2e/brew-list-toolbar.spec.ts': ['@brew'],
+  'e2e/brew-journey.spec.ts': ['@brew', '@date'],
+  'e2e/brew-list-toolbar.spec.ts': ['@brew', '@date'],
   'e2e/brew-list.spec.ts': ['@brew'],
   'e2e/brew-parameters.spec.ts': ['@brew'],
   'e2e/brew-quick-action.spec.ts': ['@brew'],
@@ -70,7 +74,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/change-info.spec.ts': ['@data'],
   'e2e/cupping-flavors.spec.ts': ['@brew', '@bean'],
   'e2e/cupping-radar.spec.ts': ['@brew', '@bean'],
-  'e2e/dashboard.spec.ts': ['@app', '@brew'],
+  'e2e/dashboard.spec.ts': ['@app', '@brew', '@date'],
   'e2e/deeplink.spec.ts': ['@app', '@mill', '@brew'],
   'e2e/delete-interrupted.spec.ts': ['@data', '@mill'],
   'e2e/delete-with-brews.spec.ts': [
@@ -84,7 +88,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/device-identity.spec.ts': ['@data'],
   'e2e/duplicate-entries.spec.ts': ['@brew', '@data'],
   'e2e/extraction-chart.spec.ts': ['@brew'],
-  'e2e/first-run-dialogs.spec.ts': ['@app'],
+  'e2e/first-run-dialogs.spec.ts': ['@app', '@date'],
   'e2e/fonts.spec.ts': ['@layout'],
   'e2e/form-controls.spec.ts': ['@a11y', '@bean', '@settings'],
   'e2e/graph-actions.spec.ts': ['@graph'],
@@ -94,9 +98,9 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/graph-edit.spec.ts': ['@graph'],
   'e2e/graph-library.spec.ts': ['@brew'],
   'e2e/graph-list.spec.ts': ['@graph', '@profile'],
-  'e2e/green-bean-actions.spec.ts': ['@roasting', '@bean'],
-  'e2e/green-bean-edit.spec.ts': ['@roasting'],
-  'e2e/green-bean-list.spec.ts': ['@roasting'],
+  'e2e/green-bean-actions.spec.ts': ['@roasting', '@bean', '@date'],
+  'e2e/green-bean-edit.spec.ts': ['@roasting', '@date'],
+  'e2e/green-bean-list.spec.ts': ['@roasting', '@date'],
   'e2e/helper.spec.ts': ['@app'],
   'e2e/import-backup.spec.ts': ['@import', '@overlay', '@settings'],
   'e2e/info.spec.ts': ['@info'],
@@ -112,20 +116,20 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   ],
   'e2e/list-fields-link.spec.ts': ['@a11y', '@bean', '@brew'],
   'e2e/list-turn.spec.ts': ['@layout', '@bean', '@brew'],
-  'e2e/mill-actions.spec.ts': ['@mill', '@settings', '@brew'],
+  'e2e/mill-actions.spec.ts': ['@mill', '@settings', '@brew', '@date'],
   'e2e/mill-add.spec.ts': ['@mill'],
   'e2e/mill-edit.spec.ts': ['@mill'],
-  'e2e/mill-list.spec.ts': ['@mill', '@profile'],
-  'e2e/mill-select.spec.ts': ['@mill', '@brew'],
+  'e2e/mill-list.spec.ts': ['@mill', '@profile', '@date'],
+  'e2e/mill-select.spec.ts': ['@mill', '@brew', '@date'],
   'e2e/navigation.spec.ts': ['@app', '@profile'],
   'e2e/overlay-stack-a11y.spec.ts': ['@a11y'],
   'e2e/overlays.spec.ts': ['@a11y'],
   'e2e/phone-landscape.spec.ts': ['@layout'],
-  'e2e/preparation-actions.spec.ts': ['@preparation'],
+  'e2e/preparation-actions.spec.ts': ['@preparation', '@date'],
   'e2e/preparation-add.spec.ts': ['@preparation'],
   'e2e/preparation-edit.spec.ts': ['@preparation'],
   'e2e/preparation-list.spec.ts': ['@preparation', '@profile'],
-  'e2e/preparation-select.spec.ts': ['@preparation', '@brew'],
+  'e2e/preparation-select.spec.ts': ['@preparation', '@brew', '@date'],
   'e2e/preparation-tools.spec.ts': ['@preparation', '@brew', '@data'],
   'e2e/profile.spec.ts': ['@profile'],
   'e2e/profile-hub.spec.ts': ['@profile', '@settings', '@a11y'],
@@ -135,31 +139,47 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/roasting-machine-list.spec.ts': ['@roasting'],
   'e2e/roasting-machine-select.spec.ts': ['@roasting', '@bean'],
   'e2e/sections.spec.ts': ['@profile', '@settings'],
-  'e2e/settings-data.spec.ts': ['@settings', '@import'],
-  'e2e/settings-devices.spec.ts': ['@settings', '@brew'],
-  'e2e/settings-page.spec.ts': ['@settings'],
+  'e2e/settings-data.spec.ts': ['@settings', '@import', '@date'],
+  'e2e/settings-devices.spec.ts': ['@settings', '@brew', '@date'],
+  'e2e/settings-page.spec.ts': ['@settings', '@date'],
   'e2e/shared-overlays.spec.ts': ['@overlay', '@brew', '@settings'],
   'e2e/sheet-close.spec.ts': ['@a11y', '@bean', '@brew'],
-  'e2e/share-bean-image.spec.ts': ['@bean'],
-  'e2e/share-brew-image.spec.ts': ['@brew'],
+  'e2e/share-bean-image.spec.ts': ['@bean', '@date'],
+  'e2e/share-brew-image.spec.ts': ['@brew', '@date'],
+  'e2e/small-screen.layout.spec.ts': [
+    '@layout',
+    '@app',
+    '@bean',
+    '@brew',
+    '@info',
+    '@settings',
+    '@date',
+  ],
   'e2e/share-logs.spec.ts': ['@info'],
   [SMOKE_SPEC]: ['@app'],
   'e2e/speech-settings.spec.ts': ['@a11y', '@brew', '@settings'],
   'e2e/standard-mill.spec.ts': ['@mill', '@data'],
-  'e2e/statistic.spec.ts': ['@statistic'],
+  'e2e/statistic.spec.ts': ['@statistic', '@date'],
   'e2e/suggestion-list.spec.ts': ['@bean'],
   'e2e/system-bars.spec.ts': ['@layout', '@settings'],
   'e2e/tablet.spec.ts': ['@layout'],
-  'e2e/typography.spec.ts': ['@layout'],
-  'e2e/unwrapped.spec.ts': ['@statistic'],
+  'e2e/typography.spec.ts': ['@layout', '@date'],
+  'e2e/unwrapped.spec.ts': ['@statistic', '@date'],
   'e2e/update-from-8-8.spec.ts': ['@data', '@app'],
-  'e2e/water-actions.spec.ts': ['@water'],
+  'e2e/water-actions.spec.ts': ['@water', '@date'],
   'e2e/water-add.spec.ts': ['@water'],
   'e2e/water-edit.spec.ts': ['@water'],
   'e2e/water-list.spec.ts': ['@water', '@profile'],
   'e2e/water-select.spec.ts': ['@water', '@brew'],
   'e2e/webview-unsupported.spec.ts': ['@app'],
 };
+
+/** The specs of one area, e.g. `@date`. */
+export function specsOf(area: Area): string[] {
+  return Object.keys(SPEC_AREAS)
+    .filter((spec) => SPEC_AREAS[spec]?.includes(area))
+    .sort();
+}
 
 /** Source paths that belong to one area. A path not listed here or below runs the full suite. */
 export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
@@ -263,6 +283,7 @@ const WITHOUT_E2E = [
   'e2e/perf/',
   'e2e/screens/',
   'e2e/tools/affected.ts',
+  'e2e/tools/area.ts',
   'e2e/tools/areas.ts',
   'fastlane/',
   'ios/',

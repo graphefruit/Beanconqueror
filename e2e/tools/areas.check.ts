@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -9,12 +9,21 @@ import {
   SMOKE_SPEC,
   SOURCE_AREAS,
   SPEC_AREAS,
+  specsOf,
 } from './areas.ts';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const specsOnDisk = readdirSync(`${repo}e2e`)
   .filter((file) => file.endsWith('.spec.ts'))
   .map((file) => `e2e/${file}`);
+
+/**
+ * Hints that a spec reads or shows a date, an age, a date sort, the daily statistics or an Excel
+ * file. CI runs only the specs tagged `@date` in UTC, so a spec with a hint and no tag would lose
+ * its UTC check without anyone noticing.
+ */
+const DATE_HINTS =
+  /local-time|support\/statistics|setFixedTime|\b\d\d\.\d\d\.20\d\d\b|last used|roast(ing)?[ _]date|buy date|purchase date|freez(e|ing)[ _]date|frozen information|thaw|excel|date format|days without|days_ago|unwrapped|calendar|BREW_DATE/i;
 
 function specsFor(...changed: string[]): readonly string[] {
   const selection = selectSpecs(changed, specsOnDisk);
@@ -28,6 +37,23 @@ describe('the area map', () => {
       (spec) => (SPEC_AREAS[spec]?.length ?? 0) === 0,
     );
     assert.deepEqual(untagged, [], 'add these specs to SPEC_AREAS');
+  });
+
+  test('tags every spec with a date hint @date, so it also runs in UTC', () => {
+    const untagged = specsOnDisk.filter(
+      (spec) =>
+        DATE_HINTS.test(readFileSync(`${repo}${spec}`, 'utf8')) &&
+        !SPEC_AREAS[spec]?.includes('@date'),
+    );
+    assert.deepEqual(untagged, [], 'add @date to these specs in SPEC_AREAS');
+  });
+
+  test('gives the UTC run the date specs only', () => {
+    const dated = specsOf('@date');
+    assert.ok(dated.includes('e2e/statistic.spec.ts'));
+    assert.ok(dated.includes('e2e/bean-freeze.spec.ts'));
+    assert.ok(!dated.includes(SMOKE_SPEC));
+    assert.ok(dated.length < specsOnDisk.length / 2);
   });
 
   test('lists no spec that is gone', () => {

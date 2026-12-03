@@ -80,14 +80,14 @@ async function chooseFileToImport(page: Page, zip: Buffer): Promise<void> {
 
 /** The sheet while it asks, before anything is replaced. */
 function importQuestion(page: Page) {
-  return page.locator('app-import-sheet').filter({
+  return page.getByRole('dialog').filter({
     has: page.getByRole('heading', { name: 'Replace all data?' }),
   });
 }
 
 /** Replaces the data, waits for the end and closes what follows it. */
 async function confirmImport(page: Page): Promise<void> {
-  const sheet = page.locator('app-import-sheet');
+  const sheet = page.getByRole('dialog');
   await sheet.getByRole('button', { name: 'Back up and replace' }).click();
   const done = sheet.getByRole('heading', { name: 'Import finished' });
   await expect(done).toBeVisible();

@@ -45,7 +45,9 @@ UserInterfaceState.xcuserstate
 
 # Playwright
 /test-results/
+/test-results-layout/
 /playwright-report/
+/playwright-report-layout/
 /blob-report/
 /playwright/.cache/
 
@@ -63,3 +65,6 @@ UserInterfaceState.xcuserstate
 *service-account*.json
 __pycache__/
 /screens/
+
+# Written and removed by tools/lint-ratchet.mjs
+.eslint-ratchet-base.config.mjs

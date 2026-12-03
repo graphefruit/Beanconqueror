@@ -37,6 +37,19 @@ export function axe(page: Page): AxeBuilder {
   ]);
 }
 
+const WCAG_TAGS = [
+  'wcag2a',
+  'wcag2aa',
+  'wcag21a',
+  'wcag21aa',
+  'wcag22aa',
+  'best-practice',
+];
+
+// Angular derives these attribute names from the component's template and styles, so they
+// change with unrelated edits and would churn the baseline.
+const EMULATED_ENCAPSULATION_ATTRIBUTE = /\[_ng(?:content|host)-[^\]]*\]/g;
+
 /**
  * Lets entry and theme transitions finish so axe does not measure half-faded colours.
  * Transitions only exist after the next style recalculation, hence the frames first, and
@@ -44,7 +57,7 @@ export function axe(page: Page): AxeBuilder {
  * Ionic hides the page left behind only a frame or more after its animation ended; until
  * then axe would scan both pages.
  */
-export async function settleAnimations(page: Page): Promise<void> {
+export async function settle(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const nextFrame = () =>
       new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
@@ -81,6 +94,25 @@ export async function settleAnimations(page: Page): Promise<void> {
   });
 }
 
+/**
+ * The axe violations of the screen as "<rule id> | <target selector>", the keys of
+ * `accessibility-baseline.json`.
+ */
+export async function scan(page: Page): Promise<string[]> {
+  await settle(page);
+  const results = await axe(page).withTags(WCAG_TAGS).analyze();
+  const keys = results.violations.flatMap((violation) =>
+    violation.nodes.map(
+      (node) =>
+        `${violation.id} | ${node.target
+          .map(String)
+          .join(' >>> ')
+          .replace(EMULATED_ENCAPSULATION_ATTRIBUTE, '')}`,
+    ),
+  );
+  return [...new Set(keys)].sort();
+}
+
 /** Switches the app to the dark palette and back, as the theme setting does. */
 export async function setDarkTheme(page: Page, dark: boolean): Promise<void> {
   await page.evaluate(
@@ -99,7 +131,7 @@ export async function expectNoAxeViolations(
 ): Promise<void> {
   for (const dark of [false, true]) {
     await setDarkTheme(page, dark);
-    await settleAnimations(page);
+    await settle(page);
     let builder = axe(page);
     for (const selector of exclude) {
       builder = builder.exclude(selector);

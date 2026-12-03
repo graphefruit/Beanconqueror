@@ -4,8 +4,9 @@ import { expect, test } from './fixtures';
 import { axe, doubleTextSize, expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import { BREW_TEST_START, openAddBrew } from './support/brew-form';
+import { logPage } from './support/info';
 import { measureLayout } from './support/layout';
-import { showProfileHub } from './support/profile';
+import { profileHub, showProfileHub } from './support/profile';
 import {
   backToDevices,
   devicePage,
@@ -99,7 +100,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
   await startOnSettings(page, withScaleAndPressureDevice);
   await showProfileHub(page);
   await expect(
-    page.locator('app-profile').getByRole('link', { name: /^Devices/ }),
+    profileHub(page).getByRole('link', { name: /^Devices/ }),
   ).toHaveAccessibleName(/saved, not connected/);
 
   await openSettings(page, 'Devices');
@@ -137,7 +138,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
     /\/home\/profile\/info\/logs\?focus=logs\.scale$/,
   );
   await expect(
-    page.locator('log').getByRole('checkbox', { name: 'Bluetooth scale' }),
+    logPage(page).getByRole('checkbox', { name: 'Bluetooth scale' }),
   ).toBeFocused();
 
   // At 200 % text nothing is cut off sideways.

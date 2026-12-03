@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { mainTabName } from './texts';
 
@@ -10,6 +10,20 @@ const IN_GROUP: Readonly<Record<string, string>> = {
   'Brewing Parameters': 'Brewing',
   'Bean parameters': 'Beans',
 };
+
+/** The Profile tab's page; the hub and, on a wide tablet, the group beside it. */
+const PROFILE_PAGE = 'app-profile';
+
+/** A settings group page on show; the ones left behind stay hidden in the stack. */
+const GROUP_PAGE = 'app-settings-group-page:not(.ion-page-hidden)';
+
+/**
+ * The Profile tab's page. The tabs left behind stay in the page, and the gears
+ * of the Beans and Brews tabs share their names with hub entries.
+ */
+export function profileHub(page: Page): Locator {
+  return page.locator(PROFILE_PAGE);
+}
 
 function startsWith(text: string): RegExp {
   return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
@@ -39,15 +53,12 @@ export async function openFromProfile(
 ): Promise<void> {
   await showProfileHub(page);
   const group = IN_GROUP[entry];
-  // The tabs left behind stay in the page, and the gears of the Beans and
-  // Brews tabs share their names with hub entries.
-  await page
-    .locator('app-profile')
+  await profileHub(page)
     .getByRole('link', { name: startsWith(group ?? entry) })
     .click();
   if (group !== undefined) {
     await page
-      .locator('app-settings-group-page:not(.ion-page-hidden)')
+      .locator(GROUP_PAGE)
       .getByRole('link', { name: startsWith(entry) })
       .click();
   }

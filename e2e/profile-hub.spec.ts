@@ -3,8 +3,9 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { expectNoAxeViolations } from './support/axe';
 import { startWithSkippedFirstRun } from './support/first-run';
-import { showProfileHub } from './support/profile';
-import { storedSetting } from './support/settings';
+import { profileHub as hub, showProfileHub } from './support/profile';
+import { devicePage, storedSetting } from './support/settings';
+import { liveAnnouncer as liveRegion } from './support/toast';
 
 /**
  * The journey through the Profile hub: the eight settings groups with their
@@ -16,17 +17,8 @@ import { storedSetting } from './support/settings';
 
 const HIT = 'Tare scale on new brew';
 
-function hub(page: Page): Locator {
-  return page.locator('app-profile');
-}
-
 function searchField(page: Page): Locator {
   return hub(page).getByRole('searchbox', { name: 'Search settings' });
-}
-
-/** The live region the app speaks its status messages through. */
-function liveRegion(page: Page): Locator {
-  return page.locator('.cdk-live-announcer-element');
 }
 
 async function expectNoSidewaysScroll(page: Page): Promise<void> {
@@ -70,18 +62,13 @@ for (const width of [320, 412]) {
     await expect(page).toHaveURL(
       /\/home\/profile\/settings\/geraete\/waage\?focus=scale\.tareOnOpen$/,
     );
-    const control = page
-      .locator('app-device-page')
-      .getByRole('switch', { name: HIT });
+    const control = devicePage(page).getByRole('switch', { name: HIT });
     await expect(control).toBeFocused();
     await expect(control).not.toBeChecked();
     await expectNoAxeViolations(page);
 
     // Back on the hub, focus is on the arrow that led away and the hits stay.
-    await page
-      .locator('app-device-page')
-      .getByRole('button', { name: 'Back' })
-      .click();
+    await devicePage(page).getByRole('button', { name: 'Back' }).click();
     await expect(page).toHaveURL(/\/home\/profile$/);
     await expect(open).toBeFocused();
     await expectNoSidewaysScroll(page);
@@ -133,7 +120,7 @@ test.describe('wide tablet', () => {
   }) => {
     await startWithSkippedFirstRun(page);
     await showProfileHub(page);
-    const pane = page.locator('app-profile .group-pane');
+    const pane = hub(page).getByRole('region');
 
     // Devices are open first and marked as the current group.
     await expect(
@@ -175,7 +162,7 @@ test.describe('wide tablet', () => {
       .click();
     await expect(page).toHaveURL(/\/geraete\/waage\?focus=scale\.tareOnOpen$/);
     await expect(
-      page.locator('app-device-page').getByRole('switch', { name: HIT }),
+      devicePage(page).getByRole('switch', { name: HIT }),
     ).toBeFocused();
     await expectNoSidewaysScroll(page);
   });

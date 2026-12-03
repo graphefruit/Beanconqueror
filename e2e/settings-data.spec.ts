@@ -12,7 +12,7 @@ import { expect, test } from './fixtures';
 import { doubleTextSize, expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import { measureLayout } from './support/layout';
-import { showProfileHub } from './support/profile';
+import { profileHub, showProfileHub } from './support/profile';
 import {
   openSettings,
   settingsPage,
@@ -65,7 +65,7 @@ test('the group Data & backup says how old the backup is and stays readable in l
   await showProfileHub(page);
   // The browser keeps no automatic backup.
   await expect(
-    page.locator('app-profile').getByRole('link', { name: /^Data & backup/ }),
+    profileHub(page).getByRole('link', { name: /^Data & backup/ }),
   ).toHaveAccessibleName(/No automatic backup yet/);
 
   await openSettings(page, 'Data & backup');

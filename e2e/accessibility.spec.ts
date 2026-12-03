@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { axe, settleAnimations } from './support/axe';
+import { scan } from './support/axe';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 
@@ -24,19 +24,6 @@ type Baseline = Record<string, Partial<Record<Theme, string[]>>>;
 
 const BASELINE_FILE = 'accessibility-baseline.json';
 const UPDATE_BASELINE = !!process.env['A11Y_UPDATE_BASELINE'];
-const WCAG_TAGS = [
-  'wcag2a',
-  'wcag2aa',
-  'wcag21a',
-  'wcag21aa',
-  'wcag22aa',
-  'best-practice',
-];
-
-// Angular derives these attribute names from the component's template and styles, so they
-// change with unrelated edits and would churn the baseline.
-const EMULATED_ENCAPSULATION_ATTRIBUTE = /\[_ng(?:content|host)-[^\]]*\]/g;
-
 // Update mode rewrites one shared file per test, so the tests of this file must not run
 // in parallel workers. Failures do not skip the remaining areas.
 test.describe.configure({ mode: 'default' });
@@ -65,21 +52,6 @@ function writeBaseline(
       .map((key) => [key, baseline[key]]),
   );
   writeFileSync(baselinePath(testInfo), `${JSON.stringify(sorted, null, 2)}\n`);
-}
-
-async function scan(page: Page): Promise<string[]> {
-  await settleAnimations(page);
-  const results = await axe(page).withTags(WCAG_TAGS).analyze();
-  const keys = results.violations.flatMap((violation) =>
-    violation.nodes.map(
-      (node) =>
-        `${violation.id} | ${node.target
-          .map(String)
-          .join(' >>> ')
-          .replace(EMULATED_ENCAPSULATION_ATTRIBUTE, '')}`,
-    ),
-  );
-  return [...new Set(keys)].sort();
 }
 
 /**
