@@ -356,6 +356,8 @@ test('a chosen AI provider asks for its key and model, which are stored', async 
   await expect(textField(page, 'API Key')).toHaveCount(0);
   await choose(page, 'Provider', 'OpenAI');
   await textField(page, 'API Key').fill('sk-test');
+  // Saved once the field is left.
+  await textField(page, 'API Key').blur();
   await expect(textField(page, 'Model')).toHaveAttribute(
     'placeholder',
     'gpt-4o-mini',

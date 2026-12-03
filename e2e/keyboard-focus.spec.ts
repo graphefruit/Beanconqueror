@@ -216,6 +216,9 @@ async function ringClippedBy(target: Locator): Promise<string[]> {
   return target.evaluate((element) => {
     const root = element.getRootNode();
     const item = root instanceof ShadowRoot ? root.host : element;
+    // Focus scrolls a row at the bottom only just into view (WebKit leaves a
+    // fraction of a pixel below the edge); that edge is the screen, not a clip.
+    item.scrollIntoView({ block: 'center' });
     const style = getComputedStyle(item);
     const reach =
       parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);

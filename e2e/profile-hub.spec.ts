@@ -179,6 +179,8 @@ test.describe('wide tablet', () => {
   test('opens the pages of the devices and the logs beside the hub, one heading level below its title', async ({
     page,
   }) => {
+    // axe in light and dark on every page.
+    test.slow();
     await startWithSkippedFirstRun(page);
     await showProfileHub(page);
     const pane = hub(page).getByRole('region');
@@ -225,6 +227,8 @@ test.describe('wide tablet', () => {
 test('every settings group, the logs and the folded rows of the devices pass axe in light and dark', async ({
   page,
 }) => {
+  // axe in light and dark on every page.
+  test.slow();
   await startWithSkippedFirstRun(page);
   for (const group of Object.keys(SETTINGS_GROUPS) as SettingsGroup[]) {
     await openSettings(page, group);
