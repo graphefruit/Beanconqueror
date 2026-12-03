@@ -301,10 +301,7 @@ export class BackupCommands {
    * The photos and graphs of the backup are copied from `folder`, imported
    * brews get the standard grinder and the imported settings are repaired
    * (`repairImportedSettings`). `fileName` is the name of the chosen file,
-   * which the note about the import keeps. `afterReload` runs once the data
-   * was read anew, before the files are copied: reading the data hides the
-   * loading spinner (`UIUpdate.checkUpdate`), which must block the app until
-   * the import is finished. With a `copier` of a folder import, the photos
+   * which the note about the import keeps. With a `copier` of a folder import, the photos
    * and graphs that changed are copied into `folder` before anything is
    * replaced, and the import ends without a change when one cannot be read.
    * `onProgress` tells how far it is. Never rejects.
@@ -313,7 +310,6 @@ export class BackupCommands {
     content: BackupContent,
     folder: string,
     fileName: string,
-    afterReload: () => Promise<void>,
     {
       copier,
       onProgress = () => undefined,
@@ -341,10 +337,9 @@ export class BackupCommands {
           onProgress({ phase: 'load', done, total: items.length, skipped }),
         );
         if ('failed' in staged) {
-          return failed(
-            'FULL_IMPORT_FROM_DIRECTORY_NOT_READ',
-            new Error(`Not read from the folder: ${staged.failed}`),
-          );
+          const cause = new Error(`Not read from the folder: ${staged.failed}`);
+          this.uiLog.error('Import - file of the folder not read', cause);
+          return failed('FULL_IMPORT_FROM_DIRECTORY_NOT_READ', cause);
         }
         staging = {
           ...staged,
@@ -371,7 +366,6 @@ export class BackupCommands {
       if (imported.BACKUP !== false) {
         return failed('IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED', imported.cause);
       }
-      await afterReload();
       const missingFiles = await this.importFiles(
         folder,
         staging,

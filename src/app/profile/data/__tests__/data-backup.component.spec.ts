@@ -1994,6 +1994,13 @@ describe('DataBackupComponent files of an export and an import', () => {
           messageKey: 'FULL_IMPORT_FROM_DIRECTORY_NOT_READ',
           cause: jasmine.any(Error),
         });
+        // Support learns which file it was.
+        expect(log.error).toHaveBeenCalledWith(
+          jasmine.any(String),
+          jasmine.objectContaining({
+            message: 'Not read from the folder: photo_brew.jpg',
+          }),
+        );
         expect(showMessageWithDetails).not.toHaveBeenCalled();
         expect(showMessage).not.toHaveBeenCalled();
       });

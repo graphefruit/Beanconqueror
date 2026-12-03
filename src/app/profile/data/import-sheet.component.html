@@ -64,6 +64,9 @@
     </ol>
     @if (result(); as result) {
       <p>{{ result.key | translate }}</p>
+      @if (result.details; as details) {
+        <p class="details">{{ 'TECHNICAL_DETAILS' | translate }} {{ details }}</p>
+      }
       @if (result.skipped > 0) {
         <p>{{ 'FULL_IMPORT_UNCHANGED_SKIPPED' | translate: { count: result.skipped } }}</p>
       }

@@ -29,7 +29,6 @@ import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
-import { bqSheetOptions } from '../../../components/ui/sheet-options';
 import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
 import { AndroidNativeCalls } from '../../../native/android-native-calls-plugin';
 import { FolderCopier } from '../../../native/folder-import';
@@ -628,7 +627,12 @@ export class DataBackupComponent {
     const modal = await this.modalCtrl.create({
       component: ImportSheetComponent,
       id: IMPORT_SHEET_ID,
-      ...bqSheetOptions(this.tabletLayout.tablet()),
+      // A sheet as high as its content on a phone; a centred dialog on a
+      // tablet (W14), where a sheet would span the whole width.
+      cssClass: 'bq-sheet',
+      ...(this.tabletLayout.tablet()
+        ? {}
+        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
       componentProps: {
         file,
         device: this.backup.deviceSummary(),
@@ -654,14 +658,10 @@ export class DataBackupComponent {
     copier: FolderCopier | undefined,
     onProgress: Parameters<ImportRun>[0],
   ): Promise<ImportOutcome> {
-    const outcome = await this.backup.importBackup(
-      content,
-      folder,
-      fileName,
-      // The sheet blocks the app while it imports; no spinner to show again.
-      () => Promise.resolve(),
-      { copier, onProgress },
-    );
+    const outcome = await this.backup.importBackup(content, folder, fileName, {
+      copier,
+      onProgress,
+    });
     if (outcome.kind === 'failed') {
       return outcome;
     }

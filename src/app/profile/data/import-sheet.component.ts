@@ -26,6 +26,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { describeError } from '../../../services/describe-error';
 import { ImportOutcome } from '../../../stores/settings/backup-commands';
 import {
   ImportProgress,
@@ -68,12 +69,19 @@ const STEP_KEYS: Readonly<Record<ImportStep, string>> = {
 type Phase = 'confirm' | 'running' | 'done' | 'failed';
 
 /**
+ * Time from moving the focus to the title until a failure is said. The screen
+ * reader reads the focused title first; a message written at the same moment
+ * is cut off by it.
+ */
+export const FAILURE_AFTER_FOCUS_MS = 600;
+
+/**
  * Replacing all data with a backup (K5-09). First it compares the device and
  * the file and warns when the file is older; "Back up and replace" then runs
  * the import through `run`, which saves the current data first and stops
  * without a change when that fails. While it replaces, the sheet cannot be
  * closed. Each step is announced once; the title takes the focus when the
- * import is done or failed.
+ * import starts, and again when it is done or failed.
  */
 @Component({
   selector: 'app-import-sheet',
@@ -175,13 +183,21 @@ export class ImportSheetComponent {
       return undefined;
     }
     if (outcome.kind === 'failed') {
-      return { key: outcome.messageKey, skipped: 0 };
+      return {
+        key: outcome.messageKey,
+        skipped: 0,
+        details:
+          outcome.cause === undefined
+            ? undefined
+            : describeError(outcome.cause),
+      };
     }
     return {
       key: outcome.finished
         ? 'IMPORT_SUCCESSFULLY'
         : 'IMPORT_STORED_NOT_FINISHED',
       skipped: outcome.skipped,
+      details: undefined,
     };
   });
 
@@ -195,6 +211,8 @@ export class ImportSheetComponent {
     }
     this.setDismissible(false);
     this.phase.set('running');
+    // The pressed button is gone with the confirmation.
+    this.focusTitle();
     let last: number | undefined;
     const outcome = await this.run()((progress) => {
       const step = stepOfPhase(progress.phase);
@@ -220,9 +238,10 @@ export class ImportSheetComponent {
     this.outcome.set(outcome);
     this.phase.set(outcome.kind === 'imported' ? 'done' : 'failed');
     this.setDismissible(true);
-    this.announceEnd(outcome);
-    // After the view shows the new title.
-    setTimeout(() => this.title().nativeElement.focus());
+    this.focusTitle();
+    if (outcome.kind === 'failed') {
+      setTimeout(() => this.announceFailure(outcome), FAILURE_AFTER_FOCUS_MS);
+    }
   }
 
   protected close(restore = false): void {
@@ -255,15 +274,21 @@ export class ImportSheetComponent {
     );
   }
 
-  private announceEnd(outcome: ImportOutcome): void {
+  /** After the view shows the new title. */
+  private focusTitle(): void {
+    setTimeout(() => this.title().nativeElement.focus());
+  }
+
+  /** Which step failed, and why. */
+  private announceFailure(outcome: ImportOutcome & { kind: 'failed' }): void {
     const current = this.current();
-    if (outcome.kind === 'imported' || current === undefined) {
-      return;
-    }
+    const reason: string = this.translate.instant(outcome.messageKey);
     this.announcer.announce(
-      this.translate.instant('DATA_BACKUP.STEP_FAILED', {
-        step: this.translate.instant(STEP_KEYS[current]),
-      }),
+      current === undefined
+        ? reason
+        : `${this.translate.instant('DATA_BACKUP.STEP_FAILED', {
+            step: this.translate.instant(STEP_KEYS[current]),
+          })} ${reason}`,
     );
   }
 

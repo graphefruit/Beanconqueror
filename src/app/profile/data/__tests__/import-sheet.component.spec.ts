@@ -10,6 +10,7 @@ import { ImportOutcome } from '../../../../stores/settings/backup-commands';
 import { ImportProgress } from '../../../../stores/settings/folder-import-rules';
 import { DataSummary } from '../../../../stores/settings/import-sheet-rules';
 import {
+  FAILURE_AFTER_FOCUS_MS,
   IMPORT_SHEET_ID,
   ImportRun,
   ImportSheetComponent,
@@ -124,6 +125,7 @@ describe('ImportSheetComponent', () => {
         STEP_FAILED: '{{step}} failed.',
         FILE_LACKS: 'Lacks {{brews}} brews and {{beans}} beans.',
       },
+      PRE_IMPORT_BACKUP_FAILED: 'Not enough free storage.',
     });
     translate.use('en');
   });
@@ -179,8 +181,12 @@ describe('ImportSheetComponent', () => {
     button('DATA_BACKUP.BACKUP_AND_REPLACE').click();
     await settle();
 
+    await new Promise((resolve) => setTimeout(resolve));
+
     expect(run).toHaveBeenCalledTimes(1);
     expect(title().textContent).toBe('DATA_BACKUP.RUNNING_TITLE');
+    // The pressed button is gone; the screen reader starts on the title.
+    expect(document.activeElement).toBe(title());
     expect(modal.canDismiss).toBeFalse();
     expect(modal.backdropDismiss).toBeFalse();
     expect(element().querySelector('ion-buttons')).toBeNull();
@@ -246,8 +252,19 @@ describe('ImportSheetComponent', () => {
       'Replace data DATA_BACKUP.STATE.notRun',
       'Copy photos DATA_BACKUP.STATE.notRun',
     ]);
-    expect(element().textContent).toContain('PRE_IMPORT_BACKUP_FAILED');
-    expect(heard).toContain('Save current data failed.');
+    expect(element().textContent).toContain('Not enough free storage.');
+    expect(element().querySelector('.details').textContent).toBe(
+      'TECHNICAL_DETAILS Error: disk full',
+    );
+    // Said with its reason only after the title has the focus, so the
+    // focus change does not cut it off.
+    expect(heard).not.toContain(
+      'Save current data failed. Not enough free storage.',
+    );
+    await new Promise((resolve) => setTimeout(resolve, FAILURE_AFTER_FOCUS_MS));
+    expect(heard).toContain(
+      'Save current data failed. Not enough free storage.',
+    );
     expect(modal.canDismiss).toBeTrue();
 
     button('CLOSE').click();

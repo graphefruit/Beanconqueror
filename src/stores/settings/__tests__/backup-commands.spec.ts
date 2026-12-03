@@ -95,13 +95,11 @@ function commandsWith(_options: {
     uiBaristamodeBrewStorage: storage('BARISTAMODE_BREWS'),
     uiUpdate: { checkUpdate },
   });
-  const afterReload = jasmine.createSpy('afterReload').and.resolveTo();
   const run = () =>
-    commands.importBackup(prepared(), '', 'Beanconqueror 2.zip', afterReload);
+    commands.importBackup(prepared(), '', 'Beanconqueror 2.zip');
   return {
     commands,
     run,
-    afterReload,
     checkUpdate,
     uiLog,
     settingsCommands,
@@ -153,15 +151,9 @@ describe('BackupCommands importing a backup', () => {
         ),
     });
 
-    await commands.importBackup(
-      prepared(),
-      '',
-      'a.zip',
-      () => Promise.resolve(),
-      {
-        onProgress: ({ phase }) => phases.push(phase),
-      },
-    );
+    await commands.importBackup(prepared(), '', 'a.zip', {
+      onProgress: ({ phase }) => phases.push(phase),
+    });
     expect(phases).toEqual(['backup', 'helper']);
 
     replacing();
@@ -186,13 +178,12 @@ describe('BackupCommands importing a backup', () => {
     expect(uiLog.error).not.toHaveBeenCalled();
   });
 
-  it('runs the step after the reload once the data was read anew, before the files and the settings', async () => {
-    const { commands, run, afterReload, checkUpdate, brewReferences } =
-      commandsWith({
-        importBackup: jasmine
-          .createSpy('importBackup')
-          .and.resolveTo({ BACKUP: false }),
-      });
+  it('copies the files and repairs the settings once the data was read anew', async () => {
+    const { commands, run, checkUpdate, brewReferences } = commandsWith({
+      importBackup: jasmine
+        .createSpy('importBackup')
+        .and.resolveTo({ BACKUP: false }),
+    });
     const importFiles = spyOn(
       commands as unknown as {
         importFiles(_folder: string): Promise<unknown[]>;
@@ -202,18 +193,22 @@ describe('BackupCommands importing a backup', () => {
 
     await run();
 
-    expect(afterReload).toHaveBeenCalledTimes(1);
-    expect(checkUpdate).toHaveBeenCalledBefore(afterReload);
-    expect(afterReload).toHaveBeenCalledBefore(importFiles);
-    expect(afterReload).toHaveBeenCalledBefore(brewReferences.addStandardMill);
+    expect(checkUpdate).toHaveBeenCalledBefore(importFiles);
+    expect(checkUpdate).toHaveBeenCalledBefore(brewReferences.addStandardMill);
   });
 
-  it('runs no step after the reload when the import was rolled back', async () => {
-    const { run, afterReload } = commandsWith({});
+  it('copies no files when the import was rolled back', async () => {
+    const { commands, run } = commandsWith({});
+    const importFiles = spyOn(
+      commands as unknown as {
+        importFiles(_folder: string): Promise<unknown[]>;
+      },
+      'importFiles',
+    ).and.resolveTo([]);
 
     await run();
 
-    expect(afterReload).not.toHaveBeenCalled();
+    expect(importFiles).not.toHaveBeenCalled();
   });
 
   it('logs when the brews or the mill were not stored, or the settings not repaired', async () => {
