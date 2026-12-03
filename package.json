@@ -14,6 +14,7 @@
     "lint": "eslint \"src/**/*.ts\" \"src/**/*.html\" && stylelint \"src/**/*.scss\"",
     "e2e": "playwright test",
     "e2e:affected": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON e2e/tools/affected.ts",
+    "e2e:area": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON e2e/tools/area.ts",
     "test:e2e-tools": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"e2e/*.check.ts\" \"e2e/tools/*.check.ts\"",
     "e2e:perf": "playwright test --config playwright.perf.config.ts",
     "e2e:screens": "playwright test --config playwright.screens.config.ts",

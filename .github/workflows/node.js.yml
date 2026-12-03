@@ -60,19 +60,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Date logic must hold in the user's zone and in UTC; replaces the local TZ=UTC second run.
-        tz: ['Europe/Berlin', 'UTC']
+        # Date logic must also hold in UTC: the specs tagged @date in e2e/tools/areas.ts (about a
+        # third of the tests) run there too, see the UTC jobs below; the nightly run covers the rest.
+        tz: ['Europe/Berlin']
         run:
           - { browser: chromium, shard: 1/4 }
           - { browser: chromium, shard: 2/4 }
           - { browser: chromium, shard: 3/4 }
           - { browser: chromium, shard: 4/4 }
         # Names, focus and announcements as Safari on iOS exposes them; see playwright.config.ts.
-        # Only in Berlin time: UTC date logic is covered by Chromium, and ten jobs per run let two
+        # Only in Berlin time: UTC date logic is covered by Chromium, and eight jobs per run let two
         # branches check at once within the 20 concurrent jobs of the free plan.
         include:
           - { tz: 'Europe/Berlin', run: { browser: webkit, shard: 1/2 } }
           - { tz: 'Europe/Berlin', run: { browser: webkit, shard: 2/2 } }
+          - { tz: 'UTC', run: { browser: chromium, shard: 1/2, area: '@date' } }
+          - { tz: 'UTC', run: { browser: chromium, shard: 2/2, area: '@date' } }
 
     steps:
       - uses: actions/checkout@v4
@@ -95,7 +98,7 @@ jobs:
         timeout-minutes: 4
       # WebKit keeps two workers: it was never the slowest job, and three made timing-sensitive
       # focus tests flaky on the 4-vCPU runner (28.11.2026).
-      - run: pnpm e2e --project='*-${{ matrix.run.browser }}' --shard=${{ matrix.run.shard }} --workers=${{ matrix.run.browser == 'webkit' && 2 || 3 }}
+      - run: pnpm ${{ matrix.run.area && format('e2e:area {0}', matrix.run.area) || 'e2e' }} --project='*-${{ matrix.run.browser }}' --shard=${{ matrix.run.shard }} --workers=${{ matrix.run.browser == 'webkit' && 2 || 3 }}
         timeout-minutes: 12
         env:
           TZ: ${{ matrix.tz }}
@@ -103,7 +106,7 @@ jobs:
           # of evenly, because Chromium shard 2 holds the slow brew journeys. Check after every
           # Playwright update; an unread variable only falls back to even shards. Derived 28.11.2026
           # from the e2e step times of three green feature/relaunch runs; WebKit was already even.
-          PWTEST_SHARD_WEIGHTS: ${{ matrix.run.browser == 'chromium' && '7:5:7:6' || '' }}
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.run.browser == 'chromium' && !matrix.run.area && '7:5:7:6' || '' }}
       # Traces and screenshots only contain synthetic test data; external requests are blocked.
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -121,6 +121,7 @@ pnpm e2e
 pnpm e2e --repeat-each=5              # check a new test for flakiness
 pnpm exec playwright show-report      # inspect traces and screenshots of failures
 pnpm e2e:affected                     # only the specs of the areas changed since feature/relaunch
+TZ=UTC pnpm e2e:area @date            # the date specs in UTC, as CI runs them
 ```
 
 `pnpm e2e:affected` compares the branch, including uncommitted and new files, with
@@ -129,6 +130,13 @@ further options on to Playwright. The areas of the specs and of the source folde
 `e2e/tools/areas.ts`; a changed file outside those folders (shared components, styles,
 translations, test support) runs the full suite. A new spec needs an entry there, which
 `pnpm test:e2e-tools` checks in CI.
+
+CI runs the suite in Berlin time and, in Chromium, the specs tagged `@date` in
+`e2e/tools/areas.ts` in UTC as well; the nightly run covers the full suite in UTC
+(`TZ=UTC pnpm e2e --project='*-chromium'`). Tag a spec `@date` when it reads or shows a date or
+time, a bean's age, a sort by date, the daily statistics or an Excel file. `pnpm test:e2e-tools`
+fails for a spec with a typical date hint (for example `support/local-time.ts` or a
+`DD.MM.YYYY` text) that lacks the tag.
 
 - Import `test`/`expect` from `e2e/fixtures.ts`. Each test starts with empty storage, `en-US`
   locale and no permissions. Page errors, console errors and requests leaving the app fail the
