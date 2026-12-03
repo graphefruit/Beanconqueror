@@ -34,13 +34,20 @@ function liveGraph(page: Page): Locator {
   return page.locator('brew-brewing-graph .uplot canvas').first();
 }
 
-/** Pixels of the canvas drawn in about the given colour. */
-function pixelsIn(canvas: Locator, colour: Rgb): Promise<number> {
+interface Trace {
+  /** Pixels drawn in about the colour. */
+  count: number;
+  /** Changes with the place of any of them. */
+  hash: number;
+}
+
+/** The pixels of the canvas drawn in about the given colour. */
+function trace(canvas: Locator, colour: Rgb): Promise<Trace> {
   return canvas.evaluate((element, [r, g, b]) => {
     const canvasEl = element as HTMLCanvasElement;
     const context = canvasEl.getContext('2d');
     if (!context) {
-      return 0;
+      return { count: 0, hash: 0 };
     }
     const { data } = context.getImageData(
       0,
@@ -49,6 +56,7 @@ function pixelsIn(canvas: Locator, colour: Rgb): Promise<number> {
       canvasEl.height,
     );
     let count = 0;
+    let hash = 0;
     for (let i = 0; i < data.length; i += 4) {
       if (
         data[i + 3] > 200 &&
@@ -57,10 +65,15 @@ function pixelsIn(canvas: Locator, colour: Rgb): Promise<number> {
         Math.abs(data[i + 2] - b) < 12
       ) {
         count++;
+        hash = (hash * 31 + i) | 0;
       }
     }
-    return count;
+    return { count, hash };
   }, colour);
+}
+
+async function pixelsIn(canvas: Locator, colour: Rgb): Promise<number> {
+  return (await trace(canvas, colour)).count;
 }
 
 test('editing a brew draws its stored shot in the brew form', async ({
@@ -125,10 +138,15 @@ test('the maximized graph goes on with the running brew and gives the form its g
   await expect(large).toBeVisible({ timeout: 10_000 });
   // Drawn as well, from the same samples, behind the maximized view.
   await expect(liveGraph(page)).toBeAttached();
-  const drawn = await pixelsIn(large, WEIGHT);
+  // New samples move the line, and as the weight grows its axis grows and
+  // squeezes the line: the count of its pixels may go either way.
+  const drawn = await trace(large, WEIGHT);
+  await expect
+    .poll(() => trace(large, WEIGHT), { timeout: 10_000 })
+    .not.toEqual(drawn);
   await expect
     .poll(() => pixelsIn(large, WEIGHT), { timeout: 10_000 })
-    .toBeGreaterThan(drawn + 30);
+    .toBeGreaterThan(50);
 
   await maximized.getByRole('button', { name: 'Close flow graph' }).click();
   await expect(maximized).toHaveCount(0);
