@@ -6,7 +6,7 @@ name: pnpm test CI
 on:
   push:
     # Work branches too: the full E2E suite runs here, not on the shared Mac.
-    branches: ['master', 'develop', 'feature/relaunch', 'fix/**', 'feat/**', 'chore/**', 'perf/**', 'abnahme']
+    branches: ['master', 'develop', 'feature/relaunch', 'feature/redesign', 'fix/**', 'feat/**', 'chore/**', 'perf/**', 'abnahme']
   pull_request:
   workflow_dispatch:
 
