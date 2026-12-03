@@ -296,6 +296,24 @@ describe('KnownDevicesComponent', () => {
     ).toEqual(['T1', 'P1', 'T2']);
   });
 
+  it('offers Undo also for the device in use taken over from older settings, not yet in the list', async () => {
+    await show(TemperatureDeviceComponent, {
+      temperature_id: 'T9',
+      temperature_type: 'MEATER',
+      known_bluetooth_devices: THERMOMETERS,
+    });
+    harness.showConfirm.and.resolveTo('YES');
+    undoToast.and.resolveTo(true);
+
+    await devices().forget(shownRows()[0], 0);
+
+    expect(harness.stored().temperature_id).toBe('');
+    expect(undoToast).toHaveBeenCalledTimes(1);
+    expect(
+      harness.stored().known_bluetooth_devices.map((each) => each.id),
+    ).toEqual(['T1', 'T2', 'P1', 'T9']);
+  });
+
   it('puts focus on the note that none is left when the last known device is forgotten', async () => {
     await show(AllKnownDevicesPage, {
       known_bluetooth_devices: [THERMOMETERS[0]],
