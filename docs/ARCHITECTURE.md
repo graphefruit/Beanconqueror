@@ -135,6 +135,7 @@ layer").
 | ------------------------------ | --------------------------------------------------------------------------------------------- |
 | `src/app/`                     | Pages and the components that belong to one page (e.g. `src/app/brew/brew-add/`)              |
 | `src/components/`              | Components shared between pages (cards, brew form parts, header, timer)                       |
+| `src/components/ui/`           | Shared building blocks of the redesign; created with the first one ([Layers](#layers))        |
 | `src/popover/`                 | Popovers and small modals (welcome, update, loading, device chooser)                          |
 | `src/classes/`                 | Data model classes (`Bean`, `Brew`, `Settings`, …), device drivers, `StorageClass`            |
 | `src/classes/changeTracking/`  | Change info of stored entries, attachment references, local-only storage keys (no Angular)    |
@@ -142,7 +143,7 @@ layer").
 | `src/enums/`                   | Enums used by the data model and the UI                                                       |
 | `src/services/`                | Storage services (`ui*Storage.ts`), helpers (`ui*Helper.ts`), platform and feature services   |
 | `src/brew-session/rules/`      | Rules of the brew views in plain TypeScript (`brewFieldLayout.ts`: which fields, which order) |
-| `src/stores/`                  | Signal stores for new code, one per collection, reading on top of `StorageClass`              |
+| `src/stores/`                  | Per feature: signal store, pure `*-rules.ts` and `*-commands.ts` (the write path)             |
 | `src/pipes/`, `src/directive/` | Pipes and directives                                                                          |
 | `src/data/`                    | Static data (cupping flavors, default graph colors, tracking names)                           |
 | `src/theme/`                   | Global theme: `variables.scss` (Ionic palette), `bq-tokens.scss` (design tokens)              |
@@ -156,8 +157,9 @@ layer").
 
 - Component and directive selectors use the `app` prefix (`eslint.config.mjs`);
   older code does not always follow it, which is why the rule is a warning.
-- ESLint errors that already existed are recorded in `eslint-suppressions.json`;
-  the file may only shrink (`DEVELOPING.md`).
+- ESLint errors that already existed are recorded in `eslint-suppressions.json`.
+  Suppressions may only shrink; freezing happens only in the separate commit of
+  a newly enabled rule (`DEVELOPING.md`).
 - Formatting and import order come from Prettier (`package.json`, `prettier`),
   run on staged files by lint-staged.
 - Unit tests live in a `__tests__` folder next to the code they test
@@ -169,6 +171,23 @@ layer").
   `inject()`. Several legacy services also expose
   a static `instance` or `getInstance()` for code that cannot inject
   (e.g. `src/services/uiBeanStorage.ts`, `src/services/uiAlert.ts`).
+
+### Glossary
+
+| Term                  | Meaning                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| Page                  | A routed screen in `src/app/<feature>/`; reads stores and opens other screens                  |
+| Screen                | What the user sees as one view: a page, a modal or a sheet                                     |
+| Building block        | Shared presentation in `src/components/ui/`: data in through `input()`, out through `output()` |
+| Store                 | Signal store of one collection in `src/stores/<feature>/`, reading on top of `StorageClass`    |
+| Rules                 | Pure functions in a `*-rules.ts` next to the store, with a spec and without Angular            |
+| Commands              | `*-commands.ts` next to the store: the only way new code changes stored data                   |
+| Runner                | Runs a user action around a command: dialog, confirmation, toast, tracking, error message      |
+| Helper                | Legacy `ui*Helper.ts` service that opens screens; new code opens them from the page            |
+| Storage               | `StorageClass`, the `UI*Storage` services and `UIStorage`: what reads and writes the database  |
+| Suppression           | An existing lint error frozen in `eslint-suppressions.json`; the count may only fall           |
+| Characterisation test | A test that pins today's output of code before it moves                                        |
+| Known wrong spec      | `itKnownWrong()` (`src/test-utils/known-wrong.ts`): the right behaviour where the app is wrong |
 
 ## 2. Data
 
@@ -1432,8 +1451,10 @@ segment change, a search or a sort.
 
 ## 6. Target picture for new code
 
-New code, and legacy code that is being rebuilt, follows these rules. Existing
-code is not changed only to satisfy them.
+New code, and legacy code that is being rebuilt, follows these rules and the
+[relaunch rules](../DEVELOPING.md#relaunch-rules). Existing code is not changed
+only to satisfy them, except as preparation for a redesigned screen, in a change
+of its own.
 
 - **Domain logic in plain TypeScript.** Calculations, filtering, sorting and
   data access live in services or repositories without Ionic imports, so they
@@ -1459,12 +1480,55 @@ example that already uses OnPush, signal inputs and `computed()`;
 `src/brew-session/rules/brewFieldLayout.ts` is an example of domain logic in
 plain TypeScript that two views share.
 
+### Layers
+
+Imports point down only (rule R4 in [DEVELOPING.md](../DEVELOPING.md#relaunch-rules)):
+
+```
+page, screen, building block    src/app/<feature>/, src/components/ui/
+        │
+commands, runners, helpers      src/stores/<feature>/*-commands.ts
+        │
+store                           src/stores/<feature>/*.store.ts
+        │
+storage                         StorageClass, UI*Storage, UIStorage, src/services/ports/
+        │
+rules, data classes, interfaces src/stores/**/*-rules.ts, src/classes/, src/interfaces/
+```
+
+- A page reads stores and writes through commands; a building block gets its
+  data through `input()` and injects nothing but the `TranslatePipe`.
+- Rules, data classes and interfaces import no service, no store and no UI;
+  what they need comes in as a parameter.
+- Storage knows no store, no helper and no UI; errors go up as a result or a
+  signal.
+- Commands, runners and helpers import no screen class; the page or the overlay
+  helper opens screens.
+- Data changes reach the UI through store signals, not through
+  `EventQueueService` or `attachOnEvent` (rule R3).
+
+Legacy code breaks these rules in known places: data classes fetch services
+with `getInstance()`, the `ui*Helper.ts` services import the screens that
+inject them, and `UIAlert` reaches storage back through its popovers. The
+legacy areas are described in [section 5](#5-known-legacy-areas).
+
+### Names and places
+
+- New files are kebab-case, without a `ui` prefix and without a `Helper`
+  suffix. New private members are marked `private` and have no `__` prefix.
+- Stored field names (`bean_uuid`) are never renamed, and neither are the
+  existing lookup methods.
+- Screens live in `src/app/<feature>/`; store, rules and commands in
+  `src/stores/<feature>/`; building blocks in `src/components/ui/`. Existing
+  rules files stay where they are until the file moves for another reason.
+- Unit tests in redesigned folders live in `__tests__/` only.
+
 ## 7. Testing rules
 
 | Area                                                      | Rule                                                                                         |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | New code                                                  | At least 80 % of each file's statements and lines covered by unit tests (Karma/Jasmine).     |
-| New screens                                               | Every user flow covered by Playwright, including an axe scan, dark mode and 200 % text size. |
+| New screens                                               | States as TestBed tests; per area one Playwright journey with axe, dark mode and 200 % text. |
 | Legacy code                                               | Characterisation tests only where code is rebuilt; they pin the current behaviour first.     |
 | Foundation (storage, migrations, backup/import, settings) | Every change comes with tests, regardless of size.                                           |
 | Performance                                               | Within the budgets below.                                                                    |
