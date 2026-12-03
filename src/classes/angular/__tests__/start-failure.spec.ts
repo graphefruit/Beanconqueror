@@ -56,10 +56,14 @@ describe('showStartFailure', () => {
     expect(doc.querySelector('button')?.textContent).toBe('Erneut versuchen');
   });
 
-  it('logs the error and hides the splash screen', async () => {
+  it('logs the error to the log file and hides the splash screen', async () => {
     const unhandledError = jasmine.createSpy('unhandledError');
+    const startFileLog = jasmine.createSpy('startFileLog').and.resolveTo();
+    const writeToFile = jasmine.createSpy('writeToFile').and.resolveTo();
     spyOn(UILog, 'getInstance').and.returnValue({
       unhandledError,
+      startFileLog,
+      writeToFile,
     } as Partial<UILog> as UILog);
     const error = new Error('boom');
 
@@ -67,11 +71,28 @@ describe('showStartFailure', () => {
 
     expect(console.error).toHaveBeenCalledWith('App start failed', error);
     expect(unhandledError).toHaveBeenCalledWith(error);
+    expect(startFileLog).toHaveBeenCalledBefore(writeToFile);
+    expect(writeToFile).toHaveBeenCalled();
     expect(splash.hide).toHaveBeenCalled();
+  });
+
+  it('writes the error to the log file before the app created its log', async () => {
+    spyOn(UILog, 'getInstance').and.returnValue(undefined);
+    const unhandledError = spyOn(UILog.prototype, 'unhandledError');
+    const startFileLog = spyOn(UILog.prototype, 'startFileLog').and.resolveTo();
+    const writeToFile = spyOn(UILog.prototype, 'writeToFile').and.resolveTo();
+    const error = new Error('NG05104');
+
+    await showStartFailure(error, doc, 'en', splash);
+
+    expect(unhandledError).toHaveBeenCalledWith(error);
+    expect(startFileLog).toHaveBeenCalledBefore(writeToFile);
+    expect(writeToFile).toHaveBeenCalled();
   });
 
   it('still shows the page when logging or the splash screen fail', async () => {
     spyOn(UILog, 'getInstance').and.returnValue(undefined);
+    spyOn(UILog.prototype, 'startFileLog').and.rejectWith(new Error('no file'));
     splash.hide.and.rejectWith(new Error('no splash'));
 
     await showStartFailure('not an error', doc, 'en', splash);

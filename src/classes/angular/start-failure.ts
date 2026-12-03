@@ -50,8 +50,10 @@ export async function showStartFailure(
   splash: Pick<SplashScreenPlugin, 'hide'> = SplashScreen,
 ): Promise<void> {
   console.error('App start failed', error);
+  // Before the bootstrap there is no log yet, and the app never started writing it to its file.
+  const log = UILog.getInstance() ?? new UILog();
   try {
-    UILog.getInstance()?.unhandledError(error);
+    log.unhandledError(error);
   } catch {
     // The console entry above is all that is left.
   }
@@ -92,6 +94,12 @@ export async function showStartFailure(
   doc.body.replaceChildren(main);
   heading.focus();
 
+  try {
+    await log.startFileLog();
+    await log.writeToFile();
+  } catch {
+    // Without a file the entry stays in the console.
+  }
   try {
     await splash.hide();
   } catch {
