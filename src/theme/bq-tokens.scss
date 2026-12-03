@@ -247,6 +247,8 @@ $bq-font-stack-base:
   // so these follow a smaller text size but never exceed their design size.
   --bq-type-tab-label: min(var(--bq-type-caption), 14px);
   --bq-type-screen-title: min(var(--bq-type-title), 28px);
+  // Title of a sub page head (.bq-head), between a back button and actions.
+  --bq-type-head-title: min(var(--bq-type-lead), 18px);
 
   // Line heights, unitless so they scale with the font size.
   --bq-leading-display: 1.2;

@@ -1,0 +1,117 @@
+// Building blocks of the redesigned screens (Bausteine V2.1), mapped onto
+// Ionic. A screen opts in through the classes below; legacy screens keep their
+// look. Values come from bq-tokens.scss only.
+//
+// Rules sit under :root so they win over the app-wide component rules in
+// app.scss whatever their order.
+
+:root {
+  // ── Head: ion-toolbar.bq-head ─────────────────────────────────────────────
+  // One line in every width: a long title ends in an ellipsis instead of
+  // wrapping into the buttons. Bar chrome keeps its size at large text sizes
+  // (see --bq-type-screen-title).
+  ion-toolbar.bq-head {
+    --min-height: 52px;
+
+    ion-title {
+      font-size: var(--bq-type-head-title);
+      font-weight: 700;
+      line-height: var(--bq-leading-heading);
+      text-align: center;
+      white-space: nowrap;
+    }
+  }
+
+  // Tab level: large title on the left.
+  ion-toolbar.bq-head--main ion-title {
+    font-size: var(--bq-type-screen-title);
+    text-align: start;
+  }
+
+  // ── Section title above a card of rows ────────────────────────────────────
+  .bq-section-title {
+    margin: 0;
+    padding: var(--bq-space-4) var(--bq-space-4) var(--bq-space-2);
+    font-size: var(--bq-type-caption);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  // ── Rows in a card: ion-list.bq-rows[inset] with ion-item ─────────────────
+  ion-list.bq-rows {
+    background: var(--bq-surface-card);
+    border: 1px solid var(--bq-border-card);
+    border-radius: var(--bq-radius-card);
+
+    ion-item {
+      --background: var(--bq-surface-card);
+      --min-height: 48px;
+    }
+
+    // State line under the label, e.g. "Acaia Pearl S connected".
+    .bq-state {
+      margin: 0;
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+
+    // The inset list clips its rows, so the focus ring of a row sits inside.
+    ion-item.ion-focused {
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+
+    // Switches in ink: the coral is kept for the one call to action.
+    ion-toggle {
+      --track-background-checked: var(--bq-text-primary);
+      --handle-background-checked: var(--bq-surface-card);
+    }
+
+    // A choice sheet: rows with ion-radio, the chosen one in ink.
+    ion-radio {
+      --color-checked: var(--bq-text-primary);
+    }
+  }
+
+  // ── Sheet: ion-modal.bq-sheet (options from bqSheetOptions) ───────────────
+  // As high as its content, at most the screen; an ion-content inside sizes to
+  // its content because --height is auto.
+  ion-modal.bq-sheet {
+    --height: auto;
+    --min-height: auto !important;
+    --max-height: calc(100% - var(--bq-space-8));
+    --background: var(--bq-surface-page);
+  }
+
+  // Tablets: an input sheet is a centred dialog (W14). bqSheetOptions opens
+  // it without breakpoints there, so it is no .modal-sheet.
+  &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
+    --width: min(440px, calc(100% - 2 * var(--bq-content-gutter)));
+    --min-width: auto !important;
+    --max-height: 80%;
+    --border-radius: var(--bq-radius-card);
+  }
+
+  // ── List | detail on wide tablets (TabletLayoutService.split) ─────────────
+  // The list comes first in the DOM, so it is read and tabbed first.
+  .bq-split {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
+    height: 100%;
+
+    > * {
+      min-width: 0;
+      overflow-y: auto;
+    }
+
+    > :first-child {
+      border-inline-end: 1px solid var(--bq-border-subtle);
+    }
+  }
+
+  // ── Reading column: running text stops at about 68 characters ────────────
+  .bq-measure {
+    max-width: 68ch;
+  }
+}

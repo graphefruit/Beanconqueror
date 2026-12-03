@@ -5,6 +5,8 @@
 // file can hold Sass mixins, functions, and placeholder classes to be imported
 // and used throughout the application.
 
+@use '../theme/bq-blocks';
+
 ion-title {
   font-size: var(--bq-type-headline);
   color: var(--ion-text-color);
