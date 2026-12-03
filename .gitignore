@@ -63,3 +63,6 @@ UserInterfaceState.xcuserstate
 *service-account*.json
 __pycache__/
 /screens/
+
+# Written and removed by tools/lint-ratchet.mjs
+.eslint-ratchet-base.config.mjs

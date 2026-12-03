@@ -59,14 +59,12 @@ pnpm test
 pnpm test:coverage # as in CI; the HTML report lands in coverage/
 ```
 
-`pnpm test:coverage` fails when a file of new code has less than 80 % of its statements or lines
-covered, or when no unit test loads it. New code is listed in `NEW_CODE` at the top of
-`src/karma.conf.js`, and every new code structure must be added there in the commit that creates
-it: a new folder as `'src/services/<feature>/**'`, a new file in a folder that is not listed with
-its own path. Spec files, `__tests__` folders and files without code of their own (only types,
-re-exports or an `export default` value without functions) are skipped.
-An entry that matches no file fails as well, so rename or remove entries together with their
-folders. The rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#coverage-of-new-code).
+`pnpm test:coverage` fails when a TypeScript file under `src/` has less than 80 % of its statements
+or lines covered, or when no unit test loads it. New files need no list entry. Only the old code in
+`tools/coverage-old-code.json` is exempt, and that list may only shrink: an entry that reaches 80 %
+or no longer exists fails the run until it is removed, and `pnpm check:ratchets` fails a new entry.
+Spec files, `__tests__` folders and files without code of their own (only types, re-exports or an
+`export default` value without functions) are skipped. The rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#coverage).
 
 Unit tests run zoneless (the TestBed default), as the app does. Do not add
 `provideZoneChangeDetection()` to a spec. Render with `await fixture.whenStable()` instead of
@@ -90,7 +88,15 @@ pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --prune-suppression
 ```
 
 Do not regenerate the file with `--suppress-all` to hide new errors. Suppressions may only shrink;
-freezing happens only in the separate commit of a newly enabled rule, with `--suppress-rule <rule>`.
+freezing happens only in the separate commit of a newly enabled rule:
+
+```shell
+pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <rule id>
+```
+
+`pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
+`origin/feature/relaunch` and fails when a rule has more suppressions, unless that commit did not
+report the rule as an error yet.
 
 Every new component must be `OnPush`: `@angular-eslint/prefer-on-push-component-change-detection`
 fails a component with `ChangeDetectionStrategy.Eager`, and the existing ones are suppressed.
@@ -101,6 +107,11 @@ only when a migrated component's suppression is pruned.
 `pnpm lint` also runs Stylelint on `src/**/*.scss`: `font`, `font-size` and `line-height` must not use `px`
 (use the `--bq-type-*` tokens, `rem` or `em`); an exception needs a
 `stylelint-disable-next-line … -- <reason>` comment.
+
+Old styling may only shrink. `pnpm check:ratchets` counts `!important` declarations, `style="…"` in
+templates, `px` in `margin`, `padding` and `gap`, and the lines of `src/app/app.scss`, and fails when a
+count differs from `tools/style-ratchet.json`. When a count falls, lower it there in the same commit;
+the file may not raise a value of the commit where the branch left `feature/relaunch`.
 
 ### Browser end-to-end tests
 
@@ -177,7 +188,8 @@ The rules are pure functions in `e2e/support/a11y-contract-rules.ts`, tested by
 
 `e2e/accessibility.spec.ts` runs axe (WCAG 2.2 AA and best practices) on the main areas in light
 and dark. Known violations are listed per area and theme in `e2e/accessibility-baseline.json` as
-`<rule id> | <selector>`. Like the lint suppressions, the file may only shrink:
+`<rule id> | <selector>`. Like the lint suppressions, the file may only shrink. Entries are added
+only in the own commit of a newly checked rule, or when a known violation moves (see below):
 
 - A violation not in the baseline fails the test. Fix it rather than adding it.
 - A baseline entry that no longer occurs fails the test as well ("please remove from
