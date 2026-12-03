@@ -153,6 +153,12 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
     margin-top: var(--bq-space-4);
   }
 
+  // Older section cards on the group pages keep the same side gutter as the
+  // row cards until they are rebuilt on bq-rows.
+  app-settings-group ion-card {
+    margin-inline: var(--bq-space-3);
+  }
+
   // ── Rows in a card: ion-list.bq-rows[inset] with ion-item ─────────────────
   // The section title above sets the gap to the card; Ionic's inset margin
   // and list padding would leave the title floating. Cards keep the page
