@@ -29,6 +29,7 @@ import { DEVICE_LOG_OF_KIND } from './devices';
     <ion-item
       button
       detail="true"
+      data-pane-page="logs"
       [routerLink]="pane ? null : logsPath"
       [queryParams]="{ focus: log().id }"
       (click)="pane?.open('logs', log().id)"

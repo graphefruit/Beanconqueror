@@ -1,7 +1,7 @@
 <app-section-title>{{ "DEVICES.SECTION.BLUETOOTH" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   @for (row of bluetoothRows(); track row.kind) {
-  <ion-item button [routerLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
+  <ion-item button [attr.data-pane-page]="row.page" [routerLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
     <ion-label class="ion-text-wrap">
       {{ row.title | translate }}
       <p class="bq-state">
@@ -34,19 +34,19 @@
 
 <app-section-title>{{ "DEVICES.SECTION.ALL_DEVICES" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
-  <ion-item button [routerLink]="pane ? null : knownLink" (click)="pane?.open('bekannte-geraete')">
+  <ion-item button data-pane-page="bekannte-geraete" [routerLink]="pane ? null : knownLink" (click)="pane?.open('bekannte-geraete')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.KNOWN" | translate }}
       <p class="bq-state">{{ "DEVICES.KNOWN_STATE" | translate: { count: knownCount(), max: maxKnown } }}</p>
     </ion-label>
   </ion-item>
-  <ion-item button [routerLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
+  <ion-item button data-pane-page="live-graph" [routerLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.LIVE_GRAPH" | translate }}
       <p class="bq-state">{{ liveGraphState() | translate }}</p>
     </ion-label>
   </ion-item>
-  <ion-item button [routerLink]="pane ? null : logsLink" (click)="pane?.open('logs')">
+  <ion-item button data-pane-page="logs" [routerLink]="pane ? null : logsLink" (click)="pane?.open('logs')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.LOGS" | translate }}
       <p class="bq-state">

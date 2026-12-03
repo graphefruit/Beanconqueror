@@ -57,7 +57,10 @@ import { ProfilePane } from '../profile-pane';
 import { ProfilePage } from '../profile.page';
 
 /** The group beside the hub; its sections have tests of their own. */
-@Component({ selector: 'app-settings-group', template: '' })
+@Component({
+  selector: 'app-settings-group',
+  template: '<button type="button" data-pane-page="waage">Scale</button>',
+})
 class GroupStub {
   public readonly group = input.required<SettingsGroup>();
 }
@@ -67,7 +70,8 @@ class GroupStub {
   selector: 'app-device-content',
   imports: [SectionTitleComponent],
   template:
-    '<app-section-title>Connection</app-section-title><span id="scale.tareOnOpen" tabindex="0"></span>',
+    '<app-section-title>Connection</app-section-title><span id="scale.tareOnOpen" tabindex="0"></span>' +
+    '<button type="button" data-pane-page="live-graph">Live graph</button>',
 })
 class DeviceContentStub {
   public readonly page = input.required<DevicePage>();
@@ -617,8 +621,41 @@ describe('ProfilePage', () => {
     TestBed.tick();
     await fixture.whenStable();
     expect(title()?.textContent).toBe('Devices');
-    expect(document.activeElement).toBe(title());
     expect(page.querySelector('app-settings-group')).not.toBeNull();
+    const scaleRow = page.querySelector('[data-pane-page="waage"]');
+    await until(() => document.activeElement === scaleRow);
+    expect(document.activeElement).toBe(scaleRow);
+  });
+
+  it('goes back one level beside the hub, with focus on the row that opened the page', async () => {
+    split.set(true);
+    const fixture = open();
+    const page = fixture.nativeElement as HTMLElement;
+    const title = () => page.querySelector<HTMLElement>('#profile-group-title');
+    const row = (opens: string) =>
+      page.querySelector<HTMLElement>(
+        `.group-pane [data-pane-page="${opens}"]`,
+      );
+    const back = async () => {
+      fixture.componentInstance.closePage();
+      TestBed.tick();
+      await fixture.whenStable();
+    };
+    const pane = fixture.debugElement.injector.get(ProfilePane);
+    pane.open('waage');
+    pane.open('live-graph');
+    fixture.detectChanges();
+    await until(() => title()?.textContent === 'Live graph');
+
+    await back();
+    expect(title()?.textContent).toBe('Scale');
+    await until(() => document.activeElement === row('live-graph'));
+    expect(document.activeElement).toBe(row('live-graph'));
+
+    await back();
+    expect(title()?.textContent).toBe('Devices');
+    await until(() => document.activeElement === row('waage'));
+    expect(document.activeElement).toBe(row('waage'));
   });
 
   it('shows the logs beside the hub with a button that sends them', async () => {

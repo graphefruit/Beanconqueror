@@ -41,6 +41,26 @@ export async function whenShown(element: HTMLElement): Promise<void> {
 }
 
 /**
+ * Scrolls `control` into view and puts focus on it, or on what takes focus
+ * inside it, e.g. the button of an `ion-item button`, once it is shown.
+ */
+export async function focusControl(control: Focusable): Promise<void> {
+  await control.componentOnReady?.();
+  await whenShown(control);
+  control.scrollIntoView({ block: 'center' });
+  if (typeof control.setFocus === 'function') {
+    await control.setFocus();
+    return;
+  }
+  const target = control.matches(FOCUSABLE)
+    ? control
+    : (control.shadowRoot?.querySelector<HTMLElement>(FOCUSABLE) ??
+      control.querySelector<HTMLElement>(FOCUSABLE) ??
+      control);
+  target.focus({ preventScroll: true });
+}
+
+/**
  * Scrolls the control of setting `id` (its element id is the registry id)
  * into view, opens the folded part that holds it, puts focus on it and marks
  * its row for a moment. A group just being shown gets a few frames to render.
@@ -65,19 +85,7 @@ export async function focusSetting(
   if (accordion && accordionGroup) {
     accordionGroup.value = accordion.value;
   }
-  await control.componentOnReady?.();
-  await whenShown(control);
-  control.scrollIntoView({ block: 'center' });
-  if (typeof control.setFocus === 'function') {
-    await control.setFocus();
-  } else {
-    const target = control.matches(FOCUSABLE)
-      ? control
-      : (control.shadowRoot?.querySelector<HTMLElement>(FOCUSABLE) ??
-        control.querySelector<HTMLElement>(FOCUSABLE) ??
-        control);
-    target.focus({ preventScroll: true });
-  }
+  await focusControl(control);
   const row = control.closest<HTMLElement>('ion-item') ?? control;
   row.classList.add(JUMP_TARGET_CLASS);
   setTimeout(() => row.classList.remove(JUMP_TARGET_CLASS), JUMP_MARK_MS);

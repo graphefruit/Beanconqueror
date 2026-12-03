@@ -23,14 +23,24 @@ describe('panePageOf', () => {
 });
 
 describe('ProfilePane', () => {
-  it('holds the page opened beside the hub until it is closed', () => {
+  it('holds the pages opened beside the hub and goes back one at a time', () => {
     TestBed.configureTestingModule({ providers: [ProfilePane] });
     const pane = TestBed.inject(ProfilePane);
     expect(pane.target()).toBeUndefined();
 
     pane.open('waage', 'scale.tareOnOpen');
     expect(pane.target()).toEqual({ page: 'waage', focus: 'scale.tareOnOpen' });
+    pane.open('live-graph');
+    expect(pane.target()).toEqual({ page: 'live-graph', focus: undefined });
 
+    expect(pane.back()).toBe('live-graph');
+    expect(pane.target()?.page).toBe('waage');
+    expect(pane.back()).toBe('waage');
+    expect(pane.target()).toBeUndefined();
+    expect(pane.back()).toBeUndefined();
+
+    pane.open('waage');
+    pane.open('logs');
     pane.close();
     expect(pane.target()).toBeUndefined();
   });

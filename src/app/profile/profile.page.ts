@@ -1,13 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
-  Injector,
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -82,14 +80,23 @@ import {
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
 import { LogContentComponent } from '../info/log/log-content.component';
-import { focusSetting, whenShown } from '../settings/group/focus-setting';
+import {
+  focusControl,
+  focusSetting,
+  whenShown,
+} from '../settings/group/focus-setting';
 import { SettingsGroupComponent } from '../settings/group/settings-group.component';
 import {
   DEVICE_PAGE_TITLES,
   DeviceContentComponent,
 } from './devices/device-content.component';
 import { HubSearchComponent } from './hub-search/hub-search.component';
-import { panePageOf, ProfilePane } from './profile-pane';
+import {
+  PANE_PAGE_ATTRIBUTE,
+  PanePage,
+  panePageOf,
+  ProfilePane,
+} from './profile-pane';
 import { SubordinateHeadingsDirective } from './subordinate-headings.directive';
 
 interface SocialLink {
@@ -182,7 +189,9 @@ export class ProfilePage {
   private readonly shareService = inject(ShareService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly pane = inject(ProfilePane);
-  private readonly injector = inject(Injector);
+
+  /** The page just closed by "Back", until the pane has rendered. */
+  private backFrom: { page: PanePage | undefined } | undefined;
 
   /** Read again each time the hub shows (ionViewWillEnter). */
   private readonly backupAt = signal<number | undefined>(undefined);
@@ -267,9 +276,14 @@ export class ProfilePage {
   constructor() {
     // Once a page opened in the pane has rendered, its title takes focus so
     // it is read, or the control a search hit asked for does.
+    // Back from a page, the row that opened it takes focus instead.
     afterRenderEffect(() => {
       const target = this.pane.target();
-      if (target !== undefined) {
+      const back = this.backFrom;
+      this.backFrom = undefined;
+      if (back !== undefined) {
+        void this.focusRowOf(back.page);
+      } else if (target !== undefined) {
         void this.focusInPane(target.focus);
       }
     });
@@ -306,12 +320,12 @@ export class ProfilePage {
     this.selected.set(group);
   }
 
-  /** Back from a page in the pane to its group, with focus on the group's title. */
+  /**
+   * Back one level from a page in the pane, with focus on the row that opened
+   * the page, or on the title when that row is gone.
+   */
   public closePage(): void {
-    this.pane.close();
-    afterNextRender(() => void this.focusInPane(undefined), {
-      injector: this.injector,
-    });
+    this.backFrom = { page: this.pane.back() };
   }
 
   public async sendLogs(): Promise<void> {
@@ -337,8 +351,8 @@ export class ProfilePage {
       return;
     }
     this.selected.set(entry.group);
+    this.pane.close();
     if (page === undefined) {
-      this.pane.close();
       await this.focusInPane(id);
     } else {
       this.pane.open(page, id);
@@ -360,6 +374,17 @@ export class ProfilePage {
       return;
     }
     await focusSetting(pane, id);
+  }
+
+  private async focusRowOf(page: PanePage | undefined): Promise<void> {
+    const row = this.host.nativeElement.querySelector<HTMLElement>(
+      `.group-pane [${PANE_PAGE_ATTRIBUTE}="${page}"]`,
+    );
+    if (row) {
+      await focusControl(row);
+    } else {
+      await this.focusInPane(undefined);
+    }
   }
 
   public openSocialLink(link: SocialLink) {

@@ -46,7 +46,7 @@
     </ion-range>
   </ion-item>
   }
-  <ion-item button [routerLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
+  <ion-item button data-pane-page="live-graph" [routerLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.LIVE_GRAPH" | translate }}
       <p class="bq-state">{{ liveGraphState() | translate }}</p>

@@ -10,7 +10,7 @@
     </ion-label>
   </ion-item>
   <ion-item [routerLink]="pane ? null : links.logs" [button]="pane !== null" detail="true" lines="none"
-    (click)="pane?.open('logs')">
+    data-pane-page="logs" (click)="pane?.open('logs')">
     <ion-label>
       {{ 'NAV_LOGS' | translate }}
       <p class="bq-state">
