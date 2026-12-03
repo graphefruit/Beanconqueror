@@ -2173,8 +2173,6 @@
         "MOVE_UP": "{{name}} nach oben verschieben",
         "MOVE_DOWN": "{{name}} nach unten verschieben",
         "MOVED_TO_POSITION": "{{name}}: Position {{position}} von {{count}}",
-        "STEPPER_DECREASE": "{{name}} {{value}}, verringern",
-        "STEPPER_INCREASE": "{{name}} {{value}}, erhöhen",
         "STEP_OF": "Schritt {{step}} von {{count}}",
         "OPENS_QUESTION": "Öffnet eine Frage",
         "TAB_HINT_NO_BEAN": "{{tab}}, keine verfügbare Bohne",
