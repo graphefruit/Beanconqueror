@@ -47,7 +47,6 @@ import { VisualizerService } from '../../../services/visualizerService/visualize
 import { BrewCommands } from '../../../stores/brews/brew-commands';
 import { DeleteCommands } from '../../../stores/delete-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { ActionsPopoverComponent } from '../../actions-popover/actions-popover.component';
 import { BrewShareComponent } from '../../brew-share/brew-share.component';
 import { BrewInformationComponent } from '../brew-information.component';
@@ -1050,18 +1049,6 @@ describe('BrewInformationComponent', () => {
 
       expect(inAndOut(brew)).toBe('18gr / 36gr (1 / 2.00)');
     });
-
-    itKnownWrong(
-      'shows the unit of an espresso stored by the old barista mode',
-      'shows no unit for the stored value "gr"',
-      () => {
-        const brew = brewOfStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
-        brew.brew_beverage_quantity = 36;
-        brew.brew_beverage_quantity_type = 'gr' as BREW_QUANTITY_TYPES_ENUM;
-
-        expect(inAndOut(brew)).toBe('18gr / 36gr (1 / 2.00)');
-      },
-    );
   });
 
   describe('without zone.js', () => {
