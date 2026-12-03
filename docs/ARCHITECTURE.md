@@ -379,7 +379,9 @@ writes:
   exists and all collections take writes, each collection is saved once, the
   brews first and the entry last. A command resolves false when nothing or
   not all was deleted, and the card then shows a message instead of the
-  toast. A water and a roasting machine take nothing along.
+  toast. The cards ask, delete and report through one function,
+  `confirmAndDelete()` (`src/stores/delete-flow.ts`). A water and a roasting
+  machine take nothing along.
   `WaterCommands.delete` (`src/stores/waters/water-commands.ts`) and the
   card `roasting-machine-information-card` first check that the collection of the entry takes writes, take the entry out
   of all brews or beans naming it with one `updateMany`, then remove it.

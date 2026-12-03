@@ -80,6 +80,7 @@ import { brewActions } from '../../stores/brews/brew-action-rules';
 import { shareOfBean } from '../../stores/brews/brew-bean-names';
 import { BrewCommands } from '../../stores/brews/brew-commands';
 import { DeleteCommands } from '../../stores/delete-commands';
+import { confirmAndDelete } from '../../stores/delete-flow';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
@@ -529,28 +530,19 @@ export class BrewInformationComponent implements OnInit {
   }
 
   public async deleteBrew(): Promise<void> {
-    const choice = await this.uiAlert.showConfirm(
-      'DELETE_BREW_QUESTION',
-      'SURE_QUESTION',
-      true,
+    await confirmAndDelete(
+      { alert: this.uiAlert, toast: this.uiToast },
+      {
+        question: 'DELETE_BREW_QUESTION',
+        track: () =>
+          this.uiAnalytics.trackEvent(
+            BREW_TRACKING.TITLE,
+            BREW_TRACKING.ACTIONS.DELETE,
+          ),
+        run: () => this.deleteCommands.deleteBrew(this.brew().config.uuid),
+        toast: 'TOAST_BREW_DELETED_SUCCESSFULLY',
+      },
     );
-    if (choice !== 'YES') {
-      return;
-    }
-
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      BREW_TRACKING.ACTIONS.DELETE,
-    );
-    const deletion = await this.deleteCommands.deleteBrew(
-      this.brew().config.uuid,
-    );
-    if (deletion === 'deleted') {
-      this.uiToast.showInfoToast('TOAST_BREW_DELETED_SUCCESSFULLY');
-    } else if (deletion === 'failed') {
-      // After 'reported' the user has been told already.
-      await this.uiAlert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
-    }
   }
 
   protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;
