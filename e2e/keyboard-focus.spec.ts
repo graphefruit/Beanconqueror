@@ -89,15 +89,18 @@ async function showsFocusRing(target: Locator): Promise<boolean> {
     const spread = new RegExp(
       `${ring.replace(/[()]/g, '\\$&')} (?:-?[\\d.]+px ){3}([\\d.]+)px`,
     );
-    return [...candidates].some((candidate) => {
-      const style = getComputedStyle(candidate);
-      const outline =
-        style.outlineStyle !== 'none' &&
-        parseFloat(style.outlineWidth) >= 2 &&
-        style.outlineColor === ring;
-      const match = spread.exec(style.boxShadow);
-      return outline || (!!match && parseFloat(match[1]) >= 2);
-    });
+    // A ring may sit on a pseudo element that spans a whole row.
+    return [...candidates].some((candidate) =>
+      [null, '::before', '::after'].some((pseudo) => {
+        const style = getComputedStyle(candidate, pseudo);
+        const outline =
+          style.outlineStyle !== 'none' &&
+          parseFloat(style.outlineWidth) >= 2 &&
+          style.outlineColor === ring;
+        const match = spread.exec(style.boxShadow);
+        return outline || (!!match && parseFloat(match[1]) >= 2);
+      }),
+    );
   });
 }
 
