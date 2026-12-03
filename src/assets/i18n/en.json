@@ -25,7 +25,6 @@
     "PROFILE_WATER_DESCRIPTION": "Water recipes and their minerals",
     "PAGE_SECTIONS_DESCRIPTION": "Switch on further areas of the app. They then appear in the profile.",
     "NAV_ABOUT_US": "About us",
-    "NAV_CONTACT": "Contact",
     "NAV_PRIVACY": "Privacy",
     "NAV_TERMS": "Terms & Conditions",
     "NAV_LICENCES": "OSS Licenses",
@@ -893,7 +892,6 @@
     "BREW_DATA_VESSEL_NAME_WEIGHT": "Vessel Name\/Weight",
     "IGNORE_NEGATIVE_VALUES": "Ignore negative weight values",
     "IGNORE_ANOMALY_VALUES": "Ignore anomaly values",
-    "IGNORE_ANOMALY_VALUES_TOOLTIP": "For example: Swirling a cup on the scale",
     "TOAST_BEAN_FAVOURITE_ADDED": "Favourite added",
     "TOAST_BEAN_FAVOURITE_REMOVED": "Favourite removed",
     "QR_CODE_SCANNER_INFORMATION_TITLE": "QR Code",
@@ -1171,8 +1169,7 @@
         "READ_END": "Test finished - result received",
         "TEST_TYPE": "Test type",
         "TEST_TYPES": {
-            "SINGLE": "Single",
-            "AVERAGE": "Average"
+            "SINGLE": "Single"
         },
         "AUTO_TEST": "Auto Test",
         "AUTO_TEST_DESCRIPTION": "Automatically perform a looping test when temperature change is detected until a stable TDS \/ Temperature is found",

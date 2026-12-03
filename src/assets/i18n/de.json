@@ -25,7 +25,6 @@
     "PROFILE_WATER_DESCRIPTION": "Wasserrezepte und ihre Mineralien",
     "PAGE_SECTIONS_DESCRIPTION": "Schalte weitere Bereiche der App ein. Sie erscheinen dann im Profil.",
     "NAV_ABOUT_US": "Über uns",
-    "NAV_CONTACT": "Kontakt",
     "NAV_PRIVACY": "Datenschutzhinweis",
     "NAV_TERMS": "Nutzungsbedingungen",
     "NAV_LICENCES": "Open-Source-Lizenzen",
@@ -893,7 +892,6 @@
     "BREW_DATA_VESSEL_NAME_WEIGHT": "Gefäß Name\/Gewicht",
     "IGNORE_NEGATIVE_VALUES": "Ignoriere negative Gewichtswerte",
     "IGNORE_ANOMALY_VALUES": "Ignoriere Anomaliewerte",
-    "IGNORE_ANOMALY_VALUES_TOOLTIP": "Beispiel: Schwenken einer Tasse auf der Waage",
     "TOAST_BEAN_FAVOURITE_ADDED": "Favorit hinzugefügt",
     "TOAST_BEAN_FAVOURITE_REMOVED": "Favorit entfernt",
     "QR_CODE_SCANNER_INFORMATION_TITLE": "QR-Code",
@@ -1171,8 +1169,7 @@
         "READ_END": "Test wurde abgeschlossen, Wert wurde übertragen",
         "TEST_TYPE": "Testtyp",
         "TEST_TYPES": {
-            "SINGLE": "Einzel",
-            "AVERAGE": "Durchschnitt"
+            "SINGLE": "Einzel"
         },
         "AUTO_TEST": "Auto-Test",
         "AUTO_TEST_DESCRIPTION": "Führt automatisch eine Testschleife durch, wenn eine Temperaturänderung festgestellt wird, bis ein stabiler TDS\/Temperaturwert gefunden wird",

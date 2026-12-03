@@ -1,4 +1,5 @@
 import { BluetoothTypes } from '../../../classes/devices/types';
+import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { SETTINGS_PATH } from '../../../stores/settings/settings-registry';
 import { DEVICE_LOGS } from '../../../stores/settings/settings-rules';
@@ -66,3 +67,16 @@ export function liveGraphStateKey(settings: {
     ? 'DEVICES.MAXIMIZE_ON'
     : 'DEVICES.MAXIMIZE_OFF';
 }
+
+/** The name of each kind of machine. */
+export const MACHINE_TYPE_KEYS: Readonly<
+  Record<PreparationDeviceType, string>
+> = {
+  [PreparationDeviceType.NONE]: 'PREPARATION_DEVICE.TYPE.NONE',
+  [PreparationDeviceType.XENIA]: 'PREPARATION_DEVICE.TYPE.XENIA',
+  [PreparationDeviceType.METICULOUS]: 'PREPARATION_DEVICE.TYPE.METICULOUS',
+  [PreparationDeviceType.SANREMO_YOU]: 'PREPARATION_DEVICE.TYPE.SANREMO_YOU',
+  [PreparationDeviceType.GAGGIUINO]: 'PREPARATION_DEVICE.TYPE.GAGGIUINO',
+  [PreparationDeviceType.MOVE2]: 'PREPARATION_DEVICE.TYPE.MOVE2',
+  [PreparationDeviceType.GAGGIMATE]: 'PREPARATION_DEVICE.TYPE.GAGGIMATE',
+};

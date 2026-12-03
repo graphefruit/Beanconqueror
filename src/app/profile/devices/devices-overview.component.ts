@@ -26,6 +26,7 @@ import {
   DEVICE_PAGE_OF_KIND,
   DEVICES_PATH,
   liveGraphStateKey,
+  MACHINE_TYPE_KEYS,
 } from './devices';
 
 /**
@@ -80,7 +81,7 @@ export class DevicesOverviewComponent {
   protected readonly machineRows = computed(() =>
     this.overview().machines.map((machine) => ({
       ...machine,
-      typeKey: `PREPARATION_DEVICE.TYPE.${machine.type}`,
+      typeKey: MACHINE_TYPE_KEYS[machine.type],
       connectionKey: machine.bluetooth
         ? 'DEVICES.MACHINE_BLUETOOTH'
         : 'DEVICES.MACHINE_NETWORK',
