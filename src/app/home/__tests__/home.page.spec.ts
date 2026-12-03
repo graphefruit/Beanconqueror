@@ -164,4 +164,52 @@ describe('HomePage tab bar', () => {
     changed(beans, [archived(), current()]);
     expect(marked(page)).toEqual([]);
   });
+
+  describe('at a large text size', () => {
+    const root = document.documentElement;
+
+    afterEach(() => root.style.removeProperty('font-size'));
+
+    function hiddenLabels(page: HTMLElement): boolean[] {
+      return [...page.querySelectorAll('ion-tab-button > ion-label')].map(
+        (label) => label.classList.contains('visually-hidden'),
+      );
+    }
+
+    it('shows the labels at the default text size', () => {
+      root.style.fontSize = '16px';
+
+      expect(hiddenLabels(open())).toEqual([false, false, false, false]);
+    });
+
+    it('shows only the icons and keeps the names for screen readers', () => {
+      root.style.fontSize = '200%';
+      beans.set([archived()]);
+
+      const page = open();
+
+      expect(hiddenLabels(page)).toEqual([true, true, true, true]);
+      expect(tabNames(page)).toEqual([
+        'Home',
+        'Brews',
+        en.A11Y.TAB_HINT_NO_BEAN.replace('{{tab}}', 'Beans'),
+        'Profile',
+      ]);
+    });
+
+    it('measures again when the window is laid out anew', () => {
+      root.style.fontSize = '16px';
+      const page = open();
+
+      root.style.fontSize = '200%';
+      window.dispatchEvent(new Event('resize'));
+      fixture.detectChanges();
+      expect(hiddenLabels(page)).toEqual([true, true, true, true]);
+
+      root.style.fontSize = '16px';
+      window.dispatchEvent(new Event('resize'));
+      fixture.detectChanges();
+      expect(hiddenLabels(page)).toEqual([false, false, false, false]);
+    });
+  });
 });
