@@ -1638,7 +1638,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     await modal.present();
 
     const { data } = await modal.onWillDismiss();
-    if (data !== undefined) {
+    if (data?.tds !== undefined) {
       this.data.tds = data.tds;
       // The tap in the sheet refreshes only the sheet.
       this.checkChanges();
