@@ -1,4 +1,664 @@
 {
+  "e2e/a11y-brew-form.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/a11y-forms.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 9
+    },
+    "playwright/no-wait-for-timeout": {
+      "count": 3
+    }
+  },
+  "e2e/a11y-headings.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/a11y-tabs.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 20
+    }
+  },
+  "e2e/a11y-texts.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 15
+    },
+    "playwright/no-wait-for-timeout": {
+      "count": 1
+    }
+  },
+  "e2e/accessibility.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/announcements.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    },
+    "playwright/no-wait-for-timeout": {
+      "count": 1
+    }
+  },
+  "e2e/baristamode.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/bean-detail.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/bean-edit.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/bean-freeze.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/bean-list.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/bean-parameter.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/bean-photo.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/bean-select.spec.ts": {
+    "playwright/no-force-option": {
+      "count": 3
+    },
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/bean-varieties.spec.ts": {
+    "playwright/no-force-option": {
+      "count": 1
+    }
+  },
+  "e2e/brew-add-button.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/brew-card-actions.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/brew-cut.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 7
+    }
+  },
+  "e2e/brew-detail-graph.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 15
+    }
+  },
+  "e2e/brew-form-graph.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 7
+    }
+  },
+  "e2e/brew-form-methods.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/brew-journey.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    },
+    "playwright/no-wait-for-timeout": {
+      "count": 2
+    }
+  },
+  "e2e/brew-list-toolbar.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/brew-list.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/brew-parameters.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/brew-several-beans.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 6
+    },
+    "playwright/no-wait-for-timeout": {
+      "count": 1
+    }
+  },
+  "e2e/brew-timer.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/brews-with-missing-references.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/cupping-flavors.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 8
+    }
+  },
+  "e2e/cupping-radar.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 12
+    }
+  },
+  "e2e/dashboard.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/delete-interrupted.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/device/device.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/device/large-data.device.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/device/update.device.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/first-run-dialogs.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/fonts.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/graph-actions.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/graph-add.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/graph-card.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 7
+    }
+  },
+  "e2e/graph-detail.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 8
+    }
+  },
+  "e2e/graph-library.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/graph-list.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/green-bean-actions.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/green-bean-edit.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 8
+    }
+  },
+  "e2e/green-bean-list.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/helper.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/import-backup.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/info.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 6
+    }
+  },
+  "e2e/language.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 6
+    }
+  },
+  "e2e/list-add-button.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/list-dialog-head.spec.ts": {
+    "playwright/no-force-option": {
+      "count": 1
+    },
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/list-head-phone-landscape.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/list-turn.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/mill-actions.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/mill-add.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/mill-edit.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/mill-select.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 7
+    }
+  },
+  "e2e/navigation.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/overlay-stack-a11y.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/perf/large-data.perf.ts": {
+    "playwright/no-raw-locators": {
+      "count": 10
+    }
+  },
+  "e2e/preparation-actions.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/preparation-add.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/preparation-edit.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 8
+    }
+  },
+  "e2e/preparation-list.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/preparation-select.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 6
+    }
+  },
+  "e2e/preparation-tools.spec.ts": {
+    "playwright/no-force-option": {
+      "count": 2
+    },
+    "playwright/no-raw-locators": {
+      "count": 17
+    }
+  },
+  "e2e/profile.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/reading-order.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/roasting-machine-edit.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 9
+    }
+  },
+  "e2e/roasting-machine-select.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/screens/baristamode.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/screens/bean-parameter.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/screens/brew-list.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/screens/brew-parameter.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/screens/cupping.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/screens/graph.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 7
+    }
+  },
+  "e2e/screens/green-bean.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/screens/info.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/screens/mill.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/screens/popover-settings.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 6
+    }
+  },
+  "e2e/screens/preparation.screens.ts": {
+    "playwright/no-force-option": {
+      "count": 1
+    },
+    "playwright/no-raw-locators": {
+      "count": 11
+    }
+  },
+  "e2e/screens/roasting-machine.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/screens/shared-overlays.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/screens/statistic.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/screens/water.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/screens/zone-prep.screens.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/sections.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/settings-devices.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/settings-page.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/share-bean-image.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/share-brew-image.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/share-logs.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/shared-overlays.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/sheet-close.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/statistic.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/suggestion-list.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/support/baristamode.ts": {
+    "playwright/no-raw-locators": {
+      "count": 7
+    }
+  },
+  "e2e/support/beans.ts": {
+    "playwright/no-force-option": {
+      "count": 1
+    },
+    "playwright/no-raw-locators": {
+      "count": 7
+    }
+  },
+  "e2e/support/brew-form.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/support/brew-list.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/support/cupping.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/support/dashboard.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/support/graphs.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/support/headings.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/support/layout.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/support/mills.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/support/navigation.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/support/preparations.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/support/profile.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/support/roasting.ts": {
+    "playwright/no-raw-locators": {
+      "count": 7
+    }
+  },
+  "e2e/support/settings.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/support/statistics.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/support/unwrapped.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/support/waters.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/system-bars.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/tablet.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/typography.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 6
+    }
+  },
+  "e2e/update-from-8-8.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/water-actions.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/water-add.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/water-edit.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/water-list.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/water-select.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 7
+    }
+  },
+  "e2e/webview-unsupported.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
   "src/app/app.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
