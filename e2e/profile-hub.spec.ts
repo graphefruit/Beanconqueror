@@ -240,8 +240,9 @@ test('every settings group, the logs and the folded rows of the devices pass axe
   await devicePage(page)
     .getByRole('button', { name: /^Troubleshooting & expert/ })
     .click();
+  // Sliders are dimmed while the page scrolls and shortly after.
   await expect(
     devicePage(page).getByRole('slider', { name: /command delay/i }),
-  ).toBeVisible();
+  ).toBeEnabled();
   await expectNoAxeViolations(page);
 });

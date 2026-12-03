@@ -16,10 +16,20 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
     hyphens: auto;
 
     // Ionic ends the label of a switch or select in "…" (white-space: nowrap
-    // in its shadow root); at large text sizes it wraps instead.
+    // in its shadow root); at large text sizes it wraps instead, and gives way
+    // to the track of a switch, which keeps its size.
     :is(ion-toggle, ion-select)::part(label) {
+      min-width: 0;
       white-space: normal;
       overflow: visible;
+      overflow-wrap: anywhere;
+    }
+
+    // The handle slides in a box as wide as the track; shifted to the end it
+    // would reach past the row as empty overflow.
+    ion-toggle::part(track) {
+      flex-shrink: 0;
+      overflow: hidden;
     }
 
     // Every button is a touch target, not the 40px of the legacy screens.
