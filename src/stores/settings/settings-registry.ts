@@ -1226,6 +1226,43 @@ const SECTION_PAGES: Readonly<Record<string, string>> = {
   logs: LOGS_PATH,
 };
 
+const LIVE_GRAPH_TITLE = 'DEVICES.LIVE_GRAPH';
+
+/** The page below the group, and the title within it, of a section. */
+const SECTION_PATH_KEYS: Readonly<Record<string, readonly string[]>> = {
+  scale: ['DEVICES.KIND.SCALE'],
+  'scale-expert': ['DEVICES.KIND.SCALE', 'DEVICES.SECTION.EXPERT'],
+  pressure: ['DEVICES.KIND.PRESSURE'],
+  temperature: ['DEVICES.KIND.TEMPERATURE'],
+  refractometer: ['DEVICES.KIND.REFRACTOMETER'],
+  'live-graph': [LIVE_GRAPH_TITLE],
+  'filter-curves': [
+    LIVE_GRAPH_TITLE,
+    'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_FILTER',
+  ],
+  'espresso-curves': [
+    LIVE_GRAPH_TITLE,
+    'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO',
+  ],
+  axes: [LIVE_GRAPH_TITLE, 'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_AXIS'],
+  colors: [LIVE_GRAPH_TITLE, 'GRAPH_COLORS'],
+  logs: ['NAV_LOGS'],
+};
+
+/**
+ * Where a setting is, as text keys: its group, the page and title it is under,
+ * and the setting that shows it. It tells apart settings of the same name.
+ */
+export function settingPathKeys(entry: SettingEntry): string[] {
+  const parent =
+    entry.parent === undefined ? undefined : settingEntry(entry.parent);
+  return [
+    GROUP_LABEL_KEYS[entry.group],
+    ...(SECTION_PATH_KEYS[entry.section] ?? []),
+    ...(parent === undefined ? [] : [parent.labelKey]),
+  ];
+}
+
 /** The page that holds the control of a setting: its group or a page below. */
 export function settingPath(
   entry: Pick<SettingEntry, 'group' | 'section'>,

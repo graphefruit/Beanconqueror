@@ -196,6 +196,7 @@ describe('hitGroups', () => {
     expect(tare).toEqual({
       id: 'scale.tareOnOpen',
       label: de.SMART_SCALE_TARE_ON_BREW,
+      path: 'Geräte › Waage',
       also: 'Tara',
       toggle: { field: 'bluetooth_scale_tare_on_brew', on: true },
     });
@@ -223,7 +224,42 @@ describe('hitGroups', () => {
     expect(language).toEqual({
       id: 'general.language',
       label: en.PAGE_SETTINGS_LANGUAGE,
+      path: 'General',
     });
+  });
+
+  it('tells hits with the same name apart by their path', () => {
+    const shown = settings({
+      pressure_threshold_active: true,
+      pressure_threshold_stop_shot_active: true,
+    });
+    const paths = (query: string, ids: string[]) => {
+      const rows = hitGroups(
+        searchSettings(query, en, en, shown),
+        en,
+        en,
+        shown,
+      ).flatMap((group) => group.rows);
+      return ids.map((id) => rows.find((row) => row.id === id)?.path);
+    };
+
+    const pressure = paths(en.PRESSURE_THRESHOLD_BAR, [
+      'pressure.startAtPressureValue',
+      'pressure.stopAtPressureValue',
+    ]);
+    expect(pressure).toEqual([
+      `Devices › Pressure sensor › ${en.PRESSURE_THRESHOLD_ACTIVE}`,
+      `Devices › Pressure sensor › ${en.PRESSURE_THRESHOLD_STOP_ACTIVE}`,
+    ]);
+    const realtime = paths(en.BREW_FLOW_WEIGHT_REALTIME, [
+      'graph.filterRealtimeFlow',
+      'graph.espressoRealtimeFlow',
+      'graph.colorRealtimeFlow',
+    ]);
+    expect(new Set(realtime).size).toBe(3);
+    expect(realtime[0]).toBe(
+      `Devices › Live graph › ${en.PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_FILTER}`,
+    );
   });
 
   it('shows the English name marked as English where the translation is missing', () => {

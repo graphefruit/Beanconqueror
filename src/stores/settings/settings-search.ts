@@ -5,6 +5,7 @@ import {
   SettingCapability,
   SettingEntry,
   settingEntry,
+  settingPathKeys,
   SETTINGS_REGISTRY,
   SettingsField,
   SettingsGroup,
@@ -288,6 +289,8 @@ export interface HitRow {
   readonly id: string;
   /** In the active language, or in English (`lang` is then "en"). */
   readonly label: string;
+  /** Where it is, e.g. "Devices › Scale", in the active language. */
+  readonly path: string;
   readonly lang?: 'en';
   /** The search word the hit came from, e.g. "Tara", when not the name. */
   readonly also?: string;
@@ -362,6 +365,9 @@ export function hitGroups(
       label:
         translated(hit.usedEnglishFallback ? enDict : dict, entry.labelKey) ??
         entry.labelKey,
+      path: settingPathKeys(entry)
+        .map((key) => translated(dict, key) ?? translated(enDict, key) ?? key)
+        .join(' › '),
       ...(hit.usedEnglishFallback ? { lang: 'en' as const } : {}),
       ...(also === undefined ? {} : { also }),
       ...(entry.kind === 'toggle' &&

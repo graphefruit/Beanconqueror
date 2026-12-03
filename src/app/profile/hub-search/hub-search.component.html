@@ -6,7 +6,7 @@
         @if (row.toggle; as toggle) {
           <ion-item>
             <ion-toggle justify="space-between" [checked]="toggle.on"
-              [helperText]="(group.labelKey | translate) + (row.also ? ' · ' + ('PROFILE_HUB.ALSO' | translate: { word: row.also }) : '')"
+              [helperText]="row.path + (row.also ? ' · ' + ('PROFILE_HUB.ALSO' | translate: { word: row.also }) : '')"
               (ionChange)="switchInPlace(toggle.field, $event.detail.checked)">
               <span [attr.lang]="row.lang">{{ row.label }}</span>
             </ion-toggle>
@@ -20,7 +20,7 @@
           <ion-item button detail="true" (click)="open.emit(row.id)">
             <ion-label>
               <span [attr.lang]="row.lang">{{ row.label }}</span>
-              <p>{{ group.labelKey | translate }}@if (row.also) {<span> · {{ "PROFILE_HUB.ALSO" | translate: { word: row.also } }}</span>}</p>
+              <p>{{ row.path }}@if (row.also) {<span> · {{ "PROFILE_HUB.ALSO" | translate: { word: row.also } }}</span>}</p>
             </ion-label>
           </ion-item>
         }
