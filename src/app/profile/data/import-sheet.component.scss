@@ -16,14 +16,29 @@
     overflow-wrap: anywhere;
   }
 
-  // Date and time on lines of their own.
+  // Date and time on lines of their own, neither broken inside.
   .date {
     display: block;
+    white-space: nowrap;
+  }
+
+  // Small column heads, the counts stand out.
+  th[scope='col'] {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    font-weight: normal;
+    color: var(--bq-text-secondary);
   }
 
   th[scope='row'] {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
     font-weight: normal;
     color: var(--bq-text-secondary);
+  }
+
+  td {
+    font-weight: 600;
   }
 
   .warning {
@@ -56,10 +71,6 @@
   }
 
   .actions {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bq-space-2);
-    max-width: var(--bq-button-max-width);
     margin-top: var(--bq-space-4);
   }
 }

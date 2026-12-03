@@ -82,3 +82,23 @@ export function smallTargets(
         `${target.name} (${Math.round(target.width)}×${Math.round(target.height)})`,
     );
 }
+
+export interface RowContent {
+  name: string;
+  /** Distance of the content from the start and end edge of its card. */
+  start: number;
+  end: number;
+}
+
+/** Row contents closer than `min` CSS pixels to an edge of their card. */
+export function atCardEdge(
+  contents: readonly RowContent[],
+  min: number,
+): string[] {
+  return contents
+    .filter((content) => Math.min(content.start, content.end) < min - 0.5)
+    .map(
+      (content) =>
+        `${content.name} (${Math.round(content.start)}/${Math.round(content.end)})`,
+    );
+}

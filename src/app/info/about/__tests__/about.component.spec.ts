@@ -4,6 +4,7 @@ import {
   signal,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { NavController, Platform } from '@ionic/angular';
 
@@ -12,6 +13,8 @@ import { AppWeb } from '@capacitor/app/dist/esm/web';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { ISettings } from '../../../../interfaces/settings/iSettings';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { AboutComponent } from '../about.component';
@@ -20,6 +23,8 @@ describe('AboutComponent', () => {
   let settings: ReturnType<typeof signal<Partial<ISettings>>>;
   let onDevice: boolean;
   let logError: jasmine.Spy;
+  let copyToClipboard: jasmine.Spy;
+  let openExternalWebpage: jasmine.Spy;
 
   beforeEach(async () => {
     // Capacitor loads the web plugin on the first call; later calls reach the spies at once.
@@ -27,10 +32,18 @@ describe('AboutComponent', () => {
     onDevice = true;
     settings = signal({ matomo_analytics: false, matomo_analytics_id: '' });
     logError = jasmine.createSpy('error');
+    copyToClipboard = jasmine.createSpy('copyToClipboard').and.resolveTo();
+    openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     TestBed.configureTestingModule({
       imports: [AboutComponent, TranslateModule.forRoot()],
       providers: [
         provideZonelessChangeDetection(),
+        provideRouter([]),
+        {
+          provide: UIHelper,
+          useValue: { copyToClipboard, openExternalWebpage },
+        },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         { provide: Platform, useValue: { is: () => onDevice } },
         { provide: NavController, useValue: {} },
         { provide: SettingsStore, useValue: { settings } },
@@ -44,6 +57,10 @@ describe('AboutComponent', () => {
       PAGE_ABOUT_APP_VERSION: 'App Version',
       PAGE_ABOUT_NO_VERSION_AVAILABLE: 'No Version Available',
       ANALYTICS_INFORMATION_ABOUT: 'Id {{analyticsId}}',
+      INFO_HELP: {
+        BUILD: 'Build {{build}} · {{system}}',
+        COPY_VERSION: 'Copy version',
+      },
     });
     TestBed.inject(TranslateService).use('en');
   });
@@ -77,6 +94,45 @@ describe('AboutComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('App Version: 8.8.0');
     expect(fixture.nativeElement.textContent).not.toContain(
       'No Version Available',
+    );
+  });
+
+  it('names build and system, and copies the version for a message to the support', async () => {
+    spyOn(AppWeb.prototype, 'getInfo').and.resolveTo({
+      name: 'BeanConqueror',
+      id: 'app',
+      build: '42',
+      version: '8.8.0',
+    });
+    const fixture = TestBed.createComponent(AboutComponent);
+    await settled();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('Build 42 · ');
+
+    const copy = [...element.querySelectorAll('ion-item')].find((item) =>
+      item.textContent.includes('Copy version'),
+    );
+    copy.click();
+
+    expect(copyToClipboard).toHaveBeenCalledOnceWith(
+      jasmine.stringMatching(/^BeanConqueror 8\.8\.0 \(42\) · /),
+    );
+  });
+
+  it('offers no copy without a version', async () => {
+    onDevice = false;
+
+    expect(await shown()).not.toContain('Copy version');
+  });
+
+  it('opens the contributors on GitHub', () => {
+    const fixture = TestBed.createComponent(AboutComponent);
+
+    fixture.componentInstance.openContributors();
+
+    expect(openExternalWebpage).toHaveBeenCalledOnceWith(
+      'https://github.com/graphefruit/Beanconqueror/graphs/contributors',
     );
   });
 

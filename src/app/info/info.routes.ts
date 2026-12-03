@@ -5,6 +5,7 @@ import { ContactComponent } from './contact/contact.component';
 import { CookieComponent } from './cookie/cookie.component';
 import { ImpressumComponent } from './impressum/impressum.component';
 import { LicencesComponent } from './licences/licences.component';
+import { LogViewComponent } from './log/log-view/log-view.component';
 import { LogComponent } from './log/log.component';
 import { PrivacyComponent } from './privacy/privacy.component';
 import { TermsComponent } from './terms/terms.component';
@@ -33,6 +34,7 @@ export const routes: Routes = [
     path: 'logs',
     component: LogComponent,
   },
+  { path: 'logs/view', component: LogViewComponent },
   {
     path: 'impressum',
     component: ImpressumComponent,

@@ -89,6 +89,12 @@ test('a search without hits says so, and clearing it shows the hub again', async
 }) => {
   await startWithSkippedFirstRun(page);
   await showProfileHub(page);
+  // Named on the native field itself: Ionic names it "search text" and passes
+  // no name on from its host (the placeholder alone is no name for TalkBack).
+  await expect(searchField(page)).toHaveAttribute(
+    'aria-label',
+    'Search settings',
+  );
 
   await searchField(page).fill('xylophone');
   await expect(
@@ -252,7 +258,7 @@ test('every settings group, the logs and the folded rows of the devices pass axe
   await expectNoAxeViolations(page);
 });
 
-test('the hint of a Sanremo graph is readable and the log boxes fill in ink', async ({
+test('the hint of a Sanremo graph is readable and the log switches fill in ink', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
@@ -265,6 +271,8 @@ test('the hint of a Sanremo graph is readable and the log boxes fill in ink', as
       .getByText(/supported for the Sanremo YOU/)
       .first(),
   ).toBeVisible();
+  // Sliders take no touch while the page scrolls; the opening scrolled it.
+  await expect(devicePage(page).getByRole('slider').first()).toBeEnabled();
   // The hint's contrast, in light and dark.
   await expectNoAxeViolations(page);
 
@@ -272,20 +280,20 @@ test('the hint of a Sanremo graph is readable and the log boxes fill in ink', as
   await settingsPage(page)
     .getByRole('link', { name: /^Device logs/ })
     .click();
-  const scale = logPage(page).getByRole('checkbox', {
+  const scale = logPage(page).getByRole('switch', {
     name: 'Bluetooth scale',
   });
   await scale.click();
   await expect(scale).toBeChecked();
-  // The coral is kept for the one call to action, as for switches.
+  // The coral is kept for the one call to action.
   const fillAndInk = () =>
-    scale.evaluate((box) => {
+    scale.evaluate((toggle) => {
       const probe = document.createElement('div');
       probe.style.color = 'var(--bq-text-primary)';
       document.body.append(probe);
       const ink = getComputedStyle(probe).color;
       probe.remove();
-      const icon = box.shadowRoot!.querySelector('.checkbox-icon')!;
+      const icon = toggle.shadowRoot!.querySelector('.toggle-icon')!;
       return [getComputedStyle(icon).backgroundColor, ink];
     });
   for (const dark of [false, true]) {

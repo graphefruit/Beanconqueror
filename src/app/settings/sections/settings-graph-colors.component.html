@@ -1,39 +1,35 @@
-<ion-card>
-  <ion-card-content>
-    <ion-card-title>
-      {{ "GRAPH_COLORS" | translate }}
-    </ion-card-title>
-    <ion-accordion-group>
-      @for (graph of graphs; track graph.key) {
-      <ion-accordion [attr.value]="graph.key">
-        <!-- The header is a button itself; a button inside it would be nested (axe nested-interactive). -->
-        <ion-item slot="header" color="light" [id]="graph.id">
-          <ion-label>{{ graph.title | translate }}</ion-label>
-        </ion-item>
-        <div class="ion-padding" slot="content">
-          @if (graph.sanremoOnly) {
-          <p class="intro">
-            <ion-icon aria-hidden="true" name="information-circle-outline" />
-            {{ "SANREMO_YOU_EXCLUSIVE_METRIC_HINT" | translate }}
-          </p>
-          }
-          @for (color of colors; track color.title) {
-          <ion-item lines="none">
-            <ion-label position="stacked">{{ color.title | translate }}</ion-label>
-            <ion-input class="margin-top-5" type="color"
-              [value]="settings().graph_colors[graph.key][color.use][color.theme]"
-              (ionBlur)="changeColor(graph.key, color.use, color.theme, $event)" />
-          </ion-item>
-          }
-          <ion-button fill="clear" size="small"
-            [attr.aria-label]="'A11Y.RESET_GRAPH_COLORS' | translate: { graph: graph.title | translate }"
-            (click)="resetColors(graph.key)">
-            <ion-icon aria-hidden="true" slot="start" name="refresh-outline" />
-            {{ "RESET" | translate }}
-          </ion-button>
-        </div>
-      </ion-accordion>
+<app-section-title>{{ "GRAPH_COLORS" | translate }}</app-section-title>
+<ion-accordion-group class="graph-colors">
+  @for (graph of graphs; track graph.key) {
+  <ion-accordion [attr.value]="graph.key">
+    <!-- The header is a button itself; a button inside it would be nested (axe nested-interactive). -->
+    <ion-item slot="header" [id]="graph.id">
+      <ion-label>{{ graph.title | translate }}</ion-label>
+    </ion-item>
+    <ion-list slot="content" class="bq-rows">
+      @if (graph.sanremoOnly) {
+      <ion-item lines="none">
+        <ion-label class="ion-text-wrap">
+          <p class="bq-state">{{ "SANREMO_YOU_EXCLUSIVE_METRIC_HINT" | translate }}</p>
+        </ion-label>
+      </ion-item>
       }
-    </ion-accordion-group>
-  </ion-card-content>
-</ion-card>
+      @for (color of colors; track color.title) {
+      <ion-item lines="none">
+        <ion-input type="color" labelPlacement="stacked" [label]="color.title | translate"
+          [value]="settings().graph_colors[graph.key][color.use][color.theme]"
+          (ionBlur)="changeColor(graph.key, color.use, color.theme, $event)" />
+      </ion-item>
+      }
+      <ion-item lines="none">
+        <ion-button fill="clear" size="small"
+          [attr.aria-label]="'A11Y.RESET_GRAPH_COLORS' | translate: { graph: graph.title | translate }"
+          (click)="resetColors(graph.key)">
+          <ion-icon aria-hidden="true" slot="start" name="refresh-outline" />
+          {{ "RESET" | translate }}
+        </ion-button>
+      </ion-item>
+    </ion-list>
+  </ion-accordion>
+  }
+</ion-accordion-group>

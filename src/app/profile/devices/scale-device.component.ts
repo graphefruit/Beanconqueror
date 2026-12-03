@@ -100,11 +100,12 @@ export class ScaleDeviceComponent {
   );
   protected readonly timerOnOpenPatch = scaleTimerOnOpenPatch;
   /**
-   * Command delay and heartbeat; the connection mode only on iOS, the two
-   * scale timer switches only while they differ. The log link is no value.
+   * The rows behind Troubleshooting: command delay, heartbeat, log and reset;
+   * the connection mode only on iOS, the two scale timer switches only while
+   * they differ.
    */
   protected readonly expertCount = computed(
-    () => (this.isIos ? 3 : 2) + (this.timerOnOpen() === 'mixed' ? 2 : 0),
+    () => (this.isIos ? 5 : 4) + (this.timerOnOpen() === 'mixed' ? 2 : 0),
   );
   protected readonly acaiaModeLabel = computed(() =>
     choiceLabel(

@@ -5,9 +5,9 @@
 // Rules sit under :root so they win over the app-wide component rules in
 // app.scss whatever their order.
 
-// The pages of the profile hub, the device pages, the logs and the import
-// sheet.
-$hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-import-sheet';
+// The pages of the profile hub, the device pages, the info pages and the
+// import sheet.
+$hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log-view, contact, about, app-import-sheet';
 
 :root {
   // ── What every hub page shares ────────────────────────────────────────────
@@ -46,9 +46,47 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
       --border-color: var(--bq-text-primary);
     }
 
+    // The one main action (bq-primary, coral) and a second one (bq-secondary,
+    // outline) are pills as wide as their text, in the letters of the rows.
+    ion-button:is(.bq-primary, .bq-secondary) {
+      --border-radius: var(--bq-radius-pill);
+      --padding-start: calc(var(--bq-space-4) + var(--bq-space-1));
+      --padding-end: calc(var(--bq-space-4) + var(--bq-space-1));
+      margin: 0;
+      font-size: var(--bq-type-body);
+      font-weight: 600;
+      letter-spacing: normal;
+    }
+
+    ion-button.bq-secondary {
+      font-weight: 500;
+    }
+
+    // A text button beside them, e.g. Cancel, in coral.
+    ion-button.bq-text {
+      --color: var(--bq-text-accent);
+      margin: 0;
+      font-weight: 600;
+      letter-spacing: normal;
+    }
+
+    // Buttons side by side; they wrap at large text sizes.
+    .bq-btnline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--bq-space-2);
+    }
+
     // ion-accordion clips its header row, so the focus ring sits inside.
     ion-accordion > ion-item[slot='header'].ion-focused {
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+
+    // Quiet like the chevron of a row. Ionic adds the icon itself, so no
+    // component style reaches it.
+    ion-accordion > ion-item[slot='header'] .ion-accordion-toggle-icon {
+      color: var(--bq-text-secondary);
     }
   }
 
@@ -77,6 +115,14 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
     }
   }
 
+  // Back is a plain chevron in ink, not the filled circle of the legacy
+  // screens.
+  ion-toolbar.bq-head ion-back-button {
+    --color: var(--bq-text-primary);
+    --background: transparent;
+    --icon-font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+  }
+
   // Tab level: large title on the left.
   ion-toolbar.bq-head--main ion-title {
     font-size: var(--bq-type-screen-title);
@@ -93,21 +139,112 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
     color: var(--bq-text-secondary);
   }
 
+  // A sentence that leads into a page, above its first card.
+  .bq-lead {
+    margin: 0;
+    padding: var(--bq-space-4) var(--bq-space-4) var(--bq-space-2);
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  // A card first on its page, without a title, keeps off the head.
+  ion-content > ion-list.bq-rows:first-child {
+    margin-top: var(--bq-space-4);
+  }
+
   // ── Rows in a card: ion-list.bq-rows[inset] with ion-item ─────────────────
+  // The section title above sets the gap to the card; Ionic's inset margin
+  // and list padding would leave the title floating. Cards keep the page
+  // gutter of the concept, the title sits a little further in.
   ion-list.bq-rows {
+    margin: 0 var(--bq-space-3);
+    padding-block: 0;
     background: var(--bq-surface-card);
     border: 1px solid var(--bq-border-card);
     border-radius: var(--bq-radius-card);
 
+    // app.scss takes the padding off every row; a card keeps its text and
+    // controls off its edge.
     ion-item {
       --background: var(--bq-surface-card);
       --min-height: 48px;
+      --padding-start: var(--bq-space-4);
+      --inner-padding-end: var(--bq-space-4);
+      // A row that opens a page ends in a quiet chevron (detail="true").
+      --detail-icon-color: var(--bq-text-secondary);
+      --detail-icon-opacity: 1;
     }
 
-    // State line under the label, e.g. "Acaia Pearl S connected".
+    // An icon in a circle at the start of a row, e.g. the kind of a device.
+    .bq-iconcircle {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      width: var(--bq-space-8);
+      height: var(--bq-space-8);
+      margin-inline-end: var(--bq-space-3);
+      border-radius: var(--bq-radius-pill);
+      background: var(--bq-surface-icon);
+      color: var(--bq-text-primary);
+
+      // The global icon colour is a faint legacy tone; the icon takes the ink.
+      ion-icon {
+        font-size: var(--bq-space-4);
+        color: inherit;
+      }
+    }
+
+    // The row of what is shown beside the list (tablet): area and an ink
+    // stripe on the native box, which would cover a stripe on the row itself.
+    ion-item[aria-current='true'] {
+      --background: var(--bq-surface-icon);
+
+      &::part(native) {
+        box-shadow: inset 3px 0 0 var(--bq-text-primary);
+      }
+
+      &:dir(rtl)::part(native) {
+        box-shadow: inset -3px 0 0 var(--bq-text-primary);
+      }
+
+      .bq-state {
+        font-weight: 600;
+      }
+    }
+
+    // A row that does something instead of opening a page: its label in
+    // coral, without a chevron.
+    .bq-action {
+      font-weight: 600;
+      color: var(--bq-text-accent);
+    }
+
+    // A state as the first line of a card, e.g. the last backup.
+    .bq-status {
+      margin: 0;
+      font-size: var(--bq-type-body);
+      font-weight: 600;
+      line-height: var(--bq-leading-body);
+      color: var(--bq-text-primary);
+    }
+
+    // What is no row inside a card: a main button with its note under it.
+    // The card is a list, so it is a list item (role="listitem") all the same.
+    .bq-block {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--bq-space-2);
+      padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-3);
+    }
+
+    // State line under the label, e.g. "Acaia Pearl S connected": quiet and
+    // small, clearly below the label.
     .bq-state {
       margin: 0;
-      font-size: var(--bq-type-caption);
+      font-size: var(--bq-type-micro);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
     }
@@ -147,6 +284,13 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
       --color-checked: var(--bq-text-primary);
     }
 
+    // A slider on its own row under its label, in ink.
+    ion-range {
+      --bar-background-active: var(--bq-text-primary);
+      --knob-background: var(--bq-text-primary);
+      width: 100%;
+    }
+
     ion-checkbox {
       --checkbox-background-checked: var(--bq-text-primary);
       --border-color-checked: var(--bq-text-primary);
@@ -156,7 +300,7 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
 
   // Switches in ink: the coral is kept for the one call to action. Also in the
   // search hits and the sections of General, which are cards of their own.
-  :is(ion-list.bq-rows, ion-list.group-card, app-settings-sections) ion-toggle {
+  :is(ion-list.bq-rows, app-settings-sections) ion-toggle {
     --track-background-checked: var(--bq-text-primary);
     --handle-background-checked: var(--bq-surface-card);
   }
@@ -198,7 +342,21 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
   ion-modal.bq-sheet {
     --height: auto;
     --max-height: calc(100% - var(--bq-space-8));
-    --background: var(--bq-surface-page);
+    // The sheet surface of the concept: between page and card, lighter than
+    // the page in light mode and darker than a card in dark mode.
+    --background: color-mix(
+      in srgb,
+      var(--bq-surface-page) 40%,
+      var(--bq-surface-card)
+    );
+
+    :is(ion-content, ion-toolbar) {
+      --background: color-mix(
+        in srgb,
+        var(--bq-surface-page) 40%,
+        var(--bq-surface-card)
+      );
+    }
   }
 
   // Tablets: an input sheet is a centred dialog (W14). It opens without
@@ -227,9 +385,10 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
   }
 
   // A list beside its detail takes the full width of a tablet, not the
-  // reading column of app.scss: the detail gets what the list leaves.
+  // reading column of app.scss: the detail gets what the list leaves. Each
+  // column keeps the gutter of its cards only, as on the tablet frame.
   &.bq-tablet .ion-page.bq-split-page {
-    --bq-content-inset: var(--bq-content-gutter);
+    --bq-content-inset: 0px;
   }
 
   // ── Reading column: running text stops at about 68 characters ────────────
@@ -245,28 +404,31 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
   position: relative;
 }
 
-// The stripe on the start side, also right to left.
-:root .bq-jump-target::before {
-  content: '';
+// The stripe on the start side, also right to left. It lies in the padding of
+// the row, clear of the rounded corners of its card, and above the native box
+// of the row (z-index 1 in Ionic), which would cover it.
+:root .bq-jump-target::before,
+:root .bq-jump-target::after {
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inline-size: 3px;
+  inset-block: var(--bq-space-2);
+  inset-inline-start: var(--bq-space-1);
+  z-index: 2;
+  border-radius: var(--bq-radius-pill);
   background: var(--bq-text-primary);
   pointer-events: none;
+}
+
+:root .bq-jump-target::before {
+  content: '';
+  inline-size: 3px;
 }
 
 // The pulse fades a wider stripe in and out: opacity stays on the compositor.
 @media (prefers-reduced-motion: no-preference) {
   :root .bq-jump-target::after {
     content: '';
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
     inline-size: 6px;
-    background: var(--bq-text-primary);
     opacity: 0;
-    pointer-events: none;
     animation: bq-jump-pulse 1s ease-out 2;
   }
 }

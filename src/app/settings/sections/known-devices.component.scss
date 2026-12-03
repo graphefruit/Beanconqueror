@@ -1,29 +1,15 @@
-// The list is a card of rows (_bq-blocks.scss) on the page background.
-ion-list {
-  background: var(--bq-surface-card);
-  border: 1px solid var(--bq-border-card);
-  border-radius: var(--bq-radius-card);
+// Heading, card and rows are the building blocks of _bq-blocks.scss.
+:host {
+  display: block;
 }
 
-ion-item {
-  --background: var(--bq-surface-card);
+.known-name {
+  font-weight: 600;
+  color: var(--bq-text-primary);
 }
 
 ion-label p {
   color: var(--bq-text-secondary);
-}
-
-.known-heading {
-  margin: 12px 0 4px;
-  font-size: var(--bq-type-body);
-}
-
-.known-id {
-  font-style: italic;
-}
-
-ion-list ion-item ion-button ion-icon {
-  top: 0;
 }
 
 // A name with a serial number has no space to wrap at.

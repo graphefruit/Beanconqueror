@@ -47,13 +47,15 @@ describe('InfoHelpComponent', () => {
       'INFO_HELP.SECTION_APP',
       'INFO_HELP.SECTION_LEGAL',
     ]);
-    expect(
-      texts('ion-item ion-label').map((text) => text.split(' ')[0]),
-    ).toEqual([
+    // The name of each row: its first line, without the state under it.
+    const names = [...element().querySelectorAll('ion-item ion-label')].map(
+      (label) => label.firstChild.textContent.trim(),
+    );
+    expect(names).toEqual([
       'INFO_HELP.SUPPORT',
       'INFO_HELP.SHARE_LOGS',
       'NAV_LOGS',
-      'NAV_ABOUT_US',
+      'INFO_HELP.ABOUT',
       'NAV_IMPRESSUM',
       'NAV_PRIVACY',
       'NAV_TERMS',

@@ -5,7 +5,7 @@
   </ion-item>
   <ion-item (click)="shareLogs()" button detail="false">
     <ion-label>
-      {{ 'INFO_HELP.SHARE_LOGS' | translate }}
+      <span class="bq-action">{{ 'INFO_HELP.SHARE_LOGS' | translate }}</span>
       <p class="bq-state">{{ 'INFO_HELP.SHARE_LOGS_DESCRIPTION' | translate }}</p>
     </ion-label>
   </ion-item>
@@ -27,7 +27,12 @@
 <app-section-title>{{ 'INFO_HELP.SECTION_APP' | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item [routerLink]="links.about" detail="true" lines="none">
-    <ion-label>{{ 'NAV_ABOUT_US' | translate }}</ion-label>
+    <ion-label>
+      {{ 'INFO_HELP.ABOUT' | translate }}
+      @if (version.value(); as app) {
+        <p class="bq-state">{{ 'INFO_HELP.VERSION' | translate: app }}</p>
+      }
+    </ion-label>
   </ion-item>
 </ion-list>
 

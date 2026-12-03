@@ -13,8 +13,10 @@ import { bluetoothOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
+import { FormatDatePipe } from '../../../pipes/formatDate';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
+  activeDeviceLastConnected,
   activeDeviceName,
   deviceConnection,
 } from '../../../stores/settings/device-rules';
@@ -32,8 +34,10 @@ export const DEVICE_STATE_KEY = {
 
 /**
  * The connection of a device kind on its page: the state as text with a dot
- * (connected) or ring (saved), connecting and disconnecting, and the known
- * devices of the kind.
+ * (connected) or ring (saved) and when a saved one last connected, connecting
+ * and disconnecting, the rows the page adds to the card, and the known
+ * devices of the kind. Only a connected device can be disconnected; a saved
+ * one is forgotten in the list of known devices.
  */
 @Component({
   selector: 'app-device-connection',
@@ -41,6 +45,7 @@ export const DEVICE_STATE_KEY = {
   styleUrl: './devices.scss',
   imports: [
     TranslatePipe,
+    FormatDatePipe,
     KnownDevicesComponent,
     IonList,
     IonItem,
@@ -50,29 +55,31 @@ export const DEVICE_STATE_KEY = {
   template: `
     <ion-list class="bq-rows" inset>
       <ion-item>
-        <ion-label>
-          @if (connection() !== 'none') {
-            <span
-              class="state-dot"
-              [class.connected]="connection() === 'connected'"
-              aria-hidden="true"
-            ></span>
+        <ion-label class="ion-text-wrap">
+          <p class="bq-status">
+            @if (connection() !== 'none') {
+              <span
+                class="state-dot"
+                [class.connected]="connection() === 'connected'"
+                aria-hidden="true"
+              ></span>
+            }
+            {{ stateKey() | translate: { name: name() } }}
+          </p>
+          @if (connection() === 'saved' && lastConnected() > 0) {
+            <p class="bq-state">
+              {{
+                'BLUETOOTH_DEVICE_CHOOSER.LAST_CONNECTED'
+                  | translate
+                    : {
+                        date: lastConnected() | formatDate: [dateFormat()],
+                      }
+              }}
+            </p>
           }
-          {{ stateKey() | translate: { name: name() } }}
         </ion-label>
       </ion-item>
-      @if (connection() === 'none') {
-        <ion-item
-          button
-          detail="false"
-          aria-haspopup="dialog"
-          [id]="settingId()"
-          (click)="devices.connect(kind())"
-        >
-          <ion-label>{{ 'CONNECT' | translate }}</ion-label>
-          <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
-        </ion-item>
-      } @else {
+      @if (connection() === 'connected') {
         <ion-item
           button
           detail="false"
@@ -95,16 +102,22 @@ export const DEVICE_STATE_KEY = {
           <ion-label>{{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}</ion-label>
           <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
         </ion-item>
+      } @else {
+        <ion-item
+          button
+          detail="false"
+          aria-haspopup="dialog"
+          [id]="settingId()"
+          (click)="devices.connect(kind())"
+        >
+          <ion-label>{{ 'CONNECT' | translate }}</ion-label>
+          <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
+        </ion-item>
       }
+      <!-- What else belongs to the connection, e.g. keeping it in the background. -->
+      <ng-content />
     </ion-list>
-    <div class="known">
-      <app-known-devices [kind]="kind()" />
-    </div>
-  `,
-  styles: `
-    .known {
-      padding: 0 var(--bq-space-4);
-    }
+    <app-known-devices [kind]="kind()" />
   `,
 })
 export class DeviceConnectionComponent {
@@ -123,6 +136,12 @@ export class DeviceConnectionComponent {
   );
   protected readonly name = computed(() =>
     activeDeviceName(this.editor.settings(), this.kind()),
+  );
+  protected readonly lastConnected = computed(() =>
+    activeDeviceLastConnected(this.editor.settings(), this.kind()),
+  );
+  protected readonly dateFormat = computed(
+    () => this.editor.settings().date_format,
   );
   protected readonly stateKey = computed(
     () => DEVICE_STATE_KEY[this.connection()],

@@ -234,15 +234,45 @@ describe('devices group', () => {
       expect(connectDevice).toHaveBeenCalledOnceWith(preparations()[0]);
     });
 
-    it('says when no machine is connected', async () => {
+    it('says when no machine is connected, with the note on connecting in the same card', async () => {
       await show(DevicesOverviewComponent);
 
-      expect(nameOf(item('No machine connected'))).toBeTruthy();
+      const empty = item('No machine connected');
+      expect(empty.parentElement).toBe(
+        item('connected on its preparation method').parentElement,
+      );
+    });
+
+    it('marks the rows that open a page with their kind and a chevron', async () => {
+      await show(DevicesOverviewComponent);
+
+      const icon = (text: string) =>
+        item(text)
+          .querySelector('.bq-iconcircle ion-icon')
+          .getAttribute('name');
+      expect(
+        ['Scale', 'Pressure sensor', 'Thermometer', 'Refractometer'].map(icon),
+      ).toEqual([
+        'beanconqueror-scale-outline',
+        'beanconqueror-pressure',
+        'thermometer-outline',
+        'beanconqueror-refractometer-outline',
+      ]);
+      for (const text of [
+        'Scale',
+        'Known devices',
+        'Live graph',
+        'Device logs',
+      ]) {
+        expect(item(text).getAttribute('detail'))
+          .withContext(text)
+          .toBe('true');
+      }
     });
 
     it('says when every device log is off', async () => {
       await show(DevicesOverviewComponent);
-      expect(nameOf(item('Device logs'))).toContain('Device logs off');
+      expect(nameOf(item('Device logs'))).toContain('All off');
     });
 
     it('names the devices whose log is on', async () => {
@@ -258,7 +288,7 @@ describe('devices group', () => {
     it('switches the connection messages for all devices', async () => {
       await show(DevicesOverviewComponent);
 
-      await switchTo('Bluetooth device connection information', false);
+      await switchTo('Connection messages', false);
 
       expect(harness.stored().bluetooth_devices_show_connection_messages).toBe(
         false,
@@ -267,6 +297,73 @@ describe('devices group', () => {
   });
 
   describe('scale', () => {
+    function actions(): string[] {
+      return [
+        ...harness.element.querySelectorAll<HTMLElement>(
+          'app-device-connection ion-item[button]',
+        ),
+      ].map((each) => nameOf(each).trim());
+    }
+
+    it('offers to connect a scale that is not set up', async () => {
+      await show(ScaleDeviceComponent);
+
+      expect(actions()).toEqual(['Connect']);
+    });
+
+    it('offers to connect a saved scale that is not connected, not to disconnect it', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        known_bluetooth_devices: [known({})],
+      });
+
+      expect(actions()).toEqual(['Connect']);
+    });
+
+    it('says under a saved scale when it last connected, not under a connected one', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        date_format: 'YYYY-MM-DD',
+        known_bluetooth_devices: [
+          known({
+            last_connected: new Date(2025, 10, 24, 12).getTime() / 1000,
+          }),
+        ],
+      });
+      const state = () =>
+        nameOf(item('Decent Scale')).replace(/\s+/g, ' ').trim();
+
+      expect(state()).toBe(
+        'Decent Scale saved, not connected last connected on 2025-11-24',
+      );
+
+      TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
+      await harness.settle();
+
+      expect(state()).toBe('Decent Scale connected');
+    });
+
+    it('offers to disconnect a connected scale or switch to another', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        known_bluetooth_devices: [known({})],
+      });
+      TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
+      await harness.settle();
+
+      expect(actions()).toEqual(['Disconnect', 'Switch device']);
+    });
+
+    it('keeps the connection in the background in the card of the connection', async () => {
+      await show(ScaleDeviceComponent);
+
+      expect(
+        harness.element.querySelector(
+          'app-device-connection ion-list [id="scale.stayConnected"]',
+        ),
+      ).not.toBeNull();
+    });
+
     it('stores a switch at once', async () => {
       await show(ScaleDeviceComponent, { scale_id: 'S1' });
 
@@ -284,27 +381,31 @@ describe('devices group', () => {
       expect(
         toggles().filter((each) => nameOf(each).includes('Maximize')),
       ).toEqual([]);
-      expect(nameOf(item('Live graph'))).toContain(
-        'Full screen on timer start: on',
+      expect(nameOf(item('Live graph'))).toContain('Full screen on');
+    });
+
+    it('counts the rarely used rows off iOS: two values, the log and the reset', async () => {
+      await show(ScaleDeviceComponent);
+
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '4 rarely used',
       );
     });
 
-    it('counts two expert values off iOS, without the log link', async () => {
-      await show(ScaleDeviceComponent);
-
-      expect(nameOf(item('Troubleshooting & expert'))).toContain('2 values');
-    });
-
-    it('counts the connection mode on iOS as a third', async () => {
+    it('counts the connection mode on iOS as a fifth', async () => {
       await show(ScaleDeviceComponent, {}, { platforms: ['ios'] });
 
-      expect(nameOf(item('Troubleshooting & expert'))).toContain('3 values');
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '5 rarely used',
+      );
     });
 
-    it('counts no value for the pressure sensor, whose expert part holds only the log and the reset', async () => {
+    it('counts the log and the reset of the pressure sensor', async () => {
       await show(PressureDeviceComponent);
 
-      expect(nameOf(item('Troubleshooting & expert'))).not.toMatch(/value/);
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '2 rarely used',
+      );
     });
 
     it('resets its values after asking, with one write, and takes it back', async () => {

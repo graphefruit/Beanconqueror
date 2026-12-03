@@ -4,22 +4,21 @@ import {
   IonAccordion,
   IonAccordionGroup,
   IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardTitle,
   IonIcon,
   IonInput,
   IonItem,
   IonLabel,
+  IonList,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { informationCircleOutline, refreshOutline } from 'ionicons/icons';
+import { refreshOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { IGraphColors } from '../../../interfaces/settings/iGraphColors';
 import { UIAlert } from '../../../services/uiAlert';
 import { graphColorReset } from '../../../stores/settings/settings-rules';
+import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
 
 type Use = 'active' | 'reference';
@@ -73,13 +72,43 @@ const COLORS: readonly { use: Use; theme: Theme; title: string }[] = [
 @Component({
   selector: 'app-settings-graph-colors',
   templateUrl: './settings-graph-colors.component.html',
-  styleUrl: './settings-section.scss',
+  // Section title and rows are the building blocks of _bq-blocks.scss; the
+  // graphs open in one card like a card of rows.
+  styles: `
+    :host {
+      display: block;
+    }
+    .graph-colors {
+      display: block;
+      margin: 0 var(--bq-space-3);
+      overflow: hidden;
+      border: 1px solid var(--bq-border-card);
+      border-radius: var(--bq-radius-card);
+      background: var(--bq-surface-card);
+    }
+    ion-accordion {
+      background: none;
+    }
+    ion-item[slot='header'] {
+      --background: var(--bq-surface-card);
+      --min-height: var(--bq-touch-target);
+      --padding-start: var(--bq-space-4);
+      --inner-padding-end: var(--bq-space-4);
+    }
+    .ion-accordion-toggle-icon {
+      color: var(--bq-text-secondary);
+    }
+    ion-list.bq-rows {
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    IonCard,
-    IonCardContent,
-    IonCardTitle,
+    SectionTitleComponent,
+    IonList,
     IonAccordionGroup,
     IonAccordion,
     IonItem,
@@ -98,7 +127,7 @@ export class SettingsGraphColorsComponent {
   protected readonly colors = COLORS;
 
   public constructor() {
-    addIcons({ informationCircleOutline, refreshOutline });
+    addIcons({ refreshOutline });
   }
 
   /** Stored when the field is left, as a color picker changes it often. */

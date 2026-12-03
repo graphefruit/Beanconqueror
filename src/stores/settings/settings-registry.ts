@@ -106,8 +106,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       id: 'devices.connectionMessages',
       kind: 'toggle',
       field: 'bluetooth_devices_show_connection_messages',
-      labelKey: 'BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_TITLE',
-      descKey: 'BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_DESCRIPTION',
+      labelKey: 'DEVICES.CONNECTION_MESSAGES',
+      descKey: 'DEVICES.CONNECTION_MESSAGES_HINT',
     },
   ]),
   ...rows('geraete', 'scale', [
@@ -618,7 +618,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       id: 'data.export',
       kind: 'action',
       labelKey: 'DATA_BACKUP.EXPORT_NOW',
-      descKey: 'EXPORT_CAUTION',
+      descKey: 'DATA_BACKUP.EXPORT_HINT',
     },
     {
       id: 'data.folderImport',
@@ -730,11 +730,10 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'show_archived_beans',
       labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_BEANS',
     },
-    // Today this row writes the grinder field, not show_archived_green_beans.
     {
       id: 'archive.greenBeans',
       kind: 'toggle',
-      field: 'show_archived_mills',
+      field: 'show_archived_green_beans',
       labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_GREEN_BEANS',
       visible: (s) => s.show_roasting_section,
       parent: 'sections.roasting',

@@ -14,6 +14,7 @@ describe('DataBackupComponent date of the automatic backup', () => {
   const WRITTEN = new Date(2026, 11, 3, 23, 0).getTime();
   let harness: SectionHarness<DataBackupComponent>;
   let lastAutomaticBackup: jasmine.Spy;
+  let brews: number;
   let now: jasmine.Spy;
 
   function status(): string {
@@ -24,6 +25,7 @@ describe('DataBackupComponent date of the automatic backup', () => {
     now = spyOn(Date, 'now').and.returnValue(
       new Date(2026, 11, 3, 23, 30).getTime(),
     );
+    brews = 6012;
     lastAutomaticBackup = jasmine
       .createSpy('lastAutomaticBackup')
       .and.resolveTo(WRITTEN);
@@ -32,6 +34,10 @@ describe('DataBackupComponent date of the automatic backup', () => {
         provide: BackupCommands,
         useValue: {
           lastAutomaticBackup,
+          deviceSummary: () => ({
+            counts: { BREWS: brews, BEANS: 12, PREPARATION: 2, MILL: 1 },
+            newest: undefined,
+          }),
           writeExport: () => Promise.resolve(0),
           shareExport: () => Promise.resolve(),
         },
@@ -75,6 +81,39 @@ describe('DataBackupComponent date of the automatic backup', () => {
     await harness.settle();
 
     expect(lastAutomaticBackup).toHaveBeenCalledTimes(2);
+  });
+
+  it('names what the device holds under it, and reads that again with it', async () => {
+    // As seen: the comma is for screen readers only.
+    const inventory = () =>
+      [
+        ...harness.element.querySelectorAll(
+          '.status .bq-state span:not(.visually-hidden)',
+        ),
+      ]
+        .map((part) => part.textContent)
+        .join('');
+    expect(inventory()).toBe('6012 brews · 12 beans');
+
+    brews = 1;
+    harness.element.dispatchEvent(new CustomEvent('ionViewWillEnter'));
+    await harness.settle();
+
+    expect(inventory()).toBe('1 brew · 12 beans');
+  });
+
+  it('shows a shield while there is a backup, and a warning without one', async () => {
+    const icon = () =>
+      harness.element.querySelector<HTMLIonIconElement>('.status ion-icon')
+        .name;
+    expect(icon()).toBe('shield-checkmark-outline');
+
+    lastAutomaticBackup.and.resolveTo(undefined);
+    harness.element.dispatchEvent(new CustomEvent('ionViewWillEnter'));
+    await harness.settle();
+
+    expect(status()).toBe('There is no automatic backup on this device yet.');
+    expect(icon()).toBe('warning-outline');
   });
 
   it('leaves it alone when another page shows', async () => {

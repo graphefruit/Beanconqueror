@@ -385,3 +385,78 @@ export function hitGroups(
     rows,
   }));
 }
+
+/** A piece of a shown text, `hit` where a word of the query occurs. */
+export interface TextPart {
+  readonly text: string;
+  readonly hit: boolean;
+}
+
+/**
+ * Where `word` first occurs in `folded`, and how much of it: a word that does
+ * not occur is shortened as the search shortens it (wordMatches) and then
+ * only counts at the start of a word.
+ */
+function firstOccurrence(
+  folded: string,
+  word: string,
+): { readonly at: number; readonly length: number } | undefined {
+  const at = folded.indexOf(word);
+  if (at !== -1) {
+    return { at, length: word.length };
+  }
+  const characters = [...word];
+  if (characters.length < SHORTEN_FROM) {
+    return undefined;
+  }
+  for (let length = characters.length - 1; length >= SHORTEST; length--) {
+    const prefix = characters.slice(0, length).join('');
+    for (
+      let start = folded.indexOf(prefix);
+      start !== -1;
+      start = folded.indexOf(prefix, start + 1)
+    ) {
+      if (atWordStart(folded, start)) {
+        return { at: start, length: prefix.length };
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * `text` in pieces, the first occurrence of each word of `query` marked,
+ * compared as the search compares (normalizeForSearch): "tara" marks "Tära".
+ */
+export function markHits(text: string, query: string): TextPart[] {
+  const words = normalizeForSearch(query).split(/\s+/).filter(Boolean);
+  const characters = [...text];
+  // Each character folded on its own, so a hit maps back to the characters
+  // it came from even where folding changes the length (ß → ss).
+  let folded = '';
+  const source: number[] = [];
+  characters.forEach((character, at) => {
+    const part = normalizeForSearch(character);
+    folded += part;
+    source.push(...Array<number>(part.length).fill(at));
+  });
+  const marked = new Array<boolean>(characters.length).fill(false);
+  for (const word of words) {
+    const found = firstOccurrence(folded, word);
+    if (found !== undefined) {
+      source
+        .slice(found.at, found.at + found.length)
+        .forEach((at) => (marked[at] = true));
+    }
+  }
+  const parts: TextPart[] = [];
+  characters.forEach((character, at) => {
+    const last = parts.at(-1);
+    if (last?.hit === marked[at]) {
+      parts[parts.length - 1] = { text: last.text + character, hit: last.hit };
+    } else {
+      parts.push({ text: character, hit: marked[at] });
+    }
+  });
+  return parts;
+}

@@ -19,11 +19,11 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  archiveOutline,
-  chevronForwardOutline,
   documentOutline,
   folderOpenOutline,
   refreshOutline,
+  shieldCheckmarkOutline,
+  warningOutline,
 } from 'ionicons/icons';
 
 import { Directory } from '@capacitor/filesystem';
@@ -128,7 +128,7 @@ export class DataBackupComponent {
   protected readonly settings = inject(SettingsStore).settings;
   protected readonly isAndroid =
     this.platform.is('capacitor') && this.platform.is('android');
-  protected readonly isIos = this.platform.is('ios');
+  private readonly isIos = this.platform.is('ios');
   // Only the app can pick a folder of the Files app.
   protected readonly canPickFolderIos =
     this.platform.is('capacitor') && this.isIos;
@@ -150,6 +150,7 @@ export class DataBackupComponent {
     loader: async () => ({
       written: await this.backup.lastAutomaticBackup(),
       readAt: Date.now(),
+      held: this.backup.deviceSummary().counts,
     }),
   });
   /** The sentence on top: when the newest automatic backup was written. */
@@ -158,8 +159,10 @@ export class DataBackupComponent {
       ? this.lastBackup.value()
       : { written: undefined, readAt: Date.now() };
     const at = moment(written);
+    const day = backupDay(written, readAt);
     return {
-      key: BACKUP_DAY_KEYS[backupDay(written, readAt)],
+      key: BACKUP_DAY_KEYS[day],
+      icon: day === 'none' ? 'warning-outline' : 'shield-checkmark-outline',
       params: {
         time: at.format('HH:mm'),
         date: at.format(this.settings().date_format),
@@ -167,13 +170,31 @@ export class DataBackupComponent {
     };
   });
 
+  /** The line under it: what this device holds, what an export takes along. */
+  protected readonly inventory = computed(() => {
+    if (!this.lastBackup.hasValue()) {
+      return undefined;
+    }
+    const { BREWS, BEANS } = this.lastBackup.value().held;
+    return [
+      {
+        key: `DATA_BACKUP.BREWS_${BREWS === 1 ? 'ONE' : 'OTHER'}`,
+        count: BREWS,
+      },
+      {
+        key: `DATA_BACKUP.BEANS_${BEANS === 1 ? 'ONE' : 'OTHER'}`,
+        count: BEANS,
+      },
+    ];
+  });
+
   public constructor() {
     addIcons({
-      archiveOutline,
-      chevronForwardOutline,
       documentOutline,
       folderOpenOutline,
       refreshOutline,
+      shieldCheckmarkOutline,
+      warningOutline,
     });
     // Ionic tells a page that it shows again on the page element only; the
     // group may stay beside the hub while other tabs are used.

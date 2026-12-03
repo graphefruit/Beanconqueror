@@ -55,6 +55,7 @@ const ROUTES = [
   '/home/profile/info/contact',
   '/home/profile/info/about',
   '/home/profile/info/logs',
+  '/home/profile/info/logs/view',
   '/home/profile/info/licences',
   '/home/profile/info/privacy',
   '/home/profile/info/terms',

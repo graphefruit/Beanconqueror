@@ -11,18 +11,13 @@
         <div class="pane-head">
           @if (panePage()) {
             <ion-button fill="clear" class="pane-action" [attr.aria-label]="'BACK' | translate" (click)="closePage()">
-              <ion-icon slot="icon-only" name="beanconqueror-back" aria-hidden="true" />
+              <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
             </ion-button>
           }
           <h2 id="profile-group-title" class="pane-title" tabindex="-1">{{ paneTitle() | translate }}</h2>
-          @if (panePage() === 'logs') {
-            <ion-button fill="clear" class="pane-action" [attr.aria-label]="'SEND_LOGS' | translate" (click)="sendLogs()">
-              <ion-icon slot="icon-only" name="send-outline" aria-hidden="true" />
-            </ion-button>
-          }
         </div>
         <!-- One level below the pane title: section titles are h3 here, h2 on a page of their own. -->
-        <div appSubordinateHeadings>
+        <div class="pane-column" appSubordinateHeadings>
           @if (devicePage(); as page) {
             <app-device-content [page]="page" [scrolling]="scroll.scrolling()" />
           } @else if (panePage() === 'logs') {
@@ -47,10 +42,10 @@
     @if (searching()) {
       <app-hub-search [query]="query()" (open)="openSetting($event)" />
     } @else {
-      <h2 class="group-title">{{ "PROFILE_GROUP_EQUIPMENT" | translate }}</h2>
-      <ion-list class="group-card" lines="full">
+      <h2 class="bq-section-title">{{ "PROFILE_GROUP_EQUIPMENT" | translate }}</h2>
+      <ion-list class="bq-rows" lines="full">
         <ion-item [routerLink]="['/home/profile/preparations']" detail="true">
-          <span class="entry-icon" slot="start" aria-hidden="true">
+          <span class="bq-iconcircle" slot="start" aria-hidden="true">
             <ion-icon aria-hidden="true" name="beanconqueror-preparation" />
           </span>
           <ion-label>
@@ -65,7 +60,7 @@
           </ion-label>
         </ion-item>
         <ion-item [routerLink]="['/home/profile/mills']" detail="true">
-          <span class="entry-icon" slot="start" aria-hidden="true">
+          <span class="bq-iconcircle" slot="start" aria-hidden="true">
             <ion-icon aria-hidden="true" name="beanconqueror-pepper-mill" />
           </span>
           <ion-label>
@@ -81,7 +76,7 @@
         </ion-item>
         @if (waterSectionVisible()) {
           <ion-item [routerLink]="['/home/profile/water']" detail="true">
-            <span class="entry-icon" slot="start" aria-hidden="true">
+            <span class="bq-iconcircle" slot="start" aria-hidden="true">
               <ion-icon aria-hidden="true" name="water-outline" />
             </span>
             <ion-label>
@@ -102,18 +97,18 @@
         }
       </ion-list>
 
-      <h2 class="group-title">{{ "PROFILE_HUB.INSIGHTS" | translate }}</h2>
-      <ion-list class="group-card" lines="full">
+      <h2 class="bq-section-title">{{ "PROFILE_HUB.INSIGHTS" | translate }}</h2>
+      <ion-list class="bq-rows" lines="full">
         @for (entry of insights(); track entry.link) {
           <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: entry }" />
         }
       </ion-list>
 
-      <h2 class="group-title">{{ "NAV_SETTINGS" | translate }}</h2>
-      <ion-list class="group-card" lines="full">
+      <h2 class="bq-section-title">{{ "NAV_SETTINGS" | translate }}</h2>
+      <ion-list class="bq-rows" lines="full">
         @for (row of groupRows(); track row.group) {
           @if (split()) {
-            <ion-item button detail="true" [class.selected]="row.group === selected()"
+            <ion-item button detail="true"
               [attr.aria-current]="row.group === selected() ? 'true' : null" (click)="select(row.group)">
               <ng-container [ngTemplateOutlet]="groupRow"
                 [ngTemplateOutletContext]="{ $implicit: row, current: row.group === selected() }" />
@@ -127,8 +122,10 @@
       </ion-list>
 
       <div class="hub-footer">
-        <ion-button fill="clear" [routerLink]="['/home/profile/info/impressum']">{{ "NAV_IMPRESSUM" | translate }}</ion-button>
-        <ion-button fill="clear" [routerLink]="['/home/profile/info/privacy']">{{ "NAV_PRIVACY" | translate }}</ion-button>
+        <div class="legal-links">
+          <ion-button fill="clear" [routerLink]="['/home/profile/info/impressum']">{{ "NAV_IMPRESSUM" | translate }}</ion-button>
+          <ion-button fill="clear" [routerLink]="['/home/profile/info/privacy']">{{ "NAV_PRIVACY" | translate }}</ion-button>
+        </div>
         @for (link of socialLinks; track link.name) {
           <ion-button class="social-link" fill="clear" [attr.aria-label]="link.name" (click)="openSocialLink(link)">
             <ion-icon slot="icon-only" [name]="link.icon" aria-hidden="true" />
@@ -141,7 +138,7 @@
 
 <ng-template #hubEntry let-entry>
   <ion-item [routerLink]="[entry.link]" detail="true">
-    <span class="entry-icon" slot="start" aria-hidden="true">
+    <span class="bq-iconcircle" slot="start" aria-hidden="true">
       <ion-icon aria-hidden="true" [name]="entry.icon" />
     </span>
     <ion-label>
@@ -153,7 +150,7 @@
 
 <!-- Ionic does not pass aria-current on to the button of the row: "current" is said as text. -->
 <ng-template #groupRow let-row let-current="current">
-  <span class="entry-icon" slot="start" aria-hidden="true">
+  <span class="bq-iconcircle" slot="start" aria-hidden="true">
     <ion-icon aria-hidden="true" [name]="row.icon" />
   </span>
   <ion-label>

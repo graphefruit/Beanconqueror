@@ -2,12 +2,14 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { waitForAnimations } from './layout';
 import {
+  atCardEdge,
   clippedTexts,
   outsideViewport,
   overflowing,
   smallTargets,
   type Edge,
   type Extent,
+  type RowContent,
   type Target,
   type TargetException,
   type TextBox,
@@ -264,4 +266,33 @@ export async function expectTapTargets(
   expect(smallTargets(targets, min, exceptions), 'small tap targets').toEqual(
     [],
   );
+}
+
+/**
+ * The texts and controls of the rows in the cards of the front page
+ * (`ion-list.bq-rows`) keep at least `min` CSS pixels from the card's edges,
+ * where its rounded corners would cut them.
+ */
+export async function expectRowsInset(page: Page, min: number): Promise<void> {
+  const front = await frontPage(page);
+  const contents: RowContent[] = await front.evaluate((root) =>
+    [...root.querySelectorAll('ion-list.bq-rows ion-item')]
+      .flatMap((item) => [...item.children])
+      .filter((element) => element.checkVisibility())
+      .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+      .filter(({ rect }) => rect.width > 0 && rect.height > 0)
+      .map(({ element, rect }) => {
+        const card = element
+          .closest('ion-list.bq-rows')!
+          .getBoundingClientRect();
+        const text = element.textContent?.trim().replace(/\s+/g, ' ');
+        return {
+          name: `${element.tagName.toLowerCase()} "${text?.slice(0, 40)}"`,
+          start: rect.left - card.left,
+          end: card.right - rect.right,
+        };
+      }),
+  );
+  expect(contents.length, 'rows in cards').toBeGreaterThan(0);
+  expect(atCardEdge(contents, min), 'row content at the card edge').toEqual([]);
 }

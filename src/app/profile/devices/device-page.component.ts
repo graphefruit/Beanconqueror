@@ -9,6 +9,8 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { chevronBackOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -42,7 +44,7 @@ import { DevicePage, DEVICES_PATH } from './devices';
       <ion-toolbar class="bq-head">
         <ion-buttons slot="start">
           <ion-back-button
-            icon="beanconqueror-back"
+            icon="chevron-back-outline"
             [defaultHref]="backHref"
             [attr.aria-label]="'BACK' | translate"
           />
@@ -69,6 +71,10 @@ export class DevicePageComponent {
 
   protected readonly scroll = scrollLock();
   private readonly focusTarget = focusOnEnter();
+
+  public constructor() {
+    addIcons({ chevronBackOutline });
+  }
 
   public async ionViewDidEnter(): Promise<void> {
     await this.focusTarget();

@@ -119,13 +119,17 @@ test('the devices group lists the devices by kind and opens a page per device', 
   await expect(group.getByText('No machine connected')).toBeVisible();
   await expect(
     group.getByRole('link', { name: /^Device logs/ }),
-  ).toHaveAccessibleName(/Device logs off/);
+  ).toHaveAccessibleName(/All off/);
   await expectNoAxeViolations(page);
 
+  // Saved, not connected: there is nothing to disconnect, only to connect.
   await openDevicePage(page, 'Scale');
   await expect(
-    devicePage(page).getByRole('button', { name: 'Disconnect', exact: true }),
+    devicePage(page).getByRole('button', { name: 'Connect', exact: true }),
   ).toBeVisible();
+  await expect(
+    devicePage(page).getByRole('button', { name: 'Disconnect', exact: true }),
+  ).toHaveCount(0);
   await expectNoAxeViolations(page);
   // The log of the scale is switched on the logs page, with focus on it.
   await devicePage(page)
@@ -138,7 +142,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
     /\/home\/profile\/info\/logs\?focus=logs\.scale$/,
   );
   await expect(
-    logPage(page).getByRole('checkbox', { name: 'Bluetooth scale' }),
+    logPage(page).getByRole('switch', { name: 'Bluetooth scale' }),
   ).toBeFocused();
 
   // At 200 % text nothing is cut off sideways.
@@ -302,20 +306,30 @@ test('connecting a scale in the browser ends in a search that finds nothing', as
   ).toBeVisible();
 });
 
-test('a connected scale is forgotten with Disconnect, the pressure device stays', async ({
+test('a saved scale offers Connect, not Disconnect, and is forgotten in the known devices, the pressure device stays', async ({
   page,
 }) => {
   await startOnSettings(page, withScaleAndPressureDevice, 'Devices');
   await openDevicePage(page, 'Scale');
   const scale = devicePage(page);
-  await expect(
-    scale.getByRole('button', { name: 'Connect', exact: true }),
-  ).toHaveCount(0);
+  for (const name of ['Disconnect', 'Switch device']) {
+    await expect(scale.getByRole('button', { name, exact: true })).toHaveCount(
+      0,
+    );
+  }
 
-  await scale.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await scale
+    .getByRole('list', { name: 'Known devices' })
+    .getByRole('button', { name: /^Forget / })
+    .click();
+  await page
+    .getByRole('alertdialog', { name: 'Forget device?' })
+    .getByRole('button', { name: 'Yes' })
+    .click();
+  await dialogsClosed(page);
   await expect(
     scale.getByRole('button', { name: 'Connect', exact: true }),
-  ).toBeVisible();
+  ).toBeFocused();
   await expect
     .poll(async () => {
       const settings = await storedSettings(page);
@@ -331,20 +345,20 @@ test('a connected scale is forgotten with Disconnect, the pressure device stays'
   await backToDevices(page);
   await openDevicePage(page, 'Pressure sensor');
   await expect(
+    devicePage(page).getByRole('button', { name: 'Connect', exact: true }),
+  ).toBeVisible();
+  await expect(
     devicePage(page).getByRole('button', {
       name: 'Disconnect',
       exact: true,
     }),
-  ).toBeVisible();
+  ).toHaveCount(0);
 
   await page.reload();
   await openDevicePage(page, 'Scale');
   await expect(
-    devicePage(page).getByRole('button', {
-      name: 'Connect',
-      exact: true,
-    }),
-  ).toBeVisible();
+    devicePage(page).getByRole('list', { name: 'Known devices' }),
+  ).toHaveCount(0);
 });
 
 test('the device menu of the brew form disconnects and connects devices', async ({
@@ -464,7 +478,7 @@ test('the known scales come first, picking one only selects it, and one not foun
   await startOnSettings(page, withKnownScales, 'Devices');
   await openDevicePage(page, 'Scale');
   await devicePage(page)
-    .getByRole('button', { name: 'Switch device', exact: true })
+    .getByRole('button', { name: 'Connect', exact: true })
     .click();
 
   const chooser = page.getByRole('dialog', {

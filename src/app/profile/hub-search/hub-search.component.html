@@ -1,14 +1,14 @@
 @if (groups(); as groups) {
   @for (group of groups; track group.group) {
-    <h2 class="group-title">{{ group.labelKey | translate }}</h2>
-    <ion-list class="group-card" lines="full">
+    <h2 class="bq-section-title">{{ group.labelKey | translate }}</h2>
+    <ion-list class="bq-rows" lines="full">
       @for (row of group.rows; track row.id) {
         @if (row.toggle; as toggle) {
           <ion-item>
             <ion-toggle justify="space-between" [checked]="toggle.on"
               [helperText]="row.path + (row.also ? ' · ' + ('PROFILE_HUB.ALSO' | translate: { word: row.also }) : '')"
               (ionChange)="switchInPlace(toggle.field, $event.detail.checked)">
-              <span [attr.lang]="row.lang">{{ row.label }}</span>
+              <span [attr.lang]="row.lang"><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: row.labelParts }" /></span>
             </ion-toggle>
             <ion-button slot="end" fill="clear" class="open-setting"
               [attr.aria-label]="'PROFILE_HUB.OPEN_IN_SETTINGS' | translate: { name: row.label }"
@@ -19,8 +19,11 @@
         } @else {
           <ion-item button detail="true" (click)="open.emit(row.id)">
             <ion-label>
-              <span [attr.lang]="row.lang">{{ row.label }}</span>
-              <p>{{ row.path }}@if (row.also) {<span> · {{ "PROFILE_HUB.ALSO" | translate: { word: row.also } }}</span>}</p>
+              <span [attr.lang]="row.lang"><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: row.labelParts }" /></span>
+              <p>{{ row.path }}</p>
+              @if (row.also) {
+                <p>{{ "PROFILE_HUB.ALSO" | translate: { word: row.also } }}</p>
+              }
             </ion-label>
           </ion-item>
         }
@@ -30,3 +33,6 @@
     <p class="no-hits">{{ "PROFILE_HUB.NO_HITS" | translate: { query: query().trim() } }}</p>
   }
 }
+
+<!-- The part of the name the query matched: a span, not mark, so screen readers read the name as before. -->
+<ng-template #marked let-parts>@for (part of parts; track $index) {@if (part.hit) {<span class="hit">{{ part.text }}</span>} @else {{{ part.text }}}}</ng-template>

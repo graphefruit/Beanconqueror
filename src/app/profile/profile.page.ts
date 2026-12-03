@@ -24,6 +24,7 @@ import { addIcons } from 'ionicons';
 import {
   bluetoothOutline,
   calculatorOutline,
+  chevronBackOutline,
   codeSlashOutline,
   contrastOutline,
   informationCircleOutline,
@@ -32,7 +33,6 @@ import {
   logoInstagram,
   optionsOutline,
   saveOutline,
-  sendOutline,
   shieldCheckmarkOutline,
   statsChartOutline,
   waterOutline,
@@ -43,7 +43,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderComponent } from '../../components/header/header.component';
 import LINK_TRACKING from '../../data/tracking/linkTracking';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
-import { ShareService } from '../../services/shareService/share-service.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -190,7 +189,6 @@ export class ProfilePage {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiHelper = inject(UIHelper);
   private readonly router = inject(Router);
-  private readonly shareService = inject(ShareService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly pane = inject(ProfilePane);
 
@@ -299,6 +297,7 @@ export class ProfilePage {
     addIcons({
       bluetoothOutline,
       calculatorOutline,
+      chevronBackOutline,
       codeSlashOutline,
       contrastOutline,
       informationCircleOutline,
@@ -307,7 +306,6 @@ export class ProfilePage {
       logoInstagram,
       optionsOutline,
       saveOutline,
-      sendOutline,
       shieldCheckmarkOutline,
       statsChartOutline,
       waterOutline,
@@ -335,10 +333,6 @@ export class ProfilePage {
    */
   public closePage(): void {
     this.backFrom = { page: this.pane.back() };
-  }
-
-  public async sendLogs(): Promise<void> {
-    await this.shareService.shareLogs();
   }
 
   /**

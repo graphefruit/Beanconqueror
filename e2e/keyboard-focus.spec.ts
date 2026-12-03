@@ -442,18 +442,94 @@ for (const theme of ['light', 'dark'] as const) {
     await setTheme(page, theme);
     await openFromProfile(page, 'Devices');
 
-    // Scale opens the first card, Refractometer closes it; a switch closes
-    // the last one.
+    // Scale opens the first card, Refractometer closes it, Device logs
+    // closes the last one; the switch fills a row of its own.
     for (const row of [
       page.getByRole('link', { name: /^Scale/ }),
       page.getByRole('link', { name: /^Refractometer/ }),
-      page.getByRole('switch', { name: /^Bluetooth device connection/ }),
+      page.getByRole('switch', { name: /^Connection messages/ }),
+      page.getByRole('link', { name: /^Device logs/ }),
     ]) {
       await expectFocusRing(page, row);
       expect(await ringClippedBy(row), String(row)).toEqual([]);
       // The ring is seen across the row, not only at its rounded ends.
       expect(await ringPainted(page, row), String(row)).toBeGreaterThan(0.8);
     }
+  });
+}
+
+/**
+ * Share of the height of `row` that the mark of a jump covers in its best
+ * pixel column between 2 and 12 CSS pixels from the start edge: inside the
+ * padding of the row, where neither the native box of the row nor the
+ * rounded corner of its card hides it.
+ */
+async function jumpMarkPainted(page: Page, row: Locator): Promise<number> {
+  const png = (await row.screenshot()).toString('base64');
+  const width = (await row.boundingBox())!.width;
+  return page.evaluate(
+    async ({ data, width }) => {
+      const probe = document.createElement('div');
+      probe.style.color = 'var(--bq-text-primary)';
+      document.body.append(probe);
+      const [r, g, b] = getComputedStyle(probe)
+        .color.match(/\d+/g)!
+        .map(Number);
+      probe.remove();
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const scale = image.width / width;
+      const rtl =
+        getComputedStyle(document.documentElement).direction === 'rtl';
+      let best = 0;
+      for (let css = 2; css < 12; css++) {
+        const x = Math.round((rtl ? width - css - 1 : css) * scale);
+        const column = context.getImageData(x, 0, 1, image.height).data;
+        let mark = 0;
+        for (let index = 0; index < column.length; index += 4) {
+          const distance =
+            Math.abs(column[index] - r) +
+            Math.abs(column[index + 1] - g) +
+            Math.abs(column[index + 2] - b);
+          mark += distance < 60 ? 1 : 0;
+        }
+        best = Math.max(best, mark / image.height);
+      }
+      return best;
+    },
+    { data: png, width },
+  );
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the row a search jump led to shows its mark whole inside the card (${theme})`, async ({
+    page,
+  }) => {
+    await startWithSkippedFirstRun(page);
+    await setTheme(page, theme);
+    await page.getByRole('tab', { name: mainTabName('Profile') }).click();
+    await page.getByRole('searchbox', { name: 'Search settings' }).fill('tara');
+    await page
+      .getByRole('button', {
+        name: 'Open Tare scale on new brew in the settings',
+      })
+      .click();
+
+    // The first row of its card, where the rounded corner would cut it.
+    const control = devicePage(page).getByRole('switch', {
+      name: 'Tare scale on new brew',
+    });
+    await expect(control).toBeFocused();
+    // eslint-disable-next-line playwright/no-raw-locators -- the row around the switch has no role
+    const row = control.locator('xpath=ancestor::ion-item[1]');
+    await expect(row).toHaveClass(/bq-jump-target/);
+    expect(await jumpMarkPainted(page, row)).toBeGreaterThan(0.5);
   });
 }
 

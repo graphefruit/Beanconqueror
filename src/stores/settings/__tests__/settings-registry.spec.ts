@@ -175,8 +175,6 @@ const PARAMETER_PAGES =
 /** Inventory values the registry leaves out on purpose. */
 const EXEMPT: Record<string, string> = {
   show_cupping_section: 'no control and nothing reads it',
-  show_archived_green_beans:
-    'no control: the green beans row writes show_archived_mills',
   show_archived_waters: 'no control',
   bluetooth_ignore_negative_values:
     'its control was fixed off and is gone; the value stays stored',

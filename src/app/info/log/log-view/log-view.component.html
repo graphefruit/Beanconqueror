@@ -1,0 +1,34 @@
+<ion-header>
+  <app-header singleLine [title]="'INFO_HELP.VIEW_LOGS' | translate">
+    <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile/info/logs" />
+    <ion-button header-slot="end" [attr.aria-label]="'INFO_HELP.SHARE_LOGS' | translate" (click)="share()">
+      <ion-icon slot="icon-only" name="share-outline" aria-hidden="true" />
+    </ion-button>
+  </app-header>
+</ion-header>
+<ion-content>
+  <div class="filter">
+    <ion-segment [value]="filter()" (ionChange)="choose($any($event.detail.value))">
+      <ion-segment-button value="all"><ion-label>{{ 'INFO_HELP.LOG_FILTER_ALL' | translate }}</ion-label></ion-segment-button>
+      <ion-segment-button value="errors"><ion-label>{{ 'INFO_HELP.LOG_FILTER_ERRORS' | translate }}</ion-label></ion-segment-button>
+    </ion-segment>
+  </div>
+  @if (earlierFailed()) {
+    <p class="bq-lead" role="status">{{ 'INFO_HELP.LOG_EARLIER_FAILED' | translate }}</p>
+  }
+  <ol class="entries">
+    @for (line of lines(); track $index) {
+      <li [class.error]="line.error">
+        <span class="head">{{ line.head }}</span>
+        <span class="message">{{ line.message }}</span>
+      </li>
+    } @empty {
+      <li class="empty">{{ 'INFO_HELP.LOG_NONE' | translate }}</li>
+    }
+  </ol>
+  @if (hasEarlier()) {
+    <div class="more">
+      <ion-button class="bq-secondary" fill="outline" (click)="showEarlier()">{{ 'LOG_SHOW_EARLIER' | translate }}</ion-button>
+    </div>
+  }
+</ion-content>

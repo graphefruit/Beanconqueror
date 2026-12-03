@@ -62,10 +62,8 @@ import { SettingsEditor } from '../../settings/settings-editor';
         </ion-toggle>
       </ion-item>
     </ion-list>
-    <div class="legacy">
-      <app-settings-scale-graphs [scrolling]="scrolling()" />
-      <app-settings-graph-colors />
-    </div>
+    <app-settings-scale-graphs [scrolling]="scrolling()" />
+    <app-settings-graph-colors />
   `,
 })
 export class LiveGraphSettingsComponent {
