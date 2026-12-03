@@ -1,7 +1,11 @@
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile, profileHub } from './support/profile';
-import { settingsBackButton, settingsPage } from './support/settings';
+import {
+  chooseLanguage,
+  settingsBackButton,
+  settingsPage,
+} from './support/settings';
 
 test('the chosen app language is announced to assistive technology', async ({
   page,
@@ -10,10 +14,7 @@ test('the chosen app language is announced to assistive technology', async ({
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
   await openFromProfile(page, 'General');
-  // Opened by keyboard, as screen reader users do.
-  await page.getByRole('button', { name: /^Language Settings/ }).press('Enter');
-  await page.getByRole('radio', { name: 'German' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
+  await chooseLanguage(page, 'German');
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await expect(page.getByText('Spracheinstellung')).toBeVisible();
@@ -45,9 +46,7 @@ test('a text not yet translated shows in English, not empty', async ({
   await startWithSkippedFirstRun(page);
 
   await openFromProfile(page, 'General');
-  await page.getByRole('button', { name: /^Language Settings/ }).press('Enter');
-  await page.getByRole('radio', { name: 'Italiano' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
+  await chooseLanguage(page, 'Italiano');
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'it');
   await expect(page.getByText('Formato date')).toBeVisible();

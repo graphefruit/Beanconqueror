@@ -34,9 +34,13 @@ describe('RatingScaleComponent', () => {
     expect(row?.getAttribute('aria-label')).toBe(
       `${brewRating()}, ${harness.t('SETTINGS_RATING.STARS_5_HALF')}`,
     );
-    expect(row?.textContent).toContain(
-      harness.t('SETTINGS_RATING.SHOWN_AS_STARS', { sample: '4.5' }),
+    expect(row?.getAttribute('aria-describedby')).toContain(
+      'brew.rating-description',
     );
+    expect(
+      harness.element.querySelector('[id="brew.rating-description"]')
+        ?.textContent,
+    ).toContain(harness.t('SETTINGS_RATING.SHOWN_AS_STARS', { sample: '4.5' }));
     expect(harness.stepper(harness.t('SETTINGS_RATING.MAX'))).toBeUndefined();
   });
 

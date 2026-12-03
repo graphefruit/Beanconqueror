@@ -114,7 +114,8 @@ test('general settings are stored at once and kept after a restart', async ({
   page,
 }) => {
   await startOnSettings(page, undefined, 'Brewing');
-  await switchOn(
+  // A new installation keeps the display on; switched off here.
+  await switchOff(
     page.getByRole('checkbox', { name: 'Keep display active while brewing' }),
   );
   await openSettings(page, 'General');
@@ -129,7 +130,7 @@ test('general settings are stored at once and kept after a restart', async ({
   await expect(page.getByText('98%', { exact: true })).toBeVisible();
 
   const expected = {
-    wake_lock: true,
+    wake_lock: false,
     startup_view: '3',
     date_format: 'YYYY-MM-DD',
     currency: 'USD',
@@ -147,7 +148,7 @@ test('general settings are stored at once and kept after a restart', async ({
   await openSettings(page, 'Brewing');
   await expect(
     page.getByRole('checkbox', { name: 'Keep display active while brewing' }),
-  ).toBeChecked();
+  ).not.toBeChecked();
   await openSettings(page, 'General');
   await expect(
     page.getByRole('button', { name: 'Starting Page, Beans', exact: true }),

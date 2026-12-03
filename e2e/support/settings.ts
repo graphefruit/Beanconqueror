@@ -179,15 +179,34 @@ export async function choose(
   name: string,
   option: string,
 ): Promise<void> {
+  await pickInChoiceSheet(page, name, option);
+  await expect(
+    page.getByRole('button', { name: `${name}, ${option}`, exact: true }),
+  ).toBeVisible();
+}
+
+/**
+ * Picks the app language in the group General. The row takes its name in the
+ * new language, so the test checks the language itself.
+ */
+export async function chooseLanguage(
+  page: Page,
+  language: string,
+): Promise<void> {
+  await pickInChoiceSheet(page, 'Language Settings', language);
+}
+
+async function pickInChoiceSheet(
+  page: Page,
+  name: string,
+  option: string,
+): Promise<void> {
   await page
     .getByRole('button', { name: new RegExp(`^${escape(name)}, `) })
     .press('Enter');
   await expect(page.getByRole('dialog', { name })).toBeVisible();
   await page.getByRole('radio', { name: option, exact: true }).click();
   await dialogsClosed(page);
-  await expect(
-    page.getByRole('button', { name: `${name}, ${option}`, exact: true }),
-  ).toBeVisible();
 }
 
 type IonContent = HTMLElement & {

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
-import { settingsRows } from './support/settings';
+import { choose, settingsRows } from './support/settings';
 
 /**
  * Browsers colour their toolbar from <meta name="theme-color">; native builds
@@ -12,14 +12,6 @@ import { settingsRows } from './support/settings';
  */
 async function openSettings(page: Page): Promise<void> {
   await openFromProfile(page, 'Appearance & accessibility');
-}
-
-async function chooseThemeMode(page: Page, mode: string): Promise<void> {
-  // Opened by keyboard: Ionic's label overlays the native button for pointers.
-  await page.getByRole('button', { name: /^Theme mode,/ }).press('Enter');
-  await page.getByRole('radio', { name: mode }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 /** Every theme-color tag, so a stale media variant cannot hide behind the first one. */
@@ -79,13 +71,13 @@ test('theme-color follows the page colour of the chosen mode', async ({
 
   await openSettings(page);
   await expect.poll(() => settingsRowBackgrounds(page)).toEqual([WHITE_ROW]);
-  await chooseThemeMode(page, 'Dark mode');
+  await choose(page, 'Theme mode', 'Dark mode');
   await expect(page.locator('html')).toHaveClass(/ion-palette-dark/);
   await expectBarsMatchPage(page, DARK_PAGE);
   // The open settings page takes the new colours at once, not after a restart.
   await expect.poll(() => settingsRowBackgrounds(page)).toEqual([DARK_ROW]);
 
-  await chooseThemeMode(page, 'Light mode');
+  await choose(page, 'Theme mode', 'Light mode');
   await expect(page.locator('html')).not.toHaveClass(/ion-palette-dark/);
   await expectBarsMatchPage(page, CREAM);
   await expect.poll(() => settingsRowBackgrounds(page)).toEqual([WHITE_ROW]);
@@ -97,7 +89,7 @@ test('theme-color follows the system scheme live in system mode', async ({
   await page.emulateMedia({ colorScheme: 'light' });
   await startWithSkippedFirstRun(page);
   await openSettings(page);
-  await chooseThemeMode(page, 'System default');
+  await choose(page, 'Theme mode', 'System default');
   await expectBarsMatchPage(page, CREAM);
 
   await page.emulateMedia({ colorScheme: 'dark' });

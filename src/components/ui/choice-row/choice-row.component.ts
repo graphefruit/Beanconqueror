@@ -24,22 +24,23 @@ import {
       [attr.aria-describedby]="describedBy()"
       (click)="opened.emit()"
     >
-      <span class="text">
-        <span class="label">{{ label() }}</span>
-        @if (description()) {
-          <span class="description" [id]="descriptionId()">{{
-            description()
-          }}</span>
-        }
-      </span>
-      <span class="value">{{ valueLabel() }}</span>
+      <span class="label">{{ label() }}</span>&ngsp;<span class="value">{{
+        valueLabel()
+      }}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M9 5l7 7-7 7" />
       </svg>
     </button>
+    <!-- Below the button, so the text shown on it is its name (label in name). -->
+    @if (description()) {
+      <span class="description" [id]="descriptionId()">{{
+        description()
+      }}</span>
+    }
   `,
   styles: `
     :host {
+      position: relative;
       display: block;
       flex: 1;
       min-width: 0;
@@ -60,23 +61,36 @@ import {
       cursor: pointer;
     }
 
+    /* The whole row, its quiet line too, opens the choice. */
+    button::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+
     button:focus-visible {
+      outline: none;
+    }
+
+    button:focus-visible::after {
       outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
     }
 
-    .text {
-      display: flex;
+    .label {
       flex: 1;
-      flex-direction: column;
       min-width: 0;
       overflow-wrap: anywhere;
     }
 
     .description {
+      display: block;
+      margin-top: calc(-1 * var(--bq-space-2));
+      padding: 0 var(--bq-space-4) var(--bq-space-2);
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
+      overflow-wrap: anywhere;
     }
 
     .value {

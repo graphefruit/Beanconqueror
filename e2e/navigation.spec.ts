@@ -6,6 +6,7 @@ import { pressHardwareBack } from './support/back-button';
 import { startWithSkippedFirstRun } from './support/first-run';
 import type { NativeBoundary } from './support/native';
 import { openFromProfile } from './support/profile';
+import { chooseLanguage } from './support/settings';
 import { mainTabName } from './support/texts';
 
 /**
@@ -31,9 +32,7 @@ async function openProfile(page: Page): Promise<void> {
 /** Switches the app to German in the settings and returns to the profile. */
 async function switchToGermanFromProfile(page: Page): Promise<void> {
   await page.getByRole('link', { name: /^General/ }).click();
-  await page.getByRole('button', { name: /^Language Settings/ }).press('Enter');
-  await page.getByRole('radio', { name: 'German' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
+  await chooseLanguage(page, 'German');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await page.goBack();
   await expect(page).toHaveURL(/\/home\/profile$/);

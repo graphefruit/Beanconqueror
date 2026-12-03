@@ -47,6 +47,16 @@ describe('ChoiceRowComponent', () => {
     );
   });
 
+  it('shows the words it is named with, so speech input finds it', async () => {
+    fixture.componentInstance.description.set('As on the brew card');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(button().textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Date format YYYY-MM-DD',
+    );
+  });
+
   it('follows the chosen value', async () => {
     fixture.componentInstance.value.set('DD.MM.YYYY');
     fixture.detectChanges();
@@ -66,13 +76,29 @@ describe('ChoiceRowComponent', () => {
       'general.dateFormat-description warning',
     );
     expect(
-      button().querySelector('[id="general.dateFormat-description"]')
-        ?.textContent,
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '[id="general.dateFormat-description"]',
+      )?.textContent,
     ).toContain('As on the brew card');
   });
 
   it('reports a tap, so the page opens the choice', () => {
     button().click();
+    expect(fixture.componentInstance.opened).toBe(1);
+  });
+
+  it('reports a tap on its quiet line as well', async () => {
+    fixture.componentInstance.description.set('As on the brew card');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const line = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>('.description');
+    const { x, y, width, height } = line.getBoundingClientRect();
+    (
+      document.elementFromPoint(x + width / 2, y + height / 2) as HTMLElement
+    ).click();
     expect(fixture.componentInstance.opened).toBe(1);
   });
 });
