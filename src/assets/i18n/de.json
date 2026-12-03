@@ -1285,7 +1285,6 @@
     "SMART_SCALE_FIRST_DRIP_THRESHOLD": "Schwelle erste Tropfen",
     "SMART_SCALE_FIRST_DRIP_THRESHOLD_TOOLTIP": "Bei welchem Gewicht der Waage soll der erste Tropfen gezählt werden? Standard: >= 0.1g",
     "PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE": "Verzögerung beim Start des Brühvorgangs",
-    "PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE_DESCRIPTION": "Bestimme eine Verzögerungszeit, bei der eine Ladeanzeige angezeigt wird, bis der Brühvorgang beginnt.",
     "STARTING_IN": "Beginnt in ... {{time}}",
     "IOS_DATABASE_ISSUE_TITLE": "ACHTUNG !!!!! - DATENBANKVERBINDUNG VERLOREN",
     "IOS_DATABASE_ISSUE_DESCRIPTION": "Beanconqueror kann nicht mehr auf seine Datenbank zugreifen, Änderungen werden deshalb möglicherweise nicht gespeichert. Bitte beende die App vollständig und öffne sie erneut. „Ansicht neu laden“ lädt nur die Ansicht neu, ohne die App zu beenden; erscheint diese Meldung danach wieder, beende die App vollständig. Auf iPhone und iPad ist ein bekannter Fehler des Systems die Ursache, den Beanconqueror nicht beheben kann.",
@@ -1545,7 +1544,6 @@
     "BEAN_CODE_NOT_FOUND_TITLE": "Bohne nicht gefunden",
     "BEAN_CODE_NOT_FOUND_DESCRIPTION": "Dieser Code verweist auf eine Bohne, die in BeanConqueror auf diesem Gerät nicht vorhanden ist. Vielleicht wurde die Bohne gelöscht oder der Code auf einem anderen Gerät erstellt.",
     "PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_TITLE": "Brühung automatisch speichern",
-    "PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_DESCRIPTION": "Automatisches Speichern des Brühvorgangs nach Ablauf einer bestimmten Zeitspanne. Diese Aktion wird ausgeführt, nachdem der Brühtimer angehalten wurde.",
     "SAVE_NOW": "Jetzt speichern",
     "SAVING_BREW_COUNTDOWN": "Brühung wird in {{time}} gespeichert",
     "PREPARATION_TYPE_GAGGIUINO": "Gaggiuino",
@@ -1556,7 +1554,6 @@
     "ANALYTICS_INFORMATION": "<h1>Deine Kaffee-Reise mit BeanConqueror<\/h1><p>Wow! Du hast bereits <b>{{BEANS_COUNT}}<\/b> Bohnen entdeckt und dir daraus <b>{{BREWS_COUNT}}<\/b> köstliche Tassen Kaffee gezaubert. Das macht dich zu einem echten Kaffee-Entdecker!<\/p><h2>Gemeinsam die Zukunft des Kaffees gestalten<\/h2><p>Stell dir vor: Nur 4% unserer Community teilen ihre Erfahrungen mit uns. Das ist, als würden wir ein Rezept mit nur einer Zutat perfektionieren wollen! Deine Brühdaten sind wie kleine Schätze, die uns helfen, BeanConqueror zu dem Werkzeug zu machen, das du dir wünschst.<\/p><h3>Gemeinsam können wir:<\/h3><ul><li>Die idealen Parameter für jede Bohnenvarietät entschlüsseln<\/li><li>Wissenschaftlich fundierte Guides für die ersten Schritte in der Kaffeewelt entwickeln<\/li><li>Die komplexen Beziehungen zwischen Brühvariablen und Geschmacksprofilen kartieren<\/li><li>BeanConqueror zu einem noch intuitiveren Begleiter für deine Kaffee-Reise machen<\/li><\/ul><h2>Dein Beitrag ist wertvoll:<\/h2><p>Aktiviere die Datenspende jetzt oder später in den Einstellungen. Jede geteilte Erfahrung bereichert unser kollektives Kaffee-Wissen und ist ein Baustein für die Zukunft von BeanConqueror!<\/p><h2>Dein Datenschutz liegt uns am Herzen<\/h2><p>Als deutsches Team im Herzen Europas nehmen wir deine Privatsphäre sehr ernst. Wir übertragen nur anonymisierte Daten, welche keine Rückschlüsse auf deine Person ermöglichen. Alle Details findest du auf der Beanconqueror Webseite.<\/p><h2>Werde Teil der BeanConqueror-Evolution!<\/h2>",
     "ANALYTICS_INFORMATION_ABOUT": "{{analyticsId}} – Die Analytics-ID ist nicht mit personenbezogenen Daten verknüpft; keine persönliche Identifizierung möglich.",
     "BEAN_DATA_AVERAGE_BREW_RATING": "Durchschnittliche Brühbewertung",
-    "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_TITLE": "Wählen Sie den Bildtyp für die Brühanzeige",
     "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_PREPARATION": "Zubereitungsmethodik",
     "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_BEAN": "Bohne",
     "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_BREW": "Brühung",
@@ -2306,7 +2303,8 @@
         "APPEARANCE": "Erscheinungsbild",
         "LEAVES_DEVICE": "Was verlässt das Gerät",
         "STAYS_ON_DEVICE": "Bleibt auf dem Gerät",
-        "SECTIONS": "Bereiche"
+        "SECTIONS": "Bereiche",
+        "SCREEN_READER": "Screenreader"
     },
     "SETTINGS_ROW": {
         "BREW_FIELDS": "Felder einer Brühung",
@@ -2322,7 +2320,10 @@
         "BREW_LOCATION_HINT": "Speichert zu jeder Brühung, wo du gebrüht hast. Der Ort steht im Export.",
         "EXPORT_WITHOUT_SECRETS": "Exporte enthalten keine Passwörter, API-Schlüssel und Tokens.",
         "COUNT_ARCHIVED_PREPARATIONS": "Archivierte Zubereitungen einrechnen",
-        "COUNT_ARCHIVED_MILLS": "Archivierte Mühlen einrechnen"
+        "COUNT_ARCHIVED_MILLS": "Archivierte Mühlen einrechnen",
+        "BREW_CARD_IMAGE": "Bild auf der Brühkarte",
+        "NICKNAME_PLACEHOLDER": "Optional",
+        "SCREEN_READER_HINT": "Hinweise bleiben länger stehen, solange ein Screenreader läuft, damit Zeit bleibt, sie zu hören und „Rückgängig“ zu erreichen."
     },
     "UNDO": "Rückgängig",
     "UNDONE": "Rückgängig gemacht",
@@ -2395,6 +2396,11 @@
     "STEPPER": {
         "OFF": "Aus"
     },
+    "SETTINGS_THEME": {
+        "LIGHT": "Hell",
+        "DARK": "Dunkel",
+        "DEVICE": "Wie Gerät"
+    },
     "SETTINGS_STEPPER": {
         "START_DELAY": "Startverzögerung",
         "SAVE_AUTOMATIC": "Automatisch speichern nach",
@@ -2410,7 +2416,9 @@
         "UNIT_SECONDS": "Sekunden",
         "UNIT_MILLISECONDS": "Millisekunden",
         "UNIT_BAR": "bar",
-        "UNIT_DEGREES": "Grad Celsius"
+        "UNIT_DEGREES": "Grad Celsius",
+        "START_DELAY_HINT": "Countdown, bevor der Timer läuft",
+        "SAVE_AUTOMATIC_HINT": "Nach dem Stoppen des Timers"
     },
     "SETTINGS_RATING": {
         "STARS_5": "5 Sterne",

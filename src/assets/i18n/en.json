@@ -1285,7 +1285,6 @@
     "SMART_SCALE_FIRST_DRIP_THRESHOLD": "First drip threshold",
     "SMART_SCALE_FIRST_DRIP_THRESHOLD_TOOLTIP": "At which scale weight, shall the first drip be counted? Default: >= 0.1g",
     "PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE": "Start brew delay",
-    "PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE_DESCRIPTION": "Set a delay time which will display a loading spinner until the brew will start",
     "STARTING_IN": "Starting in ... {{time}}",
     "IOS_DATABASE_ISSUE_TITLE": "ATTENTION !!!!! - DATABASE CONNECTION LOST",
     "IOS_DATABASE_ISSUE_DESCRIPTION": "Beanconqueror can no longer access its database, so changes may not be saved. Please close the app completely and open it again. \"Reload view\" only reloads the view without closing the app; if this message appears again afterwards, close the app completely. On iPhone and iPad a known error of the system causes this, which Beanconqueror cannot fix.",
@@ -1545,7 +1544,6 @@
     "BEAN_CODE_NOT_FOUND_TITLE": "Bean not found",
     "BEAN_CODE_NOT_FOUND_DESCRIPTION": "This code points to a bean that is not in BeanConqueror on this device. The bean may have been deleted, or the code was created on another device.",
     "PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_TITLE": "Save brew automatically",
-    "PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_DESCRIPTION": "Save the brew automatically after a specific time interval has passed. This action will be executed after you pause the brew-timer",
     "SAVE_NOW": "Save now",
     "SAVING_BREW_COUNTDOWN": "Saving brew in {{time}}",
     "PREPARATION_TYPE_GAGGIUINO": "Gaggiuino",
@@ -1556,7 +1554,6 @@
     "ANALYTICS_INFORMATION": "<h1>Your Coffee Journey with BeanConqueror<\/h1><p>Wow! You have already discovered <b>{{BEANS_COUNT}}<\/b> beans and brewed <b>{{BREWS_COUNT}}<\/b> delicious cups of coffee from them. That makes you a true coffee explorer!<\/p><h2>Shaping the Future of Coffee Together<\/h2><p>Imagine this: Only 4% of our community shares their experiences with us. That’s like trying to perfect a recipe with just one ingredient! Your brewing data is like little treasures that help us make BeanConqueror the tool you want it to be.<\/p><h3>Together, we can:<\/h3><ul><li>Decode the ideal parameters for each coffee bean variety<\/li><li>Develop scientifically backed guides for getting started in the coffee world<\/li><li>Map the complex relationships between brewing variables and flavor profiles<\/li><li>Make BeanConqueror an even more intuitive companion for your coffee journey<\/li><\/ul><h2>Your Contribution is Valuable:<\/h2><p>Activate data sharing now or later in the settings. Every shared experience enriches our collective coffee knowledge and is a building block for the future of BeanConqueror!<\/p><h2>Your Privacy Matters to Us<\/h2><p>As a German team in the heart of Europe, we take your privacy very seriously. We only transmit anonymized data that does not allow any conclusions to be drawn about your identity. You can find all details on the BeanConqueror website.<\/p><h2>Become Part of the BeanConqueror Evolution!<\/h2>",
     "ANALYTICS_INFORMATION_ABOUT": "{{analyticsId}} - Analytics id is not linked to personal data; no personal identification possible.",
     "BEAN_DATA_AVERAGE_BREW_RATING": "Average Brew Rating",
-    "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_TITLE": "Choose brew displaying image type",
     "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_PREPARATION": "Preparation",
     "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_BEAN": "Bean",
     "PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_BREW": "Brew",
@@ -2306,7 +2303,8 @@
         "APPEARANCE": "Appearance",
         "LEAVES_DEVICE": "What leaves the device",
         "STAYS_ON_DEVICE": "Stays on the device",
-        "SECTIONS": "Sections"
+        "SECTIONS": "Sections",
+        "SCREEN_READER": "Screen reader"
     },
     "SETTINGS_ROW": {
         "BREW_FIELDS": "Brew fields",
@@ -2322,7 +2320,10 @@
         "BREW_LOCATION_HINT": "Saves where you brewed with each brew. The place is part of exports.",
         "EXPORT_WITHOUT_SECRETS": "Exports contain no passwords, API keys or tokens.",
         "COUNT_ARCHIVED_PREPARATIONS": "Count archived preparation methods",
-        "COUNT_ARCHIVED_MILLS": "Count archived grinders"
+        "COUNT_ARCHIVED_MILLS": "Count archived grinders",
+        "BREW_CARD_IMAGE": "Image on the brew card",
+        "NICKNAME_PLACEHOLDER": "Optional",
+        "SCREEN_READER_HINT": "Notices stay longer while a screen reader is on, so there is time to hear them and to reach Undo."
     },
     "UNDO": "Undo",
     "UNDONE": "Undone",
@@ -2395,6 +2396,11 @@
     "STEPPER": {
         "OFF": "Off"
     },
+    "SETTINGS_THEME": {
+        "LIGHT": "Light",
+        "DARK": "Dark",
+        "DEVICE": "System"
+    },
     "SETTINGS_STEPPER": {
         "START_DELAY": "Start delay",
         "SAVE_AUTOMATIC": "Save automatically after",
@@ -2410,7 +2416,9 @@
         "UNIT_SECONDS": "seconds",
         "UNIT_MILLISECONDS": "milliseconds",
         "UNIT_BAR": "bar",
-        "UNIT_DEGREES": "degrees Celsius"
+        "UNIT_DEGREES": "degrees Celsius",
+        "START_DELAY_HINT": "Countdown before the timer runs",
+        "SAVE_AUTOMATIC_HINT": "After the timer is stopped"
     },
     "SETTINGS_RATING": {
         "STARS_5": "5 stars",

@@ -222,6 +222,7 @@ describe('SettingsGroupPage rendered', () => {
     ],
     darstellung: [
       'SETTINGS_SECTION.APPEARANCE',
+      'SETTINGS_SECTION.SCREEN_READER',
       'PAGE_SETTINGS_TEXT_TO_SPEECH_SECTION',
       'PAGE_SETTINGS_HAPTIC_FEEDBACK_SECTION',
     ],

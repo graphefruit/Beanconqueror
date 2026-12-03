@@ -82,7 +82,6 @@ describe('SettingsGeneralComponent', () => {
       ['bruehen', 'PAGE_SETTINGS_BREW_RATING'],
       ['bohnen', 'PAGE_SETTINGS_CURRENCY'],
       ['allgemein', 'PAGE_SETTINGS_LANGUAGE'],
-      ['darstellung', 'PAGE_SETTINGS_THEME_MODE'],
     ] as const) {
       harness.inputs = { group };
       const page = await harness.render();
@@ -182,25 +181,13 @@ describe('SettingsGeneralComponent', () => {
       );
     });
 
-    it('stores and applies a chosen language and theme', async () => {
+    it('stores and applies a chosen language', async () => {
       harness.inputs = { group: 'allgemein' };
       await harness.render();
 
       await harness.choose(harness.t('PAGE_SETTINGS_LANGUAGE'), 'de');
       expect(harness.stored().language).toBe('de');
       expect(uiHelper.setMomentLocale.calls.mostRecent().args).toEqual(['de']);
-
-      harness.fixture.destroy();
-      harness.inputs = { group: 'darstellung' };
-      await harness.render();
-      await harness.choose(
-        harness.t('PAGE_SETTINGS_THEME_MODE'),
-        THEME_MODE_ENUM.DARK,
-      );
-      // The colours change once the sheet has closed.
-      await until(() => harness.stored().theme_mode === THEME_MODE_ENUM.DARK);
-      expect(harness.stored().theme_mode).toBe(THEME_MODE_ENUM.DARK);
-      expect(theme.adjustTheme.calls.any()).toBeTrue();
     });
   });
 
@@ -397,13 +384,60 @@ describe('SettingsGeneralComponent', () => {
     expect(uiHelper.setMomentLocale.calls.any()).toBeFalse();
   });
 
-  it('stores the theme and then applies it', async () => {
-    await harness.render();
+  describe('theme', () => {
+    beforeEach(() => {
+      harness.inputs = { group: 'darstellung' };
+      harness.given({ theme_mode: THEME_MODE_ENUM.LIGHT });
+      theme.adjustTheme.calls.reset();
+    });
 
-    await harness.call('changeTheme', THEME_MODE_ENUM.DARK);
+    function pills(): HTMLButtonElement[] {
+      return [
+        ...harness.element.querySelectorAll<HTMLButtonElement>(
+          '[id="appearance.theme"] button',
+        ),
+      ];
+    }
 
-    expect(harness.stored().theme_mode).toBe(THEME_MODE_ENUM.DARK);
-    expect(theme.adjustTheme.calls.any()).toBeTrue();
+    it('shows the modes as pills in a named group, the stored one pressed', async () => {
+      await harness.render();
+
+      const group = harness.element.querySelector('[id="appearance.theme"]');
+      expect(group?.getAttribute('role')).toBe('group');
+      const nameId = group?.getAttribute('aria-labelledby') ?? '';
+      expect(
+        harness.element.querySelector(`[id="${nameId}"]`)?.textContent.trim(),
+      ).toBe(harness.t('PAGE_SETTINGS_THEME_MODE'));
+      expect(pills().map((each) => each.textContent.trim())).toEqual([
+        harness.t('SETTINGS_THEME.LIGHT'),
+        harness.t('SETTINGS_THEME.DARK'),
+        harness.t('SETTINGS_THEME.DEVICE'),
+      ]);
+      expect(pills().map((each) => each.getAttribute('aria-pressed'))).toEqual([
+        'true',
+        'false',
+        'false',
+      ]);
+    });
+
+    it('stores a tapped mode, applies it and presses its pill', async () => {
+      await harness.render();
+
+      pills()[1].click();
+      await until(() => theme.adjustTheme.calls.any());
+
+      expect(harness.stored().theme_mode).toBe(THEME_MODE_ENUM.DARK);
+      harness.fixture.detectChanges();
+      expect(pills()[1].getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('leaves the stored mode alone when the pressed pill is tapped', async () => {
+      await harness.render();
+
+      await harness.call('changeTheme', THEME_MODE_ENUM.LIGHT);
+
+      expect(theme.adjustTheme.calls.any()).toBeFalse();
+    });
   });
 
   describe('brew location', () => {

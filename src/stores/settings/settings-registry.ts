@@ -524,7 +524,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'brew_timer_start_delay_active',
       alsoField: 'brew_timer_start_delay_time',
       labelKey: `${STEPPER}START_DELAY`,
-      descKey: 'PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE_DESCRIPTION',
+      descKey: `${STEPPER}START_DELAY_HINT`,
       searchKey: 'PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE',
     },
     {
@@ -533,7 +533,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'brew_save_automatic_active',
       alsoField: 'brew_save_automatic_active_delay',
       labelKey: `${STEPPER}SAVE_AUTOMATIC`,
-      descKey: 'PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_DESCRIPTION',
+      descKey: `${STEPPER}SAVE_AUTOMATIC_HINT`,
       searchKey: 'PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_TITLE',
     },
     {
@@ -555,7 +555,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       id: 'brew.imageType',
       kind: 'select',
       field: 'brew_display_image_type',
-      labelKey: 'PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_TITLE',
+      labelKey: 'SETTINGS_ROW.BREW_CARD_IMAGE',
     },
     {
       id: 'brew.fastRepeat',

@@ -12,26 +12,22 @@
   </ion-item>
   <ion-item>
     <div class="bq-stepper-row">
-      <div class="bq-stepper-label">
-        {{ "SETTINGS_STEPPER.START_DELAY" | translate }}
-        <p>{{ "PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE_DESCRIPTION" | translate }}</p>
-      </div>
+      <span class="bq-stepper-label">{{ "SETTINGS_STEPPER.START_DELAY" | translate }}</span>
       <app-stepper controlId="brew.startDelay" [label]="'SETTINGS_STEPPER.START_DELAY' | translate"
         unit="s" [unitName]="'SETTINGS_STEPPER.UNIT_SECONDS' | translate" [min]="1" [max]="10" [step]="1"
         [value]="steppers().startDelay.value" [off]="steppers().startDelay.off"
         (valueChange)="editor.change(offPatch('startDelay', $event))" (announce)="announce($event)" />
+      <p class="bq-stepper-hint">{{ "SETTINGS_STEPPER.START_DELAY_HINT" | translate }}</p>
     </div>
   </ion-item>
   <ion-item>
     <div class="bq-stepper-row">
-      <div class="bq-stepper-label">
-        {{ "SETTINGS_STEPPER.SAVE_AUTOMATIC" | translate }}
-        <p>{{ "PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_DESCRIPTION" | translate }}</p>
-      </div>
+      <span class="bq-stepper-label">{{ "SETTINGS_STEPPER.SAVE_AUTOMATIC" | translate }}</span>
       <app-stepper controlId="brew.saveAutomatic" [label]="'SETTINGS_STEPPER.SAVE_AUTOMATIC' | translate"
         unit="s" [unitName]="'SETTINGS_STEPPER.UNIT_SECONDS' | translate" [min]="1" [max]="20" [step]="1"
         [value]="steppers().saveAutomatic.value" [off]="steppers().saveAutomatic.off"
         (valueChange)="editor.change(offPatch('saveAutomatic', $event))" (announce)="announce($event)" />
+      <p class="bq-stepper-hint">{{ "SETTINGS_STEPPER.SAVE_AUTOMATIC_HINT" | translate }}</p>
     </div>
   </ion-item>
   <ion-item>
@@ -52,7 +48,7 @@
     </ion-toggle>
   </ion-item>
   <ion-item>
-    <app-choice-row controlId="brew.imageType" [label]="'PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_TITLE' | translate"
+    <app-choice-row controlId="brew.imageType" [label]="'SETTINGS_ROW.BREW_CARD_IMAGE' | translate"
       [valueLabel]="chosen().imageType | translate" (opened)="choose('imageType')" />
   </ion-item>
   <ion-item>
@@ -140,8 +136,9 @@
 @case ('allgemein') {
 <app-section-title>{{ "SETTINGS_SECTION.YOU" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
-  <ion-item>
+  <ion-item class="nickname">
     <ion-input id="general.nickname" labelPlacement="stacked" [label]="'SETTINGS_ROW.NICKNAME' | translate"
+      [placeholder]="'SETTINGS_ROW.NICKNAME_PLACEHOLDER' | translate"
       [helperText]="'SETTINGS_ROW.NICKNAME_HINT' | translate" autocapitalize="words" autocomplete="nickname"
       enterkeyhint="done" spellcheck="false" type="text"
       [ngModel]="settings().user.nickname" [ngModelOptions]="{ updateOn: 'blur' }"
@@ -173,12 +170,28 @@
 <app-section-title>{{ "SETTINGS_SECTION.APPEARANCE" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <app-choice-row controlId="appearance.theme" [label]="'PAGE_SETTINGS_THEME_MODE' | translate"
-      [valueLabel]="chosen().theme | translate" (opened)="chooseTheme()" />
+    <div class="theme-row">
+      <span id="appearance-theme-label">{{ "PAGE_SETTINGS_THEME_MODE" | translate }}</span>
+      <div id="appearance.theme" class="bq-seg" role="group" aria-labelledby="appearance-theme-label">
+        @for (theme of themes; track theme.value) {
+          <button type="button" [attr.aria-pressed]="settings().theme_mode === theme.value"
+            (click)="changeTheme(theme.value)">{{ theme.label | translate }}</button>
+        }
+      </div>
+    </div>
   </ion-item>
   <ion-item lines="none">
     <ion-label class="ion-text-wrap">
       <p class="bq-state">{{ "SETTINGS_ROW.TEXT_SIZE_HINT" | translate }}</p>
+    </ion-label>
+  </ion-item>
+</ion-list>
+
+<app-section-title>{{ "SETTINGS_SECTION.SCREEN_READER" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item lines="none">
+    <ion-label class="ion-text-wrap">
+      <p class="bq-state">{{ "SETTINGS_ROW.SCREEN_READER_HINT" | translate }}</p>
     </ion-label>
   </ion-item>
 </ion-list>

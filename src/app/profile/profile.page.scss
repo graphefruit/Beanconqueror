@@ -35,7 +35,7 @@
   // The group in a centred reading column, as on the tablet frame.
   .pane-column,
   .pane-head {
-    max-width: var(--bq-content-max-width);
+    max-width: var(--bq-pane-max-width);
     margin-inline: auto;
   }
 

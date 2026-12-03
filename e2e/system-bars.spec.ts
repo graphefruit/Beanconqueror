@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
-import { choose, settingsRows } from './support/settings';
+import { settingsRows } from './support/settings';
 
 /**
  * Browsers colour their toolbar from <meta name="theme-color">; native builds
@@ -12,6 +12,15 @@ import { choose, settingsRows } from './support/settings';
  */
 async function openSettings(page: Page): Promise<void> {
   await openFromProfile(page, 'Appearance & accessibility');
+}
+
+/** Presses the pill of a mode in the group "Theme mode". */
+async function chooseTheme(page: Page, mode: string): Promise<void> {
+  const pill = page
+    .getByRole('group', { name: 'Theme mode' })
+    .getByRole('button', { name: mode, exact: true });
+  await pill.click();
+  await expect(pill).toHaveAttribute('aria-pressed', 'true');
 }
 
 /** Every theme-color tag, so a stale media variant cannot hide behind the first one. */
@@ -71,13 +80,13 @@ test('theme-color follows the page colour of the chosen mode', async ({
 
   await openSettings(page);
   await expect.poll(() => settingsRowBackgrounds(page)).toEqual([WHITE_ROW]);
-  await choose(page, 'Theme mode', 'Dark mode');
+  await chooseTheme(page, 'Dark');
   await expect(page.locator('html')).toHaveClass(/ion-palette-dark/);
   await expectBarsMatchPage(page, DARK_PAGE);
   // The open settings page takes the new colours at once, not after a restart.
   await expect.poll(() => settingsRowBackgrounds(page)).toEqual([DARK_ROW]);
 
-  await choose(page, 'Theme mode', 'Light mode');
+  await chooseTheme(page, 'Light');
   await expect(page.locator('html')).not.toHaveClass(/ion-palette-dark/);
   await expectBarsMatchPage(page, CREAM);
   await expect.poll(() => settingsRowBackgrounds(page)).toEqual([WHITE_ROW]);
@@ -89,7 +98,7 @@ test('theme-color follows the system scheme live in system mode', async ({
   await page.emulateMedia({ colorScheme: 'light' });
   await startWithSkippedFirstRun(page);
   await openSettings(page);
-  await choose(page, 'Theme mode', 'System default');
+  await chooseTheme(page, 'System');
   await expectBarsMatchPage(page, CREAM);
 
   await page.emulateMedia({ colorScheme: 'dark' });

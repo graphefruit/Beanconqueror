@@ -43,6 +43,7 @@ const SECTIONS: Record<SettingsGroup, string[]> = {
   ],
   'Appearance & accessibility': [
     'Appearance',
+    'Screen reader',
     'Text to speech',
     'Haptic feedback',
   ],

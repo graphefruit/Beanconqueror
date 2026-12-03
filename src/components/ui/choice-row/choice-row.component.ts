@@ -52,7 +52,8 @@ import {
       gap: var(--bq-space-3);
       width: 100%;
       min-height: var(--bq-touch-target);
-      padding: var(--bq-space-2) var(--bq-space-4);
+      /* The row keeps the inset of its ion-item, like the switches beside it. */
+      padding: var(--bq-space-2) 0;
       border: 0;
       background: none;
       color: var(--bq-text-primary);
@@ -77,16 +78,18 @@ import {
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
     }
 
+    /* The name wraps between words; only the value may break inside one. */
     .label {
       flex: 1;
       min-width: 0;
-      overflow-wrap: anywhere;
+      hyphens: manual;
+      overflow-wrap: break-word;
     }
 
     .description {
       display: block;
       margin-top: calc(-1 * var(--bq-space-2));
-      padding: 0 var(--bq-space-4) var(--bq-space-2);
+      padding-bottom: var(--bq-space-2);
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
@@ -94,10 +97,11 @@ import {
     }
 
     .value {
-      flex: none;
-      max-width: 50%;
+      flex: 0 1 auto;
+      max-width: 40%;
       color: var(--bq-text-secondary);
       text-align: end;
+      hyphens: auto;
       overflow-wrap: anywhere;
     }
 

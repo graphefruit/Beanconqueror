@@ -24,7 +24,6 @@ import {
 import { Geolocation } from '@capacitor/geolocation';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { sleep } from '../../../classes/devices';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import {
   choiceLabel,
@@ -65,9 +64,6 @@ import { SettingsAiComponent } from './settings-ai.component';
 import { SettingsVisualizerComponent } from './settings-visualizer.component';
 import { SettingsWebhookComponent } from './settings-webhook.component';
 
-/** Lets the choice close before the colors change. */
-const THEME_CHANGE_DELAY_MS = 150;
-
 const DATE_FORMATS: readonly ChoiceOption<string>[] = [
   'DD.MM.YYYY',
   'DD/MM/YYYY',
@@ -85,9 +81,9 @@ const STARTUP_VIEWS: readonly ChoiceOption<STARTUP_VIEW_ENUM>[] = [
 ];
 
 const THEMES: readonly ChoiceOption<THEME_MODE_ENUM>[] = [
-  { value: THEME_MODE_ENUM.LIGHT, label: 'PAGE_SETTINGS_THEME_MODE_LIGHT' },
-  { value: THEME_MODE_ENUM.DARK, label: 'PAGE_SETTINGS_THEME_MODE_DARK' },
-  { value: THEME_MODE_ENUM.DEVICE, label: 'PAGE_SETTINGS_THEME_MODE_DEVICE' },
+  { value: THEME_MODE_ENUM.LIGHT, label: 'SETTINGS_THEME.LIGHT' },
+  { value: THEME_MODE_ENUM.DARK, label: 'SETTINGS_THEME.DARK' },
+  { value: THEME_MODE_ENUM.DEVICE, label: 'SETTINGS_THEME.DEVICE' },
 ];
 
 const IMAGE_TYPES: readonly ChoiceOption<BREW_DISPLAY_IMAGE_TYPE>[] = [
@@ -176,6 +172,7 @@ export class SettingsGeneralComponent {
   protected readonly isHealthSectionAvailable = signal(false);
   protected readonly announce = announceStep();
   protected readonly offPatch = offStepperPatch;
+  protected readonly themes = THEMES;
 
   private readonly languages: readonly ChoiceOption<string>[] = LANGUAGES.map(
     ({ code, key }) => ({ value: code, label: key }),
@@ -204,7 +201,7 @@ export class SettingsGeneralComponent {
       patch: (view) => ({ startup_view: view as STARTUP_VIEW_ENUM }),
     },
     imageType: {
-      titleKey: 'PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_TITLE',
+      titleKey: 'SETTINGS_ROW.BREW_CARD_IMAGE',
       options: IMAGE_TYPES,
       patch: (type) => ({
         brew_display_image_type: type as BREW_DISPLAY_IMAGE_TYPE,
@@ -223,7 +220,6 @@ export class SettingsGeneralComponent {
     return {
       language: choiceLabel(this.languages, settings.language),
       startupView: choiceLabel(STARTUP_VIEWS, settings.startup_view),
-      theme: choiceLabel(THEMES, settings.theme_mode),
       imageType: choiceLabel(IMAGE_TYPES, settings.brew_display_image_type),
       currency: choiceLabel(this.currencies, settings.currency),
       timeDecimals: TIME_DECIMAL_KEYS[timeDecimalsOf(settings)],
@@ -283,17 +279,6 @@ export class SettingsGeneralComponent {
     }
   }
 
-  protected async chooseTheme(): Promise<void> {
-    const theme = await this.openChoice(
-      this.translate.instant('PAGE_SETTINGS_THEME_MODE'),
-      THEMES,
-      this.settings().theme_mode,
-    );
-    if (theme !== undefined && theme !== this.settings().theme_mode) {
-      await this.changeTheme(theme);
-    }
-  }
-
   private async changeLanguage(language: string): Promise<void> {
     if (!(await this.editor.change({ language }))) {
       return;
@@ -307,8 +292,10 @@ export class SettingsGeneralComponent {
     this.uiHelper.setMomentLocale(language);
   }
 
-  private async changeTheme(theme: THEME_MODE_ENUM): Promise<void> {
-    await sleep(THEME_CHANGE_DELAY_MS);
+  protected async changeTheme(theme: THEME_MODE_ENUM): Promise<void> {
+    if (theme === this.settings().theme_mode) {
+      return;
+    }
     if (await this.editor.change({ theme_mode: theme })) {
       await this.themeService.adjustTheme();
     }

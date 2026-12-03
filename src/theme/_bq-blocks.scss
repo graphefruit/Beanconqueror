@@ -320,13 +320,16 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
     flex: 1 1 10em;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
 
-    p {
-      margin: 0;
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
-      color: var(--bq-text-secondary);
-    }
+  // The explanation under name and stepper, across the whole row: beside the
+  // stepper it would be squeezed into a narrow column.
+  .bq-stepper-hint {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
   }
 
   // A choice row fills its item, so the whole row opens the choice.

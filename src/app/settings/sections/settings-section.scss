@@ -3,3 +3,65 @@
 :host {
   display: contents;
 }
+
+// The nickname is typed in its row: no line between field and hint, and the
+// hint keeps clear of the bottom edge of the card like the rows around it.
+.nickname {
+  --padding-bottom: var(--bq-space-2);
+
+  ion-input {
+    --border-width: 0;
+  }
+}
+
+// The theme as pills beside its name; at large text sizes they wrap below it.
+.theme-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-2) var(--bq-space-3);
+  width: 100%;
+  padding-block: var(--bq-space-2);
+
+  > span {
+    flex: 1 1 6em;
+    min-width: 0;
+  }
+}
+
+// Pills in a track, as the segmented control: the pressed one raised with an
+// accent outline, so the choice does not rest on colour alone.
+.bq-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-1);
+  padding: var(--bq-space-1);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-segment-track);
+
+  button {
+    min-height: var(--bq-touch-target);
+    padding: 0 var(--bq-space-3);
+    border: 0;
+    border-radius: var(--bq-radius-pill);
+    background: none;
+    color: var(--bq-text-secondary);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button[aria-pressed='true'] {
+    background: var(--bq-segment-selected);
+    box-shadow:
+      inset 0 0 0 var(--bq-control-border-width) var(--bq-text-accent),
+      var(--bq-shadow-segment);
+    color: var(--bq-text-accent);
+    font-weight: 600;
+  }
+
+  button:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: 2px;
+  }
+}
