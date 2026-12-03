@@ -33,9 +33,10 @@ import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
 import { writeBeansToSave } from '../stores/brews/brew-bean-form-rules';
 import {
+  beansFromPreviousBrew,
   hasBeanParts,
   normalizeBeanParts,
-  partsFromPreviousBrew,
+  repeatBeansState,
 } from '../stores/brews/brew-bean-rules';
 import {
   brewFieldOrder,
@@ -267,24 +268,38 @@ export class UIBrewHelper {
     }
   }
 
+  /** Whether the beans of a brew let fast repeat brew it as it is. */
+  public repeatBeansState(_brew: Brew): 'open' | 'archived' | 'gone' {
+    return repeatBeansState(_brew, (_uuid) => {
+      const bean: IBean | undefined = this.uiBeanStorage.getByUUID(_uuid);
+      return bean;
+    });
+  }
+
   /**
-   * Returns nothing when the bean, the preparation or the mill of the brew
-   * was deleted: a copy without them could not be shown or repeated again.
+   * Returns nothing unless every bean is open and the preparation and the
+   * mill still exist: a copy without them would be another brew.
    */
   public copyBrewToRepeat(_brewToCopy: Brew): Brew | undefined {
-    const brewBean: IBean = this.uiBeanStorage.getByUUID(_brewToCopy.bean);
     const brewPreparation: IPreparation = this.uiPreparationStorage.getByUUID(
       _brewToCopy.method_of_preparation,
     );
     const brewMill: IMill = this.uiMillStorage.getByUUID(_brewToCopy.mill);
-    if (!brewBean || !brewPreparation || !brewMill) {
+    if (
+      this.repeatBeansState(_brewToCopy) !== 'open' ||
+      !brewPreparation ||
+      !brewMill
+    ) {
       return undefined;
     }
 
     const repeatBrew: Brew = new Brew();
-    if (!brewBean.finished) {
-      repeatBrew.bean = brewBean.config.uuid;
-    }
+    const beans = beansFromPreviousBrew(
+      _brewToCopy,
+      { bean_type: true, grind_weight: true, bean_weight_in: true },
+      () => true,
+    );
+    repeatBrew.bean = beans?.bean ?? '';
     repeatBrew.grind_size = _brewToCopy.grind_size;
 
     repeatBrew.grind_weight = _brewToCopy.grind_weight;
@@ -340,18 +355,8 @@ export class UIBrewHelper {
     repeatBrew.vessel_name = _brewToCopy.vessel_name;
     repeatBrew.flow_profile = '';
 
-    // Several beans: a bean no longer open leaves an empty place with its
-    // grams, so the dose stays as it was.
-    const parts = partsFromPreviousBrew(
-      _brewToCopy,
-      { bean_type: true, grind_weight: true, bean_weight_in: true },
-      (_uuid) => {
-        const bean: IBean = this.uiBeanStorage.getByUUID(_uuid);
-        return !!bean && !bean.finished;
-      },
-    );
-    if (parts) {
-      Object.assign(repeatBrew, normalizeBeanParts(parts));
+    if (beans?.parts) {
+      Object.assign(repeatBrew, normalizeBeanParts(beans.parts));
     }
 
     if (

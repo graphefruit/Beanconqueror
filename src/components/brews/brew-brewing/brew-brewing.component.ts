@@ -158,8 +158,8 @@ import {
   writeBrewBeans,
 } from '../../../stores/brews/brew-bean-form-rules';
 import {
+  beansFromPreviousBrew,
   hasBeanParts,
-  partsFromPreviousBrew,
 } from '../../../stores/brews/brew-bean-rules';
 import {
   NO_SCALE_TAKES,
@@ -1901,29 +1901,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       checkData = this.settings;
     }
 
-    // Several beans only by repeating a brew, never as last used values.
-    const repeatedParts =
+    const previousBeans = beansFromPreviousBrew(
+      brew,
       _template === true
-        ? partsFromPreviousBrew(
-            brew,
-            checkData.repeat_coffee_parameters,
-            (_uuid) => {
-              const bean: IBean = this.uiBeanStorage.getByUUID(_uuid);
-              return !!bean && !bean.finished;
-            },
-          )
-        : undefined;
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.bean_type) ||
-      (_template === true && checkData.repeat_coffee_parameters.bean_type)
-    ) {
-      if (brew.bean) {
-        const brewBean: IBean = this.uiBeanStorage.getByUUID(brew.bean);
-        if (brewBean && !brewBean.finished) {
-          this.data.bean = brewBean.config.uuid;
-        }
-      }
+        ? checkData.repeat_coffee_parameters
+        : checkData.default_last_coffee_parameters,
+      (_uuid) => {
+        const bean: IBean = this.uiBeanStorage.getByUUID(_uuid);
+        return !!bean && !bean.finished;
+      },
+    );
+    if (previousBeans?.bean) {
+      this.data.bean = previousBeans.bean;
     }
 
     if (
@@ -2170,8 +2159,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     ) {
       this.data.bean_weight_in = brew.bean_weight_in;
     }
-    if (repeatedParts) {
-      writeBrewBeans(this.data, formBeansOfParts(repeatedParts));
+    if (previousBeans?.parts) {
+      writeBrewBeans(this.data, formBeansOfParts(previousBeans.parts));
     }
 
     this.data.flow_profile = '';

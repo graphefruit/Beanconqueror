@@ -323,35 +323,70 @@ export function normalizeBeanParts(
   return brewBeans;
 }
 
+/** What a new brew takes over of the beans of a previous brew. */
+export interface PreviousBrewBeans {
+  /** The first bean that is still open, in the order of the parts; '' when none is. */
+  readonly bean: string;
+  /**
+   * Every bean with the weights that are taken over (0 g for the others);
+   * only for several beans that are all still open.
+   */
+  readonly parts?: IBrewBeanPart[];
+}
+
 /**
- * The parts a repeated brew or a brew from a template starts with: none for a
- * single bean, or unless the bean is repeated. Each part keeps the weights
- * that are repeated and starts at 0 g for the others. A bean that is no
- * longer open becomes an empty place with its grams, so the dose stays and
- * the user sees that a bean is missing. Never for the last used values of a
- * new brew: more than one bean is a choice, not a default.
+ * The beans a new brew starts with from a previous brew, for the last used
+ * values and for a repeat alike; undefined unless the bean is taken over.
+ * When one of several beans is no longer open, the second bean cannot be
+ * guessed: the first open bean comes alone and the totals stay with the
+ * caller, as for a single bean.
  */
-export function partsFromPreviousBrew(
+export function beansFromPreviousBrew(
   brew: BrewBeanFields,
-  repeated: {
+  taken: {
     readonly bean_type: boolean;
     readonly grind_weight: boolean;
     readonly bean_weight_in: boolean;
   },
   isOpen: (_uuid: string) => boolean,
-): IBrewBeanPart[] | undefined {
-  const parts = beanPartsOfBrew(brew);
-  if (parts.length < 2 || !repeated.bean_type) {
+): PreviousBrewBeans | undefined {
+  if (!taken.bean_type) {
     return undefined;
   }
-  return parts.map((_part) => {
-    const bean = _part.bean !== '' && isOpen(_part.bean) ? _part.bean : '';
-    return singlePart(
-      bean,
-      repeated.grind_weight ? _part.grind_weight : 0,
-      repeated.bean_weight_in ? (_part.bean_weight_in ?? 0) : 0,
-    );
-  });
+  const parts = beanPartsOfBrew(brew);
+  const open = parts.map((_part) => _part.bean !== '' && isOpen(_part.bean));
+  const bean = parts[open.indexOf(true)]?.bean ?? '';
+  if (parts.length < 2 || open.includes(false)) {
+    return { bean };
+  }
+  return {
+    bean,
+    parts: parts.map((_part) =>
+      singlePart(
+        _part.bean,
+        taken.grind_weight ? _part.grind_weight : 0,
+        taken.bean_weight_in ? (_part.bean_weight_in ?? 0) : 0,
+      ),
+    ),
+  };
+}
+
+/**
+ * Whether the beans of a brew let it be repeated as it is: 'gone' when one
+ * was deleted, 'archived' when one is archived, else 'open'. An empty place
+ * counts as archived: older repeats left one where the bean was archived.
+ */
+export function repeatBeansState(
+  brew: BrewBeanFields,
+  beanOf: (_uuid: string) => { readonly finished?: unknown } | undefined,
+): 'open' | 'archived' | 'gone' {
+  const beans = beanPartsOfBrew(brew).map((_part) =>
+    _part.bean === '' ? { finished: true } : beanOf(_part.bean),
+  );
+  if (beans.includes(undefined)) {
+    return 'gone';
+  }
+  return beans.some((_bean) => !!_bean?.finished) ? 'archived' : 'open';
 }
 
 /**

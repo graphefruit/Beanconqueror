@@ -311,20 +311,30 @@ describe('BrewBrewingComponent with several beans', () => {
       data = new Brew();
     });
 
-    it('repeats the beans of a template, an archived one as an empty place', async () => {
-      const form = loading();
-
-      await (
+    function load(form: BrewBrewingComponent, template: boolean) {
+      return (
         form as unknown as {
           __loadBrew: (_brew: Brew, _template: boolean) => Promise<void>;
         }
-      ).__loadBrew(brewWithTwoBeans(), true);
+      ).__loadBrew(brewWithTwoBeans(), template);
+    }
 
-      expect(data.bean_parts).toEqual([
-        { bean: 'A', grind_weight: 9 },
-        { bean: '', grind_weight: 9 },
-      ]);
+    it('repeats only the open bean of a template, with the whole dose, when the other is archived', async () => {
+      await load(loading(), true);
+
+      expect(data.bean_parts).toBeUndefined();
       expect(data.bean).toBe('A');
+      expect(data.grind_weight).toBe(18);
+    });
+
+    it('takes the second bean when the first one is archived', async () => {
+      beans.A.finished = true;
+      beans.B.finished = false;
+
+      await load(loading(), true);
+
+      expect(data.bean_parts).toBeUndefined();
+      expect(data.bean).toBe('B');
       expect(data.grind_weight).toBe(18);
     });
 
@@ -335,11 +345,7 @@ describe('BrewBrewingComponent with several beans', () => {
       form.settings.repeat_coffee_parameters.bean_weight_in = false;
       beans.B.finished = false;
 
-      await (
-        form as unknown as {
-          __loadBrew: (_brew: Brew, _template: boolean) => Promise<void>;
-        }
-      ).__loadBrew(brewWithTwoBeans(), true);
+      await load(form, true);
 
       expect(data.bean_parts).toEqual([
         { bean: 'A', grind_weight: 0 },
@@ -349,19 +355,44 @@ describe('BrewBrewingComponent with several beans', () => {
       expect(data.grind_weight).toBe(0);
     });
 
-    it('takes only the first bean and the whole dose as last used values', async () => {
+    it('takes every open bean with its dose as last used values', async () => {
+      const form = loading();
+      form.settings.default_last_coffee_parameters.bean_type = true;
+      form.settings.default_last_coffee_parameters.grind_weight = true;
+      beans.B.finished = false;
+
+      await load(form, false);
+
+      expect(data.bean_parts).toEqual([
+        { bean: 'A', grind_weight: 9 },
+        { bean: 'B', grind_weight: 9 },
+      ]);
+      expect(data.bean).toBe('A');
+      expect(data.grind_weight).toBe(18);
+    });
+
+    it('takes only the open bean and the whole dose as last used values when the other is archived', async () => {
       const form = loading();
       form.settings.default_last_coffee_parameters.bean_type = true;
       form.settings.default_last_coffee_parameters.grind_weight = true;
 
-      await (
-        form as unknown as {
-          __loadBrew: (_brew: Brew, _template: boolean) => Promise<void>;
-        }
-      ).__loadBrew(brewWithTwoBeans(), false);
+      await load(form, false);
 
       expect(data.bean_parts).toBeUndefined();
       expect(data.bean).toBe('A');
+      expect(data.grind_weight).toBe(18);
+    });
+
+    it('takes no bean as last used values when the bean is not taken over', async () => {
+      const form = loading();
+      form.settings.default_last_coffee_parameters.bean_type = false;
+      form.settings.default_last_coffee_parameters.grind_weight = true;
+      beans.B.finished = false;
+
+      await load(form, false);
+
+      expect(data.bean_parts).toBeUndefined();
+      expect(data.bean).toBe('');
       expect(data.grind_weight).toBe(18);
     });
   });

@@ -6,12 +6,13 @@ import {
   beanPartsOfBrew,
   beanPartsProblems,
   beansArchiveMark,
+  beansFromPreviousBrew,
   beanUuidsOfBrew,
   BrewBeanFields,
   doseOfBeanInBrew,
   normalizeBeanParts,
   partLabels,
-  partsFromPreviousBrew,
+  repeatBeansState,
 } from '../brew-bean-rules';
 
 /** A+B, 9 g each, as the form saves it. */
@@ -444,22 +445,10 @@ describe('brew bean rules', () => {
       expect(edited.grind_weight).toBe(18);
       expect(edited.bean).toBe('A');
 
-      // Repeat: the gone bean is an empty place with its grams.
-      const repeatedParts = partsFromPreviousBrew(
-        edited,
-        REPEAT_ALL,
-        () => true,
-      );
-      expect(repeatedParts).toEqual([
-        { bean: 'A', grind_weight: 9 },
-        { bean: '', grind_weight: 9 },
-      ]);
-      const repeated = saved(
-        { config: { uuid: 'repeat' } },
-        normalizeBeanParts(repeatedParts ?? []),
-      );
-      expect(repeated.grind_weight).toBe(18);
-      expect(beanUuidsOfBrew(repeated)).toEqual(['A']);
+      // Repeat: the gone bean cannot be guessed, A comes alone.
+      expect(beansFromPreviousBrew(edited, REPEAT_ALL, () => true)).toEqual({
+        bean: 'A',
+      });
     });
 
     it('deletes the brew once A and then B are deleted', () => {
@@ -559,98 +548,191 @@ describe('brew bean rules', () => {
     });
   });
 
-  describe('repeating', () => {
-    it('repeats the parts only with the bean repeated', () => {
-      const brew = mixed();
+  describe('taking over the beans of a previous brew', () => {
+    const open =
+      (..._open: string[]) =>
+      (_uuid: string) =>
+        _open.includes(_uuid);
+    const threeBeans = mixed({
+      grind_weight: 18,
+      bean_weight_in: 19,
+      bean_parts: [
+        { bean: 'A', grind_weight: 6, bean_weight_in: 6.5 },
+        { bean: 'B', grind_weight: 6, bean_weight_in: 6 },
+        { bean: 'C', grind_weight: 6, bean_weight_in: 6.5 },
+      ],
+    });
 
-      expect(partsFromPreviousBrew(brew, REPEAT_ALL, () => true)).toEqual([
+    it('takes every bean with its weights when all are open', () => {
+      expect(
+        beansFromPreviousBrew(threeBeans, REPEAT_ALL, open('A', 'B', 'C')),
+      ).toEqual({
+        bean: 'A',
+        parts: [
+          { bean: 'A', grind_weight: 6, bean_weight_in: 6.5 },
+          { bean: 'B', grind_weight: 6, bean_weight_in: 6 },
+          { bean: 'C', grind_weight: 6, bean_weight_in: 6.5 },
+        ],
+      });
+    });
+
+    it('takes every bean at 0 g for the weights not taken over', () => {
+      const parts = beansFromPreviousBrew(
+        threeBeans,
+        { bean_type: true, grind_weight: false, bean_weight_in: false },
+        open('A', 'B', 'C'),
+      )?.parts;
+
+      expect(parts).toEqual([
+        { bean: 'A', grind_weight: 0 },
+        { bean: 'B', grind_weight: 0 },
+        { bean: 'C', grind_weight: 0 },
+      ]);
+      expect(
+        beansFromPreviousBrew(
+          threeBeans,
+          { bean_type: true, grind_weight: false, bean_weight_in: true },
+          open('A', 'B', 'C'),
+        )?.parts,
+      ).toEqual([
+        { bean: 'A', grind_weight: 0, bean_weight_in: 6.5 },
+        { bean: 'B', grind_weight: 0, bean_weight_in: 6 },
+        { bean: 'C', grind_weight: 0, bean_weight_in: 6.5 },
+      ]);
+    });
+
+    it('keeps the weight before grinding on all parts or on none', () => {
+      const parts = beansFromPreviousBrew(
+        mixed(),
+        REPEAT_ALL,
+        open('A', 'B'),
+      )?.parts;
+
+      expect(parts).toEqual([
         { bean: 'A', grind_weight: 9 },
         { bean: 'B', grind_weight: 9 },
       ]);
+      expect(normalizeBeanParts(parts ?? []).bean_weight_in).toBe(0);
       expect(
-        partsFromPreviousBrew(
-          brew,
+        beansFromPreviousBrew(
+          threeBeans,
+          { ...REPEAT_ALL, bean_weight_in: false },
+          open('A', 'B', 'C'),
+        )?.parts?.some((_part) => 'bean_weight_in' in _part),
+      ).toBeFalse();
+    });
+
+    it('takes only the first open bean when another one is archived', () => {
+      expect(
+        beansFromPreviousBrew(threeBeans, REPEAT_ALL, open('A', 'B')),
+      ).toEqual({ bean: 'A' });
+      expect(
+        beansFromPreviousBrew(threeBeans, REPEAT_ALL, open('B', 'C')),
+      ).toEqual({ bean: 'B' });
+      expect(beansFromPreviousBrew(threeBeans, REPEAT_ALL, open('C'))).toEqual({
+        bean: 'C',
+      });
+    });
+
+    it('takes no bean when none is open', () => {
+      expect(beansFromPreviousBrew(threeBeans, REPEAT_ALL, open())).toEqual({
+        bean: '',
+      });
+    });
+
+    it('takes the next bean when one was deleted', () => {
+      const brew = mixed({
+        bean_parts: [
+          { bean: 'A', grind_weight: 9 },
+          { bean: '', grind_weight: 9 },
+        ],
+      });
+
+      expect(beansFromPreviousBrew(brew, REPEAT_ALL, () => true)).toEqual({
+        bean: 'A',
+      });
+      expect(
+        beansFromPreviousBrew(threeBeans, REPEAT_ALL, open('A', 'C')),
+      ).toEqual({ bean: 'A' });
+    });
+
+    it('takes a single bean while it is open', () => {
+      const single = { bean: 'A', grind_weight: 18 };
+
+      expect(beansFromPreviousBrew(single, REPEAT_ALL, open('A'))).toEqual({
+        bean: 'A',
+      });
+      expect(beansFromPreviousBrew(single, REPEAT_ALL, open())).toEqual({
+        bean: '',
+      });
+    });
+
+    it('takes nothing when the bean is not taken over', () => {
+      expect(
+        beansFromPreviousBrew(
+          threeBeans,
           { ...REPEAT_ALL, bean_type: false },
           () => true,
         ),
       ).toBeUndefined();
-      expect(
-        partsFromPreviousBrew(
-          { bean: 'A', grind_weight: 18 },
-          REPEAT_ALL,
-          () => true,
-        ),
-      ).toBeUndefined();
     });
 
-    it('repeats every bean without grams when only the bean is repeated', () => {
-      const brew = mixed({
-        bean_weight_in: 19,
-        bean_parts: [
-          { bean: 'A', grind_weight: 9, bean_weight_in: 9.5 },
-          { bean: 'B', grind_weight: 9, bean_weight_in: 9.5 },
-        ],
-      });
-      const parts = partsFromPreviousBrew(
-        brew,
-        { bean_type: true, grind_weight: false, bean_weight_in: false },
-        (_uuid) => _uuid === 'B',
-      );
-
-      expect(parts).toEqual([
-        { bean: '', grind_weight: 0 },
-        { bean: 'B', grind_weight: 0 },
-      ]);
-      expect(normalizeBeanParts(parts ?? [])).toEqual({
-        bean: 'B',
-        grind_weight: 0,
-        bean_weight_in: 0,
-        bean_parts: [
-          { bean: 'B', grind_weight: 0 },
-          { bean: '', grind_weight: 0 },
-        ],
-      });
-      expect(
-        partsFromPreviousBrew(
-          brew,
-          { bean_type: true, grind_weight: false, bean_weight_in: true },
-          () => true,
-        ),
-      ).toEqual([
-        { bean: 'A', grind_weight: 0, bean_weight_in: 9.5 },
-        { bean: 'B', grind_weight: 0, bean_weight_in: 9.5 },
-      ]);
-    });
-
-    it('leaves an empty place for an archived bean and copies the parts', () => {
-      const brew = mixed({
-        bean_weight_in: 19,
-        bean_parts: [
-          { bean: 'A', grind_weight: 9, bean_weight_in: 9.5 },
-          { bean: 'B', grind_weight: 9, bean_weight_in: 9.5 },
-        ],
-      });
-      const parts = partsFromPreviousBrew(
-        brew,
-        REPEAT_ALL,
-        (_uuid) => _uuid === 'B',
-      );
-
-      expect(parts).toEqual([
-        { bean: '', grind_weight: 9, bean_weight_in: 9.5 },
-        { bean: 'B', grind_weight: 9, bean_weight_in: 9.5 },
-      ]);
-      expect(normalizeBeanParts(parts ?? []).bean).toBe('B');
+    it('copies the parts instead of sharing them', () => {
+      const brew = mixed();
+      const parts = beansFromPreviousBrew(brew, REPEAT_ALL, () => true)?.parts;
       parts?.forEach((_part) => (_part.grind_weight = 1));
-      expect(brew.bean_parts[0].grind_weight).toBe(9);
 
+      expect(brew.bean_parts[0].grind_weight).toBe(9);
+    });
+  });
+
+  describe('repeating as it is', () => {
+    const beanOf =
+      (_beans: Record<string, boolean>) =>
+      (_uuid: string): { finished: boolean } | undefined =>
+        _uuid in _beans ? { finished: _beans[_uuid] } : undefined;
+
+    it('repeats when every bean is open', () => {
+      expect(repeatBeansState(mixed(), beanOf({ A: false, B: false }))).toBe(
+        'open',
+      );
       expect(
-        partsFromPreviousBrew(
-          brew,
-          { ...REPEAT_ALL, bean_weight_in: false },
-          () => true,
-        )?.some((_part) => 'bean_weight_in' in _part),
-      ).toBeFalse();
+        repeatBeansState({ bean: 'A', grind_weight: 18 }, beanOf({ A: false })),
+      ).toBe('open');
+    });
+
+    it('stops when the first, another or the single bean is archived', () => {
+      expect(repeatBeansState(mixed(), beanOf({ A: true, B: false }))).toBe(
+        'archived',
+      );
+      expect(repeatBeansState(mixed(), beanOf({ A: false, B: true }))).toBe(
+        'archived',
+      );
+      expect(
+        repeatBeansState({ bean: 'A', grind_weight: 18 }, beanOf({ A: true })),
+      ).toBe('archived');
+    });
+
+    it('stops as missing data when a bean is deleted, also before an archived one', () => {
+      expect(repeatBeansState(mixed(), beanOf({ A: false }))).toBe('gone');
+      expect(repeatBeansState(mixed(), beanOf({ B: true }))).toBe('gone');
+    });
+
+    it('stops as archived at an empty place or a brew without a bean, as older repeats left them', () => {
+      expect(
+        repeatBeansState(
+          mixed({
+            bean_parts: [
+              { bean: 'A', grind_weight: 9 },
+              { bean: '', grind_weight: 9 },
+            ],
+          }),
+          beanOf({ A: false }),
+        ),
+      ).toBe('archived');
+      expect(repeatBeansState({ grind_weight: 18 }, beanOf({}))).toBe(
+        'archived',
+      );
     });
   });
 

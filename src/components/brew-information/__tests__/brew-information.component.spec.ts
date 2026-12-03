@@ -110,6 +110,7 @@ describe('BrewInformationComponent', () => {
             'canBrewIfNotShowMessage',
             'cupBrew',
             'copyBrewToRepeat',
+            'repeatBeansState',
             'checkIfBeanPackageIsConsumedTriggerMessageAndArchive',
           ]),
         },
@@ -783,6 +784,23 @@ describe('BrewInformationComponent', () => {
 
       expect(alert.showMessage).toHaveBeenCalledOnceWith(
         'BREW_REPEAT_MISSING_DATA',
+        undefined,
+        undefined,
+        true,
+      );
+      expect(commands.repeat).not.toHaveBeenCalled();
+      expect(toast.showInfoToast).not.toHaveBeenCalled();
+    });
+
+    it('stops with a message and stores nothing when a bean of the brew is archived', async () => {
+      render(makeBrew());
+      brewHelper.repeatBeansState.and.returnValue('archived');
+      brewHelper.copyBrewToRepeat.and.returnValue(makeBrew());
+
+      await fixture.componentInstance.fastRepeatBrew();
+
+      expect(alert.showMessage).toHaveBeenCalledOnceWith(
+        'BREW_REPEAT_ARCHIVED_BEAN',
         undefined,
         undefined,
         true,
