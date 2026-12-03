@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { dialogsClosed, NO_BEAN_FILTER, showTab } from './support/beans';
 import { chooseInBrewSelect, openAddBrew } from './support/brew-form';
+import { localDateTime } from './support/local-time';
 import {
   createPreparationDataSet,
   preparationAction,
@@ -244,11 +245,11 @@ test('"Show brews" lists the brews of the method, newest first', async ({
   const dates = page.getByRole('listitem').getByRole('heading', { level: 2 });
   await expect(dates).toHaveCount(5);
   for (const [i, date] of [
-    '26.02.2026 09:00',
-    '25.02.2026 09:00',
-    '24.02.2026 09:00',
-    '23.02.2026 09:00',
-    '15.01.2026 09:00',
+    localDateTime('2026-02-26T09:00:00+01:00'),
+    localDateTime('2026-02-25T09:00:00+01:00'),
+    localDateTime('2026-02-24T09:00:00+01:00'),
+    localDateTime('2026-02-23T09:00:00+01:00'),
+    localDateTime('2026-01-15T09:00:00+01:00'),
   ].entries()) {
     await expect(dates.nth(i)).toHaveAccessibleName(date);
   }

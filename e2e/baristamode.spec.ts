@@ -19,6 +19,7 @@ import {
   storedShots,
 } from './support/baristamode';
 import { beanCardValue, dialogsClosed } from './support/beans';
+import { localDateTime } from './support/local-time';
 
 /**
  * Characterization of the barista mode as it works today, before it moves to a store: the
@@ -28,12 +29,12 @@ import { beanCardValue, dialogsClosed } from './support/beans';
 
 /** The times of the shots as their cards show them, newest first. */
 const TIMES = {
-  latest: '12.03.2026 08:40',
-  today: '12.03.2026 08:10',
-  week: '10.03.2026 17:00',
-  month: '03.03.2026 09:00',
-  december: '20.12.2025 10:00',
-  manual: '15.06.2025 10:00',
+  latest: localDateTime('2026-03-12T08:40:00+01:00'),
+  today: localDateTime('2026-03-12T08:10:00+01:00'),
+  week: localDateTime('2026-03-10T17:00:00+01:00'),
+  month: localDateTime('2026-03-03T09:00:00+01:00'),
+  december: localDateTime('2025-12-20T10:00:00+01:00'),
+  manual: localDateTime('2025-06-15T10:00:00+02:00'),
 };
 
 async function expectTabs(tabList: Locator, names: string[]): Promise<void> {

@@ -5,6 +5,8 @@ import type { HarnessOptions } from './e2e/fixtures';
 const PORT = Number(process.env['E2E_PORT'] ?? 4300);
 const BASE_URL = `http://localhost:${PORT}`;
 const isCI = !!process.env['CI'];
+// Set before the workers start: they inherit it, so expected dates use the browser's zone.
+const TIME_ZONE = (process.env['TZ'] ||= 'Europe/Berlin');
 const TABLET_SPECS = /tablet\.spec\.ts$/;
 const PHONE_LANDSCAPE_SPECS = /phone-landscape\.spec\.ts$/;
 // Lists whose scroller narrows once a classic scrollbar appears.
@@ -34,7 +36,7 @@ export default defineConfig<HarnessOptions>({
     baseURL: BASE_URL,
     locale: 'en-US',
     // The browser follows the job's zone; a fixed zone here ran the UTC jobs in Berlin time.
-    timezoneId: process.env.TZ || 'Europe/Berlin',
+    timezoneId: TIME_ZONE,
     permissions: [],
     serviceWorkers: 'block',
     trace: 'retain-on-failure',

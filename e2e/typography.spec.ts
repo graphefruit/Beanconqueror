@@ -5,6 +5,7 @@ import { BEANS } from './support/bean-data';
 import { beanAction, startWithBeans } from './support/beans';
 import { startWithFirstBrew } from './support/first-brew';
 import { startWithSkippedFirstRun } from './support/first-run';
+import { localDateTime } from './support/local-time';
 
 /**
  * Text grows with the user's text size, but the app itself does not zoom:
@@ -99,10 +100,11 @@ test('bar chrome is not cut off at 200 % text size', async ({ page }) => {
 });
 
 test.describe('brew cards at 200 % text size', () => {
+  // A fixed date keeps the cards' text the same on every run; September is
+  // the longest English month name the home card shows.
+  const now = new Date('2026-09-23T10:30:00+02:00');
+
   test.beforeEach(async ({ page }) => {
-    // A fixed date keeps the cards' text the same on every run; September is
-    // the longest English month name the home card shows.
-    const now = new Date('2026-09-23T10:30:00+02:00');
     await page.clock.setFixedTime(now);
     await startWithFirstBrew(page, now);
   });
@@ -110,15 +112,16 @@ test.describe('brew cards at 200 % text size', () => {
   test('the brew list card keeps labels, date and time readable', async ({
     page,
   }) => {
+    const clock = localDateTime(now).slice(-5);
     await page.getByRole('tab', { name: 'Brews' }).click();
     const card = page.locator('ion-card.brew-layout');
     await expect(card).toBeVisible();
-    await expect(card.getByText('10:30', { exact: true })).toBeVisible();
+    await expect(card.getByText(clock, { exact: true })).toBeVisible();
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
     });
 
-    const layout = await card.evaluate((cardElement) => {
+    const layout = await card.evaluate((cardElement, clock) => {
       const labels = [...cardElement.querySelectorAll('ion-label')].map(
         (label) => {
           const style = getComputedStyle(label);
@@ -133,7 +136,7 @@ test.describe('brew cards at 200 % text size', () => {
         .querySelector('ion-title')!
         .shadowRoot!.querySelector('.toolbar-title')!;
       const time = [...cardElement.querySelectorAll('ion-title span')].find(
-        (span) => span.textContent?.trim() === '10:30',
+        (span) => span.textContent?.trim() === clock,
       )!;
       const titleBox = title.getBoundingClientRect();
       const timeBox = time.getBoundingClientRect();
@@ -151,7 +154,7 @@ test.describe('brew cards at 200 % text size', () => {
         dividerTop: cardElement.querySelector('hr')!.getBoundingClientRect()
           .top,
       };
-    });
+    }, clock);
 
     // Wrapped labels ("Preparation method", "In/Out (BR)") must not stack
     // their lines on top of each other.

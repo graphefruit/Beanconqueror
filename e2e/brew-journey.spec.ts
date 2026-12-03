@@ -13,6 +13,7 @@ import {
   WATER,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
+import { localDateTime } from './support/local-time';
 import { toast } from './support/toast';
 
 /**
@@ -88,7 +89,7 @@ test('a new brew shows its entered values in the list and in the details', async
     - text: "/^Time: 00:00:00 /"
     - heading "After brewing" [level=2]
     - text: "Amount of water: 250 (gr) Beverage quantity: 0 (gr) Rating: 3 Notes: Juicy, bright"
-    - text: Creation Date 01.03.2026 09:00
+    - text: Creation Date ${localDateTime(BREW_TEST_START)}
   `);
 });
 

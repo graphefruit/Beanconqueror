@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed, showTab } from './support/beans';
+import { localDateTime } from './support/local-time';
 import { readStoredValue } from './support/stored-values';
 import type { SyntheticBrew } from './support/synthetic-data';
 import { toast } from './support/toast';
@@ -263,9 +264,9 @@ test('"Show brews" lists the brews of the water, newest first', async ({
   const dates = page.getByRole('listitem').getByRole('heading', { level: 2 });
   await expect(dates).toHaveCount(3);
   for (const [i, date] of [
-    '25.02.2026 09:00',
-    '24.02.2026 09:00',
-    '23.02.2026 09:00',
+    localDateTime('2026-02-25T09:00:00+01:00'),
+    localDateTime('2026-02-24T09:00:00+01:00'),
+    localDateTime('2026-02-23T09:00:00+01:00'),
   ].entries()) {
     await expect(dates.nth(i)).toHaveAccessibleName(date);
   }
