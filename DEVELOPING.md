@@ -402,6 +402,17 @@ statistics, start-up or backups.
   (also sorted by last use),
   deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, export (from the tap until the app hands the ZIP to the
   browser; the test waits for the download at most 10 s beyond the budget) and import (from the moment the app gets the file until the success message).
+- Saving a new and an edited brew (from the tap on Save until the toast and a quiet main thread)
+  is measured with every tier but has no budget yet; its `PERF` lines (`brew save`, `brew edit`)
+  set it once there are runs on an idle machine. `work` of `brew save` leaves out the form's fixed
+  50 ms before it stores.
+- `e2e/perf/transitions.perf.ts` measures transitions between screens with 30,000 brews: from the
+  tap until the next screen is shown and quiet, and the frames in between (longest frame, frames
+  over 50 ms; `recordFrames` in `perf.ts`). Today one case, switching between the tabs after each
+  was built once. No budgets yet; they follow from the first runs on an idle machine.
+- The production build fails when the initial bundle (main script and styles) grows more than
+  20 % over 4,828,341 bytes, measured on 2026-12-03, and warns at 10 % (`budgets` in
+  `angular.json`). Set both again from a new measurement when the bundle shrinks.
 - `e2e/perf/live-graph.perf.ts` measures the live graph while a brew runs, in the brew form and
   maximized: the browser build simulates a value every 100 ms after the timer starts, and two
   30 s windows record frame times, long tasks and how long the graph showed old values
@@ -815,7 +826,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - Why: At 30,000 brews the budgets are 810 ms to open the brew list, 24 ms per scrolled screen and
   200 ms for a search; nobody measures transitions today.
 - Enforced by: the perf specs and `e2e/perf/budgets.ts` ([Performance budgets](#performance-budgets));
-  the transitions spec is planned.
+  `e2e/perf/transitions.perf.ts` reports transitions, its budgets follow from the first runs on an
+  idle machine.
 
 ### Tests and texts
 
@@ -838,7 +850,12 @@ description. Lint suppressions follow [Running tests](#running-tests).
   found statically exists in `en.json` and `de.json`.
 - Why: 332 of 1,913 keys do not appear literally in the code. When the English text changes, the
   other languages keep the old meaning.
-- Enforced by: planned: the key spec.
+- Enforced by: the key spec in `e2e/source.check.ts` (`pnpm test:e2e-tools`). It finds keys in
+  translated template expressions (ternaries and the pipe's translated parameters included), in the first argument of
+  `translate.instant`/`get`/`stream` and of the message calls, as the text value of `key`, `label`
+  or `title` properties, and given to the functions in `KEY_COMPOSERS` (with their plural endings).
+  A prefix such as `'BEAN_MIX_' + …` needs at least one key that completes it. A new function that
+  appends an ending to a key goes into `KEY_COMPOSERS`.
 
 ## Building and Running Beanconqueror
 

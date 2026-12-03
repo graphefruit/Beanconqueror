@@ -43,6 +43,9 @@ export interface PerfWindow {
      */
     nextFrame: () => Promise<unknown>;
     sleep: (ms: number) => Promise<unknown>;
+    /** Start times of the frames since `recordFrames`, until `recordedFrames` stops it. */
+    frames: number[] | undefined;
+    recordFrames: () => void;
   };
 }
 
@@ -68,6 +71,18 @@ export function observePerf(): void {
     canvasDraws: new WeakMap(),
     nextFrame: () => new Promise((resolve) => requestFrame(resolve)),
     sleep: (ms) => new Promise((resolve) => setTimer(resolve, ms)),
+    frames: undefined,
+    recordFrames: () => {
+      const frames: number[] = [];
+      perf.frames = frames;
+      const record = (time: number) => {
+        if (perf.frames === frames) {
+          frames.push(time);
+          requestFrame(record);
+        }
+      };
+      requestFrame(record);
+    },
   };
   (window as unknown as PerfWindow).__perf = perf;
   new PerformanceObserver((list) => {
@@ -297,6 +312,51 @@ export async function downloadAfterInput(page: Page): Promise<number> {
     }
     return Math.round(started - perf.lastInput);
   });
+}
+
+export interface FrameStats {
+  frames: number;
+  /** 95th percentile of the frame intervals. */
+  p95Frame: number;
+  longestFrame: number;
+  /** Frames that took longer than 50 ms (below 20 fps). */
+  slowFrames: number;
+}
+
+/**
+ * Records the start of every frame from now on, e.g. before a tap that starts a transition, for
+ * `recordedFrames`. Only while recording, so the other measurements do not pay for it.
+ */
+export async function recordFrames(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    (window as unknown as PerfWindow).__perf.recordFrames(),
+  );
+}
+
+/**
+ * Stops the recording of `recordFrames` and returns the frames from the last input until `until`
+ * of `waitUntilSettled(…, 'input')`: how smooth the screen stayed while the app did that work.
+ */
+export async function recordedFrames(
+  page: Page,
+  until: Timing,
+): Promise<FrameStats> {
+  return page.evaluate((settled) => {
+    const perf = (window as unknown as PerfWindow).__perf;
+    const start = perf.lastInput;
+    const times = (perf.frames ?? []).filter(
+      (time) => time >= start && time <= start + settled,
+    );
+    perf.frames = undefined;
+    const frames = times.slice(1).map((time, i) => time - times[i]);
+    const sorted = [...frames].sort((a, b) => a - b);
+    return {
+      frames: frames.length,
+      p95Frame: Math.round(sorted[Math.floor(sorted.length * 0.95)] ?? 0),
+      longestFrame: Math.round(Math.max(0, ...frames)),
+      slowFrames: frames.filter((f) => f > 50).length,
+    };
+  }, until.settled);
 }
 
 let machineLoad: { testId: string; busy: number } | undefined;
