@@ -1631,6 +1631,9 @@
     }
   },
   "src/components/bean-information/bean-information.component.ts": {
+    "@angular-eslint/prefer-output-emitter-ref": {
+      "count": 1
+    },
     "@typescript-eslint/no-floating-promises": {
       "count": 6
     },
@@ -1680,6 +1683,9 @@
     }
   },
   "src/components/brew-timer/brew-timer.component.ts": {
+    "@angular-eslint/prefer-output-emitter-ref": {
+      "count": 13
+    },
     "@angular-eslint/prefer-signals": {
       "count": 5
     },
@@ -1715,6 +1721,9 @@
   },
   "src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
+      "count": 1
+    },
+    "@angular-eslint/prefer-output-emitter-ref": {
       "count": 1
     },
     "@angular-eslint/prefer-signals": {
@@ -1758,6 +1767,9 @@
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
+    "@angular-eslint/prefer-output-emitter-ref": {
+      "count": 1
+    },
     "@angular-eslint/prefer-signals": {
       "count": 4
     },
@@ -1787,6 +1799,9 @@
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
+    "@angular-eslint/prefer-output-emitter-ref": {
+      "count": 1
+    },
     "@angular-eslint/prefer-signals": {
       "count": 3
     },
@@ -1810,6 +1825,9 @@
     },
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    },
+    "@angular-eslint/prefer-output-emitter-ref": {
+      "count": 2
     },
     "@angular-eslint/prefer-signals": {
       "count": 16
@@ -1901,6 +1919,9 @@
     "@angular-eslint/no-input-rename": {
       "count": 1
     },
+    "@angular-eslint/prefer-output-emitter-ref": {
+      "count": 5
+    },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
@@ -1939,6 +1960,9 @@
   },
   "src/directive/long-press.directive.ts": {
     "@angular-eslint/no-input-rename": {
+      "count": 1
+    },
+    "@angular-eslint/prefer-output-emitter-ref": {
       "count": 1
     },
     "@angular-eslint/prefer-signals": {
@@ -1983,6 +2007,9 @@
     "@angular-eslint/no-input-rename": {
       "count": 2
     },
+    "@angular-eslint/prefer-output-emitter-ref": {
+      "count": 1
+    },
     "@angular-eslint/prefer-signals": {
       "count": 2
     },
@@ -1996,6 +2023,9 @@
   "src/directive/preparation-tool-overlay.directive.ts": {
     "@angular-eslint/no-input-rename": {
       "count": 4
+    },
+    "@angular-eslint/prefer-output-emitter-ref": {
+      "count": 1
     },
     "@angular-eslint/prefer-signals": {
       "count": 4
@@ -2034,6 +2064,9 @@
   "src/directive/transform-date.ts": {
     "@angular-eslint/no-input-rename": {
       "count": 2
+    },
+    "@angular-eslint/prefer-output-emitter-ref": {
+      "count": 1
     },
     "@angular-eslint/prefer-signals": {
       "count": 3
