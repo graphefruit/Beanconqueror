@@ -1,4 +1,12 @@
-import { Directive, input, linkedSignal, output } from '@angular/core';
+import {
+  Directive,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 
 /** The value of an ion-range: one number, or two with dualKnobs. */
 export type RangeValue = number | { lower: number; upper: number };
@@ -13,9 +21,8 @@ export type RangeValue = number | { lower: number; upper: number };
   selector: 'ion-range[appSaveOnRelease]',
   exportAs: 'bqRange',
   host: {
-    '[value]': 'shown()',
-    '(ionInput)': 'shown.set($event.detail.value)',
-    '(ionChange)': 'released.emit($event.detail.value)',
+    '(ionInput)': 'slide($event.detail.value)',
+    '(ionChange)': 'release($event.detail.value)',
   },
 })
 export class SaveOnReleaseDirective<T extends RangeValue> {
@@ -23,4 +30,20 @@ export class SaveOnReleaseDirective<T extends RangeValue> {
   public readonly appSaveOnRelease = input.required<T>();
   public readonly released = output<T>();
   public readonly shown = linkedSignal<T>(() => this.appSaveOnRelease());
+
+  public constructor() {
+    const range = inject<ElementRef<{ value: RangeValue }>>(ElementRef);
+    effect(() => {
+      range.nativeElement.value = this.shown();
+    });
+  }
+
+  // The range reports the kind of value it was given.
+  protected slide(value: RangeValue): void {
+    this.shown.set(value as T);
+  }
+
+  protected release(value: RangeValue): void {
+    this.released.emit(value as T);
+  }
 }
