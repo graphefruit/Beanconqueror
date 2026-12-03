@@ -4,7 +4,7 @@
 <ion-content>
   <form #addPreparationForm="ngForm" novalidate>
     <ion-item class="ion-margin-top">
-      <ion-input label-placement="stacked" label='{{"PREPARATION_TYPE_NAME" | translate}}*' aria-labelledby='name' #name="ngModel" [(ngModel)]="data.name" autocapitalize="sentences" name="name"
+      <ion-input label-placement="stacked" label='{{"PREPARATION_TYPE_NAME" | translate}}*' #name="ngModel" [(ngModel)]="data.name" autocapitalize="sentences" name="name"
         placeholder="{{'PREPARATION.PLACE_HOLDER.PREPARATION_TYPE_NAME' | translate}}" errorText="{{'NAME_REQUIRED' | translate}}" required
         spellcheck="false" type="text" />
     </ion-item>

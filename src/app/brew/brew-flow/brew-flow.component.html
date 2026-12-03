@@ -60,9 +60,9 @@
               <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series?.weight?.color || 'var(--ion-color-accent)'">
                 <ion-card-header>
                   <span class="visually-hidden">{{ 'BREW_FLOW_WEIGHT' | translate }}</span>
-                  <div #smartScaleWeightDetail>? g</div>
+                  <div><span #smartScaleWeightDetail>?</span> g</div>
                   @if(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnectedSupportsTwoWeights) {
-                    <div #smartScaleWeightSecondDetail>?g</div>
+                    <div><span #smartScaleWeightSecondDetail>?</span> g</div>
                   }
                   @if(brewComponent.timer?.status()?.running) {
                     <span class="smartScaleRatio" #smartScaleBrewRatio></span>
@@ -95,11 +95,17 @@
           }
           @if((brewComponent?.brewBrewingGraphEl?.uiPressureConnected || brewComponent?.brewBrewingPreparationDeviceEl?.uiPreparationDeviceConnected) && brewComponent.choosenPreparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
             <ion-col (click)="resetPressure()"
-                     size="{{graphIconColSize()}}" style="padding-right:5px;">
+                     size="{{graphIconColSize()}}" style="padding-right:5px;"
+                     [attr.role]="brewComponent?.brewBrewingGraphEl?.uiPressureConnected ? 'button' : null"
+                     [attr.tabindex]="brewComponent?.brewBrewingGraphEl?.uiPressureConnected ? 0 : null"
+                     (keydown.enter)="resetPressure()" (keydown.space)="$event.preventDefault(); resetPressure()">
               <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series?.pressure?.color || '#05c793'">
                 <ion-card-header>
                 <span class="visually-hidden">{{ 'BREW_PRESSURE_FLOW' | translate }}</span>
-                <div #pressureDetail>? bar</div>
+                <div><span #pressureDetail>?</span> bar</div>
+                @if (brewComponent?.brewBrewingGraphEl?.uiPressureConnected) {
+                  <span class="visually-hidden">{{ 'A11Y.ZERO_PRESSURE' | translate }}</span>
+                }
                 </ion-card-header>
                 <ion-card-content>
                   <ion-icon aria-hidden="true" name="beanconqueror-pressure" />
@@ -113,7 +119,7 @@
               <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series?.temperature?.color || '#cc3311'">
                 <ion-card-header>
                 <span class="visually-hidden">{{ 'BREW_TEMPERATURE_REALTIME' | translate }}</span>
-                <div #temperatureDetail>? °C</div>
+                <div><span #temperatureDetail>?</span> °C</div>
                 </ion-card-header>
                 <ion-card-content>
                   <ion-icon aria-hidden="true" name="thermometer-outline" />

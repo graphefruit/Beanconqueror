@@ -2,6 +2,7 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
+import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
 
 import {
   TranslateModule,
@@ -502,6 +503,59 @@ describe('BrewShareComponent', () => {
       undefined,
       true,
     );
+  });
+
+  it('leaves the share button usable once the graph is drawn', async () => {
+    defineButton();
+    let drawn: (image: string) => void;
+    graphHelper.brewGraphImage.and.returnValue(
+      new Promise((resolve) => (drawn = resolve)),
+    );
+    const host = await show();
+    const button = host.querySelector<HTMLIonButtonElement>(
+      'ion-footer ion-button',
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+
+    drawn(GRAPH);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    // Ionic hands aria-busy on to the native button after a render of its own.
+    const native = () => button.shadowRoot?.querySelector('button');
+    for (let frame = 0; frame < 100; frame++) {
+      if (native()?.getAttribute('aria-busy') === 'false') {
+        break;
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+
+    expect(native().getAttribute('aria-busy')).toBe('false');
+    // Ionic copies aria-disabled to the native button once and never again.
+    expect(native().getAttribute('aria-disabled')).toBeNull();
+    expect(native().disabled).toBeFalse();
+  });
+
+  it('keeps the share button focusable while it shares', async () => {
+    let finish: (shared: boolean) => void;
+    shareService.shareElementAsImage.and.returnValue(
+      new Promise((resolve) => (finish = resolve)),
+    );
+    const host = await show();
+    const button = host.querySelector<HTMLIonButtonElement>(
+      'ion-footer ion-button',
+    );
+
+    const sharing = (fixture.componentInstance as any).share();
+    fixture.detectChanges();
+
+    // A disabled button would drop the focus to the page.
+    expect(button.disabled).not.toBeTrue();
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.classList).toContain('share-busy');
+    finish(true);
+    await sharing;
+    fixture.detectChanges();
+    expect(button.classList).not.toContain('share-busy');
   });
 
   it('shares once while a picture is being drawn', async () => {

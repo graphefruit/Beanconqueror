@@ -1245,7 +1245,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     try {
       const temperatureEl = this.temperatureEl.nativeElement;
 
-      temperatureEl.textContent = _temperature;
+      temperatureEl.textContent = _temperature + ' °C';
     } catch (ex) {}
   }
 
@@ -1259,7 +1259,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     try {
       const pressureEl = this.pressureEl.nativeElement;
 
-      pressureEl.textContent = _pressure;
+      pressureEl.textContent = _pressure + ' bar';
     } catch (ex) {}
   }
 

@@ -133,6 +133,17 @@ test('the Excel import of roasted beans asks for a file', async ({ page }) => {
   expect((await chooser).isMultiple()).toBe(false);
 });
 
+test('the Excel import of green beans asks for a file', async ({ page }) => {
+  await startOnSettings(page, (settings) => {
+    settings.show_roasting_section = true;
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await page
+    .getByRole('button', { name: 'Import green beans via Excel table' })
+    .click();
+  expect((await chooser).isMultiple()).toBe(false);
+});
+
 test('the import templates open on the documentation site', async ({
   page,
   context,
@@ -142,7 +153,7 @@ test('the import templates open on the documentation site', async ({
   );
   await startOnSettings(page);
   const opened = context.waitForEvent('page');
-  await page.getByText('Download import templates', { exact: true }).click();
+  await page.getByRole('button', { name: 'Download import templates' }).click();
   expect((await opened).url()).toBe(
     'https://beanconqueror.gitbook.io/beanconqueror/resources/files',
   );

@@ -84,12 +84,12 @@
       <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
     </ion-item>
     @if (settings().show_roasting_section) {
-    <ion-item (click)="importBeansExcel('green')" tappable>
+    <ion-item (click)="importBeansExcel('green')" button tappable>
       <ion-label>{{ "IMPORT_GREEN_BEANS_EXCEL" | translate }}</ion-label>
       <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
     </ion-item>
     }
-    <ion-item (click)="downloadImportExcelTemplates()" lines="none">
+    <ion-item (click)="downloadImportExcelTemplates()" button lines="none">
       <ion-label>{{ "DOWNLOAD_IMPORT_EXCEL_TEMPLATES" | translate }}</ion-label>
       <ion-icon aria-hidden="true" name="chevron-forward-outline" slot="end" />
     </ion-item>

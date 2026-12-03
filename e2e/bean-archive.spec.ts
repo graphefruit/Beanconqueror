@@ -34,6 +34,9 @@ test('a bean is archived with a rating and a note and can be brought back', asyn
 
   await beanAction(page, BEANS.alpha, 'Archive');
   await expect(page.getByText('Average Brew Rating')).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Archive coffee bean' }),
+  ).toBeVisible();
   // The rating offered and the fields of the dialog are checked by unit
   // tests.
   await page.getByRole('textbox', { name: 'Notes' }).fill('Leer getrunken');

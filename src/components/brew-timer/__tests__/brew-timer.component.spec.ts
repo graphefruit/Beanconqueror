@@ -232,6 +232,16 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
+  it('shows the hours once a brew runs past an hour', async () => {
+    await open(false);
+
+    fixture.componentInstance.setTime(3661);
+    await nextFrame();
+
+    expect(shownTime()).toBe('1:01:01');
+    await stop();
+  });
+
   it('offers the first drip mark only to an espresso method', async () => {
     await open(false);
     press('Start timer');
@@ -445,6 +455,19 @@ describe('BrewTimerComponent without zone.js', () => {
 
     expect(component.getSeconds()).toBe(75);
     expect(buttons()).toEqual(['Reset timer', 'Start timer']);
+  });
+
+  it('shows the hours of a time over an hour picked in the time dialog', async () => {
+    // The first pick finds the time field; the second runs without waiting.
+    picked = moment().startOf('day').add(75, 'seconds').toISOString();
+    await component.showTimeOverlay(new MouseEvent('click'));
+    picked = moment().startOf('day').add(3723, 'seconds').toISOString();
+
+    await component.showTimeOverlay(new MouseEvent('click'));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(component.getSeconds()).toBe(3723);
+    expect(element.querySelector('input').value).toBe('1:02:03');
   });
 
   it('switches between ignoring and using the scale weight', async () => {

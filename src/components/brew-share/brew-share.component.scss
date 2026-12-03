@@ -232,3 +232,10 @@
 .share-colour input:checked ~ span:last-child {
   font-weight: 700;
 }
+
+// Looks disabled while busy but stays focusable: a disabled button would drop
+// the focus to the page while the share sheet opens.
+.share-busy {
+  opacity: 0.5;
+  pointer-events: none;
+}

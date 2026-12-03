@@ -216,11 +216,14 @@
               <ion-col size="6">
                 <ion-label class="card-headline">{{"ROASTED_BEFORE" | translate}}</ion-label>
                 <br />
-                @if (ageInDays() === 1) {
+                @if (!bean?.roastingDate) {
+                <ion-text>
+                  -
+                </ion-text>
+                } @else if (ageInDays() === 1) {
                 <ion-text>{{ageInDays()}}&nbsp;{{"DAY_OLD" |
                   translate}}</ion-text>
-                }
-                @if (!(ageInDays() === 1)) {
+                } @else {
                 <ion-text>{{ageInDays()}}&nbsp;{{"DAYS_OLD" |
                   translate}}</ion-text>
                 }

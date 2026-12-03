@@ -145,6 +145,26 @@ describe('BrewFlowComponent', () => {
       expect(temperature).toHaveBeenCalledOnceWith({ temperature: 3 });
     });
 
+    it('shows the hours of a brew that runs past an hour', async () => {
+      const time = document.createElement('span');
+      Object.assign(component, {
+        timerElement: { nativeElement: time },
+        // Shows the format the time is written in.
+        uiHelper: {
+          formatSeconds: (_seconds: number, format: string) => format,
+        },
+      });
+      await component.ionViewDidEnter();
+
+      component.brew.brew_time = 3661;
+      (component as unknown as Record<string, EventEmitter<unknown>>)[
+        'brewTimerTickedEvent'
+      ].emit();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      expect(time.textContent).toBe('H:mm:ss');
+    });
+
     it('lets go of its graph when closed and sizes nothing after', async () => {
       await component.ionViewDidEnter();
       await observed();

@@ -449,6 +449,7 @@ describe('BeanInformationComponent', () => {
 
     const ethiopia = await render(beans.entries[1] as IBean);
     expect(value(ethiopia, 'Roast date')).toBe('-');
+    expect(value(ethiopia, 'Roasted before')).toBe('-');
     expect(value(ethiopia, 'Consumed')).toBe('0g of 0g (0g)');
 
     const overused = await render(beans.entries[2] as IBean);

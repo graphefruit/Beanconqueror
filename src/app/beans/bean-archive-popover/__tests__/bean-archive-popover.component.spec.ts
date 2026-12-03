@@ -137,6 +137,15 @@ describe('BeanArchivePopoverComponent', () => {
     ]);
   });
 
+  it('names the dialog with a heading for screen readers', async () => {
+    const element = await open();
+
+    // The dialog is named after its level-1 heading (OverlayStackA11y).
+    const heading = element.querySelector('h1');
+    expect(readable(heading)).toBe('Archive coffee bean');
+    expect(heading.classList).toContain('visually-hidden');
+  });
+
   it('skips stored brews that are no object', async () => {
     brews.push(null, undefined);
     const element = await open();

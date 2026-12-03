@@ -242,31 +242,26 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
       .pipe(untilDestroyed)
       .subscribe((_val) => this.setActualTemperatureInformation(_val));
 
-    const wantedDisplayFormat = timerDisplayFormat(
+    this.__writeTimeNative();
+    this.brewTimerTickedEvent
+      .pipe(untilDestroyed)
+      .subscribe(() => this.__writeTimeNative());
+  }
+
+  private __writeTimeNative() {
+    const format = timerDisplayFormat(
       this.brew.brew_time >= 3600,
       this.settings,
     );
-    this.__writeTimeNative(wantedDisplayFormat);
-    this.brewTimerTickedEvent
-      .pipe(untilDestroyed)
-      .subscribe(() => this.__writeTimeNative(wantedDisplayFormat));
-  }
-
-  private __writeTimeNative(_wantedDisplayFormat: string) {
-    let writingVal = '';
-    if (this.settings.brew_milliseconds === false) {
-      writingVal = String(
-        this.uiHelper.formatSeconds(this.brew.brew_time, 'mm:ss'),
-      );
-    } else {
-      writingVal = String(
-        this.uiHelper.formatSecondsAndMilliseconds(
-          this.brew.brew_time,
-          this.brew.brew_time_milliseconds,
-          _wantedDisplayFormat,
-        ),
-      );
-    }
+    const writingVal = String(
+      this.settings.brew_milliseconds === false
+        ? this.uiHelper.formatSeconds(this.brew.brew_time, format)
+        : this.uiHelper.formatSecondsAndMilliseconds(
+            this.brew.brew_time,
+            this.brew.brew_time_milliseconds,
+            format,
+          ),
+    );
 
     if (this.timerElement?.nativeElement) {
       window.requestAnimationFrame(() => {
