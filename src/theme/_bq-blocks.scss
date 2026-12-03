@@ -118,17 +118,27 @@
 // Area and ink stripe, no coral; it pulses only where motion is wanted.
 :root .bq-jump-target {
   --background: var(--bq-surface-mid);
+  position: relative;
   box-shadow: inset 3px 0 0 var(--bq-text-primary);
 }
 
+// The pulse fades a wider stripe in and out: opacity stays on the compositor.
 @media (prefers-reduced-motion: no-preference) {
-  :root .bq-jump-target {
+  :root .bq-jump-target::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 6px;
+    background: var(--bq-text-primary);
+    opacity: 0;
+    pointer-events: none;
     animation: bq-jump-pulse 1s ease-out 2;
   }
 }
 
 @keyframes bq-jump-pulse {
   50% {
-    box-shadow: inset 6px 0 0 var(--bq-text-primary);
+    opacity: 1;
   }
 }

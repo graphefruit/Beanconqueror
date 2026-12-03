@@ -795,9 +795,10 @@ description. Lint suppressions follow [Running tests](#running-tests).
   may only shrink.
 - Why: Three palettes, 220 `!important`, 433 inline styles; of 556 spacing values 19 use tokens, and
   252 physical directions break right-to-left.
-- Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`. Planned: a
-  count ratchet on the existing uses, and a Stylelint override for new paths with the built-in
-  `property-disallowed-list` (no plugin).
+- Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`, and hex
+  colours in the redesigned folders (the override in `.stylelintrc.json`, which each newly
+  redesigned folder joins); `pnpm check:ratchets` counts the existing uses. Inline `styles` of
+  components are not linted.
 
 **R12. Motion only on the compositor, and it can be switched off, in Ionic too.**
 
@@ -808,8 +809,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - Why: Reduced motion is part of the decided design, but the code has no `reduced-motion` at all, and
   `animated: true` is fixed in `src/main.ts`. The Pixel 2 XL stutters with blur and layout
   animation.
-- Enforced by: planned: Stylelint, a unit test of the four cases of `shouldReduceMotion`, and a
-  Playwright case with `emulateMedia({ reducedMotion })`.
+- Enforced by: Stylelint in the redesigned folders: `transition` only on `transform` and `opacity`,
+  no `backdrop-filter`, no `infinite`. `@keyframes` are not checked. Planned: a unit test of the
+  four cases of `shouldReduceMotion`, and a Playwright case with `emulateMedia({ reducedMotion })`.
 
 **R13. Lists are virtual, transitions are measured.**
 
