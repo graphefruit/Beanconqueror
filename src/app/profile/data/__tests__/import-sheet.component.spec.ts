@@ -280,6 +280,27 @@ describe('ImportSheetComponent', () => {
     expect(dismiss.calls.mostRecent().args[0].outcome.kind).toBe('failed');
   });
 
+  it('neither focuses nor speaks once it was closed before its timers ran', async () => {
+    await create({});
+    const focus = spyOn(title(), 'focus');
+    button('DATA_BACKUP.BACKUP_AND_REPLACE').click();
+    report('backup');
+    finish({
+      kind: 'failed',
+      messageKey: 'PRE_IMPORT_BACKUP_FAILED',
+      cause: new Error('disk full'),
+    });
+    await settle();
+    focus.calls.reset();
+    fixture.destroy();
+    await new Promise((resolve) => setTimeout(resolve, FAILURE_AFTER_FOCUS_MS));
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(heard).not.toContain(
+      'Save current data failed. Not enough free storage.',
+    );
+  });
+
   it('does not say that nothing changed when the data was stored but not read again', async () => {
     await create({});
     button('DATA_BACKUP.BACKUP_AND_REPLACE').click();

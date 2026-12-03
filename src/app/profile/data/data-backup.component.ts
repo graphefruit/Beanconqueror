@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  ElementRef,
   inject,
   resource,
 } from '@angular/core';
@@ -139,17 +141,25 @@ export class DataBackupComponent {
     };
   });
 
+  /**
+   * When the newest automatic backup was written, and when that was read:
+   * today and yesterday count from then. Read again after an export or an
+   * import and each time the page that holds this shows again.
+   */
   private readonly lastBackup = resource({
-    loader: () => this.backup.lastAutomaticBackup(),
+    loader: async () => ({
+      written: await this.backup.lastAutomaticBackup(),
+      readAt: Date.now(),
+    }),
   });
   /** The sentence on top: when the newest automatic backup was written. */
   protected readonly backupStatus = computed(() => {
-    const written = this.lastBackup.hasValue()
+    const { written, readAt } = this.lastBackup.hasValue()
       ? this.lastBackup.value()
-      : undefined;
+      : { written: undefined, readAt: Date.now() };
     const at = moment(written);
     return {
-      key: BACKUP_DAY_KEYS[backupDay(written, Date.now())],
+      key: BACKUP_DAY_KEYS[backupDay(written, readAt)],
       params: {
         time: at.format('HH:mm'),
         date: at.format(this.settings().date_format),
@@ -165,6 +175,18 @@ export class DataBackupComponent {
       folderOpenOutline,
       refreshOutline,
     });
+    // Ionic tells a page that it shows again on the page element only; the
+    // group may stay beside the hub while other tabs are used.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const shown = (event: Event) => {
+      if (event.target instanceof Node && event.target.contains(host)) {
+        this.lastBackup.reload();
+      }
+    };
+    document.addEventListener('ionViewWillEnter', shown, true);
+    inject(DestroyRef).onDestroy(() =>
+      document.removeEventListener('ionViewWillEnter', shown, true),
+    );
   }
 
   protected async import(): Promise<void> {
@@ -297,6 +319,7 @@ export class DataBackupComponent {
       // Sharing the zip was cancelled.
       this.uiLog.info('Export not shared', error);
     }
+    this.lastBackup.reload();
     // Also when sharing was cancelled: the files are missing all the same.
     await this.reportFilesNotCopied(filesNotCopied);
   }
@@ -354,6 +377,7 @@ export class DataBackupComponent {
   }
 
   private async reportFolderExport(result: FolderExport): Promise<void> {
+    this.lastBackup.reload();
     if (result.kind === 'fileExists') {
       await this.uiAlert.showMessage(
         this.translate.instant('FULL_EXPORT_TO_DIRECTORY_FILE_ALREADY_EXISTS', {
@@ -605,6 +629,10 @@ export class DataBackupComponent {
         this.runImport(reading.content, folder, fileName, copier, onProgress),
     );
     const outcome = result?.outcome;
+    if (outcome !== undefined) {
+      // The import saved the data from before it.
+      this.lastBackup.reload();
+    }
     if (outcome?.kind === 'imported') {
       await this.afterImport(outcome.missingFiles);
     }

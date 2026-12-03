@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -113,6 +114,8 @@ export class ImportSheetComponent {
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Focus and announcements still due; they end with the sheet. */
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
 
   // Set through the componentProps of the modal.
   public readonly file = input.required<DataSummary>();
@@ -213,6 +216,7 @@ export class ImportSheetComponent {
 
   public constructor() {
     addIcons({ closeOutline, refreshOutline });
+    inject(DestroyRef).onDestroy(() => this.timers.forEach(clearTimeout));
   }
 
   protected async replace(): Promise<void> {
@@ -250,7 +254,7 @@ export class ImportSheetComponent {
     this.setDismissible(true);
     this.focusTitle();
     if (outcome.kind === 'failed') {
-      setTimeout(() => this.announceFailure(outcome), FAILURE_AFTER_FOCUS_MS);
+      this.later(() => this.announceFailure(outcome), FAILURE_AFTER_FOCUS_MS);
     }
   }
 
@@ -286,7 +290,15 @@ export class ImportSheetComponent {
 
   /** After the view shows the new title. */
   private focusTitle(): void {
-    setTimeout(() => this.title().nativeElement.focus());
+    this.later(() => this.title().nativeElement.focus());
+  }
+
+  private later(run: () => void, ms = 0): void {
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      run();
+    }, ms);
+    this.timers.add(timer);
   }
 
   /** Which step failed, and why. */

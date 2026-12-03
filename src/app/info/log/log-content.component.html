@@ -12,6 +12,9 @@
 </ion-list>
 <app-section-title>{{ 'INFO_HELP.LOG_ENTRIES' | translate }}</app-section-title>
 <ion-card class="ion-padding">
+  @if (earlierFailed()) {
+    <p role="status">{{ 'INFO_HELP.LOG_EARLIER_FAILED' | translate }}</p>
+  }
   <ol>
     @for (line of lines(); track $index) {
       <li [style.color]="line.color">{{ line.text }}</li>

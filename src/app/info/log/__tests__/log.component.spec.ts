@@ -115,6 +115,55 @@ describe('Opening the log', () => {
     ).toEqual(['Yesterday', 'Now']);
   });
 
+  it('keeps the entries of this session and says so when earlier ones cannot be read', async () => {
+    const error = jasmine.createSpy('error');
+    TestBed.overrideProvider(UILog, {
+      useValue: {
+        getLogs: () => [entry('Now')],
+        loadEarlier: () => Promise.reject(new Error('unreadable')),
+        error,
+      },
+    });
+    const component = TestBed.inject(LogContentComponent);
+
+    component.ngOnInit();
+    await settled();
+
+    expect(component.lines().map((_line) => _line.text)).toEqual([
+      '01.01.2026 10:00:00:000 - Log - Now',
+    ]);
+    expect(component.earlierFailed()).toBeTrue();
+    expect(error).toHaveBeenCalledOnceWith(
+      'Logs - earlier log entries not read',
+      jasmine.any(Error),
+    );
+  });
+
+  it('keeps the log text of this session when earlier entries cannot be read', async () => {
+    const error = jasmine.createSpy('error');
+    TestBed.overrideProvider(UILog, {
+      useValue: {
+        getLogs: () => [entry('Now')],
+        loadEarlier: () => Promise.reject(new Error('unreadable')),
+        error,
+      },
+    });
+    const component = TestBed.inject(LogTextComponent);
+
+    component.ngOnInit();
+    await settled();
+
+    expect(
+      (JSON.parse(component.logString()) as LogEntry[]).map(
+        (_entry) => _entry.message,
+      ),
+    ).toEqual(['Now']);
+    expect(error).toHaveBeenCalledOnceWith(
+      'Logs - earlier log entries not read',
+      jasmine.any(Error),
+    );
+  });
+
   it('shows the current session in the log text while earlier ones load', () => {
     const component = TestBed.inject(LogTextComponent);
 

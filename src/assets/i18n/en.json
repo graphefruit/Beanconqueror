@@ -2228,6 +2228,7 @@
         "LOGS_RECORD_FOR": "Record device logs for",
         "LOGS_NOTE": "Only switch them on to find an error. Device logs contain the names of your Bluetooth devices, partly with serial number or MAC address.",
         "LOG_ENTRIES": "Entries",
+        "LOG_EARLIER_FAILED": "Earlier entries could not be read. The entries since the app started are shown.",
         "LICENCE_TEXT": "Licence text of {{name}}",
         "LICENCE_PAGE": "Website of {{name}}"
     },

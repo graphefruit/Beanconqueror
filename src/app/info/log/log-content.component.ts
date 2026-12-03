@@ -106,11 +106,19 @@ export class LogContentComponent implements OnInit {
     () => this.entries().length > this.shown(),
   );
 
+  /** Earlier sessions could not be read; the page says so. */
+  public readonly earlierFailed = signal(false);
+
   public ngOnInit(): void {
     this.entries.set([...this.uiLog.getLogs()]);
-    void this.uiLog.loadEarlier().then(() => {
-      this.entries.set([...this.uiLog.getLogs()]);
-    });
+    this.uiLog.loadEarlier().then(
+      () => this.entries.set([...this.uiLog.getLogs()]),
+      (error: unknown) => {
+        // The entries of this session still help.
+        this.uiLog.error('Logs - earlier log entries not read', error);
+        this.earlierFailed.set(true);
+      },
+    );
   }
 
   public showEarlier(): void {

@@ -2228,6 +2228,7 @@
         "LOGS_RECORD_FOR": "Geräte-Logs mitschreiben für",
         "LOGS_NOTE": "Nur zur Fehlersuche einschalten. Geräte-Logs enthalten die Namen deiner Bluetooth-Geräte, teils mit Seriennummer oder MAC-Adresse.",
         "LOG_ENTRIES": "Einträge",
+        "LOG_EARLIER_FAILED": "Frühere Einträge ließen sich nicht lesen. Angezeigt werden die Einträge seit dem Start der App.",
         "LICENCE_TEXT": "Lizenztext von {{name}}",
         "LICENCE_PAGE": "Website von {{name}}"
     },

@@ -49,9 +49,12 @@ export class LogTextComponent implements OnInit {
 
   public ngOnInit(): void {
     this.logString.set(JSON.stringify(this.uiLog.getLogs()));
-    void this.uiLog.loadEarlier().then(() => {
-      this.logString.set(JSON.stringify(this.uiLog.getLogs()));
-    });
+    this.uiLog.loadEarlier().then(
+      () => this.logString.set(JSON.stringify(this.uiLog.getLogs())),
+      // The entries of this session still help.
+      (error: unknown) =>
+        this.uiLog.error('Logs - earlier log entries not read', error),
+    );
   }
 
   public dismiss(): void {

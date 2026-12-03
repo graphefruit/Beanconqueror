@@ -244,10 +244,6 @@ export class UIAlert {
   }
 
   /**
-   * Shows a modal with the current log content.
-   * Resolves after the modal was dismissed.
-   */
-  /**
    * Shows a an alert modal for iOS IndexedDB failures. The modal will reload
    * the page when its button is pressed.
    *

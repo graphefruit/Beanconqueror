@@ -399,6 +399,8 @@ describe('DataBackupComponent files of an export and an import', () => {
       translate: { instant: (_key: string) => _key },
       uiExcel: { exportBrewByWeightsSmall },
       uiHelper: { deviceKeepAwake, deviceAllowSleepAgain },
+      // The date of the automatic backup has tests of its own.
+      lastBackup: { reload: () => undefined },
     });
     commands = backup as unknown as CommandsUnderTest;
     page = created as unknown as PageUnderTest;
@@ -3595,6 +3597,7 @@ describe('DataBackupComponent opening the import sheet', () => {
       deviceSummary: () => DEVICE,
       importBackup: jasmine.createSpy('importBackup'),
     };
+    const lastBackup = { reload: jasmine.createSpy('reload') };
     const settings = new Settings();
     settings.date_format = 'YYYY-MM-DD';
     // Only what the import of a read file uses; it is not rendered.
@@ -3613,6 +3616,7 @@ describe('DataBackupComponent opening the import sheet', () => {
       tabletLayout: { tablet: () => _options.tablet ?? false },
       uiLog: { log: () => undefined, error: () => undefined },
       translate: { instant: (_key: string) => _key },
+      lastBackup,
     });
     const run = (_content: unknown = { SETTINGS: [{}], BREWS: [{}, {}] }) =>
       component.importReading(
@@ -3626,6 +3630,7 @@ describe('DataBackupComponent opening the import sheet', () => {
       modalCtrl,
       modal,
       importBackup: backup.importBackup,
+      reload: lastBackup.reload,
     };
   }
 
@@ -3678,13 +3683,32 @@ describe('DataBackupComponent opening the import sheet', () => {
   });
 
   it('imports nothing and shows no message when the sheet is closed', async () => {
-    const { run, uiAlert, importBackup } = componentWith({ result: undefined });
+    const { run, uiAlert, importBackup, reload } = componentWith({
+      result: undefined,
+    });
 
     await run();
 
     expect(importBackup).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
     expect(uiAlert.showMessage).not.toHaveBeenCalled();
     expect(uiAlert.showMessageWithDetails).not.toHaveBeenCalled();
+  });
+
+  it('reads the date of the automatic backup again after an import, which saved the data before it', async () => {
+    const { run, reload } = componentWith({
+      result: {
+        outcome: {
+          kind: 'failed',
+          messageKey: 'IMPORT_STORED_RELOAD_FAILED',
+          cause: new Error('no theme'),
+        },
+      },
+    });
+
+    await run();
+
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows no message of its own after a failed import: the sheet showed it', async () => {
