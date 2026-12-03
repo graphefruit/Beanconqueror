@@ -803,6 +803,9 @@ flowchart LR
   (`EXPORT_CHUNKING_CONFIG`). The first chunk stays in `Beanconqueror.json`.
 - `getJSONFromZIPArrayBufferContent()` reads the main file and appends the
   chunk files in order.
+- `BackupCommands.prepare()` (`src/stores/settings/backup-commands.ts`) sets
+  every collection the file lacks to an empty list, so an import replaces all
+  collections of the device, also grinders and barista brews.
 - `UIStorage.import()` (`src/services/uiStorage.ts`) first exports the current
   data as a safety backup, then writes every imported key except the
   local-only ones. If that fails, it writes the safety backup back and removes
