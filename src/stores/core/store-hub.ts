@@ -1,5 +1,7 @@
 import { computed, linkedSignal, Service, Signal, signal } from '@angular/core';
 
+import type { Observable } from 'rxjs';
+
 export type StoreLoadState = 'ready' | 'reloading';
 
 /**
@@ -45,4 +47,23 @@ export function readSettled<V>(
         ? read(previous?.value)
         : (previous?.value ?? initial),
   });
+}
+
+/**
+ * Counts the changes of a collection for `readSettled`. The first read sends
+ * no event, so its end counts as well, unless it was done before.
+ */
+export function collectionVersion(source: {
+  attachOnEvent(): Observable<unknown>;
+  storageReady(): Promise<unknown>;
+  isRead(): boolean;
+}): Signal<number> {
+  const version = signal(0);
+  const markStale = () => version.update((count) => count + 1);
+  // Stores live as long as the app, so there is nothing to unsubscribe.
+  source.attachOnEvent().subscribe(markStale);
+  if (!source.isRead()) {
+    source.storageReady().then(markStale, markStale);
+  }
+  return version.asReadonly();
 }

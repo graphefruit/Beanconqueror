@@ -33,6 +33,12 @@ export default defineConfig(
       '@angular-eslint/prefer-signals': ['error'],
       '@angular-eslint/prefer-output-emitter-ref': ['error'],
       '@angular-eslint/prefer-signal-model': ['error'],
+      // Thresholds from a trial run on 03.12.2026; the longer functions of that day are frozen.
+      'max-lines-per-function': [
+        'error',
+        { max: 60, skipBlankLines: true, skipComments: true },
+      ],
+      complexity: ['error', 15],
       // End of overrides that ENABLE non-default rules.
 
       // Block for overrides that DISABLE default rules.
@@ -96,6 +102,9 @@ export default defineConfig(
       // jasmine assertions return lots of floating promises, which is fine
       // in test code
       '@typescript-eslint/no-floating-promises': ['off'],
+      // Size limits are for production code; a describe block holds all tests of a unit.
+      'max-lines-per-function': ['off'],
+      complexity: ['off'],
     },
   },
   {

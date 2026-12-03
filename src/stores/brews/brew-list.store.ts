@@ -1,8 +1,8 @@
-import { computed, inject, Service, Signal, signal } from '@angular/core';
+import { computed, inject, Service, Signal } from '@angular/core';
 
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { BeanStore } from '../beans/bean.store';
-import { readSettled, StoreHub } from '../core/store-hub';
+import { collectionVersion, readSettled, StoreHub } from '../core/store-hub';
 import { MillStore } from '../mills/mill.store';
 import { PreparationStore } from '../preparations/preparation.store';
 import {
@@ -25,7 +25,7 @@ export class BrewListStore {
   private readonly beans = inject(BeanStore);
   private readonly mills = inject(MillStore);
   private readonly preparations = inject(PreparationStore);
-  private readonly version = signal(0);
+  private readonly version = collectionVersion(this.brews);
 
   /**
    * While the stores reload (import, restore) the rows read before stay,
@@ -51,12 +51,4 @@ export class BrewListStore {
   public readonly segments: Signal<SegmentedRows> = computed(() =>
     bySegment(this.rows(), this.references()),
   );
-
-  public constructor() {
-    const markStale = () => this.version.update((version) => version + 1);
-    // Stores live as long as the app, so there is nothing to unsubscribe.
-    this.brews.attachOnEvent().subscribe(markStale);
-    // The first read of the brews sends no event.
-    this.brews.storageReady().then(markStale, markStale);
-  }
 }
