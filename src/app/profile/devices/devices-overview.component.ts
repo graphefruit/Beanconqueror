@@ -6,7 +6,9 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { IonItem, IonLabel, IonList, IonToggle } from '@ionic/angular';
+import { IonIcon, IonItem, IonLabel, IonList, IonToggle } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { thermometerOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -22,6 +24,7 @@ import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { DEVICE_STATE_KEY } from './device-connection.component';
 import {
+  DEVICE_KIND_ICON,
   DEVICE_KIND_TITLE,
   DEVICE_PAGE_OF_KIND,
   DEVICES_PATH,
@@ -47,6 +50,7 @@ import {
     IonItem,
     IonLabel,
     IonToggle,
+    IonIcon,
   ],
 })
 export class DevicesOverviewComponent {
@@ -73,6 +77,7 @@ export class DevicesOverviewComponent {
     this.overview().bluetooth.map((row) => ({
       ...row,
       title: DEVICE_KIND_TITLE[row.kind],
+      icon: DEVICE_KIND_ICON[row.kind],
       stateKey: DEVICE_STATE_KEY[row.connection],
       page: DEVICE_PAGE_OF_KIND[row.kind],
       link: `${DEVICES_PATH}/${DEVICE_PAGE_OF_KIND[row.kind]}`,
@@ -94,6 +99,10 @@ export class DevicesOverviewComponent {
   protected readonly liveGraphState = computed(() =>
     liveGraphStateKey(this.settings()),
   );
+
+  public constructor() {
+    addIcons({ thermometerOutline });
+  }
 
   /** A machine is connected on its method, in the dialog of the method. */
   public async openMachine(uuid: string): Promise<void> {

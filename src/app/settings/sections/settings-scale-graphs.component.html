@@ -1,173 +1,139 @@
-<ion-card>
-  <ion-card-content>
-    <ion-card-title>
-      {{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_FILTER" | translate }}
-    </ion-card-title>
-    <ion-list>
-      <ion-item>
-        <ion-checkbox id="graph.filterWeight" label-placement='start'
-          [ngModel]="settings().graph.FILTER.weight" (ngModelChange)="editor.change({ graph: { FILTER: { weight: $event } } })">
-          <div class='ion-label'>{{ "BREW_FLOW_WEIGHT" | translate }}</div>
-        </ion-checkbox>
-      </ion-item>
-      <ion-item>
-        <ion-checkbox id="graph.filterCalcFlow" label-placement='start'
-          [ngModel]="settings().graph.FILTER.calc_flow" (ngModelChange)="editor.change({ graph: { FILTER: { calc_flow: $event } } })">
-          <div class='ion-label'>{{ "BREW_FLOW_WEIGHT_PER_SECOND" | translate }}</div>
-        </ion-checkbox>
-      </ion-item>
-      <ion-item>
-        <ion-checkbox id="graph.filterRealtimeFlow" label-placement='start'
-          [ngModel]="settings().graph.FILTER.realtime_flow" (ngModelChange)="editor.change({ graph: { FILTER: { realtime_flow: $event } } })">
-          <div class='ion-label'>{{ "BREW_FLOW_WEIGHT_REALTIME" | translate }}</div>
-        </ion-checkbox>
-      </ion-item>
-      @if (scaleWeighsTwice()) {
-      <div>
-        <ion-item>
-          <ion-checkbox id="graph.filterWeightSecond" label-placement='start'
-            [ngModel]="settings().graph.FILTER.weightSecond" (ngModelChange)="editor.change({ graph: { FILTER: { weightSecond: $event } } })">
-            <div class='ion-label'>{{ "BREW_FLOW_WEIGHT_SECOND" | translate }}</div>
-          </ion-checkbox>
-        </ion-item>
-        <ion-item>
-          <ion-checkbox id="graph.filterRealtimeFlowSecond" label-placement='start'
-            [ngModel]="settings().graph.FILTER.realtime_flowSecond" (ngModelChange)="editor.change({ graph: { FILTER: { realtime_flowSecond: $event } } })">
-            <div class='ion-label'>{{ "BREW_FLOW_WEIGHT_REALTIME_SECOND" | translate }}</div>
-          </ion-checkbox>
-        </ion-item>
-      </div>
-      }
-    </ion-list>
-  </ion-card-content>
-</ion-card>
-<ion-card>
-  <ion-card-content>
-    <ion-card-title>
-      {{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO" | translate }}
-    </ion-card-title>
-    <ion-item>
-      <ion-checkbox id="graph.espressoWeight" label-placement='start'
-        [ngModel]="settings().graph.ESPRESSO.weight" (ngModelChange)="editor.change({ graph: { ESPRESSO: { weight: $event } } })">
-        <div class='ion-label'>{{ "BREW_FLOW_WEIGHT" | translate }}</div>
-      </ion-checkbox>
-    </ion-item>
-    <ion-item>
-      <ion-checkbox id="graph.espressoCalcFlow" label-placement='start'
-        [ngModel]="settings().graph.ESPRESSO.calc_flow" (ngModelChange)="editor.change({ graph: { ESPRESSO: { calc_flow: $event } } })">
-        <div class='ion-label'>{{ "BREW_FLOW_WEIGHT_PER_SECOND" | translate }}</div>
-      </ion-checkbox>
-    </ion-item>
-    <ion-item>
-      <ion-checkbox id="graph.espressoRealtimeFlow" label-placement='start'
-        [ngModel]="settings().graph.ESPRESSO.realtime_flow" (ngModelChange)="editor.change({ graph: { ESPRESSO: { realtime_flow: $event } } })">
-        <div class='ion-label'>{{ "BREW_FLOW_WEIGHT_REALTIME" | translate }}</div>
-      </ion-checkbox>
-    </ion-item>
-  </ion-card-content>
-</ion-card>
+<app-section-title>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_FILTER" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item>
+    <ion-checkbox id="graph.filterWeight" justify="space-between" labelPlacement="start"
+      [ngModel]="settings().graph.FILTER.weight" (ngModelChange)="editor.change({ graph: { FILTER: { weight: $event } } })">
+      {{ "BREW_FLOW_WEIGHT" | translate }}
+    </ion-checkbox>
+  </ion-item>
+  <ion-item>
+    <ion-checkbox id="graph.filterCalcFlow" justify="space-between" labelPlacement="start"
+      [ngModel]="settings().graph.FILTER.calc_flow" (ngModelChange)="editor.change({ graph: { FILTER: { calc_flow: $event } } })">
+      {{ "BREW_FLOW_WEIGHT_PER_SECOND" | translate }}
+    </ion-checkbox>
+  </ion-item>
+  <ion-item>
+    <ion-checkbox id="graph.filterRealtimeFlow" justify="space-between" labelPlacement="start"
+      [ngModel]="settings().graph.FILTER.realtime_flow" (ngModelChange)="editor.change({ graph: { FILTER: { realtime_flow: $event } } })">
+      {{ "BREW_FLOW_WEIGHT_REALTIME" | translate }}
+    </ion-checkbox>
+  </ion-item>
+  @if (scaleWeighsTwice()) {
+  <ion-item>
+    <ion-checkbox id="graph.filterWeightSecond" justify="space-between" labelPlacement="start"
+      [ngModel]="settings().graph.FILTER.weightSecond" (ngModelChange)="editor.change({ graph: { FILTER: { weightSecond: $event } } })">
+      {{ "BREW_FLOW_WEIGHT_SECOND" | translate }}
+    </ion-checkbox>
+  </ion-item>
+  <ion-item>
+    <ion-checkbox id="graph.filterRealtimeFlowSecond" justify="space-between" labelPlacement="start"
+      [ngModel]="settings().graph.FILTER.realtime_flowSecond" (ngModelChange)="editor.change({ graph: { FILTER: { realtime_flowSecond: $event } } })">
+      {{ "BREW_FLOW_WEIGHT_REALTIME_SECOND" | translate }}
+    </ion-checkbox>
+  </ion-item>
+  }
+</ion-list>
 
-<ion-card>
-  <ion-card-content>
-    <ion-card-title>
-      {{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_AXIS" | translate }}
-      <p>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_AXIS_DESCRIPTION" | translate }}</p>
-    </ion-card-title>
-    <ion-list>
-      <ion-item lines="none">
-        <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_WEIGHT" | translate }}&nbsp;<ion-badge
-            style="vertical-align: top;">{{ settings().graph_weight.FILTER.lower| toFixed: 2 }}&nbsp;-&nbsp;{{
-            settings().graph_weight.FILTER.upper| toFixed: 2 }}
-          </ion-badge>
-        </ion-label>
-      </ion-item>
-      <ion-item style="top:-10px;">
-        <ion-range id="graph.filterWeightAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_WEIGHT' | translate" rangeUnit="g" [disabled]="scrolling()" min="0" dualKnobs="true" snaps="true"
-          [max]="300" step="1" #filterWeightAxisRange="bqRange" [appSaveOnRelease]="settings().graph_weight.FILTER" (released)="editor.change({ graph_weight: { FILTER: $event } })" />
-      </ion-item>
-      <ion-item lines="none">
-        <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_FLOW" | translate }}&nbsp;<ion-badge
-            style="vertical-align: top;">{{ settings().graph_flow.FILTER.lower| toFixed: 2 }}&nbsp;-&nbsp;{{
-            settings().graph_flow.FILTER.upper| toFixed: 2 }}
-          </ion-badge>
-        </ion-label>
-      </ion-item>
-      <ion-item style="top:-10px;">
-        <ion-range id="graph.filterFlowAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_FLOW' | translate" rangeUnit="g/s" [disabled]="scrolling()" min="0" dualKnobs="true" snaps="true"
-          [max]="20" step="0.1" #filterFlowAxisRange="bqRange" [appSaveOnRelease]="settings().graph_flow.FILTER" (released)="editor.change({ graph_flow: { FILTER: $event } })" />
-      </ion-item>
-      <ion-item lines="none">
-        <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_WEIGHT" | translate }}&nbsp;<ion-badge
-            style="vertical-align: top;">{{ settings().graph_weight.ESPRESSO.lower| toFixed: 2 }}&nbsp;-&nbsp;{{
-            settings().graph_weight.ESPRESSO.upper| toFixed: 2 }}
-          </ion-badge>
-        </ion-label>
-      </ion-item>
-      <ion-item style="top:-10px;">
-        <ion-range id="graph.espressoWeightAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_WEIGHT' | translate" rangeUnit="g" [disabled]="scrolling()" min="0" dualKnobs="true" snaps="true"
-          [max]="70" step="1" #espressoWeightAxisRange="bqRange" [appSaveOnRelease]="settings().graph_weight.ESPRESSO" (released)="editor.change({ graph_weight: { ESPRESSO: $event } })" />
-      </ion-item>
-      <ion-item lines="none">
-        <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW" | translate }}&nbsp;<ion-badge
-            style="vertical-align: top;">{{ settings().graph_flow.ESPRESSO.lower| toFixed: 2 }}&nbsp;-&nbsp;{{
-            settings().graph_flow.ESPRESSO.upper| toFixed: 2 }}
-          </ion-badge>
-        </ion-label>
-      </ion-item>
-      <ion-item style="top:-10px;">
-        <ion-range id="graph.espressoFlowAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW' | translate" rangeUnit="g/s" [disabled]="scrolling()" min="0" dualKnobs="true" snaps="true"
-          [max]="10" step="0.1" #espressoFlowAxisRange="bqRange" [appSaveOnRelease]="settings().graph_flow.ESPRESSO" (released)="editor.change({ graph_flow: { ESPRESSO: $event } })" />
-      </ion-item>
-    </ion-list>
-  </ion-card-content>
-</ion-card>
-<ion-card>
-  <ion-card-content>
-    <ion-card-title>
-      {{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_START_AXIS" | translate }}
-      <p>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_START_DESCRIPTION" | translate }}</p>
-    </ion-card-title>
-    <ion-list>
-      <ion-item lines="none">
-        <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_NORMAL_SCREEN" | translate
-          }}&nbsp;<ion-badge style="vertical-align: top;">{{ settings().graph_time.FILTER.NORMAL_SCREEN }}
-          </ion-badge>
-        </ion-label>
-      </ion-item>
-      <ion-item style="top:-10px;">
-        <ion-range id="graph.filterTimeAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_NORMAL_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()" min="20" snaps="true" [max]="40"
-          step="1" #filterTimeAxisRange="bqRange" [appSaveOnRelease]="settings().graph_time.FILTER.NORMAL_SCREEN" (released)="editor.change({ graph_time: { FILTER: { NORMAL_SCREEN: $event } } })" />
-      </ion-item>
-      <ion-item lines="none">
-        <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_FULL_SCREEN_SCREEN" | translate
-          }}&nbsp;<ion-badge style="vertical-align: top;">{{ settings().graph_time.FILTER.FULL_SCREEN }}
-          </ion-badge>
-        </ion-label>
-      </ion-item>
-      <ion-item style="top:-10px;">
-        <ion-range id="graph.filterTimeAxisFullScreen" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_FULL_SCREEN_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()" min="30" snaps="true" [max]="60"
-          step="1" #filterTimeAxisFullScreenRange="bqRange" [appSaveOnRelease]="settings().graph_time.FILTER.FULL_SCREEN" (released)="editor.change({ graph_time: { FILTER: { FULL_SCREEN: $event } } })" />
-      </ion-item>
-      <ion-item lines="none">
-        <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_NORMAL_SCREEN" | translate
-          }}&nbsp;<ion-badge style="vertical-align: top;">{{ settings().graph_time.ESPRESSO.NORMAL_SCREEN }}
-          </ion-badge>
-        </ion-label>
-      </ion-item>
-      <ion-item style="top:-10px;">
-        <ion-range id="graph.espressoTimeAxis" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_NORMAL_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()" min="20" snaps="true" [max]="40"
-          step="1" #espressoTimeAxisRange="bqRange" [appSaveOnRelease]="settings().graph_time.ESPRESSO.NORMAL_SCREEN" (released)="editor.change({ graph_time: { ESPRESSO: { NORMAL_SCREEN: $event } } })" />
-      </ion-item>
-      <ion-item lines="none">
-        <ion-label>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_FULL_SCREEN_SCREEN" | translate
-          }}&nbsp;<ion-badge style="vertical-align: top;">{{ settings().graph_time.ESPRESSO.FULL_SCREEN }}
-          </ion-badge>
-        </ion-label>
-      </ion-item>
-      <ion-item style="top:-10px;">
-        <ion-range id="graph.espressoTimeAxisFullScreen" [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_FULL_SCREEN_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()" min="30" snaps="true" [max]="60"
-          step="1" #espressoTimeAxisFullScreenRange="bqRange" [appSaveOnRelease]="settings().graph_time.ESPRESSO.FULL_SCREEN" (released)="editor.change({ graph_time: { ESPRESSO: { FULL_SCREEN: $event } } })" />
-      </ion-item>
-    </ion-list>
-  </ion-card-content>
-</ion-card>
+<app-section-title>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item>
+    <ion-checkbox id="graph.espressoWeight" justify="space-between" labelPlacement="start"
+      [ngModel]="settings().graph.ESPRESSO.weight" (ngModelChange)="editor.change({ graph: { ESPRESSO: { weight: $event } } })">
+      {{ "BREW_FLOW_WEIGHT" | translate }}
+    </ion-checkbox>
+  </ion-item>
+  <ion-item>
+    <ion-checkbox id="graph.espressoCalcFlow" justify="space-between" labelPlacement="start"
+      [ngModel]="settings().graph.ESPRESSO.calc_flow" (ngModelChange)="editor.change({ graph: { ESPRESSO: { calc_flow: $event } } })">
+      {{ "BREW_FLOW_WEIGHT_PER_SECOND" | translate }}
+    </ion-checkbox>
+  </ion-item>
+  <ion-item>
+    <ion-checkbox id="graph.espressoRealtimeFlow" justify="space-between" labelPlacement="start"
+      [ngModel]="settings().graph.ESPRESSO.realtime_flow" (ngModelChange)="editor.change({ graph: { ESPRESSO: { realtime_flow: $event } } })">
+      {{ "BREW_FLOW_WEIGHT_REALTIME" | translate }}
+    </ion-checkbox>
+  </ion-item>
+</ion-list>
+
+<app-section-title>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_AXIS" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item lines="none">
+    <ion-label class="ion-text-wrap">
+      <p class="bq-state">{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_AXIS_DESCRIPTION" | translate }}</p>
+    </ion-label>
+  </ion-item>
+  <ion-item>
+    <ion-range id="graph.filterWeightAxis" labelPlacement="stacked" [label]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_WEIGHT' | translate"
+      [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_WEIGHT' | translate" rangeUnit="g" [disabled]="scrolling()"
+      min="0" [max]="300" step="1" snaps="true" dualKnobs="true"
+      #filterWeightAxisRange="bqRange" [appSaveOnRelease]="settings().graph_weight.FILTER" (released)="editor.change({ graph_weight: { FILTER: $event } })">
+      <span slot="end" aria-hidden="true">{{ filterWeightAxisRange.shown().lower | toFixed: 2 }}–{{ filterWeightAxisRange.shown().upper | toFixed: 2 }}</span>
+    </ion-range>
+  </ion-item>
+  <ion-item>
+    <ion-range id="graph.filterFlowAxis" labelPlacement="stacked" [label]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_FLOW' | translate"
+      [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_FLOW' | translate" rangeUnit="g/s" [disabled]="scrolling()"
+      min="0" [max]="20" step="0.1" snaps="true" dualKnobs="true"
+      #filterFlowAxisRange="bqRange" [appSaveOnRelease]="settings().graph_flow.FILTER" (released)="editor.change({ graph_flow: { FILTER: $event } })">
+      <span slot="end" aria-hidden="true">{{ filterFlowAxisRange.shown().lower | toFixed: 2 }}–{{ filterFlowAxisRange.shown().upper | toFixed: 2 }}</span>
+    </ion-range>
+  </ion-item>
+  <ion-item>
+    <ion-range id="graph.espressoWeightAxis" labelPlacement="stacked" [label]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_WEIGHT' | translate"
+      [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_WEIGHT' | translate" rangeUnit="g" [disabled]="scrolling()"
+      min="0" [max]="70" step="1" snaps="true" dualKnobs="true"
+      #espressoWeightAxisRange="bqRange" [appSaveOnRelease]="settings().graph_weight.ESPRESSO" (released)="editor.change({ graph_weight: { ESPRESSO: $event } })">
+      <span slot="end" aria-hidden="true">{{ espressoWeightAxisRange.shown().lower | toFixed: 2 }}–{{ espressoWeightAxisRange.shown().upper | toFixed: 2 }}</span>
+    </ion-range>
+  </ion-item>
+  <ion-item>
+    <ion-range id="graph.espressoFlowAxis" labelPlacement="stacked" [label]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW' | translate"
+      [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW' | translate" rangeUnit="g/s" [disabled]="scrolling()"
+      min="0" [max]="10" step="0.1" snaps="true" dualKnobs="true"
+      #espressoFlowAxisRange="bqRange" [appSaveOnRelease]="settings().graph_flow.ESPRESSO" (released)="editor.change({ graph_flow: { ESPRESSO: $event } })">
+      <span slot="end" aria-hidden="true">{{ espressoFlowAxisRange.shown().lower | toFixed: 2 }}–{{ espressoFlowAxisRange.shown().upper | toFixed: 2 }}</span>
+    </ion-range>
+  </ion-item>
+</ion-list>
+
+<app-section-title>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_START_AXIS" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item lines="none">
+    <ion-label class="ion-text-wrap">
+      <p class="bq-state">{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_START_DESCRIPTION" | translate }}</p>
+    </ion-label>
+  </ion-item>
+  <ion-item>
+    <ion-range id="graph.filterTimeAxis" labelPlacement="stacked" [label]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_NORMAL_SCREEN' | translate"
+      [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_NORMAL_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()"
+      min="20" [max]="40" step="1" snaps="true"
+      #filterTimeAxisRange="bqRange" [appSaveOnRelease]="settings().graph_time.FILTER.NORMAL_SCREEN" (released)="editor.change({ graph_time: { FILTER: { NORMAL_SCREEN: $event } } })">
+      <span slot="end" aria-hidden="true">{{ filterTimeAxisRange.shown() }} s</span>
+    </ion-range>
+  </ion-item>
+  <ion-item>
+    <ion-range id="graph.filterTimeAxisFullScreen" labelPlacement="stacked" [label]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_FULL_SCREEN_SCREEN' | translate"
+      [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_FULL_SCREEN_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()"
+      min="30" [max]="60" step="1" snaps="true"
+      #filterTimeAxisFullScreenRange="bqRange" [appSaveOnRelease]="settings().graph_time.FILTER.FULL_SCREEN" (released)="editor.change({ graph_time: { FILTER: { FULL_SCREEN: $event } } })">
+      <span slot="end" aria-hidden="true">{{ filterTimeAxisFullScreenRange.shown() }} s</span>
+    </ion-range>
+  </ion-item>
+  <ion-item>
+    <ion-range id="graph.espressoTimeAxis" labelPlacement="stacked" [label]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_NORMAL_SCREEN' | translate"
+      [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_NORMAL_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()"
+      min="20" [max]="40" step="1" snaps="true"
+      #espressoTimeAxisRange="bqRange" [appSaveOnRelease]="settings().graph_time.ESPRESSO.NORMAL_SCREEN" (released)="editor.change({ graph_time: { ESPRESSO: { NORMAL_SCREEN: $event } } })">
+      <span slot="end" aria-hidden="true">{{ espressoTimeAxisRange.shown() }} s</span>
+    </ion-range>
+  </ion-item>
+  <ion-item>
+    <ion-range id="graph.espressoTimeAxisFullScreen" labelPlacement="stacked" [label]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_FULL_SCREEN_SCREEN' | translate"
+      [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_FULL_SCREEN_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()"
+      min="30" [max]="60" step="1" snaps="true"
+      #espressoTimeAxisFullScreenRange="bqRange" [appSaveOnRelease]="settings().graph_time.ESPRESSO.FULL_SCREEN" (released)="editor.change({ graph_time: { ESPRESSO: { FULL_SCREEN: $event } } })">
+      <span slot="end" aria-hidden="true">{{ espressoTimeAxisFullScreenRange.shown() }} s</span>
+    </ion-range>
+  </ion-item>
+</ion-list>

@@ -6,6 +6,8 @@ import {
 } from '@angular/core';
 
 import { IonButtons, IonTitle, IonToolbar } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { chevronBackOutline } from 'ionicons/icons';
 
 @Component({
   selector: 'app-header',
@@ -49,4 +51,9 @@ export class HeaderComponent {
   public readonly subtitle = input<string>();
   /** The title of a redesigned page: one line, ending in an ellipsis (K5). */
   public readonly singleLine = input(false, { transform: booleanAttribute });
+
+  public constructor() {
+    // The plain Back chevron of the redesigned pages (_bq-blocks.scss).
+    addIcons({ chevronBackOutline });
+  }
 }

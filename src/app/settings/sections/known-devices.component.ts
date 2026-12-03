@@ -71,7 +71,7 @@ function statusKey(row: KnownDeviceRow): string | undefined {
 @Component({
   selector: 'app-known-devices',
   templateUrl: './known-devices.component.html',
-  styleUrls: ['./settings-section.scss', './known-devices.component.scss'],
+  styleUrl: './known-devices.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,

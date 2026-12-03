@@ -271,6 +271,8 @@ test('the hint of a Sanremo graph is readable and the log boxes fill in ink', as
       .getByText(/supported for the Sanremo YOU/)
       .first(),
   ).toBeVisible();
+  // Sliders take no touch while the page scrolls; the opening scrolled it.
+  await expect(devicePage(page).getByRole('slider').first()).toBeEnabled();
   // The hint's contrast, in light and dark.
   await expectNoAxeViolations(page);
 

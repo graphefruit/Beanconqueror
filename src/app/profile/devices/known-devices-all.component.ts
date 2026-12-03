@@ -35,16 +35,9 @@ import { DEVICE_KIND_TITLE } from './devices';
       </p>
     }
     @for (kind of kinds; track kind) {
-      <div class="kind">
-        <app-known-devices [kind]="kind" [heading]="titles[kind]" />
-      </div>
+      <app-known-devices [kind]="kind" [heading]="titles[kind]" />
     }
     <p class="note">{{ 'DEVICES.KNOWN_NOTE' | translate }}</p>
-  `,
-  styles: `
-    .kind {
-      padding: 0 var(--bq-space-4);
-    }
   `,
 })
 export class KnownDevicesAllComponent {

@@ -1,7 +1,7 @@
 @if (groups(); as groups) {
   @for (group of groups; track group.group) {
-    <h2 class="group-title">{{ group.labelKey | translate }}</h2>
-    <ion-list class="group-card" lines="full">
+    <h2 class="bq-section-title">{{ group.labelKey | translate }}</h2>
+    <ion-list class="bq-rows" lines="full">
       @for (row of group.rows; track row.id) {
         @if (row.toggle; as toggle) {
           <ion-item>

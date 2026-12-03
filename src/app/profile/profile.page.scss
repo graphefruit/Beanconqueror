@@ -1,15 +1,25 @@
 :host {
-  // Groups of entries on cards, after the handoff's profile hub.
+  // Groups of entries on cards (ion-list.bq-rows, _bq-blocks.scss), after the
+  // handoff's profile hub. The cards keep their own gutter.
   .hub {
-    padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-6);
+    padding-bottom: var(--bq-space-6);
   }
 
+  // The search stays at the top while the hub scrolls (K5 frame 3), on a
+  // filled field without a border.
   .settings-search {
-    padding: var(--bq-space-2) 0;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: var(--bq-space-2) var(--bq-space-3);
+    background: var(--bq-surface-page);
+    --background: var(--bq-surface-icon);
+    --box-shadow: none;
+    --border-radius: var(--bq-radius-button);
   }
 
   .no-hits {
-    margin: var(--bq-space-4) 0;
+    margin: var(--bq-space-4);
     color: var(--bq-text-secondary);
   }
 
@@ -19,124 +29,64 @@
   }
 
   .group-pane {
-    padding: 0 var(--bq-space-2) var(--bq-space-6);
+    padding-bottom: var(--bq-space-6);
   }
 
-  // Title of the group, or of a page below it with Back and its action.
+  // The group in a centred reading column, as on the tablet frame.
+  .pane-column,
   .pane-head {
-    display: flex;
+    max-width: var(--bq-content-max-width);
+    margin-inline: auto;
+  }
+
+  // Head of the group, or of a page below it with Back and its action: the
+  // title centred between them, as in the head of a page of its own.
+  .pane-head {
+    display: grid;
+    grid-template-columns: var(--bq-touch-target) minmax(0, 1fr) var(
+        --bq-touch-target
+      );
     align-items: center;
-    margin: var(--bq-space-4) var(--bq-space-2) 0;
+    min-height: var(--bq-touch-target);
+    padding: var(--bq-space-1);
   }
 
   .pane-action {
-    flex-shrink: 0;
     min-width: var(--bq-touch-target);
     height: var(--bq-touch-target);
     margin: 0;
   }
 
   .pane-title {
-    flex: 1;
-    min-width: 0;
-    margin: 0 var(--bq-space-2);
-    font-size: var(--bq-type-subhead);
+    grid-column: 2;
+    margin: 0;
+    font-size: var(--bq-type-head-title);
     font-weight: 700;
-    line-height: var(--bq-leading-subhead);
+    line-height: var(--bq-leading-heading);
+    text-align: center;
     color: var(--bq-text-primary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  // The group shown beside the hub: a stripe on the start side, not only a
-  // colour.
-  ion-item.selected {
-    --background: var(--bq-surface-mid);
-    position: relative;
-
-    &::before {
-      content: '';
-      position: absolute;
-      inset-block: 0;
-      inset-inline-start: 0;
-      inline-size: 3px;
-      background: var(--bq-text-primary);
-      pointer-events: none;
-    }
-  }
-
-  .group-title {
-    margin: var(--bq-space-4) 0 var(--bq-space-2);
-    font-size: var(--bq-type-subhead);
-    font-weight: 700;
-    line-height: var(--bq-leading-subhead);
-    color: var(--bq-text-primary);
-  }
-
-  // No overflow clip: the keyboard focus ring of an entry sits just outside
-  // it and must stay visible at the card edge. The first and last entry round
-  // their own background instead. Ionic's list sets `contain: content`, whose
-  // paint containment clips just like overflow would; layout and style
-  // containment stay.
-  .group-card {
-    contain: layout style;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--bq-border-card);
-    border-radius: var(--bq-radius-card);
-    background: var(--bq-surface-card);
-  }
-
-  ion-item {
-    --background: var(--bq-surface-card);
-    --padding-start: var(--bq-space-4);
-    --inner-padding-end: var(--bq-space-4);
+  // Hub rows are a little taller than plain setting rows: name and state.
+  ion-list.bq-rows ion-item {
     --padding-top: var(--bq-space-2);
     --padding-bottom: var(--bq-space-2);
-    --min-height: var(--bq-touch-target);
   }
 
   // Tabbing scrolls a row or button only just into view; the margin keeps
-  // its focus ring, which sits outside it, inside the scrolling content.
+  // its focus ring inside the scrolling content, below the sticky search.
   ion-item::part(native),
   ion-button::part(native) {
-    scroll-margin-block: var(--bq-space-2);
-  }
-
-  ion-item:first-child {
-    --border-radius: var(--bq-radius-card) var(--bq-radius-card) 0 0;
+    scroll-margin-block: var(--bq-space-12) var(--bq-space-2);
   }
 
   // Optional entries come and go, so the last one drops its divider here
   // rather than in the template.
   ion-item:last-child {
-    --border-radius: 0 0 var(--bq-radius-card) var(--bq-radius-card);
     --border-width: 0;
-  }
-
-  ion-item:only-child {
-    --border-radius: var(--bq-radius-card);
-  }
-
-  .entry-icon {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    width: var(--bq-space-8);
-    height: var(--bq-space-8);
-    margin-inline-end: var(--bq-space-3);
-    border-radius: var(--bq-radius-button);
-    background: var(--bq-surface-icon);
-    color: var(--bq-text-secondary);
-
-    // The global icon colour is a faint legacy tone; the tile's text colour
-    // keeps the icon at 3:1 or more against the tile.
-    ion-icon {
-      font-size: var(--bq-space-4);
-      color: inherit;
-    }
   }
 
   // At a large text size a long compound such as "Zubereitungsmethoden" no
@@ -145,17 +95,29 @@
   ion-label {
     margin: 0;
     font-size: var(--bq-type-ui-label);
-    font-weight: 700;
+    font-weight: 500;
     white-space: normal;
     hyphens: auto;
 
     p {
       margin-top: var(--bq-space-1);
-      font-size: var(--bq-type-caption);
+      font-size: var(--bq-type-micro);
       font-weight: 400;
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
     }
+  }
+
+  // The group shown beside the hub says so in its state line, too.
+  ion-item[aria-current='true'] ion-label p {
+    font-weight: 600;
+  }
+
+  // A search hit opens its setting with a quiet arrow beside the switch, not
+  // a second main action; the button keeps its touch target.
+  .open-setting ion-icon {
+    font-size: var(--bq-space-4);
+    color: var(--bq-text-secondary);
   }
 
   // Explains the dot on the profile tab: the section has no entry yet.
@@ -169,9 +131,9 @@
     vertical-align: middle;
   }
 
-  // The legal pages and the community links in one line, as at the bottom of
-  // the former side menu. The privacy notice stays one tap away from the
-  // profile tab.
+  // The legal pages on one line and the community links below, as at the
+  // bottom of the former side menu, in ink: no lone link wraps on its own.
+  // The privacy notice stays one tap away from the profile tab.
   .hub-footer {
     display: flex;
     flex-wrap: wrap;
@@ -179,6 +141,7 @@
     justify-content: center;
     gap: var(--bq-space-1);
     margin-top: var(--bq-space-6);
+    padding-inline: var(--bq-space-3);
 
     ion-button {
       height: var(--bq-touch-target);
@@ -188,17 +151,21 @@
       text-transform: none;
       --padding-start: var(--bq-space-2);
       --padding-end: var(--bq-space-2);
-      --color: var(--bq-text-link);
+      --color: var(--bq-text-primary);
     }
 
     // The icon follows the button colour instead of the faint global icon
     // colour, so it keeps 3:1 against the page.
-    .social-link {
-      --color: var(--bq-text-secondary);
-
-      ion-icon {
-        color: inherit;
-      }
+    .social-link ion-icon {
+      color: inherit;
     }
+  }
+
+  .legal-links {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--bq-space-1);
   }
 }

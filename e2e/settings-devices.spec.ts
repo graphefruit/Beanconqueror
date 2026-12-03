@@ -119,7 +119,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
   await expect(group.getByText('No machine connected')).toBeVisible();
   await expect(
     group.getByRole('link', { name: /^Device logs/ }),
-  ).toHaveAccessibleName(/Device logs off/);
+  ).toHaveAccessibleName(/All off/);
   await expectNoAxeViolations(page);
 
   // Saved, not connected: there is nothing to disconnect, only to connect.

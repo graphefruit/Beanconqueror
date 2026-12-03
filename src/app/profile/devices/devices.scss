@@ -2,6 +2,10 @@
 // building blocks of _bq-blocks.scss.
 :host {
   display: block;
+}
+
+// Room below the end of a page, not below the connection card inside it.
+:host(:not(app-device-connection)) {
   padding-bottom: var(--bq-space-8);
 }
 
@@ -27,10 +31,10 @@
   white-space: normal;
 }
 
-// A note under a card, e.g. where machines are connected.
+// A note at the end of a page, e.g. which devices are supported.
 .note {
   margin: 0;
-  padding: var(--bq-space-2) var(--bq-space-4) 0;
+  padding: var(--bq-space-4) var(--bq-space-4) 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
@@ -40,17 +44,11 @@ ion-item ion-label {
   white-space: normal;
 }
 
-// A slider on its own row under its label.
-ion-range {
-  --bar-background-active: var(--bq-text-primary);
-  --knob-background: var(--bq-text-primary);
-  width: 100%;
-}
-
-// The expert values: one row that opens the rest (K5-07).
+// The expert values: one row that opens the rest (K5-07), a card of its own
+// in the gutter of the cards, its text off the edge like their rows.
 ion-accordion-group {
   display: block;
-  margin: var(--bq-space-6) var(--bq-space-4) 0;
+  margin: var(--bq-space-6) var(--bq-space-3) 0;
 }
 
 ion-accordion {
@@ -58,8 +56,18 @@ ion-accordion {
 
   > ion-item[slot='header'] {
     --background: var(--bq-surface-card);
+    --min-height: var(--bq-touch-target);
+    --padding-start: var(--bq-space-4);
+    --inner-padding-end: var(--bq-space-4);
+    --padding-top: var(--bq-space-2);
+    --padding-bottom: var(--bq-space-2);
     border: 1px solid var(--bq-border-card);
     border-radius: var(--bq-radius-card);
+  }
+
+  // Quiet like the chevron of a row, not in ink at the edge.
+  .ion-accordion-toggle-icon {
+    color: var(--bq-text-secondary);
   }
 
   ion-list.bq-rows {

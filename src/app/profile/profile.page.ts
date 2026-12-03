@@ -24,6 +24,7 @@ import { addIcons } from 'ionicons';
 import {
   bluetoothOutline,
   calculatorOutline,
+  chevronBackOutline,
   codeSlashOutline,
   contrastOutline,
   informationCircleOutline,
@@ -299,6 +300,7 @@ export class ProfilePage {
     addIcons({
       bluetoothOutline,
       calculatorOutline,
+      chevronBackOutline,
       codeSlashOutline,
       contrastOutline,
       informationCircleOutline,

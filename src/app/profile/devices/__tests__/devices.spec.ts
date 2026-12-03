@@ -234,15 +234,45 @@ describe('devices group', () => {
       expect(connectDevice).toHaveBeenCalledOnceWith(preparations()[0]);
     });
 
-    it('says when no machine is connected', async () => {
+    it('says when no machine is connected, with the note on connecting in the same card', async () => {
       await show(DevicesOverviewComponent);
 
-      expect(nameOf(item('No machine connected'))).toBeTruthy();
+      const empty = item('No machine connected');
+      expect(empty.parentElement).toBe(
+        item('connected on its preparation method').parentElement,
+      );
+    });
+
+    it('marks the rows that open a page with their kind and a chevron', async () => {
+      await show(DevicesOverviewComponent);
+
+      const icon = (text: string) =>
+        item(text)
+          .querySelector('.bq-iconcircle ion-icon')
+          .getAttribute('name');
+      expect(
+        ['Scale', 'Pressure sensor', 'Thermometer', 'Refractometer'].map(icon),
+      ).toEqual([
+        'beanconqueror-scale-outline',
+        'beanconqueror-pressure',
+        'thermometer-outline',
+        'beanconqueror-refractometer-outline',
+      ]);
+      for (const text of [
+        'Scale',
+        'Known devices',
+        'Live graph',
+        'Device logs',
+      ]) {
+        expect(item(text).getAttribute('detail'))
+          .withContext(text)
+          .toBe('true');
+      }
     });
 
     it('says when every device log is off', async () => {
       await show(DevicesOverviewComponent);
-      expect(nameOf(item('Device logs'))).toContain('Device logs off');
+      expect(nameOf(item('Device logs'))).toContain('All off');
     });
 
     it('names the devices whose log is on', async () => {
@@ -258,7 +288,7 @@ describe('devices group', () => {
     it('switches the connection messages for all devices', async () => {
       await show(DevicesOverviewComponent);
 
-      await switchTo('Bluetooth device connection information', false);
+      await switchTo('Connection messages', false);
 
       expect(harness.stored().bluetooth_devices_show_connection_messages).toBe(
         false,
@@ -299,6 +329,16 @@ describe('devices group', () => {
       await harness.settle();
 
       expect(actions()).toEqual(['Disconnect', 'Switch device']);
+    });
+
+    it('keeps the connection in the background in the card of the connection', async () => {
+      await show(ScaleDeviceComponent);
+
+      expect(
+        harness.element.querySelector(
+          'app-device-connection ion-list [id="scale.stayConnected"]',
+        ),
+      ).not.toBeNull();
     });
 
     it('stores a switch at once', async () => {

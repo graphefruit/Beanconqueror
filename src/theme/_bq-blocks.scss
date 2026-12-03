@@ -77,6 +77,14 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
     }
   }
 
+  // Back is a plain chevron in ink, not the filled circle of the legacy
+  // screens.
+  ion-toolbar.bq-head ion-back-button {
+    --color: var(--bq-text-primary);
+    --background: transparent;
+    --icon-font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+  }
+
   // Tab level: large title on the left.
   ion-toolbar.bq-head--main ion-title {
     font-size: var(--bq-type-screen-title);
@@ -94,7 +102,12 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
   }
 
   // ── Rows in a card: ion-list.bq-rows[inset] with ion-item ─────────────────
+  // The section title above sets the gap to the card; Ionic's inset margin
+  // and list padding would leave the title floating. Cards keep the page
+  // gutter of the concept, the title sits a little further in.
   ion-list.bq-rows {
+    margin: 0 var(--bq-space-3);
+    padding-block: 0;
     background: var(--bq-surface-card);
     border: 1px solid var(--bq-border-card);
     border-radius: var(--bq-radius-card);
@@ -106,6 +119,47 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
       --min-height: 48px;
       --padding-start: var(--bq-space-4);
       --inner-padding-end: var(--bq-space-4);
+      // A row that opens a page ends in a quiet chevron (detail="true").
+      --detail-icon-color: var(--bq-text-secondary);
+      --detail-icon-opacity: 1;
+    }
+
+    // An icon in a circle at the start of a row, e.g. the kind of a device.
+    .bq-iconcircle {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      width: var(--bq-space-8);
+      height: var(--bq-space-8);
+      margin-inline-end: var(--bq-space-3);
+      border-radius: var(--bq-radius-pill);
+      background: var(--bq-surface-icon);
+      color: var(--bq-text-primary);
+
+      // The global icon colour is a faint legacy tone; the icon takes the ink.
+      ion-icon {
+        font-size: var(--bq-space-4);
+        color: inherit;
+      }
+    }
+
+    // The row of what is shown beside the list (tablet): area and an ink
+    // stripe on the native box, which would cover a stripe on the row itself.
+    ion-item[aria-current='true'] {
+      --background: var(--bq-surface-icon);
+
+      &::part(native) {
+        box-shadow: inset 3px 0 0 var(--bq-text-primary);
+      }
+
+      &:dir(rtl)::part(native) {
+        box-shadow: inset -3px 0 0 var(--bq-text-primary);
+      }
+
+      .bq-state {
+        font-weight: 600;
+      }
     }
 
     // State line under the label, e.g. "Acaia Pearl S connected".
@@ -151,6 +205,13 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
       --color-checked: var(--bq-text-primary);
     }
 
+    // A slider on its own row under its label, in ink.
+    ion-range {
+      --bar-background-active: var(--bq-text-primary);
+      --knob-background: var(--bq-text-primary);
+      width: 100%;
+    }
+
     ion-checkbox {
       --checkbox-background-checked: var(--bq-text-primary);
       --border-color-checked: var(--bq-text-primary);
@@ -160,7 +221,7 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-imp
 
   // Switches in ink: the coral is kept for the one call to action. Also in the
   // search hits and the sections of General, which are cards of their own.
-  :is(ion-list.bq-rows, ion-list.group-card, app-settings-sections) ion-toggle {
+  :is(ion-list.bq-rows, app-settings-sections) ion-toggle {
     --track-background-checked: var(--bq-text-primary);
     --handle-background-checked: var(--bq-surface-card);
   }

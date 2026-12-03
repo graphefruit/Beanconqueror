@@ -59,6 +59,14 @@ export const DEVICE_KIND_TITLE: Readonly<Record<KnownDeviceKind, string>> = {
   [BluetoothTypes.TDS]: 'DEVICES.KIND.REFRACTOMETER',
 };
 
+/** The icon at the start of the row of each kind in the overview. */
+export const DEVICE_KIND_ICON: Readonly<Record<KnownDeviceKind, string>> = {
+  [BluetoothTypes.SCALE]: 'beanconqueror-scale-outline',
+  [BluetoothTypes.PRESSURE]: 'beanconqueror-pressure',
+  [BluetoothTypes.TEMPERATURE]: 'thermometer-outline',
+  [BluetoothTypes.TDS]: 'beanconqueror-refractometer-outline',
+};
+
 /** The state line of the live graph row: whether it fills the screen on start. */
 export function liveGraphStateKey(settings: {
   readonly bluetooth_scale_maximize_on_start_timer: boolean;

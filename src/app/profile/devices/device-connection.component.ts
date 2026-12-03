@@ -32,8 +32,8 @@ export const DEVICE_STATE_KEY = {
 
 /**
  * The connection of a device kind on its page: the state as text with a dot
- * (connected) or ring (saved), connecting and disconnecting, and the known
- * devices of the kind. Only a connected device can be disconnected; a saved
+ * (connected) or ring (saved), connecting and disconnecting, the rows the page
+ * adds to the card, and the known devices of the kind. Only a connected device can be disconnected; a saved
  * one is forgotten in the list of known devices.
  */
 @Component({
@@ -97,15 +97,10 @@ export const DEVICE_STATE_KEY = {
           <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
         </ion-item>
       }
+      <!-- What else belongs to the connection, e.g. keeping it in the background. -->
+      <ng-content />
     </ion-list>
-    <div class="known">
-      <app-known-devices [kind]="kind()" />
-    </div>
-  `,
-  styles: `
-    .known {
-      padding: 0 var(--bq-space-4);
-    }
+    <app-known-devices [kind]="kind()" />
   `,
 })
 export class DeviceConnectionComponent {

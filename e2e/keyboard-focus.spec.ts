@@ -439,12 +439,13 @@ for (const theme of ['light', 'dark'] as const) {
     await setTheme(page, theme);
     await openFromProfile(page, 'Devices');
 
-    // Scale opens the first card, Refractometer closes it; a switch closes
-    // the last one.
+    // Scale opens the first card, Refractometer closes it, Device logs
+    // closes the last one; the switch fills a row of its own.
     for (const row of [
       page.getByRole('link', { name: /^Scale/ }),
       page.getByRole('link', { name: /^Refractometer/ }),
-      page.getByRole('switch', { name: /^Bluetooth device connection/ }),
+      page.getByRole('switch', { name: /^Connection messages/ }),
+      page.getByRole('link', { name: /^Device logs/ }),
     ]) {
       await expectFocusRing(page, row);
       expect(await ringClippedBy(row), String(row)).toEqual([]);

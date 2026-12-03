@@ -102,8 +102,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       id: 'devices.connectionMessages',
       kind: 'toggle',
       field: 'bluetooth_devices_show_connection_messages',
-      labelKey: 'BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_TITLE',
-      descKey: 'BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_DESCRIPTION',
+      labelKey: 'DEVICES.CONNECTION_MESSAGES',
+      descKey: 'DEVICES.CONNECTION_MESSAGES_HINT',
     },
   ]),
   ...rows('geraete', 'scale', [

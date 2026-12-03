@@ -316,7 +316,7 @@ describe('ProfilePage', () => {
 
     try {
       const icons = [
-        ...page.querySelectorAll<HTMLElement>('.entry-icon ion-icon'),
+        ...page.querySelectorAll<HTMLElement>('.bq-iconcircle ion-icon'),
       ];
       // Water, reference graphs, green beans, roasting machines, barista mode.
       expect(icons.length).toBe(ENTRY_NAMES.length + GROUP_NAMES.length + 5);

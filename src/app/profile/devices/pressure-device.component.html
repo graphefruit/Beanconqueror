@@ -1,13 +1,12 @@
 <app-section-title>{{ "DEVICES.SECTION.CONNECTION" | translate }}</app-section-title>
-<app-device-connection [kind]="kind" />
-<ion-list class="bq-rows" inset>
+<app-device-connection [kind]="kind">
   <ion-item>
     <ion-toggle id="pressure.stayConnected" justify="space-between" [checked]="settings().pressure_stay_connected"
       (ionChange)="editor.change({ pressure_stay_connected: $event.detail.checked })">
       {{ "PRESSURE.STAY_CONNECTED_ON_APP_MINIMIZE" | translate }}
     </ion-toggle>
   </ion-item>
-</ion-list>
+</app-device-connection>
 
 <app-section-title>{{ "DEVICES.SECTION.AUTOMATION" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
@@ -46,7 +45,7 @@
     </ion-range>
   </ion-item>
   }
-  <ion-item button data-pane-page="live-graph" [routerLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
+  <ion-item button detail="true" data-pane-page="live-graph" [routerLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.LIVE_GRAPH" | translate }}
       <p class="bq-state">{{ liveGraphState() | translate }}</p>

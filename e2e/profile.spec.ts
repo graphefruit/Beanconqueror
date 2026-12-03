@@ -284,14 +284,14 @@ for (const theme of ['light', 'dark'] as const) {
         return color;
       };
       const tokens = getComputedStyle(document.documentElement);
-      const card = document.querySelector('app-profile .group-card')!;
-      const title = document.querySelector('app-profile .group-title')!;
+      const card = document.querySelector('app-profile ion-list.bq-rows')!;
+      const title = document.querySelector('app-profile .bq-section-title')!;
       return {
         card: getComputedStyle(card).backgroundColor,
         cardToken: resolve(tokens.getPropertyValue('--bq-surface-card').trim()),
         title: getComputedStyle(title).color,
         titleToken: resolve(
-          tokens.getPropertyValue('--bq-text-primary').trim(),
+          tokens.getPropertyValue('--bq-text-secondary').trim(),
         ),
       };
     });
