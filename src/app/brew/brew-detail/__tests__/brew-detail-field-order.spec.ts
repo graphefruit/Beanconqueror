@@ -130,6 +130,7 @@ describe('BrewDetailComponent field order', () => {
       showSectionAfterBrew: true,
       showCupping: false,
       editBrew: Promise.resolve(undefined),
+      repeatBrew: Promise.resolve(),
     });
 
     TestBed.overrideComponent(BrewDetailComponent, {
@@ -466,5 +467,23 @@ describe('BrewDetailComponent field order', () => {
     expect(second).toBeDefined();
     expect(second).not.toBe(first);
     expect(chartData).toHaveBeenCalledTimes(2);
+  });
+
+  it('repeats and edits the shown brew while the details still open', async () => {
+    const opening = TestBed.createComponent(BrewDetailComponent);
+    const brew = new Brew();
+    brew.config.uuid = 'shown-brew';
+    brew.grind_weight = 18;
+    opening.componentRef.setInput('brew', brew);
+    // No ionViewDidEnter: the modal is still sliding in.
+
+    await opening.componentInstance.repeat();
+    await opening.componentInstance.edit();
+
+    const repeated = uiBrewHelper.repeatBrew.calls.mostRecent().args[0];
+    expect(repeated.config.uuid).toBe('shown-brew');
+    expect(repeated.grind_weight).toBe(18);
+    const edited = uiBrewHelper.editBrew.calls.mostRecent().args[0];
+    expect(edited.config.uuid).toBe('shown-brew');
   });
 });
