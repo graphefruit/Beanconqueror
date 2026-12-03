@@ -1,7 +1,7 @@
-import { inject, Service, Signal, signal } from '@angular/core';
+import { inject, Service, Signal } from '@angular/core';
 
 import { UIBrewStorage } from '../../services/uiBrewStorage';
-import { readSettled, StoreHub } from '../core/store-hub';
+import { collectionVersion, readSettled, StoreHub } from '../core/store-hub';
 import { BrewFact, toBrewFacts } from './statistic-rules';
 
 /**
@@ -13,7 +13,7 @@ import { BrewFact, toBrewFacts } from './statistic-rules';
 @Service()
 export class BrewStatsStore {
   private readonly brews = inject(UIBrewStorage);
-  private readonly version = signal(0);
+  private readonly version = collectionVersion(this.brews);
 
   public readonly facts: Signal<readonly BrewFact[]> = readSettled(
     inject(StoreHub),
@@ -22,15 +22,4 @@ export class BrewStatsStore {
     () => toBrewFacts(this.brews.getRawEntries()),
     [],
   );
-
-  public constructor() {
-    const markStale = () => this.version.update((version) => version + 1);
-    // Stores live as long as the app, so there is nothing to unsubscribe.
-    this.brews.attachOnEvent().subscribe(markStale);
-    // The first read of the brews sends no event. Once it is done, reading
-    // the facts again would only cost the opening of the statistics.
-    if (!this.brews.isRead()) {
-      this.brews.storageReady().then(markStale, markStale);
-    }
-  }
 }

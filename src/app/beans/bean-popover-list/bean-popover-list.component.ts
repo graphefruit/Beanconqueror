@@ -21,7 +21,6 @@ import {
 @Component({
   selector: 'app-bean-popover-list',
   templateUrl: './bean-popover-list.component.html',
-  styleUrls: ['./bean-popover-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     VirtualListComponent,

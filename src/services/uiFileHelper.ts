@@ -572,58 +572,41 @@ export class UIFileHelper extends InstanceClass {
   public async deleteOldAutomaticBackups(): Promise<void> {
     this.uiLog.debug('deleteOldAutomaticBackups starting');
 
-    if (!this.platform.is('capacitor')) {
-      throw new Error(
-        'File system operations are only supported on native platforms.',
-      );
-    }
+    const today = moment();
+    const outdated = (await this.listAutomaticBackupFiles())
+      .map((directoryEntry) => ({
+        directoryEntry,
+        day: moment(
+          AUTOMATIC_BACKUP_FILE_NAME.exec(directoryEntry.name)?.[1],
+          'DD_MM_YYYY',
+          true,
+        ),
+      }))
+      .filter(
+        (backup) => backup.day.isValid() && !backup.day.isAfter(today, 'day'),
+      )
+      .sort((a, b) => b.day.valueOf() - a.day.valueOf())
+      .slice(AUTOMATIC_BACKUPS_KEPT);
 
-    try {
-      const exportDir = await Filesystem.readdir({
-        path: 'Download/Beanconqueror_export/',
-        directory: Directory.External,
-      });
-
-      const today = moment();
-      const outdated = exportDir.files
-        .filter((directoryEntry) => directoryEntry.type === 'file')
-        .map((directoryEntry) => ({
-          directoryEntry,
-          day: moment(
-            AUTOMATIC_BACKUP_FILE_NAME.exec(directoryEntry.name)?.[1],
-            'DD_MM_YYYY',
-            true,
-          ),
-        }))
-        .filter(
-          (backup) => backup.day.isValid() && !backup.day.isAfter(today, 'day'),
-        )
-        .sort((a, b) => b.day.valueOf() - a.day.valueOf())
-        .slice(AUTOMATIC_BACKUPS_KEPT);
-
-      for (const { directoryEntry } of outdated) {
-        try {
-          this.uiLog.info(
-            'Deleting outdated backup file',
-            directoryEntry.name,
-            'at URI',
-            directoryEntry.uri,
-          );
-          await Filesystem.deleteFile({ path: directoryEntry.uri });
-        } catch (error) {
-          this.uiLog.error(
-            'Could not remove automated backup file at',
-            directoryEntry.uri,
-            '; Error:',
-            error,
-          );
-          // don't rethrow, continue with all the other files instead
-          continue;
-        }
+    for (const { directoryEntry } of outdated) {
+      try {
+        this.uiLog.info(
+          'Deleting outdated backup file',
+          directoryEntry.name,
+          'at URI',
+          directoryEntry.uri,
+        );
+        await Filesystem.deleteFile({ path: directoryEntry.uri });
+      } catch (error) {
+        this.uiLog.error(
+          'Could not remove automated backup file at',
+          directoryEntry.uri,
+          '; Error:',
+          error,
+        );
+        // don't rethrow, continue with all the other files instead
+        continue;
       }
-    } catch (error) {
-      this.uiLog.error('Error occured in deleteOldAutomaticBackups', error);
-      throw error;
     }
   }
 

@@ -41,7 +41,6 @@ type GraphEntry = DeepReadonly<IGraph>;
 @Component({
   selector: 'app-graph',
   templateUrl: './graph.page.html',
-  styleUrls: ['./graph.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,

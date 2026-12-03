@@ -141,7 +141,7 @@
   },
   "e2e/brew-parameters.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 1
     }
   },
   "e2e/brew-several-beans.spec.ts": {
@@ -370,7 +370,7 @@
   },
   "e2e/reading-order.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 3
     }
   },
   "e2e/roasting-machine-edit.spec.ts": {
@@ -663,6 +663,12 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 3
     },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 5
+    },
     "no-async-promise-executor": {
       "count": 1
     },
@@ -683,11 +689,19 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 1
     },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-empty": {
       "count": 1
     },
     "prefer-const": {
       "count": 2
+    }
+  },
+  "src/app/baristamode/baristamode-statistics/baristamode-statistics.page.ts": {
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/app/beans/bean-popover-freeze/__tests__/bean-popover-freeze.component.spec.ts": {
@@ -723,8 +737,14 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
     "eqeqeq": {
       "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
     },
     "no-async-promise-executor": {
       "count": 1
@@ -780,6 +800,12 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-async-promise-executor": {
       "count": 1
     },
@@ -796,6 +822,12 @@
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
+    },
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
     },
     "no-empty": {
       "count": 1
@@ -840,6 +872,12 @@
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-empty": {
       "count": 2
     }
@@ -882,6 +920,12 @@
     "@typescript-eslint/no-floating-promises": {
       "count": 4
     },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-empty": {
       "count": 1
     }
@@ -922,6 +966,12 @@
     "@typescript-eslint/no-floating-promises": {
       "count": 4
     },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-var": {
       "count": 1
     }
@@ -957,6 +1007,9 @@
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/app/brew/brew-modal-import-shot-gaggiuino/brew-modal-import-shot-gaggiuino.component.ts": {
@@ -1063,6 +1116,11 @@
       "count": 1
     }
   },
+  "src/app/settings/sections/settings-data.component.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/app/statistic/__tests__/statistic.page.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
@@ -1081,6 +1139,9 @@
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
+    "max-lines-per-function": {
+      "count": 2
+    },
     "no-empty": {
       "count": 1
     }
@@ -1088,6 +1149,9 @@
   "src/app/water-section/water/water-add-type/water-add-type.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/app/water-section/water/water-add/water-add.component.ts": {
@@ -1182,6 +1246,9 @@
     "@typescript-eslint/no-unsafe-return": {
       "count": 4
     },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "prefer-const": {
       "count": 5
     }
@@ -1219,6 +1286,14 @@
       "count": 5
     }
   },
+  "src/classes/changeTracking/duplicateEntries.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/classes/devices/acaia/acaia.ts": {
     "@typescript-eslint/ban-ts-comment": {
       "count": 3
@@ -1248,6 +1323,9 @@
   "src/classes/devices/acaia/decoder.ts": {
     "@typescript-eslint/restrict-plus-operands": {
       "count": 5
+    },
+    "max-lines-per-function": {
+      "count": 1
     },
     "no-empty": {
       "count": 1
@@ -1518,6 +1596,12 @@
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-case-declarations": {
       "count": 1
     },
@@ -1684,6 +1768,11 @@
       "count": 1
     },
     "no-var": {
+      "count": 1
+    }
+  },
+  "src/classes/devices/index.ts": {
+    "complexity": {
       "count": 1
     }
   },
@@ -2048,8 +2137,19 @@
       "count": 1
     }
   },
+  "src/classes/parameter/orderBrewParameter.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
   "src/classes/preparation/preparation.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 2
+    },
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
       "count": 2
     },
     "prefer-const": {
@@ -2065,6 +2165,12 @@
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 4
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
     },
     "no-var": {
       "count": 1
@@ -2082,6 +2188,12 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 4
     },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
     "no-var": {
       "count": 1
     }
@@ -2092,6 +2204,12 @@
     },
     "@typescript-eslint/prefer-for-of": {
       "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
     }
   },
   "src/classes/preparationDevice/gaggimate/gaggimateShotData.ts": {
@@ -2162,6 +2280,9 @@
     "@typescript-eslint/prefer-promise-reject-errors": {
       "count": 2
     },
+    "max-lines-per-function": {
+      "count": 2
+    },
     "no-var": {
       "count": 1
     }
@@ -2192,6 +2313,9 @@
     },
     "eqeqeq": {
       "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
     },
     "no-async-promise-executor": {
       "count": 1
@@ -2230,6 +2354,12 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 20
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
     }
   },
   "src/classes/storageClass.ts": {
@@ -2237,6 +2367,12 @@
       "count": 22
     },
     "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 2
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 2
     },
     "no-empty": {
@@ -2270,12 +2406,12 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 2
+    },
+    "complexity": {
+      "count": 1
     }
   },
   "src/components/baristamode-brew-information/baristamode-brew-information.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "no-empty": {
       "count": 3
     }
@@ -2285,7 +2421,10 @@
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 6
+      "count": 5
+    },
+    "complexity": {
+      "count": 1
     },
     "eqeqeq": {
       "count": 1
@@ -2320,11 +2459,6 @@
   "src/components/brew-information/brew-information.component.html": {
     "@angular-eslint/template/eqeqeq": {
       "count": 1
-    }
-  },
-  "src/components/brew-information/brew-information.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
     }
   },
   "src/components/brew-share/__tests__/brew-share.component.spec.ts": {
@@ -2394,8 +2528,14 @@
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
+    "complexity": {
+      "count": 12
+    },
     "eqeqeq": {
       "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 16
     },
     "no-async-promise-executor": {
       "count": 1
@@ -2443,6 +2583,12 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
+    },
+    "complexity": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 5
     }
   },
   "src/components/brews/brew-brewing/__tests__/brew-brewing-field-order.spec.ts": {
@@ -2497,6 +2643,12 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 5
     },
+    "complexity": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 5
+    },
     "no-empty": {
       "count": 7
     },
@@ -2505,6 +2657,37 @@
     },
     "prefer-const": {
       "count": 2
+    }
+  },
+  "src/components/brews/graph/flow-series-buffer.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/brews/graph/inset-axes.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/brews/graph/overlays/cursor-labels.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/brews/graph/overlays/live-annotations.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/brews/graph/uplot-renderer.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/components/cupping-flavors/cupping-flavors.component.ts": {
@@ -2527,7 +2710,7 @@
   },
   "src/components/green-bean-information/green-bean-information.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/header/header-button.component.ts": {
@@ -2537,7 +2720,7 @@
   },
   "src/components/mill-information-card/mill-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/parameter/default-custom-parameter/default-custom-parameter.component.html": {
@@ -2557,12 +2740,15 @@
   },
   "src/components/preparation-information-card/preparation-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 9
+      "count": 8
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/suggestion-list/suggestion-list.component.ts": {
@@ -2584,9 +2770,14 @@
       "count": 2
     }
   },
+  "src/components/virtual-list/virtual-list.component.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
   "src/components/water-information-card/water-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/data/ai-import/__tests__/ai-field-prompts.spec.ts": {
@@ -2697,6 +2888,11 @@
       "count": 1
     }
   },
+  "src/directive/range-name.directive.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
   "src/directive/remove-empty-number.directive.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -2780,6 +2976,9 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 2
     },
+    "max-lines-per-function": {
+      "count": 2
+    },
     "no-async-promise-executor": {
       "count": 2
     },
@@ -2799,6 +2998,9 @@
     "@typescript-eslint/no-redundant-type-constituents": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
     "no-empty": {
       "count": 1
     }
@@ -2813,6 +3015,9 @@
       "count": 2
     },
     "@typescript-eslint/no-redundant-type-constituents": {
+      "count": 1
+    },
+    "complexity": {
       "count": 1
     },
     "no-empty": {
@@ -2881,6 +3086,12 @@
       "count": 3
     },
     "@typescript-eslint/no-misused-promises": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -3035,6 +3246,9 @@
     },
     "@typescript-eslint/no-empty-function": {
       "count": 1
+    },
+    "complexity": {
+      "count": 1
     }
   },
   "src/services/aiBeanImport/cloud-llm-communication.service.ts": {
@@ -3045,9 +3259,17 @@
       "count": 1
     }
   },
+  "src/services/aiBeanImport/cloud-model-list.service.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/services/aiBeanImport/field-extraction.service.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/services/aiBeanImport/llm-communication.service.ts": {
@@ -3063,6 +3285,11 @@
       "count": 3
     }
   },
+  "src/services/attachmentManifest/attachment-export.service.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/services/attachmentManifest/attachment-manifest.service.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 6
@@ -3071,6 +3298,9 @@
   "src/services/attachmentManifest/attachment-manifest.service.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/services/automaticBackup/automatic-backup.service.spec.ts": {
@@ -3081,6 +3311,12 @@
   "src/services/beanSortFilterHelper/bean-sort-filter-helper.service.ts": {
     "@typescript-eslint/no-unsafe-return": {
       "count": 2
+    },
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
     },
     "no-empty": {
       "count": 4
@@ -3097,8 +3333,18 @@
       "count": 8
     }
   },
+  "src/services/brewImport/brew-import.service.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
   "src/services/brewReferences/brew-references.service.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/services/brewReferences/brew-references.service.ts": {
+    "complexity": {
       "count": 1
     }
   },
@@ -3135,6 +3381,12 @@
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 10
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 9
     },
     "no-async-promise-executor": {
       "count": 6
@@ -3188,6 +3440,9 @@
   "src/services/intentHandler/brew-handoff.decoder.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
     }
   },
   "src/services/intentHandler/intent-handler.service.ts": {
@@ -3199,6 +3454,12 @@
     },
     "@typescript-eslint/prefer-string-starts-ends-with": {
       "count": 9
+    },
+    "complexity": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 6
     },
     "no-empty": {
       "count": 2
@@ -3250,6 +3511,9 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 1
     },
+    "max-lines-per-function": {
+      "count": 2
+    },
     "no-async-promise-executor": {
       "count": 1
     },
@@ -3270,6 +3534,9 @@
       "count": 6
     },
     "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     },
     "no-empty": {
@@ -3297,6 +3564,12 @@
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
     "no-async-promise-executor": {
       "count": 1
     },
@@ -3316,8 +3589,14 @@
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
+    "complexity": {
+      "count": 3
+    },
     "eqeqeq": {
       "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 6
     },
     "no-prototype-builtins": {
       "count": 9
@@ -3336,7 +3615,13 @@
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
     "eqeqeq": {
+      "count": 2
+    },
+    "max-lines-per-function": {
       "count": 2
     },
     "no-async-promise-executor": {
@@ -3448,6 +3733,9 @@
     "@typescript-eslint/only-throw-error": {
       "count": 1
     },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-empty": {
       "count": 1
     }
@@ -3466,6 +3754,12 @@
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
+    },
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 3
     },
     "no-async-promise-executor": {
       "count": 2
@@ -3494,6 +3788,9 @@
     "@typescript-eslint/restrict-plus-operands": {
       "count": 1
     },
+    "max-lines-per-function": {
+      "count": 2
+    },
     "no-empty": {
       "count": 3
     },
@@ -3501,9 +3798,81 @@
       "count": 1
     }
   },
+  "src/stores/beans/bean-action-rules.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/stores/beans/bean-share-card-rules.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/stores/brews/brew-action-rules.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/stores/brews/brew-action-runner.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/stores/brews/brew-list-rules.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/stores/brews/brew-share-card-rules.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/stores/brews/flow-cut-rules.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/stores/brews/unwrapped-rules.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/stores/brews/widget-snapshot.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/stores/delete-commands.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
   "src/stores/settings/__tests__/backup-commands.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
+    }
+  },
+  "src/stores/settings/backup-commands.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/stores/settings/known-device-rules.ts": {
+    "complexity": {
+      "count": 1
     }
   },
   "src/test-utils/__tests__/synthetic-data.spec.ts": {
@@ -3514,6 +3883,9 @@
   "src/test-utils/legacy-data-fixture.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 7
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/test-utils/mock-services.ts": {

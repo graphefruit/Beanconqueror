@@ -46,7 +46,6 @@ const REF_OF_TYPE: Readonly<Record<string, BrewRowRef>> = {
 @Component({
   selector: 'app-bean-associated-brews',
   templateUrl: './associated-brews.component.html',
-  styleUrls: ['./associated-brews.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     VirtualListComponent,

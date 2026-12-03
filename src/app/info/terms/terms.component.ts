@@ -9,7 +9,6 @@ import { HeaderComponent } from '../../../components/header/header.component';
 @Component({
   selector: 'terms',
   templateUrl: './terms.component.html',
-  styleUrls: ['./terms.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,

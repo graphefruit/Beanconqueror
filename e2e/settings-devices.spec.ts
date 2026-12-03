@@ -564,6 +564,14 @@ function withKnownThermometers(settings: StoredSettings): void {
   ];
 }
 
+/**
+ * Waits until the dialog has opened: at the end of its animation Ionic moves
+ * the focus to the dialog, so a key sent before would be lost.
+ */
+async function opened(dialog: Locator): Promise<void> {
+  await expect(dialog).toBeFocused();
+}
+
 async function knownIds(page: Page): Promise<unknown[]> {
   const settings = await storedSettings(page);
   return (
@@ -596,6 +604,7 @@ test('the known thermometers are renamed and forgotten with the keyboard, the on
   await rename.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('alertdialog', { name: 'Rename device' });
+  await opened(dialog);
   const field = dialog.getByRole('textbox', { name: 'Name of the device' });
   await field.fill('Grill');
   await dialog.getByRole('button', { name: 'Save' }).press('Enter');
@@ -615,11 +624,13 @@ test('the known thermometers are renamed and forgotten with the keyboard, the on
   await expect(forgetKitchen).toBeFocused();
   await page.keyboard.press('Enter');
   const question = page.getByRole('alertdialog', { name: 'Forget device?' });
+  await opened(question);
   await question.getByRole('button', { name: 'No' }).press('Enter');
   await dialogsClosed(page);
   await expect(devices).toHaveCount(2);
 
   await forgetKitchen.press('Enter');
+  await opened(question);
   await question.getByRole('button', { name: 'Yes' }).press('Enter');
   await dialogsClosed(page);
   await expect(devices).toHaveCount(1);
@@ -630,6 +641,7 @@ test('the known thermometers are renamed and forgotten with the keyboard, the on
 
   // The thermometer in use is offline; forgetting it still disconnects it by its id.
   await page.getByRole('button', { name: 'Forget Grill' }).press('Enter');
+  await opened(question);
   await expect(question).toContainText(
     'Grill is disconnected and removed from the known devices.',
   );

@@ -86,7 +86,6 @@ import {
   isFrozen,
   isScannedBean,
   isSelfRoasted,
-  refreshFromQrCode,
   roastShownAs,
   showsCostPerKg,
 } from '../../stores/beans/bean-rules';
@@ -94,6 +93,7 @@ import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
+import { confirmAndDelete } from '../../stores/delete-flow';
 import { deleteBeanQuestion } from '../../stores/delete-rules';
 import {
   ActionsPopoverComponent,
@@ -562,16 +562,20 @@ export class BeanInformationComponent {
         const fromCode: Bean = await new BeanMapper().mapServerToClientBean(
           _scannedQRBean,
         );
-        Object.assign(
-          this.actionBean,
-          refreshFromQrCode(this.actionBean, fromCode),
-        );
-        await this.uiBeanStorage.update(this.actionBean);
-        this.uiAnalytics.trackEvent(
-          QR_TRACKING.TITLE,
-          QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
-        );
-        this.uiToast.showInfoToast('QR.BEAN_SUCCESSFULLY_REFRESHED');
+        if (
+          await this.beanCommands.refreshFromQrCode(
+            this.actionBean.config.uuid,
+            fromCode,
+          )
+        ) {
+          this.uiAnalytics.trackEvent(
+            QR_TRACKING.TITLE,
+            QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
+          );
+          this.uiToast.showInfoToast('QR.BEAN_SUCCESSFULLY_REFRESHED');
+        } else {
+          errorOccured = true;
+        }
       } else {
         errorOccured = true;
       }
@@ -590,44 +594,27 @@ export class BeanInformationComponent {
   }
 
   public async deleteBean(): Promise<void> {
-    const [question, ...kept] = deleteBeanQuestion(
-      'DELETE_BEAN_QUESTION',
-      this.deleteCommands.beanBrewCounts('bean', this.actionBean.config.uuid),
+    await confirmAndDelete(
+      { alert: this.uiAlert, toast: this.uiToast },
+      {
+        question: deleteBeanQuestion(
+          'DELETE_BEAN_QUESTION',
+          this.deleteCommands.beanBrewCounts(
+            'bean',
+            this.actionBean.config.uuid,
+          ),
+        ),
+        track: () =>
+          this.uiAnalytics.trackEvent(
+            BEAN_TRACKING.TITLE,
+            BEAN_TRACKING.ACTIONS.DELETE,
+          ),
+        run: () => this.deleteCommands.deleteBean(this.actionBean.config.uuid),
+        toast: 'TOAST_BEAN_DELETED_SUCCESSFULLY',
+        afterDeleted: () => this.resetSettings(),
+        spinner: 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
+      },
     );
-    const choice =
-      kept.length === 0
-        ? await this.uiAlert.showConfirm(
-            question.key,
-            'SURE_QUESTION',
-            true,
-            question.params,
-          )
-        : await this.uiAlert.showConfirmOfTexts(
-            [question, ...kept],
-            'SURE_QUESTION',
-          );
-    if (choice !== 'YES') {
-      return;
-    }
-
-    const deletion = await this.uiAlert.withLoadingSpinner(async () => {
-      this.uiAnalytics.trackEvent(
-        BEAN_TRACKING.TITLE,
-        BEAN_TRACKING.ACTIONS.DELETE,
-      );
-      const result = await this.deleteCommands.deleteBean(
-        this.actionBean.config.uuid,
-      );
-      if (result === 'deleted') {
-        this.uiToast.showInfoToast('TOAST_BEAN_DELETED_SUCCESSFULLY');
-        await this.resetSettings();
-      }
-      return result;
-    }, 'PLEASE_WAIT_DO_NOT_CLOSE_APP');
-    // After 'reported' the user has been told already.
-    if (deletion === 'failed') {
-      await this.uiAlert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
-    }
   }
 
   private async resetSettings() {

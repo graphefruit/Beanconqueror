@@ -379,7 +379,9 @@ writes:
   exists and all collections take writes, each collection is saved once, the
   brews first and the entry last. A command resolves false when nothing or
   not all was deleted, and the card then shows a message instead of the
-  toast. A water and a roasting machine take nothing along.
+  toast. The cards ask, delete and report through one function,
+  `confirmAndDelete()` (`src/stores/delete-flow.ts`). A water and a roasting
+  machine take nothing along.
   `WaterCommands.delete` (`src/stores/waters/water-commands.ts`) and the
   card `roasting-machine-information-card` first check that the collection of the entry takes writes, take the entry out
   of all brews or beans naming it with one `updateMany`, then remove it.
@@ -801,6 +803,9 @@ flowchart LR
   (`EXPORT_CHUNKING_CONFIG`). The first chunk stays in `Beanconqueror.json`.
 - `getJSONFromZIPArrayBufferContent()` reads the main file and appends the
   chunk files in order.
+- `BackupCommands.prepare()` (`src/stores/settings/backup-commands.ts`) sets
+  every collection the file lacks to an empty list, so an import replaces all
+  collections of the device, also grinders and barista brews.
 - `UIStorage.import()` (`src/services/uiStorage.ts`) first exports the current
   data as a safety backup, then writes every imported key except the
   local-only ones. If that fails, it writes the safety backup back and removes
@@ -1384,8 +1389,8 @@ stores, toggles a class on the document or talks to a device needs none of them.
 | `stateChange`, `Platform.resume` (`ScreenReaderState`)                                        | reads whether a screen reader is on                                                                               | signal `on`                                                                                                 |
 | `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message, preparation changed, automatic save and close of the brew form | loading popover: signal (`shownMessage`); brew filter and brew form: plain fields, moved with the brew form |
 
-The six popovers with an empty back handler are data corruption found, analytics,
-please activate analytics, QR code scanner, welcome and Meticulous help.
+The five popovers with an empty back handler are data corruption found, analytics,
+please activate analytics, QR code scanner and welcome.
 
 `EventQueueService` stays an event bus: a signal keeps only the last value, so two
 events in one task, as two storage changes, would arrive as one.
@@ -1504,6 +1509,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/classes/, src/inte
   signal.
 - Commands, runners and helpers import no screen class; the page or the overlay
   helper opens screens.
+  Example: `BrewActionRunner` (`src/stores/brews/brew-action-runner.ts`) runs
+  the actions of the brew card; the card opens the menu and the share screen.
 - Data changes reach the UI through store signals, not through
   `EventQueueService` or `attachOnEvent` (rule R3).
 

@@ -22,7 +22,6 @@ import { UIBeanHelper } from '../../../services/uiBeanHelper';
 @Component({
   selector: 'app-bean-popover-frozen-list',
   templateUrl: './bean-popover-frozen-list.component.html',
-  styleUrls: ['./bean-popover-frozen-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     VirtualListComponent,

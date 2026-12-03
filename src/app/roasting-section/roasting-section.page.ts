@@ -14,7 +14,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 @Component({
   selector: 'app-roasting-section',
   templateUrl: './roasting-section.page.html',
-  styleUrls: ['./roasting-section.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,

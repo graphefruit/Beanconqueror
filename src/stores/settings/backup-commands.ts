@@ -299,6 +299,8 @@ export class BackupCommands {
             this.uiWaterStorage,
             this.uiVersionStorage,
             this.uiGraphStorage,
+            this.uiMillStorage,
+            this.uiBaristamodeBrewStorage,
           ].map((storage) => storage.getDBPath()),
           this.settingsStore.settings(),
         ),

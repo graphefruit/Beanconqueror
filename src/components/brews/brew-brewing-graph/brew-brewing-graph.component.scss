@@ -38,10 +38,6 @@
     ion-icon {
       color: var(--card-color) !important;
     }
-
-    ion-icon > div.icon-inner > svg.s-ion-icon > g {
-      fill: var(--card-color) !important;
-    }
   }
 
   .brew-information-panel-barista {
@@ -73,8 +69,6 @@
       color: black;
     }
   }
-
-
 
   .brew-information-panel {
     ion-icon {

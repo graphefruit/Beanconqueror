@@ -3,11 +3,19 @@
   "reportDescriptionlessDisables": true,
   "reportNeedlessDisables": true,
   "rules": {
+    "block-no-empty": true,
     "declaration-property-unit-disallowed-list": {
       "font": ["px"],
       "font-size": ["px"],
       "line-height": ["px"]
-    }
+    },
+    "no-empty-source": true,
+    "selector-disallowed-list": [
+      ["/\\bion-slides\\b/", "/\\.icon-inner\\b/"],
+      {
+        "message": "ion-slides is gone since Ionic 7, and .icon-inner sits in the shadow root of ion-icon: the selector cannot match."
+      }
+    ]
   },
   "overrides": [
     {

@@ -50,50 +50,6 @@
     }
   }
 
-  ion-card.flow-profile.temperature-card {
-    ion-card-header {
-      background-color: #cc3311 !important;
-    }
-
-    ion-icon {
-      color: #cc3311 !important;
-    }
-  }
-
-  ion-card.flow-profile.pressure-card {
-    ion-card-header {
-      background-color: #05c793 !important;
-    }
-
-    ion-icon {
-      color: #05c793 !important;
-    }
-
-    ion-icon > div.icon-inner > svg.s-ion-icon > g {
-      fill: #05c793 !important;
-    }
-  }
-
-  ion-card.flow-profile.flow-card {
-    ion-card-header {
-      background-color: #09485d !important;
-    }
-
-    ion-icon {
-      color: #09485d !important;
-    }
-  }
-
-  ion-card.flow-profile.weight-card {
-    ion-card-header {
-      background-color: #cdc2ac !important;
-    }
-
-    ion-icon {
-      color: #cdc2ac !important;
-    }
-  }
-
   app-brew-graph-view {
     height: auto;
     margin: 16px 16px 0;
