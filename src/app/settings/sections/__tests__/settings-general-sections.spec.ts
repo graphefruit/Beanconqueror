@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+
 import { Subject } from 'rxjs';
 
 import { AI_PROVIDER_ENUM } from '../../../../enums/settings/aiProvider';
@@ -15,6 +17,7 @@ import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../../../stores/settings/backup-commands';
+import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { accessibleName } from '../../../../test-utils/accessible-name';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
 import { DataBackupComponent } from '../../../profile/data/data-backup.component';
@@ -271,6 +274,33 @@ describe('settings sections of the general tab', () => {
       );
       expect(harness.element.textContent).toContain(
         harness.t('BREW_BY_WEIGHT_WEBHOOK.HTTP_AUTH_WARNING'),
+      );
+    });
+
+    it('saves a typed address once, when the field is left, not per key', async () => {
+      const change = spyOn(
+        TestBed.inject(SettingsCommands),
+        'change',
+      ).and.callThrough();
+      const field = harness.element.querySelector<
+        HTMLElement & { value: string }
+      >('ion-input[id="webhook.url"]');
+      for (const value of ['1', '10', '10.0.0.1']) {
+        field.value = value;
+        field.dispatchEvent(new CustomEvent('ionInput', { detail: { value } }));
+      }
+      await harness.settle();
+      expect(change).not.toHaveBeenCalled();
+
+      field.dispatchEvent(new CustomEvent('ionBlur'));
+      await harness.settle();
+
+      expect(change.calls.allArgs()).toEqual([
+        [{ brew_by_weight_webhook: { url: '10.0.0.1' } }],
+        [{ brew_by_weight_webhook: { url: 'http://10.0.0.1' } }],
+      ]);
+      expect(harness.stored().brew_by_weight_webhook.url).toBe(
+        'http://10.0.0.1',
       );
     });
 

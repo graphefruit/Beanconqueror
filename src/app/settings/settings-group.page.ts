@@ -18,6 +18,7 @@ import {
   SettingsGroup,
 } from '../../stores/settings/settings-registry';
 import { focusOnEnter } from './group/focus-on-enter';
+import { saveInputOnPause } from './group/save-input-on-pause';
 import { scrollLock } from './group/scroll-lock';
 import { SettingsGroupComponent } from './group/settings-group.component';
 
@@ -56,6 +57,10 @@ export class SettingsGroupPage {
   public readonly title = computed(() => GROUP_LABEL_KEYS[this.group()]);
 
   protected readonly scroll = scrollLock();
+
+  public constructor() {
+    saveInputOnPause();
+  }
 
   public async ionViewDidEnter(): Promise<void> {
     await this.focusTarget();

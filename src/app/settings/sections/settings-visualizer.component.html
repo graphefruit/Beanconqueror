@@ -22,7 +22,7 @@
       <ion-item>
         <ion-input id="visualizer.url" [disabled]='settings().visualizer_server === visualizerServerEnum.VISUALIZER'
           (ionBlur)="normalizeUrl()" label-placement="stacked"
-          label='{{"VISUALIZER.URL" | translate}}' [ngModel]="settings().visualizer_url" (ngModelChange)="editor.change({ visualizer_url: $event })"
+          label='{{"VISUALIZER.URL" | translate}}' [ngModel]="settings().visualizer_url" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_url: $event })"
           autocapitalize="sentences" name="visualizer_url" placeholder="{{'VISUALIZER.URL' | translate}}"
           spellcheck="false" type="text" />
 
@@ -33,13 +33,13 @@
       </ion-item>
 
       <ion-item>
-        <ion-input id="visualizer.username" label-placement="stacked" label='{{"VISUALIZER.USERNAME" | translate}}' [ngModel]="settings().visualizer_username" (ngModelChange)="editor.change({ visualizer_username: $event })"
+        <ion-input id="visualizer.username" label-placement="stacked" label='{{"VISUALIZER.USERNAME" | translate}}' [ngModel]="settings().visualizer_username" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_username: $event })"
           name="visualizer_username" placeholder="{{'VISUALIZER.USERNAME' | translate}}" spellcheck="false"
           type="text" />
       </ion-item>
 
       <ion-item>
-        <ion-input id="visualizer.password" label-placement="stacked" label='{{"VISUALIZER.PASSWORD" | translate}}' [ngModel]="settings().visualizer_password" (ngModelChange)="editor.change({ visualizer_password: $event })"
+        <ion-input id="visualizer.password" label-placement="stacked" label='{{"VISUALIZER.PASSWORD" | translate}}' [ngModel]="settings().visualizer_password" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_password: $event })"
           name="visualizer_password" placeholder="{{'VISUALIZER.PASSWORD' | translate}}" spellcheck="false"
           type="password" />
       </ion-item>

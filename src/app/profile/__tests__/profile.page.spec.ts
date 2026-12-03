@@ -667,6 +667,10 @@ describe('ProfilePage', () => {
   it('locks the sliders beside the hub while the page scrolls', async () => {
     split.set(true);
     const fixture = open();
+    // Hub and group take the full width, not the reading column of a tablet.
+    expect((fixture.nativeElement as HTMLElement).classList).toContain(
+      'bq-split-page',
+    );
     const content = (fixture.nativeElement as HTMLElement).querySelector(
       'ion-content',
     );

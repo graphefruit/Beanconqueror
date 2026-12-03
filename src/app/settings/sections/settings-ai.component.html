@@ -19,12 +19,12 @@
     </ion-item>
     @if (settings().ai_provider !== aiProviderEnum.APPLE_INTELLIGENCE && settings().ai_provider !== aiProviderEnum.NO_PROVIDER) {
     <ion-item>
-      <ion-input id="ai.apiKey" label-placement="stacked" label='{{"CLOUD_AI_API_KEY" | translate}}' [ngModel]="settings().cloud_ai_api_key" (ngModelChange)="editor.change({ cloud_ai_api_key: $event })"
+      <ion-input id="ai.apiKey" label-placement="stacked" label='{{"CLOUD_AI_API_KEY" | translate}}' [ngModel]="settings().cloud_ai_api_key" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ cloud_ai_api_key: $event })"
         name="cloud_ai_api_key" placeholder="sk-..." spellcheck="false"
         type="password" />
     </ion-item>
     <ion-item>
-      <ion-input id="ai.model" label-placement="stacked" label='{{"CLOUD_AI_MODEL" | translate}}' [ngModel]="settings().cloud_ai_model" (ngModelChange)="editor.change({ cloud_ai_model: $event })"
+      <ion-input id="ai.model" label-placement="stacked" label='{{"CLOUD_AI_MODEL" | translate}}' [ngModel]="settings().cloud_ai_model" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ cloud_ai_model: $event })"
         name="cloud_ai_model" [placeholder]="modelPlaceholder()" spellcheck="false"
         type="text" />
       <ion-button slot="end" fill="clear" [attr.aria-label]="'CLOUD_AI_SELECT_MODEL' | translate" (click)="openModelPicker()">
@@ -33,13 +33,13 @@
     </ion-item>
     <ion-item>
       <ion-textarea id="ai.promptAppendix" label-placement="stacked" label='{{"CLOUD_AI_PROMPT_APPENDIX" | translate}}'
-        placeholder='{{"CLOUD_AI_PROMPT_APPENDIX_PLACEHOLDER" | translate}}' [ngModel]="settings().cloud_ai_prompt_appendix" (ngModelChange)="editor.change({ cloud_ai_prompt_appendix: $event })"
+        placeholder='{{"CLOUD_AI_PROMPT_APPENDIX_PLACEHOLDER" | translate}}' [ngModel]="settings().cloud_ai_prompt_appendix" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ cloud_ai_prompt_appendix: $event })"
         name="cloud_ai_prompt_appendix" [autoGrow]="true" rows="4" />
     </ion-item>
     }
     @if (settings().ai_provider === aiProviderEnum.CUSTOM) {
     <ion-item>
-      <ion-input id="ai.baseUrl" label-placement="stacked" label='{{"CLOUD_AI_BASE_URL" | translate}}' [ngModel]="settings().cloud_ai_base_url" (ngModelChange)="editor.change({ cloud_ai_base_url: $event })"
+      <ion-input id="ai.baseUrl" label-placement="stacked" label='{{"CLOUD_AI_BASE_URL" | translate}}' [ngModel]="settings().cloud_ai_base_url" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ cloud_ai_base_url: $event })"
         name="cloud_ai_base_url" placeholder="https://my-llm-server.com/v1" spellcheck="false"
         type="text" />
     </ion-item>

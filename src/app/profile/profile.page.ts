@@ -85,6 +85,7 @@ import {
   focusSetting,
   whenShown,
 } from '../settings/group/focus-setting';
+import { saveInputOnPause } from '../settings/group/save-input-on-pause';
 import { scrollLock } from '../settings/group/scroll-lock';
 import { SettingsGroupComponent } from '../settings/group/settings-group.component';
 import {
@@ -155,6 +156,8 @@ const SOCIAL_LINKS: SocialLink[] = [
   styleUrls: ['./profile.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ProfilePane],
+  // Hub and group side by side take the full width, not the reading column.
+  host: { '[class.bq-split-page]': 'split()' },
   imports: [
     NgTemplateOutlet,
     RouterLink,
@@ -278,6 +281,8 @@ export class ProfilePage {
   });
 
   constructor() {
+    // Text fields of a group beside the hub save on blur.
+    saveInputOnPause();
     // Once a page opened in the pane has rendered, its title takes focus so
     // it is read, or the control a search hit asked for does.
     // Back from a page, the row that opened it takes focus instead.
