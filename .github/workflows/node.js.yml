@@ -23,6 +23,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The ratchets compare with the commit where the branch left feature/relaunch.
+          fetch-depth: 0
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -37,7 +40,6 @@ jobs:
       - run: pnpm lint
         timeout-minutes: 3
       # Frozen numbers (lint suppressions, old code below the coverage threshold) may not grow compared with feature/relaunch.
-      - run: git fetch --no-tags --depth=1 origin +refs/heads/feature/relaunch:refs/remotes/origin/feature/relaunch
       - run: pnpm check:ratchets
         timeout-minutes: 2
       - run: pnpm run build

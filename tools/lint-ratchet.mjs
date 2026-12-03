@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { BASE_REF, readBaseFile, REPOSITORY } from './ratchet-base.mjs';
+import { baseLabel, readBaseFile, REPOSITORY } from './ratchet-base.mjs';
 
 const SUPPRESSIONS = 'eslint-suppressions.json';
 const CONFIG = 'eslint.config.mjs';
@@ -88,7 +88,7 @@ async function main() {
     await baseSeverity(),
   );
   console.log(
-    `Lint suppressions: ${totalCount(current)} (${BASE_REF}: ${totalCount(base)}).`,
+    `Lint suppressions: ${totalCount(current)} (${baseLabel()}: ${totalCount(base)}).`,
   );
   if (frozen.length > 0) {
     console.log(`Newly frozen rules: ${frozen.join(', ')}.`);

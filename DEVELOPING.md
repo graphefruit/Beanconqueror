@@ -94,8 +94,9 @@ existing errors are frozen only in the own commit of a newly enabled rule:
 pnpm exec eslint "src/**/*.ts" "src/**/*.html" --suppress-rule <rule id>
 ```
 
-`pnpm check:ratchets` (also in CI) compares the file with `origin/feature/relaunch` and fails when a
-rule has more suppressions there, unless `feature/relaunch` does not report that rule as an error yet.
+`pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
+`origin/feature/relaunch` and fails when a rule has more suppressions, unless that commit did not
+report the rule as an error yet.
 
 Every new component must be `OnPush`: `@angular-eslint/prefer-on-push-component-change-detection`
 fails a component with `ChangeDetectionStrategy.Eager`, and the existing ones are suppressed.

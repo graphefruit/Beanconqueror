@@ -15,21 +15,36 @@ function git(...args) {
   });
 }
 
+let forkPoint;
+
 /**
- * The file as the base branch has it, or null when it does not exist there
- * yet. Throws when the base branch itself is missing: a ratchet without a base
- * would pass anything.
+ * The commit where this branch left the base branch. Comparing with it, not
+ * with the tip, keeps a branch that is behind from failing on numbers that
+ * fell on the base meanwhile, and from loading a newer base configuration.
+ * Throws when the base branch or the history is missing: a ratchet without a
+ * base would pass anything.
  */
-export function readBaseFile(file) {
+export function baseCommit() {
   try {
-    git('rev-parse', '--verify', '--quiet', `${BASE_REF}^{commit}`);
+    forkPoint ??= git('merge-base', 'HEAD', BASE_REF).trim();
   } catch {
     throw new Error(
-      `${BASE_REF} is not available. Fetch it first: git fetch origin feature/relaunch`,
+      `No common commit with ${BASE_REF}. Fetch it with its history first: git fetch origin feature/relaunch`,
     );
   }
+  return forkPoint;
+}
+
+/** Names the base in messages. */
+export function baseLabel() {
+  return `${BASE_REF} at ${baseCommit().slice(0, 9)}`;
+}
+
+/** The file at the base commit, or null when it did not exist there yet. */
+export function readBaseFile(file) {
+  const commit = baseCommit();
   try {
-    return git('show', `${BASE_REF}:${file}`);
+    return git('show', `${commit}:${file}`);
   } catch {
     return null;
   }

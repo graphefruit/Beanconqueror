@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { BASE_REF, readBaseFile, REPOSITORY } from './ratchet-base.mjs';
+import { baseLabel, readBaseFile, REPOSITORY } from './ratchet-base.mjs';
 
 const OLD_CODE = 'tools/coverage-old-code.json';
 
@@ -25,7 +25,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     current,
   );
   console.log(
-    `Old code below the coverage threshold: ${current.length} files${baseText === null ? '' : ` (${BASE_REF}: ${JSON.parse(baseText).length})`}.`,
+    `Old code below the coverage threshold: ${current.length} files${baseText === null ? '' : ` (${baseLabel()}: ${JSON.parse(baseText).length})`}.`,
   );
   added.forEach((file) =>
     console.error(
