@@ -2,6 +2,7 @@ import { signal, type WritableSignal } from '@angular/core';
 
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 describe('BrewBrewingGraphComponent reset while editing', () => {
@@ -85,6 +86,18 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     expect(component.flow_profile_raw).toEqual(new BrewFlow());
     expect(redrawGraph).toHaveBeenCalledOnceWith();
     expect(flowProfileShown()).toBeFalse();
+  });
+
+  it('tares the scale and stops and resets its timer', async () => {
+    bleManager.getScale.and.returnValue(scale);
+
+    await component.timerReset(undefined);
+
+    expect(scale.tare).toHaveBeenCalledTimes(1);
+    expect(scale.setTimer.calls.allArgs()).toEqual([
+      [SCALE_TIMER_COMMAND.STOP],
+      [SCALE_TIMER_COMMAND.RESET],
+    ]);
   });
 
   it('keeps file and reference when nothing is connected', async () => {
