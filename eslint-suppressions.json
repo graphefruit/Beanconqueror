@@ -2577,7 +2577,7 @@
   },
   "src/components/preparation-information-card/preparation-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 9
+      "count": 4
     }
   },
   "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {
