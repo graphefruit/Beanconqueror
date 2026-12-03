@@ -107,11 +107,136 @@ const TECHNICAL_ERROR =
 /** A method of the class that is given the error chooses a key from it. */
 const KEY_FROM_ERROR = /this\.\w+\(\s*_?\w+\s*\)/g;
 
-const LITERAL_KEY_USES = [
-  /(['"])([^'"\n{}]+?)\1\s*\|\s*translate/g,
-  /translate\.(?:instant|get)\(\s*(['`])([^'`\n]+?)\1/g,
-  MESSAGE_CALL,
-];
+/** A key in quotes, or the start of a key put together at run time. */
+const QUOTED_KEY =
+  /(['"])([A-Z][A-Z0-9_]*(?:\.[A-Z0-9_]+)*\.?)\1|`([A-Z][A-Z0-9_.]*)\$\{/g;
+
+/** A quoted value that is compared, not shown, e.g. `mode === 'P1' ? … : …`. */
+const COMPARED = /(?:[=!]==?\s*$)|(?:^\s*[=!]==?)/;
+
+/** The keys in `code`, as `[key, isPrefix]`; a prefix ends where a value is put in. */
+function quotedKeys(code: string): [string, boolean][] {
+  const keys: [string, boolean][] = [];
+  for (const match of code.matchAll(QUOTED_KEY)) {
+    const before = code.slice(Math.max(0, match.index - 4), match.index);
+    const after = code.slice(match.index + match[0].length).slice(0, 4);
+    if (COMPARED.test(before) || COMPARED.test(after)) {
+      continue;
+    }
+    const key = match[2] ?? match[3];
+    const prefix =
+      match[3] !== undefined ||
+      key.endsWith('_') ||
+      key.endsWith('.') ||
+      /^\s*\+/.test(after);
+    keys.push([key, prefix]);
+  }
+  return keys;
+}
+
+/**
+ * The code of the first argument of the call whose "(" ends at `start`,
+ * texts included.
+ */
+function firstArgument(source: string, start: number): string {
+  let depth = 1;
+  let i = start;
+  for (; i < source.length; i++) {
+    const char = source[i];
+    if (char === "'" || char === '"' || char === '`') {
+      i = endOfText(source, i);
+    } else if ('([{'.includes(char)) {
+      depth++;
+    } else if (')]}'.includes(char)) {
+      depth--;
+    }
+    if (depth === 0 || (depth === 1 && char === ',')) {
+      break;
+    }
+  }
+  return source.slice(start, i);
+}
+
+/**
+ * Template expressions that are translated: `{{ … | translate }}` and bound
+ * attributes. Only the part before the last `| translate` holds keys; the
+ * parameters of the pipe hold values.
+ */
+function translatedExpressions(code: string): string[] {
+  const expressions: string[] = [];
+  for (const match of code.matchAll(/\{\{([\s\S]*?)\}\}|=\s*"([^"]*)"/g)) {
+    const expression = (match[1] ?? match[2]).replace(
+      /\|\s*translate\s*:\s*\{(?:[^{}]|\{[^{}]*\})*\}/g,
+      '| translate',
+    );
+    const last = expression.search(
+      /\|\s*translate\b(?![\s\S]*\|\s*translate\b)/,
+    );
+    if (last >= 0) {
+      expressions.push(expression.slice(0, last));
+    }
+  }
+  return expressions;
+}
+
+/** Properties of objects whose text value is a key that is translated later. */
+const KEY_PROPERTY =
+  /\b\w*(?:[kK]ey|[lL]abel|[tT]itle|[tT]ext|[mM]essage|[hH]int|[dD]escription|[hH]eading)\s*:\s*/g;
+
+/**
+ * Functions that append an ending to the key they are given, with the
+ * endings: they choose the plural form at run time.
+ */
+const KEY_COMPOSERS: Readonly<Record<string, readonly string[]>> = {
+  deleteQuestion: ['_NONE', '_ONE', '_OTHER'],
+  deleteBeanQuestion: ['_NONE', '_ONE', '_OTHER'],
+  countLine: ['_COUNT_ONE', '_COUNT_OTHER'],
+};
+
+/**
+ * Every key that can be found in the source without running it, as
+ * `[key, isPrefix]`: in translated template expressions, in the first
+ * argument of `translate.instant`/`get`/`stream` and of the message calls,
+ * as the text value of key, label or title properties, and given to the
+ * `KEY_COMPOSERS` with each of their endings. Keys put together from a prefix
+ * and a value (`'BEAN_MIX_' + …`) give their prefix.
+ */
+function keysUsed(source: string): [string, boolean][] {
+  const keys: [string, boolean][] = [];
+  let code = source;
+  for (const [composer, endings] of Object.entries(KEY_COMPOSERS)) {
+    for (const match of source.matchAll(new RegExp(`\\b${composer}\\(`, 'g'))) {
+      const start = match.index + match[0].length;
+      const argument = firstArgument(source, start);
+      for (const [key, prefix] of quotedKeys(argument)) {
+        keys.push(
+          ...endings.map((ending): [string, boolean] => [key + ending, prefix]),
+        );
+      }
+      // Its argument is no key of its own for the calls around it.
+      code =
+        code.slice(0, start) +
+        ' '.repeat(argument.length) +
+        code.slice(start + argument.length);
+    }
+  }
+  keys.push(...translatedExpressions(code).flatMap(quotedKeys));
+  for (const match of code.matchAll(
+    /translate\.(?:instant|get|stream)\(|\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(/g,
+  )) {
+    keys.push(
+      ...quotedKeys(firstArgument(code, match.index + match[0].length)),
+    );
+  }
+  for (const match of code.matchAll(KEY_PROPERTY)) {
+    // Single words such as a button's "X" are often plain text here.
+    const value = code
+      .slice(match.index + match[0].length)
+      .match(/^(['"])[A-Z0-9]*[_.][A-Z0-9_.]*\1|^`[A-Z0-9_.]*\$\{/);
+    keys.push(...quotedKeys(value?.[0] ?? ''));
+  }
+  return keys;
+}
 
 /**
  * Keys that are known to be missing, each with the reason they are not
@@ -123,22 +248,18 @@ describe('texts in the source', () => {
   test('every key the app shows exists in English and German', () => {
     const missing: string[] = [];
     for (const { path, text: source } of sources(/\.(html|ts)$/)) {
-      const code = withoutComments(source);
-      for (const pattern of LITERAL_KEY_USES) {
-        for (const match of code.matchAll(pattern)) {
-          const key = match[2];
-          // Prefixes of keys put together at run time end in _ or .
-          if (
-            !KEY.test(key) ||
-            key.endsWith('_') ||
-            KNOWN_MISSING_KEYS.has(key)
-          ) {
-            continue;
-          }
-          for (const language of ['en', 'de'] as const) {
-            if (!KEYS_OF[language].has(key)) {
-              missing.push(`${path}: ${key} (${language})`);
-            }
+      for (const [key, prefix] of keysUsed(withoutComments(source))) {
+        if (KNOWN_MISSING_KEYS.has(key)) {
+          continue;
+        }
+        for (const language of ['en', 'de'] as const) {
+          const keys = KEYS_OF[language];
+          // A prefix needs at least one key to complete it.
+          const found = prefix
+            ? [...keys].some((k) => k.startsWith(key) && k !== key)
+            : keys.has(key);
+          if (!found) {
+            missing.push(`${path}: ${key}${prefix ? '…' : ''} (${language})`);
           }
         }
       }
