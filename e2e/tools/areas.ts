@@ -152,6 +152,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
     '@brew',
     '@info',
     '@settings',
+    '@date',
   ],
   'e2e/share-logs.spec.ts': ['@info'],
   [SMOKE_SPEC]: ['@app'],

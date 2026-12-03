@@ -62,7 +62,9 @@ const SCREENS: Screen[] = [
   {
     name: 'brew form',
     open: async (page) => {
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       await page.locator('dashboard app-header-button button').click();
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       await expect(page.locator('ion-modal brew-add')).toBeVisible();
     },
     known: {
@@ -88,10 +90,12 @@ for (const screen of SCREENS) {
         data.SETTINGS[0].language = appLanguage;
       });
       await page.goto('/');
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       await expect(page.locator('html')).toHaveAttribute(
         'lang',
         appLanguage.replace('_', '-'),
       );
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       await expect(page.locator('ion-tab-bar')).toBeVisible();
       await screen.open(page);
     });

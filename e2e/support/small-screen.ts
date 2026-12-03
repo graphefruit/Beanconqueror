@@ -22,6 +22,7 @@ import {
 export async function frontPage(page: Page): Promise<Locator> {
   await waitForAnimations(page);
   // The same element list as nth() below: the locator also pierces shadow roots.
+  // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
   const pages = page.locator('.ion-page');
   const index = await pages.evaluateAll((elements) => {
     const isFront = (element: Element) =>
@@ -44,6 +45,7 @@ export async function screenParts(page: Page): Promise<Locator[]> {
   const inModal = await front.evaluate(
     (element) => element.closest('ion-modal') !== null,
   );
+  // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
   const tabBar = page.locator('ion-tab-bar');
   return inModal || !(await tabBar.isVisible()) ? [front] : [front, tabBar];
 }
@@ -53,7 +55,7 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const front = await frontPage(page);
   const { scrollers, edges, viewportWidth } = await front.evaluate(
     (frontElement) => {
-      const describe = (element: Element) =>
+      const nameOf = (element: Element) =>
         [element.tagName.toLowerCase(), element.classList[0]]
           .filter(Boolean)
           .join('.');
@@ -70,7 +72,7 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
         extent('body', document.body),
         ...contents.map((content) =>
           extent(
-            describe(content),
+            nameOf(content),
             content.shadowRoot?.querySelector('.inner-scroll') ?? content,
           ),
         ),
@@ -98,7 +100,7 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
         .map((element) => {
           const rect = element.getBoundingClientRect();
           return {
-            name: describe(element),
+            name: nameOf(element),
             left: rect.left,
             right: rect.right,
           };
