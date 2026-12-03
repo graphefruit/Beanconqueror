@@ -44,6 +44,7 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { BrewActionRunner } from '../../../stores/brews/brew-action-runner';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
 import { DeleteCommands } from '../../../stores/delete-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -60,6 +61,12 @@ describe('BrewInformationComponent', () => {
   /** The settings as the store hands them out after a change. */
   const changeSettings = (change: Partial<Settings>) =>
     storedSettings.set(Object.assign(new Settings(), settings, change));
+  /** Runs an action of the menu on the brew the card shows, as the card does. */
+  const run = (action: BREW_ACTION) =>
+    TestBed.inject(BrewActionRunner).run(
+      action,
+      fixture.componentInstance.brew(),
+    );
 
   beforeEach(async () => {
     settings = new Settings();
@@ -561,7 +568,7 @@ describe('BrewInformationComponent', () => {
       it('marks the stored brew and reports it once saved, leaving the shown one to be read anew', async () => {
         commands.setFavourite.and.resolveTo(true);
 
-        await fixture.componentInstance.toggleFavourite();
+        await run(BREW_ACTION.TOGGLE_FAVOURITE);
 
         expect(commands.setFavourite).toHaveBeenCalledOnceWith('brew-1', true);
         expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
@@ -574,7 +581,7 @@ describe('BrewInformationComponent', () => {
         brew.favourite = true;
         commands.setFavourite.and.resolveTo(true);
 
-        await fixture.componentInstance.toggleFavourite();
+        await run(BREW_ACTION.TOGGLE_FAVOURITE);
 
         expect(commands.setFavourite).toHaveBeenCalledOnceWith('brew-1', false);
         expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
@@ -585,7 +592,7 @@ describe('BrewInformationComponent', () => {
       it('tells the user and shows no success when nothing was saved', async () => {
         commands.setFavourite.and.resolveTo(false);
 
-        await fixture.componentInstance.toggleFavourite();
+        await run(BREW_ACTION.TOGGLE_FAVOURITE);
 
         expect(toast.showInfoToast).not.toHaveBeenCalled();
         expect(alert.showMessage).toHaveBeenCalledOnceWith(
@@ -601,7 +608,7 @@ describe('BrewInformationComponent', () => {
       it('marks the brew with one command', async () => {
         commands.setBestBrew.and.resolveTo(true);
 
-        await fixture.componentInstance.toggleBestBrew();
+        await run(BREW_ACTION.TOGGLE_BEST_BREW);
 
         expect(commands.setBestBrew).toHaveBeenCalledOnceWith('brew-1', true);
         expect(alert.showMessage).not.toHaveBeenCalled();
@@ -611,7 +618,7 @@ describe('BrewInformationComponent', () => {
         brew.best_brew = true;
         commands.setBestBrew.and.resolveTo(true);
 
-        await fixture.componentInstance.toggleBestBrew();
+        await run(BREW_ACTION.TOGGLE_BEST_BREW);
 
         expect(commands.setBestBrew).toHaveBeenCalledOnceWith('brew-1', false);
       });
@@ -619,7 +626,7 @@ describe('BrewInformationComponent', () => {
       it('tells the user when nothing was saved', async () => {
         commands.setBestBrew.and.resolveTo(false);
 
-        await fixture.componentInstance.toggleBestBrew();
+        await run(BREW_ACTION.TOGGLE_BEST_BREW);
 
         expect(brew.best_brew).toBeFalse();
         expect(alert.showMessage).toHaveBeenCalledOnceWith(
@@ -634,7 +641,7 @@ describe('BrewInformationComponent', () => {
         commands.setBestBrew.and.resolveTo(false);
         spyOn(StorageClass, 'getMessagesShown').and.returnValues(3, 4);
 
-        await fixture.componentInstance.toggleBestBrew();
+        await run(BREW_ACTION.TOGGLE_BEST_BREW);
 
         expect(alert.showMessage).not.toHaveBeenCalled();
       });
@@ -648,7 +655,7 @@ describe('BrewInformationComponent', () => {
       it('deletes the brew after asking and reports it', async () => {
         deletes.deleteBrew.and.resolveTo('deleted');
 
-        await fixture.componentInstance.deleteBrew();
+        await run(BREW_ACTION.DELETE);
 
         expect(deletes.deleteBrew).toHaveBeenCalledOnceWith('brew-1');
         expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
@@ -660,7 +667,7 @@ describe('BrewInformationComponent', () => {
       it('deletes nothing when the user does not confirm', async () => {
         alert.showConfirm.and.resolveTo('NO');
 
-        await fixture.componentInstance.deleteBrew();
+        await run(BREW_ACTION.DELETE);
 
         expect(deletes.deleteBrew).not.toHaveBeenCalled();
       });
@@ -668,7 +675,7 @@ describe('BrewInformationComponent', () => {
       it('tells the user and shows no success when it was not deleted', async () => {
         deletes.deleteBrew.and.resolveTo('failed');
 
-        await fixture.componentInstance.deleteBrew();
+        await run(BREW_ACTION.DELETE);
 
         expect(toast.showInfoToast).not.toHaveBeenCalled();
         expect(alert.showMessage).toHaveBeenCalledOnceWith(
@@ -682,7 +689,7 @@ describe('BrewInformationComponent', () => {
       it('adds no message of its own when the storage has told the user', async () => {
         deletes.deleteBrew.and.resolveTo('reported');
 
-        await fixture.componentInstance.deleteBrew();
+        await run(BREW_ACTION.DELETE);
 
         expect(toast.showInfoToast).not.toHaveBeenCalled();
         expect(alert.showMessage).not.toHaveBeenCalled();
@@ -766,7 +773,7 @@ describe('BrewInformationComponent', () => {
       brewHelper.copyBrewToRepeat.and.returnValue(copy);
       commands.repeat.and.resolveTo(true);
 
-      await fixture.componentInstance.fastRepeatBrew();
+      await run(BREW_ACTION.FAST_REPEAT);
 
       expect(commands.repeat).toHaveBeenCalledOnceWith(copy);
       expect(tracking.trackBrew).toHaveBeenCalledOnceWith(copy);
@@ -780,7 +787,7 @@ describe('BrewInformationComponent', () => {
       render(makeBrew());
       brewHelper.copyBrewToRepeat.and.returnValue(undefined);
 
-      await fixture.componentInstance.fastRepeatBrew();
+      await run(BREW_ACTION.FAST_REPEAT);
 
       expect(alert.showMessage).toHaveBeenCalledOnceWith(
         'BREW_REPEAT_MISSING_DATA',
@@ -797,7 +804,7 @@ describe('BrewInformationComponent', () => {
       brewHelper.repeatBeansState.and.returnValue('archived');
       brewHelper.copyBrewToRepeat.and.returnValue(makeBrew());
 
-      await fixture.componentInstance.fastRepeatBrew();
+      await run(BREW_ACTION.FAST_REPEAT);
 
       expect(alert.showMessage).toHaveBeenCalledOnceWith(
         'BREW_REPEAT_ARCHIVED_BEAN',
@@ -816,7 +823,7 @@ describe('BrewInformationComponent', () => {
       commands.repeat.and.resolveTo(false);
       spyOn(StorageClass, 'getMessagesShown').and.returnValues(3, 4);
 
-      await fixture.componentInstance.fastRepeatBrew();
+      await run(BREW_ACTION.FAST_REPEAT);
 
       expect(alert.showMessage).not.toHaveBeenCalled();
       expect(tracking.trackBrew).not.toHaveBeenCalled();
@@ -831,7 +838,7 @@ describe('BrewInformationComponent', () => {
       // A collection that was not read reports its refused writes only once
       spyOn(StorageClass, 'getMessagesShown').and.returnValue(4);
 
-      await fixture.componentInstance.fastRepeatBrew();
+      await run(BREW_ACTION.FAST_REPEAT);
 
       expect(alert.showMessage).toHaveBeenCalledOnceWith(
         'STORAGE_SAVE_FAILED',
@@ -863,7 +870,7 @@ describe('BrewInformationComponent', () => {
     it('uploads the brew under the spinner', async () => {
       visualizer.uploadToVisualizer.and.resolveTo();
 
-      await fixture.componentInstance.shareToVisualizer();
+      await run(BREW_ACTION.VISUALIZER);
 
       expect(visualizer.uploadToVisualizer).toHaveBeenCalledOnceWith(
         fixture.componentInstance.brew(),
@@ -877,9 +884,7 @@ describe('BrewInformationComponent', () => {
         new Error('Visualizer id not saved'),
       );
 
-      await expectAsync(
-        fixture.componentInstance.shareToVisualizer(),
-      ).toBeResolved();
+      await expectAsync(run(BREW_ACTION.VISUALIZER)).toBeResolved();
 
       expect(alert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
     });
@@ -911,70 +916,96 @@ describe('BrewInformationComponent', () => {
     });
   });
 
-  describe('menu by the settings', () => {
-    async function visibleRoles(): Promise<string[]> {
-      const pick = spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(
-        undefined,
-      );
-      await fixture.componentInstance.showBrewActions(new MouseEvent('click'));
-      return pick.calls
+  it('shows the whole menu of a brew in its order', async () => {
+    const brew = makeBrew();
+    brew.flow_profile = 'brews/flow.json';
+    brew.coordinates.latitude = 48.1;
+    brew.attachments = ['photo.jpg'];
+    brew.favourite = true;
+    render(brew);
+    Object.assign(TestBed.inject(UIBrewHelper), { fieldVisible: () => true });
+    changeSettings({
+      fast_brew_repeat: true,
+      best_brew: true,
+      track_brew_coordinates: true,
+      visualizer_active: true,
+      visualizer_upload_automatic: false,
+      visualizer_username: 'user',
+      visualizer_password: 'secret',
+    });
+    const pick = spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(
+      undefined,
+    );
+
+    await fixture.componentInstance.showBrewActions(new MouseEvent('click'));
+
+    expect(
+      pick.calls
         .mostRecent()
         .args[1].items.filter(
           (item) => item.itemType === 'action' && item.visible !== false,
         )
-        .map((item) => (item.itemType === 'action' ? item.role : ''))
-        .filter((role) =>
-          [
-            BREW_ACTION.FAST_REPEAT,
-            BREW_ACTION.TOGGLE_BEST_BREW,
-            BREW_ACTION.SHOW_MAP_COORDINATES,
-            BREW_ACTION.VISUALIZER,
-          ].includes(role as BREW_ACTION),
-        );
-    }
-
-    function locatedBrewWithFlow(): Brew {
-      const brew = makeBrew();
-      brew.flow_profile = 'brews/flow.json';
-      brew.coordinates.latitude = 48.1;
-      return brew;
-    }
-
-    it('offers what the settings turn on, read when the menu opens', async () => {
-      const brew = locatedBrewWithFlow();
-      render(brew);
-      Object.assign(TestBed.inject(UIBrewHelper), { fieldVisible: () => true });
-      changeSettings({
-        fast_brew_repeat: false,
-        best_brew: false,
-        track_brew_coordinates: false,
-        visualizer_active: false,
-      });
-
-      expect(await visibleRoles()).toEqual([]);
-    });
-
-    it('offers fast repeat, best brew, map and Visualizer when they are on', async () => {
-      const brew = locatedBrewWithFlow();
-      render(brew);
-      Object.assign(TestBed.inject(UIBrewHelper), { fieldVisible: () => true });
-      changeSettings({
-        fast_brew_repeat: true,
-        best_brew: true,
-        track_brew_coordinates: true,
-        visualizer_active: true,
-        visualizer_upload_automatic: false,
-        visualizer_username: 'user',
-        visualizer_password: 'secret',
-      });
-
-      expect(await visibleRoles()).toEqual([
+        .map((item) =>
+          item.itemType === 'action'
+            ? [item.role, item.translationKey, item.icon]
+            : [],
+        ),
+    ).toEqual([
+      [
+        BREW_ACTION.REPEAT,
+        'POPOVER_BREWS_OPTION_REPEAT',
+        'beanconqueror-repeat',
+      ],
+      [
         BREW_ACTION.FAST_REPEAT,
-        BREW_ACTION.TOGGLE_BEST_BREW,
+        'POPOVER_BREWS_OPTION_FAST_REPEAT',
+        'beanconqueror-fast-repeat',
+      ],
+      [
+        BREW_ACTION.TOGGLE_FAVOURITE,
+        'POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE',
+        'heart',
+      ],
+      [BREW_ACTION.TOGGLE_BEST_BREW, 'POPOVER_BEST_BREW', 'trophy-outline'],
+      [
+        BREW_ACTION.DETAIL,
+        'POPOVER_BREWS_OPTION_DETAIL',
+        'beanconqueror-detail',
+      ],
+      [BREW_ACTION.EDIT, 'POPOVER_BREWS_OPTION_EDIT', 'beanconqueror-edit'],
+      [
+        BREW_ACTION.RATING,
+        'BREW_DATA_RATING',
+        'beanconqueror-brew-rating-empty',
+      ],
+      [
+        BREW_ACTION.CUPPING,
+        'POPOVER_BREWS_OPTION_CUPPING',
+        'beanconqueror-cupping',
+      ],
+      [BREW_ACTION.SHARE, 'SHARE_CARD.MENU', 'share-social-outline'],
+      [
         BREW_ACTION.SHOW_MAP_COORDINATES,
+        'POPOVER_BREWS_OPTION_MAP_COORDINATES',
+        'beanconqueror-map',
+      ],
+      [
+        BREW_ACTION.PHOTO_GALLERY,
+        'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
+        'beanconqueror-photo-gallery',
+      ],
+      [
         BREW_ACTION.VISUALIZER,
-      ]);
-    });
+        'MANUAL_EXPORT_TO_VISUALIZER',
+        'beanconqueror-visualizer',
+      ],
+      [BREW_ACTION.SHOW_GRAPH, 'SHOW_GRAPH', 'analytics-outline'],
+      [
+        BREW_ACTION.DELETE,
+        'POPOVER_BREWS_OPTION_DELETE',
+        'beanconqueror-delete',
+      ],
+    ]);
   });
 
   describe('grind setting', () => {
@@ -1268,7 +1299,7 @@ describe('BrewInformationComponent', () => {
       spyOf(BrewCommands, 'repeat').and.resolveTo(true);
       spyOn(copy, 'getCaffeineAmount').and.returnValue(120);
 
-      await fixture.componentInstance.fastRepeatBrew();
+      await run(BREW_ACTION.FAST_REPEAT);
 
       expect(
         spyOf(UIHealthKit, 'trackCaffeineConsumption'),

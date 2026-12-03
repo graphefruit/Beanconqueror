@@ -251,11 +251,22 @@ describe('BaristamodeBrewInformationComponent', () => {
     expect(text(fixture)).toContain('00:31');
   });
 
-  describe('deleting', () => {
+  describe('deleting from the menu', () => {
+    /** Picks "Delete" in the menu of the shot. */
+    async function deleteShotFromMenu(
+      fixture: ComponentFixture<OnPushHostComponent>,
+    ): Promise<void> {
+      spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(BREW_ACTION.DELETE);
+      await card(fixture).showBrewActions({
+        stopPropagation: () => undefined,
+        stopImmediatePropagation: () => undefined,
+      } as unknown as Event);
+    }
+
     it('deletes the shot after the question and says so', async () => {
       const fixture = await render();
 
-      await card(fixture).deleteBrew();
+      await deleteShotFromMenu(fixture);
 
       expect(showConfirm).toHaveBeenCalledOnceWith(
         'DELETE_BREW_QUESTION',
@@ -272,7 +283,7 @@ describe('BaristamodeBrewInformationComponent', () => {
       showConfirm.and.resolveTo('NO');
       const fixture = await render();
 
-      await card(fixture).deleteBrew();
+      await deleteShotFromMenu(fixture);
 
       expect(deleteShot).not.toHaveBeenCalled();
       expect(showInfoToast).not.toHaveBeenCalled();
@@ -282,7 +293,7 @@ describe('BaristamodeBrewInformationComponent', () => {
       deleteShot.and.resolveTo(false);
       const fixture = await render();
 
-      await card(fixture).deleteBrew();
+      await deleteShotFromMenu(fixture);
 
       expect(showInfoToast).not.toHaveBeenCalled();
       expect(showMessage).toHaveBeenCalledOnceWith(
@@ -323,24 +334,41 @@ describe('BaristamodeBrewInformationComponent', () => {
       return card(fixture);
     }
 
-    it('offers the graph, the Excel file and deleting for a shot with a graph', async () => {
+    it('shows the whole menu of an uploaded shot in its order', async () => {
       const pick = pickFromMenu();
 
-      await (await withShot({})).showBrewActions(event());
+      await (
+        await withShot({ customInformation: { visualizer_id: 'v1' } })
+      ).showBrewActions(event());
 
-      expect(shown(pick)).toEqual([
-        BREW_ACTION.SHOW_GRAPH,
-        BREW_ACTION.DOWNLOAD_XLSX,
-        BREW_ACTION.DELETE,
+      expect(
+        (
+          pick.calls.mostRecent().args[1] as {
+            items: {
+              itemType: string;
+              role: string;
+              translationKey: string;
+              icon: string;
+              visible?: boolean;
+            }[];
+          }
+        ).items
+          .filter((item) => item.visible !== false)
+          .map((item) => [item.role, item.translationKey, item.icon]),
+      ).toEqual([
+        [BREW_ACTION.SHOW_GRAPH, 'SHOW_GRAPH', 'analytics-outline'],
+        [BREW_ACTION.DOWNLOAD_XLSX, 'DOWNLOAD_XLSX', 'download'],
+        [
+          BREW_ACTION.SHOW_VISUALIZER,
+          'SHOW_VISUALIZER',
+          'beanconqueror-visualizer-logo',
+        ],
+        [
+          BREW_ACTION.DELETE,
+          'POPOVER_BREWS_OPTION_DELETE',
+          'beanconqueror-delete',
+        ],
       ]);
-    });
-
-    it('offers only deleting for a shot without a graph', async () => {
-      const pick = pickFromMenu();
-
-      await (await withShot({ flow_profile: '' })).showBrewActions(event());
-
-      expect(shown(pick)).toEqual([BREW_ACTION.DELETE]);
     });
 
     it('offers the manual upload with an account and without the automatic one', async () => {
@@ -405,16 +433,6 @@ describe('BaristamodeBrewInformationComponent', () => {
       expect(flow.weight).toEqual([
         { actual_weight: 36 } as BrewFlow['weight'][0],
       ]);
-    });
-
-    it('asks before deleting from the menu', async () => {
-      showConfirm.and.resolveTo('NO');
-      pickFromMenu(BREW_ACTION.DELETE);
-
-      await (await withShot({})).showBrewActions(event());
-
-      expect(showConfirm).toHaveBeenCalledTimes(1);
-      expect(deleteShot).not.toHaveBeenCalled();
     });
 
     it('does nothing when the menu is closed', async () => {

@@ -49,6 +49,7 @@ import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
+import { confirmAndDelete } from '../../stores/delete-flow';
 import { deleteQuestion } from '../../stores/delete-rules';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import {
@@ -430,34 +431,27 @@ export class PreparationInformationCardComponent {
       'preparation',
       this.preparation().config.uuid,
     );
-    const choice = await this.uiAlert.showConfirm(
-      deleteQuestion('DELETE_PREPARATION_METHOD_QUESTION', brews),
-      'SURE_QUESTION',
-      true,
-      { count: brews },
+    await confirmAndDelete(
+      { alert: this.uiAlert, toast: this.uiToast },
+      {
+        question: [
+          {
+            key: deleteQuestion('DELETE_PREPARATION_METHOD_QUESTION', brews),
+            params: { count: brews },
+          },
+        ],
+        track: () =>
+          this.uiAnalytics.trackEvent(
+            PREPARATION_TRACKING.TITLE,
+            PREPARATION_TRACKING.ACTIONS.DELETE,
+          ),
+        run: () =>
+          this.deleteCommands.deletePreparation(this.preparation().config.uuid),
+        toast: 'TOAST_PREPARATION_DELETED_SUCCESSFULLY',
+        afterDeleted: () => this.resetSettings(),
+        spinner: 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
+      },
     );
-    if (choice !== 'YES') {
-      return;
-    }
-
-    const deletion = await this.uiAlert.withLoadingSpinner(async () => {
-      this.uiAnalytics.trackEvent(
-        PREPARATION_TRACKING.TITLE,
-        PREPARATION_TRACKING.ACTIONS.DELETE,
-      );
-      const result = await this.deleteCommands.deletePreparation(
-        this.preparation().config.uuid,
-      );
-      if (result === 'deleted') {
-        this.uiToast.showInfoToast('TOAST_PREPARATION_DELETED_SUCCESSFULLY');
-        await this.resetSettings();
-      }
-      return result;
-    }, 'PLEASE_WAIT_DO_NOT_CLOSE_APP');
-    // After 'reported' the user has been told already.
-    if (deletion === 'failed') {
-      await this.uiAlert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
-    }
   }
 
   public async archive() {

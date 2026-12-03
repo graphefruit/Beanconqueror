@@ -38,7 +38,8 @@ import { UIWaterHelper } from '../../services/uiWaterHelper';
 import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
-import { DeleteCommands, Deletion } from '../../stores/delete-commands';
+import { DeleteCommands } from '../../stores/delete-commands';
+import { confirmAndDelete } from '../../stores/delete-flow';
 import { WaterCommands } from '../../stores/waters/water-commands';
 import { waterSymbol } from '../../stores/waters/water-rules';
 import { toLegacyWater } from '../../stores/waters/water.store';
@@ -238,33 +239,19 @@ export class WaterInformationCardComponent {
   }
 
   public async delete(): Promise<void> {
-    const choice = await this.uiAlert.showConfirm(
-      'DELETE_WATER_QUESTION',
-      'SURE_QUESTION',
-      true,
-    );
-    if (choice !== 'YES') {
-      return;
-    }
-
-    const deletion = await this.uiAlert.withLoadingSpinner(
-      async (): Promise<Deletion> => {
-        this.uiAnalytics.trackEvent(
-          WATER_TRACKING.TITLE,
-          WATER_TRACKING.ACTIONS.DELETE,
-        );
-        const result = await this.deleteCommands.deleteWater(
-          this.water().config.uuid,
-        );
-        if (result === 'deleted') {
-          this.uiToast.showInfoToast('TOAST_WATER_DELETED_SUCCESSFULLY');
-        }
-        return result;
+    await confirmAndDelete(
+      { alert: this.uiAlert, toast: this.uiToast },
+      {
+        question: 'DELETE_WATER_QUESTION',
+        track: () =>
+          this.uiAnalytics.trackEvent(
+            WATER_TRACKING.TITLE,
+            WATER_TRACKING.ACTIONS.DELETE,
+          ),
+        run: () => this.deleteCommands.deleteWater(this.water().config.uuid),
+        toast: 'TOAST_WATER_DELETED_SUCCESSFULLY',
+        spinner: 'PLEASE_WAIT',
       },
     );
-    // After 'reported' the user has been told already.
-    if (deletion === 'failed') {
-      await this.uiAlert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
-    }
   }
 }
