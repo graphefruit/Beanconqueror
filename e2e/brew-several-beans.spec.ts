@@ -51,14 +51,18 @@ function shownDose(page: Page) {
 
 /** Adds the first bean offered as another bean of the brew in the form. */
 async function useSecondBean(page: Page): Promise<string> {
+  const chooser = page.locator('bean-modal-select');
   await page
     .getByRole('button', { name: 'Use another bean in this brew' })
     .first()
     .click();
-  const choice = page.locator('bean-modal-select .choice-label').first();
+  // A second call must not read the chooser of the first one while it closes.
+  await expect(chooser).toHaveCount(1);
+  const choice = chooser.locator('.choice-label').first();
   const second = (await choice.textContent())!.trim();
-  await page.locator('bean-modal-select').getByRole('radio').first().click();
+  await chooser.getByRole('radio').first().click();
   await page.getByRole('button', { name: 'Choose', exact: true }).click();
+  await expect(chooser).toHaveCount(0);
   return second;
 }
 
