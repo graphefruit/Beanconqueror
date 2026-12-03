@@ -22,12 +22,8 @@ import {
 import { addIcons } from 'ionicons';
 import { chevronForwardOutline } from 'ionicons/icons';
 
-import {
-  TranslateLoader,
-  TranslatePipe,
-  TranslateService,
-} from '@ngx-translate/core';
-import { combineLatest, map, of, startWith, switchMap } from 'rxjs';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { combineLatest, map, startWith, switchMap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { Announcer } from '../../../services/a11y/announcer.service';
@@ -42,9 +38,9 @@ import {
   fieldPatch,
   hitGroups,
   searchSettings,
-  Translations,
 } from '../../../stores/settings/settings-search';
 import { SettingsEditor } from '../../settings/settings-editor';
+import { SearchDictionaries } from './search-dictionaries';
 
 /** The count of hits is said once typing has paused this long. */
 export const HITS_ANNOUNCE_DELAY_MS = 500;
@@ -70,7 +66,7 @@ export const HITS_ANNOUNCE_DELAY_MS = 500;
 })
 export class HubSearchComponent {
   private readonly translate = inject(TranslateService);
-  private readonly loader = inject(TranslateLoader);
+  private readonly texts = inject(SearchDictionaries);
   private readonly announcer = inject(Announcer);
   private readonly platform = inject(Platform);
   private readonly scale = inject(DeviceState).scale;
@@ -90,20 +86,13 @@ export class HubSearchComponent {
     { requireSync: true },
   );
 
-  /** The texts of the active language and of English, loaded once per language. */
+  /** The texts of the active language and of English. */
   private readonly dictionaries = toSignal(
     toObservable(this.lang).pipe(
-      switchMap((lang) => {
-        const english = this.loader.getTranslation('en');
-        return combineLatest([
-          lang === 'en' ? english : this.loader.getTranslation(lang),
-          lang === 'en' ? of(undefined) : english,
-        ]);
-      }),
-      map(([dict, english]) => ({
-        dict: dict as Translations,
-        en: (english ?? dict) as Translations,
-      })),
+      switchMap((lang) =>
+        combineLatest([this.texts.of(lang), this.texts.of('en')]),
+      ),
+      map(([dict, en]) => ({ dict, en })),
     ),
   );
 

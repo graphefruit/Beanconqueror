@@ -63,6 +63,7 @@ import { ProfilePage } from '../profile.page';
 })
 class GroupStub {
   public readonly group = input.required<SettingsGroup>();
+  public readonly scrolling = input(false);
 }
 
 /** A device page beside the hub, with a section title as on its own page. */
@@ -75,6 +76,7 @@ class GroupStub {
 })
 class DeviceContentStub {
   public readonly page = input.required<DevicePage>();
+  public readonly scrolling = input(false);
 }
 
 /** The logs beside the hub. */
@@ -131,6 +133,7 @@ describe('ProfilePage', () => {
   let trackEvent: jasmine.Spy;
   let openExternalWebpage: jasmine.Spy;
   let announce: jasmine.Spy;
+  let getTranslation: jasmine.Spy;
   let shareLogs: jasmine.Spy;
   const split = signal(false);
   let backupAt: number | undefined;
@@ -157,6 +160,9 @@ describe('ProfilePage', () => {
     trackEvent = jasmine.createSpy('trackEvent');
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     announce = jasmine.createSpy('announce');
+    getTranslation = jasmine
+      .createSpy('getTranslation')
+      .and.callFake(() => of(en));
     shareLogs = jasmine.createSpy('shareLogs').and.resolveTo();
     split.set(false);
     backupAt = undefined;
@@ -186,7 +192,7 @@ describe('ProfilePage', () => {
         { provide: TabletLayoutService, useValue: { split } },
         {
           provide: TranslateLoader,
-          useValue: { getTranslation: () => of(en) },
+          useValue: { getTranslation },
         },
         {
           provide: UIHealthKit,
@@ -658,6 +664,29 @@ describe('ProfilePage', () => {
     expect(document.activeElement).toBe(row('waage'));
   });
 
+  it('locks the sliders beside the hub while the page scrolls', async () => {
+    split.set(true);
+    const fixture = open();
+    const content = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-content',
+    );
+    const group = () =>
+      fixture.debugElement.query(
+        (node) => node.componentInstance instanceof GroupStub,
+      ).componentInstance as GroupStub;
+
+    content.dispatchEvent(new CustomEvent('ionScrollStart'));
+    fixture.detectChanges();
+    expect(group().scrolling()).toBeTrue();
+
+    fixture.componentInstance.openSetting('scale.tareOnOpen');
+    fixture.detectChanges();
+    const device = fixture.debugElement.query(
+      (node) => node.componentInstance instanceof DeviceContentStub,
+    ).componentInstance as DeviceContentStub;
+    expect(device.scrolling()).toBeTrue();
+  });
+
   it('shows the logs beside the hub with a button that sends them', async () => {
     split.set(true);
     const fixture = open();
@@ -676,6 +705,17 @@ describe('ProfilePage', () => {
     fixture.componentInstance.select('bruehen');
     fixture.detectChanges();
     expect(page.querySelector('app-log-content')).toBeNull();
+  });
+
+  it('loads the texts for the search once per language, not with every new search', async () => {
+    const fixture = open();
+    for (const query of ['tare', '', 'scale', '', 'brew']) {
+      fixture.componentInstance.search(query);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    expect(getTranslation.calls.allArgs()).toEqual([['en']]);
   });
 
   it('shows the hits instead of the hub while searching', async () => {
