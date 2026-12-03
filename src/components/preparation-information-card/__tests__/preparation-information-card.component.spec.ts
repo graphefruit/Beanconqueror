@@ -8,6 +8,7 @@ import { Subject } from 'rxjs';
 
 import { Brew } from '../../../classes/brew/brew';
 import { Preparation } from '../../../classes/preparation/preparation';
+import { PreparationDevice } from '../../../classes/preparationDevice/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
@@ -19,6 +20,7 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
+import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
@@ -211,6 +213,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
   let modal: { present: jasmine.Spy; onWillDismiss: jasmine.Spy };
   let modalController: { create: jasmine.Spy };
   let showBrews: jasmine.Spy;
+  let logError: jasmine.Spy;
 
   function stored(fields: Partial<IPreparation>): DeepReadonly<IPreparation> {
     const preparation = new Preparation();
@@ -266,6 +269,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
       create: jasmine.createSpy('create').and.resolveTo(modal),
     };
     showBrews = jasmine.createSpy('showAssociatedBrews').and.resolveTo();
+    logError = jasmine.createSpy('error');
     const settings = new Settings();
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -292,6 +296,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
         { provide: DeleteCommands, useValue: {} },
         { provide: UIBrewHelper, useValue: { showAssociatedBrews: showBrews } },
         { provide: HttpClient, useValue: {} },
+        { provide: UILog, useValue: { error: logError } },
       ],
     });
   });
@@ -455,5 +460,63 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     expect(modalController.create.calls.count()).toBe(1);
     expect(showBrews.calls.allArgs()).toEqual([['p1', 'preparation']]);
     expect(del.calls.count()).toBe(1);
+  });
+
+  it('reports a machine that could not be switched because the device failed', async () => {
+    const failure = new Error('network down');
+    const device = jasmine.createSpyObj<PreparationDevice>('device', [
+      'turnOnMachine',
+      'turnOffMachine',
+    ]);
+    device.turnOnMachine.and.rejectWith(failure);
+    device.turnOffMachine.and.rejectWith(failure);
+    spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(device);
+    const component = render().componentInstance;
+
+    await component.internalPreparationAction(
+      PREPARATION_ACTION.TURN_MACHINE_ON,
+    );
+    await component.internalPreparationAction(
+      PREPARATION_ACTION.TURN_MACHINE_OFF,
+    );
+
+    expect(showInfoToast.calls.allArgs()).toEqual([
+      ['TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY'],
+      ['TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY'],
+    ]);
+    expect(logError.calls.allArgs()).toEqual([
+      ['Preparation - could not turn the machine on', failure],
+      ['Preparation - could not turn the machine off', failure],
+    ]);
+  });
+
+  it('reports a machine that could not be switched because no device is set up', async () => {
+    spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(null);
+    const component = render().componentInstance;
+
+    await component.turnOnMachine();
+
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
+      'TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY',
+    );
+    expect(logError).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells whether the machine was switched', async () => {
+    const device = jasmine.createSpyObj<PreparationDevice>('device', {
+      turnOnMachine: Promise.resolve(true),
+      turnOffMachine: Promise.resolve(false),
+    });
+    spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(device);
+    const component = render().componentInstance;
+
+    await component.turnOnMachine();
+    await component.turnOffMachine();
+
+    expect(showInfoToast.calls.allArgs()).toEqual([
+      ['TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY'],
+      ['TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY'],
+    ]);
+    expect(logError).not.toHaveBeenCalled();
   });
 });

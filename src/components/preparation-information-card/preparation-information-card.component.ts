@@ -27,7 +27,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { PreparationCustomParametersComponent } from '../../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
-import { PreparationDevice } from '../../classes/preparationDevice/preparationDevice';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../classes/settings/settings';
@@ -42,6 +41,7 @@ import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
+import { UILog } from '../../services/uiLog';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
@@ -64,6 +64,18 @@ import {
   PopoverItem,
 } from '../actions-popover/actions-popover.component';
 import { AsyncImageComponent } from '../async-image/async-image.component';
+
+/** What the user is told after switching the machine: done, failed. */
+const MACHINE_SWITCH_TOASTS = {
+  on: [
+    'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
+    'TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY',
+  ],
+  off: [
+    'TOAST_PREPARATION_MACHINE_TURNED_OFF_SUCCESSFULLY',
+    'TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY',
+  ],
+} as const;
 
 @Component({
   selector: 'preparation-information-card',
@@ -95,6 +107,7 @@ export class PreparationInformationCardComponent {
   private readonly preparationCommands = inject(PreparationCommands);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly uiImage = inject(UIImage);
+  private readonly uiLog = inject(UILog);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiHelper = inject(UIHelper);
   private readonly brewUsageStore = inject(BrewUsageStore);
@@ -135,36 +148,27 @@ export class PreparationInformationCardComponent {
   }
 
   public async turnOnMachine() {
-    const device: PreparationDevice = toLegacyPreparation(
-      this.preparation(),
-    ).getConnectedDevice();
-    const result = await device.turnOnMachine();
-    if (result) {
-      this.uiToast.showInfoToast(
-        'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
-      );
-    } else {
-      this.uiToast.showInfoToast(
-        'TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY',
-      );
-    }
+    await this.switchMachine('on');
   }
 
   public async turnOffMachine() {
-    const device: PreparationDevice = toLegacyPreparation(
-      this.preparation(),
-    ).getConnectedDevice();
+    await this.switchMachine('off');
+  }
 
-    const result = await device.turnOffMachine();
-    if (result) {
-      this.uiToast.showInfoToast(
-        'TOAST_PREPARATION_MACHINE_TURNED_OFF_SUCCESSFULLY',
-      );
-    } else {
-      this.uiToast.showInfoToast(
-        'TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY',
-      );
+  /** The machine is reached over the network, which can fail at any time. */
+  private async switchMachine(to: 'on' | 'off') {
+    let switched = false;
+    try {
+      const device = toLegacyPreparation(
+        this.preparation(),
+      ).getConnectedDevice();
+      switched = await (to === 'on'
+        ? device.turnOnMachine()
+        : device.turnOffMachine());
+    } catch (error) {
+      this.uiLog.error(`Preparation - could not turn the machine ${to}`, error);
     }
+    this.uiToast.showInfoToast(MACHINE_SWITCH_TOASTS[to][switched ? 0 : 1]);
   }
 
   public async showPreparationActions(event): Promise<void> {
@@ -360,10 +364,10 @@ export class PreparationInformationCardComponent {
         await this.showBrews();
         break;
       case PREPARATION_ACTION.TURN_MACHINE_ON:
-        this.turnOnMachine();
+        await this.turnOnMachine();
         break;
       case PREPARATION_ACTION.TURN_MACHINE_OFF:
-        this.turnOffMachine();
+        await this.turnOffMachine();
         break;
       default:
         break;
