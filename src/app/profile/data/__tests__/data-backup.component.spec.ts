@@ -2957,8 +2957,14 @@ describe('DataBackupComponent files of an export and an import', () => {
       readFileAsUint8Array = jasmine
         .createSpy('readFileAsUint8Array')
         .and.resolveTo(new Uint8Array([1, 2, 3]));
+      // The page goes through the backup commands, which hand over to UIExcel.
       assign({
-        uiExcel: { importBeansByExcel, importGreenBeansByExcel },
+        backup: {
+          importBeansFromExcel: (bytes: ArrayBuffer, kind: string): unknown =>
+            (kind === 'roasted' ? importBeansByExcel : importGreenBeansByExcel)(
+              bytes,
+            ),
+        },
         uiFileHelper: { readFileAsUint8Array },
       });
       picked = [{ path: 'file:///docs/beans.xlsx', mimeType: XLSX, name: 'b' }];

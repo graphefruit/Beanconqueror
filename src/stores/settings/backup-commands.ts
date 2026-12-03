@@ -30,10 +30,12 @@ import {
   splitExportPartProblem,
 } from '../../services/backup-format-rules';
 import { BrewReferencesService } from '../../services/brewReferences/brew-references.service';
+import { ExcelImportIssue } from '../../services/excel-import-rules';
 import { PreImportBackupError } from '../../services/preImportBackup/pre-import-backup.service';
 import { UIBaristamodeBrewStorage } from '../../services/uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { UIExcel } from '../../services/uiExcel';
 import {
   importFailureCause,
   ImportNotRolledBackError,
@@ -177,10 +179,24 @@ export class BackupCommands {
   private readonly uiLog = inject(UILog);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
+  private readonly uiExcel = inject(UIExcel);
   private readonly brewReferences = inject(BrewReferencesService);
   private readonly storeHub = inject(StoreHub);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settingsCommands = inject(SettingsCommands);
+
+  /**
+   * Adds the roasted or green beans of an Excel file (`UIExcel`, which tells
+   * the user what was imported and what not).
+   */
+  public importBeansFromExcel(
+    bytes: ArrayBuffer,
+    kind: 'roasted' | 'green',
+  ): Promise<ExcelImportIssue[]> {
+    return kind === 'roasted'
+      ? this.uiExcel.importBeansByExcel(bytes)
+      : this.uiExcel.importGreenBeansByExcel(bytes);
+  }
 
   /** Whether an import saves the current data first; not in the browser. */
   public savesBackupBeforeImport(): boolean {

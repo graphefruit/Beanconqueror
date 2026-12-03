@@ -420,9 +420,7 @@ export class DataBackupComponent {
     kind: 'roasted' | 'green' = 'roasted',
   ): Promise<void> {
     const importExcel = (bytes: ArrayBuffer) =>
-      kind === 'roasted'
-        ? this.uiExcel.importBeansByExcel(bytes)
-        : this.uiExcel.importGreenBeansByExcel(bytes);
+      this.backup.importBeansFromExcel(bytes, kind);
     if (!this.platform.is('capacitor')) {
       this.chooseInBrowser('', async (file) => {
         await importExcel(await file.arrayBuffer());

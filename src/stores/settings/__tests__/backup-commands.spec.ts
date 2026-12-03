@@ -115,6 +115,24 @@ function prepared() {
   };
 }
 
+describe('BackupCommands.importBeansFromExcel', () => {
+  it('hands the bytes of a roasted or green bean file to the Excel import', async () => {
+    const commands = Object.create(BackupCommands.prototype) as BackupCommands;
+    const uiExcel = {
+      importBeansByExcel: jasmine.createSpy('roasted').and.resolveTo([]),
+      importGreenBeansByExcel: jasmine.createSpy('green').and.resolveTo([]),
+    };
+    Object.assign(commands, { uiExcel });
+    const bytes = new ArrayBuffer(3);
+
+    await commands.importBeansFromExcel(bytes, 'roasted');
+    await commands.importBeansFromExcel(bytes, 'green');
+
+    expect(uiExcel.importBeansByExcel).toHaveBeenCalledOnceWith(bytes);
+    expect(uiExcel.importGreenBeansByExcel).toHaveBeenCalledOnceWith(bytes);
+  });
+});
+
 describe('BackupCommands importing a backup', () => {
   it('imports the content under the name of the file', async () => {
     const { run, importBackup } = commandsWith({});
