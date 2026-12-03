@@ -108,6 +108,11 @@ only when a migrated component's suppression is pruned.
 (use the `--bq-type-*` tokens, `rem` or `em`); an exception needs a
 `stylelint-disable-next-line … -- <reason>` comment.
 
+Old styling may only shrink. `pnpm check:ratchets` counts `!important` declarations, `style="…"` in
+templates, `px` in `margin`, `padding` and `gap`, and the lines of `src/app/app.scss`, and fails when a
+count differs from `tools/style-ratchet.json`. When a count falls, lower it there in the same commit;
+the file may not raise a value of the commit where the branch left `feature/relaunch`.
+
 ### Browser end-to-end tests
 
 Playwright runs user journeys against the real app in an emulated Pixel 7 (Chromium). The
