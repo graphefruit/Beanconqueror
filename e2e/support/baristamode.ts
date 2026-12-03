@@ -24,7 +24,7 @@ import {
 export const SHOT_TEST_NOW = new Date('2026-03-12T09:00:00+01:00');
 
 export interface ShotValues {
-  /** Local time, as `new Date()` reads it in the test's time zone (Europe/Berlin). */
+  /** Local time, as `new Date()` reads it in the test's time zone. */
   at: string;
   profile: string;
   desired: number;

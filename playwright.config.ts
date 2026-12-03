@@ -33,7 +33,8 @@ export default defineConfig<HarnessOptions>({
   use: {
     baseURL: BASE_URL,
     locale: 'en-US',
-    timezoneId: 'Europe/Berlin',
+    // The browser follows the job's zone; a fixed zone here ran the UTC jobs in Berlin time.
+    timezoneId: process.env.TZ || 'Europe/Berlin',
     permissions: [],
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
