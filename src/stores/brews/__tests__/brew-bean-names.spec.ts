@@ -2,6 +2,7 @@ import {
   BrewBeanNameTexts,
   brewBeansView,
   NamedBean,
+  partTitles,
   shareOfBean,
 } from '../brew-bean-names';
 
@@ -84,6 +85,17 @@ describe('brew bean names', () => {
     expect(brewBeansView(brew(['C', 'D']), beanOf, TEXTS).fullName).toBe(
       'Ethiopia (11-20, Bean 1) + Ethiopia (11-20, Bean 2)',
     );
+  });
+
+  it('gives the name and what tells a bean apart in two pieces', () => {
+    expect(
+      partTitles(brew(['A', 'C', 'B', 'X']).bean_parts, beanOf, TEXTS),
+    ).toEqual([
+      { name: 'Ethiopia', apart: '11-01' },
+      { name: 'Ethiopia', apart: '11-20' },
+      { name: 'Brazil', apart: '' },
+      { name: 'Bean not available', apart: '' },
+    ]);
   });
 
   it('names a part whose bean is gone and keeps its grams', () => {

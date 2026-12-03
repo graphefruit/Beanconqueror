@@ -56,7 +56,6 @@ import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
 import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
-import { HapticService } from '../../../services/hapticService/haptic.service';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
 import {
   spokenWeight,
@@ -135,7 +134,6 @@ export class BrewAddComponent implements OnDestroy {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly visualizerService = inject(VisualizerService);
-  private readonly hapticService = inject(HapticService);
   private readonly uiHelper = inject(UIHelper);
   private readonly eventQueue = inject(EventQueueService);
   private readonly elementRef = inject(ElementRef);
@@ -370,17 +368,9 @@ export class BrewAddComponent implements OnDestroy {
     }
   }
 
+  /** Through the form, so the beans weighed next count from 0. */
   public async tareScale() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      scale.tare();
-      if (
-        this.settings.haptic_feedback_active &&
-        this.settings.haptic_feedback_tare
-      ) {
-        this.hapticService.vibrate();
-      }
-    }
+    await this.brewBrewing?.tareScale(undefined);
   }
 
   private async setCoordinates(_highAccuracy: boolean): Promise<void> {

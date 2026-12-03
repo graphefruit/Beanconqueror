@@ -20,31 +20,27 @@
             </ion-item>
           }
           @case ('grind_weight') {
-            @if (data.bean_parts?.length > 1 && beanPartsPlace() === 'grind_weight') {
-              <ng-container [ngTemplateOutlet]="beanParts" />
-            }
-            <ion-item lines="inset">
-              @if (data.bean_parts?.length > 1) {
-                <ion-label>
-                  <p>{{"BREW_DATA_GRIND_WEIGHT_TOTAL" | translate}}</p>
-                  <h3>{{data.grind_weight}}</h3>
-                </ion-label>
-              } @else {
-                <ion-input label-placement="stacked" label='{{"BREW_DATA_GRIND_WEIGHT" | translate}}' [(ngModel)]="data.grind_weight" inputmode="decimal"
+            @if (data.bean_parts?.length > 1) {
+              @if (beanPartsPlace() === 'grind_weight') {
+                <ng-container [ngTemplateOutlet]="beanParts" />
+              }
+            } @else {
+              <ion-item lines="inset">
+                <ion-input #grindWeightInput label-placement="stacked" label='{{"BREW_DATA_GRIND_WEIGHT" | translate}}' [(ngModel)]="data.grind_weight" inputmode="decimal"
                            placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_GRIND_WEIGHT' | translate}}" prevent-characters remove-empty-number
                            type="text" />
-              }
-              <ion-button (click)="brewRatioCalculator()" [attr.aria-label]="'A11Y.BREW_RATIO_CALCULATOR' | translate" class="big-icon-only" fill="clear" slot="end" style="margin-left:0px;"
-                          tappable>
-                <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-brew-ratio" slot="icon-only" />
-              </ion-button>
-              @if(graph()?.uiSmartScaleConnected && !(data.bean_parts?.length > 1)) {
-                <ion-button (click)="bluetoothScaleSetGrindWeight()" [attr.aria-label]="'A11Y.SET_GRIND_DOSE_FROM_SCALE' | translate" style="margin-left:0px;"
-                            class="big-icon-only" fill="clear" slot="end" tappable>
-                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+                <ion-button (click)="brewRatioCalculator()" [attr.aria-label]="'A11Y.BREW_RATIO_CALCULATOR' | translate" class="big-icon-only" fill="clear" slot="end" style="margin-left:0px;"
+                            tappable>
+                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-brew-ratio" slot="icon-only" />
                 </ion-button>
-              }
-            </ion-item>
+                @if(graph()?.uiSmartScaleConnected) {
+                  <ion-button (click)="bluetoothScaleSetGrindWeight()" [attr.aria-label]="'A11Y.SET_GRIND_DOSE_FROM_SCALE' | translate" style="margin-left:0px;"
+                              class="big-icon-only" fill="clear" slot="end" tappable>
+                    <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+                  </ion-button>
+                }
+              </ion-item>
+            }
           }
           @case ('brew_temperature') {
             <ion-item lines="inset">
@@ -65,10 +61,10 @@
               <ng-container [ngTemplateOutlet]="beanParts" />
             } @else {
               <ion-item lines="inset">
-                <ion-select label-placement="stacked" label='{{"BREW_DATA_BEAN_TYPE" | translate}}' [(ngModel)]="data.bean" bean-overlay [show-finished]="false"
+                <ion-select #beanSelect label-placement="stacked" label='{{"BREW_DATA_BEAN_TYPE" | translate}}' [(ngModel)]="data.bean" bean-overlay [show-finished]="false"
                             placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BEAN_TYPE' | translate}}" />
                 @if (anotherBeanUsable()) {
-                  <ion-button #useAnotherBeanButton (click)="useAnotherBean()" [attr.aria-label]="'A11Y.BREW_USE_ANOTHER_BEAN' | translate"
+                  <ion-button (click)="useAnotherBean()" [attr.aria-label]="'A11Y.BREW_USE_ANOTHER_BEAN' | translate"
                               class="big-icon-only" fill="clear" slot="end" style="margin-left:0px;" tappable>
                     <ion-icon aria-hidden="true" class="ion-color-accent" name="add-circle-outline" slot="icon-only" />
                   </ion-button>
@@ -136,15 +132,9 @@
               @if (beanPartsPlace() === 'bean_weight_in') {
                 <ng-container [ngTemplateOutlet]="beanParts" />
               }
-              <ion-item lines="inset">
-                <ion-label>
-                  <p>{{"BREW_DATA_BEAN_WEIGHT_IN_TOTAL" | translate}}</p>
-                  <h3>{{data.bean_weight_in}}</h3>
-                </ion-label>
-              </ion-item>
             } @else {
             <ion-item lines="inset">
-              <ion-input label-placement="stacked" label='{{"BREW_DATA_BEAN_WEIGHT_IN" | translate}}' [(ngModel)]="data.bean_weight_in" inputmode="decimal"
+              <ion-input #beanWeightInInput label-placement="stacked" label='{{"BREW_DATA_BEAN_WEIGHT_IN" | translate}}' [(ngModel)]="data.bean_weight_in" inputmode="decimal"
                          placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BEAN_WEIGHT_IN' | translate}}" prevent-characters remove-empty-number
                          type="text" />
               @if(graph()?.uiSmartScaleConnected) {
@@ -458,7 +448,8 @@
   }
 </ng-template>
 <ng-template #beanParts>
-  <brew-bean-parts (partsChange)="beanPartsChanged($event)" (scaleWeightRequested)="bluetoothScaleSetPartWeight($event)"
-                   (tareRequested)="tareScale(undefined)" [beanWeightInShown]="beanWeightInShown()" [focusPart]="beanPartToFocus"
-                   [parts]="data.bean_parts" [scaleConnected]="graph()?.uiSmartScaleConnected === true" />
+  <brew-bean-parts (partRemoved)="beanPartRemoved($event)" (partsChange)="beanPartsChanged($event)" (ratioCalculatorRequested)="brewRatioCalculator()"
+                   (scaleWeightRequested)="bluetoothScaleSetPartWeight($event)" [beanWeightInShown]="beanWeightInShown()" [focusPart]="beanPartToFocus"
+                   [grindWeightShown]="grindWeightShown()" [parts]="data.bean_parts" [scaleConnected]="graph()?.uiSmartScaleConnected === true"
+                   [scaleHint]="beanScaleHint" />
 </ng-template>

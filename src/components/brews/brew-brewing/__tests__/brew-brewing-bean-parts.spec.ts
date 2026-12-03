@@ -1,4 +1,4 @@
-import { Injector } from '@angular/core';
+import { DestroyRef, EventEmitter, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { TranslateService } from '@ngx-translate/core';
@@ -9,6 +9,8 @@ import { Brew } from '../../../../classes/brew/brew';
 import { Settings } from '../../../../classes/settings/settings';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { NO_SCALE_TAKES } from '../../../../stores/brews/brew-bean-scale-rules';
+import { BeanPartScaleHint } from '../../brew-bean-parts/brew-bean-parts.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /** Every path of the brew form that writes the bean or the dose. */
@@ -17,6 +19,7 @@ describe('BrewBrewingComponent with several beans', () => {
   let said: string[];
   let log: jasmine.Spy;
   let weight: number;
+  let scale: { weightChange: EventEmitter<{ actual: number }> };
 
   function brewWithTwoBeans(): Brew {
     const brew = new Brew();
@@ -47,6 +50,12 @@ describe('BrewBrewingComponent with several beans', () => {
       injector: TestBed.inject(Injector),
       beanWeightInShown: () => false,
       modalController: {},
+      bleManager: { getScale: () => scale },
+      destroyRef: TestBed.inject(DestroyRef),
+      beanScaleTakes: {
+        grind_weight: NO_SCALE_TAKES,
+        bean_weight_in: NO_SCALE_TAKES,
+      },
       ...fields,
     }) as BrewBrewingComponent;
   }
@@ -56,7 +65,22 @@ describe('BrewBrewingComponent with several beans', () => {
     said = [];
     log = jasmine.createSpy('log');
     weight = 7.3;
+    scale = { weightChange: new EventEmitter() };
   });
+
+  function takePart(form: BrewBrewingComponent, index: number, shows: number) {
+    weight = shows;
+    form.bluetoothScaleSetPartWeight({
+      index,
+      key: 'grind_weight',
+      name: `Bean ${index + 1}`,
+    });
+  }
+
+  function hint(form: BrewBrewingComponent) {
+    return (form as unknown as { beanScaleHint: BeanPartScaleHint })
+      .beanScaleHint;
+  }
 
   it('takes no whole dose or bean weight from the scale for several beans', () => {
     const form = component();
@@ -71,20 +95,132 @@ describe('BrewBrewingComponent with several beans', () => {
     expect(log).toHaveBeenCalledTimes(2);
   });
 
-  it('takes the weight of one bean from the scale, says it with the bean and adds up the total', () => {
-    component().bluetoothScaleSetPartWeight({
-      index: 1,
-      key: 'grind_weight',
-      name: 'Kenya',
+  describe('taking one bean of several from the scale', () => {
+    beforeEach(() => {
+      data.bean_parts = [
+        { bean: 'A', grind_weight: 0 },
+        { bean: 'B', grind_weight: 0 },
+      ];
     });
 
-    expect(data.bean_parts).toEqual([
-      { bean: 'A', grind_weight: 9 },
-      { bean: 'B', grind_weight: 7.3 },
-    ]);
-    expect(data.grind_weight).toBe(16.3);
-    expect(data.bean).toBe('A');
-    expect(said).toEqual(['Kenya: 7.3']);
+    it('takes off what the bean before left in the cup, says the bean and adds up the total', () => {
+      const form = component();
+
+      takePart(form, 0, 9);
+      takePart(form, 1, 18);
+
+      expect(data.bean_parts).toEqual([
+        { bean: 'A', grind_weight: 9 },
+        { bean: 'B', grind_weight: 9 },
+      ]);
+      expect(data.grind_weight).toBe(18);
+      expect(said).toEqual(['Bean 1: 9', 'Bean 2: 9']);
+      expect(hint(form)).toEqual(
+        jasmine.objectContaining({ part: 1, key: 'grind_weight', grams: 9 }),
+      );
+      expect(hint(form).take.note).toBe('MINUS');
+    });
+
+    it('takes off a bean taken from the scale before the second bean was added', async () => {
+      data = new Brew();
+      data.bean = 'A';
+      spyOn(BeanModalSelectComponent, 'chooseOne').and.resolveTo('B');
+      const form = component();
+      weight = 9;
+      form.bluetoothScaleSetGrindWeight();
+      await form.useAnotherBean();
+
+      takePart(form, 1, 18);
+
+      expect(data.bean_parts).toEqual([
+        { bean: 'A', grind_weight: 9 },
+        { bean: 'B', grind_weight: 9 },
+      ]);
+    });
+
+    it('keeps the weight of a bean under beans weighed after it, and says so', () => {
+      const form = component();
+      takePart(form, 0, 9);
+      takePart(form, 1, 18);
+      said = [];
+
+      takePart(form, 0, 18);
+
+      expect(data.bean_parts[0].grind_weight).toBe(9);
+      expect(said).toEqual([]);
+      expect(hint(form)).toEqual(
+        jasmine.objectContaining({ part: 0, grams: 9 }),
+      );
+      expect(hint(form).take.note).toBe('UNDER_LATER');
+    });
+
+    it('counts from 0 once the scale showed less in between', () => {
+      const form = component();
+      takePart(form, 0, 9);
+      scale.weightChange.emit({ actual: 0 });
+
+      takePart(form, 1, 12);
+
+      expect(data.bean_parts[1].grind_weight).toBe(12);
+    });
+
+    it('counts from 0 once the scale is connected anew, as it may have tared itself', () => {
+      const form = component();
+      takePart(form, 0, 9);
+      scale = { weightChange: new EventEmitter() };
+
+      takePart(form, 1, 9);
+
+      expect(data.bean_parts[1].grind_weight).toBe(9);
+      expect(hint(form).take.note).toBe('FROM_ZERO');
+    });
+
+    it('starts the next bean from 0 once the app tared the scale', async () => {
+      const tare = jasmine.createSpy('tare');
+      const form = component();
+      takePart(form, 0, 9);
+
+      Object.assign(scale, { tare });
+      await form.tareScale(undefined);
+      takePart(form, 1, 18);
+
+      expect(tare).toHaveBeenCalled();
+      expect(data.bean_parts[1].grind_weight).toBe(18);
+    });
+
+    it('moves what the scale gave the later beans up once a bean is removed', () => {
+      data.bean_parts = [
+        { bean: 'A', grind_weight: 0 },
+        { bean: 'B', grind_weight: 0 },
+        { bean: 'C', grind_weight: 0 },
+      ];
+      const form = component();
+      takePart(form, 0, 9);
+      takePart(form, 1, 18);
+
+      form.beanPartRemoved(0);
+      form.beanPartsChanged(data.bean_parts.slice(1));
+      takePart(form, 0, 18.5);
+
+      expect(data.bean_parts).toEqual([
+        { bean: 'B', grind_weight: 9.5 },
+        { bean: 'C', grind_weight: 0 },
+      ]);
+      expect(hint(form).part).toBe(0);
+    });
+  });
+
+  it('focuses the dose where the beans were once one is left and the bean is not shown', async () => {
+    const setFocus = jasmine.createSpy('setFocus').and.resolveTo();
+    const form = component({
+      beanPartsPlace: () => 'grind_weight',
+      grindWeightInput: () => ({ nativeElement: { setFocus } }),
+      beanWeightInInput: () => undefined,
+    });
+
+    await (form as unknown as { focusBean: () => Promise<void> }).focusBean();
+
+    expect(setFocus).toHaveBeenCalled();
   });
 
   it('still takes the whole dose from the scale for a single bean', () => {

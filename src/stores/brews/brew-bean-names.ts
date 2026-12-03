@@ -50,15 +50,31 @@ export interface BrewBeansView {
   readonly beanWeightInText: string;
 }
 
-function labelText(label: BeanPartLabel, texts: BrewBeanNameTexts): string {
+/** The name of a part and what tells it apart from a bean of the same name. */
+export interface PartTitle {
+  readonly name: string;
+  /** '' when no other bean has the same name. */
+  readonly apart: string;
+}
+
+function labelTitle(label: BeanPartLabel, texts: BrewBeanNameTexts): PartTitle {
   if (label.name === '') {
-    return texts.none();
+    return { name: texts.none(), apart: '' };
   }
   const apart = [
     label.roastingDate ? texts.date(label.roastingDate) : '',
     label.number ? texts.numbered(label.number) : '',
   ].filter((_text) => _text !== '');
-  return apart.length > 0 ? `${label.name} (${apart.join(', ')})` : label.name;
+  return { name: label.name, apart: apart.join(', ') };
+}
+
+/** The names of parts in two pieces, for a place too narrow for both. */
+export function partTitles(
+  parts: readonly BrewBeanPart[],
+  beanOf: (_uuid: string) => NamedBean | undefined,
+  texts: BrewBeanNameTexts,
+): PartTitle[] {
+  return partLabels(parts, beanOf).map((_label) => labelTitle(_label, texts));
 }
 
 /** The names of parts, beans of the same name told apart. */
@@ -67,7 +83,12 @@ export function partNames(
   beanOf: (_uuid: string) => NamedBean | undefined,
   texts: BrewBeanNameTexts,
 ): string[] {
-  return partLabels(parts, beanOf).map((_label) => labelText(_label, texts));
+  return partTitles(parts, beanOf, texts).map(titleText);
+}
+
+/** The name of a part in one piece, e.g. "Ethiopia (01.11.2026)". */
+export function titleText(title: PartTitle): string {
+  return title.apart === '' ? title.name : `${title.name} (${title.apart})`;
 }
 
 /** A single bean, named as before: '' when it is gone. */
