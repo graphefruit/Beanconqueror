@@ -24,6 +24,7 @@ export default defineConfig(
     rules: {
       // Block for overrides that ENABLE non-default rules.
       eqeqeq: ['error'], // prefer '===' over '=='
+      '@angular-eslint/prefer-signals': ['error'],
       // End of overrides that ENABLE non-default rules.
 
       // Block for overrides that DISABLE default rules.
