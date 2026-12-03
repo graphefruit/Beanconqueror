@@ -6,28 +6,30 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
-  IonCard,
-  IonCheckbox,
+  IonIcon,
   IonItem,
   IonList,
+  IonToggle,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { shareOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import { stringify } from 'safe-stable-stringify';
 
 import { LogLevel } from '../../../enums/logs/log-level';
 import { LogEntry } from '../../../interfaces/log/log-entry';
+import { ShareService } from '../../../services/shareService/share-service.service';
 import { UILog } from '../../../services/uiLog';
 import { DEVICE_LOGS } from '../../../stores/settings/settings-rules';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 
-/** Entries shown at once; the full log goes out through "Send logs". */
+/** Entries shown at once; the full log goes out through "Share logs". */
 export const LOG_PAGE_SIZE = 100;
 
 interface LogLine {
@@ -60,7 +62,7 @@ function levelToColor(level: LogLevel): string {
 }
 
 /**
- * The device log switches and the entries of the log: on the log page on a
+ * The device log switches, sharing the log and its entries: on the log page on a
  * phone, beside the hub on a wide tablet. Shows the newest entries first, a
  * page at a time. All 3000 entries at once left VoiceOver on iOS without
  * anything to read or tap on this page.
@@ -72,17 +74,17 @@ function levelToColor(level: LogLevel): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     SectionTitleComponent,
-    FormsModule,
     TranslatePipe,
     IonList,
     IonItem,
-    IonCheckbox,
-    IonCard,
+    IonToggle,
     IonButton,
+    IonIcon,
   ],
 })
 export class LogContentComponent implements OnInit {
   private readonly uiLog = inject(UILog);
+  private readonly shareService = inject(ShareService);
   private readonly editor = new SettingsEditor();
   // Turns the device log on and off with the switches.
   private readonly devices = new SettingsDevices(this.editor);
@@ -109,6 +111,10 @@ export class LogContentComponent implements OnInit {
   /** Earlier sessions could not be read; the page says so. */
   public readonly earlierFailed = signal(false);
 
+  constructor() {
+    addIcons({ shareOutline });
+  }
+
   public ngOnInit(): void {
     this.entries.set([...this.uiLog.getLogs()]);
     this.uiLog.loadEarlier().then(
@@ -123,6 +129,11 @@ export class LogContentComponent implements OnInit {
 
   public showEarlier(): void {
     this.shown.update((_count) => _count + LOG_PAGE_SIZE);
+  }
+
+  /** The one action of the page; the share service says first what is in the log. */
+  public async share(): Promise<void> {
+    await this.shareService.shareLogs();
   }
 
   protected async switchLog(

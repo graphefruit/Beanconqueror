@@ -1,31 +1,51 @@
 <ion-header>
-  <app-header singleLine [title]="'NAV_ABOUT_US' | translate">
+  <app-header singleLine [title]="'INFO_HELP.ABOUT' | translate">
     <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile/info" />
   </app-header>
 </ion-header>
 <ion-content>
-  <ion-card>
-
+  <ion-list class="bq-rows" inset>
     <ion-item>
-      <ion-icon aria-hidden="true" name="information-circle-outline" slot="start" />
-      <div class="white-space-normal">
-        GNU General Public License v3.0
-      </div>
+      <span class="bq-iconcircle" slot="start" aria-hidden="true">
+        <ion-icon name="information-circle-outline" aria-hidden="true" />
+      </span>
+      <ion-label>
+        @if (version(); as app) {
+          <p class="bq-status">{{ 'PAGE_ABOUT_APP_VERSION' | translate }}: {{ app.version }}</p>
+          <p class="bq-state">{{ 'INFO_HELP.BUILD' | translate: app }}</p>
+        } @else {
+          <p class="bq-status">{{ 'PAGE_ABOUT_NO_VERSION_AVAILABLE' | translate }}</p>
+        }
+      </ion-label>
     </ion-item>
-    @if (analyticsEnabled()) {
-      <ion-item>
-        <ion-icon aria-hidden="true" name="analytics-outline" slot="start" />
-        <div [innerHTML]="'ANALYTICS_INFORMATION_ABOUT' | translate:{analyticsId: analyticsId()}"></div>
-        <div></div>
+    @if (version(); as app) {
+      <ion-item (click)="copyVersion(app)" button detail="false">
+        <ion-label class="bq-action">{{ 'INFO_HELP.COPY_VERSION' | translate }}</ion-label>
       </ion-item>
     }
-    <ion-item lines="none">
-      <ion-icon aria-hidden="true" name="help-buoy-outline" slot="start" />
-      @if (version()) {
-        <div>{{ 'PAGE_ABOUT_APP_VERSION' | translate }}: {{ version() }}</div>
-      } @else {
-        <div>{{ 'PAGE_ABOUT_NO_VERSION_AVAILABLE' | translate }}</div>
-      }
+    <ion-item [routerLink]="licences" detail="true" [lines]="analyticsEnabled() ? undefined : 'none'">
+      <ion-label>
+        {{ 'INFO_HELP.LICENCE' | translate }}
+        <p class="bq-state">GNU General Public License v3.0</p>
+      </ion-label>
     </ion-item>
-  </ion-card>
+    @if (analyticsEnabled()) {
+      <ion-item lines="none">
+        <ion-label>
+          <p class="bq-state">{{ 'ANALYTICS_INFORMATION_ABOUT' | translate: { analyticsId: analyticsId() } }}</p>
+        </ion-label>
+      </ion-item>
+    }
+  </ion-list>
+  <app-section-title>{{ 'INFO_HELP.SECTION_THANKS' | translate }}</app-section-title>
+  <ion-list class="bq-rows" inset>
+    <ion-item>
+      <ion-label>
+        <p class="bq-state">{{ 'INFO_HELP.THANKS' | translate }}</p>
+      </ion-label>
+    </ion-item>
+    <ion-item (click)="openContributors()" button detail="false" lines="none">
+      <ion-label class="bq-action">{{ 'INFO_HELP.CONTRIBUTORS' | translate }}</ion-label>
+    </ion-item>
+  </ion-list>
 </ion-content>

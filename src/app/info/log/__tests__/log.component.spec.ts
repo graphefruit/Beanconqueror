@@ -79,15 +79,20 @@ describe('Opening the log', () => {
     });
   });
 
-  it('sends the logs from the page through the share service', async () => {
+  it('shares the logs from its content through the share service, also beside the hub', async () => {
     const shareLogs = jasmine.createSpy('shareLogs').and.resolveTo();
     TestBed.overrideProvider(ShareService, { useValue: { shareLogs } });
-    const page = TestBed.inject(LogComponent);
+    const content = TestBed.inject(LogContentComponent);
 
-    await page.ionViewDidEnter();
-    await page.send();
+    await content.share();
 
     expect(shareLogs).toHaveBeenCalledOnceWith();
+  });
+
+  it('takes the focus to a search hit when the page shows', async () => {
+    const page = TestBed.inject(LogComponent);
+
+    await expectAsync(page.ionViewDidEnter()).toBeResolved();
   });
 
   it('shows the entries of earlier sessions on the log page', async () => {

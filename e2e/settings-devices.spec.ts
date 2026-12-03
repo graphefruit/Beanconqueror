@@ -142,7 +142,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
     /\/home\/profile\/info\/logs\?focus=logs\.scale$/,
   );
   await expect(
-    logPage(page).getByRole('checkbox', { name: 'Bluetooth scale' }),
+    logPage(page).getByRole('switch', { name: 'Bluetooth scale' }),
   ).toBeFocused();
 
   // At 200 % text nothing is cut off sideways.

@@ -149,7 +149,7 @@ test.describe('the search for automatic backups in the browser', () => {
   test('finds none and offers nothing to import', async ({ page }) => {
     await startOnSettings(page, undefined, 'Data & backup');
     await page
-      .getByRole('button', { name: /^Find and import an automatic backup/ })
+      .getByRole('button', { name: /^Restore automatic backup/ })
       .click();
 
     const dialog = page.getByRole('dialog', {
@@ -174,9 +174,7 @@ test.describe('the search for automatic backups in the browser', () => {
 test('the Excel import of roasted beans asks for a file', async ({ page }) => {
   await startOnSettings(page, undefined, 'Data & backup');
   const chooser = page.waitForEvent('filechooser');
-  await page
-    .getByRole('button', { name: 'Import roasted beans via Excel table' })
-    .click();
+  await page.getByRole('button', { name: 'Import roasted beans' }).click();
   expect((await chooser).isMultiple()).toBe(false);
 });
 
@@ -189,9 +187,7 @@ test('the Excel import of green beans asks for a file', async ({ page }) => {
     'Data & backup',
   );
   const chooser = page.waitForEvent('filechooser');
-  await page
-    .getByRole('button', { name: 'Import green beans via Excel table' })
-    .click();
+  await page.getByRole('button', { name: 'Import green beans' }).click();
   expect((await chooser).isMultiple()).toBe(false);
 });
 

@@ -3,18 +3,21 @@ import {
   Component,
   computed,
   inject,
+  resource,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { IonItem, IonLabel, IonList } from '@ionic/angular';
+import { IonItem, IonLabel, IonList, Platform } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { ShareService } from '../../services/shareService/share-service.service';
+import { UILog } from '../../services/uiLog';
 import { activeDeviceLogs } from '../../stores/settings/settings-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { ProfilePane } from '../profile/profile-pane';
 import { SectionTitleComponent } from '../settings/group/section-title.component';
+import { readAppVersion } from './app-version';
 
 const INFO = '/home/profile/info';
 
@@ -55,6 +58,13 @@ export class InfoHelpComponent {
       { link: `${INFO}/licences`, labelKey: 'NAV_LICENCES' },
     ],
   } as const;
+
+  /** The line under "About": the version, on a device only. */
+  private readonly platform = inject(Platform);
+  private readonly uiLog = inject(UILog);
+  protected readonly version = resource({
+    loader: () => readAppVersion(this.platform, this.uiLog),
+  });
 
   /** The devices whose log is on, for the line under "Logs". */
   protected readonly activeLogs = computed(() =>

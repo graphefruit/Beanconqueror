@@ -23,17 +23,17 @@ test.use({
 const PAGES = [
   {
     link: 'Support & contact',
-    title: 'Contact',
+    title: 'Support & contact',
     url: /\/home\/profile\/info\/contact$/,
   },
   {
-    link: 'Logs Device logs off',
+    link: 'Logs All off',
     title: 'Logs',
     url: /\/home\/profile\/info\/logs$/,
   },
   {
-    link: 'About us',
-    title: 'About us',
+    link: 'About BeanConqueror',
+    title: 'About BeanConqueror',
     url: /\/home\/profile\/info\/about$/,
   },
   {
@@ -43,8 +43,8 @@ const PAGES = [
     heading: 'Legal disclosure in accordance with §5 TMG',
   },
   {
-    link: 'Privacy',
-    title: 'Privacy',
+    link: 'Privacy policy',
+    title: 'Privacy policy',
     url: /\/home\/profile\/info\/privacy$/,
     heading: 'Privacy Policy of beanconqueror.com',
   },
@@ -61,8 +61,8 @@ const PAGES = [
     heading: 'Cookie Policy of beanconqueror.com',
   },
   {
-    link: 'OSS Licenses',
-    title: 'OSS Licenses',
+    link: 'Open source licences',
+    title: 'Open source licences',
     url: /\/home\/profile\/info\/licences$/,
     heading: 'Ionic Framework',
   },
@@ -154,7 +154,7 @@ test('about names no version in the browser and no analytics id while analytics 
   page,
 }) => {
   await startAtInfo(page);
-  await openInfoPage(page, 'About us');
+  await openInfoPage(page, 'About BeanConqueror');
   const content = page.locator('about ion-content');
   await expect(
     content.getByText('GNU General Public License v3.0'),
@@ -173,7 +173,7 @@ test('about names the analytics id while analytics is on', async ({ page }) => {
   });
   await startDone(page);
   await openInfo(page);
-  await openInfoPage(page, 'About us');
+  await openInfoPage(page, 'About BeanConqueror');
   await expect(
     page
       .locator('about ion-content')
@@ -183,26 +183,28 @@ test('about names the analytics id while analytics is on', async ({ page }) => {
   ).toBeVisible();
 });
 
-test('contact opens the website and GitHub in the browser', async ({
+test('contact opens Discord, the website and GitHub in the browser', async ({
   page,
   native,
 }) => {
   const opened = await recordOpenedUrls(native);
   await startAtInfo(page);
-  await openInfoPage(page, 'Support & contact', 'Contact');
+  await openInfoPage(page, 'Support & contact');
   const content = page.locator('contact ion-content');
   await expect(
-    content.getByText('Suggestions, questions, bugs or requests?'),
+    content.getByRole('button', { name: /^Share logs …/ }),
   ).toBeVisible();
 
-  await content.getByRole('button', { name: 'Website' }).click();
-  await expect.poll(() => opened).toEqual(['https://beanconqueror.com']);
-  await content.getByRole('button', { name: 'Github' }).click();
+  await content.getByRole('button', { name: /^Discord/ }).click();
+  await expect.poll(() => opened).toEqual(['https://discord.gg/vDzA5dZjG8']);
+  await content.getByRole('button', { name: 'Help on the website' }).click();
+  await content.getByRole('button', { name: 'Report a bug on GitHub' }).click();
   await expect
     .poll(() => opened)
     .toEqual([
+      'https://discord.gg/vDzA5dZjG8',
       'https://beanconqueror.com',
-      'https://github.com/graphefruit/Beanconqueror',
+      'https://github.com/graphefruit/Beanconqueror/issues',
     ]);
 });
 
@@ -212,7 +214,7 @@ test('a licence opens its text and its project page', async ({
 }) => {
   const opened = await recordOpenedUrls(native);
   await startAtInfo(page);
-  await openInfoPage(page, 'OSS Licenses');
+  await openInfoPage(page, 'Open source licences');
   const content = page.locator('licences ion-content');
   const first = content.locator('ion-card').first();
   const text = first.getByText('Copyright 2015-present Drifty Co.');
@@ -244,11 +246,11 @@ test('the log page switches the device logs in one place, and the info page name
   page,
 }) => {
   await startAtInfo(page);
-  await openInfoPage(page, 'Logs Device logs off', 'Logs');
-  const scale = logPage(page).getByRole('checkbox', {
+  await openInfoPage(page, 'Logs All off', 'Logs');
+  const scale = logPage(page).getByRole('switch', {
     name: 'Bluetooth scale',
   });
-  await expect(logPage(page).getByRole('checkbox')).toHaveCount(4);
+  await expect(logPage(page).getByRole('switch')).toHaveCount(4);
 
   await scale.click();
   await expect(scale).toBeChecked();

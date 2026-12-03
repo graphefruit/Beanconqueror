@@ -2,66 +2,68 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import {
   IonBackButton,
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
   IonContent,
   IonHeader,
-  IonIcon,
   IonItem,
   IonLabel,
+  IonList,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { chevronForwardOutline, logoGithub } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
 import LINK_TRACKING from '../../../data/tracking/linkTracking';
+import { ShareService } from '../../../services/shareService/share-service.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHelper } from '../../../services/uiHelper';
+import { SectionTitleComponent } from '../../settings/group/section-title.component';
 
+/**
+ * Support & contact: the ways to the support, each an action that leaves the
+ * page (the share dialog, Discord, the website, GitHub).
+ */
 @Component({
   selector: 'contact',
   templateUrl: './contact.component.html',
-  styleUrls: ['./contact.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
     IonHeader,
     IonBackButton,
     IonContent,
-    IonCard,
-    IonCardHeader,
-    IonCardContent,
+    IonList,
     IonItem,
-    IonIcon,
     IonLabel,
     HeaderComponent,
+    SectionTitleComponent,
   ],
 })
 export class ContactComponent {
   private readonly uiHelper = inject(UIHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
+  private readonly shareService = inject(ShareService);
 
-  constructor() {
-    addIcons({ chevronForwardOutline, logoGithub });
+  public async shareLogs(): Promise<void> {
+    await this.shareService.shareLogs();
+  }
+
+  public openDiscord() {
+    this.open(LINK_TRACKING.ACTIONS.DISCORD, 'https://discord.gg/vDzA5dZjG8');
   }
 
   public openGithub() {
-    this.uiAnalytics.trackEvent(
-      LINK_TRACKING.TITLE,
+    this.open(
       LINK_TRACKING.ACTIONS.GITHUB,
-    );
-    this.uiHelper.openExternalWebpage(
-      'https://github.com/graphefruit/Beanconqueror',
+      'https://github.com/graphefruit/Beanconqueror/issues',
     );
   }
+
   public openWebsite() {
-    this.uiAnalytics.trackEvent(
-      LINK_TRACKING.TITLE,
-      LINK_TRACKING.ACTIONS.WEBSITE,
-    );
-    this.uiHelper.openExternalWebpage('https://beanconqueror.com');
+    this.open(LINK_TRACKING.ACTIONS.WEBSITE, 'https://beanconqueror.com');
+  }
+
+  private open(action: string, url: string): void {
+    this.uiAnalytics.trackEvent(LINK_TRACKING.TITLE, action);
+    this.uiHelper.openExternalWebpage(url);
   }
 }

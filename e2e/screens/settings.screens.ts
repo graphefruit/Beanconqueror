@@ -134,9 +134,7 @@ test('settings dialogs', async ({ page }) => {
     'Data & backup',
   );
 
-  await page
-    .getByRole('button', { name: /^Find and import an automatic backup/ })
-    .click();
+  await page.getByRole('button', { name: /^Restore automatic backup/ }).click();
   await expect(
     page.getByRole('heading', { name: 'No automatic backups found' }),
   ).toBeVisible();

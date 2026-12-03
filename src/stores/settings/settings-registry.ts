@@ -671,7 +671,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       id: 'data.export',
       kind: 'action',
       labelKey: 'DATA_BACKUP.EXPORT_NOW',
-      descKey: 'EXPORT_CAUTION',
+      descKey: 'DATA_BACKUP.EXPORT_HINT',
     },
     {
       id: 'data.folderImport',

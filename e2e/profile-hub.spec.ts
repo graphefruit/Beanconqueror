@@ -258,7 +258,7 @@ test('every settings group, the logs and the folded rows of the devices pass axe
   await expectNoAxeViolations(page);
 });
 
-test('the hint of a Sanremo graph is readable and the log boxes fill in ink', async ({
+test('the hint of a Sanremo graph is readable and the log switches fill in ink', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
@@ -280,20 +280,20 @@ test('the hint of a Sanremo graph is readable and the log boxes fill in ink', as
   await settingsPage(page)
     .getByRole('link', { name: /^Device logs/ })
     .click();
-  const scale = logPage(page).getByRole('checkbox', {
+  const scale = logPage(page).getByRole('switch', {
     name: 'Bluetooth scale',
   });
   await scale.click();
   await expect(scale).toBeChecked();
-  // The coral is kept for the one call to action, as for switches.
+  // The coral is kept for the one call to action.
   const fillAndInk = () =>
-    scale.evaluate((box) => {
+    scale.evaluate((toggle) => {
       const probe = document.createElement('div');
       probe.style.color = 'var(--bq-text-primary)';
       document.body.append(probe);
       const ink = getComputedStyle(probe).color;
       probe.remove();
-      const icon = box.shadowRoot!.querySelector('.checkbox-icon')!;
+      const icon = toggle.shadowRoot!.querySelector('.toggle-icon')!;
       return [getComputedStyle(icon).backgroundColor, ink];
     });
   for (const dark of [false, true]) {

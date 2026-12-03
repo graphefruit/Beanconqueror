@@ -48,12 +48,12 @@
       <p class="warning">{{ warning.key | translate: warning.params }}</p>
     }
     <p>{{ (savesBackup() ? 'PRE_IMPORT_BACKUP_HINT' : 'PRE_IMPORT_BACKUP_HINT_BROWSER') | translate }}</p>
-    <div class="actions">
-      <ion-button (click)="replace()" fill="outline" expand="block">
+    <div class="actions bq-btnline">
+      <ion-button class="bq-secondary" (click)="replace()" fill="outline">
         <ion-icon slot="start" name="refresh-outline" aria-hidden="true" />
         {{ 'DATA_BACKUP.BACKUP_AND_REPLACE' | translate }}
       </ion-button>
-      <ion-button (click)="close()" fill="clear" expand="block">{{ 'CANCEL' | translate }}</ion-button>
+      <ion-button class="bq-text" (click)="close()" fill="clear">{{ 'CANCEL' | translate }}</ion-button>
     </div>
   } @else {
     <ol class="steps">
@@ -79,15 +79,15 @@
       }
     }
     @if (phase() === 'done') {
-      <div class="actions">
-        <ion-button (click)="close()" color="accent" expand="block">{{ 'DATA_BACKUP.DONE' | translate }}</ion-button>
+      <div class="actions bq-btnline">
+        <ion-button class="bq-primary" (click)="close()" color="accent">{{ 'DATA_BACKUP.DONE' | translate }}</ion-button>
         @if (savesBackup()) {
-          <ion-button (click)="close(true)" fill="clear" expand="block">{{ 'DATA_BACKUP.RESTORE_PREVIOUS' | translate }}</ion-button>
+          <ion-button class="bq-text" (click)="close(true)" fill="clear">{{ 'DATA_BACKUP.RESTORE_PREVIOUS' | translate }}</ion-button>
         }
       </div>
     } @else if (phase() === 'failed') {
-      <div class="actions">
-        <ion-button (click)="close()" fill="outline" expand="block">{{ 'CLOSE' | translate }}</ion-button>
+      <div class="actions bq-btnline">
+        <ion-button class="bq-secondary" (click)="close()" fill="outline">{{ 'CLOSE' | translate }}</ion-button>
       </div>
     }
   }

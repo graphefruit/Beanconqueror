@@ -134,7 +134,6 @@ describe('ProfilePage', () => {
   let openExternalWebpage: jasmine.Spy;
   let announce: jasmine.Spy;
   let getTranslation: jasmine.Spy;
-  let shareLogs: jasmine.Spy;
   const split = signal(false);
   let backupAt: number | undefined;
   const stored = {
@@ -163,7 +162,6 @@ describe('ProfilePage', () => {
     getTranslation = jasmine
       .createSpy('getTranslation')
       .and.callFake(() => of(en));
-    shareLogs = jasmine.createSpy('shareLogs').and.resolveTo();
     split.set(false);
     backupAt = undefined;
 
@@ -201,7 +199,7 @@ describe('ProfilePage', () => {
         { provide: Platform, useValue: { is: () => false } },
         { provide: Announcer, useValue: { announce } },
         { provide: UIAlert, useValue: {} },
-        { provide: ShareService, useValue: { shareLogs } },
+        { provide: ShareService, useValue: {} },
         {
           provide: SettingsCommands,
           useValue: {
@@ -691,7 +689,7 @@ describe('ProfilePage', () => {
     expect(device.scrolling()).toBeTrue();
   });
 
-  it('shows the logs beside the hub with a button that sends them', async () => {
+  it('shows the logs beside the hub', async () => {
     split.set(true);
     const fixture = open();
     const page = fixture.nativeElement as HTMLElement;
@@ -702,8 +700,6 @@ describe('ProfilePage', () => {
       'Logs',
     );
     expect(page.querySelector('app-log-content')).not.toBeNull();
-    await fixture.componentInstance.sendLogs();
-    expect(shareLogs).toHaveBeenCalledOnceWith();
 
     // Another group closes the page.
     fixture.componentInstance.select('bruehen');

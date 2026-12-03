@@ -36,7 +36,7 @@ test('the log page asks before it shares the log', async ({ page, native }) => {
   const entries = logEntries(page);
   await expect(entries.first()).toBeVisible();
   expect(await entries.count()).toBeLessThanOrEqual(100);
-  const send = page.getByRole('button', { name: 'Send logs' });
+  const send = page.getByRole('button', { name: 'Share logs …' });
 
   await send.click();
   const question = page.getByRole('alertdialog', { name: 'Share log?' });
@@ -77,7 +77,7 @@ test('the question names what is shared and gives the focus back', async ({
 }) => {
   await startWithSkippedFirstRun(page);
   await openLogs(page);
-  const send = page.getByRole('button', { name: 'Send logs' });
+  const send = page.getByRole('button', { name: 'Share logs …' });
 
   await send.focus();
   await page.keyboard.press('Enter');
@@ -115,7 +115,7 @@ test('the question to share the log lies above the loading dialog', async ({
   await expect(page.locator('loading-popover')).toBeAttached();
   await page.clock.fastForward(10_000);
 
-  const send = page.getByRole('button', { name: 'Send logs' });
+  const send = page.getByRole('button', { name: 'Share logs …' });
   await send.click();
   const question = page.getByRole('alertdialog', { name: 'Share log?' });
   await expect(question).toBeVisible();
@@ -123,7 +123,7 @@ test('the question to share the log lies above the loading dialog', async ({
   // Only the question is left to screen readers and the keyboard.
   await expect(send).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Send logs', includeHidden: true }),
+    page.getByRole('button', { name: 'Share logs …', includeHidden: true }),
   ).toHaveCount(1);
   await expect
     .poll(() =>
