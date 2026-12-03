@@ -26,6 +26,7 @@ export default defineConfig(
       eqeqeq: ['error'], // prefer '===' over '=='
       '@angular-eslint/prefer-signals': ['error'],
       '@angular-eslint/prefer-output-emitter-ref': ['error'],
+      '@angular-eslint/prefer-signal-model': ['error'],
       // End of overrides that ENABLE non-default rules.
 
       // Block for overrides that DISABLE default rules.

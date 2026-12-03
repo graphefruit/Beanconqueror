@@ -241,6 +241,11 @@
       "count": 1
     }
   },
+  "src/app/brew/brew-cupping/__tests__/brew-cupping.component.spec.ts": {
+    "@angular-eslint/prefer-signal-model": {
+      "count": 1
+    }
+  },
   "src/app/brew/brew-cupping/brew-cupping.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 3
@@ -1855,6 +1860,16 @@
     },
     "prefer-const": {
       "count": 2
+    }
+  },
+  "src/components/cupping-flavors/cupping-flavors.component.ts": {
+    "@angular-eslint/prefer-signal-model": {
+      "count": 1
+    }
+  },
+  "src/components/cupping-radar/cupping-radar.component.ts": {
+    "@angular-eslint/prefer-signal-model": {
+      "count": 1
     }
   },
   "src/components/graph-information-card/graph-information-card.component.ts": {
