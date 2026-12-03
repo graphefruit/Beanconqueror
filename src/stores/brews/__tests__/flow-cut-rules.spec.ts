@@ -276,6 +276,21 @@ describe('flow cut rules', () => {
     expect(brew.coffee_blooming_time).toBe(30);
   });
 
+  it('leaves an empty beverage quantity empty', () => {
+    const brew = new Brew();
+    brew.brew_quantity = 250;
+
+    applyFlowCut(brew, {
+      flowProfile: new BrewFlow(),
+      brew_time: 10,
+      brew_time_milliseconds: 10000,
+      finalWeight: 230,
+    });
+
+    expect(brew.brew_quantity).toBe(230);
+    expect(brew.brew_beverage_quantity).toBe(0);
+  });
+
   it('names the copy from before the cut beside the flow profile', () => {
     expect(beforeCutPathOf('brews/abc_flow_profile.json')).toBe(
       'brews/abc_flow_profile.before-cut.json',
