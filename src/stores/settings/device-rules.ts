@@ -211,9 +211,9 @@ export function undoUnchanged(
     Object.entries(undo).filter(
       ([field]) =>
         JSON.stringify(settings[field as keyof ISettings]) ===
-        JSON.stringify(reset[field as keyof SettingsPatch]),
+        JSON.stringify(reset[field]),
     ),
-  ) as SettingsPatch;
+  );
 }
 
 /** A weight the scale page marks, e.g. the timer start. */
