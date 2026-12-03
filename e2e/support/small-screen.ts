@@ -21,20 +21,21 @@ import {
  */
 export async function frontPage(page: Page): Promise<Locator> {
   await waitForAnimations(page);
-  const index = await page.evaluate(() => {
-    const pages = [...document.querySelectorAll('.ion-page')];
+  // The same element list as nth() below: the locator also pierces shadow roots.
+  const pages = page.locator('.ion-page');
+  const index = await pages.evaluateAll((elements) => {
     const isFront = (element: Element) =>
       element.checkVisibility() &&
       element.getBoundingClientRect().width > 0 &&
       !element.classList.contains('ion-page-hidden') &&
       element.querySelector(':scope > ion-content') !== null;
-    const front = pages.map(isFront).lastIndexOf(true);
+    const front = elements.map(isFront).lastIndexOf(true);
     if (front < 0) {
       throw new Error('no visible page with content');
     }
     return front;
   });
-  return page.locator('.ion-page').nth(index);
+  return pages.nth(index);
 }
 
 /** The front page, and the tab bar while no modal covers it. */
@@ -142,7 +143,7 @@ export async function expectNoClippedText(scope: Locator): Promise<void> {
           right = Math.min(right, clip.right);
         }
       }
-      return Math.min(element.clientWidth || rect.width, right - left);
+      return right - left;
     };
     const visit = (element: Element) => {
       const style = getComputedStyle(element);
@@ -157,8 +158,10 @@ export async function expectNoClippedText(scope: Locator): Promise<void> {
         !element.matches('input, textarea, select');
       if (measurable && holdsText(element)) {
         result.push({
-          name: `${element.tagName.toLowerCase()} "${element.textContent!.trim().replace(/\s+/g, ' ').slice(0, 40)}"`,
-          contentWidth: Math.max(element.scrollWidth, rect.width),
+          name: `${element.tagName.toLowerCase()} "${element.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)}"`,
+          // The box plus what its own text overflows; borders count on both sides.
+          contentWidth:
+            rect.width + Math.max(0, element.scrollWidth - element.clientWidth),
           visibleWidth: visibleWidth(element, rect),
           ellipsis: style.textOverflow === 'ellipsis',
         });

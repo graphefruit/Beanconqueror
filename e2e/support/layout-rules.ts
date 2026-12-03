@@ -38,9 +38,9 @@ export function outsideViewport(
 
 export interface TextBox {
   name: string;
-  /** Width the text needs: its own scroll width, or its box where that is wider. */
+  /** Width the text needs: its box plus what the text overflows the box by. */
   contentWidth: number;
-  /** Width left of it on screen: its box, cut by the nearest ancestor that clips. */
+  /** Width left of it on screen: its box, cut by every ancestor that clips. */
   visibleWidth: number;
   /** `text-overflow: ellipsis`: shortening the text is intended there. */
   ellipsis: boolean;
