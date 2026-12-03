@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { tabKey } from './support/keyboard';
 import { openFromProfile } from './support/profile';
+import { devicePage, openDevicePage } from './support/settings';
 import { mainTabName } from './support/texts';
 
 /**
@@ -304,6 +305,23 @@ for (const theme of ['light', 'dark'] as const) {
       // The ring sits outside the row, so the card must not clip it.
       expect(await ringClippedBy(entry)).toEqual([]);
     }
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`focus is visible on the folded rows of a device page (${theme})`, async ({
+    page,
+  }) => {
+    await startWithSkippedFirstRun(page);
+    await setTheme(page, theme);
+    await openDevicePage(page, 'Scale');
+
+    const expert = devicePage(page).getByRole('button', {
+      name: /^Troubleshooting & expert/,
+    });
+    await expectFocusRing(page, expert);
+    // The accordion clips its header, so the ring sits inside the row.
+    expect(await ringClippedBy(expert)).toEqual([]);
   });
 }
 

@@ -6,7 +6,7 @@
   },
   "e2e/a11y-forms.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 9
+      "count": 8
     },
     "playwright/no-wait-for-timeout": {
       "count": 3
@@ -24,7 +24,7 @@
   },
   "e2e/a11y-texts.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 15
+      "count": 14
     },
     "playwright/no-wait-for-timeout": {
       "count": 1
@@ -269,7 +269,7 @@
   },
   "e2e/language.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 3
     }
   },
   "e2e/list-add-button.spec.ts": {
@@ -466,11 +466,6 @@
       "count": 2
     }
   },
-  "e2e/sections.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/settings-devices.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 5
@@ -488,7 +483,7 @@
   },
   "e2e/share-logs.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 1
     }
   },
   "e2e/shared-overlays.spec.ts": {
@@ -601,7 +596,7 @@
   },
   "e2e/system-bars.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 3
     }
   },
   "e2e/tablet.spec.ts": {
@@ -2538,11 +2533,6 @@
   "src/components/header/header-button.component.ts": {
     "@angular-eslint/prefer-signals": {
       "count": 4
-    }
-  },
-  "src/components/header/header.component.ts": {
-    "@angular-eslint/prefer-signals": {
-      "count": 2
     }
   },
   "src/components/mill-information-card/mill-information-card.component.ts": {

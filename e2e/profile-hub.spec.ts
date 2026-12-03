@@ -3,8 +3,16 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { expectNoAxeViolations } from './support/axe';
 import { startWithSkippedFirstRun } from './support/first-run';
+import { logPage } from './support/info';
 import { profileHub as hub, showProfileHub } from './support/profile';
-import { devicePage, storedSetting } from './support/settings';
+import {
+  devicePage,
+  openDevicePage,
+  openSettings,
+  SETTINGS_GROUPS,
+  SettingsGroup,
+  storedSetting,
+} from './support/settings';
 import { liveAnnouncer as liveRegion } from './support/toast';
 
 /**
@@ -212,4 +220,28 @@ test.describe('wide tablet', () => {
     await expect(pane.getByRole('heading', { level: 3 }).first()).toBeVisible();
     await expect(pane.getByRole('heading', { level: 2 })).toHaveCount(1);
   });
+});
+
+test('every settings group, the logs and the folded rows of the devices pass axe in light and dark', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+  for (const group of Object.keys(SETTINGS_GROUPS) as SettingsGroup[]) {
+    await openSettings(page, group);
+    await expectNoAxeViolations(page);
+  }
+
+  // The entries of the log, in their colours.
+  await page.getByRole('link', { name: /^Logs/ }).click();
+  await expect(logPage(page).getByRole('listitem').first()).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  await openDevicePage(page, 'Scale');
+  await devicePage(page)
+    .getByRole('button', { name: /^Troubleshooting & expert/ })
+    .click();
+  await expect(
+    devicePage(page).getByRole('slider', { name: /command delay/i }),
+  ).toBeVisible();
+  await expectNoAxeViolations(page);
 });

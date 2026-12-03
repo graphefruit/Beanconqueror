@@ -83,6 +83,35 @@ const SCREENS: Screen[] = [
     name: 'info',
     open: fromProfile('settings/info', 'app-settings-group-page'),
   },
+  {
+    name: 'hub with search hits',
+    open: async (page) => {
+      await tab('profile')(page);
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+      await page.locator('app-profile ion-searchbar input').fill('tara');
+      await expect(
+        // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+        page.locator('app-hub-search ion-toggle').first(),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'scale',
+    open: async (page) => {
+      await fromProfile('settings/geraete', 'app-settings-group-page')(page);
+      // eslint-disable-next-line playwright/no-raw-locators -- the row by its target, not its text
+      const scale = page.locator(
+        'app-settings-group-page [data-pane-page="waage"]',
+      );
+      await scale.click();
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+      await expect(page.locator('app-device-page ion-content')).toBeVisible();
+    },
+  },
+  {
+    name: 'data',
+    open: fromProfile('settings/daten', 'app-settings-group-page'),
+  },
 ];
 
 // A fixed date keeps dates and the seasonal cards of the home screen the same on every run.

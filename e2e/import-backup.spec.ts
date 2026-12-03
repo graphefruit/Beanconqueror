@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
 import { createBackupZip } from './support/backup-file';
 import { startWithFirstBrew } from './support/first-brew';
 import { importSheet } from './support/import-sheet';
@@ -86,8 +87,11 @@ function importQuestion(page: Page) {
   });
 }
 
-/** Replaces the data, waits for the end and closes what follows it. */
-async function confirmImport(page: Page): Promise<void> {
+/**
+ * Replaces the data, waits for the end and closes what follows it; `checkAxe`
+ * also checks the finished sheet with axe.
+ */
+async function confirmImport(page: Page, checkAxe = false): Promise<void> {
   const sheet = importSheet(page);
   await sheet.getByRole('button', { name: 'Back up and replace' }).click();
   const done = sheet.getByRole('heading', { name: 'Import finished' });
@@ -95,6 +99,9 @@ async function confirmImport(page: Page): Promise<void> {
   // The title takes the focus, so it is read first.
   await expect(done).toBeFocused();
   await expect(sheet.getByText('Import successful')).toBeVisible();
+  if (checkAxe) {
+    await expectNoAxeViolations(page);
+  }
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: "Don't activate" }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -121,6 +128,7 @@ test('an import compares device and file first and says that the browser saves n
   await expect(question).toContainText(
     'In the browser, no backup of your current data is saved first.',
   );
+  await expectNoAxeViolations(page);
   await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(question).toBeHidden();
 
@@ -139,7 +147,7 @@ test('in the browser the import runs without a backup file', async ({
 
   await chooseFileToImport(page, zip);
   const started = Date.now();
-  await confirmImport(page);
+  await confirmImport(page, true);
 
   const [bean] = (await readStoredValue<StoredEntry[]>(page, 'BEANS')) ?? [];
   expect(bean.name).toBe(IMPORTED_BEAN_NAME);

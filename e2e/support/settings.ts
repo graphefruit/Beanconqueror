@@ -125,6 +125,30 @@ export function settingsPage(page: Page): Locator {
   );
 }
 
+/** The back button of the settings page on show, whatever its language. */
+export function settingsBackButton(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return settingsPage(page).locator('ion-back-button');
+}
+
+/** The rows of the settings page on show. */
+export function settingsRows(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return settingsPage(page).locator('ion-item');
+}
+
+/** The switches of the sections under General, by their role. */
+export function sectionSwitches(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-settings-sections').getByRole('switch');
+}
+
+/** The Ionic controls of those switches, e.g. to measure them. */
+export function sectionToggles(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-settings-sections ion-toggle');
+}
+
 export async function storedSettings(page: Page): Promise<StoredSettings> {
   const settings = await readStoredValue<StoredSettings[]>(page, 'SETTINGS');
   return settings![0];

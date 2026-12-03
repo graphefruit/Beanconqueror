@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
-import { openFromProfile } from './support/profile';
+import { openFromProfile, profileHub } from './support/profile';
+import { settingsBackButton, settingsPage } from './support/settings';
 
 test('the chosen app language is announced to assistive technology', async ({
   page,
@@ -19,17 +20,12 @@ test('the chosen app language is announced to assistive technology', async ({
 
   // Names for screen readers are translated too, the back button's included.
   // It takes its name when its page opens.
-  await page
-    .locator('app-settings-group-page:not(.ion-page-hidden) ion-back-button')
-    .click();
-  await page
-    .locator('app-profile')
+  await settingsBackButton(page).click();
+  await profileHub(page)
     .getByRole('link', { name: /^Allgemein/ })
     .click();
   await expect(
-    page
-      .locator('app-settings-group-page:not(.ion-page-hidden)')
-      .getByRole('button', { name: 'Zurück', exact: true }),
+    settingsPage(page).getByRole('button', { name: 'Zurück', exact: true }),
   ).toBeVisible();
 });
 

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
+import { infoHelp, logEntries } from './support/info';
 import { openFromProfile } from './support/profile';
 
 /**
@@ -17,10 +18,7 @@ const HINT = /^The log helps to find errors\..*do not post it publicly\.$/;
 
 async function openLogs(page: Page): Promise<void> {
   await openFromProfile(page, 'Info & help');
-  await page
-    .locator('app-settings-group-page:not(.ion-page-hidden) app-info-help')
-    .getByRole('link', { name: /^Logs/ })
-    .click();
+  await infoHelp(page).getByRole('link', { name: /^Logs/ }).click();
   await expect(page).toHaveURL(/\/info\/logs$/);
 }
 
@@ -35,7 +33,7 @@ test('the log page asks before it shares the log', async ({ page, native }) => {
   await openLogs(page);
   // The entries are a short list: thousands of them at once left VoiceOver
   // nothing to read or tap on this page.
-  const entries = page.locator('log ol').getByRole('listitem');
+  const entries = logEntries(page);
   await expect(entries.first()).toBeVisible();
   expect(await entries.count()).toBeLessThanOrEqual(100);
   const send = page.getByRole('button', { name: 'Send logs' });
@@ -66,10 +64,7 @@ test('the log page asks before it shares the log', async ({ page, native }) => {
   // The log shows that only the second request, the one agreed to, tried to
   // write the file.
   await page.getByRole('button', { name: 'back' }).click();
-  await page
-    .locator('app-settings-group-page:not(.ion-page-hidden) app-info-help')
-    .getByRole('link', { name: /^Logs/ })
-    .click();
+  await infoHelp(page).getByRole('link', { name: /^Logs/ }).click();
   await expect(
     page.getByText(
       /writeFileForSharing for path - \["share\/Beanconqueror_logs_\d+\.json"\]/,

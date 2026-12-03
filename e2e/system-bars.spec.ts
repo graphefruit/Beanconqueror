@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
+import { settingsRows } from './support/settings';
 
 /**
  * Browsers colour their toolbar from <meta name="theme-color">; native builds
@@ -47,17 +48,15 @@ async function pageColour(page: Page): Promise<string> {
 
 /** Every distinct background of the settings rows (Ionic paints it inside the item), as rgb(). */
 async function settingsRowBackgrounds(page: Page): Promise<string[]> {
-  return page
-    .locator('app-settings-group-page:not(.ion-page-hidden) ion-item')
-    .evaluateAll((items) => [
-      ...new Set(
-        items.map(
-          (item) =>
-            getComputedStyle(item.shadowRoot!.querySelector('.item-native')!)
-              .backgroundColor,
-        ),
+  return settingsRows(page).evaluateAll((items) => [
+    ...new Set(
+      items.map(
+        (item) =>
+          getComputedStyle(item.shadowRoot!.querySelector('.item-native')!)
+            .backgroundColor,
       ),
-    ]);
+    ),
+  ]);
 }
 
 async function expectBarsMatchPage(page: Page, colour: string): Promise<void> {
