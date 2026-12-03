@@ -106,7 +106,9 @@ only when a migrated component's suppression is pruned.
 
 `pnpm lint` also runs Stylelint on `src/**/*.scss`: `font`, `font-size` and `line-height` must not use `px`
 (use the `--bq-type-*` tokens, `rem` or `em`); an exception needs a
-`stylelint-disable-next-line … -- <reason>` comment.
+`stylelint-disable-next-line … -- <reason>` comment. Empty stylesheets and empty blocks fail as well
+(drop the file and its `styleUrls` entry instead), and so do selectors that can never match:
+`ion-slides` (gone since Ionic 7) and `.icon-inner` (inside the shadow root of `ion-icon`).
 
 Old styling may only shrink. `pnpm check:ratchets` counts `!important` declarations, `style="…"` in
 templates, `px` in `margin`, `padding` and `gap`, and the lines of `src/app/app.scss`, and fails when a

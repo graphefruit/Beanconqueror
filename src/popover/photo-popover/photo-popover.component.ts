@@ -30,7 +30,6 @@ import { HeaderComponent } from '../../components/header/header.component';
 @Component({
   selector: 'photo-popover',
   templateUrl: './photo-popover.component.html',
-  styleUrls: ['./photo-popover.component.scss'],
   imports: [
     AsyncImageComponent,
     TranslatePipe,

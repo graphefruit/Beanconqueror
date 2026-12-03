@@ -43,7 +43,6 @@ import { toLegacyPreparation } from '../../../stores/preparations/preparation.st
 @Component({
   selector: 'app-preparation-custom-parameters',
   templateUrl: './preparation-custom-parameters.component.html',
-  styleUrls: ['./preparation-custom-parameters.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,

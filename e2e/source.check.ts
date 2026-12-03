@@ -113,12 +113,6 @@ const LITERAL_KEY_USES = [
   MESSAGE_CALL,
 ];
 
-/**
- * Keys that are known to be missing, each with the reason they are not
- * added. The component is never shown (AppComponent returns before it).
- */
-const KNOWN_MISSING_KEYS = new Set(['METICULOUS_NEEDS_HELP_TITLE']);
-
 describe('texts in the source', () => {
   test('every key the app shows exists in English and German', () => {
     const missing: string[] = [];
@@ -128,11 +122,7 @@ describe('texts in the source', () => {
         for (const match of code.matchAll(pattern)) {
           const key = match[2];
           // Prefixes of keys put together at run time end in _ or .
-          if (
-            !KEY.test(key) ||
-            key.endsWith('_') ||
-            KNOWN_MISSING_KEYS.has(key)
-          ) {
+          if (!KEY.test(key) || key.endsWith('_')) {
             continue;
           }
           for (const language of ['en', 'de'] as const) {

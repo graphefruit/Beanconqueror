@@ -16,7 +16,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 @Component({
   selector: 'helper',
   templateUrl: './helper.page.html',
-  styleUrls: ['./helper.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,

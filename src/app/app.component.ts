@@ -4,7 +4,6 @@ import {
   Component,
   inject,
   ViewChild,
-  ViewEncapsulation,
 } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 
@@ -112,7 +111,6 @@ register();
 @Component({
   selector: 'app-root',
   templateUrl: 'app.component.html',
-  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [IonApp, IonRouterOutlet],
 })

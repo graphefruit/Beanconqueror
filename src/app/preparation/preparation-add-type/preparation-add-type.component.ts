@@ -52,7 +52,6 @@ import { PreparationStore } from '../../../stores/preparations/preparation.store
 @Component({
   selector: 'preparation-add-type',
   templateUrl: './preparation-add-type.component.html',
-  styleUrls: ['./preparation-add-type.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,

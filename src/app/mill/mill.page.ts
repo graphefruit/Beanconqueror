@@ -42,7 +42,6 @@ type MillEntry = DeepReadonly<IMill>;
 @Component({
   selector: 'mill',
   templateUrl: './mill.page.html',
-  styleUrls: ['./mill.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
