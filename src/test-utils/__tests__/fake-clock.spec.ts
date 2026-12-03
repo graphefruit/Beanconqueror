@@ -173,6 +173,18 @@ describe('uninstallFakeClock', () => {
     ).toBeResolved();
   });
 
+  it('names where a pending timer was started', () => {
+    installFakeClock();
+    function startsAForgottenTimer(): void {
+      setTimeout(() => undefined, 250);
+    }
+    startsAForgottenTimer();
+
+    expect(() => uninstallFakeClock()).toThrowError(
+      /due in 250 ms, started at .*startsAForgottenTimer/,
+    );
+  });
+
   it('passes once the pending timers are discarded', async () => {
     installFakeClock();
     const timer = jasmine.createSpy('timer');
