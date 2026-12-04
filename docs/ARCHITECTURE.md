@@ -1599,7 +1599,7 @@ list only shrinks:
 
 - an entry that reaches 80 % or no longer exists fails the run until it is
   removed;
-- `pnpm check:ratchets` (in CI) fails an entry that `feature/relaunch` did not
+- `pnpm check:ratchets` (in CI) fails an entry that `feature/redesign` did not
   list where the branch left it.
 
 `WRITE_OLD_CODE=1 pnpm test:coverage` rewrites the list from the run; review

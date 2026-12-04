@@ -12,6 +12,7 @@ import { baseLabel, readBaseFile, REPOSITORY } from './ratchet-base.mjs';
 const BASELINE = 'tools/style-ratchet.json';
 const SPACING = /^(margin|padding)(-|$)|^(row-|column-)?gap$/;
 const PX = /\d(\.\d+)?px\b/;
+const DISABLE = /^stylelint-disable\b/;
 
 const read = (file) => readFileSync(join(REPOSITORY, file), 'utf8');
 const files = (pattern) => globSync(pattern, { cwd: REPOSITORY }).sort();
@@ -20,8 +21,15 @@ const files = (pattern) => globSync(pattern, { cwd: REPOSITORY }).sort();
 export function countStyles({ scss, templates, appScss }) {
   let important = 0;
   let pxSpacing = 0;
+  let stylelintDisables = 0;
   for (const source of scss) {
-    parse(source).walkDecls((declaration) => {
+    const root = parse(source);
+    root.walkComments((comment) => {
+      if (DISABLE.test(comment.text)) {
+        stylelintDisables++;
+      }
+    });
+    root.walkDecls((declaration) => {
       if (declaration.important) {
         important++;
       }
@@ -39,6 +47,7 @@ export function countStyles({ scss, templates, appScss }) {
     inlineStyles,
     pxSpacing,
     appScssLines: appScss.split('\n').length - (appScss.endsWith('\n') ? 1 : 0),
+    stylelintDisables,
   };
 }
 

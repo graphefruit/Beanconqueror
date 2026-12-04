@@ -651,6 +651,7 @@ export class UIFileHelper extends InstanceClass {
       );
     } else {
       this.exportFileInBrowser(fileName, blob);
+      return undefined;
     }
   }
 
@@ -676,6 +677,7 @@ export class UIFileHelper extends InstanceClass {
       return exportUri;
     } else {
       this.exportFileInBrowser(exportPath.fileName, blob);
+      return undefined;
     }
   }
 

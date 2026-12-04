@@ -1,3 +1,4 @@
+import { Type } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
@@ -17,7 +18,7 @@ import { RepeatParameterComponent } from '../repeat-parameter/repeat-parameter.c
 import { SortParameterComponent } from '../sort-parameter/sort-parameter.component';
 
 describe('brew parameter pages', () => {
-  function harnessOf<T>(page: new (...args: never[]) => T): SectionHarness<T> {
+  function harnessOf<T>(page: Type<T>): SectionHarness<T> {
     const harness = new SectionHarness<T>(page, [
       provideRouter([]),
       { provide: NavController, useValue: {} },

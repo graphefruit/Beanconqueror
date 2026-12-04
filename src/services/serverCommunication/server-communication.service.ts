@@ -50,7 +50,7 @@ export class ServerCommunicationService {
   public getBeanInformation(_qrCodeId: string): Promise<ServerBean> {
     const promise = new Promise<ServerBean>((resolve, reject) => {
       this.http
-        .get(
+        .get<ServerBean>(
           environment.API_URL + 'Roaster/GetBeanFromQrCodeId?id=' + _qrCodeId,
           {},
         )

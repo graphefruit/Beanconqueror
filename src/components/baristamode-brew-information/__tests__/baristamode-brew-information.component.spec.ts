@@ -90,9 +90,9 @@ describe('BaristamodeBrewInformationComponent', () => {
     disconnect = jasmine.createSpy('disconnect');
     resized = undefined;
     spyOn(window, 'ResizeObserver').and.callFake(function (
-      callback: () => void,
+      callback: ResizeObserverCallback,
     ) {
-      resized = callback;
+      resized = () => callback([], undefined);
       return { observe: () => undefined, disconnect } as never;
     });
     deleteShot = jasmine.createSpy('deleteShot').and.resolveTo(true);

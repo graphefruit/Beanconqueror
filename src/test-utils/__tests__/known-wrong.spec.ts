@@ -9,10 +9,10 @@ describe('itKnownWrong', () => {
     const realIt = window.it;
     let name = '';
     let body = (): Promise<void> => Promise.resolve();
-    window.it = (specName: string, specBody: () => Promise<void>) => {
+    window.it = ((specName: string, specBody: () => Promise<void>) => {
       name = specName;
       body = specBody;
-    };
+    }) as typeof window.it;
     try {
       register();
     } finally {

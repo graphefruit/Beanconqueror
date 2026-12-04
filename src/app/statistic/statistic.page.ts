@@ -1037,7 +1037,9 @@ export class StatisticPage implements OnInit {
               label +=
                 sum > 0 ? Number((value / sum) * 100).toFixed(2) + '%' : '0%';
               return label;
-            } catch (error) {}
+            } catch (error) {
+              return '';
+            }
           },
         },
       },

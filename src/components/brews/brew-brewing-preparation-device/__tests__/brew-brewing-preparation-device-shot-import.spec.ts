@@ -7,10 +7,7 @@ import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparati
 
 /** The rule of the brew form, on a form that is only its fields. */
 function keepsBeanParts(this: BrewBrewingComponent, _writer: string): boolean {
-  return BrewBrewingComponent.prototype.keepsBeanParts.call(
-    this,
-    _writer,
-  ) as boolean;
+  return BrewBrewingComponent.prototype.keepsBeanParts.call(this, _writer);
 }
 
 /**

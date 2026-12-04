@@ -152,29 +152,6 @@ export class MeticulousDevice extends PreparationDevice {
     return undefined;
   }
 
-  public async getHistoryShortListing() {
-    const response = await this.metApi.getHistoryShortListing();
-    if (response && response.data && response.data.history) {
-      return response.data.history as Array<HistoryListingEntry>;
-    }
-  }
-
-  public async searchHistory() {
-    const response = await this.metApi.searchHistory({
-      query: '',
-      ids: [],
-      start_date: '',
-      end_date: '',
-      order_by: ['date'],
-      sort: 'desc',
-      max_results: 10,
-      dump_data: true,
-    });
-    if (response && response.data && response.data.history) {
-      return response.data.history as Array<HistoryListingEntry>;
-    }
-  }
-
   public async loadProfileByID(_profileId: string) {
     try {
       const loadProfile = await this.metApi.loadProfileByID(_profileId);

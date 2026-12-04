@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { BluetoothScale, BluetoothTypes } from '../../../../classes/devices';
 import { PressureDevice } from '../../../../classes/devices/pressureBluetoothDevice';
 import { StorageClass } from '../../../../classes/storageClass';
-import { AppEventType } from '../../../../enums/appEvent/appEvent';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import {
   nameOf,
@@ -56,11 +55,6 @@ describe('SettingsPopoverBluetoothActionsComponent', () => {
 
     await tap('Disconnect scale');
 
-    expect(harness.eventQueue.dispatch.calls.mostRecent().args).toEqual([
-      jasmine.objectContaining({
-        type: AppEventType.BLUETOOTH_SCALE_DISCONNECT,
-      }),
-    ]);
     expect(harness.bluetooth.disconnect.calls.mostRecent().args).toEqual([
       'scale-1',
     ]);

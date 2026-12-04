@@ -99,7 +99,7 @@ twice in `src/stores` or `src/brew-session`, test files excepted. Move the share
 function both use; add a new folder of new code to the script.
 
 `pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
-`origin/feature/relaunch` and fails when a rule has more suppressions, unless that commit did not
+`origin/feature/redesign` and fails when a rule has more suppressions, unless that commit did not
 report the rule as an error yet.
 
 Every new component must be `OnPush`: `@angular-eslint/prefer-on-push-component-change-detection`
@@ -115,9 +115,9 @@ only when a migrated component's suppression is pruned.
 `ion-slides` (gone since Ionic 7) and `.icon-inner` (inside the shadow root of `ion-icon`).
 
 Old styling may only shrink. `pnpm check:ratchets` counts `!important` declarations, `style="…"` in
-templates, `px` in `margin`, `padding` and `gap`, and the lines of `src/app/app.scss`, and fails when a
-count differs from `tools/style-ratchet.json`. When a count falls, lower it there in the same commit;
-the file may not raise a value of the commit where the branch left `feature/relaunch`.
+templates, `px` in `margin`, `padding` and `gap`, the lines of `src/app/app.scss` and the
+`stylelint-disable` comments in SCSS, and fails when a count differs from `tools/style-ratchet.json`. When a count falls, lower it there in the same commit;
+the file may not raise a value of the commit where the branch left `feature/redesign`.
 
 ### Browser end-to-end tests
 
@@ -138,12 +138,12 @@ pnpm run build
 pnpm e2e
 pnpm e2e --repeat-each=5              # check a new test for flakiness
 pnpm exec playwright show-report      # inspect traces and screenshots of failures
-pnpm e2e:affected                     # only the specs of the areas changed since feature/relaunch
+pnpm e2e:affected                     # only the specs of the areas changed since feature/redesign
 TZ=UTC pnpm e2e:area @date --project='*-chromium'  # the date specs in UTC, as CI runs them
 ```
 
 `pnpm e2e:affected` compares the branch, including uncommitted and new files, with
-`origin/feature/relaunch` and runs the smoke test plus the specs of the changed areas; it passes
+`origin/feature/redesign` and runs the smoke test plus the specs of the changed areas; it passes
 further options on to Playwright. The areas of the specs and of the source folders are listed in
 `e2e/tools/areas.ts`; a changed file outside those folders (shared components, styles,
 translations, test support) runs the full suite. A new spec needs an entry there, which
@@ -453,6 +453,35 @@ When a budget fails, run again on an idle machine and compare with a run of the 
 the same machine before concluding that the change made the app slower. When a change makes the
 app faster, lower the budget. Raise a budget only with a reason in the commit message. `budgets.ts`
 notes the measured values and their spread the budgets are based on.
+
+### Comparing versions
+
+`e2e/perf/key-metrics.perf.ts` measures key figures without budgets, so that versions can be
+compared: the start, the brew form for a new and for an existing brew (from the tap until the form
+is shown and the main thread is quiet) and opening Brews, Beans, Preparation methods, Grinders,
+Water, Statistics, Settings and Profile, with 7,000, 15,000 and 30,000 brews. It is left out of `pnpm e2e:perf` and the nightly run;
+`PERF_KEY=1 pnpm e2e:perf e2e/perf/key-metrics.perf.ts` runs it alone. The same specs run
+against another production build: `PERF_WWW=<worktree>/www` serves that build instead of
+`ng serve` (`e2e/perf/serve-www.mjs`). `scripts/perf-compare.sh` builds each version in its
+own worktree (a git ref gets a detached worktree next to this one) and runs the specs
+against each in turn per round:
+
+```shell
+scripts/perf-compare.sh --repeat 3 --tiers 7000,15000,30000 \
+  release=develop redesign=origin/feature/redesign other=../path/to/worktree
+```
+
+It writes the logs, `perf.jsonl` (each `PERF` line with its label and round) and `summary.tsv`
+(medians) to `test-results/perf-compare/<time>`. Differences to 8.8.2 (`develop`):
+
+- 8.8.2 has Preparation methods and Grinders as tabs and opens Water, Statistics and Settings
+  from the side menu; the redesign opens them from the Profile tab. The time starts with the tap
+  on the tab or entry, so opening the menu or the Profile hub is not part of it. 8.8.2 has no
+  Profile page.
+- The same data set seeds both: 8.8.2 knows the first 15 data migrations, the rest are ignored,
+  and the settings mark the welcome and analytics questions as answered, so no dialog opens.
+- The specs use plain Playwright without the e2e harness, whose checks are written for the
+  relaunch; requests leaving the app are blocked and page errors are printed as `PERF-WARNING`.
 
 ### Measuring on a Pixel 2 XL
 
@@ -838,9 +867,10 @@ description. Lint suppressions follow [Running tests](#running-tests).
   may only shrink.
 - Why: Three palettes, 220 `!important`, 433 inline styles; of 556 spacing values 19 use tokens, and
   252 physical directions break right-to-left.
-- Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`, and hex
-  colours in the redesigned folders (the override in `.stylelintrc.json`, which each newly
-  redesigned folder joins); `pnpm check:ratchets` counts the existing uses. Inline `styles` of
+- Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`, and in the
+  redesigned folders hex colours, `!important`, `::ng-deep` and `left`/`right` in `text-align`,
+  `float` and `clear` (the override in `.stylelintrc.json`, which each newly redesigned folder
+  joins); `pnpm check:ratchets` counts the existing uses. Inline `styles` of
   components are not linted.
 
 **R12. Motion only on the compositor, and it can be switched off, in Ionic too.**
@@ -1121,7 +1151,7 @@ they cover only the app's side. A release with data updates also follows
 | Update over the installed store version with real data, not a fresh install: all entries and photos are there, and the web view keeps its origin (`capacitor.config.ts`), else the stored data is not found. | iPhone, Android | Automatic for the data: `e2e/update-from-8-8.spec.ts`, `src/services/__tests__/dataUpdateFiles.spec.ts`. Automatic on Android for the update over the previous release: `pnpm e2e:device update`. Manual on the iPhone and with real data and photos |
 | Native functions: app shortcuts (quick actions) and NFC links open the app where they should. Add widgets and Live Activities here once the app has them.                                                    | iPhone, Android | Automatic for the app's reaction: `e2e/brew-quick-action.spec.ts`. Manual from the home screen                                                                                                                                                       |
 | Device checks still open for finished changes are done.                                                                                                                                                      | As noted there  | Manual                                                                                                                                                                                                                                               |
-| After the release: the fixes made on `develop` for the store version are taken over into `feature/relaunch`.                                                                                                 | None            | Manual                                                                                                                                                                                                                                               |
+| After the release: the fixes made on `develop` for the store version are taken over into `feature/redesign`.                                                                                                 | None            | Manual                                                                                                                                                                                                                                               |
 
 Before a release in December, also check the year in review:
 

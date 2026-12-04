@@ -515,17 +515,17 @@ export class AcaiaScale {
     });
   }
 
-  private async ident() {
+  private async ident(): Promise<void> {
     if (
       Capacitor.getPlatform() === 'android' ||
       (CONNECTION_MODE === 'V1' && Capacitor.getPlatform() === 'ios')
     ) {
-      return new Promise((resolve) => {
+      await new Promise<void>((resolve) => {
         this.write(encodeId(this.isPyxisStyle), true);
         setTimeout(() => {
           this.write(encodeNotificationRequest(), true);
           setTimeout(() => {
-            resolve(true);
+            resolve();
           }, 50);
         }, 100);
       });

@@ -6,7 +6,7 @@ name: pnpm test CI
 on:
   push:
     # Work branches too: the full E2E suite runs here, not on the shared Mac.
-    branches: ['master', 'develop', 'feature/relaunch', 'feature/redesign', 'fix/**', 'feat/**', 'chore/**', 'perf/**', 'abnahme']
+    branches: ['master', 'develop', 'feature/redesign', 'fix/**', 'feat/**', 'chore/**', 'perf/**', 'test/**', 'refactor/**', 'ci/**', 'docs/**', 'merge/**', 'abnahme']
   pull_request:
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # The ratchets compare with the commit where the branch left feature/relaunch.
+          # The ratchets compare with the commit where the branch left feature/redesign.
           fetch-depth: 0
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -39,7 +39,7 @@ jobs:
       # Pre-existing errors are listed in eslint-suppressions.json; only new errors fail.
       - run: pnpm lint
         timeout-minutes: 3
-      # Frozen numbers (lint suppressions, old code below the coverage threshold, old styles) may not grow compared with feature/relaunch.
+      # Frozen numbers (lint suppressions, old code below the coverage threshold, old styles) may not grow compared with feature/redesign.
       - run: pnpm check:ratchets
         timeout-minutes: 2
       - run: pnpm run build

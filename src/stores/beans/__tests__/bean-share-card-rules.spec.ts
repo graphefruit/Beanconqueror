@@ -321,7 +321,8 @@ describe('bean share card rules', () => {
       BEAN_MIX_SINGLE_ORIGIN: 'Single origin',
       NOTES: 'Notes',
     };
-    const en: Translate = (key, params: Record<string, string | number>) => {
+    const en: Translate = (key, values?: object) => {
+      const params = values as Record<string, string | number>;
       if (key === 'A11Y.STARS') {
         return `${params.name}: ${params.rating} of ${params.max} stars`;
       }
