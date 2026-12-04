@@ -59,6 +59,7 @@ import { ChartTextAlternative } from '../services/a11y/chart-text-alternative.se
 import { IonicLabelsService } from '../services/a11y/ionic-labels.service';
 import { OverlayStackA11yService } from '../services/a11y/overlay-stack-a11y.service';
 import { PageFocusService } from '../services/a11y/page-focus.service';
+import { ReducedMotion } from '../services/a11y/reduced-motion.service';
 import { AndroidPlatformService } from '../services/androidPlatform/android-platform.service';
 import { AttachmentManifestService } from '../services/attachmentManifest/attachment-manifest.service';
 import { BrewReferencesService } from '../services/brewReferences/brew-references.service';
@@ -161,6 +162,8 @@ export class AppComponent implements AfterViewInit {
   private readonly deviceState = inject(DeviceState);
   // Created at start so a tag that opens the app is handled before the beans tab is visited.
   private readonly nfcService = inject(NfcService);
+  // Created at start so the first page change already heeds "reduce motion".
+  private readonly reducedMotion = inject(ReducedMotion);
 
   @ViewChild(IonRouterOutlet, { static: false })
   public routerOutlet: IonRouterOutlet;

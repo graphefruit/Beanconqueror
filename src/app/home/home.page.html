@@ -6,23 +6,25 @@
          Ionic cancels the link's default action and ion-tabs still navigates
          by the tab name. Ionic selects a tab on Enter/Space keyup, so the
          link's own click on Enter keydown is cancelled to select only once. -->
+    <!-- At a large text size the labels, which stop growing at 14px, are
+         hidden from sight; they stay the tabs' names for screen readers. -->
     <ion-tab-bar (keydown.enter)="$event.preventDefault()">
       <ion-tab-button tab="dashboard" href="/home/dashboard" tappable>
         <ion-icon class="menu-icon" name="beanconqueror-home" aria-hidden="true" />
-        <ion-label>{{"NAV_HOME" | translate}}</ion-label>
+        <ion-label [class.visually-hidden]="iconsOnly()">{{"NAV_HOME" | translate}}</ion-label>
       </ion-tab-button>
       <ion-tab-button tab="brews" href="/home/brews" tappable>
         <ion-icon class="menu-icon" name="beanconqueror-brew" aria-hidden="true" />
-        <ion-label>{{"NAV_BREWS" | translate}}</ion-label>
+        <ion-label [class.visually-hidden]="iconsOnly()">{{"NAV_BREWS" | translate}}</ion-label>
       </ion-tab-button>
       <ion-tab-button tab="beans" href="/home/beans" tappable>
         <ion-icon class="menu-icon" name="beanconqueror-bean" aria-hidden="true" />
         @if (beansExist()) {
-          <ion-label>{{"NAV_BEANS" | translate}}</ion-label>
+          <ion-label [class.visually-hidden]="iconsOnly()">{{"NAV_BEANS" | translate}}</ion-label>
         } @else {
           <!-- The badge only shows the hint; its words are in the tab's name.
                A hidden part of the label would be read apart from the label. -->
-          <ion-label><span aria-hidden="true">{{"NAV_BEANS" | translate}}</span><span class="visually-hidden">{{ "A11Y.TAB_HINT_NO_BEAN" | translate: { tab: ("NAV_BEANS" | translate) } }}</span></ion-label>
+          <ion-label [class.visually-hidden]="iconsOnly()"><span aria-hidden="true">{{"NAV_BEANS" | translate}}</span><span class="visually-hidden">{{ "A11Y.TAB_HINT_NO_BEAN" | translate: { tab: ("NAV_BEANS" | translate) } }}</span></ion-label>
           <ion-badge color="danger" aria-hidden="true" />
         }
       </ion-tab-button>
@@ -30,9 +32,9 @@
       <ion-tab-button tab="profile" href="/home/profile" tappable>
         <ion-icon class="menu-icon" name="person-outline" aria-hidden="true" />
         @if (preparationsExist() && millsExist()) {
-          <ion-label>{{"NAV_PROFILE" | translate}}</ion-label>
+          <ion-label [class.visually-hidden]="iconsOnly()">{{"NAV_PROFILE" | translate}}</ion-label>
         } @else {
-          <ion-label><span aria-hidden="true">{{"NAV_PROFILE" | translate}}</span><span class="visually-hidden">{{ "A11Y.TAB_HINT_NO_PREPARATION_OR_MILL" | translate: { tab: ("NAV_PROFILE" | translate) } }}</span></ion-label>
+          <ion-label [class.visually-hidden]="iconsOnly()"><span aria-hidden="true">{{"NAV_PROFILE" | translate}}</span><span class="visually-hidden">{{ "A11Y.TAB_HINT_NO_PREPARATION_OR_MILL" | translate: { tab: ("NAV_PROFILE" | translate) } }}</span></ion-label>
           <ion-badge color="danger" aria-hidden="true" />
         }
       </ion-tab-button>

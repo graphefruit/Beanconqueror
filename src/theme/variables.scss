@@ -136,3 +136,47 @@
 
   --ion-color-inactive: #555555;
 }
+
+// "Reduce motion" (ReducedMotion in src/services/a11y) stops the app's own
+// animations and transitions. Ionic's page changes and overlays run through
+// the Web Animations API, which this does not reach; they are turned off
+// through Ionic's config instead.
+// Two never-matching id selectors (#\#) lift the rule above any component
+// rule with up to one id, instead of !important (style ratchet).
+:root[data-pref-reduce-motion='true'] {
+  *:not(#\#):not(#\#),
+  *:not(#\#):not(#\#)::before,
+  *:not(#\#):not(#\#)::after {
+    animation: none;
+    transition: none;
+  }
+
+  // Inside these shadow roots Ionic stops the motion only for the system
+  // setting; the custom properties their transitions read reach in.
+  ion-segment-button {
+    --indicator-transition: none;
+  }
+
+  ion-toggle {
+    --handle-transition: none;
+  }
+
+  ion-checkbox,
+  ion-fab-button {
+    --transition: none;
+  }
+
+  // Without such a property, the parts Ionic exposes are the way in.
+  ion-select::part(label),
+  ion-select::part(icon),
+  ion-range::part(knob),
+  ion-range::part(pin) {
+    transition: none;
+  }
+
+  // Own rule: a browser without pseudo-elements after ::part() would drop a
+  // whole selector list containing it.
+  ion-range::part(knob)::before {
+    transition: none;
+  }
+}

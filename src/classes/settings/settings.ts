@@ -50,6 +50,8 @@ import { StatisticsSettings } from './statisticsSettings';
 export class Settings implements ISettings {
   public graph_colors: IGraphColors;
   public theme_mode: THEME_MODE_ENUM;
+  /** Less motion in addition to the system's "reduce motion". */
+  public reduce_motion: boolean;
   public brew_view: BREW_VIEW_ENUM;
   public startup_view: STARTUP_VIEW_ENUM;
   public date_format: string;
@@ -679,6 +681,7 @@ export class Settings implements ISettings {
 
     this.brew_display_image_type = BREW_DISPLAY_IMAGE_TYPE.PREPARATION;
     this.theme_mode = THEME_MODE_ENUM.LIGHT;
+    this.reduce_motion = false;
 
     this.graph_colors = JSON.parse(JSON.stringify(DEFAULT_GRAPH_COLORS));
   }

@@ -1634,6 +1634,8 @@
     "PAGE_SETTINGS_THEME_MODE_DARK": "Dunkler Modus",
     "PAGE_SETTINGS_THEME_MODE_DEVICE": "Systemstandard",
     "PAGE_SETTINGS_THEME_MODE": "Thema-Modus",
+    "PAGE_SETTINGS_REDUCE_MOTION": "Weniger Animation",
+    "PAGE_SETTINGS_REDUCE_MOTION_DESCRIPTION": "Seiten, Dialoge, Schalter und Diagramme erscheinen sofort, statt hineinzugleiten, einzublenden oder sich aufzubauen. Die Systemeinstellung zum Reduzieren von Bewegung gilt immer.",
     "STATISTICS_BEANS_BY_COUNTRY": "Bohnen nach Land",
     "STATISTICS_BEANS_BY_PROCESSING": "Bohnen nach Aufbereitung",
     "STATISTICS_BEANS_BY_ROASTER": "Bohnen nach Röster",
