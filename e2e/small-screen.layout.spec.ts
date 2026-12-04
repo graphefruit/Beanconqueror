@@ -2,11 +2,16 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { seedFirstBrew } from './support/first-brew';
+import type { FirstBrewData } from './support/first-brew';
+import type { StoredSettings } from './support/settings';
 import {
   expectNoClippedText,
   expectNoHorizontalOverflow,
+  expectNoHyphenation,
+  expectOneLine,
   expectRowsInset,
   expectTapTargets,
+  frontPage,
   screenParts,
 } from './support/small-screen';
 
@@ -22,7 +27,7 @@ const MIN_TARGET = 44;
 // The padding of a row in a card (--bq-space-4).
 const ROW_INSET = 16;
 
-type Check = 'overflow' | 'text' | 'targets' | 'rows';
+type Check = 'overflow' | 'text' | 'targets' | 'rows' | 'oneLine' | 'hyphens';
 
 interface Screen {
   name: string;
@@ -31,7 +36,43 @@ interface Screen {
   known?: Partial<Record<Check, string>>;
   /** Shows rows in cards (ion-list.bq-rows), whose inset is checked. */
   rows?: boolean;
+  /** Adds to the stored data before the start. */
+  seed?: (data: FirstBrewData) => void;
+  /** Texts that stay on one line, e.g. device names without spaces. */
+  oneLine?: string;
+  /** Texts that are not hyphenated: sentences whose words fit, log lines. */
+  unhyphenated?: string;
 }
+
+// A name without spaces, longer than a line at 320 px and 200 % text (B21 device test).
+const LONG_NAME = 'DIFLUIDMIRCROBALANCETI';
+const DEVICE_NAMES = '.bq-status .bq-oneline, .known-name';
+
+const withLongScaleName = (data: FirstBrewData) => {
+  const settings: StoredSettings = data.SETTINGS[0];
+  settings.scale_id = 'AA:BB:CC:DD:EE:01';
+  settings.scale_type = 'DIFLUIDMICROBALANCETI';
+  settings.known_bluetooth_devices = [
+    {
+      kind: 'SCALE',
+      type: 'DIFLUIDMICROBALANCETI',
+      id: 'AA:BB:CC:DD:EE:01',
+      name: LONG_NAME,
+      label: '',
+      last_connected: 1758000000,
+      platform: 'android',
+    },
+  ];
+};
+
+const fromDevices = (pane: string) => async (page: Page) => {
+  await fromProfile('settings/geraete', 'app-settings-group-page')(page);
+  await page
+    .locator(`app-settings-group-page [data-pane-page="${pane}"]`)
+    .click();
+  // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+  await expect(page.locator('app-device-page ion-content')).toBeVisible();
+};
 
 const CARD_MENU =
   'the options button of the cards is 40 px high (60×40), Ionic button default';
@@ -101,6 +142,19 @@ const SCREENS: Screen[] = [
     rows: true,
   },
   {
+    name: 'log view',
+    open: async (page) => {
+      await fromProfile('settings/info', 'app-settings-group-page')(page);
+      // eslint-disable-next-line playwright/no-raw-locators -- the row by its target, not its text
+      await page.locator('app-info-help [data-pane-page="logs"]').click();
+      // eslint-disable-next-line playwright/no-raw-locators -- the row by its place, not its text: the last row of the log page
+      await page.locator('log ion-item[detail="true"][lines="none"]').click();
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+      await expect(page.locator('app-log-view ion-content')).toBeVisible();
+    },
+    unhyphenated: 'app-log-view ol.entries > li',
+  },
+  {
     name: 'contact',
     open: async (page) => {
       await fromProfile('settings/info', 'app-settings-group-page')(page);
@@ -109,6 +163,7 @@ const SCREENS: Screen[] = [
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       await expect(page.locator('contact ion-content')).toBeVisible();
     },
+    unhyphenated: 'contact .bq-lead',
   },
   {
     name: 'hub with search hits',
@@ -129,22 +184,34 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'scale',
-    open: async (page) => {
-      await fromProfile('settings/geraete', 'app-settings-group-page')(page);
-      // eslint-disable-next-line playwright/no-raw-locators -- the row by its target, not its text
-      const scale = page.locator(
-        'app-settings-group-page [data-pane-page="waage"]',
-      );
-      await scale.click();
-      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
-      await expect(page.locator('app-device-page ion-content')).toBeVisible();
-    },
+    open: fromDevices('waage'),
     rows: true,
+    seed: withLongScaleName,
+    oneLine: DEVICE_NAMES,
+  },
+  {
+    name: 'known devices',
+    open: fromDevices('bekannte-geraete'),
+    rows: true,
+    seed: withLongScaleName,
+    oneLine: DEVICE_NAMES,
   },
   {
     name: 'data',
     open: fromProfile('settings/daten', 'app-settings-group-page'),
     rows: true,
+  },
+  {
+    name: 'privacy with AI fields',
+    open: fromProfile('settings/datenschutz', 'app-settings-group-page'),
+    rows: true,
+    known: {
+      overflow:
+        'the head title "Datenschutz & Verbindungen" reaches past the screen edge',
+    },
+    seed: (data) => {
+      data.SETTINGS[0].ai_provider = 'OPENAI';
+    },
   },
 ];
 
@@ -157,6 +224,7 @@ for (const screen of SCREENS) {
       await page.clock.setFixedTime(NOW);
       await seedFirstBrew(page, NOW, (data) => {
         data.SETTINGS[0].language = appLanguage;
+        screen.seed?.(data);
       });
       await page.goto('/');
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
@@ -202,6 +270,20 @@ for (const screen of SCREENS) {
     if (screen.rows) {
       check('rows', 'keeps the rows of its cards off the card edge', (page) =>
         expectRowsInset(page, ROW_INSET),
+      );
+    }
+
+    const { oneLine, unhyphenated } = screen;
+    if (oneLine) {
+      check('oneLine', 'keeps names on one line', async (page) =>
+        expectOneLine((await frontPage(page)).locator(oneLine)),
+      );
+    }
+    if (unhyphenated) {
+      check(
+        'hyphens',
+        'does not hyphenate its sentences and log lines',
+        (page) => expectNoHyphenation(page.locator(unhyphenated)),
       );
     }
   });

@@ -139,8 +139,10 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
     color: var(--bq-text-secondary);
   }
 
-  // A sentence that leads into a page, above its first card.
+  // A sentence that leads into a page, above its first card. Its words fit a
+  // line; hyphenated they only read worse ("usu-ally").
   .bq-lead {
+    hyphens: manual;
     margin: 0;
     padding: var(--bq-space-4) var(--bq-space-4) var(--bq-space-2);
     font-size: var(--bq-type-caption);
@@ -291,6 +293,29 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
       width: 100%;
     }
 
+    // While the page scrolls the sliders are disabled against a swipe
+    // (scroll-lock.ts); Ionic would fade their label and value below AA
+    // meanwhile. Only the track greys.
+    ion-range.range-disabled {
+      opacity: 1;
+
+      &::part(label),
+      > [slot] {
+        opacity: 1;
+      }
+    }
+
+    ion-range::part(label) {
+      color: var(--bq-text-primary);
+    }
+
+    // A field ends in its underline, which keeps off the card edge like the
+    // text of the other rows.
+    ion-item:has(> ion-input, > ion-textarea) {
+      --padding-end: var(--bq-space-4);
+      --inner-padding-end: 0;
+    }
+
     ion-checkbox {
       --checkbox-background-checked: var(--bq-text-primary);
       --border-color-checked: var(--bq-text-primary);
@@ -396,6 +421,18 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
   // column keeps the gutter of its cards only, as on the tablet frame.
   &.bq-tablet .ion-page.bq-split-page {
     --bq-content-inset: 0px;
+  }
+
+  // ── A name without spaces, e.g. of a device with its serial number ───────
+  // One line ending in "…" instead of breaking inside the word. The full name
+  // stays the text (screen readers) and the title.
+  .bq-oneline {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
   }
 
   // ── Reading column: running text stops at about 68 characters ────────────

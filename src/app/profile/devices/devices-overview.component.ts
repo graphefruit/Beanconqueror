@@ -12,6 +12,7 @@ import { thermometerOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { AroundPipe, SLOT } from '../../../pipes/around';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
@@ -45,6 +46,7 @@ import {
   imports: [
     SectionTitleComponent,
     TranslatePipe,
+    AroundPipe,
     RouterLink,
     IonList,
     IonItem,
@@ -63,6 +65,7 @@ export class DevicesOverviewComponent {
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
   protected readonly maxKnown = MAX_KNOWN_DEVICES_PER_KIND;
+  protected readonly slot = SLOT;
   protected readonly knownLink = `${DEVICES_PATH}/bekannte-geraete`;
   protected readonly liveGraphLink = `${DEVICES_PATH}/live-graph`;
   protected readonly logsLink = LOGS_PATH;

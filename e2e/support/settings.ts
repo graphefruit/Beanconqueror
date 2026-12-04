@@ -242,6 +242,27 @@ export async function scrollSettingsBy(page: Page, by: number): Promise<void> {
   await expect(disabled).toHaveCount(0);
 }
 
+/**
+ * Holds the sliders of the settings or device page on show disabled, as while it scrolls
+ * (scroll-lock.ts): the page hears a scroll start without its end.
+ */
+export async function holdSlidersLocked(page: Page): Promise<void> {
+  // The group page left behind under a device page stays in the DOM; only the page with sliders
+  // counts.
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const ranges = page.locator('ion-range');
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const contents = settingsPage(page).locator('ion-content');
+  const content = contents.filter({ has: ranges });
+  await content.evaluate((element) =>
+    element.dispatchEvent(new CustomEvent('ionScrollStart')),
+  );
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  await expect(content.locator('ion-range').first()).toHaveClass(
+    /range-disabled/,
+  );
+}
+
 /** The visible height and the full height of the settings' scrolling content. */
 export async function settingsHeights(
   page: Page,

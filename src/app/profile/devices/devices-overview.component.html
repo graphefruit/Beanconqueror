@@ -9,7 +9,13 @@
         @if (row.connection !== "none") {
         <span class="state-dot" [class.connected]="row.connection === 'connected'" aria-hidden="true"></span>
         }
-        {{ row.stateKey | translate: { name: row.name } }}
+        @let state = row.stateKey | translate: { name: slot } | around;
+        <!-- In spans: no space beside the name that the text lacks. -->
+        <span>{{ state[0] }}</span>
+        @if (row.name) {
+        <span class="bq-oneline" [title]="row.name">{{ row.name }}</span>
+        }
+        <span>{{ state[1] }}</span>
       </p>
     </ion-label>
   </ion-item>

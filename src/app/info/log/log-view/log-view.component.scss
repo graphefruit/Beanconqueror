@@ -12,9 +12,12 @@
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
 
+  // Identifiers such as scanAllBluetooth stay whole; only a line longer than
+  // the screen breaks, without a hyphen.
   li {
     padding: var(--bq-space-2) var(--bq-space-4);
     overflow-wrap: anywhere;
+    hyphens: none;
   }
 
   li + li {

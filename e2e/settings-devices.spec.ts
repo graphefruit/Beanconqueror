@@ -10,6 +10,7 @@ import { profileHub, showProfileHub } from './support/profile';
 import {
   backToDevices,
   devicePage,
+  holdSlidersLocked,
   moveSlider,
   openDevicePage,
   openSettings,
@@ -244,6 +245,18 @@ test('the device pages store their switches and sliders and keep them after a re
   await openDevicePage(page, 'Refractometer');
   await expect(page.getByRole('switch', { name: /^Auto Test/ })).toBeChecked();
 });
+
+for (const name of ['Scale', 'Live graph'] as const) {
+  test(`the labels and values of the sliders on the page ${name} stay readable while it scrolls, in light and dark`, async ({
+    page,
+  }) => {
+    await startOnSettings(page, undefined, 'Devices');
+    await openDevicePage(page, name);
+    // The sliders are locked against a swipe until the scroll ends; Ionic faded their labels.
+    await holdSlidersLocked(page);
+    await expectNoAxeViolations(page);
+  });
+}
 
 test('a graph colour is stored and reset after the question', async ({
   page,
