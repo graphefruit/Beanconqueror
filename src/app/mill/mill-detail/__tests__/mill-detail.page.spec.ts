@@ -1,0 +1,145 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+
+import { IonModalToken, ModalController, NavController } from '@ionic/angular';
+
+import { TranslateModule } from '@ngx-translate/core';
+
+import { Mill } from '../../../../classes/mill/mill';
+import MILL_TRACKING from '../../../../data/tracking/millTracking';
+import { IMill } from '../../../../interfaces/mill/iMill';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { MillStore } from '../../../../stores/mills/mill.store';
+import { MillFormComponent } from '../../mill-form/mill-form.component';
+import { MillMenu } from '../../mill-menu';
+import { MillDetailComponent } from '../mill-detail.component';
+import { MillDetailPage } from '../mill-detail.page';
+
+function mill(uuid: string): DeepReadonly<IMill> {
+  const entry = new Mill();
+  entry.name = `Grinder ${uuid}`;
+  entry.config.uuid = uuid;
+  return JSON.parse(JSON.stringify(entry)) as IMill;
+}
+
+/** What the tests reach of the page beyond its template. */
+interface PageView {
+  ionViewWillEnter(): void;
+  mill(): DeepReadonly<IMill> | undefined;
+  menuOpen(): boolean;
+  edit(focus?: string): Promise<void>;
+  more(event: MouseEvent): Promise<void>;
+  leave(): Promise<void>;
+}
+
+function view(page: MillDetailPage): PageView {
+  return page as unknown as PageView;
+}
+
+describe('MillDetailPage', () => {
+  const entries = signal<readonly DeepReadonly<IMill>[]>([]);
+  let navigateBack: jasmine.Spy;
+  let trackEvent: jasmine.Spy;
+  let menu: jasmine.SpyObj<MillMenu>;
+  let open: jasmine.Spy;
+
+  function configure(providers: unknown[]) {
+    navigateBack = jasmine.createSpy('navigateBack').and.resolveTo(true);
+    trackEvent = jasmine.createSpy('trackEvent');
+    menu = jasmine.createSpyObj<MillMenu>('MillMenu', ['pick', 'run']);
+    menu.pick.and.resolveTo('ARCHIVE');
+    menu.run.and.callFake(async (_mill, _role, gone) => gone());
+    open = spyOn(MillFormComponent, 'open').and.resolveTo();
+    entries.set([mill('a'), mill('b')]);
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MillStore, useValue: { entries } },
+        { provide: NavController, useValue: { navigateBack } },
+        { provide: UIAnalytics, useValue: { trackEvent } },
+        { provide: MillMenu, useValue: menu },
+        { provide: ModalController, useValue: {} },
+        ...(providers as never[]),
+      ],
+    });
+    // The detail itself is tested on its own.
+    TestBed.overrideComponent(MillDetailPage, {
+      remove: { imports: [MillDetailComponent] },
+    });
+    TestBed.overrideTemplate(MillDetailPage, '');
+  }
+
+  describe('as a page', () => {
+    beforeEach(() =>
+      configure([
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: convertToParamMap({ uuid: 'b' }) },
+          },
+        },
+      ]),
+    );
+
+    it('shows the grinder of its route and tracks the opening', () => {
+      const page = view(
+        TestBed.createComponent(MillDetailPage).componentInstance,
+      );
+      page.ionViewWillEnter();
+      expect(page.mill()?.name).toBe('Grinder b');
+      expect(trackEvent).toHaveBeenCalledOnceWith(
+        MILL_TRACKING.TITLE,
+        MILL_TRACKING.ACTIONS.DETAIL,
+      );
+    });
+
+    it('opens the form at a field', async () => {
+      const page = view(
+        TestBed.createComponent(MillDetailPage).componentInstance,
+      );
+      await page.edit('timer');
+      await page.edit();
+      expect(open.calls.allArgs().map((args): unknown => args[1])).toEqual([
+        { mill: entries()[1], focus: 'timer' },
+        { mill: entries()[1] },
+      ]);
+    });
+
+    it('goes back to the list once the grinder has left it', async () => {
+      const fixture = TestBed.createComponent(MillDetailPage);
+      await view(fixture.componentInstance).more(new MouseEvent('click'));
+      expect(menu.run.calls.count()).toBe(1);
+      expect(navigateBack).toHaveBeenCalledOnceWith('/home/profile/mills');
+      expect(view(fixture.componentInstance).menuOpen()).toBeFalse();
+    });
+
+    it('goes back when the grinder is deleted elsewhere', async () => {
+      const fixture = TestBed.createComponent(MillDetailPage);
+      await fixture.whenStable();
+      entries.set([mill('a')]);
+      await fixture.whenStable();
+      expect(navigateBack).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('as a modal over a brew', () => {
+    let dismiss: jasmine.Spy;
+
+    beforeEach(() => {
+      dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+      configure([{ provide: IonModalToken, useValue: { dismiss } }]);
+    });
+
+    it('takes its grinder from the modal and closes the modal', async () => {
+      const fixture = TestBed.createComponent(MillDetailPage);
+      fixture.componentRef.setInput('uuid', 'a');
+      expect(view(fixture.componentInstance).mill()?.name).toBe('Grinder a');
+      await view(fixture.componentInstance).leave();
+      expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
+      expect(navigateBack).not.toHaveBeenCalled();
+    });
+  });
+});

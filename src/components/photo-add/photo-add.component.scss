@@ -1,4 +1,26 @@
 :host {
+  .tile {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--bq-space-1);
+    min-width: 56px;
+    min-height: 56px;
+    padding: var(--bq-space-2) var(--bq-space-3);
+    border: 1px solid var(--bq-border-strong);
+    border-radius: var(--bq-radius-field);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--bq-type-caption);
+    cursor: pointer;
+
+    ion-icon {
+      font-size: var(--bq-type-subhead);
+    }
+  }
+
   ion-item {
     --border-width: 0px;
     margin-left: 16px;

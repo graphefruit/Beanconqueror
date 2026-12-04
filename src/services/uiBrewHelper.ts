@@ -38,6 +38,7 @@ import {
   normalizeBeanParts,
   repeatBeansState,
 } from '../stores/brews/brew-bean-rules';
+import { BrewNarrowing } from '../stores/brews/brew-list-rules';
 import {
   brewFieldOrder,
   brewFieldVisible,
@@ -841,7 +842,16 @@ export class UIBrewHelper {
    * @param _uuid - the uuid of the bean, preparation or mill
    * @param type - bean, preparation, mill
    */
-  public async showAssociatedBrews(_uuid: string, _type: string) {
+  /**
+   * The brews of a bean, grinder, method or water; those of a grinder may
+   * be narrowed to a bean, preparation and burrs, named by `label` on the
+   * chip that removes the narrowing.
+   */
+  public async showAssociatedBrews(
+    _uuid: string,
+    _type: string,
+    narrowed?: { narrowing: BrewNarrowing; label: string },
+  ) {
     const name = this.entriesOf(_type)().find(
       (entry) => entry.config.uuid === _uuid,
     )?.name;
@@ -851,6 +861,9 @@ export class UIBrewHelper {
       componentProps: {
         uuid: _uuid,
         type: _type,
+        ...(narrowed
+          ? { narrowing: narrowed.narrowing, narrowLabel: narrowed.label }
+          : {}),
       },
       // The title only says "Brews"; a screen reader tells whose they are.
       htmlAttributes:

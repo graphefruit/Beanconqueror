@@ -1,0 +1,27 @@
+:host {
+  display: grid;
+  // Three values at the normal text size; fewer per line as the text grows.
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5em), 1fr));
+  gap: var(--bq-space-2);
+}
+
+.pair {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--bq-type-micro);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.value {
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

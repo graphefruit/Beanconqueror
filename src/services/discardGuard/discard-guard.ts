@@ -74,6 +74,26 @@ export class DiscardGuard {
   }
 
   /**
+   * Whether the form may be left for something else, e.g. another entry
+   * chosen beside it: without changes at once, else when "discard" is the
+   * answer. The form is not closed; whoever asked replaces it.
+   */
+  public async confirmLeave(): Promise<boolean> {
+    if (this.busy) {
+      return false;
+    }
+    if (!this.options.changed()) {
+      return true;
+    }
+    this.busy = true;
+    try {
+      return await this.ask();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
    * The question cannot be dismissed by its backdrop (that would count as
    * "yes"), so Ionic leaves back and Escape to the app, which would put the
    * app in the background. Here they answer "no", as on any Android dialog.

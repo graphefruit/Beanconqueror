@@ -1,0 +1,107 @@
+import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
+import { BEANS } from './support/bean-data';
+import {
+  createMillDataSet,
+  millBarAction,
+  MILLS,
+  startWithMills,
+} from './support/mills';
+
+/**
+ * The grinder detail: a page of its own on a phone with the values of the card, the
+ * grind size per bean and preparation, whose rows open the brews they sum up, narrowed by a chip
+ * that removes the narrowing, and the rows that open the form at their field.
+ */
+
+const CLICKS = { kind: 'clicks', step: 1, min: 0, max: 40, rc: false };
+
+/** The hand grinder with clicks; its three brews of Delta Minus at 14, 16 and 16. */
+function clicksDataSet() {
+  const data = createMillDataSet();
+  const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
+  const overused = data.BEANS.find((bean) => bean.name === BEANS.overused)!;
+  let overusedBrews = 0;
+  return {
+    ...data,
+    MILL: data.MILL.map((mill) =>
+      mill === hand ? { ...mill, grind_scale: CLICKS } : mill,
+    ),
+    BREWS: data.BREWS.map((brew) =>
+      brew.mill === hand.config.uuid && brew.bean === overused.config.uuid
+        ? { ...brew, grind_size: overusedBrews++ === 0 ? '14' : '16' }
+        : brew,
+    ),
+  };
+}
+
+test('a statistics row opens its brews, narrowed by a chip that removes the narrowing', async ({
+  page,
+}) => {
+  const data = clicksDataSet();
+  const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
+  const handBrews = data.BREWS.filter(
+    (brew) => brew.mill === hand.config.uuid,
+  ).length;
+  await startWithMills(page, data);
+
+  await millBarAction(page, MILLS.hand, 'Details');
+  await expect(
+    page.getByRole('heading', { level: 1, name: MILLS.hand }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Grind size per bean' }),
+  ).toBeVisible();
+  const row = page.getByRole('button', {
+    name: `${BEANS.overused}, V60, 3 brews, 14 to 16 clicks, mostly 16 clicks, show brews`,
+  });
+  await expect(row).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  await row.click();
+  // Content of an Ionic modal is slotted into it, so locators start at the page.
+  await expect(
+    page.getByRole('dialog', { name: `Brews: ${MILLS.hand}` }),
+  ).toBeVisible();
+  const cards = page.getByRole('listitem').filter({
+    has: page.getByRole('button', { name: /^More actions for the brew of / }),
+  });
+  const chip = page.getByRole('button', {
+    name: `Remove filter: ${MILLS.hand} · ${BEANS.overused} · V60`,
+  });
+  await expect(chip).toBeVisible();
+  await expect(cards).toHaveCount(3);
+
+  await chip.click();
+  await expect(chip).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Back' }).filter({ visible: true }).last(),
+  ).toBeFocused();
+  await expect(cards).toHaveCount(handBrews);
+  expect(handBrews).toBeGreaterThan(3);
+});
+
+test('the rows of scale, speed and timer open the form at their field', async ({
+  page,
+}) => {
+  await startWithMills(page, clicksDataSet());
+  await millBarAction(page, MILLS.electric, 'Details');
+
+  await page.getByRole('button', { name: /^Grind timer, On, Edit$/ }).click();
+  const form = page.getByRole('dialog', { name: 'Edit grinder' });
+  await expect(page.getByRole('switch', { name: 'Grind timer' })).toBeFocused();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(form).toHaveCount(0);
+
+  await page
+    .getByRole('button', { name: 'Back', exact: true })
+    .filter({ visible: true })
+    .last()
+    .click();
+  await millBarAction(page, MILLS.hand, 'Details');
+  await page
+    .getByRole('button', { name: /^Scale, Clicks 0 to 40, Edit$/ })
+    .click();
+  await expect(form).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Clicks' })).toBeFocused();
+});

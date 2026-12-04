@@ -1,0 +1,223 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
+
+import { TranslateModule } from '@ngx-translate/core';
+
+import { Mill } from '../../../classes/mill/mill';
+import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { MILL_ACTION } from '../../../enums/mills/millActions';
+import { IMill, IMillBurr } from '../../../interfaces/mill/iMill';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIAnalytics } from '../../../services/uiAnalytics';
+import { UIBrewHelper } from '../../../services/uiBrewHelper';
+import { UIToast } from '../../../services/uiToast';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
+import { MillStore } from '../../../stores/mills/mill.store';
+import { MillMenu } from '../mill-menu';
+import { MillMergeComponent } from '../mill-merge/mill-merge.component';
+
+function burr(uuid: string, archived = false): IMillBurr {
+  return {
+    config: { uuid, unix_timestamp: 1 },
+    name: uuid.toUpperCase(),
+    archived,
+    grind_scale: { kind: 'text' },
+  };
+}
+
+function mill(uuid: string, fields: Partial<IMill> = {}): DeepReadonly<IMill> {
+  const entry = new Mill();
+  entry.name = uuid;
+  entry.config.uuid = uuid;
+  return { ...(JSON.parse(JSON.stringify(entry)) as IMill), ...fields };
+}
+
+describe('MillMenu', () => {
+  // "df64" has its base burrs, "ssp" taken over from the archived grinder
+  // "ssp", and its own "mp".
+  const DF64 = mill('df64', {
+    burrs: [burr('df64'), burr('ssp'), burr('mp')],
+  });
+  const SSP = mill('ssp', { finished: true });
+  const NICHE = mill('niche');
+  const OLD = mill('old', { finished: true });
+  const entries = signal<readonly DeepReadonly<IMill>[]>([]);
+  let menu: MillMenu;
+  let created: {
+    component: unknown;
+    componentProps: Record<string, unknown>;
+  }[];
+  let answers: { data?: unknown; role?: string }[];
+  let runner: jasmine.SpyObj<MillActionRunner>;
+  let alert: jasmine.SpyObj<UIAlert>;
+  let toast: jasmine.SpyObj<UIToast>;
+
+  beforeEach(() => {
+    entries.set([DF64, SSP, NICHE, OLD]);
+    created = [];
+    answers = [];
+    runner = Object.assign(
+      jasmine.createSpyObj<MillActionRunner>('MillActionRunner', ['split']),
+      { hidden: signal<ReadonlySet<string>>(new Set()) },
+    );
+    runner.split.and.resolveTo(true);
+    alert = jasmine.createSpyObj<UIAlert>('UIAlert', [
+      'showConfirmWithYesNoTranslation',
+    ]);
+    alert.showConfirmWithYesNoTranslation.and.resolveTo('YES');
+    toast = jasmine.createSpyObj<UIToast>('UIToast', ['showInfoToast']);
+    toast.showInfoToast.and.resolveTo();
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        { provide: MillStore, useValue: { entries } },
+        { provide: MillActionRunner, useValue: runner },
+        { provide: UIAlert, useValue: alert },
+        { provide: UIToast, useValue: toast },
+        {
+          provide: BrewUsageStore,
+          useValue: {
+            byMill: signal(new Map()),
+            storedBrewsOf: () => [
+              { config: { uuid: 'b1' }, mill: 'df64', mill_burr: 'ssp' },
+            ],
+          },
+        },
+        { provide: UIBrewHelper, useValue: {} },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+        {
+          provide: TabletLayoutService,
+          useValue: { tablet: signal(false) },
+        },
+        {
+          provide: ModalController,
+          useValue: {
+            create: (options: (typeof created)[number]) => {
+              created.push(options);
+              return Promise.resolve({
+                present: () => Promise.resolve(),
+                onWillDismiss: () => Promise.resolve(answers.shift() ?? {}),
+              });
+            },
+          },
+        },
+      ],
+    });
+    menu = TestBed.inject(MillMenu);
+  });
+
+  async function shown(entry: DeepReadonly<IMill>): Promise<string[]> {
+    await menu.pick(entry, new MouseEvent('click'));
+    const items = created.at(-1).componentProps.items as {
+      role: string;
+    }[];
+    return items.map((item) => item.role);
+  }
+
+  it('offers splitting and merging for a current grinder with burrs', async () => {
+    expect(await shown(DF64)).toEqual([
+      MILL_ACTION.ARCHIVE,
+      MILL_ACTION.SPLIT,
+      MILL_ACTION.MERGE,
+      MILL_ACTION.DELETE,
+    ]);
+    expect(await shown(NICHE)).toEqual([
+      MILL_ACTION.ARCHIVE,
+      MILL_ACTION.MERGE,
+      MILL_ACTION.DELETE,
+    ]);
+  });
+
+  it('brings a merged grinder back only by splitting', async () => {
+    expect(await shown(SSP)).toEqual([MILL_ACTION.SPLIT, MILL_ACTION.DELETE]);
+    expect(await shown(OLD)).toEqual([
+      MILL_ACTION.UNARCHIVE,
+      MILL_ACTION.DELETE,
+    ]);
+  });
+
+  it('keeps the burrs of a merged grinder when the main grinder has no others in use', async () => {
+    // Its base burrs are archived: splitting would leave it without burrs.
+    entries.set([
+      mill('df64', { burrs: [burr('df64', true), burr('ssp')] }),
+      SSP,
+      NICHE,
+    ]);
+
+    expect(await shown(SSP)).toEqual([MILL_ACTION.DELETE]);
+    await menu.run(SSP, MILL_ACTION.SPLIT, () => undefined);
+    expect(runner.split.calls.count()).toBe(0);
+  });
+
+  it('offers merging from two current grinders on', () => {
+    expect(menu.canMerge()).toBeTrue();
+    entries.set([DF64, SSP]);
+    expect(menu.canMerge()).toBeFalse();
+  });
+
+  it('opens the wizard at the grinder and names the main grinder after merging', async () => {
+    const open = spyOn(MillMergeComponent, 'open').and.resolveTo('df64');
+    const merged = jasmine.createSpy('merged');
+
+    await menu.run(NICHE, MILL_ACTION.MERGE, () => undefined, merged);
+
+    expect(open.calls.mostRecent().args.slice(1)).toEqual([false, 'niche']);
+    expect(merged).toHaveBeenCalledOnceWith('df64');
+    expect(toast.showInfoToast.calls.count()).toBe(1);
+  });
+
+  it('shows nothing when the wizard is closed', async () => {
+    spyOn(MillMergeComponent, 'open').and.resolveTo(undefined);
+    const merged = jasmine.createSpy('merged');
+
+    await menu.run(NICHE, MILL_ACTION.MERGE, () => undefined, merged);
+
+    expect(merged).not.toHaveBeenCalled();
+    expect(toast.showInfoToast.calls.count()).toBe(0);
+  });
+
+  it('splits a merged grinder off the grinder it went to, after asking', async () => {
+    const gone = jasmine.createSpy('gone');
+
+    await menu.run(SSP, MILL_ACTION.SPLIT, gone);
+
+    const asked = alert.showConfirmWithYesNoTranslation.calls.mostRecent().args;
+    expect(asked[0]).toBe('MILL_SPLIT_TEXT_BACK_ONE');
+    expect(asked[5]).toEqual({
+      count: 1,
+      burr: 'SSP',
+      name: 'ssp',
+      target: 'df64',
+    });
+    expect(runner.split.calls.allArgs()).toEqual([['df64', 'ssp']]);
+    expect(gone).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the user choose which burrs to split off, and stops on No', async () => {
+    answers.push({ data: 'mp', role: CHOSEN_ROLE });
+    alert.showConfirmWithYesNoTranslation.and.resolveTo('NO');
+
+    await menu.run(DF64, MILL_ACTION.SPLIT, () => undefined);
+
+    const options = created.at(-1).componentProps.options as {
+      value: string;
+    }[];
+    expect(options.map((option) => option.value)).toEqual(['ssp', 'mp']);
+    expect(
+      alert.showConfirmWithYesNoTranslation.calls.mostRecent().args[0],
+    ).toBe('MILL_SPLIT_TEXT_NEW_OTHER');
+    expect(runner.split.calls.count()).toBe(0);
+  });
+
+  it('splits nothing when no burrs are chosen', async () => {
+    await menu.run(DF64, MILL_ACTION.SPLIT, () => undefined);
+
+    expect(alert.showConfirmWithYesNoTranslation.calls.count()).toBe(0);
+    expect(runner.split.calls.count()).toBe(0);
+  });
+});

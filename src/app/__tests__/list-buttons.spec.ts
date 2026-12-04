@@ -34,6 +34,8 @@ import { UIWaterHelper } from '../../services/uiWaterHelper';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { brewReferences } from '../../stores/brews/brew-list-rules';
 import { BrewListStore } from '../../stores/brews/brew-list.store';
+import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
+import { MillActionRunner } from '../../stores/mills/mill-action-runner';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -128,6 +130,11 @@ function providers() {
       },
     },
     { provide: MillStore, useValue: { entries: signal([]) } },
+    { provide: MillActionRunner, useValue: { hidden: signal(new Set()) } },
+    {
+      provide: BrewUsageStore,
+      useValue: { byMill: signal(new Map()), storedBrewsOf: () => [] },
+    },
     { provide: PreparationStore, useValue: { entries: signal([]) } },
     { provide: WaterStore, useValue: { entries: signal([]) } },
     { provide: SettingsStore, useValue: { settings: signal(settings) } },

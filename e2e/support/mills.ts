@@ -118,31 +118,70 @@ export async function openMillPage(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Add grinder' })).toBeVisible();
 }
 
-/** The cards of the grinder page. A card has neither a role nor a name, so it is found by its element. */
+/**
+ * The cards of the grinder page: the rows of its list, each one button named
+ * with the values of its grinder (R14).
+ */
 export function millCards(page: Page): Locator {
-  return page.locator('mill-information-card').filter({ visible: true });
+  return page.getByRole('listitem').filter({
+    visible: true,
+    has: page
+      .getByRole('button', { expanded: false })
+      .or(page.getByRole('button', { expanded: true })),
+  });
+}
+
+function startsWith(text: string): RegExp {
+  return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ?, `);
 }
 
 export function millCard(page: Page, name: string): Locator {
   return millCards(page).filter({
-    has: page.getByRole('heading', { level: 2, name, exact: true }),
+    has: page.getByRole('button', { name: startsWith(name) }),
   });
+}
+
+/** The button of a card, which opens and closes it. */
+export function millCardButton(page: Page, name: string): Locator {
+  return millCard(page, name).getByRole('button', { name: startsWith(name) });
 }
 
 /** The names of the cards on screen, from top to bottom. */
 export async function millNames(page: Page): Promise<string[]> {
-  return (await millCards(page).getByRole('heading').allInnerTexts()).map(
-    (name) => name.trim(),
+  return millCards(page).evaluateAll((cards) =>
+    cards.map(
+      (card) =>
+        card.querySelector('.title')?.firstChild?.textContent?.trim() ?? '',
+    ),
   );
 }
 
-/** One of the tabs "Current" and "Archive" above the list. */
-export function millSegment(page: Page, name: 'Current' | 'Archive'): Locator {
-  return page.locator('mill').getByRole('tab', { name, exact: true });
+/** The values of a card, by label: Brews, Last used, Last grind setting. */
+export async function millValues(card: Locator): Promise<string[]> {
+  return card.evaluate((element) =>
+    [...element.querySelectorAll('.pair .value')].map(
+      (value) => value.textContent?.trim() ?? '',
+    ),
+  );
 }
 
-/** Opens the menu of a grinder card. */
+/** The chip "Archive n" above the list, there only while grinders are archived. */
+export function archiveChip(page: Page): Locator {
+  return page.getByRole('button', { name: /^Archive \d+$/ });
+}
+
+/** Opens a card, unless it is open. */
+export async function openMillCard(page: Page, name: string): Promise<void> {
+  const button = millCardButton(page, name);
+  if ((await button.getAttribute('aria-expanded')) !== 'true') {
+    await button.click();
+  }
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** Opens the menu "…" of a grinder card. */
 export async function openMillMenu(page: Page, name: string): Promise<void> {
+  await openMillCard(page, name);
   await millCard(page, name)
     .getByRole('button', { name: `More actions for ${name}` })
     .click();
@@ -152,10 +191,24 @@ export async function openMillMenu(page: Page, name: string): Promise<void> {
 export async function millAction(
   page: Page,
   name: string,
-  action: string,
+  action: string | RegExp,
 ): Promise<void> {
   await openMillMenu(page, name);
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
+  await page
+    .getByRole('menuitem', { name: action, exact: typeof action === 'string' })
+    .click();
+}
+
+/** Picks a place of the bar of an opened card: "Edit" or "Details". */
+export async function millBarAction(
+  page: Page,
+  name: string,
+  action: 'Edit' | 'Details',
+): Promise<void> {
+  await openMillCard(page, name);
+  await millCard(page, name)
+    .getByRole('button', { name: action, exact: true })
+    .click();
 }
 
 /** A text field of a grinder dialog; see `beanField` for the disabled copy. */
@@ -176,4 +229,67 @@ export async function storedMill(
   name: string,
 ): Promise<SyntheticMill | undefined> {
   return (await storedMills(page)).find((mill) => mill.name === name);
+}
+
+const BURR_CLICKS = { kind: 'clicks', step: 1, min: 0, max: 40, rc: false };
+const BURR_NUMBERS = { kind: 'number', step: 1, min: 0, max: 90 };
+
+/**
+ * The grinder data set with burrs on the hand grinder: the base burrs
+ * "Original" (clicks 0–40), "SSP" (number 0–90, installed, its two newest
+ * brews at 38 and 40) and archived "Old".
+ */
+export function createBurrMillDataSet() {
+  const data = createMillDataSet();
+  const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
+  const uuid = hand.config.uuid;
+  const at = hand.config.unix_timestamp;
+  const handBrews = data.BREWS.filter((brew) => brew.mill === uuid).sort(
+    (a, b) => b.config.unix_timestamp - a.config.unix_timestamp,
+  );
+  const ssp = new Map([
+    [handBrews[0].config.uuid, '40'],
+    [handBrews[1].config.uuid, '38'],
+  ]);
+  return {
+    ...data,
+    MILL: data.MILL.map((mill) =>
+      mill === hand
+        ? {
+            ...mill,
+            grind_scale: BURR_CLICKS,
+            burrs: [
+              {
+                config: { uuid, unix_timestamp: at },
+                name: 'Original',
+                archived: false,
+                grind_scale: BURR_CLICKS,
+              },
+              {
+                config: { uuid: 'burr-ssp', unix_timestamp: at + 10 },
+                name: 'SSP',
+                archived: false,
+                grind_scale: BURR_NUMBERS,
+                installed_at: at + 10,
+              },
+              {
+                config: { uuid: 'burr-old', unix_timestamp: at + 5 },
+                name: 'Old',
+                archived: true,
+                grind_scale: BURR_CLICKS,
+              },
+            ],
+          }
+        : mill,
+    ),
+    BREWS: data.BREWS.map((brew) =>
+      ssp.has(brew.config.uuid)
+        ? {
+            ...brew,
+            mill_burr: 'burr-ssp',
+            grind_size: ssp.get(brew.config.uuid)!,
+          }
+        : brew,
+    ),
+  };
 }

@@ -400,7 +400,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     --border-radius: var(--bq-radius-card);
   }
 
-  // ── List | detail on wide tablets (TabletLayoutService.split) ─────────────
+  // ── List | detail on wide tablets (app-split-view) ────────────────────────
   // The list comes first in the DOM, so it is read and tabbed first.
   .bq-split {
     display: grid;
@@ -408,6 +408,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     height: 100%;
 
     > * {
+      position: relative;
       min-width: 0;
       overflow-y: auto;
     }
@@ -415,6 +416,19 @@ $bq-page: ':where(.bq-page):is(html *)';
     > :first-child {
       border-inline-end: 1px solid var(--bq-border-subtle);
     }
+  }
+
+  .bq-split--list,
+  .bq-split--detail {
+    grid-template-columns: minmax(0, 1fr);
+
+    > :first-child {
+      border-inline-end: 0;
+    }
+  }
+
+  .bq-split--detail > :first-child {
+    display: none;
   }
 
   // A list beside its detail takes the full width of a tablet, not the

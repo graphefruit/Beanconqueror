@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+
+// The photo lies over the icon, which shows while it loads and when it
+// cannot be read.
+.thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  overflow: hidden;
+  border-radius: var(--bq-radius-control);
+  background: var(--bq-surface-icon);
+  color: var(--bq-text-secondary);
+
+  ion-icon {
+    font-size: calc(var(--bq-space-4) + var(--bq-space-2));
+  }
+
+  async-image {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+}

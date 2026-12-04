@@ -1,0 +1,178 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { GestureController } from '@ionic/angular';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import { IGrindScale } from '../../../../interfaces/mill/iMill';
+import { Announcer } from '../../../../services/a11y/announcer.service';
+import { HapticService } from '../../../../services/hapticService/haptic.service';
+import { MillScaleComponent } from '../mill-scale.component';
+
+describe('MillScaleComponent', () => {
+  const NICHE: IGrindScale = { kind: 'number', step: 0.5, min: 0, max: 50 };
+  let fixture: ComponentFixture<MillScaleComponent>;
+  let scales: IGrindScale[];
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function show(scale: IGrindScale): void {
+    fixture.componentRef.setInput('scale', scale);
+    fixture.detectChanges();
+  }
+
+  function radio(name: string): HTMLButtonElement {
+    return [
+      ...element().querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+    ].find((chip) => chip.textContent?.trim() === name);
+  }
+
+  function button(name: string): HTMLButtonElement {
+    return element().querySelector(`button[aria-label="${name}"]`);
+  }
+
+  beforeEach(() => {
+    scales = [];
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        { provide: HapticService, useValue: { tick: () => Promise.resolve() } },
+        { provide: Announcer, useValue: { announce: () => true } },
+        {
+          provide: GestureController,
+          useValue: {
+            create: () => ({
+              enable: () => undefined,
+              destroy: () => undefined,
+            }),
+          },
+        },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      MILL_SCALE_KIND_NUMBER: 'Number',
+      MILL_SCALE_KIND_CLICKS: 'Clicks',
+      MILL_SCALE_KIND_TURNS: 'Turns',
+      MILL_SCALE_TURNS: 'Turns',
+      MILL_SCALE_FIT: '{{fitting}} of {{total}} fit.',
+      MILL_SCALE_UNFIT: 'Kept as text: {{examples}}.',
+      MILL_SCALE_UNFIT_EXAMPLE: '“{{text}}” {{count}}×',
+      MILL_SPEED_VALUE: '{{value}} rpm',
+      A11Y: { STEPPER_INCREASE: '{{name}} {{value}}, increase' },
+    });
+    translate.use('en');
+    fixture = TestBed.createComponent(MillScaleComponent);
+    fixture.componentInstance.scale.subscribe((scale) => scales.push(scale));
+    show(NICHE);
+  });
+
+  it('offers the steps of a number scale and gives a scale with the chosen step', () => {
+    const steps = [...element().querySelectorAll('.params [role="radio"]')].map(
+      (chip) => chip.textContent?.trim(),
+    );
+    expect(steps).toEqual(['0.1', '0.25', '0.5', '1']);
+    radio('1').click();
+    expect(scales).toEqual([{ ...NICHE, step: 1 }]);
+  });
+
+  it('starts another kind with its settings, and keeps the scale for its own kind', () => {
+    radio('Clicks').click();
+    // The form takes the scale back in; a copy, as the draft holds one.
+    show({ ...NICHE });
+    radio('Number').click();
+    expect(scales).toEqual([
+      { kind: 'clicks', step: 1, min: 0, max: 40, rc: false },
+    ]);
+  });
+
+  it('keeps the range in order', () => {
+    show({ kind: 'clicks', step: 1, min: 0, max: 40, rc: false });
+    button('MILL_SCALE_TO 40, increase').click();
+    expect(scales).toEqual([
+      { kind: 'clicks', step: 1, min: 0, max: 41, rc: false },
+    ]);
+    expect(element().querySelector('ion-toggle')).not.toBeNull();
+  });
+
+  it('sets the turns of a turns scale', () => {
+    show({ kind: 'turns', turns: 3, numbers: 10, ticks: 10 });
+    button('Turns 3, increase').click();
+    expect(scales).toEqual([
+      { kind: 'turns', turns: 4, numbers: 10, ticks: 10 },
+    ]);
+  });
+
+  it('shows a note instead of settings for free text, and no fit', () => {
+    fixture.componentRef.setInput('fit', {
+      fitting: 1,
+      unfitting: 1,
+      examples: [],
+    });
+    show({ kind: 'text' });
+    expect(element().querySelector('.params')?.textContent).toContain(
+      'MILL_SCALE_TEXT_NOTE',
+    );
+    expect(element().querySelector('.fit')).toBeNull();
+  });
+
+  it('says how many old grind sizes fit and names those that do not', () => {
+    fixture.componentRef.setInput('fit', {
+      fitting: 20,
+      unfitting: 10,
+      examples: [{ text: '24 fein', count: 9 }],
+    });
+    fixture.detectChanges();
+    expect(element().querySelector('.fit')?.textContent?.trim()).toBe(
+      '20 of 30 fit. Kept as text: “24 fein” 9×.',
+    );
+    fixture.componentRef.setInput('fit', {
+      fitting: 3,
+      unfitting: 0,
+      examples: [],
+    });
+    fixture.detectChanges();
+    expect(element().querySelector('.fit')?.textContent?.trim()).toBe(
+      '3 of 3 fit.',
+    );
+    fixture.componentRef.setInput('fit', {
+      fitting: 0,
+      unfitting: 0,
+      examples: [],
+    });
+    fixture.detectChanges();
+    expect(element().querySelector('.fit')).toBeNull();
+  });
+
+  it('previews the card in the middle of the scale, with speed and timer while on', () => {
+    fixture.componentRef.setInput('speed', { min: 600, max: 1400, step: 50 });
+    fixture.componentRef.setInput('timer', true);
+    fixture.detectChanges();
+    expect(
+      element().querySelector('app-grind-dial .value')?.textContent,
+    ).toContain('25');
+    expect(
+      [...element().querySelectorAll('.preview-row')].map((row) =>
+        row.textContent?.replace(/\s+/g, ' ').trim(),
+      ),
+    ).toEqual(['MILL_SPEED 600 rpm', 'MILL_TIMER 0:00']);
+  });
+
+  it('shows the explanation behind (i) and focuses the kind on request', () => {
+    const info = button('MILL_SCALE_INFO_BUTTON');
+    expect(
+      element().querySelector<HTMLElement>(
+        `#${info.getAttribute('aria-controls')}`,
+      )?.hidden,
+    ).toBeTrue();
+    info.click();
+    fixture.detectChanges();
+    expect(info.getAttribute('aria-expanded')).toBe('true');
+    document.body.append(element());
+    fixture.componentInstance.focus();
+    expect(document.activeElement).toBe(radio('Number'));
+    element().remove();
+  });
+});

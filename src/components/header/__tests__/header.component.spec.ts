@@ -31,4 +31,14 @@ describe('HeaderComponent', () => {
       'wrap',
     );
   });
+
+  it('has no heading when the page shows its title below the head', () => {
+    const fixture = TestBed.createComponent(HeaderComponent);
+    fixture.componentRef.setInput('title', '');
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="heading"]'),
+    ).toBeNull();
+  });
 });

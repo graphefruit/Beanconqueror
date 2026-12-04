@@ -411,12 +411,14 @@ test('the brew filter chooses tools of the chosen methods', async ({
     .getByRole('button', { name: 'Filter brews' })
     .filter({ visible: true })
     .click();
-  const tools = page.locator('ion-select[preparation-tool-overlay]');
+  const tools = page.locator('ion-select[appentitypicker="preparation-tool"]');
   // Only once a chosen method has tools.
-  await expect(page.locator('ion-select[preparation-overlay]')).toBeVisible();
+  await expect(
+    page.locator('ion-select[appentitypicker="preparation"]'),
+  ).toBeVisible();
   await expect(tools).toHaveCount(0);
 
-  await page.locator('ion-select[preparation-overlay]').click();
+  await page.locator('ion-select[appentitypicker="preparation"]').click();
   const methods = page.locator('preparation-modal-select');
   await methods
     .getByRole('checkbox', { name: new RegExp(`^${PREPARATIONS.v60}`) })

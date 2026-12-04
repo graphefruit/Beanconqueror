@@ -19,7 +19,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BREW_DATA_GRIND_SIZE" | translate}}:</div>
-                <div class="field-value">{{data().grind_size}}</div>
+                <div class="field-value">{{data().grind_size}}@if (data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BURR_NAME; as burr) {&nbsp;·&nbsp;{{ burr }}}</div>
               </ion-label>
             </ion-item>
           }

@@ -1,0 +1,92 @@
+// The height is fixed per text size, so the form does not jump while the
+// value or the kind of scale changes: 132 px at the normal size.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-2);
+  box-sizing: border-box;
+  block-size: 8.25rem;
+  padding: var(--bq-space-3);
+  border: 1px solid var(--bq-border-card);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  color: var(--bq-text-primary);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}
+
+.title {
+  font-weight: 600;
+}
+
+.meta {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--bq-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-2);
+}
+
+.step {
+  min-width: var(--bq-touch-target);
+  min-height: var(--bq-touch-target);
+  border: 1px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-title);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.value {
+  font-size: var(--bq-type-headline);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+// One tick every 12 px; vertical swipes still scroll the page.
+.strip {
+  flex: none;
+  block-size: 1.625rem;
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--bq-text-secondary) 0 1px,
+    transparent 1px 12px
+  );
+  background-position-y: center;
+  background-size: 100% 60%;
+  background-repeat: repeat-x;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.text {
+  flex: 1;
+  min-height: var(--bq-touch-target);
+  padding-inline: var(--bq-space-3);
+  border: var(--bq-field-border-width) solid var(--bq-control-border);
+  border-radius: var(--bq-radius-field);
+  background: var(--bq-control-surface);
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-input);
+}

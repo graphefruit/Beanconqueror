@@ -1,0 +1,42 @@
+// Equal places in one row; with large text the places move below each
+// other rather than break a word ("Detail|s").
+.bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr));
+  border-block-start: 1px solid var(--bq-border-subtle);
+  font-size: var(--bq-type-micro);
+}
+
+.place {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-2) var(--bq-space-1);
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  line-height: var(--bq-leading-caption);
+  font-weight: 500;
+  text-align: center;
+  overflow-wrap: break-word;
+  cursor: pointer;
+
+  &:first-child {
+    color: var(--bq-text-accent);
+    font-weight: 700;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+
+  ion-icon {
+    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+    flex: none;
+  }
+}

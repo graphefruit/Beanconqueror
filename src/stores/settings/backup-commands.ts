@@ -203,6 +203,15 @@ export class BackupCommands {
     return this.uiExportImportHelper.savesBackupBeforeImport();
   }
 
+  /**
+   * Saves all data into a backup file before a change of many brews
+   * (deleting with brews, merging, splitting); false when that failed, and
+   * nothing may be changed.
+   */
+  public backupBeforeChange(): Promise<boolean> {
+    return this.uiExportImportHelper.writeBackupBeforeChange();
+  }
+
   /** What the device holds, compared with a file before an import. */
   public deviceSummary(): DataSummary {
     return summarize({

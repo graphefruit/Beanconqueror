@@ -1,0 +1,287 @@
+import { IMill, IMillBurr } from '../../interfaces/mill/iMill';
+import { DeepReadonly } from '../core/read-only';
+import { field, isStoredObject } from '../core/stored-entry-fields';
+import { activeBurrs, baseBurr, burrIdOfBrew, burrsOf } from './burr-rules';
+
+/**
+ * Merging grinders that are one grinder with other burrs, and splitting
+ * burrs off again, as pure functions. Nothing is guessed from names: the user
+ * picks the grinders. A merged grinder is archived, never deleted, and keeps
+ * its uuid as the uuid of its burrs at the grinder it went to; that is how
+ * it is recognised afterwards, nothing else is stored.
+ */
+
+type Mill = DeepReadonly<IMill>;
+type StoredBrew = Record<string, unknown>;
+
+/** A grinder that becomes burrs of another, and the name of those burrs. */
+export interface MergeSource {
+  readonly mill: Mill;
+  /** Name of the burrs; only used when the grinder has no burrs of its own. */
+  readonly name: string;
+}
+
+/** What merging writes: the target, the brews, then the archived sources. */
+export interface MergeChanges {
+  readonly target: IMill;
+  readonly brews: StoredBrew[];
+  readonly sources: IMill[];
+}
+
+/** What splitting burrs off writes. */
+export interface SplitChanges {
+  /** The grinder the burrs went to, its burrs archived. */
+  readonly target: IMill;
+  /** The archived grinder brought back, or a new one; uuid of the burrs. */
+  readonly mill: IMill;
+  readonly isNew: boolean;
+  readonly brews: StoredBrew[];
+}
+
+function plain<T>(value: DeepReadonly<T>): T {
+  return structuredClone(value) as T;
+}
+
+function uuidOf(brew: StoredBrew): unknown {
+  return field(brew, 'mill', '');
+}
+
+function withMill(
+  brew: StoredBrew,
+  mill: string,
+  burr: string | undefined,
+): StoredBrew {
+  const moved: StoredBrew = { ...brew, mill };
+  if (burr === undefined) {
+    delete moved.mill_burr;
+  } else {
+    moved.mill_burr = burr;
+  }
+  return moved;
+}
+
+/**
+ * The burrs `source` brings: all of its own, or one set of burrs with its
+ * uuid, time, scale, speed and note.
+ */
+function burrsFrom(source: MergeSource): IMillBurr[] {
+  const uuid = source.mill.config.uuid;
+  const own = plain<IMillBurr[]>(burrsOf(source.mill));
+  if (own.some((burr) => burr.config.uuid === uuid)) {
+    return own;
+  }
+  const note = source.mill.note?.trim();
+  return [
+    { ...baseBurr(source.mill, source.name), ...(note ? { note } : {}) },
+    ...own,
+  ];
+}
+
+/**
+ * `sources` become burrs of `target`. The target gets its base burrs named
+ * `baseName` when it has none. Brews of a source move to the target with the
+ * burrs they had: their own burrs, else the burrs with the source's uuid.
+ * Taken over burrs keep the time they were added, so the newest brew, not
+ * the merge, decides which burrs count as installed.
+ */
+export function mergeChanges(
+  target: Mill,
+  sources: readonly MergeSource[],
+  baseName: string,
+  storedBrews: readonly unknown[],
+): MergeChanges {
+  const targetUuid = target.config.uuid;
+  const burrs = plain<IMillBurr[]>(burrsOf(target));
+  if (burrs.length === 0) {
+    burrs.push(baseBurr(target, baseName));
+  }
+  for (const source of sources) {
+    for (const burr of burrsFrom(source)) {
+      // Burrs of the target that went to a source keep their place here.
+      if (burr.config.uuid === targetUuid) {
+        continue;
+      }
+      const at = burrs.findIndex((one) => one.config.uuid === burr.config.uuid);
+      if (at >= 0) {
+        burrs[at] = burr;
+      } else {
+        burrs.push(burr);
+      }
+    }
+  }
+  const bySource = new Map(
+    sources.map((source) => [source.mill.config.uuid, source.mill]),
+  );
+  const brews: StoredBrew[] = [];
+  for (const brew of storedBrews) {
+    const source = isStoredObject(brew)
+      ? bySource.get(uuidOf(brew) as string)
+      : undefined;
+    if (source && isStoredObject(brew)) {
+      const burr = burrIdOfBrew(source, {
+        mill_burr: field(brew, 'mill_burr', ''),
+      });
+      brews.push(withMill(brew, targetUuid, burr));
+    }
+  }
+  return {
+    target: { ...plain<IMill>(target), burrs },
+    brews,
+    sources: sources.map((source) => ({
+      ...plain<IMill>(source.mill),
+      finished: true,
+    })),
+  };
+}
+
+/**
+ * The grinder `uuid` was merged into: one that has active burrs with its
+ * uuid, a current one first.
+ */
+export function mergedInto<M extends Mill>(
+  mills: readonly M[],
+  uuid: string,
+): M | undefined {
+  const holders = mills.filter(
+    (mill) =>
+      mill.config.uuid !== uuid &&
+      activeBurrs(mill).some((burr) => burr.config.uuid === uuid),
+  );
+  return holders.find((mill) => mill.finished === false) ?? holders[0];
+}
+
+/**
+ * The burrs splitting `burrUuid` off `target` takes along: those burrs, and
+ * when a grinder with that uuid is stored, all burrs that came from it.
+ */
+function splitBurrs(
+  target: Mill,
+  burrUuid: string,
+  mills: readonly Mill[],
+): Set<string> {
+  const source = mills.find((mill) => mill.config.uuid === burrUuid);
+  const own = new Set(
+    [
+      burrUuid,
+      ...(source ? burrsOf(source) : []).map((burr) => burr.config.uuid),
+    ].filter((uuid) => uuid !== target.config.uuid),
+  );
+  return new Set(
+    burrsOf(target)
+      .map((burr) => burr.config.uuid)
+      .filter((uuid) => own.has(uuid)),
+  );
+}
+
+/**
+ * The burrs of `target` that can be split off: active, not its base burrs,
+ * and some other active burrs stay, so new brews always get burrs.
+ */
+export function splitCandidates(
+  target: Mill,
+  mills: readonly Mill[],
+): DeepReadonly<IMillBurr>[] {
+  const active = activeBurrs(target);
+  return active.filter((burr) => {
+    if (burr.config.uuid === target.config.uuid) {
+      return false;
+    }
+    const taken = splitBurrs(target, burr.config.uuid, mills);
+    return active.some((other) => !taken.has(other.config.uuid));
+  });
+}
+
+/**
+ * Splits burrs `burrUuid` off `target`, the way back of merging. Their brews
+ * go to the archived grinder with that uuid, which is brought back, or to a
+ * new grinder with that uuid made from the burrs (`blank` is an empty
+ * grinder). The burrs stay at `target`, archived.
+ */
+export function splitChanges(
+  target: Mill,
+  burrUuid: string,
+  mills: readonly Mill[],
+  storedBrews: readonly unknown[],
+  blank: () => IMill,
+): SplitChanges | undefined {
+  const burr = burrsOf(target).find((one) => one.config.uuid === burrUuid);
+  if (!burr || burrUuid === target.config.uuid) {
+    return undefined;
+  }
+  const taken = splitBurrs(target, burrUuid, mills);
+  const stored = mills.find((mill) => mill.config.uuid === burrUuid);
+  const fresh = blank();
+  const mill: IMill = stored
+    ? { ...plain<IMill>(stored), finished: false }
+    : {
+        ...fresh,
+        name: burr.name,
+        note: burr.note ?? '',
+        has_adjustable_speed: target.has_adjustable_speed,
+        has_timer: target.has_timer,
+        grind_scale: plain(burr.grind_scale),
+        ...(burr.speed_range ? { speed_range: plain(burr.speed_range) } : {}),
+        config: {
+          ...fresh.config,
+          uuid: burrUuid,
+          unix_timestamp: burr.config.unix_timestamp,
+        },
+      };
+  const brews: StoredBrew[] = [];
+  for (const brew of storedBrews) {
+    if (!isStoredObject(brew) || uuidOf(brew) !== target.config.uuid) {
+      continue;
+    }
+    const id = burrIdOfBrew(target, {
+      mill_burr: field(brew, 'mill_burr', ''),
+    });
+    if (taken.has(id)) {
+      brews.push(withMill(brew, burrUuid, id === burrUuid ? undefined : id));
+    }
+  }
+  return {
+    target: {
+      ...plain<IMill>(target),
+      burrs: plain<IMillBurr[]>(burrsOf(target)).map((one) =>
+        taken.has(one.config.uuid) ? { ...one, archived: true } : one,
+      ),
+    },
+    mill,
+    isNew: !stored,
+    brews,
+  };
+}
+
+/** The brew filter's grinders with the merged ones replaced by the target. */
+export function mergedFilter(
+  mills: readonly string[],
+  sources: ReadonlySet<string>,
+  target: string,
+): string[] {
+  if (!mills.some((uuid) => sources.has(uuid))) {
+    return [...mills];
+  }
+  return [...new Set(mills.map((uuid) => (sources.has(uuid) ? target : uuid)))];
+}
+
+/**
+ * An import names a grinder that is archived because it was merged: its
+ * brews go to the grinder it was merged into, with its burrs. Only when
+ * exactly one such grinder has the name; `same` compares names.
+ */
+export function mergedMillByName(
+  mills: readonly Mill[],
+  name: string,
+  same: (a: string, b: string) => boolean,
+): { readonly mill: string; readonly burr: string } | undefined {
+  const found = mills.flatMap((mill) => {
+    if (mill.finished !== true || !same(mill.name ?? '', name)) {
+      return [];
+    }
+    const into = mergedInto(mills, mill.config.uuid);
+    return into && into.finished === false
+      ? [{ mill: into.config.uuid, burr: mill.config.uuid }]
+      : [];
+  });
+  return found.length === 1 ? found[0] : undefined;
+}

@@ -59,6 +59,8 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { MillStore } from '../../../../stores/mills/mill.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -66,7 +68,7 @@ import { BrewBrewingComponent } from '../brew-brewing.component';
  * Tests brew field visibility using the REAL brew-brewing template.
  *
  * Child components (timer, brew-timer, brew-brewing-graph, etc.) and
- * directives (mill-overlay, bean-overlay, etc.) are excluded from imports
+ * directives (appEntityPicker etc.) are excluded from imports
  * and rendered as inert custom elements via CUSTOM_ELEMENTS_SCHEMA.
  * ngAfterViewInit is spied out to prevent @ViewChild NPEs.
  *
@@ -152,6 +154,8 @@ describe('BrewBrewingComponent mill visibility', () => {
           provide: UIMillStorage,
           useValue: jasmine.createSpyObj('UIMillStorage', ['getAllEntries']),
         },
+        { provide: MillStore, useValue: { entries: () => [] } },
+        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         {
           provide: UIBeanStorage,
           useValue: jasmine.createSpyObj('UIBeanStorage', ['getAllEntries']),

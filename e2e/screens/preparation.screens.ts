@@ -190,7 +190,7 @@ test('preparation chooser of the brew filter', async ({ page }) => {
     .getByRole('button', { name: 'Filter brews' })
     .filter({ visible: true })
     .click();
-  await page.locator('ion-select[preparation-overlay]').click();
+  await page.locator('ion-select[appentitypicker="preparation"]').click();
   await expect(
     page.getByRole('dialog', { name: 'Select preparation methods' }),
   ).toBeVisible();
