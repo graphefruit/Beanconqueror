@@ -112,7 +112,7 @@ extension Color {
     /// Same values as the tokens in src/theme/bq-tokens.scss and the Android widget.
     static let bqBackground = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0x21 / 255, green: 0x19 / 255, blue: 0x14 / 255, alpha: 1)
+            ? UIColor(red: 0x16 / 255, green: 0x11 / 255, blue: 0x0E / 255, alpha: 1)
             : UIColor(red: 0xEA / 255, green: 0xD9 / 255, blue: 0xC4 / 255, alpha: 1)
     })
     static let bqAction = Color(red: 0xC7 / 255, green: 0x35 / 255, blue: 0x45 / 255)

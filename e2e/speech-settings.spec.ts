@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { BREW_TEST_START, openAddBrew } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
 import { openFromProfile } from './support/profile';
+import { settingSwitch } from './support/settings';
 import { mainTabName } from './support/texts';
 
 /**
@@ -31,46 +32,43 @@ async function switchOn(checkbox: Locator): Promise<void> {
 }
 
 async function openSpeechSettings(page: Page): Promise<void> {
-  await openFromProfile(page, 'Settings');
-  await switchOn(
-    page.getByRole('checkbox', { name: 'Activate Text to speech' }),
-  );
+  await openFromProfile(page, 'Appearance & accessibility');
+  await switchOn(settingSwitch(page, 'Activate Text to speech'));
 }
 
-const weight = (page: Page) =>
-  page.getByRole('checkbox', { name: 'Announce weight' });
-const brewTime = (page: Page) =>
-  page.getByRole('checkbox', { name: 'Announce brew time' });
+const weightEvery = (page: Page) =>
+  page.getByRole('textbox', { name: 'Announce weight every, milliseconds' });
 const brewTimeEvery = (page: Page) =>
-  page.getByRole('slider', { name: 'Brew time every' });
+  page.getByRole('textbox', { name: 'Announce brew time every, seconds' });
 
-/** Ionic reports the new state after the click; uncheck() would not wait for it. */
-async function switchOff(checkbox: Locator): Promise<void> {
-  await checkbox.click();
-  await expect(checkbox).not.toBeChecked();
+/** Types into a stepper; the value is taken when the field is left. */
+async function typeInto(field: Locator, text: string): Promise<void> {
+  await field.fill(text);
+  await field.blur();
 }
 
-// Which switches, hints and sliders are shown is checked by the page's unit tests.
-test('the brew time slider follows the arrow keys and leaves with its switch', async ({
+// Which switches, hints and steppers are shown is checked by the page's unit tests.
+test('the brew time stepper steps down to off and back to the stored interval', async ({
   page,
 }) => {
   await startWithFirstBrew(page);
   await openSpeechSettings(page);
-  await expect(brewTimeEvery(page)).toHaveAttribute('aria-valuetext', '5 s');
+  await expect(brewTimeEvery(page)).toHaveValue('5');
 
-  // The slider shows the chosen interval, also when the timer shows whole seconds.
-  await brewTimeEvery(page).focus();
-  for (let i = 0; i < 19; i++) {
-    await page.keyboard.press('ArrowLeft');
-  }
-  await expect(brewTimeEvery(page)).toHaveAttribute('aria-valuenow', '0.25');
-  await expect(brewTimeEvery(page)).toHaveAttribute('aria-valuetext', '0.25 s');
-  await expect(page.getByText('0.25 s', { exact: true })).toBeVisible();
+  // The stepper shows the chosen interval, also when the timer shows whole seconds.
+  await typeInto(brewTimeEvery(page), '0,25');
+  await expect(brewTimeEvery(page)).toHaveValue('0.25');
+  await page
+    .getByRole('button', {
+      name: 'Announce brew time every 0.25 seconds, decrease',
+    })
+    .click();
+  await expect(brewTimeEvery(page)).toHaveValue('Off');
 
-  await switchOff(brewTime(page));
-  await expect(brewTimeEvery(page)).toBeHidden();
-  await switchOn(brewTime(page));
-  await expect(brewTimeEvery(page)).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Announce brew time every: off, increase' })
+    .click();
+  await expect(brewTimeEvery(page)).toHaveValue('0.25');
 });
 
 test('says the brew start, the brew time the timer shows and the brew end', async ({
@@ -81,7 +79,8 @@ test('says the brew start, the brew time the timer shows and the brew end', asyn
   await startWithFirstBrew(page, BREW_TEST_START);
   await openSpeechSettings(page);
   // The web build feeds simulated scale weights; without them the time is heard alone.
-  await switchOff(weight(page));
+  await typeInto(weightEvery(page), 'Off');
+  await expect(weightEvery(page)).toHaveValue('Off');
 
   await page.getByRole('tab', { name: mainTabName('Brews') }).click();
   await openAddBrew(page);

@@ -1,0 +1,804 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+
+import { NavController } from '@ionic/angular';
+
+import { BluetoothTypes } from '../../../../classes/devices';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBluetoothDevice';
+import { Announcer } from '../../../../services/a11y/announcer.service';
+import { UIAlert } from '../../../../services/uiAlert';
+import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
+import { UIToast } from '../../../../services/uiToast';
+import {
+  FakeRefractometer,
+  FakeScale,
+} from '../../../../stores/devices/__tests__/fake-devices';
+import { DeviceState } from '../../../../stores/devices/device-state';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import {
+  nameOf,
+  SectionHarness,
+} from '../../../../test-utils/settings-section-harness';
+import { routes as homeRoutes } from '../../../home/home.routes';
+import { ScrollLock } from '../../../settings/group/scroll-lock';
+import { ProfilePane } from '../../profile-pane';
+import { DevicePageComponent } from '../device-page.component';
+import { DevicesOverviewComponent } from '../devices-overview.component';
+import { KnownDevicesAllComponent } from '../known-devices-all.component';
+import { LiveGraphSettingsComponent } from '../live-graph-settings.component';
+import { PressureDeviceComponent } from '../pressure-device.component';
+import { RefractometerDeviceComponent } from '../refractometer-device.component';
+import { ScaleDeviceComponent } from '../scale-device.component';
+import { TemperatureDeviceComponent } from '../temperature-device.component';
+
+function method(
+  name: string,
+  type: PreparationDeviceType,
+): Partial<IPreparation> {
+  return {
+    name,
+    finished: false,
+    config: { uuid: `uuid-${name}`, unix_timestamp: 0 },
+    connectedPreparationDevice: {
+      type,
+      url: '',
+      bluetoothId: '',
+      bluetoothName: '',
+      customParams: {},
+    },
+  };
+}
+
+function known(fields: Partial<IKnownBluetoothDevice>): IKnownBluetoothDevice {
+  return {
+    kind: BluetoothTypes.SCALE,
+    type: 'DECENT',
+    id: 'S1',
+    name: 'Decent Scale',
+    label: '',
+    last_connected: 1_764_000_000,
+    platform: '',
+    ...fields,
+  };
+}
+
+describe('devices group', () => {
+  let harness: SectionHarness<unknown>;
+  let preparations: ReturnType<typeof signal<Partial<IPreparation>[]>>;
+  let connectDevice: jasmine.Spy;
+  let confirm: jasmine.Spy;
+  let undo: jasmine.Spy;
+  let infoToast: jasmine.Spy;
+  let announceUndone: jasmine.Spy;
+  let announce: jasmine.Spy;
+
+  async function show<T>(
+    component: new (...args: never[]) => T,
+    settings: Record<string, unknown> = {},
+    options: { platforms?: string[]; page?: string; pane?: boolean } = {},
+  ): Promise<HTMLElement> {
+    preparations = signal([]);
+    connectDevice = jasmine.createSpy('connectDevice').and.resolveTo();
+    confirm = jasmine.createSpy('confirm').and.resolveTo('YES');
+    undo = jasmine.createSpy('showUndoToast').and.resolveTo(false);
+    infoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+    announceUndone = jasmine.createSpy('announceUndone');
+    announce = jasmine.createSpy('announce').and.returnValue(true);
+    harness = new SectionHarness<unknown>(component, [
+      provideRouter([]),
+      { provide: PreparationStore, useValue: { entries: preparations } },
+      { provide: UIPreparationHelper, useValue: { connectDevice } },
+      {
+        provide: UIToast,
+        useValue: {
+          showUndoToast: undo,
+          showInfoToast: infoToast,
+          announceUndone,
+        },
+      },
+      { provide: Announcer, useValue: { announce } },
+      { provide: NavController, useValue: {} },
+      {
+        provide: ActivatedRoute,
+        useValue: { snapshot: { data: { page: options.page ?? 'waage' } } },
+      },
+      // Beside the hub on a wide tablet, the profile page provides the pane.
+      ...(options.pane ? [ProfilePane] : []),
+    ]);
+    harness.platforms = options.platforms ?? [];
+    harness.configure();
+    TestBed.overrideProvider(UIAlert, {
+      useValue: {
+        showMessage: harness.showMessage,
+        showConfirm: harness.showConfirm,
+        showConfirmWithYesNoTranslation: confirm,
+      },
+    });
+    harness.given(settings);
+    return harness.render();
+  }
+
+  function items(): HTMLElement[] {
+    return [...harness.element.querySelectorAll<HTMLElement>('ion-item')];
+  }
+
+  function item(text: string): HTMLElement {
+    const found = items().find((each) => nameOf(each).includes(text));
+    expect(found).withContext(text).toBeDefined();
+    return found;
+  }
+
+  function toggles(): HTMLElement[] {
+    return [...harness.element.querySelectorAll<HTMLElement>('ion-toggle')];
+  }
+
+  function toggle(text: string): HTMLElement {
+    const found = toggles().find((each) => nameOf(each).includes(text));
+    expect(found).withContext(text).toBeDefined();
+    return found;
+  }
+
+  async function switchTo(text: string, checked: boolean): Promise<void> {
+    toggle(text).dispatchEvent(
+      new CustomEvent('ionChange', { detail: { checked } }),
+    );
+    await harness.fixture.whenStable();
+    await harness.settle();
+  }
+
+  function headings(): string[] {
+    return [...harness.element.querySelectorAll('h2, h3')].map((each) =>
+      each.textContent.trim(),
+    );
+  }
+
+  describe('overview', () => {
+    it('lists each kind with its state as text, a dot when connected and a ring when saved', async () => {
+      await show(DevicesOverviewComponent, {
+        scale_id: 'S1',
+        pressure_id: 'P1',
+        pressure_type: 'POPSICLE',
+        known_bluetooth_devices: [known({})],
+      });
+      TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
+      await harness.settle();
+
+      expect(nameOf(item('Scale'))).toContain('Decent Scale connected');
+      expect(
+        item('Scale').querySelector('.state-dot.connected'),
+      ).not.toBeNull();
+      expect(nameOf(item('Pressure sensor'))).toContain(
+        'POPSICLE saved, not connected',
+      );
+      const ring = item('Pressure sensor').querySelector('.state-dot');
+      expect(ring.classList).not.toContain('connected');
+      expect(ring.getAttribute('aria-hidden')).toBe('true');
+      expect(nameOf(item('Thermometer'))).toContain('Not set up');
+      expect(item('Thermometer').querySelector('.state-dot')).toBeNull();
+      expect(nameOf(item('Known devices'))).toContain(
+        '2 saved · up to 10 per kind',
+      );
+      expect(headings()).toEqual([
+        'Bluetooth devices',
+        'Machines',
+        'For all devices',
+      ]);
+    });
+
+    it('links each kind to its page in the devices group', async () => {
+      await show(DevicesOverviewComponent);
+      const navigate = spyOn(
+        TestBed.inject(Router),
+        'navigateByUrl',
+      ).and.resolveTo(true);
+
+      for (const text of [
+        'Scale',
+        'Pressure sensor',
+        'Thermometer',
+        'Refractometer',
+        'Known devices',
+        'Live graph',
+      ]) {
+        item(text).click();
+      }
+
+      expect(navigate.calls.allArgs().map(([url]) => url.toString())).toEqual([
+        '/home/profile/settings/geraete/waage',
+        '/home/profile/settings/geraete/drucksensor',
+        '/home/profile/settings/geraete/thermometer',
+        '/home/profile/settings/geraete/refraktometer',
+        '/home/profile/settings/geraete/bekannte-geraete',
+        '/home/profile/settings/geraete/live-graph',
+      ]);
+    });
+
+    it('lists the machines of the methods and opens their connection on the method', async () => {
+      await show(DevicesOverviewComponent);
+      preparations.set([
+        method('Espresso', PreparationDeviceType.MOVE2),
+        method('Sanremo', PreparationDeviceType.SANREMO_YOU),
+      ]);
+      await harness.settle();
+
+      expect(nameOf(item('Move 2'))).toContain('Bluetooth · on “Espresso”');
+      expect(nameOf(item('Sanremo YOU'))).toContain('Wi-Fi · on “Sanremo”');
+
+      item('Move 2').click();
+      await harness.settle();
+
+      expect(connectDevice).toHaveBeenCalledOnceWith(preparations()[0]);
+    });
+
+    it('says when no machine is connected, with the note on connecting in the same card', async () => {
+      await show(DevicesOverviewComponent);
+
+      const empty = item('No machine connected');
+      expect(empty.parentElement).toBe(
+        item('connected on its preparation method').parentElement,
+      );
+    });
+
+    it('marks the rows that open a page with their kind and a chevron', async () => {
+      await show(DevicesOverviewComponent);
+
+      const icon = (text: string) =>
+        item(text)
+          .querySelector('.bq-iconcircle ion-icon')
+          .getAttribute('name');
+      expect(
+        ['Scale', 'Pressure sensor', 'Thermometer', 'Refractometer'].map(icon),
+      ).toEqual([
+        'beanconqueror-scale-outline',
+        'beanconqueror-pressure',
+        'thermometer-outline',
+        'beanconqueror-refractometer-outline',
+      ]);
+      for (const text of [
+        'Scale',
+        'Known devices',
+        'Live graph',
+        'Device logs',
+      ]) {
+        expect(item(text).getAttribute('detail'))
+          .withContext(text)
+          .toBe('true');
+      }
+    });
+
+    it('says when every device log is off', async () => {
+      await show(DevicesOverviewComponent);
+      expect(nameOf(item('Device logs'))).toContain('All off');
+    });
+
+    it('names the devices whose log is on', async () => {
+      await show(DevicesOverviewComponent, {
+        scale_log: true,
+        refractometer_log: true,
+      });
+      expect(nameOf(item('Device logs'))).toContain(
+        'Bluetooth scale, Refractometer device',
+      );
+    });
+
+    it('switches the connection messages for all devices', async () => {
+      await show(DevicesOverviewComponent);
+
+      await switchTo('Connection messages', false);
+
+      expect(harness.stored().bluetooth_devices_show_connection_messages).toBe(
+        false,
+      );
+    });
+  });
+
+  describe('scale', () => {
+    function actions(): string[] {
+      return [
+        ...harness.element.querySelectorAll<HTMLElement>(
+          'app-device-connection ion-item[button]',
+        ),
+      ].map((each) => nameOf(each).trim());
+    }
+
+    it('offers to connect a scale that is not set up', async () => {
+      await show(ScaleDeviceComponent);
+
+      expect(actions()).toEqual(['Connect']);
+    });
+
+    it('offers to connect a saved scale that is not connected, not to disconnect it', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        known_bluetooth_devices: [known({})],
+      });
+
+      expect(actions()).toEqual(['Connect']);
+    });
+
+    it('says under a saved scale when it last connected, not under a connected one', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        date_format: 'YYYY-MM-DD',
+        known_bluetooth_devices: [
+          known({
+            last_connected: new Date(2025, 10, 24, 12).getTime() / 1000,
+          }),
+        ],
+      });
+      const state = () =>
+        nameOf(item('Decent Scale')).replace(/\s+/g, ' ').trim();
+
+      expect(state()).toBe(
+        'Decent Scale saved, not connected last connected on 2025-11-24',
+      );
+
+      TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
+      await harness.settle();
+
+      expect(state()).toBe('Decent Scale connected');
+    });
+
+    it('offers to disconnect a connected scale or switch to another', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        known_bluetooth_devices: [known({})],
+      });
+      TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
+      await harness.settle();
+
+      expect(actions()).toEqual(['Disconnect', 'Switch device']);
+    });
+
+    it('keeps the connection in the background in the card of the connection', async () => {
+      await show(ScaleDeviceComponent);
+
+      expect(
+        harness.element.querySelector(
+          'app-device-connection ion-list [id="scale.stayConnected"]',
+        ),
+      ).not.toBeNull();
+    });
+
+    it('stores a switch at once', async () => {
+      await show(ScaleDeviceComponent, { scale_id: 'S1' });
+
+      await switchTo('Tare scale on new brew', false);
+
+      expect(harness.stored().bluetooth_scale_tare_on_brew).toBe(false);
+      expect(harness.stored().scale_id).toBe('S1');
+    });
+
+    it('shows the full screen setting once, as a link to the live graph', async () => {
+      await show(ScaleDeviceComponent, {
+        bluetooth_scale_maximize_on_start_timer: true,
+      });
+
+      expect(
+        toggles().filter((each) => nameOf(each).includes('Maximize')),
+      ).toEqual([]);
+      expect(nameOf(item('Live graph'))).toContain('Full screen on');
+    });
+
+    it('counts the rarely used rows off iOS: two values, the log and the reset', async () => {
+      await show(ScaleDeviceComponent);
+
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '4 rarely used',
+      );
+    });
+
+    it('counts the connection mode on iOS as a fifth', async () => {
+      await show(ScaleDeviceComponent, {}, { platforms: ['ios'] });
+
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '5 rarely used',
+      );
+    });
+
+    it('counts the log and the reset of the pressure sensor', async () => {
+      await show(PressureDeviceComponent);
+
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '2 rarely used',
+      );
+    });
+
+    it('resets its values after asking, with one write, and takes it back', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        scale_log: true,
+        bluetooth_command_delay: 400,
+        bluetooth_scale_maximize_on_start_timer: true,
+      });
+      undo.and.resolveTo(true);
+      const writes = spyOn(
+        TestBed.inject(SettingsStore),
+        'update',
+      ).and.callThrough();
+
+      item('Reset to defaults').click();
+      await until(() => undo.calls.count() > 0);
+      await harness.fixture.whenStable();
+
+      expect(confirm).toHaveBeenCalledOnceWith(
+        'DEVICES.RESET_QUESTION',
+        'DEVICES.RESET_TITLE',
+        'RESET',
+        'CANCEL',
+        true,
+        { name: 'Scale', count: 1 },
+      );
+      expect(undo).toHaveBeenCalledOnceWith('DEVICES.RESET_DONE', {
+        name: 'Scale',
+      });
+      expect(writes).toHaveBeenCalledTimes(2);
+      const stored = harness.stored();
+      expect(stored.bluetooth_command_delay).toBe(400);
+      expect(stored.scale_id).toBe('S1');
+      expect(stored.scale_log).toBeTrue();
+      expect(stored.bluetooth_scale_maximize_on_start_timer).toBeTrue();
+    });
+
+    it('takes back only the values not changed again while Undo was offered, and says so', async () => {
+      await show(ScaleDeviceComponent, {
+        bluetooth_command_delay: 400,
+        bluetooth_scale_tare_on_brew: false,
+      });
+      undo.and.callFake(async () => {
+        await TestBed.inject(SettingsStore).update((draft) => {
+          draft.bluetooth_command_delay = 120;
+        });
+        return true;
+      });
+
+      item('Reset to defaults').click();
+      await until(() => announceUndone.calls.count() > 0);
+      await harness.fixture.whenStable();
+
+      const stored = harness.stored();
+      expect(stored.bluetooth_command_delay).toBe(120);
+      expect(stored.bluetooth_scale_tare_on_brew).toBeFalse();
+    });
+
+    it('keeps the defaults when the reset is not undone', async () => {
+      await show(ScaleDeviceComponent, { bluetooth_command_delay: 400 });
+
+      item('Reset to defaults').click();
+      await until(() => undo.calls.count() > 0);
+      await harness.fixture.whenStable();
+
+      expect(harness.stored().bluetooth_command_delay).toBe(50);
+    });
+
+    it('writes nothing when the reset is cancelled', async () => {
+      await show(ScaleDeviceComponent, { bluetooth_command_delay: 400 });
+      confirm.and.resolveTo('NO');
+
+      item('Reset to defaults').click();
+      await until(() => confirm.calls.count() > 0);
+      await harness.settle();
+
+      expect(harness.stored().bluetooth_command_delay).toBe(400);
+      expect(undo).not.toHaveBeenCalled();
+    });
+
+    it('says so when every value has its default', async () => {
+      await show(ScaleDeviceComponent);
+
+      item('Reset to defaults').click();
+      await until(() => infoToast.calls.count() > 0);
+
+      expect(infoToast).toHaveBeenCalledOnceWith('DEVICES.RESET_NOTHING');
+      expect(confirm).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('live weight', () => {
+    it('asks to connect the scale when none is connected', async () => {
+      await show(ScaleDeviceComponent);
+
+      expect(
+        harness.element.querySelector('app-live-weight').textContent,
+      ).toContain('When the scale is connected');
+    });
+
+    it('shows the weight without a live region and announces each mark once', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        bluetooth_scale_first_drip_threshold: 0.2,
+        bluetooth_scale_listening_threshold_active: true,
+        bluetooth_scale_listening_threshold_start: 1,
+      });
+      const scale = new FakeScale('S1');
+      TestBed.inject(DeviceState).setScale(scale);
+      await harness.settle();
+      const weigh = async (actual: number) => {
+        scale.weightChange.emit({
+          actual,
+          old: 0,
+          smoothed: actual,
+          oldSmoothed: 0,
+          notMutatedWeight: actual,
+          stable: true,
+        });
+        await harness.settle();
+      };
+      const live = harness.element.querySelector('app-live-weight');
+      const reached = () => live.querySelector('.reached').textContent;
+
+      await weigh(0.5);
+      expect(live.querySelector('.weight').textContent).toContain('0.5 g');
+      // Only the Announcer speaks: no live region of its own.
+      expect(live.querySelector('[role="status"], [aria-live]')).toBeNull();
+      expect(reached()).toBe('First drip detected from 0.2 g');
+      expect(announce.calls.allArgs()).toEqual([
+        ['First drip detected from 0.2 g'],
+      ]);
+
+      await weigh(0.6);
+      await weigh(1.2);
+      expect(reached()).toBe('The timer would start now (from 1.0 g)');
+      expect(announce.calls.allArgs()).toEqual([
+        ['First drip detected from 0.2 g'],
+        ['The timer would start now (from 1.0 g)'],
+      ]);
+      const marks = [...live.querySelectorAll<HTMLElement>('.mark')];
+      expect(marks.length).toBe(2);
+      // Placed from the start side, as the fill grows, also right to left.
+      expect(marks[0].style.insetInlineStart).not.toBe('');
+      expect(marks[0].style.left).toBe('');
+
+      announce.calls.reset();
+      (
+        [...live.querySelectorAll('ion-button')].find((each) =>
+          each.textContent.includes('Announce'),
+        ) as HTMLElement
+      ).click();
+      expect(announce).toHaveBeenCalledOnceWith('1.2 grams');
+    });
+
+    it('tares the scale and reports when that fails', async () => {
+      await show(ScaleDeviceComponent, { scale_id: 'S1' });
+      const scale = new FakeScale('S1');
+      const tare = spyOn(scale, 'tare').and.rejectWith(new Error('gone'));
+      TestBed.inject(DeviceState).setScale(scale);
+      await harness.settle();
+
+      harness.element
+        .querySelector<HTMLElement>('app-live-weight ion-button')
+        .click();
+      await until(() => infoToast.calls.count() > 0);
+
+      expect(tare).toHaveBeenCalled();
+      expect(infoToast).toHaveBeenCalledOnceWith('DEVICES.LIVE.TARE_FAILED');
+    });
+  });
+
+  describe('live graph', () => {
+    it('has the one switch that maximises the graph of scale and pressure sensor', async () => {
+      await show(LiveGraphSettingsComponent);
+
+      expect(
+        toggles().filter((each) => nameOf(each).includes('Maximize')).length,
+      ).toBe(1);
+      await switchTo('Maximize realtime graphic on timer start', true);
+
+      expect(harness.stored().bluetooth_scale_maximize_on_start_timer).toBe(
+        true,
+      );
+    });
+  });
+
+  describe('pressure sensor, thermometer, refractometer', () => {
+    it('show the pressure sensor without a switch to maximise', async () => {
+      await show(PressureDeviceComponent, { pressure_threshold_active: true });
+
+      expect(nameOf(item('Live graph'))).toContain('off');
+      expect(
+        toggles().filter((each) => nameOf(each).includes('Maximize')),
+      ).toEqual([]);
+    });
+
+    it('links the log of a device to the logs page and says whether it is on', async () => {
+      await show(PressureDeviceComponent, { pressure_log: true });
+      const navigate = spyOn(
+        TestBed.inject(Router),
+        'navigateByUrl',
+      ).and.resolveTo(true);
+
+      const log = item('Log of this device');
+      expect(nameOf(log)).toContain('On · in Info & help › Logs');
+      expect(toggles().filter((each) => nameOf(each).includes('log'))).toEqual(
+        [],
+      );
+      log.click();
+      expect(navigate.calls.mostRecent().args[0].toString()).toBe(
+        '/home/profile/info/logs?focus=logs.pressure',
+      );
+    });
+
+    it('stores the values of the thermometer', async () => {
+      await show(TemperatureDeviceComponent, {
+        temperature_threshold_temp: 90,
+      });
+      const field = harness.stepper('Start timer from');
+      expect(field?.value).toBe('Off');
+
+      await harness.typeInto(field, '93,5');
+
+      expect(harness.stored().temperature_threshold_active).toBeTrue();
+      expect(harness.stored().temperature_threshold_temp).toBe(93.5);
+      expect(headings()).toContain('Automation');
+    });
+
+    it('resets the pressure sensor without touching the scale', async () => {
+      await show(PressureDeviceComponent, {
+        pressure_threshold_bar: 3,
+        bluetooth_command_delay: 400,
+      });
+
+      item('Reset to defaults').click();
+      await until(() => undo.calls.count() > 0);
+      await harness.fixture.whenStable();
+
+      expect(harness.stored().pressure_threshold_bar).toBe(0.5);
+      expect(harness.stored().bluetooth_command_delay).toBe(400);
+    });
+
+    it('applies the refractometer settings to the connected device', async () => {
+      await show(RefractometerDeviceComponent, {
+        refractometer_id: 'R1',
+        refractometer_auto_test: true,
+      });
+      const device = new FakeRefractometer('R1');
+      const setAutoTest = spyOn(
+        device as unknown as { setAutoTest(value: boolean): void },
+        'setAutoTest',
+      );
+      TestBed.inject(DeviceState).setRefractometerDevice(device);
+
+      await switchTo('Auto Test', false);
+      expect(harness.stored().refractometer_auto_test).toBeFalse();
+      expect(setAutoTest).toHaveBeenCalledWith(false);
+
+      setAutoTest.calls.reset();
+      await switchTo('Auto Test', true);
+      item('Reset to defaults').click();
+      await until(() => undo.calls.count() > 0);
+      await harness.fixture.whenStable();
+      expect(setAutoTest).toHaveBeenCalledWith(false);
+    });
+  });
+
+  describe('known devices of all kinds', () => {
+    it('heads the list of each kind with the kind', async () => {
+      await show(KnownDevicesAllComponent, {
+        scale_id: 'S1',
+        known_bluetooth_devices: [
+          known({}),
+          known({ kind: BluetoothTypes.TDS, id: 'R1', name: 'R2' }),
+        ],
+      });
+
+      expect(headings()).toEqual([
+        'Bluetooth devices',
+        'Scale',
+        'Refractometer',
+      ]);
+      expect(harness.element.textContent).not.toContain('No devices saved.');
+    });
+
+    it('says when no device is saved', async () => {
+      await show(KnownDevicesAllComponent);
+
+      expect(harness.element.textContent).toContain('No devices saved.');
+    });
+  });
+
+  describe('beside the hub on a wide tablet', () => {
+    it('opens the page of a row in the pane instead of leaving the hub', async () => {
+      await show(DevicesOverviewComponent, {}, { pane: true });
+      const pane = TestBed.inject(ProfilePane);
+
+      for (const [row, page] of [
+        ['Scale', 'waage'],
+        ['Known devices', 'bekannte-geraete'],
+        ['Live graph', 'live-graph'],
+        ['Device logs', 'logs'],
+      ] as const) {
+        expect(item(row).getAttribute('href')).withContext(row).toBeNull();
+        item(row).click();
+        expect(pane.target()).withContext(row).toEqual({
+          page,
+          focus: undefined,
+        });
+      }
+    });
+
+    it('opens the logs with focus on the switch of the device and the live graph from a device', async () => {
+      await show(ScaleDeviceComponent, {}, { pane: true });
+      const pane = TestBed.inject(ProfilePane);
+
+      item('Log of this device').click();
+      expect(pane.target()).toEqual({ page: 'logs', focus: 'logs.scale' });
+      item('Live graph').click();
+      expect(pane.target()).toEqual({ page: 'live-graph', focus: undefined });
+    });
+
+    it('opens the page of a row on a phone, the row staying one button', async () => {
+      await show(DevicesOverviewComponent);
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+        true,
+      );
+
+      expect(item('Scale').getAttribute('href')).toBeNull();
+      item('Scale').click();
+      expect(navigate).toHaveBeenCalledOnceWith(
+        ['/home/profile/settings/geraete/waage'],
+        undefined,
+      );
+    });
+  });
+
+  describe('page', () => {
+    it('shows the page of the route with its title as the heading', async () => {
+      await show(DevicePageComponent, {}, { page: 'drucksensor' });
+
+      const title = harness.element.querySelector('[role="heading"]');
+      expect(title.getAttribute('aria-level')).toBe('1');
+      expect(title.textContent.trim()).toBe('Pressure sensor');
+      expect(
+        harness.element.querySelector('app-pressure-device'),
+      ).not.toBeNull();
+    });
+
+    it('holds the sliders while the page scrolls', async () => {
+      await show(DevicePageComponent, {}, { page: 'live-graph' });
+      const { scroll } = harness.component as {
+        scroll: ScrollLock;
+      };
+
+      scroll.start();
+      expect(scroll.scrolling()).toBeTrue();
+      jasmine.clock().install();
+      try {
+        scroll.end();
+        jasmine.clock().tick(1000);
+      } finally {
+        jasmine.clock().uninstall();
+      }
+      expect(scroll.scrolling()).toBeFalse();
+    });
+  });
+});
+
+async function until(condition: () => boolean): Promise<void> {
+  for (let tick = 0; tick < 200 && !condition(); tick++) {
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+}
+
+describe('routes of the devices group', () => {
+  it('hangs a page per device below the group, before the group route', async () => {
+    const paths = homeRoutes.map((route) => route.path);
+    const group = paths.indexOf('profile/settings/:group');
+    for (const page of ['waage', 'live-graph', 'bekannte-geraete']) {
+      const index = paths.indexOf(`profile/settings/geraete/${page}`);
+      expect(index).withContext(page).toBeGreaterThan(-1);
+      expect(index).withContext(page).toBeLessThan(group);
+      expect(homeRoutes[index].data).toEqual({ page });
+    }
+    const loaded = await homeRoutes
+      .find((route) => route.path === 'profile/settings/geraete/waage')
+      .loadComponent();
+    // The router takes the default export of the module.
+    expect(
+      (loaded as { default: unknown }).default === DevicePageComponent,
+    ).toBeTrue();
+  });
+});

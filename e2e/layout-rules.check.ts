@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
+  atCardEdge,
   clippedTexts,
+  onSeveralLines,
   outsideViewport,
   overflowing,
   smallTargets,
@@ -99,6 +101,36 @@ describe('smallTargets', () => {
         [{ name: /^Clear search$/, reason: 'part of the larger search field' }],
       ),
       ['Close (24×24)'],
+    );
+  });
+});
+
+describe('atCardEdge', () => {
+  test('names row contents too close to either card edge with both distances', () => {
+    assert.deepEqual(
+      atCardEdge(
+        [
+          { name: 'inset', start: 16, end: 16 },
+          { name: 'rounding', start: 15.6, end: 40 },
+          { name: 'start', start: 0, end: 16 },
+          { name: 'end', start: 16, end: 1.2 },
+        ],
+        16,
+      ),
+      ['start (0/16)', 'end (16/1)'],
+    );
+  });
+});
+
+describe('onSeveralLines', () => {
+  test('names texts whose boxes start on different lines, allowing a pixel of rounding', () => {
+    assert.deepEqual(
+      onSeveralLines([
+        { name: 'one line', tops: [10, 10, 10] },
+        { name: 'rounding', tops: [10, 10.8] },
+        { name: 'broken', tops: [10, 42] },
+      ]),
+      ['broken (2 boxes)'],
     );
   });
 });

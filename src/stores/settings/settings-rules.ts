@@ -18,6 +18,13 @@ export type Patch<T> = {
 
 export type SettingsPatch = Patch<ISettings>;
 
+/**
+ * What settings created on a new installation start with beyond the defaults
+ * of `Settings`: the display stays on while brewing. Stored settings keep
+ * their values, also when a field is missing in them.
+ */
+export const NEW_INSTALL_SETTINGS: SettingsPatch = { wake_lock: true };
+
 type Fields = Record<string, unknown>;
 
 function isObject(value: unknown): value is Fields {
@@ -201,14 +208,50 @@ export function forgottenDevice(type: BluetoothTypes): SettingsPatch {
   }
 }
 
+/** The switches of the device logs, with the name of their device. */
+export const DEVICE_LOGS = [
+  {
+    id: 'logs.scale',
+    field: 'scale_log',
+    labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE',
+  },
+  {
+    id: 'logs.pressure',
+    field: 'pressure_log',
+    labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE',
+  },
+  {
+    id: 'logs.temperature',
+    field: 'temperature_log',
+    labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE',
+  },
+  {
+    id: 'logs.refractometer',
+    field: 'refractometer_log',
+    labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_REFRACTOMETER',
+  },
+] as const satisfies readonly {
+  /** The id of the setting in the registry, the jump target. */
+  id: string;
+  field: keyof ISettings;
+  labelKey: string;
+}[];
+
+/** The names of the devices whose log is switched on. */
+export function activeDeviceLogs(
+  settings: Pick<
+    DeepReadonly<ISettings>,
+    (typeof DEVICE_LOGS)[number]['field']
+  >,
+): string[] {
+  return DEVICE_LOGS.filter(({ field }) => settings[field] === true).map(
+    ({ labelKey }) => labelKey,
+  );
+}
+
 /** The device log is written while any device asks for it. */
 export function isDeviceLogWanted(settings: DeepReadonly<ISettings>): boolean {
-  return (
-    settings.scale_log === true ||
-    settings.pressure_log === true ||
-    settings.temperature_log === true ||
-    settings.refractometer_log === true
-  );
+  return activeDeviceLogs(settings).length > 0;
 }
 
 /** The value on the knob of a slider, with at most two decimals. */

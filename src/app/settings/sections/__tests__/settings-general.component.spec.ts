@@ -1,9 +1,17 @@
-import { CheckboxCustomEvent } from '@ionic/angular';
+import { WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { ToggleCustomEvent } from '@ionic/angular';
+
+import { NEVER } from 'rxjs';
 
 import { StorageClass } from '../../../../classes/storageClass';
+import { STARTUP_VIEW_ENUM } from '../../../../enums/settings/startupView';
 import { THEME_MODE_ENUM } from '../../../../enums/settings/themeMode';
 import { CurrencyService } from '../../../../services/currencyService/currency.service';
 import { HEALTH_PORT } from '../../../../services/ports/health-port';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
@@ -12,7 +20,6 @@ import { UIHealthKit } from '../../../../services/uiHealthKit';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FakeHealthPort } from '../../../../test-utils/fake-health-port';
 import {
-  nameOf,
   SectionHarness,
   until,
 } from '../../../../test-utils/settings-section-harness';
@@ -21,8 +28,6 @@ import { SettingsGeneralComponent } from '../settings-general.component';
 describe('SettingsGeneralComponent', () => {
   let harness: SectionHarness<SettingsGeneralComponent>;
   let health: FakeHealthPort;
-  let brews: { rating: number }[];
-  let beans: { rating: number }[];
   const analytics = jasmine.createSpyObj<UIAnalytics>('UIAnalytics', [
     'trackEvent',
   ]);
@@ -36,19 +41,30 @@ describe('SettingsGeneralComponent', () => {
   beforeEach(() => {
     health = new FakeHealthPort();
     health.available = false;
-    brews = [];
-    beans = [];
     harness = new SectionHarness(SettingsGeneralComponent, [
-      { provide: CurrencyService, useValue: { getCurrencies: () => ({}) } },
+      provideRouter([]),
+      {
+        provide: CurrencyService,
+        useValue: { getCurrencies: () => ({ EUR: '€', USD: '$' }) },
+      },
       { provide: UIAnalytics, useValue: analytics },
       { provide: UIHelper, useValue: uiHelper },
       { provide: ThemeService, useValue: theme },
-      { provide: UIBrewStorage, useValue: { getAllEntries: () => brews } },
-      { provide: UIBeanStorage, useValue: { getAllEntries: () => beans } },
+      // Privacy shows Visualizer, AI and webhook, which read the brews.
+      ...[UIBrewStorage, UIBeanStorage].map((provide) => ({
+        provide,
+        useValue: {
+          getRawEntries: () => [],
+          getAllEntries: () => [],
+          attachOnEvent: () => NEVER,
+        },
+      })),
       UIHealthKit,
       { provide: HEALTH_PORT, useFactory: () => health },
     ]);
     harness.configure();
+    // Analytics, location and caffeine; tests of other rows pick their group.
+    harness.inputs = { group: 'datenschutz' };
   });
 
   /** TalkBack and VoiceOver read the description of a control. */
@@ -61,60 +77,240 @@ describe('SettingsGeneralComponent', () => {
       .trim();
   }
 
+  it('shows only the rows of its group', async () => {
+    for (const [group, key] of [
+      ['bruehen', 'PAGE_SETTINGS_BREW_RATING'],
+      ['bohnen', 'PAGE_SETTINGS_CURRENCY'],
+      ['allgemein', 'PAGE_SETTINGS_LANGUAGE'],
+    ] as const) {
+      harness.inputs = { group };
+      const page = await harness.render();
+      const labels = [...page.querySelectorAll('app-choice-row .label')].map(
+        (each) => each.textContent.trim(),
+      );
+      expect(labels).withContext(group).toContain(harness.t(key));
+      expect(labels.length).withContext(group).toBeLessThanOrEqual(3);
+      harness.fixture.destroy();
+    }
+  });
+
+  describe('choices', () => {
+    it('names a row with the setting and its value and opens a dialog', async () => {
+      harness.inputs = { group: 'allgemein' };
+      harness.given({ date_format: 'YYYY-MM-DD' });
+      await harness.render();
+
+      const row = harness.choiceRow(harness.t('PAGE_SETTINGS_DATE_FORMAT'));
+      expect(row?.getAttribute('aria-label')).toBe(
+        `${harness.t('PAGE_SETTINGS_DATE_FORMAT')}, YYYY-MM-DD`,
+      );
+      expect(row?.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(row?.id).toBe('general.dateFormat');
+    });
+
+    it('stores the chosen value and keeps it when the sheet is closed', async () => {
+      harness.inputs = { group: 'allgemein' };
+      await harness.render();
+      const name = harness.t('PAGE_SETTINGS_STARTUP_VIEW');
+
+      await harness.choose(name, STARTUP_VIEW_ENUM.BEANS_PAGE);
+      expect(harness.stored().startup_view).toBe(STARTUP_VIEW_ENUM.BEANS_PAGE);
+      expect(harness.offered().options.length).toBe(4);
+      expect(harness.choiceRow(name)?.textContent).toContain(
+        harness.t('NAV_BEANS'),
+      );
+
+      await harness.choose(name);
+      expect(harness.stored().startup_view).toBe(STARTUP_VIEW_ENUM.BEANS_PAGE);
+    });
+
+    it('opens a sheet on a phone and a centred dialog on a tablet', async () => {
+      harness.inputs = { group: 'allgemein' };
+      await harness.render();
+      const name = harness.t('PAGE_SETTINGS_DATE_FORMAT');
+
+      await harness.choose(name);
+      const phone = harness.modalCtrl.create.calls.mostRecent().args[0] as {
+        cssClass: string;
+        breakpoints?: number[];
+      };
+      expect(phone.cssClass).toBe('bq-sheet');
+      expect(phone.breakpoints).toEqual([0, 1]);
+
+      (
+        TestBed.inject(TabletLayoutService) as unknown as {
+          isTablet: WritableSignal<boolean>;
+        }
+      ).isTablet.set(true);
+      await harness.choose(name);
+      const tablet = harness.modalCtrl.create.calls.mostRecent().args[0] as {
+        cssClass: string;
+        breakpoints?: number[];
+      };
+      expect(tablet.cssClass).toBe('bq-sheet');
+      expect(tablet.breakpoints).toBeUndefined();
+    });
+
+    it('shows the currency with its symbol', async () => {
+      harness.inputs = { group: 'bohnen' };
+      harness.given({ currency: 'USD' });
+      await harness.render();
+
+      const row = harness.choiceRow(harness.t('PAGE_SETTINGS_CURRENCY'));
+      expect(row?.textContent).toContain('USD ($)');
+    });
+
+    it('stores the time display in the two stored fields', async () => {
+      harness.inputs = { group: 'bruehen' };
+      harness.given({
+        brew_milliseconds: false,
+        brew_milliseconds_leading_digits: 3,
+      });
+      await harness.render();
+      const name = harness.t('SETTINGS_TIME.DISPLAY');
+
+      await harness.choose(name, 2);
+      expect(harness.stored().brew_milliseconds).toBeTrue();
+      expect(harness.stored().brew_milliseconds_leading_digits).toBe(2);
+
+      await harness.choose(name, 0);
+      expect(harness.stored().brew_milliseconds).toBeFalse();
+      expect(harness.stored().brew_milliseconds_leading_digits).toBe(2);
+      expect(harness.choiceRow(name)?.textContent).toContain(
+        harness.t('SETTINGS_TIME.SECONDS'),
+      );
+    });
+
+    it('stores and applies a chosen language', async () => {
+      harness.inputs = { group: 'allgemein' };
+      await harness.render();
+
+      await harness.choose(harness.t('PAGE_SETTINGS_LANGUAGE'), 'de');
+      expect(harness.stored().language).toBe('de');
+      expect(uiHelper.setMomentLocale.calls.mostRecent().args).toEqual(['de']);
+    });
+  });
+
+  describe('a switch with its value', () => {
+    beforeEach(() => {
+      harness.inputs = { group: 'bruehen' };
+    });
+
+    it('shows off and keeps the stored value while switched off', async () => {
+      harness.given({
+        brew_timer_start_delay_active: false,
+        brew_timer_start_delay_time: 4,
+      });
+      await harness.render();
+
+      const field = harness.stepper(harness.t('SETTINGS_STEPPER.START_DELAY'));
+      expect(field?.value).toBe(harness.t('STEPPER.OFF'));
+      expect(field?.id).toBe('brew.startDelay');
+    });
+
+    it('switches on with the stored value and off again without losing it', async () => {
+      harness.given({
+        brew_save_automatic_active: false,
+        brew_save_automatic_active_delay: 7,
+      });
+      await harness.render();
+      const name = harness.t('SETTINGS_STEPPER.SAVE_AUTOMATIC');
+      const increase = () =>
+        harness.stepper(name)?.parentElement?.querySelectorAll('button')[1];
+
+      increase().click();
+      await harness.settle();
+      await harness.fixture.whenStable();
+      expect(harness.stored().brew_save_automatic_active).toBeTrue();
+      expect(harness.stored().brew_save_automatic_active_delay).toBe(7);
+
+      await harness.typeInto(harness.stepper(name), '0');
+      expect(harness.stored().brew_save_automatic_active).toBeFalse();
+      expect(harness.stored().brew_save_automatic_active_delay).toBe(7);
+    });
+  });
+
   for (const language of ['en', 'de'] as const) {
     describe(language, () => {
-      it('makes analytics one checkbox that says it opens a question', async () => {
+      it('makes analytics one switch that says what it sends and that it opens a question', async () => {
         await harness.render(language);
-        const name = harness.t('PAGE_SETTINGS_ANALYTICS_INFORMATION');
 
-        const checkbox = harness.checkbox(name);
-        expect(checkbox).toBeDefined();
-        expect(description(checkbox)).toBe(harness.t('A11Y.OPENS_QUESTION'));
-        expect(checkbox.hasAttribute('aria-haspopup')).toBeFalse();
-        expect(checkbox.getAttribute('aria-checked')).toBe('false');
+        const analytics = harness.switch(harness.t('SETTINGS_ROW.ANALYTICS'));
+        expect(analytics).toBeDefined();
+        expect(description(analytics)).toBe(
+          `${harness.t('SETTINGS_ROW.ANALYTICS_HINT')} ${harness.t('A11Y.OPENS_QUESTION')}`,
+        );
+        expect(analytics.hasAttribute('aria-haspopup')).toBeFalse();
+        expect(analytics.getAttribute('aria-checked')).toBe('false');
       });
 
-      it('names checkboxes by their title and describes them by their explanation', async () => {
+      it('names switches by their title and describes them by their explanation', async () => {
         await harness.render(language);
 
-        const coordinates = harness.checkbox(
-          harness.t('PAGE_SETTINGS_TRACK_BREW_COORDINATES'),
+        const location = harness.switch(
+          harness.t('SETTINGS_ROW.BREW_LOCATION'),
         );
-        expect(description(coordinates)).toBe(
-          harness.t('PAGE_SETTINGS_TRACK_BREW_COORDINATES_DESCRIPTION'),
+        expect(description(location)).toBe(
+          harness.t('SETTINGS_ROW.BREW_LOCATION_HINT'),
         );
-        for (const each of harness.checkboxes()) {
+        for (const each of harness.switches()) {
           const name = each.getAttribute('aria-label') ?? '';
           expect(name.length).withContext(name).toBeLessThanOrEqual(80);
         }
       });
 
-      it('makes an info icon a button named after its topic that opens by keyboard', async () => {
-        await harness.render(language);
-        const name = harness.t('A11Y.MORE_INFORMATION_ABOUT', {
-          topic: harness.t('PAGE_SETTINGS_IMAGE_QUALITY'),
-        });
+      it('explains the image quality in its card, without an info button', async () => {
+        harness.inputs = { group: 'daten' };
+        const page = await harness.render(language);
 
-        const info = [
-          ...harness.element.querySelectorAll<HTMLElement>('[role="button"]'),
-        ].filter((each) => nameOf(each) === name);
-        expect(info.length).toBe(1);
-        for (const key of ['Enter', ' ']) {
-          harness.showMessage.calls.reset();
-          info[0].dispatchEvent(
-            new KeyboardEvent('keydown', { key, cancelable: true }),
-          );
-          expect(harness.showMessage.calls.allArgs())
-            .withContext(key)
-            .toEqual([[harness.t('PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP')]]);
-        }
+        expect(page.querySelectorAll('[role="button"]').length).toBe(0);
+        expect(
+          [...page.querySelectorAll('.bq-state')].map((each) =>
+            each.textContent.trim(),
+          ),
+        ).toContain(harness.t('PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP'));
       });
     });
   }
 
-  it('switches a settings checkbox on and off and stores it', async () => {
+  describe('nickname', () => {
+    beforeEach(() => {
+      harness.inputs = { group: 'allgemein' };
+    });
+
+    it('is a field of the group General', async () => {
+      const page = await harness.render();
+
+      expect(
+        page.querySelector('ion-input[id="general.nickname"]'),
+      ).not.toBeNull();
+    });
+
+    it('stores the name without spaces around it', async () => {
+      await harness.render();
+
+      await harness.call('changeNickname', '  Lars ');
+
+      expect(harness.stored().user.nickname).toBe('Lars');
+    });
+
+    it('writes nothing when the name is unchanged', async () => {
+      harness.given({
+        user: { ...harness.initial.user, nickname: 'Lars' },
+      });
+      await harness.render();
+      harness.db.set.calls.reset();
+
+      await harness.call('changeNickname', 'Lars ');
+
+      expect(harness.db.set.calls.any()).toBeFalse();
+    });
+  });
+
+  it('switches a setting on and off and stores it', async () => {
+    harness.inputs = { group: 'bruehen' };
     await harness.render();
-    const fastRepeat = harness.checkbox(harness.t('PAGE_SETTINGS_FAST_REPEAT'));
+    const fastRepeat = harness.switch(harness.t('PAGE_SETTINGS_FAST_REPEAT'));
 
     await harness.tap(fastRepeat);
     expect(fastRepeat.getAttribute('aria-checked')).toBe('true');
@@ -126,10 +322,11 @@ describe('SettingsGeneralComponent', () => {
   });
 
   it('tells when a switch could not be stored and shows it as stored', async () => {
+    harness.inputs = { group: 'bruehen' };
     await harness.render();
     harness.db.failingWrites.add('SETTINGS');
     const shown = StorageClass.getMessagesShown();
-    const fastRepeat = harness.checkbox(harness.t('PAGE_SETTINGS_FAST_REPEAT'));
+    const fastRepeat = harness.switch(harness.t('PAGE_SETTINGS_FAST_REPEAT'));
 
     await harness.tap(fastRepeat);
     await until(() => StorageClass.getMessagesShown() > shown);
@@ -141,7 +338,20 @@ describe('SettingsGeneralComponent', () => {
     expect(fastRepeat.getAttribute('aria-checked')).toBe('false');
   });
 
-  it('only asks about analytics and keeps the checkbox as stored', async () => {
+  it('stores bean freezing in the group Beans', async () => {
+    harness.inputs = { group: 'bohnen' };
+    await harness.render();
+
+    await harness.tap(
+      harness.switch(harness.t('ACTIVE_BEAN_FREEZING_FEATURE')),
+    );
+
+    expect(harness.stored().freeze_coffee_beans).toBe(
+      !harness.initial.freeze_coffee_beans,
+    );
+  });
+
+  it('only asks about analytics and keeps the switch as stored', async () => {
     await harness.render();
     const target = { checked: true };
 
@@ -174,67 +384,59 @@ describe('SettingsGeneralComponent', () => {
     expect(uiHelper.setMomentLocale.calls.any()).toBeFalse();
   });
 
-  it('stores the theme and then applies it', async () => {
-    await harness.render();
+  describe('theme', () => {
+    beforeEach(() => {
+      harness.inputs = { group: 'darstellung' };
+      harness.given({ theme_mode: THEME_MODE_ENUM.LIGHT });
+      theme.adjustTheme.calls.reset();
+    });
 
-    await harness.call('changeTheme', THEME_MODE_ENUM.DARK);
+    function pills(): HTMLButtonElement[] {
+      return [
+        ...harness.element.querySelectorAll<HTMLButtonElement>(
+          '[id="appearance.theme"] button',
+        ),
+      ];
+    }
 
-    expect(harness.stored().theme_mode).toBe(THEME_MODE_ENUM.DARK);
-    expect(theme.adjustTheme.calls.any()).toBeTrue();
-  });
-
-  describe('after a new highest rating', () => {
-    beforeEach(async () => {
+    it('shows the modes as pills in a named group, the stored one pressed', async () => {
       await harness.render();
-      jasmine.clock().install();
-    });
 
-    afterEach(() => {
-      jasmine.clock().uninstall();
-    });
-
-    it('tells when brews are hidden', () => {
-      brews = [{ rating: 50 }];
-      beans = [{ rating: 3 }];
-
-      harness.call('warnAboutHiddenBrews');
-      harness.call('warnAboutHiddenBeans');
-      jasmine.clock().tick(500);
-
-      expect(harness.showMessage.calls.allArgs()).toEqual([
-        [
-          'PAGE_SETTINGS_BREW_RATING_CHANGED_BREWS_NOT_VISIBLE',
-          'CARE',
-          'CLOSE',
-          true,
-        ],
+      const group = harness.element.querySelector('[id="appearance.theme"]');
+      expect(group?.getAttribute('role')).toBe('group');
+      const nameId = group?.getAttribute('aria-labelledby') ?? '';
+      expect(
+        harness.element.querySelector(`[id="${nameId}"]`)?.textContent.trim(),
+      ).toBe(harness.t('PAGE_SETTINGS_THEME_MODE'));
+      expect(pills().map((each) => each.textContent.trim())).toEqual([
+        harness.t('SETTINGS_THEME.LIGHT'),
+        harness.t('SETTINGS_THEME.DARK'),
+        harness.t('SETTINGS_THEME.DEVICE'),
+      ]);
+      expect(pills().map((each) => each.getAttribute('aria-pressed'))).toEqual([
+        'true',
+        'false',
+        'false',
       ]);
     });
 
-    it('tells when beans are hidden', () => {
-      beans = [{ rating: 50 }];
+    it('stores a tapped mode, applies it and presses its pill', async () => {
+      await harness.render();
 
-      harness.call('warnAboutHiddenBeans');
-      jasmine.clock().tick(500);
+      pills()[1].click();
+      await until(() => theme.adjustTheme.calls.any());
 
-      expect(harness.showMessage.calls.mostRecent().args).toEqual([
-        'PAGE_SETTINGS_BEAN_RATING_CHANGED_BEANS_NOT_VISIBLE',
-        'CARE',
-        'CLOSE',
-        true,
-      ]);
+      expect(harness.stored().theme_mode).toBe(THEME_MODE_ENUM.DARK);
+      harness.fixture.detectChanges();
+      expect(pills()[1].getAttribute('aria-pressed')).toBe('true');
     });
 
-    it('tells nothing once the page has closed', () => {
-      brews = [{ rating: 50 }];
-      beans = [{ rating: 50 }];
+    it('leaves the stored mode alone when the pressed pill is tapped', async () => {
+      await harness.render();
 
-      harness.call('warnAboutHiddenBrews');
-      harness.call('warnAboutHiddenBeans');
-      harness.fixture.destroy();
-      jasmine.clock().tick(500);
+      await harness.call('changeTheme', THEME_MODE_ENUM.LIGHT);
 
-      expect(harness.showMessage).not.toHaveBeenCalled();
+      expect(theme.adjustTheme.calls.any()).toBeFalse();
     });
   });
 
@@ -299,19 +501,19 @@ describe('SettingsGeneralComponent', () => {
         event: {
           target,
           detail: { checked },
-        } as unknown as CheckboxCustomEvent,
+        } as unknown as ToggleCustomEvent,
       };
     }
 
     it('is offered only where Apple Health is available', async () => {
-      const name = () => harness.t('PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION');
+      const name = () => harness.t('SETTINGS_ROW.CAFFEINE');
       await harness.render();
-      expect(harness.checkbox(name())).toBeUndefined();
+      expect(harness.switch(name())).toBeUndefined();
 
       health.available = true;
       harness.fixture.destroy();
       await harness.render();
-      expect(harness.checkbox(name())).toBeDefined();
+      expect(harness.switch(name())).toBeDefined();
     });
 
     it('turns on once writing caffeine is allowed', async () => {

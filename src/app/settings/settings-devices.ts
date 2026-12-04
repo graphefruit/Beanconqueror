@@ -15,6 +15,7 @@ import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
 import {
   activeId,
+  knownOfKind,
   sameDevice,
   withLabel,
   withoutDevice,
@@ -122,6 +123,35 @@ export class SettingsDevices {
     return active !== '' && sameDevice(device, { kind: type, id: active })
       ? this.leave(type, removed)
       : this.editor.change(removed);
+  }
+
+  /**
+   * The entry of a known device as listed, e.g. to restore it after `forget`;
+   * also the device in use taken over from older settings, not yet stored.
+   */
+  public known(
+    type: DeviceType,
+    id: string,
+  ): IKnownBluetoothDevice | undefined {
+    const settings = this.editor.settings();
+    return knownOfKind(
+      settings.known_bluetooth_devices ?? [],
+      type,
+      settings,
+    ).find((entry) => sameDevice(entry, { kind: type, id }));
+  }
+
+  /** Lists a forgotten device again, as it was stored. */
+  public restore(entry: IKnownBluetoothDevice): Promise<boolean> {
+    return this.editor.change({
+      known_bluetooth_devices: [
+        ...withoutDevice(
+          this.editor.settings().known_bluetooth_devices ?? [],
+          entry,
+        ),
+        entry,
+      ] as IKnownBluetoothDevice[],
+    });
   }
 
   /** Stores the user's name of a known device; blank removes it. */

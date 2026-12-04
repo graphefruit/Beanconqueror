@@ -116,7 +116,7 @@ test('a tap on a card and "Details" show the water read-only', async ({
   await showTab(waterSegment(page, 'Archive'));
   await waterAction(page, WATERS.archived, 'Details');
   await expect(page.getByRole('checkbox', { name: 'Archive?:' })).toBeChecked();
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
 });
 

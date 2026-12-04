@@ -67,7 +67,7 @@ test('freezing a part of a bag creates a frozen bean and reduces the bag', async
   await expect(
     listed.getByRole('button', { name: /^Options for / }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
 
   const [bag, frozen] = await storedBeansNamed(page, BEANS.alpha);

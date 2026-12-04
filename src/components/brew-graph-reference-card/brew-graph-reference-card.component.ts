@@ -45,6 +45,7 @@ import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIHelper } from '../../services/uiHelper';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { BrewBeansView } from '../../stores/brews/brew-bean-names';
+import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { GraphDisplayCardComponent } from '../graph-display-card/graph-display-card.component';
 
 @Component({
@@ -134,15 +135,10 @@ export class BrewGraphReferenceCardComponent implements OnInit {
     return false;
   }
   public hasCustomRatingRange(): boolean {
-    if (this.settings) {
-      // #379
-      if (Number(this.settings.brew_rating) !== 5) {
-        return true;
-      } else if (Number(this.settings.brew_rating_steps) !== 1) {
-        return true;
-      }
-    }
-    return false;
+    return (
+      !!this.settings &&
+      !ratingAsStars(this.settings.brew_rating, this.settings.brew_rating_steps)
+    );
   }
 
   protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;

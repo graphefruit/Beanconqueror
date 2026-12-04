@@ -1,10 +1,15 @@
 @if (rows().length > 0) {
-<h3 class="known-heading field-label" [id]="headingId()">{{ "BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES" | translate }}</h3>
-<ion-list role="list" [attr.aria-labelledby]="headingId()">
+<!-- One level below the section title, which goes down beside the hub (HEADING_OFFSET). -->
+@if (belowTitle) {
+<h4 class="bq-section-title" [id]="headingId()">{{ heading() | translate }}</h4>
+} @else {
+<h3 class="bq-section-title" [id]="headingId()">{{ heading() | translate }}</h3>
+}
+<ion-list class="bq-rows" role="list" [attr.aria-labelledby]="headingId()">
   @for (row of rows(); track row.id; let index = $index) {
-  <ion-item role="listitem" lines="full" [class.known-other-phone]="row.status === 'other-phone'">
+  <ion-item role="listitem" lines="full">
     <ion-label class="ion-text-wrap">
-      <div class="field-label">{{ row.title }}@if (row.showType) {<span>, {{ row.type }}</span>}</div>
+      <div class="known-name bq-oneline" [title]="row.title">{{ row.title }}@if (row.showType) {, {{ row.type }}}</div>
       <p>
         @if (row.statusKey) {<span>{{ row.statusKey | translate }}, </span>}
         @if (row.lastConnected > 0) {
@@ -15,11 +20,11 @@
       </p>
       <p class="known-id" aria-hidden="true">{{ row.id }}</p>
     </ion-label>
-    <ion-button class="known-rename" slot="end" fill="clear" color="accent"
+    <ion-button class="known-rename" slot="end" fill="clear"
       [attr.aria-label]="'KNOWN_DEVICES.RENAME' | translate: { name: row.title }" (click)="rename(row)">
       <ion-icon slot="icon-only" name="create-outline" aria-hidden="true" />
     </ion-button>
-    <ion-button class="known-forget" slot="end" fill="clear" color="accent"
+    <ion-button class="known-forget" slot="end" fill="clear"
       [attr.aria-label]="'KNOWN_DEVICES.FORGET' | translate: { name: row.title }" (click)="forget(row, index)">
       <ion-icon slot="icon-only" name="trash-outline" aria-hidden="true" />
     </ion-button>

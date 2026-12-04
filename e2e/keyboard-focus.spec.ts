@@ -4,11 +4,12 @@ import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { tabKey } from './support/keyboard';
 import { openFromProfile } from './support/profile';
+import { devicePage, openDevicePage } from './support/settings';
 import { mainTabName } from './support/texts';
 
 /**
  * Keyboard and switch users must see where focus is (WCAG 2.4.7, 1.4.11).
- * Walks Home, the profile and Settings with the Tab key only and checks that each
+ * Walks Home, the profile and its settings groups with the Tab key only and checks that each
  * stop draws the focus ring token (espresso in light, white in dark) instead of
  * one of Ionic's faint background tints.
  */
@@ -88,15 +89,18 @@ async function showsFocusRing(target: Locator): Promise<boolean> {
     const spread = new RegExp(
       `${ring.replace(/[()]/g, '\\$&')} (?:-?[\\d.]+px ){3}([\\d.]+)px`,
     );
-    return [...candidates].some((candidate) => {
-      const style = getComputedStyle(candidate);
-      const outline =
-        style.outlineStyle !== 'none' &&
-        parseFloat(style.outlineWidth) >= 2 &&
-        style.outlineColor === ring;
-      const match = spread.exec(style.boxShadow);
-      return outline || (!!match && parseFloat(match[1]) >= 2);
-    });
+    // A ring may sit on a pseudo element that spans a whole row.
+    return [...candidates].some((candidate) =>
+      [null, '::before', '::after'].some((pseudo) => {
+        const style = getComputedStyle(candidate, pseudo);
+        const outline =
+          style.outlineStyle !== 'none' &&
+          parseFloat(style.outlineWidth) >= 2 &&
+          style.outlineColor === ring;
+        const match = spread.exec(style.boxShadow);
+        return outline || (!!match && parseFloat(match[1]) >= 2);
+      }),
+    );
   });
 }
 
@@ -159,26 +163,29 @@ for (const theme of ['light', 'dark'] as const) {
     );
     await page.keyboard.press(' ');
     await expect(page).toHaveURL(/\/home\/profile$/);
-    const settingsEntry = page.getByRole('link', { name: /^Settings/ });
-    await expectFocusRing(page, settingsEntry);
+    const general = page.getByRole('button', { name: /^General/ });
+    await expectFocusRing(page, general);
     await page.keyboard.press('Enter');
     await expect(
       page.getByRole('button', { name: /^Language Settings/ }),
     ).toBeVisible();
-
-    await expectFocusRing(page, page.getByRole('tab', { name: 'General' }));
-    await expectFocusRing(
-      page,
-      page.getByRole('button', { name: 'Import', exact: true }),
-    );
     await expectFocusRing(
       page,
       page.getByRole('button', { name: /^Language Settings/ }),
     );
-    await expectFocusRing(page, page.getByRole('slider').first());
+    await expectFocusRing(page, page.getByRole('switch', { name: 'Water' }));
+
+    await openFromProfile(page, 'Data & backup');
     await expectFocusRing(
       page,
-      page.getByRole('checkbox', { name: 'Analytics' }),
+      page.getByRole('button', { name: /^Import from file/ }),
+    );
+    await expectFocusRing(page, page.getByRole('slider').first());
+
+    await openFromProfile(page, 'Privacy & connections');
+    await expectFocusRing(
+      page,
+      page.getByRole('switch', { name: 'Usage analytics (Matomo)' }),
     );
   });
 }
@@ -206,12 +213,22 @@ for (const theme of ['light', 'dark'] as const) {
 /**
  * Names the ancestors that cut off part of the ring around the focused item
  * that holds `target`: an overflow clip or paint containment (Ionic lists
- * use `contain: content`) whose box does not hold the whole ring.
+ * use `contain: content`) whose box, with its rounded corners, does not hold
+ * the whole ring. The ring follows the item's own corners.
  */
 async function ringClippedBy(target: Locator): Promise<string[]> {
   return target.evaluate((element) => {
     const root = element.getRootNode();
-    const item = root instanceof ShadowRoot ? root.host : element;
+    // The ring sits on the control itself (e.g. the native box of a row) or
+    // on the component that owns it.
+    const item =
+      getComputedStyle(element).outlineStyle !== 'none' ||
+      !(root instanceof ShadowRoot)
+        ? element
+        : root.host;
+    // Focus scrolls a row at the bottom only just into view (WebKit leaves a
+    // fraction of a pixel below the edge); that edge is the screen, not a clip.
+    item.scrollIntoView({ block: 'center' });
     const style = getComputedStyle(item);
     const reach =
       parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
@@ -221,6 +238,60 @@ async function ringClippedBy(target: Locator): Promise<string[]> {
       top: box.top - reach,
       right: box.right + reach,
       bottom: box.bottom + reach,
+    };
+
+    const corners = [
+      ['TopLeft', 1, 1],
+      ['TopRight', -1, 1],
+      ['BottomRight', -1, -1],
+      ['BottomLeft', 1, -1],
+    ] as const;
+    // The ring's corner arcs, sampled, as points the clip has to hold.
+    const ringRadius = (corner: string) =>
+      Math.max(
+        0,
+        parseFloat(style.getPropertyValue(`border-${corner}-radius`)) + reach,
+      );
+    const arcPoints = corners.flatMap(([corner, sx, sy]) => {
+      const r = ringRadius(
+        corner.replace(/([a-z])([A-Z])/, '$1-$2').toLowerCase(),
+      );
+      const cx = (sx > 0 ? ring.left : ring.right) + sx * r;
+      const cy = (sy > 0 ? ring.top : ring.bottom) + sy * r;
+      return Array.from({ length: 10 }, (_, step) => {
+        const angle = (step / 9) * (Math.PI / 2);
+        return {
+          x: cx - sx * r * Math.cos(angle),
+          y: cy - sy * r * Math.sin(angle),
+        };
+      });
+    });
+    const cutByCorner = (node: Element, inner: typeof ring): boolean => {
+      const css = getComputedStyle(node);
+      return corners.some(([corner, sx, sy]) => {
+        const name = corner.replace(/([a-z])([A-Z])/, '$1-$2').toLowerCase();
+        const border = Math.max(
+          parseFloat(
+            css.getPropertyValue(`border-${name.split('-')[0]}-width`),
+          ),
+          parseFloat(
+            css.getPropertyValue(`border-${name.split('-')[1]}-width`),
+          ),
+        );
+        const r =
+          parseFloat(css.getPropertyValue(`border-${name}-radius`)) - border;
+        if (!(r > 0.5)) {
+          return false;
+        }
+        const cx = (sx > 0 ? inner.left : inner.right) + sx * r;
+        const cy = (sy > 0 ? inner.top : inner.bottom) + sy * r;
+        return arcPoints.some(
+          ({ x, y }) =>
+            sx * (x - cx) < 0 &&
+            sy * (y - cy) < 0 &&
+            Math.hypot(x - cx, y - cy) > r + 0.5,
+        );
+      });
     };
 
     const clippers: string[] = [];
@@ -255,7 +326,8 @@ async function ringClippedBy(target: Locator): Promise<string[]> {
         ring.left < inner.left - 0.5 ||
         ring.top < inner.top - 0.5 ||
         ring.right > inner.right + 0.5 ||
-        ring.bottom > inner.bottom + 0.5
+        ring.bottom > inner.bottom + 0.5 ||
+        cutByCorner(node, inner)
       ) {
         clippers.push(`${node.tagName.toLowerCase()}.${node.className}`);
       }
@@ -274,7 +346,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page).toHaveURL(/\/home\/profile$/);
     // Water is opt-in; switched on it closes the equipment card instead of
     // the grinders, so its ring has to survive the card's rounded edge.
-    await page.getByRole('link', { name: /^More sections/ }).click();
+    await page.getByRole('button', { name: /^General/ }).click();
     const water = page.getByRole('switch', { name: 'Water' });
     await water.click();
     await expect(water).toBeChecked();
@@ -286,18 +358,178 @@ for (const theme of ['light', 'dark'] as const) {
       /^Grinders/,
       /^Water/,
       /^Statistics/,
-      /^Brewing Parameters/,
-      /^Bean parameters/,
       /^Calculations/,
-      /^More sections/,
-      /^Settings/,
-      /^Info & support/,
+      /^Devices/,
+      /^Brewing/,
+      /^Beans/,
+      /^Data & backup/,
+      /^General/,
+      /^Appearance & accessibility/,
+      /^Privacy & connections/,
+      /^Info & help/,
     ]) {
-      const entry = page.getByRole('link', { name });
+      const entry = page.getByRole('button', { name });
       await expectFocusRing(page, entry);
       // The ring sits outside the row, so the card must not clip it.
       expect(await ringClippedBy(entry)).toEqual([]);
     }
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`focus is visible on the folded rows of a device page (${theme})`, async ({
+    page,
+  }) => {
+    await startWithSkippedFirstRun(page);
+    await setTheme(page, theme);
+    await openDevicePage(page, 'Scale');
+
+    const expert = devicePage(page).getByRole('button', {
+      name: /^Troubleshooting & expert/,
+    });
+    await expectFocusRing(page, expert);
+    // The accordion clips its header, so the ring sits inside the row.
+    expect(await ringClippedBy(expert)).toEqual([]);
+  });
+}
+
+/**
+ * Share of the pixels along the top edge of `target` that show the ring
+ * colour on screen: a ring in the computed style can still lie under
+ * content Ionic raises above it.
+ */
+async function ringPainted(page: Page, target: Locator): Promise<number> {
+  const png = (await target.screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const probe = document.createElement('div');
+    probe.style.color = 'var(--bq-focus-ring)';
+    document.body.append(probe);
+    const [r, g, b] = getComputedStyle(probe).color.match(/\d+/g)!.map(Number);
+    probe.remove();
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    // The best line of the top band where the inset ring lies; the edge
+    // itself may fall between two device pixels.
+    const isRing = (data: Uint8ClampedArray, index: number) =>
+      Math.abs(data[index] - r) +
+        Math.abs(data[index + 1] - g) +
+        Math.abs(data[index + 2] - b) <
+      60;
+    let best = 0;
+    for (let y = 0; y < Math.min(12, image.height); y++) {
+      const line = context.getImageData(0, y, image.width, 1).data;
+      let ring = 0;
+      for (let index = 0; index < line.length; index += 4) {
+        ring += isRing(line, index) ? 1 : 0;
+      }
+      best = Math.max(best, ring / image.width);
+    }
+    return best;
+  }, png);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the ring of the first and last row of a card keeps its rounded corners (${theme})`, async ({
+    page,
+  }) => {
+    await startWithSkippedFirstRun(page);
+    await setTheme(page, theme);
+    await openFromProfile(page, 'Devices');
+
+    // Scale opens the first card, Refractometer closes it, Device logs
+    // closes the last one; the switch fills a row of its own.
+    for (const row of [
+      page.getByRole('button', { name: /^Scale/ }),
+      page.getByRole('button', { name: /^Refractometer/ }),
+      page.getByRole('switch', { name: /^Connection messages/ }),
+      page.getByRole('button', { name: /^Device logs/ }),
+    ]) {
+      await expectFocusRing(page, row);
+      expect(await ringClippedBy(row), String(row)).toEqual([]);
+      // The ring is seen across the row, not only at its rounded ends.
+      expect(await ringPainted(page, row), String(row)).toBeGreaterThan(0.8);
+    }
+  });
+}
+
+/**
+ * Share of the height of `row` that the mark of a jump covers in its best
+ * pixel column between 2 and 12 CSS pixels from the start edge: inside the
+ * padding of the row, where neither the native box of the row nor the
+ * rounded corner of its card hides it.
+ */
+async function jumpMarkPainted(page: Page, row: Locator): Promise<number> {
+  const png = (await row.screenshot()).toString('base64');
+  const width = (await row.boundingBox())!.width;
+  return page.evaluate(
+    async ({ data, width }) => {
+      const probe = document.createElement('div');
+      probe.style.color = 'var(--bq-text-primary)';
+      document.body.append(probe);
+      const [r, g, b] = getComputedStyle(probe)
+        .color.match(/\d+/g)!
+        .map(Number);
+      probe.remove();
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const scale = image.width / width;
+      const rtl =
+        getComputedStyle(document.documentElement).direction === 'rtl';
+      let best = 0;
+      for (let css = 2; css < 12; css++) {
+        const x = Math.round((rtl ? width - css - 1 : css) * scale);
+        const column = context.getImageData(x, 0, 1, image.height).data;
+        let mark = 0;
+        for (let index = 0; index < column.length; index += 4) {
+          const distance =
+            Math.abs(column[index] - r) +
+            Math.abs(column[index + 1] - g) +
+            Math.abs(column[index + 2] - b);
+          mark += distance < 60 ? 1 : 0;
+        }
+        best = Math.max(best, mark / image.height);
+      }
+      return best;
+    },
+    { data: png, width },
+  );
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the row a search jump led to shows its mark whole inside the card (${theme})`, async ({
+    page,
+  }) => {
+    await startWithSkippedFirstRun(page);
+    await setTheme(page, theme);
+    await page.getByRole('tab', { name: mainTabName('Profile') }).click();
+    await page.getByRole('searchbox', { name: 'Search settings' }).fill('tara');
+    await page
+      .getByRole('button', {
+        name: 'Open Tare scale on new brew in the settings',
+      })
+      .click();
+
+    // The first row of its card, where the rounded corner would cut it.
+    const control = devicePage(page).getByRole('switch', {
+      name: 'Tare scale on new brew',
+    });
+    await expect(control).toBeFocused();
+    // eslint-disable-next-line playwright/no-raw-locators -- the row around the switch has no role
+    const row = control.locator('xpath=ancestor::ion-item[1]');
+    await expect(row).toHaveClass(/bq-jump-target/);
+    expect(await jumpMarkPainted(page, row)).toBeGreaterThan(0.5);
   });
 }
 
@@ -361,7 +593,7 @@ test('tapping a settings slider does not draw the keyboard focus ring', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
-  await openFromProfile(page, 'Settings');
+  await openFromProfile(page, 'Data & backup');
 
   const slider = page.getByRole('slider').first();
   await slider.scrollIntoViewIfNeeded();

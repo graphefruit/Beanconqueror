@@ -5,6 +5,7 @@ import { ISettings } from '../../../interfaces/settings/iSettings';
 import {
   GROUP_LABEL_KEYS,
   settingEntry,
+  settingPath,
   SETTINGS_REGISTRY,
 } from '../settings-registry';
 import { translated, Translations } from '../settings-search';
@@ -14,6 +15,7 @@ import { translated, Translations } from '../settings-search';
  * inventory of the redesign (the device pairing row split per device).
  */
 const INVENTORY = [
+  'user.nickname',
   'language',
   'date_format',
   'startup_view',
@@ -174,9 +176,9 @@ const PARAMETER_PAGES =
 /** Inventory values the registry leaves out on purpose. */
 const EXEMPT: Record<string, string> = {
   show_cupping_section: 'no control and nothing reads it',
-  show_archived_green_beans:
-    'no control: the green beans row writes show_archived_mills',
   show_archived_waters: 'no control',
+  bluetooth_ignore_negative_values:
+    'its control was fixed off and is gone; the value stays stored',
   brew_timer_show_hours: 'set in the time popover of the brew form',
   brew_timer_show_minutes: 'set in the time popover of the brew form',
   known_bluetooth_devices: 'listed inside the pairing entry of each device',
@@ -221,7 +223,9 @@ describe('settings registry', () => {
   }
 
   it('covers every value of the inventory that has a control', () => {
-    const covered = new Set(SETTINGS_REGISTRY.map((entry) => entry.field));
+    const covered = new Set(
+      SETTINGS_REGISTRY.flatMap((entry) => [entry.field, entry.alsoField]),
+    );
     const missing = INVENTORY.filter(
       (field) => !covered.has(field as never) && EXEMPT[field] === undefined,
     );
@@ -230,7 +234,10 @@ describe('settings registry', () => {
 
   it('exempts only values the registry does not cover', () => {
     const covered = new Set<string>(
-      SETTINGS_REGISTRY.map((entry) => entry.field ?? ''),
+      SETTINGS_REGISTRY.flatMap((entry) => [
+        entry.field ?? '',
+        entry.alsoField ?? '',
+      ]),
     );
     expect(Object.keys(EXEMPT).filter((field) => covered.has(field))).toEqual(
       [],
@@ -268,5 +275,50 @@ describe('settings registry', () => {
         .withContext(entry.id)
         .toBe('boolean');
     }
+  });
+
+  it('opens a setting on its group page or on the device or log page that holds it', () => {
+    const path = (id: string) => settingPath(settingEntry(id));
+    expect(path('brew.wakeLock')).toBe('/home/profile/settings/bruehen');
+    expect(path('devices.connectionMessages')).toBe(
+      '/home/profile/settings/geraete',
+    );
+    expect(path('devices.scale')).toBe('/home/profile/settings/geraete/waage');
+    expect(path('scale.commandDelay')).toBe(
+      '/home/profile/settings/geraete/waage',
+    );
+    expect(path('graph.pressureAxis')).toBe(
+      '/home/profile/settings/geraete/drucksensor',
+    );
+    expect(path('devices.temperature')).toBe(
+      '/home/profile/settings/geraete/thermometer',
+    );
+    expect(path('refractometer.autoTest')).toBe(
+      '/home/profile/settings/geraete/refraktometer',
+    );
+    expect(path('scale.maximizeOnTimerStart')).toBe(
+      '/home/profile/settings/geraete/live-graph',
+    );
+    expect(path('graph.colorWeight')).toBe(
+      '/home/profile/settings/geraete/live-graph',
+    );
+    expect(path('logs.scale')).toBe('/home/profile/info/logs');
+    expect(settingEntry('logs.scale')?.group).toBe('info');
+  });
+
+  it('lets the search not switch the value filter that is fixed off', () => {
+    expect(settingEntry('scale.ignoreAnomalies')?.onlyInPlace).toBeTrue();
+  });
+
+  it('lets the search not switch a switch that sets two values', () => {
+    expect(settingEntry('scale.timerOnOpen')?.onlyInPlace).toBeTrue();
+  });
+
+  it('shows the two scale timer switches on their own only while they differ', () => {
+    const stop = settingEntry('scale.stopTimerOnOpen');
+    expect(stop?.visible?.(settings())).toBeFalse();
+    expect(
+      stop?.visible?.(settings({ bluetooth_scale_reset_timer_on_brew: false })),
+    ).toBeTrue();
   });
 });

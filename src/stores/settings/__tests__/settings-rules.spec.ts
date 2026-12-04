@@ -7,6 +7,7 @@ import { VISUALIZER_SERVER_ENUM } from '../../../enums/settings/visualizerServer
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../../core/read-only';
 import {
+  activeDeviceLogs,
   aiProviderChange,
   applyPatch,
   forgottenDevice,
@@ -247,6 +248,27 @@ describe('settings rules', () => {
         .withContext(key)
         .toBeTrue();
     }
+  });
+
+  it('names the devices whose log is on, in the order of the switches', () => {
+    const settings = plain({
+      scale_log: false,
+      pressure_log: true,
+      temperature_log: false,
+      refractometer_log: true,
+    }) as DeepReadonly<ISettings>;
+
+    expect(activeDeviceLogs(settings)).toEqual([
+      'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE',
+      'PAGE_SETTINGS_TAB_BLUETOOTH_REFRACTOMETER',
+    ]);
+    expect(
+      activeDeviceLogs({
+        ...settings,
+        pressure_log: false,
+        refractometer_log: false,
+      }),
+    ).toEqual([]);
   });
 
   it('shows a slider value with at most two decimals and 0 for what is no number', () => {

@@ -1,0 +1,39 @@
+<app-section-title>{{ "DEVICES.SECTION.CONNECTION" | translate }}</app-section-title>
+<app-device-connection [kind]="kind">
+  <ion-item>
+    <ion-toggle id="temperature.stayConnected" justify="space-between" [checked]="settings().temperature_stay_connected"
+      (ionChange)="editor.change({ temperature_stay_connected: $event.detail.checked })">
+      {{ "TEMPERATURE.STAY_CONNECTED_ON_APP_MINIMIZE" | translate }}
+    </ion-toggle>
+  </ion-item>
+</app-device-connection>
+
+<app-section-title>{{ "DEVICES.SECTION.AUTOMATION" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item>
+    <div class="bq-stepper-row">
+      <span class="bq-stepper-label">{{ "SETTINGS_STEPPER.TIMER_START_AT_TEMPERATURE" | translate }}</span>
+      <app-stepper controlId="temperature.startAtTemperature" [label]="'SETTINGS_STEPPER.TIMER_START_AT_TEMPERATURE' | translate"
+        unit="°C" [unitName]="'SETTINGS_STEPPER.UNIT_DEGREES' | translate" [min]="60" [max]="100" [step]="0.1"
+        [value]="steppers().temperatureStart.value" [off]="steppers().temperatureStart.off"
+        (valueChange)="editor.change(offPatch('temperatureStart', $event))" (announce)="announce($event)" />
+    </div>
+  </ion-item>
+</ion-list>
+
+<ion-accordion-group>
+  <ion-accordion value="expert">
+    <ion-item slot="header">
+      <ion-label class="ion-text-wrap">
+        {{ "DEVICES.SECTION.EXPERT" | translate }}
+        <p class="bq-state">{{ "DEVICES.EXPERT_COUNT_OTHER" | translate: { count: 2 } }}</p>
+      </ion-label>
+    </ion-item>
+    <ion-list slot="content" class="bq-rows" inset>
+      <app-device-log-link [kind]="kind" />
+      <app-device-reset [kind]="kind" />
+    </ion-list>
+  </ion-accordion>
+</ion-accordion-group>
+
+<p class="note">{{ "TEMPERATURE.INFORMATION_DESCRIPTION" | translate }}</p>

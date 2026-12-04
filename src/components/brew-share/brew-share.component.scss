@@ -104,6 +104,18 @@
   opacity: 0.3;
 }
 
+/* The left half in full colour, the right half as faint as an empty star. */
+.share-star-half {
+  background: linear-gradient(
+    90deg,
+    var(--share-accent) 50%,
+    color-mix(in srgb, var(--share-accent) 30%, transparent) 50%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
 .share-imported {
   width: fit-content;
   margin-top: 3.5cqw;

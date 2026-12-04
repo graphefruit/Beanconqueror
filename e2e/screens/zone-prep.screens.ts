@@ -61,17 +61,13 @@ test('brew form', async ({ page }) => {
   await shot(page, 'brew-form');
 });
 
-test('scale tab of the settings', async ({ page }) => {
+test('scale of the settings devices', async ({ page }) => {
   await start(page);
   await page.evaluate(() => {
-    history.pushState({}, '', '/home/profile/settings');
+    history.pushState({}, '', '/home/profile/settings/geraete');
     dispatchEvent(new PopStateEvent('popstate'));
   });
-  const settings = page.locator('settings');
-  // Ionic: arrow keys move focus, Enter selects.
-  await settings.getByRole('tab', { name: 'General' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
+  const settings = page.locator('app-settings-group-page');
   const range = settings.locator('ion-range[dualknobs]').first();
   await range.scrollIntoViewIfNeeded();
   await expect(range.getByRole('slider')).toHaveCount(2);

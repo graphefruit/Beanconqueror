@@ -185,7 +185,7 @@ test('Tab and Shift+Tab go round in a dialog above the page', async ({
   const addBean = page.getByRole('button', { name: 'Add bean' });
   await addBean.focus();
   await page.keyboard.press('Enter');
-  const back = page.getByRole('button', { name: 'Back' });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
   await waitUntilOpen(back);
 
   await expectTabGoesRound(
@@ -322,7 +322,7 @@ test('the aroma picker hides the tasting dialog until it closes', async ({
   // go round inside the picker.
   await expectTabGoesRound(
     page,
-    page.getByRole('button', { name: 'Back' }),
+    page.getByRole('button', { name: 'Back', exact: true }),
     page.getByRole('button', { name: 'Save' }),
   );
   expect(await focusIsInOverlayOf(hiddenAddAromas)).toBe(false);

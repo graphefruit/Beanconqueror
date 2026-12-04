@@ -293,6 +293,9 @@ describe('brew share card rules', () => {
     brew.rating = 4;
     expect(brewShareCard(source()).rating).toEqual({ stars: 4 });
 
+    brew.rating = 3.5;
+    expect(brewShareCard(source()).rating).toEqual({ stars: 3.5 });
+
     brew.rating = 7.556;
     expect(brewShareCard(source({ customRating: true })).rating).toEqual({
       value: '7.56',

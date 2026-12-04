@@ -4,8 +4,8 @@ import { BEANS, createBeanDataSet, type BeanDataSet } from './bean-data';
 import { BEAN_TEST_NOW, findBean, openBeansTab, seededBean } from './beans';
 import { brewField } from './brew-form';
 import { startWithFirstBrew, type FirstBrewData } from './first-brew';
-import { openFromProfile } from './profile';
 import { seedDatabase } from './seed';
+import { openSettings } from './settings';
 
 /**
  * The shared dialogs that several areas open (time, photos, cloud models, start error, data
@@ -97,7 +97,7 @@ export async function openSettingsWithOpenAi(
       cloud_ai_api_key: 'sk-test',
     });
   });
-  await openFromProfile(page, 'Settings');
+  await openSettings(page, 'Privacy & connections');
 }
 
 /** Opens the cloud model chooser of the settings. */
@@ -110,10 +110,8 @@ export async function openModelChooser(page: Page): Promise<void> {
 
 /** Opens the chooser of the automatic backups from the settings. */
 export async function openAutomaticBackups(page: Page): Promise<void> {
-  await openFromProfile(page, 'Settings');
-  await page
-    .getByRole('button', { name: /^Find and import an automatic backup file/ })
-    .click();
+  await openSettings(page, 'Data & backup');
+  await page.getByRole('button', { name: /^Restore automatic backup/ }).click();
   await expect(
     page.getByRole('dialog', { name: 'Import automatic backup file' }),
   ).toBeVisible();

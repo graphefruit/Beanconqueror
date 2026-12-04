@@ -649,8 +649,12 @@ description. Lint suppressions follow [Running tests](#running-tests).
   collection is blocked for all UI files in the same branch.
 - Why: Two write paths overwrite each other silently. In the UI folders (`src/app`,
   `src/components`, `src/popover`) `UIBrewStorage` is used in 14 files and `UISettingsStorage` in 31.
-- Enforced by: planned: `no-restricted-imports` for `src/components/ui/**` and the redesigned
-  folders; per collection for all UI folders once its last screen has moved.
+- Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and the
+  redesigned folders (`src/app/profile/**`, `src/app/settings/group/**`, the settings group page and
+  Info & help): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
+  `@angular/animations`, no `new EventEmitter`, `new Chart`, `Camera.getPhoto` or
+  `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Planned:
+  per collection for all UI folders once its last screen has moved.
 
 **R3. One way to change data, no global bus, everything that runs has an end.**
 
@@ -678,8 +682,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `applyChanges` does not report the deleted uuids. One change of a brew can start up to 11 full
   passes over all brews (derived from the code, not measured), a risk at 30,000 brews. 4 event types
   have no listener at all.
-- Enforced by: today `takeUntilDestroyed` and review. Planned: `no-restricted-imports` for the
-  queue service and `AppEvent`, first for the redesigned folders and `src/stores/**`;
+- Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders, ESLint against the
+  queue service, `AppEvent` and `new EventEmitter` (see R2). Planned: the same for `src/stores/**`;
   `no-restricted-syntax` for `attachOnEvent`/`attachOnRemove` outside `src/stores/core/**` and
   `src/classes/storageClass.ts`; the `@Output` decorator in the redesigned folders; the existing uses
   frozen in `eslint-suppressions.json`; a store core spec that one save raises the brew `version`
@@ -809,9 +813,10 @@ description. Lint suppressions follow [Running tests](#running-tests).
   may only shrink.
 - Why: Three palettes, 220 `!important`, 433 inline styles; of 556 spacing values 19 use tokens, and
   252 physical directions break right-to-left.
-- Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`. Planned: a
-  count ratchet on the existing uses, and a Stylelint override for new paths with the built-in
-  `property-disallowed-list` (no plugin).
+- Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`, and hex
+  colours in the redesigned folders (the override in `.stylelintrc.json`, which each newly
+  redesigned folder joins); `pnpm check:ratchets` counts the existing uses. Inline `styles` of
+  components are not linted.
 
 **R12. Motion only on the compositor, and it can be switched off, in Ionic too.**
 
@@ -822,8 +827,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - Why: Reduced motion is part of the decided design, but the code has no `reduced-motion` at all, and
   `animated: true` is fixed in `src/main.ts`. The Pixel 2 XL stutters with blur and layout
   animation.
-- Enforced by: planned: Stylelint, a unit test of the four cases of `shouldReduceMotion`, and a
-  Playwright case with `emulateMedia({ reducedMotion })`.
+- Enforced by: Stylelint in the redesigned folders: `transition` only on `transform` and `opacity`,
+  no `backdrop-filter`, no `infinite`. `@keyframes` are not checked. Planned: a unit test of the
+  four cases of `shouldReduceMotion`, and a Playwright case with `emulateMedia({ reducedMotion })`.
 
 **R13. Lists are virtual, transitions are measured.**
 

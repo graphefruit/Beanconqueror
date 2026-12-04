@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { seedDatabase } from './support/seed';
+import { settingsPage } from './support/settings';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
 import { mainTabName, startsWith, text, type Language } from './support/texts';
@@ -64,7 +65,7 @@ async function openFromProfile(page: Page, language: Language, key: string) {
   }).toPass();
   await page
     .locator('app-profile')
-    .getByRole('link', { name: startsWith(text(language, key)) })
+    .getByRole('button', { name: startsWith(text(language, key)) })
     .click();
 }
 
@@ -366,17 +367,17 @@ for (const language of ['en', 'de'] as const) {
       page,
     }) => {
       await start(page, language);
-      await openFromProfile(page, language, 'NAV_SETTINGS');
-      const settings = page.locator('settings');
-      const name = t('PAGE_SETTINGS_ANALYTICS_INFORMATION');
-      const checkbox = settings.getByRole('checkbox', { name, exact: true });
+      await openFromProfile(page, language, 'SETTINGS_GROUP.PRIVACY');
+      const settings = settingsPage(page);
+      const name = t('SETTINGS_ROW.ANALYTICS');
+      const control = settings.getByRole('switch', { name, exact: true });
       const row = settings.locator('ion-item').filter({
         has: page.locator('.field-label', {
           hasText: new RegExp(`^\\s*${escape(name)}\\s*$`),
         }),
       });
       // Behind the open question the page is hidden from the AX tree.
-      const state = row.locator('ion-checkbox');
+      const state = row.locator('ion-toggle');
       const stored = async () =>
         (
           await readStoredValue<{ matomo_analytics?: boolean }[]>(
@@ -396,11 +397,11 @@ for (const language of ['en', 'de'] as const) {
             await row.click({ position: { x: 4, y: box!.height / 2 } });
           },
         ],
-        ['the checkbox', () => checkbox.click()],
+        ['the switch', () => control.click()],
         [
           'Space',
           async () => {
-            await checkbox.focus();
+            await control.focus();
             await page.keyboard.press('Space');
           },
         ],
@@ -418,20 +419,20 @@ for (const language of ['en', 'de'] as const) {
         expect(await stored(), what).toBe(false);
       }
 
-      await checkbox.click();
+      await control.click();
       await question
         .getByRole('button', { name: t('ACTIVATE'), exact: true })
         .click();
       await expect(dialog).toHaveCount(0);
-      await expect(checkbox).toBeChecked();
+      await expect(control).toBeChecked();
       await expect.poll(stored).toBe(true);
 
-      await checkbox.click();
+      await control.click();
       await question
         .getByRole('button', { name: t('DO_NOT_ACTIVE'), exact: true })
         .click();
       await expect(dialog).toHaveCount(0);
-      await expect(checkbox).not.toBeChecked();
+      await expect(control).not.toBeChecked();
       await expect.poll(stored).toBe(false);
     });
   });

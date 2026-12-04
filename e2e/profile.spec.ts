@@ -2,12 +2,15 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
+import { settingSwitch } from './support/settings';
 
 /**
  * The profile tab is a hub: everything that is not a tab of its own sits in
- * three groups, each entry with an icon, a title and a count or a short
- * description that screen readers hear as part of the link. Below them are the
- * community links and the legal pages.
+ * three groups (equipment, insights, the settings groups), each entry with an
+ * icon, a title and a count, a state or a short description that screen
+ * readers hear as part of the link. Below them are the community links and
+ * the legal pages. The search and the tablet layout are in
+ * profile-hub.spec.ts.
  */
 
 type Theme = 'light' | 'dark';
@@ -26,7 +29,7 @@ async function setTheme(page: Page, theme: Theme): Promise<void> {
 }
 
 async function switchOnWater(page: Page): Promise<void> {
-  await page.getByRole('link', { name: /^More sections/ }).click();
+  await page.getByRole('button', { name: /^General/ }).click();
   const water = page.getByRole('switch', { name: 'Water' });
   await water.click();
   await expect(water).toBeChecked();
@@ -35,17 +38,17 @@ async function switchOnWater(page: Page): Promise<void> {
 }
 
 async function addGrinder(page: Page, name: string): Promise<void> {
-  await page.getByRole('link', { name: /^Grinders/ }).click();
+  await page.getByRole('button', { name: /^Grinders/ }).click();
   await page.getByRole('button', { name: 'Add grinder' }).click();
   await page.getByRole('textbox', { name: /^Name/ }).fill(name);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 }
 
 async function archiveGrinder(page: Page, name: string): Promise<void> {
-  await page.getByRole('link', { name: /^Grinders/ }).click();
+  await page.getByRole('button', { name: /^Grinders/ }).click();
   await page
     .locator('mill-information-card')
     .filter({ hasText: name })
@@ -53,12 +56,12 @@ async function archiveGrinder(page: Page, name: string): Promise<void> {
     .click();
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 }
 
 async function addWater(page: Page, name: string): Promise<void> {
-  await page.getByRole('link', { name: /^Water/ }).click();
+  await page.getByRole('button', { name: /^Water/ }).click();
   await page.getByRole('button', { name: 'Add water recipe' }).click();
   await page.getByText('Pure Coffee Water', { exact: true }).click();
   await page.getByRole('textbox', { name: /^Name/ }).fill(name);
@@ -70,42 +73,60 @@ async function addWater(page: Page, name: string): Promise<void> {
 
 /** The hub's entries, read from the groups so tab bar and footer are left out. */
 function entries(page: Page) {
-  return page.locator('app-profile ion-list').getByRole('link');
+  return page.locator('app-profile ion-list').getByRole('button');
 }
 
+/** The entries of a fresh install; a settings group says its state. */
 const ENTRY_NAMES = [
   'Preparation methods None added yet',
   'Grinders None added yet',
   'Statistics Your brews and beans in numbers',
-  'Brewing Parameters Which fields a brew records',
-  'Bean parameters Which fields a bean records',
   'Calculations Brew ratio, water hardness',
-  'More sections Roasting, water, graphs',
-  'Settings Language, appearance, devices, backup',
-  'Info & support Impressum, privacy, contact, logs',
+  'Devices No scale set up',
+  // Screen readers pause between the parts of a state.
+  /^Brewing Rating up to \d+ ?, Autosave (off|after \d+ s)$/,
+  /^Beans Currency \w+ ?, Rating up to \d+$/,
+  /^Data & backup \w/,
+  /^General English ?, Starts with Home$/,
+  /^Appearance & accessibility \w/,
+  /^Privacy & connections (Nothing leaves the device|Sends: )/,
+  'Info & help Device logs off',
 ];
 
-test('graphs and roasting join the sections once switched on', async ({
+test('the hub lists equipment, insights and the eight settings groups with their state', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
   await openProfile(page);
+  await expect(entries(page)).toHaveCount(ENTRY_NAMES.length);
+  for (const [index, name] of ENTRY_NAMES.entries()) {
+    await expect(entries(page).nth(index)).toHaveAccessibleName(name);
+  }
+});
 
-  await page.getByRole('link', { name: /^More sections/ }).click();
+test('graphs and roasting join the hub once switched on', async ({ page }) => {
+  await startWithSkippedFirstRun(page);
+  await openProfile(page);
+
+  await page.getByRole('button', { name: /^General/ }).click();
   for (const name of ['Graphs', 'Bean Roasting']) {
-    const toggle = page.getByRole('switch', { name });
+    // Once on, graphs add "Show archived graphs" to the same page.
+    const toggle = settingSwitch(page, name);
     await toggle.click();
     await expect(toggle).toBeChecked();
   }
   await page.goBack();
   await expect(page).toHaveURL(/\/home\/profile$/);
 
-  await expect(entries(page)).toHaveCount(ENTRY_NAMES.length + 2);
+  await expect(entries(page)).toHaveCount(ENTRY_NAMES.length + 3);
+  await expect(entries(page).nth(2)).toHaveAccessibleName(
+    'Green beans Green beans and roasts',
+  );
+  await expect(entries(page).nth(3)).toHaveAccessibleName(
+    'Roasting Machines Your roasting machines',
+  );
   await expect(entries(page).nth(6)).toHaveAccessibleName(
     'Graphs Reference curves for brewing',
-  );
-  await expect(entries(page).nth(7)).toHaveAccessibleName(
-    'Bean Roasting Green beans, roasting machines',
   );
 });
 
@@ -130,7 +151,7 @@ test('the footer names the community links and opens the legal pages', async ({
 
   for (const { name, url } of [
     { name: 'Impressum', url: /\/info\/impressum$/ },
-    { name: 'Privacy', url: /\/info\/privacy$/ },
+    { name: 'Privacy policy', url: /\/info\/privacy$/ },
   ]) {
     await content.getByRole('link', { name, exact: true }).click();
     await expect(page).toHaveURL(url);
@@ -150,11 +171,11 @@ test('the grinder entry counts the active grinders in its name', async ({
 
   await addGrinder(page, 'Comandante C40');
   await expect(
-    page.getByRole('link', { name: 'Grinders 1 grinder', exact: true }),
+    page.getByRole('button', { name: 'Grinders 1 grinder', exact: true }),
   ).toBeVisible();
   await addGrinder(page, 'Niche Zero');
   await expect(
-    page.getByRole('link', { name: 'Grinders 2 grinders', exact: true }),
+    page.getByRole('button', { name: 'Grinders 2 grinders', exact: true }),
   ).toBeVisible();
 });
 
@@ -166,11 +187,11 @@ test('archived grinders are left out of the count', async ({ page }) => {
   await addGrinder(page, 'Niche Zero');
   await archiveGrinder(page, 'Niche Zero');
   await expect(
-    page.getByRole('link', { name: 'Grinders 1 grinder', exact: true }),
+    page.getByRole('button', { name: 'Grinders 1 grinder', exact: true }),
   ).toBeVisible();
   await archiveGrinder(page, 'Comandante C40');
   await expect(
-    page.getByRole('link', { name: 'Grinders None added yet', exact: true }),
+    page.getByRole('button', { name: 'Grinders None added yet', exact: true }),
   ).toBeVisible();
 });
 
@@ -183,11 +204,11 @@ test('the water entry counts the water recipes in its name', async ({
 
   await addWater(page, 'Tap water');
   await expect(
-    page.getByRole('link', { name: 'Water 1 water', exact: true }),
+    page.getByRole('button', { name: 'Water 1 water', exact: true }),
   ).toBeVisible();
   await addWater(page, 'Filtered water');
   await expect(
-    page.getByRole('link', { name: 'Water 2 waters', exact: true }),
+    page.getByRole('button', { name: 'Water 2 waters', exact: true }),
   ).toBeVisible();
 });
 
@@ -217,10 +238,10 @@ for (const { entry, url, shows, back } of [
     back: 'history',
   },
   {
-    entry: /^Settings/,
-    url: /\/home\/profile\/settings$/,
+    entry: /^General/,
+    url: /\/home\/profile\/settings\/allgemein$/,
     shows: { role: 'button', name: /^Language Settings/ },
-    back: 'history',
+    back: 'button',
   },
 ] as const) {
   test(`the entry ${String(entry)} opens its page and leads back`, async ({
@@ -232,18 +253,18 @@ for (const { entry, url, shows, back } of [
       await switchOnWater(page);
     }
 
-    await page.getByRole('link', { name: entry }).click();
+    await page.getByRole('button', { name: entry }).click();
     await expect(page).toHaveURL(url);
     await expect(
       page.getByRole(shows.role, { name: shows.name }),
     ).toBeVisible();
     if (back === 'button') {
-      await page.getByRole('button', { name: 'back' }).click();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
     } else {
       await page.goBack();
     }
     await expect(page).toHaveURL(/\/home\/profile$/);
-    await expect(page.getByRole('link', { name: entry })).toBeVisible();
+    await expect(page.getByRole('button', { name: entry })).toBeVisible();
   });
 }
 
@@ -265,14 +286,14 @@ for (const theme of ['light', 'dark'] as const) {
         return color;
       };
       const tokens = getComputedStyle(document.documentElement);
-      const card = document.querySelector('app-profile .group-card')!;
-      const title = document.querySelector('app-profile .group-title')!;
+      const card = document.querySelector('app-profile ion-list.bq-rows')!;
+      const title = document.querySelector('app-profile .bq-section-title')!;
       return {
         card: getComputedStyle(card).backgroundColor,
         cardToken: resolve(tokens.getPropertyValue('--bq-surface-card').trim()),
         title: getComputedStyle(title).color,
         titleToken: resolve(
-          tokens.getPropertyValue('--bq-text-primary').trim(),
+          tokens.getPropertyValue('--bq-text-secondary').trim(),
         ),
       };
     });

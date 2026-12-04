@@ -78,7 +78,10 @@
               <div class="share-rating">
                 @if (rating.stars !== undefined) {
                   @for (star of [1, 2, 3, 4, 5]; track star) {
-                    <span [class.share-star-empty]="star > rating.stars">★</span>
+                    <span
+                    [class.share-star-half]="star === rating.stars + 0.5"
+                    [class.share-star-empty]="star > rating.stars + 0.5"
+                  >★</span>
                   }
                 } @else {
                   {{ rating.value }}

@@ -1,54 +1,50 @@
-<ion-card class="margin-top-20">
-  <ion-card-content>
-    <ion-card-title>{{ "PAGE_SETTINGS_MANAGE_ARCHIVE" | translate }}</ion-card-title>
-    <ion-item>
-      <ion-checkbox label-placement='start'
-        [ngModel]="settings().show_archived_beans" (ngModelChange)="editor.change({ show_archived_beans: $event })">
-        <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS" | translate }}</div>
-      </ion-checkbox>
-    </ion-item>
-    @if (settings().show_roasting_section) {
-    <ion-item>
-      <ion-checkbox label-placement='start'
-        [ngModel]="settings().show_archived_green_beans" (ngModelChange)="editor.change({ show_archived_green_beans: $event })">
-        <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_GREEN_BEANS" | translate }}</div>
-      </ion-checkbox>
-    </ion-item>
-    }
-    <ion-item>
-      <ion-checkbox label-placement='start'
-        [ngModel]="settings().show_archived_brews" (ngModelChange)="editor.change({ show_archived_brews: $event })">
-        <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS" | translate }}</div>
-      </ion-checkbox>
-    </ion-item>
-    @if (settings().show_graph_section) {
-    <ion-item>
-      <ion-checkbox label-placement='start'
-        [ngModel]="settings().show_archived_graphs" (ngModelChange)="editor.change({ show_archived_graphs: $event })">
-        <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS" | translate }}</div>
-      </ion-checkbox>
-    </ion-item>
-    }
-    <ion-item>
-      <ion-checkbox label-placement='start'
-        [ngModel]="settings().show_archived_brews_on_dashboard" (ngModelChange)="editor.change({ show_archived_brews_on_dashboard: $event })">
-        <div class="ion-label">
-          <div class="field-label">{{ "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD" | translate }}</div>
-          <p>{{ "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION" | translate }}</p>
-        </div>
-      </ion-checkbox>
-    </ion-item>
-    <ion-item>
-      <ion-checkbox label-placement='start'
-        [ngModel]="settings().show_archived_preparations" (ngModelChange)="editor.change({ show_archived_preparations: $event })">
-        <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_PREPARATIONS" | translate }}</div>
-      </ion-checkbox>
-    </ion-item>
-    <ion-item lines="none">
-      <ion-checkbox label-placement='start'
-        [ngModel]="settings().show_archived_mills" (ngModelChange)="editor.change({ show_archived_mills: $event })">
-        <div class='ion-label'>{{ "PAGE_SETTINGS_SHOW_ARCHIVED_MILLS" | translate }}</div>
-      </ion-checkbox>
-    </ion-item>
-  </ion-card-content>
-</ion-card>
+<app-section-title>{{ "PAGE_SETTINGS_MANAGE_ARCHIVE" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item>
+    <ion-toggle id="archive.beans" justify="space-between" [checked]="settings().show_archived_beans"
+      (ionChange)="editor.change({ show_archived_beans: $event.detail.checked })">
+      {{ "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS" | translate }}
+    </ion-toggle>
+  </ion-item>
+  @if (settings().show_roasting_section) {
+  <ion-item>
+    <ion-toggle id="archive.greenBeans" justify="space-between" [checked]="settings().show_archived_green_beans"
+      (ionChange)="editor.change({ show_archived_green_beans: $event.detail.checked })">
+      {{ "PAGE_SETTINGS_SHOW_ARCHIVED_GREEN_BEANS" | translate }}
+    </ion-toggle>
+  </ion-item>
+  }
+  <ion-item>
+    <ion-toggle id="archive.brews" justify="space-between" [checked]="settings().show_archived_brews"
+      (ionChange)="editor.change({ show_archived_brews: $event.detail.checked })">
+      {{ "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS" | translate }}
+    </ion-toggle>
+  </ion-item>
+  @if (settings().show_graph_section) {
+  <ion-item>
+    <ion-toggle id="archive.graphs" justify="space-between" [checked]="settings().show_archived_graphs"
+      (ionChange)="editor.change({ show_archived_graphs: $event.detail.checked })">
+      {{ "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS" | translate }}
+    </ion-toggle>
+  </ion-item>
+  }
+  <ion-item>
+    <ion-toggle id="archive.brewsOnHome" justify="space-between" [checked]="settings().show_archived_brews_on_dashboard"
+      (ionChange)="editor.change({ show_archived_brews_on_dashboard: $event.detail.checked })">
+      <span class="field-label">{{ "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD" | translate }}</span>
+      <p class="bq-state">{{ "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION" | translate }}</p>
+    </ion-toggle>
+  </ion-item>
+  <ion-item>
+    <ion-toggle id="archive.preparations" justify="space-between" [checked]="settings().show_archived_preparations"
+      (ionChange)="editor.change({ show_archived_preparations: $event.detail.checked })">
+      {{ "PAGE_SETTINGS_SHOW_ARCHIVED_PREPARATIONS" | translate }}
+    </ion-toggle>
+  </ion-item>
+  <ion-item>
+    <ion-toggle id="archive.mills" justify="space-between" [checked]="settings().show_archived_mills"
+      (ionChange)="editor.change({ show_archived_mills: $event.detail.checked })">
+      {{ "PAGE_SETTINGS_SHOW_ARCHIVED_MILLS" | translate }}
+    </ion-toggle>
+  </ion-item>
+</ion-list>

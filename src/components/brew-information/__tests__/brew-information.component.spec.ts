@@ -1147,11 +1147,11 @@ describe('BrewInformationComponent', () => {
       fixture.detectChanges();
       expect(badge()?.textContent.trim()).toBe('3');
 
-      changeSettings({ brew_rating: 5, brew_rating_steps: 0.5 });
+      changeSettings({ brew_rating: 5, brew_rating_steps: 0.25 });
       fixture.detectChanges();
       expect(badge()).not.toBeNull();
 
-      changeSettings({ brew_rating: 5, brew_rating_steps: 1 });
+      changeSettings({ brew_rating: 5, brew_rating_steps: 0.5 });
       fixture.detectChanges();
       expect(badge()).toBeNull();
     });

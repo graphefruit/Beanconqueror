@@ -1,22 +1,32 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { dialogsClosed, showTab } from './beans';
+import { dialogsClosed } from './beans';
 import { BREW_TEST_START } from './brew-form';
 import { startWithFirstBrew, type FirstBrewData } from './first-brew';
-import { openFromProfile } from './profile';
+import { openFromProfile, showProfileHub } from './profile';
 import { readStoredValue } from './stored-values';
 
-/** Helpers for the settings page (Profile > Settings) and its five tabs. */
+/**
+ * Helpers for the settings: the groups of the Profile hub, each a page of its
+ * own on a phone (`/home/profile/settings/<group>`).
+ */
 
-export const SETTINGS_TABS = [
-  'General',
-  'Bluetooth scale',
-  'Pressure device',
-  'Temperature device',
-  'Refractometer device',
-] as const;
+/** The groups as the hub names them, everyday ones first. */
+export const SETTINGS_GROUPS = {
+  Devices: 'geraete',
+  Brewing: 'bruehen',
+  Beans: 'bohnen',
+  'Data & backup': 'daten',
+  General: 'allgemein',
+  'Appearance & accessibility': 'darstellung',
+  'Privacy & connections': 'datenschutz',
+  'Info & help': 'info',
+} as const;
 
-export type SettingsTab = (typeof SETTINGS_TABS)[number];
+export type SettingsGroup = keyof typeof SETTINGS_GROUPS;
+
+/** The page of a settings group. */
+export const SETTINGS_PAGE = 'app-settings-group-page';
 
 /** The stored settings, as far as a test reads them. */
 export type StoredSettings = Record<string, unknown>;
@@ -27,38 +37,118 @@ export function seededSettings(data: FirstBrewData): StoredSettings {
 }
 
 /**
- * Starts the app with the first brew's data and the clock at its brew, and opens the settings.
+ * Starts the app with the first brew's data and the clock at its brew, and opens a settings group.
  * `change` adjusts the data before it is written, e.g. to add a connected scale.
  */
 export async function startOnSettings(
   page: Page,
   change?: (settings: StoredSettings) => void,
+  group: SettingsGroup = 'General',
 ): Promise<void> {
   await page.clock.install({ time: BREW_TEST_START });
   await startWithFirstBrew(page, BREW_TEST_START, (data) =>
     change?.(seededSettings(data)),
   );
-  await openSettings(page);
+  await openSettings(page, group);
 }
 
-export async function openSettings(page: Page): Promise<void> {
-  await openFromProfile(page, 'Settings');
-  await expect(page).toHaveURL(/\/settings$/);
-  await expect(settingsTab(page, 'General')).toHaveAttribute(
-    'aria-selected',
-    'true',
+/**
+ * Opens the settings group `group` from the Profile hub, as users do, or only
+ * the hub without a group.
+ */
+export async function openSettings(
+  page: Page,
+  group?: SettingsGroup,
+): Promise<void> {
+  if (group === undefined) {
+    await showProfileHub(page);
+    return;
+  }
+  await openFromProfile(page, group);
+  await expect(page).toHaveURL(
+    new RegExp(`/home/profile/settings/${SETTINGS_GROUPS[group]}$`),
+  );
+  await expect(
+    page.locator(SETTINGS_PAGE).getByRole('heading', { level: 1 }),
+  ).toHaveText(group);
+}
+
+/** The pages below the group Devices, by the name of their row and title. */
+export const DEVICE_PAGES = {
+  Scale: 'waage',
+  'Pressure sensor': 'drucksensor',
+  Thermometer: 'thermometer',
+  Refractometer: 'refraktometer',
+  'Known devices': 'bekannte-geraete',
+  'Live graph': 'live-graph',
+} as const;
+
+export type DevicePage = keyof typeof DEVICE_PAGES;
+
+/** The page of a device on show. */
+export function devicePage(page: Page): Locator {
+  return page.locator('app-device-page:not(.ion-page-hidden)');
+}
+
+/**
+ * Opens the page `name` from the group Devices, as users do; the group opens
+ * from the hub first unless it is on show.
+ */
+export async function openDevicePage(
+  page: Page,
+  name: DevicePage,
+): Promise<void> {
+  if (!page.url().endsWith('/home/profile/settings/geraete')) {
+    await openSettings(page, 'Devices');
+  }
+  await settingsPage(page)
+    .getByRole('button', { name: new RegExp(`^${escape(name)}`) })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`/home/profile/settings/geraete/${DEVICE_PAGES[name]}$`),
+  );
+  await expect(devicePage(page).getByRole('heading', { level: 1 })).toHaveText(
+    name,
   );
 }
 
-export function settingsTab(page: Page, name: SettingsTab): Locator {
-  return page.locator('settings').getByRole('tab', { name, exact: true });
+/** Back from a device page to the group Devices. */
+export async function backToDevices(page: Page): Promise<void> {
+  await devicePage(page)
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete$/);
 }
 
-export async function showSettingsTab(
-  page: Page,
-  name: SettingsTab,
-): Promise<void> {
-  await showTab(settingsTab(page, name));
+/** The settings group page or device page on show. */
+export function settingsPage(page: Page): Locator {
+  return page.locator(
+    `${SETTINGS_PAGE}:not(.ion-page-hidden), app-device-page:not(.ion-page-hidden)`,
+  );
+}
+
+/** The back button of the settings page on show, whatever its language. */
+export function settingsBackButton(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return settingsPage(page).locator('ion-back-button');
+}
+
+/** The rows of the settings page on show. */
+export function settingsRows(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return settingsPage(page).locator('ion-item');
+}
+
+/** The switches of the sections under General, by their role. */
+export function sectionSwitches(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-settings-sections').getByRole('switch');
+}
+
+/** The Ionic controls of those switches, e.g. to measure them. */
+export function sectionToggles(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-settings-sections ion-toggle');
 }
 
 export async function storedSettings(page: Page): Promise<StoredSettings> {
@@ -71,19 +161,52 @@ export function storedSetting(page: Page, key: string): () => Promise<unknown> {
   return async () => (await storedSettings(page))[key];
 }
 
+/** A switch of the settings, found by its name as a screen reader reads it. */
+export function settingSwitch(
+  scope: Page | Locator,
+  name: string | RegExp,
+): Locator {
+  return scope.getByRole('switch', { name, exact: typeof name === 'string' });
+}
+
 /** Ionic reports the new state after the click; check() would not wait for it. */
-export async function switchOn(checkbox: Locator): Promise<void> {
-  await checkbox.click();
-  await expect(checkbox).toBeChecked();
+export async function switchOn(control: Locator): Promise<void> {
+  await control.click();
+  await expect(control).toBeChecked();
 }
 
-export async function switchOff(checkbox: Locator): Promise<void> {
-  await checkbox.click();
-  await expect(checkbox).not.toBeChecked();
+export async function switchOff(control: Locator): Promise<void> {
+  await control.click();
+  await expect(control).not.toBeChecked();
 }
 
-/** Picks `option` in the select named `name` (opened by keyboard, as screen reader users do). */
+/**
+ * Picks `option` in the choice row named `name`: opened by keyboard, as screen
+ * reader users do, the sheet closes once a value is chosen.
+ */
 export async function choose(
+  page: Page,
+  name: string,
+  option: string,
+): Promise<void> {
+  await pickInChoiceSheet(page, name, option);
+  await expect(
+    page.getByRole('button', { name: `${name}, ${option}`, exact: true }),
+  ).toBeVisible();
+}
+
+/**
+ * Picks the app language in the group General. The row takes its name in the
+ * new language, so the test checks the language itself.
+ */
+export async function chooseLanguage(
+  page: Page,
+  language: string,
+): Promise<void> {
+  await pickInChoiceSheet(page, 'Language Settings', language);
+}
+
+async function pickInChoiceSheet(
   page: Page,
   name: string,
   option: string,
@@ -91,13 +214,9 @@ export async function choose(
   await page
     .getByRole('button', { name: new RegExp(`^${escape(name)}, `) })
     .press('Enter');
-  const question = page.getByRole('alertdialog', { name });
-  await question.getByRole('radio', { name: option, exact: true }).click();
-  await question.getByRole('button', { name: 'Choose' }).click();
+  await expect(page.getByRole('dialog', { name })).toBeVisible();
+  await page.getByRole('radio', { name: option, exact: true }).click();
   await dialogsClosed(page);
-  await expect(
-    page.getByRole('button', { name: `${name}, ${option}`, exact: true }),
-  ).toBeVisible();
 }
 
 type IonContent = HTMLElement & {
@@ -110,27 +229,48 @@ type IonContent = HTMLElement & {
  * the scroll would come before the page has even marked them.
  */
 export async function scrollSettingsBy(page: Page, by: number): Promise<void> {
-  const moved = await page
-    .locator('settings ion-content')
+  const moved = await settingsPage(page)
+    .locator('ion-content')
     .evaluate(async (content: IonContent, delta) => {
       const scroller = await content.getScrollElement();
       const before = scroller.scrollTop;
       scroller.scrollTop = before + delta;
       return scroller.scrollTop !== before;
     }, by);
-  const disabled = page.locator('settings ion-range.range-disabled');
-  if (moved && (await page.locator('settings ion-range').count()) > 0) {
+  const disabled = settingsPage(page).locator('ion-range.range-disabled');
+  if (moved && (await settingsPage(page).locator('ion-range').count()) > 0) {
     await expect(disabled).not.toHaveCount(0);
   }
   await expect(disabled).toHaveCount(0);
+}
+
+/**
+ * Holds the sliders of the settings or device page on show disabled, as while it scrolls
+ * (scroll-lock.ts): the page hears a scroll start without its end.
+ */
+export async function holdSlidersLocked(page: Page): Promise<void> {
+  // The group page left behind under a device page stays in the DOM; only the page with sliders
+  // counts.
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const ranges = page.locator('ion-range');
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const contents = settingsPage(page).locator('ion-content');
+  const content = contents.filter({ has: ranges });
+  await content.evaluate((element) =>
+    element.dispatchEvent(new CustomEvent('ionScrollStart')),
+  );
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  await expect(content.locator('ion-range').first()).toHaveClass(
+    /range-disabled/,
+  );
 }
 
 /** The visible height and the full height of the settings' scrolling content. */
 export async function settingsHeights(
   page: Page,
 ): Promise<{ screen: number; content: number; top: number }> {
-  return page
-    .locator('settings ion-content')
+  return settingsPage(page)
+    .locator('ion-content')
     .evaluate(async (content: IonContent) => {
       const scroller = await content.getScrollElement();
       return {

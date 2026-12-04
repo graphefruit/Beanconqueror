@@ -100,7 +100,7 @@ test('cancelling, the back key and the back button drop the changes without a qu
   const leave = [
     () => page.getByRole('button', { name: 'Cancel' }).click(),
     () => pressHardwareBack(page),
-    () => page.getByRole('button', { name: 'Back' }).click(),
+    () => page.getByRole('button', { name: 'Back', exact: true }).click(),
   ];
 
   for (const way of leave) {

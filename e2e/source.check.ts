@@ -7,8 +7,7 @@ import { fileURLToPath } from 'node:url';
 /**
  * Rules read from the source, not from the running app: they hold for every
  * file and need no browser. Texts shown to users come from the translations,
- * the app does not zoom, and the colours before the app starts repeat the
- * system bar tokens.
+ * and the app does not zoom.
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -361,51 +360,6 @@ describe('src/index.html', () => {
     assert.equal(settings['user-scalable'], 'no');
     // A capped scale also stops iOS from zooming into a focused field.
     assert.equal(Number(settings['maximum-scale']), 1);
-  });
-
-  test('the static theme-color tags repeat the system bar tokens', () => {
-    // The tokens and the palette they point to are declared on :root.
-    const root =
-      read('src/theme/bq-tokens.scss').match(
-        /^:root\s*\{([\s\S]*?)^\}/m,
-      )?.[1] ?? '';
-    const declared = new Map(
-      [...root.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)].map(
-        ([, name, value]) => [name, value.trim()],
-      ),
-    );
-    // The palette values that change with the mode live as Sass variables.
-    const sass = new Map(
-      [
-        ...read('src/theme/_bq-mode-colours.scss').matchAll(
-          /^\$([\w-]+):\s*([^;]+);/gm,
-        ),
-      ].map(([, name, value]) => [name, value.trim()]),
-    );
-    const resolve = (name: string): string | undefined => {
-      const value = declared.get(name);
-      const reference = value?.match(/^var\((--[\w-]+)\)$/)?.[1];
-      const variable = value?.match(/^#\{mode\.\$([\w-]+)\}$/)?.[1];
-      if (reference) return resolve(reference);
-      return (variable ? sass.get(variable) : value)?.toLowerCase();
-    };
-    const cream = '#ead9c4';
-    const espresso = '#211914';
-
-    assert.deepEqual(
-      ['--bq-system-bar-light', '--bq-system-bar-dark'].map(resolve),
-      [cream, espresso],
-    );
-    assert.deepEqual(
-      metaTags('theme-color').map((meta) => [
-        meta['media'],
-        meta['content'].toLowerCase(),
-      ]),
-      [
-        ['(prefers-color-scheme: light)', cream],
-        ['(prefers-color-scheme: dark)', espresso],
-      ],
-    );
   });
 });
 

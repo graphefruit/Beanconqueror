@@ -13,6 +13,22 @@ describe('HeaderComponent', () => {
     );
 
     expect(heading?.getAttribute('aria-level')).toBe('1');
-    expect(heading?.textContent).toBe('Beans');
+    expect(heading?.textContent.trim()).toBe('Beans');
+    // Older pages wrap a long title.
+    expect(heading?.classList).toContain('wrap');
+  });
+
+  it('keeps the title of a redesigned page on one line', () => {
+    const fixture = TestBed.createComponent(HeaderComponent);
+    fixture.componentRef.setInput('title', 'Appearance & accessibility');
+    fixture.componentRef.setInput('singleLine', '');
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    // The head block (_bq-blocks.scss) ends a long title in an ellipsis.
+    expect(element.querySelector('ion-toolbar').classList).toContain('bq-head');
+    expect(element.querySelector('[role="heading"]').classList).not.toContain(
+      'wrap',
+    );
   });
 });

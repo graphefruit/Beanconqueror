@@ -1,47 +1,67 @@
-// The sections of the settings page.
+// The sections of a settings group: their titles and cards lay out as if they
+// were in the page itself. The cards are ion-list.bq-rows (_bq-blocks.scss).
 :host {
-  // The cards lay out as if they were in the page itself.
   display: contents;
+}
 
-  ion-accordion.accordion-expanded {
-    div[slot='content'] {
-      border: 1px solid var(--ion-color-accent-secondary);
-    }
+// The nickname is typed in its row: no line between field and hint, and the
+// hint keeps clear of the bottom edge of the card like the rows around it.
+.nickname {
+  --padding-bottom: var(--bq-space-2);
+
+  ion-input {
+    --border-width: 0;
   }
-  ion-accordion {
-    background-color: inherit !important;
+}
+
+// The theme as pills beside its name; at large text sizes they wrap below it.
+.theme-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-2) var(--bq-space-3);
+  width: 100%;
+  padding-block: var(--bq-space-2);
+
+  > span {
+    flex: 1 1 6em;
+    min-width: 0;
   }
-  ion-list {
+}
+
+// Pills in a track, as the segmented control: the pressed one raised with an
+// accent outline, so the choice does not rest on colour alone.
+.bq-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-1);
+  padding: var(--bq-space-1);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-segment-track);
+
+  button {
+    min-height: var(--bq-touch-target);
+    padding: 0 var(--bq-space-3);
+    border: 0;
+    border-radius: var(--bq-radius-pill);
     background: none;
-    margin: 0px;
-    padding: 0px;
-
-    ion-item {
-      --background: none;
-      --padding-start: 0px;
-      --padding-end: 0px;
-      --inner-padding-end: 0px;
-      font-size: var(--bq-type-caption);
-      --min-height: 0px;
-
-      ion-icon {
-        top: 4px;
-        position: relative;
-        /* stylelint-disable-next-line declaration-property-unit-disallowed-list -- Icon size, not text. */
-        font-size: 17px;
-        margin-right: 0px;
-        margin-top: 0px;
-        margin-bottom: 0px;
-      }
-    }
+    color: var(--bq-text-secondary);
+    font: inherit;
+    cursor: pointer;
   }
 
-  .ion-label {
-    white-space: break-spaces;
+  button[aria-pressed='true'] {
+    background: var(--bq-segment-selected);
+    box-shadow:
+      inset 0 0 0 var(--bq-control-border-width) var(--bq-text-accent),
+      var(--bq-shadow-segment);
+    color: var(--bq-text-accent);
+    font-weight: 600;
+  }
 
-    .field-label {
-      text-overflow: clip;
-      white-space: break-spaces;
-    }
+  button:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: 2px;
   }
 }

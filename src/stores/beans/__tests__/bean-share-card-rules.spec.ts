@@ -278,7 +278,8 @@ describe('bean share card rules', () => {
         frozenId: 'F-7',
         roastingType: 'BEAN_ROASTING_TYPE_FILTER',
         roastRange: 3,
-        rating: { stars: 4 },
+        // Half stars, as the stars on the bean card round it.
+        rating: { stars: 4.5 },
       }),
     );
 

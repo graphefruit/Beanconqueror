@@ -298,7 +298,8 @@ describe('BrewPopoverCutComponent', () => {
     expect(dismiss).toHaveBeenCalled();
   });
 
-  it('says the new duration and weight after a knob value', () => {
+  it('says the new duration and weight after a knob value, in the language of the device', () => {
+    spyOnProperty(navigator, 'language').and.returnValue('en-US');
     create(legacyShot());
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
@@ -307,7 +308,7 @@ describe('BrewPopoverCutComponent', () => {
     translate.use('de');
 
     expect(component.cutSummary({ lower: 1.25, upper: 2 })).toBe(
-      'neue Dauer 0,75 s, neues Gewicht 12 g',
+      'neue Dauer 0.75 s, neues Gewicht 12 g',
     );
   });
 });

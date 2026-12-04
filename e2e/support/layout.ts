@@ -86,6 +86,66 @@ export async function measureLayout(page: Page): Promise<Layout> {
   });
 }
 
+export interface SplitLayout {
+  gutter: number;
+  viewportWidth: number;
+  /** The list (the hub) and its detail (the group): edges and sideways scrolling. */
+  hub: { left: number; right: number; sideways: boolean };
+  group: { left: number; right: number; sideways: boolean };
+  /** Rows and full-width buttons of the detail that reach beyond its pane. */
+  outside: number;
+  /** Card gutter inside each column (--bq-space-3). */
+  cardInset: number;
+  /** Left edge of the hub's first card and right edge of the group's first card. */
+  hubCardLeft: number;
+  groupCardRight: number;
+}
+
+/**
+ * Measures a list beside its detail on a wide tablet (.bq-split), given the
+ * detail's pane.
+ */
+export async function measureSplit(detail: Locator): Promise<SplitLayout> {
+  return detail.evaluate((pane) => {
+    const grid = pane.parentElement!;
+    const [hub, group] = [...grid.children].map((pane) => {
+      const { left, right } = pane.getBoundingClientRect();
+      return {
+        left,
+        right,
+        sideways: pane.scrollWidth > pane.clientWidth + 1,
+      };
+    });
+    const outside = [
+      ...pane.querySelectorAll('ion-item, ion-button.button-block'),
+    ]
+      .map((element) => element.getBoundingClientRect())
+      .filter(
+        ({ width, left, right }) =>
+          width > 0 && (left < group.left - 1 || right > group.right + 1),
+      ).length;
+    const tokens = getComputedStyle(document.documentElement);
+    const gutter = parseFloat(tokens.getPropertyValue('--bq-content-gutter'));
+    const cardInset = parseFloat(tokens.getPropertyValue('--bq-space-3'));
+    // Cards of the page that sit outside the group pane belong to the hub.
+    const cards = [...document.querySelectorAll('ion-list, ion-card')]
+      .filter((list) => list.getBoundingClientRect().width > 0)
+      .map((list) => ({ list, rect: list.getBoundingClientRect() }));
+    const hubCard = cards.find(({ list }) => !pane.contains(list))!;
+    const groupCard = cards.find(({ list }) => pane.contains(list))!;
+    return {
+      gutter,
+      viewportWidth: window.innerWidth,
+      hub,
+      group,
+      outside,
+      cardInset,
+      hubCardLeft: hubCard.rect.left,
+      groupCardRight: groupCard.rect.right,
+    };
+  });
+}
+
 /** Waits until entry transitions have finished, so elements have their final position. */
 export async function waitForAnimations(page: Page): Promise<void> {
   await expect

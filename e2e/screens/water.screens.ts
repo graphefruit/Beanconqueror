@@ -60,7 +60,7 @@ test('water page and dialogs', async ({ page }) => {
   await shot(page, 'add-type-without-name');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('water-add-type')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
 
   await waterAction(page, WATERS.bottled, 'Delete');

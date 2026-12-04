@@ -825,7 +825,7 @@ export const FIRST_BREW_DATA = {
       bean_rating: 5,
       bean_rating_steps: 1,
       welcome_page_showed: true,
-      wake_lock: false,
+      wake_lock: true,
       image_quality: 100,
       scale_id: '',
       scale_type: null,

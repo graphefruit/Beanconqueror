@@ -1,0 +1,54 @@
+// Entries as a list of their own: time and level small above the message,
+// the message in a monospace font, an error in the accent.
+.filter {
+  padding: var(--bq-space-4) var(--bq-space-3) var(--bq-space-2);
+}
+
+.entries {
+  list-style: none;
+  margin: 0 var(--bq-space-3);
+  padding: 0;
+  border: 1px solid var(--bq-border-card);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+
+  // Identifiers such as scanAllBluetooth stay whole; only a line longer than
+  // the screen breaks, without a hyphen.
+  li {
+    padding: var(--bq-space-2) var(--bq-space-4);
+    overflow-wrap: anywhere;
+    hyphens: none;
+  }
+
+  li + li {
+    border-top: 1px solid var(--bq-border-subtle);
+  }
+}
+
+.head {
+  display: block;
+  font-size: var(--bq-type-micro);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.message {
+  display: block;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-primary);
+}
+
+.error .head,
+.error .message {
+  color: var(--bq-text-accent);
+}
+
+.empty {
+  color: var(--bq-text-secondary);
+}
+
+.more {
+  padding: var(--bq-space-4) var(--bq-space-3) var(--bq-space-8);
+}

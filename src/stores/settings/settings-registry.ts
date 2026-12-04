@@ -3,6 +3,7 @@ import { TEST_TYPE_ENUM } from '../../enums/settings/refractometer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../enums/settings/webhookAuthType';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
+import { scaleTimerOnOpen } from './settings-view-rules';
 
 /** The groups of the settings in the profile hub. */
 export type SettingsGroup =
@@ -14,6 +15,15 @@ export type SettingsGroup =
   | 'darstellung'
   | 'datenschutz'
   | 'info';
+
+/**
+ * What a row needs of the device or platform to be shown at all: speech
+ * output (iOS and Android), its voice controls (not in release builds),
+ * Apple Health, iOS, folder access (Android, iOS app) and a scale that
+ * weighs twice.
+ */
+export type SettingCapability =
+  'speech' | 'speechVoice' | 'health' | 'ios' | 'folders' | 'secondWeight';
 
 export type SettingKind =
   'toggle' | 'select' | 'number' | 'text' | 'color' | 'action';
@@ -40,6 +50,15 @@ export interface SettingEntry {
   readonly field?: SettingsField;
   readonly visible?: (settings: SettingsView) => boolean;
   readonly parent?: string;
+  readonly requires?: SettingCapability;
+  /** A second stored value the same control sets, e.g. the value of a switch. */
+  readonly alsoField?: SettingsField;
+  /**
+   * Changing it does more than store the value (a question, a permission, a
+   * device or other data), so a search hit leads to it instead of switching
+   * it.
+   */
+  readonly onlyInPlace?: true;
 }
 
 type Row = Omit<SettingEntry, 'group' | 'section'>;
@@ -78,43 +97,26 @@ const cloudAi = (s: SettingsView): boolean =>
 const DEVICES = 'PAGE_SETTINGS_TAB_BLUETOOTH_';
 const AXES = 'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_';
 const WEBHOOK = 'BREW_BY_WEIGHT_WEBHOOK.';
+const STEPPER = 'SETTINGS_STEPPER.';
 
 /** Every setting with a control today, in the order of the hub. */
 export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
-  ...rows('geraete', 'pairing', [
+  ...rows('geraete', 'all-devices', [
+    {
+      id: 'devices.connectionMessages',
+      kind: 'toggle',
+      field: 'bluetooth_devices_show_connection_messages',
+      labelKey: 'DEVICES.CONNECTION_MESSAGES',
+      descKey: 'DEVICES.CONNECTION_MESSAGES_HINT',
+    },
+  ]),
+  ...rows('geraete', 'scale', [
     {
       id: 'devices.scale',
       kind: 'action',
       field: 'scale_id',
       labelKey: `${DEVICES}SCALE`,
     },
-    {
-      id: 'devices.pressure',
-      kind: 'action',
-      field: 'pressure_id',
-      labelKey: `${DEVICES}PRESSURE`,
-    },
-    {
-      id: 'devices.temperature',
-      kind: 'action',
-      field: 'temperature_id',
-      labelKey: `${DEVICES}TEMPERATURE`,
-    },
-    {
-      id: 'devices.refractometer',
-      kind: 'action',
-      field: 'refractometer_id',
-      labelKey: `${DEVICES}REFRACTOMETER`,
-    },
-    {
-      id: 'devices.connectionMessages',
-      kind: 'toggle',
-      field: 'bluetooth_devices_show_connection_messages',
-      labelKey: 'BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_TITLE',
-      descKey: 'BLUETOOTH_DEVICE_SHOW_CONNECTION_MESSAGE_DESCRIPTION',
-    },
-  ]),
-  ...rows('geraete', 'scale', [
     {
       id: 'scale.stayConnected',
       kind: 'toggle',
@@ -129,16 +131,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       searchKey: 'SETTINGS_SEARCH.TARE',
     },
     {
-      id: 'scale.stopTimerOnOpen',
+      id: 'scale.timerOnOpen',
       kind: 'toggle',
+      // Sets two values, which the search would not both switch.
+      onlyInPlace: true,
       field: 'bluetooth_scale_stop_timer_on_brew',
-      labelKey: 'SMART_SCALE_STOP_TIMER_ON_BREW',
-    },
-    {
-      id: 'scale.resetTimerOnOpen',
-      kind: 'toggle',
-      field: 'bluetooth_scale_reset_timer_on_brew',
-      labelKey: 'SMART_SCALE_RESET_TIMER_ON_BREW',
+      alsoField: 'bluetooth_scale_reset_timer_on_brew',
+      labelKey: 'SMART_SCALE_STOP_AND_RESET_TIMER_ON_BREW',
     },
     {
       id: 'scale.tareOnTimerStart',
@@ -148,60 +147,28 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       searchKey: 'SETTINGS_SEARCH.TARE',
     },
     {
-      id: 'scale.maximizeOnTimerStart',
-      kind: 'toggle',
-      field: 'bluetooth_scale_maximize_on_start_timer',
-      labelKey: 'SMART_SCALE_MAXIMIZE_ON_START_TIMER',
-    },
-    {
-      id: 'scale.hideValueCards',
-      kind: 'toggle',
-      field: 'maximize_hide_value_cards_on_maximize_screen',
-      labelKey: 'HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN',
-    },
-    {
       id: 'scale.startAtWeight',
-      kind: 'toggle',
-      field: 'bluetooth_scale_listening_threshold_active',
-      labelKey: 'SMART_SCALE_AUTO_START_LISTENING',
-      descKey: 'SMART_SCALE_AUTO_START_LISTENING_DESCRIPTION',
-    },
-    {
-      id: 'scale.startAtWeightValue',
       kind: 'number',
-      field: 'bluetooth_scale_listening_threshold_start',
-      labelKey: 'A11Y.START_TIMER_AT_WEIGHT',
-      visible: (s) => s.bluetooth_scale_listening_threshold_active,
-      parent: 'scale.startAtWeight',
+      field: 'bluetooth_scale_listening_threshold_active',
+      alsoField: 'bluetooth_scale_listening_threshold_start',
+      labelKey: `${STEPPER}TIMER_START_AT_WEIGHT`,
+      descKey: 'SMART_SCALE_AUTO_START_LISTENING_DESCRIPTION',
+      searchKey: 'SMART_SCALE_AUTO_START_LISTENING',
     },
     {
       id: 'scale.espressoStop',
-      kind: 'toggle',
-      field: 'bluetooth_scale_espresso_stop_on_no_weight_change',
-      labelKey: 'SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE',
-      descKey: 'SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION',
-    },
-    {
-      id: 'scale.espressoStopMinFlow',
       kind: 'number',
-      field: 'bluetooth_scale_espresso_stop_on_no_weight_change_min_flow',
-      labelKey: 'A11Y.STOP_AT_MIN_FLOW',
-      descKey:
-        'SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_MIN_FLOW_DESCRIPTION',
-      visible: (s) =>
-        s.bluetooth_scale_espresso_stop_on_no_weight_change === true,
-      parent: 'scale.espressoStop',
-    },
-    {
-      id: 'scale.ignoreNegative',
-      kind: 'toggle',
-      field: 'bluetooth_ignore_negative_values',
-      labelKey: 'IGNORE_NEGATIVE_VALUES',
-      descKey: 'IGNORE_NEGATIVE_VALUES_DESCRIPTION',
+      field: 'bluetooth_scale_espresso_stop_on_no_weight_change',
+      alsoField: 'bluetooth_scale_espresso_stop_on_no_weight_change_min_flow',
+      labelKey: `${STEPPER}ESPRESSO_STOP_BELOW`,
+      descKey: 'SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION',
+      searchKey: 'SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE',
     },
     {
       id: 'scale.ignoreAnomalies',
       kind: 'toggle',
+      // Fixed off in the app; the search must not switch it either.
+      onlyInPlace: true,
       field: 'bluetooth_ignore_anomaly_values',
       labelKey: 'IGNORE_ANOMALY_VALUES',
       descKey: 'IGNORE_ANOMALY_VALUES_DESCRIPTION',
@@ -230,6 +197,22 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ]),
   ...rows('geraete', 'scale-expert', [
     {
+      id: 'scale.stopTimerOnOpen',
+      kind: 'toggle',
+      field: 'bluetooth_scale_stop_timer_on_brew',
+      labelKey: 'SMART_SCALE_STOP_TIMER_ON_BREW',
+      visible: (s) => scaleTimerOnOpen(s) === 'mixed',
+      parent: 'scale.timerOnOpen',
+    },
+    {
+      id: 'scale.resetTimerOnOpen',
+      kind: 'toggle',
+      field: 'bluetooth_scale_reset_timer_on_brew',
+      labelKey: 'SMART_SCALE_RESET_TIMER_ON_BREW',
+      visible: (s) => scaleTimerOnOpen(s) === 'mixed',
+      parent: 'scale.timerOnOpen',
+    },
+    {
       id: 'scale.commandDelay',
       kind: 'number',
       field: 'bluetooth_command_delay',
@@ -238,6 +221,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'scale.acaiaConnectionMode',
+      requires: 'ios',
       kind: 'select',
       field: 'bluetooth_scale_acaia_connection_mode',
       labelKey: 'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE',
@@ -253,6 +237,12 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ]),
   ...rows('geraete', 'pressure', [
     {
+      id: 'devices.pressure',
+      kind: 'action',
+      field: 'pressure_id',
+      labelKey: `${DEVICES}PRESSURE`,
+    },
+    {
       id: 'pressure.stayConnected',
       kind: 'toggle',
       field: 'pressure_stay_connected',
@@ -260,35 +250,36 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'pressure.startAtPressure',
-      kind: 'toggle',
-      field: 'pressure_threshold_active',
-      labelKey: 'PRESSURE_THRESHOLD_ACTIVE',
-    },
-    {
-      id: 'pressure.startAtPressureValue',
       kind: 'number',
-      field: 'pressure_threshold_bar',
-      labelKey: 'PRESSURE_THRESHOLD_BAR',
-      visible: (s) => s.pressure_threshold_active,
-      parent: 'pressure.startAtPressure',
+      field: 'pressure_threshold_active',
+      alsoField: 'pressure_threshold_bar',
+      labelKey: `${STEPPER}TIMER_START_AT_PRESSURE`,
+      searchKey: 'PRESSURE_THRESHOLD_ACTIVE',
     },
     {
       id: 'pressure.stopAtPressure',
-      kind: 'toggle',
+      kind: 'number',
       field: 'pressure_threshold_stop_shot_active',
-      labelKey: 'PRESSURE_THRESHOLD_STOP_ACTIVE',
+      alsoField: 'pressure_threshold_stop_shot_bar',
+      labelKey: `${STEPPER}TIMER_STOP_BELOW_PRESSURE`,
       descKey: 'PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION',
+      searchKey: 'PRESSURE_THRESHOLD_STOP_ACTIVE',
     },
     {
-      id: 'pressure.stopAtPressureValue',
+      id: 'graph.pressureAxis',
       kind: 'number',
-      field: 'pressure_threshold_stop_shot_bar',
-      labelKey: 'PRESSURE_THRESHOLD_BAR',
-      visible: (s) => s.pressure_threshold_stop_shot_active === true,
-      parent: 'pressure.stopAtPressure',
+      field: 'graph_pressure',
+      labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE_GRAPHS_AXIS_RANGE',
+      descKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE_GRAPHS_AXIS_DESCRIPTION',
     },
   ]),
   ...rows('geraete', 'temperature', [
+    {
+      id: 'devices.temperature',
+      kind: 'action',
+      field: 'temperature_id',
+      labelKey: `${DEVICES}TEMPERATURE`,
+    },
     {
       id: 'temperature.stayConnected',
       kind: 'toggle',
@@ -297,20 +288,20 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'temperature.startAtTemperature',
-      kind: 'toggle',
-      field: 'temperature_threshold_active',
-      labelKey: 'TEMPERATURE.THRESHOLD_ACTIVE',
-    },
-    {
-      id: 'temperature.startAtTemperatureValue',
       kind: 'number',
-      field: 'temperature_threshold_temp',
-      labelKey: 'TEMPERATURE.THRESHOLD_TEMP',
-      visible: (s) => s.temperature_threshold_active,
-      parent: 'temperature.startAtTemperature',
+      field: 'temperature_threshold_active',
+      alsoField: 'temperature_threshold_temp',
+      labelKey: `${STEPPER}TIMER_START_AT_TEMPERATURE`,
+      searchKey: 'TEMPERATURE.THRESHOLD_ACTIVE',
     },
   ]),
   ...rows('geraete', 'refractometer', [
+    {
+      id: 'devices.refractometer',
+      kind: 'action',
+      field: 'refractometer_id',
+      labelKey: `${DEVICES}REFRACTOMETER`,
+    },
     {
       id: 'refractometer.stayConnected',
       kind: 'toggle',
@@ -319,6 +310,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'refractometer.autoTest',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'refractometer_auto_test',
       labelKey: 'REFRACTOMETER.AUTO_TEST',
@@ -337,6 +329,20 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       labelKey: 'REFRACTOMETER.TEST_NUMBER',
       visible: (s) => s.refractometer_test_type === TEST_TYPE_ENUM.AVERAGE,
       parent: 'refractometer.testType',
+    },
+  ]),
+  ...rows('geraete', 'live-graph', [
+    {
+      id: 'scale.maximizeOnTimerStart',
+      kind: 'toggle',
+      field: 'bluetooth_scale_maximize_on_start_timer',
+      labelKey: 'SMART_SCALE_MAXIMIZE_ON_START_TIMER',
+    },
+    {
+      id: 'scale.hideValueCards',
+      kind: 'toggle',
+      field: 'maximize_hide_value_cards_on_maximize_screen',
+      labelKey: 'HIDE_VALUE_CARDS_ON_MAXIMIZED_SCREEN',
     },
   ]),
   ...rows('geraete', 'filter-curves', [
@@ -360,12 +366,14 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'graph.filterWeightSecond',
+      requires: 'secondWeight',
       kind: 'toggle',
       field: 'graph.FILTER.weightSecond',
       labelKey: 'BREW_FLOW_WEIGHT_SECOND',
     },
     {
       id: 'graph.filterRealtimeFlowSecond',
+      requires: 'secondWeight',
       kind: 'toggle',
       field: 'graph.FILTER.realtime_flowSecond',
       labelKey: 'BREW_FLOW_WEIGHT_REALTIME_SECOND',
@@ -448,13 +456,6 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       labelKey: `${AXES}TIME_ESPRESSO_AXIS_FULL_SCREEN_SCREEN`,
       descKey: `${AXES}TIME_START_DESCRIPTION`,
     },
-    {
-      id: 'graph.pressureAxis',
-      kind: 'number',
-      field: 'graph_pressure',
-      labelKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE_GRAPHS_AXIS_RANGE',
-      descKey: 'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE_GRAPHS_AXIS_DESCRIPTION',
-    },
   ]),
   ...rows('geraete', 'colors', [
     {
@@ -507,73 +508,33 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       descKey: 'GRAPH_COLORS',
     },
   ]),
-  ...rows('bruehen', 'rating', [
-    {
-      id: 'brew.rating',
-      kind: 'number',
-      field: 'brew_rating',
-      labelKey: 'PAGE_SETTINGS_BREW_RATING',
-      descKey: 'PAGE_SETTINGS_BREW_RATING_TOOLTIP',
-    },
-    {
-      id: 'brew.ratingSteps',
-      kind: 'select',
-      field: 'brew_rating_steps',
-      labelKey: 'PAGE_SETTINGS_BREW_RATING_STEPS',
-    },
-    {
-      id: 'brew.best',
-      kind: 'toggle',
-      field: 'best_brew',
-      labelKey: 'PAGE_SETTINGS_BEST_BREW',
-      descKey: 'PAGE_SETTINGS_BEST_BREW_DESCRIPTION',
-    },
-  ]),
   ...rows('bruehen', 'timer', [
     {
       id: 'brew.milliseconds',
-      kind: 'toggle',
-      field: 'brew_milliseconds',
-      labelKey: 'PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS',
-      descKey: 'PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS_DESCRIPTION',
-    },
-    {
-      id: 'brew.millisecondDigits',
       kind: 'select',
-      field: 'brew_milliseconds_leading_digits',
-      labelKey: 'PAGE_SETTINGS_BREW_MILLISECONDS_DECIMAL_PLACES_DESCRIPTION',
-      visible: (s) => s.brew_milliseconds === true,
-      parent: 'brew.milliseconds',
+      field: 'brew_milliseconds',
+      alsoField: 'brew_milliseconds_leading_digits',
+      labelKey: 'SETTINGS_TIME.DISPLAY',
+      descKey: 'SETTINGS_TIME.DISPLAY_DESCRIPTION',
+      searchKey: 'PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS',
     },
     {
       id: 'brew.startDelay',
-      kind: 'toggle',
-      field: 'brew_timer_start_delay_active',
-      labelKey: 'PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE',
-      descKey: 'PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE_DESCRIPTION',
-    },
-    {
-      id: 'brew.startDelayTime',
       kind: 'number',
-      field: 'brew_timer_start_delay_time',
-      labelKey: 'PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE',
-      visible: (s) => s.brew_timer_start_delay_active,
-      parent: 'brew.startDelay',
+      field: 'brew_timer_start_delay_active',
+      alsoField: 'brew_timer_start_delay_time',
+      labelKey: `${STEPPER}START_DELAY`,
+      descKey: `${STEPPER}START_DELAY_HINT`,
+      searchKey: 'PAGE_SETTINGS_BREW_TIMER_START_DELAY_ACTIVE',
     },
     {
       id: 'brew.saveAutomatic',
-      kind: 'toggle',
-      field: 'brew_save_automatic_active',
-      labelKey: 'PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_TITLE',
-      descKey: 'PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_DESCRIPTION',
-    },
-    {
-      id: 'brew.saveAutomaticDelay',
       kind: 'number',
-      field: 'brew_save_automatic_active_delay',
-      labelKey: 'PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_TITLE',
-      visible: (s) => s.brew_save_automatic_active,
-      parent: 'brew.saveAutomatic',
+      field: 'brew_save_automatic_active',
+      alsoField: 'brew_save_automatic_active_delay',
+      labelKey: `${STEPPER}SAVE_AUTOMATIC`,
+      descKey: `${STEPPER}SAVE_AUTOMATIC_HINT`,
+      searchKey: 'PAGE_SETTINGS_BREW_TIMER_SAVE_AUTOMATIC_TITLE',
     },
     {
       id: 'brew.wakeLock',
@@ -584,17 +545,24 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ]),
   ...rows('bruehen', 'card', [
     {
-      id: 'brew.fastRepeat',
+      id: 'brew.best',
       kind: 'toggle',
-      field: 'fast_brew_repeat',
-      labelKey: 'PAGE_SETTINGS_FAST_REPEAT',
-      descKey: 'PAGE_SETTINGS_FAST_REPEAT_DESCRIPTION',
+      field: 'best_brew',
+      labelKey: 'PAGE_SETTINGS_BEST_BREW',
+      descKey: 'PAGE_SETTINGS_BEST_BREW_DESCRIPTION',
     },
     {
       id: 'brew.imageType',
       kind: 'select',
       field: 'brew_display_image_type',
-      labelKey: 'PAGE_SETTINGS_BREW_DISPLAY_IMAGE_TYPE_TITLE',
+      labelKey: 'SETTINGS_ROW.BREW_CARD_IMAGE',
+    },
+    {
+      id: 'brew.fastRepeat',
+      kind: 'toggle',
+      field: 'fast_brew_repeat',
+      labelKey: 'PAGE_SETTINGS_FAST_REPEAT',
+      descKey: 'PAGE_SETTINGS_FAST_REPEAT_DESCRIPTION',
     },
     {
       id: 'brew.numericGrindKeyboard',
@@ -605,22 +573,17 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       searchKey: 'SETTINGS_SEARCH.NUMERIC_KEYBOARD',
     },
   ]),
-  ...rows('bohnen', 'rating', [
+  ...rows('bruehen', 'rating', [
     {
-      id: 'beans.rating',
-      kind: 'number',
-      field: 'bean_rating',
-      labelKey: 'PAGE_SETTINGS_BEAN_RATING',
-      descKey: 'PAGE_SETTINGS_BEAN_RATING_TOOLTIP',
-    },
-    {
-      id: 'beans.ratingSteps',
+      id: 'brew.rating',
       kind: 'select',
-      field: 'bean_rating_steps',
-      labelKey: 'PAGE_SETTINGS_BEAN_RATING_STEPS',
+      field: 'brew_rating',
+      alsoField: 'brew_rating_steps',
+      labelKey: 'PAGE_SETTINGS_BREW_RATING',
+      descKey: 'PAGE_SETTINGS_BREW_RATING_TOOLTIP',
     },
   ]),
-  ...rows('bohnen', 'beans', [
+  ...rows('bohnen', 'stock', [
     {
       id: 'beans.currency',
       kind: 'select',
@@ -634,22 +597,39 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       labelKey: 'ACTIVE_BEAN_FREEZING_FEATURE',
     },
   ]),
+  ...rows('bohnen', 'rating', [
+    {
+      id: 'beans.rating',
+      kind: 'select',
+      field: 'bean_rating',
+      alsoField: 'bean_rating_steps',
+      labelKey: 'PAGE_SETTINGS_BEAN_RATING',
+      descKey: 'PAGE_SETTINGS_BEAN_RATING_TOOLTIP',
+    },
+  ]),
   ...rows('daten', 'transfer', [
-    { id: 'data.import', kind: 'action', labelKey: 'IMPORT' },
+    {
+      id: 'data.import',
+      kind: 'action',
+      labelKey: 'DATA_BACKUP.IMPORT_FILE',
+      descKey: 'DATA_BACKUP.REPLACES_ALL',
+    },
     {
       id: 'data.export',
       kind: 'action',
-      labelKey: 'EXPORT',
-      descKey: 'EXPORT_CAUTION',
+      labelKey: 'DATA_BACKUP.EXPORT_NOW',
+      descKey: 'DATA_BACKUP.EXPORT_HINT',
     },
     {
       id: 'data.folderImport',
+      requires: 'folders',
       kind: 'action',
       labelKey: 'FULL_IMPORT_FROM_DIRECTORY',
       descKey: 'FULL_IMPORT_FROM_DIRECTORY_DESCRIPTION',
     },
     {
       id: 'data.folderExport',
+      requires: 'folders',
       kind: 'action',
       labelKey: 'FULL_EXPORT_TO_DIRECTORY',
       descKey: 'FULL_EXPORT_TO_DIRECTORY_DESCRIPTION',
@@ -697,6 +677,15 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       descKey: 'PAGE_SETTINGS_SHOW_BACKUP_ISSUES_DESCRIPTION',
     },
   ]),
+  ...rows('allgemein', 'you', [
+    {
+      id: 'general.nickname',
+      kind: 'text',
+      field: 'user.nickname',
+      labelKey: 'SETTINGS_ROW.NICKNAME',
+      descKey: 'SETTINGS_ROW.NICKNAME_HINT',
+    },
+  ]),
   ...rows('allgemein', 'language', [
     {
       id: 'general.language',
@@ -729,6 +718,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'sections.water',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'show_water_section',
       labelKey: 'NAV_WATER_SECTION',
@@ -749,11 +739,10 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'show_archived_beans',
       labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_BEANS',
     },
-    // Today this row writes the grinder field, not show_archived_green_beans.
     {
       id: 'archive.greenBeans',
       kind: 'toggle',
-      field: 'show_archived_mills',
+      field: 'show_archived_green_beans',
       labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_GREEN_BEANS',
       visible: (s) => s.show_roasting_section,
       parent: 'sections.roasting',
@@ -803,15 +792,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       id: 'statistics.archivedPreparations',
       kind: 'toggle',
       field: 'statistics.show_archived_preparations',
-      labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_PREPARATIONS',
-      descKey: 'PAGE_SETTINGS_MANAGE_STATISTICS',
+      labelKey: 'SETTINGS_ROW.COUNT_ARCHIVED_PREPARATIONS',
     },
     {
       id: 'statistics.archivedMills',
       kind: 'toggle',
       field: 'statistics.show_archived_mills',
-      labelKey: 'PAGE_SETTINGS_SHOW_ARCHIVED_MILLS',
-      descKey: 'PAGE_SETTINGS_MANAGE_STATISTICS',
+      labelKey: 'SETTINGS_ROW.COUNT_ARCHIVED_MILLS',
     },
   ]),
   ...rows('darstellung', 'appearance', [
@@ -825,20 +812,25 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ...rows('darstellung', 'speech', [
     {
       id: 'speech.active',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_active',
       labelKey: 'TEXT_TO_SPEECH.ACTIVATE',
     },
     {
       id: 'speech.weight',
-      kind: 'toggle',
+      requires: 'speech',
+      kind: 'number',
       field: 'text_to_speech_weight',
-      labelKey: 'TEXT_TO_SPEECH.WEIGHT',
+      alsoField: 'text_to_speech_interval_rate',
+      labelKey: `${STEPPER}SPEAK_WEIGHT`,
+      searchKey: 'TEXT_TO_SPEECH.WEIGHT',
       visible: speechOn,
       parent: 'speech.active',
     },
     {
       id: 'speech.wholeGrams',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_whole_grams',
       labelKey: 'TEXT_TO_SPEECH.WHOLE_GRAMS',
@@ -847,31 +839,19 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       parent: 'speech.weight',
     },
     {
-      id: 'speech.weightInterval',
-      kind: 'number',
-      field: 'text_to_speech_interval_rate',
-      labelKey: 'TEXT_TO_SPEECH.SPEAK_EVERY_MS',
-      visible: (s) => speechOn(s) && s.text_to_speech_weight,
-      parent: 'speech.weight',
-    },
-    {
       id: 'speech.brewTime',
-      kind: 'toggle',
+      requires: 'speech',
+      kind: 'number',
       field: 'text_to_speech_brew_time',
-      labelKey: 'TEXT_TO_SPEECH.BREW_TIME',
+      alsoField: 'text_to_speech_brew_time_interval',
+      labelKey: `${STEPPER}SPEAK_BREW_TIME`,
+      searchKey: 'TEXT_TO_SPEECH.BREW_TIME',
       visible: speechOn,
       parent: 'speech.active',
     },
     {
-      id: 'speech.brewTimeInterval',
-      kind: 'number',
-      field: 'text_to_speech_brew_time_interval',
-      labelKey: 'TEXT_TO_SPEECH.BREW_TIME_EVERY',
-      visible: (s) => speechOn(s) && s.text_to_speech_brew_time,
-      parent: 'speech.brewTime',
-    },
-    {
       id: 'speech.startEnd',
+      requires: 'speech',
       kind: 'toggle',
       field: 'text_to_speech_brew_start_end',
       labelKey: 'TEXT_TO_SPEECH.BREW_START_END',
@@ -880,6 +860,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.pitch',
+      requires: 'speechVoice',
       kind: 'number',
       field: 'text_to_speech_pitch',
       labelKey: 'TEXT_TO_SPEECH.PITCH',
@@ -888,6 +869,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'speech.rate',
+      requires: 'speechVoice',
       kind: 'number',
       field: 'text_to_speech_rate',
       labelKey: 'TEXT_TO_SPEECH.RATE',
@@ -927,26 +909,24 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       parent: 'haptic.active',
     },
   ]),
-  ...rows('datenschutz', 'analytics', [
+  ...rows('datenschutz', 'leaves-device', [
     {
       id: 'privacy.analytics',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'matomo_analytics',
-      labelKey: 'PAGE_SETTINGS_ANALYTICS_INFORMATION',
-    },
-    {
-      id: 'privacy.brewCoordinates',
-      kind: 'toggle',
-      field: 'track_brew_coordinates',
-      labelKey: 'PAGE_SETTINGS_TRACK_BREW_COORDINATES',
-      descKey: 'PAGE_SETTINGS_TRACK_BREW_COORDINATES_DESCRIPTION',
+      labelKey: 'SETTINGS_ROW.ANALYTICS',
+      descKey: 'SETTINGS_ROW.ANALYTICS_HINT',
     },
     {
       id: 'privacy.caffeine',
+      onlyInPlace: true,
+      requires: 'health',
       kind: 'toggle',
       field: 'track_caffeine_consumption',
-      labelKey: 'PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION',
-      descKey: 'PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION_DESCRIPTION',
+      labelKey: 'SETTINGS_ROW.CAFFEINE',
+      descKey: 'SETTINGS_ROW.CAFFEINE_HINT',
+      searchKey: 'PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION',
     },
   ]),
   ...rows('datenschutz', 'visualizer', [
@@ -996,6 +976,46 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       descKey: 'VISUALIZER.UPLOAD_AUTOMATIC_TOOLTIP',
       visible: visualizerOn,
       parent: 'visualizer.active',
+    },
+  ]),
+  ...rows('datenschutz', 'ai', [
+    {
+      id: 'ai.provider',
+      kind: 'select',
+      field: 'ai_provider',
+      labelKey: 'AI_PROVIDER',
+    },
+    {
+      id: 'ai.apiKey',
+      kind: 'text',
+      field: 'cloud_ai_api_key',
+      labelKey: 'CLOUD_AI_API_KEY',
+      visible: cloudAi,
+      parent: 'ai.provider',
+    },
+    {
+      id: 'ai.model',
+      kind: 'text',
+      field: 'cloud_ai_model',
+      labelKey: 'CLOUD_AI_MODEL',
+      visible: cloudAi,
+      parent: 'ai.provider',
+    },
+    {
+      id: 'ai.promptAppendix',
+      kind: 'text',
+      field: 'cloud_ai_prompt_appendix',
+      labelKey: 'CLOUD_AI_PROMPT_APPENDIX',
+      visible: cloudAi,
+      parent: 'ai.provider',
+    },
+    {
+      id: 'ai.baseUrl',
+      kind: 'text',
+      field: 'cloud_ai_base_url',
+      labelKey: 'CLOUD_AI_BASE_URL',
+      visible: (s) => s.ai_provider === AI_PROVIDER_ENUM.CUSTOM,
+      parent: 'ai.provider',
     },
   ]),
   ...rows('datenschutz', 'webhook', [
@@ -1081,67 +1101,42 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       parent: 'webhook.authType',
     },
   ]),
-  ...rows('datenschutz', 'ai', [
+  ...rows('datenschutz', 'stays-on-device', [
     {
-      id: 'ai.provider',
-      kind: 'select',
-      field: 'ai_provider',
-      labelKey: 'AI_PROVIDER',
-    },
-    {
-      id: 'ai.apiKey',
-      kind: 'text',
-      field: 'cloud_ai_api_key',
-      labelKey: 'CLOUD_AI_API_KEY',
-      visible: cloudAi,
-      parent: 'ai.provider',
-    },
-    {
-      id: 'ai.model',
-      kind: 'text',
-      field: 'cloud_ai_model',
-      labelKey: 'CLOUD_AI_MODEL',
-      visible: cloudAi,
-      parent: 'ai.provider',
-    },
-    {
-      id: 'ai.promptAppendix',
-      kind: 'text',
-      field: 'cloud_ai_prompt_appendix',
-      labelKey: 'CLOUD_AI_PROMPT_APPENDIX',
-      visible: cloudAi,
-      parent: 'ai.provider',
-    },
-    {
-      id: 'ai.baseUrl',
-      kind: 'text',
-      field: 'cloud_ai_base_url',
-      labelKey: 'CLOUD_AI_BASE_URL',
-      visible: (s) => s.ai_provider === AI_PROVIDER_ENUM.CUSTOM,
-      parent: 'ai.provider',
+      id: 'privacy.brewCoordinates',
+      onlyInPlace: true,
+      kind: 'toggle',
+      field: 'track_brew_coordinates',
+      labelKey: 'SETTINGS_ROW.BREW_LOCATION',
+      descKey: 'SETTINGS_ROW.BREW_LOCATION_HINT',
+      searchKey: 'PAGE_SETTINGS_TRACK_BREW_COORDINATES',
     },
   ]),
   ...rows('info', 'logs', [
     {
       id: 'logs.scale',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'scale_log',
       labelKey: 'SMART_SCALE_LOG',
     },
     {
       id: 'logs.pressure',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'pressure_log',
       labelKey: 'PRESSURE_LOG',
     },
     {
       id: 'logs.temperature',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'temperature_log',
       labelKey: 'TEMPERATURE.LOG',
     },
     {
       id: 'logs.refractometer',
+      onlyInPlace: true,
       kind: 'toggle',
       field: 'refractometer_log',
       labelKey: 'REFRACTOMETER.LOG',
@@ -1153,4 +1148,68 @@ const BY_ID = new Map(SETTINGS_REGISTRY.map((entry) => [entry.id, entry]));
 
 export function settingEntry(id: string): SettingEntry | undefined {
   return BY_ID.get(id);
+}
+
+export const SETTINGS_PATH = '/home/profile/settings';
+
+/** The page with the four log switches in Info & help. */
+export const LOGS_PATH = '/home/profile/info/logs';
+
+/** Sections whose controls are on a page of their own, not on the group page. */
+const SECTION_PAGES: Readonly<Record<string, string>> = {
+  scale: `${SETTINGS_PATH}/geraete/waage`,
+  'scale-expert': `${SETTINGS_PATH}/geraete/waage`,
+  pressure: `${SETTINGS_PATH}/geraete/drucksensor`,
+  temperature: `${SETTINGS_PATH}/geraete/thermometer`,
+  refractometer: `${SETTINGS_PATH}/geraete/refraktometer`,
+  'live-graph': `${SETTINGS_PATH}/geraete/live-graph`,
+  'filter-curves': `${SETTINGS_PATH}/geraete/live-graph`,
+  'espresso-curves': `${SETTINGS_PATH}/geraete/live-graph`,
+  axes: `${SETTINGS_PATH}/geraete/live-graph`,
+  colors: `${SETTINGS_PATH}/geraete/live-graph`,
+  logs: LOGS_PATH,
+};
+
+const LIVE_GRAPH_TITLE = 'DEVICES.LIVE_GRAPH';
+
+/** The page below the group, and the title within it, of a section. */
+const SECTION_PATH_KEYS: Readonly<Record<string, readonly string[]>> = {
+  scale: ['DEVICES.KIND.SCALE'],
+  'scale-expert': ['DEVICES.KIND.SCALE', 'DEVICES.SECTION.EXPERT'],
+  pressure: ['DEVICES.KIND.PRESSURE'],
+  temperature: ['DEVICES.KIND.TEMPERATURE'],
+  refractometer: ['DEVICES.KIND.REFRACTOMETER'],
+  'live-graph': [LIVE_GRAPH_TITLE],
+  'filter-curves': [
+    LIVE_GRAPH_TITLE,
+    'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_FILTER',
+  ],
+  'espresso-curves': [
+    LIVE_GRAPH_TITLE,
+    'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO',
+  ],
+  axes: [LIVE_GRAPH_TITLE, 'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_AXIS'],
+  colors: [LIVE_GRAPH_TITLE, 'GRAPH_COLORS'],
+  logs: ['NAV_LOGS'],
+};
+
+/**
+ * Where a setting is, as text keys: its group, the page and title it is under,
+ * and the setting that shows it. It tells apart settings of the same name.
+ */
+export function settingPathKeys(entry: SettingEntry): string[] {
+  const parent =
+    entry.parent === undefined ? undefined : settingEntry(entry.parent);
+  return [
+    GROUP_LABEL_KEYS[entry.group],
+    ...(SECTION_PATH_KEYS[entry.section] ?? []),
+    ...(parent === undefined ? [] : [parent.labelKey]),
+  ];
+}
+
+/** The page that holds the control of a setting: its group or a page below. */
+export function settingPath(
+  entry: Pick<SettingEntry, 'group' | 'section'>,
+): string {
+  return SECTION_PAGES[entry.section] ?? `${SETTINGS_PATH}/${entry.group}`;
 }
