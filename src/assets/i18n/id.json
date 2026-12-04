@@ -883,7 +883,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Unknown",
-    "SMART_SCALE_LOG": "Aktifkan file log untuk smart scale (hanya untuk debugging)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Alat metode seduh berhasil diubah",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Timbangan Bluetooth",
     "PAGE_SETTINGS_TAB_GENERAL": "Umum",
@@ -928,7 +927,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Tampilkan grafik untuk espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Perangkat tekanan",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Perangkat suhu",
-    "PRESSURE_LOG": "Aktifkan file log untuk perangkat tekanan",
     "PRESSURE_THRESHOLD_ACTIVE": "Mulai timer dengan tekanan yang telah ditentukan",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Milliseconds?",
@@ -1135,7 +1133,6 @@
             "LOCATION": "Untuk mendeteksi pengukur temperatur, aplikasi membutuhkan akases lokasi.",
             "BLUETOOTH": "Untuk mendeteksi pengukur temperatur, aplikasi membutuhkan akases bluetooth"
         },
-        "LOG": "Activate log files for temperature device",
         "THRESHOLD_ACTIVE": "Start timer with predefined temperature"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Reconnect temperature device",
@@ -1168,7 +1165,6 @@
             "LOCATION": "Untuk mendeteksi refractometer, aplikasi membutuhkan akases lokasi.",
             "BLUETOOTH": "Untuk mendeteksi refractometer, aplikasi membutuhkan akases bluetooth"
         },
-        "LOG": "Aktifkan file log untuk refractometer",
         "READ_END": "Tes selesai - hasil diperoleh",
         "TEST_TYPE": "Test type",
         "TEST_TYPES": {

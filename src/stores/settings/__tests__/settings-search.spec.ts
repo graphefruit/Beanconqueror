@@ -117,13 +117,15 @@ describe('settings search', () => {
   });
 
   it('shows the English name where the translation is missing', () => {
-    const partial: Translations = { SMART_SCALE_LOG: 'Registro' };
+    const partial: Translations = {
+      SETTINGS_ROW: { BLUETOOTH_LOG: 'Registro' },
+    };
     const hits = searchSettings('graph colors', partial, en, defaults);
     expect(hits.length).toBeGreaterThan(0);
     expect(hits.every((found) => found.usedEnglishFallback)).toBeTrue();
     const log = hit(
       searchSettings('registro', partial, en, defaults),
-      'logs.scale',
+      'logs.bluetooth',
     );
     expect(log?.usedEnglishFallback).toBeFalse();
   });

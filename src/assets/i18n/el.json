@@ -883,7 +883,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Εσπρέσο",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Άγνωστο",
-    "SMART_SCALE_LOG": "Ενεργοποίηση αρχείων καταγραφής για έξυπνη ζυγαριά (μόνο για εντοπισμό σφαλμάτων)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Το εργαλείο παρασκευής επεξεργάστηκε",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Ζυγαριά Bluetooth",
     "PAGE_SETTINGS_TAB_GENERAL": "Γενικά",
@@ -928,7 +927,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Εμφάνιση γραφημάτων για εσπρέσο",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Συσκευή πίεσης",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Συσκευή θερμοκρασίας",
-    "PRESSURE_LOG": "Ενεργοποίηση αρχείων καταγραφής για συσκευή πίεσης",
     "PRESSURE_THRESHOLD_ACTIVE": "Έναρξη χρονοδιακόπτη με προκαθορισμένη πίεση",
     "TIMER_MILLISECONDS": "χιλ",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Χιλιοστά του δευτερολέπτου;",
@@ -1135,7 +1133,6 @@
             "LOCATION": "Για την εύρεση συσκευών θερμοκρασίας, η εφαρμογή χρειάζεται πρόσβαση στην τοποθεσία",
             "BLUETOOTH": "Για την εύρεση συσκευών θερμοκρασίας, η εφαρμογή χρειάζεται πρόσβαση στο bluetooth"
         },
-        "LOG": "Ενεργοποίηση αρχείων καταγραφής για συσκευή θερμοκρασίας",
         "THRESHOLD_ACTIVE": "Έναρξη χρονοδιακόπτη με προκαθορισμένη θερμοκρασία"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Επανασυνδέστε τη συσκευή θερμοκρασίας",
@@ -1168,7 +1165,6 @@
             "LOCATION": "Για την εύρεση συσκευών διαθλασίμετρου, η εφαρμογή χρειάζεται πρόσβαση στην τοποθεσία.",
             "BLUETOOTH": "Για την εύρεση συσκευών διαθλασίμετρου, η εφαρμογή χρειάζεται πρόσβαση στο bluetooth"
         },
-        "LOG": "Ενεργοποίηση αρχείων καταγραφής για τη συσκευή διαθλασίμετρου",
         "READ_END": "Η δοκιμή ολοκληρώθηκε - το αποτέλεσμα ελήφθη",
         "TEST_TYPE": "Τύπος δοκιμής",
         "TEST_TYPES": {

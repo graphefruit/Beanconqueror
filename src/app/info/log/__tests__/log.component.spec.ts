@@ -244,31 +244,12 @@ describe('Opening the log', () => {
     expect(component.hasEarlier()).toBe(false);
   });
 
-  it('offers the four device log switches in one place, with the stored values', () => {
+  it('offers the one Bluetooth log switch with the stored value', () => {
     const component = TestBed.inject(LogContentComponent) as unknown as {
-      deviceLogs: readonly { field: string }[];
       settings: () => Settings;
     };
 
-    expect(component.deviceLogs.map(({ field }) => field)).toEqual([
-      'scale_log',
-      'pressure_log',
-      'temperature_log',
-      'refractometer_log',
-    ]);
-    expect(component.settings().scale_log).toBeFalse();
-  });
-
-  it('switches a device log through the device commands', async () => {
-    const component = TestBed.inject(LogContentComponent) as unknown as {
-      devices: { changeLog: (patch: object) => Promise<void> };
-      switchLog: (field: string, on: boolean) => Promise<void>;
-    };
-    const changeLog = spyOn(component.devices, 'changeLog').and.resolveTo();
-
-    await component.switchLog('pressure_log', true);
-
-    expect(changeLog).toHaveBeenCalledOnceWith({ pressure_log: true });
+    expect(component.settings().bluetooth_log).toBeFalse();
   });
 
   it('names the level of an entry, not only its colour', () => {

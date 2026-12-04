@@ -883,7 +883,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Expresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Inconnu",
-    "SMART_SCALE_LOG": "Activer les fichiers journaux pour la balance intelligente (uniquement pour le debugging)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Outils de préparation modifié",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Balance Bluetooth",
     "PAGE_SETTINGS_TAB_GENERAL": "Général",
@@ -928,7 +927,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Afficher les graphiques pour espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Appareil à pression",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Appareil à température",
-    "PRESSURE_LOG": "Activer les fichiers journaux pour l'appareil pression",
     "PRESSURE_THRESHOLD_ACTIVE": "Démarrer la minuterie avec une pression prédéfinie",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Millisecondes?",
@@ -1135,7 +1133,6 @@
             "LOCATION": "Pour trouver des appareils à température, l'application doit accéder à l'emplacement.",
             "BLUETOOTH": "Pour trouver des appareils à température, l'application doit accéder à bluetooth."
         },
-        "LOG": "Activer les fichiers journaux pour l'appareil température",
         "THRESHOLD_ACTIVE": "Démarrer la minuterie avec une température prédéfinie"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Reconnecter l'appareil à température",
@@ -1168,7 +1165,6 @@
             "LOCATION": "Pour trouver des appareils à réfractomètre, l'application doit accéder à l'emplacement.",
             "BLUETOOTH": "Pour trouver des appareils à réfractomètre, l'application doit accéder à bluetooth."
         },
-        "LOG": "Activer les fichiers journaux pour le réfractomètre",
         "READ_END": "Test terminé - résultat reçu",
         "TEST_TYPE": "Type de test",
         "TEST_TYPES": {

@@ -22,7 +22,6 @@ import {
 } from '../../stores/settings/known-device-rules';
 import {
   forgottenDevice,
-  isDeviceLogWanted,
   SettingsPatch,
 } from '../../stores/settings/settings-rules';
 import { SettingsEditor } from './settings-editor';
@@ -202,9 +201,10 @@ export class SettingsDevices {
     return stored;
   }
 
-  public async changeLog(patch: SettingsPatch): Promise<void> {
-    await this.editor.change(patch);
-    if (isDeviceLogWanted(this.editor.settings())) {
+  /** Switches the Bluetooth log; logging follows what was stored. */
+  public async switchLog(on: boolean): Promise<void> {
+    await this.editor.change({ bluetooth_log: on });
+    if (this.editor.settings().bluetooth_log) {
       Logger.enableLog();
     } else {
       Logger.disableLog();
