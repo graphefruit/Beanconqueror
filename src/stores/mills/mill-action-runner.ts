@@ -1,5 +1,7 @@
 import { inject, Service, signal } from '@angular/core';
 
+import { TranslateService } from '@ngx-translate/core';
+
 import { storedOrReported } from '../../classes/storedOrReported';
 import MILL_TRACKING from '../../data/tracking/millTracking';
 import { UIAlert } from '../../services/uiAlert';
@@ -9,7 +11,7 @@ import { DeleteCommands } from '../delete-commands';
 import { DeleteChoice, deleteWithUndo, UndoableDeletion } from '../delete-flow';
 import { BackupCommands } from '../settings/backup-commands';
 import { SettingsCommands } from '../settings/settings-commands';
-import { MillCommands } from './mill-commands';
+import { MergePick, MillCommands } from './mill-commands';
 
 /** A grinder as the actions name it. */
 export interface MillRef {
@@ -17,12 +19,14 @@ export interface MillRef {
   readonly name: string;
 }
 
-/** The answer of the sheet "Used in N brews"; undefined when closed. */
+/** How merging ended; on `backup` and `failed` nothing was changed. */
+export type MergeResult = 'merged' | 'backup' | 'failed';
 
 /**
- * Archiving, restoring and deleting a grinder from its card, each with Undo
- *. Opens no screen: the sheet before deleting a grinder with
- * brews is asked through `ask`, which the page passes.
+ * Archiving, restoring and deleting a grinder from its card, each with Undo,
+ * and merging grinders and splitting burrs off, each after a backup. Opens
+ * no screen: the sheet before deleting a grinder with brews is asked
+ * through `ask`, which the page passes.
  */
 @Service()
 export class MillActionRunner {
@@ -33,6 +37,7 @@ export class MillActionRunner {
   private readonly toast = inject(UIToast);
   private readonly alert = inject(UIAlert);
   private readonly analytics = inject(UIAnalytics);
+  private readonly translate = inject(TranslateService);
 
   private readonly hiding = signal<ReadonlySet<string>>(new Set());
   /** Grinders hidden while Undo of their deletion is offered. */
@@ -94,7 +99,7 @@ export class MillActionRunner {
         archiveInstead: async () => {
           await this.archive(mill);
         },
-        backup: () => this.backup.backupBeforeDelete(),
+        backup: () => this.backup.backupBeforeChange(),
         hide: (hide) => {
           this.hide(mill.uuid, hide);
           if (hide) {
@@ -115,6 +120,60 @@ export class MillActionRunner {
         spinner: 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
       },
     );
+  }
+
+  /**
+   * Backs up all data, then merges `picks` into `target` and lets the brew
+   * filters name the target. Resolves `backup` when the backup failed: then
+   * nothing is written.
+   */
+  public async merge(
+    target: string,
+    picks: readonly MergePick[],
+    baseName: string,
+  ): Promise<MergeResult> {
+    if (!(await this.backup.backupBeforeChange())) {
+      return 'backup';
+    }
+    if (!(await this.commands.merge(target, picks, baseName))) {
+      return 'failed';
+    }
+    await this.settings.mergeMillFilters(
+      new Set(picks.map((pick) => pick.uuid)),
+      target,
+    );
+    return 'merged';
+  }
+
+  /**
+   * Backs up all data, then splits burrs `burrUuid` off grinder `target`.
+   * Says where the brews went, or why nothing changed.
+   */
+  public async split(target: string, burrUuid: string): Promise<boolean> {
+    const name = await this.alert.withLoadingSpinner(async () => {
+      if (!(await this.backup.backupBeforeChange())) {
+        return null;
+      }
+      return (await this.commands.split(target, burrUuid)) ?? '';
+    }, 'PLEASE_WAIT_DO_NOT_CLOSE_APP');
+    if (name === null) {
+      await this.alert.showMessage(
+        'MILL_SPLIT_BACKUP_FAILED',
+        'CARE',
+        undefined,
+        true,
+      );
+      return false;
+    }
+    if (name === '') {
+      await this.alert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
+      return false;
+    }
+    void this.toast.showInfoToast(
+      this.translate.instant('MILL_SPLIT_DONE', { name }) as string,
+      false,
+    );
+    return true;
   }
 
   private async offerUndo(

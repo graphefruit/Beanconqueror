@@ -247,4 +247,122 @@ describe('MillCommands', () => {
       expect(db.writes('MILL')).toBe(writes);
     });
   });
+
+  describe('merging and splitting', () => {
+    interface StoredBrew {
+      config: { uuid: string };
+      mill: string;
+      mill_burr?: string;
+    }
+    const names = { name: 'Red Clix', baseName: 'Original' };
+    const burrIds = (uuid: string) =>
+      storedOne(uuid).burrs.map((burr) => burr.config.uuid);
+    const brews = () => db.values.get('BREWS') as StoredBrew[];
+    const placed = () =>
+      brews()
+        .map((brew) => [brew.config.uuid, brew.mill, brew.mill_burr ?? ''])
+        .sort();
+
+    beforeEach(async () => {
+      db.values.set('BREWS', [
+        { config: { uuid: 'b1', unix_timestamp: 1_700_000_100 }, mill: 'a' },
+        { config: { uuid: 'b2', unix_timestamp: 1_700_000_200 }, mill: 'c' },
+        { config: { uuid: 'b3', unix_timestamp: 1_700_000_300 }, mill: 'c' },
+        { config: { uuid: 'b4', unix_timestamp: 1_700_000_400 }, mill: 'd' },
+      ]);
+      await TestBed.inject(UIBrewStorage).initializeStorage();
+    });
+
+    it('moves the brews in one save, sets their burrs and archives the source', async () => {
+      const writes = db.writes('BREWS');
+
+      expect(
+        await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original'),
+      ).toBeTrue();
+
+      expect(db.writes('BREWS')).toBe(writes + 1);
+      expect(brews().length).toBe(4);
+      expect(placed()).toEqual([
+        ['b1', 'a', ''],
+        ['b2', 'a', 'c'],
+        ['b3', 'a', 'c'],
+        ['b4', 'd', ''],
+      ]);
+      expect(burrIds('a')).toEqual(['a', 'c']);
+      expect(storedOne('c').finished).toBeTrue();
+      // Never deleted.
+      expect(db.uuids('MILL')).toContain('c');
+    });
+
+    it('splits the burrs back: every brew where it was before', async () => {
+      await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original');
+
+      expect(await commands.split('a', 'c')).toBe(storedOne('c').name);
+
+      expect(placed()).toEqual([
+        ['b1', 'a', ''],
+        ['b2', 'c', ''],
+        ['b3', 'c', ''],
+        ['b4', 'd', ''],
+      ]);
+      expect(storedOne('c').finished).toBeFalse();
+      expect(storedOne('a').burrs.map((burr) => burr.archived)).toEqual([
+        false,
+        true,
+      ]);
+    });
+
+    it('makes a new grinder for burrs that came from none', async () => {
+      const uuid = await commands.addBurr('a', names);
+      db.values.set('BREWS', [
+        {
+          config: { uuid: 'b1', unix_timestamp: 1_700_000_100 },
+          mill: 'a',
+          mill_burr: uuid,
+        },
+      ]);
+      await TestBed.inject(UIBrewStorage).initializeStorage();
+
+      expect(await commands.split('a', uuid)).toBe('Red Clix');
+
+      expect(storedOne(uuid).name).toBe('Red Clix');
+      expect(placed()).toEqual([['b1', uuid, '']]);
+    });
+
+    it('takes the burrs back when the brews cannot be saved', async () => {
+      const before = JSON.stringify(storedOne('a'));
+      db.failingWrites.add('BREWS');
+
+      expect(
+        await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original'),
+      ).toBeFalse();
+
+      db.failingWrites.delete('BREWS');
+      expect(JSON.stringify(storedOne('a').burrs)).toBe(
+        JSON.stringify(JSON.parse(before).burrs),
+      );
+      expect(storedOne('c').finished).toBeFalse();
+      expect(placed()).toEqual([
+        ['b1', 'a', ''],
+        ['b2', 'c', ''],
+        ['b3', 'c', ''],
+        ['b4', 'd', ''],
+      ]);
+    });
+
+    it('merges nothing into an archived grinder or into itself', async () => {
+      const writes = db.writes('MILL');
+
+      expect(
+        await commands.merge('b', [{ uuid: 'c', name: 'x' }], 'O'),
+      ).toBeFalse();
+      expect(
+        await commands.merge('a', [{ uuid: 'a', name: 'x' }], 'O'),
+      ).toBeFalse();
+      expect(await commands.merge('a', [], 'O')).toBeFalse();
+      expect(await commands.split('a', 'a')).toBeUndefined();
+
+      expect(db.writes('MILL')).toBe(writes);
+    });
+  });
 });

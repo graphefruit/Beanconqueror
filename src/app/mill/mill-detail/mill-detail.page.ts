@@ -180,7 +180,20 @@ export class MillDetailPage {
     this.menuOpen.set(true);
     const role = await this.menu.pick(mill, event);
     this.menuOpen.set(false);
-    await this.menu.run(mill, role, () => void this.leave());
+    await this.menu.run(
+      mill,
+      role,
+      () => void this.leave(),
+      (target) => {
+        // A page of the main grinder, unless it is the one shown.
+        if (!this.modal && target !== mill.config.uuid) {
+          void this.navController.navigateForward([
+            '/home/profile/mills',
+            target,
+          ]);
+        }
+      },
+    );
   }
 
   protected async leave(): Promise<void> {

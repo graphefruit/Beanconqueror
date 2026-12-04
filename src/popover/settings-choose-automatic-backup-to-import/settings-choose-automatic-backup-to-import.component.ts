@@ -34,8 +34,8 @@ import moment from 'moment';
 import { Settings } from '../../classes/settings/settings';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
+  isChangeBackup,
   isDeclinedBackup,
-  isDeleteBackup,
   isMigrationBackup,
   PreImportBackupService,
 } from '../../services/preImportBackup/pre-import-backup.service';
@@ -78,8 +78,8 @@ export function backupListEntry(
       ? 'BACKUP_BEFORE_DATA_UPDATE'
       : isDeclinedBackup(_file.name)
         ? 'BACKUP_DECLINED_AT_START'
-        : isDeleteBackup(_file.name)
-          ? 'BACKUP_BEFORE_DELETE'
+        : isChangeBackup(_file.name)
+          ? 'BACKUP_BEFORE_CHANGE'
           : undefined,
     latest: _latest,
     size: fileSize(_file.size),
@@ -118,8 +118,7 @@ export class SettingsChooseAutomaticBackupToImportComponent {
   private readonly shareService = inject(ShareService);
   private readonly uiAlert = inject(UIAlert);
 
-  public static POPOVER_ID: string =
-    'choose-automatic-backup-to-import-popover';
+  public static POPOVER_ID = 'choose-automatic-backup-to-import-popover';
 
   public readonly importChoosenURI = signal('');
 

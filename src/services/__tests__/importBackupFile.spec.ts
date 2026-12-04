@@ -2125,14 +2125,14 @@ describe('The check of the internal backup at start-up', () => {
 describe('The backup before a deletion with brews', () => {
   const deleteBackups = (_device: Device): string[] =>
     [..._device.directory.stored.keys()].filter((_path) =>
-      _path.startsWith('pre-import/Beanconqueror_pre_delete_'),
+      _path.startsWith('pre-import/Beanconqueror_pre_change_'),
     );
 
   it('writes the current data into a backup file of its own', async () => {
     const before = storedData('own');
     const device = await startDevice(before);
 
-    expect(await device.helper.writeBackupBeforeDelete()).toBeTrue();
+    expect(await device.helper.writeBackupBeforeChange()).toBeTrue();
 
     expect(writtenBackups(device)).toEqual([]);
     const [file] = deleteBackups(device);
@@ -2144,7 +2144,7 @@ describe('The backup before a deletion with brews', () => {
     const device = await startDevice(storedData('own'));
     device.directory.failing.write = true;
 
-    expect(await device.helper.writeBackupBeforeDelete()).toBeFalse();
+    expect(await device.helper.writeBackupBeforeChange()).toBeFalse();
 
     expect(deleteBackups(device)).toEqual([]);
     expect(device.uiLog.error).toHaveBeenCalled();

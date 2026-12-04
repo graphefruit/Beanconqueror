@@ -1,6 +1,18 @@
 <ion-header>
-  <app-header singleLine [title]="'NAV_MILL' | translate">
+  <app-header singleLine [title]="'NAV_MILL' | translate" [count]="openCount() || undefined">
     <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
+    @if (mergeOffered()) {
+      <ion-button
+        header-slot="end"
+        class="list-more"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="listMenuOpen()"
+        [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: 'NAV_MILL' | translate }"
+        (click)="listMore($event)"
+      >
+        <ion-icon slot="icon-only" name="beanconqueror-dots" aria-hidden="true" />
+      </ion-button>
+    }
   </app-header>
   @if (!columns()) {
     <ng-container [ngTemplateOutlet]="listHead" />

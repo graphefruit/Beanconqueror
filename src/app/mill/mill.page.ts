@@ -20,6 +20,7 @@ import {
   IonHeader,
   IonIcon,
   IonSearchbar,
+  ModalController,
   NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -27,6 +28,10 @@ import { add } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import {
+  ActionsPopoverComponent,
+  popoverAction,
+} from '../../components/actions-popover/actions-popover.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
   SplitShown,
@@ -119,6 +124,7 @@ export class MillPage {
   private readonly runner = inject(MillActionRunner);
   private readonly menu = inject(MillMenu);
   private readonly navController = inject(NavController);
+  private readonly modalController = inject(ModalController);
   private readonly reducedMotion = inject(ReducedMotion);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -155,6 +161,10 @@ export class MillPage {
     );
   });
   public readonly archiveCount = computed(() => this.lists().archive.length);
+  public readonly openCount = computed(() => this.lists().open.length);
+  /** The head offers merging from two current grinders on. */
+  public readonly mergeOffered = computed(() => this.openCount() >= 2);
+  public readonly listMenuOpen = signal(false);
   public readonly showArchiveChip = computed(
     () => this.settings().show_archived_mills && this.archiveCount() > 0,
   );
@@ -317,12 +327,57 @@ export class MillPage {
     const role = await this.menu.pick(mill, event);
     this.menuFor.set(null);
     const next = this.neighbour(mill.config.uuid);
-    await this.menu.run(mill, role, () => {
-      if (this.split()) {
-        this.chosenMill.set(next ?? null);
-      }
-      this.moveFocus(next);
+    await this.menu.run(
+      mill,
+      role,
+      () => {
+        if (this.split()) {
+          this.chosenMill.set(next ?? null);
+        }
+        this.moveFocus(next);
+      },
+      (target) => void this.showMerged(target),
+    );
+  }
+
+  /** The "…" of the list head: merging grinders. */
+  public async listMore(event: MouseEvent): Promise<void> {
+    this.listMenuOpen.set(true);
+    const role = await ActionsPopoverComponent.pick(this.modalController, {
+      id: 'mill-list-actions',
+      openedBy: event,
+      items: [
+        popoverAction({
+          role: MILL_ACTION.MERGE,
+          translationKey: 'MILL_MERGE',
+          icon: 'git-merge-outline',
+        }),
+      ],
+      breakpoints: [0, 0.5, 1],
+      initialBreakpoint: 0.5,
     });
+    this.listMenuOpen.set(false);
+    if ((role as MILL_ACTION | undefined) === MILL_ACTION.MERGE) {
+      const target = await this.menu.merge();
+      if (target) {
+        await this.showMerged(target);
+      }
+    }
+  }
+
+  /** After merging: the main grinder, beside the list or as its page. */
+  private async showMerged(target: string): Promise<void> {
+    if (await this.mayLeave()) {
+      if (this.split()) {
+        this.chosenMill.set(target);
+        this.pane.set({ kind: 'detail' });
+      } else {
+        await this.navController.navigateForward([
+          '/home/profile/mills',
+          target,
+        ]);
+      }
+    }
   }
 
   /** The card after `uuid`, or the one before; focus goes there next. */

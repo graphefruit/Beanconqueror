@@ -30,8 +30,10 @@ import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { TranslatedText } from '../../../stores/delete-rules';
+import { mergedInto } from '../../../stores/mills/merge-rules';
 import { MILL_CARD_BAR } from '../../../stores/mills/mill-action-rules';
 import { countKey, millCardFacts } from '../../../stores/mills/mill-card-rules';
+import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 const KIND_KEYS = {
@@ -96,6 +98,7 @@ const BAR: readonly BarAction[] = MILL_CARD_BAR.map((entry) => ({
 })
 export class MillCardComponent {
   private readonly usageStore = inject(BrewUsageStore);
+  private readonly millStore = inject(MillStore);
   private readonly settings = inject(SettingsStore).settings;
   private readonly translate = inject(TranslateService);
 
@@ -152,11 +155,24 @@ export class MillCardComponent {
     numberText(this.facts().brews, this.language(), { max: 0 }),
   );
 
+  /** An archived grinder that was merged: "merged into …". */
+  private readonly merged = computed(() => {
+    const mill = this.mill();
+    const into = mill.finished
+      ? mergedInto(this.millStore.entries(), mill.config.uuid)
+      : undefined;
+    return into
+      ? this.say({ key: 'MILL_CARD_MERGED', params: { name: into.name } })
+      : '';
+  });
+
   protected readonly subtitle = computed(() => {
     const installed = this.facts().installed;
-    const first = installed
-      ? this.say({ key: 'MILL_CARD_INSTALLED', params: { name: installed } })
-      : this.kind();
+    const first =
+      this.merged() ||
+      (installed
+        ? this.say({ key: 'MILL_CARD_INSTALLED', params: { name: installed } })
+        : this.kind());
     return [first, this.scale()].filter((part) => part !== '').join(' · ');
   });
 
@@ -211,6 +227,7 @@ export class MillCardComponent {
       this.mill().finished
         ? { key: 'MILL_CARD_SAY_ARCHIVED', params: {} }
         : undefined,
+      this.merged(),
     ];
     return parts
       .map((part) => (typeof part === 'object' ? this.say(part) : part))

@@ -9,8 +9,8 @@ import {
 } from './pre-import-backup-files';
 import {
   canBeImportedAgain,
+  isChangeBackup,
   isDeclinedBackup,
-  isDeleteBackup,
   isMigrationBackup,
   PRE_IMPORT_BACKUP_FOLDER,
   PRE_IMPORT_BACKUPS_KEPT,
@@ -540,15 +540,15 @@ describe('PreImportBackupService', () => {
   it('never deletes a backup before a deletion in the rotation and lists it by its time', async () => {
     const fake = createFakeFiles();
     const { service } = setUp(fake.files);
-    const beforeDelete = await service.writeBeforeDelete(
+    const beforeDelete = await service.writeBeforeChange(
       new Blob(['data']),
       new Date(Date.UTC(2026, 10, 1, 12, 0, 0, 0)),
     );
     expect(beforeDelete).toBe(
-      `${PRE_IMPORT_BACKUP_FOLDER}/Beanconqueror_pre_delete_2026-11-01_12-00-00-000Z.zip`,
+      `${PRE_IMPORT_BACKUP_FOLDER}/Beanconqueror_pre_change_2026-11-01_12-00-00-000Z.zip`,
     );
     const name = beforeDelete.substring(beforeDelete.indexOf('/') + 1);
-    expect(isDeleteBackup(name)).toBeTrue();
+    expect(isChangeBackup(name)).toBeTrue();
     expect(isMigrationBackup(name)).toBeFalse();
 
     const written: string[] = [];

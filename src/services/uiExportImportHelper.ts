@@ -239,7 +239,7 @@ export class UIExportImportHelper {
   /**
    *
    */
-  private isAppReady: number = -1;
+  private isAppReady = -1;
 
   /**
    * Set when the internal backup was to be restored at start-up, but was
@@ -471,27 +471,28 @@ export class UIExportImportHelper {
   }
 
   /**
-   * Writes all data into a backup file the app never deletes, before an
-   * entry is deleted together with its brews. Resolves false when the data
-   * could not be read or the file not written; the caller then deletes
-   * nothing. True in the browser, where no file can be written.
+   * Writes all data into a backup file before a change of many brews:
+   * deleting an entry together with its brews, merging or splitting
+   * grinders. Resolves false when the data could not be read or the file not
+   * written; the caller then changes nothing. True in the browser, where no
+   * file can be written.
    */
-  public async writeBackupBeforeDelete(): Promise<boolean> {
+  public async writeBackupBeforeChange(): Promise<boolean> {
     if (!this.preImportBackup.isAvailable()) {
       this.uiLog.info(
-        'Backup before delete - skipped, there is no file system in the browser',
+        'Backup before change - skipped, there is no file system in the browser',
       );
       return true;
     }
     try {
-      const written = await this.preImportBackup.writeBeforeDelete(
+      const written = await this.preImportBackup.writeBeforeChange(
         await this.buildExportZIP((await this.uiStorage.readValues()).values),
       );
-      this.uiLog.log(`Backup before delete - written to ${written}`);
+      this.uiLog.log(`Backup before change - written to ${written}`);
       return true;
     } catch (ex) {
       this.uiLog.error(
-        'Backup before delete - could not be written, nothing is deleted',
+        'Backup before change - could not be written, nothing is changed',
         ex,
       );
       return false;
@@ -621,7 +622,7 @@ export class UIExportImportHelper {
 
     const generalWriter = new TextWriter();
     const generalImportText = await foundGeneralEntry.getData(generalWriter);
-    let importJSONData = JSON.parse(generalImportText);
+    const importJSONData = JSON.parse(generalImportText);
 
     // handle chunked import data
     for (const c of EXPORT_CHUNKING_CONFIG) {
@@ -658,7 +659,7 @@ export class UIExportImportHelper {
     const parsedJSON: any = await this.readBackupZIPFile();
 
     //const biggestAutomaticBackupFileContent = await this.__getBiggestAutomaticBackupFileContent();
-    let isAutomaticBackup: boolean = false;
+    const isAutomaticBackup = false;
     let fileData: any;
     this.uiLog.log(
       '__getBiggerFileBackupOrAutomatic - Get backup and automatic backup and check besides',
@@ -719,7 +720,7 @@ export class UIExportImportHelper {
         // counted the same way (UIStorage.hasCorruptedData), so copies it
         // still stores before the cleanup do not hide a lost entry either.
         await this.uiStorage.removeDuplicateEntries(fileData);
-        let importBackup: boolean = false;
+        let importBackup = false;
         if (!hasData && isAutomaticBackup === false) {
           /**We don't have any data, so we import the latest file data
            * But we just import the latest backup file data, and not the latest automatic backup, because we sort by biggest size.

@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
+import { TranslateService } from '@ngx-translate/core';
+
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIToast } from '../../../services/uiToast';
@@ -35,7 +37,11 @@ describe('MillActionRunner', () => {
     commands = jasmine.createSpyObj<MillCommands>('MillCommands', [
       'archive',
       'unarchive',
+      'merge',
+      'split',
     ]);
+    commands.merge.and.callFake(step('merge'));
+    commands.split.and.callFake(step('split', 'DF64 SSP'));
     commands.archive.and.callFake(step('archive'));
     commands.unarchive.and.callFake(step('unarchive'));
     deletes = jasmine.createSpyObj<DeleteCommands>('DeleteCommands', [
@@ -45,18 +51,24 @@ describe('MillActionRunner', () => {
     deletes.brewCount.and.callFake(() => brews);
     deletes.deleteMill.and.callFake(step('delete', 'deleted' as const));
     backup = jasmine.createSpyObj<BackupCommands>('BackupCommands', [
-      'backupBeforeDelete',
+      'backupBeforeChange',
     ]);
-    backup.backupBeforeDelete.and.callFake(step('backup'));
+    backup.backupBeforeChange.and.callFake(step('backup'));
     const settings = jasmine.createSpyObj<SettingsCommands>(
       'SettingsCommands',
-      ['resetFilters'],
+      ['resetFilters', 'mergeMillFilters'],
     );
     settings.resetFilters.and.callFake(step('filters reset'));
+    settings.mergeMillFilters.and.callFake(step('filters merged'));
     toast = jasmine.createSpyObj<UIToast>('UIToast', [
       'showUndoToast',
       'announceUndone',
+      'showInfoToast',
     ]);
+    toast.showInfoToast.and.callFake((message) => {
+      steps.push(`toast ${message}`);
+      return Promise.resolve();
+    });
     toast.showUndoToast.and.callFake((key, params) => {
       steps.push(`undo offered ${key} ${params.name}`);
       return Promise.resolve(undo);
@@ -79,6 +91,13 @@ describe('MillActionRunner', () => {
         { provide: SettingsCommands, useValue: settings },
         { provide: UIToast, useValue: toast },
         { provide: UIAlert, useValue: alert },
+        {
+          provide: TranslateService,
+          useValue: {
+            instant: (key: string, params?: { name?: string }) =>
+              `${key} ${params?.name ?? ''}`.trim(),
+          },
+        },
         {
           provide: UIAnalytics,
           useValue: {
@@ -190,7 +209,7 @@ describe('MillActionRunner', () => {
 
   it('deletes nothing when the backup fails', async () => {
     brews = 4;
-    backup.backupBeforeDelete.and.callFake(step('backup', false));
+    backup.backupBeforeChange.and.callFake(step('backup', false));
     expect(
       await runner.delete(
         NICHE,
@@ -199,5 +218,59 @@ describe('MillActionRunner', () => {
     ).toBe('failed');
     expect(deletes.deleteMill.calls.count()).toBe(0);
     expect(steps.at(-1)).toBe('message DELETE_BACKUP_FAILED');
+  });
+
+  describe('merging and splitting', () => {
+    const PICKS = [{ uuid: 'ssp', name: 'SSP' }];
+
+    it('backs up before it merges, then the filters name the target', async () => {
+      expect(await runner.merge('df64', PICKS, 'Original')).toBe('merged');
+      expect(steps).toEqual(['backup', 'merge', 'filters merged']);
+      expect(commands.merge.calls.mostRecent().args).toEqual([
+        'df64',
+        PICKS,
+        'Original',
+      ]);
+    });
+
+    it('changes nothing when the backup fails', async () => {
+      backup.backupBeforeChange.and.callFake(step('backup', false));
+
+      expect(await runner.merge('df64', PICKS, 'Original')).toBe('backup');
+      expect(steps).toEqual(['backup']);
+    });
+
+    it('says when merging failed and leaves the filters', async () => {
+      commands.merge.and.callFake(step('merge', false));
+
+      expect(await runner.merge('df64', PICKS, 'Original')).toBe('failed');
+      expect(steps).toEqual(['backup', 'merge']);
+    });
+
+    it('splits after a backup and says where the brews went', async () => {
+      expect(await runner.split('df64', 'ssp')).toBeTrue();
+      expect(steps).toEqual([
+        'backup',
+        'split',
+        'toast MILL_SPLIT_DONE DF64 SSP',
+      ]);
+    });
+
+    it('splits nothing when the backup fails, and says so', async () => {
+      backup.backupBeforeChange.and.callFake(step('backup', false));
+
+      expect(await runner.split('df64', 'ssp')).toBeFalse();
+      expect(steps).toEqual(['backup', 'message MILL_SPLIT_BACKUP_FAILED']);
+    });
+
+    it('reports a split that changed nothing', async () => {
+      commands.split.and.callFake(() => {
+        steps.push('split');
+        return Promise.resolve(undefined);
+      });
+
+      expect(await runner.split('df64', 'ssp')).toBeFalse();
+      expect(steps).toEqual(['backup', 'split', 'message ERROR_OCCURED']);
+    });
   });
 });

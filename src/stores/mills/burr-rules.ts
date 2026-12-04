@@ -253,7 +253,8 @@ function gramsOf(brew: Record<string, unknown>): number {
     : 0;
 }
 
-function baseBurr(mill: BurrMill, name: string): IMillBurr {
+/** The base burrs of `mill`: its uuid and time, a copy of its scale and speed. */
+export function baseBurr(mill: BurrMill, name: string): IMillBurr {
   return {
     config: {
       uuid: mill.config.uuid,

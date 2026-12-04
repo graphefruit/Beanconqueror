@@ -51,10 +51,15 @@ test('the menu names the brews and offers archiving or restoring', async ({
   expect(await menuEntries(page, MILLS.hand)).toEqual([
     'Show brews · 5',
     'Archive',
+    'Merge grinders',
     'Delete',
   ]);
   // Without brews there is nothing to show.
-  expect(await menuEntries(page, MILLS.unused)).toEqual(['Archive', 'Delete']);
+  expect(await menuEntries(page, MILLS.unused)).toEqual([
+    'Archive',
+    'Merge grinders',
+    'Delete',
+  ]);
   await archiveChip(page).click();
   expect(await menuEntries(page, MILLS.archived)).toEqual([
     'Show brews · 1',
@@ -168,7 +173,7 @@ test('a grinder without brews is deleted without a question once Undo is gone', 
   await expect
     .poll(() => storedMills(page))
     .toEqual(data.MILL.filter((mill) => mill !== unused));
-  expect(((await readStoredValue<unknown[]>(page, 'BREWS')) ?? []).length).toBe(
+  expect((await readStoredValue<unknown[]>(page, 'BREWS')) ?? []).toHaveLength(
     data.BREWS.length,
   );
   await expect
@@ -197,7 +202,7 @@ test('a grinder with brews is archived instead, or deleted with its brews', asyn
   await startWithMills(page, data);
   const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
   const own = data.BREWS.filter((brew) => brew.mill === hand.config.uuid);
-  expect(own.length).toBe(5);
+  expect(own).toHaveLength(5);
 
   await millAction(page, MILLS.hand, 'Delete');
   const sheet = page.getByRole('dialog', { name: 'Used in 5 brews' });
@@ -227,7 +232,7 @@ test('a grinder with brews is archived instead, or deleted with its brews', asyn
     .toBe(true);
   const brews =
     (await readStoredValue<{ mill: string }[]>(page, 'BREWS')) ?? [];
-  expect(brews.length).toBe(data.BREWS.length - own.length);
+  expect(brews).toHaveLength(data.BREWS.length - own.length);
   expect(brews.some((brew) => brew.mill === hand.config.uuid)).toBe(false);
 });
 

@@ -1,5 +1,6 @@
 import { inject, Service } from '@angular/core';
 
+import { mergedFilter } from '../mills/merge-rules';
 import { ConnectedDevice, recordConnected } from './known-device-rules';
 import {
   applyPatch,
@@ -42,6 +43,21 @@ export class SettingsCommands {
   public resetFilters(): Promise<boolean> {
     return this.settings.update((draft) => {
       resetFilters(draft);
+    });
+  }
+
+  /** The brew filters name `target` instead of the grinders merged into it. */
+  public mergeMillFilters(
+    sources: ReadonlySet<string>,
+    target: string,
+  ): Promise<boolean> {
+    return this.settings.update((draft) => {
+      for (const filter of [
+        draft.brew_filter.OPEN,
+        draft.brew_filter.ARCHIVED,
+      ]) {
+        filter.mill = mergedFilter(filter.mill ?? [], sources, target);
+      }
     });
   }
 

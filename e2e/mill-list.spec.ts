@@ -33,7 +33,7 @@ test('the grinder page lists the current grinders by name with three values', as
     MILLS.hand,
     MILLS.unused,
   ]);
-  await expectScreenContract(page, { heading: 'Grinders' });
+  await expectScreenContract(page, { heading: 'Grinders 3' });
 
   expect(await values(page, MILLS.electric)).toEqual([
     '1',

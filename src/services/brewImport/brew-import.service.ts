@@ -17,6 +17,8 @@ import type {
   IHandoffFlow,
   IHandoffMetric,
 } from '../../interfaces/brew/IHandoff';
+import { IMill } from '../../interfaces/mill/iMill';
+import { mergedMillByName } from '../../stores/mills/merge-rules';
 import { UIAlert } from '../uiAlert';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -127,12 +129,18 @@ export class BrewImportService {
     }
 
     if (envelope.brew.grinderName) {
-      const match = this.findUniqueByName(
-        this.millStorage.getAllEntries(),
-        envelope.brew.grinderName,
-        'Grinder',
-      );
+      const merged = this.mergedMill(envelope.brew.grinderName);
+      const match: INameMatchResult = merged
+        ? { uuid: merged.mill }
+        : this.findUniqueByName(
+            this.millStorage.getAllEntries(),
+            envelope.brew.grinderName,
+            'Grinder',
+          );
       brew.mill = match.uuid;
+      if (merged) {
+        brew.mill_burr = merged.burr;
+      }
       if (match.note) {
         notes.push(match.note);
       }
@@ -307,7 +315,30 @@ export class BrewImportService {
     }
 
     const match = this.findNameMatch(this.millStorage.getAllEntries(), name);
-    return match.match === undefined && match.reason === 'no match';
+    return (
+      match.match === undefined &&
+      match.reason === 'no match' &&
+      !this.mergedMill(name)
+    );
+  }
+
+  /**
+   * A grinder that was merged into another is archived, so the name search
+   * leaves it out. Its brews go to the grinder it went to, with its burrs;
+   * only when no current grinder has the name.
+   */
+  private mergedMill(
+    name: string,
+  ): { readonly mill: string; readonly burr: string } | undefined {
+    const mills = this.millStorage.getAllEntries() as IMill[];
+    if (this.findNameMatch(mills, name).match) {
+      return undefined;
+    }
+    return mergedMillByName(
+      mills,
+      name,
+      (a, b) => this.normalizeName(a) === this.normalizeName(b),
+    );
   }
 
   public async createMillFromHandoff(

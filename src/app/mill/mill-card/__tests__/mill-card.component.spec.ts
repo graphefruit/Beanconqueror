@@ -9,6 +9,7 @@ import { IMill } from '../../../../interfaces/mill/iMill';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { MillStore } from '../../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { MillCardComponent } from '../mill-card.component';
 
@@ -52,6 +53,7 @@ describe('MillCardComponent', () => {
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
+        { provide: MillStore, useValue: { entries: signal([]) } },
         {
           provide: BrewUsageStore,
           useValue: { byMill: usage, storedBrewsOf: () => [] },

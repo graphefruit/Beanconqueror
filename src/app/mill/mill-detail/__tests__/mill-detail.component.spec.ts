@@ -12,6 +12,7 @@ import { UIImage } from '../../../../services/uiImage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { freezeInDev } from '../../../../stores/core/read-only';
+import { MillStore } from '../../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { MillFormFocus } from '../../mill-form/mill-form.component';
@@ -58,6 +59,7 @@ describe('MillDetailComponent', () => {
     TestBed.configureTestingModule({
       imports: [MillDetailComponent, TranslateModule.forRoot()],
       providers: [
+        { provide: MillStore, useValue: { entries: signal([]) } },
         provideZonelessChangeDetection(),
         {
           provide: BrewUsageStore,

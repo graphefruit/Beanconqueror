@@ -1,3 +1,5 @@
+import moment from 'moment';
+
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { EquipmentUsage } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
@@ -106,6 +108,28 @@ function lastGrindOf(
     lastGrind: text === '' ? undefined : text,
     lastGrindHeard: undefined,
   };
+}
+
+/**
+ * When a grinder was used last: "Today", "Yesterday", else the date of unix
+ * seconds `at` in `dateFormat`; undefined without a brew.
+ */
+export function lastUsedText(
+  at: number | undefined,
+  dateFormat: string,
+  t: (key: string) => string,
+  now: moment.Moment = moment(),
+): string | undefined {
+  if (at === undefined || at < 0) {
+    return undefined;
+  }
+  const day = moment.unix(at);
+  if (day.isSame(now, 'day')) {
+    return t('TODAY');
+  }
+  return day.isSame(now.clone().subtract(1, 'day'), 'day')
+    ? t('YESTERDAY')
+    : day.format(dateFormat);
 }
 
 /** The grinders whose name has a word starting with `query`. */

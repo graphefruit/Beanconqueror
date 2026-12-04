@@ -26,13 +26,14 @@ import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { burrUses, installedBurr } from '../../../stores/mills/burr-rules';
 import { grindScaleOf } from '../../../stores/mills/grind-scale';
+import { mergedInto } from '../../../stores/mills/merge-rules';
 import { countKey, millCardFacts } from '../../../stores/mills/mill-card-rules';
 import {
   DetailBurr,
   detailBurrs,
 } from '../../../stores/mills/mill-detail-rules';
 import { scaleSummary } from '../../../stores/mills/mill-form-rules';
-import { toLegacyMill } from '../../../stores/mills/mill.store';
+import { MillStore, toLegacyMill } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { MillFormFocus } from '../mill-form/mill-form.component';
@@ -149,6 +150,7 @@ interface FieldRow {
 })
 export class MillDetailComponent {
   private readonly usage = inject(BrewUsageStore);
+  private readonly millStore = inject(MillStore);
   private readonly settings = inject(SettingsStore).settings;
   private readonly translate = inject(TranslateService);
   private readonly uiImage = inject(UIImage);
@@ -189,10 +191,15 @@ export class MillDetailComponent {
     }),
   );
 
-  /** Kind, or the installed burrs, and the scale. */
+  /** Kind, or the installed burrs, and the scale; where a merged one went. */
   protected readonly meta = computed(() => {
     const facts = this.facts();
+    const mill = this.mill();
+    const into = mill.finished
+      ? mergedInto(this.millStore.entries(), mill.config.uuid)
+      : undefined;
     return [
+      into ? this.t('MILL_CARD_MERGED', { name: into.name }) : '',
       facts.installed
         ? this.t('MILL_CARD_INSTALLED', { name: facts.installed })
         : facts.kind

@@ -204,11 +204,12 @@ export class BackupCommands {
   }
 
   /**
-   * Saves all data into a backup file before an entry is deleted together
-   * with its brews; false when that failed, and nothing may be deleted.
+   * Saves all data into a backup file before a change of many brews
+   * (deleting with brews, merging, splitting); false when that failed, and
+   * nothing may be changed.
    */
-  public backupBeforeDelete(): Promise<boolean> {
-    return this.uiExportImportHelper.writeBackupBeforeDelete();
+  public backupBeforeChange(): Promise<boolean> {
+    return this.uiExportImportHelper.writeBackupBeforeChange();
   }
 
   /** What the device holds, compared with a file before an import. */

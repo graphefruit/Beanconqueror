@@ -1,0 +1,57 @@
+.question {
+  margin: var(--bq-space-4) var(--bq-content-gutter) 0;
+  font-size: var(--bq-type-lead);
+  line-height: var(--bq-leading-heading);
+  font-weight: 600;
+}
+
+.step {
+  display: block;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  font-weight: 400;
+  color: var(--bq-text-secondary);
+}
+
+.lead,
+.preview {
+  margin: var(--bq-space-2) var(--bq-content-gutter) 0;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-2);
+  padding-inline-start: var(--bq-space-6);
+}
+
+.group {
+  margin: var(--bq-space-4) var(--bq-content-gutter) 0;
+  font-size: var(--bq-type-subhead);
+  line-height: var(--bq-leading-subhead);
+}
+
+.failure {
+  color: var(--ion-color-danger);
+}
+
+.label,
+.hint {
+  display: block;
+}
+
+.hint {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+ion-checkbox::part(label),
+ion-radio::part(label) {
+  white-space: normal;
+}
+
+ion-footer .bq-btnline {
+  justify-content: flex-end;
+  padding: var(--bq-space-2) var(--bq-content-gutter);
+}

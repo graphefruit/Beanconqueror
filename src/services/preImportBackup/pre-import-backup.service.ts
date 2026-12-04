@@ -28,7 +28,7 @@ const MIGRATION_FILE_NAME_PREFIX = 'Beanconqueror_pre_migration_';
 
 const DECLINED_FILE_NAME_PREFIX = 'Beanconqueror_declined_backup_';
 
-const DELETE_FILE_NAME_PREFIX = 'Beanconqueror_pre_delete_';
+const CHANGE_FILE_NAME_PREFIX = 'Beanconqueror_pre_change_';
 
 /** The time in UTC in the name of a backup, see fileTimestamp(). */
 const TIMESTAMP = /\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}Z/;
@@ -58,19 +58,19 @@ const DECLINED_FILE_NAME_PATTERN = new RegExp(
 );
 
 /**
- * Only files with exactly this name are backups written before an entry was
- * deleted together with its brews.
+ * Only files with exactly this name are backups written before a change of
+ * many brews: deleting an entry with its brews, merging or splitting grinders.
  */
-const DELETE_FILE_NAME_PATTERN = new RegExp(
-  `^${DELETE_FILE_NAME_PREFIX}${TIMESTAMP.source}\\.zip$`,
+const CHANGE_FILE_NAME_PATTERN = new RegExp(
+  `^${CHANGE_FILE_NAME_PREFIX}${TIMESTAMP.source}\\.zip$`,
 );
 
 /**
- * Whether the file named `_name` is a backup written before an entry was
- * deleted together with its brews. The app never deletes it.
+ * Whether the file named `_name` is a backup written before a change of many
+ * brews (writeBeforeChange()).
  */
-export function isDeleteBackup(_name: string): boolean {
-  return DELETE_FILE_NAME_PATTERN.test(_name);
+export function isChangeBackup(_name: string): boolean {
+  return CHANGE_FILE_NAME_PATTERN.test(_name);
 }
 
 /**
@@ -203,7 +203,7 @@ function isAnyBackupFile(_name: string): boolean {
     FILE_NAME_PATTERN.test(_name) ||
     isMigrationBackup(_name) ||
     isDeclinedBackup(_name) ||
-    isDeleteBackup(_name)
+    isChangeBackup(_name)
   );
 }
 
@@ -324,16 +324,17 @@ export class PreImportBackupService {
   }
 
   /**
-   * Writes `_zip`, all data before an entry is deleted together with its
-   * brews, as a backup the app never deletes, and resolves its path. Rejects
-   * when the file could not be written; it is written like those of write().
+   * Writes `_zip`, all data before a change of many brews: deleting an
+   * entry together with its brews, merging or splitting grinders. Resolves
+   * its path; rejects when the file could not be written. It is written like
+   * those of write().
    */
-  public async writeBeforeDelete(
+  public async writeBeforeChange(
     _zip: Blob,
     _now: Date = new Date(),
   ): Promise<string> {
     return this.writeComplete(
-      `${PRE_IMPORT_BACKUP_FOLDER}/${DELETE_FILE_NAME_PREFIX}${fileTimestamp(_now)}.zip`,
+      `${PRE_IMPORT_BACKUP_FOLDER}/${CHANGE_FILE_NAME_PREFIX}${fileTimestamp(_now)}.zip`,
       _zip,
     );
   }
