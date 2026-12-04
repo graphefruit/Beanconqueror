@@ -63,6 +63,7 @@ test('the app setting turns the motion off', async ({ page }) => {
           ['ion-segment-button', '--indicator-transition'],
           ['ion-toggle', '--handle-transition'],
           ['ion-checkbox', '--transition'],
+          ['ion-fab-button', '--transition'],
         ] as const
       ).map(([tag, property]) => {
         const element = document.createElement(tag);
@@ -74,7 +75,7 @@ test('the app setting turns the motion off', async ({ page }) => {
         return value;
       }),
     ),
-  ).toEqual(['none', 'none', 'none']);
+  ).toEqual(['none', 'none', 'none', 'none']);
   // A page change then runs without an animation.
   await pressHardwareBack(page);
   await expect(page).not.toHaveURL(/\/settings\/darstellung$/);

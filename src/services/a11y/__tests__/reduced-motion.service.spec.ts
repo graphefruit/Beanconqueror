@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { Chart } from 'chart.js';
+
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -18,6 +20,7 @@ describe('ReducedMotion', () => {
   };
   let root: HTMLElement;
   let ionicConfig: jasmine.Spy;
+  let chartDefaults: MotionTargets['chartDefaults'];
   let settings: ReturnType<typeof signal<DeepReadonly<ISettings>>>;
 
   function create(
@@ -39,6 +42,7 @@ describe('ReducedMotion', () => {
     );
     root = document.createElement('html');
     ionicConfig = jasmine.createSpy('set');
+    chartDefaults = { animation: { duration: 1000 } };
     settings = signal({
       reduce_motion: reduceMotion,
     } as DeepReadonly<ISettings>);
@@ -51,6 +55,7 @@ describe('ReducedMotion', () => {
             systemQuery: systemPrefers === null ? null : query,
             root,
             ionicConfig: () => ({ set: ionicConfig }),
+            chartDefaults,
           } satisfies MotionTargets,
         },
       ],
@@ -63,6 +68,9 @@ describe('ReducedMotion', () => {
   function expectApplied(reduce: boolean): void {
     expect(root.getAttribute(REDUCE_MOTION_ATTRIBUTE)).toBe(String(reduce));
     expect(ionicConfig).toHaveBeenCalledWith('animated', !reduce);
+    expect(chartDefaults.animation).toEqual(
+      reduce ? false : { duration: 1000 },
+    );
   }
 
   it('leaves the motion on by default', () => {
@@ -134,6 +142,7 @@ describe('ReducedMotion', () => {
             systemQuery: null,
             root: document.createElement('html'),
             ionicConfig: () => undefined,
+            chartDefaults: { animation: {} },
           } satisfies MotionTargets,
         },
       ],
@@ -157,5 +166,6 @@ describe('MOTION_TARGETS', () => {
     expect(targets.ionicConfig()).toBe(
       ionic.Ionic?.config as ReturnType<MotionTargets['ionicConfig']>,
     );
+    expect(targets.chartDefaults).toBe(Chart.defaults);
   });
 });

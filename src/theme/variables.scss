@@ -161,7 +161,22 @@
     --handle-transition: none;
   }
 
-  ion-checkbox {
+  ion-checkbox,
+  ion-fab-button {
     --transition: none;
+  }
+
+  // Without such a property, the parts Ionic exposes are the way in.
+  ion-select::part(label),
+  ion-select::part(icon),
+  ion-range::part(knob),
+  ion-range::part(pin) {
+    transition: none;
+  }
+
+  // Own rule: a browser without pseudo-elements after ::part() would drop a
+  // whole selector list containing it.
+  ion-range::part(knob)::before {
+    transition: none;
   }
 }
