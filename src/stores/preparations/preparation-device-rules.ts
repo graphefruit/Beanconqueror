@@ -151,3 +151,24 @@ export function turnOnMachineSettings(
   settings.bluetooth_scale_stay_connected = true;
   settings.wake_lock = true;
 }
+
+/** The power state a machine reported; unknown until it answers, or when it cannot be reached. */
+export type MachinePower = 'unknown' | 'on' | 'off';
+
+/**
+ * Which switches the menu of a method offers. A machine on the network offers
+ * both until it reports its state, so an unreachable machine is told about
+ * when switched rather than its entries missing.
+ */
+export function machinePowerChoices(
+  type: PreparationDeviceType | undefined,
+  power: MachinePower,
+): { on: boolean; off: boolean } {
+  const switchable =
+    type === PreparationDeviceType.SANREMO_YOU ||
+    type === PreparationDeviceType.XENIA;
+  return {
+    on: switchable && power !== 'on',
+    off: switchable && power !== 'off',
+  };
+}

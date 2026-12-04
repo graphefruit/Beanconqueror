@@ -30,6 +30,7 @@ import { PreparationCommands } from '../../../stores/preparations/preparation-co
 import {
   ActionsPopoverComponent,
   PopoverAction,
+  PopoverItem,
 } from '../../actions-popover/actions-popover.component';
 import { PreparationInformationCardComponent } from '../preparation-information-card.component';
 
@@ -460,6 +461,73 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     expect(modalController.create.calls.count()).toBe(1);
     expect(showBrews.calls.allArgs()).toEqual([['p1', 'preparation']]);
     expect(del.calls.count()).toBe(1);
+  });
+
+  describe('with a machine that switches on and off', () => {
+    const sanremo = () =>
+      stored({
+        type: PREPARATION_TYPES.SANREMO_YOU,
+        connectedPreparationDevice: {
+          type: 'SANREMO_YOU',
+          url: 'http://192.168.1.20',
+          customParams: {},
+        } as never,
+      });
+
+    /** The roles the open menu offers once the machine has answered or failed to. */
+    async function offeredWith(device: object): Promise<string[]> {
+      spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(
+        device as PreparationDevice,
+      );
+      let items: PopoverItem[] = [];
+      let close: (role: string | undefined) => void = () => undefined;
+      spyOn(ActionsPopoverComponent, 'pick').and.callFake((_c, options) => {
+        items = options.items;
+        return new Promise((resolve) => (close = resolve));
+      });
+      const shown = render(sanremo()).componentInstance.showPreparationActions(
+        new Event('click'),
+      );
+      await new Promise((resolve) => setTimeout(resolve));
+      const roles = items
+        .filter((item) =>
+          typeof item.visible === 'function'
+            ? item.visible()
+            : item.visible !== false,
+        )
+        .map((item) => (item.itemType === 'action' ? item.role : item.itemType))
+        .slice(0, 4);
+      close(undefined);
+      await shown;
+      return roles;
+    }
+
+    it('offers both switches when the machine does not answer, so choosing one tells why it failed', async () => {
+      const roles = await offeredWith({
+        deviceConnected: () => Promise.reject(new Error('timeout')),
+      });
+
+      expect(roles).toEqual([
+        'header',
+        PREPARATION_ACTION.TURN_MACHINE_ON,
+        PREPARATION_ACTION.TURN_MACHINE_OFF,
+        'divider',
+      ]);
+    });
+
+    it('offers only the switch that changes the state the machine reported', async () => {
+      const on = await offeredWith({
+        deviceConnected: () => Promise.resolve(true),
+        isMachineTurnedOn: () => Promise.resolve(true),
+      });
+
+      expect(on).toEqual([
+        'header',
+        PREPARATION_ACTION.TURN_MACHINE_OFF,
+        'divider',
+        PREPARATION_ACTION.DETAIL,
+      ]);
+    });
   });
 
   it('reports a machine that could not be switched because the device failed', async () => {

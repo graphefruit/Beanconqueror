@@ -10,6 +10,7 @@ import {
   completedConnection,
   deviceParams,
   initialConnection,
+  machinePowerChoices,
   normalizeDeviceUrl,
   turnOnMachineSettings,
 } from '../preparation-device-rules';
@@ -195,5 +196,33 @@ describe('preparation device rules', () => {
       bluetooth_scale_stay_connected: true,
       wake_lock: true,
     });
+  });
+
+  it('offers to switch a networked machine, both ways until it reports its state', () => {
+    for (const type of [
+      PreparationDeviceType.SANREMO_YOU,
+      PreparationDeviceType.XENIA,
+    ]) {
+      expect(machinePowerChoices(type, 'unknown')).toEqual({
+        on: true,
+        off: true,
+      });
+      expect(machinePowerChoices(type, 'on')).toEqual({ on: false, off: true });
+      expect(machinePowerChoices(type, 'off')).toEqual({
+        on: true,
+        off: false,
+      });
+    }
+    for (const type of [
+      PreparationDeviceType.NONE,
+      PreparationDeviceType.MOVE2,
+      PreparationDeviceType.METICULOUS,
+      undefined,
+    ]) {
+      expect(machinePowerChoices(type, 'unknown')).toEqual({
+        on: false,
+        off: false,
+      });
+    }
   });
 });
