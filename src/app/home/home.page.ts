@@ -5,6 +5,7 @@ import {
   DOCUMENT,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -23,11 +24,13 @@ import { personOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 import { fromEvent, merge } from 'rxjs';
 
+import { NavRailComponent } from '../../components/nav-rail/nav-rail.component';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { hasActive } from '../../stores/brews/brew-overview-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { tabBarIconsOnly } from '../../stores/settings/display-rules';
+import { homeNavItems, HomeTab } from './home-nav';
 
 /**
  * The user's text size as a share of 16px: what 1rem measures. Measured rather
@@ -59,18 +62,23 @@ function textScale(document: Document): number {
     IonIcon,
     IonLabel,
     IonBadge,
+    NavRailComponent,
   ],
 })
 export class HomePage {
   private readonly beans = inject(BeanStore).entries;
   private readonly preparations = inject(PreparationStore).entries;
   private readonly mills = inject(MillStore).entries;
+  private readonly tabs = viewChild(IonTabs);
 
-  public readonly beansExist = computed(() => hasActive(this.beans()));
-  public readonly preparationsExist = computed(() =>
-    hasActive(this.preparations()),
+  public readonly navItems = computed(() =>
+    homeNavItems({
+      beansExist: hasActive(this.beans()),
+      preparationsExist: hasActive(this.preparations()),
+      millsExist: hasActive(this.mills()),
+    }),
   );
-  public readonly millsExist = computed(() => hasActive(this.mills()));
+  public readonly selectedTab = signal<string | undefined>(undefined);
 
   /** At a large text size; the labels then stay for screen readers only. */
   public readonly iconsOnly = signal(false);
@@ -86,6 +94,11 @@ export class HomePage {
     merge(inject(Platform).resume, fromEvent(window, 'resize'))
       .pipe(takeUntilDestroyed())
       .subscribe(measure);
+  }
+
+  /** The rail switches sections through the tabs, so each keeps its stack as with the tab bar. */
+  public selectTab(tab: HomeTab): void {
+    void this.tabs()?.select(tab);
   }
 }
 

@@ -2161,6 +2161,7 @@
         "OPENS_QUESTION": "Opens a question",
         "TAB_HINT_NO_BEAN": "{{tab}}, no available bean",
         "TAB_HINT_NO_PREPARATION_OR_MILL": "{{tab}}, a preparation method or grinder is missing",
+        "MAIN_NAVIGATION": "Main",
         "STEPPER_DECREASE": "{{name}} {{value}}, decrease",
         "STEPPER_INCREASE": "{{name}} {{value}}, increase",
         "STEPPER_OFF_DECREASE": "{{name}}: off, decrease",

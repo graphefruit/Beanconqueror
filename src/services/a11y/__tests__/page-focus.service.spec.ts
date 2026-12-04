@@ -199,6 +199,19 @@ describe('PageFocusService', () => {
     expect(document.activeElement).toBe(homeTab);
   });
 
+  it('leaves focus on a link of the navigation rail', () => {
+    const rail = document.createElement('app-nav-rail');
+    const brews = document.createElement('a');
+    brews.href = '/home/brews';
+    rail.append(brews);
+    root.append(rail);
+    brews.focus();
+
+    navigate(profile, settings);
+
+    expect(document.activeElement).toBe(brews);
+  });
+
   it('leaves focus alone while a dialog is open', async () => {
     await presented('ion-modal');
     settingsLink.focus();

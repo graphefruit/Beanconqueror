@@ -121,6 +121,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/mill-edit.spec.ts': ['@mill'],
   'e2e/mill-list.spec.ts': ['@mill', '@profile', '@date'],
   'e2e/mill-select.spec.ts': ['@mill', '@brew', '@date'],
+  'e2e/nav-rail.spec.ts': ['@layout', '@a11y', '@app'],
   'e2e/navigation.spec.ts': ['@app', '@profile'],
   'e2e/overlay-stack-a11y.spec.ts': ['@a11y'],
   'e2e/overlays.spec.ts': ['@a11y'],

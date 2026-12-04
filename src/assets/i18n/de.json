@@ -2161,6 +2161,7 @@
         "OPENS_QUESTION": "Öffnet eine Frage",
         "TAB_HINT_NO_BEAN": "{{tab}}, keine verfügbare Bohne",
         "TAB_HINT_NO_PREPARATION_OR_MILL": "{{tab}}, eine Zubereitungsmethode oder Mühle fehlt",
+        "MAIN_NAVIGATION": "Hauptnavigation",
         "STEPPER_DECREASE": "{{name}} {{value}}, verringern",
         "STEPPER_INCREASE": "{{name}} {{value}}, erhöhen",
         "STEPPER_OFF_DECREASE": "{{name}}: aus, verringern",

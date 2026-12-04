@@ -1,11 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { tabKey } from './keyboard';
+import { openTab } from './navigation';
 
 /** Layout measurements shared by the tablet and phone-landscape specs. */
 
 export interface Layout {
-  viewportWidth: number;
+  /** The front page; beside the navigation rail of a landscape tablet it is narrower than the viewport. */
+  pageLeft: number;
+  pageWidth: number;
   maxWidth: number;
   buttonMaxWidth: number;
   /** Visible blocks of the front page's content and footer: [left, right]. */
@@ -75,8 +78,10 @@ export async function measureLayout(page: Page): Promise<Layout> {
       .filter((element) => element.scrollWidth > element.clientWidth + 1)
       .map(nameOf);
 
+    const area = front.getBoundingClientRect();
     return {
-      viewportWidth: window.innerWidth,
+      pageLeft: area.left,
+      pageWidth: area.width,
       maxWidth: px('--bq-content-max-width'),
       buttonMaxWidth: px('--bq-button-max-width'),
       blocks,
@@ -179,12 +184,6 @@ export async function measureSheet(page: Page): Promise<SheetPanel> {
       ),
     };
   });
-}
-
-export async function openTab(page: Page, name: string): Promise<void> {
-  const tab = page.getByRole('tab', { name });
-  await tab.click();
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
 /** Opens the bean import sheet from the beans tab. */
