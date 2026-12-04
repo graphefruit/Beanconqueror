@@ -9,9 +9,9 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Deleting a grinder, a preparation method or a green bean: after a question
- * it is removed together with the entries that depend on it, and each
- * removed entry leaves a local note.
+ * Deleting a preparation method or a green bean: after a question it is
+ * removed together with the entries that depend on it, and each removed entry
+ * leaves a local note. A grinder is deleted with Undo (mill-actions.spec.ts).
  */
 
 interface Stored {
@@ -110,17 +110,6 @@ async function deleteAndCheck(
 }
 
 const WITH_BREWS = [
-  {
-    name: 'grinder',
-    key: 'MILL',
-    field: 'mill',
-    entry: 'Grinders',
-    card: 'mill-information-card',
-    options: /^More actions for /,
-    question: (brews: number) =>
-      `Delete grinder? ${brews} brews with this grinder will be deleted as well!`,
-    toast: 'Grinder has been deleted',
-  },
   {
     name: 'preparation method',
     key: 'PREPARATION',

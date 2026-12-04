@@ -203,6 +203,14 @@ export class BackupCommands {
     return this.uiExportImportHelper.savesBackupBeforeImport();
   }
 
+  /**
+   * Saves all data into a backup file before an entry is deleted together
+   * with its brews; false when that failed, and nothing may be deleted.
+   */
+  public backupBeforeDelete(): Promise<boolean> {
+    return this.uiExportImportHelper.writeBackupBeforeDelete();
+  }
+
   /** What the device holds, compared with a file before an import. */
   public deviceSummary(): DataSummary {
     return summarize({

@@ -10,6 +10,7 @@ import {
 import {
   canBeImportedAgain,
   isDeclinedBackup,
+  isDeleteBackup,
   isMigrationBackup,
   PRE_IMPORT_BACKUP_FOLDER,
   PRE_IMPORT_BACKUPS_KEPT,
@@ -534,6 +535,35 @@ describe('PreImportBackupService', () => {
       'Beanconqueror_pre_import_2026-11-03_10-00-00-000Z.zip',
       'Beanconqueror_declined_backup_2026-11-01_12-00-00-000Z.zip',
     ]);
+  });
+
+  it('never deletes a backup before a deletion in the rotation and lists it by its time', async () => {
+    const fake = createFakeFiles();
+    const { service } = setUp(fake.files);
+    const beforeDelete = await service.writeBeforeDelete(
+      new Blob(['data']),
+      new Date(Date.UTC(2026, 10, 1, 12, 0, 0, 0)),
+    );
+    expect(beforeDelete).toBe(
+      `${PRE_IMPORT_BACKUP_FOLDER}/Beanconqueror_pre_delete_2026-11-01_12-00-00-000Z.zip`,
+    );
+    const name = beforeDelete.substring(beforeDelete.indexOf('/') + 1);
+    expect(isDeleteBackup(name)).toBeTrue();
+    expect(isMigrationBackup(name)).toBeFalse();
+
+    const written: string[] = [];
+    for (let day = 2; day <= 5; day++) {
+      const path = await service.write(new Blob(['zip']), {
+        now: new Date(Date.UTC(2026, 10, day, 10, 0, 0, 0)),
+      });
+      written.push(path);
+      await service.removeOldBackups(path);
+    }
+
+    expect([...fake.stored.keys()].sort()).toEqual(
+      [beforeDelete, ...written.slice(-PRE_IMPORT_BACKUPS_KEPT)].sort(),
+    );
+    expect((await service.list()).map((file) => file.name).at(-1)).toBe(name);
   });
 
   it('tells whether a complete declined internal backup was written at or after a time', async () => {

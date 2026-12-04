@@ -71,6 +71,17 @@ describe('SettingsCommands', () => {
     );
   });
 
+  it('empties the brew and bean filters in one write', async () => {
+    legacy.getSettings().brew_filter.OPEN.mill = ['m1'];
+    legacy.getSettings().bean_filter.FROZEN.favourite = true;
+    await legacy.saveSettings(legacy.getSettings());
+
+    expect(await commands.resetFilters()).toBeTrue();
+
+    expect(stored().brew_filter.OPEN.mill).toEqual([]);
+    expect(stored().bean_filter.FROZEN.favourite).toBeFalse();
+  });
+
   it('stores the filters that follow from a new highest rating', async () => {
     legacy.getSettings().brew_filter.OPEN.favourite = true;
 

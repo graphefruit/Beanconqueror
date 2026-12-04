@@ -49,11 +49,9 @@ async function addGrinder(page: Page, name: string): Promise<void> {
 
 async function archiveGrinder(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: /^Grinders/ }).click();
-  await page
-    .locator('mill-information-card')
-    .filter({ hasText: name })
-    .getByRole('button', { name: /^More actions for / })
-    .click();
+  const card = page.getByRole('listitem').filter({ hasText: name });
+  await card.getByRole('button', { expanded: false }).first().click();
+  await card.getByRole('button', { name: /^More actions for / }).click();
   await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back', exact: true }).click();

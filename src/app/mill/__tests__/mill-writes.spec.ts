@@ -5,7 +5,6 @@ import { ModalController } from '@ionic/angular';
 
 import { Mill } from '../../../classes/mill/mill';
 import { Settings } from '../../../classes/settings/settings';
-import { MillInformationCardComponent } from '../../../components/mill-information-card/mill-information-card.component';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { RequiredFields } from '../../../services/a11y/required-fields.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -19,7 +18,10 @@ import { UIToast } from '../../../services/uiToast';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeleteCommands } from '../../../stores/delete-commands';
+import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
 import { MillStore } from '../../../stores/mills/mill.store';
+import { BackupCommands } from '../../../stores/settings/backup-commands';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { MillAddComponent } from '../mill-add/mill-add.component';
@@ -48,6 +50,8 @@ describe('Saving grinders', () => {
   let deleteRemovedPhotos: jasmine.Spy;
   let trackEvent: jasmine.Spy;
   let saveSettings: jasmine.Spy;
+  let resetFilters: jasmine.Spy;
+  let showUndoToast: jasmine.Spy;
 
   const stored = () => db.values.get('MILL') as IMill[];
   /** Messages the user got: from the storage and from the caller. */
@@ -67,17 +71,6 @@ describe('Saving grinders', () => {
     return fixture.componentInstance;
   }
 
-  function card(uuid: string): MillInformationCardComponent {
-    const fixture = TestBed.createComponent(MillInformationCardComponent);
-    fixture.componentRef.setInput(
-      'mill',
-      TestBed.inject(MillStore)
-        .entries()
-        .find((mill) => mill.config.uuid === uuid),
-    );
-    return fixture.componentInstance;
-  }
-
   beforeEach(async () => {
     db = new MemoryDatabase();
     showInfoToast = jasmine.createSpy('showInfoToast');
@@ -89,11 +82,15 @@ describe('Saving grinders', () => {
       .and.resolveTo();
     trackEvent = jasmine.createSpy('trackEvent');
     saveSettings = jasmine.createSpy('saveSettings').and.resolveTo();
+    resetFilters = jasmine.createSpy('resetFilters').and.resolveTo(true);
+    showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     const settings = new Settings();
     TestBed.configureTestingModule({
       providers: [
         ...db.providers(),
-        { provide: UIToast, useValue: { showInfoToast } },
+        { provide: UIToast, useValue: { showInfoToast, showUndoToast } },
+        { provide: SettingsCommands, useValue: { resetFilters } },
+        { provide: BackupCommands, useValue: {} },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: ModalController, useValue: { dismiss } },
         { provide: UIImage, useValue: { deleteRemovedPhotos } },
@@ -118,11 +115,7 @@ describe('Saving grinders', () => {
       ],
     });
     // Not rendered: saving does not go through the template.
-    for (const component of [
-      MillAddComponent,
-      MillEditComponent,
-      MillInformationCardComponent,
-    ]) {
+    for (const component of [MillAddComponent, MillEditComponent]) {
       TestBed.overrideComponent(component, {
         set: { template: '', imports: [] },
       });
@@ -260,31 +253,29 @@ describe('Saving grinders', () => {
   });
 
   describe('on the card', () => {
-    it('archives the grinder and tells of it', async () => {
-      await card('a').archive();
+    const HAND = { uuid: 'a', name: 'Hand' };
+
+    it('archives the grinder and offers to take it back', async () => {
+      expect(await TestBed.inject(MillActionRunner).archive(HAND)).toBeTrue();
 
       expect(stored()[0].finished).toBeTrue();
-      expect(showInfoToast).toHaveBeenCalledOnceWith(
-        'TOAST_MILL_ARCHIVED_SUCCESSFULLY',
-      );
-      expect(saveSettings).toHaveBeenCalledTimes(1);
+      expect(resetFilters).toHaveBeenCalledTimes(1);
+      expect(showUndoToast).toHaveBeenCalledOnceWith('MILL_ARCHIVED_UNDO', {
+        name: 'Hand',
+      });
     });
 
-    // Before, the card archived the grinder in memory, saved it unchecked
-    // and told of success also when the save failed.
     it('tells of the failed save only and leaves the grinder current', async () => {
       db.failingWrites.add('MILL');
-      const archived = card('a');
 
-      await archived.archive();
+      expect(await TestBed.inject(MillActionRunner).archive(HAND)).toBeFalse();
 
       expect(stored()[0].finished).toBeFalse();
       expect(storage.getByUUID('a').finished).toBeFalse();
-      expect(archived.mill().finished).toBeFalse();
       expect(TestBed.inject(MillStore).entries()[0].finished).toBeFalse();
       expect(messages()).toBe(1);
-      expect(showInfoToast).not.toHaveBeenCalled();
-      expect(saveSettings).not.toHaveBeenCalled();
+      expect(showUndoToast).not.toHaveBeenCalled();
+      expect(resetFilters).not.toHaveBeenCalled();
     });
   });
 });

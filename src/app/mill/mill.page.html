@@ -2,43 +2,58 @@
   <app-header [title]="'NAV_MILL' | translate">
     <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
   </app-header>
-  <div class="list-head">
-    <ion-segment (ionChange)="segmentChanged()" [(ngModel)]="segment" class="ion-padding-vertical tabs">
-      <ion-segment-button value="open">
-        <ion-label>
-          {{"CURRENT" | translate }}
-        </ion-label>
-      </ion-segment-button>
-      @if (showArchive()) {
-        <ion-segment-button value="archive">
-          <ion-label>
-            {{"TAB_ARCHIVE" | translate }}
-          </ion-label>
-        </ion-segment-button>
+  @if (showSearch() || showArchiveChip()) {
+    <div class="list-head">
+      @if (showSearch()) {
+        <ion-searchbar
+          [value]="query()"
+          [placeholder]="'MILL_SEARCH' | translate"
+          [searchName]="'MILL_SEARCH' | translate"
+          (ionInput)="search($event)"
+        />
       }
-    </ion-segment>
-  </div>
+      @if (showArchiveChip()) {
+        <div class="chips">
+          <button
+            type="button"
+            class="archive-chip"
+            [attr.aria-pressed]="segment() === 'archive'"
+            (click)="toggleArchive()"
+          >
+            {{ 'TAB_ARCHIVE' | translate }} <span class="count">{{ archiveCount() }}</span>
+          </button>
+        </div>
+      }
+    </div>
+  }
 </ion-header>
 
 <ion-content>
   @let shown = mills();
-  <app-virtual-list [items]="shown" [itemKey]="millKey" [estimateSize]="263">
+  <app-virtual-list [items]="shown" [itemKey]="millKey" [estimateSize]="150">
     @if (shown.length === 0) {
-      <div class="ion-padding ion-text-center">
-        <div>
-          <ion-icon color="inactive" name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
-        </div>
-        <div class="text-color-inactive ion-margin-top">
-          @if (segment() === 'open') {
-            {{"PAGE_MILL_LIST_NO_MILL_EXISTING" | translate}}
+      <div class="empty">
+        <ion-icon name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
+        <p>
+          @if (searching()) {
+            {{ 'MILL_SEARCH_NONE' | translate: { query: query() } }}
+          } @else if (segment() === 'open') {
+            {{ 'PAGE_MILL_LIST_NO_MILL_EXISTING' | translate }}
           } @else {
-            {{"PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING" | translate}}
+            {{ 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING' | translate }}
           }
-        </div>
+        </p>
       </div>
     }
     <ng-template [appVirtualRow]="shown" let-mill>
-      <mill-information-card [mill]="mill" />
+      <app-mill-card
+        [mill]="mill"
+        [expanded]="open() === mill.config.uuid"
+        [menuOpen]="menuFor() === mill.config.uuid"
+        (toggled)="toggle(mill)"
+        (action)="act(mill, $event)"
+        (more)="more(mill, $event)"
+      />
     </ng-template>
   </app-virtual-list>
   <!-- Last in the page: it floats over the bottom right corner of the list. -->

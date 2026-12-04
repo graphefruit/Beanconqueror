@@ -61,7 +61,7 @@ const KEY = /^[A-Z0-9_]+(\.[A-Z0-9_]+)*$/;
 
 /** Calls that show or speak their first argument, translated as a key. */
 const MESSAGE_CALL =
-  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(\s*(['`])([^'`]*)\1/g;
+  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(\s*(['`])([^'`]*)\1/g;
 
 /** The start of every call that shows or speaks a message. */
 const MESSAGE_CALL_START =
@@ -198,6 +198,7 @@ const KEY_COMPOSERS: Readonly<Record<string, readonly string[]>> = {
   deleteQuestion: ['_NONE', '_ONE', '_OTHER'],
   deleteBeanQuestion: ['_NONE', '_ONE', '_OTHER'],
   countLine: ['_COUNT_ONE', '_COUNT_OTHER'],
+  countKey: ['_ONE', '_OTHER'],
 };
 
 /**
@@ -229,7 +230,7 @@ function keysUsed(source: string): [string, boolean][] {
   }
   keys.push(...translatedExpressions(code).flatMap(quotedKeys));
   for (const match of code.matchAll(
-    /translate\.(?:instant|get|stream)\(|\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(/g,
+    /translate\.(?:instant|get|stream)\(|\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(/g,
   )) {
     keys.push(
       ...quotedKeys(firstArgument(code, match.index + match[0].length)),

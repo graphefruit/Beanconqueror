@@ -60,7 +60,7 @@ export function millActions(
     [
       {
         role: A.UNARCHIVE,
-        translationKey: 'UNARCHIVE',
+        translationKey: 'MILL_UNARCHIVE',
         icon: 'beanconqueror-unfinish',
       },
       mill.finished === true,

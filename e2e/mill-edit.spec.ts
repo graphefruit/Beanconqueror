@@ -1,15 +1,15 @@
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
-import { dialogsClosed, showTab } from './support/beans';
+import { dialogsClosed } from './support/beans';
 import {
+  archiveChip,
   createMillDataSet,
   ELECTRIC_NOTE,
-  millAction,
+  millBarAction,
   millCard,
   millField,
   millNames,
   MILLS,
-  millSegment,
   startWithMills,
   storedMill,
   storedMills,
@@ -29,7 +29,7 @@ test('saving an edited grinder stores only the changed values', async ({
   await startWithMills(page, data);
   const before = data.MILL.find((mill) => mill.name === MILLS.electric)!;
 
-  await millAction(page, MILLS.electric, 'Edit');
+  await millBarAction(page, MILLS.electric, 'Edit');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Edit grinder' }),
   ).toBeVisible();
@@ -78,7 +78,7 @@ test('a grinder without a name is not saved', async ({ page }) => {
   const data = createMillDataSet();
   await startWithMills(page, data);
 
-  await millAction(page, MILLS.hand, 'Edit');
+  await millBarAction(page, MILLS.hand, 'Edit');
   await millField(page, 'Name*').fill('');
   await page.getByRole('button', { name: 'Save' }).click();
 
@@ -104,7 +104,7 @@ test('cancelling, the back key and the back button drop the changes without a qu
   ];
 
   for (const way of leave) {
-    await millAction(page, MILLS.hand, 'Edit');
+    await millBarAction(page, MILLS.hand, 'Edit');
     await millField(page, 'Name*').fill('Dropped');
     await way();
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
@@ -120,42 +120,26 @@ test('ticking "Archived?" in the dialog moves the grinder to the archive', async
 }) => {
   await startWithMills(page);
 
-  await millAction(page, MILLS.unused, 'Edit');
+  await millBarAction(page, MILLS.unused, 'Edit');
   await page.getByRole('checkbox', { name: 'Archived?' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Grinder has been edited')).toBeVisible();
   await dialogsClosed(page);
-  expect(await millNames(page)).toEqual([MILLS.electric, MILLS.hand]);
+  await expect
+    .poll(() => millNames(page))
+    .toEqual([MILLS.electric, MILLS.hand]);
   expect((await storedMill(page, MILLS.unused))?.finished).toBe(true);
-  await showTab(millSegment(page, 'Archive'));
-  expect(await millNames(page)).toEqual([MILLS.unused, MILLS.archived]);
+  await archiveChip(page).click();
+  await expect
+    .poll(() => millNames(page))
+    .toEqual([MILLS.unused, MILLS.archived]);
 
   // Taken back the same way.
-  await millAction(page, MILLS.unused, 'Edit');
+  await millBarAction(page, MILLS.unused, 'Edit');
   await page.getByRole('checkbox', { name: 'Archived?' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
-  expect(await millNames(page)).toEqual([MILLS.archived]);
+  await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
   expect((await storedMill(page, MILLS.unused))?.finished).toBe(false);
-});
-
-test('a long press on a card opens the grinder for editing', async ({
-  page,
-}) => {
-  await startWithMills(page);
-
-  // The edit dialog opens while the finger is still down and hides the card
-  // from locators, so the touch ends on the element found before.
-  const card = await millCard(page, MILLS.hand)
-    .locator('ion-card')
-    .elementHandle();
-  await card!.dispatchEvent('touchstart');
-  await page.clock.runFor(600);
-  await card!.dispatchEvent('touchend');
-
-  await expect(
-    page.getByRole('dialog', { name: 'Edit grinder' }),
-  ).toBeVisible();
-  await expect(millField(page, 'Name*')).toHaveValue(MILLS.hand);
 });

@@ -35,6 +35,7 @@ import { Settings } from '../../classes/settings/settings';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
   isDeclinedBackup,
+  isDeleteBackup,
   isMigrationBackup,
   PreImportBackupService,
 } from '../../services/preImportBackup/pre-import-backup.service';
@@ -77,7 +78,9 @@ export function backupListEntry(
       ? 'BACKUP_BEFORE_DATA_UPDATE'
       : isDeclinedBackup(_file.name)
         ? 'BACKUP_DECLINED_AT_START'
-        : undefined,
+        : isDeleteBackup(_file.name)
+          ? 'BACKUP_BEFORE_DELETE'
+          : undefined,
     latest: _latest,
     size: fileSize(_file.size),
     date: moment(_file.mtime).format(`${_dateFormat} HH:mm`),

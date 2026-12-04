@@ -4,6 +4,7 @@ import { ConnectedDevice, recordConnected } from './known-device-rules';
 import {
   applyPatch,
   repairImportedSettings,
+  resetFilters,
   SettingsPatch,
 } from './settings-rules';
 import { SettingsStore } from './settings.store';
@@ -31,6 +32,16 @@ export class SettingsCommands {
     return this.settings.update((draft) => {
       applyPatch(draft, patch);
       recordConnected(draft, device, nowSec);
+    });
+  }
+
+  /**
+   * Empties the brew and bean filters, which may name an entry that was just
+   * archived or deleted.
+   */
+  public resetFilters(): Promise<boolean> {
+    return this.settings.update((draft) => {
+      resetFilters(draft);
     });
   }
 

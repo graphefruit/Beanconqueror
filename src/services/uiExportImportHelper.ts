@@ -471,6 +471,34 @@ export class UIExportImportHelper {
   }
 
   /**
+   * Writes all data into a backup file the app never deletes, before an
+   * entry is deleted together with its brews. Resolves false when the data
+   * could not be read or the file not written; the caller then deletes
+   * nothing. True in the browser, where no file can be written.
+   */
+  public async writeBackupBeforeDelete(): Promise<boolean> {
+    if (!this.preImportBackup.isAvailable()) {
+      this.uiLog.info(
+        'Backup before delete - skipped, there is no file system in the browser',
+      );
+      return true;
+    }
+    try {
+      const written = await this.preImportBackup.writeBeforeDelete(
+        await this.buildExportZIP((await this.uiStorage.readValues()).values),
+      );
+      this.uiLog.log(`Backup before delete - written to ${written}`);
+      return true;
+    } catch (ex) {
+      this.uiLog.error(
+        'Backup before delete - could not be written, nothing is deleted',
+        ex,
+      );
+      return false;
+    }
+  }
+
+  /**
    * Writes the zip of the data together with every photo and flow profile
    * file into `_folder`; see AttachmentExportService.
    */

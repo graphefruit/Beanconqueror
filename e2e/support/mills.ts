@@ -118,31 +118,70 @@ export async function openMillPage(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Add grinder' })).toBeVisible();
 }
 
-/** The cards of the grinder page. A card has neither a role nor a name, so it is found by its element. */
+/**
+ * The cards of the grinder page: the rows of its list, each one button named
+ * with the values of its grinder (R14).
+ */
 export function millCards(page: Page): Locator {
-  return page.locator('mill-information-card').filter({ visible: true });
+  return page.getByRole('listitem').filter({
+    visible: true,
+    has: page
+      .getByRole('button', { expanded: false })
+      .or(page.getByRole('button', { expanded: true })),
+  });
+}
+
+function startsWith(text: string): RegExp {
+  return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ?, `);
 }
 
 export function millCard(page: Page, name: string): Locator {
   return millCards(page).filter({
-    has: page.getByRole('heading', { level: 2, name, exact: true }),
+    has: page.getByRole('button', { name: startsWith(name) }),
   });
+}
+
+/** The button of a card, which opens and closes it. */
+export function millCardButton(page: Page, name: string): Locator {
+  return millCard(page, name).getByRole('button', { name: startsWith(name) });
 }
 
 /** The names of the cards on screen, from top to bottom. */
 export async function millNames(page: Page): Promise<string[]> {
-  return (await millCards(page).getByRole('heading').allInnerTexts()).map(
-    (name) => name.trim(),
+  return millCards(page).evaluateAll((cards) =>
+    cards.map(
+      (card) =>
+        card.querySelector('.title')?.firstChild?.textContent?.trim() ?? '',
+    ),
   );
 }
 
-/** One of the tabs "Current" and "Archive" above the list. */
-export function millSegment(page: Page, name: 'Current' | 'Archive'): Locator {
-  return page.locator('mill').getByRole('tab', { name, exact: true });
+/** The values of a card, by label: Brews, Last used, Last grind setting. */
+export async function millValues(card: Locator): Promise<string[]> {
+  return card.evaluate((element) =>
+    [...element.querySelectorAll('.pair .value')].map(
+      (value) => value.textContent?.trim() ?? '',
+    ),
+  );
 }
 
-/** Opens the menu of a grinder card. */
+/** The chip "Archive n" above the list, there only while grinders are archived. */
+export function archiveChip(page: Page): Locator {
+  return page.getByRole('button', { name: /^Archive \d+$/ });
+}
+
+/** Opens a card, unless it is open. */
+export async function openMillCard(page: Page, name: string): Promise<void> {
+  const button = millCardButton(page, name);
+  if ((await button.getAttribute('aria-expanded')) !== 'true') {
+    await button.click();
+  }
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** Opens the menu "…" of a grinder card. */
 export async function openMillMenu(page: Page, name: string): Promise<void> {
+  await openMillCard(page, name);
   await millCard(page, name)
     .getByRole('button', { name: `More actions for ${name}` })
     .click();
@@ -152,10 +191,24 @@ export async function openMillMenu(page: Page, name: string): Promise<void> {
 export async function millAction(
   page: Page,
   name: string,
-  action: string,
+  action: string | RegExp,
 ): Promise<void> {
   await openMillMenu(page, name);
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
+  await page
+    .getByRole('menuitem', { name: action, exact: typeof action === 'string' })
+    .click();
+}
+
+/** Picks a place of the bar of an opened card: "Edit" or "Details". */
+export async function millBarAction(
+  page: Page,
+  name: string,
+  action: 'Edit' | 'Details',
+): Promise<void> {
+  await openMillCard(page, name);
+  await millCard(page, name)
+    .getByRole('button', { name: action, exact: true })
+    .click();
 }
 
 /** A text field of a grinder dialog; see `beanField` for the disabled copy. */

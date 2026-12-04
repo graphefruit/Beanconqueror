@@ -28,6 +28,8 @@ const MIGRATION_FILE_NAME_PREFIX = 'Beanconqueror_pre_migration_';
 
 const DECLINED_FILE_NAME_PREFIX = 'Beanconqueror_declined_backup_';
 
+const DELETE_FILE_NAME_PREFIX = 'Beanconqueror_pre_delete_';
+
 /** The time in UTC in the name of a backup, see fileTimestamp(). */
 const TIMESTAMP = /\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}Z/;
 
@@ -54,6 +56,22 @@ const MIGRATION_FILE_NAME_PATTERN = new RegExp(
 const DECLINED_FILE_NAME_PATTERN = new RegExp(
   `^${DECLINED_FILE_NAME_PREFIX}(${TIMESTAMP.source})\\.zip$`,
 );
+
+/**
+ * Only files with exactly this name are backups written before an entry was
+ * deleted together with its brews.
+ */
+const DELETE_FILE_NAME_PATTERN = new RegExp(
+  `^${DELETE_FILE_NAME_PREFIX}${TIMESTAMP.source}\\.zip$`,
+);
+
+/**
+ * Whether the file named `_name` is a backup written before an entry was
+ * deleted together with its brews. The app never deletes it.
+ */
+export function isDeleteBackup(_name: string): boolean {
+  return DELETE_FILE_NAME_PATTERN.test(_name);
+}
 
 /**
  * Whether the file named `_name` is a backup written before the data
@@ -184,7 +202,8 @@ function isAnyBackupFile(_name: string): boolean {
   return (
     FILE_NAME_PATTERN.test(_name) ||
     isMigrationBackup(_name) ||
-    isDeclinedBackup(_name)
+    isDeclinedBackup(_name) ||
+    isDeleteBackup(_name)
   );
 }
 
@@ -300,6 +319,21 @@ export class PreImportBackupService {
   ): Promise<string> {
     return this.writeComplete(
       `${PRE_IMPORT_BACKUP_FOLDER}/${DECLINED_FILE_NAME_PREFIX}${fileTimestamp(_now)}.zip`,
+      _zip,
+    );
+  }
+
+  /**
+   * Writes `_zip`, all data before an entry is deleted together with its
+   * brews, as a backup the app never deletes, and resolves its path. Rejects
+   * when the file could not be written; it is written like those of write().
+   */
+  public async writeBeforeDelete(
+    _zip: Blob,
+    _now: Date = new Date(),
+  ): Promise<string> {
+    return this.writeComplete(
+      `${PRE_IMPORT_BACKUP_FOLDER}/${DELETE_FILE_NAME_PREFIX}${fileTimestamp(_now)}.zip`,
       _zip,
     );
   }
@@ -424,8 +458,8 @@ export class PreImportBackupService {
   }
 
   /**
-   * The backups before an import, before the data updates and of declined
-   * internal backups, newest first.
+   * The backups before an import, before the data updates, before a
+   * deletion and of declined internal backups, newest first.
    * None when they cannot be listed; never rejects.
    */
   public async list(): Promise<FileInfo[]> {

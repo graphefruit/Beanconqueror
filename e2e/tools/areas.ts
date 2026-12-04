@@ -232,7 +232,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/components/cupping-radar/': ['@brew'],
   'src/components/graph-information-card/': ['@graph'],
   'src/components/green-bean-information/': ['@roasting'],
-  'src/components/mill-information-card/': ['@mill'],
+  'src/components/ui/': ['@mill', '@settings'],
   'src/components/preparation-information-card/': ['@preparation'],
   'src/components/roasting-machine-information-card/': ['@roasting'],
   'src/components/water-information-card/': ['@water'],

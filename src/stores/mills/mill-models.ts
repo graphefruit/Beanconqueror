@@ -161,12 +161,18 @@ const BY_MAKER = [...MILL_MODELS].sort((a, b) =>
  * accents ("Com", "ek", "mahlkonig", "mahlkoenig").
  */
 export function modelMatches(query: string): MillModel[] {
+  return BY_MAKER.filter((model) => nameMatches(model.name, query));
+}
+
+/**
+ * Whether a word of `name` starts with `query`, ignoring case and accents
+ * ("mahlkoenig" finds Mahlkönig); an empty query matches every name.
+ */
+export function nameMatches(name: string, query: string): boolean {
   const wanted = foldings(query.trim())[0];
-  if (wanted === '') {
-    return [...BY_MAKER];
-  }
-  return BY_MAKER.filter((model) =>
-    foldings(model.name).some((name) => startsAWord(name, wanted)),
+  return (
+    wanted === '' ||
+    foldings(name).some((variant) => startsAWord(variant, wanted))
   );
 }
 

@@ -117,7 +117,6 @@ const LIST_CARDS: Record<string, string> = {
   '/home/brews': 'brew-information',
   '/home/beans': 'bean-information:not(bean-information bean-information)',
   '/home/profile/preparations': 'preparation-information-card',
-  '/home/profile/mills': 'mill-information-card',
   '/home/profile/water': 'water-information-card',
   '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
@@ -298,12 +297,17 @@ for (const language of ['en', 'de'] as const) {
       {
         name: 'grinder details',
         route: '/home/profile/mills',
-        open: (page, t) =>
-          details(
-            page,
-            startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-            t('DETAIL'),
-          ),
+        // A card is one button; opened, its bar offers the details.
+        open: async (page, t) => {
+          await visible(
+            page.getByRole('listitem').getByRole('button', { expanded: false }),
+          )
+            .first()
+            .click();
+          await page
+            .getByRole('button', { name: t('DETAIL'), exact: true })
+            .click();
+        },
       },
       {
         name: 'water details',
