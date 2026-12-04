@@ -1,5 +1,5 @@
 import { IGrindScale } from '../../../interfaces/mill/iMill';
-import { brewSeconds, millGrindStats, ratingDisplay } from '../grind-stats';
+import { brewSeconds, millGrindStats } from '../grind-stats';
 
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
 let counter = 0;
@@ -160,21 +160,5 @@ describe('millGrindStats', () => {
 
     expect(stats.rows.length).toBe(300);
     expect(took).toBeLessThan(250);
-  });
-});
-
-describe('ratingDisplay', () => {
-  it('shows up to 5 as stars with the number and above as points with a bar', () => {
-    expect(ratingDisplay(4.5, 5)).toEqual({
-      kind: 'stars',
-      value: 4.5,
-      max: 5,
-    });
-    expect(ratingDisplay(3, 3)).toEqual({ kind: 'stars', value: 3, max: 3 });
-    expect(ratingDisplay(82, 100)).toEqual({
-      kind: 'points',
-      value: 82,
-      max: 100,
-    });
   });
 });

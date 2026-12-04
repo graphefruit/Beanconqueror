@@ -177,14 +177,3 @@ export function millGrindStats(
       .slice(0, 3),
   };
 }
-
-/**
- * How a brew rating shows: up to a top of 5 as stars with the number, above
- * that as points of the top with a bar ("82/100").
- */
-export function ratingDisplay(
-  rating: number,
-  max: number,
-): { kind: 'stars' | 'points'; value: number; max: number } {
-  return { kind: max <= 5 ? 'stars' : 'points', value: rating, max };
-}
