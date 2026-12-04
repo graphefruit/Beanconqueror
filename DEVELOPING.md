@@ -813,9 +813,10 @@ description. Lint suppressions follow [Running tests](#running-tests).
   may only shrink.
 - Why: Three palettes, 220 `!important`, 433 inline styles; of 556 spacing values 19 use tokens, and
   252 physical directions break right-to-left.
-- Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`, and hex
-  colours in the redesigned folders (the override in `.stylelintrc.json`, which each newly
-  redesigned folder joins); `pnpm check:ratchets` counts the existing uses. Inline `styles` of
+- Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`, and in the
+  redesigned folders hex colours, `!important`, `::ng-deep` and `left`/`right` in `text-align`,
+  `float` and `clear` (the override in `.stylelintrc.json`, which each newly redesigned folder
+  joins); `pnpm check:ratchets` counts the existing uses. Inline `styles` of
   components are not linted.
 
 **R12. Motion only on the compositor, and it can be switched off, in Ionic too.**
