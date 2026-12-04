@@ -27,12 +27,7 @@ import { UIMillStorage } from '../services/uiMillStorage';
 import { UIPreparationStorage } from '../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../services/uiRoastingMachineStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
-import {
-  activeBurrs,
-  burrLabel,
-  BurrMill,
-  showsBurrChoice,
-} from '../stores/mills/burr-rules';
+import { burrChoices, burrLabel, BurrMill } from '../stores/mills/burr-rules';
 
 export type EntityKind =
   | 'bean'
@@ -116,6 +111,8 @@ export class EntityPickerDirective implements DoCheck {
   /** Grinders: offer a row per burrs and take them back in `millBurr`. */
   public readonly withBurrs = input<boolean>(false);
   public readonly millBurr = model<string | undefined>(undefined);
+  /** An edited brew keeps its burrs on offer, even archived ones. */
+  public readonly keepsBurr = input<boolean>(false);
 
   private shownValue: Selection = undefined;
   private shownBurr: string | undefined = undefined;
@@ -142,7 +139,11 @@ export class EntityPickerDirective implements DoCheck {
             }
           : {}),
         ...(this.burrsOffered()
-          ? { withBurrs: true, selectedBurr: this.millBurr() }
+          ? {
+              withBurrs: true,
+              selectedBurr: this.millBurr(),
+              keepsBurr: this.keepsBurr(),
+            }
           : {}),
       },
       id: picker.chooser.COMPONENT_ID,
@@ -217,13 +218,14 @@ export class EntityPickerDirective implements DoCheck {
   /** "Grinder – Burrs" while the grinder offers a choice of burrs. */
   private burrName(_mill: NamedEntry | undefined): string {
     const mill = _mill as (BurrMill & NamedEntry) | undefined;
-    const burr =
-      mill && showsBurrChoice(mill)
-        ? activeBurrs(mill).find(
-            (_burr) => _burr.config.uuid === this.millBurr(),
-          )
-        : undefined;
-    return burr ? burrLabel(mill.name ?? '', burr.name ?? '') : '';
+    const burr = mill
+      ? burrChoices(
+          mill,
+          [],
+          this.keepsBurr() ? this.millBurr() : undefined,
+        ).find((_row) => _row.burr === this.millBurr())
+      : undefined;
+    return burr && mill ? burrLabel(mill.name ?? '', burr.name) : '';
   }
 
   private toolName(

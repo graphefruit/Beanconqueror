@@ -13,7 +13,7 @@ import {
 import { toast } from './support/toast';
 
 /**
- * Adding a grinder (K10 §2, §3): the model comes from a search sheet and fills in name, scale,
+ * Adding a grinder: the model comes from a search sheet and fills in name, scale,
  * speed and timer; the scale shows a live preview; closing with input asks first.
  */
 

@@ -123,6 +123,19 @@ describe('MillDetailComponent', () => {
     expect(texts(element, 'h2')).not.toContain('Burrs');
   });
 
+  it('shows the name as the page title only when given one', async () => {
+    let fixture = await render(entry({ name: 'Electric grinder' }));
+    expect(texts(fixture.nativeElement as HTMLElement, 'h1')).toEqual([]);
+
+    fixture = TestBed.createComponent(MillDetailComponent);
+    fixture.componentRef.setInput('mill', entry({ name: 'Electric grinder' }));
+    fixture.componentRef.setInput('heading', 'Electric grinder');
+    await fixture.whenStable();
+    expect(texts(fixture.nativeElement as HTMLElement, 'h1')).toEqual([
+      'Electric grinder',
+    ]);
+  });
+
   it('shows the first photo with a counter and opens the photo viewer', async () => {
     const fixture = await render(
       entry({ name: 'DF64', attachments: ['a.jpg', 'b.jpg'] }),

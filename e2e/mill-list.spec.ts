@@ -15,7 +15,7 @@ import {
 } from './support/mills';
 
 /**
- * The grinder page (K10 §1): the current grinders, the archive behind a chip
+ * The grinder page: the current grinders, the archive behind a chip
  * that is there only while grinders are archived, and per grinder a card that
  * is one button with always three values.
  */

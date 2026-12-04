@@ -238,6 +238,8 @@ test('grinders: the list beside the detail, edited in the right column, asks bef
   const title = form.getByRole('heading', { level: 2, name: 'Edit grinder' });
   await expect(title).toBeFocused();
   await expect(card(MILLS.unused)).toBeVisible();
+  // The grinder being edited stays marked in the list.
+  await expect(card(MILLS.hand)).toHaveAttribute('aria-current', 'true');
   await form.getByRole('textbox', { name: 'Name*' }).fill('Dropped');
 
   // Another grinder with changes asks; "No" keeps the input.

@@ -34,9 +34,11 @@ import { chevronBackOutline } from 'ionicons/icons';
         <ng-content select="[header-slot=end]" />
       </ion-buttons>
       <ion-title>
-        <span role="heading" aria-level="1" [class.wrap]="!singleLine()">{{
-          title()
-        }}</span>
+        @if (title()) {
+          <span role="heading" aria-level="1" [class.wrap]="!singleLine()">{{
+            title()
+          }}</span>
+        }
         @if (subtitle()) {
           <p class="subtitle">
             <span>{{ subtitle() }}</span>

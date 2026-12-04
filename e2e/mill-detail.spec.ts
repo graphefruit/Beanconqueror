@@ -9,7 +9,7 @@ import {
 } from './support/mills';
 
 /**
- * The grinder detail (K10 §7): a page of its own on a phone with the values of the card, the
+ * The grinder detail: a page of its own on a phone with the values of the card, the
  * grind size per bean and preparation, whose rows open the brews they sum up, narrowed by a chip
  * that removes the narrowing, and the rows that open the form at their field.
  */

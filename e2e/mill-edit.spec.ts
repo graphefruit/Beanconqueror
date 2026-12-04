@@ -16,7 +16,7 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Editing a grinder (K10 §2–§5): what "Save" stores, the question before dropping changes, and
+ * Editing a grinder: what "Save" stores, the question before dropping changes, and
  * "Rebuilt?" when the scale of a grinder with brews changes.
  */
 

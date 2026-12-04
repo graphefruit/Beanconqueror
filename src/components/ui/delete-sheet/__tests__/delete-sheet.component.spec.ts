@@ -2,27 +2,25 @@ import { TestBed } from '@angular/core/testing';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
-import {
-  MILL_DELETE_CHOSEN,
-  MillDeleteSheetComponent,
-} from '../mill-delete-sheet.component';
+import { DeleteSheetComponent } from '../delete-sheet.component';
 
-describe('MillDeleteSheetComponent', () => {
+describe('DeleteSheetComponent', () => {
   it('names the brews and closes with the answer chosen', async () => {
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
-      MILL_DELETE_SHEET_TITLE_OTHER: 'Wird in {{count}} Brühungen verwendet',
-      MILL_DELETE_SHEET_TEXT_OTHER:
+      DELETE_SHEET_TITLE_OTHER: 'Wird in {{count}} Brühungen verwendet',
+      DELETE_SHEET_TEXT_OTHER:
         'Löschen entfernt auch diese {{count}} Brühungen.',
-      MILL_DELETE_SHEET_ARCHIVE: 'Stattdessen archivieren',
+      DELETE_SHEET_ARCHIVE: 'Stattdessen archivieren',
       MILL_DELETE_SHEET_DELETE_OTHER: 'Mühle und {{count}} Brühungen löschen',
     });
     translate.use('de');
-    const fixture = TestBed.createComponent(MillDeleteSheetComponent);
+    const fixture = TestBed.createComponent(DeleteSheetComponent);
     fixture.componentRef.setInput('brews', 3);
+    fixture.componentRef.setInput('deletePlural', 'MILL_DELETE_SHEET_DELETE');
     fixture.detectChanges();
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
@@ -45,8 +43,8 @@ describe('MillDeleteSheetComponent', () => {
 
     remove.click();
     await fixture.whenStable();
-    expect(dismiss).toHaveBeenCalledOnceWith('delete', MILL_DELETE_CHOSEN);
+    expect(dismiss).toHaveBeenCalledOnceWith('delete', 'chosen');
     archive.click();
-    expect(dismiss).toHaveBeenCalledWith('archive', MILL_DELETE_CHOSEN);
+    expect(dismiss).toHaveBeenCalledWith('archive', 'chosen');
   });
 });

@@ -105,12 +105,12 @@ const MODEL_ROW_ID = 'mill-form-model';
 
 /**
  * The field a value of the grinder detail opens the form at: the scale, the
- * speed or timer switch, or the row of burrs `burr:<uuid>` (K10 §7).
+ * speed or timer switch, or the row of burrs `burr:<uuid>`.
  */
 export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
 
 /**
- * New grinder and edit grinder in one form (K10 §2–§6), the pilot of Signal
+ * New grinder and edit grinder in one form, the pilot of Signal
  * Forms. It is the same form in a modal on a phone and beside the list on a
  * wide tablet: in a modal it closes the modal, elsewhere it says `closed`.
  * Closing with changes asks first (DiscardGuard). Nothing is written before

@@ -86,8 +86,8 @@ interface BestLine {
 const ALL = '';
 
 /**
- * "Grind size per bean and preparation" of the grinder detail (K10 §7,
- * §5.2): chips per preparation, a row per bean with its range on a shared
+ * "Grind size per bean and preparation" of the grinder detail:
+ * chips per preparation, a row per bean with its range on a shared
  * axis, the most used setting (circle) and that of the best brew (star),
  * which the text names as well; a heading per burrs, each read in its own
  * scale. A row opens the brews it sums up. Below, the three best brews.
@@ -382,13 +382,15 @@ export class MillGrindStatsComponent {
       preparation,
       section.name ? this.t('MILL_STATS_SAY_BURR', { name: section.name }) : '',
       this.t(brews.key, { count: this.number(row.brews) }),
-      fits
-        ? this.t('MILL_STATS_SAY_RANGE', {
-            // "22 to 25 clicks": the unit once, with the second value.
-            min: this.grind(row.min, scale),
-            max: this.heard(row.max, scale),
-          })
-        : this.t('MILL_STATS_ONLY_TEXT'),
+      fits && row.min === row.max
+        ? this.heard(row.max, scale)
+        : fits
+          ? this.t('MILL_STATS_SAY_RANGE', {
+              // "22 to 25 clicks": the unit once, with the second value.
+              min: this.grind(row.min, scale),
+              max: this.heard(row.max, scale),
+            })
+          : this.t('MILL_STATS_ONLY_TEXT'),
       row.mostFrequent !== undefined
         ? this.t('MILL_STATS_SAY_MOST', {
             value: this.heard(row.mostFrequent, scale),

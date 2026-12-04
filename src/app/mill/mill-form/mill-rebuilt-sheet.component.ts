@@ -47,7 +47,7 @@ export type RebuiltChoice =
 export const ANSWERED_ROLE = 'answer';
 
 /**
- * "Rebuilt?" (K10 §5.4), asked when "Save" changes a scale that old brews
+ * "Rebuilt?", asked when "Save" changes a scale that old brews
  * were made with. It has no default: "Yes, rebuilt" names the burrs so far
  * and the new ones in a second step, "No, the scale was wrong" says how many
  * old grind sizes would then not fit. Each answer is one button, title and

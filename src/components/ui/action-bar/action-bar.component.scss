@@ -1,8 +1,10 @@
+// Equal places in one row; with large text the places move below each
+// other rather than break a word ("Detail|s").
 .bar {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr));
   border-block-start: 1px solid var(--bq-border-subtle);
+  font-size: var(--bq-type-micro);
 }
 
 .place {
@@ -17,11 +19,10 @@
   background: transparent;
   color: var(--bq-text-primary);
   font: inherit;
-  font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   font-weight: 500;
   text-align: center;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   cursor: pointer;
 
   &:first-child {

@@ -816,7 +816,7 @@ description. Lint suppressions follow [Running tests](#running-tests).
   stepper and choice row keep `input()` and `output()` until they are touched for a form.
 - Nothing is written before "Save", which writes once. On `pause` the draft stays in the form.
 
-**List | detail on a wide tablet (K3-10, from the grinders).**
+**List | detail on a wide tablet (first used by the grinders).**
 
 - `app-split-view` holds the list and the detail region side by side from 900 wide on a tablet
   (`TabletLayoutService.split`); the profile hub and the grinders use it. A list with its own

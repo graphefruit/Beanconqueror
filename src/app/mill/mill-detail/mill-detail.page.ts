@@ -36,7 +36,7 @@ import { MillMenu } from '../mill-menu';
 import { MillDetailComponent } from './mill-detail.component';
 
 /**
- * The grinder detail as a page of its own (K10 §7): on a phone a page in the
+ * The grinder detail as a page of its own: on a phone a page in the
  * stack of the profile tab, over a brew a modal. The head has the name, Edit
  * and "…"; Back, or × in a modal. Once the grinder is gone, it closes.
  */
@@ -56,7 +56,7 @@ import { MillDetailComponent } from './mill-detail.component';
   ],
   template: `
     <ion-header>
-      <app-header singleLine [title]="mill()?.name ?? ''">
+      <app-header singleLine title="">
         @if (inModal) {
           <ion-button
             header-slot="start"
@@ -110,7 +110,11 @@ import { MillDetailComponent } from './mill-detail.component';
     </ion-header>
     <ion-content>
       @if (mill(); as shown) {
-        <app-mill-detail [mill]="shown" (edit)="edit($event)" />
+        <app-mill-detail
+          [mill]="shown"
+          [heading]="shown.name"
+          (edit)="edit($event)"
+        />
       }
     </ion-content>
   `,

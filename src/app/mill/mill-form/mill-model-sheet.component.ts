@@ -65,7 +65,7 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
 }
 
 /**
- * "Choose model" (K10 §2): a search field with the focus, "Other grinder"
+ * "Choose model": a search field with the focus, "Other grinder"
  * always on top, then the models by maker with their scale below the name.
  * Choosing closes the sheet with the model id (role `choose`); "Other
  * grinder" is ''. The number of matches is said politely. Model names are

@@ -29,7 +29,7 @@ import {
   ModalController,
 } from '@ionic/angular';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
@@ -37,7 +37,12 @@ import { HeaderComponent } from '../../../components/header/header.component';
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import { burrChoices, burrLabel } from '../../../stores/mills/burr-rules';
+import {
+  burrChoices,
+  burrIdOfBrew,
+  burrLabel,
+  BurrMill,
+} from '../../../stores/mills/burr-rules';
 import { millChoices, MillSegment } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -75,6 +80,7 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 })
 export class MillModalSelectComponent {
   private readonly modalController = inject(ModalController);
+  private readonly translate = inject(TranslateService);
   private readonly millStore = inject(MillStore);
   private readonly brewUsageStore = inject(BrewUsageStore);
   private readonly settings = inject(SettingsStore).settings;
@@ -88,6 +94,8 @@ export class MillModalSelectComponent {
   /** The brew form: a grinder with two active burrs or more is a row per burrs. */
   public readonly withBurrs = input<boolean>(false);
   public readonly selectedBurr = input<string | undefined>(undefined);
+  /** An edited brew: its burrs stay offered and chosen, even when archived. */
+  public readonly keepsBurr = input<boolean>(false);
 
   public readonly segment = signal<MillSegment>('open');
   /** The ticked grinders by uuid, when several can be chosen. */
@@ -116,10 +124,15 @@ export class MillModalSelectComponent {
                 'mill',
                 choice.mill.config.uuid,
               ),
+              this.keptBurr(choice.mill),
             ).map((burr) => ({
               ...burr,
               key: `${choice.mill.config.uuid}|${burr.burr}`,
-              label: burrLabel(choice.mill.name, burr.name),
+              label: burr.archived
+                ? this.translate.instant('MILL_BURR_ARCHIVED_ROW', {
+                    label: burrLabel(choice.mill.name, burr.name),
+                  })
+                : burrLabel(choice.mill.name, burr.name),
             }))
           : [],
     })),
@@ -130,6 +143,12 @@ export class MillModalSelectComponent {
   );
   protected readonly dateFormat = computed(() => this.settings().date_format);
 
+  private keptBurr(mill: BurrMill): string | undefined {
+    return this.keepsBurr() && this.selectedValues()[0] === mill.config.uuid
+      ? burrIdOfBrew(mill, { mill_burr: this.selectedBurr() })
+      : undefined;
+  }
+
   private startRow(): string | undefined {
     const uuid = this.selectedValues()[0];
     const choice = this.openMills().find(
@@ -139,7 +158,10 @@ export class MillModalSelectComponent {
       return uuid;
     }
     const burr =
-      choice.burrs.find((row) => row.burr === this.selectedBurr()) ??
+      choice.burrs.find(
+        (row) =>
+          row.burr === (this.keptBurr(choice.mill) ?? this.selectedBurr()),
+      ) ??
       choice.burrs.find((row) => row.installed) ??
       choice.burrs[0];
     return burr.key;

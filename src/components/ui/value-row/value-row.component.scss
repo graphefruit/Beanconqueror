@@ -1,7 +1,7 @@
 :host {
   display: grid;
   // Three values at the normal text size; fewer per line as the text grows.
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5em), 1fr));
   gap: var(--bq-space-2);
 }
 
@@ -12,7 +12,7 @@
 }
 
 .label {
-  font-size: var(--bq-type-caption);
+  font-size: var(--bq-type-micro);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
   overflow-wrap: anywhere;

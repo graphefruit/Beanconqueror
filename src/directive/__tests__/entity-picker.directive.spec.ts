@@ -45,6 +45,12 @@ const DF64 = {
   burrs: [
     { ...BURR, config: { uuid: 'df64', unix_timestamp: 1 }, name: 'Original' },
     { ...BURR, config: { uuid: 'ssp', unix_timestamp: 2 }, name: 'SSP' },
+    {
+      ...BURR,
+      archived: true,
+      config: { uuid: 'old', unix_timestamp: 3 },
+      name: 'Old',
+    },
   ],
 };
 
@@ -88,9 +94,11 @@ class ModelHostComponent {
     appEntityPicker="mill"
     [withBurrs]="true"
     [(millBurr)]="burr"
+    [keepsBurr]="keeps"
   />`,
 })
 class BurrHostComponent {
+  public keeps = false;
   public mill = 'df64';
   public burr: string = undefined;
   public burrAtChange: string = undefined;
@@ -355,6 +363,21 @@ describe('EntityPickerDirective', () => {
       expect(fixture.componentInstance.mill).toBe('b');
       expect(fixture.componentInstance.burr).toBeUndefined();
       expect(field(fixture).selectedText).toBe('Niche');
+    });
+
+    it('names and hands on the archived burrs an edited brew keeps', async () => {
+      const fixture = await render(BurrHostComponent, (_h) => {
+        _h.burr = 'old';
+        _h.keeps = true;
+      });
+      expect(field(fixture).selectedText).toBe('DF64 – Old');
+
+      await pick(fixture, { selected_values: ['df64'], selected_burr: 'old' });
+
+      expect(shown[0].componentProps).toEqual(
+        jasmine.objectContaining({ selectedBurr: 'old', keepsBurr: true }),
+      );
+      expect(fixture.componentInstance.burr).toBe('old');
     });
 
     it('names only the grinder while its burrs are set silently', async () => {

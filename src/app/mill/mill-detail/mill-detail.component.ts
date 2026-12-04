@@ -52,7 +52,7 @@ interface FieldRow {
 }
 
 /**
- * What the grinder detail shows below its head (K10 §7, §5.2): the first
+ * What the grinder detail shows below its head: the first
  * photo, the values of its card, the burrs from the second one on, the grind
  * statistics and the rows Scale, Speed and Grind timer, which open the form
  * at their field (`edit`). A page on a phone, the right column on a wide
@@ -85,6 +85,9 @@ interface FieldRow {
           <span class="count" aria-hidden="true">1 / {{ photoCount() }}</span>
         }
       </button>
+    }
+    @if (heading()) {
+      <h1 class="title">{{ heading() }}</h1>
     }
     @if (meta()) {
       <p class="meta">{{ meta() }}</p>
@@ -151,6 +154,8 @@ export class MillDetailComponent {
   private readonly uiImage = inject(UIImage);
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
+  /** The name as the page title below the photo, where the head has none. */
+  public readonly heading = input('');
   /** A value asks to open the form at its field. */
   public readonly edit = output<MillFormFocus>();
 

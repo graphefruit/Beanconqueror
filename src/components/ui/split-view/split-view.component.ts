@@ -4,8 +4,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 export type SplitShown = 'both' | 'list' | 'detail';
 
 /**
- * List | detail side by side on a wide tablet (TabletLayoutService.split,
- * K3-10, K5): the list (`[bqList]`) in a column of 360, the detail
+ * List | detail side by side on a wide tablet (TabletLayoutService.split):
+ * the list (`[bqList]`) in a column of 360, the detail
  * (`[bqDetail]`) in a region named by its heading (`labelledBy`) beside it.
  * The list comes first in the DOM, so it is read and tabbed first. Each
  * column scrolls on its own; one that holds an ion-content fills it.

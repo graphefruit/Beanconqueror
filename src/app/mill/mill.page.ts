@@ -63,7 +63,7 @@ import { MillMenu } from './mill-menu';
 
 type MillEntry = DeepReadonly<IMill>;
 
-/** What the right column of a wide tablet shows (K10 §10). */
+/** What the right column of a wide tablet shows. */
 type Pane =
   | { readonly kind: 'detail' }
   | {
@@ -77,10 +77,10 @@ type Pane =
 const FAB_ROOM_PX = 88;
 
 /**
- * The grinders (K10 §1): the current ones, or the archive through a chip
+ * The grinders: the current ones, or the archive through a chip
  * that is there only while grinders are archived; a search from nine
  * current grinders on. On a phone one card is open at a time and Details
- * opens a page. On a wide tablet (§10) a card chooses the grinder shown in
+ * opens a page. On a wide tablet a card chooses the grinder shown in
  * the right column, where it is edited and added, too; leaving changes
  * there asks first, in the list, by Back and by Android back (`mayLeave`).
  */
@@ -190,6 +190,15 @@ export class MillPage {
       ? this.millStore.entries().find((mill) => mill.config.uuid === pane.uuid)
       : undefined;
   });
+  /** The grinder marked in the list: the one shown or edited on the right. */
+  public readonly current = computed(() => {
+    const pane = this.pane();
+    return pane.kind === 'edit'
+      ? pane.uuid
+      : pane.kind === 'new'
+        ? undefined
+        : this.selected()?.config.uuid;
+  });
   public readonly editFocus = computed(() => {
     const pane = this.pane();
     return pane.kind === 'edit' ? pane.focus : undefined;
@@ -277,7 +286,7 @@ export class MillPage {
       this.chosenMill.set(added?.config.uuid ?? this.chosenMill());
     }
     this.pane.set({ kind: 'detail' });
-    // After Save or ×, the focus is on Edit of the detail (K10 §10), or on
+    // After Save or ×, the focus is on Edit of the detail, or on
     // Add while there is no grinder to show.
     afterNextRender(
       () => {

@@ -20,6 +20,7 @@ import {
 } from '../../../interfaces/mill/iMill';
 import {
   addedBurrs,
+  archivable,
   BurrMill,
   BurrUse,
 } from '../../../stores/mills/burr-rules';
@@ -41,10 +42,11 @@ interface BurrRow {
   /** What the row says closed: name, installed, scale, brews. */
   readonly summary: string;
   readonly installed: boolean;
+  readonly archivable: boolean;
 }
 
 /**
- * The burrs of a grinder in its form (K10 §5.1): rows that open in place,
+ * The burrs of a grinder in its form: rows that open in place,
  * with name, scale, speed range (while speed is on), "Installed now" and
  * archiving; new burrs can be discarded until "Save". Archived burrs stand
  * below the others. Everything stays a draft of the form.
@@ -145,7 +147,14 @@ interface BurrRow {
                     >{{ 'MILL_BURR_INSTALL_NOW' | translate }}</ion-button
                   >
                 }
-                @if (row.stored) {
+                @if (!row.stored) {
+                  <ion-button
+                    class="bq-text"
+                    fill="clear"
+                    (click)="discard(row.uuid)"
+                    >{{ 'MILL_BURR_DISCARD' | translate }}</ion-button
+                  >
+                } @else if (row.archivable) {
                   <ion-button
                     class="bq-text"
                     fill="clear"
@@ -156,13 +165,6 @@ interface BurrRow {
                         : 'MILL_BURR_ARCHIVE'
                       ) | translate
                     }}</ion-button
-                  >
-                } @else {
-                  <ion-button
-                    class="bq-text"
-                    fill="clear"
-                    (click)="discard(row.uuid)"
-                    >{{ 'MILL_BURR_DISCARD' | translate }}</ion-button
                   >
                 }
               </div>
@@ -294,6 +296,7 @@ export class MillBurrsComponent {
       uuid,
       stored,
       installed,
+      archivable: archivable(this.mill(), uuid),
       nameLabel: stored
         ? 'NAME'
         : base

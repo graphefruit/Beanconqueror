@@ -2216,7 +2216,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /**
    * The user chose a grinder or burrs. A new brew takes the grind fields of
-   * them (K6-19); an edited brew keeps what was stored.
+   * them; an edited brew keeps what was stored.
    */
   public millChosen(): void {
     this.setChoosenMill();

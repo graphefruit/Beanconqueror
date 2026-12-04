@@ -13,25 +13,34 @@ import {
   IonIcon,
   IonTitle,
   IonToolbar,
+  ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { MillDeleteChoice } from '../../../stores/mills/mill-action-runner';
-import { countKey } from '../../../stores/mills/mill-card-rules';
+/** The answer chosen; undefined when the sheet was closed. */
+type DeleteChoice = 'archive' | 'delete' | undefined;
+
+/** `<prefix>_ONE` or `<prefix>_OTHER` with the count. */
+function countKey(prefix: string, count: number) {
+  return {
+    key: `${prefix}_${count === 1 ? 'ONE' : 'OTHER'}`,
+    params: { count },
+  };
+}
 
 /** The role the sheet closes with when one of its answers was chosen. */
-export const MILL_DELETE_CHOSEN = 'chosen';
+const CHOSEN = 'chosen';
 
 /**
- * Asked before a grinder with brews is deleted (A11): "Used in N brews",
- * with archiving as the main answer and deleting the grinder with its brews
- * as a text button. Closes with the answer, or without one.
+ * Asked before an entry with brews is deleted: "Used in N brews", with
+ * archiving as the main answer and deleting the entry with its brews as a
+ * text button. Closes with the answer, or without one.
  */
 @Component({
-  selector: 'app-mill-delete-sheet',
+  selector: 'app-delete-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
@@ -74,7 +83,7 @@ export const MILL_DELETE_CHOSEN = 'chosen';
           color="accent"
           (click)="close($event.target, 'archive')"
         >
-          {{ 'MILL_DELETE_SHEET_ARCHIVE' | translate }}
+          {{ 'DELETE_SHEET_ARCHIVE' | translate }}
         </ion-button>
         <ion-button
           class="bq-text"
@@ -87,29 +96,54 @@ export const MILL_DELETE_CHOSEN = 'chosen';
     </ion-content>
   `,
 })
-export class MillDeleteSheetComponent {
-  /** The brews deleting the grinder takes along; set through componentProps. */
+export class DeleteSheetComponent {
+  /** The brews deleting the entry takes along; set through componentProps. */
   public readonly brews = input.required<number>();
+  /** Count key of the text button, e.g. "Delete grinder and N brews". */
+  public readonly deletePlural = input.required<string>();
 
   protected readonly title = computed(() =>
-    countKey('MILL_DELETE_SHEET_TITLE', this.brews()),
+    countKey('DELETE_SHEET_TITLE', this.brews()),
   );
   protected readonly text = computed(() =>
-    countKey('MILL_DELETE_SHEET_TEXT', this.brews()),
+    countKey('DELETE_SHEET_TEXT', this.brews()),
   );
   protected readonly remove = computed(() =>
-    countKey('MILL_DELETE_SHEET_DELETE', this.brews()),
+    countKey(this.deletePlural(), this.brews()),
   );
 
   public constructor() {
     addIcons({ closeOutline });
   }
 
+  /** Opens the sheet, a dialog on a wide tablet; resolves the answer. */
+  public static async ask(
+    modalController: ModalController,
+    translate: TranslateService,
+    tablet: boolean,
+    props: { brews: number; deletePlural: string },
+  ): Promise<DeleteChoice> {
+    const title = countKey('DELETE_SHEET_TITLE', props.brews);
+    const modal = await modalController.create({
+      component: DeleteSheetComponent,
+      cssClass: 'bq-sheet',
+      ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      componentProps: props,
+      // The title in the head is a heading, not the dialog's name.
+      htmlAttributes: {
+        'aria-label': translate.instant(title.key, title.params) as string,
+      },
+    });
+    await modal.present();
+    const { data, role } = await modal.onWillDismiss<DeleteChoice>();
+    return role === CHOSEN ? data : undefined;
+  }
+
   protected async close(
     from: EventTarget | null,
-    choice: MillDeleteChoice,
+    choice: DeleteChoice,
   ): Promise<void> {
     const modal = (from as HTMLElement | null)?.closest('ion-modal');
-    await modal?.dismiss(choice, choice ? MILL_DELETE_CHOSEN : 'cancel');
+    await modal?.dismiss(choice, choice ? CHOSEN : 'cancel');
   }
 }

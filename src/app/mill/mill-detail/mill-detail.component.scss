@@ -3,7 +3,7 @@
   padding-bottom: var(--bq-space-6);
 }
 
-// The first photo over the full width at a fixed height (K10 §7); without
+// The first photo over the full width at a fixed height; without
 // a photo there is no area.
 .photo {
   position: relative;
@@ -37,6 +37,15 @@
   color: var(--bq-text-primary);
   font-size: var(--bq-type-caption);
   font-variant-numeric: tabular-nums;
+}
+
+// Below the photo, so a long name wraps instead of ending in "…" in the head.
+.title {
+  margin: var(--bq-space-3) var(--bq-space-4) 0;
+  font-size: var(--bq-type-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+  overflow-wrap: break-word;
 }
 
 .meta {

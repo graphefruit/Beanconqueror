@@ -194,7 +194,7 @@ describe('MillGrindStatsComponent', () => {
 
     expect(texts(element, 'h3')).toEqual(['Original', 'Red Clix']);
     expect(texts(element, 'button.line .visually-hidden')[1]).toContain(
-      'burrs Red Clix, 1 brew, 48 to 48 clicks',
+      'burrs Red Clix, 1 brew, 48 clicks, mostly 48 clicks',
     );
   });
 

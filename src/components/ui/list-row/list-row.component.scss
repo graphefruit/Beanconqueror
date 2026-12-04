@@ -64,7 +64,7 @@
 }
 
 .title {
-  font-size: var(--bq-type-title);
+  font-size: var(--bq-type-body);
   line-height: var(--bq-leading-heading);
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -83,7 +83,7 @@
   align-self: flex-end;
   align-items: center;
   gap: var(--bq-space-1);
-  font-size: var(--bq-type-caption);
+  font-size: var(--bq-type-micro);
   line-height: var(--bq-leading-caption);
   font-weight: 600;
   color: var(--bq-text-accent);

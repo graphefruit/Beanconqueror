@@ -8,6 +8,7 @@ import {
   ActionsPopoverComponent,
   popoverAction,
 } from '../../components/actions-popover/actions-popover.component';
+import { DeleteSheetComponent } from '../../components/ui/delete-sheet/delete-sheet.component';
 import MILL_TRACKING from '../../data/tracking/millTracking';
 import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
@@ -17,20 +18,15 @@ import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
+import { DeleteChoice } from '../../stores/delete-flow';
 import { millActions } from '../../stores/mills/mill-action-rules';
 import {
   MillActionRunner,
-  MillDeleteChoice,
   MillRef,
 } from '../../stores/mills/mill-action-runner';
-import { countKey } from '../../stores/mills/mill-card-rules';
-import {
-  MILL_DELETE_CHOSEN,
-  MillDeleteSheetComponent,
-} from './mill-delete-sheet/mill-delete-sheet.component';
 
 /**
- * The menu "…" of a grinder, of its card and of its detail (A18): shows the
+ * The menu "…" of a grinder, of its card and of its detail: shows the
  * entries of `millActions` at the button and carries out the one picked.
  */
 @Service()
@@ -117,22 +113,12 @@ export class MillMenu {
     }
   }
 
-  private async askDelete(brews: number): Promise<MillDeleteChoice> {
-    const title = countKey('MILL_DELETE_SHEET_TITLE', brews);
-    const modal = await this.modalController.create({
-      component: MillDeleteSheetComponent,
-      cssClass: 'bq-sheet',
-      ...(this.tabletLayout.tablet()
-        ? {}
-        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
-      componentProps: { brews },
-      // The sheet has no visible title of its own for the dialog's name.
-      htmlAttributes: {
-        'aria-label': this.translate.instant(title.key, title.params) as string,
-      },
-    });
-    await modal.present();
-    const { data, role } = await modal.onWillDismiss<MillDeleteChoice>();
-    return role === MILL_DELETE_CHOSEN ? data : undefined;
+  private askDelete(brews: number): Promise<DeleteChoice> {
+    return DeleteSheetComponent.ask(
+      this.modalController,
+      this.translate,
+      this.tabletLayout.tablet(),
+      { brews, deletePlural: 'MILL_DELETE_SHEET_DELETE' },
+    );
   }
 }

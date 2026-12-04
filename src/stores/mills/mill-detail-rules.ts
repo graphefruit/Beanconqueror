@@ -5,7 +5,7 @@ import { grindScaleOf } from './grind-scale';
 import { GrindStatRow, MillGrindStats } from './grind-stats';
 
 /**
- * What the grinder detail shows (K10 §5.2, §7), as pure functions of the
+ * What the grinder detail shows, as pure functions of the
  * grinder and of what its brews add up to. Nothing is stored.
  */
 

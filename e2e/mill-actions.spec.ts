@@ -20,7 +20,7 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * The bar and the menu "…" of a grinder card (K10 §1, A3, A11): details,
+ * The bar and the menu "…" of a grinder card: details,
  * archiving and restoring with Undo, deleting with Undo, and before deleting
  * a grinder with brews the sheet that offers to archive it instead.
  */

@@ -545,7 +545,7 @@ export function rowsOf(
 
 /**
  * Narrows the brews of a grinder to one bean, preparation and set of burrs
- * (K10 §7: a row of the grind statistics opens them). A part left out does
+ * (a row of the grind statistics opens them). A part left out does
  * not narrow; `burrOf` names the burrs of a row.
  */
 export interface BrewNarrowing {

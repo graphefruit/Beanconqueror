@@ -6,7 +6,7 @@ import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIToast } from '../../services/uiToast';
 import { DeleteCommands } from '../delete-commands';
-import { deleteWithUndo, UndoableDeletion } from '../delete-flow';
+import { DeleteChoice, deleteWithUndo, UndoableDeletion } from '../delete-flow';
 import { BackupCommands } from '../settings/backup-commands';
 import { SettingsCommands } from '../settings/settings-commands';
 import { MillCommands } from './mill-commands';
@@ -18,11 +18,10 @@ export interface MillRef {
 }
 
 /** The answer of the sheet "Used in N brews"; undefined when closed. */
-export type MillDeleteChoice = 'archive' | 'delete' | undefined;
 
 /**
  * Archiving, restoring and deleting a grinder from its card, each with Undo
- * (A11, K10 §1). Opens no screen: the sheet before deleting a grinder with
+ *. Opens no screen: the sheet before deleting a grinder with
  * brews is asked through `ask`, which the page passes.
  */
 @Service()
@@ -77,7 +76,7 @@ export class MillActionRunner {
    */
   public delete(
     mill: MillRef,
-    ask: (brews: number) => Promise<MillDeleteChoice>,
+    ask: (brews: number) => Promise<DeleteChoice>,
     hidden: () => void = () => undefined,
   ): Promise<UndoableDeletion> {
     const brews = this.deletes.brewCount('mill', mill.uuid);

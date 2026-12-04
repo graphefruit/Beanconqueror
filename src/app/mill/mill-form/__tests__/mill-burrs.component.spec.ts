@@ -134,12 +134,12 @@ describe('MillBurrsComponent', () => {
   it('installs, archives and restores stored burrs, and keeps the speed range per burr', () => {
     fixture.componentRef.setInput('speedOn', true);
     fixture.componentRef.setInput('installed', 'c40');
-    show([burr('c40'), burr('ssp', { archived: true })]);
+    show([burr('c40'), burr('ssp', { archived: true }), burr('sp2')]);
     expect(element().querySelector('h3')?.textContent?.trim()).toBe(
       'Archived (1)',
     );
     heads()[0].click();
-    heads()[1].click();
+    heads()[2].click();
     fixture.detectChanges();
     expect(action('MILL_BURR_INSTALL_NOW')).toBeUndefined();
     action('MILL_BURR_ARCHIVE').dispatchEvent(new Event('click'));
@@ -152,6 +152,15 @@ describe('MillBurrsComponent', () => {
     fixture.detectChanges();
     action('MILL_BURR_INSTALL_NOW').dispatchEvent(new Event('click'));
     expect(changes[2][0].installed_at).toBeGreaterThan(0);
+  });
+
+  it('offers no archiving for the last active burrs', () => {
+    fixture.componentRef.setInput('installed', 'c40');
+    show([burr('c40'), burr('ssp', { archived: true })]);
+    heads()[0].click();
+    fixture.detectChanges();
+
+    expect(action('MILL_BURR_ARCHIVE')).toBeUndefined();
   });
 
   it('passes on name, scale and speed of a burr', () => {

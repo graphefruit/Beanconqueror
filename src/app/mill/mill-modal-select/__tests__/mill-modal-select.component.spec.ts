@@ -65,6 +65,7 @@ describe('MillModalSelectComponent', () => {
     showFinished?: boolean;
     withBurrs?: boolean;
     selectedBurr?: string;
+    keepsBurr?: boolean;
   }) {
     const fixture = TestBed.createComponent(MillModalSelectComponent);
     for (const [name, value] of Object.entries(inputs)) {
@@ -267,6 +268,64 @@ describe('MillModalSelectComponent', () => {
         undefined,
         MillModalSelectComponent.COMPONENT_ID,
       );
+    });
+
+    describe('for an edited brew whose burrs are archived', () => {
+      function withArchived(base: boolean): DeepReadonly<IMill> {
+        const entry = JSON.parse(JSON.stringify(df64())) as IMill;
+        entry.burrs[0].archived = base;
+        entry.burrs.push({
+          config: { uuid: 'old', unix_timestamp: 3 },
+          name: 'Old',
+          archived: true,
+          grind_scale: entry.burrs[0].grind_scale,
+        });
+        return freezeInDev(entry);
+      }
+
+      it('offers and keeps them though only one active burrs are left', async () => {
+        entries.set([withArchived(true), mill('Hand')]);
+        const fixture = await render({
+          withBurrs: true,
+          keepsBurr: true,
+          selectedValues: ['df64'],
+          selectedBurr: 'old',
+        });
+
+        expect(labels(fixture.nativeElement as HTMLElement)).toEqual([
+          'DF64 – SSP',
+          'DF64 – Old (archived)',
+          'Hand',
+        ]);
+        fixture.componentInstance.choose();
+        expect(dismiss.calls.mostRecent().args[0]).toEqual(
+          jasmine.objectContaining({ selected_burr: 'old' }),
+        );
+      });
+
+      it('starts on the archived base burrs rather than on the installed ones', async () => {
+        entries.set([withArchived(true), mill('Hand')]);
+        const fixture = await render({
+          withBurrs: true,
+          keepsBurr: true,
+          selectedValues: ['df64'],
+        });
+        expect(fixture.componentInstance.radioSelection()).toBe('df64|df64');
+      });
+
+      it('offers them only to the brew that has them', async () => {
+        entries.set([withArchived(false), mill('Hand')]);
+        const fixture = await render({
+          withBurrs: true,
+          selectedValues: ['df64'],
+          selectedBurr: 'old',
+        });
+        expect(labels(fixture.nativeElement as HTMLElement)).toEqual([
+          'DF64 – Original',
+          'DF64 – SSP',
+          'Hand',
+        ]);
+      });
     });
 
     it('shows one row per grinder outside the brew form', async () => {

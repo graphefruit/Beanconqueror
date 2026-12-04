@@ -80,15 +80,18 @@ export interface DeleteWithUndoUi {
   announceUndone(): void;
 }
 
+/** The answer of the sheet "Used in N brews"; undefined when closed. */
+export type DeleteChoice = 'archive' | 'delete' | undefined;
+
 /**
- * How a card deletes an entry with Undo instead of a question (A11). Only the
+ * How a card deletes an entry with Undo instead of a question. Only the
  * cards that opt in use it; the others keep `confirmAndDelete`.
  */
 export interface UndoableDeleteFlow {
   /** The brews the deletion takes along; without any there is no question. */
   readonly dependents: number;
   /** The sheet "Used in N brews", asked only with dependents. */
-  readonly ask: () => Promise<'archive' | 'delete' | undefined>;
+  readonly ask: () => Promise<DeleteChoice>;
   readonly archiveInstead: () => Promise<void>;
   /** A backup of all data, before anything with dependents is deleted. */
   readonly backup: () => Promise<boolean>;

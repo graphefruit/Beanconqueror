@@ -92,7 +92,7 @@ export class AssociatedBrewsComponent {
   public readonly type = input.required<string>();
 
   /**
-   * Narrows the brews of a grinder to a bean, preparation and burrs (K10 §7);
+   * Narrows the brews of a grinder to a bean, preparation and burrs;
    * `narrowLabel` names it on the chip that removes it.
    */
   public readonly narrowing = input<BrewNarrowing | undefined>(undefined);

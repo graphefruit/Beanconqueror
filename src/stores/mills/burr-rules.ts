@@ -75,6 +75,14 @@ export function showsBurrChoice(mill: BurrMill): boolean {
   return activeBurrs(mill).length >= 2;
 }
 
+/**
+ * Whether burrs `uuid` may be archived or restored: never the last active
+ * ones, or new brews would get none.
+ */
+export function archivable(mill: BurrMill, uuid: string): boolean {
+  return find(mill, uuid)?.archived === true || activeBurrs(mill).length > 1;
+}
+
 /** The burrs of a brew; undefined only for a grinder without burrs. */
 export function burrOfBrew<M extends BurrMill>(
   mill: M,
@@ -196,27 +204,35 @@ export interface BurrChoice {
   readonly lastGrind: string;
   /** Whether a new brew gets these burrs without a choice. */
   readonly installed: boolean;
+  /** Only on the archived burrs an edited brew keeps. */
+  readonly archived?: true;
 }
 
 /**
  * The rows of `mill` in the grinder chooser of the brew form: one per active
- * burrs from two on, in stored order; none below, where the burrs are set
- * without asking. `storedBrews` may hold brews of other grinders.
+ * burrs, plus the archived burrs `kept` of an edited brew, in stored order,
+ * from two rows on; none below, where the burrs are set without asking.
+ * `storedBrews` may hold brews of other grinders.
  */
 export function burrChoices(
   mill: BurrMill,
   storedBrews: readonly unknown[],
+  kept?: string,
 ): BurrChoice[] {
-  if (!showsBurrChoice(mill)) {
+  const rows = burrsOf(mill).filter(
+    (burr) => burr.archived !== true || burr.config.uuid === kept,
+  );
+  if (rows.length < 2) {
     return [];
   }
   const uses = burrUses(storedBrews, mill);
   const installed = installedBurr(mill, uses)?.config.uuid;
-  return activeBurrs(mill).map((burr) => ({
+  return rows.map((burr) => ({
     burr: burr.config.uuid,
     name: typeof burr.name === 'string' ? burr.name : '',
     lastGrind: uses.get(burr.config.uuid)?.lastGrind ?? '',
     installed: burr.config.uuid === installed,
+    ...(burr.archived === true ? { archived: true as const } : {}),
   }));
 }
 

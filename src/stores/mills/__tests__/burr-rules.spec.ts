@@ -2,6 +2,7 @@ import { IGrindScale, IMill, IMillBurr } from '../../../interfaces/mill/iMill';
 import {
   activeBurrs,
   addedBurrs,
+  archivable,
   burrChoices,
   burrForSave,
   burrIdOfBrew,
@@ -453,6 +454,18 @@ describe('burr rules', () => {
   });
 });
 
+describe('archivable', () => {
+  it('never archives the last active burrs, so new brews always get some', () => {
+    const old = burr('old', { archived: true });
+    expect(archivable(mill([BASE, SSP]), 'ssp')).toBeTrue();
+    expect(
+      archivable(mill([{ ...BASE, archived: true }, old, SSP]), 'ssp'),
+    ).toBeFalse();
+    expect(archivable(mill([BASE, old]), 'old')).toBeTrue();
+    expect(archivable(mill([BASE]), 'df64')).toBeFalse();
+  });
+});
+
 describe('burrChoices', () => {
   it('offers no rows below two active burrs', () => {
     expect(burrChoices(mill(), [])).toEqual([]);
@@ -476,6 +489,28 @@ describe('burrChoices', () => {
       { burr: 'df64', name: 'Original', lastGrind: '14', installed: false },
       { burr: 'ssp', name: 'SSP', lastGrind: '380', installed: true },
     ]);
+  });
+
+  it('keeps the archived burrs of an edited brew as a row of its own', () => {
+    const old = burr('old', { archived: true });
+    const oneLeft = mill([{ ...BASE, archived: true }, old, SSP]);
+
+    expect(burrChoices(oneLeft, [], 'old')).toEqual([
+      {
+        burr: 'old',
+        name: 'old',
+        lastGrind: '',
+        installed: false,
+        archived: true,
+      },
+      { burr: 'ssp', name: 'SSP', lastGrind: '', installed: true },
+    ]);
+    expect(burrChoices(oneLeft, [], 'df64').map((row) => row.burr)).toEqual([
+      'df64',
+      'ssp',
+    ]);
+    expect(burrChoices(oneLeft, [], 'ssp')).toEqual([]);
+    expect(burrChoices(oneLeft, [], 'elsewhere')).toEqual([]);
   });
 
   it('names burrs without a name by nothing and a burr never used by no grind', () => {

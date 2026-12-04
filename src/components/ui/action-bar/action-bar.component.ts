@@ -19,7 +19,7 @@ export interface BarAction {
 /**
  * The actions of an opened card in one line of equal places, the first one
  * in the accent colour, and "…" last, which opens the other actions of the
- * entry named `name` (A3). Deleting never has a place of its own.
+ * entry named `name`. Deleting never has a place of its own.
  */
 @Component({
   selector: 'app-action-bar',

@@ -24,7 +24,7 @@ export class UIMillHelper {
     });
   }
 
-  /** Opens the form, with focus on `focus` if given (K10 §7). */
+  /** Opens the form, with focus on `focus` if given. */
   public editMill(
     _mill: DeepReadonly<IMill>,
     focus?: MillFormFocus,

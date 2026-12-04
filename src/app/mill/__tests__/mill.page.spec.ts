@@ -242,6 +242,15 @@ describe('MillPage', () => {
       expect(helper.addMill.calls.count()).toBe(0);
     });
 
+    it('keeps the grinder being edited marked in the list, none while adding', async () => {
+      const shown = withForm(page());
+      expect(shown.current()).toBe(mill('A').config.uuid);
+      shown.edit(mill('B'));
+      expect(shown.current()).toBe(mill('B').config.uuid);
+      await shown.add();
+      expect(shown.current()).toBeUndefined();
+    });
+
     it('asks before another grinder replaces a form with changes', async () => {
       const shown = withForm(page());
       shown.edit(mill('A'));
@@ -349,12 +358,15 @@ describe('MillPage', () => {
       await choose('DELETE');
       expect(runner.delete.calls.count()).toBe(1);
       const options = modals.create.calls.mostRecent().args[0] as {
-        componentProps: { brews: number };
+        componentProps: { brews: number; deletePlural: string };
         htmlAttributes: Record<string, string>;
       };
-      expect(options.componentProps).toEqual({ brews: 4 });
+      expect(options.componentProps).toEqual({
+        brews: 4,
+        deletePlural: 'MILL_DELETE_SHEET_DELETE',
+      });
       expect(options.htmlAttributes['aria-label']).toBe(
-        'MILL_DELETE_SHEET_TITLE_OTHER',
+        'DELETE_SHEET_TITLE_OTHER',
       );
 
       sheetAnswer = { role: 'cancel' };

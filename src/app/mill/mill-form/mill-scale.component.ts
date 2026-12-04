@@ -50,7 +50,7 @@ const KINDS: readonly ChoiceOption<GrindScaleKind>[] = [
 let nextId = 0;
 
 /**
- * The scale of a grinder or of its burrs (K10 §3): the kind as chips, its
+ * The scale of a grinder or of its burrs: the kind as chips, its
  * settings in an area of fixed height, and below the grind size card as a
  * live preview, with the rows for speed and timer when they are on. With
  * `fit` it says how many old grind sizes fit; they are only read.

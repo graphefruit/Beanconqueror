@@ -39,7 +39,7 @@ function stored(fields: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
- * K6-19: the grind fields of a new brew follow a change of grinder or burrs,
+ * The grind fields of a new brew follow a change of grinder or burrs,
  * unless the user has set them; an edited brew keeps what was stored.
  */
 describe('BrewBrewingComponent when the grinder changes', () => {

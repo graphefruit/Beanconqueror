@@ -47,7 +47,7 @@ const BAR: readonly BarAction[] = MILL_CARD_BAR.map((entry) => ({
 }));
 
 /**
- * The card of a grinder (K10 §1): photo or icon, name, kind and scale (or
+ * The card of a grinder: photo or icon, name, kind and scale (or
  * the installed burrs), and always three values: brews, last use and the
  * last grind size. Opened, it adds the bar Edit · Details · "…". The page
  * carries out the actions.

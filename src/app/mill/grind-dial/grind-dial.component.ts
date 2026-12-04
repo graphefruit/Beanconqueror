@@ -38,7 +38,7 @@ const PAGE_STEPS = 10;
 let nextId = 0;
 
 /**
- * The grind size card (K10 §8, K6): "Finer" / value / "Coarser" and below a
+ * The grind size card: "Finer" / value / "Coarser" and below a
  * scale to swipe, 12 px per step, one haptic tick per step and no momentum.
  * A screen reader and the keyboard use a hidden native slider (arrow keys one
  * step, page up and down ten). Free text, and an old value that does not fit
