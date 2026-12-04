@@ -7,6 +7,7 @@ import {
   type BeanTestSettings,
 } from './bean-data';
 import { BEAN_TEST_NOW } from './beans';
+import { openTab } from './navigation';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
 import type {
@@ -276,10 +277,7 @@ export async function startWithBrews(
   await page.clock.install({ time: BEAN_TEST_NOW });
   await seedDatabase(page, data);
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Brews', exact: true }).click();
-  await expect(
-    page.getByRole('tab', { name: 'Brews', selected: true }),
-  ).toBeVisible();
+  await openTab(page, 'Brews');
 }
 
 /** The list of the shown segment. */

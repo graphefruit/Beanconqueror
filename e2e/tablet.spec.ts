@@ -7,10 +7,10 @@ import {
   measureLayout,
   measureSheet,
   openImportSheet,
-  openTab,
   shortenViewportForKeyboard,
   waitForAnimations,
 } from './support/layout';
+import { openTab } from './support/navigation';
 import { openFromProfile } from './support/profile';
 
 /**
@@ -28,7 +28,7 @@ async function expectTabletLayout(page: Page): Promise<void> {
   expect(layout.overflowing, 'horizontal scrolling').toEqual([]);
   expect(layout.blocks.length).toBeGreaterThan(0);
 
-  const columnLeft = (layout.viewportWidth - layout.maxWidth) / 2;
+  const columnLeft = layout.pageLeft + (layout.pageWidth - layout.maxWidth) / 2;
   const columnRight = columnLeft + layout.maxWidth;
   for (const block of layout.blocks) {
     expect(block.left, `${block.name} left edge`).toBeGreaterThanOrEqual(

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { mainNavItem, openTab } from './navigation';
 import { openFromProfile } from './profile';
 
 /**
@@ -148,7 +149,7 @@ export async function addPreparationMethod(
   page: Page,
   type: string,
 ): Promise<void> {
-  await page.getByRole('tab', { name: 'Profile' }).click();
+  await mainNavItem(page, 'Profile').click();
   await page.getByRole('link', { name: /^Preparation methods/ }).click();
   await page.getByRole('button', { name: 'Add preparation method' }).click();
   await page.getByRole('button', { name: type, exact: true }).click();
@@ -245,11 +246,7 @@ export async function backToBrews(page: Page): Promise<void> {
  * have its own add and brew option buttons, is hidden again.
  */
 export async function showBrewsTab(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Brews' }).click();
-  await expect(page.getByRole('tab', { name: 'Brews' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await openTab(page, 'Brews');
   await expect(
     page.getByRole('button', { name: 'Add brew' }).filter({ visible: true }),
   ).toHaveCount(1);

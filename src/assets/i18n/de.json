@@ -2191,7 +2191,8 @@
         "STEP_OF": "Schritt {{step}} von {{count}}",
         "OPENS_QUESTION": "Öffnet eine Frage",
         "TAB_HINT_NO_BEAN": "{{tab}}, keine verfügbare Bohne",
-        "TAB_HINT_NO_PREPARATION_OR_MILL": "{{tab}}, eine Zubereitungsmethode oder Mühle fehlt"
+        "TAB_HINT_NO_PREPARATION_OR_MILL": "{{tab}}, eine Zubereitungsmethode oder Mühle fehlt",
+        "MAIN_NAVIGATION": "Hauptmenü"
     },
     "SETTINGS_GROUP": {
         "DEVICES": "Geräte",

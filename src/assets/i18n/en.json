@@ -2191,7 +2191,8 @@
         "STEP_OF": "Step {{step}} of {{count}}",
         "OPENS_QUESTION": "Opens a question",
         "TAB_HINT_NO_BEAN": "{{tab}}, no available bean",
-        "TAB_HINT_NO_PREPARATION_OR_MILL": "{{tab}}, a preparation method or grinder is missing"
+        "TAB_HINT_NO_PREPARATION_OR_MILL": "{{tab}}, a preparation method or grinder is missing",
+        "MAIN_NAVIGATION": "Main"
     },
     "SETTINGS_GROUP": {
         "DEVICES": "Devices",

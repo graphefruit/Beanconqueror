@@ -1,4 +1,32 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+import { mainTabName } from './texts';
+
+/**
+ * A section of the main navigation by its label: a tab of the tab bar on phones
+ * and portrait tablets, a link of the navigation rail on landscape tablets
+ * (home.page.scss). Only one of them is shown, the other is hidden from the
+ * accessibility tree. The name may go on with the hint of a red mark.
+ */
+export function mainNavItem(page: Page, label: string): Locator {
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const name = mainTabName(label);
+  return nav.getByRole('tab', { name }).or(nav.getByRole('link', { name }));
+}
+
+/** The section of the main navigation while it is the one shown. */
+export function currentMainNavItem(page: Page, label: string): Locator {
+  return mainNavItem(page, label).and(
+    // eslint-disable-next-line playwright/no-raw-locators -- a tab is selected, a link is the current page; no role option covers both
+    page.locator('[aria-selected="true"], [aria-current="page"]'),
+  );
+}
+
+/** Shows a section through the main navigation and waits until it is the current one. */
+export async function openTab(page: Page, label: string): Promise<void> {
+  await mainNavItem(page, label).click();
+  await expect(currentMainNavItem(page, label)).toBeVisible();
+}
 
 /**
  * Shows a screen the way the router does, without a reload, and waits until

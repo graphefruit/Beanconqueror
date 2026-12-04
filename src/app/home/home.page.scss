@@ -17,4 +17,31 @@
       line-height: 16px;
     }
   }
+
+  app-nav-rail {
+    display: none;
+  }
+}
+
+// Tablets (TabletLayoutService marks them by their screen, so the keyboard does
+// not bring the tab bar back) in landscape: the rail replaces the tab bar.
+@media (min-width: 900px) {
+  :host-context(.bq-tablet) {
+    app-nav-rail {
+      display: block;
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+    }
+
+    ion-tabs {
+      inset-inline-start: var(--bq-nav-rail-width);
+      width: auto;
+    }
+
+    nav[slot='bottom'],
+    ion-tab-bar {
+      display: none;
+    }
+  }
 }
