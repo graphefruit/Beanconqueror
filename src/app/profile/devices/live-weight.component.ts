@@ -1,10 +1,8 @@
-import { formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
-  LOCALE_ID,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -14,9 +12,11 @@ import { IonButton } from '@ionic/angular';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { EMPTY, map, switchMap } from 'rxjs';
 
+import { spokenValueText } from '../../../directive/range-name.directive';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
+import { numberText } from '../../../stores/core/number-text';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
   marksReached,
@@ -141,7 +141,6 @@ export class LiveWeightComponent {
   private readonly announcer = inject(Announcer);
   private readonly uiLog = inject(UILog);
   private readonly uiToast = inject(UIToast);
-  private readonly locale = inject(LOCALE_ID);
 
   protected readonly start = START;
   protected readonly connected = this.deviceState.scaleConnected;
@@ -210,11 +209,16 @@ export class LiveWeightComponent {
     this.reached = reached;
     const last = crossed.at(-1);
     if (last) {
-      const text = this.translate.instant(last.key, {
-        weight: this.format(last.grams),
-      }) as string;
-      this.reachedText.set(text);
-      this.announcer.announce(text);
+      this.reachedText.set(
+        this.translate.instant(last.key, {
+          weight: this.format(last.grams),
+        }) as string,
+      );
+      this.announcer.announce(
+        this.translate.instant(last.key, {
+          weight: spokenGrams(last.grams),
+        }) as string,
+      );
     } else if (reached.size === 0) {
       this.reachedText.set('');
     }
@@ -232,12 +236,18 @@ export class LiveWeightComponent {
   public announce(): void {
     this.announcer.announce(
       this.translate.instant('DEVICES.LIVE.WEIGHT_SPOKEN', {
-        weight: this.shown(),
+        weight: spokenGrams(this.weight()),
       }) as string,
     );
   }
 
   private format(grams: number): string {
-    return formatNumber(grams, this.locale, '1.1-1');
+    const language = this.translate.getCurrentLang() ?? 'en';
+    return numberText(grams, language, { min: 1, max: 1 });
   }
+}
+
+/** Grams as a screen reader says them, in the language of the device. */
+function spokenGrams(grams: number): string {
+  return spokenValueText(grams, 0.1, '');
 }

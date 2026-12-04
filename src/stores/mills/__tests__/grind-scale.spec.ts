@@ -163,9 +163,11 @@ describe('formatGrind', () => {
     expect(formatGrind(420, MOTTO)).toBe('420');
   });
 
-  it('shows decimals with the separator of the language', () => {
-    expect(formatGrind(12.5, NICHE, ',')).toBe('12,5');
-    expect(formatGrind(0.1 + 0.2, { ...NICHE, step: 0.1 }, ',')).toBe('0,3');
+  it('shows decimals with the decimal sign of the language, without grouping', () => {
+    expect(formatGrind(12.5, NICHE, 'de')).toBe('12,5');
+    expect(formatGrind(0.1 + 0.2, { ...NICHE, step: 0.1 }, 'de')).toBe('0,3');
+    expect(formatGrind(1200, { ...MOTTO, max: 2000 }, 'de')).toBe('1200');
+    expect(formatGrind(227, J_MAX, 'de')).toBe('2.4.7');
   });
 
   it('reads back what it wrote', () => {
@@ -214,7 +216,7 @@ describe('hearGrind', () => {
       key: 'MILL_GRIND_SAY_TURNS',
       params: { turn: 2, number: 4, tick: 7 },
     });
-    expect(hearGrind(12.5, NICHE, ',')).toEqual({
+    expect(hearGrind(12.5, NICHE, 'de')).toEqual({
       key: 'MILL_GRIND_SAY_NUMBER',
       params: { value: '12,5' },
     });

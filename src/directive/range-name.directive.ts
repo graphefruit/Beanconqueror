@@ -13,6 +13,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 
 import { Announcer } from '../services/a11y/announcer.service';
+import { numberText, stepDecimals } from '../stores/core/number-text';
 import { RangeValueDirective } from './range-value.directive';
 
 type RangeElement = HTMLElement & {
@@ -77,7 +78,7 @@ export function steppedRangeValue(
   delta: number,
   bounds: { min: number; max: number; step: number },
 ): RangeValue {
-  const decimals = decimalsOf(bounds.step);
+  const decimals = Math.min(stepDecimals(bounds.step), 3);
   const move = (from: number, min: number, max: number) =>
     Math.min(max, Math.max(min, Number((from + delta).toFixed(decimals))));
   if (typeof value === 'number') {
@@ -86,12 +87,6 @@ export function steppedRangeValue(
   return knob === 'lower'
     ? { ...value, lower: move(value.lower, bounds.min, value.upper) }
     : { ...value, upper: move(value.upper, value.lower, bounds.max) };
-}
-
-/** Decimal places of `step`, so 0.05 gives 2 and 1 gives 0. */
-function decimalsOf(step: number | undefined): number {
-  const [, decimals = ''] = String(step ?? 1).split('.');
-  return Math.min(decimals.length, 3);
 }
 
 /**
@@ -104,15 +99,9 @@ export function rangeValueText(
   unit: string,
   language: string,
 ): string {
-  const decimals = decimalsOf(step);
-  let number: string;
-  try {
-    number = new Intl.NumberFormat(language.replace('_', '-'), {
-      maximumFractionDigits: decimals,
-    }).format(value);
-  } catch {
-    number = String(+value.toFixed(decimals));
-  }
+  const number = numberText(value, language, {
+    max: Math.min(stepDecimals(step ?? 1), 3),
+  });
   return unit ? `${number} ${unit}` : number;
 }
 

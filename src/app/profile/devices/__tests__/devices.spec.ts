@@ -79,7 +79,12 @@ describe('devices group', () => {
   async function show<T>(
     component: new (...args: never[]) => T,
     settings: Record<string, unknown> = {},
-    options: { platforms?: string[]; page?: string; pane?: boolean } = {},
+    options: {
+      platforms?: string[];
+      page?: string;
+      pane?: boolean;
+      language?: 'en' | 'de';
+    } = {},
   ): Promise<HTMLElement> {
     preparations = signal([]);
     connectDevice = jasmine.createSpy('connectDevice').and.resolveTo();
@@ -119,7 +124,7 @@ describe('devices group', () => {
       },
     });
     harness.given(settings);
-    return harness.render();
+    return harness.render(options.language);
   }
 
   function items(): HTMLElement[] {
@@ -499,6 +504,11 @@ describe('devices group', () => {
   });
 
   describe('live weight', () => {
+    // A screen reader says numbers in the language of the device.
+    beforeEach(() => {
+      spyOnProperty(navigator, 'language').and.returnValue('en-US');
+    });
+
     it('asks to connect the scale when none is connected', async () => {
       await show(ScaleDeviceComponent);
 
@@ -545,7 +555,7 @@ describe('devices group', () => {
       expect(reached()).toBe('The timer would start now (from 1.0 g)');
       expect(announce.calls.allArgs()).toEqual([
         ['First drip detected from 0.2 g'],
-        ['The timer would start now (from 1.0 g)'],
+        ['The timer would start now (from 1 g)'],
       ]);
       const marks = [...live.querySelectorAll<HTMLElement>('.mark')];
       expect(marks.length).toBe(2);
@@ -560,6 +570,32 @@ describe('devices group', () => {
         ) as HTMLElement
       ).click();
       expect(announce).toHaveBeenCalledOnceWith('1.2 grams');
+    });
+
+    it('shows the weight in the language of the app and says it in that of the device', async () => {
+      await show(
+        ScaleDeviceComponent,
+        { scale_id: 'S1', bluetooth_scale_first_drip_threshold: 0.2 },
+        { language: 'de' },
+      );
+      const scale = new FakeScale('S1');
+      TestBed.inject(DeviceState).setScale(scale);
+      await harness.settle();
+      scale.weightChange.emit({
+        actual: 0.5,
+        old: 0,
+        smoothed: 0.5,
+        oldSmoothed: 0,
+        notMutatedWeight: 0.5,
+        stable: true,
+      });
+      await harness.settle();
+      const live = harness.element.querySelector('app-live-weight');
+
+      expect(live.querySelector('.weight').textContent).toContain('0,5 g');
+      expect(live.querySelector('.legend').textContent).toContain('0,2 g');
+      expect(live.querySelector('.reached').textContent).toContain('0,2 g');
+      expect(announce.calls.mostRecent().args[0]).toContain('0.2 g');
     });
 
     it('tares the scale and reports when that fails', async () => {

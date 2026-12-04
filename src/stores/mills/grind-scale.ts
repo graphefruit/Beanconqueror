@@ -1,5 +1,6 @@
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IGrindScale } from '../../interfaces/mill/iMill';
+import { numberText, stepDecimals } from '../core/number-text';
 import { TranslatedText } from '../delete-rules';
 
 /**
@@ -169,27 +170,28 @@ function turnParts(value: number, scale: IGrindScale) {
   return { turn: Math.floor(rest / numbers), number: rest % numbers, tick };
 }
 
-/** Enough decimals for the step, without trailing zeros. */
-function decimalText(value: number, scale: IGrindScale, decimal: string) {
-  const step = String(stepOf(scale));
-  const places = step.includes('.') ? step.split('.')[1].length : 0;
-  return String(Number(value.toFixed(places))).replace('.', decimal);
+/** Enough decimals for the step, without trailing zeros or grouping. */
+function decimalText(value: number, scale: IGrindScale, language: string) {
+  return numberText(value, language, {
+    max: stepDecimals(stepOf(scale)),
+    grouping: false,
+  });
 }
 
 /**
- * A setting as text: "24", "12.5", "2.4.7". With the default point, the form
- * in which the setting is stored at a brew; `decimal` is for showing it.
+ * A setting as text: "24", "12.5", "2.4.7". In English, the form in which
+ * the setting is stored at a brew; the language of the app is for showing it.
  */
 export function formatGrind(
   value: number,
   scale: IGrindScale,
-  decimal = '.',
+  language = 'en',
 ): string {
   if (scale.kind === 'turns') {
     const { turn, number, tick } = turnParts(value, scale);
     return `${turn}.${number}.${tick}`;
   }
-  return decimalText(value, scale, decimal);
+  return decimalText(value, scale, language);
 }
 
 /** The setting `steps` steps away, within the scale; negative is finer. */
@@ -209,11 +211,14 @@ export function clampGrind(value: number, scale: IGrindScale): number {
   return Number(Math.min(max, Math.max(min, onGrid)).toFixed(6));
 }
 
-/** What a screen reader says for a setting, e.g. "24 clicks". */
+/**
+ * What a screen reader says for a setting, e.g. "24 clicks", with the
+ * numbers in `language`, the language of the device (`spokenLanguage`).
+ */
 export function hearGrind(
   value: number,
   scale: IGrindScale,
-  decimal = '.',
+  language = 'en',
 ): TranslatedText {
   switch (scale.kind) {
     case 'clicks':
@@ -221,14 +226,14 @@ export function hearGrind(
     case 'micron':
       return {
         key: 'MILL_GRIND_SAY_MICRON',
-        params: { value: decimalText(value, scale, decimal) },
+        params: { value: decimalText(value, scale, language) },
       };
     case 'turns':
       return { key: 'MILL_GRIND_SAY_TURNS', params: turnParts(value, scale) };
     default:
       return {
         key: 'MILL_GRIND_SAY_NUMBER',
-        params: { value: decimalText(value, scale, decimal) },
+        params: { value: decimalText(value, scale, language) },
       };
   }
 }
