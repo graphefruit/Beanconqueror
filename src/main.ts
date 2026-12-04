@@ -21,6 +21,7 @@ import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
 import { changeDetectionProviders } from './classes/angular/check-no-changes';
 import { provideErrorReporting } from './classes/angular/error-reporting';
+import { showStartFailure } from './classes/angular/start-failure';
 import { environment } from './environments/environment';
 import { NonEmptyTranslateLoader } from './services/translate/non-empty-translate-loader';
 
@@ -58,4 +59,4 @@ bootstrapApplication(AppComponent, {
       useSetInputAPI: true, // required for modern signal-based input() in modals. See https://github.com/ionic-team/ionic-framework/issues/28876
     }),
   ],
-}).catch((err) => console.log(err));
+}).catch((error: unknown) => showStartFailure(error));
