@@ -252,3 +252,24 @@ export function hearGrindSetting(
       }
     : { key: 'MILL_GRIND_SIZE_SAY', params: { grind: brew.grind_size } };
 }
+
+/** The number of steps from the finest to the coarsest setting; 0 for free text. */
+export function grindSteps(scale: IGrindScale): number {
+  if (scale.kind === 'text') {
+    return 0;
+  }
+  const { min, max } = bounds(scale);
+  return Math.round((max - min) / stepOf(scale));
+}
+
+/** The step of a setting, counted from the finest. */
+export function grindIndex(value: number, scale: IGrindScale): number {
+  return Math.round(
+    (clampGrind(value, scale) - bounds(scale).min) / stepOf(scale),
+  );
+}
+
+/** The setting at step `index`, within the scale. */
+export function grindAt(index: number, scale: IGrindScale): number {
+  return clampGrind(bounds(scale).min + index * stepOf(scale), scale);
+}

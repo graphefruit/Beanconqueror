@@ -2,7 +2,10 @@ import { IGrindScale } from '../../../interfaces/mill/iMill';
 import {
   clampGrind,
   formatGrind,
+  grindAt,
+  grindIndex,
   grindScaleOf,
+  grindSteps,
   hearGrind,
   hearGrindSetting,
   parseGrind,
@@ -237,5 +240,25 @@ describe('hearGrindSetting', () => {
       key: 'MILL_GRIND_SIZE_SAY',
       params: { grind: '12' },
     });
+  });
+});
+
+describe('the steps of a scale, for the grind dial', () => {
+  const niche: IGrindScale = { kind: 'number', min: 0, max: 50, step: 0.5 };
+  const jmax: IGrindScale = { kind: 'turns', turns: 5, numbers: 9, ticks: 10 };
+
+  it('counts the settings from the finest to the coarsest', () => {
+    expect(grindSteps(niche)).toBe(100);
+    expect(grindSteps({ kind: 'clicks', min: 0, max: 40 })).toBe(40);
+    expect(grindSteps(jmax)).toBe(449);
+    expect(grindSteps({ kind: 'text' })).toBe(0);
+  });
+
+  it('turns a setting into its step and back', () => {
+    expect(grindIndex(12.5, niche)).toBe(25);
+    expect(grindAt(25, niche)).toBe(12.5);
+    expect(grindIndex(97, jmax)).toBe(97);
+    expect(grindAt(-3, niche)).toBe(0);
+    expect(grindAt(500, niche)).toBe(50);
   });
 });
