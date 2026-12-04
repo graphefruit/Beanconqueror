@@ -152,13 +152,7 @@ export function turnOnMachineSettings(
   settings.wake_lock = true;
 }
 
-/**
- * Whether the menu of a method offers to switch its machine on and off. Both
- * switches stay in place whatever state the machine is in: the calls do no
- * harm when repeated, an unreachable machine is told about when switched, and
- * an entry that turned into its opposite under the finger or the screen
- * reader focus would switch the machine the wrong way.
- */
+/** Whether the menu of a method has a section to switch its machine on and off. */
 export function switchesMachinePower(
   device: DeepReadonly<IConnectedPreparationDevice> | undefined,
 ): boolean {
@@ -171,4 +165,39 @@ export function switchesMachinePower(
     default:
       return false;
   }
+}
+
+/** The state of the machine as its menu learns it: asked when the menu opens. */
+export type MachinePower = 'checking' | 'on' | 'off' | 'offline';
+
+/**
+ * The switch the menu offers for the state of the machine. While no switch
+ * fits, the menu tells the state instead of offering both, so a user does not
+ * guess and an unreachable machine is not offered at all.
+ */
+export function machinePowerMenu(power: MachinePower): {
+  switchOn: boolean;
+  switchOff: boolean;
+  status: 'MACHINE_POWER_CHECKING' | 'MACHINE_OFFLINE' | null;
+} {
+  return {
+    switchOn: power === 'off',
+    switchOff: power === 'on',
+    status:
+      power === 'checking'
+        ? 'MACHINE_POWER_CHECKING'
+        : power === 'offline'
+          ? 'MACHINE_OFFLINE'
+          : null,
+  };
+}
+
+/** The state a Xenia reports in its overview; anything else is no answer. */
+export function xeniaPower(overview: unknown): 'on' | 'off' | 'offline' {
+  const status = (overview as { MA_STATUS?: unknown } | null | undefined)
+    ?.MA_STATUS;
+  if (typeof status !== 'number') {
+    return 'offline';
+  }
+  return status === 1 ? 'on' : 'off';
 }

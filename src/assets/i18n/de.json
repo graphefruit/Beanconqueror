@@ -1605,6 +1605,8 @@
     "MACHINE_ACTIONS": "Maschinenaktionen",
     "MACHINE_POWER_ON": "Einschalten",
     "MACHINE_POWER_OFF": "Ausschalten",
+    "MACHINE_POWER_CHECKING": "Maschine wird abgefragt …",
+    "MACHINE_OFFLINE": "Maschine ist offline",
     "TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY": "Maschine erfolgreich eingeschaltet",
     "TOAST_PREPARATION_MACHINE_TURNED_OFF_SUCCESSFULLY": "Maschine erfolgreich ausgeschaltet",
     "TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY": "Maschine konnte nicht eingeschaltet werden. Prüfe, ob sie im selben Netzwerk wie dieses Gerät ist, und versuche es erneut.",

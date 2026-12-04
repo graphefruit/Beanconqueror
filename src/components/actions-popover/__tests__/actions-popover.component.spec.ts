@@ -1,15 +1,21 @@
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import {
   ActionsPopoverComponent,
   popoverAction,
   popoverDivider,
   popoverHeader,
+  popoverStatus,
 } from '../actions-popover.component';
+
+function computedNot(value: () => boolean) {
+  return computed(() => !value());
+}
 
 describe('ActionsPopoverComponent', () => {
   const items = [
@@ -148,6 +154,51 @@ describe('ActionsPopoverComponent', () => {
       expect(menu.querySelector('ion-header').getAttribute('aria-hidden')).toBe(
         'true',
       );
+    });
+
+    it('tells a state in a line that cannot be chosen and reads out its change', () => {
+      TestBed.configureTestingModule({
+        imports: [ActionsPopoverComponent, TranslateModule.forRoot()],
+        providers: [{ provide: ModalController, useValue: { dismiss } }],
+      });
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', {
+        CHECKING: 'Checking',
+        OFFLINE: 'Offline',
+      });
+      translate.use('en');
+      const fixture = TestBed.createComponent(ActionsPopoverComponent);
+      const state = signal('CHECKING');
+      const answered = signal(false);
+      fixture.componentRef.setInput('componentId', 'menu');
+      fixture.componentRef.setInput('items', [
+        popoverStatus({
+          translationKey: state,
+          visible: computedNot(answered),
+        }),
+        popoverAction({
+          role: 'ON',
+          translationKey: 'ON',
+          icon: 'power',
+          visible: answered,
+        }),
+      ]);
+      fixture.detectChanges();
+      const menu = fixture.nativeElement as HTMLElement;
+      const status = menu.querySelector('[role="status"]');
+
+      expect(status?.textContent?.trim()).toBe('Checking');
+      expect(status?.closest('ion-item')?.hasAttribute('button')).toBeFalse();
+
+      state.set('OFFLINE');
+      fixture.detectChanges();
+      expect(menu.querySelector('[role="status"]')).toBe(status);
+      expect(status?.textContent?.trim()).toBe('Offline');
+
+      answered.set(true);
+      fixture.detectChanges();
+      expect(menu.querySelector('[role="status"]')).toBeNull();
+      expect(menu.querySelectorAll('ion-item[button]').length).toBe(1);
     });
 
     it('closes with the role of the chosen action', () => {

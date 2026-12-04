@@ -10,9 +10,11 @@ import {
   completedConnection,
   deviceParams,
   initialConnection,
+  machinePowerMenu,
   normalizeDeviceUrl,
   switchesMachinePower,
   turnOnMachineSettings,
+  xeniaPower,
 } from '../preparation-device-rules';
 
 function device(
@@ -223,5 +225,39 @@ describe('preparation device rules', () => {
         }),
       ),
     ).toBeFalse();
+  });
+
+  it('offers only the switch that changes the state of the machine', () => {
+    expect(machinePowerMenu('on')).toEqual({
+      switchOn: false,
+      switchOff: true,
+      status: null,
+    });
+    expect(machinePowerMenu('off')).toEqual({
+      switchOn: true,
+      switchOff: false,
+      status: null,
+    });
+  });
+
+  it('offers no switch but tells the state while the machine is asked and when it does not answer', () => {
+    expect(machinePowerMenu('checking')).toEqual({
+      switchOn: false,
+      switchOff: false,
+      status: 'MACHINE_POWER_CHECKING',
+    });
+    expect(machinePowerMenu('offline')).toEqual({
+      switchOn: false,
+      switchOff: false,
+      status: 'MACHINE_OFFLINE',
+    });
+  });
+
+  it('reads the state of a Xenia from its overview', () => {
+    expect(xeniaPower({ MA_STATUS: 1 })).toBe('on');
+    expect(xeniaPower({ MA_STATUS: 0 })).toBe('off');
+    for (const answer of [undefined, null, '', {}, { MA_STATUS: '1' }]) {
+      expect(xeniaPower(answer)).toBe('offline');
+    }
   });
 });

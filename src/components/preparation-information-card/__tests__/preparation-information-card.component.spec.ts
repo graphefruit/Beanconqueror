@@ -464,79 +464,122 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
   });
 
   describe('with a machine that switches on and off', () => {
-    const sanremo = () =>
+    const machine = (type: 'SANREMO_YOU' | 'XENIA') =>
       stored({
-        type: PREPARATION_TYPES.SANREMO_YOU,
+        type: PREPARATION_TYPES[type],
         connectedPreparationDevice: {
-          type: 'SANREMO_YOU',
+          type,
           url: 'http://192.168.1.20',
           customParams: {},
         } as never,
       });
 
-    /** The first roles of the open menu, as it opens and once the machine has had time to answer. */
-    async function offeredWith(
-      device: object,
-    ): Promise<{ opened: string[]; answered: string[] }> {
+    let items: PopoverItem[];
+    let close: (role: string | undefined) => void;
+
+    /** The machine section of the open menu: its switches and the state it tells. */
+    const section = () =>
+      items
+        .filter((item) =>
+          typeof item.visible === 'function'
+            ? item.visible()
+            : item.visible !== false,
+        )
+        .map((item) =>
+          item.itemType === 'action'
+            ? item.role
+            : item.itemType === 'status'
+              ? item.translationKey()
+              : item.itemType,
+        )
+        .slice(0, 3);
+
+    function open(type: 'SANREMO_YOU' | 'XENIA', device: object) {
       spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(
         device as PreparationDevice,
       );
-      let items: PopoverItem[] = [];
-      let close: (role: string | undefined) => void = () => undefined;
       spyOn(ActionsPopoverComponent, 'pick').and.callFake((_c, options) => {
         items = options.items;
         return new Promise((resolve) => (close = resolve));
       });
-      const roles = () =>
-        items
-          .filter((item) =>
-            typeof item.visible === 'function'
-              ? item.visible()
-              : item.visible !== false,
-          )
-          .map((item) =>
-            item.itemType === 'action' ? item.role : item.itemType,
-          )
-          .slice(0, 4);
-      const shown = render(sanremo()).componentInstance.showPreparationActions(
+      return render(machine(type)).componentInstance.showPreparationActions(
         new Event('click'),
       );
-      const opened = roles();
-      await new Promise((resolve) => setTimeout(resolve));
-      const answered = roles();
-      close(undefined);
-      await shown;
-      return { opened, answered };
     }
 
-    const bothSwitches = [
-      'header',
-      PREPARATION_ACTION.TURN_MACHINE_ON,
-      PREPARATION_ACTION.TURN_MACHINE_OFF,
-      'divider',
-    ];
+    const answer = () => new Promise((resolve) => setTimeout(resolve));
+    const checking = ['header', 'MACHINE_POWER_CHECKING', 'divider'];
+    const offline = ['header', 'MACHINE_OFFLINE', 'divider'];
 
-    it('offers both switches when the machine does not answer, so choosing one tells why it failed', async () => {
-      const { answered } = await offeredWith({
-        deviceConnected: () => Promise.reject(new Error('timeout')),
-      });
-
-      expect(answered).toEqual(bothSwitches);
-    });
-
-    // A switch that turned into its opposite under the finger or the screen
-    // reader focus would switch the machine the wrong way.
     for (const on of [true, false]) {
-      it(`keeps both switches in place when the machine reports it is ${on ? 'on' : 'off'}`, async () => {
-        const { opened, answered } = await offeredWith({
+      it(`offers only the switch to turn a Sanremo ${on ? 'off' : 'on'} once it answers that it is ${on ? 'on' : 'off'}`, async () => {
+        const shown = open('SANREMO_YOU', {
           deviceConnected: () => Promise.resolve(true),
-          isMachineTurnedOn: () => Promise.resolve(on),
+          isTurnedOff: () => !on,
         });
 
-        expect(opened).toEqual(bothSwitches);
-        expect(answered).toEqual(bothSwitches);
+        expect(section()).toEqual(checking);
+        await answer();
+        expect(section()).toEqual([
+          'header',
+          on
+            ? PREPARATION_ACTION.TURN_MACHINE_OFF
+            : PREPARATION_ACTION.TURN_MACHINE_ON,
+          'divider',
+        ]);
+        close(undefined);
+        await shown;
       });
     }
+
+    it('reads the state of a Xenia from its overview', async () => {
+      const shown = open('XENIA', {
+        getOverview: () => Promise.resolve({ MA_STATUS: 0 }),
+      });
+
+      await answer();
+      expect(section()).toEqual([
+        'header',
+        PREPARATION_ACTION.TURN_MACHINE_ON,
+        'divider',
+      ]);
+      close(undefined);
+      await shown;
+    });
+
+    it('offers no switch but says the machine is offline when it cannot be reached', async () => {
+      const shown = open('SANREMO_YOU', {
+        deviceConnected: () => Promise.reject(new Error('network down')),
+      });
+
+      await answer();
+      expect(section()).toEqual(offline);
+      close(undefined);
+      await shown;
+    });
+
+    it('says the machine is offline when it does not answer in time', async () => {
+      jasmine.clock().install();
+      try {
+        const shown = open('SANREMO_YOU', {
+          deviceConnected: () => new Promise(() => undefined),
+        });
+        await Promise.resolve();
+
+        jasmine.clock().tick(4999);
+        await Promise.resolve();
+        expect(section()).toEqual(checking);
+        jasmine.clock().tick(1);
+        for (let i = 0; i < 5; i++) {
+          await Promise.resolve();
+        }
+        expect(section()).toEqual(offline);
+        close(undefined);
+        await shown;
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
   });
 
   it('reports a machine that could not be switched because the device failed', async () => {

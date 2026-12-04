@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  signal,
 } from '@angular/core';
 
 import {
@@ -24,6 +25,9 @@ import { wifiOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { PreparationCustomParametersComponent } from '../../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component';
+import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../classes/settings/settings';
 import { storedOrReported } from '../../classes/storedOrReported';
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
@@ -46,7 +50,12 @@ import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteQuestion } from '../../stores/delete-rules';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
-import { switchesMachinePower } from '../../stores/preparations/preparation-device-rules';
+import {
+  MachinePower,
+  machinePowerMenu,
+  switchesMachinePower,
+  xeniaPower,
+} from '../../stores/preparations/preparation-device-rules';
 import {
   hasDeviceConnection,
   preparationIcon,
@@ -58,8 +67,12 @@ import {
   popoverDivider,
   popoverHeader,
   PopoverItem,
+  popoverStatus,
 } from '../actions-popover/actions-popover.component';
 import { AsyncImageComponent } from '../async-image/async-image.component';
+
+/** How long the menu waits for the machine before it calls it offline. */
+const MACHINE_ANSWER_MS = 5000;
 
 /** What the user is told after switching the machine: done, failed. */
 const MACHINE_SWITCH_TOASTS = {
@@ -167,6 +180,35 @@ export class PreparationInformationCardComponent {
     this.uiToast.showInfoToast(MACHINE_SWITCH_TOASTS[to][switched ? 0 : 1]);
   }
 
+  /** Asks the machine whether it is on; no answer in time counts as offline. */
+  private async readMachinePower(): Promise<MachinePower> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<MachinePower>((resolve) => {
+      timer = setTimeout(() => resolve('offline'), MACHINE_ANSWER_MS);
+    });
+    try {
+      return await Promise.race([this.askMachinePower(), timeout]);
+    } catch {
+      // The device logs what went wrong; the menu tells the user.
+      return 'offline';
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async askMachinePower(): Promise<MachinePower> {
+    const device = toLegacyPreparation(this.preparation()).getConnectedDevice();
+    if (
+      this.preparation().connectedPreparationDevice.type ===
+      PreparationDeviceType.XENIA
+    ) {
+      return xeniaPower(await (device as XeniaDevice).getOverview());
+    }
+    const sanremo = device as SanremoYOUDevice;
+    await sanremo.deviceConnected();
+    return sanremo.isTurnedOff() ? 'off' : 'on';
+  }
+
   public async showPreparationActions(event): Promise<void> {
     event.stopPropagation();
     event.stopImmediatePropagation();
@@ -195,18 +237,27 @@ export class PreparationInformationCardComponent {
     const switchable = switchesMachinePower(
       this.preparation().connectedPreparationDevice,
     );
+    const power = signal<MachinePower>('checking');
+    if (switchable) {
+      void this.readMachinePower().then((answer) => power.set(answer));
+    }
+    const menu = computed(() => machinePowerMenu(power()));
 
     return [
       popoverHeader({
         translationKey: 'MACHINE_ACTIONS',
         visible: switchable,
       }),
+      popoverStatus({
+        translationKey: computed(() => menu().status ?? ''),
+        visible: computed(() => switchable && menu().status !== null),
+      }),
       popoverAction({
         role: PREPARATION_ACTION.TURN_MACHINE_ON,
         translationKey: 'MACHINE_POWER_ON',
         icon: 'power-outline',
         lines: 'none',
-        visible: switchable,
+        visible: computed(() => switchable && menu().switchOn),
       }),
       popoverAction({
         role: PREPARATION_ACTION.TURN_MACHINE_OFF,
@@ -214,7 +265,7 @@ export class PreparationInformationCardComponent {
         icon: 'power-outline',
         iconColor: 'var(--ion-color-danger)',
         lines: 'none',
-        visible: switchable,
+        visible: computed(() => switchable && menu().switchOff),
       }),
       popoverDivider({ visible: switchable }),
       // end of machine actions
