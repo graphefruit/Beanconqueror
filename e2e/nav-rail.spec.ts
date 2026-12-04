@@ -6,7 +6,7 @@ import { seedFirstBrew } from './support/first-brew';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { tabKey } from './support/keyboard';
 import { currentMainNavItem, mainNavItem } from './support/navigation';
-import { mainTabName } from './support/texts';
+import { mainTabName, text } from './support/texts';
 
 /**
  * The main navigation by screen: tablets (shortest screen side from 600px) with a viewport from
@@ -105,7 +105,9 @@ test.describe('a landscape tablet', () => {
       });
       await page.goto('/');
 
-      const links = mainNav(page, 'Hauptmenü').getByRole('link');
+      const links = mainNav(page, text('de', 'A11Y.MAIN_NAVIGATION')).getByRole(
+        'link',
+      );
       await expect(links).toHaveCount(SECTIONS.length);
       const cut = await links.evaluateAll((elements) =>
         elements

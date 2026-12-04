@@ -1,6 +1,11 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { mainTabName } from './texts';
+import { mainTabName, text } from './texts';
+
+/** The name of the main navigation in either language the tests run in. */
+const MAIN_NAVIGATION = new RegExp(
+  `^(${text('en', 'A11Y.MAIN_NAVIGATION')}|${text('de', 'A11Y.MAIN_NAVIGATION')})$`,
+);
 
 /**
  * A section of the main navigation by its label: a tab of the tab bar on phones
@@ -9,7 +14,7 @@ import { mainTabName } from './texts';
  * accessibility tree. The name may go on with the hint of a red mark.
  */
 export function mainNavItem(page: Page, label: string): Locator {
-  const nav = page.getByRole('navigation', { name: 'Main' });
+  const nav = page.getByRole('navigation', { name: MAIN_NAVIGATION });
   const name = mainTabName(label);
   return nav.getByRole('tab', { name }).or(nav.getByRole('link', { name }));
 }

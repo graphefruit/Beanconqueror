@@ -76,7 +76,7 @@ import { HomeNavItem, HomeTab } from '../../app/home/home-nav';
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
+      gap: calc(var(--bq-space-1) / 2);
       color: var(--ion-tab-bar-color);
       font-size: var(--bq-type-tab-label);
       line-height: var(--bq-leading-caption);
@@ -105,8 +105,8 @@ import { HomeNavItem, HomeTab } from '../../app/home/home-nav';
     }
     .nav-rail-mark {
       position: absolute;
-      top: -2px;
-      inset-inline-end: -4px;
+      top: calc(var(--bq-space-1) / -2);
+      inset-inline-end: calc(-1 * var(--bq-space-1));
       width: var(--bq-space-2);
       height: var(--bq-space-2);
       border-radius: var(--bq-radius-pill);

@@ -111,6 +111,13 @@ layer").
 ```
 
 - Tabs: `src/app/home/home.page.html`, child routes in `src/app/home/home.routes.ts`.
+- Main navigation: one landmark named `A11Y.MAIN_NAVIGATION`. Phones and
+  portrait tablets show the tab bar; tablets (`bq-tablet`) from a 900 px wide
+  viewport show the navigation rail (`src/components/nav-rail/`,
+  `--bq-nav-rail-width`) at the start edge instead (`src/app/home/home.page.scss`).
+  Both read their sections from `homeNavItems` (`src/app/home/home-nav.ts`); a
+  rail link selects its tab through `IonTabs.select`, so each section keeps its
+  stack. E2E tests reach a section through `e2e/support/navigation.ts`.
 - Top-level routes are lazy (`loadComponent`/`loadChildren`) except `/home`
   (`src/app/app.routes.ts`).
 - There is no side menu. The profile tab (`src/app/profile/profile.page.*`) is
@@ -1194,7 +1201,9 @@ file maps them onto Ionic's variables at the end.
 - Headings: `<app-header [heading]="true">` exposes the screen title as the
   level-1 heading (`src/components/header/header.component.ts`); sections below
   it use real heading elements (e.g. `h2` in `src/app/profile/profile.page.html`).
-- Tabs are reachable by keyboard (`src/app/home/home.page.html`).
+- Tabs and the links of the navigation rail are reachable by keyboard; the
+  rail marks the section shown with `aria-current="page"`, and focus stays on
+  the link after a switch (`e2e/nav-rail.spec.ts`).
 - Tab order follows the markup: no positive `tabindex` (the axe scan reports
   one); a button beside a field comes right after it
   (`e2e/reading-order.spec.ts`, `e2e/bean-add.spec.ts`).
@@ -1265,7 +1274,9 @@ variables are outside its reach.
 sets the class `bq-tablet` on `<html>` when the shortest screen side is at least
 600 px (like Android's `sw600dp`). `src/app/app.scss` then limits content to
 `--bq-content-max-width` (720 px) and buttons and sheets to their own maximum
-widths. Covered by `e2e/tablet.spec.ts`.
+widths. From a 900 px wide viewport the navigation rail takes
+`--bq-nav-rail-width` at the start edge and the column is centred in the page
+beside it. Covered by `e2e/tablet.spec.ts` and `e2e/nav-rail.spec.ts`.
 
 ### System bars and ThemeService
 
