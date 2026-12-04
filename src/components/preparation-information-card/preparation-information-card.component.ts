@@ -4,8 +4,6 @@ import {
   computed,
   inject,
   input,
-  Signal,
-  signal,
 } from '@angular/core';
 
 import {
@@ -26,8 +24,6 @@ import { wifiOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { PreparationCustomParametersComponent } from '../../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component';
-import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
-import { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../classes/settings/settings';
 import { storedOrReported } from '../../classes/storedOrReported';
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
@@ -50,10 +46,7 @@ import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteQuestion } from '../../stores/delete-rules';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
-import {
-  MachinePower,
-  machinePowerChoices,
-} from '../../stores/preparations/preparation-device-rules';
+import { switchesMachinePower } from '../../stores/preparations/preparation-device-rules';
 import {
   hasDeviceConnection,
   preparationIcon,
@@ -182,12 +175,10 @@ export class PreparationInformationCardComponent {
       PREPARATION_TRACKING.ACTIONS.POPOVER_ACTIONS,
     );
 
-    const machinePower = signal<MachinePower>('unknown');
-    void this.retrieveMachinePower().then((power) => machinePower.set(power));
     const role = await ActionsPopoverComponent.pick(this.modalController, {
       id: 'preparation-popover-actions',
       openedBy: event,
-      items: this.buildPreparationActions(machinePower),
+      items: this.buildPreparationActions(),
       breakpoints: [0, 0.75, 1],
       initialBreakpoint: 0.75,
     });
@@ -196,37 +187,14 @@ export class PreparationInformationCardComponent {
     }
   }
 
-  private async retrieveMachinePower(): Promise<MachinePower> {
-    const type = this.preparation().connectedPreparationDevice?.type;
-    if (!machinePowerChoices(type, 'unknown').on) {
-      return 'unknown';
-    }
-
-    const device = toLegacyPreparation(
-      this.preparation(),
-    ).getConnectedDevice() as SanremoYOUDevice | XeniaDevice;
-    try {
-      if (!(await device.deviceConnected())) {
-        return 'unknown';
-      }
-      return (await device.isMachineTurnedOn()) ? 'on' : 'off';
-    } catch {
-      return 'unknown';
-    }
-  }
-
-  private buildPreparationActions(
-    machinePower: Signal<MachinePower>,
-  ): PopoverItem[] {
+  private buildPreparationActions(): PopoverItem[] {
     const isEspresso =
       toLegacyPreparation(this.preparation()).getPresetStyleType() ===
       PREPARATION_STYLE_TYPE.ESPRESSO;
 
-    const type = this.preparation().connectedPreparationDevice?.type;
-    const choices = computed(() => machinePowerChoices(type, machinePower()));
-    const switchable = machinePowerChoices(type, 'unknown').on;
-    const canTurnOn = computed(() => choices().on);
-    const canTurnOff = computed(() => choices().off);
+    const switchable = switchesMachinePower(
+      this.preparation().connectedPreparationDevice?.type,
+    );
 
     return [
       popoverHeader({
@@ -238,7 +206,7 @@ export class PreparationInformationCardComponent {
         translationKey: 'MACHINE_POWER_ON',
         icon: 'power-outline',
         lines: 'none',
-        visible: canTurnOn,
+        visible: switchable,
       }),
       popoverAction({
         role: PREPARATION_ACTION.TURN_MACHINE_OFF,
@@ -246,7 +214,7 @@ export class PreparationInformationCardComponent {
         icon: 'power-outline',
         iconColor: 'var(--ion-color-danger)',
         lines: 'none',
-        visible: canTurnOff,
+        visible: switchable,
       }),
       popoverDivider({ visible: switchable }),
       // end of machine actions

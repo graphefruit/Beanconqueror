@@ -474,8 +474,10 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
         } as never,
       });
 
-    /** The roles the open menu offers once the machine has answered or failed to. */
-    async function offeredWith(device: object): Promise<string[]> {
+    /** The first roles of the open menu, as it opens and once the machine has had time to answer. */
+    async function offeredWith(
+      device: object,
+    ): Promise<{ opened: string[]; answered: string[] }> {
       spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(
         device as PreparationDevice,
       );
@@ -485,49 +487,56 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
         items = options.items;
         return new Promise((resolve) => (close = resolve));
       });
+      const roles = () =>
+        items
+          .filter((item) =>
+            typeof item.visible === 'function'
+              ? item.visible()
+              : item.visible !== false,
+          )
+          .map((item) =>
+            item.itemType === 'action' ? item.role : item.itemType,
+          )
+          .slice(0, 4);
       const shown = render(sanremo()).componentInstance.showPreparationActions(
         new Event('click'),
       );
+      const opened = roles();
       await new Promise((resolve) => setTimeout(resolve));
-      const roles = items
-        .filter((item) =>
-          typeof item.visible === 'function'
-            ? item.visible()
-            : item.visible !== false,
-        )
-        .map((item) => (item.itemType === 'action' ? item.role : item.itemType))
-        .slice(0, 4);
+      const answered = roles();
       close(undefined);
       await shown;
-      return roles;
+      return { opened, answered };
     }
 
+    const bothSwitches = [
+      'header',
+      PREPARATION_ACTION.TURN_MACHINE_ON,
+      PREPARATION_ACTION.TURN_MACHINE_OFF,
+      'divider',
+    ];
+
     it('offers both switches when the machine does not answer, so choosing one tells why it failed', async () => {
-      const roles = await offeredWith({
+      const { answered } = await offeredWith({
         deviceConnected: () => Promise.reject(new Error('timeout')),
       });
 
-      expect(roles).toEqual([
-        'header',
-        PREPARATION_ACTION.TURN_MACHINE_ON,
-        PREPARATION_ACTION.TURN_MACHINE_OFF,
-        'divider',
-      ]);
+      expect(answered).toEqual(bothSwitches);
     });
 
-    it('offers only the switch that changes the state the machine reported', async () => {
-      const on = await offeredWith({
-        deviceConnected: () => Promise.resolve(true),
-        isMachineTurnedOn: () => Promise.resolve(true),
+    // A switch that turned into its opposite under the finger or the screen
+    // reader focus would switch the machine the wrong way.
+    for (const on of [true, false]) {
+      it(`keeps both switches in place when the machine reports it is ${on ? 'on' : 'off'}`, async () => {
+        const { opened, answered } = await offeredWith({
+          deviceConnected: () => Promise.resolve(true),
+          isMachineTurnedOn: () => Promise.resolve(on),
+        });
+
+        expect(opened).toEqual(bothSwitches);
+        expect(answered).toEqual(bothSwitches);
       });
-
-      expect(on).toEqual([
-        'header',
-        PREPARATION_ACTION.TURN_MACHINE_OFF,
-        'divider',
-        PREPARATION_ACTION.DETAIL,
-      ]);
-    });
+    }
   });
 
   it('reports a machine that could not be switched because the device failed', async () => {

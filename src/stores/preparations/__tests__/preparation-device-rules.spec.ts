@@ -10,8 +10,8 @@ import {
   completedConnection,
   deviceParams,
   initialConnection,
-  machinePowerChoices,
   normalizeDeviceUrl,
+  switchesMachinePower,
   turnOnMachineSettings,
 } from '../preparation-device-rules';
 
@@ -198,31 +198,16 @@ describe('preparation device rules', () => {
     });
   });
 
-  it('offers to switch a networked machine, both ways until it reports its state', () => {
-    for (const type of [
-      PreparationDeviceType.SANREMO_YOU,
-      PreparationDeviceType.XENIA,
-    ]) {
-      expect(machinePowerChoices(type, 'unknown')).toEqual({
-        on: true,
-        off: true,
-      });
-      expect(machinePowerChoices(type, 'on')).toEqual({ on: false, off: true });
-      expect(machinePowerChoices(type, 'off')).toEqual({
-        on: true,
-        off: false,
-      });
-    }
+  it('offers to switch a machine on the network', () => {
+    expect(switchesMachinePower(PreparationDeviceType.SANREMO_YOU)).toBeTrue();
+    expect(switchesMachinePower(PreparationDeviceType.XENIA)).toBeTrue();
     for (const type of [
       PreparationDeviceType.NONE,
       PreparationDeviceType.MOVE2,
       PreparationDeviceType.METICULOUS,
       undefined,
     ]) {
-      expect(machinePowerChoices(type, 'unknown')).toEqual({
-        on: false,
-        off: false,
-      });
+      expect(switchesMachinePower(type)).toBeFalse();
     }
   });
 });

@@ -152,23 +152,18 @@ export function turnOnMachineSettings(
   settings.wake_lock = true;
 }
 
-/** The power state a machine reported; unknown until it answers, or when it cannot be reached. */
-export type MachinePower = 'unknown' | 'on' | 'off';
-
 /**
- * Which switches the menu of a method offers. A machine on the network offers
- * both until it reports its state, so an unreachable machine is told about
- * when switched rather than its entries missing.
+ * Whether the menu of a method offers to switch its machine on and off. Both
+ * switches stay in place whatever state the machine is in: the calls do no
+ * harm when repeated, an unreachable machine is told about when switched, and
+ * an entry that turned into its opposite under the finger or the screen
+ * reader focus would switch the machine the wrong way.
  */
-export function machinePowerChoices(
+export function switchesMachinePower(
   type: PreparationDeviceType | undefined,
-  power: MachinePower,
-): { on: boolean; off: boolean } {
-  const switchable =
+): boolean {
+  return (
     type === PreparationDeviceType.SANREMO_YOU ||
-    type === PreparationDeviceType.XENIA;
-  return {
-    on: switchable && power !== 'on',
-    off: switchable && power !== 'off',
-  };
+    type === PreparationDeviceType.XENIA
+  );
 }
