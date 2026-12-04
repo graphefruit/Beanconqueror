@@ -151,3 +151,56 @@ export function turnOnMachineSettings(
   settings.bluetooth_scale_stay_connected = true;
   settings.wake_lock = true;
 }
+
+/** Whether the menu of a method has a section to switch its machine on and off. */
+export function switchesMachinePower(
+  device: DeepReadonly<IConnectedPreparationDevice> | undefined,
+): boolean {
+  switch (device?.type) {
+    case PreparationDeviceType.SANREMO_YOU:
+      return true;
+    case PreparationDeviceType.XENIA:
+      // The first Xenia API has no power control; the switches would do nothing.
+      return device.customParams?.apiVersion !== 'V1';
+    default:
+      return false;
+  }
+}
+
+/** The state of the machine as its menu learns it: asked when the menu opens. */
+export type MachinePower = 'checking' | 'on' | 'off' | 'offline';
+
+const MACHINE_POWER_STATUS = {
+  checking: 'MACHINE_POWER_CHECKING',
+  on: 'MACHINE_IS_ON',
+  off: 'MACHINE_IS_OFF',
+  offline: 'MACHINE_OFFLINE',
+} as const;
+
+/**
+ * The switch the menu offers for the state of the machine, and the state it
+ * tells. Only the switch that changes the state is offered; while the state is
+ * not known, or the machine does not answer, none is, so a user does not guess.
+ */
+export function machinePowerMenu(power: MachinePower): {
+  switchOn: boolean;
+  switchOff: boolean;
+  status: (typeof MACHINE_POWER_STATUS)[MachinePower];
+} {
+  return {
+    switchOn: power === 'off',
+    switchOff: power === 'on',
+    status: MACHINE_POWER_STATUS[power],
+  };
+}
+
+/** The state a Xenia reports in its overview; anything else is no answer. */
+export function xeniaPower(overview: unknown): 'on' | 'off' | 'offline' {
+  const status = (overview as { MA_STATUS?: unknown } | null | undefined)
+    ?.MA_STATUS;
+  if (typeof status !== 'number') {
+    return 'offline';
+  }
+  // Only 0 is off; any other state, such as a running script (3), is on.
+  return status === 0 ? 'off' : 'on';
+}

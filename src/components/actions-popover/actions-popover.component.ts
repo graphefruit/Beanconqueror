@@ -62,7 +62,15 @@ export interface PopoverDivider {
   visible?: boolean | Signal<boolean>;
 }
 
-export type PopoverItem = PopoverAction | PopoverHeader | PopoverDivider;
+/** A line that tells a state and cannot be chosen; a screen reader reads out each change of its text. */
+export interface PopoverStatus {
+  itemType: 'status';
+  translationKey: Signal<string>;
+  visible?: boolean | Signal<boolean>;
+}
+
+export type PopoverItem =
+  PopoverAction | PopoverHeader | PopoverDivider | PopoverStatus;
 
 export function popoverAction(
   config: Omit<PopoverAction, 'itemType'>,
@@ -74,6 +82,12 @@ export function popoverHeader(
   config: Omit<PopoverHeader, 'itemType'>,
 ): PopoverHeader {
   return { itemType: 'header', ...config };
+}
+
+export function popoverStatus(
+  config: Omit<PopoverStatus, 'itemType'>,
+): PopoverStatus {
+  return { itemType: 'status', ...config };
 }
 
 export function popoverDivider(
@@ -116,7 +130,8 @@ interface ActionsPopoverOptions {
     <ion-header translucent aria-hidden="true" />
     <ion-content>
       <ion-list lines="full">
-        @for (item of visibleItems(); track $index) {
+        <!-- By item: an entry must never turn into another one in place. -->
+        @for (item of visibleItems(); track item) {
           @switch (item.itemType) {
             @case ('action') {
               <ion-item
@@ -148,6 +163,13 @@ interface ActionsPopoverOptions {
             }
             @case ('divider') {
               <hr />
+            }
+            @case ('status') {
+              <ion-item lines="none">
+                <span role="status">{{
+                  item.translationKey() | translate
+                }}</span>
+              </ion-item>
             }
           }
         }
