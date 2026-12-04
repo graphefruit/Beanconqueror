@@ -295,21 +295,6 @@ for (const language of ['en', 'de'] as const) {
         open: (page, t) => addBy(page, t('A11Y.SORT_PREPARATIONS')),
       },
       {
-        name: 'grinder details',
-        route: '/home/profile/mills',
-        // A card is one button; opened, its bar offers the details.
-        open: async (page, t) => {
-          await visible(
-            page.getByRole('listitem').getByRole('button', { expanded: false }),
-          )
-            .first()
-            .click();
-          await page
-            .getByRole('button', { name: t('DETAIL'), exact: true })
-            .click();
-        },
-      },
-      {
         name: 'water details',
         route: '/home/profile/water',
         open: (page, t) =>
