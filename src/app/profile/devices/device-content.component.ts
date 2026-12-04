@@ -43,7 +43,7 @@ export const DEVICE_PAGE_TITLES: Readonly<Record<DevicePage, string>> = {
         <app-pressure-device [scrolling]="scrolling()" />
       }
       @case ('thermometer') {
-        <app-temperature-device [scrolling]="scrolling()" />
+        <app-temperature-device />
       }
       @case ('refraktometer') {
         <app-refractometer-device [scrolling]="scrolling()" />

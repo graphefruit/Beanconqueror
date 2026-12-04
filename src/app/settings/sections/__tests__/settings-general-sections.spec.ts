@@ -24,7 +24,6 @@ import { DataBackupComponent } from '../../../profile/data/data-backup.component
 import { SettingsEditor } from '../../settings-editor';
 import { SettingsAiComponent } from '../settings-ai.component';
 import { SettingsArchiveComponent } from '../settings-archive.component';
-import { SettingsFeaturesComponent } from '../settings-features.component';
 import { SettingsHapticComponent } from '../settings-haptic.component';
 import { SettingsSpeechComponent } from '../settings-speech.component';
 import { SettingsStatisticsComponent } from '../settings-statistics.component';
@@ -34,11 +33,6 @@ import { SettingsWebhookComponent } from '../settings-webhook.component';
 describe('settings sections of the general tab', () => {
   describe('switches', () => {
     for (const [section, key, title] of [
-      [
-        SettingsFeaturesComponent,
-        'freeze_coffee_beans',
-        'ACTIVE_BEAN_FREEZING_FEATURE',
-      ],
       [
         SettingsArchiveComponent,
         'show_archived_brews',
@@ -55,32 +49,62 @@ describe('settings sections of the general tab', () => {
         harness.configure();
         await harness.render();
 
-        await harness.tap(harness.checkbox(harness.t(title)));
+        await harness.tap(harness.switch(harness.t(title)));
 
         expect(harness.stored()[key]).toBe(!harness.initial[key]);
       });
     }
 
-    it('name the archive checkboxes of the statistics after their section', async () => {
+    it('shows and stores the archived green beans, not the grinders, under roasting', async () => {
+      const harness = new SectionHarness(SettingsArchiveComponent);
+      harness.configure();
+      harness.given({
+        show_roasting_section: true,
+        show_archived_green_beans: false,
+        show_archived_mills: true,
+      });
+      await harness.render();
+      const greenBeans = harness.switch(
+        harness.t('PAGE_SETTINGS_SHOW_ARCHIVED_GREEN_BEANS'),
+      );
+      expect(greenBeans.getAttribute('aria-checked')).toBe('false');
+
+      await harness.tap(greenBeans);
+
+      expect(harness.stored().show_archived_green_beans).toBeTrue();
+      expect(harness.stored().show_archived_mills).toBeTrue();
+    });
+
+    it('names the switches of the statistics apart from those of the archive', async () => {
       const harness = new SectionHarness(SettingsStatisticsComponent);
       harness.configure();
       await harness.render();
-      const section = harness.t('PAGE_SETTINGS_MANAGE_STATISTICS');
 
-      for (const key of [
-        'PAGE_SETTINGS_SHOW_ARCHIVED_PREPARATIONS',
-        'PAGE_SETTINGS_SHOW_ARCHIVED_MILLS',
-      ]) {
-        expect(harness.checkbox(`${harness.t(key)}, ${section}`))
-          .withContext(key)
-          .toBeDefined();
-      }
+      expect(harness.switches().map((each) => each.textContent.trim())).toEqual(
+        [
+          harness.t('SETTINGS_ROW.COUNT_ARCHIVED_PREPARATIONS'),
+          harness.t('SETTINGS_ROW.COUNT_ARCHIVED_MILLS'),
+        ],
+      );
       await harness.tap(
-        harness.checkbox(
-          `${harness.t('PAGE_SETTINGS_SHOW_ARCHIVED_MILLS')}, ${section}`,
-        ),
+        harness.switch(harness.t('SETTINGS_ROW.COUNT_ARCHIVED_MILLS')),
       );
       expect(harness.stored().statistics.show_archived_mills).toBeFalse();
+    });
+
+    it('stores the bean date of the statistics chosen in its sheet', async () => {
+      const harness = new SectionHarness(SettingsStatisticsComponent);
+      harness.configure();
+      await harness.render();
+      const name = harness.t('PAGE_SETTINGS_STATISTIC_BEAN_DATE_FIELD');
+
+      await harness.choose(name, 'ROAST');
+
+      expect(harness.stored().statistics.bean_date_field).toBe('ROAST');
+      expect(harness.offered().options.length).toBe(4);
+      expect(harness.choiceRow(name)?.textContent).toContain(
+        harness.t('BEAN_DATA_ROASTING_DATE'),
+      );
     });
   });
 
@@ -184,8 +208,10 @@ describe('settings sections of the general tab', () => {
     });
 
     it('takes the address of visualizer.coffee with that server', async () => {
-      harness.call('changeServer', VISUALIZER_SERVER_ENUM.VISUALIZER);
-      await harness.fixture.whenStable();
+      await harness.choose(
+        harness.t('VISUALIZER.CHOOSE_SERVER'),
+        VISUALIZER_SERVER_ENUM.VISUALIZER,
+      );
 
       expect(harness.stored().visualizer_server).toBe(
         VISUALIZER_SERVER_ENUM.VISUALIZER,
@@ -351,35 +377,42 @@ describe('settings sections of the general tab', () => {
       environment.production = production;
     });
 
-    /** The labels of the sliders, their values and the hints. */
+    /** The hints and the labels of the sliders. */
     function shown(): string[] {
       return [
-        ...harness.element.querySelectorAll('p, .ion-label[slot="end"]'),
-      ].map((each) => each.textContent.trim());
+        ...[...harness.element.querySelectorAll('p')].map((each) =>
+          each.textContent.trim(),
+        ),
+        ...[...harness.element.querySelectorAll('ion-range')].map(
+          (each) => each.label ?? '',
+        ),
+      ];
     }
 
     function state(key: string): string | undefined {
-      return harness.checkbox(harness.t(key))?.getAttribute('aria-checked');
+      return harness.switch(harness.t(key))?.getAttribute('aria-checked');
     }
 
     async function openSpeech(): Promise<void> {
       await harness.render();
-      await harness.tap(harness.checkbox(harness.t('TEXT_TO_SPEECH.ACTIVATE')));
+      await harness.tap(harness.switch(harness.t('TEXT_TO_SPEECH.ACTIVATE')));
     }
 
-    it('on Android offers a switch for each brew value as before, with the hints and the voice', async () => {
+    /** The value a stepper of a brew value shows. */
+    function stepped(key: string): string | undefined {
+      return harness.stepper(harness.t(key))?.value;
+    }
+
+    it('on Android offers each brew value with its interval, the hints and the voice', async () => {
       harness.platforms = ['android'];
       await openSpeech();
 
-      expect(state('TEXT_TO_SPEECH.WEIGHT')).toBe('true');
+      expect(stepped('SETTINGS_STEPPER.SPEAK_WEIGHT')).toBe('500');
       expect(state('TEXT_TO_SPEECH.WHOLE_GRAMS')).toBe('false');
-      expect(state('TEXT_TO_SPEECH.BREW_TIME')).toBe('true');
+      expect(stepped('SETTINGS_STEPPER.SPEAK_BREW_TIME')).toBe('5');
       expect(state('TEXT_TO_SPEECH.BREW_START_END')).toBe('true');
       expect(shown()).toEqual(
         jasmine.arrayContaining([
-          harness.t('TEXT_TO_SPEECH.SPEAK_EVERY_MS'),
-          harness.t('TEXT_TO_SPEECH.BREW_TIME_EVERY'),
-          '5 s',
           harness.t('TEXT_TO_SPEECH.ANDROID_RATE_HINT'),
           harness.t('TEXT_TO_SPEECH.SCREEN_READER_HINT'),
           harness.t('TEXT_TO_SPEECH.PITCH'),
@@ -392,21 +425,25 @@ describe('settings sections of the general tab', () => {
       harness.platforms = ['android'];
       await openSpeech();
 
-      await harness.tap(
-        harness.checkbox(harness.t('TEXT_TO_SPEECH.BREW_TIME')),
+      await harness.typeInto(
+        harness.stepper(harness.t('SETTINGS_STEPPER.SPEAK_BREW_TIME')),
+        '0',
       );
-      expect(shown()).not.toContain(
-        harness.t('TEXT_TO_SPEECH.BREW_TIME_EVERY'),
-      );
+      expect(harness.stored().text_to_speech_brew_time).toBeFalse();
+      expect(harness.stored().text_to_speech_brew_time_interval).toBe(5);
 
-      await harness.tap(harness.checkbox(harness.t('TEXT_TO_SPEECH.WEIGHT')));
-      expect(harness.checkbox(harness.t('TEXT_TO_SPEECH.WHOLE_GRAMS'))).toBe(
+      await harness.typeInto(
+        harness.stepper(harness.t('SETTINGS_STEPPER.SPEAK_WEIGHT')),
+        harness.t('STEPPER.OFF'),
+      );
+      expect(harness.stored().text_to_speech_weight).toBeFalse();
+      expect(harness.switch(harness.t('TEXT_TO_SPEECH.WHOLE_GRAMS'))).toBe(
         undefined,
       );
       expect(shown()).toContain(harness.t('TEXT_TO_SPEECH.ANDROID_RATE_HINT'));
 
       await harness.tap(
-        harness.checkbox(harness.t('TEXT_TO_SPEECH.BREW_START_END')),
+        harness.switch(harness.t('TEXT_TO_SPEECH.BREW_START_END')),
       );
       expect(shown()).not.toContain(
         harness.t('TEXT_TO_SPEECH.ANDROID_RATE_HINT'),
@@ -467,14 +504,14 @@ describe('settings sections of the general tab', () => {
 
     it('offers Apple Intelligence only in the iOS app', async () => {
       await harness.render();
-      expect(harness.element.innerHTML).not.toContain(
-        'AI_PROVIDER_APPLE_INTELLIGENCE',
-      );
+      await harness.choose(harness.t('AI_PROVIDER'));
+      expect(harness.offered().options.length).toBe(7);
       harness.fixture.destroy();
 
       harness.platforms = ['ios', 'capacitor'];
-      const translate = await harness.render();
-      expect(translate.querySelectorAll('ion-select-option').length).toBe(8);
+      await harness.render();
+      await harness.choose(harness.t('AI_PROVIDER'));
+      expect(harness.offered().options.length).toBe(8);
     });
 
     it('stores the model chosen in the list', async () => {

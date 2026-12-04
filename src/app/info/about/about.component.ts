@@ -6,7 +6,6 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   IonBackButton,
@@ -25,6 +24,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
 import LINK_TRACKING from '../../../data/tracking/linkTracking';
+import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
@@ -39,7 +39,7 @@ import { AppVersion, readAppVersion } from '../app-version';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    RouterLink,
+    RowLinkDirective,
     IonHeader,
     IonBackButton,
     IonContent,

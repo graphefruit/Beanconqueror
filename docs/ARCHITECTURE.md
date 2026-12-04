@@ -1389,8 +1389,8 @@ stores, toggles a class on the document or talks to a device needs none of them.
 | `stateChange`, `Platform.resume` (`ScreenReaderState`)                                        | reads whether a screen reader is on                                                                               | signal `on`                                                                                                 |
 | `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message, preparation changed, automatic save and close of the brew form | loading popover: signal (`shownMessage`); brew filter and brew form: plain fields, moved with the brew form |
 
-The six popovers with an empty back handler are data corruption found, analytics,
-please activate analytics, QR code scanner, welcome and Meticulous help.
+The five popovers with an empty back handler are data corruption found, analytics,
+please activate analytics, QR code scanner and welcome.
 
 `EventQueueService` stays an event bus: a signal keeps only the last value, so two
 events in one task, as two storage changes, would arrive as one.

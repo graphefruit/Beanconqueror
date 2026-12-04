@@ -230,10 +230,7 @@ describe('hitGroups', () => {
   });
 
   it('tells hits with the same name apart by their path', () => {
-    const shown = settings({
-      pressure_threshold_active: true,
-      pressure_threshold_stop_shot_active: true,
-    });
+    const shown = settings();
     const paths = (query: string, ids: string[]) => {
       const rows = hitGroups(
         searchSettings(query, en, en, shown),
@@ -244,13 +241,13 @@ describe('hitGroups', () => {
       return ids.map((id) => rows.find((row) => row.id === id)?.path);
     };
 
-    const pressure = paths(en.PRESSURE_THRESHOLD_BAR, [
-      'pressure.startAtPressureValue',
-      'pressure.stopAtPressureValue',
+    const timerStart = paths(en.SETTINGS_STEPPER.TIMER_START_AT_WEIGHT, [
+      'scale.startAtWeight',
+      'temperature.startAtTemperature',
     ]);
-    expect(pressure).toEqual([
-      `Devices › Pressure sensor › ${en.PRESSURE_THRESHOLD_ACTIVE}`,
-      `Devices › Pressure sensor › ${en.PRESSURE_THRESHOLD_STOP_ACTIVE}`,
+    expect(timerStart).toEqual([
+      `Devices › ${en.DEVICES.KIND.SCALE}`,
+      `Devices › ${en.DEVICES.KIND.TEMPERATURE}`,
     ]);
     const realtime = paths(en.BREW_FLOW_WEIGHT_REALTIME, [
       'graph.filterRealtimeFlow',

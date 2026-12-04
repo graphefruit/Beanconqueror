@@ -5,12 +5,12 @@ import {
   inject,
   resource,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import { IonItem, IonLabel, IonList, Platform } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { RowLinkDirective } from '../../directive/row-link.directive';
 import { ShareService } from '../../services/shareService/share-service.service';
 import { UILog } from '../../services/uiLog';
 import { activeDeviceLogs } from '../../stores/settings/settings-rules';
@@ -33,7 +33,7 @@ const INFO = '/home/profile/info';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     SectionTitleComponent,
-    RouterLink,
+    RowLinkDirective,
     TranslatePipe,
     IonList,
     IonItem,

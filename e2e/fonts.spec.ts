@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
+import { chooseLanguage } from './support/settings';
 
 /**
  * Fonts Chromium actually rendered a piece of visible text with (DevTools
@@ -69,10 +70,7 @@ test('English text is set in the bundled Inter font', async ({ page }) => {
 test('Japanese puts a Japanese system font first', async ({ page }) => {
   await startWithSkippedFirstRun(page);
   await openSettings(page);
-  // The select's label wrapper intercepts pointer clicks; keyboard opens it.
-  await page.getByRole('button', { name: /^Language Settings/ }).press('Enter');
-  await page.getByRole('radio', { name: 'Japanese' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
+  await chooseLanguage(page, 'Japanese');
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   const family = await page.evaluate(

@@ -13,6 +13,7 @@ import { bluetoothOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
+import { AroundPipe, SLOT } from '../../../pipes/around';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
@@ -45,6 +46,7 @@ export const DEVICE_STATE_KEY = {
   styleUrl: './devices.scss',
   imports: [
     TranslatePipe,
+    AroundPipe,
     FormatDatePipe,
     KnownDevicesComponent,
     IonList,
@@ -64,7 +66,13 @@ export const DEVICE_STATE_KEY = {
                 aria-hidden="true"
               ></span>
             }
-            {{ stateKey() | translate: { name: name() } }}
+            @let state = stateKey() | translate: { name: slot } | around;
+            <!-- In spans: no space beside the name that the text lacks. -->
+            <span>{{ state[0] }}</span>
+            @if (name()) {
+              <span class="bq-oneline" [title]="name()">{{ name() }}</span>
+            }
+            <span>{{ state[1] }}</span>
           </p>
           @if (connection() === 'saved' && lastConnected() > 0) {
             <p class="bq-state">
@@ -123,6 +131,7 @@ export const DEVICE_STATE_KEY = {
 export class DeviceConnectionComponent {
   public readonly kind = input.required<KnownDeviceKind>();
 
+  protected readonly slot = SLOT;
   private readonly deviceState = inject(DeviceState);
   private readonly editor = new SettingsEditor();
   protected readonly devices = new SettingsDevices(this.editor);

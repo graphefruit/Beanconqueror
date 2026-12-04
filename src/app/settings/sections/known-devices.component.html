@@ -9,7 +9,7 @@
   @for (row of rows(); track row.id; let index = $index) {
   <ion-item role="listitem" lines="full">
     <ion-label class="ion-text-wrap">
-      <div class="known-name">{{ row.title }}@if (row.showType) {<span>, {{ row.type }}</span>}</div>
+      <div class="known-name bq-oneline" [title]="row.title">{{ row.title }}@if (row.showType) {, {{ row.type }}}</div>
       <p>
         @if (row.statusKey) {<span>{{ row.statusKey | translate }}, </span>}
         @if (row.lastConnected > 0) {

@@ -24,50 +24,92 @@ import { startsWith, text, type Language } from './support/texts';
 /** The app's text for a key, in the language under test. */
 type Texts = (key: string, params?: Record<string, string>) => string;
 
-/** Every screen of the app that can be reached without a device. */
-const ROUTES = [
-  '/home/dashboard',
-  '/home/brews',
-  '/home/beans',
-  '/home/profile',
-  '/home/profile/preparations',
-  '/home/profile/mills',
-  '/home/profile/water',
-  '/home/profile/graph',
-  '/home/profile/statistic',
-  '/home/profile/brew-parameter',
-  '/home/profile/brew-parameter/manage',
-  '/home/profile/brew-parameter/sort',
-  '/home/profile/brew-parameter/default',
-  '/home/profile/brew-parameter/listview',
-  '/home/profile/brew-parameter/repeat',
-  '/home/profile/bean-parameter',
-  '/home/profile/bean-parameter/manage',
-  '/home/profile/bean-parameter/listview',
-  '/home/profile/settings/geraete',
-  '/home/profile/settings/bruehen',
-  '/home/profile/settings/bohnen',
-  '/home/profile/settings/daten',
-  '/home/profile/settings/allgemein',
-  '/home/profile/settings/darstellung',
-  '/home/profile/settings/datenschutz',
-  '/home/profile/settings/info',
-  '/home/profile/info/contact',
-  '/home/profile/info/about',
-  '/home/profile/info/logs',
-  '/home/profile/info/logs/view',
-  '/home/profile/info/licences',
-  '/home/profile/info/privacy',
-  '/home/profile/info/terms',
-  '/home/profile/info/impressum',
-  '/home/profile/info/cookie',
-  '/roasting-section/dashboard',
-  '/roasting-section/roasting-machine',
-  '/helper/brew-ratio',
-  '/helper/water-hardness',
-  '/baristamode/barista',
-  '/baristamode/brews',
-  '/baristamode/statistics',
+/**
+ * Every screen of the app that can be reached without a device, in parts: one walk through all
+ * 36 screens took 85 s, more than a shard could balance.
+ */
+const SCREENS: {
+  part: string;
+  routes: string[];
+  prepare?: (page: Page, t: Texts) => Promise<void>;
+}[] = [
+  {
+    part: 'Home and the lists',
+    // The walk starts on Home: showing it again would wait for a screen change.
+    routes: [
+      '/home/brews',
+      '/home/dashboard',
+      '/home/beans',
+      '/home/profile',
+      '/home/profile/preparations',
+      '/home/profile/mills',
+      '/home/profile/water',
+      '/home/profile/graph',
+      '/home/profile/statistic',
+    ],
+  },
+  {
+    part: 'the parameters and the settings',
+    routes: [
+      '/home/profile/brew-parameter',
+      '/home/profile/brew-parameter/manage',
+      '/home/profile/brew-parameter/sort',
+      '/home/profile/brew-parameter/default',
+      '/home/profile/brew-parameter/listview',
+      '/home/profile/brew-parameter/repeat',
+      '/home/profile/bean-parameter',
+      '/home/profile/bean-parameter/manage',
+      '/home/profile/bean-parameter/listview',
+    ],
+  },
+  {
+    part: 'the settings',
+    routes: [
+      '/home/profile/settings/geraete',
+      '/home/profile/settings/bruehen',
+      '/home/profile/settings/bohnen',
+      '/home/profile/settings/daten',
+      '/home/profile/settings/allgemein',
+      '/home/profile/settings/darstellung',
+      '/home/profile/settings/datenschutz',
+      '/home/profile/settings/info',
+    ],
+  },
+  {
+    part: 'the information',
+    routes: [
+      '/home/profile/info/contact',
+      '/home/profile/info/about',
+      '/home/profile/info/logs',
+      '/home/profile/info/logs/view',
+      '/home/profile/info/licences',
+      '/home/profile/info/privacy',
+      '/home/profile/info/terms',
+      '/home/profile/info/impressum',
+      '/home/profile/info/cookie',
+    ],
+  },
+  {
+    part: 'roasting, the helpers and the barista mode',
+    routes: [
+      '/roasting-section/dashboard',
+      '/roasting-section/roasting-machine',
+      '/helper/brew-ratio',
+      '/helper/water-hardness',
+      '/baristamode/barista',
+      '/baristamode/brews',
+      '/baristamode/statistics',
+    ],
+    // Lists without entries in the data set get one through their form.
+    prepare: async (page, t) => {
+      await show(page, '/roasting-section/dashboard');
+      await addBy(page, t('A11Y.ADD_GREEN_BEAN'));
+      await addNamed(page, t, 'Kenya AA');
+      await show(page, '/roasting-section/roasting-machine');
+      await addBy(page, t('A11Y.ADD_ROASTING_MACHINE'));
+      await addNamed(page, t, 'Kaffeeröster 1');
+    },
+  },
 ];
 
 /** The card components of the lists; a card in a bean group is level 3. */
@@ -144,40 +186,36 @@ for (const language of ['en', 'de'] as const) {
   test.describe(language, () => {
     const t: Texts = (key, params) => text(language, key, params);
 
-    test('every screen has its title as the one level-1 heading', async ({
-      page,
-    }) => {
-      // 36 screens; every screen shown by popstate stays in Ionic's stack
-      // (since Ionic 9.0.13), so the later checks walk a larger page.
-      test.setTimeout(180_000);
-      await start(page, language);
-      // Lists without entries in the data set get one through their form.
-      await show(page, '/roasting-section/dashboard');
-      await addBy(page, t('A11Y.ADD_GREEN_BEAN'));
-      await addNamed(page, t, 'Kenya AA');
-      await show(page, '/roasting-section/roasting-machine');
-      await addBy(page, t('A11Y.ADD_ROASTING_MACHINE'));
-      await addNamed(page, t, 'Kaffeeröster 1');
+    for (const { part, routes, prepare } of SCREENS) {
+      test(`every screen of ${part} has its title as the one level-1 heading`, async ({
+        page,
+      }) => {
+        // Every screen shown by popstate stays in Ionic's stack (since Ionic
+        // 9.0.13), so the later checks walk a larger page.
+        test.setTimeout(90_000);
+        await start(page, language);
+        await prepare?.(page, t);
 
-      for (const route of ROUTES) {
-        await show(page, route);
-        await expectOutline(page, route);
-        const card = LIST_CARDS[route];
-        if (card) {
-          const cards = visible(page.locator(card));
-          await expect(cards.first()).toBeVisible();
-          // The virtual scroll may recycle a card while the loop runs.
-          await expect(async () => {
-            for (const each of await cards.all()) {
-              await expect(
-                each.getByRole('heading', { level: 2 }),
-                `each card on ${route} has its title as the one level-2 heading`,
-              ).toHaveCount(1, { timeout: 1000 });
-            }
-          }).toPass();
+        for (const route of routes) {
+          await show(page, route);
+          await expectOutline(page, route);
+          const card = LIST_CARDS[route];
+          if (card) {
+            const cards = visible(page.locator(card));
+            await expect(cards.first()).toBeVisible();
+            // The virtual scroll may recycle a card while the loop runs.
+            await expect(async () => {
+              for (const each of await cards.all()) {
+                await expect(
+                  each.getByRole('heading', { level: 2 }),
+                  `each card on ${route} has its title as the one level-2 heading`,
+                ).toHaveCount(1, { timeout: 1000 });
+              }
+            }).toPass();
+          }
         }
-      }
-    });
+      });
+    }
 
     const dialogs: {
       name: string;

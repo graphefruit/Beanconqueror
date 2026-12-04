@@ -18,6 +18,13 @@ export type Patch<T> = {
 
 export type SettingsPatch = Patch<ISettings>;
 
+/**
+ * What settings created on a new installation start with beyond the defaults
+ * of `Settings`: the display stays on while brewing. Stored settings keep
+ * their values, also when a field is missing in them.
+ */
+export const NEW_INSTALL_SETTINGS: SettingsPatch = { wake_lock: true };
+
 type Fields = Record<string, unknown>;
 
 function isObject(value: unknown): value is Fields {

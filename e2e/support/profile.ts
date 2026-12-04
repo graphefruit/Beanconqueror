@@ -7,8 +7,8 @@ import { mainTabName } from './texts';
  * row of the group comes first (the fields of a brew and of a bean).
  */
 const IN_GROUP: Readonly<Record<string, string>> = {
-  'Brewing Parameters': 'Brewing',
-  'Bean parameters': 'Beans',
+  'Brew fields': 'Brewing',
+  'Bean fields': 'Beans',
 };
 
 /** The Profile tab's page; the hub and, on a wide tablet, the group beside it. */
@@ -59,11 +59,11 @@ export async function openFromProfile(
   await showProfileHub(page);
   const group = IN_GROUP[entry];
   await profileHub(page)
-    .getByRole('link', { name: startsWith(group ?? entry) })
+    .getByRole('button', { name: startsWith(group ?? entry) })
     .click();
   if (group !== undefined) {
     await settingsGroupPage(page)
-      .getByRole('link', { name: startsWith(entry) })
+      .getByRole('button', { name: startsWith(entry) })
       .click();
   }
 }

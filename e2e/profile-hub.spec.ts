@@ -12,6 +12,7 @@ import {
   SETTINGS_GROUPS,
   SettingsGroup,
   settingsPage,
+  settingSwitch,
   storedSetting,
 } from './support/settings';
 import { liveAnnouncer as liveRegion } from './support/toast';
@@ -77,7 +78,9 @@ for (const width of [320, 412]) {
     await expectNoAxeViolations(page);
 
     // Back on the hub, focus is on the arrow that led away and the hits stay.
-    await devicePage(page).getByRole('button', { name: 'Back' }).click();
+    await devicePage(page)
+      .getByRole('button', { name: 'Back', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/home\/profile$/);
     await expect(open).toBeFocused();
     await expectNoSidewaysScroll(page);
@@ -114,7 +117,7 @@ test('the hub and the hits stay whole at 200 % text size', async ({ page }) => {
     document.documentElement.style.fontSize = '200%';
   });
 
-  const groups = hub(page).getByRole('link', { name: /^Devices/ });
+  const groups = hub(page).getByRole('button', { name: /^Devices/ });
   await groups.scrollIntoViewIfNeeded();
   await expect(groups).toBeVisible();
   await expectNoSidewaysScroll(page);
@@ -167,7 +170,7 @@ test.describe('wide tablet', () => {
     await expect(
       pane.getByRole('heading', { level: 2, name: 'Brewing', exact: true }),
     ).toBeVisible();
-    await expect(pane.getByRole('checkbox', { name: wakeLock })).toBeFocused();
+    await expect(settingSwitch(pane, wakeLock)).toBeFocused();
     await expect(page).toHaveURL(/\/home\/profile$/);
 
     // A device setting opens on the page of its device, beside the hub too.
@@ -243,7 +246,7 @@ test('every settings group, the logs and the folded rows of the devices pass axe
   }
 
   // The entries of the log, in their colours.
-  await page.getByRole('link', { name: /^Logs/ }).click();
+  await page.getByRole('button', { name: /^Logs/ }).click();
   await expect(logPage(page).getByRole('listitem').first()).toBeVisible();
   await expectNoAxeViolations(page);
 
@@ -276,9 +279,11 @@ test('the hint of a Sanremo graph is readable and the log switches fill in ink',
   // The hint's contrast, in light and dark.
   await expectNoAxeViolations(page);
 
-  await devicePage(page).getByRole('button', { name: 'Back' }).click();
+  await devicePage(page)
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
   await settingsPage(page)
-    .getByRole('link', { name: /^Device logs/ })
+    .getByRole('button', { name: /^Device logs/ })
     .click();
   const scale = logPage(page).getByRole('switch', {
     name: 'Bluetooth scale',

@@ -4,7 +4,6 @@
   }
   @case ('bohnen') {
     <app-settings-general group="bohnen" [scrolling]="scrolling()" />
-    <app-settings-features />
   }
   @case ('daten') {
     <app-data-backup />
@@ -24,10 +23,8 @@
     <app-settings-haptic />
   }
   @case ('datenschutz') {
+    <!-- Visualizer, AI and webhook are part of what leaves the device. -->
     <app-settings-general group="datenschutz" [scrolling]="scrolling()" />
-    <app-settings-visualizer />
-    <app-settings-webhook />
-    <app-settings-ai />
   }
   @case ('info') {
     <app-info-help />

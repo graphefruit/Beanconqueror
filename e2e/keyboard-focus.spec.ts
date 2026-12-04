@@ -89,15 +89,18 @@ async function showsFocusRing(target: Locator): Promise<boolean> {
     const spread = new RegExp(
       `${ring.replace(/[()]/g, '\\$&')} (?:-?[\\d.]+px ){3}([\\d.]+)px`,
     );
-    return [...candidates].some((candidate) => {
-      const style = getComputedStyle(candidate);
-      const outline =
-        style.outlineStyle !== 'none' &&
-        parseFloat(style.outlineWidth) >= 2 &&
-        style.outlineColor === ring;
-      const match = spread.exec(style.boxShadow);
-      return outline || (!!match && parseFloat(match[1]) >= 2);
-    });
+    // A ring may sit on a pseudo element that spans a whole row.
+    return [...candidates].some((candidate) =>
+      [null, '::before', '::after'].some((pseudo) => {
+        const style = getComputedStyle(candidate, pseudo);
+        const outline =
+          style.outlineStyle !== 'none' &&
+          parseFloat(style.outlineWidth) >= 2 &&
+          style.outlineColor === ring;
+        const match = spread.exec(style.boxShadow);
+        return outline || (!!match && parseFloat(match[1]) >= 2);
+      }),
+    );
   });
 }
 
@@ -160,7 +163,7 @@ for (const theme of ['light', 'dark'] as const) {
     );
     await page.keyboard.press(' ');
     await expect(page).toHaveURL(/\/home\/profile$/);
-    const general = page.getByRole('link', { name: /^General/ });
+    const general = page.getByRole('button', { name: /^General/ });
     await expectFocusRing(page, general);
     await page.keyboard.press('Enter');
     await expect(
@@ -182,7 +185,7 @@ for (const theme of ['light', 'dark'] as const) {
     await openFromProfile(page, 'Privacy & connections');
     await expectFocusRing(
       page,
-      page.getByRole('checkbox', { name: 'Analytics' }),
+      page.getByRole('switch', { name: 'Usage analytics (Matomo)' }),
     );
   });
 }
@@ -343,7 +346,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page).toHaveURL(/\/home\/profile$/);
     // Water is opt-in; switched on it closes the equipment card instead of
     // the grinders, so its ring has to survive the card's rounded edge.
-    await page.getByRole('link', { name: /^General/ }).click();
+    await page.getByRole('button', { name: /^General/ }).click();
     const water = page.getByRole('switch', { name: 'Water' });
     await water.click();
     await expect(water).toBeChecked();
@@ -365,7 +368,7 @@ for (const theme of ['light', 'dark'] as const) {
       /^Privacy & connections/,
       /^Info & help/,
     ]) {
-      const entry = page.getByRole('link', { name });
+      const entry = page.getByRole('button', { name });
       await expectFocusRing(page, entry);
       // The ring sits outside the row, so the card must not clip it.
       expect(await ringClippedBy(entry)).toEqual([]);
@@ -442,10 +445,10 @@ for (const theme of ['light', 'dark'] as const) {
     // Scale opens the first card, Refractometer closes it, Device logs
     // closes the last one; the switch fills a row of its own.
     for (const row of [
-      page.getByRole('link', { name: /^Scale/ }),
-      page.getByRole('link', { name: /^Refractometer/ }),
+      page.getByRole('button', { name: /^Scale/ }),
+      page.getByRole('button', { name: /^Refractometer/ }),
       page.getByRole('switch', { name: /^Connection messages/ }),
-      page.getByRole('link', { name: /^Device logs/ }),
+      page.getByRole('button', { name: /^Device logs/ }),
     ]) {
       await expectFocusRing(page, row);
       expect(await ringClippedBy(row), String(row)).toEqual([]);

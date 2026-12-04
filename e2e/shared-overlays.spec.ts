@@ -3,9 +3,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
 import { BREW_TEST_START, openAddBrew } from './support/brew-form';
-import { startWithFirstBrew, type FirstBrewData } from './support/first-brew';
+import { startWithFirstBrew } from './support/first-brew';
 import {
-  appReady,
   MODELS_URL,
   openModelChooser,
   openSettingsWithOpenAi,
@@ -19,8 +18,8 @@ import { readStoredValue } from './support/stored-values';
 
 /**
  * Characterization of the shared dialogs that several areas open: the time
- * dialog, the cloud model chooser, the start error, the data corruption
- * question and the meticulous help, before they move to signals. The photo
+ * dialog, the cloud model chooser, the start error and the data corruption
+ * question, before they move to signals. The photo
  * gallery is covered in bean-photo.spec.ts, the chooser of the automatic
  * backups in import-backup.spec.ts.
  */
@@ -29,7 +28,6 @@ interface StoredSettings {
   brew_timer_show_hours: boolean;
   brew_timer_show_minutes: boolean;
   cloud_ai_model: string;
-  meticulous_help_was_shown: boolean;
 }
 
 async function storedSettings(page: Page): Promise<StoredSettings> {
@@ -278,20 +276,4 @@ test.describe('dialogs of a damaged installation', () => {
       await dialogsClosed(page);
     });
   }
-});
-
-test('the meticulous help is not shown at the start', async ({ page }) => {
-  // Its check returns at once; it would ask after more than 10 brews or 5 beans.
-  await startWithFirstBrew(page, new Date(), (data: FirstBrewData) => {
-    data.BEANS.push(
-      ...Array.from({ length: 6 }, (_v, i) => ({
-        ...structuredClone(data.BEANS[0]),
-        name: `Bean ${i}`,
-        config: { ...data.BEANS[0].config, uuid: `bean-${i}` },
-      })),
-    );
-  });
-  await appReady(page);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect((await storedSettings(page)).meticulous_help_was_shown).toBe(false);
 });

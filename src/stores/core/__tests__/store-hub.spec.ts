@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 
-import { readSettled, StoreHub } from '../store-hub';
+import { collectionVersion, readSettled, StoreHub } from '../store-hub';
+import { FakeStoreSource } from './fake-store-source';
 
 describe('StoreHub', () => {
   let hub: StoreHub;
@@ -118,5 +119,38 @@ describe('readSettled', () => {
 
     expect(value()).toBe('b');
     expect(reads).toBe(2);
+  });
+});
+
+describe('collectionVersion', () => {
+  it('counts the first read and every change after it', async () => {
+    const source = new FakeStoreSource();
+    const version = collectionVersion(source);
+    expect(version()).toBe(0);
+
+    await source.load(['a']);
+    expect(version()).toBe(1);
+
+    source.reread(['b']);
+    expect(version()).toBe(2);
+  });
+
+  it('counts a first read that failed', async () => {
+    const source = new FakeStoreSource();
+    const version = collectionVersion(source);
+
+    await source.fail();
+
+    expect(version()).toBe(1);
+  });
+
+  it('does not count a first read that was done before', async () => {
+    const source = new FakeStoreSource();
+    await source.load(['a']);
+
+    const version = collectionVersion(source);
+    await Promise.resolve();
+
+    expect(version()).toBe(0);
   });
 });

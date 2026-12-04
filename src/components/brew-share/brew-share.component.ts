@@ -37,6 +37,7 @@ import {
   BrewShareSource,
   describeBrewShareCard,
 } from '../../stores/brews/brew-share-card-rules';
+import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { HeaderDismissButtonComponent } from '../header/header-dismiss-button.component';
 import { HeaderComponent } from '../header/header.component';
 import {
@@ -239,9 +240,10 @@ export class BrewShareComponent implements OnInit {
       preparation: brew.getPreparation(),
       millName: text(() => brew.getMill().name),
       listParameters: settings.visible_list_view_parameters,
-      customRating:
-        Number(settings.brew_rating) !== 5 ||
-        Number(settings.brew_rating_steps) !== 1,
+      customRating: !ratingAsStars(
+        settings.brew_rating,
+        settings.brew_rating_steps,
+      ),
       texts: {
         date: this.formatDate.transform(timestamp, [settings.date_format]),
         time: this.formatDate.transform(timestamp, ['HH:mm']),

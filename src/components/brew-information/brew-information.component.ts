@@ -68,6 +68,7 @@ import { brewActions } from '../../stores/brews/brew-action-rules';
 import { BrewActionRunner } from '../../stores/brews/brew-action-runner';
 import { shareOfBean } from '../../stores/brews/brew-bean-names';
 import { brewFieldVisible } from '../../stores/brews/brew-visibility-rules';
+import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
@@ -193,12 +194,8 @@ export class BrewInformationComponent implements OnInit {
   public readonly informationContainerWidth = signal(0);
 
   protected readonly customRatingRange = computed(() => {
-    // #379
     const settings = this.settings();
-    return (
-      Number(settings.brew_rating) !== 5 ||
-      Number(settings.brew_rating_steps) !== 1
-    );
+    return !ratingAsStars(settings.brew_rating, settings.brew_rating_steps);
   });
   protected readonly cuppedFlavors = computed((): string[] => {
     const flavor = this.brew().cupped_flavor;

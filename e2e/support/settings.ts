@@ -102,7 +102,7 @@ export async function openDevicePage(
     await openSettings(page, 'Devices');
   }
   await settingsPage(page)
-    .getByRole('link', { name: new RegExp(`^${escape(name)}`) })
+    .getByRole('button', { name: new RegExp(`^${escape(name)}`) })
     .click();
   await expect(page).toHaveURL(
     new RegExp(`/home/profile/settings/geraete/${DEVICE_PAGES[name]}$`),
@@ -114,7 +114,9 @@ export async function openDevicePage(
 
 /** Back from a device page to the group Devices. */
 export async function backToDevices(page: Page): Promise<void> {
-  await devicePage(page).getByRole('button', { name: 'Back' }).click();
+  await devicePage(page)
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete$/);
 }
 
@@ -159,19 +161,52 @@ export function storedSetting(page: Page, key: string): () => Promise<unknown> {
   return async () => (await storedSettings(page))[key];
 }
 
+/** A switch of the settings, found by its name as a screen reader reads it. */
+export function settingSwitch(
+  scope: Page | Locator,
+  name: string | RegExp,
+): Locator {
+  return scope.getByRole('switch', { name, exact: typeof name === 'string' });
+}
+
 /** Ionic reports the new state after the click; check() would not wait for it. */
-export async function switchOn(checkbox: Locator): Promise<void> {
-  await checkbox.click();
-  await expect(checkbox).toBeChecked();
+export async function switchOn(control: Locator): Promise<void> {
+  await control.click();
+  await expect(control).toBeChecked();
 }
 
-export async function switchOff(checkbox: Locator): Promise<void> {
-  await checkbox.click();
-  await expect(checkbox).not.toBeChecked();
+export async function switchOff(control: Locator): Promise<void> {
+  await control.click();
+  await expect(control).not.toBeChecked();
 }
 
-/** Picks `option` in the select named `name` (opened by keyboard, as screen reader users do). */
+/**
+ * Picks `option` in the choice row named `name`: opened by keyboard, as screen
+ * reader users do, the sheet closes once a value is chosen.
+ */
 export async function choose(
+  page: Page,
+  name: string,
+  option: string,
+): Promise<void> {
+  await pickInChoiceSheet(page, name, option);
+  await expect(
+    page.getByRole('button', { name: `${name}, ${option}`, exact: true }),
+  ).toBeVisible();
+}
+
+/**
+ * Picks the app language in the group General. The row takes its name in the
+ * new language, so the test checks the language itself.
+ */
+export async function chooseLanguage(
+  page: Page,
+  language: string,
+): Promise<void> {
+  await pickInChoiceSheet(page, 'Language Settings', language);
+}
+
+async function pickInChoiceSheet(
   page: Page,
   name: string,
   option: string,
@@ -179,13 +214,9 @@ export async function choose(
   await page
     .getByRole('button', { name: new RegExp(`^${escape(name)}, `) })
     .press('Enter');
-  const question = page.getByRole('alertdialog', { name });
-  await question.getByRole('radio', { name: option, exact: true }).click();
-  await question.getByRole('button', { name: 'Choose' }).click();
+  await expect(page.getByRole('dialog', { name })).toBeVisible();
+  await page.getByRole('radio', { name: option, exact: true }).click();
   await dialogsClosed(page);
-  await expect(
-    page.getByRole('button', { name: `${name}, ${option}`, exact: true }),
-  ).toBeVisible();
 }
 
 type IonContent = HTMLElement & {
@@ -211,6 +242,27 @@ export async function scrollSettingsBy(page: Page, by: number): Promise<void> {
     await expect(disabled).not.toHaveCount(0);
   }
   await expect(disabled).toHaveCount(0);
+}
+
+/**
+ * Holds the sliders of the settings or device page on show disabled, as while it scrolls
+ * (scroll-lock.ts): the page hears a scroll start without its end.
+ */
+export async function holdSlidersLocked(page: Page): Promise<void> {
+  // The group page left behind under a device page stays in the DOM; only the page with sliders
+  // counts.
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const ranges = page.locator('ion-range');
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const contents = settingsPage(page).locator('ion-content');
+  const content = contents.filter({ has: ranges });
+  await content.evaluate((element) =>
+    element.dispatchEvent(new CustomEvent('ionScrollStart')),
+  );
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  await expect(content.locator('ion-range').first()).toHaveClass(
+    /range-disabled/,
+  );
 }
 
 /** The visible height and the full height of the settings' scrolling content. */

@@ -1,39 +1,30 @@
-<ion-card class="margin-top-20">
-  <ion-card-content>
-    <ion-card-title>
-      {{ "PAGE_SETTINGS_HAPTIC_FEEDBACK_SECTION" | translate }}
-    </ion-card-title>
-    <ion-item lines='none'>
-      <p style="display: inline;">{{ "EXPERIMENTAL_FEATURE_DISCLAIMER" | translate }}</p>
-    </ion-item>
-    <ion-item>
-      <ion-checkbox id="haptic.active" label-placement='start'
-        [ngModel]="settings().haptic_feedback_active" (ngModelChange)="editor.change({ haptic_feedback_active: $event })">
-        <div class='ion-label'>{{ "HAPTIC_FEEDBACK.ACTIVATE" | translate }}</div>
-      </ion-checkbox>
-    </ion-item>
-    @if (settings().haptic_feedback_active) {
-    <div>
-      <ion-item>
-        <ion-checkbox id="haptic.brewStarted" label-placement='start'
-          [ngModel]="settings().haptic_feedback_brew_started" (ngModelChange)="editor.change({ haptic_feedback_brew_started: $event })">
-          <div class='ion-label'>{{ "HAPTIC_FEEDBACK.BREW_STARTED" | translate }}</div>
-        </ion-checkbox>
-      </ion-item>
-      <ion-item>
-        <ion-checkbox id="haptic.brewStopped" label-placement='start'
-          [ngModel]="settings().haptic_feedback_brew_stopped" (ngModelChange)="editor.change({ haptic_feedback_brew_stopped: $event })">
-          <div class='ion-label'>{{ "HAPTIC_FEEDBACK.BREW_STOPPED" | translate }}</div>
-        </ion-checkbox>
-      </ion-item>
-
-      <ion-item>
-        <ion-checkbox id="haptic.tare" label-placement='start'
-          [ngModel]="settings().haptic_feedback_tare" (ngModelChange)="editor.change({ haptic_feedback_tare: $event })">
-          <div class='ion-label'>{{ "HAPTIC_FEEDBACK.TARE" | translate }}</div>
-        </ion-checkbox>
-      </ion-item>
-    </div>
-    }
-  </ion-card-content>
-</ion-card>
+<app-section-title>{{ "PAGE_SETTINGS_HAPTIC_FEEDBACK_SECTION" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item>
+    <ion-toggle id="haptic.active" justify="space-between" [checked]="settings().haptic_feedback_active"
+      (ionChange)="editor.change({ haptic_feedback_active: $event.detail.checked })">
+      <span class="field-label">{{ "HAPTIC_FEEDBACK.ACTIVATE" | translate }}</span>
+      <p class="bq-state">{{ "EXPERIMENTAL_FEATURE_DISCLAIMER" | translate }}</p>
+    </ion-toggle>
+  </ion-item>
+  @if (settings().haptic_feedback_active) {
+  <ion-item>
+    <ion-toggle id="haptic.brewStarted" justify="space-between" [checked]="settings().haptic_feedback_brew_started"
+      (ionChange)="editor.change({ haptic_feedback_brew_started: $event.detail.checked })">
+      {{ "HAPTIC_FEEDBACK.BREW_STARTED" | translate }}
+    </ion-toggle>
+  </ion-item>
+  <ion-item>
+    <ion-toggle id="haptic.brewStopped" justify="space-between" [checked]="settings().haptic_feedback_brew_stopped"
+      (ionChange)="editor.change({ haptic_feedback_brew_stopped: $event.detail.checked })">
+      {{ "HAPTIC_FEEDBACK.BREW_STOPPED" | translate }}
+    </ion-toggle>
+  </ion-item>
+  <ion-item>
+    <ion-toggle id="haptic.tare" justify="space-between" [checked]="settings().haptic_feedback_tare"
+      (ionChange)="editor.change({ haptic_feedback_tare: $event.detail.checked })">
+      {{ "HAPTIC_FEEDBACK.TARE" | translate }}
+    </ion-toggle>
+  </ion-item>
+  }
+</ion-list>

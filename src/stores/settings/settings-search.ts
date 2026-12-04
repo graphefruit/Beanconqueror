@@ -335,6 +335,22 @@ function firstWord(text: string | undefined): string | undefined {
   return text?.split(',')[0].trim() || undefined;
 }
 
+/** A switch the hit switches in place, where storing the value is all it does. */
+function inPlaceToggle(
+  entry: SettingEntry,
+  settings: DeepReadonly<ISettings>,
+): Pick<HitRow, 'toggle'> {
+  if (
+    entry.kind !== 'toggle' ||
+    entry.onlyInPlace === true ||
+    entry.field === undefined
+  ) {
+    return {};
+  }
+  const on = fieldValue(settings, entry.field);
+  return typeof on === 'boolean' ? { toggle: { field: entry.field, on } } : {};
+}
+
 /**
  * The hits grouped as the hub lists them: groups in the order of their best
  * hit, a switch to switch in place where storing the value is all it does.
@@ -351,8 +367,6 @@ export function hitGroups(
     if (entry === undefined) {
       continue;
     }
-    const value =
-      entry.field === undefined ? undefined : fieldValue(settings, entry.field);
     const also =
       hit.matchedIn.includes('name') || entry.searchKey === undefined
         ? undefined
@@ -370,12 +384,7 @@ export function hitGroups(
         .join(' › '),
       ...(hit.usedEnglishFallback ? { lang: 'en' as const } : {}),
       ...(also === undefined ? {} : { also }),
-      ...(entry.kind === 'toggle' &&
-      entry.onlyInPlace !== true &&
-      entry.field !== undefined &&
-      typeof value === 'boolean'
-        ? { toggle: { field: entry.field, on: value } }
-        : {}),
+      ...inPlaceToggle(entry, settings),
     };
     groups.set(entry.group, [...(groups.get(entry.group) ?? []), row]);
   }

@@ -34,7 +34,6 @@ export interface FlavorPickerResult {
 @Component({
   selector: 'app-brew-flavor-picker',
   templateUrl: './brew-flavor-picker.component.html',
-  styleUrls: ['./brew-flavor-picker.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CuppingFlavorsComponent,

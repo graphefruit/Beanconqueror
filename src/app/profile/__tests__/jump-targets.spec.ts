@@ -136,6 +136,9 @@ const ALL_ON: Partial<ISettings> = {
   haptic_feedback_active: true,
   visualizer_active: true,
   ai_provider: AI_PROVIDER_ENUM.CUSTOM,
+  // Set differently, the two scale timer switches show on their own.
+  bluetooth_scale_stop_timer_on_brew: true,
+  bluetooth_scale_reset_timer_on_brew: false,
 };
 
 /** The webhook shows the fields of one way to sign in at a time. */

@@ -6,6 +6,7 @@ import {
   openSettings,
   sectionSwitches,
   sectionToggles,
+  settingSwitch,
 } from './support/settings';
 import { readStoredValue } from './support/stored-values';
 import { mainTabName } from './support/texts';
@@ -46,18 +47,18 @@ test('the profile opens the section switches and leads back', async ({
   const banner = page.getByRole('banner').filter({ hasText: 'General' });
   const switches = sectionSwitches(page);
   await expect(switches).toHaveCount(SWITCHES.length);
-  // As in the profile hub, the description is part of each switch's name.
+  // The name is the title alone; the explanation below it is read as the
+  // switch's description, so moving through the list stays quick.
   for (const [index, { name, description }] of SWITCHES.entries()) {
-    await expect(switches.nth(index)).toHaveAccessibleName(
-      `${name} ${description}`,
-    );
+    await expect(switches.nth(index)).toHaveAccessibleName(name);
+    await expect(switches.nth(index)).toHaveAccessibleDescription(description);
     await expect(switches.nth(index)).not.toBeChecked();
   }
   await expect(
     page.getByRole('tab', { name: mainTabName('Profile') }),
   ).toHaveAttribute('aria-selected', 'true');
 
-  await banner.getByRole('button', { name: 'back' }).click();
+  await banner.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 });
 
@@ -80,7 +81,7 @@ test('water switched on by keyboard joins the profile, records the water and sta
 
   await page.goBack();
   await expect(page).toHaveURL(/\/home\/profile$/);
-  await expect(page.getByRole('link', { name: /^Water/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Water/ })).toBeVisible();
 
   await page.reload();
   await openSections(page);
@@ -90,7 +91,8 @@ test('water switched on by keyboard joins the profile, records the water and sta
 test('a section switched off leaves the profile again', async ({ page }) => {
   await startWithSkippedFirstRun(page);
   await openSections(page);
-  const graphs = page.getByRole('switch', { name: 'Graphs' });
+  // Once on, graphs add "Show archived graphs" to the same page.
+  const graphs = settingSwitch(page, 'Graphs');
   await graphs.click();
   await expect(graphs).toBeChecked();
   await graphs.click();
@@ -98,7 +100,7 @@ test('a section switched off leaves the profile again', async ({ page }) => {
 
   await page.goBack();
   await expect(page).toHaveURL(/\/home\/profile$/);
-  await expect(page.getByRole('link', { name: /^Graphs/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Graphs/ })).toHaveCount(0);
 });
 
 test('the switches are not cut off at 200 % text size', async ({ page }) => {

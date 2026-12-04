@@ -218,9 +218,6 @@ ion-modal:not(.modal-sheet, .bq-sheet) {
 .margin-top-5 {
   margin-top: 5px;
 }
-ion-list.no-label-margin ion-label {
-  margin: 0px !important;
-}
 
 pre {
   font-family: inherit !important;
@@ -535,10 +532,6 @@ ion-alert {
     ion-label {
       font-size: var(--bq-type-ui-label);
     }
-  }
-
-  .icon-black {
-    color: black;
   }
 
   span.swiper-pagination-bullet.swiper-pagination-bullet-active {

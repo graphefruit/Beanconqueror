@@ -47,7 +47,7 @@ export interface BrewShareSource {
   };
   /** What the settings show on brew cards. */
   readonly listParameters: ListViewBrewParameter;
-  /** The rating is not 1 to 5 whole stars, so it is shown as a number. */
+  /** The rating is not 5 whole or half stars, so it is shown as a number. */
   readonly customRating: boolean;
   readonly texts: BrewShareTexts;
   readonly formatNumber: (value: number) => string;
@@ -69,8 +69,7 @@ export interface BrewShareCard {
   readonly frozen?: 'frozen' | 'unfrozen';
   readonly bean: string;
   readonly roaster: string;
-  /** Whole stars out of 5, or the number of a custom rating. */
-  readonly rating?: { readonly stars?: number; readonly value?: string };
+  readonly rating?: ShareCardRating;
   /** The chip of an imported brew: where it came from, and the device. */
   readonly imported?: string;
   readonly rows: readonly BrewShareRow[];
@@ -81,6 +80,12 @@ export interface BrewShareCard {
 }
 
 export const SHARE_CARD_MAX_STARS = 5;
+
+/** Whole or half stars out of 5, or the number of a custom rating. */
+export interface ShareCardRating {
+  readonly stars?: number;
+  readonly value?: string;
+}
 
 /**
  * What the shared picture of a brew shows: the brew card as the app shows it,
@@ -220,7 +225,7 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
         : undefined,
     bean: source.beans?.name ?? source.bean?.name ?? '',
     roaster: source.beans?.roaster ?? source.bean?.roaster ?? '',
-    rating: brewShareRating(
+    rating: shareCardRating(
       brew.rating,
       visible('rating'),
       source.customRating,
@@ -234,21 +239,37 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   };
 }
 
-function brewShareRating(
+/** The rating on a share card of a brew or a bean. */
+export function shareCardRating(
   rating: number,
   shown: boolean,
   custom: boolean,
-): BrewShareCard['rating'] {
+): ShareCardRating | undefined {
   if (!shown || !(rating > 0)) {
     return undefined;
   }
   if (custom) {
     return { value: String(+rating.toFixed(2)) };
   }
-  return { stars: Math.min(SHARE_CARD_MAX_STARS, Math.round(rating)) };
+  return { stars: Math.min(SHARE_CARD_MAX_STARS, Math.round(rating * 2) / 2) };
 }
 
 export type Translate = (key: string, params?: object) => string;
+
+/** The rating as a screen reader reads it; empty without a rating. */
+export function describeShareCardRating(
+  rating: ShareCardRating | undefined,
+  t: Translate,
+): string {
+  if (rating?.stars !== undefined) {
+    return t('A11Y.STARS', {
+      name: t('BREW_DATA_RATING'),
+      rating: rating.stars,
+      max: SHARE_CARD_MAX_STARS,
+    });
+  }
+  return rating ? `${t('BREW_DATA_RATING')}: ${rating.value}` : '';
+}
 
 /**
  * The text a screen reader reads for the picture: everything on it, in the
@@ -270,17 +291,7 @@ export function describeBrewShareCard(
         : '',
     card.roaster ? `${card.bean} (${card.roaster})` : card.bean,
   ];
-  if (card.rating?.stars !== undefined) {
-    parts.push(
-      t('A11Y.STARS', {
-        name: t('BREW_DATA_RATING'),
-        rating: card.rating.stars,
-        max: SHARE_CARD_MAX_STARS,
-      }),
-    );
-  } else if (card.rating) {
-    parts.push(`${t('BREW_DATA_RATING')}: ${card.rating.value}`);
-  }
+  parts.push(describeShareCardRating(card.rating, t));
   if (card.imported) {
     parts.push(`${t('BREW_IMPORTED_FROM')} ${card.imported}`);
   }

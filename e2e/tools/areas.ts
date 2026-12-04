@@ -244,12 +244,10 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/pipes/brew/': ['@brew'],
   'src/pipes/mill/': ['@mill'],
   'src/pipes/preparation/': ['@preparation'],
-  'src/pipes/setting/': ['@settings'],
   // The dialogs that the start, the welcome and the devices open are left to the full suite.
   'src/popover/data-corruption-found/': ['@overlay'],
   'src/popover/datetime-popover/': ['@overlay', '@brew'],
   'src/popover/filesystem-error-popover/': ['@overlay'],
-  'src/popover/meticulous-help-popover/': ['@overlay'],
   'src/popover/photo-popover/': ['@overlay', '@bean'],
   'src/popover/settings-choose-automatic-backup-to-import/': [
     '@overlay',

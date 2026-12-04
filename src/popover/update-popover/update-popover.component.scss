@@ -5,9 +5,6 @@
       word-break: break-word;
     }
   }
-  ion-slides {
-    height: initial;
-  }
   ion-header,
   ion-content,
   ion-footer {
@@ -23,9 +20,6 @@
 :root {
   .swiper-pagination-bullet {
     background-color: #282013;
-  }
-  .swiper-pagination-bullet active-bullet {
-    background-color: #ae9f87;
   }
 
   swiper-slide {
@@ -54,8 +48,5 @@
   }
   .swiper-pagination-bullet {
     background-color: #282013;
-  }
-  .swiper-pagination-bullet.active-bullet {
-    background-color: #ae9f87 !important;
   }
 }

@@ -3,8 +3,13 @@ import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import type { IBean } from '../../interfaces/bean/iBean';
 import type { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import type { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
-import type { Translate } from '../brews/brew-share-card-rules';
-import { SHARE_CARD_MAX_STARS } from '../brews/brew-share-card-rules';
+import {
+  describeShareCardRating,
+  SHARE_CARD_MAX_STARS,
+  shareCardRating,
+  type ShareCardRating,
+  type Translate,
+} from '../brews/brew-share-card-rules';
 import type { DeepReadonly } from '../core/read-only';
 import {
   beanAgeInDays,
@@ -18,7 +23,7 @@ export interface BeanShareSource {
   readonly bean: DeepReadonly<IBean>;
   /** What the settings show on bean cards. */
   readonly listParameters: Readonly<IBeanParameter>;
-  /** The rating is not 1 to 5 whole stars, so it is shown as a number. */
+  /** The rating is not 5 whole or half stars, so it is shown as a number. */
   readonly customRating: boolean;
   readonly usage: BeanUsage;
   /** Milliseconds, for the age of the roast. */
@@ -51,8 +56,7 @@ export interface BeanShareCard {
   readonly frozenId: string;
   /** Whole stars out of 5. */
   readonly roastRange?: number;
-  /** Whole stars out of 5, or the number of a custom rating. */
-  readonly rating?: { readonly stars?: number; readonly value?: string };
+  readonly rating?: ShareCardRating;
   readonly rows: readonly BeanShareRow[];
   readonly hasNote: boolean;
   /** The bean card shows the notes, so the picture starts with them. */
@@ -219,7 +223,7 @@ export function beanShareCard(source: BeanShareSource): BeanShareCard {
       visible('roast_range') && bean.roast_range > 0
         ? Math.min(SHARE_CARD_MAX_STARS, Math.round(bean.roast_range))
         : undefined,
-    rating: beanShareRating(
+    rating: shareCardRating(
       bean.rating,
       visible('rating'),
       source.customRating,
@@ -229,20 +233,6 @@ export function beanShareCard(source: BeanShareSource): BeanShareCard {
     noteShown: visible('note'),
     photo: (bean.attachments ?? []).find((path) => !!path?.trim()) ?? '',
   };
-}
-
-function beanShareRating(
-  rating: number,
-  shown: boolean,
-  custom: boolean,
-): BeanShareCard['rating'] {
-  if (!shown || !(rating > 0)) {
-    return undefined;
-  }
-  if (custom) {
-    return { value: String(+rating.toFixed(2)) };
-  }
-  return { stars: Math.min(SHARE_CARD_MAX_STARS, Math.round(rating)) };
 }
 
 const MARK_NAMES: Readonly<Record<BeanShareMark, string>> = {
@@ -297,17 +287,7 @@ export function describeBeanShareCard(
       }),
     );
   }
-  if (card.rating?.stars !== undefined) {
-    parts.push(
-      t('A11Y.STARS', {
-        name: t('BREW_DATA_RATING'),
-        rating: card.rating.stars,
-        max: SHARE_CARD_MAX_STARS,
-      }),
-    );
-  } else if (card.rating) {
-    parts.push(`${t('BREW_DATA_RATING')}: ${card.rating.value}`);
-  }
+  parts.push(describeShareCardRating(card.rating, t));
   if (shown.photo) {
     parts.push(t('SHARE_CARD.BEAN_PHOTO'));
   }

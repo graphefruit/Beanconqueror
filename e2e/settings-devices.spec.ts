@@ -10,6 +10,7 @@ import { profileHub, showProfileHub } from './support/profile';
 import {
   backToDevices,
   devicePage,
+  holdSlidersLocked,
   moveSlider,
   openDevicePage,
   openSettings,
@@ -100,7 +101,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
   await startOnSettings(page, withScaleAndPressureDevice);
   await showProfileHub(page);
   await expect(
-    profileHub(page).getByRole('link', { name: /^Devices/ }),
+    profileHub(page).getByRole('button', { name: /^Devices/ }),
   ).toHaveAccessibleName(/saved, not connected/);
 
   await openSettings(page, 'Devices');
@@ -111,14 +112,14 @@ test('the devices group lists the devices by kind and opens a page per device', 
     'For all devices',
   ]);
   await expect(
-    group.getByRole('link', { name: /^Scale/ }),
+    group.getByRole('button', { name: /^Scale/ }),
   ).toHaveAccessibleName(/saved, not connected/);
   await expect(
-    group.getByRole('link', { name: /^Thermometer/ }),
+    group.getByRole('button', { name: /^Thermometer/ }),
   ).toHaveAccessibleName(/Not set up/);
   await expect(group.getByText('No machine connected')).toBeVisible();
   await expect(
-    group.getByRole('link', { name: /^Device logs/ }),
+    group.getByRole('button', { name: /^Device logs/ }),
   ).toHaveAccessibleName(/All off/);
   await expectNoAxeViolations(page);
 
@@ -136,7 +137,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
     .getByRole('button', { name: /^Troubleshooting & expert/ })
     .click();
   await devicePage(page)
-    .getByRole('link', { name: /^Log of this device/ })
+    .getByRole('button', { name: /^Log of this device/ })
     .click();
   await expect(page).toHaveURL(
     /\/home\/profile\/info\/logs\?focus=logs\.scale$/,
@@ -164,40 +165,44 @@ test('the device pages store their switches and sliders and keep them after a re
       name: 'Keep scale connected even when app is in the background',
     }),
   );
-  const startWeight = page.getByRole('slider', {
-    name: 'Start the timer at this weight',
+  const startWeight = page.getByRole('textbox', {
+    name: 'Start timer from, grams',
   });
-  await expect(startWeight).toHaveCount(0);
-  await switchOn(
-    page.getByRole('switch', { name: 'Start timer automatically?' }),
-  );
-  await expect(startWeight).toBeVisible();
+  await expect(startWeight).toHaveValue('Off');
+  await page
+    .getByRole('button', { name: 'Start timer from: off, increase' })
+    .first()
+    .click();
+  await expect(startWeight).toHaveValue('0.1');
   const firstDrip = page.getByRole('slider', { name: 'First drip threshold' });
   await moveSlider(firstDrip, 'ArrowRight', 1);
   await expect(firstDrip).toHaveAttribute('aria-valuenow', '0.2');
   await backToDevices(page);
 
   await openDevicePage(page, 'Pressure sensor');
-  const pressure = page.getByRole('slider', { name: 'Threshold pressure' });
-  await expect(pressure).toHaveCount(0);
-  await switchOn(
-    page.getByRole('switch', { name: 'Start timer with predefined pressure' }),
-  );
-  await expect(pressure).toBeVisible();
+  const pressure = page.getByRole('textbox', {
+    name: 'Start timer from pressure, bar',
+  });
+  await expect(pressure).toHaveValue('Off');
+  await pressure.fill('2,5');
+  await pressure.blur();
+  await expect(pressure).toHaveValue('2.5');
   await backToDevices(page);
 
   await openDevicePage(page, 'Thermometer');
-  await switchOn(
-    page.getByRole('switch', {
-      name: 'Start timer with predefined temperature',
-    }),
-  );
-  const temperature = page.getByRole('slider', {
-    name: 'Threshold temperature',
+  const temperature = page.getByRole('textbox', {
+    name: 'Start timer from, degrees Celsius',
   });
-  // In steps of 0.1 degrees.
-  await moveSlider(temperature, 'ArrowRight', 1);
-  await expect(temperature).toHaveAttribute('aria-valuenow', '92.1');
+  // + switches on with the stored 92 °C, then steps by 0.1 degrees.
+  await page
+    .getByRole('button', { name: 'Start timer from: off, increase' })
+    .click();
+  await page
+    .getByRole('button', {
+      name: 'Start timer from 92 degrees Celsius, increase',
+    })
+    .click();
+  await expect(temperature).toHaveValue('92.1');
   await backToDevices(page);
 
   await openDevicePage(page, 'Refractometer');
@@ -212,6 +217,7 @@ test('the device pages store their switches and sliders and keep them after a re
     bluetooth_scale_listening_threshold_active: true,
     bluetooth_scale_first_drip_threshold: 0.2,
     pressure_threshold_active: true,
+    pressure_threshold_bar: 2.5,
     temperature_threshold_active: true,
     temperature_threshold_temp: 92.1,
     refractometer_auto_test: true,
@@ -232,13 +238,25 @@ test('the device pages store their switches and sliders and keep them after a re
       name: 'Keep scale connected even when app is in the background',
     }),
   ).toBeChecked();
-  await expect(startWeight).toBeVisible();
+  await expect(startWeight).toHaveValue('0.1');
   await expect(firstDrip).toHaveAttribute('aria-valuenow', '0.2');
   await openDevicePage(page, 'Thermometer');
-  await expect(temperature).toHaveAttribute('aria-valuenow', '92.1');
+  await expect(temperature).toHaveValue('92.1');
   await openDevicePage(page, 'Refractometer');
   await expect(page.getByRole('switch', { name: /^Auto Test/ })).toBeChecked();
 });
+
+for (const name of ['Scale', 'Live graph'] as const) {
+  test(`the labels and values of the sliders on the page ${name} stay readable while it scrolls, in light and dark`, async ({
+    page,
+  }) => {
+    await startOnSettings(page, undefined, 'Devices');
+    await openDevicePage(page, name);
+    // The sliders are locked against a swipe until the scroll ends; Ionic faded their labels.
+    await holdSlidersLocked(page);
+    await expectNoAxeViolations(page);
+  });
+}
 
 test('a graph colour is stored and reset after the question', async ({
   page,

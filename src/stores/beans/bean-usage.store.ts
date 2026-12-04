@@ -1,4 +1,4 @@
-import { inject, Service, signal } from '@angular/core';
+import { inject, Service } from '@angular/core';
 
 import { usedBeanWeight } from '../../services/beanUsage/used-bean-weight';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
@@ -7,7 +7,7 @@ import {
   doseOfPart,
   hasBeanParts,
 } from '../brews/brew-bean-rules';
-import { readSettled, StoreHub } from '../core/store-hub';
+import { collectionVersion, readSettled, StoreHub } from '../core/store-hub';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 
 /** What the brews of one bean add up to. */
@@ -95,7 +95,7 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 @Service()
 export class BeanUsageStore {
   private readonly brews = inject(UIBrewStorage);
-  private readonly version = signal(0);
+  private readonly version = collectionVersion(this.brews);
 
   public readonly usage = readSettled(
     inject(StoreHub),
@@ -104,12 +104,4 @@ export class BeanUsageStore {
     () => buildBeanUsage(this.brews.getRawEntries()),
     new Map<string, BeanUsage>(),
   );
-
-  public constructor() {
-    const markStale = () => this.version.update((version) => version + 1);
-    // Stores live as long as the app, so there is nothing to unsubscribe.
-    this.brews.attachOnEvent().subscribe(markStale);
-    // The first read of the brews sends no event.
-    this.brews.storageReady().then(markStale, markStale);
-  }
 }

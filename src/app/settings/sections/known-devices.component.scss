@@ -12,7 +12,8 @@ ion-label p {
   color: var(--bq-text-secondary);
 }
 
-// A name with a serial number has no space to wrap at.
+// The id of a device on iOS has no space to wrap at; the name keeps to one
+// line (bq-oneline).
 ion-label {
   overflow-wrap: anywhere;
 }

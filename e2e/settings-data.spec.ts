@@ -14,6 +14,7 @@ import { dialogsClosed } from './support/beans';
 import { measureLayout } from './support/layout';
 import { profileHub, showProfileHub } from './support/profile';
 import {
+  holdSlidersLocked,
   openSettings,
   settingsPage,
   startOnSettings,
@@ -65,7 +66,7 @@ test('the group Data & backup says how old the backup is and stays readable in l
   await showProfileHub(page);
   // The browser keeps no automatic backup.
   await expect(
-    profileHub(page).getByRole('link', { name: /^Data & backup/ }),
+    profileHub(page).getByRole('button', { name: /^Data & backup/ }),
   ).toHaveAccessibleName(/No automatic backup yet/);
 
   await openSettings(page, 'Data & backup');
@@ -86,6 +87,9 @@ test('the group Data & backup says how old the backup is and stays readable in l
   await expect(
     group.getByRole('button', { name: /^Import from file/ }),
   ).toHaveAccessibleName(/Replaces all data on this device/);
+  await expectNoAxeViolations(page);
+  // Also while scrolling, when the image quality slider is locked against a swipe.
+  await holdSlidersLocked(page);
   await expectNoAxeViolations(page);
 
   await doubleTextSize(page);

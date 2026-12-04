@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ActionSheetController, ModalController } from '@ionic/angular';
@@ -32,6 +32,7 @@ import { UIToast } from '../../../services/uiToast';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { DeleteCommands, Deletion } from '../../../stores/delete-commands';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BeanShareComponent } from '../../bean-share/bean-share.component';
 import {
   BeanActionEvent,
@@ -211,6 +212,7 @@ describe('BeanInformationComponent', () => {
         { provide: UIBeanStorage, useValue: beans },
         { provide: UIBrewStorage, useValue: brews },
         { provide: UISettingsStorage, useValue: settingsStorage },
+        { provide: SettingsStore, useValue: { settings: signal(settings) } },
         { provide: UIBeanHelper, useValue: helper },
         { provide: UIAlert, useValue: alert },
         { provide: UIToast, useValue: toast },

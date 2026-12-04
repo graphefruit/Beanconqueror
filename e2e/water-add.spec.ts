@@ -55,7 +55,7 @@ test('the dialog offers a custom water and the known recipes', async ({
     'empirical water GLACIAL',
   ]);
 
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
   expect(await storedWaters(page)).toEqual(data.WATER);
 });
@@ -165,7 +165,7 @@ test('a water without a name is not added, and cancelling returns to the recipes
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('water-add-type')).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Add water' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
   expect(await storedWaters(page)).toEqual(data.WATER);
 });

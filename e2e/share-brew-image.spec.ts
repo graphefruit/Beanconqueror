@@ -82,7 +82,7 @@ test('a brew is shared as a picture of its card, in a colour of choice', async (
   await expect(failed).toBeVisible();
   await failed.getByRole('button', { name: 'OK' }).click();
 
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(picture(page)).toHaveCount(0);
   await expect(options(page)).toBeFocused();
 });

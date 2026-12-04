@@ -141,6 +141,9 @@ $bq-on-action-primary: #ffffff;
   // text, two stat cards side by side, and exactly the width left on a 768px
   // portrait tablet after the gutters.
   --bq-content-max-width: 720px;
+  // A detail beside its list, e.g. a settings group beside the profile hub:
+  // a narrower column, as the list takes part of the screen.
+  --bq-pane-max-width: 600px;
   // Minimum space between the column and the screen edge.
   --bq-content-gutter: var(--bq-space-6);
   // A single full-width button stops here and is centred.

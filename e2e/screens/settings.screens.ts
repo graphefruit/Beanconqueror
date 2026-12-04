@@ -11,6 +11,7 @@ import {
   scrollSettingsBy,
   SETTINGS_GROUPS,
   settingsHeights,
+  settingSwitch,
   startOnSettings,
   switchOn,
   type SettingsGroup,
@@ -67,19 +68,20 @@ test('settings groups', async ({ page }) => {
 
 test('settings with their further fields shown', async ({ page }) => {
   test.setTimeout(300_000);
+  /** A switch with its value is a stepper; + switches it on. */
+  const switchOnStepper = (name: string) =>
+    page.getByRole('button', { name: `${name}: off, increase` }).click();
   await startOnSettings(page, undefined, 'Brewing');
-  for (const name of [
-    'Milliseconds?',
-    'Start brew delay',
-    'Save brew automatically',
-  ]) {
-    await switchOn(page.getByRole('checkbox', { name }));
+  for (const name of ['Start delay', 'Save automatically after']) {
+    await switchOnStepper(name);
   }
+  await choose(page, 'Time display', '0.001 s');
+  await choose(page, 'Brew rating', 'Custom');
   await shotsWhileScrolling(page, 'brewing-expanded');
 
   await openSettings(page, 'Appearance & accessibility');
   for (const name of ['Activate Text to speech', 'Activate haptic feedback']) {
-    await switchOn(page.getByRole('checkbox', { name }));
+    await switchOn(settingSwitch(page, name));
   }
   await shotsWhileScrolling(page, 'appearance-expanded');
 
@@ -88,18 +90,14 @@ test('settings with their further fields shown', async ({ page }) => {
     'Activate Visualizer',
     'Enable webhook on target weight reached',
   ]) {
-    await switchOn(page.getByRole('checkbox', { name }));
+    await switchOn(settingSwitch(page, name));
   }
   await choose(page, 'Provider', 'OpenAI');
   await shotsWhileScrolling(page, 'privacy-expanded');
 
   await openDevicePage(page, 'Scale');
-  await switchOn(
-    page.getByRole('switch', { name: 'Start timer automatically?' }),
-  );
-  await switchOn(
-    page.getByRole('switch', { name: /^Espresso - Automatically stop brew/ }),
-  );
+  await switchOnStepper('Start timer from');
+  await switchOnStepper('Espresso stops below');
   await shotsWhileScrolling(page, 'scale-expanded');
 
   await openDevicePage(page, 'Live graph');
@@ -107,20 +105,12 @@ test('settings with their further fields shown', async ({ page }) => {
   await shotsWhileScrolling(page, 'live-graph-expanded');
 
   await openDevicePage(page, 'Pressure sensor');
-  await switchOn(
-    page.getByRole('switch', { name: 'Start timer with predefined pressure' }),
-  );
-  await switchOn(
-    page.getByRole('switch', { name: 'Stop timer with predefined pressure' }),
-  );
+  await switchOnStepper('Start timer from pressure');
+  await switchOnStepper('Stop timer below');
   await shotsWhileScrolling(page, 'pressure-expanded');
 
   await openDevicePage(page, 'Thermometer');
-  await switchOn(
-    page.getByRole('switch', {
-      name: 'Start timer with predefined temperature',
-    }),
-  );
+  await switchOnStepper('Start timer from');
   await shotsWhileScrolling(page, 'temperature-expanded');
 });
 
@@ -144,9 +134,12 @@ test('settings dialogs', async ({ page }) => {
 
   await openSettings(page, 'General');
   await page.getByRole('button', { name: /^Date format, / }).press('Enter');
-  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Date format' })).toBeVisible();
   await shot(page, 'choice');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page
+    .getByRole('dialog', { name: 'Date format' })
+    .getByRole('button', { name: 'Close' })
+    .click();
   await dialogsClosed(page);
 
   await openSettings(page, 'Devices');

@@ -5,12 +5,12 @@ import {
   inject,
   input,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import { IonItem, IonLabel } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { LOGS_PATH } from '../../../stores/settings/settings-registry';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -24,14 +24,13 @@ import { DEVICE_LOG_OF_KIND } from './devices';
 @Component({
   selector: 'app-device-log-link',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslatePipe, IonItem, IonLabel],
+  imports: [RowLinkDirective, TranslatePipe, IonItem, IonLabel],
   template: `
     <ion-item
-      button
       detail="true"
       data-pane-page="logs"
-      [routerLink]="pane ? null : logsPath"
-      [queryParams]="{ focus: log().id }"
+      [rowLink]="pane ? null : logsPath"
+      [rowLinkFocus]="log().id"
       (click)="pane?.open('logs', log().id)"
     >
       <ion-label class="ion-text-wrap">

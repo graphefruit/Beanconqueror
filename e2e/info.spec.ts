@@ -68,8 +68,9 @@ const PAGES = [
   },
 ] as const;
 
+/** The rows that open a page; "Share logs …" is the one action among them. */
 function infoLinks(page: Page) {
-  return infoHelp(page).getByRole('link');
+  return infoHelp(page).getByRole('button', { name: /^(?!Share logs)/ });
 }
 
 async function openInfo(page: Page): Promise<void> {
@@ -86,7 +87,7 @@ async function openInfoPage(
   title: string = link,
 ): Promise<void> {
   await infoLinks(page)
-    .and(page.getByRole('link', { name: link, exact: true }))
+    .and(page.getByRole('button', { name: link, exact: true }))
     .click();
   await expect(
     page.getByRole('banner').getByText(title, { exact: true }),
@@ -144,7 +145,7 @@ for (const { link, title, url, ...rest } of PAGES) {
     await page
       .getByRole('banner')
       .filter({ hasText: title })
-      .getByRole('button', { name: 'back' })
+      .getByRole('button', { name: 'Back', exact: true })
       .click();
     await expect(page).toHaveURL(/\/home\/profile\/settings\/info$/);
   });
@@ -265,11 +266,11 @@ test('the log page switches the device logs in one place, and the info page name
   await page
     .getByRole('banner')
     .filter({ hasText: 'Logs' })
-    .getByRole('button', { name: 'back' })
+    .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(
     infoLinks(page).and(
-      page.getByRole('link', { name: 'Logs Bluetooth scale' }),
+      page.getByRole('button', { name: 'Logs Bluetooth scale' }),
     ),
   ).toBeVisible();
 });

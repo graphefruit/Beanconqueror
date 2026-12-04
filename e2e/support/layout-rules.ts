@@ -102,3 +102,16 @@ export function atCardEdge(
         `${content.name} (${Math.round(content.start)}/${Math.round(content.end)})`,
     );
 }
+
+export interface TextLines {
+  name: string;
+  /** The top of every box the text is laid out in. */
+  tops: number[];
+}
+
+/** Texts laid out on more than one line, e.g. a name broken inside its word. */
+export function onSeveralLines(texts: readonly TextLines[]): string[] {
+  return texts
+    .filter((text) => Math.max(...text.tops) - Math.min(...text.tops) > 1)
+    .map((text) => `${text.name} (${text.tops.length} boxes)`);
+}

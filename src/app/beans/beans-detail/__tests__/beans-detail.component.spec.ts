@@ -19,6 +19,7 @@ import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachine
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BeansDetailComponent } from '../beans-detail.component';
 
 const NOW = Date.parse('2026-03-01T08:00:00.000Z');
@@ -38,6 +39,7 @@ function readable(element: Element): string {
 
 describe('BeansDetailComponent', () => {
   let settings: Settings;
+  const storedSettings = signal(new Settings());
   const stored = signal(new Map<string, DeepReadonly<IBean>>());
 
   beforeAll(() => {
@@ -50,6 +52,7 @@ describe('BeansDetailComponent', () => {
     settings = new Settings();
     settings.freeze_coffee_beans = true;
     settings.date_format = 'DD.MM.YYYY';
+    storedSettings.set(settings);
 
     TestBed.configureTestingModule({
       imports: [BeansDetailComponent, TranslateModule.forRoot()],
@@ -86,6 +89,7 @@ describe('BeansDetailComponent', () => {
           },
         },
         { provide: BeanStore, useValue: { byUuid: stored } },
+        { provide: SettingsStore, useValue: { settings: storedSettings } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -199,6 +203,22 @@ describe('BeansDetailComponent', () => {
         readable(button),
     );
   }
+
+  it('follows a change of the rating scale while it is open', async () => {
+    const fixture = await open(blend(), 'general');
+    const panel = (fixture.nativeElement as HTMLElement).querySelector(
+      '[appTabPanel]',
+    );
+    expect(panel.querySelector('ngx-stars')).not.toBeNull();
+
+    const custom = new Settings();
+    Object.assign(custom, settings, { bean_rating: 10 });
+    storedSettings.set(custom);
+    await fixture.whenStable();
+
+    expect(panel.querySelector('ngx-stars')).toBeNull();
+    expect(readable(panel.querySelector('ion-range ion-badge'))).toBe('5');
+  });
 
   // Brews, usage, age and the favourite mark of the card are not shown here.
   // "Roast type" is the kind of roast (filter, espresso), not the roast degree

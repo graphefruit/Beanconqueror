@@ -139,8 +139,10 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
     color: var(--bq-text-secondary);
   }
 
-  // A sentence that leads into a page, above its first card.
+  // A sentence that leads into a page, above its first card. Its words fit a
+  // line; hyphenated they only read worse ("usu-ally").
   .bq-lead {
+    hyphens: manual;
     margin: 0;
     padding: var(--bq-space-4) var(--bq-space-4) var(--bq-space-2);
     font-size: var(--bq-type-caption);
@@ -151,12 +153,6 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
   // A card first on its page, without a title, keeps off the head.
   ion-content > ion-list.bq-rows:first-child {
     margin-top: var(--bq-space-4);
-  }
-
-  // Older section cards on the group pages keep the same side gutter as the
-  // row cards until they are rebuilt on bq-rows.
-  app-settings-group ion-card {
-    margin-inline: var(--bq-space-3);
   }
 
   // ── Rows in a card: ion-list.bq-rows[inset] with ion-item ─────────────────
@@ -297,6 +293,29 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
       width: 100%;
     }
 
+    // While the page scrolls the sliders are disabled against a swipe
+    // (scroll-lock.ts); Ionic would fade their label and value below AA
+    // meanwhile. Only the track greys.
+    ion-range.range-disabled {
+      opacity: 1;
+
+      &::part(label),
+      > [slot] {
+        opacity: 1;
+      }
+    }
+
+    ion-range::part(label) {
+      color: var(--bq-text-primary);
+    }
+
+    // A field ends in its underline, which keeps off the card edge like the
+    // text of the other rows.
+    ion-item:has(> ion-input, > ion-textarea) {
+      --padding-end: var(--bq-space-4);
+      --inner-padding-end: 0;
+    }
+
     ion-checkbox {
       --checkbox-background-checked: var(--bq-text-primary);
       --border-color-checked: var(--bq-text-primary);
@@ -304,11 +323,49 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
     }
   }
 
-  // Switches in ink: the coral is kept for the one call to action. Also in the
-  // search hits and the sections of General, which are cards of their own.
-  :is(ion-list.bq-rows, app-settings-sections) ion-toggle {
+  // Switches in ink: the coral is kept for the one call to action.
+  ion-list.bq-rows ion-toggle {
     --track-background-checked: var(--bq-text-primary);
     --handle-background-checked: var(--bq-surface-card);
+  }
+
+  // ── A value set with a stepper, its name before it ───────────────────────
+  // At large text sizes the stepper wraps below the name.
+  .bq-stepper-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--bq-space-1) var(--bq-space-3);
+    width: 100%;
+    // Without it the row grows with its hint and runs past a 320px screen
+    // (Safari).
+    min-width: 0;
+    padding-block: var(--bq-space-1);
+  }
+
+  .bq-stepper-label {
+    flex: 1 1 10em;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  // The explanation under name and stepper, across the whole row: beside the
+  // stepper it would be squeezed into a narrow column.
+  .bq-stepper-hint {
+    flex-basis: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    margin: 0;
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  // A choice row fills its item, so the whole row opens the choice.
+  ion-item:has(> app-choice-row) {
+    --padding-start: 0;
+    --inner-padding-end: 0;
   }
 
   // ── Sheet: ion-modal.bq-sheet (opened by data-backup.component.ts) ────────
@@ -364,6 +421,18 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
   // column keeps the gutter of its cards only, as on the tablet frame.
   &.bq-tablet .ion-page.bq-split-page {
     --bq-content-inset: 0px;
+  }
+
+  // ── A name without spaces, e.g. of a device with its serial number ───────
+  // One line ending in "…" instead of breaking inside the word. The full name
+  // stays the text (screen readers) and the title.
+  .bq-oneline {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
   }
 
   // ── Reading column: running text stops at about 68 characters ────────────

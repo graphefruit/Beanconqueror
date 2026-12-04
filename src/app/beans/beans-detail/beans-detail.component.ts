@@ -62,6 +62,8 @@ import {
 } from '../../../stores/beans/bean-rules';
 import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
   selector: 'app-beans-detail',
@@ -118,9 +120,12 @@ export class BeansDetailComponent {
 
   protected readonly settings: Settings =
     inject(UISettingsStorage).getSettings();
+  private readonly settingsStore = inject(SettingsStore);
   public readonly segment = signal('general');
-  protected readonly customRatingRange =
-    this.settings.bean_rating !== 5 || this.settings.bean_rating_steps !== 1;
+  protected readonly customRatingRange = computed(() => {
+    const settings = this.settingsStore.settings();
+    return !ratingAsStars(settings.bean_rating, settings.bean_rating_steps);
+  });
 
   protected readonly shown = computed(
     () => this.beanStore.byUuid().get(this.bean().config.uuid) ?? this.bean(),

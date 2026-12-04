@@ -59,6 +59,16 @@ function visible(locator: Locator): Locator {
   return locator.filter({ visible: true });
 }
 
+/**
+ * Opens the brew form once the router has left the previous screen: while the
+ * dashboard is still on its way out, it offers the same button.
+ */
+async function addBrew(page: Page, t: Texts): Promise<void> {
+  const add = visible(page.getByRole('button', { name: t('ADD_BREW') }));
+  await expect(add).toHaveCount(1);
+  await add.click();
+}
+
 function escape(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -166,7 +176,7 @@ for (const language of ['en', 'de'] as const) {
       ).toBeVisible();
 
       await show(page, '/home/brews');
-      await visible(page.getByRole('button', { name: t('ADD_BREW') })).click();
+      await addBrew(page, t);
       for (const [field, title] of [
         ['BREW_DATA_MILL', 'CHOOSE_MILL'],
         ['BREW_DATA_PREPARATION_METHOD', 'CHOOSE_PREPARATION'],
@@ -206,7 +216,7 @@ for (const language of ['en', 'de'] as const) {
       }
 
       await show(page, '/home/brews');
-      await visible(page.getByRole('button', { name: t('ADD_BREW') })).click();
+      await addBrew(page, t);
       await visible(
         page
           .locator('ion-select')
@@ -300,7 +310,7 @@ for (const language of ['en', 'de'] as const) {
         .click();
       const link = page
         .locator('app-profile')
-        .getByRole('link', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
+        .getByRole('button', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
       await link.focus();
       await page.keyboard.press('Enter');
       await expect(
@@ -333,7 +343,7 @@ for (const language of ['en', 'de'] as const) {
         .click();
       const link = page
         .locator('app-profile')
-        .getByRole('link', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
+        .getByRole('button', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
       await link.focus();
       await page.keyboard.press('Enter');
       const title = page.getByRole('heading', {

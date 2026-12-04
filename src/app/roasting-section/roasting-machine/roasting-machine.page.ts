@@ -35,7 +35,6 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 @Component({
   selector: 'app-roasting-machine',
   templateUrl: './roasting-machine.page.html',
-  styleUrls: ['./roasting-machine.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TabPanelDirective,

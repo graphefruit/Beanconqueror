@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   IonButton,
@@ -14,6 +13,7 @@ import { shareOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { ShareService } from '../../../services/shareService/share-service.service';
 import { DEVICE_LOGS } from '../../../stores/settings/settings-rules';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
@@ -29,7 +29,7 @@ import { SettingsEditor } from '../../settings/settings-editor';
   templateUrl: './log-content.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    RouterLink,
+    RowLinkDirective,
     SectionTitleComponent,
     TranslatePipe,
     IonList,

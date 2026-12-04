@@ -149,6 +149,34 @@ describe('UISettingsStorage experience mode for created settings', () => {
     expect(storedExperienceMode(storage)).toBe(EXPERIENCE_MODE_ENUM.ADVANCED);
   });
 
+  it('keeps the display on while brewing in created settings', async () => {
+    const storage = createStorage({
+      VERSION: [{ updatedDataVersions: [] }],
+    });
+
+    const settingsStorage = await startSettingsStorage(storage);
+
+    expect(settingsStorage.getSettings().wake_lock).toBeTrue();
+    expect(
+      (storage.data.get('SETTINGS') as { wake_lock: boolean }[])[0].wake_lock,
+    ).toBeTrue();
+  });
+
+  it('keeps the display setting of stored settings, also when it is missing', async () => {
+    const storage = createStorage({
+      SETTINGS: [{ wake_lock: false }],
+      BREWS: entries('brew', 3),
+    });
+    expect(
+      (await startSettingsStorage(storage)).getSettings().wake_lock,
+    ).toBeFalse();
+
+    const older = createStorage({ SETTINGS: [{}], BREWS: entries('brew', 3) });
+    expect(
+      (await startSettingsStorage(older)).getSettings().wake_lock,
+    ).toBeFalse();
+  });
+
   it('leaves stored settings with a profile as they are', async () => {
     const storage = createStorage({
       SETTINGS: [

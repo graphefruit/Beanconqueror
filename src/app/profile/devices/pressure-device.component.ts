@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,8 +5,6 @@ import {
   inject,
   input,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 
 import {
   IonAccordion,
@@ -22,9 +19,16 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { BluetoothTypes } from '../../../classes/devices/types';
+import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
+import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { rangePin } from '../../../stores/settings/settings-rules';
+import {
+  offStepperPatch,
+  offStepperStates,
+} from '../../../stores/settings/settings-view-rules';
+import { announceStep } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
@@ -46,9 +50,8 @@ import { DEVICES_PATH, liveGraphStateKey } from './devices';
     DeviceConnectionComponent,
     DeviceLogLinkComponent,
     DeviceResetComponent,
-    FormsModule,
-    RouterLink,
-    DecimalPipe,
+    StepperComponent,
+    RowLinkDirective,
     TranslatePipe,
     ToFixedPipe,
     RangeNameDirective,
@@ -69,6 +72,11 @@ export class PressureDeviceComponent {
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
   protected readonly pinFormatter = rangePin;
+  protected readonly steppers = computed(() =>
+    offStepperStates(this.settings()),
+  );
+  protected readonly offPatch = offStepperPatch;
+  protected readonly announce = announceStep();
   protected readonly liveGraphLink = `${DEVICES_PATH}/live-graph`;
   /** Beside the hub on a wide tablet, the live graph opens there. */
   protected readonly pane = inject(ProfilePane, { optional: true });
