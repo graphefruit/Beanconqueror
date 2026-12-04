@@ -14,10 +14,10 @@ name: 'CodeQL'
 
 on:
   push:
-    branches: [master]
+    branches: [master, feature/redesign]
   pull_request:
     # The branches below must be a subset of the branches above
-    branches: [master]
+    branches: [master, feature/redesign]
   schedule:
     - cron: '32 23 * * 3'
 
