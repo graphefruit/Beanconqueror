@@ -116,8 +116,17 @@ function formatNumber(value: number, decimals: number, language: string) {
 }
 
 /**
- * A rating as all screens show it: up to a scale of 5 as stars with the
- * number ("4.5"), above as points ("8/10"). 0 means not rated.
+ * Whether a scale is shown as 5 stars: whole stars, or half stars with a step
+ * of 0.5. Finer steps cannot be drawn as stars and are shown as points. Takes
+ * stored values that may be strings.
+ */
+export function ratingAsStars(max: number, step: number): boolean {
+  return Number(max) === 5 && (Number(step) === 1 || Number(step) === 0.5);
+}
+
+/**
+ * A rating as all screens show it: on 5 whole or half stars as stars with the
+ * number ("4.5"), otherwise as points ("8/10"). 0 means not rated.
  */
 export function ratingDisplay(
   value: number,
@@ -129,10 +138,11 @@ export function ratingDisplay(
     return { text: '–', stars: false, over: false, empty: true };
   }
   const number = formatNumber(value, decimalsOf(steps), language);
+  const stars = ratingAsStars(max, steps);
   if (value > max) {
-    return { text: number, stars: max <= 5, over: true, empty: false };
+    return { text: number, stars, over: true, empty: false };
   }
-  if (max <= 5) {
+  if (stars) {
     return { text: number, stars: true, over: false, empty: false };
   }
   return {

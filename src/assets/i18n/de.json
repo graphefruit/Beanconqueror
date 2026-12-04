@@ -2153,7 +2153,8 @@
         "STEPPER_INCREASE": "{{name}} {{value}}, erhöhen",
         "STEPPER_OFF_DECREASE": "{{name}}: aus, verringern",
         "STEPPER_OFF_INCREASE": "{{name}}: aus, erhöhen",
-        "STEPPER_OFF_SAID": "{{name}}: aus"
+        "STEPPER_OFF_SAID": "{{name}}: aus",
+        "STEPPER_SWITCH_OFF": "{{name}}: ausschalten"
     },
     "DATA_BACKUP": {
         "SECTION_STATUS": "Stand",
@@ -2313,7 +2314,7 @@
         "NICKNAME_HINT": "Steht oben im Profil. Kein Konto nötig.",
         "TEXT_SIZE_HINT": "Die Schriftgröße folgt der Einstellung des Systems.",
         "ANALYTICS": "Nutzungsanalyse (Matomo)",
-        "ANALYTICS_HINT": "Sendet genutzte Funktionen als Ereignisse, App- und Systemversion, Plattform, App-Modus, Sprache und die Namen verbundener Bluetooth-Geräte, teils mit Seriennummer, mit einer zufälligen Kennung. Solange aus: nichts.",
+        "ANALYTICS_HINT": "Sendet genutzte Funktionen als Ereignisse, App- und Systemversion, Plattform, App-Modus, Sprache und die Namen verbundener Bluetooth-Geräte mit einer zufälligen Kennung. Solange aus: nichts.",
         "CAFFEINE": "Koffein an Apple Health",
         "CAFFEINE_HINT": "Schreibt die Koffeinmenge jeder Brühung in Health.",
         "BREW_LOCATION": "Ort der Brühung speichern",

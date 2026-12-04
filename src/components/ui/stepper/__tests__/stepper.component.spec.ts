@@ -86,6 +86,7 @@ describe('StepperComponent', () => {
         STEPPER_OFF_DECREASE: '{{name}}: aus, verringern',
         STEPPER_OFF_INCREASE: '{{name}}: aus, erhöhen',
         STEPPER_OFF_SAID: '{{name}}: aus',
+        STEPPER_SWITCH_OFF: '{{name}}: ausschalten',
       },
     });
     translate.use('de');
@@ -195,6 +196,34 @@ describe('StepperComponent', () => {
         'Timer-Start ab: aus, erhöhen',
       ]);
       expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('switches off with the ✕ next to the value and keeps the focus on the stepper', async () => {
+      const order = [...element().querySelectorAll('button, input')].map(
+        (control) => control.getAttribute('aria-label'),
+      );
+      expect(order).toEqual([
+        'Timer-Start ab 0,1 Gramm, verringern',
+        'Timer-Start ab, Gramm',
+        'Timer-Start ab: ausschalten',
+        'Timer-Start ab 0,1 Gramm, erhöhen',
+      ]);
+      const switchOff = buttons()[1];
+      switchOff.focus();
+      switchOff.click();
+      await settle();
+      expect(host().off()).toBeTrue();
+      expect(host().weight()).toBe(0.1);
+      // The focus on + reads the new state, so nothing is announced twice.
+      expect(host().heard).toEqual([]);
+      expect(buttons().length).toBe(2);
+      expect(document.activeElement).toBe(buttons()[1]);
+    });
+
+    it('shows no ✕ when it cannot be switched off', async () => {
+      host().off.set(null);
+      await settle();
+      expect(buttons().length).toBe(2);
     });
 
     it('switches on with the stored value', async () => {

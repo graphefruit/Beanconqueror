@@ -7,6 +7,7 @@ import {
   offStepperState,
   offStepperStates,
   RATING_SCALES,
+  ratingAsStars,
   ratingBounds,
   ratingDisplay,
   ratingPatch,
@@ -81,7 +82,27 @@ describe('settings view rules', () => {
       expect(ratingsAbove(stored, 10)).toBe(0);
     });
 
-    it('shows a scale up to 5 as stars with the number, above as points', () => {
+    it('shows 5 whole or half stars as stars, every other scale as points', () => {
+      expect(ratingAsStars(5, 1)).toBeTrue();
+      expect(ratingAsStars(5, 0.5)).toBeTrue();
+      expect(ratingAsStars(5, 0.25)).toBeFalse();
+      expect(ratingAsStars(10, 1)).toBeFalse();
+      expect(ratingAsStars(100, 0.5)).toBeFalse();
+      expect(ratingDisplay(3.25, 5, 0.25, 'en').text).toBe('3.25/5');
+      expect(ratingDisplay(3.25, 5, 0.25, 'en').stars).toBeFalse();
+    });
+
+    it('shows a scale below 5 as points, as the lists do', () => {
+      expect(ratingAsStars(3, 1)).toBeFalse();
+      expect(ratingDisplay(2, 3, 1, 'en')).toEqual({
+        text: '2/3',
+        stars: false,
+        over: false,
+        empty: false,
+      });
+    });
+
+    it('shows a scale of 5 stars as stars with the number, above as points', () => {
       expect(ratingDisplay(4.5, 5, 0.5, 'de')).toEqual({
         text: '4,5',
         stars: true,
@@ -90,7 +111,6 @@ describe('settings view rules', () => {
       });
       expect(ratingDisplay(8, 10, 1, 'en').text).toBe('8/10');
       expect(ratingDisplay(82, 100, 1, 'en').text).toBe('82/100');
-      expect(ratingDisplay(3.25, 5, 0.25, 'en').text).toBe('3.25');
     });
 
     it('shows no rating as a dash and a rating above the scale as such', () => {

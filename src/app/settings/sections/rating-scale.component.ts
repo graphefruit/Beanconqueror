@@ -160,11 +160,15 @@ export class RatingScaleComponent {
   protected readonly bounds = computed(() =>
     ratingBounds(this.editor.settings(), this.kind()),
   );
-  private readonly scale = computed(() => ratingScaleOf(this.bounds()));
-  protected readonly scaleKey = computed(() => SCALE_KEYS[this.scale()]);
-  protected readonly showCustom = computed(
-    () => this.scale() === 'custom' || this.customChosen(),
+  /**
+   * "Custom" once chosen, so its maximum and step stay open while they are
+   * changed, even through values that make up a scale to choose.
+   */
+  private readonly scale = computed(() =>
+    this.customChosen() ? 'custom' : ratingScaleOf(this.bounds()),
   );
+  protected readonly scaleKey = computed(() => SCALE_KEYS[this.scale()]);
+  protected readonly showCustom = computed(() => this.scale() === 'custom');
   protected readonly pending = this.pendingBounds.asReadonly();
   protected readonly warningId = computed(
     () => `${this.texts().id}.ratingWarning`,
@@ -195,7 +199,7 @@ export class RatingScaleComponent {
     const chosen = await this.openChoice(
       this.translate.instant(this.texts().label),
       options,
-      this.showCustom() ? 'custom' : this.scale(),
+      this.scale(),
     );
     if (chosen === undefined) {
       return;

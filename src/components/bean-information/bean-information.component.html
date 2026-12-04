@@ -1,5 +1,5 @@
 @let bean = shown();
-@let customRatingRange = settings.bean_rating !== 5 || settings.bean_rating_steps !== 1;
+@let customRatingRange = customRating();
 <ion-card class="long-card" tappable (click)="showBean()" (long-press)="longPressEditBean($event)"
   [class.group-card]="beanGroup()" [class.group-child-card]="isGroupChild()">
   <ion-card-content class="no-ion-col-vertical-padding ion-padding-top">

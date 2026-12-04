@@ -2,8 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -81,7 +83,8 @@ function documentLanguage(): string {
  * Sets an exact number with − and +, or by typing it (tapping the value opens
  * the number keyboard). With `off` it also stands for the switch the value
  * belongs to: below the smallest value it is "Off", + switches on with the
- * stored value, and typing 0 or the word for off switches off.
+ * stored value, typing 0 or the word for off switches off, and a ✕ next to
+ * a value switches off at once.
  *
  * The buttons carry the value in their name ("Timer start from 0.5 grams,
  * increase", not "plus"), and a new value is reported through `announce`
@@ -121,7 +124,20 @@ function documentLanguage(): string {
     @if (unit() && !isOff()) {
       <span class="unit" aria-hidden="true">{{ unit() }}</span>
     }
+    @if (canSwitchOff() && !isOff()) {
+      <button
+        type="button"
+        class="switch-off"
+        [attr.aria-label]="
+          'A11Y.STEPPER_SWITCH_OFF' | translate: { name: label() }
+        "
+        (click)="switchOff()"
+      >
+        <span aria-hidden="true">✕</span>
+      </button>
+    }
     <button
+      #increase
       type="button"
       [attr.aria-label]="
         isOff()
@@ -183,6 +199,12 @@ function documentLanguage(): string {
       text-align: center;
     }
 
+    .switch-off {
+      width: var(--bq-space-8);
+      color: var(--bq-text-secondary);
+      font-size: var(--bq-type-micro);
+    }
+
     .unit {
       margin-inline-end: var(--bq-space-1);
       font-size: var(--bq-type-micro);
@@ -225,7 +247,10 @@ export class StepperComponent {
     max: this.max(),
     step: this.step(),
   }));
-  private readonly canSwitchOff = computed(() => this.off() !== null);
+  private readonly increase =
+    viewChild.required<ElementRef<HTMLButtonElement>>('increase');
+
+  protected readonly canSwitchOff = computed(() => this.off() !== null);
   private readonly spokenUnit = computed(() => this.unitName() || this.unit());
 
   protected readonly isOff = computed(() => this.off() === true);
@@ -257,6 +282,15 @@ export class StepperComponent {
       ),
       offSaid,
     );
+  }
+
+  /**
+   * The ✕ disappears when off, so the focus moves on to +, which switches on.
+   * Its name says "off", so nothing is announced on top of it.
+   */
+  protected switchOff(): void {
+    this.increase().nativeElement.focus();
+    this.valueChange.emit(null);
   }
 
   protected type(event: Event, offWord: string, offSaid: string): void {

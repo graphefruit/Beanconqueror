@@ -149,6 +149,23 @@ describe('RatingScaleComponent', () => {
 
       expect(harness.stored().brew_rating).toBe(5);
       expect(harness.stepper(harness.t('SETTINGS_RATING.MAX'))).toBeDefined();
+      expect(harness.choiceRow(brewRating())?.getAttribute('aria-label')).toBe(
+        `${brewRating()}, ${harness.t('SETTINGS_RATING.CUSTOM')}`,
+      );
+    });
+
+    it('closes its own maximum and step when a scale is chosen again', async () => {
+      harness.given({ brew_rating: 5, brew_rating_steps: 0.5 });
+      await harness.render();
+      await harness.choose(brewRating(), 'custom');
+
+      await harness.choose(brewRating(), 'points100');
+
+      expect(harness.stored().brew_rating).toBe(100);
+      expect(harness.stepper(harness.t('SETTINGS_RATING.MAX'))).toBeUndefined();
+      expect(harness.choiceRow(brewRating())?.getAttribute('aria-label')).toBe(
+        `${brewRating()}, ${harness.t('SETTINGS_RATING.POINTS_100')}`,
+      );
     });
 
     it('asks before a typed lower maximum hides ratings', async () => {

@@ -2153,7 +2153,8 @@
         "STEPPER_INCREASE": "{{name}} {{value}}, increase",
         "STEPPER_OFF_DECREASE": "{{name}}: off, decrease",
         "STEPPER_OFF_INCREASE": "{{name}}: off, increase",
-        "STEPPER_OFF_SAID": "{{name}}: off"
+        "STEPPER_OFF_SAID": "{{name}}: off",
+        "STEPPER_SWITCH_OFF": "{{name}}: turn off"
     },
     "DATA_BACKUP": {
         "SECTION_STATUS": "Status",
@@ -2313,7 +2314,7 @@
         "NICKNAME_HINT": "Shown at the top of Profile. No account needed.",
         "TEXT_SIZE_HINT": "Text size follows the setting of the system.",
         "ANALYTICS": "Usage analytics (Matomo)",
-        "ANALYTICS_HINT": "Sends the features you use as events, app and system version, platform, app mode, language and the names of connected Bluetooth devices, some with serial number, with a random ID. Nothing while off.",
+        "ANALYTICS_HINT": "Sends the features you use as events, app and system version, platform, app mode, language and the names of connected Bluetooth devices with a random ID. Nothing while off.",
         "CAFFEINE": "Caffeine to Apple Health",
         "CAFFEINE_HINT": "Writes the caffeine of each brew to Health.",
         "BREW_LOCATION": "Save brew location",

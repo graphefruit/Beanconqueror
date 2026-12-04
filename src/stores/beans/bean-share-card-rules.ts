@@ -23,7 +23,7 @@ export interface BeanShareSource {
   readonly bean: DeepReadonly<IBean>;
   /** What the settings show on bean cards. */
   readonly listParameters: Readonly<IBeanParameter>;
-  /** The rating is not 1 to 5 whole stars, so it is shown as a number. */
+  /** The rating is not 5 whole or half stars, so it is shown as a number. */
   readonly customRating: boolean;
   readonly usage: BeanUsage;
   /** Milliseconds, for the age of the roast. */
