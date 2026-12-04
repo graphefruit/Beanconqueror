@@ -3,7 +3,7 @@
 // routes on a device. Usage: node e2e/perf/serve-www.mjs <www folder> <port>
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const [folder, port] = process.argv.slice(2);
 const www = resolve(folder);
@@ -34,12 +34,16 @@ const TYPES = {
 };
 
 createServer((request, response) => {
-  const path = normalize(
-    decodeURIComponent(new URL(request.url, 'http://x').pathname),
-  );
+  let path;
+  try {
+    path = normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname));
+  } catch {
+    response.writeHead(400).end();
+    return;
+  }
   let file = join(root, path);
   if (
-    !file.startsWith(root) ||
+    !file.startsWith(root + sep) ||
     !existsSync(file) ||
     statSync(file).isDirectory()
   ) {
@@ -49,4 +53,4 @@ createServer((request, response) => {
     'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
   });
   createReadStream(file).pipe(response);
-}).listen(Number(port));
+}).listen(Number(port), 'localhost');

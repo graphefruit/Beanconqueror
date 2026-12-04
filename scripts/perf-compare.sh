@@ -46,6 +46,9 @@ for target in "${targets[@]}"; do
     git -C "$here" fetch -q origin 2>/dev/null || true
     commit=$(git -C "$here" rev-parse --verify "$source^{commit}")
     if [ -d "$dir" ]; then
+      # Only reuse a worktree this script made: a detached one; never move a checked-out branch.
+      git -C "$dir" symbolic-ref -q HEAD >/dev/null &&
+        { echo "$dir has a branch checked out, pick another label" >&2; exit 1; }
       git -C "$dir" checkout -q --detach "$commit"
     else
       git -C "$here" worktree add -q --detach "$dir" "$commit"
@@ -67,7 +70,7 @@ for round in $(seq 1 "$repeat"); do
   for i in "${!labels[@]}"; do
     label=${labels[$i]}
     echo "== round $round: $label"
-    (cd "$here" && PERF_WWW="${dirs[$i]}/www" PERF_TIERS="$tiers" pnpm exec playwright test \
+    (cd "$here" && PERF_KEY=1 PERF_WWW="${dirs[$i]}/www" PERF_TIERS="$tiers" pnpm exec playwright test \
       --config playwright.perf.config.ts e2e/perf/key-metrics.perf.ts) 2>&1 |
       tee -a "$out/$label.log" |
       grep --line-buffered '^PERF {' |

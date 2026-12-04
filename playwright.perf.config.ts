@@ -14,6 +14,9 @@ const WWW = process.env.PERF_WWW;
 export default defineConfig({
   testDir: './e2e/perf',
   testMatch: /\.perf\.ts$/,
+  // The key figures have no budgets and take long; they run only for a comparison
+  // (scripts/perf-compare.sh, or PERF_KEY=1), not in `pnpm e2e:perf` or the nightly run.
+  testIgnore: process.env.PERF_KEY ? [] : ['**/key-metrics.perf.ts'],
   outputDir: './test-results/perf',
   fullyParallel: false,
   workers: 1,
