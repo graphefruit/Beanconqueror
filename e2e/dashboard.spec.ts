@@ -52,7 +52,7 @@ async function backToDashboard(page: Page): Promise<void> {
   await page
     .getByRole('banner')
     .filter({ hasText: 'Statistics' })
-    .getByRole('button', { name: 'back' })
+    .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/dashboard$/);
 }

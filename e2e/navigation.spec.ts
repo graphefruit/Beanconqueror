@@ -57,7 +57,7 @@ test('preparation methods and grinders open from the profile and lead back', asy
   ).toBeVisible();
   // The sections belong to the profile, so its tab stays selected.
   await expectProfileTabSelected(page);
-  await page.getByRole('button', { name: 'back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 
   await page.getByRole('button', { name: 'Grinders' }).click();
@@ -166,7 +166,7 @@ for (const target of FORMER_MENU_PAGES) {
     }
 
     // The arrow in the header leads back to the profile.
-    await banner.getByRole('button', { name: 'back' }).click();
+    await banner.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page).toHaveURL(
       'backTo' in target ? target.backTo : /\/home\/profile$/,
     );
@@ -227,7 +227,7 @@ for (const { from, to, add } of [
     await expectProfileTabSelected(page);
 
     // Opened from elsewhere, back still leads to the profile.
-    await page.getByRole('button', { name: 'back' }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page).toHaveURL(/\/home\/profile$/);
     await expect(
       page.getByRole('button', { name: /^Preparation methods/ }),
@@ -290,7 +290,7 @@ test('the statistics card on Home opens the statistics in the Home tab', async (
   await page
     .getByRole('banner')
     .filter({ hasText: 'Statistics' })
-    .getByRole('button', { name: 'back' })
+    .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/dashboard$/);
 });
@@ -313,7 +313,7 @@ test('the brewing parameters page still links to the preparation methods', async
   await page
     .getByRole('banner')
     .filter({ hasText: 'Methods' })
-    .getByRole('button', { name: 'back' })
+    .getByRole('button', { name: 'Back', exact: true })
     .click();
   // The parameters page gave way to the methods; back is the group it came from.
   await expect(page).toHaveURL(/\/home\/profile\/settings\/bruehen$/);
@@ -444,7 +444,7 @@ async function addGrinderFromProfile(page: Page): Promise<void> {
   await page.getByRole('textbox', { name: /^Name/ }).fill('Comandante C40');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 }
 
@@ -454,7 +454,7 @@ async function addPreparationFromProfile(page: Page): Promise<void> {
   await page.getByText('V60', { exact: true }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 }
 
@@ -616,9 +616,9 @@ test('the barista mode is listed under equipment once a Sanremo YOU method exist
   await expect(
     page.getByRole('banner').getByText('Device connection'),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 
   // The barista mode itself needs the machine, so the row is checked only.

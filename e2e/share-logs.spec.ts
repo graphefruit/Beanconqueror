@@ -45,7 +45,7 @@ test('the log page asks before it shares the log', async ({ page, native }) => {
   await page
     .getByRole('banner')
     .filter({ hasText: 'View logs' })
-    .getByRole('button', { name: 'back' })
+    .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(page).toHaveURL(/\/info\/logs$/);
   const send = logPage(page).getByRole('button', {

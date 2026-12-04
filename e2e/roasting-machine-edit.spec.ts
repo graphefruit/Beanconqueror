@@ -168,7 +168,10 @@ test('cancelling, the back key and the back button drop the changes without a qu
     () => page.getByRole('button', { name: 'Cancel' }).click(),
     () => pressHardwareBack(page),
     () =>
-      page.locator('ion-modal').getByRole('button', { name: 'Back' }).click(),
+      page
+        .locator('ion-modal')
+        .getByRole('button', { name: 'Back', exact: true })
+        .click(),
   ];
 
   for (const way of leave) {
@@ -259,6 +262,9 @@ test('a tap on a card and "Details" show the name and the note', async ({
 
   await machineAction(page, MACHINES.ikawa, 'Details');
   await expect(page.locator('app-roasting-machine-detail pre')).toHaveText('');
-  await page.locator('ion-modal').getByRole('button', { name: 'Back' }).click();
+  await page
+    .locator('ion-modal')
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
   await dialogsClosed(page);
 });

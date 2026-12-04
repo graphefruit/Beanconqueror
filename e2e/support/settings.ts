@@ -114,7 +114,9 @@ export async function openDevicePage(
 
 /** Back from a device page to the group Devices. */
 export async function backToDevices(page: Page): Promise<void> {
-  await devicePage(page).getByRole('button', { name: 'Back' }).click();
+  await devicePage(page)
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete$/);
 }
 

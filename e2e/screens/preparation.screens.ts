@@ -62,7 +62,7 @@ test('preparation page and dialogs', async ({ page }) => {
     page.getByRole('heading', { level: 1, name: 'Sort preparation tools' }),
   ).toBeVisible();
   await shot(page, 'sort-tools');
-  await page.getByRole('button', { name: 'Back' }).last().click();
+  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await dialogsClosed(page);
 
@@ -88,7 +88,7 @@ test('preparation page and dialogs', async ({ page }) => {
   ).toBeVisible();
   await shot(page, 'add-type-without-name');
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('button', { name: 'Back' }).last().click();
+  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
   await dialogsClosed(page);
 
   await page.getByRole('button', { name: /^Sort preparations/ }).click();

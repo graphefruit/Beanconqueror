@@ -21,7 +21,7 @@ async function back(page: Page, title: string): Promise<void> {
   await page
     .getByRole('banner')
     .filter({ hasText: title })
-    .getByRole('button', { name: 'back' })
+    .getByRole('button', { name: 'Back', exact: true })
     .click();
 }
 

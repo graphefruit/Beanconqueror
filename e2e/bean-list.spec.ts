@@ -162,7 +162,7 @@ test('the list stays with the bean after it was edited, frozen or archived', asy
   await beanField(page, 'Freeze partial bag (g)').blur();
   await page.getByRole('button', { name: 'Add single frozen bag' }).click();
   await page.getByRole('button', { name: 'Create beans' }).click();
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
   await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
     tabName('Frozen ( 3 / 5 )'),

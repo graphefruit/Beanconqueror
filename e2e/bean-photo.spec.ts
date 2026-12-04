@@ -172,7 +172,7 @@ test.describe('a bean with a photo', () => {
     await expect(
       page.getByRole('banner').getByText('Bean details'),
     ).toHaveCount(0);
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
     await dialogsClosed(page);
 
     await card.getByRole('button', { name: /^Options for / }).click();
@@ -199,7 +199,7 @@ test.describe('a bean with a photo', () => {
       ).toHaveAttribute('src', photo);
     }
 
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
     await dialogsClosed(page);
     expect(await storedBeans(page)).toEqual(data.BEANS);
   });

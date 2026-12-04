@@ -58,7 +58,7 @@ test('the profile opens the section switches and leads back', async ({
     page.getByRole('tab', { name: mainTabName('Profile') }),
   ).toHaveAttribute('aria-selected', 'true');
 
-  await banner.getByRole('button', { name: 'back' }).click();
+  await banner.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 });
 

@@ -77,7 +77,7 @@ test('the profile entry names the library and goes back to the profile', async (
   page,
 }) => {
   await startWithGraphs(page);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
 
   await expect(
     page

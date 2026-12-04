@@ -246,7 +246,7 @@ test('custom parameters of a method replace the global ones for that method only
   ).not.toBeChecked();
   await setParameter(page, 'Brew Temperature', false);
   await setParameter(page, 'First drip time', true);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await addPreparationMethod(page, 'Espresso Machine');
 

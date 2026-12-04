@@ -67,7 +67,7 @@ test('a bean is shared as a picture of its card, in a colour of choice', async (
   await expect(failed).toBeVisible();
   await failed.getByRole('button', { name: 'OK' }).click();
 
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(picture(page)).toHaveCount(0);
   await expect(
     beanCard(page, BEANS.alpha)
@@ -91,7 +91,7 @@ test('the card of frozen portions and the frozen notes go on the picture', async
     ),
   );
   await expect(page.getByRole('switch', { name: 'Show notes' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(picture(page)).toHaveCount(0);
 
   await beanAction(page, BEANS.frozen, 'Share as image');
@@ -135,7 +135,7 @@ test('the photo of the bean goes on the picture only when it is switched on', as
 
   await toggle.click();
   await expect(picture(page).locator('img')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
 
   // A bean without a photo offers no switch.
   await findBean(page, BEANS.alpha);

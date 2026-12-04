@@ -78,7 +78,9 @@ for (const width of [320, 412]) {
     await expectNoAxeViolations(page);
 
     // Back on the hub, focus is on the arrow that led away and the hits stay.
-    await devicePage(page).getByRole('button', { name: 'Back' }).click();
+    await devicePage(page)
+      .getByRole('button', { name: 'Back', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/home\/profile$/);
     await expect(open).toBeFocused();
     await expectNoSidewaysScroll(page);
@@ -277,7 +279,9 @@ test('the hint of a Sanremo graph is readable and the log switches fill in ink',
   // The hint's contrast, in light and dark.
   await expectNoAxeViolations(page);
 
-  await devicePage(page).getByRole('button', { name: 'Back' }).click();
+  await devicePage(page)
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
   await settingsPage(page)
     .getByRole('button', { name: /^Device logs/ })
     .click();

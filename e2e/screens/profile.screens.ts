@@ -38,7 +38,7 @@ test('profile hub and section switches', async ({ page }) => {
   await page.getByRole('textbox', { name: /^Name/ }).fill('Comandante C40');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(
     page.getByRole('button', { name: 'Grinders 1 grinder', exact: true }),
   ).toBeVisible();

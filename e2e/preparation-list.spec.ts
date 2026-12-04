@@ -132,7 +132,7 @@ test('the page lists the current methods in their stored order with their use', 
 
 test('the profile counts the current methods', async ({ page }) => {
   await startWithPreparations(page);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
 
   await expect(
     page.getByRole('button', { name: /^Preparation methods 3 / }),

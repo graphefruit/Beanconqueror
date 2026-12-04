@@ -311,7 +311,10 @@ test('the sorted tools are stored with "Save" of the dialog', async ({
     await expect
       .poll(sortedNames)
       .toEqual([`(Archived) - ${TOOLS.cloth}`, TOOLS.paper, TOOLS.metal]);
-    await page.getByRole('button', { name: 'Back' }).last().click();
+    await page
+      .getByRole('button', { name: 'Back', exact: true })
+      .last()
+      .click();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Edit preparation method' }),
     ).toBeVisible();
