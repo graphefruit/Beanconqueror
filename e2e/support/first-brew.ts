@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { FIRST_BREW_DATA } from './first-brew-data';
+import { currentMainNavItem, openTab } from './navigation';
 import { seedDatabase } from './seed';
 
 /**
@@ -50,9 +51,7 @@ export async function completeFirstRunWithBrew(page: Page): Promise<void> {
   // The home page switches to the Brews tab once the form has closed, and
   // until the brew list is shown its own "Add brew" and brew buttons are
   // still on screen. Ionic selects the tab only when the switch is done.
-  await expect(
-    page.getByRole('tab', { name: 'Brews', selected: true }),
-  ).toBeVisible();
+  await expect(currentMainNavItem(page, 'Brews')).toBeVisible();
 }
 
 export type FirstBrewData = typeof FIRST_BREW_DATA;
@@ -71,10 +70,7 @@ export async function startWithFirstBrew(
 ): Promise<void> {
   await seedFirstBrew(page, now, change);
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Brews' }).click();
-  await expect(
-    page.getByRole('tab', { name: 'Brews', selected: true }),
-  ).toBeVisible();
+  await openTab(page, 'Brews');
 }
 
 /** Writes what `completeFirstRunWithBrew` stores, without starting the app; see `startWithFirstBrew`. */

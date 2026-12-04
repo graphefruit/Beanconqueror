@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { mainTabName } from './texts';
+import { mainNavItem } from './navigation';
 
 /**
  * Pages that are rows of a settings group, not of the hub itself: the hub
@@ -39,7 +39,7 @@ function startsWith(text: string): RegExp {
  * again goes back to the hub.
  */
 export async function showProfileHub(page: Page): Promise<void> {
-  const tab = page.getByRole('tab', { name: mainTabName('Profile') });
+  const tab = mainNavItem(page, 'Profile');
   await expect(async () => {
     await tab.click();
     await expect(page).toHaveURL(/\/home\/profile$/, { timeout: 2000 });

@@ -116,7 +116,8 @@ function focusHeading(heading: HTMLElement, document: Document): void {
  *
  * - A new screen: its title, the level-1 heading, so its name is read out.
  * - Back on a screen: the control that led away from it, e.g. the list entry.
- * - A tab of the tab bar: the tab keeps focus, as in the tabs pattern.
+ * - A tab of the tab bar or a link of the navigation rail: it keeps focus, as
+ *   in the tabs pattern.
  * - A dialog closed: Ionic gives focus back to the control that had focus
  *   when it opened. WebKit does not focus a button that is tapped, nor does
  *   VoiceOver on iOS when it activates one, so there Ionic has nothing to
@@ -221,7 +222,7 @@ export class PageFocusService {
     }
     const active = this.document.activeElement;
     if (
-      active?.closest('ion-tab-bar') ||
+      active?.closest('ion-tab-bar, app-nav-rail') ||
       hasOpenOverlay(this.document) ||
       (active !== this.document.body && page.contains(active))
     ) {
