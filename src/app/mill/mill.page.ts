@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
@@ -44,6 +45,7 @@ import {
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
+import { FOCUS_LOST_EVENT } from '../../services/a11y/page-focus.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIMillHelper } from '../../services/uiMillHelper';
@@ -214,8 +216,32 @@ export class MillPage {
     return pane.kind === 'edit' ? pane.focus : undefined;
   });
 
+  /**
+   * Where focus goes once a card has left the list: the card `uuid`, or the
+   * fallbacks when undefined; null when nothing waits for it.
+   */
+  private leftFocus: string | undefined | null = null;
+
   public constructor() {
     addIcons({ add });
+    // WebKit does not focus a tapped card, so the list cannot tell which row
+    // lost focus, and the menu that is still closing pulls focus back from
+    // the card focused before. Once it has closed and focus is lost, the
+    // card that took the place of the one that left gets it, not the title.
+    const document = this.host.nativeElement.ownerDocument;
+    const onFocusLost = (event: Event) => {
+      const target =
+        this.leftFocus === null ? null : this.afterLeaving(this.leftFocus);
+      this.leftFocus = null;
+      if (target) {
+        event.preventDefault();
+        target.focus();
+      }
+    };
+    document.addEventListener(FOCUS_LOST_EVENT, onFocusLost);
+    inject(DestroyRef).onDestroy(() =>
+      document.removeEventListener(FOCUS_LOST_EVENT, onFocusLost),
+    );
   }
 
   public toggleArchive(): void {
@@ -323,6 +349,7 @@ export class MillPage {
   }
 
   public async more(mill: MillEntry, event: MouseEvent): Promise<void> {
+    this.leftFocus = null;
     this.menuFor.set(mill.config.uuid);
     const role = await this.menu.pick(mill, event);
     this.menuFor.set(null);
@@ -393,18 +420,19 @@ export class MillPage {
    */
   private moveFocus(uuid: string | undefined): void {
     this.open.set(null);
-    afterNextRender(() => this.focusAfterLeaving(uuid), {
+    this.leftFocus = uuid;
+    afterNextRender(() => this.afterLeaving(uuid)?.focus(), {
       injector: this.injector,
     });
   }
 
-  private focusAfterLeaving(uuid: string | undefined): void {
+  private afterLeaving(uuid: string | undefined): HTMLElement | null {
     const root = this.host.nativeElement;
-    const target =
+    return (
       (uuid && this.cardButton(uuid)) ||
       root.querySelector<HTMLElement>('.archive-chip') ||
-      root.querySelector<HTMLElement>('ion-fab-button');
-    target?.focus();
+      root.querySelector<HTMLElement>('ion-fab-button')
+    );
   }
 
   private focusCard(uuid: string): void {

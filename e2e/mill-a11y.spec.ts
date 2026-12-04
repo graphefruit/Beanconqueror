@@ -114,12 +114,7 @@ test('the brew form offers a row per burrs and says what it prefilled', async ({
 
 test('archiving says so with Undo and moves the focus to the next card', async ({
   page,
-  browserName,
 }) => {
-  test.fixme(
-    browserName === 'webkit',
-    'WebKit: after archiving from the menu the next card is not the active element; to be checked with VoiceOver on the iPad',
-  );
   await startWithMills(page, createBurrMillDataSet());
   await openMillMenu(page, MILLS.hand);
   await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();

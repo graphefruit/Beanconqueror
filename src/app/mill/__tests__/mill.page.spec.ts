@@ -10,6 +10,7 @@ import { Settings } from '../../../classes/settings/settings';
 import { ActionsPopoverComponent } from '../../../components/actions-popover/actions-popover.component';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { ISettings } from '../../../interfaces/settings/iSettings';
+import { FOCUS_LOST_EVENT } from '../../../services/a11y/page-focus.service';
 import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -395,6 +396,33 @@ describe('MillPage', () => {
       await fixture.whenStable();
 
       expect(focus).toHaveBeenCalled();
+    });
+
+    it('gives focus that is lost once the menu has closed to the next card, not the title', async () => {
+      entries.set([mill('Hand'), mill('Niche')]);
+      const fixture = TestBed.createComponent(MillPage);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const fab = (
+        fixture.nativeElement as HTMLElement
+      ).querySelector<HTMLElement>('ion-fab-button');
+      pick.and.resolveTo('ARCHIVE');
+      entries.set([]);
+      await fixture.componentInstance.more(
+        mill('Niche'),
+        new MouseEvent('click'),
+      );
+      const focus = spyOn(fab, 'focus');
+
+      const lost = new Event(FOCUS_LOST_EVENT, { cancelable: true });
+      document.dispatchEvent(lost);
+      const again = new Event(FOCUS_LOST_EVENT, { cancelable: true });
+      document.dispatchEvent(again);
+
+      expect(lost.defaultPrevented).toBeTrue();
+      expect(focus.calls.count()).toBe(1);
+      // Only once: a later loss of focus is left to the page.
+      expect(again.defaultPrevented).toBeFalse();
     });
   });
 
