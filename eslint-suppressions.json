@@ -1136,9 +1136,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    },
-    "no-empty": {
-      "count": 1
     }
   },
   "src/app/water-section/water/water-add-type/water-add-type.component.ts": {
@@ -1297,7 +1294,7 @@
       "count": 16
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 12
+      "count": 8
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
@@ -2247,7 +2244,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "no-async-promise-executor": {
       "count": 1
@@ -3299,9 +3296,6 @@
   "src/services/brewImport/__tests__/brew-import.service.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 3
     },
     "@typescript-eslint/unbound-method": {
       "count": 8

@@ -436,8 +436,9 @@ describe('DashboardPage', () => {
         create.calls
           .allArgs()
           .map(
-            ([options]: [{ componentProps: { stats: UnwrappedStats } }]) =>
-              options.componentProps.stats,
+            ([options]) =>
+              (options as { componentProps: { stats: UnwrappedStats } })
+                .componentProps.stats,
           );
       return { page: t.page(), opened, present };
     }
