@@ -230,3 +230,66 @@ export async function storedMill(
 ): Promise<SyntheticMill | undefined> {
   return (await storedMills(page)).find((mill) => mill.name === name);
 }
+
+const BURR_CLICKS = { kind: 'clicks', step: 1, min: 0, max: 40, rc: false };
+const BURR_NUMBERS = { kind: 'number', step: 1, min: 0, max: 90 };
+
+/**
+ * The grinder data set with burrs on the hand grinder: the base burrs
+ * "Original" (clicks 0–40), "SSP" (number 0–90, installed, its two newest
+ * brews at 38 and 40) and archived "Old".
+ */
+export function createBurrMillDataSet() {
+  const data = createMillDataSet();
+  const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
+  const uuid = hand.config.uuid;
+  const at = hand.config.unix_timestamp;
+  const handBrews = data.BREWS.filter((brew) => brew.mill === uuid).sort(
+    (a, b) => b.config.unix_timestamp - a.config.unix_timestamp,
+  );
+  const ssp = new Map([
+    [handBrews[0].config.uuid, '40'],
+    [handBrews[1].config.uuid, '38'],
+  ]);
+  return {
+    ...data,
+    MILL: data.MILL.map((mill) =>
+      mill === hand
+        ? {
+            ...mill,
+            grind_scale: BURR_CLICKS,
+            burrs: [
+              {
+                config: { uuid, unix_timestamp: at },
+                name: 'Original',
+                archived: false,
+                grind_scale: BURR_CLICKS,
+              },
+              {
+                config: { uuid: 'burr-ssp', unix_timestamp: at + 10 },
+                name: 'SSP',
+                archived: false,
+                grind_scale: BURR_NUMBERS,
+                installed_at: at + 10,
+              },
+              {
+                config: { uuid: 'burr-old', unix_timestamp: at + 5 },
+                name: 'Old',
+                archived: true,
+                grind_scale: BURR_CLICKS,
+              },
+            ],
+          }
+        : mill,
+    ),
+    BREWS: data.BREWS.map((brew) =>
+      ssp.has(brew.config.uuid)
+        ? {
+            ...brew,
+            mill_burr: 'burr-ssp',
+            grind_size: ssp.get(brew.config.uuid)!,
+          }
+        : brew,
+    ),
+  };
+}
