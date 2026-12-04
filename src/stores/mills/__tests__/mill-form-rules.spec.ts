@@ -1,0 +1,345 @@
+import { IGrindScale, IMill, IMillBurr } from '../../../interfaces/mill/iMill';
+import { TEXT_SCALE } from '../grind-scale';
+import {
+  DEFAULT_SPEED,
+  millDraft,
+  savedMill,
+  scaleForKind,
+  scaleSummary,
+  scaleTargets,
+  withModel,
+  withoutBurr,
+} from '../mill-form-rules';
+
+const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
+const RED_CLIX: IGrindScale = {
+  kind: 'clicks',
+  step: 1,
+  min: 0,
+  max: 80,
+  rc: true,
+};
+const CREATED = 1_700_000_000;
+
+function stored(fields: Partial<IMill> = {}): IMill {
+  return {
+    name: 'C40',
+    note: 'mine',
+    finished: false,
+    attachments: [],
+    has_adjustable_speed: true,
+    has_timer: true,
+    config: { uuid: 'c40', unix_timestamp: CREATED },
+    ...fields,
+  };
+}
+
+function burr(uuid: string, fields: Partial<IMillBurr> = {}): IMillBurr {
+  return {
+    config: { uuid, unix_timestamp: CREATED + 10 },
+    name: uuid,
+    archived: false,
+    grind_scale: CLICKS,
+    ...fields,
+  };
+}
+
+describe('mill form rules', () => {
+  describe('millDraft', () => {
+    it('starts a new grinder with free text and neither speed nor timer', () => {
+      expect(millDraft(undefined)).toEqual({
+        name: '',
+        model: '',
+        note: '',
+        grind_scale: TEXT_SCALE,
+        has_adjustable_speed: false,
+        speed_range: DEFAULT_SPEED,
+        has_timer: false,
+        burrs: [],
+      });
+    });
+
+    it('shows the stored switches, not what the brews would suggest', () => {
+      const draft = millDraft(
+        stored({ has_adjustable_speed: true, has_timer: false }),
+      );
+      expect(draft.has_adjustable_speed).toBeTrue();
+      expect(draft.has_timer).toBeFalse();
+    });
+
+    it('copies scale, speed and burrs, so editing does not touch the store', () => {
+      const mill = stored({
+        model: 'comandante-c40',
+        grind_scale: CLICKS,
+        speed_range: { min: 600, max: 1400, step: 50 },
+        burrs: [burr('c40')],
+      });
+      const draft = millDraft(mill);
+      draft.burrs[0].name = 'changed';
+      expect(mill.burrs?.[0].name).toBe('c40');
+      expect(draft.model).toBe('comandante-c40');
+      expect(draft.grind_scale).toEqual({ ...CLICKS, rc: false });
+      expect(draft.speed_range).toEqual({ min: 600, max: 1400, step: 50 });
+    });
+  });
+
+  describe('withModel', () => {
+    it('fills in name, scale, speed and timer of the model', () => {
+      const draft = withModel(millDraft(undefined), 'df64v');
+      expect(draft.name).toBe('Turin DF64V');
+      expect(draft.model).toBe('df64v');
+      expect(draft.grind_scale).toEqual({
+        kind: 'number',
+        step: 1,
+        min: 0,
+        max: 90,
+      });
+      expect(draft.has_adjustable_speed).toBeTrue();
+      expect(draft.speed_range).toEqual({ min: 600, max: 1400, step: 50 });
+      expect(draft.has_timer).toBeFalse();
+    });
+
+    it('keeps a name the user typed, but replaces the name of the model before', () => {
+      const typed = { ...millDraft(undefined), name: 'Kitchen' };
+      expect(withModel(typed, 'niche-zero').name).toBe('Kitchen');
+      const fromModel = withModel(millDraft(undefined), 'niche-zero');
+      expect(withModel(fromModel, 'df64').name).toBe('Turin DF64 Gen 2');
+    });
+
+    it('keeps the speed range when the model has no speed', () => {
+      const draft = withModel(
+        { ...millDraft(undefined), speed_range: { min: 1, max: 2, step: 50 } },
+        'niche-zero',
+      );
+      expect(draft.has_adjustable_speed).toBeFalse();
+      expect(draft.speed_range).toEqual({ min: 1, max: 2, step: 50 });
+    });
+
+    it('"Other grinder" only forgets the model', () => {
+      const chosen = withModel(millDraft(undefined), 'niche-zero');
+      const other = withModel(chosen, undefined);
+      expect(other).toEqual({ ...chosen, model: '' });
+    });
+  });
+
+  describe('scaleForKind', () => {
+    it('keeps the scale when its kind is chosen again', () => {
+      expect(scaleForKind('clicks', RED_CLIX)).toBe(RED_CLIX);
+    });
+
+    it('starts each kind with settings that fit common grinders', () => {
+      expect(scaleForKind('number', CLICKS)).toEqual({
+        kind: 'number',
+        step: 1,
+        min: 0,
+        max: 50,
+      });
+      expect(scaleForKind('clicks', TEXT_SCALE)).toEqual({
+        kind: 'clicks',
+        step: 1,
+        min: 0,
+        max: 40,
+        rc: false,
+      });
+      expect(scaleForKind('turns', CLICKS)).toEqual({
+        kind: 'turns',
+        turns: 3,
+        numbers: 10,
+        ticks: 10,
+      });
+      expect(scaleForKind('micron', CLICKS)).toEqual({
+        kind: 'micron',
+        step: 1,
+        min: 0,
+        max: 1000,
+      });
+      expect(scaleForKind('text', CLICKS)).toEqual(TEXT_SCALE);
+    });
+  });
+
+  describe('scaleSummary', () => {
+    it('names kind and range, the step only when it is not 1', () => {
+      expect(scaleSummary(CLICKS, 'en')).toEqual({
+        key: 'MILL_SCALE_SUMMARY_CLICKS',
+        params: { min: '0', max: '40' },
+      });
+      expect(scaleSummary(RED_CLIX, 'en').key).toBe(
+        'MILL_SCALE_SUMMARY_RED_CLIX',
+      );
+      expect(
+        scaleSummary({ kind: 'number', step: 0.5, min: 0, max: 50 }, 'de'),
+      ).toEqual({
+        key: 'MILL_SCALE_SUMMARY_NUMBER_STEP',
+        params: { min: '0', max: '50', step: '0,5' },
+      });
+      expect(
+        scaleSummary({ kind: 'micron', step: 1, min: 0, max: 1000 }, 'en'),
+      ).toEqual({
+        key: 'MILL_SCALE_SUMMARY_MICRON',
+        params: { min: '0', max: '1000' },
+      });
+      expect(
+        scaleSummary({ kind: 'turns', turns: 5, numbers: 9, ticks: 10 }, 'en'),
+      ).toEqual({ key: 'MILL_SCALE_SUMMARY_TURNS', params: { turns: 5 } });
+      expect(scaleSummary(TEXT_SCALE, 'en')).toEqual({
+        key: 'MILL_SCALE_SUMMARY_TEXT',
+        params: {},
+      });
+    });
+  });
+
+  describe('withoutBurr', () => {
+    const storedIds = new Set(['c40']);
+
+    it('drops new burrs and the new base burrs with the last of them', () => {
+      const burrs = [burr('c40'), burr('rc')];
+      expect(withoutBurr(burrs, 'rc', new Set())).toEqual([]);
+      expect(withoutBurr(burrs, 'rc', storedIds)).toEqual([burr('c40')]);
+    });
+
+    it('keeps the new base burrs while other new burrs remain', () => {
+      const burrs = [burr('c40'), burr('rc'), burr('ssp')];
+      expect(withoutBurr(burrs, 'rc', new Set())).toEqual([
+        burr('c40'),
+        burr('ssp'),
+      ]);
+    });
+
+    it('never drops stored burrs', () => {
+      const burrs = [burr('c40'), burr('rc')];
+      expect(withoutBurr(burrs, 'c40', new Set(['c40', 'rc']))).toEqual(burrs);
+    });
+  });
+
+  describe('scaleTargets', () => {
+    it('is the grinder, then each stored burr but the base burrs', () => {
+      expect(scaleTargets(stored())).toEqual([undefined]);
+      expect(
+        scaleTargets(stored({ burrs: [burr('c40'), burr('rc')] })),
+      ).toEqual([undefined, 'rc']);
+    });
+  });
+
+  describe('savedMill', () => {
+    it('stores a new grinder without a scale, speed or burrs it never got', () => {
+      const fields = savedMill(
+        { ...millDraft(undefined), name: ' Kinu ' },
+        undefined,
+        [],
+      );
+      expect(fields).toEqual({
+        name: 'Kinu',
+        note: '',
+        has_adjustable_speed: false,
+        has_timer: false,
+      });
+    });
+
+    it('stores model, scale and speed range once speed is on', () => {
+      const draft = withModel(millDraft(undefined), 'df64v');
+      expect(savedMill(draft, undefined, [])).toEqual({
+        name: 'Turin DF64V',
+        note: '',
+        model: 'df64v',
+        grind_scale: { kind: 'number', step: 1, min: 0, max: 90 },
+        has_adjustable_speed: true,
+        speed_range: { min: 600, max: 1400, step: 50 },
+        has_timer: false,
+      });
+    });
+
+    it('keeps a stored speed range when speed is switched off', () => {
+      const mill = stored({ speed_range: { min: 1, max: 9, step: 50 } });
+      const draft = { ...millDraft(mill), has_adjustable_speed: false };
+      expect(savedMill(draft, mill, []).speed_range).toEqual({
+        min: 1,
+        max: 9,
+        step: 50,
+      });
+    });
+
+    it('does not add the start range to an old grinder whose speed was on', () => {
+      const mill = stored({ has_adjustable_speed: true });
+      expect(savedMill(millDraft(mill), mill, []).speed_range).toBeUndefined();
+      const changed = {
+        ...millDraft(mill),
+        speed_range: { ...DEFAULT_SPEED, max: 1600 },
+      };
+      expect(savedMill(changed, mill, []).speed_range?.max).toBe(1600);
+      const off = stored({ has_adjustable_speed: false });
+      const switchedOn = { ...millDraft(off), has_adjustable_speed: true };
+      expect(savedMill(switchedOn, off, []).speed_range).toEqual(DEFAULT_SPEED);
+    });
+
+    it('takes the scale back for all brews when it was wrong', () => {
+      const mill = stored({ grind_scale: CLICKS });
+      const draft = { ...millDraft(mill), grind_scale: RED_CLIX };
+      const fields = savedMill(draft, mill, []);
+      expect(fields.grind_scale).toEqual(RED_CLIX);
+      expect(fields.burrs).toBeUndefined();
+    });
+
+    it('"Rebuilt" keeps the old scale for the old brews and adds burrs with the new one', () => {
+      const mill = stored({ grind_scale: CLICKS, has_adjustable_speed: false });
+      const draft = { ...millDraft(mill), grind_scale: RED_CLIX };
+      const fields = savedMill(draft, mill, [
+        {
+          burr: undefined,
+          uuid: 'rc',
+          name: 'Red Clix',
+          baseName: 'Original',
+          now: CREATED + 50,
+        },
+      ]);
+      expect(fields.grind_scale).toEqual({ ...CLICKS, rc: false });
+      expect(fields.burrs).toEqual([
+        {
+          config: { uuid: 'c40', unix_timestamp: CREATED },
+          name: 'Original',
+          archived: false,
+          grind_scale: { ...CLICKS, rc: false },
+        },
+        {
+          config: { uuid: 'rc', unix_timestamp: CREATED + 50 },
+          name: 'Red Clix',
+          archived: false,
+          grind_scale: RED_CLIX,
+        },
+      ]);
+    });
+
+    it('"Rebuilt" on burrs keeps their scale and adds burrs with their speed', () => {
+      const speed = { min: 600, max: 1400, step: 50 };
+      const mill = stored({
+        burrs: [burr('c40'), burr('ssp', { speed_range: speed })],
+      });
+      const draft = millDraft(mill);
+      draft.burrs[1].grind_scale = RED_CLIX;
+      draft.burrs[1].name = 'SSP MP';
+      const fields = savedMill(draft, mill, [
+        {
+          burr: 'ssp',
+          uuid: 'new',
+          name: 'SSP HU',
+          baseName: 'unused',
+          now: CREATED + 50,
+        },
+      ]);
+      expect(fields.burrs?.map((each) => each.name)).toEqual([
+        'c40',
+        'SSP MP',
+        'SSP HU',
+      ]);
+      expect(fields.burrs?.[1].grind_scale).toEqual({ ...CLICKS, rc: false });
+      expect(fields.burrs?.[2].grind_scale).toEqual(RED_CLIX);
+      expect(fields.burrs?.[2].speed_range).toEqual(speed);
+    });
+
+    it('trims the names of burrs', () => {
+      const mill = stored({ burrs: [burr('c40', { name: ' Original ' })] });
+      expect(savedMill(millDraft(mill), mill, []).burrs?.[0].name).toBe(
+        'Original',
+      );
+    });
+  });
+});

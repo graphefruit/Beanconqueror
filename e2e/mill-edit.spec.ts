@@ -2,13 +2,11 @@ import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
 import { dialogsClosed } from './support/beans';
 import {
-  archiveChip,
   createMillDataSet,
   ELECTRIC_NOTE,
   millBarAction,
   millCard,
   millField,
-  millNames,
   MILLS,
   startWithMills,
   storedMill,
@@ -18,8 +16,8 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Characterization of editing a grinder as it works today: what "Save" stores, archiving from the
- * dialog, and that leaving the dialog drops the changes without a question.
+ * Editing a grinder (K10 §2–§5): what "Save" stores, the question before dropping changes, and
+ * "Rebuilt?" when the scale of a grinder with brews changes.
  */
 
 test('saving an edited grinder stores only the changed values', async ({
@@ -36,22 +34,21 @@ test('saving an edited grinder stores only the changed values', async ({
   await expect(millField(page, 'Name*')).toHaveValue(MILLS.electric);
   await expect(millField(page, 'Notes')).toHaveValue(ELECTRIC_NOTE);
   await expect(
-    page.getByRole('checkbox', { name: 'Has adjustable speed' }),
+    page.getByRole('switch', { name: 'Adjustable speed' }),
   ).toBeChecked();
-  await expect(page.getByRole('checkbox', { name: 'Has timer' })).toBeChecked();
-  await expect(
-    page.getByRole('checkbox', { name: 'Archived?' }),
-  ).not.toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Grind timer' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Archived?' })).toHaveCount(
+    0,
+  );
 
   await millField(page, 'Name*').fill('Electric grinder 2');
-  await page.getByRole('checkbox', { name: 'Has timer' }).click();
+  await page.getByRole('switch', { name: 'Grind timer' }).click();
   await millField(page, 'Notes').fill('New burrs');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Grinder has been edited')).toBeVisible();
   await dialogsClosed(page);
   await expect(millCard(page, 'Electric grinder 2')).toBeVisible();
-  await expect(millCard(page, MILLS.electric)).toHaveCount(0);
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
   expect(await storedMill(page, 'Electric grinder 2')).toEqual({
@@ -66,7 +63,6 @@ test('saving an edited grinder stores only the changed values', async ({
       updated_by: device?.device_id,
     },
   });
-  // No other grinder was written.
   expect(
     (await storedMills(page)).filter(
       (mill) => mill.config.uuid !== before.config.uuid,
@@ -79,7 +75,7 @@ test('a grinder without a name is not saved', async ({ page }) => {
   await startWithMills(page, data);
 
   await millBarAction(page, MILLS.hand, 'Edit');
-  await millField(page, 'Name*').fill('');
+  await millField(page, 'Name*').fill('  ');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(millField(page, 'Name*')).toHaveAttribute(
@@ -92,54 +88,82 @@ test('a grinder without a name is not saved', async ({ page }) => {
   expect(await storedMills(page)).toEqual(data.MILL);
 });
 
-test('cancelling, the back key and the back button drop the changes without a question', async ({
+test('closing asks before dropping changes, and closes at once without them', async ({
   page,
 }) => {
   const data = createMillDataSet();
   await startWithMills(page, data);
-  const leave = [
-    () => page.getByRole('button', { name: 'Cancel' }).click(),
-    () => pressHardwareBack(page),
-    () => page.getByRole('button', { name: 'Back', exact: true }).click(),
-  ];
 
-  for (const way of leave) {
-    await millBarAction(page, MILLS.hand, 'Edit');
-    await millField(page, 'Name*').fill('Dropped');
-    await way();
-    await expect(page.getByRole('alertdialog')).toHaveCount(0);
-    await dialogsClosed(page);
-    await expect(millCard(page, MILLS.hand)).toBeVisible();
-    await expect(millCard(page, 'Dropped')).toHaveCount(0);
-  }
+  await millBarAction(page, MILLS.hand, 'Edit');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await dialogsClosed(page);
+
+  await millBarAction(page, MILLS.hand, 'Edit');
+  await millField(page, 'Name*').fill('Dropped');
+  await pressHardwareBack(page);
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(millField(page, 'Name*')).toHaveValue('Dropped');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await question.getByRole('button', { name: 'Yes', exact: true }).click();
+  await dialogsClosed(page);
+  await expect(millCard(page, MILLS.hand)).toBeVisible();
   expect(await storedMills(page)).toEqual(data.MILL);
 });
 
-test('ticking "Archived?" in the dialog moves the grinder to the archive', async ({
+test('changing the scale of a grinder with brews asks "Rebuilt?"', async ({
   page,
 }) => {
-  await startWithMills(page);
+  const data = createMillDataSet();
+  const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
+  Object.assign(hand, {
+    grind_scale: { kind: 'clicks', step: 1, min: 0, max: 40, rc: false },
+  });
+  await startWithMills(page, data);
 
-  await millBarAction(page, MILLS.unused, 'Edit');
-  await page.getByRole('checkbox', { name: 'Archived?' }).click();
+  await millBarAction(page, MILLS.hand, 'Edit');
+  await page.getByRole('button', { name: 'Coarsest 40, increase' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Rebuilt?' });
+  await expect(
+    sheet.getByRole('button', {
+      name: /^Yes, rebuilt New burrs or axle\. Old brews keep their scale\./,
+    }),
+  ).toBeVisible();
+
+  // Cancelling saves nothing and leads back to the scale.
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Clicks' })).toBeFocused();
+  expect(await storedMills(page)).toEqual(data.MILL);
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await sheet.getByRole('button', { name: /^Yes, rebuilt/ }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Name the burrs' }),
+  ).toBeVisible();
+  await expect(millField(page, 'Name for the brews so far*')).toHaveValue(
+    'Original',
+  );
+  await millField(page, 'New burrs*').fill('Red Clix');
+  await page
+    .getByRole('dialog', { name: /^(Rebuilt\?|Name the burrs)$/ })
+    .getByRole('button', { name: 'Save' })
+    .click();
 
   await expect(toast(page, 'Grinder has been edited')).toBeVisible();
   await dialogsClosed(page);
-  await expect
-    .poll(() => millNames(page))
-    .toEqual([MILLS.electric, MILLS.hand]);
-  expect((await storedMill(page, MILLS.unused))?.finished).toBe(true);
-  await archiveChip(page).click();
-  await expect
-    .poll(() => millNames(page))
-    .toEqual([MILLS.unused, MILLS.archived]);
-
-  // Taken back the same way.
-  await millBarAction(page, MILLS.unused, 'Edit');
-  await page.getByRole('checkbox', { name: 'Archived?' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
-  await dialogsClosed(page);
-  await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
-  expect((await storedMill(page, MILLS.unused))?.finished).toBe(false);
+  const stored = (await storedMill(page, MILLS.hand)) as unknown as {
+    grind_scale: unknown;
+    burrs: { name: string; grind_scale: { max: number } }[];
+  };
+  expect(stored.grind_scale).toEqual(
+    (hand as unknown as { grind_scale: unknown }).grind_scale,
+  );
+  expect(stored.burrs.map((burr) => [burr.name, burr.grind_scale.max])).toEqual(
+    [
+      ['Original', 40],
+      ['Red Clix', 41],
+    ],
+  );
 });

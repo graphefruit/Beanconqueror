@@ -1,0 +1,214 @@
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
+import { CHOSEN_ROLE } from '../../../../components/ui/choice-sheet/choice-sheet.component';
+import { IMill } from '../../../../interfaces/mill/iMill';
+import { Announcer } from '../../../../services/a11y/announcer.service';
+import { RequiredFields } from '../../../../services/a11y/required-fields.service';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../../../services/uiAlert';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIImage } from '../../../../services/uiImage';
+import { UIToast } from '../../../../services/uiToast';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { MillCommands } from '../../../../stores/mills/mill-commands';
+import { MillDraft } from '../../../../stores/mills/mill-form-rules';
+import { MillBurrsComponent } from '../mill-burrs.component';
+import { MillFormComponent } from '../mill-form.component';
+import {
+  MillModelSheetComponent,
+  OTHER_MODEL,
+} from '../mill-model-sheet.component';
+import { MillScaleComponent } from '../mill-scale.component';
+
+const MILL = {
+  name: 'C40',
+  note: '',
+  finished: false,
+  attachments: [],
+  has_adjustable_speed: false,
+  has_timer: false,
+  config: { uuid: 'c40', unix_timestamp: 1 },
+  burrs: [
+    {
+      config: { uuid: 'c40', unix_timestamp: 1 },
+      name: 'Original',
+      archived: false,
+      grind_scale: { kind: 'text' },
+    },
+  ],
+} as IMill;
+
+describe('MillFormComponent', () => {
+  let fixture: ComponentFixture<MillFormComponent>;
+  let create: jasmine.Spy;
+  let announce: jasmine.Spy;
+  let tablet: boolean;
+  let trackEvent: jasmine.Spy;
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function form(): {
+    draft: () => MillDraft;
+    chooseModel(): Promise<void>;
+    setScale(scale: object): void;
+    setSpeed(key: 'min' | 'max', value: number | null): void;
+    setBurrs(burrs: object[]): void;
+  } {
+    return fixture.componentInstance as never;
+  }
+
+  function show(mill?: IMill): void {
+    fixture = TestBed.createComponent(MillFormComponent);
+    fixture.componentRef.setInput('mill', mill);
+    fixture.detectChanges();
+  }
+
+  function chosen(data: string | undefined, role = CHOSEN_ROLE): void {
+    create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({ data, role }),
+    });
+  }
+
+  beforeEach(() => {
+    create = jasmine.createSpy('create');
+    announce = jasmine.createSpy('announce').and.returnValue(true);
+    trackEvent = jasmine.createSpy('trackEvent');
+    tablet = false;
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        { provide: ModalController, useValue: { create } },
+        { provide: Announcer, useValue: { announce } },
+        { provide: TabletLayoutService, useValue: { tablet: () => tablet } },
+        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: MillCommands, useValue: {} },
+        { provide: UIImage, useValue: {} },
+        { provide: UIToast, useValue: {} },
+        { provide: UIAlert, useValue: {} },
+        { provide: RequiredFields, useValue: {} },
+        { provide: UIAnalytics, useValue: { trackEvent } },
+      ],
+    });
+    TestBed.overrideComponent(MillFormComponent, {
+      remove: {
+        imports: [PhotoAddComponent, MillScaleComponent, MillBurrsComponent],
+      },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      MILL_FORM_NEW: 'New grinder',
+      EDIT_MILL: 'Edit grinder',
+      MILL_MODEL_OTHER: 'Other grinder',
+      MILL_MODEL_TAKEN: 'Taken from the model.',
+    });
+    translate.use('en');
+  });
+
+  it('is "New grinder" with "Other grinder" and without burrs', () => {
+    show();
+    expect(element().querySelector('[role="heading"]')?.textContent).toBe(
+      'New grinder',
+    );
+    expect(element().querySelector('app-choice-row')?.textContent).toContain(
+      'Other grinder',
+    );
+    expect(element().querySelector('app-mill-burrs')).toBeNull();
+    expect(trackEvent).toHaveBeenCalledWith('MILL', 'ADD');
+  });
+
+  it('shows the burrs of a grinder under "More fields", open when it has burrs', () => {
+    show(MILL);
+    expect(element().querySelector('[role="heading"]')?.textContent).toBe(
+      'Edit grinder',
+    );
+    expect(element().querySelector('app-mill-burrs')).not.toBeNull();
+    expect(
+      (
+        element().querySelector('ion-accordion-group') as HTMLElement & {
+          value?: string;
+        }
+      ).value,
+    ).toBe('more');
+    expect(trackEvent).toHaveBeenCalledWith('MILL', 'EDIT');
+  });
+
+  it('fills in the chosen model, says so and puts the focus back on the row', async () => {
+    show();
+    document.body.append(element());
+    chosen('niche-zero');
+    await form().chooseModel();
+    fixture.detectChanges();
+    expect(create).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({
+        component: MillModelSheetComponent,
+        breakpoints: [0, 1],
+        componentProps: { value: '' },
+      }),
+    );
+    expect(form().draft().name).toBe('Niche Zero');
+    expect(form().draft().grind_scale.kind).toBe('number');
+    expect(announce).toHaveBeenCalledWith('Taken from the model.');
+    expect(element().querySelector('app-choice-row')?.textContent).toContain(
+      'Niche Zero',
+    );
+    expect(document.activeElement?.id).toBe('mill-form-model');
+    element().remove();
+  });
+
+  it('"Other grinder" forgets the model, closing the sheet changes nothing, and on a tablet it is a dialog', async () => {
+    show();
+    tablet = true;
+    chosen('niche-zero');
+    await form().chooseModel();
+    chosen(OTHER_MODEL);
+    await form().chooseModel();
+    expect(form().draft().model).toBe('');
+    expect(form().draft().name).toBe('Niche Zero');
+    expect(create.calls.mostRecent().args[0].breakpoints).toBeUndefined();
+    chosen(undefined, 'cancel');
+    await form().chooseModel();
+    expect(form().draft().model).toBe('');
+    expect(announce).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes scale, speed and burrs into the draft', () => {
+    show(MILL);
+    form().setScale({ kind: 'clicks', step: 1, min: 0, max: 40 });
+    form().setSpeed('max', 1600);
+    form().setSpeed('min', null);
+    form().setBurrs([]);
+    expect(form().draft().grind_scale).toEqual({
+      kind: 'clicks',
+      step: 1,
+      min: 0,
+      max: 40,
+    });
+    expect(form().draft().speed_range).toEqual({
+      min: 300,
+      max: 1600,
+      step: 50,
+    });
+    expect(form().draft().burrs).toEqual([]);
+  });
+
+  it('shows the speed range only while speed is on', () => {
+    show({
+      ...MILL,
+      has_adjustable_speed: true,
+      speed_range: { min: 600, max: 1400, step: 50 },
+    });
+    expect(element().querySelectorAll('app-stepper').length).toBe(2);
+    show(MILL);
+    expect(element().querySelectorAll('app-stepper').length).toBe(0);
+  });
+});

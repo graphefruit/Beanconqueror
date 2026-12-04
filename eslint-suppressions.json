@@ -1060,19 +1060,6 @@
       "count": 1
     }
   },
-  "src/app/mill/mill-add/mill-add.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
-  "src/app/mill/mill-edit/mill-edit.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
   "src/app/preparation/preparation-add-type/preparation-add-type.component.ts": {
     "@angular-eslint/prefer-signals": {
       "count": 1

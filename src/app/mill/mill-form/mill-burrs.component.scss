@@ -1,0 +1,77 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-2);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.archived {
+  margin: var(--bq-space-3) 0 0;
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  color: var(--bq-text-secondary);
+}
+
+.burr {
+  border: 1px solid var(--bq-border-card);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  width: 100%;
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-2) var(--bq-space-3);
+  border: 0;
+  border-radius: var(--bq-radius-card);
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// The installed burrs carry a filled circle (K10 §5.2).
+.dot {
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+  border: 2px solid var(--bq-text-secondary);
+  border-radius: 50%;
+
+  &.filled {
+    border-color: var(--bq-text-primary);
+    background: var(--bq-text-primary);
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-3);
+  padding: 0 var(--bq-space-3) var(--bq-space-3);
+}
+
+.add {
+  align-self: flex-start;
+}

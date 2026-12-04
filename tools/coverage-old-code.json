@@ -128,7 +128,6 @@
   "src/services/uiGreenBeanStorage.ts",
   "src/services/uiHelper.ts",
   "src/services/uiImage.ts",
-  "src/services/uiMillHelper.ts",
   "src/services/uiMillStorage.ts",
   "src/services/uiPreparationHelper.ts",
   "src/services/uiPreparationStorage.ts",

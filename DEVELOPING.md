@@ -802,6 +802,19 @@ description. Lint suppressions follow [Running tests](#running-tests).
   angular-eslint template parser; a check script only if that is not enough
   (`@angular-eslint/template/no-call-expression` offers only allow lists).
 
+**Forms with Signal Forms (decision D, from the grinder form).**
+
+- A form keeps its input in one draft signal (a plain object, see `mill-form-rules.ts`) and wraps
+  it with `form()` from `@angular/forms/signals`. Ionic fields (`ion-input`, `ion-textarea`,
+  `ion-toggle`) take `[formField]` directly: their value accessors work through the interop in
+  both directions. A blank check uses `validate` with `requiredError()`, so a name of spaces is
+  no name; `RequiredFields.report` still marks and announces the fields.
+- New building blocks hold their value as `model()` (the shape of `FormValueControl`), e.g.
+  `app-chip-group`: a form binds them with `[formField]` or with `[value]` and `(valueChange)`
+  updating the draft, and a screen that saves at once binds them the same way. The existing
+  stepper and choice row keep `input()` and `output()` until they are touched for a form.
+- Nothing is written before "Save", which writes once. On `pause` the draft stays in the form.
+
 ### Look, motion and speed
 
 **R11. One set of tokens; SCSS only through tokens.**

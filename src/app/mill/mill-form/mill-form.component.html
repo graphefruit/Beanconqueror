@@ -1,0 +1,141 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    <ion-buttons slot="start">
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+    <ion-title>
+      <span role="heading" aria-level="1">{{ (mill() ? 'EDIT_MILL' : 'MILL_FORM_NEW') | translate }}</span>
+    </ion-title>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  <photo-add [(data)]="photos" />
+
+  <ion-list class="bq-rows" inset>
+    <ion-item>
+      <app-choice-row
+        [label]="'MILL_MODEL' | translate"
+        [valueLabel]="modelName()"
+        [controlId]="modelRowId"
+        [description]="modelTaken() ? ('MILL_MODEL_TAKEN' | translate) : ''"
+        (opened)="chooseModel()"
+      />
+    </ion-item>
+    <ion-item>
+      <ion-input
+        label-placement="stacked"
+        [label]="('NAME' | translate) + '*'"
+        [formField]="millForm.name"
+        [placeholder]="'MILL.PLACE_HOLDER.NAME' | translate"
+        [errorText]="'NAME_REQUIRED' | translate"
+        spellcheck="false"
+        autocapitalize="sentences"
+        required
+      />
+    </ion-item>
+  </ion-list>
+
+  <h2 class="bq-section-title">{{ 'MILL_SCALE' | translate }}</h2>
+  <app-mill-scale
+    #scale
+    class="section"
+    [scale]="draft().grind_scale"
+    [speed]="speedPreview()"
+    [timer]="draft().has_timer"
+    [fit]="fit()"
+    [dialLabel]="draft().name"
+    (scaleChange)="setScale($event)"
+  />
+
+  <h2 class="bq-section-title">{{ 'MILL_WHILE_BREWING' | translate }}</h2>
+  <ion-list class="bq-rows" inset>
+    <ion-item>
+      <ion-toggle justify="space-between" [formField]="millForm.has_adjustable_speed">{{
+        'MILL_SPEED_ADJUSTABLE' | translate
+      }}</ion-toggle>
+    </ion-item>
+    @if (draft().has_adjustable_speed) {
+      <ion-item>
+        <div class="bq-stepper-row">
+          <span class="bq-stepper-label">{{ 'MILL_SPEED_FROM' | translate }}</span>
+          <app-stepper
+            [label]="'MILL_SPEED_FROM' | translate"
+            [value]="draft().speed_range.min"
+            [min]="0"
+            [max]="draft().speed_range.max"
+            [step]="draft().speed_range.step"
+            [unit]="'MILL_SPEED_UNIT' | translate"
+            [unitName]="'MILL_SPEED_UNIT_SAY' | translate"
+            (valueChange)="setSpeed('min', $event)"
+            (announce)="announce($event)"
+          />
+        </div>
+      </ion-item>
+      <ion-item>
+        <div class="bq-stepper-row">
+          <span class="bq-stepper-label">{{ 'MILL_SPEED_TO' | translate }}</span>
+          <app-stepper
+            [label]="'MILL_SPEED_TO' | translate"
+            [value]="draft().speed_range.max"
+            [min]="draft().speed_range.min"
+            [max]="5000"
+            [step]="draft().speed_range.step"
+            [unit]="'MILL_SPEED_UNIT' | translate"
+            [unitName]="'MILL_SPEED_UNIT_SAY' | translate"
+            (valueChange)="setSpeed('max', $event)"
+            (announce)="announce($event)"
+          />
+        </div>
+      </ion-item>
+    }
+    <ion-item>
+      <ion-toggle justify="space-between" [formField]="millForm.has_timer">{{
+        'MILL_TIMER' | translate
+      }}</ion-toggle>
+    </ion-item>
+  </ion-list>
+
+  <ion-list class="bq-rows" inset>
+    <ion-item>
+      <ion-textarea
+        label-placement="stacked"
+        [label]="'NOTES' | translate"
+        [formField]="millForm.note"
+        [placeholder]="'MILL.PLACE_HOLDER.NOTES' | translate"
+        autocapitalize="sentences"
+        spellcheck="true"
+        [autoGrow]="true"
+        rows="3"
+      />
+    </ion-item>
+  </ion-list>
+
+  @if (mill()) {
+    <ion-accordion-group [value]="(mill()?.burrs?.length ?? 0) > 0 ? 'more' : undefined">
+      <ion-accordion value="more">
+        <ion-item slot="header">
+          <ion-label>{{ 'MILL_MORE_FIELDS' | translate }}</ion-label>
+        </ion-item>
+        <div slot="content" class="section">
+          <h2 class="burrs-title">{{ 'MILL_BURRS' | translate }}</h2>
+          <app-mill-burrs
+            [mill]="burrMill()"
+            [storedIds]="storedIds()"
+            [installed]="installed()"
+            [uses]="uses()"
+            [hasBrews]="hasBrews()"
+            [speedOn]="draft().has_adjustable_speed"
+            (burrsChange)="setBurrs($event)"
+          />
+        </div>
+      </ion-accordion>
+    </ion-accordion-group>
+  }
+</ion-content>
+<ion-footer class="ion-no-border">
+  <div class="bq-btnline">
+    <ion-button class="bq-primary" color="accent" (click)="save()">{{ 'SAVE' | translate }}</ion-button>
+  </div>
+</ion-footer>

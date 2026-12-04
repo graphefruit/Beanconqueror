@@ -58,10 +58,10 @@ test('grinder page and dialogs', async ({ page }) => {
   await shot(page, 'add');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(
-    page.locator('mill-add').getByText('Please enter a name.'),
+    page.locator('app-mill-form').getByText('Please enter a name.'),
   ).toBeVisible();
   await shot(page, 'add-without-name');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
 
   await millAction(page, MILLS.hand, 'Delete');

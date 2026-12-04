@@ -1,0 +1,20 @@
+// Sections outside a card of rows keep the gutter of the cards.
+.section {
+  display: block;
+  margin-inline: var(--bq-content-gutter);
+}
+
+.burrs-title {
+  margin: var(--bq-space-2) 0;
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+}
+
+ion-accordion-group {
+  margin-block: var(--bq-space-4);
+}
+
+ion-footer .bq-btnline {
+  justify-content: flex-end;
+  padding: var(--bq-space-2) var(--bq-content-gutter);
+}

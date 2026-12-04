@@ -1,4 +1,7 @@
 import { expect, test } from '../fixtures';
+import { dialogsClosed } from '../support/beans';
+import { millCard, openMillCard } from '../support/mills';
+import { openFromProfile } from '../support/profile';
 import { isOpenBrew } from '../support/synthetic-data';
 import { VIRTUAL_LIST } from '../support/virtual-list';
 import type { PerfTier } from './budgets';
@@ -63,4 +66,43 @@ test('switching between the tabs', async ({ page }, testInfo) => {
   }
   await measureMachineLoad(testInfo, 'after');
   report(testInfo, TIER, 'tab switch', values);
+});
+
+test('opening the grinder form', async ({ page }, testInfo) => {
+  const { data } = await startWithData(page, TIER, testInfo);
+  // Editing reads the brews of the grinder once; the most used one has the most.
+  const brews = new Map<string, number>();
+  for (const brew of data.BREWS) {
+    brews.set(brew.mill, (brews.get(brew.mill) ?? 0) + 1);
+  }
+  const [busiest] = [...brews].sort((a, b) => b[1] - a[1])[0];
+  const name = data.MILL.find((mill) => mill.config.uuid === busiest)!.name;
+  await openFromProfile(page, 'Grinders');
+  await openMillCard(page, name);
+
+  const values: Record<string, number> = {};
+  const ways = {
+    add: () => page.getByRole('button', { name: 'Add grinder' }).click(),
+    edit: () =>
+      millCard(page, name)
+        .getByRole('button', { name: 'Edit', exact: true })
+        .click(),
+  };
+  for (const [way, open] of Object.entries(ways)) {
+    await recordFrames(page);
+    await open();
+    const shown = await waitUntilSettled(
+      page,
+      { selector: 'app-mill-form ion-footer ion-button' },
+      'input',
+    );
+    const frames = await recordedFrames(page, shown);
+    values[way] = shown.settled;
+    values[`${way}LongestFrame`] = frames.longestFrame;
+    values[`${way}SlowFrames`] = frames.slowFrames;
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialogsClosed(page);
+  }
+  await measureMachineLoad(testInfo, 'after');
+  report(testInfo, TIER, 'grinder form', values);
 });

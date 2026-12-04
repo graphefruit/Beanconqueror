@@ -2,13 +2,10 @@ import { inject, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
-import { MillAddComponent } from '../app/mill/mill-add/mill-add.component';
 import { MillDetailComponent } from '../app/mill/mill-detail/mill-detail.component';
-import { MillEditComponent } from '../app/mill/mill-edit/mill-edit.component';
-import MILL_TRACKING from '../data/tracking/millTracking';
+import { MillFormComponent } from '../app/mill/mill-form/mill-form.component';
 import { IMill } from '../interfaces/mill/iMill';
 import { DeepReadonly } from '../stores/core/read-only';
-import { UIAnalytics } from './uiAnalytics';
 
 /**
  * Handles every helping functionalities
@@ -16,30 +13,25 @@ import { UIAnalytics } from './uiAnalytics';
 
 @Service()
 export class UIMillHelper {
-  private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
 
-  public async addMill(_hideToastMessage: boolean = false) {
+  public addMill(_hideToastMessage = false): Promise<void> {
+    return this.openForm({ hideToastMessage: _hideToastMessage });
+  }
+
+  public editMill(_mill: DeepReadonly<IMill>): Promise<void> {
+    return this.openForm({ mill: _mill });
+  }
+
+  /** The grinder form as a full screen modal; it guards its own closing. */
+  private async openForm(props: Record<string, unknown>): Promise<void> {
     const modal = await this.modalController.create({
-      component: MillAddComponent,
-      cssClass: 'popover-actions',
-      id: MillAddComponent.COMPONENT_ID,
-      componentProps: { hide_toast_message: _hideToastMessage },
-      breakpoints: [0, 0.35, 0.5, 0.75, 1],
-      initialBreakpoint: 0.5,
+      component: MillFormComponent,
+      id: MillFormComponent.COMPONENT_ID,
+      componentProps: props,
     });
     await modal.present();
     await modal.onWillDismiss();
-  }
-
-  public async editMill(_mill: DeepReadonly<IMill>) {
-    const editModal = await this.modalController.create({
-      component: MillEditComponent,
-      componentProps: { mill: _mill },
-      id: MillEditComponent.COMPONENT_ID,
-    });
-    await editModal.present();
-    await editModal.onWillDismiss();
   }
 
   public async detailMill(_mill: DeepReadonly<IMill>) {
