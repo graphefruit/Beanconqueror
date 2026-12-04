@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,7 +5,6 @@ import {
   ElementRef,
   inject,
   input,
-  LOCALE_ID,
   OnInit,
   signal,
   viewChild,
@@ -38,6 +36,7 @@ import {
   shownBeanShareRows,
 } from '../../stores/beans/bean-share-card-rules';
 import { BeanUsage } from '../../stores/beans/bean-usage.store';
+import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { SHARE_IMAGE_WIDTH } from '../brew-share/brew-share.component';
@@ -81,7 +80,6 @@ export class BeanShareComponent implements OnInit {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiLog = inject(UILog);
-  private readonly decimal = new DecimalPipe(inject(LOCALE_ID));
   private readonly formatDate = new FormatDatePipe();
   private readonly t = (key: string, params?: object): string =>
     this.translate.instant(key, params) as string;
@@ -115,7 +113,8 @@ export class BeanShareComponent implements OnInit {
       now: Date.now(),
       formatDate: (date) =>
         this.formatDate.transform(date, [settings.date_format]) as string,
-      formatNumber: (value) => this.decimal.transform(value, '.0-2') ?? '',
+      formatNumber: (value) =>
+        numberText(value, this.translate.getCurrentLang() ?? 'en', { max: 2 }),
       t: this.t,
     });
   });

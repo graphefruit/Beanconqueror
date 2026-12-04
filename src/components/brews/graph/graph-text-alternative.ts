@@ -1,4 +1,5 @@
 import { describeChart } from '../../../services/a11y/chart-text-alternative.service';
+import { numberText } from '../../../stores/core/number-text';
 import type { FlowSeriesBuffer } from './flow-series-buffer';
 import { nearestSample } from './overlays/cursor-labels';
 import type { SeriesDef } from './series-def';
@@ -34,15 +35,6 @@ export function describeFlowGraph(
   return describeChart(title, [], series, language, t);
 }
 
-function oneDecimal(language: string): Intl.NumberFormat {
-  const options = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
-  try {
-    return new Intl.NumberFormat(language.replace('_', '-'), options);
-  } catch {
-    return new Intl.NumberFormat('en', options);
-  }
-}
-
 /**
  * What the time slider of a graph says: the time and the value at it of each
  * live series in `defs`, as the cursor labels draw them on the canvas, which
@@ -54,8 +46,9 @@ export function describeCursor(
   defs: readonly SeriesDef[],
   language: string,
 ): string {
-  const number = oneDecimal(language);
-  const parts = [`${number.format(time)} s`];
+  const number = (value: number) =>
+    numberText(value, language, { max: 1, min: 1 });
+  const parts = [`${number(time)} s`];
   for (const def of defs) {
     if (def.kind !== 'live') {
       continue;
@@ -64,7 +57,7 @@ export function describeCursor(
     const i = nearestSample(t, y, time);
     if (i >= 0) {
       const unit = def.unit ? ` ${def.unit}` : '';
-      parts.push(`${def.label}: ${number.format(y[i])}${unit}`);
+      parts.push(`${def.label}: ${number(y[i])}${unit}`);
     }
   }
   return parts.join(', ');

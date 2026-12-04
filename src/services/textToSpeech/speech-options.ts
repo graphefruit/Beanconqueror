@@ -1,4 +1,5 @@
 import type { Settings } from '../../classes/settings/settings';
+import { numberText } from '../../stores/core/number-text';
 
 /**
  * The rate and pitch in the settings use the scale of the Web Speech API that
@@ -113,8 +114,8 @@ export function spokenWeight(
 ): string {
   // `|| 0` says a weight rounded to -0 as 0.
   const rounded = +grams.toFixed(decimals) || 0;
-  return new Intl.NumberFormat(speechLanguageTag(appLanguage), {
-    maximumFractionDigits: decimals,
-    useGrouping: false,
-  }).format(rounded);
+  return numberText(rounded, speechLanguageTag(appLanguage), {
+    max: decimals,
+    grouping: false,
+  });
 }
