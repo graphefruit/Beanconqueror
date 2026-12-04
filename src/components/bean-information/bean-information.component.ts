@@ -138,7 +138,6 @@ export type BeanActionEvent = [BEAN_ACTION, Bean];
 })
 export class BeanInformationComponent {
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly settingsStore = inject(SettingsStore);
   readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -175,7 +174,7 @@ export class BeanInformationComponent {
   public readonly collapsed = input(false);
   public readonly isGroupChild = input(false);
   protected readonly customRating = computed(() => {
-    const settings = this.settingsStore.settings();
+    const settings = this.settings();
     return !ratingAsStars(settings.bean_rating, settings.bean_rating_steps);
   });
   private readonly beanStars = viewChild('beanStars', {
