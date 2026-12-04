@@ -882,7 +882,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Desconhecido",
-    "SMART_SCALE_LOG": "Ativar arquivos de log para balança inteligente (somente para depuração)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Ferramenta de preparação editada",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Balança Bluetooth",
     "PAGE_SETTINGS_TAB_GENERAL": "General",
@@ -927,7 +926,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Mostrar gráficos para expresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Dispositivo de pressão",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Termômerto",
-    "PRESSURE_LOG": "Ativar arquivos de log para dispositivo de pressão",
     "PRESSURE_THRESHOLD_ACTIVE": "Iniciar temporizador com pressão predefinida",
     "TIMER_MILLISECONDS": "ms",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Milissegundos?",
@@ -1134,7 +1132,6 @@
             "LOCATION": "Para encontrar os termômetros de temperatura, o aplicativo precisa acessar a localização.",
             "BLUETOOTH": "Para encontrar os termômetros,  o aplicativo precisa de acesso ao bluetooth"
         },
-        "LOG": "Ativar arquivos de log para o termometro",
         "THRESHOLD_ACTIVE": "Iniciar temporizador com temperatura predefinida"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Reconecte o dispositivo de temperatura",
@@ -1167,7 +1164,6 @@
             "LOCATION": "Para encontrar dispositivos refratômetros, o aplicativo precisa acessar a localização.",
             "BLUETOOTH": "Para encontrar dispositivos refratômetros, o aplicativo precisa de acesso ao bluetooth"
         },
-        "LOG": "Ativar arquivos de log para dispositivo refratômetro",
         "READ_END": "Teste concluído - resultado recebido",
         "TEST_TYPE": "Tipo de teste",
         "TEST_TYPES": {

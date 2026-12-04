@@ -251,20 +251,13 @@ describe('profile hub rules', () => {
     ]);
   });
 
-  it('counts the logs switched on', () => {
-    const logs = {
-      scale_log: false,
-      pressure_log: false,
-      temperature_log: false,
-      refractometer_log: false,
-    };
-    expect(infoState(logs)).toEqual([{ key: 'PROFILE_HUB.LOGS_OFF' }]);
-    expect(infoState({ ...logs, scale_log: true })).toEqual([
-      { key: 'PROFILE_HUB.LOGS_ON_ONE', params: { count: 1 } },
+  it('says whether the Bluetooth log is on', () => {
+    expect(infoState({ bluetooth_log: false })).toEqual([
+      { key: 'PROFILE_HUB.BLUETOOTH_LOG_OFF' },
     ]);
-    expect(
-      infoState({ ...logs, scale_log: true, refractometer_log: true }),
-    ).toEqual([{ key: 'PROFILE_HUB.LOGS_ON_OTHER', params: { count: 2 } }]);
+    expect(infoState({ bluetooth_log: true })).toEqual([
+      { key: 'PROFILE_HUB.BLUETOOTH_LOG_ON' },
+    ]);
   });
 
   it('records the water in the brew parameters only when water is switched on', () => {

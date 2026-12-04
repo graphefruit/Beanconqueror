@@ -882,7 +882,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Desconocido",
-    "SMART_SCALE_LOG": "Activar los ficheros de log para básculas inteligentes (únicamente se usarán los logs para depurar la aplicación).",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Herramientas de preparación editadas",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Báscula Bluetooth",
     "PAGE_SETTINGS_TAB_GENERAL": "General",
@@ -927,7 +926,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Mostrar en gráfico para espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Sensor de presión",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Termómetro",
-    "PRESSURE_LOG": "Activar archivos de log para sensores de presión",
     "PRESSURE_THRESHOLD_ACTIVE": "Iniciar temporizador al llegar a una presión predefinida",
     "TIMER_MILLISECONDS": "ms",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "¿Milisegundos?",
@@ -1134,7 +1132,6 @@
             "LOCATION": "Para buscar sensores de temperatura, la aplicación necesita permisos de ubicación.",
             "BLUETOOTH": "Para buscar sensores de temperatura, la aplicación necesita acceso al bluetooth."
         },
-        "LOG": "Activar logs para sensores de temperatura",
         "THRESHOLD_ACTIVE": "Iniciar temporizador al llegar a una temperatura preestablecida"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Reconectar dispositivo de temperatura",
@@ -1167,7 +1164,6 @@
             "LOCATION": "Para buscar un refractómetro, la aplicación necesita permisos de ubicación.",
             "BLUETOOTH": "Para buscar un refractómetro, la aplicación necesita acceso al bluetooth."
         },
-        "LOG": "Activar logs para el refractómetro",
         "READ_END": "Prueba finalizada - resultado recibido",
         "TEST_TYPE": "Tipo de prueba",
         "TEST_TYPES": {

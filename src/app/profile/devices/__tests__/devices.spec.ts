@@ -5,6 +5,7 @@ import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { NavController } from '@ionic/angular';
 
 import { BluetoothTypes } from '../../../../classes/devices';
+import { Logger } from '../../../../classes/devices/common/logger';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBluetoothDevice';
@@ -263,31 +264,26 @@ describe('devices group', () => {
         'thermometer-outline',
         'beanconqueror-refractometer-outline',
       ]);
-      for (const text of [
-        'Scale',
-        'Known devices',
-        'Live graph',
-        'Device logs',
-      ]) {
+      for (const text of ['Scale', 'Known devices', 'Live graph']) {
         expect(item(text).getAttribute('detail'))
           .withContext(text)
           .toBe('true');
       }
     });
 
-    it('says when every device log is off', async () => {
+    it('switches the one Bluetooth log for all devices', async () => {
       await show(DevicesOverviewComponent);
-      expect(nameOf(item('Device logs'))).toContain('All off');
-    });
+      const enable = spyOn(Logger, 'enableLog');
+      expect(
+        toggles()
+          .filter((each) => nameOf(each).includes('log'))
+          .map(nameOf),
+      ).toEqual(['Bluetooth log file active']);
 
-    it('names the devices whose log is on', async () => {
-      await show(DevicesOverviewComponent, {
-        scale_log: true,
-        refractometer_log: true,
-      });
-      expect(nameOf(item('Device logs'))).toContain(
-        'Bluetooth scale, Refractometer device',
-      );
+      await switchTo('Bluetooth log file active', true);
+
+      expect(harness.stored().bluetooth_log).toBeTrue();
+      expect(enable).toHaveBeenCalledTimes(1);
     });
 
     it('switches the connection messages for all devices', async () => {
@@ -416,7 +412,7 @@ describe('devices group', () => {
     it('resets its values after asking, with one write, and takes it back', async () => {
       await show(ScaleDeviceComponent, {
         scale_id: 'S1',
-        scale_log: true,
+        bluetooth_log: true,
         bluetooth_command_delay: 400,
         bluetooth_scale_maximize_on_start_timer: true,
       });
@@ -445,7 +441,7 @@ describe('devices group', () => {
       const stored = harness.stored();
       expect(stored.bluetooth_command_delay).toBe(400);
       expect(stored.scale_id).toBe('S1');
-      expect(stored.scale_log).toBeTrue();
+      expect(stored.bluetooth_log).toBeTrue();
       expect(stored.bluetooth_scale_maximize_on_start_timer).toBeTrue();
     });
 
@@ -640,21 +636,21 @@ describe('devices group', () => {
       ).toEqual([]);
     });
 
-    it('links the log of a device to the logs page and says whether it is on', async () => {
-      await show(PressureDeviceComponent, { pressure_log: true });
+    it('links the one Bluetooth log to the logs page and says whether it is on', async () => {
+      await show(PressureDeviceComponent, { bluetooth_log: true });
       const navigate = spyOn(
         TestBed.inject(Router),
         'navigateByUrl',
       ).and.resolveTo(true);
 
-      const log = item('Log of this device');
+      const log = item('Bluetooth log file');
       expect(nameOf(log)).toContain('On · in Info & help › Logs');
       expect(toggles().filter((each) => nameOf(each).includes('log'))).toEqual(
         [],
       );
       log.click();
       expect(navigate.calls.mostRecent().args[0].toString()).toBe(
-        '/home/profile/info/logs?focus=logs.pressure',
+        '/home/profile/info/logs?focus=logs.bluetooth',
       );
     });
 
@@ -745,7 +741,6 @@ describe('devices group', () => {
         ['Scale', 'waage'],
         ['Known devices', 'bekannte-geraete'],
         ['Live graph', 'live-graph'],
-        ['Device logs', 'logs'],
       ] as const) {
         expect(item(row).getAttribute('href')).withContext(row).toBeNull();
         item(row).click();
@@ -756,12 +751,12 @@ describe('devices group', () => {
       }
     });
 
-    it('opens the logs with focus on the switch of the device and the live graph from a device', async () => {
+    it('opens the logs with focus on the Bluetooth log switch and the live graph from a device', async () => {
       await show(ScaleDeviceComponent, {}, { pane: true });
       const pane = TestBed.inject(ProfilePane);
 
-      item('Log of this device').click();
-      expect(pane.target()).toEqual({ page: 'logs', focus: 'logs.scale' });
+      item('Bluetooth log file').click();
+      expect(pane.target()).toEqual({ page: 'logs', focus: 'logs.bluetooth' });
       item('Live graph').click();
       expect(pane.target()).toEqual({ page: 'live-graph', focus: undefined });
     });

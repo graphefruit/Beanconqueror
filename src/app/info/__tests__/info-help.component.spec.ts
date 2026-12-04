@@ -64,19 +64,16 @@ describe('InfoHelpComponent', () => {
     ]);
   });
 
-  it('says which device logs are on, or that all are off', async () => {
+  it('says whether the Bluetooth log is on', async () => {
     const logsLine = () => texts('.bq-state')[1];
-    expect(logsLine()).toBe('INFO_HELP.LOGS_ALL_OFF');
+    expect(logsLine()).toBe('PROFILE_HUB.BLUETOOTH_LOG_OFF');
 
     const on = new Settings();
-    on.scale_log = true;
-    on.temperature_log = true;
+    on.bluetooth_log = true;
     settings.set(on);
     await fixture.whenStable();
 
-    expect(logsLine()).toBe(
-      'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE, PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE',
-    );
+    expect(logsLine()).toBe('PROFILE_HUB.BLUETOOTH_LOG_ON');
   });
 
   it('shares the logs, which tells first what is in them', () => {

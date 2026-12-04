@@ -882,7 +882,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Ukjent",
-    "SMART_SCALE_LOG": "Aktiver loggfiler for smart-vekt (kun for feilsøking)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Bryggeutstyr redigert",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bluetooth-vekt",
     "PAGE_SETTINGS_TAB_GENERAL": "Generelt",
@@ -927,7 +926,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Vis grafer for espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Trykkenhet",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Temperaturenhet",
-    "PRESSURE_LOG": "Aktiver loggfiler for trykkenhet",
     "PRESSURE_THRESHOLD_ACTIVE": "Start tidtaker med forhåndsdefinert trykk",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Millisekunder?",
@@ -1134,7 +1132,6 @@
             "LOCATION": "For å finne temperaturenheter trenger appen tilgang til plasseringen.",
             "BLUETOOTH": "For å finne temperaturenheter trenger appen tilgang til Bluetooth"
         },
-        "LOG": "Aktiver loggfiler for temperaturenhet",
         "THRESHOLD_ACTIVE": "Start tidtaking med forhåndsdefinert temperatur"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Koble til temperaturenhet på nytt",
@@ -1167,7 +1164,6 @@
             "LOCATION": "For å finne refraktometerenheter trenger appen tilgang til plasseringen.",
             "BLUETOOTH": "For å finne refraktometerenheter trenger appen tilgang til Bluetooth."
         },
-        "LOG": "Aktivér loggfiler for refraktometerenheten",
         "READ_END": "Test ferdig - resultat mottatt",
         "TEST_TYPE": "Testtype",
         "TEST_TYPES": {

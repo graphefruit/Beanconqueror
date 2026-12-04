@@ -19,7 +19,7 @@ describe('settings of the Bluetooth devices', () => {
     beforeEach(async () => {
       harness = new SectionHarness(ScaleDeviceComponent, [provideRouter([])]);
       harness.configure();
-      harness.given({ scale_id: 'scale-1', scale_log: false });
+      harness.given({ scale_id: 'scale-1' });
       await harness.render();
       devices = TestBed.runInInjectionContext(
         () => new SettingsDevices(new SettingsEditor()),
@@ -118,15 +118,16 @@ describe('settings of the Bluetooth devices', () => {
       expect(harness.stored().scale_id).toBe('scale-1');
     });
 
-    it('writes the device log while a device asks for it', async () => {
+    it('writes the Bluetooth log while it is switched on', async () => {
       const enable = spyOn(Logger, 'enableLog');
       const disable = spyOn(Logger, 'disableLog');
 
-      await devices.changeLog({ scale_log: true });
-      expect(harness.stored().scale_log).toBeTrue();
+      await devices.switchLog(true);
+      expect(harness.stored().bluetooth_log).toBeTrue();
       expect(enable.calls.count()).toBe(1);
 
-      await devices.changeLog({ scale_log: false });
+      await devices.switchLog(false);
+      expect(harness.stored().bluetooth_log).toBeFalse();
       expect(disable.calls.count()).toBe(1);
     });
   });

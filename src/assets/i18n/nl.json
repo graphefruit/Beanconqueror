@@ -882,7 +882,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Onbekend",
-    "SMART_SCALE_LOG": "Activeer logbestanden voor slimme weegschaal (alleen voor foutopsporing)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Voorbereidingstool bewerkt",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bluetooth-weegschaal",
     "PAGE_SETTINGS_TAB_GENERAL": "Algemeen",
@@ -927,7 +926,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Toon grafieken voor espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Drukapparaat",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Temperatuur apparaat",
-    "PRESSURE_LOG": "Activeer logbestanden voor drukapparaat",
     "PRESSURE_THRESHOLD_ACTIVE": "Starttimer met vooraf gedefinieerde druk",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Milliseconden?",
@@ -1134,7 +1132,6 @@
             "LOCATION": "Om temperatuurmeters te vinden, heeft de app toegang nodig tot de locatie.",
             "BLUETOOTH": "Om temperatuurapparaten te vinden, heeft de app toegang tot Bluetooth nodig"
         },
-        "LOG": "Logbestanden voor temperatuurapparaat activeren",
         "THRESHOLD_ACTIVE": "Start timer met vooraf ingestelde temperatuur"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Temperatuurapparaat opnieuw aansluiten",
@@ -1167,7 +1164,6 @@
             "LOCATION": "Om refractometerapparaten te vinden, heeft de app toegang nodig tot de locatie.",
             "BLUETOOTH": "Om refractometerapparaten te vinden, heeft de app toegang tot Bluetooth nodig"
         },
-        "LOG": "Activeer logbestanden voor refractometerapparaat",
         "READ_END": "Test voltooid - resultaat ontvangen",
         "TEST_TYPE": "Test type",
         "TEST_TYPES": {

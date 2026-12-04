@@ -882,7 +882,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Neznámé",
-    "SMART_SCALE_LOG": "Aktivovat soubory log pro chytrou váhu (pouze pro ladění)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Nástroj přípravy upraven",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bluetoothová váha",
     "PAGE_SETTINGS_TAB_GENERAL": "Obecné",
@@ -927,7 +926,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Zobrazit grafy pro espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Tlakové zařízení",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Teploměr",
-    "PRESSURE_LOG": "Aktivovat soubory log pro tlakové zařízení",
     "PRESSURE_THRESHOLD_ACTIVE": "Spustit časovač s přednastaveným tlakem",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Milisekundy?",
@@ -1134,7 +1132,6 @@
             "LOCATION": "Aby aplikace našla teploměr, potřebuje přístup k poloze.",
             "BLUETOOTH": "Aby aplikace našla teploměr, potřebuje přístup k Bluetooth."
         },
-        "LOG": "Aktivovat log soubory pro teploměr",
         "THRESHOLD_ACTIVE": "Spustit časovač s přednastavenou teplotou"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Znovu připojit teploměr",
@@ -1167,7 +1164,6 @@
             "LOCATION": "Aby aplikace našla refraktometry, potřebuje přístup k poloze.",
             "BLUETOOTH": "Aby mohl najít refraktometry, aplikace potřebuje přístup k Bluetoothu"
         },
-        "LOG": "Aktivovat soubory protokolu pro refraktometr",
         "READ_END": "Test dokončen – výsledek přijat",
         "TEST_TYPE": "Typ testu",
         "TEST_TYPES": {

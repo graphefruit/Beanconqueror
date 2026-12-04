@@ -882,7 +882,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Nieznany",
-    "SMART_SCALE_LOG": "Aktywuj pliki dziennika dla inteligentnej wagi (tylko do debugowania)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Zedytowano narzędzie do parzenia",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Waga Bluetooth",
     "PAGE_SETTINGS_TAB_GENERAL": "Ogólne",
@@ -927,7 +926,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Pokaż wykresy dla espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Manometr",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Termometr",
-    "PRESSURE_LOG": "Aktywuj pliki dziennika dla urządzenia ciśnieniowego",
     "PRESSURE_THRESHOLD_ACTIVE": "Uruchom timer z predefiniowanym ciśnieniem",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Milisekundy?",
@@ -1134,7 +1132,6 @@
             "LOCATION": "Aby znaleźć urządzenia do pomiaru temperatury, aplikacja musi mieć dostęp do lokalizacji.",
             "BLUETOOTH": "Aby znaleźć urządzenia do pomiaru temperatury, aplikacja musi mieć dostęp do bluetooth"
         },
-        "LOG": "Aktywuj pliki dziennika dla urządzenia temperatury",
         "THRESHOLD_ACTIVE": "Uruchom timer z predefiniowaną temperaturą"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Podłącz ponownie urządzenie do pomiaru temperatury",
@@ -1167,7 +1164,6 @@
             "LOCATION": "Aby znaleźć urządzenia refraktometryczne, aplikacja potrzebuje dostępu do lokalizacji.",
             "BLUETOOTH": "Aby znaleźć urządzenia refraktometryczne, aplikacja potrzebuje dostępu do Bluetooth"
         },
-        "LOG": "Aktywacja plików dziennika dla refraktometru",
         "READ_END": "Test zakończony – otrzymano wynik",
         "TEST_TYPE": "Typ testu",
         "TEST_TYPES": {
