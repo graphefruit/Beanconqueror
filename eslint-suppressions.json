@@ -6,7 +6,7 @@
   },
   "e2e/a11y-forms.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 9
+      "count": 8
     },
     "playwright/no-wait-for-timeout": {
       "count": 3
@@ -19,12 +19,12 @@
   },
   "e2e/a11y-tabs.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 20
+      "count": 19
     }
   },
   "e2e/a11y-texts.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 15
+      "count": 14
     },
     "playwright/no-wait-for-timeout": {
       "count": 1
@@ -264,12 +264,12 @@
   },
   "e2e/info.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 5
     }
   },
   "e2e/language.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 3
     }
   },
   "e2e/list-add-button.spec.ts": {
@@ -466,19 +466,9 @@
       "count": 2
     }
   },
-  "e2e/sections.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/settings-devices.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 5
-    }
-  },
-  "e2e/settings-page.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
     }
   },
   "e2e/share-bean-image.spec.ts": {
@@ -493,7 +483,7 @@
   },
   "e2e/share-logs.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 1
     }
   },
   "e2e/shared-overlays.spec.ts": {
@@ -579,11 +569,6 @@
       "count": 3
     }
   },
-  "e2e/support/profile.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/support/roasting.ts": {
     "playwright/no-raw-locators": {
       "count": 7
@@ -611,7 +596,7 @@
   },
   "e2e/system-bars.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 3
     }
   },
   "e2e/tablet.spec.ts": {
@@ -1128,11 +1113,6 @@
   },
   "src/app/roasting-section/roasting-machine/roasting-machine-edit/roasting-machine-edit.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/settings/sections/settings-data.component.ts": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -2733,11 +2713,6 @@
       "count": 4
     }
   },
-  "src/components/header/header.component.ts": {
-    "@angular-eslint/prefer-signals": {
-      "count": 2
-    }
-  },
   "src/components/mill-information-card/mill-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -3082,17 +3057,6 @@
       "count": 1
     }
   },
-  "src/pipes/setting/settingFunction.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
   "src/pipes/toFixed.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -3130,11 +3094,6 @@
     },
     "no-empty": {
       "count": 3
-    }
-  },
-  "src/popover/meticulous-help-popover/meticulous-help-popover.component.html": {
-    "@angular-eslint/template/alt-text": {
-      "count": 1
     }
   },
   "src/popover/welcome-popover/welcome-popover.component.ts": {

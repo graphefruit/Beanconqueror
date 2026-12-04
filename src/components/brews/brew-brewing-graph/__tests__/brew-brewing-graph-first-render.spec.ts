@@ -22,6 +22,7 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import {
   FakePressure,
   FakeScale,
@@ -70,6 +71,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
         ...stubs,
         { provide: Platform, useValue: { is: () => capacitor } },
         { provide: ThemeService, useValue: { dark: signal(false) } },
+        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: {

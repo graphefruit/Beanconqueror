@@ -31,7 +31,7 @@ function parameter(page: Page, name: string) {
 }
 
 async function openParameters(page: Page, entry: string): Promise<void> {
-  await openFromProfile(page, 'Bean parameters');
+  await openFromProfile(page, 'Bean fields');
   await page.getByRole('button', { name: entry }).click();
   await expect(parameter(page, 'Name')).toBeVisible();
 }

@@ -1,0 +1,76 @@
+:host {
+  // Three equal columns that never grow past the sheet, also at large text
+  // sizes: both states must be seen before anything is replaced.
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: var(--bq-space-1) var(--bq-space-2) var(--bq-space-1) 0;
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  // Date and time on lines of their own, neither broken inside.
+  .date {
+    display: block;
+    white-space: nowrap;
+  }
+
+  // Small column heads, the counts stand out.
+  th[scope='col'] {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    font-weight: normal;
+    color: var(--bq-text-secondary);
+  }
+
+  th[scope='row'] {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    font-weight: normal;
+    color: var(--bq-text-secondary);
+  }
+
+  td {
+    font-weight: 600;
+  }
+
+  .warning {
+    font-weight: 600;
+  }
+
+  .steps {
+    margin: 0;
+    padding-inline-start: var(--bq-space-6);
+
+    li {
+      padding: var(--bq-space-2) 0;
+    }
+  }
+
+  .step,
+  .state {
+    display: block;
+  }
+
+  .state {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  .state.failed {
+    font-weight: 600;
+    color: var(--bq-control-error);
+  }
+
+  .actions {
+    margin-top: var(--bq-space-4);
+  }
+}

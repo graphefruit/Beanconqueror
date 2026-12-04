@@ -43,7 +43,7 @@ import { HeaderDismissButtonComponent } from '../../../components/header/header-
 import { HeaderComponent } from '../../../components/header/header.component';
 import {
   RangeNameDirective,
-  rangeValueText,
+  spokenValueText,
 } from '../../../directive/range-name.directive';
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UILog } from '../../../services/uiLog';
@@ -129,20 +129,13 @@ export class BrewPopoverCutComponent {
 
   /** What the knobs say after their value: the result of the cut. */
   public readonly cutSummary = (range: CutRange): string => {
-    const language = this.translate.getCurrentLang() ?? 'en';
     return String(
       this.translate.instant('A11Y.CUT_RESULT', {
-        duration: rangeValueText(
-          range.upper - range.lower,
-          0.01,
-          's',
-          language,
-        ),
-        weight: rangeValueText(
+        duration: spokenValueText(range.upper - range.lower, 0.01, 's'),
+        weight: spokenValueText(
           cutPreviewWeight(this.flowProfile(), range.upper),
           0.01,
           'g',
-          language,
         ),
       }),
     );

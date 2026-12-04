@@ -59,7 +59,7 @@ for (const list of LISTS) {
     await expect(banner.getByText(list.link, { exact: true })).toBeVisible();
     await expect(tab(page, list.tab)).toHaveAttribute('aria-selected', 'true');
 
-    await banner.getByRole('button', { name: 'back' }).click();
+    await banner.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page).toHaveURL(list.list);
     await expect(tab(page, list.tab)).toHaveAttribute('aria-selected', 'true');
   });

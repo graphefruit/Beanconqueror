@@ -2,10 +2,16 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { seedFirstBrew } from './support/first-brew';
+import type { FirstBrewData } from './support/first-brew';
+import type { StoredSettings } from './support/settings';
 import {
   expectNoClippedText,
   expectNoHorizontalOverflow,
+  expectNoHyphenation,
+  expectOneLine,
+  expectRowsInset,
   expectTapTargets,
+  frontPage,
   screenParts,
 } from './support/small-screen';
 
@@ -18,15 +24,55 @@ import {
 
 // Apple's minimum; WCAG 2.5.5 asks the same.
 const MIN_TARGET = 44;
+// The padding of a row in a card (--bq-space-4).
+const ROW_INSET = 16;
 
-type Check = 'overflow' | 'text' | 'targets';
+type Check = 'overflow' | 'text' | 'targets' | 'rows' | 'oneLine' | 'hyphens';
 
 interface Screen {
   name: string;
   open: (page: Page) => Promise<void>;
   /** Findings not fixed yet, per check: the test is fixme with this reason. */
   known?: Partial<Record<Check, string>>;
+  /** Shows rows in cards (ion-list.bq-rows), whose inset is checked. */
+  rows?: boolean;
+  /** Adds to the stored data before the start. */
+  seed?: (data: FirstBrewData) => void;
+  /** Texts that stay on one line, e.g. device names without spaces. */
+  oneLine?: string;
+  /** Texts that are not hyphenated: sentences whose words fit, log lines. */
+  unhyphenated?: string;
 }
+
+// A name without spaces, longer than a line at 320 px and 200 % text (B21 device test).
+const LONG_NAME = 'DIFLUIDMIRCROBALANCETI';
+const DEVICE_NAMES = '.bq-status .bq-oneline, .known-name';
+
+const withLongScaleName = (data: FirstBrewData) => {
+  const settings: StoredSettings = data.SETTINGS[0];
+  settings.scale_id = 'AA:BB:CC:DD:EE:01';
+  settings.scale_type = 'DIFLUIDMICROBALANCETI';
+  settings.known_bluetooth_devices = [
+    {
+      kind: 'SCALE',
+      type: 'DIFLUIDMICROBALANCETI',
+      id: 'AA:BB:CC:DD:EE:01',
+      name: LONG_NAME,
+      label: '',
+      last_connected: 1758000000,
+      platform: 'android',
+    },
+  ];
+};
+
+const fromDevices = (pane: string) => async (page: Page) => {
+  await fromProfile('settings/geraete', 'app-settings-group-page')(page);
+  await page
+    .locator(`app-settings-group-page [data-pane-page="${pane}"]`)
+    .click();
+  // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+  await expect(page.locator('app-device-page ion-content')).toBeVisible();
+};
 
 const CARD_MENU =
   'the options button of the cards is 40 px high (60×40), Ionic button default';
@@ -41,9 +87,23 @@ const tab = (name: string) => async (page: Page) => {
   await expect(button).toHaveClass(/tab-selected/);
 };
 
+// A settings group by the icon of its hub row (GROUP_ICONS); the rows are buttons without a target.
+const GROUP_ICON: Readonly<Record<string, string>> = {
+  'settings/geraete': 'bluetooth-outline',
+  'settings/daten': 'save-outline',
+  'settings/allgemein': 'options-outline',
+  'settings/datenschutz': 'shield-checkmark-outline',
+  'settings/info': 'information-circle-outline',
+};
+
 const fromProfile = (path: string, page: string) => async (app: Page) => {
   await tab('profile')(app);
-  await app.locator(`app-profile a[href="/home/profile/${path}"]`).click();
+  // eslint-disable-next-line playwright/no-raw-locators -- the row by its icon, not its text
+  await app
+    .locator('app-profile ion-item', {
+      has: app.locator(`ion-icon[name="${GROUP_ICON[path]}"]`),
+    })
+    .click();
   await expect(app.locator(`${page} ion-content`)).toBeVisible();
 };
 
@@ -75,8 +135,98 @@ const SCREENS: Screen[] = [
         'graph buttons 66×40, unit selects gr/ml 24–40 px wide, Cancel/Save 40 px high',
     },
   },
-  { name: 'settings', open: fromProfile('settings', 'settings') },
-  { name: 'info', open: fromProfile('info', 'info') },
+  {
+    name: 'settings',
+    open: fromProfile('settings/allgemein', 'app-settings-group-page'),
+  },
+  {
+    name: 'info',
+    open: fromProfile('settings/info', 'app-settings-group-page'),
+    rows: true,
+  },
+  {
+    name: 'logs',
+    open: async (page) => {
+      await fromProfile('settings/info', 'app-settings-group-page')(page);
+      // eslint-disable-next-line playwright/no-raw-locators -- the row by its target, not its text
+      await page.locator('app-info-help [data-pane-page="logs"]').click();
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+      await expect(page.locator('log ion-content')).toBeVisible();
+    },
+    rows: true,
+  },
+  {
+    name: 'log view',
+    open: async (page) => {
+      await fromProfile('settings/info', 'app-settings-group-page')(page);
+      // eslint-disable-next-line playwright/no-raw-locators -- the row by its target, not its text
+      await page.locator('app-info-help [data-pane-page="logs"]').click();
+      // eslint-disable-next-line playwright/no-raw-locators -- the row by its place, not its text: the last row of the log page
+      await page.locator('log ion-item[detail="true"][lines="none"]').click();
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+      await expect(page.locator('app-log-view ion-content')).toBeVisible();
+    },
+    unhyphenated: 'app-log-view ol.entries > li',
+  },
+  {
+    name: 'contact',
+    open: async (page) => {
+      await fromProfile('settings/info', 'app-settings-group-page')(page);
+      // eslint-disable-next-line playwright/no-raw-locators -- the first row, Support & contact, whatever its language
+      await page.locator('app-info-help ion-item').first().click();
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+      await expect(page.locator('contact ion-content')).toBeVisible();
+    },
+    unhyphenated: 'contact .bq-lead',
+  },
+  {
+    name: 'hub with search hits',
+    open: async (page) => {
+      await tab('profile')(page);
+      // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+      await page.locator('app-profile ion-searchbar input').fill('tara');
+      await expect(
+        // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+        page.locator('app-hub-search ion-toggle').first(),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'devices',
+    open: fromProfile('settings/geraete', 'app-settings-group-page'),
+    rows: true,
+  },
+  {
+    name: 'scale',
+    open: fromDevices('waage'),
+    rows: true,
+    seed: withLongScaleName,
+    oneLine: DEVICE_NAMES,
+  },
+  {
+    name: 'known devices',
+    open: fromDevices('bekannte-geraete'),
+    rows: true,
+    seed: withLongScaleName,
+    oneLine: DEVICE_NAMES,
+  },
+  {
+    name: 'data',
+    open: fromProfile('settings/daten', 'app-settings-group-page'),
+    rows: true,
+  },
+  {
+    name: 'privacy with AI fields',
+    open: fromProfile('settings/datenschutz', 'app-settings-group-page'),
+    rows: true,
+    known: {
+      overflow:
+        'the head title "Datenschutz & Verbindungen" reaches past the screen edge',
+    },
+    seed: (data) => {
+      data.SETTINGS[0].ai_provider = 'OPENAI';
+    },
+  },
 ];
 
 // A fixed date keeps dates and the seasonal cards of the home screen the same on every run.
@@ -88,6 +238,7 @@ for (const screen of SCREENS) {
       await page.clock.setFixedTime(NOW);
       await seedFirstBrew(page, NOW, (data) => {
         data.SETTINGS[0].language = appLanguage;
+        screen.seed?.(data);
       });
       await page.goto('/');
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
@@ -129,5 +280,25 @@ for (const screen of SCREENS) {
     check('targets', `has tap targets of at least ${MIN_TARGET} px`, (page) =>
       expectTapTargets(page, MIN_TARGET),
     );
+
+    if (screen.rows) {
+      check('rows', 'keeps the rows of its cards off the card edge', (page) =>
+        expectRowsInset(page, ROW_INSET),
+      );
+    }
+
+    const { oneLine, unhyphenated } = screen;
+    if (oneLine) {
+      check('oneLine', 'keeps names on one line', async (page) =>
+        expectOneLine((await frontPage(page)).locator(oneLine)),
+      );
+    }
+    if (unhyphenated) {
+      check(
+        'hyphens',
+        'does not hyphenate its sentences and log lines',
+        (page) => expectNoHyphenation(page.locator(unhyphenated)),
+      );
+    }
   });
 }

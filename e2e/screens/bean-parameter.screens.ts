@@ -60,7 +60,7 @@ async function parameterTabs(page: Page, name: string): Promise<void> {
 test('bean parameter pages', async ({ page }) => {
   test.setTimeout(300_000);
   await startWithSkippedFirstRun(page);
-  await openFromProfile(page, 'Bean parameters');
+  await openFromProfile(page, 'Bean fields');
   await expect(page).toHaveURL(/\/home\/profile\/bean-parameter$/);
   await shot(page, 'hub');
 
@@ -68,7 +68,10 @@ test('bean parameter pages', async ({ page }) => {
   await expect(page).toHaveURL(/\/bean-parameter\/manage$/);
   await parameterTabs(page, 'manage');
 
-  await page.getByRole('banner').getByRole('button', { name: 'back' }).click();
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/home\/profile\/bean-parameter$/);
   await page.getByRole('button', { name: 'List view parameters' }).click();
   await expect(page).toHaveURL(/\/bean-parameter\/listview$/);

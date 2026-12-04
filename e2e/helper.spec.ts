@@ -69,7 +69,7 @@ test('the calculations lead back to the profile', async ({ page }) => {
   await page
     .getByRole('banner')
     .filter({ hasText: 'Brew Ratio' })
-    .getByRole('button', { name: 'back' })
+    .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 });

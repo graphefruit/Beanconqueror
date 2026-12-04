@@ -174,6 +174,13 @@ describe('BeanShareComponent', () => {
     expect(ratings[0].querySelectorAll('.share-star-empty').length).toBe(3);
     expect(ratings[1].querySelectorAll('.share-star-empty').length).toBe(1);
 
+    settings.bean_rating_steps = 0.5;
+    host = await show(makeBean({ rating: 3.5 }));
+    const halves = picture(host).querySelector('.share-rating');
+    expect(halves.querySelectorAll('.share-star-half').length).toBe(1);
+    expect(halves.querySelectorAll('.share-star-empty').length).toBe(1);
+    expect(halves.textContent).not.toContain('3.5');
+
     settings.bean_rating = 10;
     host = await show(makeBean({ rating: 7.5 }));
     expect(picture(host).querySelector('.share-rating').textContent).toContain(

@@ -51,6 +51,7 @@ import {
 import { varietiesForMix } from '../../../stores/beans/bean-form-rules';
 import { roastShownAs } from '../../../stores/beans/bean-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
@@ -141,11 +142,11 @@ export class BeanGeneralInformationComponent {
   protected readonly fields = computed(
     () => this.settings().bean_manage_parameters,
   );
-  /** The stars stand for the rating only on a scale of 5 whole stars. */
-  protected readonly showRatingStars = computed(
-    () =>
-      this.settings().bean_rating === 5 &&
-      this.settings().bean_rating_steps === 1,
+  protected readonly showRatingStars = computed(() =>
+    ratingAsStars(
+      this.settings().bean_rating,
+      this.settings().bean_rating_steps,
+    ),
   );
   protected readonly customRoast = computed(
     () => roastShownAs({ roast: this.value().roast }) === 'custom',

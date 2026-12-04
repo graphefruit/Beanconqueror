@@ -94,6 +94,7 @@ import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { confirmAndDelete } from '../../stores/delete-flow';
 import { deleteBeanQuestion } from '../../stores/delete-rules';
+import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
@@ -172,6 +173,10 @@ export class BeanInformationComponent {
   public readonly disabled = input(false);
   public readonly collapsed = input(false);
   public readonly isGroupChild = input(false);
+  protected readonly customRating = computed(() => {
+    const settings = this.settings();
+    return !ratingAsStars(settings.bean_rating, settings.bean_rating_steps);
+  });
   private readonly beanStars = viewChild('beanStars', {
     read: NgxStarsComponent,
   });

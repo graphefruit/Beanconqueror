@@ -1,0 +1,81 @@
+// The pages of the devices group. Rows, heads and section titles are the
+// building blocks of _bq-blocks.scss.
+:host {
+  display: block;
+}
+
+// Room below the end of a page, not below the connection card inside it.
+:host(:not(app-device-connection)) {
+  padding-bottom: var(--bq-space-8);
+}
+
+// Connected: a filled dot; saved: a ring. The shape carries the state, the
+// text says it; the dot itself is hidden from screen readers.
+.state-dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: var(--bq-space-1);
+  border: 2px solid var(--bq-text-secondary);
+  border-radius: var(--bq-radius-pill);
+  vertical-align: middle;
+
+  &.connected {
+    border-color: var(--bq-text-primary);
+    background: var(--bq-text-primary);
+  }
+}
+
+.bq-state {
+  white-space: normal;
+}
+
+// A note at the end of a page, e.g. which devices are supported: small and
+// quiet, clear of the card above.
+.note {
+  margin: 0;
+  padding: var(--bq-space-4) var(--bq-space-4) 0;
+  font-size: var(--bq-type-micro);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+ion-item ion-label {
+  white-space: normal;
+}
+
+// The expert values: one row that opens the rest (K5-07), a card of its own
+// in the gutter of the cards, its text off the edge like their rows.
+ion-accordion-group {
+  display: block;
+  margin: var(--bq-space-6) var(--bq-space-3) 0;
+}
+
+ion-accordion {
+  background: none;
+
+  > ion-item[slot='header'] {
+    --background: var(--bq-surface-card);
+    --min-height: var(--bq-touch-target);
+    --padding-start: var(--bq-space-4);
+    --inner-padding-end: var(--bq-space-4);
+    --padding-top: var(--bq-space-2);
+    --padding-bottom: var(--bq-space-2);
+    border: 1px solid var(--bq-border-card);
+    border-radius: var(--bq-radius-card);
+  }
+
+  // How many values it holds, quiet under the title.
+  > ion-item[slot='header'] .bq-state {
+    margin: 0;
+    font-size: var(--bq-type-micro);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  ion-list.bq-rows {
+    margin-inline: 0;
+  }
+}

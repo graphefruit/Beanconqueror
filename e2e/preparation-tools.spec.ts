@@ -93,7 +93,7 @@ test('deleting a preparation tool removes it from the brews that used it', async
   await backToBrews(page);
 
   await page.getByRole('tab', { name: 'Profile' }).click();
-  await page.getByRole('link', { name: /^Preparation methods/ }).click();
+  await page.getByRole('button', { name: /^Preparation methods/ }).click();
   await editPreparationMethod(page);
   await toolsField(page).fill('Scale');
   await page.getByRole('button', { name: 'Add tool' }).click();
@@ -308,12 +308,13 @@ test('the sorted tools are stored with "Save" of the dialog', async ({
     ]);
     await page.getByRole('button', { name: `Move ${TOOLS.cloth} up` }).click();
     await page.getByRole('button', { name: `Move ${TOOLS.cloth} up` }).click();
-    expect(await sortedNames()).toEqual([
-      `(Archived) - ${TOOLS.cloth}`,
-      TOOLS.paper,
-      TOOLS.metal,
-    ]);
-    await page.getByRole('button', { name: 'Back' }).last().click();
+    await expect
+      .poll(sortedNames)
+      .toEqual([`(Archived) - ${TOOLS.cloth}`, TOOLS.paper, TOOLS.metal]);
+    await page
+      .getByRole('button', { name: 'Back', exact: true })
+      .last()
+      .click();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Edit preparation method' }),
     ).toBeVisible();

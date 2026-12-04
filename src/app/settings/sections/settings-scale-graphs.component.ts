@@ -9,10 +9,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import {
-  IonBadge,
-  IonCard,
-  IonCardContent,
-  IonCardTitle,
   IonCheckbox,
   IonItem,
   IonLabel,
@@ -26,27 +22,32 @@ import { ControlDescriptionDirective } from '../../../directive/control-descript
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
+import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
 
 /** Which graphs of the scale are shown and the ranges of their axes. */
 @Component({
   selector: 'app-settings-scale-graphs',
   templateUrl: './settings-scale-graphs.component.html',
-  styleUrl: './settings-section.scss',
+  // Section titles, cards and rows are the building blocks of _bq-blocks.scss.
+  styles: `
+    :host {
+      display: block;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SaveOnReleaseDirective,
     FormsModule,
     TranslatePipe,
     ToFixedPipe,
     ControlDescriptionDirective,
     RangeNameDirective,
-    IonCard,
-    IonCardContent,
-    IonCardTitle,
+    SectionTitleComponent,
     IonList,
     IonItem,
     IonLabel,
-    IonBadge,
     IonCheckbox,
     IonRange,
   ],

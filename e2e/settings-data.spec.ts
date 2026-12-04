@@ -9,12 +9,21 @@ import {
 } from '@zip.js/zip.js';
 
 import { expect, test } from './fixtures';
+import { doubleTextSize, expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
-import { startOnSettings, storedSettings } from './support/settings';
+import { measureLayout } from './support/layout';
+import { profileHub, showProfileHub } from './support/profile';
+import {
+  holdSlidersLocked,
+  openSettings,
+  settingsPage,
+  startOnSettings,
+  storedSettings,
+} from './support/settings';
 import { readStoredValue } from './support/stored-values';
 
 /**
- * The transfer section of the settings in the browser: the export downloads
+ * The group Data & backup in the browser: its state, then the export downloads
  * the backup file, the Excel export a table, and the search for automatic
  * backups finds none, as the browser has no file system. Importing a backup is
  * in import-backup.spec.ts.
@@ -49,16 +58,58 @@ async function backupContent(
   return JSON.parse(text) as Record<string, unknown[]>;
 }
 
+test('the group Data & backup says how old the backup is and stays readable in light, dark and at 200 % text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await startOnSettings(page);
+  await showProfileHub(page);
+  // The browser keeps no automatic backup.
+  await expect(
+    profileHub(page).getByRole('button', { name: /^Data & backup/ }),
+  ).toHaveAccessibleName(/No automatic backup yet/);
+
+  await openSettings(page, 'Data & backup');
+  const group = settingsPage(page);
+  await expect(group.getByRole('heading', { level: 2 })).toHaveText([
+    'Status',
+    'Restore',
+    'Excel',
+    'On this device',
+  ]);
+  await expect(
+    group.getByText('There is no automatic backup on this device yet.'),
+  ).toBeVisible();
+  // The export is the one main action, first after the status.
+  await expect(
+    group.getByRole('button', { name: /^Export now \(ZIP\)/ }),
+  ).toBeVisible();
+  await expect(
+    group.getByRole('button', { name: /^Import from file/ }),
+  ).toHaveAccessibleName(/Replaces all data on this device/);
+  await expectNoAxeViolations(page);
+  // Also while scrolling, when the image quality slider is locked against a swipe.
+  await holdSlidersLocked(page);
+  await expectNoAxeViolations(page);
+
+  await doubleTextSize(page);
+  expect((await measureLayout(page)).overflowing).toEqual([]);
+});
+
 test('the export downloads the data without the passwords, which stay in the app', async ({
   page,
 }) => {
-  await startOnSettings(page, (settings) => {
-    settings.visualizer_password = 'secret';
-    settings.cloud_ai_api_key = 'sk-test';
-  });
+  await startOnSettings(
+    page,
+    (settings) => {
+      settings.visualizer_password = 'secret';
+      settings.cloud_ai_api_key = 'sk-test';
+    },
+    'Data & backup',
+  );
 
   const download = await downloaded(page, () =>
-    page.getByRole('button', { name: /^Export / }).click(),
+    page.getByRole('button', { name: /^Export now/ }).click(),
   );
   expect(download.suggestedFilename()).toBe('Beanconqueror.zip');
 
@@ -79,7 +130,7 @@ test('the export downloads the data without the passwords, which stay in the app
 test('the Excel export downloads a table named with the date and time', async ({
   page,
 }) => {
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Data & backup');
   const download = await downloaded(page, () =>
     page.getByRole('button', { name: 'Excel export' }).click(),
   );
@@ -100,9 +151,9 @@ test.describe('the search for automatic backups in the browser', () => {
   });
 
   test('finds none and offers nothing to import', async ({ page }) => {
-    await startOnSettings(page);
+    await startOnSettings(page, undefined, 'Data & backup');
     await page
-      .getByRole('button', { name: /^Find and import an automatic backup/ })
+      .getByRole('button', { name: /^Restore automatic backup/ })
       .click();
 
     const dialog = page.getByRole('dialog', {
@@ -125,22 +176,22 @@ test.describe('the search for automatic backups in the browser', () => {
 });
 
 test('the Excel import of roasted beans asks for a file', async ({ page }) => {
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Data & backup');
   const chooser = page.waitForEvent('filechooser');
-  await page
-    .getByRole('button', { name: 'Import roasted beans via Excel table' })
-    .click();
+  await page.getByRole('button', { name: 'Import roasted beans' }).click();
   expect((await chooser).isMultiple()).toBe(false);
 });
 
 test('the Excel import of green beans asks for a file', async ({ page }) => {
-  await startOnSettings(page, (settings) => {
-    settings.show_roasting_section = true;
-  });
+  await startOnSettings(
+    page,
+    (settings) => {
+      settings.show_roasting_section = true;
+    },
+    'Data & backup',
+  );
   const chooser = page.waitForEvent('filechooser');
-  await page
-    .getByRole('button', { name: 'Import green beans via Excel table' })
-    .click();
+  await page.getByRole('button', { name: 'Import green beans' }).click();
   expect((await chooser).isMultiple()).toBe(false);
 });
 
@@ -151,7 +202,7 @@ test('the import templates open on the documentation site', async ({
   await context.route('https://beanconqueror.gitbook.io/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>files</title>' }),
   );
-  await startOnSettings(page);
+  await startOnSettings(page, undefined, 'Data & backup');
   const opened = context.waitForEvent('page');
   await page.getByRole('button', { name: 'Download import templates' }).click();
   expect((await opened).url()).toBe(

@@ -177,6 +177,7 @@ import {
   hasChoosableWater,
   managedBrewParameters,
 } from '../../../stores/brews/brew-visibility-rules';
+import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
@@ -379,6 +380,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   });
   private readonly preparation = signal<Preparation>(undefined, {
     equal: () => false,
+  });
+  protected readonly ratingStars = computed(() => {
+    const settings = this.layoutSettings();
+    return ratingAsStars(settings?.brew_rating, settings?.brew_rating_steps);
   });
   /** The graph, the preparation device and the brew flow read it as a field. */
   public choosenPreparation: Preparation = undefined;

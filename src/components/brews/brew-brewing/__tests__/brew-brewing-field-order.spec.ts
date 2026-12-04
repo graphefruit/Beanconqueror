@@ -626,12 +626,23 @@ describe('BrewBrewingComponent field order', () => {
       expect(slider.querySelector('ngx-stars')).not.toBeNull();
     });
 
-    it('rates in the steps set, as a number without stars', () => {
+    it('rates in half steps with half stars', () => {
       settings.brew_rating_steps = 0.5;
+      settingsEvents.next(undefined);
 
       const slider = ratingSlider();
 
       expect(slider.step).toBe(0.5);
+      expect(slider.querySelector('ngx-stars')).not.toBeNull();
+    });
+
+    it('rates in finer steps as a number without stars', () => {
+      settings.brew_rating_steps = 0.25;
+      settingsEvents.next(undefined);
+
+      const slider = ratingSlider();
+
+      expect(slider.step).toBe(0.25);
       expect(slider.querySelector('ngx-stars')).toBeNull();
     });
   });

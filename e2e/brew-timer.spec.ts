@@ -19,6 +19,7 @@ import {
 } from './support/brew-form';
 import { completeFirstRunWithBrew } from './support/first-brew';
 import { openFromProfile } from './support/profile';
+import { choose } from './support/settings';
 import { readStoredValue } from './support/stored-values';
 
 /**
@@ -277,10 +278,8 @@ test('editing a brew keeps its time and asks for a reset before the timer starts
 test('in millisecond mode the timer shows, saves and edits milliseconds', async ({
   page,
 }) => {
-  await openFromProfile(page, 'Settings');
-  const milliseconds = page.getByRole('checkbox', { name: /^Milliseconds\?/ });
-  await milliseconds.click();
-  await expect(milliseconds).toBeChecked();
+  await openFromProfile(page, 'Brewing');
+  await choose(page, 'Time display', '0.001 s');
   await showBrewsTab(page);
 
   await openAddBrew(page);

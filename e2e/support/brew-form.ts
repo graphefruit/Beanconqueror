@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { mainNavItem, openTab } from './navigation';
-import { openFromProfile } from './profile';
+import { openFromProfile, settingsGroupPage } from './profile';
 
 /**
  * Helpers for the "Add brew" / "Edit brew" form and the brew parameter
@@ -150,7 +150,7 @@ export async function addPreparationMethod(
   type: string,
 ): Promise<void> {
   await mainNavItem(page, 'Profile').click();
-  await page.getByRole('link', { name: /^Preparation methods/ }).click();
+  await page.getByRole('button', { name: /^Preparation methods/ }).click();
   await page.getByRole('button', { name: 'Add preparation method' }).click();
   await page.getByRole('button', { name: type, exact: true }).click();
   await page.getByRole('button', { name: 'Save' }).click();
@@ -159,7 +159,8 @@ export async function addPreparationMethod(
 }
 
 /**
- * Opens one page of "Brewing Parameters" from the profile. The entries are
+ * Opens one page of "Brewing Parameters" (the row "Brew fields" of the group
+ * Brewing) from the profile. The entries are
  * clickable cards without a button or link role, so they are found by text.
  */
 export async function openBrewParameterPage(
@@ -170,7 +171,7 @@ export async function openBrewParameterPage(
     | 'Define default parameters'
     | 'Define repeat parameters',
 ): Promise<void> {
-  await openFromProfile(page, 'Brewing Parameters');
+  await openFromProfile(page, 'Brew fields');
   await page.getByText(entry, { exact: true }).click();
   await expect(
     page.getByRole('banner').filter({ hasText: entry }),
@@ -235,6 +236,14 @@ export async function backToBrews(page: Page): Promise<void> {
   await page
     .getByRole('banner')
     .filter({ hasText: 'Brewing Parameters' })
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  // The parameters open from the settings group Brewing; back to the hub, so
+  // the Profile tab shows the hub again.
+  await expect(page).toHaveURL(/\/home\/profile\/settings\/bruehen$/);
+  // The parameter page may still be leaving; its banner also says "Brewing".
+  await settingsGroupPage(page)
+    .getByRole('banner')
     .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/profile$/);

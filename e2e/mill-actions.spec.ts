@@ -97,7 +97,7 @@ test('a tap on a card and "Details" show the grinder read-only', async ({
       page.getByRole('checkbox', { name: ability }),
     ).not.toBeChecked();
   }
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
 });
 

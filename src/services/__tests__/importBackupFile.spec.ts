@@ -420,6 +420,36 @@ describe('Importing a backup', () => {
     expect(writtenBackups(device)).toEqual([]);
   });
 
+  it('says it replaces the data only after the backup file was written, and never when that failed', async () => {
+    const device = await startDevice(storedData('own'));
+    const replacing = jasmine.createSpy('replacing').and.callFake(() => {
+      expect(device.writes).toEqual([jasmine.stringMatching(/^file /)]);
+    });
+
+    await device.helper.importBackup(
+      { SETTINGS: [{ language: 'en' }], BREWS: entries('brew', 3) },
+      'import',
+      undefined,
+      false,
+      replacing,
+    );
+    expect(replacing).toHaveBeenCalledTimes(1);
+
+    const failing = await startDevice(storedData('own'));
+    failing.directory.failing.write = true;
+    const notReplacing = jasmine.createSpy('notReplacing');
+    await expectAsync(
+      failing.helper.importBackup(
+        { SETTINGS: [{ language: 'en' }], BREWS: entries('brew', 3) },
+        'import',
+        undefined,
+        false,
+        notReplacing,
+      ),
+    ).toBeRejectedWith(jasmine.any(PreImportBackupError));
+    expect(notReplacing).not.toHaveBeenCalled();
+  });
+
   it('keeps the older backups when writing the backup file failed a few times before', async () => {
     // The storage is full: every failed write would leave an empty file.
     const device = await startDevice(storedData('own'), {

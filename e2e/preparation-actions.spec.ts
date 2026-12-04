@@ -305,7 +305,7 @@ test('custom parameters are stored at once and shape the brew form of the method
       return stored?.manage_parameters?.grind_size;
     })
     .toBe(false);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
   await expect(
     preparationCard(page, PREPARATIONS.espresso).getByText(
@@ -361,7 +361,7 @@ test('a device connection is stored at once, with the address completed', async 
     bluetooth_scale_stay_connected: true,
     wake_lock: true,
   });
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
   expect(await storedPreparation(page, PREPARATIONS.espresso)).toMatchObject({
     name: PREPARATIONS.espresso,

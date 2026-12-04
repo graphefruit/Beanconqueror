@@ -82,3 +82,36 @@ export function smallTargets(
         `${target.name} (${Math.round(target.width)}×${Math.round(target.height)})`,
     );
 }
+
+export interface RowContent {
+  name: string;
+  /** Distance of the content from the start and end edge of its card. */
+  start: number;
+  end: number;
+}
+
+/** Row contents closer than `min` CSS pixels to an edge of their card. */
+export function atCardEdge(
+  contents: readonly RowContent[],
+  min: number,
+): string[] {
+  return contents
+    .filter((content) => Math.min(content.start, content.end) < min - 0.5)
+    .map(
+      (content) =>
+        `${content.name} (${Math.round(content.start)}/${Math.round(content.end)})`,
+    );
+}
+
+export interface TextLines {
+  name: string;
+  /** The top of every box the text is laid out in. */
+  tops: number[];
+}
+
+/** Texts laid out on more than one line, e.g. a name broken inside its word. */
+export function onSeveralLines(texts: readonly TextLines[]): string[] {
+  return texts
+    .filter((text) => Math.max(...text.tops) - Math.min(...text.tops) > 1)
+    .map((text) => `${text.name} (${text.tops.length} boxes)`);
+}

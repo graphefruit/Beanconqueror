@@ -36,6 +36,7 @@ import { ToFixedPipe } from '../../../pipes/toFixed';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIHelper } from '../../../services/uiHelper';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
@@ -77,9 +78,8 @@ export class BrewRatingComponent implements OnInit {
   protected readonly ratingSteps = computed(
     () => this.settings().brew_rating_steps,
   );
-  /** Stars only stand for the default scale of five whole points. */
-  protected readonly showStars = computed(
-    () => this.maxBrewRating() === 5 && this.ratingSteps() === 1,
+  protected readonly showStars = computed(() =>
+    ratingAsStars(this.maxBrewRating(), this.ratingSteps()),
   );
   /** The rating and note as entered; the sheet saves only these. */
   public data: Brew = new Brew();

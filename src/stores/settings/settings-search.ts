@@ -2,10 +2,15 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
 import {
   GROUP_LABEL_KEYS,
+  SettingCapability,
   SettingEntry,
   settingEntry,
+  settingPathKeys,
   SETTINGS_REGISTRY,
+  SettingsField,
+  SettingsGroup,
 } from './settings-registry';
+import { SettingsPatch } from './settings-rules';
 
 /** A translation file as ngx-translate loads it. */
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- imported JSON is assignable to a type literal only
@@ -231,13 +236,15 @@ function shownEntry(
 /**
  * The settings matching `query`, best first. Every word of the query has to
  * occur; the active language counts more than English (`enDict`). A hidden
- * row is found as the switch that shows it, which is not switched on.
+ * row is found as the switch that shows it, which is not switched on. A row
+ * that needs what the device lacks (`available`) is never found.
  */
 export function searchSettings(
   query: string,
   dict: Translations,
   enDict: Translations,
   settings: DeepReadonly<ISettings>,
+  available?: ReadonlySet<SettingCapability>,
 ): SettingHit[] {
   const words = normalizeForSearch(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) {
@@ -251,7 +258,11 @@ export function searchSettings(
     const matches = perWord
       .map((wordHits) => wordHits[order])
       .filter((match): match is WordMatch => match !== undefined);
-    if (matches.length < words.length) {
+    if (
+      matches.length < words.length ||
+      (item.entry.requires !== undefined &&
+        available?.has(item.entry.requires) === false)
+    ) {
       return;
     }
     const target = shownEntry(item.entry, settings);
@@ -271,4 +282,190 @@ export function searchSettings(
     };
   });
   return hits.filter(Boolean).sort((a, b) => b.score - a.score);
+}
+
+/** A hit as the hub lists it. */
+export interface HitRow {
+  readonly id: string;
+  /** In the active language, or in English (`lang` is then "en"). */
+  readonly label: string;
+  /** Where it is, e.g. "Devices › Scale", in the active language. */
+  readonly path: string;
+  readonly lang?: 'en';
+  /** The search word the hit came from, e.g. "Tara", when not the name. */
+  readonly also?: string;
+  /** A switch that can be switched in the hit, with its state. */
+  readonly toggle?: { readonly field: SettingsField; readonly on: boolean };
+}
+
+/** The hits of one group, in the order of the hits. */
+export interface HitGroup {
+  readonly group: SettingsGroup;
+  readonly labelKey: string;
+  readonly rows: readonly HitRow[];
+}
+
+/** The stored value of a field, nested ones by their dotted path. */
+export function fieldValue(
+  settings: DeepReadonly<ISettings>,
+  field: SettingsField,
+): unknown {
+  let value: unknown = settings;
+  for (const part of field.split('.')) {
+    value =
+      value !== null && typeof value === 'object'
+        ? (value as Readonly<Record<string, unknown>>)[part]
+        : undefined;
+  }
+  return value;
+}
+
+/** The patch that stores `value` in a field, nested ones by their dotted path. */
+export function fieldPatch(
+  field: SettingsField,
+  value: unknown,
+): SettingsPatch {
+  return field
+    .split('.')
+    .reduceRight<unknown>((inner, part) => ({ [part]: inner }), value);
+}
+
+/** The first of the comma-separated search words, e.g. "Tara". */
+function firstWord(text: string | undefined): string | undefined {
+  return text?.split(',')[0].trim() || undefined;
+}
+
+/** A switch the hit switches in place, where storing the value is all it does. */
+function inPlaceToggle(
+  entry: SettingEntry,
+  settings: DeepReadonly<ISettings>,
+): Pick<HitRow, 'toggle'> {
+  if (
+    entry.kind !== 'toggle' ||
+    entry.onlyInPlace === true ||
+    entry.field === undefined
+  ) {
+    return {};
+  }
+  const on = fieldValue(settings, entry.field);
+  return typeof on === 'boolean' ? { toggle: { field: entry.field, on } } : {};
+}
+
+/**
+ * The hits grouped as the hub lists them: groups in the order of their best
+ * hit, a switch to switch in place where storing the value is all it does.
+ */
+export function hitGroups(
+  hits: readonly SettingHit[],
+  dict: Translations,
+  enDict: Translations,
+  settings: DeepReadonly<ISettings>,
+): HitGroup[] {
+  const groups = new Map<SettingsGroup, HitRow[]>();
+  for (const hit of hits) {
+    const entry = settingEntry(hit.id);
+    if (entry === undefined) {
+      continue;
+    }
+    const also =
+      hit.matchedIn.includes('name') || entry.searchKey === undefined
+        ? undefined
+        : firstWord(
+            translated(dict, entry.searchKey) ??
+              translated(enDict, entry.searchKey),
+          );
+    const row: HitRow = {
+      id: entry.id,
+      label:
+        translated(hit.usedEnglishFallback ? enDict : dict, entry.labelKey) ??
+        entry.labelKey,
+      path: settingPathKeys(entry)
+        .map((key) => translated(dict, key) ?? translated(enDict, key) ?? key)
+        .join(' › '),
+      ...(hit.usedEnglishFallback ? { lang: 'en' as const } : {}),
+      ...(also === undefined ? {} : { also }),
+      ...inPlaceToggle(entry, settings),
+    };
+    groups.set(entry.group, [...(groups.get(entry.group) ?? []), row]);
+  }
+  return [...groups].map(([group, rows]) => ({
+    group,
+    labelKey: GROUP_LABEL_KEYS[group],
+    rows,
+  }));
+}
+
+/** A piece of a shown text, `hit` where a word of the query occurs. */
+export interface TextPart {
+  readonly text: string;
+  readonly hit: boolean;
+}
+
+/**
+ * Where `word` first occurs in `folded`, and how much of it: a word that does
+ * not occur is shortened as the search shortens it (wordMatches) and then
+ * only counts at the start of a word.
+ */
+function firstOccurrence(
+  folded: string,
+  word: string,
+): { readonly at: number; readonly length: number } | undefined {
+  const at = folded.indexOf(word);
+  if (at !== -1) {
+    return { at, length: word.length };
+  }
+  const characters = [...word];
+  if (characters.length < SHORTEN_FROM) {
+    return undefined;
+  }
+  for (let length = characters.length - 1; length >= SHORTEST; length--) {
+    const prefix = characters.slice(0, length).join('');
+    for (
+      let start = folded.indexOf(prefix);
+      start !== -1;
+      start = folded.indexOf(prefix, start + 1)
+    ) {
+      if (atWordStart(folded, start)) {
+        return { at: start, length: prefix.length };
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * `text` in pieces, the first occurrence of each word of `query` marked,
+ * compared as the search compares (normalizeForSearch): "tara" marks "Tära".
+ */
+export function markHits(text: string, query: string): TextPart[] {
+  const words = normalizeForSearch(query).split(/\s+/).filter(Boolean);
+  const characters = [...text];
+  // Each character folded on its own, so a hit maps back to the characters
+  // it came from even where folding changes the length (ß → ss).
+  let folded = '';
+  const source: number[] = [];
+  characters.forEach((character, at) => {
+    const part = normalizeForSearch(character);
+    folded += part;
+    source.push(...Array<number>(part.length).fill(at));
+  });
+  const marked = new Array<boolean>(characters.length).fill(false);
+  for (const word of words) {
+    const found = firstOccurrence(folded, word);
+    if (found !== undefined) {
+      source
+        .slice(found.at, found.at + found.length)
+        .forEach((at) => (marked[at] = true));
+    }
+  }
+  const parts: TextPart[] = [];
+  characters.forEach((character, at) => {
+    const last = parts.at(-1);
+    if (last?.hit === marked[at]) {
+      parts[parts.length - 1] = { text: last.text + character, hit: last.hit };
+    } else {
+      parts.push({ text: character, hit: marked[at] });
+    }
+  });
+  return parts;
 }

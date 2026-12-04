@@ -117,8 +117,28 @@ export function rangeValueText(
 }
 
 /**
+ * The language a screen reader speaks a name or value in: the device's.
+ * TalkBack reads aria-label and aria-valuetext with the voice of the device,
+ * not in the language of the page, so an English voice reads the German
+ * "0,6" as "6".
+ */
+export function spokenLanguage(): string {
+  return navigator.language || 'en';
+}
+
+/** `rangeValueText` for a screen reader, in the language of the device. */
+export function spokenValueText(
+  value: number,
+  step: number | undefined,
+  unit: string,
+): string {
+  return rangeValueText(value, step, unit, spokenLanguage());
+}
+
+/**
  * Names the knobs of an ion-range after the label shown above the slider
- * (`rangeLabel`) and says their value with its unit (`rangeUnit`) instead of
+ * (`rangeLabel`) and says their value with its unit (`rangeUnit`), in the
+ * language of the device (`spokenLanguage`), instead of
  * the bare number, or with `rangeOfMax` together with the range's maximum,
  * e.g. "4 of 5". Ionic names a knob after the range's own label, which the
  * app does not use, and announces only the number. With two knobs, the lower
@@ -369,25 +389,14 @@ export class RangeNameDirective {
     if (format) {
       return format(value);
     }
-    const language = this.translate.getCurrentLang() ?? 'en';
-    const text = rangeValueText(
-      value,
-      this.host.step,
-      this.rangeUnit(),
-      language,
-    );
+    const text = spokenValueText(value, this.host.step, this.rangeUnit());
     if (!this.rangeOfMax()) {
       return text;
     }
     return String(
       this.translate.instant('A11Y.RANGE_VALUE_OF_MAX', {
         value: text,
-        max: rangeValueText(
-          Number(this.host.max ?? 100),
-          this.host.step,
-          '',
-          language,
-        ),
+        max: spokenValueText(Number(this.host.max ?? 100), this.host.step, ''),
       }),
     );
   }

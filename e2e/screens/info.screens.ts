@@ -21,29 +21,29 @@ async function back(page: Page, title: string): Promise<void> {
   await page
     .getByRole('banner')
     .filter({ hasText: title })
-    .getByRole('button', { name: 'back' })
+    .getByRole('button', { name: 'Back', exact: true })
     .click();
 }
 
 test('info pages', async ({ page }) => {
   await startWith(page);
   await startDone(page);
-  await openFromProfile(page, 'Info & support');
-  await expect(page.getByRole('link', { name: 'Logs' })).toBeVisible();
+  await openFromProfile(page, 'Info & help');
+  await expect(page.getByRole('button', { name: /^Logs/ })).toBeVisible();
   await shot(page, 'info');
 
-  for (const [entry, name] of [
-    ['Impressum', 'impressum'],
-    ['Privacy', 'privacy'],
-    ['Terms & Conditions', 'terms'],
-    ['Cookies', 'cookie'],
-    ['About us', 'about'],
-    ['Contact', 'contact'],
-    ['OSS Licenses', 'licences'],
+  for (const [link, entry, name] of [
+    ['Impressum', 'Impressum', 'impressum'],
+    ['Privacy policy', 'Privacy policy', 'privacy'],
+    ['Terms & Conditions', 'Terms & Conditions', 'terms'],
+    ['Cookies', 'Cookies', 'cookie'],
+    ['About BeanConqueror', 'About BeanConqueror', 'about'],
+    ['Support & contact', 'Support & contact', 'contact'],
+    ['Open source licences', 'Open source licences', 'licences'],
   ] as const) {
     await page
-      .locator('info ion-content')
-      .getByRole('link', { name: entry, exact: true })
+      .locator('app-settings-group-page:not(.ion-page-hidden) app-info-help')
+      .getByRole('button', { name: link, exact: true })
       .click();
     await expect(
       page.getByRole('banner').getByText(entry, { exact: true }),
@@ -51,8 +51,7 @@ test('info pages', async ({ page }) => {
     await shot(page, name);
     if (name === 'licences') {
       await page
-        .getByRole('button', { name: 'More information' })
-        .first()
+        .getByRole('button', { name: 'Licence text of Ionic Framework' })
         .click();
       await expect(
         page.getByText('Copyright 2015-present Drifty Co.'),

@@ -14,18 +14,18 @@ import {
   IonIcon,
   IonItem,
   IonLabel,
-  IonTitle,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   chevronDownOutline,
-  chevronForwardOutline,
   chevronUpOutline,
+  openOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
+import { ItemButtonDirective } from '../../../directive/item-button.directive';
 import { UIHelper } from '../../../services/uiHelper';
 
 interface Licence {
@@ -51,7 +51,7 @@ interface Licence {
     IonLabel,
     IonCardContent,
     HeaderComponent,
-    IonTitle,
+    ItemButtonDirective,
   ],
 })
 export class LicencesComponent {
@@ -661,7 +661,7 @@ SOFTWARE.`,
   );
 
   constructor() {
-    addIcons({ chevronForwardOutline, chevronDownOutline, chevronUpOutline });
+    addIcons({ chevronDownOutline, chevronUpOutline, openOutline });
   }
 
   protected toggle(index: number): void {

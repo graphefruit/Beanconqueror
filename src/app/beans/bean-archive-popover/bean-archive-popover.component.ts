@@ -45,6 +45,7 @@ import {
   field,
   isStoredObject,
 } from '../../../stores/core/stored-entry-fields';
+import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
@@ -83,11 +84,11 @@ export class BeanArchivePopoverComponent {
   public readonly bean = input.required<DeepReadonly<IBean>>();
 
   protected readonly settings = inject(SettingsStore).settings;
-  /** The stars stand for the rating only on a scale of 5 whole stars. */
-  protected readonly showStars = computed(
-    () =>
-      this.settings().bean_rating === 5 &&
-      this.settings().bean_rating_steps === 1,
+  protected readonly showStars = computed(() =>
+    ratingAsStars(
+      this.settings().bean_rating,
+      this.settings().bean_rating_steps,
+    ),
   );
   protected readonly averageBrewRating = computed(() => {
     const uuid = this.bean().config.uuid;

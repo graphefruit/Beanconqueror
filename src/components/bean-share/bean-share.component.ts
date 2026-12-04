@@ -39,6 +39,7 @@ import {
 } from '../../stores/beans/bean-share-card-rules';
 import { BeanUsage } from '../../stores/beans/bean-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
+import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { SHARE_IMAGE_WIDTH } from '../brew-share/brew-share.component';
 import {
   initialSharePalette,
@@ -106,9 +107,10 @@ export class BeanShareComponent implements OnInit {
     return beanShareCard({
       bean: this.bean(),
       listParameters: settings.bean_visible_list_view_parameters,
-      customRating:
-        Number(settings.bean_rating) !== 5 ||
-        Number(settings.bean_rating_steps) !== 1,
+      customRating: !ratingAsStars(
+        settings.bean_rating,
+        settings.bean_rating_steps,
+      ),
       usage: this.usage(),
       now: Date.now(),
       formatDate: (date) =>

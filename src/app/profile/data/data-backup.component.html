@@ -1,0 +1,115 @@
+<app-section-title>{{ 'DATA_BACKUP.SECTION_STATUS' | translate }}</app-section-title>
+<ion-list class="bq-rows status" inset>
+  <ion-item>
+    <span class="bq-iconcircle" slot="start" aria-hidden="true">
+      <ion-icon [name]="backupStatus().icon" aria-hidden="true" />
+    </span>
+    <ion-label>
+      <p class="bq-status">{{ backupStatus().key | translate: backupStatus().params }}</p>
+      @if (inventory(); as counts) {
+        <p class="bq-state">@for (part of counts; track part.key) {@if (!$first) {<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>}<span>{{ part.key | translate: part }}</span>}</p>
+      }
+    </ion-label>
+  </ion-item>
+  <div class="bq-block" role="listitem">
+    <ion-button id="data.export" class="bq-primary" (click)="export()" color="accent">
+      {{ 'DATA_BACKUP.EXPORT_NOW' | translate }}
+    </ion-button>
+    <!-- One note: what the file holds, and that it is shared with care. -->
+    <p class="bq-state">{{ 'DATA_BACKUP.EXPORT_HINT' | translate }} {{ 'EXPORT_PRIVACY_HINT' | translate }}</p>
+  </div>
+</ion-list>
+
+@if (isAndroid || canPickFolderIos) {
+  <app-section-title>{{ 'DATA_BACKUP.SECTION_SAVE' | translate }}</app-section-title>
+  <ion-list class="bq-rows" inset>
+    @if (isAndroid) {
+      <ion-item id="data.folderExport" (click)="exportToSafDirectoryAndroid()" button>
+        <ion-label>
+          {{ 'FULL_EXPORT_TO_DIRECTORY' | translate }}
+          <p class="bq-state">{{ 'FULL_EXPORT_TO_DIRECTORY_DESCRIPTION' | translate }}</p>
+          <p class="bq-state">{{ 'EXPORT_PRIVACY_HINT' | translate }}</p>
+        </ion-label>
+      </ion-item>
+    }
+    @if (canPickFolderIos) {
+      <ion-item id="data.folderExport" (click)="exportToFolderIos()" button>
+        <ion-label>
+          {{ 'FULL_EXPORT_TO_DIRECTORY' | translate }}
+          <p class="bq-state">{{ 'FULL_EXPORT_TO_DIRECTORY_DESCRIPTION_IOS' | translate }}</p>
+          <p class="bq-state">{{ 'EXPORT_PRIVACY_HINT' | translate }}</p>
+        </ion-label>
+      </ion-item>
+    }
+  </ion-list>
+}
+
+<app-section-title>{{ 'DATA_BACKUP.SECTION_RESTORE' | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item id="data.import" (click)="import()" button detail="true">
+    <span class="bq-iconcircle" slot="start" aria-hidden="true"><ion-icon name="document-outline" aria-hidden="true" /></span>
+    <ion-label>
+      {{ 'DATA_BACKUP.IMPORT_FILE' | translate }}
+      <p class="bq-state">{{ 'DATA_BACKUP.REPLACES_ALL' | translate }}</p>
+    </ion-label>
+  </ion-item>
+  @if (isAndroid) {
+    <ion-item id="data.folderImport" (click)="importFromDirectoryAndroid()" button detail="true">
+      <span class="bq-iconcircle" slot="start" aria-hidden="true"><ion-icon name="folder-open-outline" aria-hidden="true" /></span>
+      <ion-label>
+        {{ 'FULL_IMPORT_FROM_DIRECTORY' | translate }}
+        <p class="bq-state">{{ 'FULL_IMPORT_FROM_DIRECTORY_DESCRIPTION' | translate }}</p>
+      </ion-label>
+    </ion-item>
+  }
+  @if (canPickFolderIos) {
+    <ion-item id="data.folderImport" (click)="importFromFolderIos()" button detail="true">
+      <span class="bq-iconcircle" slot="start" aria-hidden="true"><ion-icon name="folder-open-outline" aria-hidden="true" /></span>
+      <ion-label>
+        {{ 'FULL_IMPORT_FROM_DIRECTORY' | translate }}
+        <p class="bq-state">{{ 'FULL_IMPORT_FROM_DIRECTORY_DESCRIPTION_IOS' | translate }}</p>
+      </ion-label>
+    </ion-item>
+  }
+  <ion-item id="data.findBackups" (click)="findAndImportAutomaticBackupFile()" button detail="true" lines="none">
+    <span class="bq-iconcircle" slot="start" aria-hidden="true"><ion-icon name="refresh-outline" aria-hidden="true" /></span>
+    <ion-label>
+      {{ 'FIND_AUTOMATIC_BACKUP_FILES' | translate }}
+      <p class="bq-state">{{ 'FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION' | translate }}</p>
+    </ion-label>
+  </ion-item>
+</ion-list>
+
+<app-section-title>{{ 'DATA_BACKUP.SECTION_EXCEL' | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item id="data.excelExport" (click)="excelExport()" button>
+    <ion-label class="bq-action">{{ 'EXCEL_EXPORT' | translate }}</ion-label>
+  </ion-item>
+  <ion-item id="data.beansExcelImport" (click)="importBeansExcel()" button>
+    <ion-label class="bq-action">{{ 'IMPORT_ROASTED_BEANS_EXCEL' | translate }}</ion-label>
+  </ion-item>
+  @if (settings().show_roasting_section) {
+    <ion-item id="data.greenBeansExcelImport" (click)="importBeansExcel('green')" button>
+      <ion-label class="bq-action">{{ 'IMPORT_GREEN_BEANS_EXCEL' | translate }}</ion-label>
+    </ion-item>
+  }
+  <ion-item id="data.excelTemplates" (click)="downloadImportExcelTemplates()" button lines="none">
+    <ion-label class="bq-action">{{ 'DOWNLOAD_IMPORT_EXCEL_TEMPLATES' | translate }}</ion-label>
+  </ion-item>
+</ion-list>
+
+@if (machines().xenia || machines().sanremo) {
+  <app-section-title>{{ 'DATA_BACKUP.SECTION_MACHINES' | translate }}</app-section-title>
+  <ion-list class="bq-rows" inset>
+    @if (machines().xenia) {
+      <ion-item (click)="exportBrewByWeight('xenia')" button>
+        <ion-label class="bq-action">{{ 'DATA_BACKUP.EXPORT_BREW_BY_WEIGHT' | translate: { machine: 'Xenia' } }}</ion-label>
+      </ion-item>
+    }
+    @if (machines().sanremo) {
+      <ion-item (click)="exportBrewByWeight('sanremo')" button lines="none">
+        <ion-label class="bq-action">{{ 'DATA_BACKUP.EXPORT_BREW_BY_WEIGHT' | translate: { machine: 'Sanremo' } }}</ion-label>
+      </ion-item>
+    }
+  </ion-list>
+}

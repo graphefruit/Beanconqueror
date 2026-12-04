@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { showScreen as show } from './support/navigation';
 import { seedDatabase } from './support/seed';
+import { settingsPage } from './support/settings';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
 import { startsWith, text, type Language } from './support/texts';
@@ -82,8 +83,8 @@ for (const language of ['en', 'de'] as const) {
       page,
     }) => {
       await start(page, language);
-      await show(page, '/home/profile/settings');
-      const settings = page.locator('settings');
+      await show(page, '/home/profile/settings/daten');
+      const settings = settingsPage(page);
       const quality = settings.getByRole('slider', {
         name: t('PAGE_SETTINGS_IMAGE_QUALITY'),
         exact: true,

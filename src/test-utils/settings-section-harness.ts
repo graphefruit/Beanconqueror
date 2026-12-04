@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 import { defineCustomElement as defineCheckbox } from '@ionic/core/components/ion-checkbox.js';
+import { defineCustomElement as defineToggle } from '@ionic/core/components/ion-toggle.js';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
@@ -109,6 +110,7 @@ export class SectionHarness<T> {
   /** Call inside `beforeEach`. */
   public configure(): void {
     defineCheckbox();
+    defineToggle();
     this.given({});
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -150,6 +152,9 @@ export class SectionHarness<T> {
     });
   }
 
+  /** Inputs of the section, set before it renders, e.g. its group. */
+  public inputs: Readonly<Record<string, unknown>> = {};
+
   public async render(language: 'en' | 'de' = 'en'): Promise<HTMLElement> {
     const storage = TestBed.inject(UISettingsStorage);
     await storage.initializeStorage();
@@ -158,6 +163,9 @@ export class SectionHarness<T> {
     translate.setTranslation(language, language === 'en' ? en : de);
     translate.use(language);
     this.fixture = TestBed.createComponent(this.section);
+    for (const [name, value] of Object.entries(this.inputs)) {
+      this.fixture.componentRef.setInput(name, value);
+    }
     await this.settle();
     return this.element;
   }
@@ -166,8 +174,8 @@ export class SectionHarness<T> {
     this.fixture.detectChanges();
     await this.fixture.whenStable();
     await until(() =>
-      [...this.element.querySelectorAll('ion-checkbox')].every(
-        (each) => each.getAttribute('role') === 'checkbox',
+      [...this.element.querySelectorAll('ion-checkbox, ion-toggle')].every(
+        (each) => each.hasAttribute('role'),
       ),
     );
     // Ionic writes a changed control, e.g. a checkbox set back after a failed
@@ -189,7 +197,15 @@ export class SectionHarness<T> {
     return this.checkboxes().find((each) => nameOf(each) === name);
   }
 
-  /** Taps the checkbox and waits until the change is stored. */
+  public switches(): HTMLElement[] {
+    return [...this.element.querySelectorAll<HTMLElement>('ion-toggle')];
+  }
+
+  public switch(name: string): HTMLElement | undefined {
+    return this.switches().find((each) => nameOf(each) === name);
+  }
+
+  /** Taps the checkbox or switch and waits until the change is stored. */
   public async tap(element: HTMLElement): Promise<void> {
     const before = element.getAttribute('aria-checked');
     element.click();
@@ -197,6 +213,61 @@ export class SectionHarness<T> {
     await until(() => element.getAttribute('aria-checked') !== before);
     await this.fixture.whenStable();
     this.fixture.detectChanges();
+  }
+
+  /** The button of the choice row of a setting, found by its shown name. */
+  public choiceRow(name: string): HTMLButtonElement | undefined {
+    return [
+      ...this.element.querySelectorAll<HTMLButtonElement>(
+        'app-choice-row button',
+      ),
+    ].find((each) => each.querySelector('.label')?.textContent.trim() === name);
+  }
+
+  /**
+   * Opens the choice of a row, chooses `value` in its sheet (or closes it
+   * without one) and waits until the page is settled.
+   */
+  public async choose(name: string, value?: unknown): Promise<void> {
+    this.modal.onWillDismiss.and.resolveTo(
+      value === undefined
+        ? { data: undefined, role: 'cancel' }
+        : { data: value, role: 'choose' },
+    );
+    const row = this.choiceRow(name);
+    if (!row) {
+      throw new Error(`No choice row named ${name}`);
+    }
+    row.click();
+    await this.settle();
+    await this.fixture.whenStable();
+    await this.settle();
+  }
+
+  /** The options the last opened choice offered, and the value it marked. */
+  public offered(): { options: { value: unknown }[]; value: unknown } {
+    const props = (
+      this.modalCtrl.create.calls.mostRecent().args[0] as {
+        componentProps: { options: { value: unknown }[]; value: unknown };
+      }
+    ).componentProps;
+    return { options: props.options, value: props.value };
+  }
+
+  /** The value field of the stepper of a setting, found by its name. */
+  public stepper(name: string): HTMLInputElement | undefined {
+    return [
+      ...this.element.querySelectorAll<HTMLInputElement>('app-stepper input'),
+    ].find((each) => each.getAttribute('aria-label')?.split(',')[0] === name);
+  }
+
+  /** Types a value into a stepper and waits until the page is settled. */
+  public async typeInto(field: HTMLInputElement, text: string): Promise<void> {
+    field.value = text;
+    field.dispatchEvent(new Event('change'));
+    await this.settle();
+    await this.fixture.whenStable();
+    await this.settle();
   }
 
   /** A field of the section that its template uses. */

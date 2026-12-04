@@ -1,22 +1,19 @@
-.known-heading {
-  margin: 12px 0 4px;
-  font-size: var(--bq-type-body);
+// Heading, card and rows are the building blocks of _bq-blocks.scss.
+:host {
+  display: block;
 }
 
-// Connected on another phone: its id does not work here on iOS.
-.known-other-phone {
-  opacity: 0.6;
+.known-name {
+  font-weight: 600;
+  color: var(--bq-text-primary);
 }
 
-.known-id {
-  font-style: italic;
+ion-label p {
+  color: var(--bq-text-secondary);
 }
 
-ion-list ion-item ion-button ion-icon {
-  top: 0;
-}
-
-// A name with a serial number has no space to wrap at.
+// The id of a device on iOS has no space to wrap at; the name keeps to one
+// line (bq-oneline).
 ion-label {
   overflow-wrap: anywhere;
 }

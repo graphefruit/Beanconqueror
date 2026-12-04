@@ -5,7 +5,7 @@ import { suggestionField } from './support/beans';
 import { setParameter } from './support/brew-form';
 import { contrast, firstColour } from './support/colour';
 import { startWithSkippedFirstRun } from './support/first-run';
-import { openFromProfile } from './support/profile';
+import { openFromProfile, settingsGroupPage } from './support/profile';
 import { readStoredValue } from './support/stored-values';
 
 interface StoredBean {
@@ -42,7 +42,7 @@ async function showTab(page: Page, name: string): Promise<void> {
 
 /** The variety information is switched off in a fresh install. */
 async function enableVarietyInformation(page: Page): Promise<void> {
-  await openFromProfile(page, 'Bean parameters');
+  await openFromProfile(page, 'Bean fields');
   await page.getByText('Manage parameters', { exact: true }).click();
   await showTab(page, 'Variety information');
   await setParameter(page, 'Enable variety information', true);
@@ -51,6 +51,12 @@ async function enableVarietyInformation(page: Page): Promise<void> {
   await page
     .getByRole('banner')
     .filter({ hasText: 'Bean parameters' })
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  // The parameters open from the settings group Beans; back to the hub.
+  await expect(page).toHaveURL(/\/home\/profile\/settings\/bohnen$/);
+  await settingsGroupPage(page)
+    .getByRole('banner')
     .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/profile$/);

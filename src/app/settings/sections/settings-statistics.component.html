@@ -1,32 +1,21 @@
-<ion-card class="margin-top-20">
-  <ion-card-content>
-    <ion-card-title>{{ "PAGE_SETTINGS_MANAGE_STATISTICS" | translate }}</ion-card-title>
-    <!-- The archive has checkboxes of the same title; these name the section. -->
-    <ion-item>
-      <ion-select [ngModel]="settings().statistics.bean_date_field" (ngModelChange)="editor.change({ statistics: { bean_date_field: $event } })"
-        cancelText="{{'CANCEL'| translate }}" okText="{{'CHOOSE'| translate }}">
-        <div slot="label">{{ "PAGE_SETTINGS_STATISTIC_BEAN_DATE_FIELD" | translate }}</div>
-        <ion-select-option value="{{STATISTIC_BEAN_DATE_FIELD_ENUM.ADDED}}">{{
-          "PAGE_SETTINGS_STATISTIC_BEAN_DATE_FIELD_ADDED" | translate }}</ion-select-option>
-        <ion-select-option value="{{STATISTIC_BEAN_DATE_FIELD_ENUM.ROAST}}">{{
-          "BEAN_DATA_ROASTING_DATE" | translate }}</ion-select-option>
-        <ion-select-option value="{{STATISTIC_BEAN_DATE_FIELD_ENUM.BUY}}">{{
-          "BEAN_DATA_BUY_DATE" | translate }}</ion-select-option>
-        <ion-select-option value="{{STATISTIC_BEAN_DATE_FIELD_ENUM.OPEN}}">{{
-          "BEAN_DATA_OPEN_DATE" | translate }}</ion-select-option>
-      </ion-select>
-    </ion-item>
-    <ion-item>
-      <ion-checkbox label-placement='start'
-        [ngModel]="settings().statistics.show_archived_preparations" (ngModelChange)="editor.change({ statistics: { show_archived_preparations: $event } })">
-        <div class='ion-label'><span aria-hidden="true">{{ "PAGE_SETTINGS_SHOW_ARCHIVED_PREPARATIONS" | translate }}</span><span class="visually-hidden">{{ "PAGE_SETTINGS_SHOW_ARCHIVED_PREPARATIONS" | translate }}, {{ "PAGE_SETTINGS_MANAGE_STATISTICS" | translate }}</span></div>
-      </ion-checkbox>
-    </ion-item>
-    <ion-item lines="none">
-      <ion-checkbox label-placement='start'
-        [ngModel]="settings().statistics.show_archived_mills" (ngModelChange)="editor.change({ statistics: { show_archived_mills: $event } })">
-        <div class='ion-label'><span aria-hidden="true">{{ "PAGE_SETTINGS_SHOW_ARCHIVED_MILLS" | translate }}</span><span class="visually-hidden">{{ "PAGE_SETTINGS_SHOW_ARCHIVED_MILLS" | translate }}, {{ "PAGE_SETTINGS_MANAGE_STATISTICS" | translate }}</span></div>
-      </ion-checkbox>
-    </ion-item>
-  </ion-card-content>
-</ion-card>
+<app-section-title>{{ "PAGE_SETTINGS_MANAGE_STATISTICS" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item>
+    <app-choice-row controlId="statistics.beanDateField" [label]="'PAGE_SETTINGS_STATISTIC_BEAN_DATE_FIELD' | translate"
+      [valueLabel]="beanDateFieldLabel() | translate" (opened)="chooseBeanDateField()" />
+  </ion-item>
+  <ion-item>
+    <ion-toggle id="statistics.archivedPreparations" justify="space-between"
+      [checked]="settings().statistics.show_archived_preparations"
+      (ionChange)="editor.change({ statistics: { show_archived_preparations: $event.detail.checked } })">
+      {{ "SETTINGS_ROW.COUNT_ARCHIVED_PREPARATIONS" | translate }}
+    </ion-toggle>
+  </ion-item>
+  <ion-item>
+    <ion-toggle id="statistics.archivedMills" justify="space-between"
+      [checked]="settings().statistics.show_archived_mills"
+      (ionChange)="editor.change({ statistics: { show_archived_mills: $event.detail.checked } })">
+      {{ "SETTINGS_ROW.COUNT_ARCHIVED_MILLS" | translate }}
+    </ion-toggle>
+  </ion-item>
+</ion-list>

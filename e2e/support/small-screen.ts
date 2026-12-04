@@ -2,12 +2,15 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { waitForAnimations } from './layout';
 import {
+  atCardEdge,
   clippedTexts,
+  onSeveralLines,
   outsideViewport,
   overflowing,
   smallTargets,
   type Edge,
   type Extent,
+  type RowContent,
   type Target,
   type TargetException,
   type TextBox,
@@ -264,4 +267,104 @@ export async function expectTapTargets(
   expect(smallTargets(targets, min, exceptions), 'small tap targets').toEqual(
     [],
   );
+}
+
+/**
+ * The texts and controls of the rows in the cards of the front page
+ * (`ion-list.bq-rows`) keep at least `min` CSS pixels from the card's edges,
+ * where its rounded corners would cut them.
+ */
+export async function expectRowsInset(page: Page, min: number): Promise<void> {
+  const front = await frontPage(page);
+  const contents: RowContent[] = await front.evaluate((root) => {
+    const items = [...root.querySelectorAll('ion-list.bq-rows ion-item')];
+    // The underline of a field is drawn by its row, in Ionic's shadow root.
+    const underlines = items
+      .filter((item) =>
+        item.querySelector(':scope > :is(ion-input, ion-textarea)'),
+      )
+      .flatMap((item) =>
+        [
+          ...(item.shadowRoot?.querySelectorAll('.item-native, .item-inner') ??
+            []),
+        ]
+          .filter(
+            (box) => parseFloat(getComputedStyle(box).borderBottomWidth) > 0,
+          )
+          .map((box) => ({
+            element: box,
+            label: `underline of ${item.querySelector('ion-input, ion-textarea')!.id}`,
+          })),
+      );
+    return [
+      ...items
+        .flatMap((item) => [...item.children])
+        .map((element) => ({ element, label: '' })),
+      ...underlines,
+    ]
+      .filter(({ element }) => element.checkVisibility())
+      .map((entry) => ({
+        ...entry,
+        rect: entry.element.getBoundingClientRect(),
+      }))
+      .filter(({ rect }) => rect.width > 0 && rect.height > 0)
+      .map(({ element, label, rect }) => {
+        const host = (element.getRootNode() as ShadowRoot).host ?? element;
+        const card = host.closest('ion-list.bq-rows')!.getBoundingClientRect();
+        const text = element.textContent?.trim().replace(/\s+/g, ' ');
+        return {
+          name:
+            label || `${element.tagName.toLowerCase()} "${text?.slice(0, 40)}"`,
+          start: rect.left - card.left,
+          end: card.right - rect.right,
+        };
+      });
+  });
+  expect(contents.length, 'rows in cards').toBeGreaterThan(0);
+  expect(atCardEdge(contents, min), 'row content at the card edge').toEqual([]);
+}
+
+/**
+ * Each text in `scope` stays on one line, e.g. a name that ends in "…" instead of breaking, and
+ * keeps its full text as title.
+ */
+export async function expectOneLine(scope: Locator): Promise<void> {
+  await expect(scope.first()).toBeVisible();
+  const untitled = await scope.evaluateAll((elements) =>
+    elements
+      .filter(
+        (element) =>
+          !element.getAttribute('title') ||
+          !element.textContent
+            ?.trim()
+            .startsWith(element.getAttribute('title')!),
+      )
+      .map((element) => element.textContent?.trim()),
+  );
+  expect(untitled, 'without its text as title').toEqual([]);
+  const texts = await scope.evaluateAll((elements) =>
+    elements.map((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return {
+        name: element.textContent?.trim() ?? '',
+        tops: [...range.getClientRects()].map((rect) => rect.top),
+      };
+    }),
+  );
+  expect(onSeveralLines(texts), 'on several lines').toEqual([]);
+}
+
+/**
+ * The texts in `scope` are not hyphenated. Chromium on Linux has no hyphenation dictionaries, so
+ * the style is checked instead of the lines.
+ */
+export async function expectNoHyphenation(scope: Locator): Promise<void> {
+  await expect(scope.first()).toBeVisible();
+  const hyphenated = await scope.evaluateAll((elements) =>
+    elements
+      .filter((element) => getComputedStyle(element).hyphens === 'auto')
+      .map((element) => element.textContent?.trim().slice(0, 40)),
+  );
+  expect(hyphenated, 'hyphenated').toEqual([]);
 }

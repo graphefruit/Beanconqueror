@@ -47,7 +47,7 @@ export interface BrewShareSource {
   };
   /** What the settings show on brew cards. */
   readonly listParameters: ListViewBrewParameter;
-  /** The rating is not 1 to 5 whole stars, so it is shown as a number. */
+  /** The rating is not 5 whole or half stars, so it is shown as a number. */
   readonly customRating: boolean;
   readonly texts: BrewShareTexts;
   readonly formatNumber: (value: number) => string;
@@ -81,7 +81,7 @@ export interface BrewShareCard {
 
 export const SHARE_CARD_MAX_STARS = 5;
 
-/** Whole stars out of 5, or the number of a custom rating. */
+/** Whole or half stars out of 5, or the number of a custom rating. */
 export interface ShareCardRating {
   readonly stars?: number;
   readonly value?: string;
@@ -251,7 +251,7 @@ export function shareCardRating(
   if (custom) {
     return { value: String(+rating.toFixed(2)) };
   }
-  return { stars: Math.min(SHARE_CARD_MAX_STARS, Math.round(rating)) };
+  return { stars: Math.min(SHARE_CARD_MAX_STARS, Math.round(rating * 2) / 2) };
 }
 
 export type Translate = (key: string, params?: object) => string;

@@ -4,8 +4,28 @@
 // Call-to-action fill (coral). Change it here and every accent button, checked
 // control and range fill follows in both modes.
 $bq-action-primary: #c73545;
-// Label on the fill: 5.22:1 on #c73545.
+// Label on the fill: 5.22:1.
 $bq-on-action-primary: #ffffff;
+
+// All six variables of an Ionic colour, or contrast, hover and pressed states
+// fall back to Ionic's defaults.
+// Shade follows Ionic's generator (12 % black) and is the pressed state.
+// Ionic's 10 % white tint drops white labels below 4.5:1 on coral (4.48:1), so
+// the hover tint stops at 8 %.
+@mixin colour-set($name, $fill, $on-fill, $tint: 8%) {
+  #{$name}: #{$fill};
+  #{$name}-rgb:
+    #{color.channel($fill, 'red')},
+    #{color.channel($fill, 'green')},
+    #{color.channel($fill, 'blue')};
+  #{$name}-contrast: #{$on-fill};
+  #{$name}-contrast-rgb:
+    #{color.channel($on-fill, 'red')},
+    #{color.channel($on-fill, 'green')},
+    #{color.channel($on-fill, 'blue')};
+  #{$name}-shade: #{color.mix(#000000, $fill, 12%)};
+  #{$name}-tint: #{color.mix(#ffffff, $fill, $tint)};
+}
 
 // Beanconqueror design tokens (light/dark), derived from the design handoff.
 // Single source for brand values; components consume the semantic --bq-* names,
@@ -15,11 +35,11 @@ $bq-on-action-primary: #ffffff;
   // Palette
   --bq-palette-espresso-900: #{mode.$espresso-900};
   --bq-palette-espresso-1000: #{mode.$espresso-1000};
+  --bq-palette-espresso-1100: #{mode.$espresso-1100};
   --bq-palette-sand-400: #d4c4b0;
   --bq-palette-cream-300: #{mode.$cream-300};
   --bq-palette-cream-200: #{mode.$cream-200};
   --bq-palette-white: #{mode.$white};
-  --bq-palette-coral-aa: #{$bq-action-primary};
   --bq-palette-caramel-aa: #825634;
 
   // Surfaces and text that change with the mode
@@ -27,24 +47,32 @@ $bq-on-action-primary: #ffffff;
 
   // Surfaces
   --bq-surface-mid: var(--bq-palette-sand-400);
-  // Tile behind a decorative row icon (caramel tint, handoff settings rows).
-  // The icon on it carries the contrast, not the tile.
-  --bq-surface-icon: rgba(194, 133, 89, 0.12);
+  // Fill of the redesigned screens: tile behind a row icon, search field,
+  // chosen row. Lighter than the page and off the white card (handoff fill
+  // #F3E9DC); the icon on it carries the contrast, not the tile.
+  --bq-surface-icon: color-mix(
+    in srgb,
+    var(--bq-palette-cream-200) 60%,
+    var(--bq-palette-white)
+  );
   // Status and navigation bar, browser theme-color: the page colour of each
   // mode. Both live on :root so the theme service can read the target mode's
   // value before the palette class switches. Native plugins take plain hex, so
   // these must resolve to a #rrggbb palette value. src/index.html and the
   // Android resources (bq_system_bar) repeat them because they cannot read CSS.
   --bq-system-bar-light: var(--bq-palette-cream-200);
-  --bq-system-bar-dark: var(--bq-palette-espresso-900);
+  --bq-system-bar-dark: var(--bq-palette-espresso-1100);
 
   // Text
-  --bq-text-link: #9e2d45;
-  --bq-text-on-accent: #{$bq-on-action-primary};
+  --bq-text-link: var(--bq-text-accent);
   --bq-nav-inactive: #75604f;
 
-  // Actions
-  --bq-action-primary: var(--bq-palette-coral-aa);
+  // Actions. The fill and its label, shade and tint are Ionic's `accent`.
+  @include colour-set(
+    '--bq-action-primary',
+    $bq-action-primary,
+    $bq-on-action-primary
+  );
   --bq-action-secondary: var(--bq-palette-caramel-aa);
 
   // Borders and focus
@@ -68,10 +96,10 @@ $bq-on-action-primary: #ffffff;
   --bq-control-border-width: 2px;
   --bq-control-surface: var(--bq-palette-white);
   --bq-control-size: 22px;
-  // Placeholder text at full opacity: 5.93:1 (dark 6.83:1).
-  --bq-text-placeholder: #75604f;
-  // Error border and message, same hue as the text accent: 7.20:1 (dark 6.30:1).
-  --bq-control-error: #9e2d45;
+  // Placeholder text at full opacity: 6.76:1, 4.90:1 on the page (dark 7.44:1).
+  --bq-text-placeholder: #6a5849;
+  // Error border and message, the text accent: 7.20:1 (dark 6.30:1).
+  --bq-control-error: var(--bq-text-accent);
   // Inactive range track. One value for both modes: 4.41:1 on white, 3.20:1 on
   // cream, 3.58:1 on dark cards; the handoff's translucent dark track was 2.54:1.
   --bq-control-track: #8a7464;
@@ -89,7 +117,7 @@ $bq-on-action-primary: #ffffff;
   // Segmented control: a track with the chosen option as a raised pill. The
   // track is opaque: translucent buttons overlap at their edges and draw seams.
   // Labels 6.51:1 on the track, 7.20:1 on the pill; the pill's accent outline
-  // 4.23:1 against the track (dark 8.60:1, 6.91:1 and 5.13:1).
+  // 4.23:1 against the track (dark 8.72:1, 7.49:1 and 5.20:1).
   --bq-segment-track: var(--bq-surface-mid);
   --bq-segment-selected: var(--bq-palette-white);
   --bq-shadow-segment: 0 1px 3px rgba(33, 25, 20, 0.15);
@@ -113,6 +141,9 @@ $bq-on-action-primary: #ffffff;
   // text, two stat cards side by side, and exactly the width left on a 768px
   // portrait tablet after the gutters.
   --bq-content-max-width: 720px;
+  // A detail beside its list, e.g. a settings group beside the profile hub:
+  // a narrower column, as the list takes part of the screen.
+  --bq-pane-max-width: 600px;
   // Minimum space between the column and the screen edge.
   --bq-content-gutter: var(--bq-space-6);
   // A single full-width button stops here and is centred.
@@ -227,6 +258,8 @@ $bq-font-stack-base:
   // so these follow a smaller text size but never exceed their design size.
   --bq-type-tab-label: min(var(--bq-type-caption), 14px);
   --bq-type-screen-title: min(var(--bq-type-title), 28px);
+  // Title of a sub page head (.bq-head), between a back button and actions.
+  --bq-type-head-title: min(var(--bq-type-lead), 18px);
 
   // Line heights, unitless so they scale with the font size.
   --bq-leading-display: 1.2;
@@ -289,18 +322,17 @@ brew-timer,
 :root.ion-palette-dark.ios {
   @include mode.dark;
   --bq-surface-icon: rgba(194, 133, 89, 0.2);
+  --bq-surface-mid: #3a2f26;
 
-  // As the text accent: #EA495B misses AA on dark cards.
-  --bq-text-link: #ff7a88;
-  // 8.66:1 on the page, 7.89:1 on the tab bar.
+  // 9.38:1 on the page, 7.89:1 on the tab bar.
   --bq-nav-inactive: #c4b5a6;
 
   --bq-action-secondary: #925c38;
 
   --bq-border-subtle: rgba(255, 255, 255, 0.1);
-  // A solid edge where the border is the element's outline (UI 3:1): 3.55:1
-  // on the page, 3.24:1 on cards. Translucent white only reached ~1.3:1.
-  --bq-border-strong: #806e5e;
+  // A solid edge where the border is the element's outline (UI 3:1): 4.56:1
+  // on the page, 3.84:1 on cards. Translucent white only reached ~1.3:1.
+  --bq-border-strong: #8c7a6a;
   --bq-border-card: rgba(234, 217, 196, 0.14);
   --bq-focus-ring: var(--bq-palette-white);
   --bq-focus-ring-gap: var(--bq-palette-espresso-900);
@@ -308,13 +340,11 @@ brew-timer,
   --bq-control-border: #b8a898;
   // Transparent: the control shows the dark card behind it.
   --bq-control-surface: transparent;
-  --bq-text-placeholder: #b8a898;
-  --bq-control-error: #ff7a88;
+  --bq-text-placeholder: #c2af9c;
   --bq-control-toggle-off: #8a7464;
   --bq-control-toggle-off-border: var(--bq-palette-cream-200);
   // The pill takes the page colour, darker than the track around it.
-  --bq-segment-track: #3a302a;
-  --bq-segment-selected: var(--bq-palette-espresso-900);
+  --bq-segment-selected: var(--bq-surface-page);
   // A list item, not `none`: it is combined with the outline.
   --bq-shadow-segment: 0 0 0 transparent;
 
@@ -330,14 +360,7 @@ brew-timer,
 
 // ── Ionic base mapping ──────────────────────────────────────────────────────
 // Surfaces, text, bars and borders. The accent (call to action) follows below.
-@mixin ionic-base(
-  $background,
-  $text,
-  $card,
-  $nav-selected,
-  $nav-inactive,
-  $border
-) {
+@mixin ionic-base($background, $text, $card, $border) {
   --ion-background-color: #{$background};
   --ion-background-color-rgb:
     #{color.channel($background, 'red')},
@@ -353,8 +376,8 @@ brew-timer,
   --ion-header-background-color: #{$background};
   --ion-toolbar-color: #{$text};
   --ion-tab-bar-background: #{$card};
-  --ion-tab-bar-color: #{$nav-inactive};
-  --ion-tab-bar-color-selected: #{$nav-selected};
+  --ion-tab-bar-color: var(--bq-nav-inactive);
+  --ion-tab-bar-color-selected: var(--bq-text-accent);
   --ion-border-color: #{$border};
   --ion-item-border-color: #{$border};
   // Alert and action sheet read this; without it they fall back to the page
@@ -400,11 +423,9 @@ brew-timer,
 :root.md,
 :root.ios {
   @include ionic-base(
-    #ead9c4,
-    #211914,
-    #ffffff,
-    #9e2d45,
-    #75604f,
+    mode.$cream-200,
+    mode.$espresso-900,
+    mode.$white,
     rgba(33, 25, 20, 0.14)
   );
 }
@@ -412,43 +433,22 @@ brew-timer,
 :root.ion-palette-dark.md,
 :root.ion-palette-dark.ios {
   @include ionic-base(
-    #211914,
-    #ffffff,
-    #2a211a,
-    #ff7a88,
-    #c4b5a6,
+    mode.$espresso-1100,
+    mode.$white,
+    mode.$espresso-1000,
     rgba(255, 255, 255, 0.1)
   );
 }
 
 // ── Ionic colours ───────────────────────────────────────────────────────────
-// All six variables of an Ionic colour, or contrast, hover and pressed states
-// fall back to Ionic's defaults.
-// Shade follows Ionic's generator (12 % black) and is the pressed state.
-// Ionic's 10 % white tint drops white labels below 4.5:1 on coral (4.48:1), so
-// the hover tint stops at 8 %.
-@mixin ionic-color($name, $fill, $on-fill, $tint: 8%) {
-  --ion-color-#{$name}: #{$fill};
-  --ion-color-#{$name}-rgb:
-    #{color.channel($fill, 'red')}, #{color.channel($fill, 'green')},
-    #{color.channel($fill, 'blue')};
-  --ion-color-#{$name}-contrast: #{$on-fill};
-  --ion-color-#{$name}-contrast-rgb:
-    #{color.channel($on-fill, 'red')}, #{color.channel($on-fill, 'green')},
-    #{color.channel($on-fill, 'blue')};
-  --ion-color-#{$name}-shade: #{color.mix(#000000, $fill, 12%)};
-  --ion-color-#{$name}-tint: #{color.mix(#ffffff, $fill, $tint)};
-}
-
-// The legacy templates use color="accent" for their main buttons, so mapping
-// accent onto the CTA fill switches them without touching templates.
-// The dark theme keeps the same fill: white on coral passes there too, while
-// the lighter dark-mode text accent would not carry a white label.
-:root.md,
-:root.ios,
-:root.ion-palette-dark.md,
-:root.ion-palette-dark.ios {
-  @include ionic-color(accent, $bq-action-primary, $bq-on-action-primary);
+// The legacy templates use color="accent" for their main buttons; it reads the
+// call-to-action set above, the same fill in both modes (white on coral passes
+// there too, while the lighter dark-mode text accent would not carry a white
+// label).
+:root {
+  @each $suffix in '', '-rgb', '-contrast', '-contrast-rgb', '-shade', '-tint' {
+    --ion-color-accent#{$suffix}: var(--bq-action-primary#{$suffix});
+  }
 }
 
 // Danger is the text accent, so there is one red in the app. Outline and
@@ -458,18 +458,26 @@ brew-timer,
 // 5.51:1 (light / dark).
 :root.md,
 :root.ios {
-  @include ionic-color(danger, #9e2d45, #ffffff);
-  @include ionic-color(success, #2f5e4c, #ffffff);
-  @include ionic-color(secondary, #825634, #ffffff);
+  @include colour-set(
+    '--ion-color-danger',
+    mode.$text-accent-light,
+    mode.$white
+  );
+  @include colour-set('--ion-color-success', #2f5e4c, mode.$white);
+  @include colour-set('--ion-color-secondary', #825634, mode.$white);
 }
 
 :root.ion-palette-dark.md,
 :root.ion-palette-dark.ios {
   // White on the light dark-mode red is 2.50:1; espresso reaches 6.91:1.
-  @include ionic-color(danger, #ff7a88, #211914);
+  @include colour-set(
+    '--ion-color-danger',
+    mode.$text-accent-dark,
+    mode.$espresso-900
+  );
   // Any white tint takes the white label below 4.5:1, so hover keeps the fill.
-  @include ionic-color(success, #34806a, #ffffff, 0%);
-  @include ionic-color(secondary, #925c38, #ffffff);
+  @include colour-set('--ion-color-success', #34806a, mode.$white, 0%);
+  @include colour-set('--ion-color-secondary', #925c38, mode.$white);
 }
 
 // Ionic only generates colour classes for its built-in palette.

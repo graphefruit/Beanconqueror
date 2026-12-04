@@ -16,5 +16,47 @@
         "message": "ion-slides is gone since Ionic 7, and .icon-inner sits in the shadow root of ion-icon: the selector cannot match."
       }
     ]
-  }
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/app/info/**/*.scss",
+        "src/app/profile/**/*.scss",
+        "src/app/settings/group/**/*.scss",
+        "src/components/ui/**/*.scss",
+        "src/theme/_bq-blocks.scss"
+      ],
+      "rules": {
+        "color-no-hex": true,
+        "property-disallowed-list": [
+          ["backdrop-filter", "-webkit-backdrop-filter"],
+          {
+            "message": "No backdrop-filter: older devices stutter with blur (R12)."
+          }
+        ],
+        "declaration-property-value-allowed-list": [
+          {
+            "transition-property": [
+              "/^(none|(transform|opacity)(\\s*,\\s*(transform|opacity))*)$/"
+            ],
+            "transition": [
+              "/^(none|(transform|opacity)\\b[^,]*(,\\s*(transform|opacity)\\b[^,]*)*)$/"
+            ]
+          },
+          {
+            "message": "Transitions only on transform and opacity (R12)."
+          }
+        ],
+        "declaration-property-value-disallowed-list": [
+          {
+            "animation": ["/\\binfinite\\b/"],
+            "animation-iteration-count": ["/\\binfinite\\b/"]
+          },
+          {
+            "message": "No endless animation unless bound to a running process (R12)."
+          }
+        ]
+      }
+    }
+  ]
 }

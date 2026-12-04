@@ -230,10 +230,10 @@
             <ion-item style='margin-top:-10px;'>
               <ion-range [rangeLabel]="'BREW_DATA_RATING' | translate" rangeOfMax  style="padding-left:10px;padding-top:0;padding-bottom:0px;padding-right:0px;" [value]="shown().rating" [max]="settings.bean_rating" [step]="$safeNavigationMigration(settings?.bean_rating_steps)"  disabled="true" min="0" snaps="true">
                 <div slot="end">
-                  @if (shown().rating !== 0 && !customRatingRange) {
+                  @if (shown().rating !== 0 && !customRatingRange()) {
                     <ngx-stars #beanRating [color]="'#BFB9B0'"  [initialStars]="shown().rating"  [maxStars]="5"  [readonly]="true" [wholeStars]="true" class="ion-float-right brew-stars"  />
                   }
-                  @if (shown().rating > 0 && customRatingRange) {
+                  @if (shown().rating > 0 && customRatingRange()) {
                     <div  class="ion-text-right">
                       <ion-badge>{{shown().rating | toFixed: 2}}</ion-badge>
                     </div>

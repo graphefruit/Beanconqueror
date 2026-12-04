@@ -1,0 +1,484 @@
+// Building blocks of the redesigned screens (Bausteine V2.1), mapped onto
+// Ionic. A screen opts in through the classes below; legacy screens keep their
+// look. Values come from bq-tokens.scss only.
+//
+// Rules sit under :root so they win over the app-wide component rules in
+// app.scss whatever their order.
+
+// The pages of the profile hub, the device pages, the info pages and the
+// import sheet.
+$hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log-view, contact, about, app-import-sheet';
+
+:root {
+  // ── What every hub page shares ────────────────────────────────────────────
+  :is(#{$hub-pages}) {
+    // A long word breaks with a hyphen at large text sizes (html[lang]).
+    hyphens: auto;
+
+    // Ionic ends the label of a switch or select in "…" (white-space: nowrap
+    // in its shadow root); at large text sizes it wraps instead, and gives way
+    // to the track of a switch, which keeps its size.
+    :is(ion-toggle, ion-select)::part(label) {
+      min-width: 0;
+      white-space: normal;
+      overflow: visible;
+      overflow-wrap: anywhere;
+    }
+
+    // The handle slides in a box as wide as the track; shifted to the end it
+    // would reach past the row as empty overflow.
+    ion-toggle::part(track) {
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    // Every button is a touch target, not the 40px of the legacy screens.
+    ion-button {
+      height: auto;
+      min-height: var(--bq-touch-target);
+      min-width: var(--bq-touch-target);
+    }
+
+    // Without a colour, Ionic draws outline and clear buttons in its primary,
+    // which is close to the background in dark mode; they are drawn in ink.
+    ion-button:not([color]):is(.button-clear, .button-outline) {
+      --color: var(--bq-text-primary);
+      --border-color: var(--bq-text-primary);
+    }
+
+    // The one main action (bq-primary, coral) and a second one (bq-secondary,
+    // outline) are pills as wide as their text, in the letters of the rows.
+    ion-button:is(.bq-primary, .bq-secondary) {
+      --border-radius: var(--bq-radius-pill);
+      --padding-start: calc(var(--bq-space-4) + var(--bq-space-1));
+      --padding-end: calc(var(--bq-space-4) + var(--bq-space-1));
+      margin: 0;
+      font-size: var(--bq-type-body);
+      font-weight: 600;
+      letter-spacing: normal;
+    }
+
+    ion-button.bq-secondary {
+      font-weight: 500;
+    }
+
+    // A text button beside them, e.g. Cancel, in coral.
+    ion-button.bq-text {
+      --color: var(--bq-text-accent);
+      margin: 0;
+      font-weight: 600;
+      letter-spacing: normal;
+    }
+
+    // Buttons side by side; they wrap at large text sizes.
+    .bq-btnline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--bq-space-2);
+    }
+
+    // ion-accordion clips its header row, so the focus ring sits inside.
+    ion-accordion > ion-item[slot='header'].ion-focused {
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+
+    // Quiet like the chevron of a row. Ionic adds the icon itself, so no
+    // component style reaches it.
+    ion-accordion > ion-item[slot='header'] .ion-accordion-toggle-icon {
+      color: var(--bq-text-secondary);
+    }
+  }
+
+  // Ionic sets the room for the icon and the clear button in rem, which grows
+  // with the text size and leaves little for the text. It follows the icons.
+  ion-searchbar.settings-search.md .searchbar-input {
+    padding-inline-start: calc(
+      var(--bq-space-4) + 1.3125rem + var(--bq-space-2)
+    );
+    padding-inline-end: calc(var(--bq-space-3) + 1.375rem + var(--bq-space-2));
+  }
+
+  // ── Head: ion-toolbar.bq-head ─────────────────────────────────────────────
+  // One line in every width: a long title ends in an ellipsis instead of
+  // wrapping into the buttons. Bar chrome keeps its size at large text sizes
+  // (see --bq-type-screen-title).
+  ion-toolbar.bq-head {
+    --min-height: 52px;
+
+    ion-title {
+      font-size: var(--bq-type-head-title);
+      font-weight: 700;
+      line-height: var(--bq-leading-heading);
+      text-align: center;
+      white-space: nowrap;
+    }
+  }
+
+  // Back is a plain chevron in ink, not the filled circle of the legacy
+  // screens.
+  ion-toolbar.bq-head ion-back-button {
+    --color: var(--bq-text-primary);
+    --background: transparent;
+    --icon-font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+  }
+
+  // Tab level: large title on the left.
+  ion-toolbar.bq-head--main ion-title {
+    font-size: var(--bq-type-screen-title);
+    text-align: start;
+  }
+
+  // ── Section title above a card of rows ────────────────────────────────────
+  .bq-section-title {
+    margin: 0;
+    padding: var(--bq-space-4) var(--bq-space-4) var(--bq-space-2);
+    font-size: var(--bq-type-caption);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  // A sentence that leads into a page, above its first card. Its words fit a
+  // line; hyphenated they only read worse ("usu-ally").
+  .bq-lead {
+    hyphens: manual;
+    margin: 0;
+    padding: var(--bq-space-4) var(--bq-space-4) var(--bq-space-2);
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  // A card first on its page, without a title, keeps off the head.
+  ion-content > ion-list.bq-rows:first-child {
+    margin-top: var(--bq-space-4);
+  }
+
+  // ── Rows in a card: ion-list.bq-rows[inset] with ion-item ─────────────────
+  // The section title above sets the gap to the card; Ionic's inset margin
+  // and list padding would leave the title floating. Cards keep the page
+  // gutter of the concept, the title sits a little further in.
+  ion-list.bq-rows {
+    margin: 0 var(--bq-space-3);
+    padding-block: 0;
+    background: var(--bq-surface-card);
+    border: 1px solid var(--bq-border-card);
+    border-radius: var(--bq-radius-card);
+
+    // app.scss takes the padding off every row; a card keeps its text and
+    // controls off its edge.
+    ion-item {
+      --background: var(--bq-surface-card);
+      --min-height: 48px;
+      --padding-start: var(--bq-space-4);
+      --inner-padding-end: var(--bq-space-4);
+      // A row that opens a page ends in a quiet chevron (detail="true").
+      --detail-icon-color: var(--bq-text-secondary);
+      --detail-icon-opacity: 1;
+    }
+
+    // An icon in a circle at the start of a row, e.g. the kind of a device.
+    .bq-iconcircle {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      width: var(--bq-space-8);
+      height: var(--bq-space-8);
+      margin-inline-end: var(--bq-space-3);
+      border-radius: var(--bq-radius-pill);
+      background: var(--bq-surface-icon);
+      color: var(--bq-text-primary);
+
+      // The global icon colour is a faint legacy tone; the icon takes the ink.
+      ion-icon {
+        font-size: var(--bq-space-4);
+        color: inherit;
+      }
+    }
+
+    // The row of what is shown beside the list (tablet): area and an ink
+    // stripe on the native box, which would cover a stripe on the row itself.
+    ion-item[aria-current='true'] {
+      --background: var(--bq-surface-icon);
+
+      &::part(native) {
+        box-shadow: inset 3px 0 0 var(--bq-text-primary);
+      }
+
+      &:dir(rtl)::part(native) {
+        box-shadow: inset -3px 0 0 var(--bq-text-primary);
+      }
+
+      .bq-state {
+        font-weight: 600;
+      }
+    }
+
+    // A row that does something instead of opening a page: its label in
+    // coral, without a chevron.
+    .bq-action {
+      font-weight: 600;
+      color: var(--bq-text-accent);
+    }
+
+    // A state as the first line of a card, e.g. the last backup.
+    .bq-status {
+      margin: 0;
+      font-size: var(--bq-type-body);
+      font-weight: 600;
+      line-height: var(--bq-leading-body);
+      color: var(--bq-text-primary);
+    }
+
+    // What is no row inside a card: a main button with its note under it.
+    // The card is a list, so it is a list item (role="listitem") all the same.
+    .bq-block {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--bq-space-2);
+      padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-3);
+    }
+
+    // State line under the label, e.g. "Acaia Pearl S connected": quiet and
+    // small, clearly below the label.
+    .bq-state {
+      margin: 0;
+      font-size: var(--bq-type-micro);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+
+    // The inset list clips its rows, so the focus ring sits inside the row,
+    // or inside the switch or box that fills it. Ionic raises the native box
+    // of a row above the row itself, which would hide a ring on the row; it
+    // is drawn on that box. The outer rows round their corners like the card,
+    // and the ring follows them instead of being cut off there.
+    ion-item.ion-focused {
+      outline: none;
+    }
+
+    ion-item.ion-focused::part(native),
+    :is(ion-toggle, ion-checkbox, ion-radio):focus-visible,
+    :is(ion-radio, ion-select).ion-focused {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+
+    > ion-item:first-of-type::part(native),
+    > ion-item:first-of-type
+      > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+      border-start-start-radius: var(--bq-radius-card);
+      border-start-end-radius: var(--bq-radius-card);
+    }
+
+    > ion-item:last-of-type::part(native),
+    > ion-item:last-of-type
+      > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+      border-end-start-radius: var(--bq-radius-card);
+      border-end-end-radius: var(--bq-radius-card);
+    }
+
+    // A choice sheet: rows with ion-radio, the chosen one in ink; boxes, too.
+    ion-radio {
+      --color-checked: var(--bq-text-primary);
+    }
+
+    // A slider on its own row under its label, in ink.
+    ion-range {
+      --bar-background-active: var(--bq-text-primary);
+      --knob-background: var(--bq-text-primary);
+      width: 100%;
+    }
+
+    // While the page scrolls the sliders are disabled against a swipe
+    // (scroll-lock.ts); Ionic would fade their label and value below AA
+    // meanwhile. Only the track greys.
+    ion-range.range-disabled {
+      opacity: 1;
+
+      &::part(label),
+      > [slot] {
+        opacity: 1;
+      }
+    }
+
+    ion-range::part(label) {
+      color: var(--bq-text-primary);
+    }
+
+    // A field ends in its underline, which keeps off the card edge like the
+    // text of the other rows.
+    ion-item:has(> ion-input, > ion-textarea) {
+      --padding-end: var(--bq-space-4);
+      --inner-padding-end: 0;
+    }
+
+    ion-checkbox {
+      --checkbox-background-checked: var(--bq-text-primary);
+      --border-color-checked: var(--bq-text-primary);
+      --checkmark-color: var(--bq-surface-card);
+    }
+  }
+
+  // Switches in ink: the coral is kept for the one call to action.
+  ion-list.bq-rows ion-toggle {
+    --track-background-checked: var(--bq-text-primary);
+    --handle-background-checked: var(--bq-surface-card);
+  }
+
+  // ── A value set with a stepper, its name before it ───────────────────────
+  // At large text sizes the stepper wraps below the name.
+  .bq-stepper-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--bq-space-1) var(--bq-space-3);
+    width: 100%;
+    // Without it the row grows with its hint and runs past a 320px screen
+    // (Safari).
+    min-width: 0;
+    padding-block: var(--bq-space-1);
+  }
+
+  .bq-stepper-label {
+    flex: 1 1 10em;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  // The explanation under name and stepper, across the whole row: beside the
+  // stepper it would be squeezed into a narrow column.
+  .bq-stepper-hint {
+    flex-basis: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    margin: 0;
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  // A choice row fills its item, so the whole row opens the choice.
+  ion-item:has(> app-choice-row) {
+    --padding-start: 0;
+    --inner-padding-end: 0;
+  }
+
+  // ── Sheet: ion-modal.bq-sheet (opened by data-backup.component.ts) ────────
+  // As high as its content, at most the screen; an ion-content inside sizes to
+  // its content because --height is auto.
+  ion-modal.bq-sheet {
+    --height: auto;
+    --max-height: calc(100% - var(--bq-space-8));
+    // The sheet surface of the concept: between page and card, lighter than
+    // the page in light mode and darker than a card in dark mode.
+    --background: color-mix(
+      in srgb,
+      var(--bq-surface-page) 40%,
+      var(--bq-surface-card)
+    );
+
+    :is(ion-content, ion-toolbar) {
+      --background: color-mix(
+        in srgb,
+        var(--bq-surface-page) 40%,
+        var(--bq-surface-card)
+      );
+    }
+  }
+
+  // Tablets: an input sheet is a centred dialog (W14). It opens without
+  // breakpoints there, so it is no .modal-sheet.
+  &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
+    --width: min(440px, calc(100% - 2 * var(--bq-content-gutter)));
+    --max-height: 80%;
+    --border-radius: var(--bq-radius-card);
+  }
+
+  // ── List | detail on wide tablets (TabletLayoutService.split) ─────────────
+  // The list comes first in the DOM, so it is read and tabbed first.
+  .bq-split {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
+    height: 100%;
+
+    > * {
+      min-width: 0;
+      overflow-y: auto;
+    }
+
+    > :first-child {
+      border-inline-end: 1px solid var(--bq-border-subtle);
+    }
+  }
+
+  // A list beside its detail takes the full width of a tablet, not the
+  // reading column of app.scss: the detail gets what the list leaves. Each
+  // column keeps the gutter of its cards only, as on the tablet frame.
+  &.bq-tablet .ion-page.bq-split-page {
+    --bq-content-inset: 0px;
+  }
+
+  // ── A name without spaces, e.g. of a device with its serial number ───────
+  // One line ending in "…" instead of breaking inside the word. The full name
+  // stays the text (screen readers) and the title.
+  .bq-oneline {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+  }
+
+  // ── Reading column: running text stops at about 68 characters ────────────
+  .bq-measure {
+    max-width: 68ch;
+  }
+}
+
+// ── The row a jump from the search led to (focus-setting.ts) ──────────────
+// Area and ink stripe, no coral; it pulses only where motion is wanted.
+:root .bq-jump-target {
+  --background: var(--bq-surface-mid);
+  position: relative;
+}
+
+// The stripe on the start side, also right to left. It lies in the padding of
+// the row, clear of the rounded corners of its card, and above the native box
+// of the row (z-index 1 in Ionic), which would cover it.
+:root .bq-jump-target::before,
+:root .bq-jump-target::after {
+  position: absolute;
+  inset-block: var(--bq-space-2);
+  inset-inline-start: var(--bq-space-1);
+  z-index: 2;
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-text-primary);
+  pointer-events: none;
+}
+
+:root .bq-jump-target::before {
+  content: '';
+  inline-size: 3px;
+}
+
+// The pulse fades a wider stripe in and out: opacity stays on the compositor.
+@media (prefers-reduced-motion: no-preference) {
+  :root .bq-jump-target::after {
+    content: '';
+    inline-size: 6px;
+    opacity: 0;
+    animation: bq-jump-pulse 1s ease-out 2;
+  }
+}
+
+@keyframes bq-jump-pulse {
+  50% {
+    opacity: 1;
+  }
+}

@@ -4,31 +4,15 @@ import { AlertController, ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { LogTextComponent } from '../app/info/log/log-text/log-text.component';
 import { AppEvent } from '../classes/appEvent/appEvent';
 import { AppEventType } from '../enums/appEvent/appEvent';
 import { FilesystemErrorPopoverComponent } from '../popover/filesystem-error-popover/filesystem-error-popover.component';
 import { LoadingPopoverComponent } from '../popover/loading-popover/loading-popover.component';
 import { Announcer, ProgressAnnouncement } from './a11y/announcer.service';
+import { describeError } from './describe-error';
 import { EventQueueService } from './queueService/queue-service.service';
 
 export type ConfirmationDialogResult = 'YES' | 'NO';
-
-/** The technical cause of an error as text, e.g. "TypeError: x is null". */
-function describeError(_error: unknown): string {
-  if (_error instanceof Error) {
-    return _error.toString();
-  }
-  if (typeof _error === 'string') {
-    return _error;
-  }
-  try {
-    return JSON.stringify(_error) ?? typeof _error;
-  } catch {
-    // A structure that refers to itself.
-    return typeof _error;
-  }
-}
 
 @Service()
 export class UIAlert {
@@ -257,18 +241,6 @@ export class UIAlert {
     details.append(label, _content);
     // Without the element (a changed Ionic) the message alone is still shown.
     _alert.querySelector('.alert-message')?.append(details);
-  }
-
-  /**
-   * Shows a modal with the current log content.
-   * Resolves after the modal was dismissed.
-   */
-  public async copyLogfiles(): Promise<void> {
-    const modal = await this.modalController.create({
-      component: LogTextComponent,
-    });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   /**

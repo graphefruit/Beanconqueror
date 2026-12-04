@@ -60,14 +60,17 @@ async function openPage(page: Page, tile: string, path: string): Promise<void> {
 }
 
 async function back(page: Page): Promise<void> {
-  await page.getByRole('banner').getByRole('button', { name: 'back' }).click();
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/home\/profile\/brew-parameter$/);
 }
 
 test('brew parameter pages', async ({ page }) => {
   test.setTimeout(300_000);
   await startWithSkippedFirstRun(page);
-  await openFromProfile(page, 'Brewing Parameters');
+  await openFromProfile(page, 'Brew fields');
   await expect(page).toHaveURL(/\/home\/profile\/brew-parameter$/);
   await shot(page, 'hub');
 

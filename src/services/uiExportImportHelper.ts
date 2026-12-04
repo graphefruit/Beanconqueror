@@ -327,16 +327,21 @@ export class UIExportImportHelper {
    * `_currentDataUnreadable` is only set for a backup chosen at start-up
    * because the database still could not be read right before: the current
    * data is then not saved first, instead of stopping the import.
+   *
+   * `_replacing` is called once the current data is saved (or needs no
+   * saving), right before anything is replaced; never when saving failed.
    */
   public async importBackup(
     _data: unknown,
     _source: RESTORE_SOURCE,
     _fileName?: string,
     _currentDataUnreadable = false,
+    _replacing: () => void = () => undefined,
   ): Promise<ImportResult> {
     const { written, current } = await this.__writeBackupBeforeImport(
       _currentDataUnreadable,
     );
+    _replacing();
     let completed = false;
     let rolledBack = false;
     try {

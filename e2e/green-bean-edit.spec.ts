@@ -193,7 +193,10 @@ test('cancelling, the back key and the back button drop the changes without a qu
     () => page.getByRole('button', { name: 'Cancel' }).click(),
     () => pressHardwareBack(page),
     () =>
-      page.locator('ion-modal').getByRole('button', { name: 'Back' }).click(),
+      page
+        .locator('ion-modal')
+        .getByRole('button', { name: 'Back', exact: true })
+        .click(),
   ];
 
   for (const way of leave) {
@@ -305,7 +308,10 @@ test('a tap on a card and "Details" show the green bean and its roasts', async (
   await expect(
     content.getByRole('button', { name: /^Options for / }),
   ).toHaveCount(0);
-  await page.locator('ion-modal').getByRole('button', { name: 'Back' }).click();
+  await page
+    .locator('ion-modal')
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
   await dialogsClosed(page);
 
   await greenBeanAction(page, GREEN_BEANS.ethiopia, 'Details');
