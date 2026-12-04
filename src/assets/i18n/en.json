@@ -1634,6 +1634,8 @@
     "PAGE_SETTINGS_THEME_MODE_DARK": "Dark mode",
     "PAGE_SETTINGS_THEME_MODE_DEVICE": "System default",
     "PAGE_SETTINGS_THEME_MODE": "Theme mode",
+    "PAGE_SETTINGS_REDUCE_MOTION": "Reduce motion",
+    "PAGE_SETTINGS_REDUCE_MOTION_DESCRIPTION": "Pages, dialogs, switches and charts appear at once instead of sliding, fading or growing in. The system setting to reduce motion always applies.",
     "STATISTICS_BEANS_BY_COUNTRY": "Beans by Country",
     "STATISTICS_BEANS_BY_PROCESSING": "Beans by Processing",
     "STATISTICS_BEANS_BY_ROASTER": "Beans by Roaster",

@@ -24,6 +24,7 @@ const INVENTORY = [
   'show_graph_section',
   'show_cupping_section',
   'theme_mode',
+  'reduce_motion',
   'text_to_speech_active',
   'text_to_speech_weight',
   'text_to_speech_interval_rate',

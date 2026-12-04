@@ -808,6 +808,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'theme_mode',
       labelKey: 'PAGE_SETTINGS_THEME_MODE',
     },
+    {
+      id: 'appearance.reduceMotion',
+      kind: 'toggle',
+      field: 'reduce_motion',
+      labelKey: 'PAGE_SETTINGS_REDUCE_MOTION',
+      descKey: 'PAGE_SETTINGS_REDUCE_MOTION_DESCRIPTION',
+    },
   ]),
   ...rows('darstellung', 'speech', [
     {
