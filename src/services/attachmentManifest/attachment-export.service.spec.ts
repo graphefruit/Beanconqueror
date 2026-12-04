@@ -29,7 +29,7 @@ function original(_name: FsMethod) {
   const method = Object.getOwnPropertyDescriptor(FilesystemWeb.prototype, _name)
     .value as (this: FilesystemWeb, _options: unknown) => Promise<never>;
   return (_self: FilesystemWeb, _options: unknown) =>
-    method.call(_self, _options) as Promise<never>;
+    method.call(_self, _options);
 }
 
 // Taken before any test replaces them with spies.

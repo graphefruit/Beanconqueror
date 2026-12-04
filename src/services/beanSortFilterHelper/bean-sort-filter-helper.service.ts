@@ -114,6 +114,7 @@ export class BeanSortFilterHelperService {
         (bean) => !bean.finished && bean.isFrozen() === true,
       );
     }
+    return beansCopy;
   }
   private manageSearchText(searchText: string, filterBeans: Bean[]) {
     if (searchText) {

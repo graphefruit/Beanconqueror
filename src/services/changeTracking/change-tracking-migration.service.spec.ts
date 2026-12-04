@@ -112,7 +112,7 @@ async function startApp(_device: Device) {
   await settingsStorage.initializeStorage();
   await settingsStorage.storageReady();
 
-  const writeToDevice = uiStorage.set.bind(uiStorage) as UIStorage['set'];
+  const writeToDevice = uiStorage.set.bind(uiStorage);
   const set = spyOn(uiStorage, 'set').and.callThrough();
   /** Lets writes of one key fail, all others reach the device. */
   const failWritesOf = (_failingKey: string) =>

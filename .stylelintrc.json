@@ -24,11 +24,19 @@
         "src/app/mill/**/*.scss",
         "src/app/profile/**/*.scss",
         "src/app/settings/group/**/*.scss",
+        "src/app/settings/sections/**/*.scss",
         "src/components/ui/**/*.scss",
         "src/theme/_bq-blocks.scss"
       ],
       "rules": {
         "color-no-hex": true,
+        "declaration-no-important": true,
+        "selector-pseudo-element-disallowed-list": [
+          ["ng-deep"],
+          {
+            "message": "No ::ng-deep: style through tokens, classes or the part's own stylesheet (R11)."
+          }
+        ],
         "property-disallowed-list": [
           ["backdrop-filter", "-webkit-backdrop-filter"],
           {
@@ -51,10 +59,13 @@
         "declaration-property-value-disallowed-list": [
           {
             "animation": ["/\\binfinite\\b/"],
-            "animation-iteration-count": ["/\\binfinite\\b/"]
+            "animation-iteration-count": ["/\\binfinite\\b/"],
+            "text-align": ["left", "right"],
+            "float": ["left", "right"],
+            "clear": ["left", "right"]
           },
           {
-            "message": "No endless animation unless bound to a running process (R12)."
+            "message": "No endless animation unless bound to a running process (R12); start and end instead of left and right (R11)."
           }
         ]
       }

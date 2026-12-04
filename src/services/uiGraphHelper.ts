@@ -87,7 +87,7 @@ export class UIGraphHelper {
       const fileUri = await FilePicker.pickFiles({ limit: 1 });
 
       if (!fileUri.files?.[0]?.path) {
-        return;
+        return undefined;
       }
       const uri = fileUri.files[0]?.path;
       const data = await this.uiFileHelper.readJSONFile(uri);
@@ -97,6 +97,7 @@ export class UIGraphHelper {
       void this.uiAlert.showMessage(
         this.translate.instant('ERROR_ON_FILE_READING'),
       );
+      return undefined;
     }
   }
 

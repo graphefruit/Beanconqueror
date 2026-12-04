@@ -64,16 +64,16 @@ export function installFakeClock(): void {
     origins.set(id, origin());
     return id;
   }) as typeof window.setInterval;
-  window.clearTimeout = (id?: number) => {
+  window.clearTimeout = ((id?: number) => {
     timers.delete(id);
     origins.delete(id);
     clearTimeout(id);
-  };
-  window.clearInterval = (id?: number) => {
+  }) as typeof window.clearTimeout;
+  window.clearInterval = ((id?: number) => {
     timers.delete(id);
     origins.delete(id);
     clearInterval(id);
-  };
+  }) as typeof window.clearInterval;
 }
 
 /**

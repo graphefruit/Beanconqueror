@@ -1,3 +1,4 @@
+import { Type } from '@angular/core';
 import { provideRouter } from '@angular/router';
 
 import { NavController } from '@ionic/angular';
@@ -14,7 +15,7 @@ import { BeanListViewParameterComponent } from '../bean-list-view-parameter/bean
 import { BeanManageParameterComponent } from '../bean-manage-parameter/bean-manage-parameter.component';
 
 describe('bean parameter pages', () => {
-  function harnessOf<T>(page: new (...args: never[]) => T): SectionHarness<T> {
+  function harnessOf<T>(page: Type<T>): SectionHarness<T> {
     defineSegment();
     defineSegmentButton();
     const harness = new SectionHarness<T>(page, [

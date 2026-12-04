@@ -255,7 +255,7 @@ for (const card of CARDS) {
         : doomed;
       deleteEntry = (component[card.delete] as () => Promise<void>).bind(
         component,
-      ) as () => Promise<void>;
+      );
     });
 
     it('asks first and deletes nothing without a yes', async () => {

@@ -195,7 +195,7 @@ export class XeniaDevice extends PreparationDevice {
     // TODO Capacitor migration: It's very likely that this will be broken by
     // the migration, please test again.
     if (this.apiVersion === 1) {
-      return;
+      return false;
     } else {
       url += '/api/v2/machine/control/';
       options = {
@@ -225,7 +225,7 @@ export class XeniaDevice extends PreparationDevice {
     // TODO Capacitor migration: It's very likely that this will be broken by
     // the migration, please test again.
     if (this.apiVersion === 1) {
-      return;
+      return false;
     } else {
       url += '/api/v2/machine/control/';
       options = {

@@ -859,7 +859,7 @@ export class UIExcel {
 
     return wb;
   }
-  private getAvgFlow(_flow: BrewFlow): number {
+  private getAvgFlow(_flow: BrewFlow): number | undefined {
     if (_flow.waterFlow && _flow.waterFlow.length > 0) {
       const waterFlows: Array<IBrewWaterFlow> = _flow.waterFlow;
       let calculatedFlow: number = 0;
@@ -876,6 +876,8 @@ export class UIExcel {
 
       return 0;
     }
+    // No flow recorded: leave the cell empty instead of claiming a measured 0.
+    return undefined;
   }
 
   /**

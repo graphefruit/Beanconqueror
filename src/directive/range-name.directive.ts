@@ -209,9 +209,13 @@ export class RangeNameDirective {
     });
     const listening = new AbortController();
     const listen = (type: string, handle: (event: KnobMoveEvent) => void) =>
-      this.host.addEventListener(type, handle, {
-        signal: listening.signal,
-      });
+      this.host.addEventListener(
+        type,
+        (event) => handle(event as KnobMoveEvent),
+        {
+          signal: listening.signal,
+        },
+      );
     listen('ionKnobMoveStart', (event) => this.onKnobMoveStart(event));
     listen('ionInput', (event) => this.onInput(event));
     listen('ionKnobMoveEnd', (event) => this.onKnobMoveEnd(event));

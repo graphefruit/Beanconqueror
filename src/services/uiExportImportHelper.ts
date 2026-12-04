@@ -2,7 +2,7 @@ import { inject, Injector, Service } from '@angular/core';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { Directory, FileInfo } from '@capacitor/filesystem';
+import { Directory } from '@capacitor/filesystem';
 /**
  * Handles every helping functionalities
  */
@@ -629,7 +629,6 @@ export class UIExportImportHelper {
   }> {
     const parsedJSON: any = await this.readBackupZIPFile();
 
-    //const biggestAutomaticBackupFileContent = await this.__getBiggestAutomaticBackupFileContent();
     let isAutomaticBackup: boolean = false;
     let fileData: any;
     this.uiLog.log(
@@ -638,8 +637,8 @@ export class UIExportImportHelper {
     /** If an app is completely new, there is no BREWS entry, because we just start with settings and version **/
     if (parsedJSON && 'BREWS' in parsedJSON) {
       fileData = parsedJSON;
-      return { fileData, isAutomaticBackup };
     }
+    return { fileData, isAutomaticBackup };
   }
   private async checkBackupAndSeeIfDataAreCorrupted() {
     try {
@@ -784,26 +783,6 @@ export class UIExportImportHelper {
         ex,
       );
     }
-  }
-
-  private async __getBiggestAutomaticBackupFileContent() {
-    try {
-      let files = await this.uiFileHelper.listAutomaticBackupFiles();
-      if (files.length > 0) {
-        files = files.sort((a: FileInfo, b: FileInfo) => {
-          return b.size - a.size;
-        });
-        const biggestFile = files[0];
-
-        const zipContent = await this.uiFileHelper.readFileAsUint8Array(
-          biggestFile.uri,
-        );
-        const parsedJSON =
-          await this.getJSONFromZIPArrayBufferContent(zipContent);
-        return parsedJSON;
-      }
-    } catch (ex) {}
-    return null;
   }
 
   public async showDataCorruptionPopover(
@@ -1003,43 +982,40 @@ export class UIExportImportHelper {
     return undefined;
   }
 
-  private importBackupJSON(_parsedJSON: unknown) {
-    const promise = new Promise(async (resolve, reject) => {
+  private async importBackupJSON(_parsedJSON: unknown): Promise<void> {
+    try {
       await this.uiAlert.showLoadingSpinner();
-
-      this.importBackup(_parsedJSON, 'internal_backup').then(
-        async (_result) => {
-          if (_result?.BACKUP === false) {
-            this.uiLog.log('Sucessfully imported  Backup');
-            await this.__sayAtStart('INTERNAL_BACKUP_RESTORED');
-            resolve(null);
-            return;
-          }
-          // Rolled back, the app starts with the stored data.
-          this.internalBackupNotRestored = true;
-          this.uiLog.error('Could not import  Backup, it was rolled back');
-          await this.__sayAtStart(
-            'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
-            _result?.cause,
-          );
-          resolve(null);
-        },
-        async (_error: unknown) => {
-          this.internalBackupNotRestored = true;
-          this.uiLog.error('Could not import  Backup');
-          let message = 'IMPORT_UNSUCCESSFULLY';
-          if (_error instanceof PreImportBackupError) {
-            // Nothing was imported, the app starts with the stored data.
-            message = 'PRE_IMPORT_BACKUP_FAILED';
-          } else if (_error instanceof ImportNotRolledBackError) {
-            message = _error.messageKey;
-          }
-          await this.__sayAtStart(message, importFailureCause(_error));
-          resolve(null);
-        },
-      );
-    });
-    return promise;
+    } catch (ex) {
+      this.uiLog.error('Spinner for restoring the backup not shown', ex);
+    }
+    let result: ImportResult;
+    try {
+      result = await this.importBackup(_parsedJSON, 'internal_backup');
+    } catch (_error) {
+      this.internalBackupNotRestored = true;
+      this.uiLog.error('Could not import  Backup', _error);
+      let message = 'IMPORT_UNSUCCESSFULLY';
+      if (_error instanceof PreImportBackupError) {
+        // Nothing was imported, the app starts with the stored data.
+        message = 'PRE_IMPORT_BACKUP_FAILED';
+      } else if (_error instanceof ImportNotRolledBackError) {
+        message = _error.messageKey;
+      }
+      await this.__sayAtStart(message, importFailureCause(_error));
+      return;
+    }
+    if (result?.BACKUP === false) {
+      this.uiLog.log('Sucessfully imported  Backup');
+      await this.__sayAtStart('INTERNAL_BACKUP_RESTORED');
+      return;
+    }
+    // Rolled back, the app starts with the stored data.
+    this.internalBackupNotRestored = true;
+    this.uiLog.error('Could not import  Backup, it was rolled back');
+    await this.__sayAtStart(
+      'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
+      result?.cause,
+    );
   }
 
   /**
@@ -1059,40 +1035,36 @@ export class UIExportImportHelper {
     }
   }
 
-  private readBackupZIPFile() {
-    // If we don't got any data, we check now if there is a Beanconqueror.zip saved.
-    const promise = new Promise(async (resolve, reject) => {
-      this.uiFileHelper.readInternalFileAsUint8Array(INTERNAL_BACKUP_ZIP).then(
-        async (_arrayBuffer) => {
-          try {
-            this.uiLog.log('Read ZIP-File, we found an zip-file');
-            const parsedJSON =
-              await this.getJSONFromZIPArrayBufferContent(_arrayBuffer);
-            resolve(parsedJSON);
-          } catch (ex) {
-            resolve(null);
-          }
-        },
-        () => {
-          this.uiLog.log(
-            `Read ZIP-FILE failed, try to read an old ${EXPORT_MAIN_FILE_NAME}`,
-          );
-          this.uiFileHelper.readInternalJSONFile(EXPORT_MAIN_FILE_NAME).then(
-            async (_json) => {
-              this.uiLog.log('Read ZIP-File, we found an json-file');
-              resolve(_json);
-            },
-            () => {
-              this.uiLog.log(
-                'Check Backup - We couldnt retrieve any JSON file',
-              );
-              resolve(null);
-            },
-          );
-        },
+  /** The internal backup, or null when there is none or it is unreadable. */
+  private async readBackupZIPFile(): Promise<unknown> {
+    let zipContent: Uint8Array<ArrayBuffer>;
+    try {
+      zipContent =
+        await this.uiFileHelper.readInternalFileAsUint8Array(
+          INTERNAL_BACKUP_ZIP,
+        );
+    } catch {
+      this.uiLog.log(
+        `Read ZIP-FILE failed, try to read an old ${EXPORT_MAIN_FILE_NAME}`,
       );
-    });
-    return promise;
+      try {
+        const json: unknown = await this.uiFileHelper.readInternalJSONFile(
+          EXPORT_MAIN_FILE_NAME,
+        );
+        this.uiLog.log('Read ZIP-File, we found an json-file');
+        return json;
+      } catch {
+        this.uiLog.log('Check Backup - We couldnt retrieve any JSON file');
+        return null;
+      }
+    }
+    try {
+      this.uiLog.log('Read ZIP-File, we found an zip-file');
+      return await this.getJSONFromZIPArrayBufferContent(zipContent);
+    } catch (ex) {
+      this.uiLog.error('Read ZIP-File, the zip-file could not be read', ex);
+      return null;
+    }
   }
 
   private getAutomatedBackupFilename(): string {

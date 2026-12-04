@@ -166,7 +166,7 @@ async function startApp(_device: Device, _notRead: unknown[] = []) {
   // The settings object is filled from the stored one a moment later.
   await TestBed.inject(UISettingsStorage).storageReady();
 
-  const writeToDevice = uiStorage.set.bind(uiStorage) as UIStorage['set'];
+  const writeToDevice = uiStorage.set.bind(uiStorage);
   const set = spyOn(uiStorage, 'set').and.callThrough();
   /** Lets writes of one key fail, all others reach the device. */
   const failWritesOf = (_failingKey: string) =>

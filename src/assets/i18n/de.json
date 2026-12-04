@@ -512,10 +512,6 @@
     "LAST_USE": "Zuletzt verwendet",
     "SEARCH": "Suchen",
     "OVERVIEW": "Übersicht",
-    "THREE_DEE_TOUCH_ACTION_BREW": "Brühen",
-    "THREE_DEE_TOUCH_ACTION_BEAN": "Bohne",
-    "THREE_DEE_TOUCH_ACTION_PREPARATION": "Brühmethode",
-    "THREE_DEE_TOUCH_ACTION_MILL": "Mühle",
     "TIMER_HOUR": "Stunden",
     "TIMER_MINUTES": "Minuten",
     "TIMER_SECONDS": "Sekunden",
@@ -576,9 +572,6 @@
             "WEIGHT_LOSS": "Einbrand (Gewichtsverlust)"
         }
     },
-    "PAGE_SETTINGS_SHOW_ROASTING_SECTION": "Röstbereich aktivieren",
-    "PAGE_SETTINGS_SHOW_WATER_SECTION": "Wasserbereich aktivieren",
-    "PAGE_SETTINGS_SHOW_CUPPING_SECTION": "Cuppingbereich aktivieren",
     "BEAN_DATA_BUY_DATE": "Kaufdatum",
     "BEAN_SORT_CREATION_DATE": "Erstelldatum",
     "BEAN_SORT_PURCHASE_DATE": "Kaufdatum",
@@ -831,7 +824,6 @@
     "CONNECT": "Verbinden",
     "DISCONNECT": "Trennen",
     "SCALE": {
-        "CONNECTION_NOT_ESTABLISHED": "Waage konnte nicht gefunden oder verbunden werden",
         "CONNECTED_SUCCESSFULLY": "Waage verbunden",
         "DISCONNECTED_SUCCESSFULLY": "Waage getrennt",
         "DISCONNECT_FAILED": "Waage konnte nicht getrennt werden",
@@ -846,8 +838,7 @@
             "BEAN_NOT_APPROVED": "Bohne wurde noch nicht freigegeben, bitte versuche es später erneut"
         },
         "BEAN_SUCCESSFULLY_SCANNED": "Bohne erfolgreich gescannt",
-        "BEAN_SUCCESSFULLY_REFRESHED": "Bohne erfolgreich aktualisiert",
-        "IMAGES_GETTING_DOWNLOADED": "Bilder werden heruntergeladen"
+        "BEAN_SUCCESSFULLY_REFRESHED": "Bohne erfolgreich aktualisiert"
     },
     "SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE": "Waage verbunden lassen bei App minimierung\/inaktivität",
     "BREW_FLOW_WEIGHT": "Gewicht",
@@ -925,7 +916,6 @@
     "COFFEE_GRAMS_BREWED": "Gramm gebrüht",
     "SMART_SCALE_MAXIMIZE_ON_START_TIMER": "Bei Zeitstart Echtzeitgrafik maximieren",
     "PRESSURE": {
-        "CONNECTION_NOT_ESTABLISHED": "Druckgerät konnte nicht gefunden oder verbunden werden",
         "CONNECTED_SUCCESSFULLY": "Druckgerät verbunden",
         "DISCONNECTED_SUCCESSFULLY": "Druckgerät getrennt",
         "DISCONNECT_FAILED": "Druckgerät konnte nicht getrennt werden",
@@ -933,8 +923,6 @@
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Druckgerät verbunden lassen bei App minimierung\/inaktivität",
         "INFORMATION_DESCRIPTION": "Unterstützte Druckgeräte sind Popsicle, Pressensor, Smart Espresso Profiler, Bookoo Espresso Monitor"
     },
-    "POPOVER_BLUETOOTH_ACTION_RECONNECT_SCALE": "Waage neu verbinden",
-    "POPOVER_BLUETOOTH_ACTION_RECONNECT_PRESSURE_DEVICE": "Druckgerät neu verbinden",
     "POPOVER_SHOW_BREWS": "Zugehörige Brühungen",
     "LAST_USED_GRIND_SIZE_SETTING": "Letzter Mahlgrad",
     "LAST_USED_BEAN": "Letzte Bohne",
@@ -1120,7 +1108,6 @@
     "MANUAL_EXPORT_TO_VISUALIZER": "Exportieren zu Visualizer",
     "ONLY_FAVOURITES": "Nur Favoriten",
     "TEMPERATURE": {
-        "CONNECTION_NOT_ESTABLISHED": "Temperaturgerät konnte nicht gefunden oder verbunden werden",
         "CONNECTED_SUCCESSFULLY": "Temperaturgerät verbunden",
         "DISCONNECTED_SUCCESSFULLY": "Temperaturgerät getrennt",
         "DISCONNECT_FAILED": "Temperaturgerät konnte nicht getrennt werden",
@@ -1130,7 +1117,6 @@
         "LOG": "Logfiles für Temperaturgeräte aktivieren",
         "THRESHOLD_ACTIVE": "Zeit starten mit einer vordefinierten Temperatur"
     },
-    "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Temperaturgerät neu verbinden",
     "PRESSURE_DEVICE_JUST_VISIBLE_ON_ESPRESSO": "Druckgerät ist nur Verwendbar bei Zubereitungsmethoden der Zubereitungsart 'Espresso'",
     "SMART_SCALE_ACAIA_HEARTBEAT_TIMER": "Heartbeat timer - Nur Acaia Waagen!",
     "SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP": "Wird nur für Acaia Waagen verwendet!!! Alte Acaia Wagen benötigen ein Heartbeat timer, falls du Probleme mit der Waage hast, versuch die Zeit zu minimieren",
@@ -1146,7 +1132,6 @@
     "PAGE_SETTINGS_BEST_BREW_DESCRIPTION": "Markiere deine Brühung zu einer gewissen Bohne als beste Brühung. Jede Bohne kann nur eine beste Brühung haben im Gegensatz zu Favoriten.",
     "PAGE_SETTINGS_TAB_BLUETOOTH_REFRACTOMETER": "Refraktometergerät",
     "REFRACTOMETER": {
-        "CONNECTION_NOT_ESTABLISHED": "Refraktometer konnte nicht gefunden oder verbunden werden",
         "CONNECTED_SUCCESSFULLY": "Refraktometer verbunden",
         "DISCONNECTED_SUCCESSFULLY": "Refraktometer getrennt",
         "DISCONNECT_FAILED": "Refraktometer konnte nicht getrennt werden",
@@ -1226,7 +1211,6 @@
     "NAV_GRAPH_SECTION": "Grafen",
     "DELETE_GRAPH_QUESTION": "Möchtest du diesen Grafen löschen?",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Anzeige archivierter Grafen",
-    "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "Grafenbereich aktivieren",
     "EDIT_GRAPH": "Graf editieren",
     "ADD_GRAPH": "Graf hinzufügen",
     "GRAPH": {
@@ -1278,7 +1262,6 @@
         "BEAN_DESCRIPTION": "Bild der Bohne: {{content}}",
         "BEAN_PHOTO": "Foto der Bohne"
     },
-    "POPOVER_BLUETOOTH_ACTION_RECONNECT_REFRACTOMETER": "Refraktometer neu verbinden",
     "PAGE_SETTINGS_LANGUAGE_ITALIAN": "Italiano",
     "PAGE_SETTINGS_LANGUAGE_POLISH": "Polnisch",
     "BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION": "Du musst zuerst deinen Timer zurücksetzen, bevor du starten kannst",
@@ -2442,7 +2425,6 @@
         "CUSTOM": "Eigene",
         "SHOWN_AS": "Anzeige: {{sample}}",
         "SHOWN_AS_STARS": "Anzeige: Sterne mit {{sample}}",
-        "CUSTOM_VALUE": "Bis {{max}} in Schritten von {{step}}",
         "MAX": "Höchste Bewertung",
         "BREWS_ABOVE": "Brühungen mit höherer Bewertung als {{max}}: {{count}}. Sie bleiben unverändert gespeichert und heißen dann „über Skala“.",
         "BEANS_ABOVE": "Bohnen mit höherer Bewertung als {{max}}: {{count}}. Sie bleiben unverändert gespeichert und heißen dann „über Skala“.",

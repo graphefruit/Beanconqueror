@@ -64,7 +64,7 @@ function original(
     .value as (this: FilesystemWeb, _options: unknown) => Promise<never>;
   // Whatever it resolves to is handed on untouched.
   return (_self: FilesystemWeb, _options: unknown) =>
-    method.call(_self, _options) as Promise<never>;
+    method.call(_self, _options);
 }
 
 /** Empties the files the web implementation keeps in IndexedDB. */

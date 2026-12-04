@@ -36,8 +36,8 @@ describe('ReducedMotion', () => {
       { matches: systemPrefers === true },
     );
     query.addEventListener.and.callFake(
-      (_type: string, listener: (event: MediaQueryListEvent) => void) => {
-        systemChange = listener;
+      (_type: string, listener: EventListenerOrEventListenerObject) => {
+        systemChange = listener as (event: MediaQueryListEvent) => void;
       },
     );
     root = document.createElement('html');

@@ -2,15 +2,12 @@ import { inject } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
-import { AppEvent } from '../../classes/appEvent/appEvent';
 import { BluetoothTypes } from '../../classes/devices';
 import { Logger } from '../../classes/devices/common/logger';
-import { AppEventType } from '../../enums/appEvent/appEvent';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { BluetoothDeviceChooserPopoverComponent } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { EventQueueService } from '../../services/queueService/queue-service.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
 import {
@@ -35,7 +32,6 @@ type DeviceType =
 
 interface Device {
   readonly id: keyof ISettings;
-  readonly disconnecting: AppEventType;
   connected(bluetooth: CoffeeBluetoothDevicesService): unknown;
   disconnect(
     bluetooth: CoffeeBluetoothDevicesService,
@@ -46,25 +42,21 @@ interface Device {
 const DEVICES: Record<DeviceType, Device> = {
   [BluetoothTypes.SCALE]: {
     id: 'scale_id',
-    disconnecting: AppEventType.BLUETOOTH_SCALE_DISCONNECT,
     connected: (bluetooth) => bluetooth.getScale(),
     disconnect: (bluetooth, id) => bluetooth.disconnect(id),
   },
   [BluetoothTypes.PRESSURE]: {
     id: 'pressure_id',
-    disconnecting: AppEventType.BLUETOOTH_PRESSURE_DEVICE_DISCONNECT,
     connected: (bluetooth) => bluetooth.getPressureDevice(),
     disconnect: (bluetooth, id) => bluetooth.disconnectPressureDevice(id),
   },
   [BluetoothTypes.TEMPERATURE]: {
     id: 'temperature_id',
-    disconnecting: AppEventType.BLUETOOTH_TEMPERATURE_DEVICE_DISCONNECT,
     connected: (bluetooth) => bluetooth.getTemperatureDevice(),
     disconnect: (bluetooth, id) => bluetooth.disconnectTemperatureDevice(id),
   },
   [BluetoothTypes.TDS]: {
     id: 'refractometer_id',
-    disconnecting: AppEventType.BLUETOOTH_REFRACTOMETER_DEVICE_DISCONNECT,
     connected: (bluetooth) => bluetooth.getRefractometerDevice(),
     disconnect: (bluetooth, id) => bluetooth.disconnectRefractometerDevice(id),
   },
@@ -78,7 +70,6 @@ const DEVICES: Record<DeviceType, Device> = {
 export class SettingsDevices {
   private readonly modalCtrl = inject(ModalController);
   private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
-  private readonly eventQueue = inject(EventQueueService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
 
@@ -171,7 +162,6 @@ export class SettingsDevices {
     patch: SettingsPatch,
   ): Promise<boolean> {
     const device = DEVICES[type];
-    this.eventQueue.dispatch(new AppEvent(device.disconnecting, undefined));
     const id = this.editor.settings()[device.id] as string;
     let disconnected = true;
     const connected = !!device.connected(this.bluetooth);
