@@ -17,6 +17,7 @@ import { StepperComponent } from '../../../components/ui/stepper/stepper.compone
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { numberText } from '../../../stores/core/number-text';
 import {
   RATING_MAX_BOUNDS,
   RATING_SCALES,
@@ -272,9 +273,7 @@ export class RatingScaleComponent {
   }
 
   private number(value: number): string {
-    return new Intl.NumberFormat(this.language().replace('_', '-'), {
-      maximumFractionDigits: 2,
-    }).format(value);
+    return numberText(value, this.language(), { max: 2 });
   }
 
   private language(): string {

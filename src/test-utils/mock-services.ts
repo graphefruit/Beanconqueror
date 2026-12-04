@@ -24,10 +24,12 @@ export function createMockTranslateService(
   const spy = jasmine.createSpyObj('TranslateService', [
     'instant',
     'getLangs',
+    'getCurrentLang',
   ]) as MockTranslateService;
 
   spy.instant.and.callFake((key: string) => translations[key] || key);
   spy.getLangs.and.returnValue([]);
+  spy.getCurrentLang.and.returnValue('en');
   spy.currentLang = 'en';
   spy.currentLoader = loaderSpy;
 

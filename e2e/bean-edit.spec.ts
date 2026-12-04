@@ -87,7 +87,7 @@ for (const close of ['Save', 'Cancel'] as const) {
 
     const card = beanCard(page, BEANS.alpha).first();
     await expect(
-      card.getByRole('button', { name: `Options for ${BEANS.alpha}` }),
+      card.getByRole('button', { name: `More actions for ${BEANS.alpha}` }),
     ).toBeFocused();
     expect(
       await card.locator('ion-card').evaluate((element) => element.scrollLeft),

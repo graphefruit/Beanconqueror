@@ -1,9 +1,10 @@
 import { IBrew } from '../../interfaces/brew/iBrew';
-import { IMill } from '../../interfaces/mill/iMill';
+import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { hasPhotos } from '../beans/bean-rules';
 import { EquipmentUsage } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
-import { field } from '../core/stored-entry-fields';
+import { field, isStoredObject } from '../core/stored-entry-fields';
+import { parseGrind } from './grind-scale';
 
 /** Rules about grinders for new code, as pure functions of store data. */
 
@@ -89,4 +90,72 @@ export function millChoices<
     open: choices.filter((choice) => !choice.mill.finished),
     archive: choices.filter((choice) => !!choice.mill.finished),
   };
+}
+
+/**
+ * How the brew form shows speed or timer of a grinder: not at all when its
+ * switch is off; folded under "More fields" when it is on but no brew of the
+ * grinder has a value yet (the switch is on by default, so "on" is no
+ * conscious choice); else open. Derived when read; nothing is stored.
+ */
+export type MillFieldState = 'hidden' | 'collapsed' | 'open';
+
+export function millFieldStates(
+  mill: Pick<DeepReadonly<IMill>, 'has_adjustable_speed' | 'has_timer'>,
+  usage: { readonly speedUsed: boolean; readonly timerUsed: boolean },
+): { speed: MillFieldState; timer: MillFieldState } {
+  const state = (on: boolean, used: boolean): MillFieldState =>
+    !on ? 'hidden' : used ? 'open' : 'collapsed';
+  return {
+    speed: state(mill.has_adjustable_speed, usage.speedUsed),
+    timer: state(mill.has_timer, usage.timerUsed),
+  };
+}
+
+/** How the stored grind sizes of a grinder fit a scale it may get. */
+export interface ScaleFit {
+  readonly fitting: number;
+  readonly unfitting: number;
+  /** The most frequent grind sizes that do not fit, most frequent first. */
+  readonly examples: readonly { text: string; count: number }[];
+}
+
+/**
+ * Counts the grind sizes of `storedBrews` that fit `scale` and names the 3
+ * most frequent that do not ("24 fein" 9×). Empty grind sizes count as
+ * neither. Only reads: old texts stay as they are.
+ */
+export function scaleFit(
+  storedBrews: readonly unknown[],
+  scale: IGrindScale,
+): ScaleFit {
+  let fitting = 0;
+  let unfitting = 0;
+  const misses = new Map<string, number>();
+  for (const brew of storedBrews) {
+    if (!isStoredObject(brew)) {
+      continue;
+    }
+    const raw = field(brew, 'grind_size', '');
+    const text =
+      typeof raw === 'string'
+        ? raw.trim()
+        : typeof raw === 'number'
+          ? String(raw)
+          : '';
+    if (text === '') {
+      continue;
+    }
+    if (parseGrind(raw, scale) !== undefined) {
+      fitting++;
+    } else {
+      unfitting++;
+      misses.set(text, (misses.get(text) ?? 0) + 1);
+    }
+  }
+  const examples = [...misses]
+    .map(([text, count]) => ({ text, count }))
+    .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text))
+    .slice(0, 3);
+  return { fitting, unfitting, examples };
 }

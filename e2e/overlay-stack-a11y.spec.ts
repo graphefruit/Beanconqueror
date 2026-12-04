@@ -253,7 +253,7 @@ test('a half-height sheet keeps the page and its tab bar out of reach', async ({
   const importBeans = page.getByRole('button', { name: 'Import beans' });
   await importBeans.focus();
   await page.keyboard.press('Enter');
-  const scanQrCode = page.getByRole('button', { name: 'Scan QR Code' });
+  const scanQrCode = page.getByRole('menuitem', { name: 'Scan QR Code' });
   await expect(scanQrCode).toBeVisible();
 
   // The page shows above the sheet, but neither its content nor its add
@@ -273,12 +273,19 @@ test('a half-height sheet keeps the page and its tab bar out of reach', async ({
     behind(page, 'button', 'Import beans'),
   );
   await expect(behind(page, 'button', 'Import beans')).not.toBeFocused();
-  // The keyboard stays in the sheet's two actions.
-  await expectTabGoesRound(
-    page,
-    scanQrCode,
-    page.getByRole('button', { name: 'Scan NFC Tag' }),
-  );
+  // The menu is one stop for Tab, which stays in the sheet; the arrow keys
+  // go round its two entries.
+  const scanNfcTag = page.getByRole('menuitem', { name: 'Scan NFC Tag' });
+  await scanQrCode.focus();
+  await page.keyboard.press(tabKey(page));
+  await expect(behind(page, 'button', 'Import beans')).not.toBeFocused();
+  await scanQrCode.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(scanNfcTag).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(scanQrCode).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(scanNfcTag).toBeFocused();
 
   await page.keyboard.press('Escape');
   await expect(scanQrCode).toHaveCount(0);

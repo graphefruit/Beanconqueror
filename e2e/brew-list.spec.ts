@@ -68,8 +68,10 @@ test('the list stays with the brew after a card action and returns to the top fo
   const last = page.locator(`[id="${lastId}"]`);
   await expect(last).toBeInViewport();
 
-  await last.getByRole('button', { name: /^Options for the brew of / }).click();
-  await page.getByRole('button', { name: 'Favourite' }).click();
+  await last
+    .getByRole('button', { name: /^More actions for the brew of / })
+    .click();
+  await page.getByRole('menuitem', { name: 'Favourite' }).click();
   await expect
     .poll(async () => {
       const brews = await readStoredValue<
@@ -83,7 +85,7 @@ test('the list stays with the brew after a card action and returns to the top fo
   await expect(last).toBeInViewport();
   await expect(page.locator(`[id="${firstId}"]`)).toHaveCount(0);
   const options = last.getByRole('button', {
-    name: /^Options for the brew of /,
+    name: /^More actions for the brew of /,
   });
   await expect.poll(() => isUncovered(options)).toBe(true);
 
@@ -160,9 +162,9 @@ function focusedCard(page: Page): Promise<string | undefined> {
 async function deleteBrew(page: Page, id: string): Promise<void> {
   await page
     .locator(`[id="${id}"]`)
-    .getByRole('button', { name: /^Options for the brew of / })
+    .getByRole('button', { name: /^More actions for the brew of / })
     .click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Yes' })
@@ -226,10 +228,10 @@ test('a brew is archived when its bean, grinder or preparation method is', async
   // Unlike on Home, an archived brew keeps its menu here, without the fast repeat.
   await openBrewMenu(page, 'archivedBean');
   await expect(
-    page.getByRole('button', { name: 'Favourite', exact: true }),
+    page.getByRole('menuitem', { name: 'Favourite', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Fast brew repeat', exact: true }),
+    page.getByRole('menuitem', { name: 'Fast brew repeat', exact: true }),
   ).toHaveCount(0);
 });
 

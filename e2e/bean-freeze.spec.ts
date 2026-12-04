@@ -65,7 +65,7 @@ test('freezing a part of a bag creates a frozen bean and reduces the bag', async
   await expect(listed).toHaveCount(1);
   await expect(listed).toContainText(BEANS.alpha);
   await expect(
-    listed.getByRole('button', { name: /^Options for / }),
+    listed.getByRole('button', { name: /^More actions for / }),
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
@@ -119,8 +119,8 @@ test('freezing a whole bag keeps the bean and marks it as frozen', async ({
   const before = seededBean(data, BEANS.small);
   const card = await findBean(page, BEANS.small);
 
-  await card.getByRole('button', { name: /^Options for / }).click();
-  await page.getByRole('button', { name: 'Freeze coffee bean' }).click();
+  await card.getByRole('button', { name: /^More actions for / }).click();
+  await page.getByRole('menuitem', { name: 'Freeze coffee bean' }).click();
   await expect(page.getByText('Left unfrozen: 20g / 0g')).toBeVisible();
   await beanField(page, 'Edit freeze date').click();
   await page.getByRole('button', { name: 'Freeze bean' }).click();

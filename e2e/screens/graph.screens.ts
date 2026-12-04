@@ -38,7 +38,7 @@ test('graph library and dialogs', async ({ page }) => {
 
   await openGraphMenu(page, GRAPHS.turbo);
   await expect(
-    page.getByRole('button', { name: 'Delete', exact: true }),
+    page.getByRole('menuitem', { name: 'Delete', exact: true }),
   ).toBeVisible();
   await shot(page, 'card-menu');
   await closeDialog(page);

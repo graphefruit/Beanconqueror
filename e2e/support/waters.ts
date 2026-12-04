@@ -217,7 +217,7 @@ export function waterSegment(page: Page, name: 'Current' | 'Archive'): Locator {
 /** Opens the menu of a water card. */
 export async function openWaterMenu(page: Page, name: string): Promise<void> {
   await waterCard(page, name)
-    .getByRole('button', { name: `Options for ${name}` })
+    .getByRole('button', { name: `More actions for ${name}` })
     .click();
 }
 
@@ -228,7 +228,7 @@ export async function waterAction(
   action: string,
 ): Promise<void> {
   await openWaterMenu(page, name);
-  await page.getByRole('button', { name: action, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 /** A text field of a water dialog; see `beanField` for the disabled copy. */

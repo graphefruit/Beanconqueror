@@ -65,6 +65,7 @@ export function logLine(log: LogEntry): LogLine {
   templateUrl: './log-view.component.html',
   styleUrl: './log-view.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     HeaderComponent,

@@ -68,10 +68,10 @@ test('shot list and dialogs', async ({ page }) => {
 
   await openShotMenu(shotCard(page, LATEST));
   await expect(
-    page.getByRole('button', { name: 'Delete', exact: true }),
+    page.getByRole('menuitem', { name: 'Delete', exact: true }),
   ).toBeVisible();
   await shot(page, 'card-menu');
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await shot(page, 'delete-question');
   await page

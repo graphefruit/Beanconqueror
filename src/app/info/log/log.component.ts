@@ -13,6 +13,7 @@ import { LogContentComponent } from './log-content.component';
   selector: 'log',
   templateUrl: './log.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     IonHeader,

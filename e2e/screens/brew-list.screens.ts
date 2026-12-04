@@ -30,7 +30,7 @@ test('brew list and its sheets', async ({ page }) => {
 
   await openBrewMenu(page, 'blend');
   await expect(
-    page.getByRole('button', { name: 'Delete', exact: true }),
+    page.getByRole('menuitem', { name: 'Delete', exact: true }),
   ).toBeVisible();
   await shot(page, 'card-menu');
   await closeDialog(page);

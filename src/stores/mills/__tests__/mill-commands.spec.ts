@@ -1,13 +1,27 @@
 import { TestBed } from '@angular/core/testing';
 
 import { Mill } from '../../../classes/mill/mill';
-import { IMill } from '../../../interfaces/mill/iMill';
+import { IGrindScale, IMill } from '../../../interfaces/mill/iMill';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { MillCommands } from '../mill-commands';
 import { MillStore } from '../mill.store';
 
 const NOW = Date.parse('2026-04-01T09:00:00.000Z');
+const CLICKS: IGrindScale = {
+  kind: 'clicks',
+  step: 1,
+  min: 0,
+  max: 40,
+  rc: false,
+};
+const RED_CLIX: IGrindScale = {
+  kind: 'clicks',
+  step: 1,
+  min: 0,
+  max: 80,
+  rc: true,
+};
 
 function storedMill(uuid: string, fields: Partial<IMill> = {}): IMill {
   const mill = new Mill();
@@ -35,13 +49,15 @@ describe('MillCommands', () => {
     db.values.set('MILL', [
       storedMill('a', { name: 'Hand', note: 'old', attachments: ['a.jpg'] }),
       storedMill('b', { name: 'Electric', finished: true }),
+      storedMill('c'),
+      storedMill('d'),
     ]);
     storage = TestBed.inject(UIMillStorage);
     await storage.initializeStorage();
     commands = TestBed.inject(MillCommands);
     // The store has read the collection.
     await Promise.resolve();
-    expect(TestBed.inject(MillStore).entries().length).toBe(2);
+    expect(TestBed.inject(MillStore).entries().length).toBe(4);
   });
 
   it('adds a grinder with a uuid and time of its own, with one save', async () => {
@@ -53,7 +69,7 @@ describe('MillCommands', () => {
     expect(await commands.add(mill)).toBeTrue();
 
     expect(db.writes('MILL')).toBe(writes + 1);
-    const added = stored()[2];
+    const added = stored()[4];
     expect(added.name).toBe('New');
     expect(added.has_timer).toBeFalse();
     expect(added.config.uuid).toMatch(/.+/);
@@ -113,7 +129,30 @@ describe('MillCommands', () => {
 
     expect(storage.getByUUID('a').finished).toBeFalse();
     expect(storage.getByUUID('a').name).toBe('Hand');
-    expect(storage.getAllEntries().length).toBe(2);
-    expect(stored().length).toBe(2);
+    expect(storage.getAllEntries().length).toBe(4);
+    expect(stored().length).toBe(4);
+  });
+
+  function formOf(uuid: string, fields: Partial<IMill> = {}): Mill {
+    const form = new Mill();
+    form.initializeByObject(JSON.parse(JSON.stringify(storedOne(uuid))));
+    Object.assign(form, fields);
+    return form;
+  }
+
+  it('stores another scale of a grinder as the form has it', async () => {
+    await commands.edit(formOf('a', { grind_scale: CLICKS }));
+
+    expect(
+      await commands.edit(formOf('a', { grind_scale: RED_CLIX })),
+    ).toBeTrue();
+
+    expect(storedOne('a').grind_scale).toEqual(RED_CLIX);
+  });
+
+  it('restores an archived grinder', async () => {
+    expect(await commands.unarchive('b')).toBeTrue();
+
+    expect(storedOne('b').finished).toBeFalse();
   });
 });

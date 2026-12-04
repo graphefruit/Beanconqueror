@@ -403,7 +403,7 @@ for (const language of ['en', 'de'] as const) {
       await options.blur();
       await options.dispatchEvent('click');
       await page
-        .getByRole('button', { name: t('DELETE'), exact: true })
+        .getByRole('menuitem', { name: t('DELETE'), exact: true })
         .dispatchEvent('click');
       await page
         .getByRole('alertdialog')
@@ -419,7 +419,7 @@ for (const language of ['en', 'de'] as const) {
         .getAttribute('id');
       await options.click();
       await page
-        .getByRole('button', { name: t('DELETE'), exact: true })
+        .getByRole('menuitem', { name: t('DELETE'), exact: true })
         .click();
       await page
         .getByRole('alertdialog')

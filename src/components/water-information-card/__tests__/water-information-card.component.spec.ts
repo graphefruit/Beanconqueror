@@ -42,6 +42,8 @@ function usage(brews: number, quantity: number): EquipmentUsage {
     grindWeight: 0,
     beans: new Set(),
     lastBrew: {},
+    speedUsed: false,
+    timerUsed: false,
   };
 }
 

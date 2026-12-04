@@ -37,7 +37,7 @@ test('roasting machine page and dialogs', async ({ page }) => {
 
   await openCardMenu(machineCard(page, MACHINES.aillio), MACHINES.aillio);
   await expect(
-    page.getByRole('button', { name: 'Delete', exact: true }),
+    page.getByRole('menuitem', { name: 'Delete', exact: true }),
   ).toBeVisible();
   await shot(page, 'card-menu');
   await closeDialog(page);

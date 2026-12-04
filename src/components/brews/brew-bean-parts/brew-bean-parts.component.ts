@@ -1,4 +1,3 @@
-import { formatNumber } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -10,7 +9,6 @@ import {
   inject,
   input,
   linkedSignal,
-  LOCALE_ID,
   output,
   signal,
   viewChild,
@@ -46,6 +44,7 @@ import {
 } from '../../../stores/brews/brew-bean-form-rules';
 import { titleText } from '../../../stores/brews/brew-bean-names';
 import { ScaleTake } from '../../../stores/brews/brew-bean-scale-rules';
+import { numberText } from '../../../stores/core/number-text';
 
 /** A part asks for its weight from the scale. */
 export interface BeanPartScaleRequest {
@@ -104,7 +103,6 @@ export class BrewBeanPartsComponent {
   private readonly beanStore = inject(BeanStore);
   private readonly beanNames = inject(BrewBeanNames);
   private readonly translate = inject(TranslateService);
-  private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
 
   public readonly parts = input.required<readonly IBrewBeanPart[]>();
@@ -330,7 +328,9 @@ export class BrewBeanPartsComponent {
   }
 
   private number(grams: number): string {
-    return formatNumber(grams, this.locale, '.0-2');
+    return numberText(grams, this.translate.getCurrentLang() ?? 'en', {
+      max: 2,
+    });
   }
 
   /**

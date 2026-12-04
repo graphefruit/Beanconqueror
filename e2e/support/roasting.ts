@@ -314,9 +314,9 @@ export function machineSegment(
     .getByRole('tab', { name, exact: true });
 }
 
-/** Opens the menu of a card ("Options for …") of either page. */
+/** Opens the menu of a card ("More actions for …") of either page. */
 export async function openCardMenu(card: Locator, name: string): Promise<void> {
-  await card.getByRole('button', { name: `Options for ${name}` }).click();
+  await card.getByRole('button', { name: `More actions for ${name}` }).click();
 }
 
 /** Opens the menu of a machine card and picks an entry. */
@@ -326,7 +326,7 @@ export async function machineAction(
   action: string,
 ): Promise<void> {
   await openCardMenu(machineCard(page, name), name);
-  await page.getByRole('button', { name: action, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 /** The entries of the menu of a card, which is closed again. */
@@ -336,8 +336,7 @@ export async function menuEntries(
   name: string,
 ): Promise<string[]> {
   await openCardMenu(card, name);
-  // Ionic puts the content of a sheet into its dialog through a slot, so it is found by element.
-  const entries = page.locator('actions-popover ion-item');
+  const entries = page.getByRole('menuitem');
   await expect(entries.first()).toBeVisible();
   const texts = await entries.allInnerTexts();
   await page.keyboard.press('Escape');
@@ -424,7 +423,7 @@ export async function greenBeanAction(
   action: string,
 ): Promise<void> {
   await openCardMenu(greenBeanCard(page, name), name);
-  await page.getByRole('button', { name: action, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 export async function storedGreenBeans(page: Page): Promise<StoredGreenBean[]> {

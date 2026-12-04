@@ -32,6 +32,7 @@ import { SettingsGroupComponent } from './group/settings-group.component';
   selector: 'app-settings-group-page',
   templateUrl: './settings-group.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     HeaderComponent,

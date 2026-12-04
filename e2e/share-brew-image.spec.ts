@@ -17,14 +17,14 @@ test.use({ allowedConsoleErrors: [/^Share - could not write the file /] });
 /** Home lists the brew as well, hidden behind the Brews tab. */
 function options(page: Page): Locator {
   return brewList(page).getByRole('button', {
-    name: /^Options for the brew of /,
+    name: /^More actions for the brew of /,
   });
 }
 
 async function shareAsImage(page: Page): Promise<void> {
   await options(page).click();
   await page
-    .getByRole('button', { name: 'Share as image', exact: true })
+    .getByRole('menuitem', { name: 'Share as image', exact: true })
     .click();
 }
 

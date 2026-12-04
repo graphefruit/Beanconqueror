@@ -134,10 +134,10 @@ export async function brewAction(
   index = 0,
 ): Promise<void> {
   await page
-    .getByRole('button', { name: /^Options for the brew of / })
+    .getByRole('button', { name: /^More actions for the brew of / })
     .nth(index)
     .click();
-  await page.getByRole('button', { name: action, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 /**

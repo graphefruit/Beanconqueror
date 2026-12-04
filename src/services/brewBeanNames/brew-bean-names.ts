@@ -1,5 +1,4 @@
-import { formatNumber } from '@angular/common';
-import { inject, Injector, LOCALE_ID, Service } from '@angular/core';
+import { inject, Injector, Service } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
@@ -15,6 +14,7 @@ import {
   singleBeanView,
 } from '../../stores/brews/brew-bean-names';
 import { BrewBeanPart, hasBeanParts } from '../../stores/brews/brew-bean-rules';
+import { numberText } from '../../stores/core/number-text';
 import { UISettingsStorage } from '../uiSettingsStorage';
 
 /**
@@ -24,7 +24,6 @@ import { UISettingsStorage } from '../uiSettingsStorage';
 @Service()
 export class BrewBeanNames {
   private readonly translate = inject(TranslateService);
-  private readonly locale = inject(LOCALE_ID);
   // Only beans of the same name need the date format.
   private readonly injector = inject(Injector);
 
@@ -61,6 +60,7 @@ export class BrewBeanNames {
 
   /** Grams as the brew card shows them, e.g. "9 g". */
   public grams(grams: number): string {
-    return `${formatNumber(grams, this.locale, '.0-2')} g`;
+    const language = this.translate.getCurrentLang() ?? 'en';
+    return `${numberText(grams, language, { max: 2 })} g`;
   }
 }

@@ -9,13 +9,10 @@ import {
   ActionsPopoverComponent,
   popoverAction,
   popoverDivider,
+  popoverGroups,
   popoverHeader,
   popoverStatus,
 } from '../actions-popover.component';
-
-function computedNot(value: () => boolean) {
-  return computed(() => !value());
-}
 
 describe('ActionsPopoverComponent', () => {
   const items = [
@@ -119,8 +116,89 @@ describe('ActionsPopoverComponent', () => {
     });
   }
 
+  describe('popoverGroups', () => {
+    it('groups the visible entries under their header and after a divider', () => {
+      const groups = popoverGroups([
+        popoverHeader({ translationKey: 'MACHINE' }),
+        popoverAction({ role: 'ON', translationKey: 'ON', icon: 'on' }),
+        popoverAction({
+          role: 'OFF',
+          translationKey: 'OFF',
+          icon: 'off',
+          visible: false,
+        }),
+        popoverDivider(),
+        popoverAction({ role: 'EDIT', translationKey: 'EDIT', icon: 'edit' }),
+        popoverAction({ role: 'COPY', translationKey: 'COPY', icon: 'copy' }),
+      ]);
+
+      expect(
+        groups.map((group) => ({
+          id: group.id,
+          divided: group.divided,
+          roles: group.actions.map((action) => action.role),
+        })),
+      ).toEqual([
+        { id: 'header:MACHINE', divided: false, roles: ['ON'] },
+        { id: 'action:EDIT', divided: true, roles: ['EDIT', 'COPY'] },
+      ]);
+    });
+
+    it('leaves out a hidden header and a divider with nothing before it', () => {
+      const groups = popoverGroups([
+        popoverHeader({ translationKey: 'MACHINE', visible: false }),
+        popoverDivider(),
+        popoverAction({ role: 'EDIT', translationKey: 'EDIT', icon: 'edit' }),
+      ]);
+
+      expect(groups).toEqual([
+        jasmine.objectContaining({
+          id: 'action:EDIT',
+          header: undefined,
+          divided: false,
+        }),
+      ]);
+    });
+
+    // An empty group would leave an orphan header on screen and, as the first
+    // group, take the menu's only tab stop with it.
+    it('leaves out a header whose entries are all hidden', () => {
+      const groups = popoverGroups([
+        popoverHeader({ translationKey: 'MACHINE' }),
+        popoverAction({
+          role: 'ON',
+          translationKey: 'ON',
+          icon: 'on',
+          visible: false,
+        }),
+        popoverHeader({ translationKey: 'BEAN' }),
+        popoverAction({ role: 'EDIT', translationKey: 'EDIT', icon: 'edit' }),
+      ]);
+
+      expect(groups.map((group) => group.id)).toEqual(['header:BEAN']);
+    });
+
+    it('keeps a divider before the next group when the group after it is empty', () => {
+      const groups = popoverGroups([
+        popoverAction({ role: 'COPY', translationKey: 'COPY', icon: 'copy' }),
+        popoverDivider(),
+        popoverHeader({ translationKey: 'MACHINE' }),
+        popoverHeader({ translationKey: 'BEAN' }),
+        popoverAction({ role: 'EDIT', translationKey: 'EDIT', icon: 'edit' }),
+      ]);
+
+      expect(
+        groups.map((group) => ({ id: group.id, divided: group.divided })),
+      ).toEqual([
+        { id: 'action:COPY', divided: false },
+        { id: 'header:BEAN', divided: true },
+      ]);
+    });
+  });
+
   describe('the menu', () => {
     const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    const machineConnected = signal(true);
 
     function render() {
       TestBed.configureTestingModule({
@@ -130,6 +208,12 @@ describe('ActionsPopoverComponent', () => {
       const fixture = TestBed.createComponent(ActionsPopoverComponent);
       fixture.componentRef.setInput('componentId', 'menu');
       fixture.componentRef.setInput('items', [
+        popoverAction({
+          role: 'POWER_ON',
+          translationKey: 'POWER_ON',
+          icon: 'power',
+          visible: machineConnected,
+        }),
         ...items,
         popoverDivider(),
         popoverAction({
@@ -140,20 +224,44 @@ describe('ActionsPopoverComponent', () => {
         }),
       ]);
       fixture.detectChanges();
-      return fixture.nativeElement as HTMLElement;
+      return {
+        fixture,
+        menu: fixture.nativeElement as HTMLElement,
+        entries: () => [
+          ...(
+            fixture.nativeElement as HTMLElement
+          ).querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]'),
+        ],
+      };
     }
 
-    it('shows the visible items, its icons hidden from screen readers', () => {
-      const menu = render();
+    beforeEach(() => machineConnected.set(true));
 
-      expect(menu.querySelectorAll('ion-item[button]').length).toBe(2);
-      expect(menu.querySelectorAll('hr').length).toBe(1);
+    it('is a menu of the visible entries, its icons hidden from screen readers', () => {
+      const { menu, entries } = render();
+
+      expect(entries().map((entry) => entry.textContent.trim())).toEqual([
+        'POWER_ON',
+        'EDIT',
+        'DELETE',
+      ]);
       for (const icon of menu.querySelectorAll('ion-icon')) {
         expect(icon.getAttribute('aria-hidden')).toBe('true');
       }
       expect(menu.querySelector('ion-header').getAttribute('aria-hidden')).toBe(
         'true',
       );
+    });
+
+    it('names the group of entries after its header', () => {
+      const { menu } = render();
+
+      const group = menu.querySelector('[role="group"][aria-labelledby]');
+      const header = menu.querySelector(
+        `#${CSS.escape(group.getAttribute('aria-labelledby'))}`,
+      );
+      expect(header.textContent.trim()).toBe('HEADER');
+      expect(group.querySelectorAll('[role="menuitem"]').length).toBe(2);
     });
 
     it('tells a state in a line that cannot be chosen and reads out its change', () => {
@@ -172,9 +280,10 @@ describe('ActionsPopoverComponent', () => {
       const answered = signal(false);
       fixture.componentRef.setInput('componentId', 'menu');
       fixture.componentRef.setInput('items', [
+        popoverHeader({ translationKey: 'MACHINE' }),
         popoverStatus({
           translationKey: state,
-          visible: computedNot(answered),
+          visible: computed(() => !answered()),
         }),
         popoverAction({
           role: 'ON',
@@ -188,7 +297,9 @@ describe('ActionsPopoverComponent', () => {
       const status = menu.querySelector('[role="status"]');
 
       expect(status?.textContent?.trim()).toBe('Checking');
-      expect(status?.closest('ion-item')?.hasAttribute('button')).toBeFalse();
+      expect(status?.closest('[role="menuitem"]')).toBeNull();
+      expect(status?.closest('[role="group"]')).not.toBeNull();
+      expect(menu.querySelector('h4')?.textContent?.trim()).toBe('MACHINE');
 
       state.set('OFFLINE');
       fixture.detectChanges();
@@ -198,15 +309,49 @@ describe('ActionsPopoverComponent', () => {
       answered.set(true);
       fixture.detectChanges();
       expect(menu.querySelector('[role="status"]')).toBeNull();
-      expect(menu.querySelectorAll('ion-item[button]').length).toBe(1);
+      expect(menu.querySelectorAll('[role="menuitem"]').length).toBe(1);
     });
 
     it('closes with the role of the chosen action', () => {
-      const menu = render();
+      const { entries } = render();
 
-      menu.querySelectorAll<HTMLElement>('ion-item[button]')[1].click();
+      entries()[2].click();
 
       expect(dismiss).toHaveBeenCalledWith(undefined, 'DELETE', 'menu');
+    });
+
+    it('keeps an entry in place when one before it hides with the menu open', () => {
+      const { fixture, entries } = render();
+      const del = entries()[2];
+
+      machineConnected.set(false);
+      fixture.detectChanges();
+
+      expect(entries()[1]).toBe(del);
+      expect(entries()[1].textContent.trim()).toBe('DELETE');
+    });
+
+    it('is one stop in the tab order and moves with the arrow keys', async () => {
+      const { menu, entries } = render();
+      // The entries only take focus once ion-content shows its content.
+      await menu
+        .querySelector<HTMLIonContentElement>('ion-content')
+        .componentOnReady?.();
+      const list = menu.querySelector<HTMLElement>('[role="menu"]');
+      const press = (key: string) =>
+        list.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true }),
+        );
+
+      expect(entries().map((entry) => entry.tabIndex)).toEqual([0, -1, -1]);
+      press('ArrowDown');
+      expect(document.activeElement).toBe(entries()[0]);
+      press('ArrowUp');
+      expect(document.activeElement).toBe(entries()[2]);
+      press('Home');
+      expect(document.activeElement).toBe(entries()[0]);
+      press('End');
+      expect(document.activeElement).toBe(entries()[2]);
     });
   });
 });

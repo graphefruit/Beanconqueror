@@ -1,0 +1,33 @@
+import { numberText, stepDecimals } from '../number-text';
+
+describe('numberText', () => {
+  it('shows the decimal sign and grouping of the app language', () => {
+    expect(numberText(1072.5, 'de', { max: 1 })).toBe('1.072,5');
+    expect(numberText(1072.5, 'en', { max: 1 })).toBe('1,072.5');
+    expect(numberText(0.5, 'pt_BR', { max: 2 })).toBe('0,5');
+  });
+
+  it('keeps at most and at least the given decimals', () => {
+    expect(numberText(12.345, 'en', { max: 2 })).toBe('12.35');
+    expect(numberText(12, 'de', { min: 1, max: 1 })).toBe('12,0');
+    expect(numberText(12.5, 'en', { max: 0 })).toBe('13');
+  });
+
+  it('leaves out the grouping when asked to', () => {
+    expect(numberText(1200, 'de', { max: 0, grouping: false })).toBe('1200');
+  });
+
+  it('falls back to a point for a language the browser does not know', () => {
+    expect(numberText(1.25, 'not a language', { min: 1, max: 1 })).toBe('1.3');
+    expect(numberText(2, 'not a language', { min: 2, max: 2 })).toBe('2.00');
+  });
+});
+
+describe('stepDecimals', () => {
+  it('counts the decimals of a step', () => {
+    expect(stepDecimals(1)).toBe(0);
+    expect(stepDecimals(0.5)).toBe(1);
+    expect(stepDecimals(0.05)).toBe(2);
+    expect(stepDecimals(0.25)).toBe(2);
+  });
+});

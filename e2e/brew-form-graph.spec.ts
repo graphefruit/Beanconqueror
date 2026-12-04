@@ -85,8 +85,10 @@ test('editing a brew draws its stored shot in the brew form', async ({
     .locator('brew-information')
     .filter({ visible: true })
     .filter({ has: page.locator('graph-display-card') });
-  await card.getByRole('button', { name: /^Options for the brew/ }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await card
+    .getByRole('button', { name: /^More actions for the brew/ })
+    .click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
 
   const canvas = liveGraph(page);
   await canvas.scrollIntoViewIfNeeded();

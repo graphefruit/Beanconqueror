@@ -31,8 +31,16 @@ export class MillCommands {
   }
 
   public archive(uuid: string): Promise<boolean> {
+    return this.setFinished(uuid, true);
+  }
+
+  public unarchive(uuid: string): Promise<boolean> {
+    return this.setFinished(uuid, false);
+  }
+
+  private setFinished(uuid: string, finished: boolean): Promise<boolean> {
     return this.mills.update(uuid, (mill) => {
-      mill.finished = true;
+      mill.finished = finished;
     });
   }
 }

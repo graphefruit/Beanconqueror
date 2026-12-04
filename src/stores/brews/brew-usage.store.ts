@@ -24,6 +24,9 @@ export interface EquipmentUsage {
    * with that time the one stored first, as a stable sort leaves it in front.
    */
   readonly lastBrew: Record<string, unknown>;
+  /** Whether a brew has a grinder speed, or a grinding time, above 0. */
+  readonly speedUsed: boolean;
+  readonly timerUsed: boolean;
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -67,6 +70,8 @@ export function buildEquipmentUsage(
         beans: new Set(),
         lastBrew: brew,
         lastAt: at,
+        speedUsed: false,
+        timerUsed: false,
       };
       usage.set(uuid, sum);
     } else if ((at as number) > (sum.lastAt as number)) {
@@ -74,6 +79,10 @@ export function buildEquipmentUsage(
       sum.lastAt = at;
     }
     sum.brews++;
+    sum.speedUsed ||= above0(field(brew, 'mill_speed', 0));
+    sum.timerUsed ||=
+      above0(field(brew, 'mill_timer', 0)) ||
+      above0(field(brew, 'mill_timer_milliseconds', 0));
     sum.grindWeight += field(brew, 'grind_weight', 0) as number;
     const beverage = field(brew, 'brew_beverage_quantity', 0) as number;
     sum.quantity +=
@@ -87,6 +96,10 @@ export function buildEquipmentUsage(
     }
   }
   return usage;
+}
+
+function above0(value: unknown): boolean {
+  return typeof value === 'number' && value > 0;
 }
 
 /**

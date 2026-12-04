@@ -118,6 +118,30 @@ describe('buildEquipmentUsage', () => {
     }
   }
 
+  it('tells per grinder whether a brew has a speed or a grinding time, in the same pass', () => {
+    const usage = buildEquipmentUsage(
+      [
+        storedBrew({ mill: 'speed', mill_speed: 900 }),
+        storedBrew({ mill: 'speed' }),
+        storedBrew({ mill: 'timer', mill_timer_milliseconds: 300 }),
+        storedBrew({ mill: 'seconds', mill_timer: 12 }),
+        storedBrew({ mill: 'none' }),
+        { mill: 'old', mill_speed: '900', config: { uuid: 'o' } },
+      ],
+      'mill',
+    );
+    const used = (uuid: string) => {
+      const entry = usage.get(uuid);
+      return [entry.speedUsed, entry.timerUsed];
+    };
+
+    expect(used('speed')).toEqual([true, false]);
+    expect(used('timer')).toEqual([false, true]);
+    expect(used('seconds')).toEqual([false, true]);
+    expect(used('none')).toEqual([false, false]);
+    expect(used('old')).toEqual([false, false]);
+  });
+
   it('has no entry for a grinder without brews', () => {
     expect(buildEquipmentUsage(stored, 'mill').get('unused')).toBeUndefined();
   });
@@ -260,6 +284,19 @@ describe('BrewUsageStore', () => {
 
     expect(store.brewsOf('bean', 'a')).toEqual([]);
     expect(store.brewsOf('bean', 'b').length).toBe(1);
+  });
+
+  it('hands out the stored brews of a grinder as they are, without building brews', async () => {
+    const store = TestBed.inject(BrewUsageStore);
+    expect(store.storedBrewsOf('mill', 'm')).toEqual([]);
+    const stored = storedBrew({ mill: 'm', grind_size: '24' }, 1);
+    await source.load([stored, storedBrew({ mill: 'n' })]);
+
+    const brews = store.storedBrewsOf('mill', 'm');
+
+    expect(brews.length).toBe(1);
+    expect(brews[0]).not.toBeInstanceOf(Brew);
+    expect(brews[0]).toEqual(stored);
   });
 
   it('keeps the brews read before while the stores reload', async () => {

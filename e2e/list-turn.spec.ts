@@ -120,7 +120,7 @@ test('the brew at the top stays there when the device is turned', async ({
   await expectLastCardReachable(
     page,
     'brew-information',
-    /^Options for the brew of /,
+    /^More actions for the brew of /,
   );
 });
 
@@ -133,7 +133,7 @@ test('the bean at the top stays there when the device is turned', async ({
 
   await expectSameTopEntryWhenTurned(page);
 
-  await expectLastCardReachable(page, 'bean-information', /^Options for /);
+  await expectLastCardReachable(page, 'bean-information', /^More actions for /);
 });
 
 test('an open group of frozen beans keeps its place when the device is turned', async ({
@@ -261,8 +261,10 @@ test('after a brew is deleted sideways the first brew starts at the top of the l
   });
   await expectStill(page);
   const card = page.locator(`[id="${id}"]`);
-  await card.getByRole('button', { name: /^Options for the brew of / }).tap();
-  await page.getByRole('button', { name: 'Delete', exact: true }).tap();
+  await card
+    .getByRole('button', { name: /^More actions for the brew of / })
+    .tap();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).tap();
   await page
     .getByRole('alertdialog', { name: /Delete brew\?/ })
     .getByRole('button', { name: 'Yes' })

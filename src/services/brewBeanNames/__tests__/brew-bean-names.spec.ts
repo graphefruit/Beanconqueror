@@ -92,4 +92,10 @@ describe('BrewBeanNames', () => {
     expect(names.grams(9.125)).toBe('9.13 g');
     expect(names.grams(18)).toBe('18 g');
   });
+
+  it('writes grams with the decimal sign of the app language', () => {
+    TestBed.inject(TranslateService).use('de');
+
+    expect(names.grams(9.5)).toBe('9,5 g');
+  });
 });

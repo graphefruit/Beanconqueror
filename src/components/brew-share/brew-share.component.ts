@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,7 +5,6 @@ import {
   ElementRef,
   inject,
   input,
-  LOCALE_ID,
   OnInit,
   signal,
   viewChild,
@@ -37,6 +35,7 @@ import {
   BrewShareSource,
   describeBrewShareCard,
 } from '../../stores/brews/brew-share-card-rules';
+import { numberText } from '../../stores/core/number-text';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { HeaderDismissButtonComponent } from '../header/header-dismiss-button.component';
 import { HeaderComponent } from '../header/header.component';
@@ -86,7 +85,6 @@ export class BrewShareComponent implements OnInit {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
   private readonly beanNames = inject(BrewBeanNames);
-  private readonly decimal = new DecimalPipe(inject(LOCALE_ID));
   private readonly formatDate = new FormatDatePipe();
 
   public readonly brew = input.required<Brew>();
@@ -267,7 +265,8 @@ export class BrewShareComponent implements OnInit {
           ),
         ],
       },
-      formatNumber: (value) => this.decimal.transform(value, '.0-2') ?? '',
+      formatNumber: (value) =>
+        numberText(value, this.translate.getCurrentLang() ?? 'en', { max: 2 }),
     };
   }
 }

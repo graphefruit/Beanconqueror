@@ -137,6 +137,15 @@ describe('segmentOf', () => {
     expect(segmentOf(brew, marks(false, false, true))).toBe('archive');
   });
 
+  it('puts the brews of an archived grinder into the archive, on purpose', () => {
+    // Archiving a grinder moves its brews to "Archive"; the brew list shows
+    // both segments, so nothing is hidden.
+    expect(segmentOf(brew, marks(false, true, false))).toBe('archive');
+    expect(
+      segmentOf({ ...brew, mill: 'other' }, marks(false, true, false)),
+    ).toBe('open');
+  });
+
   it('counts bean, grinder or method that are gone as current', () => {
     expect(
       segmentOf(

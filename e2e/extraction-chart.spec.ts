@@ -50,10 +50,10 @@ async function openExtractionChart(
   await page.goto('/');
   await page.getByRole('tab', { name: 'Brews', exact: true }).click();
   await brewList(page)
-    .getByRole('button', { name: /^Options for the brew of / })
+    .getByRole('button', { name: /^More actions for the brew of / })
     .first()
     .click();
-  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
   await page.getByRole('button', { name: 'Show extraction chart' }).click();
 }
 

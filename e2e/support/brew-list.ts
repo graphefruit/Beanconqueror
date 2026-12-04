@@ -317,7 +317,7 @@ export function brewSegment(page: Page, name: 'Current' | 'Archive'): Locator {
 /** Opens the menu of a brew card. */
 export async function openBrewMenu(page: Page, name: BrewName): Promise<void> {
   await brewCard(page, name)
-    .getByRole('button', { name: /^Options for the brew of / })
+    .getByRole('button', { name: /^More actions for the brew of / })
     .click();
 }
 
@@ -328,7 +328,7 @@ export async function brewCardAction(
   action: string,
 ): Promise<void> {
   await openBrewMenu(page, name);
-  await page.getByRole('button', { name: action, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 export async function storedBrews(page: Page): Promise<SyntheticBrew[]> {
