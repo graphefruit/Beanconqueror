@@ -715,21 +715,17 @@ describe('UIBeanHelper', () => {
       expect(bean.attachments).toEqual([]);
     });
 
-    itKnownWrong(
-      'takes over the name of a custom roast of the roaster',
-      'the name is dropped, the key CUSTOM_ROAST is compared with the value Custom',
-      async () => {
-        settings.qr_scanner_information = true;
+    it('takes over the name of a custom roast of the roaster', async () => {
+      settings.qr_scanner_information = true;
 
-        await helper.addScannedQRBean(
-          serverBean({ roast: 13, roast_custom: 'Extra dark' }),
-        );
+      await helper.addScannedQRBean(
+        serverBean({ roast: 13, roast_custom: 'Extra dark' }),
+      );
 
-        const bean = opened()[0].componentProps.bean_template as Bean;
-        expect(bean.roast).toBe('CUSTOM_ROAST' as never);
-        expect(bean.roast_custom).toBe('Extra dark');
-      },
-    );
+      const bean = opened()[0].componentProps.bean_template as Bean;
+      expect(bean.roast).toBe('CUSTOM_ROAST' as never);
+      expect(bean.roast_custom).toBe('Extra dark');
+    });
 
     it('tells that the scan worked and counts it, without what was scanned', async () => {
       settings.qr_scanner_information = true;

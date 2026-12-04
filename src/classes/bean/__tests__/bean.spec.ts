@@ -127,3 +127,20 @@ describe('Bean stored with fields set to undefined', () => {
     expect(listed.map((bean) => bean.name)).toEqual(['Kilimbi Honey']);
   });
 });
+
+describe('Bean name of a custom roast', () => {
+  function bean(roast: string, roastCustom: string): Bean {
+    const entry = new Bean();
+    entry.roast = roast as Bean['roast'];
+    entry.roast_custom = roastCustom;
+    return entry;
+  }
+
+  it('is the name entered for the custom roast degree', () => {
+    expect(bean('CUSTOM_ROAST', 'Nordic').getCustomRoastName()).toBe('Nordic');
+  });
+
+  it('is "-" for a named roast degree', () => {
+    expect(bean('CITY_ROAST', 'Nordic').getCustomRoastName()).toBe('-');
+  });
+});

@@ -78,9 +78,9 @@
       </ion-item>
       <ion-item style="top:-10px;">
         <ion-range [rangeLabel]="'TEXT_TO_SPEECH.PITCH' | translate" [disabled]="scrolling()"
-          style="padding-left:20px;padding-top:0;padding-bottom:0px;padding-right:0px;" min="0" snaps="true" max="2"
-          step="0.1" [ngModel]="settings().text_to_speech_pitch" (ngModelChange)="editor.change({ text_to_speech_pitch: $event })">
-          <div class='ion-label' slot="end">{{ settings().text_to_speech_pitch | number : '.0-1' }}</div>
+          style="padding-left:20px;padding-top:0;padding-bottom:0px;padding-right:0px;" min="0.5" snaps="true" max="2"
+          step="0.1" [ngModel]="pitch()" (ngModelChange)="editor.change({ text_to_speech_pitch: $event })">
+          <div class='ion-label' slot="end">{{ pitch() | number : '.0-1' }}</div>
         </ion-range>
       </ion-item>
       <ion-item lines='none'>

@@ -6,6 +6,7 @@ import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IAttachment } from '../../interfaces/server/iAttachment';
 import { ServerBean } from '../../models/bean/serverBean';
 import { UIFileHelper } from '../../services/uiFileHelper';
+import { roastShownAs } from '../../stores/beans/bean-rules';
 
 export class BeanMapper {
   constructor() {}
@@ -37,7 +38,7 @@ export class BeanMapper {
         newBean.beanMix = _userSharedBean.beanMix;
         newBean.roast = _userSharedBean.roast;
 
-        if (newBean.roast === ('CUSTOM_ROAST' as ROASTS_ENUM.CUSTOM_ROAST)) {
+        if (roastShownAs(newBean) === 'custom') {
           newBean.roast_custom = _userSharedBean.roast_custom;
         }
 
@@ -124,7 +125,7 @@ export class BeanMapper {
           13: 'CUSTOM_ROAST' as ROASTS_ENUM,
         }[_serverResponse.roast];
 
-        if (newBean.roast === ROASTS_ENUM.CUSTOM_ROAST) {
+        if (roastShownAs(newBean) === 'custom') {
           newBean.roast_custom = _serverResponse.roast_custom;
         }
 
