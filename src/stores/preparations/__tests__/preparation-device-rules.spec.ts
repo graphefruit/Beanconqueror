@@ -10,8 +10,11 @@ import {
   completedConnection,
   deviceParams,
   initialConnection,
+  machinePowerMenu,
   normalizeDeviceUrl,
+  switchesMachinePower,
   turnOnMachineSettings,
+  xeniaPower,
 } from '../preparation-device-rules';
 
 function device(
@@ -195,5 +198,69 @@ describe('preparation device rules', () => {
       bluetooth_scale_stay_connected: true,
       wake_lock: true,
     });
+  });
+
+  it('offers to switch a machine on the network', () => {
+    expect(
+      switchesMachinePower(device(PreparationDeviceType.SANREMO_YOU)),
+    ).toBeTrue();
+    expect(
+      switchesMachinePower(device(PreparationDeviceType.XENIA)),
+    ).toBeTrue();
+    for (const type of [
+      PreparationDeviceType.NONE,
+      PreparationDeviceType.MOVE2,
+      PreparationDeviceType.METICULOUS,
+    ]) {
+      expect(switchesMachinePower(device(type))).toBeFalse();
+    }
+    expect(switchesMachinePower(undefined)).toBeFalse();
+  });
+
+  it('does not offer the switches for a Xenia on the first API, which has none', () => {
+    expect(
+      switchesMachinePower(
+        device(PreparationDeviceType.XENIA, {
+          customParams: { apiVersion: 'V1' },
+        }),
+      ),
+    ).toBeFalse();
+  });
+
+  it('offers only the switch that changes the state of the machine and tells the state', () => {
+    expect(machinePowerMenu('on')).toEqual({
+      switchOn: false,
+      switchOff: true,
+      status: 'MACHINE_IS_ON',
+    });
+    expect(machinePowerMenu('off')).toEqual({
+      switchOn: true,
+      switchOff: false,
+      status: 'MACHINE_IS_OFF',
+    });
+  });
+
+  it('offers no switch but tells the state while the machine is asked and when it does not answer', () => {
+    expect(machinePowerMenu('checking')).toEqual({
+      switchOn: false,
+      switchOff: false,
+      status: 'MACHINE_POWER_CHECKING',
+    });
+    expect(machinePowerMenu('offline')).toEqual({
+      switchOn: false,
+      switchOff: false,
+      status: 'MACHINE_OFFLINE',
+    });
+  });
+
+  it('reads the state of a Xenia from its overview', () => {
+    expect(xeniaPower({ MA_STATUS: 1 })).toBe('on');
+    expect(xeniaPower({ MA_STATUS: 0 })).toBe('off');
+    // 3 is a running script, i.e. a shot: the machine is on.
+    expect(xeniaPower({ MA_STATUS: 3 })).toBe('on');
+    expect(xeniaPower({ MA_STATUS: 2 })).toBe('on');
+    for (const answer of [undefined, null, '', {}, { MA_STATUS: '1' }]) {
+      expect(xeniaPower(answer)).toBe('offline');
+    }
   });
 });

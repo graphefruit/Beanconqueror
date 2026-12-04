@@ -2,9 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
-  Signal,
   signal,
 } from '@angular/core';
 
@@ -27,7 +27,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { PreparationCustomParametersComponent } from '../../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
-import { PreparationDevice } from '../../classes/preparationDevice/preparationDevice';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../classes/settings/settings';
@@ -42,6 +41,7 @@ import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
+import { UILog } from '../../services/uiLog';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
@@ -53,6 +53,12 @@ import { confirmAndDelete } from '../../stores/delete-flow';
 import { deleteQuestion } from '../../stores/delete-rules';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import {
+  MachinePower,
+  machinePowerMenu,
+  switchesMachinePower,
+  xeniaPower,
+} from '../../stores/preparations/preparation-device-rules';
+import {
   hasDeviceConnection,
   preparationIcon,
 } from '../../stores/preparations/preparation-rules';
@@ -63,8 +69,24 @@ import {
   popoverDivider,
   popoverHeader,
   PopoverItem,
+  popoverStatus,
 } from '../actions-popover/actions-popover.component';
 import { AsyncImageComponent } from '../async-image/async-image.component';
+
+/** How long the menu waits for the machine before it calls it offline. */
+const MACHINE_ANSWER_MS = 5000;
+
+/** What the user is told after switching the machine: done, failed. */
+const MACHINE_SWITCH_TOASTS = {
+  on: [
+    'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
+    'TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY',
+  ],
+  off: [
+    'TOAST_PREPARATION_MACHINE_TURNED_OFF_SUCCESSFULLY',
+    'TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY',
+  ],
+} as const;
 
 @Component({
   selector: 'preparation-information-card',
@@ -96,9 +118,11 @@ export class PreparationInformationCardComponent {
   private readonly preparationCommands = inject(PreparationCommands);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly uiImage = inject(UIImage);
+  private readonly uiLog = inject(UILog);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiHelper = inject(UIHelper);
   private readonly brewUsageStore = inject(BrewUsageStore);
+  private readonly destroyRef = inject(DestroyRef);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
 
@@ -136,36 +160,58 @@ export class PreparationInformationCardComponent {
   }
 
   public async turnOnMachine() {
-    const device: PreparationDevice = toLegacyPreparation(
-      this.preparation(),
-    ).getConnectedDevice();
-    const result = await device.turnOnMachine();
-    if (result) {
-      this.uiToast.showInfoToast(
-        'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
-      );
-    } else {
-      this.uiToast.showInfoToast(
-        'TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY',
-      );
-    }
+    await this.switchMachine('on');
   }
 
   public async turnOffMachine() {
-    const device: PreparationDevice = toLegacyPreparation(
-      this.preparation(),
-    ).getConnectedDevice();
+    await this.switchMachine('off');
+  }
 
-    const result = await device.turnOffMachine();
-    if (result) {
-      this.uiToast.showInfoToast(
-        'TOAST_PREPARATION_MACHINE_TURNED_OFF_SUCCESSFULLY',
-      );
-    } else {
-      this.uiToast.showInfoToast(
-        'TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY',
-      );
+  /** The machine is reached over the network, which can fail at any time. */
+  private async switchMachine(to: 'on' | 'off') {
+    let switched = false;
+    try {
+      const device = toLegacyPreparation(
+        this.preparation(),
+      ).getConnectedDevice();
+      switched = await (to === 'on'
+        ? device.turnOnMachine()
+        : device.turnOffMachine());
+    } catch (error) {
+      this.uiLog.error(`Preparation - could not turn the machine ${to}`, error);
     }
+    this.uiToast.showInfoToast(MACHINE_SWITCH_TOASTS[to][switched ? 0 : 1]);
+  }
+
+  /** Asks the machine whether it is on; no answer in time counts as offline. */
+  private async readMachinePower(): Promise<MachinePower> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<MachinePower>((resolve) => {
+      timer = setTimeout(() => resolve('offline'), MACHINE_ANSWER_MS);
+    });
+    const stopTimer = this.destroyRef.onDestroy(() => clearTimeout(timer));
+    try {
+      return await Promise.race([this.askMachinePower(), timeout]);
+    } catch {
+      // The device logs what went wrong; the menu tells the user.
+      return 'offline';
+    } finally {
+      clearTimeout(timer);
+      stopTimer();
+    }
+  }
+
+  private async askMachinePower(): Promise<MachinePower> {
+    const device = toLegacyPreparation(this.preparation()).getConnectedDevice();
+    if (
+      this.preparation().connectedPreparationDevice.type ===
+      PreparationDeviceType.XENIA
+    ) {
+      return xeniaPower(await (device as XeniaDevice).getOverview());
+    }
+    const sanremo = device as SanremoYOUDevice;
+    await sanremo.deviceConnected();
+    return sanremo.isTurnedOff() ? 'off' : 'on';
   }
 
   public async showPreparationActions(event): Promise<void> {
@@ -176,12 +222,10 @@ export class PreparationInformationCardComponent {
       PREPARATION_TRACKING.ACTIONS.POPOVER_ACTIONS,
     );
 
-    const machineState = signal({ isConnected: false, isTurnedOn: false });
-    void this.retrieveMachineState().then((s) => machineState.set(s));
     const role = await ActionsPopoverComponent.pick(this.modalController, {
       id: 'preparation-popover-actions',
       openedBy: event,
-      items: this.buildPreparationActions(machineState),
+      items: this.buildPreparationActions(),
       breakpoints: [0, 0.75, 1],
       initialBreakpoint: 0.75,
     });
@@ -190,67 +234,36 @@ export class PreparationInformationCardComponent {
     }
   }
 
-  private async retrieveMachineState(): Promise<{
-    isConnected: boolean;
-    isTurnedOn: boolean;
-  }> {
-    const NOT_CONNECTED = {
-      isConnected: false,
-      isTurnedOn: false,
-    };
-
-    const deviceType = this.preparation().connectedPreparationDevice?.type;
-    if (
-      deviceType !== PreparationDeviceType.SANREMO_YOU &&
-      deviceType !== PreparationDeviceType.XENIA
-    ) {
-      return NOT_CONNECTED;
-    }
-
-    const device = toLegacyPreparation(
-      this.preparation(),
-    ).getConnectedDevice() as SanremoYOUDevice | XeniaDevice;
-    try {
-      const connected = await device.deviceConnected();
-      if (!connected) {
-        return NOT_CONNECTED;
-      }
-
-      return {
-        isConnected: true,
-        isTurnedOn: await device.isMachineTurnedOn(),
-      };
-    } catch {
-      return NOT_CONNECTED;
-    }
-  }
-
-  private buildPreparationActions(
-    machine: Signal<{ isConnected: boolean; isTurnedOn: boolean }>,
-  ): PopoverItem[] {
+  private buildPreparationActions(): PopoverItem[] {
     const isEspresso =
       toLegacyPreparation(this.preparation()).getPresetStyleType() ===
       PREPARATION_STYLE_TYPE.ESPRESSO;
 
-    const isConnected = computed(() => machine().isConnected);
-    const canTurnOn = computed(
-      () => machine().isConnected && !machine().isTurnedOn,
+    const switchable = switchesMachinePower(
+      this.preparation().connectedPreparationDevice,
     );
-    const canTurnOff = computed(
-      () => machine().isConnected && machine().isTurnedOn,
-    );
+    const power = signal<MachinePower>('checking');
+    if (switchable) {
+      void this.readMachinePower().then((answer) => power.set(answer));
+    }
+    const menu = computed(() => machinePowerMenu(power()));
 
     return [
       popoverHeader({
         translationKey: 'MACHINE_ACTIONS',
-        visible: isConnected,
+        visible: switchable,
+      }),
+      // Stays in place and changes its text, so a screen reader reads out the answer.
+      popoverStatus({
+        translationKey: computed(() => menu().status),
+        visible: switchable,
       }),
       popoverAction({
         role: PREPARATION_ACTION.TURN_MACHINE_ON,
         translationKey: 'MACHINE_POWER_ON',
         icon: 'power-outline',
         lines: 'none',
-        visible: canTurnOn,
+        visible: computed(() => switchable && menu().switchOn),
       }),
       popoverAction({
         role: PREPARATION_ACTION.TURN_MACHINE_OFF,
@@ -258,9 +271,9 @@ export class PreparationInformationCardComponent {
         icon: 'power-outline',
         iconColor: 'var(--ion-color-danger)',
         lines: 'none',
-        visible: canTurnOff,
+        visible: computed(() => switchable && menu().switchOff),
       }),
-      popoverDivider({ visible: isConnected }),
+      popoverDivider({ visible: switchable }),
       // end of machine actions
 
       popoverAction({
@@ -361,10 +374,10 @@ export class PreparationInformationCardComponent {
         await this.showBrews();
         break;
       case PREPARATION_ACTION.TURN_MACHINE_ON:
-        this.turnOnMachine();
+        await this.turnOnMachine();
         break;
       case PREPARATION_ACTION.TURN_MACHINE_OFF:
-        this.turnOffMachine();
+        await this.turnOffMachine();
         break;
       default:
         break;

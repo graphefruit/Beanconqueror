@@ -2735,7 +2735,7 @@
   },
   "src/components/preparation-information-card/preparation-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 8
+      "count": 3
     },
     "max-lines-per-function": {
       "count": 1
