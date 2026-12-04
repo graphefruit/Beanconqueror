@@ -360,7 +360,7 @@ async function details(
   await visible(page.getByRole('button', { name: options }))
     .first()
     .click();
-  await page.getByRole('button', { name: action, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 async function addNamed(

@@ -37,7 +37,7 @@ test('green bean page and dialogs', async ({ page }) => {
     GREEN_BEANS.brazil,
   );
   await expect(
-    page.getByRole('button', { name: 'Delete', exact: true }),
+    page.getByRole('menuitem', { name: 'Delete', exact: true }),
   ).toBeVisible();
   await shot(page, 'card-menu');
   await closeDialog(page);

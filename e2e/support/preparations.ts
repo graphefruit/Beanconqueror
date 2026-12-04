@@ -249,7 +249,7 @@ export async function openPreparationMenu(
   name: string,
 ): Promise<void> {
   await preparationCard(page, name)
-    .getByRole('button', { name: `Options for ${name}` })
+    .getByRole('button', { name: `More actions for ${name}` })
     .click();
 }
 
@@ -260,7 +260,7 @@ export async function preparationAction(
   action: string,
 ): Promise<void> {
   await openPreparationMenu(page, name);
-  await page.getByRole('button', { name: action, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 /** The entries of the menu of a card. */
@@ -269,8 +269,7 @@ export async function preparationMenuEntries(
   name: string,
 ): Promise<string[]> {
   await openPreparationMenu(page, name);
-  // Ionic puts the content of a sheet into its dialog through a slot, so it is found by element.
-  const entries = page.locator('actions-popover ion-item');
+  const entries = page.getByRole('menuitem');
   await expect(entries.first()).toBeVisible();
   const texts = await entries.allInnerTexts();
   await page.keyboard.press('Escape');

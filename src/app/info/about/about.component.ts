@@ -37,6 +37,7 @@ import { AppVersion, readAppVersion } from '../app-version';
   selector: 'about',
   templateUrl: './about.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     RowLinkDirective,

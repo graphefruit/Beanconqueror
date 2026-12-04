@@ -15,10 +15,10 @@ test('an actions menu shows no close button without a screen reader', async ({
   await startWithBeans(page);
   const options = beanCard(page, BEANS.alpha)
     .first()
-    .getByRole('button', { name: /^Options for / })
+    .getByRole('button', { name: /^More actions for / })
     .first();
   await options.click();
-  await expect(page.locator('actions-popover ion-item').first()).toBeVisible();
+  await expect(page.getByRole('menuitem').first()).toBeVisible();
 
   await expect(page.getByRole('button', { name: 'Close dialog' })).toHaveCount(
     0,

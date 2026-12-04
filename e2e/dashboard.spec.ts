@@ -42,7 +42,7 @@ const NEWEST_TEN = [
 ];
 
 const NEWEST_OPTIONS =
-  /^Options for the brew of 28\.02\.2026 \d\d:\d\d, Alpha Filter$/;
+  /^More actions for the brew of 28\.02\.2026 \d\d:\d\d, Alpha Filter$/;
 
 function tabBar(page: Page) {
   return page.getByRole('navigation').filter({ visible: true });
@@ -244,14 +244,14 @@ test('the list follows a favourite, a deleted and a repeated brew', async ({
   const newest = dashboardBrews(page).first();
 
   await newest.getByRole('button', { name: NEWEST_OPTIONS }).click();
-  await page.getByRole('button', { name: 'Favourite', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Favourite', exact: true }).click();
   await dialogsClosed(page);
   await expect(
     newest.getByRole('heading', { level: 3, name: 'Favourite Alpha Filter' }),
   ).toBeVisible();
 
   await newest.getByRole('button', { name: NEWEST_OPTIONS }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Yes' })
@@ -270,9 +270,11 @@ test('the list follows a favourite, a deleted and a repeated brew', async ({
   // The newest is now the brew of the archived bean, which has no options; repeat the next one.
   await dashboardBrews(page)
     .nth(1)
-    .getByRole('button', { name: /^Options for the brew of 26\.02\.2026 / })
+    .getByRole('button', {
+      name: /^More actions for the brew of 26\.02\.2026 /,
+    })
     .click();
-  await page.getByRole('button', { name: 'Repeat', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Repeat', exact: true }).click();
   await expect(brewField(page, 'Creation Date')).toBeVisible();
   await saveBrew(page);
   await expect(dashboardCounter(page, 'brews')).toHaveAccessibleName(

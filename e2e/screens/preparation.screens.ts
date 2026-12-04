@@ -32,7 +32,7 @@ test('preparation page and dialogs', async ({ page }) => {
 
   await openPreparationMenu(page, PREPARATIONS.espresso);
   await expect(
-    page.getByRole('button', { name: 'Delete', exact: true }),
+    page.getByRole('menuitem', { name: 'Delete', exact: true }),
   ).toBeVisible();
   await shot(page, 'card-menu');
   await closeDialog(page);

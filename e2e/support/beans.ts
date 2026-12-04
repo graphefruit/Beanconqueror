@@ -217,10 +217,10 @@ export async function beanAction(
 ): Promise<void> {
   await beanCard(page, name)
     .first()
-    .getByRole('button', { name: /^Options for / })
+    .getByRole('button', { name: /^More actions for / })
     .first()
     .click();
-  await page.getByRole('button', { name: action, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 /**

@@ -174,7 +174,7 @@ for (const language of ['en', 'de'] as const) {
         .first()
         .click();
       await page
-        .getByRole('button', {
+        .getByRole('menuitem', {
           name: t('POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE'),
           exact: true,
         })

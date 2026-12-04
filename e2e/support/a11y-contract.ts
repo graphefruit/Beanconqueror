@@ -29,7 +29,10 @@ export async function expectScreenContract(
         name,
         listItems: await item.count(),
         menus: await item
-          .getByRole('button', { name: `Options for ${name}`, exact: true })
+          .getByRole('button', {
+            name: `More actions for ${name}`,
+            exact: true,
+          })
           .count(),
       };
     }),

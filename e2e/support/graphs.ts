@@ -144,7 +144,7 @@ export function graphSegment(page: Page, name: 'Current' | 'Archive'): Locator {
 /** Opens the menu of a graph card. */
 export async function openGraphMenu(page: Page, name: string): Promise<void> {
   await graphCard(page, name)
-    .getByRole('button', { name: `Options for ${name}` })
+    .getByRole('button', { name: `More actions for ${name}` })
     .click();
 }
 
@@ -155,7 +155,7 @@ export async function graphAction(
   action: string,
 ): Promise<void> {
   await openGraphMenu(page, name);
-  await page.getByRole('button', { name: action, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 /** The name field of the add and edit sheets; see `beanField` for the disabled copy. */

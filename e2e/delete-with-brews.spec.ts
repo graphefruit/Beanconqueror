@@ -58,7 +58,7 @@ async function deleteAndCheck(
   const card = page.locator(flow.card).filter({ hasText: DOOMED });
   const choose = async (answer: 'Yes' | 'No') => {
     await card.getByRole('button', { name: flow.options }).click();
-    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     const question = page.getByRole('alertdialog');
     await expect(question).toContainText(flow.question);
     // The number is part of the name a screen reader announces.
@@ -116,7 +116,7 @@ const WITH_BREWS = [
     field: 'mill',
     entry: 'Grinders',
     card: 'mill-information-card',
-    options: /^Options for /,
+    options: /^More actions for /,
     question: (brews: number) =>
       `Delete grinder? ${brews} brews with this grinder will be deleted as well!`,
     toast: 'Grinder has been deleted',
@@ -127,7 +127,7 @@ const WITH_BREWS = [
     field: 'method_of_preparation',
     entry: 'Preparation methods',
     card: 'preparation-information-card',
-    options: /^Options for /,
+    options: /^More actions for /,
     question: (brews: number) =>
       `Delete preparation method? ${brews} brews with this preparation method will be deleted as well!`,
     toast: 'Preparation method has been deleted',
@@ -237,7 +237,7 @@ test('deleting a green bean removes it, the beans roasted from it and their brew
 
   await deleteAndCheck(page, {
     card: 'green-bean-information',
-    options: /^Options for /,
+    options: /^More actions for /,
     question: `Delete green bean? All beans roasted from it and their ${own.length} brews will be deleted as well!`,
     removedBrews: own.length,
     toast: 'Green bean has been deleted',

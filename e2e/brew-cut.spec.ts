@@ -28,8 +28,10 @@ async function openCut(page: Page): Promise<Locator> {
     .locator('brew-information')
     .filter({ visible: true })
     .filter({ has: page.locator('graph-display-card') });
-  await card.getByRole('button', { name: /^Options for the brew of / }).click();
-  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  await card
+    .getByRole('button', { name: /^More actions for the brew of / })
+    .click();
+  await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
   await page.getByRole('button', { name: 'Cut flow profile' }).click();
 
   const dialog = page.locator('app-brew-popover-cut');

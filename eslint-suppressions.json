@@ -45,7 +45,7 @@
   },
   "e2e/baristamode.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 3
     }
   },
   "e2e/bean-detail.spec.ts": {
@@ -209,7 +209,7 @@
   },
   "e2e/graph-actions.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 4
     }
   },
   "e2e/graph-add.spec.ts": {
@@ -297,7 +297,7 @@
   },
   "e2e/mill-actions.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 3
     }
   },
   "e2e/mill-add.spec.ts": {
@@ -493,7 +493,7 @@
   },
   "e2e/sheet-close.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/statistic.spec.ts": {
@@ -566,12 +566,12 @@
   },
   "e2e/support/preparations.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 2
     }
   },
   "e2e/support/roasting.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 6
     }
   },
   "e2e/support/settings.ts": {
@@ -616,7 +616,7 @@
   },
   "e2e/water-actions.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 3
     }
   },
   "e2e/water-add.spec.ts": {
@@ -1113,11 +1113,6 @@
   },
   "src/app/roasting-section/roasting-machine/roasting-machine-edit/roasting-machine-edit.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/settings/sections/settings-data.component.ts": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -2386,7 +2381,7 @@
   },
   "src/components/actions-popover/actions-popover.component.ts": {
     "@angular-eslint/prefer-signals": {
-      "count": 3
+      "count": 2
     }
   },
   "src/components/ai-import-photo-gallery/__tests__/ai-import-photo-gallery.component.spec.ts": {
@@ -3062,17 +3057,6 @@
       "count": 1
     }
   },
-  "src/pipes/setting/settingFunction.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
   "src/pipes/toFixed.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -3110,11 +3094,6 @@
     },
     "no-empty": {
       "count": 3
-    }
-  },
-  "src/popover/meticulous-help-popover/meticulous-help-popover.component.html": {
-    "@angular-eslint/template/alt-text": {
-      "count": 1
     }
   },
   "src/popover/welcome-popover/welcome-popover.component.ts": {

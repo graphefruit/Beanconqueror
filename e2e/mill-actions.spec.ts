@@ -26,8 +26,7 @@ import { toast } from './support/toast';
 
 async function menuEntries(page: Page, name: string): Promise<string[]> {
   await openMillMenu(page, name);
-  // Ionic puts the content of a sheet into its dialog through a slot, so it is found by element.
-  const entries = page.locator('actions-popover ion-item');
+  const entries = page.getByRole('menuitem');
   await expect(entries.first()).toBeVisible();
   const texts = await entries.allInnerTexts();
   await page.keyboard.press('Escape');

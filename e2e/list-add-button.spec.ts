@@ -36,7 +36,7 @@ const LISTS: List[] = [
     },
     add: 'Add bean',
     card: 'beans bean-information',
-    options: /^Options for /,
+    options: /^More actions for /,
     collapse: 'Collapse bean list items',
     opens: (page) => page.getByRole('textbox', { name: /^Name/ }),
   },
@@ -45,7 +45,7 @@ const LISTS: List[] = [
     open: (page) => openFromProfile(page, 'Grinders'),
     add: 'Add grinder',
     card: 'mill mill-information-card',
-    options: /^Options for /,
+    options: /^More actions for /,
     opens: (page) => page.getByRole('textbox', { name: /^Name/ }),
   },
   {
@@ -53,7 +53,7 @@ const LISTS: List[] = [
     open: (page) => openFromProfile(page, 'Preparation methods'),
     add: 'Add preparation method',
     card: 'preparation preparation-information-card',
-    options: /^Options for /,
+    options: /^More actions for /,
     opens: (page) =>
       page.locator('ion-modal').getByText('V60', { exact: true }),
   },
@@ -62,7 +62,7 @@ const LISTS: List[] = [
     open: (page) => openFromProfile(page, 'Water'),
     add: 'Add water recipe',
     card: 'app-water water-information-card',
-    options: /^Options for /,
+    options: /^More actions for /,
     opens: (page) =>
       page.locator('ion-modal').getByText('Pure Coffee Water', { exact: true }),
   },

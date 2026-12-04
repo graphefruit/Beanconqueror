@@ -157,7 +157,7 @@ const SOCIAL_LINKS: SocialLink[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ProfilePane],
   // Hub and group side by side take the full width, not the reading column.
-  host: { '[class.bq-split-page]': 'split()' },
+  host: { class: 'bq-page', '[class.bq-split-page]': 'split()' },
   imports: [
     NgTemplateOutlet,
     RouterLink,

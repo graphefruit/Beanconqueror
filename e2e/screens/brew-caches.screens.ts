@@ -44,10 +44,10 @@ test('brews of a bean and preparations to brew with', async ({ page }) => {
   await openBeansTab(page);
   await beanCards(page)
     .first()
-    .getByRole('button', { name: /^Options for / })
+    .getByRole('button', { name: /^More actions for / })
     .first()
     .click();
-  await page.getByRole('button', { name: 'Show brews', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Show brews', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   await shot(page, 'bean-brews');
 });

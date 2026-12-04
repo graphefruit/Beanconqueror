@@ -106,6 +106,7 @@ export const FAILURE_AFTER_FOCUS_MS = 600;
   templateUrl: './import-sheet.component.html',
   styleUrl: './import-sheet.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     IonHeader,

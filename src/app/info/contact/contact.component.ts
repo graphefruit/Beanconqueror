@@ -36,6 +36,7 @@ import { readAppVersion, supportMailUrl } from '../app-version';
   selector: 'contact',
   templateUrl: './contact.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     IonHeader,

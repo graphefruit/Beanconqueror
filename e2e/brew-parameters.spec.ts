@@ -234,9 +234,9 @@ test('custom parameters of a method replace the global ones for that method only
   await page.getByRole('button', { name: /^Preparation methods/ }).click();
   await page
     .locator('preparation')
-    .getByRole('button', { name: /^Options for / })
+    .getByRole('button', { name: /^More actions for / })
     .click();
-  await page.getByRole('button', { name: 'Customize parameters' }).click();
+  await page.getByRole('menuitem', { name: 'Customize parameters' }).click();
   // Ionic projects modal content into the dialog through a slot, so locators
   // cannot be chained below the dialog; the page behind it is hidden anyway.
   await setParameter(page, 'Use custom parameters', true);

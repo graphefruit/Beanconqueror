@@ -57,9 +57,9 @@ const toolsField = (page: Page) =>
 async function editPreparationMethod(page: Page): Promise<void> {
   await page
     .locator('preparation')
-    .getByRole('button', { name: /^Options for / })
+    .getByRole('button', { name: /^More actions for / })
     .click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   await expect(toolsField(page)).toBeVisible();
 }
 
