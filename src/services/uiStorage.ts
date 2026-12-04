@@ -368,7 +368,9 @@ export class UIStorage {
           } else {
             hasDataObj[_key] = 0;
           }
-        } catch (ex) {}
+        } catch (ex) {
+          this.uiLog.error(`UIStorage - ${_key} not counted`, ex);
+        }
       }
     };
     try {

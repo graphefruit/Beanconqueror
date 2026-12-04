@@ -3583,12 +3583,6 @@
     "@typescript-eslint/no-floating-promises": {
       "count": 5
     },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -3597,12 +3591,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    },
-    "no-async-promise-executor": {
-      "count": 2
-    },
-    "no-empty": {
-      "count": 1
     },
     "prefer-const": {
       "count": 2
@@ -3708,9 +3696,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "no-empty": {
       "count": 1
     }
   },

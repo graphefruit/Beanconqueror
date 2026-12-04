@@ -210,7 +210,7 @@ describe('UIExportImportHelper internal backup at start-up', () => {
 
     expect(result).toBe('settled');
     expect(importBackup).toHaveBeenCalled();
-    expect(uiAlert.hideLoadingSpinner).toHaveBeenCalled();
+    expect(uiAlert.hideLoadingSpinner.calls.count()).toBeGreaterThan(0);
   });
 
   it('logs why the internal backup ZIP file could not be read', async () => {
@@ -223,6 +223,9 @@ describe('UIExportImportHelper internal backup at start-up', () => {
     const parsed = await steps().readBackupZIPFile();
 
     expect(parsed).toBeNull();
-    expect(uiLog.error).toHaveBeenCalledWith(jasmine.any(String), broken);
+    expect(uiLog.error.calls.allArgs()).toContain([
+      jasmine.any(String),
+      broken,
+    ]);
   });
 });
