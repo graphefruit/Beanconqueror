@@ -3,7 +3,12 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
 import { startWithFirstBrew } from './support/first-brew';
-import { startOnSettings, storedSetting, switchOn } from './support/settings';
+import {
+  settingSwitch,
+  startOnSettings,
+  storedSetting,
+  switchOn,
+} from './support/settings';
 
 /**
  * "Reduce motion" (the app's setting or the system's) turns off Ionic's page
@@ -32,7 +37,7 @@ test('the app setting turns the motion off', async ({ page }) => {
     ionicAnimated: true,
   });
 
-  await switchOn(page.getByRole('checkbox', { name: /^Reduce motion/ }));
+  await switchOn(settingSwitch(page, 'Reduce motion'));
 
   await expect.poll(storedSetting(page, 'reduce_motion')).toBe(true);
   expect(await motionState(page)).toEqual({
