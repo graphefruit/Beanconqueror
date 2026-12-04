@@ -32,8 +32,10 @@ async function openDetailsOfBrewWithGraph(page: Page): Promise<void> {
     .locator('brew-information')
     .filter({ visible: true })
     .filter({ has: page.locator('graph-display-card') });
-  await card.getByRole('button', { name: /^Options for the brew/ }).click();
-  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  await card
+    .getByRole('button', { name: /^More actions for the brew/ })
+    .click();
+  await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
 }
 
 function graphOf(page: Page) {

@@ -391,7 +391,9 @@ for (const language of ['en', 'de'] as const) {
           name: t('A11Y.OPTIONS_FOR', { name: 'Espresso machine' }),
         }),
       ).click();
-      await click(page, t('EDIT'));
+      await visible(
+        page.getByRole('menuitem', { name: t('EDIT'), exact: true }),
+      ).click();
       const edit = openModal(page);
       const chip = edit.getByRole('button', {
         name: t('A11Y.EDIT_TOOL', { tool: '18 g basket' }),

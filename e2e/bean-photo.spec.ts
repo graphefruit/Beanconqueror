@@ -146,8 +146,8 @@ test.describe('a bean with a photo', () => {
   }
 
   async function deletePhotoInForm(page: Page, card: Locator): Promise<void> {
-    await card.getByRole('button', { name: /^Options for / }).click();
-    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await card.getByRole('button', { name: /^More actions for / }).click();
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await expect(beanField(page, /^Name/)).toHaveValue(BEANS.blend);
     await expect(photoSlides(page)).toHaveCount(1);
     // Known defect: the buttons on a photo (move left, move right, delete)
@@ -175,8 +175,8 @@ test.describe('a bean with a photo', () => {
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await dialogsClosed(page);
 
-    await card.getByRole('button', { name: /^Options for / }).click();
-    await page.getByRole('button', { name: 'Photo Gallery' }).click();
+    await card.getByRole('button', { name: /^More actions for / }).click();
+    await page.getByRole('menuitem', { name: 'Photo Gallery' }).click();
     await expect(photoSlides(page)).toHaveCount(1);
   });
 

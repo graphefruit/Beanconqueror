@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,6 +21,7 @@ import { StepperComponent } from '../../../components/ui/stepper/stepper.compone
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { environment } from '../../../environments/environment';
+import { AppNumberPipe } from '../../../pipes/app-number';
 import { pluginSpeechPitch } from '../../../services/textToSpeech/speech-options';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import {
@@ -40,7 +40,7 @@ import { SettingsEditor } from '../settings-editor';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     SaveOnReleaseDirective,
-    DecimalPipe,
+    AppNumberPipe,
     TranslatePipe,
     ControlDescriptionDirective,
     RangeNameDirective,

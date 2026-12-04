@@ -29,6 +29,7 @@ import { DevicePage, DEVICES_PATH } from './devices';
 @Component({
   selector: 'app-device-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     IonHeader,

@@ -262,8 +262,7 @@ test.describe('the shot list', () => {
 
     const menu = async (when: string) => {
       await openShotMenu(shotCard(page, when));
-      // Ionic puts the content of a sheet into its dialog through a slot, so it is found by element.
-      const entries = page.locator('actions-popover ion-item');
+      const entries = page.getByRole('menuitem');
       await expect(entries.first()).toBeVisible();
       const names = (await entries.allInnerTexts()).map((t) => t.trim());
       await page.keyboard.press('Escape');
@@ -292,7 +291,7 @@ test.describe('the shot list', () => {
 
     const deleteShot = async (answer: 'Yes' | 'No') => {
       await openShotMenu(shotCard(page, TIMES.today));
-      await page.getByRole('button', { name: 'Delete', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
       const question = page.getByRole('alertdialog');
       await expect(question).toContainText('Delete brew?');
       await expect(question).toContainText('Are you sure?');

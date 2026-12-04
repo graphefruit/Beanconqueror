@@ -51,8 +51,10 @@ test('the graph of a brew: a chip hides a line, the slider moves by keyboard and
     .locator('brew-information')
     .filter({ visible: true })
     .filter({ has: page.locator('graph-display-card') });
-  await card.getByRole('button', { name: /^Options for the brew/ }).click();
-  await page.getByRole('button', { name: 'Show graph' }).click();
+  await card
+    .getByRole('button', { name: /^More actions for the brew/ })
+    .click();
+  await page.getByRole('menuitem', { name: 'Show graph' }).click();
 
   const detail = page.locator('app-graph-detail');
   const graph = detail.getByRole('img', { name: /^Flow profile graph\./ });

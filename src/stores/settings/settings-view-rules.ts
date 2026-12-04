@@ -1,4 +1,5 @@
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { numberText, stepDecimals } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { SettingsPatch } from './settings-rules';
@@ -100,21 +101,6 @@ export interface RatingShown {
   readonly empty: boolean;
 }
 
-function decimalsOf(step: number): number {
-  const [, decimals = ''] = String(step).split('.');
-  return Math.min(decimals.length, 2);
-}
-
-function formatNumber(value: number, decimals: number, language: string) {
-  try {
-    return new Intl.NumberFormat(language.replace('_', '-'), {
-      maximumFractionDigits: decimals,
-    }).format(value);
-  } catch {
-    return String(+value.toFixed(decimals));
-  }
-}
-
 /**
  * Whether a scale is shown as 5 stars: whole stars, or half stars with a step
  * of 0.5. Finer steps cannot be drawn as stars and are shown as points. Takes
@@ -137,7 +123,9 @@ export function ratingDisplay(
   if (!Number.isFinite(value) || value <= 0) {
     return { text: '–', stars: false, over: false, empty: true };
   }
-  const number = formatNumber(value, decimalsOf(steps), language);
+  const number = numberText(value, language, {
+    max: Math.min(stepDecimals(steps), 2),
+  });
   const stars = ratingAsStars(max, steps);
   if (value > max) {
     return { text: number, stars, over: true, empty: false };
@@ -146,7 +134,7 @@ export function ratingDisplay(
     return { text: number, stars: true, over: false, empty: false };
   }
   return {
-    text: `${number}/${formatNumber(max, 0, language)}`,
+    text: `${number}/${numberText(max, language, { max: 0 })}`,
     stars: false,
     over: false,
     empty: false,

@@ -58,12 +58,12 @@ test('a bean is archived with a rating and a note and can be brought back', asyn
 
   await showBeanSegment(page, 'Archive');
   await beanCard(page, BEANS.alpha)
-    .getByRole('button', { name: /^Options for / })
+    .getByRole('button', { name: /^More actions for / })
     .click();
   await expect(
-    page.getByRole('button', { name: 'Archive', exact: true }),
+    page.getByRole('menuitem', { name: 'Archive', exact: true }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Unarchive', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Unarchive', exact: true }).click();
 
   await expect(toast(page, 'Bean has been unarchived')).toBeVisible();
   await expect(beanSegment(page, 'Available')).toHaveAccessibleName(

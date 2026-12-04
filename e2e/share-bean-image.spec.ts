@@ -72,7 +72,7 @@ test('a bean is shared as a picture of its card, in a colour of choice', async (
   await expect(
     beanCard(page, BEANS.alpha)
       .first()
-      .getByRole('button', { name: /^Options for / })
+      .getByRole('button', { name: /^More actions for / })
       .first(),
   ).toBeFocused();
 });

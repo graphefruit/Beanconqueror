@@ -254,7 +254,7 @@ export function shotCards(page: Page): Locator {
   return shotList(page).locator('baristamode-brew-information');
 }
 
-const OPTIONS_FOR = 'Options for the brew of ';
+const OPTIONS_FOR = 'More actions for the brew of ';
 
 /**
  * The card of the shot pulled at `when` ("12.03.2026 08:40"). Its heading has no name of its

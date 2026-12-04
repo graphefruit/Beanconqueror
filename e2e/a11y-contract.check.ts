@@ -40,7 +40,7 @@ describe('screen contract', () => {
     );
     assert.deepEqual(
       violations({ items: [{ name: 'Hand grinder', listItems: 1, menus: 0 }] }),
-      ['"Hand grinder" has no button "Options for Hand grinder"'],
+      ['"Hand grinder" has no button "More actions for Hand grinder"'],
     );
     assert.equal(violations({ items: [] }).length, 2);
   });

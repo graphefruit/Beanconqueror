@@ -144,7 +144,7 @@ export function millSegment(page: Page, name: 'Current' | 'Archive'): Locator {
 /** Opens the menu of a grinder card. */
 export async function openMillMenu(page: Page, name: string): Promise<void> {
   await millCard(page, name)
-    .getByRole('button', { name: `Options for ${name}` })
+    .getByRole('button', { name: `More actions for ${name}` })
     .click();
 }
 
@@ -155,7 +155,7 @@ export async function millAction(
   action: string,
 ): Promise<void> {
   await openMillMenu(page, name);
-  await page.getByRole('button', { name: action, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 /** A text field of a grinder dialog; see `beanField` for the disabled copy. */

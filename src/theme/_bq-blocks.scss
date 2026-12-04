@@ -5,13 +5,14 @@
 // Rules sit under :root so they win over the app-wide component rules in
 // app.scss whatever their order.
 
-// The pages of the profile hub, the device pages, the info pages and the
-// import sheet.
-$hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log-view, contact, about, app-import-sheet';
+// A redesigned page opts in with the class bq-page on its host. The selector
+// counts like the tag names it replaced (0,0,1), so page styles keep winning
+// where they did.
+$bq-page: ':where(.bq-page):is(html *)';
 
 :root {
-  // ── What every hub page shares ────────────────────────────────────────────
-  :is(#{$hub-pages}) {
+  // ── What every redesigned page shares ─────────────────────────────────────
+  #{$bq-page} {
     // A long word breaks with a hyphen at large text sizes (html[lang]).
     hyphens: auto;
 

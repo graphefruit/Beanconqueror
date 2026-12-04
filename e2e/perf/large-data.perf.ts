@@ -291,9 +291,9 @@ for (const tier of TIERS) {
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
       await page
         .locator(`${VIRTUAL_LIST} [id="brew-${newest.config.uuid}"]`)
-        .getByRole('button', { name: /^Options for the brew of / })
+        .getByRole('button', { name: /^More actions for the brew of / })
         .click();
-      await page.getByRole('button', { name: 'Edit', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
       const grams = Math.round(newest.grind_weight) + 1;
       await fillBrewField(page, /^Ground Coffee/, String(grams));
       await page.getByRole('button', { name: 'Save' }).click();
@@ -396,8 +396,8 @@ for (const tier of TIERS) {
       await searchField.blur();
       const card = page.locator('bean-information').filter({ visible: true });
       await expect(card).toHaveCount(1);
-      await card.getByRole('button', { name: /^Options for / }).click();
-      await page.getByRole('button', { name: 'Delete', exact: true }).click();
+      await card.getByRole('button', { name: /^More actions for / }).click();
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
       await page
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Yes' })
@@ -440,8 +440,8 @@ for (const tier of TIERS) {
       const card = page
         .locator('mill-information-card')
         .filter({ hasText: mill.name });
-      await card.getByRole('button', { name: /^Options for / }).click();
-      await page.getByRole('button', { name: 'Delete', exact: true }).click();
+      await card.getByRole('button', { name: /^More actions for / }).click();
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
       await page
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Yes' })
@@ -498,7 +498,7 @@ for (const tier of TIERS) {
         .filter({ hasText: water.name });
       // The options button of the card has no name of its own.
       await card.locator('ion-button').click();
-      await page.getByRole('button', { name: 'Delete', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
       await page
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Yes' })

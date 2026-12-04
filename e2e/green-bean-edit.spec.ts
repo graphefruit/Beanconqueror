@@ -306,7 +306,7 @@ test('a tap on a card and "Details" show the green bean and its roasts', async (
   await expect(roasts.nth(0)).toContainText(BEANS.alpha);
   await expect(roasts.nth(1)).toContainText(BEANS.blend);
   await expect(
-    content.getByRole('button', { name: /^Options for / }),
+    content.getByRole('button', { name: /^More actions for / }),
   ).toHaveCount(0);
   await page
     .locator('ion-modal')

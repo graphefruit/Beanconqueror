@@ -15,7 +15,7 @@ export interface ScreenContract {
 export interface ScreenFacts {
   /** The names of the level-1 headings. */
   h1: readonly string[];
-  /** Per expected entry: the list items holding its heading and its "Options for …" buttons. */
+  /** Per expected entry: the list items holding its heading and its "More actions for …" buttons. */
   items: readonly { name: string; listItems: number; menus: number }[];
   /** Every chip shown, with its explicit role. */
   chips: readonly { name: string; role: string | null; focusable: boolean }[];
@@ -39,7 +39,7 @@ export function contractViolations(
       violations.push(`"${name}" is not one listitem of a list`);
     }
     if (item?.menus !== 1) {
-      violations.push(`"${name}" has no button "Options for ${name}"`);
+      violations.push(`"${name}" has no button "More actions for ${name}"`);
     }
   }
   for (const chip of facts.chips) {

@@ -150,7 +150,7 @@ test('the list stays with the bean after it was edited, frozen or archived', asy
   await expect(blend).toBeInViewport();
   // Clear of the add button, so that the next action can be tapped.
   const blendOptions = blend
-    .getByRole('button', { name: /^Options for / })
+    .getByRole('button', { name: /^More actions for / })
     .first();
   await expect.poll(() => isUncovered(blendOptions)).toBe(true);
   await expect(beanCard(page, BEANS.alpha)).toHaveCount(0);
@@ -239,7 +239,9 @@ test('with all fields on the cards the last bean can be reached and tapped, coll
   const add = page.getByRole('button', { name: 'Add bean' }).filter({
     visible: true,
   });
-  const options = last.getByRole('button', { name: /^Options for / }).first();
+  const options = last
+    .getByRole('button', { name: /^More actions for / })
+    .first();
 
   for (const toggle of [collapse, expand]) {
     await scrollToEnd(list);

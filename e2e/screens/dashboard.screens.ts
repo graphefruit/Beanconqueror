@@ -23,10 +23,10 @@ test('dashboard and the options of a brew', async ({ page }) => {
 
   await dashboardBrews(page)
     .first()
-    .getByRole('button', { name: /^Options for the brew of / })
+    .getByRole('button', { name: /^More actions for the brew of / })
     .click();
   await expect(
-    page.getByRole('button', { name: 'Favourite', exact: true }),
+    page.getByRole('menuitem', { name: 'Favourite', exact: true }),
   ).toBeVisible();
   await shot(page, 'brew-menu');
   await page.keyboard.press('Escape');
