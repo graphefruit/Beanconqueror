@@ -4,6 +4,7 @@ import {
   generateDataSet,
   type SyntheticDataSet,
 } from '../support/synthetic-data';
+import { mainTabName } from '../support/texts';
 import {
   installPerfObserver,
   measureMachineLoad,
@@ -59,8 +60,9 @@ type PageName =
   | 'profile';
 
 /**
- * How each page is reached and what shows that it is open. `tab`: a tab of its own in the
- * version; `profile`: the Profile hub entry of the relaunch; `menu`: the side menu entry of 8.8.2.
+ * How each page is reached and what shows that it is open. `tab`: the label of a tab of its own
+ * in the version; `profile`: the Profile hub entry of the relaunch (for Settings its first group
+ * page, General); `menu`: the side menu entry of 8.8.2.
  */
 const PAGES: Record<
   PageName,
@@ -72,20 +74,20 @@ const PAGES: Record<
   }
 > = {
   brews: {
-    tab: 'brews',
+    tab: 'Brews',
     content: () => ({ selector: 'brew brew-information' }),
   },
   beans: {
-    tab: 'beans',
+    tab: 'Beans',
     content: () => ({ selector: 'beans bean-information' }),
   },
   preparations: {
-    tab: 'preparations',
+    tab: 'Methods',
     profile: /^Preparation methods/,
     content: () => ({ selector: 'preparation preparation-information-card' }),
   },
   mills: {
-    tab: 'mills',
+    tab: 'Grinders',
     profile: /^Grinders/,
     content: () => ({ selector: 'mill mill-information-card' }),
   },
@@ -103,19 +105,22 @@ const PAGES: Record<
     }),
   },
   settings: {
-    profile: /^Settings/,
+    profile: /^General/,
     menu: 'Settings',
-    content: () => ({ selector: 'settings ion-item' }),
+    content: () => ({
+      selector:
+        'app-settings-group-page:not(.ion-page-hidden) app-settings-group ion-item, settings ion-item',
+    }),
   },
   profile: {
-    tab: 'profile',
+    tab: 'Profile',
     content: () => ({ selector: 'app-profile ion-item' }),
   },
 };
 
 /** The relaunch has a Profile tab; 8.8.2 has a side menu instead. */
 async function hasProfileTab(page: Page): Promise<boolean> {
-  return (await page.locator('ion-tab-button[tab="profile"]').count()) > 0;
+  return (await tab(page, 'Profile').count()) > 0;
 }
 
 /** Seeds the database, throttles the CPU and starts the app until the home screen is interactive. */
@@ -151,9 +156,12 @@ async function startWithData(page: Page, tier: number, testInfo: TestInfo) {
   );
 }
 
-/** A tab button of the main tab bar, by its route (the same in both versions). */
-function tab(page: Page, name: string) {
-  return page.locator(`ion-tab-button[tab="${name}"]`);
+/**
+ * A tab of the main tab bar by its label; in the relaunch the name may go on with the hint of a
+ * red mark. The Pixel 2 XL is a phone, so the relaunch shows the tab bar, not the rail.
+ */
+function tab(page: Page, label: string) {
+  return page.getByRole('tab', { name: mainTabName(label) });
 }
 
 /**
@@ -164,22 +172,24 @@ async function wayTo(page: Page, name: PageName) {
   const target = PAGES[name];
   if (await hasProfileTab(page)) {
     if (target.profile) {
-      await tab(page, 'profile').click();
+      await tab(page, 'Profile').click();
       await waitUntilSettled(page, PAGES.profile.content(0), 'input');
+      // The tabs left behind stay in the page, hidden.
       return page
-        .locator('app-profile')
-        .getByRole('link', { name: target.profile });
+        .getByRole('button', { name: target.profile })
+        .filter({ visible: true });
     }
   } else if (target.menu) {
+    // Ionic's default name of the menu button.
     await page
-      .locator('ion-menu-button')
+      .getByRole('button', { name: 'menu', exact: true })
       .filter({ visible: true })
       .first()
       .click();
     await waitUntilSettled(page, { selector: 'ion-menu ion-item' }, 'input');
     return page
-      .locator('ion-menu ion-item')
-      .filter({ hasText: new RegExp(`^\\s*${target.menu}\\s*$`) });
+      .getByRole('link', { name: target.menu, exact: true })
+      .filter({ visible: true });
   }
   if (!target.tab) {
     throw new Error(`no way to ${name} in this version`);
@@ -214,16 +224,20 @@ for (const tier of TIERS) {
 
     test('brew form for an existing brew', async ({ page }, testInfo) => {
       await startWithData(page, tier, testInfo);
-      await tab(page, 'brews').click();
+      await tab(page, 'Brews').click();
       await waitUntilSettled(page, PAGES.brews.content(tier), 'input');
-      // 8.8.2: "Brew options"; relaunch: "Options for the brew of …".
+      // 8.8.2: "Brew options" and an action sheet; relaunch: "More actions for the brew of …"
+      // and a menu.
       await page
-        .locator('brew brew-information')
+        .getByRole('button', {
+          name: /^(Brew options|More actions for the brew of)/,
+        })
         .filter({ visible: true })
         .first()
-        .getByRole('button', { name: /options/i })
         .click();
-      const edit = page.getByRole('button', { name: 'Edit', exact: true });
+      const edit = page
+        .getByRole('menuitem', { name: 'Edit', exact: true })
+        .or(page.getByRole('button', { name: 'Edit', exact: true }));
       await edit.click({ trial: true });
       await waitUntilSettled(page, { selector: 'ion-modal' }, 'input');
       await edit.click();
