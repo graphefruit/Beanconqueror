@@ -60,7 +60,7 @@ async function parameterTabs(page: Page, name: string): Promise<void> {
 test('bean parameter pages', async ({ page }) => {
   test.setTimeout(300_000);
   await startWithSkippedFirstRun(page);
-  await openFromProfile(page, 'Bean parameters');
+  await openFromProfile(page, 'Bean fields');
   await expect(page).toHaveURL(/\/home\/profile\/bean-parameter$/);
   await shot(page, 'hub');
 

@@ -158,7 +158,8 @@ export async function addPreparationMethod(
 }
 
 /**
- * Opens one page of "Brewing Parameters" from the profile. The entries are
+ * Opens one page of "Brewing Parameters" (the row "Brew fields" of the group
+ * Brewing) from the profile. The entries are
  * clickable cards without a button or link role, so they are found by text.
  */
 export async function openBrewParameterPage(
@@ -169,7 +170,7 @@ export async function openBrewParameterPage(
     | 'Define default parameters'
     | 'Define repeat parameters',
 ): Promise<void> {
-  await openFromProfile(page, 'Brewing Parameters');
+  await openFromProfile(page, 'Brew fields');
   await page.getByText(entry, { exact: true }).click();
   await expect(
     page.getByRole('banner').filter({ hasText: entry }),

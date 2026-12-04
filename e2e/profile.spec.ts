@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
+import { settingSwitch } from './support/settings';
 
 /**
  * The profile tab is a hub: everything that is not a tab of its own sits in
@@ -109,7 +110,8 @@ test('graphs and roasting join the hub once switched on', async ({ page }) => {
 
   await page.getByRole('link', { name: /^General/ }).click();
   for (const name of ['Graphs', 'Bean Roasting']) {
-    const toggle = page.getByRole('switch', { name });
+    // Once on, graphs add "Show archived graphs" to the same page.
+    const toggle = settingSwitch(page, name);
     await toggle.click();
     await expect(toggle).toBeChecked();
   }

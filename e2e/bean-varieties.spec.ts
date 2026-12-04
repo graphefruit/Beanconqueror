@@ -42,7 +42,7 @@ async function showTab(page: Page, name: string): Promise<void> {
 
 /** The variety information is switched off in a fresh install. */
 async function enableVarietyInformation(page: Page): Promise<void> {
-  await openFromProfile(page, 'Bean parameters');
+  await openFromProfile(page, 'Bean fields');
   await page.getByText('Manage parameters', { exact: true }).click();
   await showTab(page, 'Variety information');
   await setParameter(page, 'Enable variety information', true);

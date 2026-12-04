@@ -6,7 +6,7 @@ import { pressHardwareBack } from './support/back-button';
 import { startWithSkippedFirstRun } from './support/first-run';
 import type { NativeBoundary } from './support/native';
 import { openFromProfile } from './support/profile';
-import { chooseLanguage } from './support/settings';
+import { chooseLanguage, settingSwitch } from './support/settings';
 import { mainTabName } from './support/texts';
 
 /**
@@ -73,7 +73,7 @@ test('preparation methods and grinders open from the profile and lead back', asy
 async function switchOnSections(page: Page, toggles: string[]): Promise<void> {
   await page.getByRole('link', { name: /^General/ }).click();
   for (const name of toggles) {
-    const toggle = page.getByRole('switch', { name });
+    const toggle = settingSwitch(page, name);
     await toggle.click();
     await expect(toggle).toBeChecked();
   }
@@ -83,7 +83,8 @@ async function switchOnSections(page: Page, toggles: string[]): Promise<void> {
 
 /**
  * Every page of the former side menu: the hub entry that opens it (the second
- * tap after the Profile tab), the page and its screen title. Optional sections
+ * tap after the Profile tab; the fields of a brew and a bean are rows of their
+ * settings group, the third tap), the page and its screen title. Optional sections
  * first have to be switched on. Calculations and roasting still switch between
  * their two pages with a tab bar of their own, so they open without the app's.
  */
@@ -93,15 +94,14 @@ const FORMER_MENU_PAGES = [
     url: /\/home\/profile\/statistic$/,
     title: 'Statistics',
   },
-  // The fields of a brew and a bean open from their settings group.
   {
-    entry: 'Brewing Parameters',
+    entry: 'Brew fields',
     url: /\/home\/profile\/brew-parameter$/,
     title: 'Brewing Parameters',
     backTo: /\/home\/profile\/settings\/bruehen$/,
   },
   {
-    entry: 'Bean parameters',
+    entry: 'Bean fields',
     url: /\/home\/profile\/bean-parameter$/,
     title: 'Bean parameters',
     backTo: /\/home\/profile\/settings\/bohnen$/,
@@ -144,7 +144,8 @@ const FORMER_MENU_PAGES = [
 ] as const;
 
 for (const target of FORMER_MENU_PAGES) {
-  test(`${target.entry} opens in two taps from the profile and leads back`, async ({
+  const taps = 'backTo' in target ? 'three' : 'two';
+  test(`${target.entry} opens in ${taps} taps from the profile and leads back`, async ({
     page,
   }) => {
     await startWithSkippedFirstRun(page);
@@ -298,7 +299,7 @@ test('the brewing parameters page still links to the preparation methods', async
 }) => {
   await startWithSkippedFirstRun(page);
 
-  await openFromProfile(page, 'Brewing Parameters');
+  await openFromProfile(page, 'Brew fields');
   await page
     .getByRole('link', { name: 'Navigate to preparation methods' })
     .click();
@@ -546,7 +547,7 @@ test.describe('the Android back key', () => {
     native,
   }) => {
     await page.getByRole('link', { name: /^Brewing/ }).click();
-    await page.getByRole('link', { name: /^Brewing Parameters/ }).click();
+    await page.getByRole('link', { name: /^Brew fields/ }).click();
     await page.getByText('Manage parameters', { exact: true }).click();
     await expect(page).toHaveURL(/\/home\/profile\/brew-parameter\/manage$/);
     await pressHardwareBack(page);

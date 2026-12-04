@@ -7,8 +7,8 @@ import { mainTabName } from './texts';
  * row of the group comes first (the fields of a brew and of a bean).
  */
 const IN_GROUP: Readonly<Record<string, string>> = {
-  'Brewing Parameters': 'Brewing',
-  'Bean parameters': 'Beans',
+  'Brew fields': 'Brewing',
+  'Bean fields': 'Beans',
 };
 
 /** The Profile tab's page; the hub and, on a wide tablet, the group beside it. */

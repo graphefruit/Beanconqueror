@@ -313,6 +313,9 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
     justify-content: space-between;
     gap: var(--bq-space-1) var(--bq-space-3);
     width: 100%;
+    // Without it the row grows with its hint and runs past a 320px screen
+    // (Safari).
+    min-width: 0;
     padding-block: var(--bq-space-1);
   }
 
@@ -326,6 +329,8 @@ $hub-pages: 'app-profile, app-settings-group-page, app-device-page, log, app-log
   // stepper it would be squeezed into a narrow column.
   .bq-stepper-hint {
     flex-basis: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
     margin: 0;
     font-size: var(--bq-type-caption);
     line-height: var(--bq-leading-caption);

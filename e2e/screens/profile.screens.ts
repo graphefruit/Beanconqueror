@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { startWithSkippedFirstRun } from '../support/first-run';
+import { settingSwitch } from '../support/settings';
 
 /** The screens of the profile hub, for `pnpm e2e:screens` (see playwright.screens.config.ts). */
 
@@ -23,7 +24,7 @@ test('profile hub and section switches', async ({ page }) => {
   await expect(page.getByRole('switch', { name: 'Water' })).toBeVisible();
   await shot(page, 'sections-off');
   for (const name of ['Bean Roasting', 'Water', 'Graphs']) {
-    const toggle = page.getByRole('switch', { name });
+    const toggle = settingSwitch(page, name);
     await toggle.click();
     await expect(toggle).toBeChecked();
   }

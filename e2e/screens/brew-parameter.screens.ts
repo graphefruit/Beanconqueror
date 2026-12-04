@@ -67,7 +67,7 @@ async function back(page: Page): Promise<void> {
 test('brew parameter pages', async ({ page }) => {
   test.setTimeout(300_000);
   await startWithSkippedFirstRun(page);
-  await openFromProfile(page, 'Brewing Parameters');
+  await openFromProfile(page, 'Brew fields');
   await expect(page).toHaveURL(/\/home\/profile\/brew-parameter$/);
   await shot(page, 'hub');
 
