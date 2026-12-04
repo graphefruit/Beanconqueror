@@ -116,26 +116,32 @@ export interface PopoverGroup {
   actions: PopoverAction[];
 }
 
-/** The visible entries in the groups a menu reads them in. */
+/**
+ * The visible entries in the groups a menu reads them in. A group starts with
+ * its first visible entry, so a header without one is left out.
+ */
 export function popoverGroups(items: readonly PopoverItem[]): PopoverGroup[] {
   const groups: PopoverGroup[] = [];
   let open: PopoverGroup | undefined;
+  let header: PopoverHeader | undefined;
   let divided = false;
-  const start = (id: string, header?: PopoverHeader): PopoverGroup => {
-    const group = { id, header, divided, actions: [] };
-    groups.push(group);
-    divided = false;
-    return group;
-  };
   for (const item of items.filter(isVisible)) {
+    if (item.itemType === 'action') {
+      if (!open) {
+        const id = header
+          ? `header:${header.translationKey}`
+          : `action:${item.role}`;
+        open = { id, header, divided, actions: [] };
+        groups.push(open);
+        divided = false;
+      }
+      open.actions.push(item);
+      continue;
+    }
+    open = undefined;
+    header = item.itemType === 'header' ? item : undefined;
     if (item.itemType === 'divider') {
       divided = groups.length > 0;
-      open = undefined;
-    } else if (item.itemType === 'header') {
-      open = start(`header:${item.translationKey}`, item);
-    } else {
-      open ??= start(`action:${item.role}`);
-      open.actions.push(item);
     }
   }
   return groups;
@@ -214,7 +220,10 @@ const MOVES: Record<string, (index: number, count: number) => number> = {
       }
     }
 
-    /* The rows of an Ionic list in md mode, as the menu showed before. */
+    /*
+     * The rows of an Ionic list in md mode, as the menu showed before, in
+     * tokens: sizes follow the text size, colours follow the mode.
+     */
     .menu {
       padding-block: var(--bq-space-2);
     }
@@ -231,25 +240,18 @@ const MOVES: Record<string, (index: number, count: number) => number> = {
       width: calc(100% - 2 * var(--bq-space-4));
       min-height: var(--bq-space-12);
       margin-inline: var(--bq-space-4);
-      padding: 10px var(--bq-space-4);
+      padding: 0.625rem var(--bq-space-4);
       border: 0;
-      border-bottom: 1px solid
-        var(
-          --ion-item-border-color,
-          var(
-            --ion-border-color,
-            var(--ion-color-step-150, rgba(0, 0, 0, 0.13))
-          )
-        );
+      border-bottom: 1px solid var(--ion-item-border-color);
       background: transparent;
-      color: var(--ion-text-color, #000);
+      color: var(--bq-text-primary);
       font: inherit;
-      font-size: 16px;
+      font-size: var(--bq-type-body);
       text-align: start;
     }
 
     .entry:active {
-      background: var(--ion-color-step-50, rgba(0, 0, 0, 0.05));
+      background: var(--bq-surface-mid);
     }
 
     .menu > div:last-child .entry:last-child,
@@ -259,14 +261,14 @@ const MOVES: Record<string, (index: number, count: number) => number> = {
 
     ion-icon {
       flex-shrink: 0;
-      font-size: 24px;
-      color: rgba(var(--ion-text-color-rgb, 0, 0, 0), 0.54);
+      font-size: 1.5em;
+      color: var(--bq-text-secondary);
     }
 
     .entry-subtitle {
       display: block;
-      font-size: 14px;
-      color: var(--ion-color-step-600, #666);
+      font-size: var(--bq-type-caption);
+      color: var(--bq-text-secondary);
     }
   `,
   imports: [

@@ -158,6 +158,41 @@ describe('ActionsPopoverComponent', () => {
         }),
       ]);
     });
+
+    // An empty group would leave an orphan header on screen and, as the first
+    // group, take the menu's only tab stop with it.
+    it('leaves out a header whose entries are all hidden', () => {
+      const groups = popoverGroups([
+        popoverHeader({ translationKey: 'MACHINE' }),
+        popoverAction({
+          role: 'ON',
+          translationKey: 'ON',
+          icon: 'on',
+          visible: false,
+        }),
+        popoverHeader({ translationKey: 'BEAN' }),
+        popoverAction({ role: 'EDIT', translationKey: 'EDIT', icon: 'edit' }),
+      ]);
+
+      expect(groups.map((group) => group.id)).toEqual(['header:BEAN']);
+    });
+
+    it('keeps a divider before the next group when the group after it is empty', () => {
+      const groups = popoverGroups([
+        popoverAction({ role: 'COPY', translationKey: 'COPY', icon: 'copy' }),
+        popoverDivider(),
+        popoverHeader({ translationKey: 'MACHINE' }),
+        popoverHeader({ translationKey: 'BEAN' }),
+        popoverAction({ role: 'EDIT', translationKey: 'EDIT', icon: 'edit' }),
+      ]);
+
+      expect(
+        groups.map((group) => ({ id: group.id, divided: group.divided })),
+      ).toEqual([
+        { id: 'action:COPY', divided: false },
+        { id: 'header:BEAN', divided: true },
+      ]);
+    });
   });
 
   describe('the menu', () => {
