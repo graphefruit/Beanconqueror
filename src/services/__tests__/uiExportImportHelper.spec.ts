@@ -134,3 +134,95 @@ describe('UIExportImportHelper backup round trip', () => {
     });
   });
 });
+
+describe('UIExportImportHelper internal backup at start-up', () => {
+  let helper: UIExportImportHelper;
+  let uiAlert: jasmine.SpyObj<UIAlert>;
+  let uiLog: jasmine.SpyObj<UILog>;
+  let uiFileHelper: jasmine.SpyObj<UIFileHelper>;
+
+  /** The private steps of the start-up check these tests call. */
+  interface StartUpSteps {
+    importBackupJSON(_parsedJSON: unknown): Promise<unknown>;
+    readBackupZIPFile(): Promise<unknown>;
+  }
+
+  beforeEach(() => {
+    uiAlert = jasmine.createSpyObj<UIAlert>('UIAlert', [
+      'showLoadingSpinner',
+      'hideLoadingSpinner',
+      'showMessageWithDetails',
+    ]);
+    uiAlert.hideLoadingSpinner.and.resolveTo();
+    uiAlert.showMessageWithDetails.and.resolveTo();
+    uiLog = jasmine.createSpyObj<UILog>('UILog', [
+      'log',
+      'info',
+      'error',
+      'debug',
+    ]);
+    uiFileHelper = jasmine.createSpyObj<UIFileHelper>('UIFileHelper', [
+      'readInternalFileAsUint8Array',
+      'readInternalJSONFile',
+    ]);
+    TestBed.configureTestingModule({
+      providers: [
+        UIExportImportHelper,
+        { provide: UIStorage, useValue: {} },
+        { provide: UIHelper, useValue: {} },
+        { provide: Platform, useValue: { is: () => false } },
+        { provide: UILog, useValue: uiLog },
+        { provide: UISettingsStorage, useValue: {} },
+        { provide: UIFileHelper, useValue: uiFileHelper },
+        { provide: UIAlert, useValue: uiAlert },
+        { provide: UIBrewStorage, useValue: {} },
+        { provide: ModalController, useValue: {} },
+      ],
+    });
+    helper = TestBed.inject(UIExportImportHelper);
+  });
+
+  function steps(): StartUpSteps {
+    return helper as unknown as StartUpSteps;
+  }
+
+  /** Settled within a few turns of the event loop, or 'pending'. */
+  async function settled(_promise: Promise<unknown>) {
+    const pending = new Promise<string>((resolve) =>
+      setTimeout(() => resolve('pending'), 50),
+    );
+    return Promise.race([
+      _promise.then(
+        () => 'settled',
+        () => 'settled',
+      ),
+      pending,
+    ]);
+  }
+
+  it('still restores the backup and hides the spinner when the spinner cannot be shown', async () => {
+    uiAlert.showLoadingSpinner.and.rejectWith(new Error('no overlay'));
+    const importBackup = spyOn(helper, 'importBackup').and.resolveTo({
+      BACKUP: false,
+    });
+
+    const result = await settled(steps().importBackupJSON({ BREWS: [] }));
+
+    expect(result).toBe('settled');
+    expect(importBackup).toHaveBeenCalled();
+    expect(uiAlert.hideLoadingSpinner).toHaveBeenCalled();
+  });
+
+  it('logs why the internal backup ZIP file could not be read', async () => {
+    uiFileHelper.readInternalFileAsUint8Array.and.resolveTo(
+      new Uint8Array([1, 2, 3]),
+    );
+    const broken = new Error('not a zip');
+    spyOn(helper, 'getJSONFromZIPArrayBufferContent').and.rejectWith(broken);
+
+    const parsed = await steps().readBackupZIPFile();
+
+    expect(parsed).toBeNull();
+    expect(uiLog.error).toHaveBeenCalledWith(jasmine.any(String), broken);
+  });
+});
