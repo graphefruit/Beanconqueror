@@ -65,7 +65,7 @@
       <p class="bq-state">{{ "PAGE_SETTINGS_USE_NUERMIC_KEYBOARD_FOR_GRIND_SIZE_DESCRIPTION" | translate }}</p>
     </ion-toggle>
   </ion-item>
-  <ion-item [routerLink]="['/home/profile/brew-parameter']" detail="true">
+  <ion-item rowLink="/home/profile/brew-parameter" detail="true">
     <ion-label class="ion-text-wrap">
       {{ "SETTINGS_ROW.BREW_FIELDS" | translate }}
       <p class="bq-state">{{ "PROFILE_BREW_PARAMETERS_DESCRIPTION" | translate }}</p>
@@ -100,7 +100,7 @@
 
 <app-section-title>{{ "SETTINGS_SECTION.FIELDS" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
-  <ion-item [routerLink]="['/home/profile/bean-parameter']" detail="true">
+  <ion-item rowLink="/home/profile/bean-parameter" detail="true">
     <ion-label class="ion-text-wrap">
       {{ "SETTINGS_ROW.BEAN_FIELDS" | translate }}
       <p class="bq-state">{{ "PROFILE_BEAN_PARAMETERS_DESCRIPTION" | translate }}</p>
@@ -237,7 +237,7 @@
       <p class="bq-state">{{ "SETTINGS_ROW.EXPORT_WITHOUT_SECRETS" | translate }}</p>
     </ion-label>
   </ion-item>
-  <ion-item routerLink="/home/profile/info/privacy" detail="true">
+  <ion-item rowLink="/home/profile/info/privacy" detail="true">
     <ion-label class="ion-text-wrap">{{ "NAV_PRIVACY" | translate }}</ion-label>
   </ion-item>
 </ion-list>

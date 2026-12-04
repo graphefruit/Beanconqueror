@@ -4,7 +4,6 @@ import {
   computed,
   inject,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import { IonIcon, IonItem, IonLabel, IonList, IonToggle } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -12,6 +11,7 @@ import { thermometerOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { AroundPipe, SLOT } from '../../../pipes/around';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -47,7 +47,7 @@ import {
     SectionTitleComponent,
     TranslatePipe,
     AroundPipe,
-    RouterLink,
+    RowLinkDirective,
     IonList,
     IonItem,
     IonLabel,

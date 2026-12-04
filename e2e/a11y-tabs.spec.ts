@@ -310,7 +310,7 @@ for (const language of ['en', 'de'] as const) {
         .click();
       const link = page
         .locator('app-profile')
-        .getByRole('link', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
+        .getByRole('button', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
       await link.focus();
       await page.keyboard.press('Enter');
       await expect(
@@ -343,7 +343,7 @@ for (const language of ['en', 'de'] as const) {
         .click();
       const link = page
         .locator('app-profile')
-        .getByRole('link', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
+        .getByRole('button', { name: startsWith(t('SETTINGS_GROUP.GENERAL')) });
       await link.focus();
       await page.keyboard.press('Enter');
       const title = page.getByRole('heading', {

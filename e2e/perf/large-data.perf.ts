@@ -436,7 +436,7 @@ for (const tier of TIERS) {
       const brews = brewsOf(mill.config.uuid);
 
       await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
-      await page.getByRole('link', { name: /^Grinders/ }).click();
+      await page.getByRole('button', { name: /^Grinders/ }).click();
       const card = page
         .locator('mill-information-card')
         .filter({ hasText: mill.name });
@@ -492,7 +492,7 @@ for (const tier of TIERS) {
       expect(brews).toBeGreaterThan(tier / 10);
 
       await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
-      await page.getByRole('link', { name: /^Water/ }).click();
+      await page.getByRole('button', { name: /^Water/ }).click();
       const card = page
         .locator('water-information-card')
         .filter({ hasText: water.name });
@@ -541,7 +541,7 @@ for (const tier of TIERS) {
       await startWithData(page, tier, testInfo);
 
       await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
-      await page.getByRole('link', { name: /^Statistics/ }).click();
+      await page.getByRole('button', { name: /^Statistics/ }).click();
       const general = await waitUntilSettled(
         page,
         { selector: 'ion-card-header', text: tier.toLocaleString('en-US') },

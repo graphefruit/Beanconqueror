@@ -135,7 +135,7 @@ test('the profile counts the current methods', async ({ page }) => {
   await page.getByRole('button', { name: 'Back' }).click();
 
   await expect(
-    page.getByRole('link', { name: /^Preparation methods 3 / }),
+    page.getByRole('button', { name: /^Preparation methods 3 / }),
   ).toBeVisible();
 });
 

@@ -18,12 +18,12 @@ const HINT = /^The log helps to find errors\..*do not post it publicly\.$/;
 
 async function openLogs(page: Page): Promise<void> {
   await openFromProfile(page, 'Info & help');
-  await infoHelp(page).getByRole('link', { name: /^Logs/ }).click();
+  await infoHelp(page).getByRole('button', { name: /^Logs/ }).click();
   await expect(page).toHaveURL(/\/info\/logs$/);
 }
 
 async function openEntries(page: Page): Promise<void> {
-  await page.getByRole('link', { name: 'View logs' }).click();
+  await page.getByRole('button', { name: 'View logs' }).click();
   await expect(page).toHaveURL(/\/info\/logs\/view$/);
 }
 

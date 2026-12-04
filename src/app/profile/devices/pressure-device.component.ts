@@ -5,7 +5,6 @@ import {
   inject,
   input,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   IonAccordion,
@@ -22,6 +21,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { BluetoothTypes } from '../../../classes/devices/types';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
+import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { rangePin } from '../../../stores/settings/settings-rules';
 import {
@@ -51,7 +51,7 @@ import { DEVICES_PATH, liveGraphStateKey } from './devices';
     DeviceLogLinkComponent,
     DeviceResetComponent,
     StepperComponent,
-    RouterLink,
+    RowLinkDirective,
     TranslatePipe,
     ToFixedPipe,
     RangeNameDirective,

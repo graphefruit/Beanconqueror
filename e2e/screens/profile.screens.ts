@@ -20,7 +20,7 @@ test('profile hub and section switches', async ({ page }) => {
   await expect(page).toHaveURL(/\/home\/profile$/);
   await shot(page, 'hub-fresh');
 
-  await page.getByRole('link', { name: /^General/ }).click();
+  await page.getByRole('button', { name: /^General/ }).click();
   await expect(page.getByRole('switch', { name: 'Water' })).toBeVisible();
   await shot(page, 'sections-off');
   for (const name of ['Bean Roasting', 'Water', 'Graphs']) {
@@ -30,17 +30,17 @@ test('profile hub and section switches', async ({ page }) => {
   }
   await shot(page, 'sections-on');
   await backToProfile(page);
-  await expect(page.getByRole('link', { name: /^Water/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Water/ })).toBeVisible();
   await shot(page, 'hub-all-sections');
 
-  await page.getByRole('link', { name: /^Grinders/ }).click();
+  await page.getByRole('button', { name: /^Grinders/ }).click();
   await page.getByRole('button', { name: 'Add grinder' }).click();
   await page.getByRole('textbox', { name: /^Name/ }).fill('Comandante C40');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'back' }).click();
   await expect(
-    page.getByRole('link', { name: 'Grinders 1 grinder', exact: true }),
+    page.getByRole('button', { name: 'Grinders 1 grinder', exact: true }),
   ).toBeVisible();
   await shot(page, 'hub-one-grinder');
 });

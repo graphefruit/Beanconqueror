@@ -65,7 +65,7 @@ async function openFromProfile(page: Page, language: Language, key: string) {
   }).toPass();
   await page
     .locator('app-profile')
-    .getByRole('link', { name: startsWith(text(language, key)) })
+    .getByRole('button', { name: startsWith(text(language, key)) })
     .click();
 }
 

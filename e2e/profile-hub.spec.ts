@@ -115,7 +115,7 @@ test('the hub and the hits stay whole at 200 % text size', async ({ page }) => {
     document.documentElement.style.fontSize = '200%';
   });
 
-  const groups = hub(page).getByRole('link', { name: /^Devices/ });
+  const groups = hub(page).getByRole('button', { name: /^Devices/ });
   await groups.scrollIntoViewIfNeeded();
   await expect(groups).toBeVisible();
   await expectNoSidewaysScroll(page);
@@ -244,7 +244,7 @@ test('every settings group, the logs and the folded rows of the devices pass axe
   }
 
   // The entries of the log, in their colours.
-  await page.getByRole('link', { name: /^Logs/ }).click();
+  await page.getByRole('button', { name: /^Logs/ }).click();
   await expect(logPage(page).getByRole('listitem').first()).toBeVisible();
   await expectNoAxeViolations(page);
 
@@ -279,7 +279,7 @@ test('the hint of a Sanremo graph is readable and the log switches fill in ink',
 
   await devicePage(page).getByRole('button', { name: 'Back' }).click();
   await settingsPage(page)
-    .getByRole('link', { name: /^Device logs/ })
+    .getByRole('button', { name: /^Device logs/ })
     .click();
   const scale = logPage(page).getByRole('switch', {
     name: 'Bluetooth scale',

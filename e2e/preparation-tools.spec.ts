@@ -93,7 +93,7 @@ test('deleting a preparation tool removes it from the brews that used it', async
   await backToBrews(page);
 
   await page.getByRole('tab', { name: 'Profile' }).click();
-  await page.getByRole('link', { name: /^Preparation methods/ }).click();
+  await page.getByRole('button', { name: /^Preparation methods/ }).click();
   await editPreparationMethod(page);
   await toolsField(page).fill('Scale');
   await page.getByRole('button', { name: 'Add tool' }).click();

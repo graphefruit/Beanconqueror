@@ -730,10 +730,18 @@ describe('devices group', () => {
       expect(pane.target()).toEqual({ page: 'live-graph', focus: undefined });
     });
 
-    it('leaves the rows as links on a phone', async () => {
+    it('opens the page of a row on a phone, the row staying one button', async () => {
       await show(DevicesOverviewComponent);
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+        true,
+      );
 
-      expect(item('Scale').getAttribute('href')).toContain('/geraete/waage');
+      expect(item('Scale').getAttribute('href')).toBeNull();
+      item('Scale').click();
+      expect(navigate).toHaveBeenCalledOnceWith(
+        ['/home/profile/settings/geraete/waage'],
+        undefined,
+      );
     });
   });
 

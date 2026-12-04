@@ -42,6 +42,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import LINK_TRACKING from '../../data/tracking/linkTracking';
+import { RowLinkDirective } from '../../directive/row-link.directive';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
@@ -160,6 +161,7 @@ const SOCIAL_LINKS: SocialLink[] = [
   imports: [
     NgTemplateOutlet,
     RouterLink,
+    RowLinkDirective,
     TranslatePipe,
     SearchbarNameDirective,
     IonHeader,

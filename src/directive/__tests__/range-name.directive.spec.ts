@@ -84,6 +84,7 @@ describe('RangeNameDirective', () => {
     value?: RangeValue;
   };
   let liveRegion: FakeLiveRegion;
+  let deviceLanguage: jasmine.Spy<() => string>;
 
   async function create(knobs: string, step = 1): Promise<void> {
     fixture = TestBed.createComponent(HostComponent);
@@ -149,6 +150,9 @@ describe('RangeNameDirective', () => {
       },
     });
     translate.use('de');
+    deviceLanguage = spyOnProperty(navigator, 'language').and.returnValue(
+      'de-DE',
+    );
   });
 
   it('names the knob after the label and says the value with its unit', async () => {
@@ -197,7 +201,20 @@ describe('RangeNameDirective', () => {
     await settle();
 
     expect(knobs()[0].getAttribute('aria-label')).toBe('Flow, from');
-    expect(knobs()[0].getAttribute('aria-valuetext')).toBe('1.5 g/s');
+    expect(knobs()[0].getAttribute('aria-valuetext')).toBe('1,5 g/s');
+  });
+
+  it('says the number in the language of the device, whose voice reads it', async () => {
+    deviceLanguage.and.returnValue('en-US');
+    await create(
+      knob(0.6, 'knob-handle-lower') + knob(14.9, 'knob-handle-upper'),
+      0.1,
+    );
+
+    expect(knobs().map((each) => each.getAttribute('aria-valuetext'))).toEqual([
+      '0.6 %',
+      '14.9 %',
+    ]);
   });
 
   describe('while a knob is dragged', () => {

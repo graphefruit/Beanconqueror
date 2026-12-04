@@ -7,7 +7,6 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 
 import {
   IonInput,
@@ -33,6 +32,7 @@ import { StepperComponent } from '../../../components/ui/stepper/stepper.compone
 import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
+import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../../enums/brews/brewDisplayImageType';
 import { STARTUP_VIEW_ENUM } from '../../../enums/settings/startupView';
 import { THEME_MODE_ENUM } from '../../../enums/settings/themeMode';
@@ -129,7 +129,7 @@ export type GeneralSettingsGroup = Exclude<SettingsGroup, 'geraete' | 'info'>;
   imports: [
     SaveOnReleaseDirective,
     FormsModule,
-    RouterLink,
+    RowLinkDirective,
     TranslatePipe,
     RangeNameDirective,
     ChoiceRowComponent,

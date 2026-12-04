@@ -45,6 +45,7 @@ class HostComponent {
 
 describe('StepperComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
+  let deviceLanguage: jasmine.Spy<() => string>;
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -90,8 +91,25 @@ describe('StepperComponent', () => {
       },
     });
     translate.use('de');
+    deviceLanguage = spyOnProperty(navigator, 'language').and.returnValue(
+      'de-DE',
+    );
     fixture = TestBed.createComponent(HostComponent);
     await settle();
+  });
+
+  it('says the value in the language of the device, whose voice reads it', async () => {
+    deviceLanguage.and.returnValue('en-US');
+    fixture = TestBed.createComponent(HostComponent);
+    await settle();
+
+    expect(buttons()[1].getAttribute('aria-label')).toBe(
+      'Timer-Start ab 0.5 Gramm, erhöhen',
+    );
+    expect(field().value).toBe('0,5');
+    buttons()[1].click();
+    await settle();
+    expect(host().heard).toEqual(['Timer-Start ab 0.6 Gramm']);
   });
 
   it('names the buttons with the value instead of minus and plus', () => {

@@ -12,6 +12,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import {
   rangeValueText,
+  spokenValueText,
   steppedRangeValue,
 } from '../../../directive/range-name.directive';
 
@@ -235,7 +236,7 @@ export class StepperComponent {
   public readonly unitName = input('');
   /** Id of the value field, which a jump from the settings search focuses. */
   public readonly controlId = input<string | null>(null);
-  /** Language of the numbers; the page's language by default. */
+  /** Language of the shown number; the page's language by default. */
   public readonly language = input(documentLanguage());
   /** A new value, or null when switched off. */
   public readonly valueChange = output<number | null>();
@@ -260,10 +261,8 @@ export class StepperComponent {
   protected readonly atMax = computed(
     () => !this.isOff() && this.value() >= this.max(),
   );
-  protected readonly shown = computed(() => this.format(this.value(), ''));
-  protected readonly spoken = computed(() =>
-    this.format(this.value(), this.spokenUnit()),
-  );
+  protected readonly shown = computed(() => this.show(this.value()));
+  protected readonly spoken = computed(() => this.say(this.value()));
   protected readonly fieldName = computed(() =>
     this.spokenUnit() ? `${this.label()}, ${this.spokenUnit()}` : this.label(),
   );
@@ -304,7 +303,7 @@ export class StepperComponent {
     const next = typed === undefined ? current : typed;
     // The value input does not change when the typed number is the current
     // one or is kept within the bounds to it, so the field is written here.
-    field.value = next === null ? offWord : this.format(next, '');
+    field.value = next === null ? offWord : this.show(next);
     if (next !== current) {
       this.set(next, offSaid);
     }
@@ -313,13 +312,16 @@ export class StepperComponent {
   private set(next: number | null, offSaid: string): void {
     this.valueChange.emit(next);
     this.announce.emit(
-      next === null
-        ? offSaid
-        : `${this.label()} ${this.format(next, this.spokenUnit())}`,
+      next === null ? offSaid : `${this.label()} ${this.say(next)}`,
     );
   }
 
-  private format(value: number, unit: string): string {
-    return rangeValueText(value, this.step(), unit, this.language());
+  private show(value: number): string {
+    return rangeValueText(value, this.step(), '', this.language());
+  }
+
+  /** Said in the language of the device, which may not be the app's. */
+  private say(value: number): string {
+    return spokenValueText(value, this.step(), this.spokenUnit());
   }
 }

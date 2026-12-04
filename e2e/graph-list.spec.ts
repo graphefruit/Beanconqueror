@@ -67,8 +67,10 @@ test('the profile shows the library only when the graph section is on', async ({
   await page.getByRole('tab', { name: mainTabName('Profile') }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
   const profile = page.locator('app-profile');
-  await expect(profile.getByRole('link', { name: /^Grinders/ })).toBeVisible();
-  await expect(profile.getByRole('link', { name: /^Graphs/ })).toHaveCount(0);
+  await expect(
+    profile.getByRole('button', { name: /^Grinders/ }),
+  ).toBeVisible();
+  await expect(profile.getByRole('button', { name: /^Graphs/ })).toHaveCount(0);
 });
 
 test('the profile entry names the library and goes back to the profile', async ({
@@ -80,7 +82,7 @@ test('the profile entry names the library and goes back to the profile', async (
   await expect(
     page
       .locator('app-profile')
-      .getByRole('link', { name: 'Graphs Reference curves for brewing' }),
+      .getByRole('button', { name: 'Graphs Reference curves for brewing' }),
   ).toBeVisible();
 });
 

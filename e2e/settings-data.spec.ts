@@ -66,7 +66,7 @@ test('the group Data & backup says how old the backup is and stays readable in l
   await showProfileHub(page);
   // The browser keeps no automatic backup.
   await expect(
-    profileHub(page).getByRole('link', { name: /^Data & backup/ }),
+    profileHub(page).getByRole('button', { name: /^Data & backup/ }),
   ).toHaveAccessibleName(/No automatic backup yet/);
 
   await openSettings(page, 'Data & backup');

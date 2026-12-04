@@ -85,7 +85,7 @@ test('the profile counts the current waters', async ({ page }) => {
   await page.getByRole('button', { name: 'Back' }).click();
 
   await expect(
-    page.getByRole('link', { name: 'Water 3 waters', exact: true }),
+    page.getByRole('button', { name: 'Water 3 waters', exact: true }),
   ).toBeVisible();
 });
 

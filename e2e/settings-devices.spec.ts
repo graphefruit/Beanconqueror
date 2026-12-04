@@ -101,7 +101,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
   await startOnSettings(page, withScaleAndPressureDevice);
   await showProfileHub(page);
   await expect(
-    profileHub(page).getByRole('link', { name: /^Devices/ }),
+    profileHub(page).getByRole('button', { name: /^Devices/ }),
   ).toHaveAccessibleName(/saved, not connected/);
 
   await openSettings(page, 'Devices');
@@ -112,14 +112,14 @@ test('the devices group lists the devices by kind and opens a page per device', 
     'For all devices',
   ]);
   await expect(
-    group.getByRole('link', { name: /^Scale/ }),
+    group.getByRole('button', { name: /^Scale/ }),
   ).toHaveAccessibleName(/saved, not connected/);
   await expect(
-    group.getByRole('link', { name: /^Thermometer/ }),
+    group.getByRole('button', { name: /^Thermometer/ }),
   ).toHaveAccessibleName(/Not set up/);
   await expect(group.getByText('No machine connected')).toBeVisible();
   await expect(
-    group.getByRole('link', { name: /^Device logs/ }),
+    group.getByRole('button', { name: /^Device logs/ }),
   ).toHaveAccessibleName(/All off/);
   await expectNoAxeViolations(page);
 
@@ -137,7 +137,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
     .getByRole('button', { name: /^Troubleshooting & expert/ })
     .click();
   await devicePage(page)
-    .getByRole('link', { name: /^Log of this device/ })
+    .getByRole('button', { name: /^Log of this device/ })
     .click();
   await expect(page).toHaveURL(
     /\/home\/profile\/info\/logs\?focus=logs\.scale$/,

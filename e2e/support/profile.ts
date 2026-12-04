@@ -59,11 +59,11 @@ export async function openFromProfile(
   await showProfileHub(page);
   const group = IN_GROUP[entry];
   await profileHub(page)
-    .getByRole('link', { name: startsWith(group ?? entry) })
+    .getByRole('button', { name: startsWith(group ?? entry) })
     .click();
   if (group !== undefined) {
     await settingsGroupPage(page)
-      .getByRole('link', { name: startsWith(entry) })
+      .getByRole('button', { name: startsWith(entry) })
       .click();
   }
 }

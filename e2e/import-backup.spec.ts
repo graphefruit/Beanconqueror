@@ -66,7 +66,7 @@ async function chooseFileToImport(page: Page, zip: Buffer): Promise<void> {
     .filter({ has: page.getByRole('tab', { name: 'Home', exact: true }) })
     .getByRole('tab', { name: 'Profile' })
     .click();
-  await page.getByRole('link', { name: /^Data & backup/ }).click();
+  await page.getByRole('button', { name: /^Data & backup/ }).click();
   await expect(page).toHaveURL(/\/settings\/daten$/);
 
   const fileChooser = page.waitForEvent('filechooser');

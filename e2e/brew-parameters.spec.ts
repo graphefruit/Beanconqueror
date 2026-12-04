@@ -231,7 +231,7 @@ test('custom parameters of a method replace the global ones for that method only
   page,
 }) => {
   await page.getByRole('tab', { name: 'Profile' }).click();
-  await page.getByRole('link', { name: /^Preparation methods/ }).click();
+  await page.getByRole('button', { name: /^Preparation methods/ }).click();
   await page
     .locator('preparation')
     .getByRole('button', { name: /^Options for / })

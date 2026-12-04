@@ -81,7 +81,7 @@ test('water switched on by keyboard joins the profile, records the water and sta
 
   await page.goBack();
   await expect(page).toHaveURL(/\/home\/profile$/);
-  await expect(page.getByRole('link', { name: /^Water/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Water/ })).toBeVisible();
 
   await page.reload();
   await openSections(page);
@@ -100,7 +100,7 @@ test('a section switched off leaves the profile again', async ({ page }) => {
 
   await page.goBack();
   await expect(page).toHaveURL(/\/home\/profile$/);
-  await expect(page.getByRole('link', { name: /^Graphs/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Graphs/ })).toHaveCount(0);
 });
 
 test('the switches are not cut off at 200 % text size', async ({ page }) => {

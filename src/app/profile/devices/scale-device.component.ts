@@ -5,7 +5,6 @@ import {
   inject,
   input,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   IonAccordion,
@@ -28,6 +27,7 @@ import {
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
+import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import {
   offStepperPatch,
@@ -66,7 +66,7 @@ const ACAIA_MODES: readonly ChoiceOption<string>[] = [
     LiveWeightComponent,
     ChoiceRowComponent,
     StepperComponent,
-    RouterLink,
+    RowLinkDirective,
     TranslatePipe,
     ToFixedPipe,
     RangeNameDirective,

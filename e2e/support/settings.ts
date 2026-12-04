@@ -102,7 +102,7 @@ export async function openDevicePage(
     await openSettings(page, 'Devices');
   }
   await settingsPage(page)
-    .getByRole('link', { name: new RegExp(`^${escape(name)}`) })
+    .getByRole('button', { name: new RegExp(`^${escape(name)}`) })
     .click();
   await expect(page).toHaveURL(
     new RegExp(`/home/profile/settings/geraete/${DEVICE_PAGES[name]}$`),

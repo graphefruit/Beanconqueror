@@ -23,7 +23,7 @@ test('the chosen app language is announced to assistive technology', async ({
   // It takes its name when its page opens.
   await settingsBackButton(page).click();
   await profileHub(page)
-    .getByRole('link', { name: /^Allgemein/ })
+    .getByRole('button', { name: /^Allgemein/ })
     .click();
   await expect(
     settingsPage(page).getByRole('button', { name: 'Zurück', exact: true }),

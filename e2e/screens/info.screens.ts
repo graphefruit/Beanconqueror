@@ -29,7 +29,7 @@ test('info pages', async ({ page }) => {
   await startWith(page);
   await startDone(page);
   await openFromProfile(page, 'Info & help');
-  await expect(page.getByRole('link', { name: /^Logs/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Logs/ })).toBeVisible();
   await shot(page, 'info');
 
   for (const [link, entry, name] of [
@@ -43,7 +43,7 @@ test('info pages', async ({ page }) => {
   ] as const) {
     await page
       .locator('app-settings-group-page:not(.ion-page-hidden) app-info-help')
-      .getByRole('link', { name: link, exact: true })
+      .getByRole('button', { name: link, exact: true })
       .click();
     await expect(
       page.getByRole('banner').getByText(entry, { exact: true }),

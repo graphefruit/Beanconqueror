@@ -87,9 +87,23 @@ const tab = (name: string) => async (page: Page) => {
   await expect(button).toHaveClass(/tab-selected/);
 };
 
+// A settings group by the icon of its hub row (GROUP_ICONS); the rows are buttons without a target.
+const GROUP_ICON: Readonly<Record<string, string>> = {
+  'settings/geraete': 'bluetooth-outline',
+  'settings/daten': 'save-outline',
+  'settings/allgemein': 'options-outline',
+  'settings/datenschutz': 'shield-checkmark-outline',
+  'settings/info': 'information-circle-outline',
+};
+
 const fromProfile = (path: string, page: string) => async (app: Page) => {
   await tab('profile')(app);
-  await app.locator(`app-profile a[href="/home/profile/${path}"]`).click();
+  // eslint-disable-next-line playwright/no-raw-locators -- the row by its icon, not its text
+  await app
+    .locator('app-profile ion-item', {
+      has: app.locator(`ion-icon[name="${GROUP_ICON[path]}"]`),
+    })
+    .click();
   await expect(app.locator(`${page} ion-content`)).toBeVisible();
 };
 
@@ -158,8 +172,8 @@ const SCREENS: Screen[] = [
     name: 'contact',
     open: async (page) => {
       await fromProfile('settings/info', 'app-settings-group-page')(page);
-      // eslint-disable-next-line playwright/no-raw-locators -- the row by its target, not its text
-      await page.locator('a[href="/home/profile/info/contact"]').click();
+      // eslint-disable-next-line playwright/no-raw-locators -- the first row, Support & contact, whatever its language
+      await page.locator('app-info-help ion-item').first().click();
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
       await expect(page.locator('contact ion-content')).toBeVisible();
     },
