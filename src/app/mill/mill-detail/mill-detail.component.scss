@@ -1,6 +1,83 @@
 :host {
-  ion-item {
-    margin-left: 16px;
-    margin-right: 16px;
+  display: block;
+  padding-bottom: var(--bq-space-6);
+}
+
+// The first photo over the full width at a fixed height (K10 §7); without
+// a photo there is no area.
+.photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 160px;
+  padding: 0;
+  border: 0;
+  background: var(--bq-surface-icon);
+  cursor: pointer;
+
+  async-image {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.count {
+  position: absolute;
+  inset-block-end: var(--bq-space-2);
+  inset-inline-end: var(--bq-space-2);
+  padding: 0 var(--bq-space-2);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-surface-card);
+  color: var(--bq-text-primary);
+  font-size: var(--bq-type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  margin: var(--bq-space-3) var(--bq-space-4) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.values {
+  margin: var(--bq-space-3) var(--bq-space-4) var(--bq-space-2);
+}
+
+// The installed burrs carry a filled circle, the others an empty one.
+.mark {
+  width: var(--bq-space-3);
+  height: var(--bq-space-3);
+  margin-inline-end: var(--bq-space-3);
+  border: 2px solid var(--bq-text-primary);
+  border-radius: 50%;
+
+  &.on {
+    background: var(--bq-text-primary);
+  }
+}
+
+// Name and value on one line; at large text sizes the value moves below.
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-2);
+}
+
+.field-value {
+  color: var(--bq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin: 0 var(--bq-space-4);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

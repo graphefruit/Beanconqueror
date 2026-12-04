@@ -297,7 +297,7 @@
   },
   "e2e/mill-actions.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/mill-add.spec.ts": {

@@ -51,6 +51,15 @@ export const routes: Routes = [
   {
     path: 'profile/mills',
     loadComponent: () => import('../mill/mill.page'),
+    // A form beside the list on a wide tablet asks before its input is lost.
+    canDeactivate: [
+      (page: { mayLeave?: () => Promise<boolean> }) =>
+        page.mayLeave?.() ?? true,
+    ],
+  },
+  {
+    path: 'profile/mills/:uuid',
+    loadComponent: () => import('../mill/mill-detail/mill-detail.page'),
   },
   // The section switches are part of the group General.
   {

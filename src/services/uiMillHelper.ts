@@ -2,8 +2,11 @@ import { inject, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
-import { MillDetailComponent } from '../app/mill/mill-detail/mill-detail.component';
-import { MillFormComponent } from '../app/mill/mill-form/mill-form.component';
+import { MillDetailPage } from '../app/mill/mill-detail/mill-detail.page';
+import {
+  MillFormComponent,
+  MillFormFocus,
+} from '../app/mill/mill-form/mill-form.component';
 import { IMill } from '../interfaces/mill/iMill';
 import { DeepReadonly } from '../stores/core/read-only';
 
@@ -16,29 +19,30 @@ export class UIMillHelper {
   private readonly modalController = inject(ModalController);
 
   public addMill(_hideToastMessage = false): Promise<void> {
-    return this.openForm({ hideToastMessage: _hideToastMessage });
-  }
-
-  public editMill(_mill: DeepReadonly<IMill>): Promise<void> {
-    return this.openForm({ mill: _mill });
-  }
-
-  /** The grinder form as a full screen modal; it guards its own closing. */
-  private async openForm(props: Record<string, unknown>): Promise<void> {
-    const modal = await this.modalController.create({
-      component: MillFormComponent,
-      id: MillFormComponent.COMPONENT_ID,
-      componentProps: props,
+    return MillFormComponent.open(this.modalController, {
+      hideToastMessage: _hideToastMessage,
     });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
+  /** Opens the form, with focus on `focus` if given (K10 §7). */
+  public editMill(
+    _mill: DeepReadonly<IMill>,
+    focus?: MillFormFocus,
+  ): Promise<void> {
+    return MillFormComponent.open(
+      this.modalController,
+      focus ? { mill: _mill, focus } : { mill: _mill },
+    );
+  }
+
+  /** The grinder detail over a brew; the grinder page opens it as a page. */
   public async detailMill(_mill: DeepReadonly<IMill>) {
     const modal = await this.modalController.create({
-      component: MillDetailComponent,
-      id: MillDetailComponent.COMPONENT_ID,
-      componentProps: { mill: _mill },
+      component: MillDetailPage,
+      id: MillDetailPage.COMPONENT_ID,
+      componentProps: { uuid: _mill.config.uuid },
+      // The dialog is named after the grinder, as its title.
+      htmlAttributes: { 'aria-label': _mill.name },
     });
     await modal.present();
     await modal.onWillDismiss();

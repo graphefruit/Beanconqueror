@@ -211,4 +211,44 @@ describe('MillFormComponent', () => {
     show(MILL);
     expect(element().querySelectorAll('app-stepper').length).toBe(0);
   });
+
+  it('beside the list is a section with its title in focus, and may be left without changes', async () => {
+    show(MILL);
+    await fixture.whenStable();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const title = element().querySelector('#mill-form-title');
+
+    expect(title?.getAttribute('aria-level')).toBe('2');
+    expect(document.activeElement).toBe(title);
+    expect(await fixture.componentInstance.confirmLeave()).toBeTrue();
+  });
+
+  it('opens the row of the burrs it is asked to focus', () => {
+    fixture = TestBed.createComponent(MillFormComponent);
+    fixture.componentRef.setInput('mill', MILL);
+    fixture.componentRef.setInput('focus', 'burr:c40');
+    fixture.detectChanges();
+    const burrs = element().querySelector<HTMLElement & { opened?: string }>(
+      'app-mill-burrs',
+    );
+    expect(burrs?.opened).toBe('c40');
+  });
+
+  it('opens itself as a full screen modal with what it is given', async () => {
+    const dismissed = jasmine.createSpy('onWillDismiss').and.resolveTo({});
+    create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: dismissed,
+    });
+    const modals = TestBed.inject(ModalController);
+
+    await MillFormComponent.open(modals, { mill: MILL, focus: 'timer' });
+
+    expect(create).toHaveBeenCalledOnceWith({
+      component: MillFormComponent,
+      id: MillFormComponent.COMPONENT_ID,
+      componentProps: { mill: MILL, focus: 'timer' },
+    });
+    expect(dismissed).toHaveBeenCalledTimes(1);
+  });
 });

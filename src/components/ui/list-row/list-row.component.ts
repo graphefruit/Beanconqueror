@@ -18,21 +18,26 @@ import { TranslatePipe } from '@ngx-translate/core';
  * action bar, is the content and follows the button. A screen reader says
  * the title and then `said`, the values in words (", 12 brews, …"), as the
  * name of the button; the line below the title and the values are only
- * shown.
+ * shown. Beside a detail on a wide tablet (`current` set), the button
+ * chooses the entry instead and marks the chosen one (aria-current).
  */
 @Component({
   selector: 'app-list-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, IonIcon],
   styleUrl: './list-row.component.scss',
-  host: { '[class.open]': 'expanded()' },
+  host: {
+    '[class.open]': 'expanded()',
+    '[class.current]': 'current() === true',
+  },
   template: `
     <!-- The button is named by its title and by \`said\`, the values in
          words; what is only shown is hidden from screen readers. -->
     <button
       type="button"
       class="head"
-      [attr.aria-expanded]="expanded()"
+      [attr.aria-expanded]="current() === undefined ? expanded() : null"
+      [attr.aria-current]="current() ? 'true' : null"
       [attr.aria-controls]="expanded() ? panelId() : null"
       (click)="toggled.emit()"
     >
@@ -58,12 +63,15 @@ import { TranslatePipe } from '@ngx-translate/core';
       <span class="values" aria-hidden="true"
         ><ng-content select="[bqValues]"
       /></span>
-      <span class="more" aria-hidden="true">
-        {{
-          (expanded() ? 'LIST_ROW_SHOW_LESS' : 'LIST_ROW_SHOW_MORE') | translate
-        }}
-        <ion-icon name="chevron-down-outline" />
-      </span>
+      @if (current() === undefined) {
+        <span class="more" aria-hidden="true">
+          {{
+            (expanded() ? 'LIST_ROW_SHOW_LESS' : 'LIST_ROW_SHOW_MORE')
+              | translate
+          }}
+          <ion-icon name="chevron-down-outline" />
+        </span>
+      }
     </button>
     @if (expanded()) {
       <div class="panel" [id]="panelId()">
@@ -80,6 +88,8 @@ export class ListRowComponent {
   /** Said after the title, starting with ', '. */
   public readonly said = input('');
   public readonly expanded = input(false);
+  /** Choosing instead of opening: whether this entry is the one shown. */
+  public readonly current = input<boolean | undefined>(undefined);
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();

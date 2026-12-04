@@ -4,8 +4,8 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
-  signal,
 } from '@angular/core';
 
 import { IonButton, IonInput } from '@ionic/angular';
@@ -73,6 +73,7 @@ interface BurrRow {
           <button
             type="button"
             class="head"
+            [id]="'mill-burr-' + row.uuid"
             [attr.aria-expanded]="open().has(row.uuid)"
             (click)="toggle(row.uuid)"
           >
@@ -192,10 +193,15 @@ export class MillBurrsComponent {
   /** Whether the grinder has brews: its first burrs then get two names. */
   public readonly hasBrews = input(false);
   public readonly speedOn = input(false);
+  /** Uuid of the burrs whose row is open from the start. */
+  public readonly opened = input<string | undefined>(undefined);
   public readonly burrsChange = output<IMillBurr[]>();
 
   protected readonly defaultSpeed = DEFAULT_SPEED;
-  protected readonly open = signal<ReadonlySet<string>>(new Set());
+  protected readonly open = linkedSignal<ReadonlySet<string>>(() => {
+    const opened = this.opened();
+    return new Set(opened ? [opened] : []);
+  });
   private readonly language = this.translate.getCurrentLang() ?? 'en';
 
   protected readonly groups = computed(() => {

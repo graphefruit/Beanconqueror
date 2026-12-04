@@ -2,6 +2,101 @@
   <app-header [title]="'NAV_MILL' | translate">
     <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
   </app-header>
+  @if (!columns()) {
+    <ng-container [ngTemplateOutlet]="listHead" />
+  }
+</ion-header>
+
+<app-split-view [show]="layout()" [labelledBy]="paneForming() ? 'mill-form-title' : 'mill-pane-title'">
+  <div bqList class="column">
+    <ion-content>
+      @if (split()) {
+        <ng-container [ngTemplateOutlet]="listHead" />
+      }
+      @let shown = mills();
+      @let shownUuid = selected()?.config?.uuid;
+      <app-virtual-list [items]="shown" [itemKey]="millKey" [estimateSize]="150">
+        @if (shown.length === 0) {
+          <div class="empty">
+            <ion-icon name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
+            <p>
+              @if (searching()) {
+                {{ 'MILL_SEARCH_NONE' | translate: { query: query() } }}
+              } @else if (segment() === 'open') {
+                {{ 'PAGE_MILL_LIST_NO_MILL_EXISTING' | translate }}
+              } @else {
+                {{ 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING' | translate }}
+              }
+            </p>
+          </div>
+        }
+        <ng-template [appVirtualRow]="shown" let-mill>
+          @if (split()) {
+            <app-mill-card
+              [mill]="mill"
+              [current]="mill.config.uuid === shownUuid && !paneForming()"
+              [menuOpen]="menuFor() === mill.config.uuid"
+              (toggled)="choose(mill)"
+            />
+          } @else {
+            <app-mill-card
+              [mill]="mill"
+              [expanded]="open() === mill.config.uuid"
+              [menuOpen]="menuFor() === mill.config.uuid"
+              (toggled)="toggle(mill)"
+              (action)="act(mill, $event)"
+              (more)="more(mill, $event)"
+            />
+          }
+        </ng-template>
+      </app-virtual-list>
+      <!-- Last in the list: it floats over the bottom right corner of the list. -->
+      <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+        <ion-fab-button color="accent" [attr.aria-label]="'ADD_MILL' | translate" (click)="add()">
+          <ion-icon name="add" aria-hidden="true" />
+        </ion-fab-button>
+      </ion-fab>
+    </ion-content>
+  </div>
+  <!-- Projected content is built even where it is not shown: only with the column. -->
+  <div bqDetail class="column">
+    @if (layout() !== 'list') {
+      @if (paneForming()) {
+        <app-mill-form class="ion-page" [mill]="editing()" [focus]="editFocus()" (closed)="formClosed($event)" />
+      } @else if (selected(); as mill) {
+        <div class="ion-page">
+          <ion-header>
+            <div class="pane-head">
+              <h2 id="mill-pane-title" class="pane-title" tabindex="-1">{{ mill.name }}</h2>
+              <ion-button fill="clear" class="pane-edit" [attr.aria-label]="'EDIT' | translate" (click)="edit(mill)">
+                <ion-icon slot="icon-only" name="beanconqueror-edit" aria-hidden="true" />
+              </ion-button>
+              <ion-button
+                fill="clear"
+                aria-haspopup="menu"
+                [attr.aria-expanded]="menuFor() === mill.config.uuid"
+                [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: mill.name }"
+                (click)="more(mill, $event)"
+              >
+                <ion-icon slot="icon-only" name="beanconqueror-dots" aria-hidden="true" />
+              </ion-button>
+            </div>
+          </ion-header>
+          <ion-content>
+            <app-mill-detail appSubordinateHeadings [mill]="mill" (edit)="edit(mill, $event)" />
+          </ion-content>
+        </div>
+      } @else {
+        <div class="pane-empty">
+          <h2 id="mill-pane-title" class="pane-title">{{ 'MILL_PANE_EMPTY' | translate }}</h2>
+          <ion-button class="bq-primary pane-add" color="accent" (click)="add()">{{ 'ADD_MILL' | translate }}</ion-button>
+        </div>
+      }
+    }
+  </div>
+</app-split-view>
+
+<ng-template #listHead>
   @if (showSearch() || showArchiveChip()) {
     <div class="list-head">
       @if (showSearch()) {
@@ -26,40 +121,4 @@
       }
     </div>
   }
-</ion-header>
-
-<ion-content>
-  @let shown = mills();
-  <app-virtual-list [items]="shown" [itemKey]="millKey" [estimateSize]="150">
-    @if (shown.length === 0) {
-      <div class="empty">
-        <ion-icon name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
-        <p>
-          @if (searching()) {
-            {{ 'MILL_SEARCH_NONE' | translate: { query: query() } }}
-          } @else if (segment() === 'open') {
-            {{ 'PAGE_MILL_LIST_NO_MILL_EXISTING' | translate }}
-          } @else {
-            {{ 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING' | translate }}
-          }
-        </p>
-      </div>
-    }
-    <ng-template [appVirtualRow]="shown" let-mill>
-      <app-mill-card
-        [mill]="mill"
-        [expanded]="open() === mill.config.uuid"
-        [menuOpen]="menuFor() === mill.config.uuid"
-        (toggled)="toggle(mill)"
-        (action)="act(mill, $event)"
-        (more)="more(mill, $event)"
-      />
-    </ng-template>
-  </app-virtual-list>
-  <!-- Last in the page: it floats over the bottom right corner of the list. -->
-  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-    <ion-fab-button color="accent" [attr.aria-label]="'ADD_MILL' | translate" (click)="add()">
-      <ion-icon name="add" aria-hidden="true" />
-    </ion-fab-button>
-  </ion-fab>
-</ion-content>
+</ng-template>

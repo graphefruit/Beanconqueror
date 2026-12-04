@@ -815,6 +815,17 @@ description. Lint suppressions follow [Running tests](#running-tests).
   stepper and choice row keep `input()` and `output()` until they are touched for a form.
 - Nothing is written before "Save", which writes once. On `pause` the draft stays in the form.
 
+**List | detail on a wide tablet (K3-10, from the grinders).**
+
+- `app-split-view` holds the list and the detail region side by side from 900 wide on a tablet
+  (`TabletLayoutService.split`); the profile hub and the grinders use it. A list with its own
+  `ion-content` (virtual list) keeps it in the list column, so the list is built once for phone and
+  tablet; `show` keeps the columns in place when only one shows. Projected content is built even
+  where it is not shown, so the detail column renders its content only when it shows.
+- A card beside the detail chooses (`app-list-row [current]`, aria-current) instead of opening.
+  Edit and New open in the right column with the same form as the phone modal; changes there are
+  asked about (`DiscardGuard.confirmLeave`) before another entry, Back or Android back replaces it.
+
 ### Look, motion and speed
 
 **R11. One set of tokens; SCSS only through tokens.**

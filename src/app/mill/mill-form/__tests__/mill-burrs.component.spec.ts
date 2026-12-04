@@ -121,6 +121,16 @@ describe('MillBurrsComponent', () => {
     expect(heads()[0].getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('opens the row it is asked to open, found by its id', () => {
+    fixture.componentRef.setInput('opened', 'ssp');
+    show([burr('c40', { name: 'Original' }), burr('ssp', { name: 'SSP' })]);
+    expect(heads().map((head) => head.getAttribute('aria-expanded'))).toEqual([
+      'false',
+      'true',
+    ]);
+    expect(element().querySelector('#mill-burr-ssp')).toBe(heads()[1]);
+  });
+
   it('installs, archives and restores stored burrs, and keeps the speed range per burr', () => {
     fixture.componentRef.setInput('speedOn', true);
     fixture.componentRef.setInput('installed', 'c40');

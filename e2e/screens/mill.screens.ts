@@ -41,10 +41,16 @@ test('grinder page and dialogs', async ({ page }) => {
 
   await millBarAction(page, MILLS.electric, 'Details');
   await expect(
-    page.getByRole('dialog', { name: 'Grinder details' }),
+    page.getByRole('heading', { level: 1, name: MILLS.electric }),
   ).toBeVisible();
   await shot(page, 'detail');
-  await closeDialog(page);
+  // The list stays in the stack below the detail, with its own Back.
+  await page
+    .getByRole('button', { name: 'Back' })
+    .filter({ visible: true })
+    .last()
+    .click();
+  await expect(page.getByRole('button', { name: 'Add grinder' })).toBeVisible();
 
   await millBarAction(page, MILLS.electric, 'Edit');
   await expect(

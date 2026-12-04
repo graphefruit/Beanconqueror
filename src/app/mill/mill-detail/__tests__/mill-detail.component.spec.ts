@@ -1,37 +1,95 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-
-import { ModalController } from '@ionic/angular';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Mill } from '../../../../classes/mill/mill';
-import MILL_TRACKING from '../../../../data/tracking/millTracking';
-import { IMill } from '../../../../interfaces/mill/iMill';
-import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { Settings } from '../../../../classes/settings/settings';
+import { IMill, IMillBurr } from '../../../../interfaces/mill/iMill';
+import { UIBrewHelper } from '../../../../services/uiBrewHelper';
+import { UIImage } from '../../../../services/uiImage';
+import { BeanStore } from '../../../../stores/beans/bean.store';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { freezeInDev } from '../../../../stores/core/read-only';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { MillFormFocus } from '../../mill-form/mill-form.component';
 import { MillDetailComponent } from '../mill-detail.component';
 
 function entry(fields: Partial<IMill>) {
   const mill = new Mill();
+  mill.config.uuid = 'df64';
+  mill.config.unix_timestamp = 1;
   Object.assign(mill, fields);
   return freezeInDev(JSON.parse(JSON.stringify(mill)) as IMill);
 }
 
+function burr(uuid: string, values: Partial<IMillBurr> = {}): IMillBurr {
+  return {
+    config: { uuid, unix_timestamp: 10 },
+    name: uuid,
+    archived: false,
+    grind_scale: { kind: 'number', step: 1, min: 0, max: 90 },
+    ...values,
+  };
+}
+
+function brew(at: number, values: Record<string, unknown> = {}) {
+  return {
+    config: { uuid: `b${at}`, unix_timestamp: at },
+    mill: 'df64',
+    bean: 'guji',
+    method_of_preparation: 'v60',
+    grind_size: '14',
+    grind_weight: 18,
+    rating: 0,
+    ...values,
+  };
+}
+
 describe('MillDetailComponent', () => {
-  let dismiss: jasmine.Spy;
-  let trackEvent: jasmine.Spy;
+  let brews: Record<string, unknown>[];
+  let viewPhotos: jasmine.Spy;
 
   beforeEach(() => {
-    dismiss = jasmine.createSpy('dismiss');
-    trackEvent = jasmine.createSpy('trackEvent');
+    brews = [];
+    viewPhotos = jasmine.createSpy('viewPhotos').and.resolveTo();
     TestBed.configureTestingModule({
       imports: [MillDetailComponent, TranslateModule.forRoot()],
       providers: [
         provideZonelessChangeDetection(),
-        { provide: ModalController, useValue: { dismiss } },
-        { provide: UIAnalytics, useValue: { trackEvent } },
+        {
+          provide: BrewUsageStore,
+          useValue: {
+            byMill: () =>
+              new Map([
+                [
+                  'df64',
+                  { brews: brews.length, lastBrew: brews[brews.length - 1] },
+                ],
+              ]),
+            storedBrewsOf: () => brews,
+          },
+        },
+        {
+          provide: BeanStore,
+          useValue: {
+            entries: signal([{ config: { uuid: 'guji' }, name: 'Guji' }]),
+          },
+        },
+        {
+          provide: PreparationStore,
+          useValue: {
+            entries: signal([{ config: { uuid: 'v60' }, name: 'V60' }]),
+          },
+        },
+        {
+          provide: SettingsStore,
+          useValue: { settings: signal(new Settings()) },
+        },
+        { provide: UIImage, useValue: { viewPhotos } },
+        { provide: UIBrewHelper, useValue: {} },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -46,59 +104,100 @@ describe('MillDetailComponent', () => {
     return fixture;
   }
 
-  it('shows a stored grinder read-only under its title', async () => {
-    const fixture = await render(
-      entry({
-        name: 'Electric grinder',
-        note: 'Burrs changed\nin spring',
-        has_adjustable_speed: true,
-        has_timer: false,
-      }),
+  const texts = (element: HTMLElement, selector: string) =>
+    [...element.querySelectorAll(selector)].map(
+      (one) => one.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     );
+
+  it('shows the values of the card and no photo area without a photo', async () => {
+    brews = [brew(1), brew(2, { grind_size: '16' })];
+    const fixture = await render(entry({ name: 'DF64', note: 'Two\nlines' }));
     const element = fixture.nativeElement as HTMLElement;
 
-    const headings = element.querySelectorAll('h1, [role="heading"]');
-    expect(headings.length).toBe(1);
-    expect(headings[0].textContent?.trim()).toBe('Grinder details');
-    expect(element.querySelector('.field-value')?.textContent).toBe(
-      'Electric grinder',
+    expect(element.querySelector('.photo')).toBeNull();
+    const values = texts(element, 'app-value-row .value');
+    expect(values[0]).toBe('2');
+    expect(values[2]).toBe('16');
+    expect(element.querySelector('.note')?.textContent).toBe('Two\nlines');
+    // No burrs section for a grinder with one set of burrs.
+    expect(texts(element, 'h2')).not.toContain('Burrs');
+  });
+
+  it('shows the first photo with a counter and opens the photo viewer', async () => {
+    const fixture = await render(
+      entry({ name: 'DF64', attachments: ['a.jpg', 'b.jpg'] }),
     );
-    expect(element.querySelector('pre')?.textContent).toBe(
-      'Burrs changed\nin spring',
+    const element = fixture.nativeElement as HTMLElement;
+    const photo = element.querySelector<HTMLButtonElement>('button.photo');
+
+    expect(photo.getAttribute('aria-label')).toBe(
+      'Photo 1 of 2 of the grinder DF64, show full screen',
     );
-    const boxes = [
-      ...element.querySelectorAll<HTMLIonCheckboxElement>('ion-checkbox'),
+    expect(photo.querySelector('.count')?.textContent?.trim()).toBe('1 / 2');
+    photo.click();
+    expect(viewPhotos).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the form at the field of a value row', async () => {
+    const fixture = await render(
+      entry({
+        name: 'DF64',
+        has_adjustable_speed: true,
+        speed_range: { min: 300, max: 1500, step: 50 },
+        has_timer: false,
+        grind_scale: { kind: 'clicks', step: 1, min: 0, max: 40 },
+      }),
+    );
+    const asked: MillFormFocus[] = [];
+    fixture.componentInstance.edit.subscribe((focus) => asked.push(focus));
+    const element = fixture.nativeElement as HTMLElement;
+    const rows = [
+      ...element.querySelectorAll<HTMLElement>('ion-item[data-field]'),
     ];
-    expect(boxes.map((box) => box.checked)).toEqual([true, false]);
-    expect(boxes.every((box) => box.disabled)).toBeTrue();
-  });
 
-  it('follows a new grinder', async () => {
-    const fixture = await render(entry({ name: 'Hand grinder' }));
-
-    fixture.componentRef.setInput('mill', entry({ name: 'Other grinder' }));
-    await fixture.whenStable();
-
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.field-value')
-        ?.textContent,
-    ).toBe('Other grinder');
-  });
-
-  it('tracks the opening and closes as its own dialog', async () => {
-    const fixture = await render(entry({ name: 'Hand grinder' }));
-
-    fixture.componentInstance.ionViewWillEnter();
-    fixture.componentInstance.dismiss();
-
-    expect(trackEvent).toHaveBeenCalledOnceWith(
-      MILL_TRACKING.TITLE,
-      MILL_TRACKING.ACTIONS.DETAIL,
+    expect(texts(element, 'ion-item[data-field] .field-value')).toEqual([
+      'Clicks 0 to 40',
+      '300–1,500 rpm',
+      'Off',
+    ]);
+    expect(rows[1].querySelector('.visually-hidden')?.textContent).toBe(
+      'Speed, 300–1,500 rpm, Edit',
     );
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      { dismissed: true },
-      undefined,
-      MillDetailComponent.COMPONENT_ID,
+    rows.forEach((row) => row.click());
+    expect(asked).toEqual(['scale', 'speed', 'timer']);
+  });
+
+  it('lists the burrs from the second one on and opens the form at one', async () => {
+    brews = [
+      brew(5, { grind_size: '14', grind_weight: 1500 }),
+      brew(9, { mill_burr: 'ssp', grind_size: '38', grind_weight: 18 }),
+    ];
+    const fixture = await render(
+      entry({
+        name: 'DF64',
+        burrs: [
+          burr('df64', { name: 'Original' }),
+          burr('ssp', { name: 'SSP MP' }),
+          burr('old', { name: 'Gen 1', archived: true }),
+        ],
+      }),
+    );
+    const asked: MillFormFocus[] = [];
+    fixture.componentInstance.edit.subscribe((focus) => asked.push(focus));
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(texts(element, 'h2')).toContain('Burrs');
+    expect(texts(element, 'ion-item:has(.mark) .visually-hidden')).toEqual([
+      'Original, Number 0 to 90, 1 brew, last 14, 1.5 kg ground, Edit',
+      'SSP MP, installed, Number 0 to 90, 1 brew, last 38, 0.0 kg ground, Edit',
+      'Gen 1, archived, Number 0 to 90, 0 brews, 0.0 kg ground, Edit',
+    ]);
+    expect(element.querySelectorAll('.mark.on').length).toBe(1);
+    element.querySelectorAll<HTMLElement>('ion-item:has(.mark)')[1].click();
+    expect(asked).toEqual(['burr:ssp']);
+    // The scale belongs to each set of burrs.
+    expect(texts(element, 'ion-item[data-field="scale"] .field-value')).toEqual(
+      ['per burrs'],
     );
   });
 });

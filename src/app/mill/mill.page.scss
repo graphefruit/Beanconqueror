@@ -67,3 +67,59 @@ app-virtual-list {
     color: var(--bq-text-secondary);
   }
 }
+
+// Wide tablets (K10 §10): the list and the right column below the head of
+// the page, each scrolling in its own content.
+app-split-view {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.column {
+  height: 100%;
+}
+
+// Head of the right column: the name in one line, Edit and "…".
+.pane-head {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-1) var(--bq-space-2) var(--bq-space-1)
+    var(--bq-space-4);
+  background: var(--bq-surface-page);
+
+  ion-button {
+    min-width: var(--bq-touch-target);
+    height: var(--bq-touch-target);
+    margin: 0;
+  }
+}
+
+.pane-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--bq-type-head-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+  color: var(--bq-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pane-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--bq-space-4);
+  padding: var(--bq-space-12) var(--bq-content-gutter);
+  text-align: center;
+
+  .pane-title {
+    flex: none;
+    white-space: normal;
+  }
+}

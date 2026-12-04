@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -12,61 +13,65 @@ import {
 
 import {
   IonBackButton,
+  IonButton,
   IonContent,
   IonFab,
   IonFabButton,
   IonHeader,
   IonIcon,
   IonSearchbar,
-  ModalController,
+  NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { add } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
-import {
-  ActionsPopoverComponent,
-  popoverAction,
-} from '../../components/actions-popover/actions-popover.component';
 import { HeaderComponent } from '../../components/header/header.component';
+import {
+  SplitShown,
+  SplitViewComponent,
+} from '../../components/ui/split-view/split-view.component';
 import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
-import MILL_TRACKING from '../../data/tracking/millTracking';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
-import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIMillHelper } from '../../services/uiMillHelper';
-import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
-import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
-import { millActions } from '../../stores/mills/mill-action-rules';
+import { MillActionRunner } from '../../stores/mills/mill-action-runner';
 import {
-  MillActionRunner,
-  MillDeleteChoice,
-  MillRef,
-} from '../../stores/mills/mill-action-runner';
-import {
-  countKey,
   millMatches,
   SEARCH_FROM_ACTIVE_MILLS,
 } from '../../stores/mills/mill-card-rules';
 import { millLists, MillSegment } from '../../stores/mills/mill-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { SubordinateHeadingsDirective } from '../profile/subordinate-headings.directive';
+import { focusControl, whenShown } from '../settings/group/focus-setting';
 import { MillCardComponent } from './mill-card/mill-card.component';
+import { MillDetailComponent } from './mill-detail/mill-detail.component';
 import {
-  MILL_DELETE_CHOSEN,
-  MillDeleteSheetComponent,
-} from './mill-delete-sheet/mill-delete-sheet.component';
+  MillFormComponent,
+  MillFormFocus,
+} from './mill-form/mill-form.component';
+import { MillMenu } from './mill-menu';
 
 type MillEntry = DeepReadonly<IMill>;
+
+/** What the right column of a wide tablet shows (K10 §10). */
+type Pane =
+  | { readonly kind: 'detail' }
+  | {
+      readonly kind: 'edit';
+      readonly uuid: string;
+      readonly focus: MillFormFocus | undefined;
+    }
+  | { readonly kind: 'new'; readonly before: ReadonlySet<string> };
 
 /** Room the floating add button takes at the end of the list (H8). */
 const FAB_ROOM_PX = 88;
@@ -74,22 +79,31 @@ const FAB_ROOM_PX = 88;
 /**
  * The grinders (K10 §1): the current ones, or the archive through a chip
  * that is there only while grinders are archived; a search from nine
- * current grinders on. One card is open at a time.
+ * current grinders on. On a phone one card is open at a time and Details
+ * opens a page. On a wide tablet (§10) a card chooses the grinder shown in
+ * the right column, where it is edited and added, too; leaving changes
+ * there asks first, in the list, by Back and by Android back (`mayLeave`).
  */
 @Component({
   selector: 'mill',
   templateUrl: './mill.page.html',
   styleUrl: './mill.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-split-page]': 'columns()' },
   imports: [
+    NgTemplateOutlet,
     VirtualListComponent,
     VirtualRowDirective,
     MillCardComponent,
+    MillDetailComponent,
+    MillFormComponent,
+    SplitViewComponent,
+    SubordinateHeadingsDirective,
     TranslatePipe,
     HeaderComponent,
     IonHeader,
     IonBackButton,
+    IonButton,
     IonContent,
     IonFab,
     IonFabButton,
@@ -100,15 +114,11 @@ const FAB_ROOM_PX = 88;
 })
 export class MillPage {
   private readonly millStore = inject(MillStore);
-  private readonly usage = inject(BrewUsageStore);
   private readonly settings = inject(SettingsStore).settings;
   private readonly uiMillHelper = inject(UIMillHelper);
-  private readonly uiBrewHelper = inject(UIBrewHelper);
-  private readonly uiAnalytics = inject(UIAnalytics);
   private readonly runner = inject(MillActionRunner);
-  private readonly modalController = inject(ModalController);
-  private readonly tabletLayout = inject(TabletLayoutService);
-  private readonly translate = inject(TranslateService);
+  private readonly menu = inject(MillMenu);
+  private readonly navController = inject(NavController);
   private readonly reducedMotion = inject(ReducedMotion);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -116,6 +126,7 @@ export class MillPage {
   private readonly list =
     viewChild<VirtualListComponent<MillEntry>>(VirtualListComponent);
   private readonly content = viewChild(IonContent);
+  private readonly paneForm = viewChild(MillFormComponent);
   public readonly millKey = (mill: MillEntry): string => mill.config.uuid;
 
   private readonly chosen = signal<MillSegment>('open');
@@ -124,6 +135,18 @@ export class MillPage {
   public readonly open = signal<string | null>(null);
   /** The uuid of the card whose "…" menu is open. */
   public readonly menuFor = signal<string | null>(null);
+
+  /** List and detail side by side (TabletLayoutService.split). */
+  public readonly split = inject(TabletLayoutService).split;
+  public readonly pane = signal<Pane>({ kind: 'detail' });
+  private readonly chosenMill = signal<string | null>(null);
+  /** A form in the right column, kept when the tablet is turned. */
+  public readonly paneForming = computed(() => this.pane().kind !== 'detail');
+  /** The columns are there: beside each other, or the form alone. */
+  public readonly columns = computed(() => this.split() || this.paneForming());
+  public readonly layout = computed((): SplitShown =>
+    this.split() ? 'both' : this.paneForming() ? 'detail' : 'list',
+  );
 
   private readonly lists = computed(() => {
     const hidden = this.runner.hidden();
@@ -153,6 +176,25 @@ export class MillPage {
     () => this.showSearch() && this.query().trim() !== '',
   );
 
+  /** The grinder in the right column: the one chosen, else the first. */
+  public readonly selected = computed(() => {
+    const shown = this.mills();
+    return (
+      shown.find((mill) => mill.config.uuid === this.chosenMill()) ?? shown[0]
+    );
+  });
+  /** The grinder edited in the right column. */
+  public readonly editing = computed(() => {
+    const pane = this.pane();
+    return pane.kind === 'edit'
+      ? this.millStore.entries().find((mill) => mill.config.uuid === pane.uuid)
+      : undefined;
+  });
+  public readonly editFocus = computed(() => {
+    const pane = this.pane();
+    return pane.kind === 'edit' ? pane.focus : undefined;
+  });
+
   public constructor() {
     addIcons({ add });
   }
@@ -168,7 +210,16 @@ export class MillPage {
   }
 
   public async add(): Promise<void> {
-    await this.uiMillHelper.addMill();
+    if (!this.split()) {
+      await this.uiMillHelper.addMill();
+      return;
+    }
+    if (await this.mayLeave()) {
+      const before = new Set(
+        this.millStore.entries().map((mill) => mill.config.uuid),
+      );
+      this.pane.set({ kind: 'new', before });
+    }
   }
 
   public toggle(mill: MillEntry): void {
@@ -182,101 +233,93 @@ export class MillPage {
     }
   }
 
+  /**
+   * On a wide tablet: shows `mill` in the right column. Unsaved changes
+   * there are asked about first; after "discard" the focus is on the card.
+   */
+  public async choose(mill: MillEntry): Promise<void> {
+    const forming = this.paneForming();
+    if (!(await this.mayLeave())) {
+      return;
+    }
+    this.chosenMill.set(mill.config.uuid);
+    this.pane.set({ kind: 'detail' });
+    if (forming) {
+      this.focusCard(mill.config.uuid);
+    }
+  }
+
+  /** A place of the bar of an opened card (phone). */
   public async act(mill: MillEntry, action: string): Promise<void> {
     const chosen = action as MILL_ACTION;
     if (chosen === MILL_ACTION.EDIT) {
       await this.uiMillHelper.editMill(mill);
     } else if (chosen === MILL_ACTION.DETAIL) {
-      await this.uiMillHelper.detailMill(mill);
+      await this.navController.navigateForward([
+        '/home/profile/mills',
+        mill.config.uuid,
+      ]);
     }
   }
 
-  public async more(mill: MillEntry, event: MouseEvent): Promise<void> {
-    this.uiAnalytics.trackEvent(
-      MILL_TRACKING.TITLE,
-      MILL_TRACKING.ACTIONS.POPOVER_ACTIONS,
+  /** Edit in the right column, at field `focus` if given. */
+  public edit(mill: MillEntry, focus?: MillFormFocus): void {
+    this.pane.set({ kind: 'edit', uuid: mill.config.uuid, focus });
+  }
+
+  /** The form in the right column closed; back to the detail. */
+  public formClosed(saved: boolean): void {
+    const pane = this.pane();
+    if (pane.kind === 'new' && saved) {
+      const added = this.millStore
+        .entries()
+        .find((mill) => !pane.before.has(mill.config.uuid));
+      this.chosenMill.set(added?.config.uuid ?? this.chosenMill());
+    }
+    this.pane.set({ kind: 'detail' });
+    // After Save or ×, the focus is on Edit of the detail (K10 §10), or on
+    // Add while there is no grinder to show.
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        const target =
+          root.querySelector<HTMLElement>('.pane-edit') ??
+          root.querySelector<HTMLElement>('.pane-add');
+        if (target) {
+          void focusControl(target);
+        }
+      },
+      { injector: this.injector },
     );
-    const uuid = mill.config.uuid;
-    const brews = this.usage.byMill().get(uuid)?.brews ?? 0;
-    const language = this.translate.getCurrentLang() ?? 'en';
-    const items = millActions(mill, { brews }).map((entry) =>
-      popoverAction({
-        role: entry.role,
-        // "Show brews · 12": the menu's translate pipe keeps a text that is
-        // no key as it is.
-        translationKey:
-          entry.count === undefined
-            ? entry.translationKey
-            : `${this.translate.instant(entry.translationKey) as string} · ${numberText(entry.count, language, { max: 0 })}`,
-        icon: entry.icon,
-      }),
-    );
-    this.menuFor.set(uuid);
-    const role = await ActionsPopoverComponent.pick(this.modalController, {
-      id: 'mill-popover-actions',
-      openedBy: event,
-      items,
-      breakpoints: [0, 0.5, 1],
-      initialBreakpoint: 0.5,
-    });
-    this.menuFor.set(null);
-    await this.runMenu(mill, role);
-  }
-
-  private async runMenu(
-    mill: MillEntry,
-    role: string | undefined,
-  ): Promise<void> {
-    const ref: MillRef = { uuid: mill.config.uuid, name: mill.name };
-    switch (role as MILL_ACTION | undefined) {
-      case MILL_ACTION.SHOW_BREWS:
-        await this.uiBrewHelper.showAssociatedBrews(ref.uuid, 'mill');
-        break;
-      case MILL_ACTION.ARCHIVE:
-        await this.leaving(ref, () => this.runner.archive(ref));
-        break;
-      case MILL_ACTION.UNARCHIVE:
-        await this.leaving(ref, () => this.runner.unarchive(ref));
-        break;
-      case MILL_ACTION.DELETE:
-        await this.delete(ref);
-        break;
-      default:
-        break;
-    }
-  }
-
-  /** Runs an action after which the card leaves the list (`moveFocus`). */
-  private async leaving(
-    mill: MillRef,
-    run: () => Promise<boolean>,
-  ): Promise<void> {
-    const next = this.neighbour(mill);
-    if (await run()) {
-      this.moveFocus(next);
-    }
   }
 
   /**
-   * The card is hidden as soon as Undo is offered, and the focus moves on
-   * then, not once the deletion is done.
+   * Whether the page may change what the right column shows or be left:
+   * at once without a form or without changes, else when they are
+   * discarded. Also the guard of the route (Back, Android back).
    */
-  private async delete(mill: MillRef): Promise<void> {
-    const next = this.neighbour(mill);
-    const result = await this.runner.delete(
-      mill,
-      (count) => this.askDelete(count),
-      () => this.moveFocus(next),
-    );
-    if (result === 'archived') {
-      this.moveFocus(next);
-    }
+  public mayLeave(): Promise<boolean> {
+    const form = this.paneForm();
+    return form ? form.confirmLeave() : Promise.resolve(true);
   }
 
-  /** The card after `mill`, or the one before; focus goes there next. */
-  private neighbour(mill: MillRef): string | undefined {
+  public async more(mill: MillEntry, event: MouseEvent): Promise<void> {
+    this.menuFor.set(mill.config.uuid);
+    const role = await this.menu.pick(mill, event);
+    this.menuFor.set(null);
+    const next = this.neighbour(mill.config.uuid);
+    await this.menu.run(mill, role, () => {
+      if (this.split()) {
+        this.chosenMill.set(next ?? null);
+      }
+      this.moveFocus(next);
+    });
+  }
+
+  /** The card after `uuid`, or the one before; focus goes there next. */
+  private neighbour(uuid: string): string | undefined {
     const shown = this.mills();
-    const at = shown.findIndex((one) => one.config.uuid === mill.uuid);
+    const at = shown.findIndex((one) => one.config.uuid === uuid);
     return (shown[at + 1] ?? shown[at - 1])?.config.uuid;
   }
 
@@ -294,32 +337,28 @@ export class MillPage {
   private focusAfterLeaving(uuid: string | undefined): void {
     const root = this.host.nativeElement;
     const target =
-      (uuid &&
-        root.querySelector<HTMLElement>(
-          `[data-mill="${CSS.escape(uuid)}"] button.head`,
-        )) ||
+      (uuid && this.cardButton(uuid)) ||
       root.querySelector<HTMLElement>('.archive-chip') ||
       root.querySelector<HTMLElement>('ion-fab-button');
     target?.focus();
   }
 
-  private async askDelete(brews: number): Promise<MillDeleteChoice> {
-    const title = countKey('MILL_DELETE_SHEET_TITLE', brews);
-    const modal = await this.modalController.create({
-      component: MillDeleteSheetComponent,
-      cssClass: 'bq-sheet',
-      ...(this.tabletLayout.tablet()
-        ? {}
-        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
-      componentProps: { brews },
-      // The sheet has no visible title of its own for the dialog's name.
-      htmlAttributes: {
-        'aria-label': this.translate.instant(title.key, title.params) as string,
+  private focusCard(uuid: string): void {
+    afterNextRender(
+      () => {
+        const card = this.cardButton(uuid);
+        if (card) {
+          void whenShown(card).then(() => card.focus());
+        }
       },
-    });
-    await modal.present();
-    const { data, role } = await modal.onWillDismiss<MillDeleteChoice>();
-    return role === MILL_DELETE_CHOSEN ? data : undefined;
+      { injector: this.injector },
+    );
+  }
+
+  private cardButton(uuid: string): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>(
+      `[data-mill="${CSS.escape(uuid)}"] button.head`,
+    );
   }
 
   /** Scrolls an opened card so far up that its bar lies above the add button. */

@@ -97,3 +97,15 @@
 :host(.open) .more ion-icon {
   transform: rotate(180deg);
 }
+
+// The entry shown beside the list: area and an ink stripe at the start, as
+// the chosen row of the profile hub (_bq-blocks.scss).
+:host(.current) {
+  border-color: var(--bq-border-strong);
+  background: var(--bq-surface-icon);
+  box-shadow: inset 3px 0 0 var(--bq-text-primary);
+}
+
+:host(.current:dir(rtl)) {
+  box-shadow: inset -3px 0 0 var(--bq-text-primary);
+}

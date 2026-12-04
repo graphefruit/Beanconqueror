@@ -1,0 +1,36 @@
+// The narrowing of a grinder statistic as a chip that removes it (K10 §7).
+.filter {
+  padding: var(--bq-space-2) var(--bq-content-gutter);
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  max-width: 100%;
+  min-height: var(--bq-touch-target);
+  padding-inline: var(--bq-space-3);
+  border: 1px solid var(--bq-text-primary);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-text-primary);
+  color: var(--bq-surface-page);
+  font: inherit;
+  font-size: var(--bq-type-ui-label);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  ion-icon {
+    flex: none;
+    color: inherit;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.filter-text {
+  overflow-wrap: anywhere;
+}

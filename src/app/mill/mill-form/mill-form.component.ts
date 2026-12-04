@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -86,6 +87,7 @@ import {
 } from '../../../stores/mills/mill-form-rules';
 import { modelPreset } from '../../../stores/mills/mill-models';
 import { scaleFit } from '../../../stores/mills/mill-rules';
+import { focusSetting, whenShown } from '../../settings/group/focus-setting';
 import { announceStep } from '../../settings/group/open-choice';
 import { MillBurrsComponent } from './mill-burrs.component';
 import {
@@ -100,6 +102,12 @@ import {
 import { MillScaleComponent } from './mill-scale.component';
 
 const MODEL_ROW_ID = 'mill-form-model';
+
+/**
+ * The field a value of the grinder detail opens the form at: the scale, the
+ * speed or timer switch, or the row of burrs `burr:<uuid>` (K10 §7).
+ */
+export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
 
 /**
  * New grinder and edit grinder in one form (K10 §2–§6), the pilot of Signal
@@ -170,14 +178,39 @@ export class MillFormComponent implements OnInit {
 
   public static readonly COMPONENT_ID = 'mill-form';
 
+  /**
+   * The form as a full screen modal; it guards its own closing. Resolves
+   * once it closes.
+   */
+  public static async open(
+    modalController: ModalController,
+    props: {
+      mill?: DeepReadonly<IMill>;
+      focus?: MillFormFocus;
+      hideToastMessage?: boolean;
+    },
+  ): Promise<void> {
+    const modal = await modalController.create({
+      component: MillFormComponent,
+      id: MillFormComponent.COMPONENT_ID,
+      componentProps: props,
+    });
+    await modal.present();
+    await modal.onWillDismiss();
+  }
+
   /** The grinder to edit; none for a new one. */
   public readonly mill = input<DeepReadonly<IMill> | undefined>(undefined);
+  /** The field that takes focus once the form is shown. */
+  public readonly focus = input<MillFormFocus | undefined>(undefined);
   /** The welcome screen says itself that the grinder was added. */
   public readonly hideToastMessage = input(false);
   /** The form is done, `true` when it saved. */
   public readonly closed = output<boolean>();
 
   protected readonly modelRowId = MODEL_ROW_ID;
+  /** Beside the list, below the title of the page. */
+  protected readonly headingLevel = this.hostModal ? 1 : 2;
   protected readonly draft = linkedSignal(() => millDraft(this.mill()));
   protected readonly millForm = form(this.draft, (path) => {
     // Only spaces are no name either.
@@ -245,8 +278,24 @@ export class MillFormComponent implements OnInit {
     close: () => this.leave(false),
   });
 
+  protected readonly openedBurr = computed(() => {
+    const focus = this.focus();
+    return focus?.startsWith('burr:') ? focus.slice(5) : undefined;
+  });
+
   public constructor() {
     addIcons({ closeOutline });
+    // In a modal, Ionic moves the focus to the modal once it is presented
+    // (ionViewDidEnter); beside the list nothing does.
+    afterNextRender(() => {
+      if (!this.hostModal) {
+        void this.focusField();
+      }
+    });
+  }
+
+  public ionViewDidEnter(): void {
+    void this.focusField();
   }
 
   public ngOnInit(): void {
@@ -256,9 +305,37 @@ export class MillFormComponent implements OnInit {
     );
   }
 
+  /**
+   * Puts focus on the field `focus` names; beside the list without one on
+   * the title, so the form that took the place of the detail is read.
+   */
+  private async focusField(): Promise<void> {
+    const focus = this.focus();
+    if (!focus && !this.hostModal) {
+      const title =
+        this.host.nativeElement.querySelector<HTMLElement>('#mill-form-title');
+      if (title) {
+        await whenShown(title);
+        title.focus();
+      }
+    } else if (focus === 'scale') {
+      this.scaleSection()?.focus();
+    } else if (focus) {
+      const id = this.openedBurr()
+        ? `mill-burr-${this.openedBurr()}`
+        : `mill-form-${focus}`;
+      await focusSetting(this.host.nativeElement, id);
+    }
+  }
+
   /** "×", Android back and Escape: asks first when something changed. */
   public close(): Promise<void> {
     return this.guard.confirmDismiss();
+  }
+
+  /** Beside the list: whether another grinder may replace the form. */
+  public confirmLeave(): Promise<boolean> {
+    return this.guard.confirmLeave();
   }
 
   protected setScale(grind_scale: IGrindScale): void {

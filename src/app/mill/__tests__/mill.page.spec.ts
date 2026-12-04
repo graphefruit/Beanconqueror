@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { ModalController, NavController } from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -41,6 +41,8 @@ describe('MillPage', () => {
   let brewHelper: jasmine.SpyObj<UIBrewHelper>;
   let modals: { create: jasmine.Spy };
   let sheetAnswer: { data?: string; role?: string };
+  let navigateForward: jasmine.Spy;
+  const split = signal(false);
 
   beforeEach(() => {
     runner = Object.assign(
@@ -76,6 +78,8 @@ describe('MillPage', () => {
     };
     entries.set([]);
     hidden.set(new Set());
+    split.set(false);
+    navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     settings.set({ ...new Settings(), show_archived_mills: true });
     helper = jasmine.createSpyObj<UIMillHelper>('UIMillHelper', [
       'addMill',
@@ -99,7 +103,11 @@ describe('MillPage', () => {
         },
         { provide: UIBrewHelper, useValue: brewHelper },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
+        {
+          provide: TabletLayoutService,
+          useValue: { tablet: signal(false), split },
+        },
+        { provide: NavController, useValue: { navigateForward } },
         { provide: ReducedMotion, useValue: { on: signal(false) } },
       ],
     });
@@ -184,7 +192,7 @@ describe('MillPage', () => {
     expect(shown.open()).toBeNull();
   });
 
-  it('adds, edits and shows a grinder through the grinder dialogs', async () => {
+  it('adds and edits a grinder in dialogs and shows its page on a phone', async () => {
     const shown = page();
     await shown.add();
     await shown.act(mill('A'), 'EDIT');
@@ -192,7 +200,94 @@ describe('MillPage', () => {
 
     expect(helper.addMill.calls.allArgs()).toEqual([[]]);
     expect(helper.editMill.calls.count()).toBe(1);
-    expect(helper.detailMill.calls.count()).toBe(1);
+    expect(navigateForward).toHaveBeenCalledOnceWith([
+      '/home/profile/mills',
+      'A',
+    ]);
+  });
+
+  describe('on a wide tablet', () => {
+    let confirmLeave: jasmine.Spy;
+
+    beforeEach(() => {
+      split.set(true);
+      confirmLeave = jasmine.createSpy('confirmLeave').and.resolveTo(true);
+      entries.set([mill('A'), mill('B'), mill('C')]);
+    });
+
+    /** The page with a form in the right column that answers `confirmLeave`. */
+    function withForm(shown: MillPage): MillPage {
+      (shown as unknown as { paneForm: () => unknown }).paneForm = () =>
+        shown.paneForming() ? { confirmLeave } : undefined;
+      return shown;
+    }
+
+    it('shows the first grinder beside the list, then the one chosen', async () => {
+      const shown = withForm(page());
+      expect(shown.selected()?.name).toBe('A');
+      await shown.choose(mill('B'));
+      expect(shown.selected()?.name).toBe('B');
+      expect(confirmLeave).not.toHaveBeenCalled();
+      expect(shown.columns()).toBeTrue();
+    });
+
+    it('edits and adds in the right column', async () => {
+      const shown = withForm(page());
+      shown.edit(mill('B'), 'scale');
+      expect(shown.editing()?.name).toBe('B');
+      expect(shown.editFocus()).toBe('scale');
+
+      await shown.add();
+      expect(shown.pane().kind).toBe('new');
+      expect(helper.addMill.calls.count()).toBe(0);
+    });
+
+    it('asks before another grinder replaces a form with changes', async () => {
+      const shown = withForm(page());
+      shown.edit(mill('A'));
+      confirmLeave.and.resolveTo(false);
+      await shown.choose(mill('C'));
+      expect(shown.pane().kind).toBe('edit');
+      expect(await shown.mayLeave()).toBeFalse();
+
+      confirmLeave.and.resolveTo(true);
+      await shown.choose(mill('C'));
+      expect(shown.pane().kind).toBe('detail');
+      expect(shown.selected()?.name).toBe('C');
+    });
+
+    it('keeps the form when the tablet is turned', () => {
+      const shown = page();
+      shown.edit(mill('A'));
+      split.set(false);
+      expect(shown.columns()).toBeTrue();
+      shown.formClosed(false);
+      expect(shown.columns()).toBeFalse();
+    });
+
+    it('shows a grinder just added once it is saved', async () => {
+      const shown = withForm(page());
+      await shown.add();
+      entries.set([mill('A'), mill('B'), mill('C'), mill('D')]);
+      shown.formClosed(true);
+      expect(shown.pane().kind).toBe('detail');
+      expect(shown.selected()?.name).toBe('D');
+    });
+
+    it('shows the next grinder once the one shown has left the list', async () => {
+      const pick = spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(
+        'ARCHIVE',
+      );
+      runner.archive.and.callFake(async () => {
+        entries.set([mill('A'), mill('B', true), mill('C')]);
+        return true;
+      });
+      const shown = page();
+      await shown.choose(mill('B'));
+      await shown.more(mill('B'), new MouseEvent('click'));
+      expect(pick).toHaveBeenCalledTimes(1);
+      expect(shown.selected()?.name).toBe('C');
+    });
   });
 
   it('says that no grinder was added', () => {

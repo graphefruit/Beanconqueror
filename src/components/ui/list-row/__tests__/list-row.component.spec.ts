@@ -14,6 +14,7 @@ import { ListRowComponent } from '../list-row.component';
     said=", Zahl, 12 Brühungen"
     panelId="mill-1-actions"
     [expanded]="open()"
+    [current]="current()"
     (toggled)="open.set(!open())"
   >
     <span bqLead>Bild</span>
@@ -24,6 +25,7 @@ import { ListRowComponent } from '../list-row.component';
 class HostComponent {
   public readonly open = signal(false);
   public readonly side = signal('');
+  public readonly current = signal<boolean | undefined>(undefined);
 }
 
 describe('ListRowComponent', () => {
@@ -87,5 +89,20 @@ describe('ListRowComponent', () => {
     fixture.componentInstance.side.set('Archiviert');
     await settle();
     expect(element().querySelector('.side').textContent).toBe('Archiviert');
+  });
+
+  it('chooses instead of opening beside a detail and marks the one shown', async () => {
+    fixture.componentInstance.current.set(false);
+    await settle();
+    expect(head().getAttribute('aria-expanded')).toBeNull();
+    expect(head().getAttribute('aria-current')).toBeNull();
+    expect(head().textContent).not.toContain('Mehr zeigen');
+
+    fixture.componentInstance.current.set(true);
+    await settle();
+    expect(head().getAttribute('aria-current')).toBe('true');
+    expect(
+      element().querySelector('app-list-row').classList.contains('current'),
+    ).toBeTrue();
   });
 });

@@ -63,19 +63,23 @@ test('the menu names the brews and offers archiving or restoring', async ({
   ]);
 });
 
-test('"Details" in the bar shows the grinder read-only', async ({ page }) => {
+test('"Details" in the bar opens the page of the grinder, and Back returns', async ({
+  page,
+}) => {
   await startWithMills(page);
 
   await millBarAction(page, MILLS.electric, 'Details');
 
   await expect(
-    page.getByRole('dialog', { name: 'Grinder details' }),
+    page.getByRole('heading', { level: 1, name: MILLS.electric }),
   ).toBeVisible();
-  await expect(
-    page.locator('app-mill-detail').getByText(MILLS.electric, { exact: true }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await dialogsClosed(page);
+  // The list stays in the stack below the detail, with its own Back.
+  await page
+    .getByRole('button', { name: 'Back' })
+    .filter({ visible: true })
+    .last()
+    .click();
+  await expect(page.getByRole('button', { name: 'Add grinder' })).toBeVisible();
 });
 
 test('archiving a grinder offers Undo, resets the filters and moves the focus on', async ({

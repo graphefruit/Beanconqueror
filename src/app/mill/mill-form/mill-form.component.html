@@ -6,7 +6,7 @@
       </ion-button>
     </ion-buttons>
     <ion-title>
-      <span role="heading" aria-level="1">{{ (mill() ? 'EDIT_MILL' : 'MILL_FORM_NEW') | translate }}</span>
+      <span id="mill-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ (mill() ? 'EDIT_MILL' : 'MILL_FORM_NEW') | translate }}</span>
     </ion-title>
   </ion-toolbar>
 </ion-header>
@@ -52,7 +52,7 @@
   <h2 class="bq-section-title">{{ 'MILL_WHILE_BREWING' | translate }}</h2>
   <ion-list class="bq-rows" inset>
     <ion-item>
-      <ion-toggle justify="space-between" [formField]="millForm.has_adjustable_speed">{{
+      <ion-toggle id="mill-form-speed" justify="space-between" [formField]="millForm.has_adjustable_speed">{{
         'MILL_SPEED_ADJUSTABLE' | translate
       }}</ion-toggle>
     </ion-item>
@@ -91,7 +91,7 @@
       </ion-item>
     }
     <ion-item>
-      <ion-toggle justify="space-between" [formField]="millForm.has_timer">{{
+      <ion-toggle id="mill-form-timer" justify="space-between" [formField]="millForm.has_timer">{{
         'MILL_TIMER' | translate
       }}</ion-toggle>
     </ion-item>
@@ -127,6 +127,7 @@
             [uses]="uses()"
             [hasBrews]="hasBrews()"
             [speedOn]="draft().has_adjustable_speed"
+            [opened]="openedBurr()"
             (burrsChange)="setBurrs($event)"
           />
         </div>

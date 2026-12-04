@@ -38,7 +38,8 @@ export interface BurrUse {
   readonly grams: number;
 }
 
-function burrsOf(mill: BurrMill): readonly Burr[] {
+/** The burrs of a grinder, without damaged entries. */
+export function burrsOf(mill: BurrMill): readonly Burr[] {
   return Array.isArray(mill.burrs)
     ? mill.burrs.filter(
         (burr): burr is Burr =>
