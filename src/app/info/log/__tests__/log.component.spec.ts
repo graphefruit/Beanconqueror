@@ -4,12 +4,17 @@ import {
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
 
+import { Logger } from '../../../../classes/devices/common/logger';
 import { Settings } from '../../../../classes/settings/settings';
 import { LogLevel } from '../../../../enums/logs/log-level';
 import { LogEntry } from '../../../../interfaces/log/log-entry';
@@ -20,6 +25,10 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UILog } from '../../../../services/uiLog';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import {
+  nameOf,
+  SectionHarness,
+} from '../../../../test-utils/settings-section-harness';
 import { LogContentComponent } from '../log-content.component';
 import { LogTextComponent } from '../log-text/log-text.component';
 import {
@@ -244,14 +253,6 @@ describe('Opening the log', () => {
     expect(component.hasEarlier()).toBe(false);
   });
 
-  it('offers the one Bluetooth log switch with the stored value', () => {
-    const component = TestBed.inject(LogContentComponent) as unknown as {
-      settings: () => Settings;
-    };
-
-    expect(component.settings().bluetooth_log).toBeFalse();
-  });
-
   it('names the level of an entry, not only its colour', () => {
     TestBed.overrideProvider(UILog, {
       useValue: {
@@ -271,6 +272,30 @@ describe('Opening the log', () => {
         error: true,
       },
     ]);
+  });
+});
+
+describe('LogContentComponent', () => {
+  it('offers the one Bluetooth log switch with the stored value and switches it off', async () => {
+    const harness = new SectionHarness(LogContentComponent, [
+      provideRouter([]),
+      { provide: ShareService, useValue: {} },
+    ]);
+    harness.configure();
+    harness.given({ bluetooth_log: true });
+    await harness.render();
+    const disable = spyOn(Logger, 'disableLog');
+
+    const switches = harness.switches();
+    expect(switches.map(nameOf)).toEqual(['Bluetooth log file active']);
+    const bluetoothLog = switches[0];
+    expect(bluetoothLog.id).toBe('logs.bluetooth');
+    expect(bluetoothLog.getAttribute('aria-checked')).toBe('true');
+
+    await harness.tap(bluetoothLog);
+
+    expect(harness.stored().bluetooth_log).toBeFalse();
+    expect(disable).toHaveBeenCalledTimes(1);
   });
 });
 
