@@ -1659,7 +1659,7 @@
     "PAGE_SETTINGS_THEME_MODE_DEVICE": "Systemstandard",
     "PAGE_SETTINGS_THEME_MODE": "Thema-Modus",
     "PAGE_SETTINGS_REDUCE_MOTION": "Weniger Animation",
-    "PAGE_SETTINGS_REDUCE_MOTION_DESCRIPTION": "Schaltet Animationen in der App ab. Die Systemeinstellung zum Reduzieren von Bewegung gilt immer.",
+    "PAGE_SETTINGS_REDUCE_MOTION_DESCRIPTION": "Seiten, Dialoge und Schalter erscheinen sofort, statt hineinzugleiten oder einzublenden. Die Systemeinstellung zum Reduzieren von Bewegung gilt immer.",
     "STATISTICS_BEANS_BY_COUNTRY": "Bohnen nach Land",
     "STATISTICS_BEANS_BY_PROCESSING": "Bohnen nach Aufbereitung",
     "STATISTICS_BEANS_BY_ROASTER": "Bohnen nach Röster",

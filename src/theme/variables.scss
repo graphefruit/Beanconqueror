@@ -150,4 +150,18 @@
     animation: none;
     transition: none;
   }
+
+  // Inside these shadow roots Ionic stops the motion only for the system
+  // setting; the custom properties their transitions read reach in.
+  ion-segment-button {
+    --indicator-transition: none;
+  }
+
+  ion-toggle {
+    --handle-transition: none;
+  }
+
+  ion-checkbox {
+    --transition: none;
+  }
 }

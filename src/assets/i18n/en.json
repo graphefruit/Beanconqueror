@@ -1659,7 +1659,7 @@
     "PAGE_SETTINGS_THEME_MODE_DEVICE": "System default",
     "PAGE_SETTINGS_THEME_MODE": "Theme mode",
     "PAGE_SETTINGS_REDUCE_MOTION": "Reduce motion",
-    "PAGE_SETTINGS_REDUCE_MOTION_DESCRIPTION": "Turns off animations in the app. The system setting to reduce motion always applies.",
+    "PAGE_SETTINGS_REDUCE_MOTION_DESCRIPTION": "Pages, dialogs and switches appear at once instead of sliding or fading in. The system setting to reduce motion always applies.",
     "STATISTICS_BEANS_BY_COUNTRY": "Beans by Country",
     "STATISTICS_BEANS_BY_PROCESSING": "Beans by Processing",
     "STATISTICS_BEANS_BY_ROASTER": "Beans by Roaster",

@@ -54,6 +54,27 @@ test('the app setting turns the motion off', async ({ page }) => {
       return running;
     }),
   ).toBe(0);
+  // Ionic stops these only for the system setting; the app setting reaches
+  // into their shadow roots through the custom properties.
+  expect(
+    await page.evaluate(() =>
+      (
+        [
+          ['ion-segment-button', '--indicator-transition'],
+          ['ion-toggle', '--handle-transition'],
+          ['ion-checkbox', '--transition'],
+        ] as const
+      ).map(([tag, property]) => {
+        const element = document.createElement(tag);
+        document.body.append(element);
+        const value = getComputedStyle(element)
+          .getPropertyValue(property)
+          .trim();
+        element.remove();
+        return value;
+      }),
+    ),
+  ).toEqual(['none', 'none', 'none']);
   // A page change then runs without an animation.
   await pressHardwareBack(page);
   await expect(page).not.toHaveURL(/\/settings\/darstellung$/);
