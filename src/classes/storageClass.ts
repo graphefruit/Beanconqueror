@@ -75,7 +75,7 @@ export abstract class StorageClass {
   private removeObjSubject = new Subject<any>();
   private eventSubject = new Subject<any>();
   public readonly DB_PATH: string;
-  protected storedData: any[] = [];
+  protected storedData: Array<any> = [];
 
   /**
    * Entries by uuid for getByUUID, built on the first lookup for the
@@ -83,7 +83,7 @@ export abstract class StorageClass {
    * changes the entries.
    */
   private uuidIndex: Map<string, any> | undefined;
-  private uuidIndexData: any[] | undefined;
+  private uuidIndexData: Array<any> | undefined;
 
   /**
    * -1 = Nothing started, or being read
@@ -94,9 +94,9 @@ export abstract class StorageClass {
    * otherwise, but the stored entries are not known to be, and every write
    * stores the whole collection, so a write would replace them.
    */
-  private isInitialized = -1;
+  private isInitialized: number = -1;
   /** Callers of storageReady() from before the read that is running ended. */
-  private readonly waitingForRead: (() => void)[] = [];
+  private readonly waitingForRead: Array<() => void> = [];
 
   /** One message about refused writes is enough, the remedy is a restart. */
   private static refusedWriteReported = false;
@@ -385,7 +385,7 @@ export abstract class StorageClass {
     return _updatedObj;
   }
 
-  public getAllEntries(): any[] {
+  public getAllEntries(): Array<any> {
     return this.storedData;
   }
 
@@ -429,7 +429,7 @@ export abstract class StorageClass {
         (entry) => entry.config.uuid === uuid,
       );
       let updatedObj = this.prepareEntryForStorage(_obj, replaced);
-      let didUpdate = false;
+      let didUpdate: boolean = false;
       for (let i = 0; i < this.storedData.length; i++) {
         if (this.storedData[i].config.uuid === updatedObj.config.uuid) {
           this.uiLog.log(
@@ -549,7 +549,7 @@ export abstract class StorageClass {
 
   public async removeByObject(_obj: any): Promise<boolean> {
     try {
-      if (_obj?.config.uuid) {
+      if (_obj !== null && _obj !== undefined && _obj.config.uuid) {
         const deleteUUID = _obj.config.uuid;
 
         return await this.__delete(deleteUUID);
@@ -688,7 +688,9 @@ export abstract class StorageClass {
           position < toPrepare.length
             ? this.prepareEntryForStorage(
                 update,
-                at === undefined ? undefined : data[at],
+                at === undefined
+                  ? undefined
+                  : (replacements.get(at) ?? data[at]),
               )
             : (update as StoredEntry);
         const index = firstIndex.get(prepared.config.uuid);

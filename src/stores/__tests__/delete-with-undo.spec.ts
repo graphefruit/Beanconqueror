@@ -99,6 +99,34 @@ describe('deleteWithUndo', () => {
     ]);
   });
 
+  it('keeps the entry when a brew was saved with it while Undo was offered', async () => {
+    let now = 0;
+    const offered = flow({
+      dependentsNow: () => now,
+      offerUndo: () => {
+        steps.push('undo offered');
+        // A brew form that still offered the entry saves a brew with it.
+        now = 1;
+        return Promise.resolve(false);
+      },
+    });
+
+    expect(await deleteWithUndo(ui, offered)).toBe('cancelled');
+    expect(steps).toEqual([
+      'track',
+      'hide',
+      'undo offered',
+      'show',
+      'message DELETE_NEW_BREWS_KEPT',
+    ]);
+  });
+
+  it('deletes as asked when no brew came along', async () => {
+    expect(
+      await deleteWithUndo(ui, flow({ dependents: 2, dependentsNow: () => 2 })),
+    ).toBe('deleted');
+  });
+
   it('asks first when brews depend on the entry, and can archive instead', async () => {
     expect(
       await deleteWithUndo(

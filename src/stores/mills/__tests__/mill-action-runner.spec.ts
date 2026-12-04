@@ -175,6 +175,21 @@ describe('MillActionRunner', () => {
     expect(runner.hidden().has('m1')).toBeFalse();
   });
 
+  it('keeps a grinder a brew was saved with while "Undo" was offered', async () => {
+    toast.showUndoToast.and.callFake(() => {
+      // The brew form still offered the grinder.
+      brews = 1;
+      return Promise.resolve(false);
+    });
+
+    expect(await runner.delete(NICHE, jasmine.createSpy('ask'))).toBe(
+      'cancelled',
+    );
+    expect(deletes.deleteMill.calls.count()).toBe(0);
+    expect(runner.hidden().size).toBe(0);
+    expect(steps.at(-1)).toBe('message DELETE_NEW_BREWS_KEPT');
+  });
+
   it('deletes nothing and shows the grinder again on "Undo"', async () => {
     undo = true;
     expect(await runner.delete(NICHE, jasmine.createSpy('ask'))).toBe('undone');

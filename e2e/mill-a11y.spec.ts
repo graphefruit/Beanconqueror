@@ -69,7 +69,7 @@ test('the detail names each burrs with scale and use, and each statistics row in
     'Original, Clicks 0 to 40, 3 brews, last 14, 0.1 kg ground, Edit',
     'SSP, installed, Number 0 to 90, 2 brews, last 40, 0.1 kg ground, Edit',
     // Archived burrs say so in their name.
-    'Old, archived, Clicks 0 to 40, 0 brews, 0.0 kg ground, Edit',
+    'Old, archived, Clicks 0 to 40, Edit',
   ]) {
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
   }

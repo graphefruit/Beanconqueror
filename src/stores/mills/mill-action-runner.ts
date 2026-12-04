@@ -95,6 +95,7 @@ export class MillActionRunner {
       },
       {
         dependents: brews,
+        dependentsNow: () => this.deletes.brewCount('mill', mill.uuid),
         ask: () => ask(brews),
         archiveInstead: async () => {
           await this.archive(mill);

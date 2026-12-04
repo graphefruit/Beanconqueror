@@ -489,6 +489,7 @@ export class UIExportImportHelper {
         await this.buildExportZIP((await this.uiStorage.readValues()).values),
       );
       this.uiLog.log(`Backup before change - written to ${written}`);
+      await this.preImportBackup.removeOldBackups(written);
       return true;
     } catch (ex) {
       this.uiLog.error(

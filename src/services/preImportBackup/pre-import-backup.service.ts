@@ -394,8 +394,9 @@ export class PreImportBackupService {
   }
 
   /**
-   * Deletes older backups, so PRE_IMPORT_BACKUPS_KEPT are left: `_keep`, the
-   * path write() resolved, and of the others first the newest ones that are
+   * Deletes older backups of the kind of `_keep`, so PRE_IMPORT_BACKUPS_KEPT
+   * of that kind are left: `_keep`, the path write() or writeBeforeChange()
+   * resolved, and of the others first the newest ones that are
    * not backups of an unchanged import. Those only get a place that is left,
    * the newest ones first: their data can be imported again from the file it
    * came from. `_keep` always stays, also when a clock set back gave it an
@@ -408,10 +409,14 @@ export class PreImportBackupService {
    * the imported data, so this backup is the only copy of it.
    */
   public async removeOldBackups(_keep: string): Promise<void> {
+    const kept = _keep.substring(_keep.lastIndexOf('/') + 1);
+    const ofKind = isChangeBackup(kept)
+      ? (_file: FileInfo) => isChangeBackup(_file.name)
+      : isBackupFile;
     let backups: FileInfo[];
     try {
       backups = (await this.files.list(PRE_IMPORT_BACKUP_FOLDER)).filter(
-        isBackupFile,
+        ofKind,
       );
     } catch (ex) {
       this.uiLog.error(
@@ -420,7 +425,6 @@ export class PreImportBackupService {
       );
       return;
     }
-    const kept = _keep.substring(_keep.lastIndexOf('/') + 1);
     const others = backups
       .filter((_file) => _file.name !== kept)
       .sort(newestFirst);

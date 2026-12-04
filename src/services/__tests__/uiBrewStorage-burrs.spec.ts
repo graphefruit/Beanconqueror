@@ -134,6 +134,21 @@ describe('UIBrewStorage burrs', () => {
     expect('mill_burr' in stored(entry.config.uuid)).toBeFalse();
   });
 
+  it('reads an entry updated twice in one save as the first update left it', async () => {
+    const moved = legacy('on-c40');
+    moved.mill = 'df64';
+    moved.mill_burr = 'df64';
+    const again = legacy('on-c40');
+    again.mill = 'df64';
+
+    expect(
+      (await brews.applyChanges({ update: [moved, again] })).saved,
+    ).toBeTrue();
+
+    // As updating one by one: the second keeps the grinder, so no burrs are set.
+    expect('mill_burr' in stored('on-c40')).toBeFalse();
+  });
+
   it('gives repeated brews with archived burrs the installed ones', async () => {
     const copy = legacy('on-old');
     const { entry } = await brews.addAndConfirm(copy);

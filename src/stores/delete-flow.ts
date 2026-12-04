@@ -90,6 +90,12 @@ export type DeleteChoice = 'archive' | 'delete' | undefined;
 export interface UndoableDeleteFlow {
   /** The brews the deletion takes along; without any there is no question. */
   readonly dependents: number;
+  /**
+   * The brews it would take along now. A brew saved while Undo is offered,
+   * from a form that still offered the entry, is not deleted unasked: the
+   * entry is then kept.
+   */
+  readonly dependentsNow?: () => number;
   /** The sheet "Used in N brews", asked only with dependents. */
   readonly ask: () => Promise<DeleteChoice>;
   readonly archiveInstead: () => Promise<void>;
@@ -144,6 +150,11 @@ export async function deleteWithUndo(
       _flow.hide(false);
       _ui.announceUndone();
       return 'undone';
+    }
+    if ((_flow.dependentsNow?.() ?? 0) > _flow.dependents) {
+      _flow.hide(false);
+      await _ui.showMessage('DELETE_NEW_BREWS_KEPT', 'CARE', undefined, true);
+      return 'cancelled';
     }
     const deletion = await spinner(_flow.run);
     if (deletion === 'deleted') {

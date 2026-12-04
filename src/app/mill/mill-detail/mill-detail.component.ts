@@ -236,6 +236,7 @@ export class MillDetailComponent {
     return detailBurrs(mill, uses, installedBurr(mill, uses)?.config.uuid).map(
       (burr) => {
         const parts = this.burrFacts(burr);
+        const heard = this.burrFacts(burr, 'MILL_DETAIL_SPEED_RANGE_SAY');
         const name = [
           burr.name,
           burr.installed ? this.t('MILL_BURR_INSTALLED') : '',
@@ -247,14 +248,21 @@ export class MillDetailComponent {
           focus: `burr:${burr.uuid}` as MillFormFocus,
           title: name.join(' · '),
           line: parts.join(' · '),
-          said: [...name, ...parts, this.t('EDIT')].join(', '),
+          said: [...name, ...heard, this.t('EDIT')].join(', '),
         };
       },
     );
   });
 
-  /** Scale, speed range, brews, last grind size and ground kilograms. */
-  private burrFacts(burr: DetailBurr): string[] {
+  /**
+   * Scale, speed range, brews, last grind size and ground kilograms; unused
+   * burrs say neither "0 brews" nor "0.0 kg". A screen reader hears the
+   * speed range in words (`speedKey`), not "U/min".
+   */
+  private burrFacts(
+    burr: DetailBurr,
+    speedKey = 'MILL_DETAIL_SPEED_RANGE',
+  ): string[] {
     const mill = this.mill();
     const scale = scaleSummary(burr.scale, this.language());
     const speed = mill.has_adjustable_speed
@@ -263,19 +271,21 @@ export class MillDetailComponent {
     const brews = countKey('MILL_CARD_SAY_BREWS', burr.brews);
     return [
       this.t(scale.key, scale.params),
-      speed
-        ? this.t('MILL_DETAIL_SPEED_RANGE', {
-            min: this.number(speed.min),
-            max: this.number(speed.max),
-          })
+      speed ? this.speedRange(speed, speedKey) : '',
+      burr.brews > 0
+        ? this.t(brews.key, { count: this.number(burr.brews) })
         : '',
-      this.t(brews.key, { count: this.number(burr.brews) }),
       burr.lastGrind
         ? this.t('MILL_DETAIL_LAST', { grind: burr.lastGrind })
         : '',
-      this.t('MILL_DETAIL_KG_GROUND', {
-        kg: numberText(burr.grams / 1000, this.language(), { min: 1, max: 1 }),
-      }),
+      burr.grams > 0
+        ? this.t('MILL_DETAIL_KG_GROUND', {
+            kg: numberText(burr.grams / 1000, this.language(), {
+              min: 1,
+              max: 1,
+            }),
+          })
+        : '',
     ].filter((part) => part !== '');
   }
 
@@ -286,34 +296,51 @@ export class MillDetailComponent {
     const scale = withBurrs
       ? this.t('MILL_DETAIL_SCALE_PER_BURR')
       : this.t(short.key, short.params);
-    const speed = mill.has_adjustable_speed
-      ? mill.speed_range && !withBurrs
-        ? this.t('MILL_DETAIL_SPEED_RANGE', {
-            min: this.number(mill.speed_range.min),
-            max: this.number(mill.speed_range.max),
-          })
-        : this.t('MILL_DETAIL_ON')
-      : this.t('MILL_DETAIL_OFF');
+    const range =
+      mill.has_adjustable_speed && mill.speed_range && !withBurrs
+        ? mill.speed_range
+        : undefined;
+    const speed = range
+      ? this.speedRange(range, 'MILL_DETAIL_SPEED_RANGE')
+      : this.t(
+          mill.has_adjustable_speed ? 'MILL_DETAIL_ON' : 'MILL_DETAIL_OFF',
+        );
     const timer = this.t(mill.has_timer ? 'MILL_DETAIL_ON' : 'MILL_DETAIL_OFF');
     const row = (
       focus: MillFormFocus,
       label: string,
       value: string,
+      heard = value,
     ): FieldRow => ({
       focus,
       label: this.t(label),
       value,
-      said: `${this.t(label)}, ${value}, ${this.t('EDIT')}`,
+      said: `${this.t(label)}, ${heard}, ${this.t('EDIT')}`,
     });
     return [
       row('scale', 'MILL_SCALE', scale),
-      row('speed', 'MILL_SPEED', speed),
+      row(
+        'speed',
+        'MILL_SPEED',
+        speed,
+        range ? this.speedRange(range, 'MILL_DETAIL_SPEED_RANGE_SAY') : speed,
+      ),
       row('timer', 'MILL_TIMER', timer),
     ];
   });
 
   protected async showPhotos(): Promise<void> {
     await this.uiImage.viewPhotos(toLegacyMill(this.mill()));
+  }
+
+  private speedRange(
+    range: { readonly min: number; readonly max: number },
+    key: string,
+  ): string {
+    return this.t(key, {
+      min: this.number(range.min),
+      max: this.number(range.max),
+    });
   }
 
   private number(value: number): string {

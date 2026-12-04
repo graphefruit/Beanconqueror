@@ -176,7 +176,7 @@ describe('MillDetailComponent', () => {
       'Off',
     ]);
     expect(rows[1].querySelector('.visually-hidden')?.textContent).toBe(
-      'Speed, 300–1,500 rpm, Edit',
+      'Speed, 300 to 1,500 revolutions per minute, Edit',
     );
     rows.forEach((row) => row.click());
     expect(asked).toEqual(['scale', 'speed', 'timer']);
@@ -205,7 +205,7 @@ describe('MillDetailComponent', () => {
     expect(texts(element, 'ion-item:has(.mark) .visually-hidden')).toEqual([
       'Original, Number 0 to 90, 1 brew, last 14, 1.5 kg ground, Edit',
       'SSP MP, installed, Number 0 to 90, 1 brew, last 38, 0.0 kg ground, Edit',
-      'Gen 1, archived, Number 0 to 90, 0 brews, 0.0 kg ground, Edit',
+      'Gen 1, archived, Number 0 to 90, Edit',
     ]);
     expect(element.querySelectorAll('.mark.on').length).toBe(1);
     element.querySelectorAll<HTMLElement>('ion-item:has(.mark)')[1].click();

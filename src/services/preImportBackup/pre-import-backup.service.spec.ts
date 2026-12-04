@@ -537,7 +537,7 @@ describe('PreImportBackupService', () => {
     ]);
   });
 
-  it('never deletes a backup before a deletion in the rotation and lists it by its time', async () => {
+  it('never deletes a backup before a change in the rotation of import backups and lists it by its time', async () => {
     const fake = createFakeFiles();
     const { service } = setUp(fake.files);
     const beforeDelete = await service.writeBeforeChange(
@@ -564,6 +564,27 @@ describe('PreImportBackupService', () => {
       [beforeDelete, ...written.slice(-PRE_IMPORT_BACKUPS_KEPT)].sort(),
     );
     expect((await service.list()).map((file) => file.name).at(-1)).toBe(name);
+  });
+
+  it('keeps the newest backups before a change of many brews, apart from those before an import', async () => {
+    const fake = createFakeFiles();
+    const { service } = setUp(fake.files);
+    const imported = await service.write(new Blob(['zip']), {
+      now: new Date(Date.UTC(2026, 10, 1, 10, 0, 0, 0)),
+    });
+    const written: string[] = [];
+    for (let day = 2; day <= 6; day++) {
+      const path = await service.writeBeforeChange(
+        new Blob(['data']),
+        new Date(Date.UTC(2026, 10, day, 10, 0, 0, 0)),
+      );
+      written.push(path);
+      await service.removeOldBackups(path);
+    }
+
+    expect([...fake.stored.keys()].sort()).toEqual(
+      [imported, ...written.slice(-PRE_IMPORT_BACKUPS_KEPT)].sort(),
+    );
   });
 
   it('tells whether a complete declined internal backup was written at or after a time', async () => {

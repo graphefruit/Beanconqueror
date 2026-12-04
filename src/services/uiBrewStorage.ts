@@ -13,12 +13,14 @@ export class UIBrewStorage extends StorageClass {
    */
   public static instance: UIBrewStorage;
 
-  private brews: Brew[] = [];
+  private brews: Array<Brew> = [];
   // Looked up when a brew is saved: grinders are read by then, and screens
   // that only read brews need no grinder storage.
   private readonly injector = inject(Injector);
   // Burr uses per grinder until the brews change: a batch of new brews,
-  // e.g. an import, reads all brews once instead of once per brew.
+  // e.g. an import, reads all brews once instead of once per brew. Keyed by
+  // the burrs the grinder had when it was read; a change of its burrs alone
+  // does not empty it, so it only serves the installed burrs of a save.
   private burrUsesByMill = new Map<string, ReturnType<typeof burrUses>>();
 
   public static getInstance(): UIBrewStorage {
@@ -41,9 +43,9 @@ export class UIBrewStorage extends StorageClass {
     });
   }
 
-  public getAllEntries(): Brew[] {
+  public getAllEntries(): Array<Brew> {
     if (this.brews.length <= 0) {
-      const brewEntries: any[] = super.getAllEntries();
+      const brewEntries: Array<any> = super.getAllEntries();
       for (const brew of brewEntries) {
         const brewObj: Brew = new Brew();
         brewObj.initializeByObject(brew);
@@ -64,7 +66,7 @@ export class UIBrewStorage extends StorageClass {
   }
 
   public getEntryByUUID(_uuid: string): Brew {
-    const brewEntries: any[] = super.getAllEntries();
+    const brewEntries: Array<any> = super.getAllEntries();
     const brewEntry = brewEntries.find((e) => e.config.uuid === _uuid);
     if (brewEntry) {
       const brewObj: Brew = new Brew();
