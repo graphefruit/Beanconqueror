@@ -3490,9 +3490,6 @@
     },
     "no-empty": {
       "count": 1
-    },
-    "prefer-const": {
-      "count": 2
     }
   },
   "src/services/uiFileHelper.ts": {
