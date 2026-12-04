@@ -10,7 +10,7 @@ import {
 import { startWithFirstBrew } from './support/first-brew';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { tabKey } from './support/keyboard';
-import { openTab } from './support/layout';
+import { openTab } from './support/navigation';
 
 /**
  * VoiceOver and TalkBack must only find the overlay on top. The app opens

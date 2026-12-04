@@ -180,6 +180,13 @@
       </div>
     </div>
   </ion-item>
+  <ion-item>
+    <ion-toggle id="appearance.reduceMotion" justify="space-between" [checked]="settings().reduce_motion"
+      (ionChange)="editor.change({ reduce_motion: $event.detail.checked })">
+      <span class="field-label">{{ "PAGE_SETTINGS_REDUCE_MOTION" | translate }}</span>
+      <p class="bq-state">{{ "PAGE_SETTINGS_REDUCE_MOTION_DESCRIPTION" | translate }}</p>
+    </ion-toggle>
+  </ion-item>
   <ion-item lines="none">
     <ion-label class="ion-text-wrap">
       <p class="bq-state">{{ "SETTINGS_ROW.TEXT_SIZE_HINT" | translate }}</p>

@@ -9,6 +9,7 @@ import {
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
+import { NavRailComponent } from '../../../components/nav-rail/nav-rail.component';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
@@ -42,7 +43,10 @@ describe('HomePage tab bar', () => {
     preparations = signal([current()]);
     mills = signal([current()]);
     TestBed.overrideComponent(HomePage, {
-      set: { imports: [TranslatePipe], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+      set: {
+        imports: [TranslatePipe, NavRailComponent],
+        schemas: [CUSTOM_ELEMENTS_SCHEMA],
+      },
     });
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -163,5 +167,81 @@ describe('HomePage tab bar', () => {
 
     changed(beans, [archived(), current()]);
     expect(marked(page)).toEqual([]);
+  });
+
+  describe('at a large text size', () => {
+    const root = document.documentElement;
+
+    afterEach(() => root.style.removeProperty('font-size'));
+
+    function hiddenLabels(page: HTMLElement): boolean[] {
+      return [...page.querySelectorAll('ion-tab-button > ion-label')].map(
+        (label) => label.classList.contains('visually-hidden'),
+      );
+    }
+
+    it('shows the labels at the default text size', () => {
+      root.style.fontSize = '16px';
+
+      expect(hiddenLabels(open())).toEqual([false, false, false, false]);
+    });
+
+    it('shows only the icons and keeps the names for screen readers', () => {
+      root.style.fontSize = '200%';
+      beans.set([archived()]);
+
+      const page = open();
+
+      expect(hiddenLabels(page)).toEqual([true, true, true, true]);
+      expect(tabNames(page)).toEqual([
+        'Home',
+        'Brews',
+        en.A11Y.TAB_HINT_NO_BEAN.replace('{{tab}}', 'Beans'),
+        'Profile',
+      ]);
+    });
+
+    it('measures again when the window is laid out anew', () => {
+      root.style.fontSize = '16px';
+      const page = open();
+
+      root.style.fontSize = '200%';
+      window.dispatchEvent(new Event('resize'));
+      fixture.detectChanges();
+      expect(hiddenLabels(page)).toEqual([true, true, true, true]);
+
+      root.style.fontSize = '16px';
+      window.dispatchEvent(new Event('resize'));
+      fixture.detectChanges();
+      expect(hiddenLabels(page)).toEqual([false, false, false, false]);
+    });
+  });
+
+  /** The links of the navigation rail that landscape tablets show instead. */
+  function railLinks(page: HTMLElement): HTMLElement[] {
+    return [...page.querySelectorAll<HTMLElement>('app-nav-rail a')];
+  }
+
+  it('gives the navigation rail the same sections and names as the tab bar', () => {
+    beans.set([archived()]);
+    const page = open();
+
+    expect(railLinks(page).map(accessibleName)).toEqual(tabNames(page));
+  });
+
+  it('marks the section the tabs show as the current page of the rail', () => {
+    const page = open();
+    const current = () =>
+      railLinks(page).map((link) => link.getAttribute('aria-current'));
+    expect(current()).toEqual([null, null, null, null]);
+
+    page
+      .querySelector('ion-tabs')
+      .dispatchEvent(
+        Object.assign(new Event('ionTabsDidChange'), { tab: 'brews' }),
+      );
+    fixture.detectChanges();
+
+    expect(current()).toEqual([null, 'page', null, null]);
   });
 });

@@ -59,7 +59,15 @@ export interface PopoverDivider {
   visible?: boolean | Signal<boolean>;
 }
 
-export type PopoverItem = PopoverAction | PopoverHeader | PopoverDivider;
+/** A line that tells a state and cannot be chosen; a screen reader reads out each change of its text. */
+export interface PopoverStatus {
+  itemType: 'status';
+  translationKey: Signal<string>;
+  visible?: boolean | Signal<boolean>;
+}
+
+export type PopoverItem =
+  PopoverAction | PopoverHeader | PopoverDivider | PopoverStatus;
 
 export function popoverAction(
   config: Omit<PopoverAction, 'itemType'>,
@@ -71,6 +79,12 @@ export function popoverHeader(
   config: Omit<PopoverHeader, 'itemType'>,
 ): PopoverHeader {
   return { itemType: 'header', ...config };
+}
+
+export function popoverStatus(
+  config: Omit<PopoverStatus, 'itemType'>,
+): PopoverStatus {
+  return { itemType: 'status', ...config };
 }
 
 export function popoverDivider(
@@ -113,6 +127,8 @@ export interface PopoverGroup {
   header?: PopoverHeader;
   /** A divider stands before the group. */
   divided: boolean;
+  /** Stands before the entries and keeps its element while its text changes. */
+  status?: PopoverStatus;
   actions: PopoverAction[];
 }
 
@@ -126,16 +142,20 @@ export function popoverGroups(items: readonly PopoverItem[]): PopoverGroup[] {
   let header: PopoverHeader | undefined;
   let divided = false;
   for (const item of items.filter(isVisible)) {
-    if (item.itemType === 'action') {
+    if (item.itemType === 'action' || item.itemType === 'status') {
       if (!open) {
-        const id = header
-          ? `header:${header.translationKey}`
-          : `action:${item.role}`;
+        const own =
+          item.itemType === 'action' ? `action:${item.role}` : 'status';
+        const id = header ? `header:${header.translationKey}` : own;
         open = { id, header, divided, actions: [] };
         groups.push(open);
         divided = false;
       }
-      open.actions.push(item);
+      if (item.itemType === 'action') {
+        open.actions.push(item);
+      } else {
+        open.status = item;
+      }
       continue;
     }
     open = undefined;
@@ -181,6 +201,11 @@ const MOVES: Record<string, (index: number, count: number) => number> = {
               <h4 [id]="componentId() + '-' + group.id" aria-hidden="true">
                 {{ group.header.translationKey | translate }}
               </h4>
+            }
+            @if (group.status; as status) {
+              <p class="status" role="status">
+                {{ status.translationKey() | translate }}
+              </p>
             }
             @for (item of group.actions; track item.role; let first = $first) {
               <button
@@ -262,6 +287,12 @@ const MOVES: Record<string, (index: number, count: number) => number> = {
     ion-icon {
       flex-shrink: 0;
       font-size: 1.5em;
+      color: var(--bq-text-secondary);
+    }
+
+    .status {
+      margin: 0;
+      padding: 0.625rem var(--bq-space-8);
       color: var(--bq-text-secondary);
     }
 

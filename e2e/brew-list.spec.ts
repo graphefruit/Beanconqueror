@@ -12,6 +12,7 @@ import {
   type BrewListDataSet,
   type BrewName,
 } from './support/brew-list';
+import { currentMainNavItem, openTab } from './support/navigation';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
@@ -34,7 +35,7 @@ async function showBrews(page: Page): Promise<void> {
     }),
   );
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Brews', exact: true }).click();
+  await openTab(page, 'Brews');
   await expect(cards(page).first()).toBeVisible();
 }
 
@@ -105,10 +106,7 @@ test('a brew added on Home is on the screen when the list is shown again', async
   );
   const known = new Set(before?.map((brew) => brew.config.uuid));
 
-  await page.getByRole('tab', { name: 'Home', exact: true }).click();
-  await expect(
-    page.getByRole('tab', { name: 'Home', selected: true }),
-  ).toBeVisible();
+  await openTab(page, 'Home');
   await page
     .getByRole('banner')
     .getByRole('button', { name: 'Add brew' })
@@ -118,9 +116,7 @@ test('a brew added on Home is on the screen when the list is shown again', async
   await page.getByRole('textbox', { name: /^Amount of water/ }).fill('300');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(
-    page.getByRole('tab', { name: 'Brews', selected: true }),
-  ).toBeVisible();
+  await expect(currentMainNavItem(page, 'Brews')).toBeVisible();
 
   let added: string | undefined;
   await expect

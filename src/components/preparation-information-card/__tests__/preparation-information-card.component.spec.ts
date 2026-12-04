@@ -8,6 +8,7 @@ import { Subject } from 'rxjs';
 
 import { Brew } from '../../../classes/brew/brew';
 import { Preparation } from '../../../classes/preparation/preparation';
+import { PreparationDevice } from '../../../classes/preparationDevice/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
@@ -19,6 +20,7 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
+import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
@@ -28,6 +30,7 @@ import { PreparationCommands } from '../../../stores/preparations/preparation-co
 import {
   ActionsPopoverComponent,
   PopoverAction,
+  PopoverItem,
 } from '../../actions-popover/actions-popover.component';
 import { PreparationInformationCardComponent } from '../preparation-information-card.component';
 
@@ -211,6 +214,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
   let modal: { present: jasmine.Spy; onWillDismiss: jasmine.Spy };
   let modalController: { create: jasmine.Spy };
   let showBrews: jasmine.Spy;
+  let logError: jasmine.Spy;
 
   function stored(fields: Partial<IPreparation>): DeepReadonly<IPreparation> {
     const preparation = new Preparation();
@@ -266,6 +270,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
       create: jasmine.createSpy('create').and.resolveTo(modal),
     };
     showBrews = jasmine.createSpy('showAssociatedBrews').and.resolveTo();
+    logError = jasmine.createSpy('error');
     const settings = new Settings();
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -292,6 +297,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
         { provide: DeleteCommands, useValue: {} },
         { provide: UIBrewHelper, useValue: { showAssociatedBrews: showBrews } },
         { provide: HttpClient, useValue: {} },
+        { provide: UILog, useValue: { error: logError } },
       ],
     });
   });
@@ -455,5 +461,245 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     expect(modalController.create.calls.count()).toBe(1);
     expect(showBrews.calls.allArgs()).toEqual([['p1', 'preparation']]);
     expect(del.calls.count()).toBe(1);
+  });
+
+  describe('with a machine that switches on and off', () => {
+    const machine = (type: 'SANREMO_YOU' | 'XENIA', customParams = {}) =>
+      stored({
+        type: PREPARATION_TYPES[type],
+        connectedPreparationDevice: {
+          type,
+          url: 'http://192.168.1.20',
+          customParams,
+        } as never,
+      });
+
+    let items: PopoverItem[];
+    let close: (role: string | undefined) => void;
+
+    /** The machine section of the open menu: its switches and the state it tells. */
+    const section = () =>
+      items
+        .filter((item) =>
+          typeof item.visible === 'function'
+            ? item.visible()
+            : item.visible !== false,
+        )
+        .map((item) =>
+          item.itemType === 'action'
+            ? item.role
+            : item.itemType === 'status'
+              ? item.translationKey()
+              : item.itemType,
+        )
+        .slice(0, 4);
+
+    function open(
+      type: 'SANREMO_YOU' | 'XENIA',
+      device: object | null,
+      customParams = {},
+    ) {
+      spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(
+        device as PreparationDevice,
+      );
+      spyOn(ActionsPopoverComponent, 'pick').and.callFake((_c, options) => {
+        items = options.items;
+        return new Promise((resolve) => (close = resolve));
+      });
+      return render(
+        machine(type, customParams),
+      ).componentInstance.showPreparationActions(new Event('click'));
+    }
+
+    const answer = () => new Promise((resolve) => setTimeout(resolve));
+    const checking = [
+      'header',
+      'MACHINE_POWER_CHECKING',
+      'divider',
+      PREPARATION_ACTION.DETAIL,
+    ];
+    const offline = [
+      'header',
+      'MACHINE_OFFLINE',
+      'divider',
+      PREPARATION_ACTION.DETAIL,
+    ];
+
+    for (const on of [true, false]) {
+      it(`offers only the switch to turn a Sanremo ${on ? 'off' : 'on'} once it answers that it is ${on ? 'on' : 'off'}`, async () => {
+        const shown = open('SANREMO_YOU', {
+          deviceConnected: () => Promise.resolve(true),
+          isTurnedOff: () => !on,
+        });
+
+        expect(section()).toEqual(checking);
+        await answer();
+        expect(section()).toEqual([
+          'header',
+          on ? 'MACHINE_IS_ON' : 'MACHINE_IS_OFF',
+          on
+            ? PREPARATION_ACTION.TURN_MACHINE_OFF
+            : PREPARATION_ACTION.TURN_MACHINE_ON,
+          'divider',
+        ]);
+        close(undefined);
+        await shown;
+      });
+    }
+
+    it('reads the state of a Xenia from its overview', async () => {
+      const shown = open('XENIA', {
+        getOverview: () => Promise.resolve({ MA_STATUS: 0 }),
+      });
+
+      await answer();
+      expect(section()).toEqual([
+        'header',
+        'MACHINE_IS_OFF',
+        PREPARATION_ACTION.TURN_MACHINE_ON,
+        'divider',
+      ]);
+      close(undefined);
+      await shown;
+    });
+
+    it('offers to turn a Xenia off while it runs a shot', async () => {
+      const shown = open('XENIA', {
+        getOverview: () => Promise.resolve({ MA_STATUS: 3 }),
+      });
+
+      await answer();
+      expect(section()).toEqual([
+        'header',
+        'MACHINE_IS_ON',
+        PREPARATION_ACTION.TURN_MACHINE_OFF,
+        'divider',
+      ]);
+      close(undefined);
+      await shown;
+    });
+
+    it('says a Xenia is offline when it cannot be reached', async () => {
+      const shown = open('XENIA', {
+        getOverview: () => Promise.reject(new Error('network down')),
+      });
+
+      await answer();
+      expect(section()).toEqual(offline);
+      close(undefined);
+      await shown;
+    });
+
+    it('says the machine is offline when no device is set up', async () => {
+      const shown = open('SANREMO_YOU', null);
+
+      await answer();
+      expect(section()).toEqual(offline);
+      close(undefined);
+      await shown;
+    });
+
+    it('does not ask a Xenia of the first API, which cannot switch', async () => {
+      const getOverview = jasmine.createSpy('getOverview');
+      const shown = open('XENIA', { getOverview }, { apiVersion: 'V1' });
+
+      await answer();
+      expect(getOverview).not.toHaveBeenCalled();
+      expect(section()[0]).toBe(PREPARATION_ACTION.DETAIL);
+      close(undefined);
+      await shown;
+    });
+
+    it('offers no switch but says the machine is offline when it cannot be reached', async () => {
+      const shown = open('SANREMO_YOU', {
+        deviceConnected: () => Promise.reject(new Error('network down')),
+      });
+
+      await answer();
+      expect(section()).toEqual(offline);
+      close(undefined);
+      await shown;
+    });
+
+    it('says the machine is offline when it does not answer in time', async () => {
+      jasmine.clock().install();
+      try {
+        const shown = open('SANREMO_YOU', {
+          deviceConnected: () => new Promise(() => undefined),
+        });
+        await Promise.resolve();
+
+        jasmine.clock().tick(4999);
+        await Promise.resolve();
+        expect(section()).toEqual(checking);
+        jasmine.clock().tick(1);
+        for (let i = 0; i < 5; i++) {
+          await Promise.resolve();
+        }
+        expect(section()).toEqual(offline);
+        close(undefined);
+        await shown;
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+  });
+
+  it('reports a machine that could not be switched because the device failed', async () => {
+    const failure = new Error('network down');
+    const device = jasmine.createSpyObj<PreparationDevice>('device', [
+      'turnOnMachine',
+      'turnOffMachine',
+    ]);
+    device.turnOnMachine.and.rejectWith(failure);
+    device.turnOffMachine.and.rejectWith(failure);
+    spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(device);
+    const component = render().componentInstance;
+
+    await component.internalPreparationAction(
+      PREPARATION_ACTION.TURN_MACHINE_ON,
+    );
+    await component.internalPreparationAction(
+      PREPARATION_ACTION.TURN_MACHINE_OFF,
+    );
+
+    expect(showInfoToast.calls.allArgs()).toEqual([
+      ['TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY'],
+      ['TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY'],
+    ]);
+    expect(logError.calls.allArgs()).toEqual([
+      ['Preparation - could not turn the machine on', failure],
+      ['Preparation - could not turn the machine off', failure],
+    ]);
+  });
+
+  it('reports a machine that could not be switched because no device is set up', async () => {
+    spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(null);
+    const component = render().componentInstance;
+
+    await component.turnOnMachine();
+
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
+      'TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY',
+    );
+    expect(logError).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells whether the machine was switched', async () => {
+    const device = jasmine.createSpyObj<PreparationDevice>('device', {
+      turnOnMachine: Promise.resolve(true),
+      turnOffMachine: Promise.resolve(false),
+    });
+    spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(device);
+    const component = render().componentInstance;
+
+    await component.turnOnMachine();
+    await component.turnOffMachine();
+
+    expect(showInfoToast.calls.allArgs()).toEqual([
+      ['TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY'],
+      ['TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY'],
+    ]);
+    expect(logError).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,9 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import {
   ActionsPopoverComponent,
@@ -11,6 +11,7 @@ import {
   popoverDivider,
   popoverGroups,
   popoverHeader,
+  popoverStatus,
 } from '../actions-popover.component';
 
 describe('ActionsPopoverComponent', () => {
@@ -261,6 +262,54 @@ describe('ActionsPopoverComponent', () => {
       );
       expect(header.textContent.trim()).toBe('HEADER');
       expect(group.querySelectorAll('[role="menuitem"]').length).toBe(2);
+    });
+
+    it('tells a state in a line that cannot be chosen and reads out its change', () => {
+      TestBed.configureTestingModule({
+        imports: [ActionsPopoverComponent, TranslateModule.forRoot()],
+        providers: [{ provide: ModalController, useValue: { dismiss } }],
+      });
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', {
+        CHECKING: 'Checking',
+        OFFLINE: 'Offline',
+      });
+      translate.use('en');
+      const fixture = TestBed.createComponent(ActionsPopoverComponent);
+      const state = signal('CHECKING');
+      const answered = signal(false);
+      fixture.componentRef.setInput('componentId', 'menu');
+      fixture.componentRef.setInput('items', [
+        popoverHeader({ translationKey: 'MACHINE' }),
+        popoverStatus({
+          translationKey: state,
+          visible: computed(() => !answered()),
+        }),
+        popoverAction({
+          role: 'ON',
+          translationKey: 'ON',
+          icon: 'power',
+          visible: answered,
+        }),
+      ]);
+      fixture.detectChanges();
+      const menu = fixture.nativeElement as HTMLElement;
+      const status = menu.querySelector('[role="status"]');
+
+      expect(status?.textContent?.trim()).toBe('Checking');
+      expect(status?.closest('[role="menuitem"]')).toBeNull();
+      expect(status?.closest('[role="group"]')).not.toBeNull();
+      expect(menu.querySelector('h4')?.textContent?.trim()).toBe('MACHINE');
+
+      state.set('OFFLINE');
+      fixture.detectChanges();
+      expect(menu.querySelector('[role="status"]')).toBe(status);
+      expect(status?.textContent?.trim()).toBe('Offline');
+
+      answered.set(true);
+      fixture.detectChanges();
+      expect(menu.querySelector('[role="status"]')).toBeNull();
+      expect(menu.querySelectorAll('[role="menuitem"]').length).toBe(1);
     });
 
     it('closes with the role of the chosen action', () => {

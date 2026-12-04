@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { expectNoAxeViolations, setDarkTheme } from './support/axe';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { logPage } from './support/info';
+import { currentMainNavItem } from './support/navigation';
 import { profileHub as hub, showProfileHub } from './support/profile';
 import {
   devicePage,
@@ -155,10 +156,8 @@ test.describe('wide tablet', () => {
       pane.getByRole('heading', { level: 2, name: 'Brewing', exact: true }),
     ).toBeVisible();
     await expect(page).toHaveURL(/\/home\/profile$/);
-    // The tab bar stays at the bottom.
-    await expect(
-      page.getByRole('tab', { name: /Profile/ }).first(),
-    ).toBeVisible();
+    // The main navigation stays, on a wide tablet as the rail.
+    await expect(currentMainNavItem(page, 'Profile')).toBeVisible();
     await expectNoAxeViolations(page);
 
     // A setting of the group opens beside the hub with focus on it.

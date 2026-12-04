@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { FIRST_BREW_DATA } from './first-brew-data';
+import { currentMainNavItem } from './navigation';
 import { seedDatabase } from './seed';
 
 /**
@@ -46,8 +47,6 @@ export const SKIPPED_FIRST_RUN_DATA = {
 export async function startWithSkippedFirstRun(page: Page): Promise<void> {
   await seedDatabase(page, SKIPPED_FIRST_RUN_DATA);
   await page.goto('/');
-  await expect(
-    page.getByRole('tab', { name: 'Home', selected: true }),
-  ).toBeVisible();
+  await expect(currentMainNavItem(page, 'Home')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
 }
