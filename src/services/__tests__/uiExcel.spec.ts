@@ -2222,7 +2222,7 @@ describe('UIExcel', () => {
       expect(hideLoadingSpinner).toHaveBeenCalled();
     });
 
-    it('writes an average flow of 0 for a brew without flow values', async () => {
+    it('leaves the average flow empty for a brew without flow values', async () => {
       await throughThePauses(
         excel.exportBrewByWeights([
           entry({ brewbyweight: [byWeight(40)] }),
@@ -2231,9 +2231,9 @@ describe('UIExcel', () => {
       );
 
       const sheets = await exportedSheets();
-      // As for a flow without a value above zero.
-      expect(sheets['S-0'][1][14]).toBe(0);
-      expect(sheets['S-1'][1][14]).toBe(0);
+      // Empty, not 0: a zero would read as a measured flow.
+      expect(sheets['S-0'][1][14]).toBeUndefined();
+      expect(sheets['S-1'][1][14]).toBeUndefined();
       expect(sheets['S-0'][1][15]).toBe(0);
     });
 
