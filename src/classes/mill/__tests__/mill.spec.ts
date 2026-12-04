@@ -51,11 +51,10 @@ describe('Mill', () => {
     expect(mill.has_timer).toBe(true);
   });
 
-  it('gives an older grinder no events, model or scale of its own', () => {
+  it('gives an older grinder no model or scale of its own', () => {
     const mill = new Mill();
     mill.initializeByObject({ name: 'Old' } as IMill);
 
-    expect(mill.events).toEqual([]);
     expect(JSON.parse(JSON.stringify(mill))).toEqual({
       name: 'Old',
       note: '',
@@ -64,7 +63,6 @@ describe('Mill', () => {
       attachments: [],
       has_adjustable_speed: true,
       has_timer: true,
-      events: [],
     });
   });
 
@@ -80,7 +78,6 @@ describe('Mill', () => {
       model: 'comandante-c40',
       grind_scale: { kind: 'clicks', step: 1, min: 0, max: 40, rc: true },
       speed_range: { min: 300, max: 1500, step: 50 },
-      events: [{ id: 'e1', kind: 'burrs', at: 1_700_000_000, note: 'new' }],
       bluetooth: false,
       from_a_newer_app: { kept: true },
     };

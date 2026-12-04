@@ -7,13 +7,6 @@ import { brewSeconds } from '../mills/grind-stats';
  * only reads it. First part: the grind chain of grind size, speed and timer.
  */
 
-/**
- * After a separating event of the grinder (zero point, new burrs, scale), the
- * grind chain takes only settings made since then. Older ones are not
- * comparable; the newest of them is only offered as a hint.
- */
-export const PREFILL_ONLY_SINCE_EVENT = true;
-
 export type GrindField = 'grind_size' | 'mill_speed' | 'mill_timer';
 
 export interface MillTimer {
@@ -164,11 +157,6 @@ export interface GrindPrefill {
   readonly grind_size?: Prefilled<string>;
   readonly mill_speed?: Prefilled<number>;
   readonly mill_timer?: Prefilled<MillTimer>;
-  /**
-   * Without a grind size since the last event, the newest one before it, to
-   * show quietly ("None since the new burrs yet").
-   */
-  readonly olderGrind?: Newest<string>;
 }
 
 export interface GrindChoice {
@@ -183,17 +171,12 @@ export interface GrindChoice {
  * the same group, grinder and preparation, else of the same grinder and
  * preparation, else empty. Never from another preparation (filter and
  * espresso are ground far apart) or another grinder, never 0. Fields in
- * `touched` were set by the user and are left out, so they stay. `since` is
- * the time of the last separating event of the grinder.
+ * `touched` were set by the user and are left out, so they stay.
  */
 export function grindChain(
   index: PrefillIndex,
   choice: GrindChoice,
-  options: {
-    readonly since?: number;
-    readonly touched?: ReadonlySet<GrindField>;
-    readonly onlySinceEvent?: boolean;
-  } = {},
+  options: { readonly touched?: ReadonlySet<GrindField> } = {},
 ): GrindPrefill {
   const millPreparation = key(choice.mill, choice.preparation);
   const stages: [PrefillRule, GrindValues | undefined][] = [
@@ -205,14 +188,10 @@ export function grindChain(
     ],
     ['mill-preparation', index.byMillPreparation.get(millPreparation)],
   ];
-  const onlySince = options.onlySinceEvent ?? PREFILL_ONLY_SINCE_EVENT;
-  const from = onlySince
-    ? (options.since ?? Number.NEGATIVE_INFINITY)
-    : Number.NEGATIVE_INFINITY;
   const pick = <F extends GrindField>(name: F) => {
     for (const [rule, values] of stages) {
       const newest = values?.[name] as Newest<unknown> | undefined;
-      if (newest && newest.at >= from) {
+      if (newest) {
         const { value, ...source } = newest;
         return { value, source: { ...source, rule } };
       }
@@ -223,14 +202,6 @@ export function grindChain(
   for (const name of ['grind_size', 'mill_speed', 'mill_timer'] as const) {
     if (!options.touched?.has(name)) {
       prefill[name] = pick(name);
-    }
-  }
-  const grind = prefill.grind_size as Prefilled<string> | undefined;
-  if (grind && grind.value === undefined) {
-    const older = stages.find(([, values]) => values?.grind_size)?.[1]
-      ?.grind_size;
-    if (older) {
-      prefill.olderGrind = older;
     }
   }
   return prefill;

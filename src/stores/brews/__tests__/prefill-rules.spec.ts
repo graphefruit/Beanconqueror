@@ -66,7 +66,6 @@ describe('grindChain', () => {
       mill_timer: 12,
       mill_timer_milliseconds: 300,
     });
-    expect(prefill.olderGrind).toBeUndefined();
   });
 
   it('falls back to the newest setting of this grinder and preparation', () => {
@@ -168,46 +167,6 @@ describe('grindChain', () => {
     expect(Object.keys(prefill)).toEqual(['mill_speed']);
   });
 
-  it('takes only settings since the last event of the grinder, with the older one as a hint', () => {
-    const brews = [
-      brew({ at: 100, grind: '14', speed: 800 }),
-      brew({ at: 50, bean: 'kiambu', grind: '15' }),
-    ];
-
-    const prefill = chain(brews, ESPRESSO_ON_NICHE, { since: 101 });
-
-    expect(prefill.grind_size?.value).toBeUndefined();
-    expect(prefill.mill_speed?.value).toBeUndefined();
-    expect(prefill.olderGrind).toEqual({
-      value: '14',
-      at: 100,
-      brew: jasmine.any(String),
-    });
-  });
-
-  it('counts a brew at the time of the event as made since it', () => {
-    const brews = [
-      brew({ at: 100, grind: '14' }),
-      brew({ at: 120, bean: 'kiambu', grind: '15' }),
-    ];
-
-    expect(
-      chain(brews, ESPRESSO_ON_NICHE, { since: 100 }).grind_size?.value,
-    ).toBe('14');
-    expect(
-      chain(brews, ESPRESSO_ON_NICHE, { since: 110 }).grind_size?.value,
-    ).toBe('15');
-  });
-
-  it('can take older settings too, should that rule change', () => {
-    const brews = [brew({ at: 100, grind: '14' })];
-
-    expect(
-      chain(brews, ESPRESSO_ON_NICHE, { since: 101, onlySinceEvent: false })
-        .grind_size?.value,
-    ).toBe('14');
-  });
-
   it('has no group stage for a brew without a bean', () => {
     const brews = [
       brew({ at: 2, bean: '', grind: '11' }),
@@ -254,15 +213,11 @@ describe('grindChain', () => {
     const indexing = performance.now() - started;
     started = performance.now();
     for (let i = 0; i < 100; i++) {
-      grindChain(
-        index,
-        {
-          group: `bean${i}`,
-          mill: `mill${i % 4}`,
-          preparation: `prep${i % 7}`,
-        },
-        { since: 1_600_500_000 },
-      );
+      grindChain(index, {
+        group: `bean${i}`,
+        mill: `mill${i % 4}`,
+        preparation: `prep${i % 7}`,
+      });
     }
     const perChange = (performance.now() - started) / 100;
 

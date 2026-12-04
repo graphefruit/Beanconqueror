@@ -21,20 +21,6 @@ export interface IGrindScale {
   rc?: boolean;
 }
 
-/** Zero point (or calibration), new burrs, or a changed scale. */
-export type MillEventKind = 'zero' | 'burrs' | 'scale';
-
-/** An event after which the settings of a grinder mean something else. */
-export interface IMillEvent {
-  id: string;
-  kind: MillEventKind;
-  /** Unix time in seconds, as the brews; 00:00 local time of its day when entered by hand. */
-  at: number;
-  note?: string;
-  /** For `scale`: the scale before the change, for the brews before it. */
-  old_scale?: IGrindScale;
-}
-
 export interface IMill {
   name: string;
   note: string;
@@ -49,7 +35,6 @@ export interface IMill {
   grind_scale?: IGrindScale;
   /** Revolutions per minute. */
   speed_range?: { min: number; max: number; step: number };
-  events?: IMillEvent[];
   /** Whether the grinder can connect; never a device id (it stays on the phone). */
   bluetooth?: boolean;
 }

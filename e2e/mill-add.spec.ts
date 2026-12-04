@@ -58,7 +58,6 @@ test('a grinder is added with its name and abilities', async ({ page }) => {
     attachments: [],
     has_adjustable_speed: false,
     has_timer: true,
-    events: [],
     config: {
       uuid: expect.any(String),
       unix_timestamp: expect.any(Number),

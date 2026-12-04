@@ -21,11 +21,10 @@ describe('ingestMill', () => {
       attachments: [],
       has_adjustable_speed: true,
       has_timer: true,
-      events: [],
     } as IMill);
   });
 
-  it('keeps the scale, the events and fields it does not know', () => {
+  it('keeps the scale and fields it does not know', () => {
     const stored = {
       name: 'J-Max',
       note: '',
@@ -36,14 +35,6 @@ describe('ingestMill', () => {
       has_timer: false,
       model: '1zpresso-j-max',
       grind_scale: { kind: 'turns', turns: 3, numbers: 9, ticks: 10 },
-      events: [
-        {
-          id: 'e1',
-          kind: 'scale',
-          at: 1_700_000_000,
-          old_scale: { kind: 'text' },
-        },
-      ],
       from_a_newer_app: [1, 2],
     };
 

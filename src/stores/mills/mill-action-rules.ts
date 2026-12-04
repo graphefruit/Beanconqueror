@@ -32,11 +32,11 @@ export const MILL_CARD_BAR: readonly MillActionEntry[] = [
 
 /**
  * The "…" menu of a grinder card or of the grinder detail, in the order
- * shown. Events are entered only from the detail, where their history is.
+ * shown.
  */
 export function millActions(
   mill: Pick<DeepReadonly<IMill>, 'finished'>,
-  context: { brews: number; place: 'card' | 'detail' },
+  context: { brews: number },
 ): MillActionEntry[] {
   const A = MILL_ACTION;
   const entries: [MillActionEntry, boolean][] = [
@@ -48,14 +48,6 @@ export function millActions(
         count: context.brews,
       },
       context.brews > 0,
-    ],
-    [
-      {
-        role: A.ADD_EVENT,
-        translationKey: 'MILL_ADD_EVENT',
-        icon: 'calendar-outline',
-      },
-      context.place === 'detail',
     ],
     [
       {

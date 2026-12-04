@@ -1,4 +1,4 @@
-import { IGrindScale, IMill, IMillEvent } from '../../interfaces/mill/iMill';
+import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { Config } from '../objectConfig/objectConfig';
 
 export class Mill implements IMill {
@@ -13,7 +13,6 @@ export class Mill implements IMill {
   declare public model?: string;
   declare public grind_scale?: IGrindScale;
   declare public speed_range?: { min: number; max: number; step: number };
-  public events: IMillEvent[];
   declare public bluetooth?: boolean;
 
   constructor() {
@@ -26,7 +25,6 @@ export class Mill implements IMill {
     // from storage without these fields keep the constructor default.
     this.has_adjustable_speed = true;
     this.has_timer = true;
-    this.events = [];
   }
 
   public initializeByObject(millObj: IMill): void {

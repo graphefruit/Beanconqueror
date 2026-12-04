@@ -1709,7 +1709,6 @@
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "Russisch",
     "MILL_HAS_ADJUSTABLE_SPEED": "Hat einstellbare Geschwindigkeit",
     "MILL_HAS_TIMER": "Hat Timer",
-    "MILL_ADD_EVENT": "Ereignis eintragen",
     "MILL_GRIND_SAY_NUMBER": "{{value}}",
     "MILL_GRIND_SAY_CLICKS": "{{value}} Klicks",
     "MILL_GRIND_SAY_MICRON": "{{value}} Mikrometer",

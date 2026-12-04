@@ -13,10 +13,7 @@ describe('MILL_CARD_BAR', () => {
 
 describe('millActions', () => {
   it('offers the brews with their number, archiving and deleting on a card', () => {
-    const entries = millActions(
-      { finished: false },
-      { brews: 12, place: 'card' },
-    );
+    const entries = millActions({ finished: false }, { brews: 12 });
 
     expect(roles(entries)).toEqual([A.SHOW_BREWS, A.ARCHIVE, A.DELETE]);
     expect(entries[0]).toEqual({
@@ -28,26 +25,23 @@ describe('millActions', () => {
   });
 
   it('offers restoring instead of archiving for an archived grinder', () => {
-    expect(
-      roles(millActions({ finished: true }, { brews: 3, place: 'card' })),
-    ).toEqual([A.SHOW_BREWS, A.UNARCHIVE, A.DELETE]);
+    expect(roles(millActions({ finished: true }, { brews: 3 }))).toEqual([
+      A.SHOW_BREWS,
+      A.UNARCHIVE,
+      A.DELETE,
+    ]);
   });
 
   it('offers no brews for a grinder without any', () => {
-    expect(
-      roles(millActions({ finished: false }, { brews: 0, place: 'card' })),
-    ).toEqual([A.ARCHIVE, A.DELETE]);
-  });
-
-  it('offers entering an event only in the detail', () => {
-    expect(
-      roles(millActions({ finished: false }, { brews: 2, place: 'detail' })),
-    ).toEqual([A.SHOW_BREWS, A.ADD_EVENT, A.ARCHIVE, A.DELETE]);
+    expect(roles(millActions({ finished: false }, { brews: 0 }))).toEqual([
+      A.ARCHIVE,
+      A.DELETE,
+    ]);
   });
 
   it('offers neither archiving nor restoring for a damaged archive mark', () => {
-    expect(
-      roles(millActions({ finished: undefined }, { brews: 0, place: 'card' })),
-    ).toEqual([A.DELETE]);
+    expect(roles(millActions({ finished: undefined }, { brews: 0 }))).toEqual([
+      A.DELETE,
+    ]);
   });
 });
