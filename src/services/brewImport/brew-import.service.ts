@@ -325,13 +325,19 @@ export class BrewImportService {
   /**
    * A grinder that was merged into another is archived, so the name search
    * leaves it out. Its brews go to the grinder it went to, with its burrs;
-   * only when no current grinder has the name.
+   * only when no current grinder has exactly the name. A current grinder
+   * whose name only begins with it does not count: that is often the one
+   * it went to, and its own burrs would be wrong.
    */
   private mergedMill(
     name: string,
   ): { readonly mill: string; readonly burr: string } | undefined {
     const mills = this.millStorage.getAllEntries() as IMill[];
-    if (this.findNameMatch(mills, name).match) {
+    const current = this.findNameMatch(mills, name);
+    if (
+      !current.widened &&
+      (current.match || current.reason === 'multiple matches')
+    ) {
       return undefined;
     }
     return mergedMillByName(

@@ -278,7 +278,7 @@ describe('MillCommands', () => {
 
       expect(
         await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original'),
-      ).toBeTrue();
+      ).toBe('merged');
 
       expect(db.writes('BREWS')).toBe(writes + 1);
       expect(brews().length).toBe(4);
@@ -335,7 +335,7 @@ describe('MillCommands', () => {
 
       expect(
         await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original'),
-      ).toBeFalse();
+      ).toBe('unchanged');
 
       db.failingWrites.delete('BREWS');
       expect(JSON.stringify(storedOne('a').burrs)).toBe(
@@ -350,16 +350,52 @@ describe('MillCommands', () => {
       ]);
     });
 
+    /** Grinders can no longer be stored once the brews are saved. */
+    function failMillsAfterBrews(): void {
+      const storage = TestBed.inject(UIBrewStorage);
+      const apply = storage.applyChanges.bind(storage);
+      spyOn(storage, 'applyChanges').and.callFake(async (...args) => {
+        const result = await apply(...args);
+        db.failingWrites.add('MILL');
+        return result;
+      });
+    }
+
+    it('says when only archiving the source failed: the brews are moved', async () => {
+      failMillsAfterBrews();
+
+      expect(
+        await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original'),
+      ).toBe('moved');
+
+      expect(placed()).toEqual([
+        ['b1', 'a', ''],
+        ['b2', 'a', 'c'],
+        ['b3', 'a', 'c'],
+        ['b4', 'd', ''],
+      ]);
+      expect(storedOne('c').finished).toBeFalse();
+    });
+
+    it('does not report a split done when the burrs stay current', async () => {
+      await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original');
+      failMillsAfterBrews();
+
+      expect(await commands.split('a', 'c')).toBeUndefined();
+
+      expect(placed()).toContain(['b2', 'c', '']);
+    });
+
     it('merges nothing into an archived grinder or into itself', async () => {
       const writes = db.writes('MILL');
 
-      expect(
-        await commands.merge('b', [{ uuid: 'c', name: 'x' }], 'O'),
-      ).toBeFalse();
-      expect(
-        await commands.merge('a', [{ uuid: 'a', name: 'x' }], 'O'),
-      ).toBeFalse();
-      expect(await commands.merge('a', [], 'O')).toBeFalse();
+      expect(await commands.merge('b', [{ uuid: 'c', name: 'x' }], 'O')).toBe(
+        'unchanged',
+      );
+      expect(await commands.merge('a', [{ uuid: 'a', name: 'x' }], 'O')).toBe(
+        'unchanged',
+      );
+      expect(await commands.merge('a', [], 'O')).toBe('unchanged');
       expect(await commands.split('a', 'a')).toBeUndefined();
 
       expect(db.writes('MILL')).toBe(writes);

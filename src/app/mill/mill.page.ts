@@ -230,8 +230,15 @@ export class MillPage {
     // card that took the place of the one that left gets it, not the title.
     const document = this.host.nativeElement.ownerDocument;
     const onFocusLost = (event: Event) => {
+      // A page hidden in the stack, e.g. below the detail, keeps its
+      // listener; the focus lost there is not the list's.
+      const shown =
+        this.host.nativeElement.getClientRects().length > 0 &&
+        !this.host.nativeElement.closest('.ion-page-hidden');
       const target =
-        this.leftFocus === null ? null : this.afterLeaving(this.leftFocus);
+        this.leftFocus === null || !shown
+          ? null
+          : this.afterLeaving(this.leftFocus);
       this.leftFocus = null;
       if (target) {
         event.preventDefault();
@@ -421,9 +428,16 @@ export class MillPage {
   private moveFocus(uuid: string | undefined): void {
     this.open.set(null);
     this.leftFocus = uuid;
-    afterNextRender(() => this.afterLeaving(uuid)?.focus(), {
-      injector: this.injector,
-    });
+    afterNextRender(
+      () => {
+        const target = this.afterLeaving(uuid);
+        target?.focus();
+        if (target && target.ownerDocument.activeElement === target) {
+          this.leftFocus = null;
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   private afterLeaving(uuid: string | undefined): HTMLElement | null {

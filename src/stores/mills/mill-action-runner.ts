@@ -19,7 +19,11 @@ export interface MillRef {
   readonly name: string;
 }
 
-/** How merging ended; on `backup` and `failed` nothing was changed. */
+/**
+ * How merging ended. On `backup` nothing was changed; on `failed` no brew
+ * was lost, but they may be with the main grinder already: merging again
+ * finishes it.
+ */
 export type MergeResult = 'merged' | 'backup' | 'failed';
 
 /**
@@ -136,14 +140,16 @@ export class MillActionRunner {
     if (!(await this.backup.backupBeforeChange())) {
       return 'backup';
     }
-    if (!(await this.commands.merge(target, picks, baseName))) {
+    const merged = await this.commands.merge(target, picks, baseName);
+    if (merged === 'unchanged') {
       return 'failed';
     }
+    // The brews are with the target now, also when the picks stay current.
     await this.settings.mergeMillFilters(
       new Set(picks.map((pick) => pick.uuid)),
       target,
     );
-    return 'merged';
+    return merged === 'merged' ? 'merged' : 'failed';
   }
 
   /**

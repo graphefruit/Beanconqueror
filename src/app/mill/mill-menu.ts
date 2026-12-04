@@ -13,7 +13,7 @@ import {
 import { DeleteSheetComponent } from '../../components/ui/delete-sheet/delete-sheet.component';
 import MILL_TRACKING from '../../data/tracking/millTracking';
 import { MILL_ACTION } from '../../enums/mills/millActions';
-import { IMill } from '../../interfaces/mill/iMill';
+import { IMill, IMillBurr } from '../../interfaces/mill/iMill';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -115,9 +115,7 @@ export class MillMenu {
       brews,
       merge: this.canMerge(),
       merged,
-      split:
-        merged ||
-        (mill.finished === false && splitCandidates(mill, mills).length > 0),
+      split: this.splitFrom(mill, mills).candidates.length > 0,
     };
     const items = millActions(mill, context).map((entry) =>
       popoverAction({
@@ -203,13 +201,8 @@ export class MillMenu {
    */
   private async split(mill: DeepReadonly<IMill>): Promise<boolean> {
     const mills = this.millStore.entries();
-    const into = mill.finished ? mergedInto(mills, mill.config.uuid) : mill;
-    const candidates = !into
-      ? []
-      : mill.finished
-        ? into.burrs.filter((burr) => burr.config.uuid === mill.config.uuid)
-        : splitCandidates(into, mills);
-    if (candidates.length === 0) {
+    const { into, candidates } = this.splitFrom(mill, mills);
+    if (!into || candidates.length === 0) {
       return false;
     }
     const uses = burrUses(
@@ -249,6 +242,27 @@ export class MillMenu {
     return (
       answer && (await this.runner.split(into.config.uuid, burr.config.uuid))
     );
+  }
+
+  /**
+   * The grinder burrs are split off from `mill` and the burrs that may go:
+   * of an archived grinder that was merged only its own, and only while the
+   * grinder it went to keeps current burrs (`splitCandidates`).
+   */
+  private splitFrom(
+    mill: DeepReadonly<IMill>,
+    mills: readonly DeepReadonly<IMill>[],
+  ): {
+    readonly into: DeepReadonly<IMill> | undefined;
+    readonly candidates: readonly DeepReadonly<IMillBurr>[];
+  } {
+    const into = mill.finished ? mergedInto(mills, mill.config.uuid) : mill;
+    const candidates = into
+      ? splitCandidates(into, mills).filter(
+          (burr) => !mill.finished || burr.config.uuid === mill.config.uuid,
+        )
+      : [];
+    return { into, candidates };
   }
 
   /** Says where the brews of the burrs go and asks to back up and split. */

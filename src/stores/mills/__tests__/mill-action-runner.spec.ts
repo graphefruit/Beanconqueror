@@ -40,7 +40,7 @@ describe('MillActionRunner', () => {
       'merge',
       'split',
     ]);
-    commands.merge.and.callFake(step('merge'));
+    commands.merge.and.callFake(step('merge', 'merged' as const));
     commands.split.and.callFake(step('split', 'DF64 SSP'));
     commands.archive.and.callFake(step('archive'));
     commands.unarchive.and.callFake(step('unarchive'));
@@ -256,10 +256,17 @@ describe('MillActionRunner', () => {
     });
 
     it('says when merging failed and leaves the filters', async () => {
-      commands.merge.and.callFake(step('merge', false));
+      commands.merge.and.callFake(step('merge', 'unchanged' as const));
 
       expect(await runner.merge('df64', PICKS, 'Original')).toBe('failed');
       expect(steps).toEqual(['backup', 'merge']);
+    });
+
+    it('lets the filters follow brews that moved, though merging did not end', async () => {
+      commands.merge.and.callFake(step('merge', 'moved' as const));
+
+      expect(await runner.merge('df64', PICKS, 'Original')).toBe('failed');
+      expect(steps).toEqual(['backup', 'merge', 'filters merged']);
     });
 
     it('splits after a backup and says where the brews went', async () => {

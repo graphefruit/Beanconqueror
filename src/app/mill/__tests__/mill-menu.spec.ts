@@ -141,6 +141,19 @@ describe('MillMenu', () => {
     ]);
   });
 
+  it('keeps the burrs of a merged grinder when the main grinder has no others in use', async () => {
+    // Its base burrs are archived: splitting would leave it without burrs.
+    entries.set([
+      mill('df64', { burrs: [burr('df64', true), burr('ssp')] }),
+      SSP,
+      NICHE,
+    ]);
+
+    expect(await shown(SSP)).toEqual([MILL_ACTION.DELETE]);
+    await menu.run(SSP, MILL_ACTION.SPLIT, () => undefined);
+    expect(runner.split.calls.count()).toBe(0);
+  });
+
   it('offers merging from two current grinders on', () => {
     expect(menu.canMerge()).toBeTrue();
     entries.set([DF64, SSP]);

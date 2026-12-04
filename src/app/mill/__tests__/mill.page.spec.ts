@@ -424,6 +424,59 @@ describe('MillPage', () => {
       // Only once: a later loss of focus is left to the page.
       expect(again.defaultPrevented).toBeFalse();
     });
+
+    it('leaves focus lost later to the page once the next card has it', async () => {
+      entries.set([mill('Hand'), mill('Niche')]);
+      const fixture = TestBed.createComponent(MillPage);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const fab = (
+        fixture.nativeElement as HTMLElement
+      ).querySelector<HTMLElement>('ion-fab-button');
+      spyOn(fab, 'focus').and.callFake(() => {
+        Object.defineProperty(document, 'activeElement', {
+          configurable: true,
+          get: () => fab,
+        });
+      });
+      pick.and.resolveTo('ARCHIVE');
+      entries.set([]);
+      await fixture.componentInstance.more(
+        mill('Niche'),
+        new MouseEvent('click'),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      delete (document as { activeElement?: unknown }).activeElement;
+
+      const lost = new Event(FOCUS_LOST_EVENT, { cancelable: true });
+      document.dispatchEvent(lost);
+
+      expect(lost.defaultPrevented).toBeFalse();
+    });
+
+    it('leaves focus lost to the page while the list is hidden in the stack', async () => {
+      entries.set([mill('Hand'), mill('Niche')]);
+      const fixture = TestBed.createComponent(MillPage);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+      const fab = element.querySelector<HTMLElement>('ion-fab-button');
+      pick.and.resolveTo('ARCHIVE');
+      entries.set([]);
+      await fixture.componentInstance.more(
+        mill('Niche'),
+        new MouseEvent('click'),
+      );
+      const focus = spyOn(fab, 'focus');
+      element.classList.add('ion-page-hidden');
+
+      const lost = new Event(FOCUS_LOST_EVENT, { cancelable: true });
+      document.dispatchEvent(lost);
+
+      expect(lost.defaultPrevented).toBeFalse();
+      expect(focus).not.toHaveBeenCalled();
+    });
   });
 
   it('opens a card and scrolls it clear of the add button', async () => {

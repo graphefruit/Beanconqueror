@@ -133,13 +133,15 @@ export class MillCommands {
    * move to it with their burrs set (in one save), then they are archived.
    * The target gets base burrs named `baseName` when it has none. Each step
    * leaves the data whole: when the brews are not saved, the target gets
-   * its burrs from before back.
+   * its burrs from before back. Resolves `moved` when only archiving the
+   * picks failed: the brews are with the target then, and merging again
+   * finishes it.
    */
   public async merge(
     targetUuid: string,
     picks: readonly MergePick[],
     baseName: string,
-  ): Promise<boolean> {
+  ): Promise<'merged' | 'moved' | 'unchanged'> {
     const mills = this.mills.entries();
     const target = mills.find(
       (mill) => mill.config.uuid === targetUuid && mill.finished === false,
@@ -151,7 +153,7 @@ export class MillCommands {
       name: pick.name,
     }));
     if (!target || sources.length === 0 || sources.some((one) => !one.mill)) {
-      return false;
+      return 'unchanged';
     }
     const changes = mergeChanges(
       target,
@@ -160,23 +162,27 @@ export class MillCommands {
       this.brews.getRawEntries(),
     );
     if (!(await this.mills.replace(() => [changes.target]))) {
-      return false;
+      return 'unchanged';
     }
     if (
       !(await this.brews.applyChanges({ updateStored: changes.brews })).saved
     ) {
       await this.restore(target);
-      return false;
+      return 'unchanged';
     }
-    return this.mills.replace(() => changes.sources);
+    return (await this.mills.replace(() => changes.sources))
+      ? 'merged'
+      : 'moved';
   }
 
   /**
    * Splits burrs `burrUuid` off grinder `targetUuid`: their brews go back to
    * the archived grinder with that uuid, which is brought back, or to a new
    * grinder made from the burrs; then the burrs are archived. Resolves the
-   * name of the grinder the brews went to, undefined when nothing was
-   * split. When the brews are not saved, the grinder is as it was.
+   * name of the grinder the brews went to, undefined when it did not end:
+   * when the brews are not saved, the grinder is as it was; when only
+   * archiving the burrs failed, the brews are back and splitting again
+   * finishes it.
    */
   public async split(
     targetUuid: string,
@@ -214,8 +220,9 @@ export class MillCommands {
       }
       return undefined;
     }
-    await this.mills.replace(() => [changes.target]);
-    return changes.mill.name;
+    return (await this.mills.replace(() => [changes.target]))
+      ? changes.mill.name
+      : undefined;
   }
 
   public archive(uuid: string): Promise<boolean> {

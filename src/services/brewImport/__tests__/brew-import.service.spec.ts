@@ -1194,6 +1194,35 @@ describe('BrewImportService', () => {
     expect(service.canCreateMillFromHandoff(envelope())).toBeFalse();
   });
 
+  it('prefers the merged grinder of that exact name over a longer active name', () => {
+    // "Any grinder" was merged into "Any grinder Studio"; the widened model
+    // search would find the target, but only with its built-in burrs.
+    const target = entry(new Mill(), 'Any grinder Studio', 'mill-studio');
+    target.burrs = [
+      {
+        config: { uuid: 'mill-studio', unix_timestamp: 1 },
+        name: 'Original',
+        archived: false,
+        grind_scale: { kind: 'text' },
+      },
+      {
+        config: { uuid: 'mill-any', unix_timestamp: 1 },
+        name: 'Any',
+        archived: false,
+        grind_scale: { kind: 'text' },
+      },
+    ] as Mill['burrs'];
+    const merged = entry(new Mill(), 'Any grinder', 'mill-any');
+    merged.finished = true;
+    mills = [target, merged];
+
+    const result = service.build(envelope());
+
+    expect(result.brew.mill).toBe('mill-studio');
+    expect(result.brew.mill_burr).toBe('mill-any');
+    expect(result.brew.note).not.toContain('Grinder');
+  });
+
   it('links a grinder the user named with the model, from a maker-only hint', () => {
     // The sending machine knows its maker and not its model; the user types
     // the model. Neither name is wrong, and before this the two never met.
