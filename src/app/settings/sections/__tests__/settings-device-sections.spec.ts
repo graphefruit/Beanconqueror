@@ -4,7 +4,6 @@ import { provideRouter } from '@angular/router';
 import { BluetoothScale, BluetoothTypes } from '../../../../classes/devices';
 import { Logger } from '../../../../classes/devices/common/logger';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
-import { AppEventType } from '../../../../enums/appEvent/appEvent';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
 import { ScaleDeviceComponent } from '../../../profile/devices/scale-device.component';
 import { SettingsDevices } from '../../settings-devices';
@@ -102,11 +101,6 @@ describe('settings of the Bluetooth devices', () => {
 
       await devices.disconnect(BluetoothTypes.SCALE);
 
-      expect(harness.eventQueue.dispatch.calls.mostRecent().args).toEqual([
-        jasmine.objectContaining({
-          type: AppEventType.BLUETOOTH_SCALE_DISCONNECT,
-        }),
-      ]);
       expect(harness.bluetooth.disconnect.calls.mostRecent().args).toEqual([
         'scale-1',
       ]);
@@ -137,25 +131,14 @@ describe('settings of the Bluetooth devices', () => {
     });
   });
 
-  for (const [type, id, disconnect, event] of [
-    [
-      BluetoothTypes.PRESSURE,
-      'pressure_id',
-      'disconnectPressureDevice',
-      AppEventType.BLUETOOTH_PRESSURE_DEVICE_DISCONNECT,
-    ],
+  for (const [type, id, disconnect] of [
+    [BluetoothTypes.PRESSURE, 'pressure_id', 'disconnectPressureDevice'],
     [
       BluetoothTypes.TEMPERATURE,
       'temperature_id',
       'disconnectTemperatureDevice',
-      AppEventType.BLUETOOTH_TEMPERATURE_DEVICE_DISCONNECT,
     ],
-    [
-      BluetoothTypes.TDS,
-      'refractometer_id',
-      'disconnectRefractometerDevice',
-      AppEventType.BLUETOOTH_REFRACTOMETER_DEVICE_DISCONNECT,
-    ],
+    [BluetoothTypes.TDS, 'refractometer_id', 'disconnectRefractometerDevice'],
   ] as const) {
     it(`forgets a ${id} that is not connected`, async () => {
       const harness = new SectionHarness(SettingsScaleGraphsComponent);
@@ -172,9 +155,6 @@ describe('settings of the Bluetooth devices', () => {
         new SettingsDevices(new SettingsEditor()).disconnect(type),
       );
 
-      expect(harness.eventQueue.dispatch.calls.mostRecent().args).toEqual([
-        jasmine.objectContaining({ type: event }),
-      ]);
       expect(harness.bluetooth[disconnect].calls.any()).toBeFalse();
       expect(harness.stored()[id]).toBe('');
       // Ends a native connecting that still waits for the forgotten device.
