@@ -139,6 +139,7 @@
     "BREW_DATA_PREPARATION_METHOD": "Preparation method",
     "BREW_DATA_MILL": "Grinder",
     "BREW_DATA_MILL_SPEED": "Grind Speed (rpm)",
+    "BREW_DATA_MILL_BURR": "Burrs",
     "BREW_DATA_MILL_TIMER": "Grind Time",
     "BREW_DATA_BREW_QUANTITY": "Amount of water",
     "BREW_DATA_BEAN_TYPE": "Bean Type",

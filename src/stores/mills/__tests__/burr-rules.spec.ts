@@ -14,6 +14,7 @@ import {
   rebuiltBurrs,
   scaleChangeQuestion,
   scaleOf,
+  shownBurrName,
   showsBurrChoice,
   withScale,
 } from '../burr-rules';
@@ -519,5 +520,22 @@ describe('burrChoices', () => {
       { burr: 'df64', name: '', lastGrind: '', installed: false },
       { burr: 'ssp', name: 'SSP', lastGrind: '', installed: true },
     ]);
+  });
+});
+
+describe('shownBurrName', () => {
+  it('names the burrs of a brew only for a grinder with two burrs or more', () => {
+    const two = mill([
+      burr('df64', { name: 'Original' }),
+      burr('ssp', { name: 'SSP MP' }),
+    ]);
+
+    expect(shownBurrName(two, { mill_burr: 'ssp' })).toBe('SSP MP');
+    expect(shownBurrName(two, {})).toBe('Original');
+    expect(shownBurrName(mill([burr('df64', { name: 'Original' })]), {})).toBe(
+      '',
+    );
+    expect(shownBurrName(mill(), { mill_burr: 'ssp' })).toBe('');
+    expect(shownBurrName(undefined, {})).toBe('');
   });
 });

@@ -196,6 +196,19 @@ export function burrUses(
   return result;
 }
 
+/**
+ * The name of the burrs of a brew where a brew shows them, beside its grind
+ * size: only for a grinder with two burrs or more, else ''.
+ */
+export function shownBurrName(
+  mill: BurrMill | undefined,
+  brew: BrewBurrFields,
+): string {
+  return mill && burrsOf(mill).length >= 2
+    ? (burrOfBrew(mill, brew)?.name ?? '')
+    : '';
+}
+
 /** A row "Grinder – Burrs" of the grinder chooser of the brew form. */
 export interface BurrChoice {
   readonly burr: string;

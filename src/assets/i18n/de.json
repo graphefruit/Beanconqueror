@@ -139,6 +139,7 @@
     "BREW_DATA_PREPARATION_METHOD": "Brühmethode",
     "BREW_DATA_MILL": "Mühle",
     "BREW_DATA_MILL_SPEED": "Mühlengeschwindigkeit (rpm)",
+    "BREW_DATA_MILL_BURR": "Mahlscheibe",
     "BREW_DATA_MILL_TIMER": "Mühlen Timer",
     "BREW_DATA_BREW_QUANTITY": "Wassermenge",
     "BREW_DATA_BEAN_TYPE": "Bohnensorte",

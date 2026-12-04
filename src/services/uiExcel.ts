@@ -17,6 +17,7 @@ import { StorageClass } from '../classes/storageClass';
 import { BEAN_ROASTING_TYPE_ENUM } from '../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../enums/beans/mix';
 import { IBeanInformation } from '../interfaces/bean/iBeanInformation';
+import { burrOfBrew, burrsOf } from '../stores/mills/burr-rules';
 import { BrewBeanNames } from './brewBeanNames/brew-bean-names';
 import {
   ExcelImportIssue,
@@ -409,6 +410,8 @@ export class UIExcel {
     header.push(this.translate.instant('ARCHIVED'));
     header.push(this.translate.instant('EXCEL.GRINDER.CREATION_DATE'));
     header.push(this.translate.instant('EXCEL.GRINDER.ID'));
+    // Last, so that the columns before stay where they were.
+    header.push(this.translate.instant('MILL_BURRS'));
 
     const wsData: any[][] = [header];
     for (const mill of this.uiMillStorage.getAllEntries()) {
@@ -421,6 +424,9 @@ export class UIExcel {
           this.settings.date_format + ' HH:mm:ss',
         ),
         mill.config.uuid,
+        burrsOf(mill)
+          .map((burr) => burr.name)
+          .join(', '),
       ];
       wsData.push(entry);
     }
@@ -606,6 +612,7 @@ export class UIExcel {
     }
     // Last, so that the columns before stay where they were.
     header.push(this.translate.instant('BREW_BEAN_SHARES'));
+    header.push(this.translate.instant('BREW_DATA_MILL_BURR'));
 
     const millisecondsEnabled: boolean =
       this.uiSettingsStorage.getSettings().brew_milliseconds;
@@ -690,6 +697,7 @@ export class UIExcel {
         entry.push(waterName);
       }
       entry.push(this.beanNames.view(brew).sharesText);
+      entry.push(burrOfBrew(brew.getMill(), brew)?.name ?? '');
 
       wsData.push(entry);
     }

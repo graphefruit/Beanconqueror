@@ -122,6 +122,18 @@ describe('UIBrewStorage burrs', () => {
     expect(raw).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the active burrs a new brew names, as an import of a merged grinder does', async () => {
+    // Import, intents and GaggiMate add through addAndConfirm as well.
+    const brew = new Brew();
+    brew.mill = 'df64';
+    brew.mill_burr = 'df64';
+    const { entry, saved } = await brews.addAndConfirm(brew);
+
+    expect(saved).toBeTrue();
+    // The base burrs, not the installed ones; stored without a name.
+    expect('mill_burr' in stored(entry.config.uuid)).toBeFalse();
+  });
+
   it('gives repeated brews with archived burrs the installed ones', async () => {
     const copy = legacy('on-old');
     const { entry } = await brews.addAndConfirm(copy);
