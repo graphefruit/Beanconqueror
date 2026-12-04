@@ -627,12 +627,17 @@ new code ◀─signal── CollectionStore      entries
   their input, so they also follow changes their host has not passed on
   (the details after an edit). Its actions hand the legacy
   dialogs a changeable copy (`toLegacyBean`), taken when the action starts.
+- A field that opens a chooser (bean, grinder, water, method, tool, roasting
+  machine) carries one directive, `EntityPickerDirective`
+  (`src/directive/entity-picker.directive.ts`, `appEntityPicker="<kind>"` on an
+  `ngModel` or `formControl`): it opens the chooser of that kind and shows the
+  names of the chosen uuids in the field; a new kind is one entry in its table.
 - `MillStore` (`src/stores/mills/mill.store.ts`) holds the grinders; the
   grinder page (`src/app/mill/mill.page.ts`), its cards and the grinder
   details read it. The page sorts a copy by name in the order of the language
   (`src/stores/mills/mill-rules.ts`); the list that `UIMillStorage` hands to
   legacy code keeps its stored order unless legacy code sorts it. The grinder
-  chooser (`mill-modal-select`, opened only by `mill-overlay.directive.ts`)
+  chooser (`mill-modal-select`, opened only by `appEntityPicker="mill"`)
   reads the store too, but sorts by the character codes of the upper-case
   name, as it always has (`millChoices`); several chosen grinders come back
   in stored order. Showing the
@@ -644,7 +649,7 @@ new code ◀─signal── CollectionStore      entries
 - `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
   holds the roasting machines; their page, cards, details, edit form and the
   chooser (`roasting-machine-modal-select`, opened only by
-  `roasting-machine-overlay.directive.ts`) read it. The page sorts a copy by
+  `appEntityPicker="roasting-machine"`) read it. The page sorts a copy by
   name, the chooser keeps the stored order (`roasting-machine-rules.ts`). A
   card counts the roasts from the `BeanStore`. The roasting machine area
   writes only through `RoastingMachineCommands`
@@ -666,7 +671,7 @@ new code ◀─signal── CollectionStore      entries
   water details read it. The page sorts a copy by name
   (`src/stores/waters/water-rules.ts`), and the cards take brew count and
   quantity from `BrewUsageStore`. The water chooser (`water-modal-select`,
-  opened only by `water-overlay.directive.ts`) reads the store too and lists
+  opened only by `appEntityPicker="water"`) reads the store too and lists
   the waters by name like the page (`waterLists`), as users saw once the page
   had sorted the shared legacy list; several chosen waters come back by name
   as well. Showing the photos hands legacy code a
@@ -696,7 +701,7 @@ new code ◀─signal── CollectionStore      entries
   from `SettingsStore` and shows the stored order when no sort is chosen,
   whatever order legacy code leaves in the list of `UIPreparationStorage`.
   The method chooser (`preparation-modal-select`, opened only by
-  `preparation-overlay.directive.ts`) reads the store too, in the order of
+  `appEntityPicker="preparation"`) reads the store too, in the order of
   the page for each segment (`preparationChoices`); several chosen methods
   come back by name. The edit form takes the entry and edits a copy of its
   own; the other dialogs of the card get a changeable copy
@@ -710,7 +715,7 @@ new code ◀─signal── CollectionStore      entries
   the method lose the tool as stored (`brewsWithoutTool`), nothing else of
   them changes. Sorting the tools changes the form's copy, which its "Save"
   stores. The tool chooser (`preparation-tool-modal-select`, opened only by
-  `preparation-tool-overlay.directive.ts`) reads the store and returns the
+  `appEntityPicker="preparation-tool"`) reads the store and returns the
   tools in their stored order. The custom parameters dialog
   (`preparation-custom-parameters`) edits a copy of the entry; it and its
   tabs (`src/components/parameter`, shared with the brew parameters of the

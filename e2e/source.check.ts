@@ -319,7 +319,7 @@ describe('texts in the source', () => {
         // Popovers, sheets and the app's own overlays have no such buttons.
         const otherInterface =
           /interface\s*=\s*["'](?:popover|action-sheet|modal)/.test(tag) ||
-          /-overlay\b/.test(tag);
+          /-overlay\b|\bappEntityPicker=/.test(tag);
         if (
           !otherInterface &&
           !(tag.includes('cancelText') && tag.includes('okText'))

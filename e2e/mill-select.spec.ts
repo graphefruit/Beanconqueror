@@ -124,9 +124,11 @@ test('the brew filter chooses several grinders', async ({ page }) => {
     .getByRole('button', { name: 'Filter brews' })
     .filter({ visible: true })
     .click();
-  await expect(page.locator('ion-select[mill-overlay]')).toBeVisible();
+  await expect(
+    page.locator('ion-select[appentitypicker="mill"]'),
+  ).toBeVisible();
 
-  await page.locator('ion-select[mill-overlay]').click();
+  await page.locator('ion-select[appentitypicker="mill"]').click();
   await expect(
     page.getByRole('dialog', { name: 'Select grinders' }),
   ).toBeVisible();
@@ -145,10 +147,10 @@ test('the brew filter chooses several grinders', async ({ page }) => {
   await expect(chooser).toHaveCount(0);
 
   // The names follow the list, not the order of the taps.
-  await expect(page.locator('ion-select[mill-overlay]')).toContainText(
-    `${MILLS.electric}, ${MILLS.hand}`,
-  );
-  await page.locator('ion-select[mill-overlay]').click();
+  await expect(
+    page.locator('ion-select[appentitypicker="mill"]'),
+  ).toContainText(`${MILLS.electric}, ${MILLS.hand}`);
+  await page.locator('ion-select[appentitypicker="mill"]').click();
   await expect(
     chooser.getByRole('checkbox', { name: new RegExp(`^${MILLS.hand}`) }),
   ).toBeChecked();

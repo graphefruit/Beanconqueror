@@ -2757,20 +2757,6 @@
       "count": 1
     }
   },
-  "src/directive/bean-overlay.directive.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 2
-    },
-    "@angular-eslint/prefer-signals": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
   "src/directive/long-press.directive.ts": {
     "@angular-eslint/no-input-rename": {
       "count": 1
@@ -2802,54 +2788,6 @@
       "count": 1
     }
   },
-  "src/directive/mill-overlay.directive.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 2
-    },
-    "@angular-eslint/prefer-signals": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
-  "src/directive/preparation-overlay.directive.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 2
-    },
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-signals": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
-  "src/directive/preparation-tool-overlay.directive.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 4
-    },
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-signals": {
-      "count": 4
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
   "src/directive/prevent-character.directive.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -2865,20 +2803,6 @@
       "count": 1
     }
   },
-  "src/directive/roasting-machine-overlay.directive.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 2
-    },
-    "@angular-eslint/prefer-signals": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
   "src/directive/transform-date.ts": {
     "@angular-eslint/no-input-rename": {
       "count": 2
@@ -2891,20 +2815,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 2
-    },
-    "no-empty": {
-      "count": 1
-    }
-  },
-  "src/directive/water-overlay.directive.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 2
-    },
-    "@angular-eslint/prefer-signals": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
     },
     "no-empty": {
       "count": 1

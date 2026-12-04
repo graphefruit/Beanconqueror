@@ -95,18 +95,14 @@ import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/san
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../../classes/settings/settings';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
-import { BeanOverlayDirective } from '../../../directive/bean-overlay.directive';
-import { MillOverlayDirective } from '../../../directive/mill-overlay.directive';
+import { EntityPickerDirective } from '../../../directive/entity-picker.directive';
 import { PickerFieldDirective } from '../../../directive/picker-field.directive';
-import { PreparationOverlayDirective } from '../../../directive/preparation-overlay.directive';
-import { PreparationToolOverlayDirective } from '../../../directive/preparation-tool-overlay.directive';
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-number.directive';
 import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { StarsNameDirective } from '../../../directive/stars-name.directive';
 import { TransformDateDirective } from '../../../directive/transform-date';
-import { WaterOverlayDirective } from '../../../directive/water-overlay.directive';
 import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
@@ -210,12 +206,8 @@ const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
     NgTemplateOutlet,
     PreventCharacterDirective,
     RemoveEmptyNumberDirective,
-    PreparationOverlayDirective,
-    BeanOverlayDirective,
-    MillOverlayDirective,
+    EntityPickerDirective,
     TimerComponent,
-    PreparationToolOverlayDirective,
-    WaterOverlayDirective,
     BrewBrewingPreparationDeviceComponent,
     BrewBrewingGraphComponent,
     BrewTimerComponent,

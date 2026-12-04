@@ -66,7 +66,7 @@ import { BrewBrewingComponent } from '../brew-brewing.component';
  * Tests brew field visibility using the REAL brew-brewing template.
  *
  * Child components (timer, brew-timer, brew-brewing-graph, etc.) and
- * directives (mill-overlay, bean-overlay, etc.) are excluded from imports
+ * directives (appEntityPicker etc.) are excluded from imports
  * and rendered as inert custom elements via CUSTOM_ELEMENTS_SCHEMA.
  * ngAfterViewInit is spied out to prevent @ViewChild NPEs.
  *
