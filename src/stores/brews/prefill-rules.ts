@@ -36,9 +36,9 @@ export type GroupOf = (brew: Record<string, unknown>) => string;
 export const beanAsGroup: GroupOf = (brew) => textOf(field(brew, 'bean', ''));
 
 export interface PrefillIndex {
-  /** Newest value of each field per grinder and preparation. */
+  /** Newest value of each field per grinder, burrs and preparation. */
   readonly byMillPreparation: ReadonlyMap<string, GrindValues>;
-  /** The same per group, grinder and preparation. */
+  /** The same per group, grinder, burrs and preparation. */
   readonly byGroupMillPreparation: ReadonlyMap<string, GrindValues>;
 }
 
@@ -48,6 +48,11 @@ function textOf(value: unknown): string {
 
 function key(...parts: string[]): string {
   return parts.join('\u0000');
+}
+
+/** Grinder, burrs and preparation; the base burrs are '', as before burrs. */
+function millKey(mill: string, burr: string, preparation: string): string {
+  return key(mill, burr === mill ? '' : burr, preparation);
 }
 
 function grindOf(brew: Record<string, unknown>): string | undefined {
@@ -103,7 +108,9 @@ function valuesIn(map: Map<string, GrindValues>, at: string): GrindValues {
  * The index of the grind chain, in one pass over the stored brews without
  * sorting. Damaged entries are skipped; brews of archived beans and grinders
  * count, the last package is often the best source. A brew without a bean
- * counts only for its grinder and preparation.
+ * counts only for its grinder and preparation. Burrs are taken as stored:
+ * burrs a grinder does not know only come from a removed entry, which the
+ * app never does (see `burr-rules.ts`).
  */
 export function prefillIndex(
   storedBrews: readonly unknown[],
@@ -124,8 +131,9 @@ export function prefillIndex(
     const at = brewSeconds(brew);
     const config = field(brew, 'config', null) as { uuid?: unknown } | null;
     const uuid = textOf(config?.uuid);
-    const millPreparation = key(
+    const millPreparation = millKey(
       textOf(field(brew, 'mill', '')),
+      textOf(field(brew, 'mill_burr', '')),
       textOf(field(brew, 'method_of_preparation', '')),
     );
     const group = groupOf(brew);
@@ -163,14 +171,17 @@ export interface GrindChoice {
   /** The group of the chosen bean, '' without a bean. */
   readonly group: string;
   readonly mill: string;
+  /** Uuid of the chosen burrs; '' or missing for the base burrs. */
+  readonly burr?: string;
   readonly preparation: string;
 }
 
 /**
  * Grind size, speed and timer for a brew with `choice`: the newest value of
- * the same group, grinder and preparation, else of the same grinder and
- * preparation, else empty. Never from another preparation (filter and
- * espresso are ground far apart) or another grinder, never 0. Fields in
+ * the same group, grinder, burrs and preparation, else of the same grinder,
+ * burrs and preparation, else empty. Never from another preparation (filter
+ * and espresso are ground far apart), another grinder or other burrs (the
+ * same number grinds differently), never 0. Fields in
  * `touched` were set by the user and are left out, so they stay.
  */
 export function grindChain(
@@ -178,7 +189,11 @@ export function grindChain(
   choice: GrindChoice,
   options: { readonly touched?: ReadonlySet<GrindField> } = {},
 ): GrindPrefill {
-  const millPreparation = key(choice.mill, choice.preparation);
+  const millPreparation = millKey(
+    choice.mill,
+    choice.burr ?? '',
+    choice.preparation,
+  );
   const stages: [PrefillRule, GrindValues | undefined][] = [
     [
       'group-mill-preparation',

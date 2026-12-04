@@ -1,6 +1,7 @@
 import {
   beanAsGroup,
   grindChain,
+  GrindChoice,
   GrindField,
   prefillIndex,
 } from '../prefill-rules';
@@ -10,6 +11,7 @@ function brew(fields: {
   at: number;
   bean?: string;
   mill?: string;
+  burr?: string;
   prep?: string;
   grind?: unknown;
   speed?: unknown;
@@ -18,6 +20,7 @@ function brew(fields: {
 }): Record<string, unknown> {
   counter++;
   return {
+    ...(fields.burr ? { mill_burr: fields.burr } : {}),
     config: { uuid: `b${counter}`, unix_timestamp: fields.at },
     bean: fields.bean ?? 'chelbesa',
     mill: fields.mill ?? 'niche',
@@ -37,7 +40,7 @@ const ESPRESSO_ON_NICHE = {
 
 function chain(
   brews: readonly unknown[],
-  choice = ESPRESSO_ON_NICHE,
+  choice: GrindChoice = ESPRESSO_ON_NICHE,
   options = {},
 ) {
   return grindChain(prefillIndex(brews), choice, options);
@@ -194,6 +197,28 @@ describe('grindChain', () => {
     expect(beanAsGroup({ bean: 'a' })).toBe('a');
     expect(beanAsGroup({ bean: 5 })).toBe('');
     expect(beanAsGroup({})).toBe('');
+  });
+
+  it('takes settings of the chosen burrs only, never of other burrs', () => {
+    const brews = [
+      brew({ at: 1, grind: '14' }),
+      brew({ at: 2, grind: '250', burr: 'ssp' }),
+      brew({ at: 3, grind: '15', burr: 'niche' }),
+    ];
+
+    expect(chain(brews).grind_size.value).toBe('15');
+    expect(
+      chain(brews, { ...ESPRESSO_ON_NICHE, burr: 'ssp' }).grind_size.value,
+    ).toBe('250');
+    expect(
+      chain(brews, { ...ESPRESSO_ON_NICHE, burr: 'niche' }).grind_size.value,
+    ).toBe('15');
+    expect(
+      chain(brews, { ...ESPRESSO_ON_NICHE, burr: 'new' }).grind_size,
+    ).toEqual({ value: undefined, source: undefined });
+    expect(
+      chain([brews[1]], { ...ESPRESSO_ON_NICHE, burr: '' }).grind_size.value,
+    ).toBeUndefined();
   });
 
   it('indexes 30,000 brews in one pass and answers a change within a few milliseconds', () => {

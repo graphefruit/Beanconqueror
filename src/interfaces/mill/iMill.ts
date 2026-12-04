@@ -21,6 +21,31 @@ export interface IGrindScale {
   rc?: boolean;
 }
 
+/** Revolutions per minute: the slowest, the fastest and the step. */
+export interface ISpeedRange {
+  min: number;
+  max: number;
+  step: number;
+}
+
+/**
+ * A set of burrs, or a rebuild such as Red Clix, that changes what a grind
+ * setting means. The first one of a grinder (the base burrs) has the uuid
+ * of the grinder. Once stored it is only archived, never removed.
+ */
+export interface IMillBurr {
+  /** `unix_timestamp`: when the burrs were added. */
+  config: IConfig;
+  name: string;
+  archived: boolean;
+  /** A copy taken when the burrs were added; never read from the grinder. */
+  grind_scale: IGrindScale;
+  speed_range?: ISpeedRange;
+  /** Unix seconds of the last "Installed now". */
+  installed_at?: number;
+  note?: string;
+}
+
 export interface IMill {
   name: string;
   note: string;
@@ -34,7 +59,12 @@ export interface IMill {
   /** Without one, the grind setting is free text, as it always was. */
   grind_scale?: IGrindScale;
   /** Revolutions per minute. */
-  speed_range?: { min: number; max: number; step: number };
+  speed_range?: ISpeedRange;
+  /**
+   * Missing or empty: the grinder has one set of burrs. Once it has burrs,
+   * its own scale and speed are only the template for new ones.
+   */
+  burrs?: IMillBurr[];
   /** Whether the grinder can connect; never a device id (it stays on the phone). */
   bluetooth?: boolean;
 }
