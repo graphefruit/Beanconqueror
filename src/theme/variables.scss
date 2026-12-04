@@ -28,15 +28,15 @@
 
   /** warning **/
   --ion-color-warning: #bd3d35;
-  --ion-color-warning-rgb: 255, 206, 0;
+  --ion-color-warning-rgb: 189, 61, 53;
   --ion-color-warning-contrast: #ffffff;
   --ion-color-warning-contrast-rgb: 255, 255, 255;
-  --ion-color-warning-shade: #e0b500;
-  --ion-color-warning-tint: #ffd31a;
+  --ion-color-warning-shade: #a6362f;
+  --ion-color-warning-tint: #c45049;
 
   /** dark **/
   --ion-color-dark: #222428;
-  --ion-color-dark-rgb: 34, 34, 34;
+  --ion-color-dark-rgb: 34, 36, 40;
   --ion-color-dark-contrast: #ffffff;
   --ion-color-dark-contrast-rgb: 255, 255, 255;
   --ion-color-dark-shade: #1e2023;
@@ -74,7 +74,7 @@
   --ion-color-inactive: #cccccc;
   --ion-color-inactive-rgb: 204, 204, 204;
   --ion-color-inactive-contrast: #cccccc;
-  --ion-color-inactive-contrast-rgb: 255, 255, 255;
+  --ion-color-inactive-contrast-rgb: 204, 204, 204;
   --ion-color-inactive-shade: #cccccc;
   --ion-color-inactive-tint: #cccccc;
 }
@@ -102,7 +102,7 @@
 }
 
 .text-color-inactive {
-  color: var(--ion-color-inactive);
+  color: var(--bq-text-secondary);
 }
 
 .ion-palette-dark {

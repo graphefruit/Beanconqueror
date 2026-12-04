@@ -4,28 +4,24 @@
     "dark": []
   },
   "beans": {
-    "light": ["color-contrast | .text-color-inactive.ion-margin-top"],
-    "dark": ["color-contrast | .text-color-inactive.ion-margin-top"]
+    "light": [],
+    "dark": []
   },
   "brews": {
-    "light": ["color-contrast | .text-color-inactive.ion-margin-top"],
-    "dark": ["color-contrast | .text-color-inactive.ion-margin-top"]
+    "light": [],
+    "dark": []
   },
   "home": {
-    "light": ["color-contrast | .text-color-inactive"],
-    "dark": ["color-contrast | .text-color-inactive"]
+    "light": [],
+    "dark": []
   },
   "mills": {
-    "light": [
-      "color-contrast | .panel > .ion-padding.ion-text-center > .text-color-inactive.ion-margin-top"
-    ],
-    "dark": [
-      "color-contrast | .panel > .ion-padding.ion-text-center > .text-color-inactive.ion-margin-top"
-    ]
+    "light": [],
+    "dark": []
   },
   "preparations": {
-    "light": ["color-contrast | .text-color-inactive.ion-margin-top"],
-    "dark": ["color-contrast | .text-color-inactive.ion-margin-top"]
+    "light": [],
+    "dark": []
   },
   "profile": {
     "light": [],
