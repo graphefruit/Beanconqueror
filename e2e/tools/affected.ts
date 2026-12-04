@@ -5,7 +5,7 @@ import { selectSpecs } from './areas.ts';
 
 // `pnpm e2e:affected [playwright options]`: runs the specs of the areas this branch changed,
 // committed or not, compared with the branch it starts from.
-const BASE = 'origin/feature/relaunch';
+const BASE = 'origin/feature/redesign';
 
 function git(...args: string[]): string[] {
   return execFileSync('git', args, { encoding: 'utf8' })

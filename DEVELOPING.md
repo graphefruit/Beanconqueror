@@ -99,7 +99,7 @@ twice in `src/stores` or `src/brew-session`, test files excepted. Move the share
 function both use; add a new folder of new code to the script.
 
 `pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
-`origin/feature/relaunch` and fails when a rule has more suppressions, unless that commit did not
+`origin/feature/redesign` and fails when a rule has more suppressions, unless that commit did not
 report the rule as an error yet.
 
 Every new component must be `OnPush`: `@angular-eslint/prefer-on-push-component-change-detection`
@@ -117,7 +117,7 @@ only when a migrated component's suppression is pruned.
 Old styling may only shrink. `pnpm check:ratchets` counts `!important` declarations, `style="…"` in
 templates, `px` in `margin`, `padding` and `gap`, and the lines of `src/app/app.scss`, and fails when a
 count differs from `tools/style-ratchet.json`. When a count falls, lower it there in the same commit;
-the file may not raise a value of the commit where the branch left `feature/relaunch`.
+the file may not raise a value of the commit where the branch left `feature/redesign`.
 
 ### Browser end-to-end tests
 
@@ -138,12 +138,12 @@ pnpm run build
 pnpm e2e
 pnpm e2e --repeat-each=5              # check a new test for flakiness
 pnpm exec playwright show-report      # inspect traces and screenshots of failures
-pnpm e2e:affected                     # only the specs of the areas changed since feature/relaunch
+pnpm e2e:affected                     # only the specs of the areas changed since feature/redesign
 TZ=UTC pnpm e2e:area @date --project='*-chromium'  # the date specs in UTC, as CI runs them
 ```
 
 `pnpm e2e:affected` compares the branch, including uncommitted and new files, with
-`origin/feature/relaunch` and runs the smoke test plus the specs of the changed areas; it passes
+`origin/feature/redesign` and runs the smoke test plus the specs of the changed areas; it passes
 further options on to Playwright. The areas of the specs and of the source folders are listed in
 `e2e/tools/areas.ts`; a changed file outside those folders (shared components, styles,
 translations, test support) runs the full suite. A new spec needs an entry there, which
@@ -1096,7 +1096,7 @@ they cover only the app's side. A release with data updates also follows
 | Update over the installed store version with real data, not a fresh install: all entries and photos are there, and the web view keeps its origin (`capacitor.config.ts`), else the stored data is not found. | iPhone, Android | Automatic for the data: `e2e/update-from-8-8.spec.ts`, `src/services/__tests__/dataUpdateFiles.spec.ts`. Automatic on Android for the update over the previous release: `pnpm e2e:device update`. Manual on the iPhone and with real data and photos |
 | Native functions: app shortcuts (quick actions) and NFC links open the app where they should. Add widgets and Live Activities here once the app has them.                                                    | iPhone, Android | Automatic for the app's reaction: `e2e/brew-quick-action.spec.ts`. Manual from the home screen                                                                                                                                                       |
 | Device checks still open for finished changes are done.                                                                                                                                                      | As noted there  | Manual                                                                                                                                                                                                                                               |
-| After the release: the fixes made on `develop` for the store version are taken over into `feature/relaunch`.                                                                                                 | None            | Manual                                                                                                                                                                                                                                               |
+| After the release: the fixes made on `develop` for the store version are taken over into `feature/redesign`.                                                                                                 | None            | Manual                                                                                                                                                                                                                                               |
 
 Before a release in December, also check the year in review:
 

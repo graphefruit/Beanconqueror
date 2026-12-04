@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const REPOSITORY = fileURLToPath(new URL('..', import.meta.url));
-export const BASE_REF = process.env.RATCHET_BASE ?? 'origin/feature/relaunch';
+export const BASE_REF = process.env.RATCHET_BASE ?? 'origin/feature/redesign';
 
 function git(...args) {
   return execFileSync('git', args, {
@@ -29,7 +29,7 @@ export function baseCommit() {
     forkPoint ??= git('merge-base', 'HEAD', BASE_REF).trim();
   } catch {
     throw new Error(
-      `No common commit with ${BASE_REF}. Fetch it with its history first: git fetch origin feature/relaunch`,
+      `No common commit with ${BASE_REF}. Fetch it with its history first: git fetch origin feature/redesign`,
     );
   }
   return forkPoint;
