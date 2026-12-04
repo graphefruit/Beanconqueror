@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   signal,
@@ -120,6 +121,7 @@ export class PreparationInformationCardComponent {
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiHelper = inject(UIHelper);
   private readonly brewUsageStore = inject(BrewUsageStore);
+  private readonly destroyRef = inject(DestroyRef);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
 
@@ -186,6 +188,7 @@ export class PreparationInformationCardComponent {
     const timeout = new Promise<MachinePower>((resolve) => {
       timer = setTimeout(() => resolve('offline'), MACHINE_ANSWER_MS);
     });
+    const stopTimer = this.destroyRef.onDestroy(() => clearTimeout(timer));
     try {
       return await Promise.race([this.askMachinePower(), timeout]);
     } catch {
@@ -193,6 +196,7 @@ export class PreparationInformationCardComponent {
       return 'offline';
     } finally {
       clearTimeout(timer);
+      stopTimer();
     }
   }
 
@@ -248,9 +252,10 @@ export class PreparationInformationCardComponent {
         translationKey: 'MACHINE_ACTIONS',
         visible: switchable,
       }),
+      // Stays in place and changes its text, so a screen reader reads out the answer.
       popoverStatus({
-        translationKey: computed(() => menu().status ?? ''),
-        visible: computed(() => switchable && menu().status !== null),
+        translationKey: computed(() => menu().status),
+        visible: switchable,
       }),
       popoverAction({
         role: PREPARATION_ACTION.TURN_MACHINE_ON,

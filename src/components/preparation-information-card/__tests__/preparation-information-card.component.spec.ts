@@ -464,13 +464,13 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
   });
 
   describe('with a machine that switches on and off', () => {
-    const machine = (type: 'SANREMO_YOU' | 'XENIA') =>
+    const machine = (type: 'SANREMO_YOU' | 'XENIA', customParams = {}) =>
       stored({
         type: PREPARATION_TYPES[type],
         connectedPreparationDevice: {
           type,
           url: 'http://192.168.1.20',
-          customParams: {},
+          customParams,
         } as never,
       });
 
@@ -492,9 +492,13 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
               ? item.translationKey()
               : item.itemType,
         )
-        .slice(0, 3);
+        .slice(0, 4);
 
-    function open(type: 'SANREMO_YOU' | 'XENIA', device: object) {
+    function open(
+      type: 'SANREMO_YOU' | 'XENIA',
+      device: object | null,
+      customParams = {},
+    ) {
       spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(
         device as PreparationDevice,
       );
@@ -502,14 +506,24 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
         items = options.items;
         return new Promise((resolve) => (close = resolve));
       });
-      return render(machine(type)).componentInstance.showPreparationActions(
-        new Event('click'),
-      );
+      return render(
+        machine(type, customParams),
+      ).componentInstance.showPreparationActions(new Event('click'));
     }
 
     const answer = () => new Promise((resolve) => setTimeout(resolve));
-    const checking = ['header', 'MACHINE_POWER_CHECKING', 'divider'];
-    const offline = ['header', 'MACHINE_OFFLINE', 'divider'];
+    const checking = [
+      'header',
+      'MACHINE_POWER_CHECKING',
+      'divider',
+      PREPARATION_ACTION.DETAIL,
+    ];
+    const offline = [
+      'header',
+      'MACHINE_OFFLINE',
+      'divider',
+      PREPARATION_ACTION.DETAIL,
+    ];
 
     for (const on of [true, false]) {
       it(`offers only the switch to turn a Sanremo ${on ? 'off' : 'on'} once it answers that it is ${on ? 'on' : 'off'}`, async () => {
@@ -522,6 +536,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
         await answer();
         expect(section()).toEqual([
           'header',
+          on ? 'MACHINE_IS_ON' : 'MACHINE_IS_OFF',
           on
             ? PREPARATION_ACTION.TURN_MACHINE_OFF
             : PREPARATION_ACTION.TURN_MACHINE_ON,
@@ -540,9 +555,57 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
       await answer();
       expect(section()).toEqual([
         'header',
+        'MACHINE_IS_OFF',
         PREPARATION_ACTION.TURN_MACHINE_ON,
         'divider',
       ]);
+      close(undefined);
+      await shown;
+    });
+
+    it('offers to turn a Xenia off while it runs a shot', async () => {
+      const shown = open('XENIA', {
+        getOverview: () => Promise.resolve({ MA_STATUS: 3 }),
+      });
+
+      await answer();
+      expect(section()).toEqual([
+        'header',
+        'MACHINE_IS_ON',
+        PREPARATION_ACTION.TURN_MACHINE_OFF,
+        'divider',
+      ]);
+      close(undefined);
+      await shown;
+    });
+
+    it('says a Xenia is offline when it cannot be reached', async () => {
+      const shown = open('XENIA', {
+        getOverview: () => Promise.reject(new Error('network down')),
+      });
+
+      await answer();
+      expect(section()).toEqual(offline);
+      close(undefined);
+      await shown;
+    });
+
+    it('says the machine is offline when no device is set up', async () => {
+      const shown = open('SANREMO_YOU', null);
+
+      await answer();
+      expect(section()).toEqual(offline);
+      close(undefined);
+      await shown;
+    });
+
+    it('does not ask a Xenia of the first API, which cannot switch', async () => {
+      const getOverview = jasmine.createSpy('getOverview');
+      const shown = open('XENIA', { getOverview }, { apiVersion: 'V1' });
+
+      await answer();
+      expect(getOverview).not.toHaveBeenCalled();
+      expect(section()[0]).toBe(PREPARATION_ACTION.DETAIL);
       close(undefined);
       await shown;
     });

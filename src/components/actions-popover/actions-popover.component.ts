@@ -62,7 +62,7 @@ export interface PopoverDivider {
   visible?: boolean | Signal<boolean>;
 }
 
-/** A line that tells a state and cannot be chosen; a screen reader reads out each change. */
+/** A line that tells a state and cannot be chosen; a screen reader reads out each change of its text. */
 export interface PopoverStatus {
   itemType: 'status';
   translationKey: Signal<string>;

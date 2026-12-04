@@ -170,25 +170,27 @@ export function switchesMachinePower(
 /** The state of the machine as its menu learns it: asked when the menu opens. */
 export type MachinePower = 'checking' | 'on' | 'off' | 'offline';
 
+const MACHINE_POWER_STATUS = {
+  checking: 'MACHINE_POWER_CHECKING',
+  on: 'MACHINE_IS_ON',
+  off: 'MACHINE_IS_OFF',
+  offline: 'MACHINE_OFFLINE',
+} as const;
+
 /**
- * The switch the menu offers for the state of the machine. While no switch
- * fits, the menu tells the state instead of offering both, so a user does not
- * guess and an unreachable machine is not offered at all.
+ * The switch the menu offers for the state of the machine, and the state it
+ * tells. Only the switch that changes the state is offered; while the state is
+ * not known, or the machine does not answer, none is, so a user does not guess.
  */
 export function machinePowerMenu(power: MachinePower): {
   switchOn: boolean;
   switchOff: boolean;
-  status: 'MACHINE_POWER_CHECKING' | 'MACHINE_OFFLINE' | null;
+  status: (typeof MACHINE_POWER_STATUS)[MachinePower];
 } {
   return {
     switchOn: power === 'off',
     switchOff: power === 'on',
-    status:
-      power === 'checking'
-        ? 'MACHINE_POWER_CHECKING'
-        : power === 'offline'
-          ? 'MACHINE_OFFLINE'
-          : null,
+    status: MACHINE_POWER_STATUS[power],
   };
 }
 
@@ -199,5 +201,6 @@ export function xeniaPower(overview: unknown): 'on' | 'off' | 'offline' {
   if (typeof status !== 'number') {
     return 'offline';
   }
-  return status === 1 ? 'on' : 'off';
+  // Only 0 is off; any other state, such as a running script (3), is on.
+  return status === 0 ? 'off' : 'on';
 }

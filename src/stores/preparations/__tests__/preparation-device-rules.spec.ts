@@ -227,16 +227,16 @@ describe('preparation device rules', () => {
     ).toBeFalse();
   });
 
-  it('offers only the switch that changes the state of the machine', () => {
+  it('offers only the switch that changes the state of the machine and tells the state', () => {
     expect(machinePowerMenu('on')).toEqual({
       switchOn: false,
       switchOff: true,
-      status: null,
+      status: 'MACHINE_IS_ON',
     });
     expect(machinePowerMenu('off')).toEqual({
       switchOn: true,
       switchOff: false,
-      status: null,
+      status: 'MACHINE_IS_OFF',
     });
   });
 
@@ -256,6 +256,9 @@ describe('preparation device rules', () => {
   it('reads the state of a Xenia from its overview', () => {
     expect(xeniaPower({ MA_STATUS: 1 })).toBe('on');
     expect(xeniaPower({ MA_STATUS: 0 })).toBe('off');
+    // 3 is a running script, i.e. a shot: the machine is on.
+    expect(xeniaPower({ MA_STATUS: 3 })).toBe('on');
+    expect(xeniaPower({ MA_STATUS: 2 })).toBe('on');
     for (const answer of [undefined, null, '', {}, { MA_STATUS: '1' }]) {
       expect(xeniaPower(answer)).toBe('offline');
     }
