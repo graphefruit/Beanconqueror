@@ -5,6 +5,7 @@ import {
   brewCard,
   brewCardAction,
   BREWS,
+  createBrewListDataSet,
   startWithBrews,
   storedBrew,
   storedBrews,
@@ -117,6 +118,29 @@ test('the rating sheet saves the rating and the note', async ({ page }) => {
       return { rating: brew?.rating, note: brew?.note };
     })
     .toEqual({ rating: 4, note: 'Too bitter' });
+});
+
+test('a half rating on the five-star scale shows half a star, not half a bean', async ({
+  page,
+}) => {
+  const data = createBrewListDataSet();
+  Object.assign(data.SETTINGS[0], { brew_rating_steps: 0.5 });
+  data.BREWS.find((brew) => brew.config.uuid === BREWS.favourite)!.rating = 4.5;
+  await startWithBrews(page, data);
+
+  // The stars are drawn by CSS masks; the one half star must use the star icon.
+  await expect
+    .poll(() =>
+      brewCard(page, 'favourite')
+        .first()
+        .evaluate((card) =>
+          Array.from(card.querySelectorAll('ngx-stars .star-half'), (star) => {
+            const style = getComputedStyle(star);
+            return style.maskImage || style.webkitMaskImage;
+          }),
+        ),
+    )
+    .toEqual([expect.stringContaining('brew-rating')]);
 });
 
 test('choosing the preparation method of a new brew shows when each was last used', async ({

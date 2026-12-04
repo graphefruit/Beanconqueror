@@ -731,6 +731,17 @@ ion-alert {
       mask-image: url('../assets/custom-ion-icons/beanconqueror-brew-rating-empty.svg') !important;
     }
 
+    // The star icon is 15.317px wide at its own size: its left half full, the rest as an empty star.
+    .star-half {
+      -webkit-mask-image: url('../assets/custom-ion-icons/beanconqueror-brew-rating-full.svg') !important;
+      mask-image: url('../assets/custom-ion-icons/beanconqueror-brew-rating-full.svg') !important;
+      background-image: linear-gradient(
+        90deg,
+        var(--beanconqueror-icon-star-full-color) 7.66px,
+        var(--beanconqueror-icon-star-empty-color) 7.66px
+      ) !important;
+    }
+
     /** Fix for iphone 5 - beans would be to near **/
     .star-half,
     .star-full,
