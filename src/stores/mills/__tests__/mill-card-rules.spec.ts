@@ -1,7 +1,10 @@
+import moment from 'moment';
+
 import { IMill } from '../../../interfaces/mill/iMill';
 import { DeepReadonly } from '../../core/read-only';
 import {
   countKey,
+  lastUsedText,
   millCardFacts,
   millMatches,
   scaleKindKey,
@@ -127,6 +130,26 @@ describe('scaleKindKey', () => {
     expect(scaleKindKey({ kind: 'clicks' })).toBe('MILL_SCALE_KIND_CLICKS');
     expect(scaleKindKey({ kind: 'turns' })).toBe('MILL_SCALE_KIND_TURNS');
     expect(scaleKindKey({ kind: 'micron' })).toBe('MILL_SCALE_KIND_MICRON');
+  });
+});
+
+describe('lastUsedText', () => {
+  const now = moment('2026-03-01T09:00:00');
+  const t = (key: string) => key;
+  const at = (text: string) => moment(text).unix();
+
+  it('says today and yesterday, else the date, nothing without a brew', () => {
+    expect(lastUsedText(at('2026-03-01T00:10:00'), 'DD.MM.YYYY', t, now)).toBe(
+      'TODAY',
+    );
+    expect(lastUsedText(at('2026-02-28T23:50:00'), 'DD.MM.YYYY', t, now)).toBe(
+      'YESTERDAY',
+    );
+    expect(lastUsedText(at('2026-02-27T12:00:00'), 'DD.MM.YYYY', t, now)).toBe(
+      '27.02.2026',
+    );
+    expect(lastUsedText(undefined, 'DD.MM.YYYY', t, now)).toBeUndefined();
+    expect(lastUsedText(-1, 'DD.MM.YYYY', t, now)).toBeUndefined();
   });
 });
 

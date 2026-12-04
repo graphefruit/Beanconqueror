@@ -1,6 +1,13 @@
-<ion-item (click)="addImage()" button tappable>
-  <ion-icon aria-hidden="true" class="icon-16" name="beanconqueror-add" />&nbsp;{{"ADD_PHOTO" | translate}}
-</ion-item>
+@if (tile()) {
+  <button type="button" class="tile" [attr.aria-label]="'ADD_PHOTO' | translate" (click)="addImage()">
+    <ion-icon aria-hidden="true" name="camera-outline" />
+    <span>{{ 'PHOTO_TILE' | translate }}</span>
+  </button>
+} @else {
+  <ion-item (click)="addImage()" button tappable>
+    <ion-icon aria-hidden="true" class="icon-16" name="beanconqueror-add" />&nbsp;{{"ADD_PHOTO" | translate}}
+  </ion-item>
+}
 @if (attachments().length > 0) {
   <div>
     <swiper-container class='swiper'  [pagination]="{ clickable: true, dragable:true }"  #photoSlides pager="true">

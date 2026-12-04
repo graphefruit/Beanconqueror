@@ -79,6 +79,7 @@ interface Row {
 @Component({
   selector: 'app-mill-merge',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     IonButton,
@@ -120,7 +121,7 @@ interface Row {
         </ion-title>
       </ion-toolbar>
     </ion-header>
-    <ion-content class="bq-page">
+    <ion-content>
       <h2 class="question" tabindex="-1">
         <span class="step">{{
           'MILL_MERGE_STEP' | translate: { step: step() }
@@ -435,7 +436,7 @@ export class MillMergeComponent {
     const modal = await modalController.create({
       component: MillMergeComponent,
       // A dialog in the middle on a tablet, the whole screen on a phone.
-      ...(tablet ? { cssClass: ['bq-sheet', 'mill-merge'] } : {}),
+      ...(tablet ? { cssClass: 'bq-sheet' } : {}),
       componentProps: { target },
     });
     await modal.present();

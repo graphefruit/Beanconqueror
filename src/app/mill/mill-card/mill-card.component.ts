@@ -11,7 +11,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { IonIcon } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import moment from 'moment';
 import { map } from 'rxjs';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
@@ -32,7 +31,11 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { TranslatedText } from '../../../stores/delete-rules';
 import { mergedInto } from '../../../stores/mills/merge-rules';
 import { MILL_CARD_BAR } from '../../../stores/mills/mill-action-rules';
-import { countKey, millCardFacts } from '../../../stores/mills/mill-card-rules';
+import {
+  countKey,
+  lastUsedText,
+  millCardFacts,
+} from '../../../stores/mills/mill-card-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
@@ -145,10 +148,11 @@ export class MillCardComponent {
     return kind ? this.say({ key: KIND_KEYS[kind], params: {} }) : '';
   });
   private readonly lastUsed = computed(() => {
-    const at = this.facts().lastAt;
-    return at === undefined || at < 0
-      ? undefined
-      : moment.unix(at).format(this.settings().date_format);
+    return lastUsedText(
+      this.facts().lastAt,
+      this.settings().date_format,
+      (key) => this.say({ key, params: {} }),
+    );
   });
 
   private readonly brewCount = computed(() =>

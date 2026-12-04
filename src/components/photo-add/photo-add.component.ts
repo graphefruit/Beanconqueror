@@ -1,10 +1,12 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   DoCheck,
   ElementRef,
   inject,
+  input,
   linkedSignal,
   model,
   OnDestroy,
@@ -14,7 +16,12 @@ import {
 
 import { IonButton, IonIcon, IonItem } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { arrowBackOutline, arrowForwardOutline, trash } from 'ionicons/icons';
+import {
+  arrowBackOutline,
+  arrowForwardOutline,
+  cameraOutline,
+  trash,
+} from 'ionicons/icons';
 
 import { Clipboard } from '@capacitor/clipboard';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -65,6 +72,8 @@ export class PhotoAddComponent implements OnInit, DoCheck, OnDestroy {
    * instead of handing back a new entry that the others would not see.
    */
   public readonly data = model.required<PhotoEntry>();
+  /** A small tile "Photo" inside a card, as the redesigned forms show it. */
+  public readonly tile = input(false, { transform: booleanAttribute });
   /** The photos shown; every change sets them again, even with the same list. */
   protected readonly attachments = linkedSignal<readonly string[]>(
     () => this.data()?.attachments ?? NO_PHOTOS,
@@ -77,7 +86,7 @@ export class PhotoAddComponent implements OnInit, DoCheck, OnDestroy {
   private readonly sliderRefreshes = new Set<ReturnType<typeof setTimeout>>();
 
   constructor() {
-    addIcons({ arrowBackOutline, arrowForwardOutline, trash });
+    addIcons({ arrowBackOutline, arrowForwardOutline, cameraOutline, trash });
   }
 
   public ngOnInit() {

@@ -11,9 +11,10 @@
   </ion-toolbar>
 </ion-header>
 <ion-content>
-  <photo-add [(data)]="photos" />
-
   <ion-list class="bq-rows" inset>
+    <ion-item class="photo-row">
+      <photo-add tile [(data)]="photos" />
+    </ion-item>
     <ion-item>
       <app-choice-row
         [label]="'MILL_MODEL' | translate"

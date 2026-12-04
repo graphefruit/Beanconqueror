@@ -35,11 +35,7 @@ test('the grinder page lists the current grinders by name with three values', as
   ]);
   await expectScreenContract(page, { heading: 'Grinders 3' });
 
-  expect(await values(page, MILLS.electric)).toEqual([
-    '1',
-    '28.02.2026',
-    '2.5',
-  ]);
+  expect(await values(page, MILLS.electric)).toEqual(['1', 'Yesterday', '2.5']);
   expect(await values(page, MILLS.hand)).toEqual(['5', '26.02.2026', '14']);
   expect(await values(page, MILLS.unused)).toEqual(['0', '–', '–']);
 

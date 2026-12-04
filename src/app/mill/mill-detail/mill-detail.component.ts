@@ -11,7 +11,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { IonItem, IonLabel, IonList } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import moment from 'moment';
 import { map } from 'rxjs';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
@@ -27,7 +26,11 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { burrUses, installedBurr } from '../../../stores/mills/burr-rules';
 import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import { mergedInto } from '../../../stores/mills/merge-rules';
-import { countKey, millCardFacts } from '../../../stores/mills/mill-card-rules';
+import {
+  countKey,
+  lastUsedText,
+  millCardFacts,
+} from '../../../stores/mills/mill-card-rules';
 import {
   DetailBurr,
   detailBurrs,
@@ -222,9 +225,8 @@ export class MillDetailComponent {
       {
         label: 'LAST_USE',
         value:
-          at === undefined || at < 0
-            ? '–'
-            : moment.unix(at).format(this.settings().date_format),
+          lastUsedText(at, this.settings().date_format, (key) => this.t(key)) ??
+          '–',
       },
       { label: 'LAST_USED_GRIND_SIZE_SETTING', value: facts.lastGrind ?? '–' },
     ];

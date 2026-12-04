@@ -18,3 +18,15 @@ ion-footer .bq-btnline {
   justify-content: flex-end;
   padding: var(--bq-space-2) var(--bq-content-gutter);
 }
+
+// In the wide column of a tablet a pill as wide as its text would sit far
+// off on the right; Save spans the column instead.
+:host-context(.bq-tablet) ion-footer .bq-btnline ion-button {
+  flex: 1;
+}
+
+.photo-row photo-add {
+  display: block;
+  width: 100%;
+  padding-block: var(--bq-space-3);
+}
