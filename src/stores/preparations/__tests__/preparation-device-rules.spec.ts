@@ -199,15 +199,29 @@ describe('preparation device rules', () => {
   });
 
   it('offers to switch a machine on the network', () => {
-    expect(switchesMachinePower(PreparationDeviceType.SANREMO_YOU)).toBeTrue();
-    expect(switchesMachinePower(PreparationDeviceType.XENIA)).toBeTrue();
+    expect(
+      switchesMachinePower(device(PreparationDeviceType.SANREMO_YOU)),
+    ).toBeTrue();
+    expect(
+      switchesMachinePower(device(PreparationDeviceType.XENIA)),
+    ).toBeTrue();
     for (const type of [
       PreparationDeviceType.NONE,
       PreparationDeviceType.MOVE2,
       PreparationDeviceType.METICULOUS,
-      undefined,
     ]) {
-      expect(switchesMachinePower(type)).toBeFalse();
+      expect(switchesMachinePower(device(type))).toBeFalse();
     }
+    expect(switchesMachinePower(undefined)).toBeFalse();
+  });
+
+  it('does not offer the switches for a Xenia on the first API, which has none', () => {
+    expect(
+      switchesMachinePower(
+        device(PreparationDeviceType.XENIA, {
+          customParams: { apiVersion: 'V1' },
+        }),
+      ),
+    ).toBeFalse();
   });
 });

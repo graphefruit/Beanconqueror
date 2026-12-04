@@ -193,7 +193,7 @@ export class PreparationInformationCardComponent {
       PREPARATION_STYLE_TYPE.ESPRESSO;
 
     const switchable = switchesMachinePower(
-      this.preparation().connectedPreparationDevice?.type,
+      this.preparation().connectedPreparationDevice,
     );
 
     return [

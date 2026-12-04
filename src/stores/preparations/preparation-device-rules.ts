@@ -160,10 +160,15 @@ export function turnOnMachineSettings(
  * reader focus would switch the machine the wrong way.
  */
 export function switchesMachinePower(
-  type: PreparationDeviceType | undefined,
+  device: DeepReadonly<IConnectedPreparationDevice> | undefined,
 ): boolean {
-  return (
-    type === PreparationDeviceType.SANREMO_YOU ||
-    type === PreparationDeviceType.XENIA
-  );
+  switch (device?.type) {
+    case PreparationDeviceType.SANREMO_YOU:
+      return true;
+    case PreparationDeviceType.XENIA:
+      // The first Xenia API has no power control; the switches would do nothing.
+      return device.customParams?.apiVersion !== 'V1';
+    default:
+      return false;
+  }
 }
