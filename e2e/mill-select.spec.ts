@@ -89,6 +89,25 @@ test('the brew form offers the current grinders with their last use', async ({
   );
 });
 
+test('the grind setting follows a change of grinder unless it was typed', async ({
+  page,
+}) => {
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, createMillDataSet());
+  await page.goto('/');
+  await openAddBrew(page);
+  const grind = page.getByRole('textbox', { name: 'Grind Setting' });
+
+  await chooseInBrewSelect(page, 'Grinder', MILLS.hand);
+  await expect(grind).toHaveValue('14');
+  await chooseInBrewSelect(page, 'Grinder', MILLS.unused);
+  await expect(grind).toHaveValue('');
+
+  await grind.fill('9');
+  await chooseInBrewSelect(page, 'Grinder', MILLS.hand);
+  await expect(grind).toHaveValue('9');
+});
+
 test('the brew form chooser sorts by character code, not by language', async ({
   page,
 }) => {

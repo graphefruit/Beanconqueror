@@ -434,6 +434,9 @@
         }
     },
     "BREW": {
+        "GRIND_PREFILLED_BEAN": "{{mill}}. Mahlgrad vorbelegt: {{value}}, zuletzt mit dieser Bohne",
+        "GRIND_PREFILLED_MILL": "{{mill}}. Mahlgrad vorbelegt: {{value}}, zuletzt mit dieser Mühle",
+        "GRIND_EMPTIED": "{{mill}}. Mit dieser Mühle noch kein Mahlgrad",
         "PLACE_HOLDER": {
             "BREW_DATA_GRIND_SIZE": "Gib deinen Mahlgrad ein",
             "BREW_DATA_GRIND_WEIGHT": "Gib die Kaffeemehlmenge (gr) ein",

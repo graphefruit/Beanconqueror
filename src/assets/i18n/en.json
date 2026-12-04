@@ -434,6 +434,9 @@
         }
     },
     "BREW": {
+        "GRIND_PREFILLED_BEAN": "{{mill}}. Grind size prefilled: {{value}}, last with this bean",
+        "GRIND_PREFILLED_MILL": "{{mill}}. Grind size prefilled: {{value}}, last with this grinder",
+        "GRIND_EMPTIED": "{{mill}}. No grind size with this grinder yet",
         "PLACE_HOLDER": {
             "BREW_DATA_GRIND_SIZE": "Enter the grind setting",
             "BREW_DATA_GRIND_WEIGHT": "Enter the amount of coffee (gr)",

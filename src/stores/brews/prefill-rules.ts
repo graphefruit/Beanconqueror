@@ -221,3 +221,47 @@ export function grindChain(
   }
   return prefill;
 }
+
+/** What the grind fields of a new brew become when its grinder or burrs change. */
+export interface MillChangeFill {
+  readonly grind_size?: string;
+  readonly mill_speed?: number;
+  readonly mill_timer?: MillTimer;
+  /** Where the grind size comes from; undefined when it was emptied. */
+  readonly grindRule?: PrefillRule;
+}
+
+/**
+ * The grind fields after a change of grinder or burrs: each field the user
+ * has not touched takes the value of the grind chain or is emptied, so no
+ * value of the grinder before stays behind. A repeated brew keeps its speed
+ * and timer; only the grind size follows.
+ */
+export function millChangeFill(
+  index: PrefillIndex,
+  choice: GrindChoice,
+  options: {
+    readonly touched?: ReadonlySet<GrindField>;
+    readonly repeat?: boolean;
+  } = {},
+): MillChangeFill {
+  const touched = new Set<GrindField>(options.touched);
+  if (options.repeat) {
+    touched.add('mill_speed');
+    touched.add('mill_timer');
+  }
+  const chain = grindChain(index, choice, { touched });
+  return {
+    ...(chain.grind_size && {
+      grind_size: chain.grind_size.value ?? '',
+      grindRule: chain.grind_size.source?.rule,
+    }),
+    ...(chain.mill_speed && { mill_speed: chain.mill_speed.value ?? 0 }),
+    ...(chain.mill_timer && {
+      mill_timer: chain.mill_timer.value ?? {
+        mill_timer: 0,
+        mill_timer_milliseconds: 0,
+      },
+    }),
+  };
+}

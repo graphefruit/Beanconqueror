@@ -188,6 +188,43 @@ export function burrUses(
   return result;
 }
 
+/** A row "Grinder – Burrs" of the grinder chooser of the brew form. */
+export interface BurrChoice {
+  readonly burr: string;
+  readonly name: string;
+  /** Grind size of the newest brew with these burrs, '' without one. */
+  readonly lastGrind: string;
+  /** Whether a new brew gets these burrs without a choice. */
+  readonly installed: boolean;
+}
+
+/**
+ * The rows of `mill` in the grinder chooser of the brew form: one per active
+ * burrs from two on, in stored order; none below, where the burrs are set
+ * without asking. `storedBrews` may hold brews of other grinders.
+ */
+export function burrChoices(
+  mill: BurrMill,
+  storedBrews: readonly unknown[],
+): BurrChoice[] {
+  if (!showsBurrChoice(mill)) {
+    return [];
+  }
+  const uses = burrUses(storedBrews, mill);
+  const installed = installedBurr(mill, uses)?.config.uuid;
+  return activeBurrs(mill).map((burr) => ({
+    burr: burr.config.uuid,
+    name: typeof burr.name === 'string' ? burr.name : '',
+    lastGrind: uses.get(burr.config.uuid)?.lastGrind ?? '',
+    installed: burr.config.uuid === installed,
+  }));
+}
+
+/** "Grinder – Burrs", as the brew form names a grinder with several burrs. */
+export function burrLabel(millName: string, burrName: string): string {
+  return `${millName} – ${burrName}`;
+}
+
 function grindText(brew: Record<string, unknown>): string {
   const raw = field(brew, 'grind_size', '');
   return typeof raw === 'string' || typeof raw === 'number' ? String(raw) : '';

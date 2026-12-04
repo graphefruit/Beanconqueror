@@ -110,12 +110,12 @@ import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
-import { IMill } from '../../../interfaces/mill/iMill';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
 import { KeysPipe } from '../../../pipes/keys';
 import { MillFunction } from '../../../pipes/mill/millFunction';
 import { ToFixedPipe } from '../../../pipes/toFixed';
+import { Announcer } from '../../../services/a11y/announcer.service';
 import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
@@ -138,7 +138,6 @@ import { UIExcel } from '../../../services/uiExcel';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
-import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
@@ -164,6 +163,7 @@ import {
   ScaleTakes,
   scaleTakesWithoutPart,
 } from '../../../stores/brews/brew-bean-scale-rules';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   bloomTimerShown,
   BrewSection,
@@ -173,6 +173,20 @@ import {
   hasChoosableWater,
   managedBrewParameters,
 } from '../../../stores/brews/brew-visibility-rules';
+import {
+  beanAsGroup,
+  GrindField,
+  MillChangeFill,
+  millChangeFill,
+  prefillIndex,
+} from '../../../stores/brews/prefill-rules';
+import {
+  activeBurrs,
+  burrUses,
+  installedBurr,
+  showsBurrChoice,
+} from '../../../stores/mills/burr-rules';
+import { MillStore } from '../../../stores/mills/mill.store';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
@@ -249,7 +263,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly modalController = inject(ModalController);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly uiMillStorage = inject(UIMillStorage);
+  private readonly millStore = inject(MillStore);
+  private readonly brewUsage = inject(BrewUsageStore);
+  private readonly announcer = inject(Announcer);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
@@ -1577,6 +1593,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public millTimerChanged(_event): void {
+    this.touchedGrind.add('mill_timer');
     if (this.brewMillTimer) {
       this.data.mill_timer = this.brewMillTimer.getSeconds();
       if (this.settings.brew_milliseconds) {
@@ -1932,7 +1949,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       (_template === true && checkData.repeat_coffee_parameters.mill)
     ) {
       if (brew.mill) {
-        const brewMill: IMill = this.uiMillStorage.getByUUID(brew.mill);
+        const brewMill = this.millStore
+          .entries()
+          .find((mill) => mill.config.uuid === brew.mill);
         if (brewMill && !brewMill.finished) {
           this.data.mill = brewMill.config.uuid;
         }
@@ -2186,6 +2205,96 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     });
     await popover.present();
     const data = await popover.onWillDismiss();
+  }
+
+  /** Grind fields the user changed; a change of grinder leaves them. */
+  private readonly touchedGrind = new Set<GrindField>();
+
+  public touchGrind(field: GrindField): void {
+    this.touchedGrind.add(field);
+  }
+
+  /**
+   * The user chose a grinder or burrs. A new brew takes the grind fields of
+   * them (K6-19); an edited brew keeps what was stored.
+   */
+  public millChosen(): void {
+    this.setChoosenMill();
+    if (this.isEdit) {
+      return;
+    }
+    const mill = this.millStore
+      .entries()
+      .find((entry) => entry.config.uuid === this.data.mill);
+    if (!mill) {
+      return;
+    }
+    const brews = this.brewUsage.storedBrewsOf('mill', mill.config.uuid);
+    const burr =
+      this.data.mill_burr ||
+      installedBurr(mill, burrUses(brews, mill))?.config.uuid ||
+      '';
+    const fill = millChangeFill(
+      prefillIndex(brews),
+      {
+        group: beanAsGroup({ bean: this.data.bean }),
+        mill: mill.config.uuid,
+        burr,
+        preparation: this.data.method_of_preparation ?? '',
+      },
+      { touched: this.untouchableGrind(), repeat: !!this.brewTemplate },
+    );
+    if (fill.mill_speed !== undefined) {
+      this.data.mill_speed = fill.mill_speed;
+    }
+    if (fill.mill_timer) {
+      this.data.mill_timer = fill.mill_timer.mill_timer;
+      this.data.mill_timer_milliseconds =
+        fill.mill_timer.mill_timer_milliseconds;
+      this.brewMillTimer?.setTime(
+        this.data.mill_timer,
+        this.data.mill_timer_milliseconds,
+      );
+    }
+    if (fill.grind_size !== undefined) {
+      this.data.grind_size = fill.grind_size;
+      const burrName = showsBurrChoice(mill)
+        ? activeBurrs(mill).find((entry) => entry.config.uuid === burr)?.name
+        : undefined;
+      this.announceGrind(
+        burrName ? `${mill.name}, ${burrName}` : mill.name,
+        fill,
+      );
+    }
+  }
+
+  /** The grind fields a change of grinder leaves: set by the user, or hidden. */
+  private untouchableGrind(): Set<GrindField> {
+    const managed = (
+      this.getPreparation()?.use_custom_parameters
+        ? this.getPreparation()
+        : this.settings
+    ).manage_parameters;
+    const fields = new Set(this.touchedGrind);
+    for (const field of ['grind_size', 'mill_speed', 'mill_timer'] as const) {
+      if (!managed[field]) {
+        fields.add(field);
+      }
+    }
+    return fields;
+  }
+
+  private announceGrind(millName: string, fill: MillChangeFill): void {
+    const key =
+      fill.grindRule === 'group-mill-preparation'
+        ? 'BREW.GRIND_PREFILLED_BEAN'
+        : fill.grindRule === 'mill-preparation'
+          ? 'BREW.GRIND_PREFILLED_MILL'
+          : 'BREW.GRIND_EMPTIED';
+    this.announcer.announce(
+      this.translate.instant(key, { mill: millName, value: fill.grind_size }),
+      'polite',
+    );
   }
 
   public setChoosenMill(): void {

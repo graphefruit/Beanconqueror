@@ -5,6 +5,7 @@ import {
   inject,
   Injector,
   input,
+  model,
   ProviderToken,
   Type,
 } from '@angular/core';
@@ -26,6 +27,12 @@ import { UIMillStorage } from '../services/uiMillStorage';
 import { UIPreparationStorage } from '../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../services/uiRoastingMachineStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
+import {
+  activeBurrs,
+  burrLabel,
+  BurrMill,
+  showsBurrChoice,
+} from '../stores/mills/burr-rules';
 
 export type EntityKind =
   | 'bean'
@@ -77,6 +84,8 @@ function pickerOf(_kind: EntityKind): Picker {
 
 interface ChooserResult {
   selected_values: string[];
+  /** The grinder chooser with burrs: the burrs of the chosen row. */
+  selected_burr?: string;
 }
 
 type Selection = string | readonly string[] | null | undefined;
@@ -104,8 +113,12 @@ export class EntityPickerDirective implements DoCheck {
   public readonly preparationId = input<string | undefined>(undefined);
   /** Tools: the methods whose tools are offered, when no single one is set. */
   public readonly preparationIds = input<readonly string[]>([]);
+  /** Grinders: offer a row per burrs and take them back in `millBurr`. */
+  public readonly withBurrs = input<boolean>(false);
+  public readonly millBurr = model<string | undefined>(undefined);
 
   private shownValue: Selection = undefined;
+  private shownBurr: string | undefined = undefined;
 
   public async open(_event: Event): Promise<void> {
     _event.preventDefault();
@@ -128,6 +141,9 @@ export class EntityPickerDirective implements DoCheck {
               preparationIds: this.preparationIds(),
             }
           : {}),
+        ...(this.burrsOffered()
+          ? { withBurrs: true, selectedBurr: this.millBurr() }
+          : {}),
       },
       id: picker.chooser.COMPONENT_ID,
       showBackdrop: true,
@@ -140,6 +156,10 @@ export class EntityPickerDirective implements DoCheck {
     const chosen = this.multiple()
       ? data.selected_values
       : data.selected_values[0];
+    if (this.burrsOffered()) {
+      // Before the grinder, so whoever hears of the change finds both.
+      this.millBurr.set(data.selected_burr);
+    }
     this.control.control?.setValue(chosen);
     this.showNames(chosen);
     if (this.appEntityPicker() === 'preparation') {
@@ -153,10 +173,18 @@ export class EntityPickerDirective implements DoCheck {
 
   public ngDoCheck(): void {
     const value = this.value();
-    if (value !== this.shownValue) {
+    const burr = this.millBurr();
+    if (value !== this.shownValue || burr !== this.shownBurr) {
       this.shownValue = value;
+      this.shownBurr = burr;
       this.showNames(value);
     }
+  }
+
+  private burrsOffered(): boolean {
+    return (
+      this.appEntityPicker() === 'mill' && this.withBurrs() && !this.multiple()
+    );
   }
 
   /** ngModel hands its value to the control only after a tick; read it at once. */
@@ -179,13 +207,33 @@ export class EntityPickerDirective implements DoCheck {
 
   private nameOf(_uuid: string): string {
     const storage = this.injector.get(pickerOf(this.appEntityPicker()).storage);
-    if (this.appEntityPicker() !== 'preparation-tool') {
-      return storage.getByUUID(_uuid)?.name ?? '';
+    if (this.appEntityPicker() === 'preparation-tool') {
+      return this.toolName(storage, _uuid);
     }
+    const entry = storage.getByUUID(_uuid);
+    return (this.burrsOffered() && this.burrName(entry)) || (entry?.name ?? '');
+  }
+
+  /** "Grinder – Burrs" while the grinder offers a choice of burrs. */
+  private burrName(_mill: NamedEntry | undefined): string {
+    const mill = _mill as (BurrMill & NamedEntry) | undefined;
+    const burr =
+      mill && showsBurrChoice(mill)
+        ? activeBurrs(mill).find(
+            (_burr) => _burr.config.uuid === this.millBurr(),
+          )
+        : undefined;
+    return burr ? burrLabel(mill.name ?? '', burr.name ?? '') : '';
+  }
+
+  private toolName(
+    _storage: ByUuid<NamedEntry & ToolsEntry>,
+    _uuid: string,
+  ): string {
     const preparationId = this.preparationId();
     const methods = preparationId ? [preparationId] : this.preparationIds();
     for (const method of methods) {
-      const tool = storage
+      const tool = _storage
         .getByUUID(method)
         ?.tools?.find((_tool) => _tool.config?.uuid === _uuid);
       if (tool) {

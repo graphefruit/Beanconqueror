@@ -646,6 +646,15 @@ new code ◀─signal── CollectionStore      entries
   through `MillCommands` (`src/stores/mills/mill-commands.ts`: add, edit,
   archive) and deletes through `DeleteCommands`; a write that fails tells
   the user once (`storedOrReported`) and shows no success.
+  The brew form picks the grinder with `withBurrs`: from two active burrs
+  on, the chooser lists a row "Grinder – Burrs" per burrs (`burrChoices`)
+  and hands the burrs back in `millBurr`. Choosing a grinder or burrs for a
+  new brew sets grind size, speed and timer from `millChangeFill`
+  (`prefill-rules.ts`, read from the brews of that grinder), leaves the
+  fields the user has changed or that are hidden, lets only the grind size
+  follow when a brew is repeated, and announces the result once; an edited
+  brew keeps its values. No UI file but the app start imports
+  `UIMillStorage` (ESLint).
 - `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
   holds the roasting machines; their page, cards, details, edit form and the
   chooser (`roasting-machine-modal-select`, opened only by

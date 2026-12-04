@@ -2,6 +2,7 @@ import { IGrindScale, IMill, IMillBurr } from '../../../interfaces/mill/iMill';
 import {
   activeBurrs,
   addedBurrs,
+  burrChoices,
   burrForSave,
   burrIdOfBrew,
   burrOfBrew,
@@ -449,5 +450,39 @@ describe('burr rules', () => {
     }
     expect(performance.now() - started).toBeLessThan(150);
     expect(result.get('ssp').brews).toBe(7500);
+  });
+});
+
+describe('burrChoices', () => {
+  it('offers no rows below two active burrs', () => {
+    expect(burrChoices(mill(), [])).toEqual([]);
+    expect(
+      burrChoices(mill([BASE, burr('old', { archived: true })]), []),
+    ).toEqual([]);
+  });
+
+  it('gives a row per active burrs with its last grind and marks the installed one', () => {
+    const df64 = mill([BASE, burr('old', { archived: true }), SSP], {
+      name: 'DF64',
+    });
+    const brews = [
+      brew({ at: CREATED + 600, grind: '14' }),
+      brew({ at: CREATED + 700, burr: 'ssp', grind: '380' }),
+      brew({ at: CREATED + 650, burr: 'ssp', grind: '400' }),
+      brew({ at: CREATED + 900, mill: 'other', grind: '9' }),
+    ];
+
+    expect(burrChoices(df64, brews)).toEqual([
+      { burr: 'df64', name: 'Original', lastGrind: '14', installed: false },
+      { burr: 'ssp', name: 'SSP', lastGrind: '380', installed: true },
+    ]);
+  });
+
+  it('names burrs without a name by nothing and a burr never used by no grind', () => {
+    const df64 = mill([{ ...BASE, name: undefined }, SSP]);
+    expect(burrChoices(df64, [])).toEqual([
+      { burr: 'df64', name: '', lastGrind: '', installed: false },
+      { burr: 'ssp', name: 'SSP', lastGrind: '', installed: true },
+    ]);
   });
 });

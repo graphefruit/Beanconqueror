@@ -26,6 +26,19 @@
           <ion-radio-group [(ngModel)]="radioSelection">
           <ion-card>
             @for (choice of openMills(); track choice.mill.config.uuid) {
+              @for (burr of choice.burrs; track burr.burr) {
+                <ion-item lines="none" tappable>
+                  <ion-radio justify="start" label-placement="end" [value]="burr.key">
+                    <div class="choice-label">{{ burr.label }}</div>
+                    <p>
+                      {{ "LAST_USED_GRIND_SIZE_SETTING" | translate }}:
+                      <span>{{ burr.lastGrind || '-' }}</span>
+                    </p>
+                  </ion-radio>
+                  <ng-container [ngTemplateOutlet]="millThumbnailCard"
+                                [ngTemplateOutletContext]="{choice}" />
+                </ion-item>
+              } @empty {
               <ion-item lines="none" tappable>
                 @if (multiple()) {
                   <ion-checkbox justify="start" label-placement="end" [ngModel]="multipleSelection()[choice.mill.config.uuid]" (ngModelChange)="tick(choice.mill.config.uuid, $event)">
@@ -42,6 +55,7 @@
                 <ng-container [ngTemplateOutlet]="millThumbnailCard"
                               [ngTemplateOutletContext]="{choice}" />
               </ion-item>
+              }
             }
           </ion-card>
           </ion-radio-group>

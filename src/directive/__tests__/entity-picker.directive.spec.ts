@@ -35,6 +35,19 @@ const NAMES: Record<string, string> = {
   b: 'Niche',
 };
 
+const BURR = {
+  archived: false,
+  grind_scale: { kind: 'clicks', step: 1, min: 0, max: 90 },
+};
+const DF64 = {
+  name: 'DF64',
+  config: { uuid: 'df64', unix_timestamp: 1 },
+  burrs: [
+    { ...BURR, config: { uuid: 'df64', unix_timestamp: 1 }, name: 'Original' },
+    { ...BURR, config: { uuid: 'ssp', unix_timestamp: 2 }, name: 'SSP' },
+  ],
+};
+
 const PREPARATIONS: Record<string, { tools: unknown[] }> = {
   p1: { tools: [{ name: 'Basket 18 g', config: { uuid: 't1' } }] },
   p2: { tools: [{ name: 'Paper filter', config: { uuid: 't2' } }] },
@@ -64,6 +77,25 @@ class ModelHostComponent {
   public changes = 0;
 }
 
+/** As the brew form uses it: the grinder with its burrs. */
+@Component({
+  imports: [EntityPickerDirective, FormsModule],
+  // eslint-disable-next-line @angular-eslint/prefer-on-push-component-change-detection -- the hosts of the directive are Eager
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `<input
+    [(ngModel)]="mill"
+    (ngModelChange)="burrAtChange = burr"
+    appEntityPicker="mill"
+    [withBurrs]="true"
+    [(millBurr)]="burr"
+  />`,
+})
+class BurrHostComponent {
+  public mill = 'df64';
+  public burr: string = undefined;
+  public burrAtChange: string = undefined;
+}
+
 @Component({
   imports: [EntityPickerDirective, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,7 +111,7 @@ class FormControlHostComponent {
 
 describe('EntityPickerDirective', () => {
   let shown: ShownModal[];
-  let answer: { selected_values: string[] };
+  let answer: { selected_values: string[]; selected_burr?: string };
   let dispatched: AppEvent<unknown>[];
 
   const named = { getByUUID: (_uuid: string) => ({ name: NAMES[_uuid] }) };
@@ -103,7 +135,13 @@ describe('EntityPickerDirective', () => {
             },
           },
         },
-        { provide: UIMillStorage, useValue: named },
+        {
+          provide: UIMillStorage,
+          useValue: {
+            getByUUID: (_uuid: string) =>
+              _uuid === 'df64' ? DF64 : named.getByUUID(_uuid),
+          },
+        },
         { provide: UIBeanStorage, useValue: named },
         { provide: UIWaterStorage, useValue: named },
         { provide: UIRoastingMachineStorage, useValue: named },
@@ -288,5 +326,40 @@ describe('EntityPickerDirective', () => {
     );
     expect(fixture.componentInstance.control.value).toBe('b');
     expect(field(fixture).selectedText).toBe('Niche');
+  });
+
+  describe('with burrs', () => {
+    it('hands the chooser the burrs of the brew and takes back both', async () => {
+      const fixture = await render(BurrHostComponent, (_h) => {
+        _h.burr = 'df64';
+      });
+      expect(field(fixture).selectedText).toBe('DF64 – Original');
+
+      await pick(fixture, { selected_values: ['df64'], selected_burr: 'ssp' });
+
+      expect(shown[0].componentProps).toEqual(
+        jasmine.objectContaining({ withBurrs: true, selectedBurr: 'df64' }),
+      );
+      expect(fixture.componentInstance.burr).toBe('ssp');
+      // The burrs are set when the grinder change is reported.
+      expect(fixture.componentInstance.burrAtChange).toBe('ssp');
+      expect(field(fixture).selectedText).toBe('DF64 – SSP');
+    });
+
+    it('clears the burrs when a grinder without a choice is taken', async () => {
+      const fixture = await render(BurrHostComponent, (_h) => {
+        _h.burr = 'ssp';
+      });
+      await pick(fixture, { selected_values: ['b'] });
+
+      expect(fixture.componentInstance.mill).toBe('b');
+      expect(fixture.componentInstance.burr).toBeUndefined();
+      expect(field(fixture).selectedText).toBe('Niche');
+    });
+
+    it('names only the grinder while its burrs are set silently', async () => {
+      const fixture = await render(BurrHostComponent);
+      expect(field(fixture).selectedText).toBe('DF64');
+    });
   });
 });
