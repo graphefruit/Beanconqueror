@@ -12,6 +12,7 @@ import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMachine';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
+import { roastShownAs } from '../../stores/beans/bean-rules';
 import { Config } from '../objectConfig/objectConfig';
 import { RoastingMachine } from '../roasting-machine/roasting-machine';
 import { BeanRoastInformation } from './beanRoastInformation';
@@ -140,7 +141,7 @@ export class Bean implements IBean {
     return ROASTS_ENUM[this.roast];
   }
   public getCustomRoastName(): string {
-    if (this.roast === ROASTS_ENUM.CUSTOM_ROAST) {
+    if (roastShownAs(this) === 'custom') {
       return this.roast_custom;
     }
     return '-';

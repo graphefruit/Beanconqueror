@@ -146,6 +146,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/sheet-close.spec.ts': ['@a11y', '@bean', '@brew'],
   'e2e/share-bean-image.spec.ts': ['@bean', '@date'],
   'e2e/share-brew-image.spec.ts': ['@brew', '@date'],
+  'e2e/start-failure.spec.ts': ['@app'],
   'e2e/small-screen.layout.spec.ts': [
     '@layout',
     '@app',

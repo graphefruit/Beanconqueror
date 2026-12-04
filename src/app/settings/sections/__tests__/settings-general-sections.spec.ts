@@ -459,6 +459,17 @@ describe('settings sections of the general tab', () => {
       );
     });
 
+    it('offers the pitch the voice takes and shows a stored one out of it at the nearest', async () => {
+      harness.given({ text_to_speech_pitch: 3 });
+      await openSpeech();
+
+      const pitch = harness.element.querySelector('ion-range#speech\\.pitch');
+      expect(pitch.getAttribute('min')).toBe('0.5');
+      expect(pitch.getAttribute('max')).toBe('2');
+      expect(pitch.querySelector('[slot="end"]').textContent.trim()).toBe('2');
+      expect(harness.stored().text_to_speech_pitch).toBe(3);
+    });
+
     it('leaves pitch and rate to the device in a store build', async () => {
       environment.production = true;
       await openSpeech();

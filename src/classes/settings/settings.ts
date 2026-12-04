@@ -659,7 +659,7 @@ export class Settings implements ISettings {
 
     this.text_to_speech_active = false;
     this.text_to_speech_rate = 1;
-    this.text_to_speech_pitch = 3;
+    this.text_to_speech_pitch = 1;
     this.text_to_speech_interval_rate = 500;
     this.text_to_speech_weight = true;
     this.text_to_speech_whole_grams = false;

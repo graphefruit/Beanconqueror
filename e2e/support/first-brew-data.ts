@@ -901,7 +901,7 @@ export const FIRST_BREW_DATA = {
       show_backup_issues: true,
       text_to_speech_active: false,
       text_to_speech_rate: 1,
-      text_to_speech_pitch: 3,
+      text_to_speech_pitch: 1,
       text_to_speech_interval_rate: 500,
       text_to_speech_weight: true,
       text_to_speech_whole_grams: false,

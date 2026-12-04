@@ -22,6 +22,7 @@ import { StepperComponent } from '../../../components/ui/stepper/stepper.compone
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { environment } from '../../../environments/environment';
+import { pluginSpeechPitch } from '../../../services/textToSpeech/speech-options';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import {
   offStepperPatch,
@@ -65,6 +66,10 @@ export class SettingsSpeechComponent {
   );
   protected readonly offPatch = offStepperPatch;
   protected readonly announce = announceStep();
+  /** A pitch stored out of range stays stored and is shown as spoken. */
+  protected readonly pitch = computed(() =>
+    pluginSpeechPitch(this.settings().text_to_speech_pitch),
+  );
   /** The Android voice service takes about a second for every announcement. */
   protected readonly isAndroidSpeechHintShown = inject(Platform).is('android');
   /** Development builds keep pitch and rate to try the voice without a screen reader. */

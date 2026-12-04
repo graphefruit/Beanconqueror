@@ -1538,9 +1538,7 @@ describe('UIExcel', () => {
         'Filter',
         2,
         'Custom',
-        // Known gap: the name of a custom roast is never exported, because
-        // the bean compares its roast key with the display text.
-        '-',
+        'Nordic',
         'Blend',
         250,
         13.5,
