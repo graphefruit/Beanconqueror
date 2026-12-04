@@ -128,19 +128,42 @@ test('a half rating on the five-star scale shows half a star, not half a bean', 
   data.BREWS.find((brew) => brew.config.uuid === BREWS.favourite)!.rating = 4.5;
   await startWithBrews(page, data);
 
-  // The stars are drawn by CSS masks; the one half star must use the star icon.
-  await expect
-    .poll(() =>
-      brewCard(page, 'favourite')
-        .first()
-        .evaluate((card) =>
-          Array.from(card.querySelectorAll('ngx-stars .star-half'), (star) => {
+  // The stars are drawn by CSS masks; the one half star must use the star icon,
+  // filled on the side of the full stars: the left, and the right when read right to left.
+  const halfStars = () =>
+    brewCard(page, 'favourite')
+      .first()
+      .evaluate((card) => {
+        const fullStar = card.querySelector('ngx-stars .star-full');
+        const full = fullStar ? getComputedStyle(fullStar).backgroundColor : '';
+        return Array.from(
+          card.querySelectorAll('ngx-stars .star-half'),
+          (star) => {
             const style = getComputedStyle(star);
-            return style.maskImage || style.webkitMaskImage;
-          }),
-        ),
-    )
-    .toEqual([expect.stringContaining('brew-rating')]);
+            const colors = style.backgroundImage.match(/rgba?\([^)]*\)/g) ?? [];
+            return {
+              mask: style.maskImage || style.webkitMaskImage,
+              fullSide:
+                colors.length === 2
+                  ? ['left', 'right'][colors.indexOf(full)]
+                  : colors.join(),
+            };
+          },
+        );
+      });
+
+  await expect
+    .poll(halfStars)
+    .toEqual([
+      { mask: expect.stringContaining('brew-rating'), fullSide: 'left' },
+    ]);
+
+  await page.evaluate(() => (document.documentElement.dir = 'rtl'));
+  await expect
+    .poll(halfStars)
+    .toEqual([
+      { mask: expect.stringContaining('brew-rating'), fullSide: 'right' },
+    ]);
 });
 
 test('choosing the preparation method of a new brew shows when each was last used', async ({
