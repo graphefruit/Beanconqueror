@@ -241,14 +241,14 @@ export class MillRebuiltSheetComponent {
   }
 
   protected async answer(choice: RebuiltChoice): Promise<void> {
-    await this.modal()?.dismiss(choice, ANSWERED_ROLE);
+    await this.sheet()?.dismiss(choice, ANSWERED_ROLE);
   }
 
   protected async close(): Promise<void> {
-    await this.modal()?.dismiss(undefined, 'cancel');
+    await this.sheet()?.dismiss(undefined, 'cancel');
   }
 
-  private modal(): HTMLIonModalElement | null {
+  private sheet(): HTMLIonModalElement | null {
     return this.host.nativeElement.closest('ion-modal');
   }
 

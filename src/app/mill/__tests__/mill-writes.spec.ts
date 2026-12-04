@@ -265,7 +265,7 @@ describe('Saving grinders', () => {
     function answer(data: unknown, role = ANSWERED_ROLE): void {
       create.and.resolveTo({
         present: () => Promise.resolve(),
-        onWillDismiss: () => Promise.resolve({ data, role }),
+        onDidDismiss: () => Promise.resolve({ data, role }),
       });
     }
 

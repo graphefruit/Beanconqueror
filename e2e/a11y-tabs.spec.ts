@@ -206,7 +206,7 @@ for (const language of ['en', 'de'] as const) {
         ['/home/beans', 'beans'],
         ['/home/brews', 'brew'],
         ['/home/profile/preparations', 'preparation'],
-        ['/home/profile/mills', 'mill'],
+        // The grinder page shows its archive as a chip, without segments.
         ['/home/profile/water', 'app-water'],
         ['/home/profile/graph', 'app-graph'],
         ['/roasting-section/dashboard', 'app-green-beans'],

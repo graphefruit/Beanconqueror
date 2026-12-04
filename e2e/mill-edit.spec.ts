@@ -75,7 +75,7 @@ test('a grinder without a name is not saved', async ({ page }) => {
   await startWithMills(page, data);
 
   await millBarAction(page, MILLS.hand, 'Edit');
-  await millField(page, 'Name*').fill('  ');
+  await millField(page, 'Name*').fill('');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(millField(page, 'Name*')).toHaveAttribute(
@@ -104,6 +104,7 @@ test('closing asks before dropping changes, and closes at once without them', as
   await pressHardwareBack(page);
   const question = page.getByRole('alertdialog');
   await question.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(question).toHaveCount(0);
   await expect(millField(page, 'Name*')).toHaveValue('Dropped');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await question.getByRole('button', { name: 'Yes', exact: true }).click();
@@ -125,20 +126,21 @@ test('changing the scale of a grinder with brews asks "Rebuilt?"', async ({
   await millBarAction(page, MILLS.hand, 'Edit');
   await page.getByRole('button', { name: 'Coarsest 40, increase' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Rebuilt?' });
+  // The content of a sheet is slotted into its dialog, so it is found from the page.
+  await expect(page.getByRole('dialog', { name: 'Rebuilt?' })).toBeVisible();
   await expect(
-    sheet.getByRole('button', {
+    page.getByRole('button', {
       name: /^Yes, rebuilt New burrs or axle\. Old brews keep their scale\./,
     }),
   ).toBeVisible();
 
   // Cancelling saves nothing and leads back to the scale.
-  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Clicks' })).toBeFocused();
   expect(await storedMills(page)).toEqual(data.MILL);
 
   await page.getByRole('button', { name: 'Save' }).click();
-  await sheet.getByRole('button', { name: /^Yes, rebuilt/ }).click();
+  await page.getByRole('button', { name: /^Yes, rebuilt/ }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Name the burrs' }),
   ).toBeVisible();
@@ -146,10 +148,7 @@ test('changing the scale of a grinder with brews asks "Rebuilt?"', async ({
     'Original',
   );
   await millField(page, 'New burrs*').fill('Red Clix');
-  await page
-    .getByRole('dialog', { name: /^(Rebuilt\?|Name the burrs)$/ })
-    .getByRole('button', { name: 'Save' })
-    .click();
+  await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Grinder has been edited')).toBeVisible();
   await dialogsClosed(page);

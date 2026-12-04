@@ -37,11 +37,13 @@ test('a grinder is added with a model from the search sheet', async ({
     page.getByRole('switch', { name: 'Adjustable speed' }),
   ).not.toBeChecked();
   await page.getByRole('button', { name: 'Model, Other grinder' }).click();
+  // The content of a sheet is slotted into its dialog, so it is found from the page; the form
+  // behind it is hidden from screen readers meanwhile.
   const sheet = page.getByRole('dialog', { name: 'Choose model' });
-  const search = sheet.getByRole('searchbox', { name: 'Search model' });
+  const search = page.getByRole('searchbox', { name: 'Search model' });
   await expect(search).toBeFocused();
   await search.fill('mahlkonig ek');
-  await sheet.getByRole('radio', { name: /^Mahlkönig EK43/ }).click();
+  await page.getByRole('radio', { name: /^Mahlkönig EK43/ }).click();
   await expect(sheet).toHaveCount(0);
 
   await expect(
@@ -84,11 +86,11 @@ test('without a matching model the scale is chosen by hand', async ({
   await millField(page, 'Name*').fill('My grinder');
   await page.getByRole('button', { name: 'Model, Other grinder' }).click();
   const sheet = page.getByRole('dialog', { name: 'Choose model' });
-  await sheet.getByRole('searchbox', { name: 'Search model' }).fill('xyz');
+  await page.getByRole('searchbox', { name: 'Search model' }).fill('xyz');
   await expect(
-    sheet.getByText('No model for “xyz”.', { exact: false }),
+    page.getByText('No model for “xyz”.', { exact: false }),
   ).toBeVisible();
-  await sheet.getByRole('radio', { name: /^Other grinder/ }).click();
+  await page.getByRole('radio', { name: /^Other grinder/ }).click();
   await expect(sheet).toHaveCount(0);
 
   await page.getByRole('radio', { name: 'Clicks' }).click();
@@ -122,16 +124,12 @@ test('a grinder without a name is not added, and closing with input asks first',
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'No', exact: true })
-    .click();
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(question).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'New grinder' })).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Yes', exact: true })
-    .click();
+  await question.getByRole('button', { name: 'Yes', exact: true }).click();
   await dialogsClosed(page);
   expect(await storedMills(page)).toEqual(data.MILL);
   expect(await millNames(page)).toEqual([

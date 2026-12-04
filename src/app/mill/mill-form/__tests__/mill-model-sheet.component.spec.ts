@@ -95,18 +95,22 @@ describe('MillModelSheetComponent', () => {
     );
   });
 
-  it('closes with the tapped model, but not on an arrow key', () => {
-    const group = element().querySelector('ion-radio-group');
-    group?.dispatchEvent(
-      new CustomEvent('ionChange', {
-        detail: { value: 'niche-zero', event: new KeyboardEvent('keydown') },
-      }),
+  it('closes with the tapped model, also the one chosen already, but not on an arrow key', () => {
+    const niche = radios().find((radio) =>
+      radio.textContent?.includes('Niche Zero'),
+    );
+    niche?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
     );
     expect(modal.dismiss).not.toHaveBeenCalled();
-    group?.dispatchEvent(
-      new CustomEvent('ionChange', { detail: { value: 'niche-zero' } }),
-    );
-    expect(modal.dismiss).toHaveBeenCalledOnceWith('niche-zero', CHOSEN_ROLE);
+    niche?.click();
+    radios()
+      .find((radio) => radio.textContent?.includes('C40 MK4'))
+      ?.click();
+    expect(modal.dismiss.calls.allArgs()).toEqual([
+      ['niche-zero', CHOSEN_ROLE],
+      ['comandante-c40', CHOSEN_ROLE],
+    ]);
   });
 
   it('chooses with Enter or Space, and closes without a model by the close button', () => {

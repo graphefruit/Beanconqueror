@@ -14,6 +14,7 @@ import {
 import {
   form,
   FormField,
+  provideSignalFormsConfig,
   requiredError,
   validate,
 } from '@angular/forms/signals';
@@ -112,6 +113,16 @@ const MODEL_ROW_ID = 'mill-form-model';
   selector: 'app-mill-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
+  providers: [
+    // Ionic copies the ng- classes of a field into the ion- classes that show
+    // its error text, and drops ion- classes it did not copy.
+    provideSignalFormsConfig({
+      classes: {
+        'ng-invalid': (field) => field.state().invalid(),
+        'ng-touched': (field) => field.state().touched(),
+      },
+    }),
+  ],
   imports: [
     TranslatePipe,
     FormField,
@@ -142,7 +153,8 @@ const MODEL_ROW_ID = 'mill-form-model';
 })
 export class MillFormComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly modal = inject(IonModalToken, { optional: true });
+  // Not `modal`: Ionic reserves that name on the component of a modal.
+  private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
@@ -298,6 +310,7 @@ export class MillFormComponent implements OnInit {
       this.millForm.name().invalid() ||
       this.draft().burrs.some((burr) => isBlank(burr.name))
     ) {
+      this.millForm.name().markAsTouched();
       await this.requiredFields.report(this.host.nativeElement);
       return;
     }
@@ -399,12 +412,13 @@ export class MillFormComponent implements OnInit {
       },
     });
     await sheet.present();
-    const { data, role } = await sheet.onWillDismiss<RebuiltChoice>();
+    // After Ionic has given the focus back, so the scale can take it.
+    const { data, role } = await sheet.onDidDismiss<RebuiltChoice>();
     return role === ANSWERED_ROLE ? data : undefined;
   }
 
   private async leave(saved: boolean): Promise<void> {
     this.closed.emit(saved);
-    await this.modal?.dismiss(undefined, saved ? 'saved' : 'closed');
+    await this.hostModal?.dismiss(undefined, saved ? 'saved' : 'closed');
   }
 }

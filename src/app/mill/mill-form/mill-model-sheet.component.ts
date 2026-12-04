@@ -22,7 +22,6 @@ import {
   IonSearchbar,
   IonTitle,
   IonToolbar,
-  RadioGroupCustomEvent,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
@@ -122,14 +121,14 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
       </ion-toolbar>
     </ion-header>
     <ion-content class="bq-page">
-      <ion-radio-group
-        [value]="value()"
-        (ionChange)="choose($event)"
-        (keydown)="chooseByKey($event)"
-      >
+      <ion-radio-group [value]="value()" (keydown)="chooseByKey($event)">
         <ion-list class="bq-rows" inset>
           <ion-item>
-            <ion-radio [value]="other" justify="space-between">
+            <ion-radio
+              [value]="other"
+              justify="space-between"
+              (click)="choose($event, other)"
+            >
               <span class="label">{{ 'MILL_MODEL_OTHER' | translate }}</span>
               <span class="hint">{{
                 'MILL_MODEL_OTHER_HINT' | translate
@@ -144,7 +143,11 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
             </ion-list-header>
             @for (model of group.models; track model.id) {
               <ion-item>
-                <ion-radio [value]="model.id" justify="space-between">
+                <ion-radio
+                  [value]="model.id"
+                  justify="space-between"
+                  (click)="choose($event, model.id)"
+                >
                   <span class="label">{{ model.name }}</span>
                   <span class="hint">{{
                     model.scale.key | translate: model.scale.params
@@ -224,12 +227,12 @@ export class MillModelSheetComponent {
     );
   }
 
-  protected choose(event: RadioGroupCustomEvent<string>): void {
-    // Arrow keys move the check; only a tap, Enter or Space choose.
-    if (event.detail.event instanceof KeyboardEvent) {
-      return;
-    }
-    void this.close(event.target, event.detail.value, CHOSEN_ROLE);
+  /**
+   * A tap chooses, the chosen model too, which does not change the group;
+   * arrow keys only move the check, Enter and Space choose below.
+   */
+  protected choose(event: Event, value: string): void {
+    void this.close(event.target, value, CHOSEN_ROLE);
   }
 
   protected chooseByKey(event: KeyboardEvent): void {
