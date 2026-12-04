@@ -873,9 +873,8 @@ export class UIExcel {
       if (calculatedFlow > 0) {
         return calculatedFlow / foundEntries;
       }
-
-      return 0;
     }
+    return 0;
   }
 
   /**
