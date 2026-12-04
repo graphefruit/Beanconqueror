@@ -145,6 +145,8 @@ describe('UIExportImportHelper internal backup at start-up', () => {
   interface StartUpSteps {
     importBackupJSON(_parsedJSON: unknown): Promise<unknown>;
     readBackupZIPFile(): Promise<unknown>;
+    checkBackupAndSeeIfDataAreCorrupted(): Promise<void>;
+    __readInternalBackupSummary(): Promise<unknown>;
   }
 
   beforeEach(() => {
@@ -168,7 +170,10 @@ describe('UIExportImportHelper internal backup at start-up', () => {
     TestBed.configureTestingModule({
       providers: [
         UIExportImportHelper,
-        { provide: UIStorage, useValue: {} },
+        {
+          provide: UIStorage,
+          useValue: { getDataState: () => Promise.resolve('empty') },
+        },
         { provide: UIHelper, useValue: {} },
         { provide: Platform, useValue: { is: () => false } },
         { provide: UILog, useValue: uiLog },
@@ -211,6 +216,21 @@ describe('UIExportImportHelper internal backup at start-up', () => {
     expect(result).toBe('settled');
     expect(importBackup).toHaveBeenCalled();
     expect(uiAlert.hideLoadingSpinner.calls.count()).toBeGreaterThan(0);
+  });
+
+  it('finds no backup to check when the internal backup holds no brews', async () => {
+    spyOn(steps(), '__readInternalBackupSummary').and.resolveTo(null);
+    spyOn(steps(), 'readBackupZIPFile').and.resolveTo({ SETTINGS: [] });
+    const importBackupJSON = spyOn(steps(), 'importBackupJSON');
+
+    await steps().checkBackupAndSeeIfDataAreCorrupted();
+
+    const logged = uiLog.log.calls.allArgs().map(([message]) => message);
+    expect(importBackupJSON).not.toHaveBeenCalled();
+    expect(logged).toContain(
+      jasmine.stringMatching(/didn't find any json backup data/),
+    );
+    expect(logged).not.toContain(jasmine.stringMatching(/Result exception/));
   });
 
   it('logs why the internal backup ZIP file could not be read', async () => {

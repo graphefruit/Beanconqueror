@@ -637,8 +637,8 @@ export class UIExportImportHelper {
     /** If an app is completely new, there is no BREWS entry, because we just start with settings and version **/
     if (parsedJSON && 'BREWS' in parsedJSON) {
       fileData = parsedJSON;
-      return { fileData, isAutomaticBackup };
     }
+    return { fileData, isAutomaticBackup };
   }
   private async checkBackupAndSeeIfDataAreCorrupted() {
     try {
