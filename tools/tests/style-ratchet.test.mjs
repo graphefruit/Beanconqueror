@@ -3,12 +3,19 @@ import { test } from 'node:test';
 
 import { compareStyles, countStyles } from '../style-ratchet.mjs';
 
-test('counts !important, px spacing, inline styles and app.scss lines', () => {
+test('counts !important, px spacing, inline styles, app.scss lines and stylelint disables', () => {
   const counts = countStyles({
     scss: [
       `.a { color: red !important; margin: 0 4px; padding-inline-start: 2px;
          gap: var(--bq-space-2); font-size: 1rem; width: 10px;
          .b { row-gap: 1.5px !important; } }`,
+      `/* stylelint-disable block-no-empty -- Reason. */
+       .c {
+         // stylelint-disable-next-line color-no-hex -- Reason.
+         color: #fff; /* stylelint-disable-line */
+         /* stylelint-enable block-no-empty */
+         /* Mentions stylelint-disable in passing. */
+       }`,
     ],
     templates: [
       '<p style="color: red"></p><i style="x"></i>',
@@ -21,6 +28,7 @@ test('counts !important, px spacing, inline styles and app.scss lines', () => {
     inlineStyles: 2,
     pxSpacing: 3,
     appScssLines: 2,
+    stylelintDisables: 3,
   });
 });
 

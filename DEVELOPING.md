@@ -115,8 +115,8 @@ only when a migrated component's suppression is pruned.
 `ion-slides` (gone since Ionic 7) and `.icon-inner` (inside the shadow root of `ion-icon`).
 
 Old styling may only shrink. `pnpm check:ratchets` counts `!important` declarations, `style="…"` in
-templates, `px` in `margin`, `padding` and `gap`, and the lines of `src/app/app.scss`, and fails when a
-count differs from `tools/style-ratchet.json`. When a count falls, lower it there in the same commit;
+templates, `px` in `margin`, `padding` and `gap`, the lines of `src/app/app.scss` and the
+`stylelint-disable` comments in SCSS, and fails when a count differs from `tools/style-ratchet.json`. When a count falls, lower it there in the same commit;
 the file may not raise a value of the commit where the branch left `feature/redesign`.
 
 ### Browser end-to-end tests
