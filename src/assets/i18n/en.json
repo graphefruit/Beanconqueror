@@ -512,10 +512,6 @@
     "LAST_USE": "Last used",
     "SEARCH": "Search",
     "OVERVIEW": "Overview",
-    "THREE_DEE_TOUCH_ACTION_BREW": "Brew",
-    "THREE_DEE_TOUCH_ACTION_BEAN": "Bean",
-    "THREE_DEE_TOUCH_ACTION_PREPARATION": "Preparation method",
-    "THREE_DEE_TOUCH_ACTION_MILL": "Grinder",
     "TIMER_HOUR": "Hours",
     "TIMER_MINUTES": "Minutes",
     "TIMER_SECONDS": "Seconds",
@@ -576,9 +572,6 @@
             "WEIGHT_LOSS": "Weight loss"
         }
     },
-    "PAGE_SETTINGS_SHOW_ROASTING_SECTION": "Activate roasting section",
-    "PAGE_SETTINGS_SHOW_WATER_SECTION": "Activate water section",
-    "PAGE_SETTINGS_SHOW_CUPPING_SECTION": "Activate cupping section",
     "BEAN_DATA_BUY_DATE": "Buy date",
     "BEAN_SORT_CREATION_DATE": "Creation date",
     "BEAN_SORT_PURCHASE_DATE": "Purchase date",
@@ -831,7 +824,6 @@
     "CONNECT": "Connect",
     "DISCONNECT": "Disconnect",
     "SCALE": {
-        "CONNECTION_NOT_ESTABLISHED": "Scale not found, or connection could not be established",
         "CONNECTED_SUCCESSFULLY": "Scale connected",
         "DISCONNECTED_SUCCESSFULLY": "Scale disconnected",
         "DISCONNECT_FAILED": "Scale could not be disconnected",
@@ -846,8 +838,7 @@
             "BEAN_NOT_APPROVED": "Bean has not been approved yet, please try later again"
         },
         "BEAN_SUCCESSFULLY_SCANNED": "Bean successfully scanned",
-        "BEAN_SUCCESSFULLY_REFRESHED": "Bean successfully updated",
-        "IMAGES_GETTING_DOWNLOADED": "Downloading images"
+        "BEAN_SUCCESSFULLY_REFRESHED": "Bean successfully updated"
     },
     "SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE": "Keep scale connected even when app is in the background",
     "BREW_FLOW_WEIGHT": "Weight",
@@ -925,7 +916,6 @@
     "COFFEE_GRAMS_BREWED": "Grams brewed",
     "SMART_SCALE_MAXIMIZE_ON_START_TIMER": "Maximize realtime graphic on timer start",
     "PRESSURE": {
-        "CONNECTION_NOT_ESTABLISHED": "Pressure device not found, or connection could not be established",
         "CONNECTED_SUCCESSFULLY": "Pressure device connected",
         "DISCONNECTED_SUCCESSFULLY": "Pressure device disconnected",
         "DISCONNECT_FAILED": "Pressure device could not be disconnected",
@@ -933,8 +923,6 @@
         "STAY_CONNECTED_ON_APP_MINIMIZE": "Keep pressure device connected even when app is in the background",
         "INFORMATION_DESCRIPTION": "Supported devices are: Popsicle, Pressensor, Smart Espresso Profiler, Bookoo Espresso Monitor"
     },
-    "POPOVER_BLUETOOTH_ACTION_RECONNECT_SCALE": "Reconnect scale",
-    "POPOVER_BLUETOOTH_ACTION_RECONNECT_PRESSURE_DEVICE": "Reconnect pressure device",
     "POPOVER_SHOW_BREWS": "Show brews",
     "LAST_USED_GRIND_SIZE_SETTING": "Last grind setting",
     "LAST_USED_BEAN": "Last bean",
@@ -1120,7 +1108,6 @@
     "MANUAL_EXPORT_TO_VISUALIZER": "Export to Visualizer",
     "ONLY_FAVOURITES": "Only favorites",
     "TEMPERATURE": {
-        "CONNECTION_NOT_ESTABLISHED": "Temperature device not found, or connection could not be established",
         "CONNECTED_SUCCESSFULLY": "Temperature device connected",
         "DISCONNECTED_SUCCESSFULLY": "Temperature device disconnected",
         "DISCONNECT_FAILED": "Temperature device could not be disconnected",
@@ -1130,7 +1117,6 @@
         "LOG": "Activate log files for temperature device",
         "THRESHOLD_ACTIVE": "Start timer with predefined temperature"
     },
-    "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Reconnect temperature device",
     "PRESSURE_DEVICE_JUST_VISIBLE_ON_ESPRESSO": "Pressure device is only usable with the preparation style 'Espresso'",
     "SMART_SCALE_ACAIA_HEARTBEAT_TIMER": "Heartbeat timer - Just for Acaia Scales",
     "SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP": "Only used for Acaia scales! - Older Acaia scales need a heartbeat signal, if you encounter issues, try to set the heartbeat to a higher frequency",
@@ -1146,7 +1132,6 @@
     "PAGE_SETTINGS_BEST_BREW_DESCRIPTION": "Mark your best brew for a specific bean. Each bean just can have one best brew instead of multiple favourites.",
     "PAGE_SETTINGS_TAB_BLUETOOTH_REFRACTOMETER": "Refractometer device",
     "REFRACTOMETER": {
-        "CONNECTION_NOT_ESTABLISHED": "Refractometer device not found, or connection could not be established",
         "CONNECTED_SUCCESSFULLY": "Refractometer device connected",
         "DISCONNECTED_SUCCESSFULLY": "Refractometer device disconnected",
         "DISCONNECT_FAILED": "Refractometer device could not be disconnected",
@@ -1226,7 +1211,6 @@
     "NAV_GRAPH_SECTION": "Graphs",
     "DELETE_GRAPH_QUESTION": "Do you want to delete this graph?",
     "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Show archived graphs",
-    "PAGE_SETTINGS_SHOW_GRAPH_SECTION": "Activate graph section",
     "EDIT_GRAPH": "Edit graph",
     "ADD_GRAPH": "Add graph",
     "GRAPH": {
@@ -1278,7 +1262,6 @@
         "BEAN_DESCRIPTION": "Image of the bean: {{content}}",
         "BEAN_PHOTO": "Photo of the bean"
     },
-    "POPOVER_BLUETOOTH_ACTION_RECONNECT_REFRACTOMETER": "Reconnect refractometer device",
     "PAGE_SETTINGS_LANGUAGE_ITALIAN": "Italiano",
     "PAGE_SETTINGS_LANGUAGE_POLISH": "Polish",
     "BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION": "You need to reset your timer first before you can start",
@@ -2442,7 +2425,6 @@
         "CUSTOM": "Custom",
         "SHOWN_AS": "Shown as {{sample}}",
         "SHOWN_AS_STARS": "Shown as stars with {{sample}}",
-        "CUSTOM_VALUE": "Up to {{max}} in steps of {{step}}",
         "MAX": "Highest rating",
         "BREWS_ABOVE": "Brews rated higher than {{max}}: {{count}}. They stay stored unchanged and are then shown as above the scale.",
         "BEANS_ABOVE": "Beans rated higher than {{max}}: {{count}}. They stay stored unchanged and are then shown as above the scale.",
