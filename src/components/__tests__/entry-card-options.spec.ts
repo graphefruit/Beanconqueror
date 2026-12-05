@@ -6,7 +6,6 @@ import { ModalController, Platform } from '@ionic/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { Graph } from '../../classes/graph/graph';
-import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
 import { Water } from '../../classes/water/water';
 import { UIAlert } from '../../services/uiAlert';
@@ -33,7 +32,6 @@ import { PreparationCommands } from '../../stores/preparations/preparation-comma
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterCommands } from '../../stores/waters/water-commands';
 import { GraphInformationCardComponent } from '../graph-information-card/graph-information-card.component';
-import { PreparationInformationCardComponent } from '../preparation-information-card/preparation-information-card.component';
 import { WaterInformationCardComponent } from '../water-information-card/water-information-card.component';
 
 /**
@@ -42,12 +40,6 @@ import { WaterInformationCardComponent } from '../water-information-card/water-i
  */
 describe('the options button of a list entry', () => {
   const cards: [string, Type<unknown>, string, () => { name: string }][] = [
-    [
-      'preparation method',
-      PreparationInformationCardComponent,
-      'preparation',
-      () => new Preparation(),
-    ],
     ['water', WaterInformationCardComponent, 'water', () => new Water()],
     ['graph', GraphInformationCardComponent, 'graph', () => new Graph()],
   ];

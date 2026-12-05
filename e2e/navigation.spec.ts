@@ -57,7 +57,7 @@ test('preparation methods and grinders open from the profile and lead back', asy
   ).toBeVisible();
   // The sections belong to the profile, so its tab stays selected.
   await expectProfileTabSelected(page);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Profile' }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 
   await page.getByRole('button', { name: 'Grinders' }).click();
@@ -227,7 +227,7 @@ for (const { from, to, add } of [
     await expectProfileTabSelected(page);
 
     // Opened from elsewhere, back still leads to the profile.
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Back to Profile' }).click();
     await expect(page).toHaveURL(/\/home\/profile$/);
     await expect(
       page.getByRole('button', { name: /^Preparation methods/ }),
@@ -312,8 +312,8 @@ test('the brewing parameters page still links to the preparation methods', async
   await expectProfileTabSelected(page);
   await page
     .getByRole('banner')
-    .filter({ hasText: 'Methods' })
-    .getByRole('button', { name: 'Back', exact: true })
+    .filter({ hasText: 'Preparation methods' })
+    .getByRole('button', { name: 'Back to Profile' })
     .click();
   // The parameters page gave way to the methods; back is the group it came from.
   await expect(page).toHaveURL(/\/home\/profile\/settings\/bruehen$/);
@@ -324,9 +324,11 @@ async function screenTitleIsCut(page: Page, title: string): Promise<boolean> {
   const span = page.getByRole('banner').getByText(title, { exact: true });
   await expect(span).toBeVisible();
   return span.evaluate((element) => {
-    const inner = element
-      .closest('ion-title')!
-      .shadowRoot!.querySelector('.toolbar-title')!;
+    // The title of a V4 list is the heading of its head, which wraps.
+    const inner =
+      element
+        .closest('ion-title')
+        ?.shadowRoot?.querySelector('.toolbar-title') ?? element;
     return inner.scrollWidth > inner.clientWidth;
   });
 }
@@ -335,16 +337,16 @@ for (const language of [
   {
     name: 'English',
     preparations: 'Preparation methods',
-    preparationsTitle: 'Methods',
+    preparationsTitle: 'Preparation methods',
     grinders: 'Grinders',
-    back: 'Back',
+    back: 'Back to Profile',
   },
   {
     name: 'German',
     preparations: 'Zubereitungsmethoden',
-    preparationsTitle: 'Methoden',
+    preparationsTitle: 'Zubereitungen',
     grinders: 'Mühlen',
-    back: 'Zurück',
+    back: 'Zurück zu Profil',
   },
 ] as const) {
   test(`the preparation and grinder titles fit the header in ${language.name}`, async ({
@@ -444,7 +446,7 @@ async function addGrinderFromProfile(page: Page): Promise<void> {
   await page.getByRole('textbox', { name: /^Name/ }).fill('Comandante C40');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Profile' }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 }
 
@@ -454,7 +456,7 @@ async function addPreparationFromProfile(page: Page): Promise<void> {
   await page.getByText('V60', { exact: true }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Profile' }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 }
 
@@ -618,7 +620,7 @@ test('the barista mode is listed under equipment once a Sanremo YOU method exist
   ).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Profile' }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 
   // The barista mode itself needs the machine, so the row is checked only.

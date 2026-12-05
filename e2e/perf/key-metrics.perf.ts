@@ -84,7 +84,7 @@ const PAGES: Record<
   preparations: {
     tab: 'Methods',
     profile: /^Preparation methods/,
-    content: () => ({ selector: 'preparation preparation-information-card' }),
+    content: () => ({ selector: 'preparation app-preparation-card' }),
   },
   mills: {
     tab: 'Grinders',

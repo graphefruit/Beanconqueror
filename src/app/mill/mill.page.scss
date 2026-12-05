@@ -1,19 +1,8 @@
-.list-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-2);
-  padding-block: var(--bq-space-2);
-  padding-inline: var(--bq-gutter);
-}
-
-ion-searchbar {
-  padding: 0;
-}
-
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--bq-space-2);
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
 }
 
 // A filter chip: 32 visible, a touch target of 44 through its padding box.
@@ -56,6 +45,12 @@ ion-searchbar {
 
 app-virtual-list {
   padding-block-start: var(--bq-space-2);
+}
+
+// The "+" 16 from the edges of the list, as on every V4 list.
+ion-fab[slot='fixed'] {
+  inset-block-end: calc(var(--bq-space-4) + var(--ion-safe-area-bottom));
+  inset-inline-end: var(--bq-space-4);
 }
 
 .empty {

@@ -227,7 +227,9 @@ test('sorted parameters change the order of the brew form', async ({
   ]);
 });
 
-test('custom parameters of a method replace the global ones for that method only', async ({
+// The menu of the method list no longer opens the custom parameters (K9); the form of a
+// method takes them over with "What do you record?" and brings this test back (BQ-988).
+test.fixme('custom parameters of a method replace the global ones for that method only', async ({
   page,
 }) => {
   await page.getByRole('tab', { name: 'Profile' }).click();

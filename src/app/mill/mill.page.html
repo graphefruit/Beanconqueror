@@ -1,6 +1,13 @@
 <ion-header>
-  <app-header singleLine [title]="'NAV_MILL' | translate" [count]="openCount() || undefined">
-    <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
+  <app-header class="bq-list-bar" singleLine title="">
+    <ion-back-button
+      header-slot="start"
+      class="bq-backlink"
+      icon="chevron-back-outline"
+      [text]="'NAV_PROFILE' | translate"
+      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: 'NAV_PROFILE' | translate }"
+      defaultHref="/home/profile"
+    />
     @if (mergeOffered()) {
       <ion-button
         header-slot="end"
@@ -65,7 +72,7 @@
       <!-- Last in the list: it floats over the bottom right corner of the list; not beside an open form. -->
       @if (!paneForming()) {
         <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-          <ion-fab-button color="accent" [attr.aria-label]="'ADD_MILL' | translate" (click)="add()">
+          <ion-fab-button class="bq-fab" color="accent" [attr.aria-label]="'ADD_MILL' | translate" (click)="add()">
             <ion-icon name="add" aria-hidden="true" />
           </ion-fab-button>
         </ion-fab>
@@ -111,28 +118,21 @@
 </app-split-view>
 
 <ng-template #listHead>
-  @if (showSearch() || showArchiveChip()) {
-    <div class="list-head">
-      @if (showSearch()) {
-        <ion-searchbar
-          [value]="query()"
-          [placeholder]="'MILL_SEARCH' | translate"
-          [searchName]="'MILL_SEARCH' | translate"
-          (ionInput)="search($event)"
-        />
-      }
-      @if (showArchiveChip()) {
-        <div class="chips">
-          <button
-            type="button"
-            class="archive-chip"
-            [attr.aria-pressed]="segment() === 'archive'"
-            (click)="toggleArchive()"
-          >
-            {{ 'TAB_ARCHIVE' | translate }} <span class="count">{{ archiveCount() }}</span>
-          </button>
-        </div>
-      }
-    </div>
-  }
+  <!-- The head of the V4 lists: the title, the search while there are grinders. -->
+  <app-list-head
+    [title]="'NAV_MILL' | translate"
+    titleId="mill-list-title"
+    [searchName]="'MILL_SEARCH' | translate"
+    [searchable]="showSearch()"
+    [query]="query()"
+    (searched)="query.set($event)"
+  >
+    @if (showArchiveChip()) {
+      <div class="chips">
+        <button type="button" class="archive-chip" [attr.aria-pressed]="segment() === 'archive'" (click)="toggleArchive()">
+          {{ 'TAB_ARCHIVE' | translate }} <span class="count">{{ archiveCount() }}</span>
+        </button>
+      </div>
+    }
+  </app-list-head>
 </ng-template>

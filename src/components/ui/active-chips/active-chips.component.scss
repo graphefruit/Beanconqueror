@@ -1,0 +1,58 @@
+// Under the search, which keeps 8 below it, and 8 above the list: chips 32
+// high (a touch target of 44) and the count beside them.
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bq-space-2);
+  padding: 0 var(--bq-gutter) var(--bq-space-2);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-space-8);
+  padding: var(--bq-space-1) var(--bq-space-2) var(--bq-space-1)
+    var(--bq-space-3);
+  border: 1px solid var(--bq-text-primary);
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  text-align: start;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--bq-space-1) / 2) 0;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+
+  ion-icon {
+    flex: none;
+    font-size: var(--bq-space-4);
+  }
+}
+
+.status {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

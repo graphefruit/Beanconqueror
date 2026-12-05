@@ -57,8 +57,10 @@ const LISTS: List[] = [
     name: 'preparation methods',
     open: (page) => openFromProfile(page, 'Preparation methods'),
     add: 'Add preparation method',
-    card: 'preparation preparation-information-card',
+    card: 'preparation app-preparation-card',
     options: /^More actions for /,
+    expand: (card) =>
+      card.getByRole('button', { expanded: false }).first().click(),
     opens: (page) =>
       page.locator('ion-modal').getByText('V60', { exact: true }),
   },

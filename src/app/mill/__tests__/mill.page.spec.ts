@@ -171,18 +171,17 @@ describe('MillPage', () => {
     expect(names(shown)).toEqual(['Hand grinder', 'Zassenhaus']);
   });
 
-  it('offers the search from nine current grinders on, by a word of the name', () => {
+  it('offers the search as soon as there is a grinder, by a word of the name', () => {
     const shown = page();
-    const eight = Array.from({ length: 8 }, (_, i) => mill(`Grinder ${i}`));
-    entries.set([...eight, mill('Mahlkönig EK43', true)]);
     expect(shown.showSearch()).toBeFalse();
-    shown.query.set('ek');
-    expect(names(shown).length).toBe(8);
-
-    entries.set([...eight, mill('Mahlkönig EK43')]);
+    entries.set([mill('Grinder 1'), mill('Mahlkönig EK43', true)]);
     expect(shown.showSearch()).toBeTrue();
-    expect(names(shown)).toEqual(['Mahlkönig EK43']);
+    shown.query.set('ek');
+    expect(names(shown)).toEqual([]);
     expect(shown.searching()).toBeTrue();
+
+    entries.set([mill('Grinder 1'), mill('Mahlkönig EK43')]);
+    expect(names(shown)).toEqual(['Mahlkönig EK43']);
   });
 
   it('opens one card at a time', () => {
@@ -512,11 +511,17 @@ describe('MillPage', () => {
     expect(shown.open()).toBe('Hand');
   });
 
-  it('switches between the current grinders and the archive and searches', () => {
-    const shown = page();
-    shown.search(new CustomEvent('ionInput', { detail: { value: 'ni' } }));
-    expect(shown.query()).toBe('ni');
-    shown.search(new CustomEvent('ionInput', { detail: { value: null } }));
-    expect(shown.query()).toBe('');
+  it('heads the list with its title and searches what the head reports', async () => {
+    entries.set([mill('Niche'), mill('Hand')]);
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-list-head h1')).not.toBeNull();
+    element
+      .querySelector('ion-searchbar')
+      .dispatchEvent(new CustomEvent('ionInput', { detail: { value: 'ni' } }));
+    expect(fixture.componentInstance.query()).toBe('ni');
+    expect(names(fixture.componentInstance)).toEqual(['Niche']);
   });
 });

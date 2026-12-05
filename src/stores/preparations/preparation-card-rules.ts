@@ -6,6 +6,7 @@ import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
 import { lastUsedText } from '../mills/mill-card-rules';
 import { MachinePower, switchesMachinePower } from './preparation-device-rules';
+import { styleKey } from './preparation-list-rules';
 import { preparationIcon } from './preparation-rules';
 import { styleOf } from './preparation-type-rules';
 
@@ -59,7 +60,7 @@ export function preparationCardFacts(
       : undefined;
   return {
     icon: preparationIcon(preparation.type),
-    styleKey: `PREPARATION_STYLE_${styleOf(preparation).replace(' ', '_')}`,
+    styleKey: styleKey(styleOf(preparation)),
     machine,
     machineState: switchesMachinePower(device)
       ? machineState(power)
@@ -73,8 +74,14 @@ export function preparationCardFacts(
   };
 }
 
+/** Today and yesterday as words within the sentence "412 brews · today". */
+const SENTENCE_WORDS: Readonly<Record<string, string>> = {
+  TODAY: 'PREPARATION_LIST_TODAY',
+  YESTERDAY: 'PREPARATION_LIST_YESTERDAY',
+};
+
 /**
- * When a method was used last: "Today", "Yesterday", else the date of unix
+ * When a method was used last: "today", "yesterday", else the date of unix
  * seconds `at`, with the year only outside the year of `now`; undefined
  * without a brew or for one without a time.
  */
@@ -85,7 +92,12 @@ export function preparationLastUsed(
   now: moment.Moment = moment(),
 ): string | undefined {
   const thisYear = at !== undefined && moment.unix(at).isSame(now, 'year');
-  return lastUsedText(at, thisYear ? formats.date : formats.withYear, t, now);
+  return lastUsedText(
+    at,
+    thisYear ? formats.date : formats.withYear,
+    (key) => t(SENTENCE_WORDS[key] ?? key),
+    now,
+  );
 }
 
 /**

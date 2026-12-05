@@ -1,14 +1,23 @@
+import { PREPARATION_SORT_AFTER } from '../../../enums/preparations/preparationSortAfter';
+import { PREPARATION_SORT_ORDER } from '../../../enums/preparations/preparationSortOrder';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { EquipmentUsage } from '../../brews/brew-usage.store';
 import {
+  activeChips,
   afterBack,
   DEFAULT_LIST_STATE,
   filterCount,
   isDefaultList,
+  listRows,
+  listSortOf,
+  orderKey,
   preparationList,
   PreparationListState,
   showsArchiveRow,
+  showsListStatus,
+  storedSortOf,
+  withoutChip,
 } from '../preparation-list-rules';
 
 const S = PREPARATION_STYLE_TYPE;
@@ -144,5 +153,160 @@ describe('the state of the list', () => {
       state({ sort: 'name' }),
     );
     expect(afterBack(state({ sort: 'name' }))).toBeUndefined();
+  });
+});
+
+describe('the rows of the list', () => {
+  const kinds = (rows: readonly { kind: string }[]) =>
+    rows.map((row) => row.kind);
+
+  it('ends the current methods with the archive row, the first card first', () => {
+    const list = preparationList(PREPS, USAGE, DEFAULT_LIST_STATE);
+    const rows = listRows(list, DEFAULT_LIST_STATE, true);
+
+    expect(kinds(rows)).toEqual(['card', 'card', 'card', 'archiveRow']);
+    expect(rows.map((row) => row.key)).toEqual(['b', 'a', 'c', 'archive-row']);
+    expect(rows[0]).toEqual(jasmine.objectContaining({ first: true }));
+    expect(rows[1]).toEqual(jasmine.objectContaining({ first: false }));
+    expect(rows[3]).toEqual(jasmine.objectContaining({ count: 2 }));
+  });
+
+  it('puts archived hits of a search under their head', () => {
+    const searching = state({ query: 'espresso' });
+    const rows = listRows(
+      preparationList(PREPS, USAGE, searching),
+      searching,
+      true,
+    );
+
+    expect(kinds(rows)).toEqual(['card', 'archiveHead', 'card']);
+    expect(rows[1]).toEqual(jasmine.objectContaining({ count: 1 }));
+    expect(rows[2]).toEqual(jasmine.objectContaining({ first: false }));
+  });
+
+  it('leaves the archive out where the settings hide it', () => {
+    const searching = state({ query: 'espresso' });
+
+    expect(
+      kinds(
+        listRows(preparationList(PREPS, USAGE, searching), searching, false),
+      ),
+    ).toEqual(['card']);
+    expect(
+      kinds(
+        listRows(
+          preparationList(PREPS, USAGE, DEFAULT_LIST_STATE),
+          DEFAULT_LIST_STATE,
+          false,
+        ),
+      ),
+    ).toEqual(['card', 'card', 'card']);
+  });
+
+  it('has no rows without methods', () => {
+    expect(
+      listRows(
+        preparationList([], USAGE, DEFAULT_LIST_STATE),
+        DEFAULT_LIST_STATE,
+        true,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('what the head of the list shows', () => {
+  it('counts what it shows once a search, the archive or a filter narrows it', () => {
+    expect(showsListStatus(DEFAULT_LIST_STATE)).toBeFalse();
+    expect(
+      showsListStatus(state({ sort: 'name', reversed: true })),
+    ).toBeFalse();
+    expect(showsListStatus(state({ query: ' ' }))).toBeFalse();
+    expect(showsListStatus(state({ query: 'v' }))).toBeTrue();
+    expect(showsListStatus(state({ show: 'archive' }))).toBeTrue();
+    expect(showsListStatus(state({ styles: [S.ESPRESSO] }))).toBeTrue();
+  });
+
+  it('names the state shown and the chosen styles as chips', () => {
+    expect(activeChips(DEFAULT_LIST_STATE)).toEqual([]);
+    expect(activeChips(state({ show: 'archive' }))).toEqual([
+      { key: 'show', labels: ['PREPARATION_LIST_SHOW_ARCHIVE'] },
+    ]);
+    expect(
+      activeChips(state({ show: 'all', styles: [S.ESPRESSO, S.POUR_OVER] })),
+    ).toEqual([
+      { key: 'show', labels: ['PREPARATION_LIST_SHOW_ALL'] },
+      {
+        key: 'styles',
+        labels: ['PREPARATION_STYLE_ESPRESSO', 'PREPARATION_STYLE_POUR_OVER'],
+      },
+    ]);
+  });
+
+  it('removes what a chip names', () => {
+    const narrowed = state({
+      show: 'archive',
+      styles: [S.ESPRESSO],
+      sort: 'name',
+    });
+
+    expect(withoutChip(narrowed, 'show')).toEqual(
+      state({ styles: [S.ESPRESSO], sort: 'name' }),
+    );
+    expect(withoutChip(narrowed, 'styles')).toEqual(
+      state({ show: 'archive', sort: 'name' }),
+    );
+  });
+
+  it('words the order in the terms of the sort', () => {
+    expect(orderKey('lastUsed', false)).toBe('PREPARATION_LIST_ORDER_RECENT');
+    expect(orderKey('lastUsed', true)).toBe('PREPARATION_LIST_ORDER_UNUSED');
+    expect(orderKey('name', false)).toBe('PREPARATION_LIST_ORDER_AZ');
+    expect(orderKey('name', true)).toBe('PREPARATION_LIST_ORDER_ZA');
+    expect(orderKey('style', true)).toBe('PREPARATION_LIST_ORDER_STYLE_BACK');
+    expect(orderKey('brews', false)).toBe('PREPARATION_LIST_ORDER_MOST');
+    expect(orderKey('brews', true)).toBe('PREPARATION_LIST_ORDER_FEWEST');
+  });
+});
+
+describe('the stored sort of the list', () => {
+  const AFTER = PREPARATION_SORT_AFTER;
+  const ORDER = PREPARATION_SORT_ORDER;
+
+  it('reads the sort stored before: by name, by type as by style, else used last first', () => {
+    expect(
+      listSortOf({ sort_after: AFTER.NAME, sort_order: ORDER.DESCENDING }),
+    ).toEqual({ sort: 'name', reversed: true });
+    expect(
+      listSortOf({ sort_after: AFTER.TYPE, sort_order: ORDER.ASCENDING }),
+    ).toEqual({ sort: 'style', reversed: false });
+    expect(
+      listSortOf({ sort_after: AFTER.UNKNOWN, sort_order: ORDER.UNKNOWN }),
+    ).toEqual({ sort: 'lastUsed', reversed: false });
+    expect(listSortOf(undefined)).toEqual({
+      sort: 'lastUsed',
+      reversed: false,
+    });
+  });
+
+  it('stores every sort so that it reads back the same', () => {
+    for (const sort of ['lastUsed', 'name', 'style', 'brews'] as const) {
+      for (const reversed of [false, true]) {
+        expect(listSortOf(storedSortOf({ sort, reversed }))).toEqual({
+          sort,
+          reversed,
+        });
+      }
+    }
+  });
+
+  it('stores used last first as no sort, which the choosers read as stored order', () => {
+    expect(storedSortOf({ sort: 'lastUsed', reversed: false })).toEqual({
+      sort_after: AFTER.UNKNOWN,
+      sort_order: ORDER.UNKNOWN,
+    });
+    expect(storedSortOf({ sort: 'lastUsed', reversed: true })).toEqual({
+      sort_after: AFTER.UNKNOWN,
+      sort_order: ORDER.DESCENDING,
+    });
   });
 });

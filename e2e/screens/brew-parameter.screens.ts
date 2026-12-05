@@ -121,7 +121,9 @@ test('brew parameter pages', async ({ page }) => {
   );
 });
 
-test('custom parameter tabs of a method', async ({ page }) => {
+// The menu of the list no longer opens the parameters (K9); the form takes them
+// over with "What do you record?" (BQ-988).
+test.fixme('custom parameter tabs of a method', async ({ page }) => {
   test.setTimeout(300_000);
   await startWithPreparations(page);
   await preparationAction(page, PREPARATIONS.espresso, 'Customize parameters');

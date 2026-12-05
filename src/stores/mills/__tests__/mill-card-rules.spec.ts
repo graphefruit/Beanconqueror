@@ -8,7 +8,6 @@ import {
   millCardFacts,
   millMatches,
   scaleKindKey,
-  SEARCH_FROM_ACTIVE_MILLS,
 } from '../mill-card-rules';
 
 type Mill = DeepReadonly<IMill>;
@@ -168,10 +167,6 @@ describe('millMatches', () => {
       'Niche Zero',
     ]);
     expect(millMatches(mills, '  ')).toEqual(mills);
-  });
-
-  it('offers the search from nine active grinders on', () => {
-    expect(SEARCH_FROM_ACTIVE_MILLS).toBe(9);
   });
 });
 

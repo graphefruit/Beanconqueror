@@ -180,9 +180,9 @@ test('the brew filter chooses several methods and leaves them sorted by language
       seededPreparation(data, PREPARATIONS.v60).config.uuid,
     ]);
 
-  // The page reads the stored methods: unsorted, it keeps their stored order.
+  // The page reads the stored methods, used last first.
   await openPreparationPage(page);
   await expect
     .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.v60, PREPARATIONS.espresso, PREPARATIONS.jebena]);
+    .toEqual([PREPARATIONS.espresso, PREPARATIONS.v60, PREPARATIONS.jebena]);
 });

@@ -1,17 +1,18 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, showTab } from './support/beans';
+import { dialogsClosed } from './support/beans';
 import {
   createPreparationDataSet,
   ESPRESSO_NOTE,
+  openPreparationDetail,
   preparationAction,
   preparationCard,
   preparationField,
   preparationNames,
   PREPARATIONS,
-  preparationSegment,
   seededPreparation,
+  showPreparationArchive,
   startWithPreparations,
   storedPreparation,
   storedPreparations,
@@ -72,8 +73,8 @@ test('saving an edited method stores the changed values', async ({ page }) => {
   await dialogsClosed(page);
   await expect(preparationCard(page, 'Lever machine')).toBeVisible();
   expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.v60,
     'Lever machine',
+    PREPARATIONS.v60,
     PREPARATIONS.jebena,
   ]);
 
@@ -178,8 +179,8 @@ test('leaving the dialog drops the changes without a question', async ({
   }
 
   expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.v60,
     PREPARATIONS.espresso,
+    PREPARATIONS.v60,
     PREPARATIONS.jebena,
   ]);
   expect(await storedPreparations(page)).toEqual(data.PREPARATION);
@@ -201,29 +202,27 @@ test('"Archived?" in the dialog moves the method to the archive', async ({
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
 
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.v60,
-    PREPARATIONS.espresso,
-  ]);
-  await showTab(preparationSegment(page, 'Archive'));
-  // As stored, not by name.
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.jebena,
-    PREPARATIONS.archived,
-  ]);
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual([PREPARATIONS.espresso, PREPARATIONS.v60]);
+  await showPreparationArchive(page);
+  // Used last first; the Jebena was never used.
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual([PREPARATIONS.archived, PREPARATIONS.jebena]);
   expect((await storedPreparation(page, PREPARATIONS.jebena))?.finished).toBe(
     true,
   );
 });
 
-test('a tap on a card and "Details" show the method read-only', async ({
+test('"All details" and "Details" show the method read-only', async ({
   page,
 }) => {
   await startWithPreparations(page);
   const details = page.getByRole('dialog', { name: 'Preparation details' });
 
   for (const open of [
-    () => preparationCard(page, PREPARATIONS.v60).locator('ion-card').click(),
+    () => openPreparationDetail(page, PREPARATIONS.v60),
     () => preparationAction(page, PREPARATIONS.v60, 'Details'),
   ]) {
     await open();

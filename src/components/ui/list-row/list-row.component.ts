@@ -16,7 +16,8 @@ import { TranslatePipe } from '@ngx-translate/core';
  * the name and a line below it, that opens and closes the card
  * (aria-expanded) and takes a tap anywhere on the card. What an open card
  * adds, usually the action bar, follows right below the button; the values
- * (`[bqValues]`) come after it. A screen reader says the title and then
+ * (`[bqValues]`) come after it, and below them what only an open card
+ * shows (`[bqExtra]`), e.g. "All details". A screen reader says the title and then
  * `said`, the values in words (", 12 brews, …"), as the name of the button;
  * the line below the title and the values are only shown. Beside a detail
  * on a wide tablet (`current` set), the button chooses the entry instead and
@@ -65,10 +66,20 @@ import { TranslatePipe } from '@ngx-translate/core';
         <ng-content />
       </div>
     }
-    <span class="values" aria-hidden="true">
-      <span class="shown"><ng-content select="[bqValues]" /></span>
+    <div class="values">
+      <span class="shown">
+        <span aria-hidden="true"><ng-content select="[bqValues]" /></span>
+        @if (expanded()) {
+          <div class="extra"><ng-content select="[bqExtra]" /></div>
+        }
+      </span>
       @if (current() === undefined) {
-        <span class="more" [class.word]="hint()">
+        <span
+          class="more"
+          aria-hidden="true"
+          [class.word]="hint()"
+          [class.beside]="hintBeside()"
+        >
           @if (hint()) {
             {{
               (expanded() ? 'LIST_ROW_SHOW_LESS' : 'LIST_ROW_SHOW_MORE')
@@ -78,7 +89,7 @@ import { TranslatePipe } from '@ngx-translate/core';
           <ion-icon name="chevron-down-outline" />
         </span>
       }
-    </span>
+    </div>
   `,
 })
 export class ListRowComponent {
@@ -93,6 +104,11 @@ export class ListRowComponent {
   public readonly current = input<boolean | undefined>(undefined);
   /** The first card of a list names the gesture beside its chevron. */
   public readonly hint = input(false);
+  /**
+   * The words of the gesture stay beside the values where they fit: values
+   * as one sentence, not as pairs that need their width.
+   */
+  public readonly hintBeside = input(false);
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();
