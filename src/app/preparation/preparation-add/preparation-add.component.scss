@@ -1,27 +1,23 @@
-:host {
-  ion-card {
-    min-height: 185px;
+.intro {
+  margin: 0;
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
 
-    ion-icon {
-      width: 128px;
-      height: 128px;
-      /* stylelint-disable-next-line declaration-property-unit-disallowed-list -- Icon size, not text. */
-      font-size: 128px;
-    }
-  }
-  @media (max-width: 400px) {
-    ion-card {
-      min-height: 170px;
+// The search of the grid: 44 high, on the fill of the redesigned screens.
+ion-searchbar.search {
+  --background: var(--bq-surface-icon);
+  --border-radius: var(--bq-radius-tile);
+  --box-shadow: none;
+  --icon-color: var(--bq-text-secondary);
+  --placeholder-color: var(--bq-text-placeholder);
+  --placeholder-opacity: 1;
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-3) var(--bq-gutter) 0;
+}
 
-      ion-icon {
-        width: 96px;
-        height: 96px;
-        /* stylelint-disable-next-line declaration-property-unit-disallowed-list -- Icon size, not text. */
-        font-size: 96px;
-      }
-    }
-  }
-  .preparation-add-card {
-    background-color: var(--ion-color-light);
-  }
+.end {
+  height: var(--bq-space-4);
 }

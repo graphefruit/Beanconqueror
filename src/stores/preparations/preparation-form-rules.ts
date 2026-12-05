@@ -400,6 +400,32 @@ export function withChosenTools(
   return next;
 }
 
+/**
+ * The draft after the page of accessories stored its changes: the stored
+ * tools (`after`) in their order and with their names, each archived as the
+ * form had it when the form changed that against `before`; tools added in
+ * the form and not stored yet come last. Deleted tools are gone.
+ */
+export function withStoredTools(
+  draft: PreparationDraft,
+  before: readonly DeepReadonly<IPreparationTool>[],
+  after: readonly DeepReadonly<IPreparationTool>[],
+): PreparationDraft {
+  const inDraft = new Map(draft.tools.map((tool) => [tool.config.uuid, tool]));
+  const wasStored = new Map(before.map((tool) => [tool.config.uuid, tool]));
+  const tools = after.map((stored) => {
+    const own = inDraft.get(stored.config.uuid);
+    const old = wasStored.get(stored.config.uuid);
+    const changedHere = own && old && own.archived !== old.archived;
+    return {
+      ...(structuredClone(stored) as IPreparationTool),
+      archived: changedHere ? own.archived : stored.archived,
+    };
+  });
+  const added = draft.tools.filter((tool) => !wasStored.has(tool.config.uuid));
+  return { ...draft, tools: [...tools, ...added] };
+}
+
 /** Up to this many offered tools show as chips; more as one row with a sheet. */
 export const TOOL_CHIPS_MAX = 6;
 

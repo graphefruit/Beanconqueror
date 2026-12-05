@@ -1,0 +1,35 @@
+ion-content > ion-list.bq-rows:first-child {
+  margin-top: var(--bq-space-3);
+}
+
+ion-list.archive {
+  margin-top: var(--bq-space-3);
+}
+
+ion-item {
+  --min-height: 48px;
+}
+
+ion-icon[slot='start'] {
+  margin-inline-end: var(--bq-space-3);
+}
+
+.add ion-icon {
+  color: var(--bq-text-accent);
+}
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--bq-space-2);
+}
+
+.name {
+  font-size: var(--bq-type-body);
+}
+
+.brews {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

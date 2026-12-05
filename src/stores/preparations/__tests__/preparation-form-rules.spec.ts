@@ -19,6 +19,7 @@ import {
   toolSuggestions,
   toolSummary,
   withChosenTools,
+  withStoredTools,
   withType,
 } from '../preparation-form-rules';
 import { storedPreparation } from './preparation-fixtures';
@@ -521,5 +522,32 @@ describe('withChosenTools', () => {
     };
 
     expect(withChosenTools(draft, ['basket'], stored, newUuid)).toEqual(draft);
+  });
+});
+
+describe('withStoredTools', () => {
+  it('takes what the page of accessories stored and keeps what the form changed', () => {
+    const before = [tool('Paper', 'a'), tool('Cloth', 'b'), tool('Old', 'c')];
+    const after = [
+      tool('Hario paper', 'a', true),
+      tool('Cloth', 'b'),
+      tool('Leveler', 'd'),
+    ];
+    const draft = {
+      ...newPreparationDraft(T.V60, 'V60'),
+      tools: [
+        tool('Paper', 'a'),
+        tool('Cloth', 'b', true),
+        tool('Old', 'c'),
+        tool('Melodrip', 'new-1'),
+      ],
+    };
+
+    expect(withStoredTools(draft, before, after).tools).toEqual([
+      tool('Hario paper', 'a', true),
+      tool('Cloth', 'b', true),
+      tool('Leveler', 'd'),
+      tool('Melodrip', 'new-1'),
+    ]);
   });
 });

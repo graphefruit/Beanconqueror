@@ -27,7 +27,6 @@ import { UIStorage } from '../../../../services/uiStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { createMockTranslateService } from '../../../../test-utils';
-import { PreparationEditComponent } from '../../preparation-edit/preparation-edit.component';
 import { PreparationEditToolComponent } from '../preparation-edit-tool.component';
 
 const T0 = 1_800_000_000_000;
@@ -182,14 +181,9 @@ async function startApp(_device: Device) {
     ],
   });
   // Not rendered: storing does not go through the template.
-  for (const component of [
-    PreparationEditToolComponent,
-    PreparationEditComponent,
-  ]) {
-    TestBed.overrideComponent(component, {
-      set: { template: '', imports: [] },
-    });
-  }
+  TestBed.overrideComponent(PreparationEditToolComponent, {
+    set: { template: '', imports: [] },
+  });
   const brewStorage = TestBed.inject(UIBrewStorage);
   const preparationStorage = TestBed.inject(UIPreparationStorage);
   await brewStorage.initializeStorage();
@@ -495,120 +489,5 @@ describe('PreparationEditToolComponent changing a tool', () => {
       undefined,
       PreparationEditToolComponent.COMPONENT_ID,
     );
-  });
-});
-
-describe('PreparationEditToolComponent opened from a form with unsaved changes', () => {
-  let device: Device;
-
-  beforeEach(() => {
-    spyOn(Date, 'now').and.returnValue(T0);
-    spyOn(UIAlert, 'getInstance').and.returnValue(undefined);
-    device = createDevice({ PREPARATION: [storedPreparation()], BREWS: [] });
-  });
-
-  const toolNames = (_preparation: { tools: PreparationTool[] }) =>
-    _preparation.tools.map(
-      (_tool) => `${_tool.name}${_tool.archived ? ' archived' : ''}`,
-    );
-
-  /**
-   * Opens the form of the stored preparation, renames it and adds a tool
-   * without saving, then does `_action` in the dialog of the tool at
-   * `_toolIndex`, as the app does.
-   */
-  async function changeToolFromForm(
-    _toolIndex: number,
-    _action: (_dialog: PreparationEditToolComponent) => unknown,
-  ) {
-    const app = await startApp(device);
-    app.editPreparationTool.and.callFake(
-      async (_preparation: Preparation, _tool: PreparationTool) => {
-        const dialog = openToolDialog(_preparation, _tool);
-        await _action(dialog);
-        return app.dismiss.calls.mostRecent()?.args[1] === 'saved';
-      },
-    );
-    const fixture = TestBed.createComponent(PreparationEditComponent);
-    fixture.componentRef.setInput(
-      'preparation',
-      TestBed.inject(PreparationStore).entries()[0],
-    );
-    const form = fixture.componentInstance;
-    form.data().name = 'V60 typed by user';
-    form.nextToolName = 'Grinder';
-    form.addTool();
-
-    await form.editTool(form.data().tools[_toolIndex]);
-
-    const [stored] = device.data.get('PREPARATION') as Preparation[];
-    return { app, form, stored };
-  }
-
-  for (const [name, action, storedTools] of [
-    [
-      'renamed',
-      async (_dialog: PreparationEditToolComponent) => {
-        _dialog.name.set('Scale renamed');
-        await _dialog.editTool();
-      },
-      ['Paper filter', 'Kettle', 'Scale renamed'],
-    ],
-    [
-      'archived',
-      (_dialog: PreparationEditToolComponent) => _dialog.archiveTool(),
-      ['Paper filter', 'Kettle', 'Scale archived'],
-    ],
-    [
-      'deleted',
-      (_dialog: PreparationEditToolComponent) => _dialog.deleteTool(),
-      ['Paper filter', 'Kettle'],
-    ],
-  ] as const) {
-    it(`stores only the ${name} tool, and the form keeps its unsaved changes`, async () => {
-      const { app, form, stored } = await changeToolFromForm(2, action);
-
-      expect(stored.name).toBe('V60');
-      expect(toolNames(stored)).toEqual([...storedTools]);
-      expect(
-        toolNames(app.preparationStorage.getByUUID(PREPARATION_UUID)),
-      ).toEqual([...storedTools]);
-      expect(form.data().name).toBe('V60 typed by user');
-      expect(toolNames(form.data())).toEqual([...storedTools, 'Grinder']);
-    });
-  }
-
-  it('stores a tool added in the form when it is changed in its dialog', async () => {
-    const { form, stored } = await changeToolFromForm(3, async (_dialog) => {
-      _dialog.name.set('Grinder renamed');
-      await _dialog.editTool();
-    });
-
-    expect(stored.name).toBe('V60');
-    expect(toolNames(stored)).toEqual([
-      'Paper filter',
-      'Kettle',
-      'Scale',
-      'Grinder renamed',
-    ]);
-    expect(form.data().name).toBe('V60 typed by user');
-    expect(toolNames(form.data())).toEqual(toolNames(stored));
-  });
-
-  it('changes nothing when the dialog is closed without storing', async () => {
-    const before = structuredClone(Object.fromEntries(device.data));
-
-    const { form } = await changeToolFromForm(2, (_dialog) =>
-      _dialog.dismiss(),
-    );
-
-    expect(Object.fromEntries(device.data)).toEqual(before);
-    expect(form.data().name).toBe('V60 typed by user');
-    expect(toolNames(form.data())).toEqual([
-      'Paper filter',
-      'Kettle',
-      'Scale',
-      'Grinder',
-    ]);
   });
 });

@@ -412,27 +412,9 @@ export class PreparationInformationCardComponent {
     await this.uiPreparationHelper.editPreparation(this.preparation());
   }
 
+  /** The form of a copy; only its "Save" adds the method. */
   public async repeatPreparation() {
-    this.uiAnalytics.trackEvent(
-      PREPARATION_TRACKING.TITLE,
-      PREPARATION_TRACKING.ACTIONS.REPEAT,
-    );
-    if (
-      !(await storedOrReported(
-        this.uiAlert,
-        async () =>
-          (await this.preparationCommands.add(
-            this.uiPreparationHelper.copyPreparation(
-              toLegacyPreparation(this.preparation()),
-            ),
-          )) !== undefined,
-      ))
-    ) {
-      return;
-    }
-    this.uiToast.showInfoToast(
-      'TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY',
-    );
+    await this.uiPreparationHelper.duplicatePreparation(this.preparation());
   }
 
   public async detail() {

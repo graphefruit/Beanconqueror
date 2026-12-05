@@ -3,16 +3,13 @@ import { inject, Injector, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateService } from '@ngx-translate/core';
-
 import { PreparationAddComponent } from '../app/preparation/preparation-add/preparation-add.component';
 import { PreparationConnectedDeviceComponent } from '../app/preparation/preparation-connected-device/preparation-connected-device.component';
 import { PreparationDetailComponent } from '../app/preparation/preparation-detail/preparation-detail.component';
 import { PreparationEditToolComponent } from '../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
-import { PreparationEditComponent } from '../app/preparation/preparation-edit/preparation-edit.component';
+import { PreparationFormComponent } from '../app/preparation/preparation-edit/preparation-form.component';
 import { PreparationSortToolsComponent } from '../app/preparation/preparation-sort-tools/preparation-sort-tools.component';
 import { Brew } from '../classes/brew/brew';
-import { Config } from '../classes/objectConfig/objectConfig';
 import { Preparation } from '../classes/preparation/preparation';
 import { PreparationTool } from '../classes/preparation/preparationTool';
 import {
@@ -29,7 +26,6 @@ import {
   toLegacyPreparation,
 } from '../stores/preparations/preparation.store';
 import { UIAnalytics } from './uiAnalytics';
-import { UIHelper } from './uiHelper';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIToast } from './uiToast';
 
@@ -40,8 +36,6 @@ import { UIToast } from './uiToast';
 @Service()
 export class UIPreparationHelper {
   private readonly modalController = inject(ModalController);
-  private readonly uiHelper = inject(UIHelper);
-  private readonly translate = inject(TranslateService);
   private readonly httpClient = inject(HttpClient);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiToast = inject(UIToast);
@@ -75,14 +69,20 @@ export class UIPreparationHelper {
     await modal.onWillDismiss();
   }
 
-  public async editPreparation(_preparation: DeepReadonly<IPreparation>) {
-    const modal = await this.modalController.create({
-      component: PreparationEditComponent,
-      componentProps: { preparation: _preparation },
-      id: PreparationEditComponent.COMPONENT_ID,
+  public editPreparation(_preparation: DeepReadonly<IPreparation>) {
+    return PreparationFormComponent.open(this.modalController, {
+      preparation: _preparation,
     });
-    await modal.present();
-    await modal.onWillDismiss();
+  }
+
+  /**
+   * The form of a copy of the method (`duplicatePreparation`): only "Save"
+   * adds it, without the machine, which stays with the method.
+   */
+  public duplicatePreparation(_preparation: DeepReadonly<IPreparation>) {
+    return PreparationFormComponent.open(this.modalController, {
+      copyOf: _preparation,
+    });
   }
   /**
    * The dialog stores the connection of the stored method. A `Preparation`
@@ -153,29 +153,6 @@ export class UIPreparationHelper {
     });
     await modal.present();
     await modal.onWillDismiss();
-  }
-
-  /** A copy of the method to add as a new one: new ids, no photos. */
-  public copyPreparation(_preparation: Preparation): Preparation {
-    const clonedPreparation: Preparation =
-      this.uiHelper.cloneData(_preparation);
-    // Reset the id and the timestamp, so we'll create a new one
-    clonedPreparation.config = new Config();
-    clonedPreparation.name =
-      this.translate.instant('COPY') + ' ' + clonedPreparation.name;
-
-    const newTools: Array<PreparationTool> = this.uiHelper.cloneData(
-      clonedPreparation.tools,
-    );
-    clonedPreparation.tools = [];
-    for (const tool of newTools) {
-      const newTool: PreparationTool = this.uiHelper.cloneData(tool);
-      clonedPreparation.addToolByObject(newTool);
-    }
-
-    // No attachments.
-    clonedPreparation.attachments = [];
-    return clonedPreparation;
   }
 
   public getConnectedDevice(_preparation: Preparation): PreparationDevice {

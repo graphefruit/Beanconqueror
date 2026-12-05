@@ -208,7 +208,6 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
   let entry: DeepReadonly<IPreparation>;
   let helper: jasmine.SpyObj<UIPreparationHelper>;
   let commands: jasmine.SpyObj<PreparationCommands>;
-  let copy: Preparation;
   let image: jasmine.SpyObj<UIImage>;
   let showInfoToast: jasmine.Spy;
   let modal: { present: jasmine.Spy; onWillDismiss: jasmine.Spy };
@@ -249,11 +248,9 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     helper = jasmine.createSpyObj<UIPreparationHelper>('UIPreparationHelper', [
       'editPreparation',
       'detailPreparation',
-      'copyPreparation',
+      'duplicatePreparation',
       'connectDevice',
     ]);
-    copy = new Preparation();
-    helper.copyPreparation.and.returnValue(copy);
     commands = jasmine.createSpyObj<PreparationCommands>(
       'PreparationCommands',
       ['add', 'archive'],
@@ -357,16 +354,11 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     expect(componentProps.preparation).toBe(entry);
   });
 
-  it('adds the copy of a changeable copy and tells of it', async () => {
-    const component = render().componentInstance;
+  it('opens the form of a copy of the method, which adds it', async () => {
+    await render().componentInstance.repeatPreparation();
 
-    await component.repeatPreparation();
-
-    changeableCopy(helper.copyPreparation.calls.mostRecent().args[0]);
-    expect(commands.add.calls.allArgs()).toEqual([[copy]]);
-    expect(showInfoToast).toHaveBeenCalledOnceWith(
-      'TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY',
-    );
+    expect(helper.duplicatePreparation.calls.allArgs()).toEqual([[entry]]);
+    expect(commands.add.calls.count()).toBe(0);
   });
 
   it('archives the method by its uuid', async () => {
@@ -454,7 +446,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
 
     expect(helper.detailPreparation.calls.count()).toBe(2);
     expect(helper.editPreparation.calls.count()).toBe(2);
-    expect(commands.add.calls.count()).toBe(1);
+    expect(helper.duplicatePreparation.calls.count()).toBe(1);
     expect(helper.connectDevice.calls.count()).toBe(2);
     expect(commands.archive.calls.count()).toBe(1);
     expect(image.viewPhotos.calls.count()).toBe(1);

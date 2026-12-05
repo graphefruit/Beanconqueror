@@ -1,39 +1,37 @@
-<ion-header>
-  <app-header [title]="'ADD_PREPARATION' | translate">
-    <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
-  </app-header>
-</ion-header>
-<ion-content>
-
-  <ion-grid>
-    <ion-row>
-      @for (choice of types; track choice.type) {
-        <ion-col size="6">
-          <ion-card button (click)="choosePreparation(choice.type)" class="preparation-add-card" tappable>
-            @if (choice.type !== 'CUSTOM_PREPARATION') {
-              <ion-card-content>
-                <div class="ion-text-center">
-                  <ion-icon aria-hidden="true" [name]="choice.icon" slot="icon-only" />
-                </div>
-                <div class="ion-text-center">
-                  {{'PREPARATION_TYPE_' + choice.type | translate}}
-                </div>
-              </ion-card-content>
-            } @else {
-              <ion-card-content>
-                <div class="ion-text-center">
-                  <ion-icon aria-hidden="true" name="beanconqueror-preparation-custom" slot="icon-only" />
-                </div>
-                <div class="ion-text-center" style="line-height:initial;">
-                  {{ 'PREPARATION_TYPE_ADD_CUSTOM' | translate }}
-                </div>
-              </ion-card-content>
-            }
-          </ion-card>
-        </ion-col>
-      }
-    </ion-row>
-  </ion-grid>
-</ion-content>
-<!-- Import empty for stretching content to full height and aligning footer to bottom -->
-<ion-footer />
+@if (chosenType(); as type) {
+  <app-preparation-form class="ion-page" [type]="type" [hideToastMessage]="hide_toast_message()" />
+} @else {
+  <ion-header>
+    <ion-toolbar class="bq-head">
+      <ion-buttons slot="start">
+        @if (current()) {
+          <ion-button [attr.aria-label]="'PREPARATION_FORM_TYPE_CHANGE_BACK' | translate" (click)="close()">
+            <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+          </ion-button>
+        } @else {
+          <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+            <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+          </ion-button>
+        }
+      </ion-buttons>
+      <ion-title>
+        <span role="heading" aria-level="1" tabindex="-1">{{
+          (current() ? 'PREPARATION_FORM_TYPE_CHANGE_TITLE' : 'PREPARATION_FORM_NEW_TITLE') | translate
+        }}</span>
+      </ion-title>
+    </ion-toolbar>
+  </ion-header>
+  <ion-content>
+    @if (current()) {
+      <p class="intro">{{ 'PREPARATION_FORM_TYPE_CHANGE_INTRO' | translate: { name: methodName() } }}</p>
+    }
+    <ion-searchbar
+      class="search"
+      [placeholder]="'PREPARATION_FORM_TYPE_SEARCH' | translate"
+      [value]="query()"
+      (ionInput)="query.set($any($event).detail.value ?? '')"
+    />
+    <app-type-grid [groups]="groups()" [selected]="current()" (chosen)="choose($event)" />
+    <div class="end"></div>
+  </ion-content>
+}

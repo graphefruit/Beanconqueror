@@ -1,0 +1,51 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    <ion-buttons slot="start">
+      <ion-button [attr.aria-label]="'PREPARATION_FORM_TYPE_CHANGE_BACK' | translate" (click)="back()">
+        <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+    <ion-title>
+      <span role="heading" aria-level="1" tabindex="-1">{{ 'PREPARATION_FORM_TOOLS' | translate }}</span>
+    </ion-title>
+    <ion-buttons slot="end">
+      <ion-button class="bq-text" [disabled]="current().length < 2" (click)="sort()">{{
+        'PREPARATION_FORM_TOOLS_PAGE_ORDER' | translate
+      }}</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  <ion-list class="bq-rows" inset>
+    <ion-item button detail="false" class="add" (click)="addTool()">
+      <ion-icon slot="start" name="add" aria-hidden="true" />
+      <span class="bq-action">{{ 'PREPARATION_FORM_TOOLS_ADD' | translate }}</span>
+    </ion-item>
+    @for (row of current(); track row.tool.config.uuid) {
+      <ion-item button detail="false" [attr.aria-label]="row.say" (click)="edit(row.tool)">
+        <span class="tool" aria-hidden="true">
+          <span class="name">{{ row.tool.name }}</span>
+          <span class="brews">{{ row.brews }}</span>
+        </span>
+      </ion-item>
+    }
+  </ion-list>
+  @if (archived().length > 0) {
+    <ion-list class="bq-rows archive" inset>
+      <ion-item button [attr.aria-expanded]="archiveOpen()" (click)="archiveOpen.set(!archiveOpen())">
+        <ion-icon slot="start" name="archive-outline" aria-hidden="true" />
+        <span>{{ 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE' | translate: { count: archived().length } }}</span>
+      </ion-item>
+      @if (archiveOpen()) {
+        @for (row of archived(); track row.tool.config.uuid) {
+          <ion-item button detail="false" [attr.aria-label]="row.say" (click)="edit(row.tool)">
+            <span class="tool" aria-hidden="true">
+              <span class="name">{{ row.tool.name }}</span>
+              <span class="brews">{{ row.brews }}</span>
+            </span>
+          </ion-item>
+        }
+      }
+    </ion-list>
+  }
+</ion-content>
