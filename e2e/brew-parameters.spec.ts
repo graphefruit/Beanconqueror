@@ -97,9 +97,9 @@ test('a filter method shows the default fields, sorted by the default order', as
     await expect(brewField(page, name), name).toHaveCount(0);
   }
   await expect(page.getByRole('button', { name: /^Water, / })).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: /^Preparation tools/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Accessories/ })).toHaveCount(
+    0,
+  );
   await expect(page.getByRole('button', { name: 'Add Photo' })).toHaveCount(0);
 
   // The bean comes first on screen and in the markup, which screen readers
@@ -242,12 +242,11 @@ test.fixme('custom parameters of a method replace the global ones for that metho
   // Ionic projects modal content into the dialog through a slot, so locators
   // cannot be chained below the dialog; the page behind it is hidden anyway.
   await setParameter(page, 'Use custom parameters', true);
-  // A filter method starts with the global set, but first drip time off.
+  // A method added "As template" starts with the global set.
   await expect(
     page.getByRole('checkbox', { name: /^First drip time/ }),
-  ).not.toBeChecked();
+  ).toBeChecked();
   await setParameter(page, 'Brew Temperature', false);
-  await setParameter(page, 'First drip time', true);
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await addPreparationMethod(page, 'Espresso Machine');

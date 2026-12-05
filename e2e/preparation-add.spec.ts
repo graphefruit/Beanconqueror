@@ -3,107 +3,128 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
 import {
+  addToolInForm,
   createPreparationDataSet,
+  dialogTitled,
+  formName,
+  preparationForm,
   preparationNames,
   PREPARATIONS,
   startWithPreparations,
   storedPreparations,
   toolChips,
-  toolField,
 } from './support/preparations';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Characterization of adding a preparation method as it works today: a sheet of the known types
- * and "Add custom method", then a second sheet for name, style and tools. A new method is stored
- * at the end, so it comes last on the unsorted page.
+ * Adding a preparation method (V4 K07, K08): the types as a grid of pictures in their groups,
+ * then the one form of a method, which asks once what the method records. A new method is
+ * stored at the end, so it comes last on the unsorted page.
  */
 
 interface StoredParameters {
+  use_custom_parameters: boolean;
   manage_parameters: Record<string, boolean>;
   default_last_coffee_parameters: Record<string, boolean>;
 }
 
-/** The name field of the second sheet. */
-const addName = (page: Page) =>
-  page
-    .locator('preparation-add-type')
-    .getByRole('textbox', { name: 'Name*', disabled: false });
+const grid = (page: Page) => dialogTitled(page, 'New method');
 
-async function chooseType(page: Page, type: string): Promise<void> {
+async function openTypes(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Add preparation method' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Add preparation method' }),
+    page.getByRole('heading', { level: 1, name: 'New method' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: type, exact: true }).click();
-  // A trial click waits until the sheet has finished sliding in.
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
 }
 
-test('the type sheet offers the known types, the machines and a custom method', async ({
+async function chooseType(page: Page, type: string): Promise<void> {
+  await openTypes(page);
+  await grid(page).getByRole('button', { name: type, exact: true }).click();
+  await expect(formName(page)).toBeVisible();
+}
+
+test('the type grid shows the types in their groups, the machines with how they are reached', async ({
   page,
 }) => {
   await startWithPreparations(page);
-  await page.getByRole('button', { name: 'Add preparation method' }).click();
+  await openTypes(page);
 
-  // Ionic puts the content of a dialog into it through a slot, so it is found by element.
-  const types = page.locator('preparation-add ion-card');
-  await expect(types.first()).toBeVisible();
-  const names = (await types.allInnerTexts()).map((name) => name.trim());
-  expect(names[0]).toBe('Add custom method');
-  expect(names).toEqual(
-    expect.arrayContaining([
-      'Meticulous',
-      'Sanremo YOU',
-      'V60',
-      'Chemex',
-      'Espresso Machine',
-      'French Press',
-    ]),
+  await expect(grid(page).getByRole('heading', { level: 2 })).toHaveText([
+    'Pourover',
+    'Immersion',
+    'Espresso',
+    'Pot & machine',
+  ]);
+  const pourOver = grid(page).getByRole('group', { name: 'Pourover' });
+  await expect(pourOver.getByRole('button').first()).toHaveAccessibleName(
+    'V60',
   );
-  expect(names.length).toBe(new Set(names).size);
+  await expect(
+    grid(page).getByRole('button', { name: 'Meticulous, Machine, Wi-Fi' }),
+  ).toBeVisible();
+  await expect(
+    grid(page).getByRole('button', { name: 'Gaggiuino, Machine, import only' }),
+  ).toBeVisible();
+  const own = grid(page)
+    .getByRole('group', { name: 'Pot & machine' })
+    .getByRole('button');
+  await expect(own.last()).toHaveAccessibleName('Own method');
 
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  // The search keeps the types a word of whose name starts with it.
+  await page
+    .locator('app-preparation-add')
+    .getByRole('searchbox')
+    .fill('press');
+  await expect
+    .poll(() =>
+      grid(page)
+        .getByRole('group')
+        .getByRole('button')
+        .evaluateAll((tiles) =>
+          tiles.map((tile) => tile.getAttribute('aria-label')),
+        ),
+    )
+    .toEqual(['Delter Press', 'French Press']);
+
+  await grid(page).getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
   expect(await storedPreparations(page)).toHaveLength(4);
 });
 
-test('a known type is added with its name, style and tools', async ({
+test('a known type is added with its name, style, accessories and the fields of its preset', async ({
   page,
 }) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);
 
   await chooseType(page, 'Chemex');
-  // The second sheet has neither a title nor a name.
-  await expect(page.getByRole('dialog')).toHaveAccessibleName('');
-  await expect(addName(page)).toHaveAccessibleName('Name*');
-  await expect(addName(page)).toHaveValue('Chemex');
+  await expect(formName(page)).toHaveValue('Chemex');
   await expect(
-    page.getByRole('button', { name: /^Preparation style\*, / }),
-  ).toHaveAccessibleName('Preparation style*, Pourover');
+    preparationForm(page).getByRole('button', { name: /^Type, / }),
+  ).toHaveAccessibleName('Type, Chemex');
+  await expect(
+    preparationForm(page).getByRole('button', { name: /^Style, / }),
+  ).toHaveAccessibleName('Style, Pourover');
+  // The tools of the pour-over V60 are offered, not chosen.
+  expect(await toolChips(page)).toEqual(['Paper filter', 'Metal filter']);
+  await expect(
+    preparationForm(page).getByRole('radio', {
+      name: /^The essentials, 8 fields: /,
+    }),
+  ).toBeChecked();
 
-  // Enter and the button add a tool; an empty name or one already there adds nothing.
-  await toolField(page).fill('Paper');
-  await toolField(page).press('Enter');
-  await toolField(page).fill('Metal');
-  await page.getByRole('button', { name: 'Add tool' }).click();
-  await page.getByRole('button', { name: 'Add tool' }).click();
-  await toolField(page).fill('Cloth');
-  await page.getByRole('button', { name: 'Add tool' }).click();
-  expect(await toolChips(page, 'preparation-add-type')).toEqual([
-    'Paper',
-    'Metal',
-    'Cloth',
+  await preparationForm(page)
+    .getByRole('button', { name: 'Paper filter' })
+    .click();
+  await addToolInForm(page, 'Cloth');
+  // The tools of the method first, then the suggestions.
+  expect(await toolChips(page)).toEqual([
+    'Paper filter ✓',
+    'Cloth ✓',
+    'Metal filter',
   ]);
-  // A tap on a chip removes the tool.
-  await page.getByRole('button', { name: 'Remove tool: Metal' }).click();
-  expect(await toolChips(page, 'preparation-add-type')).toEqual([
-    'Paper',
-    'Cloth',
-  ]);
-  await addName(page).fill('Chemex 6 cups');
+  await formName(page).fill('Chemex 6 cups');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(
@@ -130,90 +151,79 @@ test('a known type is added with its name, style and tools', async ({
     type: 'CHEMEX',
     style_type: 'POUR OVER',
     finished: false,
-    use_custom_parameters: false,
+    use_custom_parameters: true,
     attachments: [],
     tools: [
       {
-        name: 'Paper',
+        name: 'Paper filter',
         archived: false,
-        config: {
-          uuid: expect.any(String),
-          unix_timestamp: expect.any(Number),
-        },
+        config: { uuid: expect.any(String) },
       },
-      {
-        name: 'Cloth',
-        archived: false,
-        config: {
-          uuid: expect.any(String),
-          unix_timestamp: expect.any(Number),
-        },
-      },
+      { name: 'Cloth', archived: false, config: { uuid: expect.any(String) } },
     ],
     config: {
       uuid: expect.any(String),
-      unix_timestamp: expect.any(Number),
-      created_at: expect.any(Number),
-      updated_at: expect.any(Number),
       rev: 1,
       updated_by: device?.device_id,
     },
   });
-  // A method that is not an espresso starts without the time of the first drop.
+  // "The essentials" of a pour-over: no first drop, but water and temperature.
   const parameters = added as unknown as StoredParameters;
   expect(parameters.manage_parameters.coffee_first_drip_time).toBe(false);
-  expect(parameters.default_last_coffee_parameters.coffee_first_drip_time).toBe(
-    false,
-  );
+  expect(parameters.manage_parameters.brew_quantity).toBe(true);
+  expect(parameters.manage_parameters.brew_temperature).toBe(true);
+  expect(parameters.manage_parameters.mill_speed).toBe(false);
 });
 
-test('an espresso method asks for the beverage instead of the water', async ({
+test('an espresso method records the beverage instead of the water; "As template" follows the template', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
   await chooseType(page, 'Espresso Machine');
   await expect(
-    page.getByRole('button', { name: /^Preparation style\*, / }),
-  ).toHaveAccessibleName('Preparation style*, Espresso');
+    preparationForm(page).getByRole('button', { name: /^Style, / }),
+  ).toHaveAccessibleName('Style, Espresso');
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
-
-  const added = (await storedPreparations(page)).at(
+  const espresso = (await storedPreparations(page)).at(
     -1,
   ) as unknown as StoredParameters & { name: string; type: string };
-  expect([added.name, added.type]).toEqual(['Espresso Machine', 'PORTAFILTER']);
-  expect(added.manage_parameters.brew_beverage_quantity).toBe(true);
-  expect(added.manage_parameters.brew_quantity).toBe(false);
-  expect(added.default_last_coffee_parameters.brew_beverage_quantity).toBe(
-    true,
-  );
-  expect(added.default_last_coffee_parameters.brew_quantity).toBe(false);
+  expect([espresso.name, espresso.type]).toEqual([
+    'Espresso Machine',
+    'PORTAFILTER',
+  ]);
+  expect(espresso.manage_parameters.brew_beverage_quantity).toBe(true);
+  expect(espresso.manage_parameters.brew_quantity).toBe(false);
+
+  await chooseType(page, 'Aeropress');
+  await preparationForm(page)
+    .getByRole('radio', { name: /^As template/ })
+    .click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await dialogsClosed(page);
+  const aeropress = (await storedPreparations(page)).at(
+    -1,
+  ) as unknown as StoredParameters;
+  expect(aeropress.use_custom_parameters).toBe(false);
 });
 
-test('a custom method needs a name; cancel adds nothing', async ({ page }) => {
+test('an own method needs a name; closing without changes adds nothing', async ({
+  page,
+}) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);
 
-  await chooseType(page, 'Add custom method');
-  await expect(addName(page)).toHaveValue('');
+  await chooseType(page, 'Own method');
+  await expect(formName(page)).toHaveValue('');
   await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(addName(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(formName(page)).toHaveAttribute('aria-invalid', 'true');
   await expect(
-    page.locator('preparation-add-type').getByText('Please enter a name.'),
+    preparationForm(page).getByText('Please enter a name.'),
   ).toBeVisible();
   expect(await storedPreparations(page)).toEqual(data.PREPARATION);
 
-  // Cancel goes back to the types.
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Add preparation method' }),
-  ).toBeVisible();
-
-  await page.getByRole('button', { name: 'Add custom method' }).click();
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-  await addName(page).fill('Ibrik');
+  await formName(page).fill('Ibrik');
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
   const added = (await storedPreparations(page)).at(-1)!;
@@ -223,4 +233,25 @@ test('a custom method needs a name; cancel adds nothing', async ({ page }) => {
     // The style the app presets for every type it has no style for.
     'ESPRESSO',
   ]);
+
+  await chooseType(page, 'Chemex');
+  await preparationForm(page).getByRole('button', { name: 'Close' }).click();
+  await dialogsClosed(page);
+  expect(await storedPreparations(page)).toHaveLength(5);
+});
+
+test('a machine goes on with connecting it after "Next: connect"', async ({
+  page,
+}) => {
+  await startWithPreparations(page);
+
+  await chooseType(page, 'Meticulous, Machine, Wi-Fi');
+  await expect(
+    preparationForm(page).getByText('Wi-Fi · connected in the next step'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Next: connect' }).click();
+
+  await expect(dialogTitled(page, 'Device connection')).toBeVisible();
+  const added = (await storedPreparations(page)).at(-1)!;
+  expect([added.name, added.type]).toEqual(['Meticulous', 'METICULOUS']);
 });

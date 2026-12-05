@@ -1,0 +1,744 @@
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  OnInit,
+  output,
+} from '@angular/core';
+import {
+  form,
+  FormField,
+  provideSignalFormsConfig,
+  requiredError,
+  validate,
+} from '@angular/forms/signals';
+
+import {
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonFooter,
+  IonHeader,
+  IonIcon,
+  IonInput,
+  IonItem,
+  IonList,
+  IonModalToken,
+  IonRadio,
+  IonRadioGroup,
+  IonTextarea,
+  IonTitle,
+  IonToolbar,
+  ModalController,
+} from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { closeOutline, flashOutline } from 'ionicons/icons';
+
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+
+import { Preparation } from '../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { storedOrReported } from '../../../classes/storedOrReported';
+import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
+import {
+  ChoiceMultiSheetComponent,
+  MultiChoiceResult,
+} from '../../../components/ui/choice-multi-sheet/choice-multi-sheet.component';
+import {
+  ChoiceOption,
+  ChoiceSheetComponent,
+  CHOSEN_ROLE,
+} from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { MultiChipGroupComponent } from '../../../components/ui/multi-chip-group/multi-chip-group.component';
+import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
+import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
+import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import {
+  isBlank,
+  RequiredFields,
+} from '../../../services/a11y/required-fields.service';
+import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIAnalytics } from '../../../services/uiAnalytics';
+import { UIImage } from '../../../services/uiImage';
+import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
+import { UIToast } from '../../../services/uiToast';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import { ownFieldCount } from '../../../stores/preparations/preparation-detail-rules';
+import {
+  CAPTURE_PRESETS,
+  CapturePreset,
+  fieldNameKey,
+  FORM_FIELDS,
+  newPreparationDraft,
+  preparationDraft,
+  presetSummary,
+  savedPreparation,
+  toggledTool,
+  toolChips,
+  toolLayout,
+  toolSheetSections,
+  toolSuggestions,
+  toolSummary,
+  withChosenTools,
+  withStoredTools,
+  withType,
+} from '../../../stores/preparations/preparation-form-rules';
+import {
+  preparationIcon,
+  toolUses,
+} from '../../../stores/preparations/preparation-rules';
+import {
+  duplicatePreparation,
+  machineLink,
+} from '../../../stores/preparations/preparation-type-rules';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { PreparationAddComponent } from '../preparation-add/preparation-add.component';
+import { PreparationCustomParametersComponent } from '../preparation-custom-parameters/preparation-custom-parameters.component';
+import { PreparationToolsComponent } from '../preparation-tools/preparation-tools.component';
+
+const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
+  PREPARATION_STYLE_TYPE.POUR_OVER,
+  PREPARATION_STYLE_TYPE.FULL_IMMERSION,
+  PREPARATION_STYLE_TYPE.ESPRESSO,
+  PREPARATION_STYLE_TYPE.PERCOLATION,
+];
+
+/** Names of a tool row before "…". */
+const SUMMARY_NAMES = 3;
+
+/** Text key of the name of a style. */
+export function styleKey(style: PREPARATION_STYLE_TYPE): string {
+  return `PREPARATION_STYLE_${style.replace(' ', '_')}`;
+}
+
+/**
+ * One form for adding, editing and duplicating a preparation method (V4
+ * K08), with Signal Forms. Adding starts from a type of the type grid and
+ * asks once what the method records; a copy (`copyOf`) starts from the
+ * method it copies, without its machine and photos. Closing with changes
+ * asks first (DiscardGuard); nothing is written before "Save", which writes
+ * once. A machine type goes on with connecting it.
+ */
+@Component({
+  selector: 'app-preparation-form',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
+  providers: [
+    provideSignalFormsConfig({
+      classes: {
+        'ng-invalid': (field) => field.state().invalid(),
+        'ng-touched': (field) => field.state().touched(),
+      },
+    }),
+  ],
+  imports: [
+    NgTemplateOutlet,
+    TranslatePipe,
+    FormField,
+    PhotoAddComponent,
+    MultiChipGroupComponent,
+    IonButton,
+    IonButtons,
+    IonContent,
+    IonFooter,
+    IonHeader,
+    IonIcon,
+    IonInput,
+    IonItem,
+    IonList,
+    IonRadio,
+    IonRadioGroup,
+    IonTextarea,
+    IonTitle,
+    IonToolbar,
+  ],
+  templateUrl: './preparation-form.component.html',
+  styleUrl: './preparation-form.component.scss',
+})
+export class PreparationFormComponent implements OnInit {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  // Not `modal`: Ionic reserves that name on the component of a modal.
+  private readonly hostModal = inject(IonModalToken, { optional: true });
+  private readonly modalController = inject(ModalController);
+  private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly translate = inject(TranslateService);
+  private readonly requiredFields = inject(RequiredFields);
+  private readonly preparations = inject(PreparationStore);
+  private readonly preparationCommands = inject(PreparationCommands);
+  private readonly settings = inject(SettingsStore);
+  private readonly usage = inject(BrewUsageStore);
+  private readonly uiPreparationHelper = inject(UIPreparationHelper);
+  private readonly uiImage = inject(UIImage);
+  private readonly uiToast = inject(UIToast);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly uiAnalytics = inject(UIAnalytics);
+
+  public static readonly COMPONENT_ID = 'preparation-form';
+
+  /** The form as a full screen modal; resolves once it closes. */
+  public static async open(
+    modalController: ModalController,
+    props: {
+      preparation?: DeepReadonly<IPreparation>;
+      copyOf?: DeepReadonly<IPreparation>;
+    },
+  ): Promise<void> {
+    const modal = await modalController.create({
+      component: PreparationFormComponent,
+      id: PreparationFormComponent.COMPONENT_ID,
+      componentProps: props,
+    });
+    await modal.present();
+    await modal.onWillDismiss();
+  }
+
+  /** The method to edit. */
+  public readonly preparation = input<DeepReadonly<IPreparation> | undefined>(
+    undefined,
+  );
+  /** The method a new one copies. */
+  public readonly copyOf = input<DeepReadonly<IPreparation> | undefined>(
+    undefined,
+  );
+  /** The type of a new method, from the type grid. */
+  public readonly type = input<PREPARATION_TYPES>(
+    PREPARATION_TYPES.CUSTOM_PREPARATION,
+  );
+  /** The welcome screen says itself that the method was added. */
+  public readonly hideToastMessage = input(false);
+  /** The form is done, `true` when it saved. */
+  public readonly closed = output<boolean>();
+
+  protected readonly mode = computed<'new' | 'edit' | 'copy'>(() =>
+    this.copyOf() ? 'copy' : this.preparation() ? 'edit' : 'new',
+  );
+
+  /** What "Save" writes onto: the stored method, the copy or a new one. */
+  private readonly base = computed<DeepReadonly<IPreparation>>(() => {
+    const source = this.copyOf();
+    if (source) {
+      return duplicatePreparation(
+        source,
+        this.translate.instant('PREPARATION_FORM_COPY_NAME', {
+          name: source.name,
+        }) as string,
+        () => crypto.randomUUID(),
+      );
+    }
+    return (
+      this.preparation() ??
+      (JSON.parse(JSON.stringify(new Preparation())) as IPreparation)
+    );
+  });
+
+  private readonly initialDraft = computed(() =>
+    this.mode() === 'new'
+      ? newPreparationDraft(
+          this.type(),
+          this.type() === PREPARATION_TYPES.CUSTOM_PREPARATION
+            ? ''
+            : (this.translate.instant(
+                `PREPARATION_TYPE_${this.type()}`,
+              ) as string),
+        )
+      : preparationDraft(this.base()),
+  );
+  protected readonly draft = linkedSignal(() => this.initialDraft());
+  protected readonly prepForm = form(this.draft, (path) => {
+    validate(path.name, ({ value }) =>
+      isBlank(value()) ? requiredError() : undefined,
+    );
+  });
+  /**
+   * The photo field puts its photos on this entry. With the id of the stored
+   * method it leaves the files of removed photos to the save.
+   */
+  protected readonly photos = linkedSignal(() => {
+    const entry = new Preparation();
+    entry.config.uuid = this.preparation()?.config.uuid ?? '';
+    entry.attachments = [...(this.preparation()?.attachments ?? [])];
+    return entry;
+  });
+
+  /** The stored method as it is now; the fields dialog writes it directly. */
+  private readonly stored = computed(() => {
+    const uuid = this.preparation()?.config.uuid;
+    return uuid
+      ? this.preparations.entries().find((entry) => entry.config.uuid === uuid)
+      : undefined;
+  });
+  private readonly storedIds = computed(
+    () => new Set((this.stored()?.tools ?? []).map((tool) => tool.config.uuid)),
+  );
+  private readonly suggestions = computed(() => {
+    const uuid = this.preparation()?.config.uuid;
+    return toolSuggestions(
+      this.draft().style_type,
+      this.preparations.entries().filter((entry) => entry.config.uuid !== uuid),
+      this.draft().tools,
+    );
+  });
+  protected readonly chips = computed(() =>
+    toolChips(this.draft().tools, this.suggestions()),
+  );
+  protected readonly toolsAsRow = computed(
+    () => toolLayout(this.chips().length) === 'row',
+  );
+  protected readonly toolsValue = computed(() => {
+    const summary = toolSummary(this.draft().tools, this.suggestions());
+    const names = summary.names.slice(0, SUMMARY_NAMES).join(', ');
+    return this.translate.instant('PREPARATION_FORM_TOOLS_SUMMARY', {
+      chosen: summary.chosen,
+      offered: summary.offered,
+      names: summary.names.length > SUMMARY_NAMES ? `${names} …` : names,
+    }) as string;
+  });
+
+  protected readonly icon = computed(() => preparationIcon(this.draft().type));
+  protected readonly typeName = computed(
+    () =>
+      this.translate.instant(`PREPARATION_TYPE_${this.draft().type}`) as string,
+  );
+  protected readonly styleName = computed(
+    () => this.translate.instant(styleKey(this.draft().style_type)) as string,
+  );
+  protected readonly title = computed(() =>
+    this.mode() === 'new'
+      ? 'PREPARATION_FORM_NEW_TITLE'
+      : 'PREPARATION_FORM_EDIT_TITLE',
+  );
+
+  /** The rows of "What do you record?". */
+  protected readonly presets = computed(() => {
+    const style = this.draft().style_type;
+    const list = new Intl.ListFormat(this.translate.getCurrentLang() ?? 'en', {
+      type: 'conjunction',
+    });
+    return CAPTURE_PRESETS.map((preset) => {
+      const summary = presetSummary(preset, style);
+      const title = this.translate.instant(
+        `PREPARATION_FORM_PRESET_${preset.toUpperCase()}`,
+      ) as string;
+      const count =
+        summary.count === undefined
+          ? ''
+          : (this.translate.instant('PREPARATION_FORM_PRESET_COUNT', {
+              count: summary.count,
+            }) as string);
+      const names = summary.shown.map(
+        (key) => this.translate.instant(fieldNameKey(key, style)) as string,
+      );
+      if (summary.more > 0) {
+        names.push(
+          this.translate.instant(
+            summary.more === 1
+              ? 'PREPARATION_FORM_FIELDS_MORE_ONE'
+              : 'PREPARATION_FORM_FIELDS_MORE',
+            { count: summary.more },
+          ) as string,
+        );
+      }
+      const sub =
+        summary.count === undefined
+          ? (this.translate.instant(
+              'PREPARATION_FORM_PRESET_TEMPLATE_HINT',
+            ) as string)
+          : list.format(names);
+      return {
+        value: preset,
+        title,
+        count,
+        sub,
+        say: count ? `${title}, ${count}: ${sub}` : `${title}: ${sub}`,
+      };
+    });
+  });
+
+  /** "12 of 24 in the form", or "As template". */
+  protected readonly fieldsValue = computed(() => {
+    const count = ownFieldCount(this.stored() ?? this.base());
+    return count === undefined
+      ? (this.translate.instant('PREPARATION_FORM_FIELDS_TEMPLATE') as string)
+      : (this.translate.instant('PREPARATION_FORM_FIELDS_COUNT', {
+          count,
+          total: FORM_FIELDS.length,
+        }) as string);
+  });
+
+  /** How a new machine is reached; the form then goes on with connecting it. */
+  protected readonly link = computed(() =>
+    this.mode() === 'new' ? machineLink(this.draft().type) : undefined,
+  );
+  /** Text key of what follows "Save" for that machine. */
+  protected readonly linkHint = computed(() => {
+    const link = this.link();
+    return link ? `PREPARATION_FORM_MACHINE_NEXT_${link.toUpperCase()}` : '';
+  });
+  /** The machine the copied method keeps. */
+  protected readonly copiedMachine = computed(() => {
+    const type = this.copyOf()?.connectedPreparationDevice?.type;
+    return type && type !== PreparationDeviceType.NONE
+      ? (this.translate.instant(`PREPARATION_TYPE_${type}`) as string)
+      : undefined;
+  });
+  protected readonly intro = computed(() => {
+    const source = this.copyOf();
+    if (!source) {
+      return '';
+    }
+    return this.translate.instant(
+      (source.note ?? '').trim() === ''
+        ? 'PREPARATION_FORM_COPY_INTRO_NO_NOTE'
+        : 'PREPARATION_FORM_COPY_INTRO',
+      { name: source.name },
+    ) as string;
+  });
+
+  /**
+   * The tools as stored, which the page of accessories changes: what it
+   * stored is no change of the form.
+   */
+  private readonly storedTools = linkedSignal(() => this.initialDraft().tools);
+  private readonly initial = computed(() => ({
+    draft: JSON.stringify({
+      ...this.initialDraft(),
+      tools: this.storedTools(),
+    }),
+    photos: JSON.stringify(this.preparation()?.attachments ?? []),
+  }));
+  private readonly guard = injectDiscardGuard({
+    question: 'PREPARATION_FORM_DISCARD_CONFIRM',
+    changed: () =>
+      JSON.stringify(this.draft()) !== this.initial().draft ||
+      JSON.stringify(this.photos().attachments) !== this.initial().photos,
+    close: () => this.leave(false),
+  });
+
+  public constructor() {
+    addIcons({ closeOutline, flashOutline });
+    // Beside the type grid the form is no modal of its own, so nothing
+    // moves the focus to it.
+    afterNextRender(() => {
+      if (this.mode() === 'new') {
+        void this.focusStart();
+      }
+    });
+  }
+
+  public ionViewDidEnter(): void {
+    void this.focusStart();
+  }
+
+  public ngOnInit(): void {
+    const A = PREPARATION_TRACKING.ACTIONS;
+    this.uiAnalytics.trackEvent(
+      PREPARATION_TRACKING.TITLE,
+      { new: A.ADD_TYPE, edit: A.EDIT, copy: A.REPEAT }[this.mode()],
+    );
+  }
+
+  /** The title; a copy selects its whole name, to be typed over. */
+  private async focusStart(): Promise<void> {
+    if (this.mode() === 'copy') {
+      const field = this.host.nativeElement.querySelector<HTMLIonInputElement>(
+        '#preparation-form-name',
+      );
+      await field?.setFocus();
+      (await field?.getInputElement())?.select();
+      return;
+    }
+    this.host.nativeElement
+      .querySelector<HTMLElement>('#preparation-form-title')
+      ?.focus();
+  }
+
+  /** "×", Android back and Escape: asks first when something changed. */
+  public close(): Promise<void> {
+    return this.guard.confirmDismiss();
+  }
+
+  protected toggleTool(name: string): void {
+    this.draft.update((draft) =>
+      toggledTool(draft, name, this.storedIds(), newConfig),
+    );
+  }
+
+  protected setPreset(preset: CapturePreset): void {
+    this.draft.update((draft) => ({ ...draft, preset }));
+  }
+
+  protected async changeType(): Promise<void> {
+    const modal = await this.modalController.create({
+      component: PreparationAddComponent,
+      componentProps: {
+        current: this.draft().type,
+        methodName: this.draft().name,
+      },
+    });
+    await modal.present();
+    const { data, role } = await modal.onWillDismiss<PREPARATION_TYPES>();
+    if (role === CHOSEN_ROLE && data) {
+      this.draft.update((draft) => withType(draft, data));
+    }
+    this.focusRow('preparation-form-type');
+  }
+
+  protected async chooseStyle(): Promise<void> {
+    const options: ChoiceOption<PREPARATION_STYLE_TYPE>[] = STYLES.map(
+      (style) => ({ value: style, label: styleKey(style) }),
+    );
+    const style = await this.sheet<PREPARATION_STYLE_TYPE>(
+      ChoiceSheetComponent,
+      {
+        title: this.translate.instant('PREPARATION_FORM_STYLE') as string,
+        options,
+        value: this.draft().style_type,
+      },
+    );
+    if (style !== undefined) {
+      this.draft.update((draft) => ({
+        ...draft,
+        style_type: style,
+        ownStyle: true,
+      }));
+    }
+    this.focusRow('preparation-form-style');
+  }
+
+  /** The sheet of all accessories: chosen, last used and all others. */
+  protected async chooseTools(): Promise<void> {
+    const uuid = this.preparation()?.config.uuid;
+    const stored = this.stored();
+    const uses =
+      uuid && stored
+        ? toolUses(
+            stored,
+            this.usage.storedBrewsOf('method_of_preparation', uuid),
+          )
+        : new Map<string, number>();
+    const sections = toolSheetSections(
+      this.draft().tools,
+      this.suggestions(),
+      uses,
+    );
+    const options = (tools: typeof sections.chosen) =>
+      tools.map((tool) => ({
+        value: tool.name,
+        label: tool.name,
+        count: tool.brews,
+      }));
+    const t = (key: string, params?: object) =>
+      this.translate.instant(key, params) as string;
+    const result = await this.sheet<MultiChoiceResult>(
+      ChoiceMultiSheetComponent,
+      {
+        title: t('PREPARATION_FORM_TOOLS'),
+        doneLabel: t('PREPARATION_FORM_TOOLS_DONE'),
+        addLabel: t('PREPARATION_FORM_TOOLS_NEW'),
+        searchLabel: t('PREPARATION_FORM_TOOLS_SEARCH'),
+        chosen: sections.chosen.map((tool) => tool.name),
+        sections: [
+          {
+            title: t('PREPARATION_FORM_TOOLS_CHOSEN', {
+              count: sections.chosen.length,
+            }),
+            options: options(sections.chosen),
+          },
+          {
+            title: t('PREPARATION_FORM_TOOLS_RECENT'),
+            options: options(sections.recent),
+          },
+          {
+            title: t('PREPARATION_FORM_TOOLS_ALL'),
+            options: options(sections.others),
+          },
+        ],
+      },
+    );
+    if (result) {
+      this.draft.update((draft) =>
+        withChosenTools(draft, result.chosen, this.storedIds(), newConfig),
+      );
+    }
+  }
+
+  /**
+   * The page of accessories of a stored method, which stores its changes
+   * itself; the form takes them over and keeps its own.
+   */
+  protected async manageTools(): Promise<void> {
+    const uuid = this.preparation()?.config.uuid;
+    if (!uuid) {
+      return;
+    }
+    const before = this.stored()?.tools ?? [];
+    const modal = await this.modalController.create({
+      component: PreparationToolsComponent,
+      id: PreparationToolsComponent.COMPONENT_ID,
+      componentProps: { uuid },
+    });
+    await modal.present();
+    await modal.onWillDismiss();
+    const after = this.stored()?.tools ?? [];
+    this.draft.update((draft) => withStoredTools(draft, before, after));
+    this.storedTools.set(
+      withStoredTools(
+        { ...this.initialDraft(), tools: this.storedTools() },
+        before,
+        after,
+      ).tools,
+    );
+    this.focusRow('preparation-form-tools-manage');
+  }
+
+  /** The fields of a stored method; their dialog saves them itself. */
+  protected async editFields(): Promise<void> {
+    const stored = this.stored();
+    if (!stored) {
+      return;
+    }
+    const modal = await this.modalController.create({
+      component: PreparationCustomParametersComponent,
+      componentProps: { preparation: stored },
+      id: PreparationCustomParametersComponent.COMPONENT_ID,
+    });
+    await modal.present();
+    await modal.onWillDismiss();
+    this.focusRow('preparation-form-fields');
+  }
+
+  protected save(): Promise<void> {
+    return this.store(false);
+  }
+
+  /** "Connect machine" of a copy: saves it and connects it. */
+  protected connect(): Promise<void> {
+    return this.store(true);
+  }
+
+  private async store(connect: boolean): Promise<void> {
+    if (this.prepForm.name().invalid()) {
+      this.prepForm.name().markAsTouched();
+      await this.requiredFields.report(this.host.nativeElement);
+      return;
+    }
+    const template = this.settings.settings();
+    const attachments = [...this.photos().attachments];
+    const stored = this.stored() ?? this.preparation();
+    if (stored) {
+      // As stored now: the fields and the accessories store themselves.
+      const saved = {
+        ...savedPreparation(this.draft(), stored, template),
+        attachments,
+      };
+      if (
+        !(await storedOrReported(this.uiAlert, () =>
+          this.preparationCommands.edit(saved),
+        ))
+      ) {
+        return;
+      }
+      await this.uiImage.deleteRemovedPhotos(this.photos());
+      void this.uiToast.showInfoToast('TOAST_PREPARATION_EDITED_SUCCESSFULLY');
+      this.uiAnalytics.trackEvent(
+        PREPARATION_TRACKING.TITLE,
+        PREPARATION_TRACKING.ACTIONS.EDIT_FINISH,
+      );
+      await this.leave(true);
+      return;
+    }
+    const added = {
+      ...savedPreparation(this.draft(), this.base(), template),
+      attachments,
+    };
+    let uuid: string | undefined;
+    if (
+      !(await storedOrReported(this.uiAlert, async () => {
+        uuid = await this.preparationCommands.add(added);
+        return uuid !== undefined;
+      }))
+    ) {
+      return;
+    }
+    this.trackAdded(added);
+    if (!this.hideToastMessage()) {
+      void this.uiToast.showInfoToast(
+        this.mode() === 'copy'
+          ? 'TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY'
+          : 'TOAST_PREPARATION_ADDED_SUCCESSFULLY',
+      );
+    }
+    await this.leave(true);
+    const entry = this.preparations
+      .entries()
+      .find((preparation) => preparation.config.uuid === uuid);
+    if (entry && (connect || this.link() !== undefined)) {
+      await this.uiPreparationHelper.connectDevice(entry);
+    }
+  }
+
+  private trackAdded(added: IPreparation): void {
+    if (this.mode() !== 'new') {
+      return;
+    }
+    const { TITLE, ACTIONS } = PREPARATION_TRACKING;
+    this.uiAnalytics.trackContentImpression(
+      TrackContentImpression.STATISTICS_PREPARATION_NAME,
+      added.name,
+    );
+    this.uiAnalytics.trackEvent(TITLE, ACTIONS.ADD_TYPE_FINISH, added.type);
+    this.uiAnalytics.trackEvent(
+      TITLE,
+      ACTIONS.ADD_STYLE_FINISH,
+      added.style_type,
+    );
+    this.uiAnalytics.trackEvent(TITLE, ACTIONS.ADD_FINISH);
+  }
+
+  /** A sheet of the form: the value it was closed with, if one was chosen. */
+  private async sheet<T>(
+    component: unknown,
+    componentProps: Record<string, unknown>,
+  ): Promise<T | undefined> {
+    const sheet = await this.modalController.create({
+      component: component as typeof ChoiceSheetComponent,
+      cssClass: 'bq-sheet',
+      ...(this.tabletLayout.tablet()
+        ? {}
+        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      componentProps,
+    });
+    await sheet.present();
+    const { data, role } = await sheet.onWillDismiss<T>();
+    return role === CHOSEN_ROLE ? data : undefined;
+  }
+
+  private focusRow(id: string): void {
+    this.host.nativeElement.querySelector<HTMLElement>(`#${id}`)?.focus();
+  }
+
+  private async leave(saved: boolean): Promise<void> {
+    this.closed.emit(saved);
+    await this.hostModal?.dismiss(undefined, saved ? 'saved' : 'closed');
+  }
+}
+
+function newConfig(): { uuid: string; unix_timestamp: number } {
+  return {
+    uuid: crypto.randomUUID(),
+    unix_timestamp: Math.floor(Date.now() / 1000),
+  };
+}

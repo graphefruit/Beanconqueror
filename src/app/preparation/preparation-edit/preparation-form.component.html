@@ -1,0 +1,245 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    <ion-buttons slot="start">
+      <ion-button
+        [attr.aria-label]="(mode() === 'new' ? 'CLOSE' : 'PREPARATION_FORM_CLOSE_EDIT') | translate"
+        (click)="close()"
+      >
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+    <ion-title>
+      <span id="preparation-form-title" role="heading" aria-level="1" tabindex="-1">{{ title() | translate }}</span>
+    </ion-title>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  @if (intro()) {
+    <p class="intro">{{ intro() }}</p>
+  }
+  @if (mode() === 'new') {
+    <ng-container *ngTemplateOutlet="typeRows" />
+  }
+  <div class="field">
+    <span class="field-label" id="preparation-form-name-label">{{ 'PREPARATION_FORM_NAME' | translate }}</span>
+    <ion-input
+      id="preparation-form-name"
+      class="field-input bq-field"
+      aria-labelledby="preparation-form-name-label"
+      [formField]="prepForm.name"
+      [errorText]="'NAME_REQUIRED' | translate"
+      spellcheck="false"
+      autocapitalize="sentences"
+      required
+    />
+  </div>
+  @if (mode() !== 'new') {
+    <ng-container *ngTemplateOutlet="photoRows" />
+    <div class="field">
+      <span class="field-label" id="preparation-form-note-label">{{ 'PREPARATION_FORM_NOTE' | translate }}</span>
+      <ion-textarea
+        class="field-input note"
+        aria-labelledby="preparation-form-note-label"
+        [formField]="prepForm.note"
+        [placeholder]="'PREPARATION_FORM_NOTE_PLACEHOLDER' | translate"
+        autocapitalize="sentences"
+        spellcheck="true"
+        [autoGrow]="true"
+        rows="4"
+      />
+    </div>
+    <div class="gap"></div>
+    <ng-container *ngTemplateOutlet="typeRows" />
+  }
+
+  @if (toolsAsRow()) {
+    <ion-list class="bq-rows tools-row" inset>
+      <ion-item>
+        <button
+          type="button"
+          class="navrow"
+          id="preparation-form-tools"
+          aria-haspopup="dialog"
+          [attr.aria-label]="('PREPARATION_FORM_TOOLS' | translate) + ', ' + toolsValue()"
+          (click)="chooseTools()"
+        >
+          <span class="tt" aria-hidden="true">
+            <span class="label">{{ 'PREPARATION_FORM_TOOLS' | translate }}</span>
+            <span class="value">{{ toolsValue() }}</span>
+          </span>
+          <ng-container *ngTemplateOutlet="chevron" />
+        </button>
+      </ion-item>
+    </ion-list>
+  } @else {
+    <div class="tools">
+      <div class="tools-head">
+        <h2 class="head" id="preparation-form-tools-title">{{ 'PREPARATION_FORM_TOOLS' | translate }}</h2>
+        @if (mode() === 'edit') {
+          <ion-button
+            id="preparation-form-tools-manage"
+            class="bq-text"
+            fill="clear"
+            [attr.aria-label]="'PREPARATION_FORM_TOOLS_MANAGE_SAY' | translate"
+            (click)="manageTools()"
+            >{{ 'PREPARATION_FORM_TOOLS_MANAGE' | translate }}</ion-button
+          >
+        }
+      </div>
+      <app-multi-chip-group
+        [label]="'PREPARATION_FORM_TOOLS' | translate"
+        [addLabel]="'PREPARATION_FORM_TOOLS_ADD' | translate"
+        [chips]="chips()"
+        (toggled)="toggleTool($event)"
+        (add)="chooseTools()"
+      />
+    </div>
+  }
+
+  @if (mode() === 'new') {
+    <fieldset class="capture">
+      <legend>{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}</legend>
+      <ion-list class="bq-rows" inset>
+        <ion-radio-group [value]="draft().preset" (ionChange)="setPreset($event.detail.value)">
+          @for (preset of presets(); track preset.value) {
+            <ion-item lines="full">
+              <ion-radio [value]="preset.value" justify="start" label-placement="end" [attr.aria-label]="preset.say">
+                <span class="preset-title"
+                  >{{ preset.title }}@if (preset.count) {
+                    · {{ preset.count }}
+                  }</span
+                >
+                <span class="preset-sub">{{ preset.sub }}</span>
+              </ion-radio>
+            </ion-item>
+          }
+        </ion-radio-group>
+      </ion-list>
+    </fieldset>
+    @if (link()) {
+      <h2 class="bq-section-title">{{ 'PREPARATION_FORM_MACHINE' | translate }}</h2>
+      <ion-list class="bq-rows" inset>
+        <ion-item>
+          <div class="navrow static">
+            <ion-icon class="lead-icon" name="flash-outline" aria-hidden="true" />
+            <span class="tt">
+              <span class="label">{{ typeName() }}</span>
+              <span class="value">{{ linkHint() | translate }}</span>
+            </span>
+          </div>
+        </ion-item>
+      </ion-list>
+    }
+    <ng-container *ngTemplateOutlet="photoRows" />
+  } @else {
+    <ion-list class="bq-rows fields-row" inset>
+      <ion-item>
+        @if (mode() === 'edit') {
+          <button
+            type="button"
+            class="navrow"
+            id="preparation-form-fields"
+            [attr.aria-label]="('PREPARATION_FORM_FIELDS' | translate) + ', ' + fieldsValue()"
+            (click)="editFields()"
+          >
+            <span class="tt" aria-hidden="true">
+              <span class="label">{{ 'PREPARATION_FORM_FIELDS' | translate }}</span>
+              <span class="value">{{ fieldsValue() }}</span>
+            </span>
+            <ng-container *ngTemplateOutlet="chevron" />
+          </button>
+        } @else {
+          <div class="navrow static">
+            <span class="tt">
+              <span class="label">{{ 'PREPARATION_FORM_FIELDS' | translate }}</span>
+              <span class="value">{{ fieldsValue() }}</span>
+            </span>
+          </div>
+        }
+      </ion-item>
+    </ion-list>
+    @if (copiedMachine(); as machine) {
+      <h2 class="bq-section-title">{{ 'PREPARATION_FORM_MACHINE' | translate }}</h2>
+      <ion-list class="bq-rows" inset>
+        <ion-item>
+          <p class="machine-note">
+            {{ 'PREPARATION_FORM_COPY_MACHINE' | translate: { machine: machine, name: copyOf()?.name } }}
+          </p>
+        </ion-item>
+        <ion-item>
+          <button
+            type="button"
+            class="navrow"
+            [attr.aria-label]="('PREPARATION_FORM_CONNECT' | translate) + ', ' + ('PREPARATION_FORM_CONNECT_HINT' | translate)"
+            (click)="connect()"
+          >
+            <ion-icon class="lead-icon" name="flash-outline" aria-hidden="true" />
+            <span class="tt" aria-hidden="true">
+              <span class="label">{{ 'PREPARATION_FORM_CONNECT' | translate }}</span>
+              <span class="value">{{ 'PREPARATION_FORM_CONNECT_HINT' | translate }}</span>
+            </span>
+            <ng-container *ngTemplateOutlet="chevron" />
+          </button>
+        </ion-item>
+      </ion-list>
+    }
+  }
+</ion-content>
+<ion-footer class="ion-no-border">
+  <div class="foot">
+    <ion-button class="bq-primary" color="accent" (click)="save()">{{
+      (link() ? 'PREPARATION_FORM_SAVE_CONNECT' : 'SAVE') | translate
+    }}</ion-button>
+  </div>
+</ion-footer>
+
+<ng-template #typeRows>
+  <ion-list class="bq-rows type-rows" inset>
+    <ion-item lines="full">
+      <button
+        type="button"
+        class="navrow"
+        id="preparation-form-type"
+        [attr.aria-haspopup]="mode() === 'new' ? 'dialog' : null"
+        [attr.aria-label]="('PREPARATION_FORM_TYPE' | translate) + ', ' + typeName()"
+        (click)="changeType()"
+      >
+        <span class="bq-illu bq-illu--40" aria-hidden="true"><ion-icon [name]="icon()" /></span>
+        <span class="tt" aria-hidden="true">
+          <span class="label">{{ 'PREPARATION_FORM_TYPE' | translate }}</span>
+          <span class="value">{{ typeName() }}</span>
+        </span>
+        <ng-container *ngTemplateOutlet="chevron" />
+      </button>
+    </ion-item>
+    <ion-item>
+      <button
+        type="button"
+        class="navrow"
+        id="preparation-form-style"
+        aria-haspopup="dialog"
+        [attr.aria-label]="('PREPARATION_FORM_STYLE' | translate) + ', ' + styleName()"
+        (click)="chooseStyle()"
+      >
+        <span class="tt" aria-hidden="true">
+          <span class="label">{{ 'PREPARATION_FORM_STYLE' | translate }}</span>
+          <span class="value">{{ styleName() }}</span>
+        </span>
+        <ng-container *ngTemplateOutlet="chevron" />
+      </button>
+    </ion-item>
+  </ion-list>
+</ng-template>
+
+<ng-template #photoRows>
+  <h2 class="bq-section-title">{{ 'PREPARATION_FORM_PHOTO' | translate }}</h2>
+  <ion-list class="bq-rows" inset>
+    <ion-item class="photo-row">
+      <photo-add [(data)]="photos" />
+    </ion-item>
+  </ion-list>
+</ng-template>
+
+<ng-template #chevron>
+  <svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" /></svg>
+</ng-template>

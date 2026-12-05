@@ -5,6 +5,7 @@ import { dialogsClosed, NO_BEAN_FILTER } from './support/beans';
 import { localDateTime } from './support/local-time';
 import {
   createPreparationDataSet,
+  formName,
   preparationAction,
   preparationCardHead,
   preparationMenuEntries,
@@ -153,7 +154,7 @@ test('archiving a method offers Undo and resets the brew and bean filters', asyn
   await expect.poll(() => preparationNames(page)).toContain(PREPARATIONS.v60);
 });
 
-test('"Duplicate" adds a copy without machine and photos, with new ids for its tools', async ({
+test('"Duplicate" opens a copy without machine and photos, which "Save" adds with new ids for its tools', async ({
   page,
 }) => {
   const data = createPreparationDataSet();
@@ -161,6 +162,8 @@ test('"Duplicate" adds a copy without machine and photos, with new ids for its t
   const v60 = seededPreparation(data, PREPARATIONS.v60);
 
   await preparationAction(page, PREPARATIONS.v60, 'Duplicate');
+  await expect(formName(page)).toHaveValue('Copy of V60');
+  await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(
     toast(page, 'Preparation method copied successfully'),
@@ -173,13 +176,13 @@ test('"Duplicate" adds a copy without machine and photos, with new ids for its t
       PREPARATIONS.espresso,
       PREPARATIONS.v60,
       PREPARATIONS.jebena,
-      'Copy V60',
+      'Copy of V60',
     ]);
   const stored = await storedPreparations(page);
   expect(stored.slice(0, -1)).toEqual(data.PREPARATION);
   const copy = stored.at(-1)!;
   expect(copy).toMatchObject({
-    name: 'Copy V60',
+    name: 'Copy of V60',
     type: 'V60',
     style_type: 'POUR OVER',
     finished: false,
@@ -198,8 +201,8 @@ test('"Duplicate" adds a copy without machine and photos, with new ids for its t
   for (const [i, tool] of copy.tools.entries()) {
     expect(tool.config.uuid).not.toBe(v60.tools[i].config.uuid);
   }
-  await expect(preparationCardHead(page, 'Copy V60')).toHaveAccessibleName(
-    /^Copy V60 ?, Pourover, 0 brews$/,
+  await expect(preparationCardHead(page, 'Copy of V60')).toHaveAccessibleName(
+    /^Copy of V60 ?, Pourover, 0 brews$/,
   );
 });
 

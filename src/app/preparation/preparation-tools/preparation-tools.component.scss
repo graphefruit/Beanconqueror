@@ -1,0 +1,44 @@
+ion-content > ion-list.bq-rows:first-child {
+  margin-top: var(--bq-space-3);
+}
+
+ion-list.archive {
+  margin-top: var(--bq-space-3);
+}
+
+ion-item {
+  --min-height: 48px;
+}
+
+ion-icon[slot='start'] {
+  margin-inline-end: var(--bq-space-3);
+}
+
+.add ion-icon {
+  color: var(--bq-text-accent);
+}
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--bq-space-2);
+}
+
+.name {
+  font-size: var(--bq-type-body);
+}
+
+.brews {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// A text button of the head in coral, as on every head of the concept.
+// Ionic draws a button of a toolbar in the toolbar's colour first.
+ion-toolbar ion-button.bq-text {
+  --color: var(--bq-text-accent);
+  --ion-toolbar-color: var(--bq-text-accent);
+  font-weight: 600;
+  letter-spacing: normal;
+}

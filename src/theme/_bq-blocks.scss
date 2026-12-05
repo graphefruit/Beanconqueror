@@ -559,6 +559,64 @@ $bq-page: ':where(.bq-page):is(html *)';
     vertical-align: bottom;
   }
 
+  // ── Picture of a preparation method (V4 2.12) ─────────────────────────────
+  // An ion-icon of the method on its tile: 56 by default, 40 in a row, 76 in
+  // the type grid. It keeps its size at large text sizes and is never
+  // mirrored; the name beside it says what it shows (aria-hidden).
+  .bq-illu {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--bq-radius-tile);
+    background: var(--il-kachel);
+    overflow: hidden;
+
+    ion-icon {
+      width: 80%;
+      height: 80%;
+      filter: drop-shadow(1px 0 0 var(--il-kante))
+        drop-shadow(-1px 0 0 var(--il-kante))
+        drop-shadow(0 1px 0 var(--il-kante))
+        drop-shadow(0 -1px 0 var(--il-kante));
+    }
+  }
+
+  .bq-illu--40 {
+    width: 40px;
+    height: 40px;
+  }
+
+  .bq-illu--76 {
+    width: 76px;
+    height: 76px;
+  }
+
+  // ── Field of the redesigned forms (V4 12.8) ───────────────────────────────
+  // Filled and framed, 44 high. Ionic keeps room for the error under a field
+  // even while there is none. The frame keeps the field 3:1 off the page.
+  ion-input.bq-field:not(.ion-touched.ion-invalid) .input-bottom {
+    display: none;
+  }
+
+  ion-searchbar.bq-field .searchbar-input {
+    box-sizing: border-box;
+    min-height: calc(var(--bq-touch-target) + 2 * var(--bq-field-border-width));
+    padding-inline-start: calc(
+      var(--bq-space-4) + 1.3125rem + var(--bq-space-2)
+    );
+    border: var(--bq-field-border-width) solid var(--bq-border-strong);
+  }
+
+  // The head of a sheet: its title at the start beside Close, a size larger
+  // than the title of a page head.
+  ion-toolbar.bq-head--sheet ion-title {
+    padding-inline: var(--bq-space-1);
+    font-size: var(--bq-type-sheet-title);
+    text-align: start;
+  }
+
   // ── Reading column: running text stops at about 68 characters ────────────
   .bq-measure {
     max-width: 68ch;

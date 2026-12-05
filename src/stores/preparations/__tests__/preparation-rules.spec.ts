@@ -216,6 +216,23 @@ describe('preparationIcon', () => {
       'beanconqueror-preparation-custom',
     );
   });
+
+  it('draws the machines with a photo as a portafilter, GaggiMate with its drawing', () => {
+    for (const type of [
+      PREPARATION_TYPES.SANREMO_YOU,
+      PREPARATION_TYPES.MOVE2,
+      PREPARATION_TYPES.METICULOUS,
+      PREPARATION_TYPES.XENIA,
+      PREPARATION_TYPES.GAGGIUINO,
+    ]) {
+      expect(preparationIcon(type)).toBe(
+        'beanconqueror-preparation-portafilter',
+      );
+    }
+    expect(preparationIcon(PREPARATION_TYPES.GAGGIMATE)).toBe(
+      'beanconqueror-preparation-gaggimate',
+    );
+  });
 });
 
 describe('toolUses', () => {
