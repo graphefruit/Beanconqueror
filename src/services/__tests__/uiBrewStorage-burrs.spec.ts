@@ -7,14 +7,12 @@ import { UIBrewStorage } from '../uiBrewStorage';
 import { UIMillStorage } from '../uiMillStorage';
 
 const CREATED = 1_700_000_000;
-const CLICKS = { kind: 'clicks' as const, step: 1, min: 0, max: 40 };
 
 function burr(uuid: string, fields: Partial<IMillBurr> = {}): IMillBurr {
   return {
     config: { uuid, unix_timestamp: CREATED + 100 },
     name: uuid,
     archived: false,
-    grind_scale: CLICKS,
     ...fields,
   };
 }

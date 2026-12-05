@@ -8,16 +8,17 @@ import {
   output,
 } from '@angular/core';
 
-import { IonButton, IonInput } from '@ionic/angular';
+import { IonButton, IonIcon, IonInput } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import {
+  addOutline,
+  chevronDownOutline,
+  chevronUpOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
-import {
-  IGrindScale,
-  IMillBurr,
-  ISpeedRange,
-} from '../../../interfaces/mill/iMill';
+import { IMillBurr } from '../../../interfaces/mill/iMill';
 import {
   addedBurrs,
   archivable,
@@ -25,13 +26,7 @@ import {
   BurrUse,
 } from '../../../stores/mills/burr-rules';
 import { countKey } from '../../../stores/mills/mill-card-rules';
-import {
-  DEFAULT_SPEED,
-  scaleSummary,
-  withoutBurr,
-} from '../../../stores/mills/mill-form-rules';
-import { announceStep } from '../../settings/group/open-choice';
-import { MillScaleComponent } from './mill-scale.component';
+import { withoutBurr } from '../../../stores/mills/mill-form-rules';
 
 interface BurrRow {
   readonly burr: IMillBurr;
@@ -39,150 +34,135 @@ interface BurrRow {
   readonly stored: boolean;
   /** Translation key of the label of the name field. */
   readonly nameLabel: string;
-  /** What the row says closed: name, installed, scale, brews. */
-  readonly summary: string;
+  /** Name, and "installed" for the installed burrs. */
+  readonly title: string;
+  /** The brews made with them. */
+  readonly sub: string;
+  /** What a screen reader says for the row: name, installed, brews. */
+  readonly said: string;
   readonly installed: boolean;
   readonly archivable: boolean;
 }
 
 /**
- * The burrs of a grinder in its form: rows that open in place,
- * with name, scale, speed range (while speed is on), "Installed now" and
- * archiving; new burrs can be discarded until "Save". Archived burrs stand
- * below the others. Everything stays a draft of the form.
+ * The burrs of a grinder in its form: rows in a card that open in place,
+ * with name, "Installed now" and archiving; new burrs can be discarded
+ * until "Save". Scale and speed are the grinder's. Archived burrs stand in
+ * a card below the others. Everything stays a draft of the form.
  */
 @Component({
   selector: 'app-mill-burrs',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    TranslatePipe,
-    IonButton,
-    IonInput,
-    StepperComponent,
-    MillScaleComponent,
-  ],
+  imports: [TranslatePipe, IonButton, IonIcon, IonInput],
   styleUrl: './mill-burrs.component.scss',
   template: `
-    <p class="note">{{ 'MILL_BURRS_INTRO' | translate }}</p>
+    @if (mill().burrs.length === 0) {
+      <p class="bq-lead intro">{{ 'MILL_BURRS_INTRO' | translate }}</p>
+    }
     @for (group of groups(); track group.key) {
-      @if (group.key === 'archived' && group.rows.length > 0) {
-        <h3 class="archived">
-          {{ 'MILL_BURRS_ARCHIVED' | translate: { count: group.rows.length } }}
-        </h3>
-      }
-      @for (row of group.rows; track row.uuid) {
-        <div class="burr">
-          <button
-            type="button"
-            class="head"
-            [id]="'mill-burr-' + row.uuid"
-            [attr.aria-expanded]="open().has(row.uuid)"
-            (click)="toggle(row.uuid)"
-          >
-            <span
-              class="dot"
-              [class.filled]="row.installed"
-              aria-hidden="true"
-            ></span>
-            <span class="text">{{ row.summary }}</span>
-          </button>
-          @if (open().has(row.uuid)) {
-            <div class="body">
-              <ion-input
-                label-placement="stacked"
-                [label]="(row.nameLabel | translate) + '*'"
-                [value]="row.burr.name"
-                [errorText]="'NAME_REQUIRED' | translate"
-                required
-                (ionInput)="
-                  change(row.uuid, { name: $event.detail.value ?? '' })
-                "
-              />
-              <app-mill-scale
-                [scale]="row.burr.grind_scale"
-                [dialLabel]="row.burr.name"
-                (scaleChange)="scaleChanged(row.uuid, $event)"
-              />
-              @if (speedOn()) {
-                @let range = row.burr.speed_range ?? defaultSpeed;
-                <div class="bq-stepper-row">
-                  <span class="bq-stepper-label">{{
-                    'MILL_SPEED_FROM' | translate
-                  }}</span>
-                  <app-stepper
-                    [label]="'MILL_SPEED_FROM' | translate"
-                    [value]="range.min"
-                    [min]="0"
-                    [max]="range.max"
-                    [step]="range.step"
-                    [unit]="'MILL_SPEED_UNIT' | translate"
-                    [unitName]="'MILL_SPEED_UNIT_SAY' | translate"
-                    (valueChange)="speedChanged(row.uuid, range, 'min', $event)"
-                    (announce)="announce($event)"
+      @if (group.rows.length > 0) {
+        @if (group.key === 'archived') {
+          <h3 class="bq-section-title">
+            {{
+              'MILL_BURRS_ARCHIVED' | translate: { count: group.rows.length }
+            }}
+          </h3>
+        }
+        <div class="card" role="list">
+          @for (row of group.rows; track row.uuid) {
+            <div
+              class="burr"
+              role="listitem"
+              [class.open]="open().has(row.uuid)"
+            >
+              <button
+                type="button"
+                class="head"
+                [id]="'mill-burr-' + row.uuid"
+                [attr.aria-expanded]="open().has(row.uuid)"
+                (click)="toggle(row.uuid)"
+              >
+                <span
+                  class="dot"
+                  [class.filled]="row.installed"
+                  aria-hidden="true"
+                ></span>
+                <span class="visually-hidden">{{ row.said }}</span>
+                <span class="text" aria-hidden="true">
+                  <span class="title">{{ row.title }}</span>
+                  <span class="sub">{{ row.sub }}</span>
+                </span>
+                <ion-icon
+                  class="chevron"
+                  [name]="
+                    open().has(row.uuid)
+                      ? 'chevron-up-outline'
+                      : 'chevron-down-outline'
+                  "
+                  aria-hidden="true"
+                />
+              </button>
+              @if (open().has(row.uuid)) {
+                <div class="body">
+                  <ion-input
+                    label-placement="stacked"
+                    [label]="(row.nameLabel | translate) + '*'"
+                    [value]="row.burr.name"
+                    [errorText]="'NAME_REQUIRED' | translate"
+                    required
+                    (ionInput)="
+                      change(row.uuid, { name: $event.detail.value ?? '' })
+                    "
                   />
-                </div>
-                <div class="bq-stepper-row">
-                  <span class="bq-stepper-label">{{
-                    'MILL_SPEED_TO' | translate
-                  }}</span>
-                  <app-stepper
-                    [label]="'MILL_SPEED_TO' | translate"
-                    [value]="range.max"
-                    [min]="range.min"
-                    [max]="5000"
-                    [step]="range.step"
-                    [unit]="'MILL_SPEED_UNIT' | translate"
-                    [unitName]="'MILL_SPEED_UNIT_SAY' | translate"
-                    (valueChange)="speedChanged(row.uuid, range, 'max', $event)"
-                    (announce)="announce($event)"
-                  />
+                  <div class="bq-btnline">
+                    @if (!row.installed && !row.burr.archived) {
+                      <ion-button
+                        class="bq-secondary"
+                        fill="outline"
+                        (click)="install(row.uuid)"
+                        >{{ 'MILL_BURR_INSTALL_NOW' | translate }}</ion-button
+                      >
+                    }
+                    @if (!row.stored) {
+                      <ion-button
+                        class="bq-secondary"
+                        fill="outline"
+                        (click)="discard(row.uuid)"
+                        >{{ 'MILL_BURR_DISCARD' | translate }}</ion-button
+                      >
+                    } @else if (row.archivable) {
+                      <ion-button
+                        class="bq-secondary"
+                        fill="outline"
+                        (click)="
+                          change(row.uuid, { archived: !row.burr.archived })
+                        "
+                        >{{
+                          (row.burr.archived
+                            ? 'MILL_UNARCHIVE'
+                            : 'MILL_BURR_ARCHIVE'
+                          ) | translate
+                        }}</ion-button
+                      >
+                    }
+                  </div>
                 </div>
               }
-              <div class="bq-btnline">
-                @if (!row.installed && !row.burr.archived) {
-                  <ion-button
-                    class="bq-secondary"
-                    fill="outline"
-                    (click)="install(row.uuid)"
-                    >{{ 'MILL_BURR_INSTALL_NOW' | translate }}</ion-button
-                  >
-                }
-                @if (!row.stored) {
-                  <ion-button
-                    class="bq-text"
-                    fill="clear"
-                    (click)="discard(row.uuid)"
-                    >{{ 'MILL_BURR_DISCARD' | translate }}</ion-button
-                  >
-                } @else if (row.archivable) {
-                  <ion-button
-                    class="bq-text"
-                    fill="clear"
-                    (click)="change(row.uuid, { archived: !row.burr.archived })"
-                    >{{
-                      (row.burr.archived
-                        ? 'MILL_UNARCHIVE'
-                        : 'MILL_BURR_ARCHIVE'
-                      ) | translate
-                    }}</ion-button
-                  >
-                }
-              </div>
             </div>
           }
         </div>
       }
     }
-    <ion-button class="bq-text add" fill="clear" (click)="add()">{{
-      'MILL_BURR_ADD' | translate
-    }}</ion-button>
+    <ion-button class="bq-text add" fill="clear" (click)="add()">
+      <ion-icon slot="start" name="add-outline" aria-hidden="true" />
+      {{ 'MILL_BURR_ADD' | translate }}
+    </ion-button>
   `,
 })
 export class MillBurrsComponent {
   private readonly translate = inject(TranslateService);
-  protected readonly announce = announceStep();
 
-  /** The grinder as the form has it, for the scale and speed new burrs copy. */
+  /** The grinder as the form has it. */
   public readonly mill = input.required<
     BurrMill & { readonly burrs: readonly IMillBurr[] }
   >();
@@ -194,17 +174,14 @@ export class MillBurrsComponent {
   public readonly uses = input<ReadonlyMap<string, BurrUse>>(new Map());
   /** Whether the grinder has brews: its first burrs then get two names. */
   public readonly hasBrews = input(false);
-  public readonly speedOn = input(false);
   /** Uuid of the burrs whose row is open from the start. */
   public readonly opened = input<string | undefined>(undefined);
   public readonly burrsChange = output<IMillBurr[]>();
 
-  protected readonly defaultSpeed = DEFAULT_SPEED;
   protected readonly open = linkedSignal<ReadonlySet<string>>(() => {
     const opened = this.opened();
     return new Set(opened ? [opened] : []);
   });
-  private readonly language = this.translate.getCurrentLang() ?? 'en';
 
   protected readonly groups = computed(() => {
     const rows = this.mill().burrs.map((burr) => this.row(burr));
@@ -213,6 +190,10 @@ export class MillBurrsComponent {
       { key: 'archived', rows: rows.filter((row) => row.burr.archived) },
     ];
   });
+
+  public constructor() {
+    addIcons({ addOutline, chevronDownOutline, chevronUpOutline });
+  }
 
   protected toggle(uuid: string): void {
     this.open.update((open) => {
@@ -256,21 +237,6 @@ export class MillBurrsComponent {
     this.change(uuid, { installed_at: Math.floor(Date.now() / 1000) });
   }
 
-  protected scaleChanged(uuid: string, grind_scale: IGrindScale): void {
-    this.change(uuid, { grind_scale });
-  }
-
-  protected speedChanged(
-    uuid: string,
-    range: ISpeedRange,
-    key: 'min' | 'max',
-    value: number | null,
-  ): void {
-    if (value !== null) {
-      this.change(uuid, { speed_range: { ...range, [key]: value } });
-    }
-  }
-
   protected change(uuid: string, fields: Partial<IMillBurr>): void {
     this.burrsChange.emit(
       this.mill().burrs.map((burr) =>
@@ -284,13 +250,17 @@ export class MillBurrsComponent {
     const stored = this.storedIds().has(uuid);
     const base = uuid === this.mill().config.uuid;
     const installed = uuid === this.installed();
-    const scale = scaleSummary(burr.grind_scale, this.language);
+    const t = (key: string, params?: Record<string, unknown>) =>
+      this.translate.instant(key, params) as string;
     const brews = countKey(
       'MILL_CARD_SAY_BREWS',
       this.uses().get(uuid)?.brews ?? 0,
     );
-    const t = (key: string, params?: Record<string, unknown>) =>
-      this.translate.instant(key, params) as string;
+    const name = [
+      burr.name.trim() || t('MILL_BURR_NAME_NEW'),
+      installed ? t('MILL_BURR_INSTALLED') : '',
+    ].filter((part) => part !== '');
+    const sub = t(brews.key, brews.params);
     return {
       burr,
       uuid,
@@ -302,14 +272,9 @@ export class MillBurrsComponent {
         : base
           ? 'MILL_BURR_NAME_OLD'
           : 'MILL_BURR_NAME_NEW',
-      summary: [
-        burr.name.trim() || t('MILL_BURR_NAME_NEW'),
-        installed ? t('MILL_BURR_INSTALLED') : '',
-        t(scale.key, scale.params),
-        t(brews.key, brews.params),
-      ]
-        .filter((part) => part !== '')
-        .join(', '),
+      title: name.join(' · '),
+      sub,
+      said: [...name, sub].join(', '),
     };
   }
 }

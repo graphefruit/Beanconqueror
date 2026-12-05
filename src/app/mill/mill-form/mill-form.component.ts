@@ -5,6 +5,7 @@ import {
   computed,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   OnInit,
@@ -21,8 +22,6 @@ import {
 } from '@angular/forms/signals';
 
 import {
-  IonAccordion,
-  IonAccordionGroup,
   IonButton,
   IonButtons,
   IonContent,
@@ -41,7 +40,7 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { chevronDownOutline, closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -68,21 +67,17 @@ import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
-  field,
-  isStoredObject,
-} from '../../../stores/core/stored-entry-fields';
-import {
   burrUses,
   installedBurr,
+  NewBurr,
   scaleChangeQuestion,
 } from '../../../stores/mills/burr-rules';
+import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import { MillCommands } from '../../../stores/mills/mill-commands';
 import {
-  draftScaleOf,
   millDraft,
-  RebuiltAnswer,
   savedMill,
-  scaleTargets,
+  scaleSummary,
   withModel,
 } from '../../../stores/mills/mill-form-rules';
 import { modelPreset } from '../../../stores/mills/mill-models';
@@ -139,8 +134,6 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     StepperComponent,
     MillScaleComponent,
     MillBurrsComponent,
-    IonAccordion,
-    IonAccordionGroup,
     IonButton,
     IonButtons,
     IonContent,
@@ -161,6 +154,7 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
 })
 export class MillFormComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   // Not `modal`: Ionic reserves that name on the component of a modal.
   private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly modalController = inject(ModalController);
@@ -241,7 +235,6 @@ export class MillFormComponent implements OnInit {
     const draft = this.draft();
     return {
       grind_scale: draft.grind_scale,
-      ...(draft.has_adjustable_speed ? { speed_range: draft.speed_range } : {}),
       burrs: draft.burrs,
       config: this.mill()?.config ?? { uuid: '', unix_timestamp: 0 },
     };
@@ -252,14 +245,16 @@ export class MillFormComponent implements OnInit {
   protected readonly installed = computed(
     () => installedBurr(this.burrMill(), this.uses())?.config.uuid,
   );
-  /** How the old grind sizes fit the scale; with burrs each has its own. */
+  /** How the old grind sizes, of all burrs, fit the scale. */
   protected readonly fit = computed(() =>
-    this.hasBrews() && this.draft().burrs.length === 0
+    this.hasBrews()
       ? scaleFit(this.millBrews(), this.draft().grind_scale)
       : null,
   );
-  protected readonly speedPreview = computed(() =>
-    this.draft().has_adjustable_speed ? this.draft().speed_range : null,
+  /** "More fields" was opened, so a grinder without burrs can get some. */
+  private readonly moreShown = signal(false);
+  protected readonly showBurrs = computed(
+    () => this.draft().burrs.length > 0 || this.moreShown(),
   );
   protected readonly modelName = computed(
     () =>
@@ -284,7 +279,7 @@ export class MillFormComponent implements OnInit {
   });
 
   public constructor() {
-    addIcons({ closeOutline });
+    addIcons({ chevronDownOutline, closeOutline });
     // In a modal, Ionic moves the focus to the modal once it is presented
     // (ionViewDidEnter); beside the list nothing does.
     afterNextRender(() => {
@@ -351,6 +346,18 @@ export class MillFormComponent implements OnInit {
     }
   }
 
+  /** "More fields": the row gives way to the burrs, which take the focus. */
+  protected showMore(): void {
+    this.moreShown.set(true);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('#mill-burrs-title')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
   protected setBurrs(burrs: IMillBurr[]): void {
     this.draft.update((draft) => ({ ...draft, burrs }));
   }
@@ -392,12 +399,12 @@ export class MillFormComponent implements OnInit {
       return;
     }
     const stored = this.mill();
-    const rebuilt = stored ? await this.askRebuilt(stored) : [];
+    const rebuilt = stored ? await this.askRebuilt(stored) : null;
     if (rebuilt === undefined) {
       this.scaleSection()?.focus();
       return;
     }
-    const fields = savedMill(this.draft(), stored, rebuilt);
+    const fields = savedMill(this.draft(), stored, rebuilt ?? undefined);
     const attachments = [...this.photos().attachments];
     const saved = await storedOrReported(this.uiAlert, () =>
       stored
@@ -438,44 +445,24 @@ export class MillFormComponent implements OnInit {
   }
 
   /**
-   * "Rebuilt?" for each scale that changed with brews made in it; undefined
-   * when one was cancelled, and nothing is saved.
+   * "Rebuilt?" when the scale changed with brews made in it: the new burrs,
+   * or null for none; undefined when it was cancelled, and nothing is saved.
    */
   private async askRebuilt(
     stored: DeepReadonly<IMill>,
-  ): Promise<RebuiltAnswer[] | undefined> {
-    const answers: RebuiltAnswer[] = [];
-    for (const burr of scaleTargets(stored)) {
-      const question = scaleChangeQuestion(
-        this.millBrews(),
-        stored,
-        burr,
-        draftScaleOf(this.draft(), stored, burr),
-      );
-      if (!question.ask) {
-        continue;
-      }
-      const choice = await this.openRebuilt(question.brews, question.unfitting);
-      if (!choice) {
-        return undefined;
-      }
-      if (choice.rebuilt) {
-        answers.push({
-          burr,
-          uuid: crypto.randomUUID(),
-          name: choice.name,
-          baseName: choice.baseName,
-          now: Math.floor(Date.now() / 1000),
-        });
-      }
+  ): Promise<NewBurr | null | undefined> {
+    const question = scaleChangeQuestion(
+      this.millBrews(),
+      stored,
+      this.draft().grind_scale,
+    );
+    if (!question.ask) {
+      return null;
     }
-    return answers;
-  }
-
-  private async openRebuilt(
-    brews: number,
-    unfitting: number,
-  ): Promise<RebuiltChoice | undefined> {
+    const old = scaleSummary(
+      grindScaleOf(stored),
+      this.translate.getCurrentLang() ?? 'en',
+    );
     const sheet = await this.modalController.create({
       component: MillRebuiltSheetComponent,
       cssClass: 'bq-sheet',
@@ -483,15 +470,26 @@ export class MillFormComponent implements OnInit {
         ? {}
         : { breakpoints: [0, 1], initialBreakpoint: 1 }),
       componentProps: {
-        brews,
-        unfitting,
+        brews: question.brews,
+        unfitting: question.unfitting,
+        oldScale: this.translate.instant(old.key, old.params) as string,
         askBaseName: this.draft().burrs.length === 0,
       },
     });
     await sheet.present();
     // After Ionic has given the focus back, so the scale can take it.
     const { data, role } = await sheet.onDidDismiss<RebuiltChoice>();
-    return role === ANSWERED_ROLE ? data : undefined;
+    if (role !== ANSWERED_ROLE || !data) {
+      return undefined;
+    }
+    return data.rebuilt
+      ? {
+          uuid: crypto.randomUUID(),
+          name: data.name,
+          baseName: data.baseName,
+          now: Math.floor(Date.now() / 1000),
+        }
+      : null;
   }
 
   private async leave(saved: boolean): Promise<void> {

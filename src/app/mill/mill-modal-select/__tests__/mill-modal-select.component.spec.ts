@@ -199,19 +199,17 @@ describe('MillModalSelectComponent', () => {
   describe('with the burrs of the brew form', () => {
     function df64(): DeepReadonly<IMill> {
       const entry = JSON.parse(JSON.stringify(mill('DF64'))) as IMill;
-      const scale = { kind: 'clicks' as const, step: 1, min: 0, max: 90 };
+      entry.grind_scale = { kind: 'clicks', step: 1, min: 0, max: 90 };
       entry.burrs = [
         {
           config: { uuid: 'df64', unix_timestamp: 1 },
           name: 'Original',
           archived: false,
-          grind_scale: scale,
         },
         {
           config: { uuid: 'ssp', unix_timestamp: 2 },
           name: 'SSP',
           archived: false,
-          grind_scale: scale,
         },
       ];
       return freezeInDev(entry);
@@ -278,7 +276,6 @@ describe('MillModalSelectComponent', () => {
           config: { uuid: 'old', unix_timestamp: 3 },
           name: 'Old',
           archived: true,
-          grind_scale: entry.burrs[0].grind_scale,
         });
         return freezeInDev(entry);
       }

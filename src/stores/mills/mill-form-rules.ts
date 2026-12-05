@@ -8,13 +8,7 @@ import {
 import { numberText, stepDecimals } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
-import {
-  BurrMill,
-  burrOfBrew,
-  NewBurr,
-  rebuiltBurrs,
-  scaleOf,
-} from './burr-rules';
+import { addedBurrs, NewBurr } from './burr-rules';
 import { grindScaleOf, TEXT_SCALE } from './grind-scale';
 import { modelPreset } from './mill-models';
 
@@ -154,67 +148,11 @@ export function withoutBurr(
   return newOnes.length === 1 && rest.length === 1 ? [] : rest;
 }
 
-/**
- * Whose scale a change may ask "Rebuilt?" about: the grinder (its base
- * burrs), then each further stored burrs, by `mill_burr` of their brews.
- */
-export function scaleTargets(mill: StoredMill): (string | undefined)[] {
-  return [
-    undefined,
-    ...(mill.burrs ?? [])
-      .map((burr) => burr?.config?.uuid)
-      .filter((uuid) => !!uuid && uuid !== mill.config.uuid),
-  ];
-}
-
-/** "Rebuilt?" answered yes for the brews of burrs `burr` (undefined: base). */
-export interface RebuiltAnswer extends NewBurr {
-  readonly burr: string | undefined;
-}
-
 type MillFields = Pick<
   IMill,
   'name' | 'note' | 'has_adjustable_speed' | 'has_timer'
 > &
   Partial<Pick<IMill, 'model' | 'grind_scale' | 'speed_range' | 'burrs'>>;
-
-function asBurrMill(
-  draft: MillDraft,
-  stored: StoredMill | undefined,
-): BurrMill & { grind_scale: IGrindScale; burrs: IMillBurr[] } {
-  return {
-    grind_scale: draft.grind_scale,
-    ...(draft.has_adjustable_speed ? { speed_range: draft.speed_range } : {}),
-    burrs: draft.burrs,
-    config: stored?.config ?? { uuid: '', unix_timestamp: 0 },
-  };
-}
-
-/** The scale the brews of `burr` are read in after saving `draft`. */
-export function draftScaleOf(
-  draft: MillDraft,
-  stored: StoredMill,
-  burr: string | undefined,
-): IGrindScale {
-  return scaleOf(asBurrMill(draft, stored), burr);
-}
-
-/** The old scale stays with the old brews; new burrs get the new one. */
-function rebuild(
-  mill: ReturnType<typeof asBurrMill>,
-  stored: StoredMill,
-  answer: RebuiltAnswer,
-): void {
-  const scale = scaleOf(mill, answer.burr);
-  const old = copy(scaleOf(stored, answer.burr));
-  const target = burrOfBrew(mill, { mill_burr: answer.burr });
-  if (target) {
-    (target as IMillBurr).grind_scale = old;
-  } else {
-    mill.grind_scale = old;
-  }
-  mill.burrs = rebuiltBurrs(mill, answer.burr, scale, answer);
-}
 
 /** An old grinder with speed on keeps having no range until one is set. */
 function keepsSpeed(draft: MillDraft, stored: StoredMill | undefined): boolean {
@@ -225,34 +163,40 @@ function keepsSpeed(draft: MillDraft, stored: StoredMill | undefined): boolean {
 }
 
 /**
- * The fields "Save" stores for `draft`. Without an answer a changed scale
- * counts for all brews (also "No, the scale was wrong"); each "Rebuilt"
- * keeps the old scale for the old brews and adds burrs with the new one.
- * Scale, speed range, model and burrs a grinder never had stay away.
+ * The fields "Save" stores for `draft`. The scale is the grinder's, also for
+ * old brews; "Rebuilt" (`rebuilt`) only adds burrs, so statistics and
+ * suggestions start afresh for them. Scale, speed range, model and burrs a
+ * grinder never had stay away.
  */
 export function savedMill(
   draft: MillDraft,
   stored: StoredMill | undefined,
-  rebuilt: readonly RebuiltAnswer[],
+  rebuilt?: NewBurr,
 ): MillFields {
-  const mill = asBurrMill(copy(draft), stored);
-  for (const answer of rebuilt) {
-    rebuild(mill, stored, answer);
-  }
-  const keepScale = mill.grind_scale.kind !== 'text' || !!stored?.grind_scale;
+  const burrs = rebuilt
+    ? addedBurrs(
+        {
+          grind_scale: draft.grind_scale,
+          burrs: draft.burrs,
+          config: stored?.config ?? { uuid: '', unix_timestamp: 0 },
+        },
+        { ...rebuilt, hasBrews: true },
+      )
+    : draft.burrs;
+  const keepScale = draft.grind_scale.kind !== 'text' || !!stored?.grind_scale;
   return {
     name: draft.name.trim(),
     note: draft.note,
     ...(draft.model || stored?.model ? { model: draft.model } : {}),
-    ...(keepScale ? { grind_scale: mill.grind_scale } : {}),
+    ...(keepScale ? { grind_scale: copy(draft.grind_scale) } : {}),
     has_adjustable_speed: draft.has_adjustable_speed,
     ...(keepsSpeed(draft, stored)
       ? { speed_range: copy(draft.speed_range) }
       : {}),
     has_timer: draft.has_timer,
-    ...(mill.burrs.length > 0
+    ...(burrs.length > 0
       ? {
-          burrs: mill.burrs.map((burr) => ({
+          burrs: copy(burrs).map((burr) => ({
             ...burr,
             name: burr.name.trim(),
           })),

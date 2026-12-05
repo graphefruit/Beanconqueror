@@ -39,7 +39,6 @@ const MILL = {
       config: { uuid: 'c40', unix_timestamp: 1 },
       name: 'Original',
       archived: false,
-      grind_scale: { kind: 'text' },
     },
   ],
 } as IMill;
@@ -126,20 +125,43 @@ describe('MillFormComponent', () => {
     expect(trackEvent).toHaveBeenCalledWith('MILL', 'ADD');
   });
 
-  it('shows the burrs of a grinder under "More fields", open when it has burrs', () => {
+  it('shows the burrs of a grinder as a section of their own', () => {
     show(MILL);
     expect(element().querySelector('[role="heading"]')?.textContent).toBe(
       'Edit grinder',
     );
     expect(element().querySelector('app-mill-burrs')).not.toBeNull();
-    expect(
-      (
-        element().querySelector('ion-accordion-group') as HTMLElement & {
-          value?: string;
-        }
-      ).value,
-    ).toBe('more');
+    expect(element().querySelector('#mill-burrs-title')?.textContent).toBe(
+      'MILL_BURRS',
+    );
+    expect(element().querySelector('#mill-form-more')).toBeNull();
     expect(trackEvent).toHaveBeenCalledWith('MILL', 'EDIT');
+  });
+
+  it('keeps the burrs of a grinder without any behind "More fields", a row like the others', () => {
+    show({ ...MILL, burrs: undefined });
+    expect(element().querySelector('app-mill-burrs')).toBeNull();
+    const more = element().querySelector<HTMLElement>('#mill-form-more');
+    expect(more?.closest('ion-list.bq-rows')).not.toBeNull();
+    expect(more?.textContent).toContain('MILL_MORE_FIELDS');
+    expect(more?.textContent).toContain('MILL_BURRS');
+
+    more?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    expect(element().querySelector('app-mill-burrs')).not.toBeNull();
+    expect(element().querySelector('#mill-form-more')).toBeNull();
+  });
+
+  it('puts "Notes" under a title of its own, after the burrs', () => {
+    show(MILL);
+    const titles = [...element().querySelectorAll('h2.bq-section-title')].map(
+      (title) => title.textContent?.trim(),
+    );
+    expect(titles.slice(-3)).toEqual([
+      'MILL_WHILE_BREWING',
+      'MILL_BURRS',
+      'MILL_NOTE',
+    ]);
   });
 
   it('fills in the chosen model, says so and puts the focus back on the row', async () => {

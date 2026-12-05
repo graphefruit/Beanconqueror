@@ -30,14 +30,21 @@ function burr(uuid: string, name: string): IMillBurr {
     config: { uuid, unix_timestamp: 1_700_000_000 },
     name,
     archived: false,
-    grind_scale: { kind: 'text' },
   };
 }
 
 const BREWS = [
   { config: { uuid: 'b1', unix_timestamp: 1_700_000_100 }, mill: 'df64' },
-  { config: { uuid: 'b2', unix_timestamp: 1_700_000_200 }, mill: 'ssp' },
-  { config: { uuid: 'b3', unix_timestamp: 1_700_000_300 }, mill: 'ssp' },
+  {
+    config: { uuid: 'b2', unix_timestamp: 1_700_000_200 },
+    mill: 'ssp',
+    grind_size: '24',
+  },
+  {
+    config: { uuid: 'b3', unix_timestamp: 1_700_000_300 },
+    mill: 'ssp',
+    grind_size: '90',
+  },
 ];
 
 describe('MillMergeComponent', () => {
@@ -90,7 +97,9 @@ describe('MillMergeComponent', () => {
 
   beforeEach(() => {
     entries.set([
-      mill('df64', 'DF64 Gen 2'),
+      mill('df64', 'DF64 Gen 2', {
+        grind_scale: { kind: 'clicks', step: 1, min: 0, max: 40 },
+      }),
       mill('ssp', 'DF64 SSP'),
       mill('niche', 'Niche'),
       mill('old', 'Old grinder', { finished: true }),
@@ -144,6 +153,9 @@ describe('MillMergeComponent', () => {
       MILL_MERGE_PREVIEW_BREWS_OTHER:
         '{{count}} brews of {{source}} go to {{name}}.',
       MILL_MERGE_PREVIEW_INSTALLED: 'Installed: {{name}}.',
+      MILL_MERGE_PREVIEW_SOURCE: 'The scale of {{name}} applies.',
+      MILL_MERGE_PREVIEW_FIT_ONE:
+        '{{count}} grind size of {{source}} does not fit.',
     });
     translate.use('en');
     modal = Object.assign(document.createElement('ion-modal'), {
@@ -193,7 +205,11 @@ describe('MillMergeComponent', () => {
       'Step 2 of 3 Which entries are burrs of DF64 Gen 2?',
     );
     expect(labels('ion-checkbox')).toEqual(['DF64 SSP', 'EK43', 'Old grinder']);
-    expect(text('h3.group')).toBe('ARCHIVED');
+    expect(text('h3.bq-section-title')).toBe('ARCHIVED');
+    // The box comes first, as in the other lists of boxes.
+    expect(
+      element().querySelector('ion-checkbox')?.getAttribute('justify'),
+    ).toBe('start');
     expect(
       (nextButton() as HTMLElement & { disabled?: boolean }).disabled,
     ).toBeTrue();
@@ -243,7 +259,8 @@ describe('MillMergeComponent', () => {
     expect(preview).toEqual([
       'DF64 Gen 2 then has: Original (1 brew), SSP MP (2 brews).',
       '2 brews of DF64 SSP go to DF64 Gen 2.',
-      'MILL_MERGE_PREVIEW_SOURCE',
+      'The scale of DF64 Gen 2 applies.',
+      '1 grind size of DF64 SSP does not fit.',
       'Installed: SSP MP.',
       'MILL_MERGE_PREVIEW_BACK',
     ]);

@@ -25,8 +25,11 @@ import { BeanStore } from '../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { numberText, stepDecimals } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { scaleOf } from '../../../stores/mills/burr-rules';
-import { formatGrind, hearGrind } from '../../../stores/mills/grind-scale';
+import {
+  formatGrind,
+  grindScaleOf,
+  hearGrind,
+} from '../../../stores/mills/grind-scale';
 import {
   BestBrew,
   GrindStatRow,
@@ -258,9 +261,7 @@ export class MillGrindStatsComponent {
 
   /** Free text only: there is nothing to put on an axis. */
   protected readonly textOnly = computed(
-    () =>
-      (this.mill().burrs?.length ?? 0) === 0 &&
-      scaleOf(this.mill(), this.mill().config.uuid).kind === 'text',
+    () => grindScaleOf(this.mill()).kind === 'text',
   );
 
   private readonly beanNames = computed(
@@ -312,11 +313,10 @@ export class MillGrindStatsComponent {
   });
 
   protected readonly best = computed((): BestLine[] => {
-    const mill = this.mill();
+    const scale = grindScaleOf(this.mill());
     const rows = this.stats().rows;
     return this.stats().bestBrews.map((brew) => {
       const row = rows.find((one) => one.best?.uuid === brew.uuid);
-      const scale = scaleOf(mill, row?.burr);
       const bean = this.beanName(row?.bean ?? '');
       const preparation = this.preparationName(row?.preparation ?? '');
       const date = moment.unix(brew.at).format(this.settings().date_format);

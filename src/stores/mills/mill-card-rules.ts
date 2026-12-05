@@ -5,15 +5,13 @@ import { EquipmentUsage } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
 import { TranslatedText } from '../delete-rules';
+import { burrUses, installedBurr, showsBurrChoice } from './burr-rules';
 import {
-  activeBurrs,
-  burrOfBrew,
-  burrUses,
-  installedBurr,
-  scaleOf,
-  showsBurrChoice,
-} from './burr-rules';
-import { formatGrind, hearGrind, parseGrind } from './grind-scale';
+  formatGrind,
+  grindScaleOf,
+  hearGrind,
+  parseGrind,
+} from './grind-scale';
 import { MILL_MODELS, MillKind, nameMatches } from './mill-models';
 
 /** The grinder page offers a search from this many current grinders on. */
@@ -25,14 +23,14 @@ type Mill = DeepReadonly<IMill>;
 export interface MillCardFacts {
   /** Hand or electric, from the model the grinder was set up from. */
   readonly kind: MillKind | undefined;
-  /** Translation key of the kind of scale of the installed burrs. */
+  /** Translation key of the kind of scale of the grinder. */
   readonly scaleKey: string;
   /** Name of the installed burrs, only from two active burrs on. */
   readonly installed: string | undefined;
   readonly brews: number;
   /** Unix seconds of the last brew; undefined without brews. */
   readonly lastAt: number | undefined;
-  /** Grind size of the last brew as shown, read in the scale of its burrs. */
+  /** Grind size of the last brew as shown, read in the scale of the grinder. */
   readonly lastGrind: string | undefined;
   /** How a screen reader says a grind size that fits the scale. */
   readonly lastGrindHeard: TranslatedText | undefined;
@@ -65,17 +63,16 @@ export function millCardFacts(
   millBrews: () => readonly unknown[],
   language: string,
 ): MillCardFacts {
-  const installed = showsBurrChoice(mill)
-    ? installedBurr(mill, burrUses(millBrews(), mill))
-    : activeBurrs(mill)[0];
   const lastBrew = usage?.lastBrew;
   const config = lastBrew
     ? (field(lastBrew, 'config', null) as { unix_timestamp?: number } | null)
     : undefined;
   return {
     kind: MILL_MODELS.find((model) => model.id === mill.model)?.kind,
-    scaleKey: scaleKindKey(scaleOf(mill, installed?.config.uuid)),
-    installed: showsBurrChoice(mill) ? installed?.name : undefined,
+    scaleKey: scaleKindKey(grindScaleOf(mill)),
+    installed: showsBurrChoice(mill)
+      ? installedBurr(mill, burrUses(millBrews(), mill))?.name
+      : undefined,
     brews: usage?.brews ?? 0,
     lastAt: lastBrew ? (config?.unix_timestamp ?? -1) : undefined,
     ...lastGrindOf(mill, lastBrew, language),
@@ -88,10 +85,7 @@ function lastGrindOf(
   language: string,
 ): Pick<MillCardFacts, 'lastGrind' | 'lastGrindHeard'> {
   const raw = lastBrew ? field(lastBrew, 'grind_size', '') : '';
-  const burr = burrOfBrew(mill, {
-    mill_burr: lastBrew ? field(lastBrew, 'mill_burr', '') : '',
-  });
-  const scale = scaleOf(mill, burr?.config.uuid);
+  const scale = grindScaleOf(mill);
   const value = parseGrind(raw, scale);
   if (value !== undefined) {
     return {

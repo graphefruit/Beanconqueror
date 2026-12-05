@@ -170,31 +170,29 @@ describe('MillGrindStatsComponent', () => {
     });
   });
 
-  it('heads the rows of each set of burrs, read in their own scale', async () => {
+  it('heads the rows of each set of burrs, read in the scale of the grinder', async () => {
     const burrs: IMillBurr[] = [
       {
         config: { uuid: 'c40', unix_timestamp: 1 },
         name: 'Original',
         archived: false,
-        grind_scale: CLICKS,
       },
       {
         config: { uuid: 'rc', unix_timestamp: 2 },
         name: 'Red Clix',
         archived: false,
-        grind_scale: { ...CLICKS, max: 80, rc: true },
       },
     ];
     brews = [
       brew({ grind_size: '24' }),
-      brew({ mill_burr: 'rc', grind_size: '48' }),
+      brew({ mill_burr: 'rc', grind_size: '38' }),
     ];
     const fixture = await render(entry({ burrs }));
     const element = fixture.nativeElement as HTMLElement;
 
     expect(texts(element, 'h3')).toEqual(['Original', 'Red Clix']);
     expect(texts(element, 'button.line .visually-hidden')[1]).toContain(
-      'burrs Red Clix, 1 brew, 48 clicks, mostly 48 clicks',
+      'burrs Red Clix, 1 brew, 38 clicks, mostly 38 clicks',
     );
   });
 

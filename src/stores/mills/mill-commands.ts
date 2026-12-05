@@ -1,13 +1,11 @@
 import { inject, Service } from '@angular/core';
 
 import { Mill } from '../../classes/mill/mill';
-import { StorageClass } from '../../classes/storageClass';
-import { IGrindScale, IMill, IMillBurr } from '../../interfaces/mill/iMill';
+import { IMill } from '../../interfaces/mill/iMill';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { DeepReadonly, toPlainData } from '../core/read-only';
-import { field, isStoredObject } from '../core/stored-entry-fields';
-import { addedBurrs, keptBurrs, rebuiltBurrs, withScale } from './burr-rules';
+import { keptBurrs } from './burr-rules';
 import { mergeChanges, splitChanges } from './merge-rules';
 import { MillStore, toLegacyMill } from './mill.store';
 
@@ -15,12 +13,6 @@ import { MillStore, toLegacyMill } from './mill.store';
 export interface MergePick {
   readonly uuid: string;
   readonly name: string;
-}
-
-/** Names for new burrs: theirs, and that of the burrs so far ("Original"). */
-export interface BurrNames {
-  readonly name: string;
-  readonly baseName: string;
 }
 
 /**
@@ -53,78 +45,6 @@ export class MillCommands {
       if (burrs) {
         stored.burrs = burrs;
       }
-    });
-  }
-
-  /**
-   * Adds burrs with the scale and speed of the grinder; resolves their uuid,
-   * undefined when nothing was saved. The first burrs of a grinder without
-   * brews become its base burrs and have its uuid.
-   */
-  public async addBurr(
-    millUuid: string,
-    names: BurrNames,
-  ): Promise<string | undefined> {
-    const uuid = crypto.randomUUID();
-    let added: string | undefined;
-    const saved = await this.mills.update(millUuid, (mill) => {
-      mill.burrs = addedBurrs(mill, {
-        ...names,
-        uuid,
-        now: StorageClass.getUnixTimestamp(),
-        hasBrews: this.hasBrews(millUuid),
-      });
-      added = mill.burrs[mill.burrs.length - 1].config.uuid;
-    });
-    return saved ? added : undefined;
-  }
-
-  public archiveBurr(
-    millUuid: string,
-    burrUuid: string,
-    archived: boolean,
-  ): Promise<boolean> {
-    return this.changeBurr(millUuid, burrUuid, (burr) => {
-      burr.archived = archived;
-    });
-  }
-
-  /** "Installed now": new brews get these burrs from now on. */
-  public installBurr(millUuid: string, burrUuid: string): Promise<boolean> {
-    return this.changeBurr(millUuid, burrUuid, (burr) => {
-      burr.installed_at = StorageClass.getUnixTimestamp();
-    });
-  }
-
-  /**
-   * "Rebuilt?" answered yes: new burrs with `scale`, the old brews keep the
-   * scale they were made with. Resolves the uuid of the new burrs.
-   */
-  public async rebuild(
-    millUuid: string,
-    burrUuid: string | undefined,
-    scale: IGrindScale,
-    names: BurrNames,
-  ): Promise<string | undefined> {
-    const uuid = crypto.randomUUID();
-    const saved = await this.mills.update(millUuid, (mill) => {
-      mill.burrs = rebuiltBurrs(mill, burrUuid, scale, {
-        ...names,
-        uuid,
-        now: StorageClass.getUnixTimestamp(),
-      });
-    });
-    return saved ? uuid : undefined;
-  }
-
-  /** "Rebuilt?" answered no: the scale was wrong, also for old brews. */
-  public correctScale(
-    millUuid: string,
-    burrUuid: string | undefined,
-    scale: IGrindScale,
-  ): Promise<boolean> {
-    return this.mills.update(millUuid, (mill) => {
-      Object.assign(mill, withScale(mill, burrUuid, scale));
     });
   }
 
@@ -239,34 +159,8 @@ export class MillCommands {
     });
   }
 
-  private changeBurr(
-    millUuid: string,
-    burrUuid: string,
-    change: (burr: IMillBurr) => void,
-  ): Promise<boolean> {
-    const known = this.mills
-      .entries()
-      .find((mill) => mill.config.uuid === millUuid)
-      ?.burrs?.some((burr) => burr?.config?.uuid === burrUuid);
-    if (!known) {
-      return Promise.resolve(false);
-    }
-    return this.mills.update(millUuid, (mill) => {
-      const burr = mill.burrs.find((one) => one?.config?.uuid === burrUuid);
-      change(burr);
-    });
-  }
-
   /** Puts a grinder back as it was read before a write. */
   private restore(mill: DeepReadonly<IMill>): Promise<boolean> {
     return this.mills.replace(() => [structuredClone(mill) as IMill]);
-  }
-
-  private hasBrews(millUuid: string): boolean {
-    return this.brews
-      .getRawEntries()
-      .some(
-        (brew) => isStoredObject(brew) && field(brew, 'mill', '') === millUuid,
-      );
   }
 }

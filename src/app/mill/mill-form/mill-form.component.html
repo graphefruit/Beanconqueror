@@ -38,13 +38,9 @@
     </ion-item>
   </ion-list>
 
-  <h2 class="bq-section-title">{{ 'MILL_SCALE' | translate }}</h2>
   <app-mill-scale
     #scale
-    class="section"
     [scale]="draft().grind_scale"
-    [speed]="speedPreview()"
-    [timer]="draft().has_timer"
     [fit]="fit()"
     [dialLabel]="draft().name"
     (scaleChange)="setScale($event)"
@@ -98,11 +94,35 @@
     </ion-item>
   </ion-list>
 
+  @if (showBurrs()) {
+    <h2 class="bq-section-title" id="mill-burrs-title" tabindex="-1">{{ 'MILL_BURRS' | translate }}</h2>
+    <app-mill-burrs
+      [mill]="burrMill()"
+      [storedIds]="storedIds()"
+      [installed]="installed()"
+      [uses]="uses()"
+      [hasBrews]="hasBrews()"
+      [opened]="openedBurr()"
+      (burrsChange)="setBurrs($event)"
+    />
+  } @else if (mill()) {
+    <ion-list class="bq-rows" inset>
+      <ion-item id="mill-form-more" button detail="false" (click)="showMore()">
+        <ion-label>
+          {{ 'MILL_MORE_FIELDS' | translate }}
+          <p>{{ 'MILL_BURRS' | translate }}</p>
+        </ion-label>
+        <ion-icon slot="end" name="chevron-down-outline" aria-hidden="true" />
+      </ion-item>
+    </ion-list>
+  }
+
+  <h2 class="bq-section-title">{{ 'MILL_NOTE' | translate }}</h2>
   <ion-list class="bq-rows" inset>
     <ion-item>
       <ion-textarea
-        label-placement="stacked"
-        [label]="'NOTES' | translate"
+        class="note"
+        [attr.aria-label]="'MILL_NOTE' | translate"
         [formField]="millForm.note"
         [placeholder]="'MILL.PLACE_HOLDER.NOTES' | translate"
         autocapitalize="sentences"
@@ -112,29 +132,6 @@
       />
     </ion-item>
   </ion-list>
-
-  @if (mill()) {
-    <ion-accordion-group [value]="(mill()?.burrs?.length ?? 0) > 0 ? 'more' : undefined">
-      <ion-accordion value="more">
-        <ion-item slot="header">
-          <ion-label>{{ 'MILL_MORE_FIELDS' | translate }}</ion-label>
-        </ion-item>
-        <div slot="content" class="section">
-          <h2 class="burrs-title">{{ 'MILL_BURRS' | translate }}</h2>
-          <app-mill-burrs
-            [mill]="burrMill()"
-            [storedIds]="storedIds()"
-            [installed]="installed()"
-            [uses]="uses()"
-            [hasBrews]="hasBrews()"
-            [speedOn]="draft().has_adjustable_speed"
-            [opened]="openedBurr()"
-            (burrsChange)="setBurrs($event)"
-          />
-        </div>
-      </ion-accordion>
-    </ion-accordion-group>
-  }
 </ion-content>
 <ion-footer class="ion-no-border">
   <div class="bq-btnline">

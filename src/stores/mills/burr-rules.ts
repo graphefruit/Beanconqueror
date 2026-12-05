@@ -1,23 +1,21 @@
 import { IGrindScale, IMill, IMillBurr } from '../../interfaces/mill/iMill';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
-import { grindScaleOf, TEXT_SCALE } from './grind-scale';
+import { grindScaleOf } from './grind-scale';
 import { scaleFit } from './mill-rules';
 
 /**
  * The burrs of a grinder as pure functions. The base burrs have the uuid of
  * the grinder; a brew without `mill_burr`, or with burrs the grinder does
- * not know, belongs to them. Brews are only read, never rewritten, and
+ * not know, belongs to them. Scale and speed are the grinder's, whatever
+ * burrs are in; burrs only keep statistics and suggestions apart. Brews are only read, never rewritten, and
  * stored burrs are only archived, never removed: another device may have
  * brews with them that are not here yet.
  */
 
 type Burr = DeepReadonly<IMillBurr>;
 
-export type BurrMill = Pick<
-  DeepReadonly<IMill>,
-  'grind_scale' | 'speed_range' | 'burrs'
-> & {
+export type BurrMill = Pick<DeepReadonly<IMill>, 'grind_scale' | 'burrs'> & {
   readonly config: { readonly uuid: string; readonly unix_timestamp: number };
 };
 
@@ -62,10 +60,6 @@ function seconds(at: unknown): number {
     : 0;
 }
 
-function copy<T>(value: T): T {
-  return value === undefined ? value : structuredClone(value);
-}
-
 export function activeBurrs(mill: BurrMill): Burr[] {
   return burrsOf(mill).filter((burr) => burr.archived !== true);
 }
@@ -94,19 +88,6 @@ export function burrOfBrew<M extends BurrMill>(
 /** The uuid of the burrs of a brew; the grinder's for its base burrs. */
 export function burrIdOfBrew(mill: BurrMill, brew: BrewBurrFields): string {
   return burrOfBrew(mill, brew)?.config.uuid ?? mill.config.uuid;
-}
-
-/**
- * The scale a brew with burrs `burrUuid` is read in: that of its burrs, of
- * the grinder only while it has none. Burrs never fall back to the grinder.
- */
-export function scaleOf(mill: BurrMill, burrUuid: unknown): IGrindScale {
-  const burrs = burrsOf(mill);
-  if (burrs.length === 0) {
-    return grindScaleOf(mill);
-  }
-  const burr = burrOfBrew(mill, { mill_burr: burrUuid });
-  return grindScaleOf(burr ?? { grind_scale: undefined });
 }
 
 /**
@@ -266,7 +247,7 @@ function gramsOf(brew: Record<string, unknown>): number {
     : 0;
 }
 
-/** The base burrs of `mill`: its uuid and time, a copy of its scale and speed. */
+/** The base burrs of `mill`: its uuid and time. */
 export function baseBurr(mill: BurrMill, name: string): IMillBurr {
   return {
     config: {
@@ -275,8 +256,6 @@ export function baseBurr(mill: BurrMill, name: string): IMillBurr {
     },
     name,
     archived: false,
-    grind_scale: copy(mill.grind_scale ?? TEXT_SCALE),
-    ...(mill.speed_range ? { speed_range: copy(mill.speed_range) } : {}),
   };
 }
 
@@ -290,13 +269,13 @@ export interface NewBurr {
 }
 
 function asIs(mill: BurrMill): IMillBurr[] {
-  return copy(burrsOf(mill)) as IMillBurr[];
+  return structuredClone(burrsOf(mill)) as IMillBurr[];
 }
 
 /**
- * The burrs of `mill` with new ones that copy its scale and speed. The first
- * burrs of a grinder without brews are its base burrs; with brews, the
- * burrs so far become the base burrs named `baseName`.
+ * The burrs of `mill` with new ones. The first burrs of a grinder without
+ * brews are its base burrs; with brews, the burrs so far become the base
+ * burrs named `baseName`.
  */
 export function addedBurrs(
   mill: BurrMill,
@@ -309,60 +288,12 @@ export function addedBurrs(
   if (burrs.length === 0) {
     burrs.push(baseBurr(mill, burr.baseName));
   }
-  const template = baseBurr(mill, burr.name);
-  burrs.push({
-    ...template,
-    config: { uuid: burr.uuid, unix_timestamp: burr.now },
-  });
-  return burrs;
-}
-
-/**
- * "Rebuilt?" answered yes: the old brews keep the scale of the burrs they
- * were made with, new burrs get `scale`. A grinder without burrs gets its
- * base burrs with its scale; its own scale stays as it is.
- */
-export function rebuiltBurrs(
-  mill: BurrMill,
-  burrUuid: string | undefined,
-  scale: IGrindScale,
-  burr: NewBurr,
-): IMillBurr[] {
-  const burrs = asIs(mill);
-  if (burrs.length === 0) {
-    burrs.push(baseBurr(mill, burr.baseName));
-  }
-  const from = burrOfBrew({ ...mill, burrs }, { mill_burr: burrUuid });
-  const speed = from?.speed_range;
   burrs.push({
     config: { uuid: burr.uuid, unix_timestamp: burr.now },
     name: burr.name,
     archived: false,
-    grind_scale: copy(scale),
-    ...(speed ? { speed_range: copy(speed) } : {}),
   });
   return burrs;
-}
-
-/**
- * "Rebuilt?" answered no: the scale was wrong and is corrected for all
- * brews, of the grinder without burrs or of the chosen burrs.
- */
-export function withScale(
-  mill: BurrMill,
-  burrUuid: string | undefined,
-  scale: IGrindScale,
-): Partial<Pick<IMill, 'grind_scale' | 'burrs'>> {
-  const burrs = burrsOf(mill);
-  if (burrs.length === 0) {
-    return { grind_scale: copy(scale) };
-  }
-  const target = burrOfBrew(mill, { mill_burr: burrUuid });
-  return {
-    burrs: burrs.map((burr) =>
-      burr === target ? { ...copy(burr), grind_scale: copy(scale) } : burr,
-    ),
-  };
 }
 
 /** The edited burrs with the stored ones a form left out, unchanged. */
@@ -389,24 +320,20 @@ export interface ScaleChangeQuestion {
 }
 
 /**
- * Whether changing the scale of a grinder, or of its burrs `burrUuid`, asks
- * "Rebuilt?": only when the old scale had settings, differs from `scale`
- * and brews were made with it. From free text there is nothing to ask; the
- * old texts stay as they are.
+ * Whether changing the scale of a grinder asks "Rebuilt?": only when the old
+ * scale had settings, differs from `scale` and brews were made with it, with
+ * whatever burrs. From free text there is nothing to ask; the old texts stay
+ * as they are.
  */
 export function scaleChangeQuestion(
   storedBrews: readonly unknown[],
   mill: BurrMill,
-  burrUuid: string | undefined,
   scale: IGrindScale,
 ): ScaleChangeQuestion {
-  const old = scaleOf(mill, burrUuid);
-  const id = burrIdOfBrew(mill, { mill_burr: burrUuid });
+  const old = grindScaleOf(mill);
   const brews = storedBrews.filter(
     (brew) =>
-      isStoredObject(brew) &&
-      field(brew, 'mill', '') === mill.config.uuid &&
-      burrIdOfBrew(mill, { mill_burr: field(brew, 'mill_burr', '') }) === id,
+      isStoredObject(brew) && field(brew, 'mill', '') === mill.config.uuid,
   );
   const same =
     JSON.stringify(old) ===

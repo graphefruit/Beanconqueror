@@ -321,7 +321,7 @@ describe('Saving grinders', () => {
       expect(stored()[0].grind_scale).toEqual(CLICKS);
     });
 
-    it('"Rebuilt" stores new burrs with the new scale in one write and keeps the old scale', async () => {
+    it('"Rebuilt" stores the new scale for the grinder and new burrs with a name only, in one write', async () => {
       await withBrews();
       const edit = editForm('a');
       draftOf(edit).update((draft) => ({ ...draft, grind_scale: RED_CLIX }));
@@ -332,20 +332,73 @@ describe('Saving grinders', () => {
 
       expect(create).toHaveBeenCalledOnceWith(
         jasmine.objectContaining({
-          componentProps: { brews: 2, unfitting: 0, askBaseName: true },
+          componentProps: {
+            brews: 2,
+            unfitting: 0,
+            oldScale: 'MILL_SCALE_SUMMARY_CLICKS',
+            askBaseName: true,
+          },
         }),
       );
       expect(db.writes('MILL')).toBe(writes + 1);
       const mill = stored()[0];
-      expect(mill.grind_scale).toEqual({ ...CLICKS, rc: false });
-      expect(mill.burrs?.map((burr) => [burr.name, burr.grind_scale])).toEqual([
-        ['Original', { ...CLICKS, rc: false }],
-        ['Red Clix', RED_CLIX],
+      expect(mill.grind_scale).toEqual(RED_CLIX);
+      expect(mill.burrs?.map((burr) => Object.keys(burr).sort())).toEqual([
+        ['archived', 'config', 'name'],
+        ['archived', 'config', 'name'],
+      ]);
+      expect(mill.burrs?.map((burr) => burr.name)).toEqual([
+        'Original',
+        'Red Clix',
       ]);
       expect(mill.burrs?.[0].config.uuid).toBe('a');
     });
 
-    it('"No, the scale was wrong" stores the scale for all brews', async () => {
+    it('asks once for a grinder with burrs, about the brews of all of them', async () => {
+      await withBrews();
+      const edit = editForm('a');
+      draftOf(edit).update((draft) => ({
+        ...draft,
+        grind_scale: RED_CLIX,
+        burrs: [
+          {
+            config: { uuid: 'a', unix_timestamp: 1 },
+            name: 'Original',
+            archived: false,
+          },
+          {
+            config: { uuid: 'ssp', unix_timestamp: 2 },
+            name: 'SSP',
+            archived: false,
+          },
+        ],
+      }));
+      brews = [
+        ...brews,
+        {
+          mill: 'a',
+          mill_burr: 'ssp',
+          grind_size: '90',
+          config: { unix_timestamp: 4 },
+        },
+      ];
+      answer({ rebuilt: false });
+
+      await save(edit);
+
+      expect(create).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({
+          componentProps: jasmine.objectContaining({
+            brews: 3,
+            unfitting: 1,
+            askBaseName: false,
+          }),
+        }),
+      );
+      expect(stored()[0].grind_scale).toEqual(RED_CLIX);
+    });
+
+    it('"No, only the scale corrected" stores the scale for all brews', async () => {
       await withBrews();
       const edit = editForm('a');
       draftOf(edit).update((draft) => ({
@@ -358,7 +411,11 @@ describe('Saving grinders', () => {
 
       expect(create).toHaveBeenCalledOnceWith(
         jasmine.objectContaining({
-          componentProps: { brews: 2, unfitting: 1, askBaseName: true },
+          componentProps: jasmine.objectContaining({
+            brews: 2,
+            unfitting: 1,
+            askBaseName: true,
+          }),
         }),
       );
       expect(stored()[0].grind_scale?.max).toBe(50);

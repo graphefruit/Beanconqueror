@@ -59,17 +59,17 @@ test('a card is one button with the values in words, opening a bar and a menu', 
   ).toBeVisible();
 });
 
-test('the detail names each burrs with scale and use, and each statistics row in its own scale', async ({
+test('the detail names each burrs with its use, and each statistics row in the scale of the grinder', async ({
   page,
 }) => {
   await startWithMills(page, createBurrMillDataSet());
   await showDetail(page);
 
   for (const name of [
-    'Original, Clicks 0 to 40, 3 brews, last 14, 0.1 kg ground, Edit',
-    'SSP, installed, Number 0 to 90, 2 brews, last 40, 0.1 kg ground, Edit',
+    'Original, 3 brews, last 14, 0.1 kg ground, Edit',
+    'SSP, installed, 2 brews, last 40, 0.1 kg ground, Edit',
     // Archived burrs say so in their name.
-    'Old, archived, Clicks 0 to 40, Edit',
+    'Old, archived, Edit',
   ]) {
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
   }
@@ -88,7 +88,7 @@ test('the detail names each burrs with scale and use, and each statistics row in
   ).toBeVisible();
   await expect(
     page.getByRole('button', {
-      name: /, burrs SSP, 1 brew, 40, mostly 40, best brew 4 of 5 stars at 40, show brews$/,
+      name: /, burrs SSP, 1 brew, 40 clicks, mostly 40 clicks, best brew 4 of 5 stars at 40 clicks, show brews$/,
     }),
   ).toBeVisible();
 });

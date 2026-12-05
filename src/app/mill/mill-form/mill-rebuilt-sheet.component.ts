@@ -47,15 +47,18 @@ export type RebuiltChoice =
 export const ANSWERED_ROLE = 'answer';
 
 /**
- * "Rebuilt?", asked when "Save" changes a scale that old brews
- * were made with. It has no default: "Yes, rebuilt" names the burrs so far
- * and the new ones in a second step, "No, the scale was wrong" says how many
- * old grind sizes would then not fit. Each answer is one button, title and
- * line below as one name.
+ * "Scale changed", asked when "Save" changes the scale that old brews were
+ * made with. The new scale counts for the whole grinder, old brews
+ * included, and it says how many old grind sizes would then not fit. It has
+ * no default: "Yes, rebuilt" names the burrs so far and the new ones in a
+ * second step, so statistics and suggestions start afresh for them; "No"
+ * keeps one set of burrs. Each answer is one button, title and line below
+ * as one name, on a card of its own.
  */
 @Component({
   selector: 'app-mill-rebuilt-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
     IonButton,
@@ -89,9 +92,10 @@ export const ANSWERED_ROLE = 'answer';
         </ion-title>
       </ion-toolbar>
     </ion-header>
-    <ion-content class="bq-page">
+    <ion-content>
       @if (!naming()) {
-        <p class="lead">{{ brewsText() }}</p>
+        <p class="bq-lead">{{ brewsText() }}</p>
+        <p class="bq-lead fit" role="status">{{ fitText() }}</p>
         <ion-list class="bq-rows" inset>
           <ion-item
             button
@@ -107,15 +111,22 @@ export const ANSWERED_ROLE = 'answer';
               }}</span>
             </span>
           </ion-item>
+        </ion-list>
+        <ion-list class="bq-rows" inset>
           <ion-item button detail="false" (click)="answer({ rebuilt: false })">
             <span class="answer">
               <span class="title">{{
                 'MILL_REBUILT_NO' | translate
               }}</span>&ngsp;
-              <span class="hint">{{ noHint() }}</span>
+              <span class="hint">{{ 'MILL_REBUILT_NO_HINT' | translate }}</span>
             </span>
           </ion-item>
         </ion-list>
+        <div class="bq-btnline cancel">
+          <ion-button class="bq-text" fill="clear" (click)="close()">{{
+            'CANCEL' | translate
+          }}</ion-button>
+        </div>
       } @else {
         <ion-list class="bq-rows" inset>
           @if (askBaseName()) {
@@ -154,8 +165,8 @@ export const ANSWERED_ROLE = 'answer';
     }
   `,
   styles: `
-    .lead {
-      margin: var(--bq-space-4) var(--bq-content-gutter) 0;
+    .fit {
+      padding-top: 0;
     }
 
     .answer,
@@ -165,7 +176,8 @@ export const ANSWERED_ROLE = 'answer';
     }
 
     .answer {
-      padding-block: var(--bq-space-2);
+      padding-block: var(--bq-space-3);
+      hyphens: manual;
     }
 
     .title {
@@ -178,9 +190,17 @@ export const ANSWERED_ROLE = 'answer';
       color: var(--bq-text-secondary);
     }
 
+    .cancel {
+      justify-content: center;
+      padding: var(--bq-space-2) var(--bq-space-3);
+    }
+
     ion-footer .bq-btnline {
-      justify-content: flex-end;
-      padding: var(--bq-space-2) var(--bq-content-gutter);
+      padding: var(--bq-space-2) var(--bq-space-3);
+
+      ion-button {
+        flex: 1;
+      }
     }
   `,
 })
@@ -194,6 +214,8 @@ export class MillRebuiltSheetComponent {
   public readonly brews = input.required<number>();
   /** Their grind sizes that would not fit the new scale. */
   public readonly unfitting = input.required<number>();
+  /** The old scale in short, e.g. "Clicks 0 to 40". */
+  public readonly oldScale = input('');
   /** Whether the burrs so far get a name: only a grinder without burrs. */
   public readonly askBaseName = input(true);
 
@@ -203,12 +225,12 @@ export class MillRebuiltSheetComponent {
   );
   protected readonly name = signal('');
   protected readonly brewsText = computed(() =>
-    this.say('MILL_REBUILT_TEXT', this.brews()),
+    this.say('MILL_REBUILT_TEXT', this.brews(), { scale: this.oldScale() }),
   );
-  protected readonly noHint = computed(() =>
+  protected readonly fitText = computed(() =>
     this.unfitting() === 0
-      ? (this.translate.instant('MILL_REBUILT_NO_HINT_ALL') as string)
-      : this.say('MILL_REBUILT_NO_HINT', this.unfitting()),
+      ? (this.translate.instant('MILL_REBUILT_FIT_ALL') as string)
+      : this.say('MILL_REBUILT_FIT', this.unfitting()),
   );
 
   public constructor() {
@@ -252,8 +274,15 @@ export class MillRebuiltSheetComponent {
     return this.host.nativeElement.closest('ion-modal');
   }
 
-  private say(prefix: string, count: number): string {
+  private say(
+    prefix: string,
+    count: number,
+    params: Record<string, string> = {},
+  ): string {
     const text = countKey(prefix, count);
-    return this.translate.instant(text.key, text.params) as string;
+    return this.translate.instant(text.key, {
+      ...text.params,
+      ...params,
+    }) as string;
   }
 }

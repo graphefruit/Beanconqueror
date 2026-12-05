@@ -51,7 +51,7 @@ import { mergeChanges, mergedInto } from '../../../stores/mills/merge-rules';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
 import { countKey, lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { scaleSummary } from '../../../stores/mills/mill-form-rules';
-import { millLists } from '../../../stores/mills/mill-rules';
+import { millLists, scaleFit } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
@@ -164,13 +164,14 @@ interface Row {
           }
           @for (group of groups(); track group.title) {
             @if (group.title) {
-              <h3 class="group">{{ group.title | translate }}</h3>
+              <h3 class="bq-section-title">{{ group.title | translate }}</h3>
             }
             <ion-list class="bq-rows" inset>
               @for (row of group.rows; track row.uuid) {
                 <ion-item>
                   <ion-checkbox
-                    justify="space-between"
+                    justify="start"
+                    label-placement="end"
                     [checked]="names().has(row.uuid)"
                     (ionChange)="tick(row, $event)"
                   >
@@ -371,15 +372,7 @@ export class MillMergeComponent {
       }),
     ];
     for (const source of sources) {
-      const brews = this.brewCount(source.mill);
-      lines.push(
-        this.say(countKey('MILL_MERGE_PREVIEW_BREWS', brews), {
-          count: this.number(brews),
-          source: source.mill.name,
-          name: main.name,
-        }),
-        this.t('MILL_MERGE_PREVIEW_SOURCE', { source: source.mill.name }),
-      );
+      lines.push(...this.sourceLines(source.mill, main));
     }
     const installed = installedBurr(changes.target, uses);
     if (installed) {
@@ -546,6 +539,34 @@ export class MillMergeComponent {
         .filter((part) => part !== '')
         .join(' · '),
     };
+  }
+
+  /**
+   * What merging does with `source`: its brews, its note and scale, and how
+   * many of its grind sizes will not fit the scale of `main` (they stay text).
+   */
+  private sourceLines(source: Mill, main: Mill): string[] {
+    const brews = this.brewCount(source);
+    const scale = grindScaleOf(main);
+    const unfitting =
+      scale.kind === 'text'
+        ? 0
+        : scaleFit(this.usage.storedBrewsOf('mill', source.config.uuid), scale)
+            .unfitting;
+    const names = { source: source.name, name: main.name };
+    return [
+      this.say(countKey('MILL_MERGE_PREVIEW_BREWS', brews), {
+        ...names,
+        count: this.number(brews),
+      }),
+      this.t('MILL_MERGE_PREVIEW_SOURCE', names),
+      unfitting > 0
+        ? this.say(countKey('MILL_MERGE_PREVIEW_FIT', unfitting), {
+            ...names,
+            count: this.number(unfitting),
+          })
+        : '',
+    ].filter((line) => line !== '');
   }
 
   private brewCount(mill: Mill | undefined): number {

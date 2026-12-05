@@ -17,7 +17,7 @@ import { toast } from './support/toast';
 
 /**
  * Editing a grinder: what "Save" stores, the question before dropping changes, and
- * "Rebuilt?" when the scale of a grinder with brews changes.
+ * "Scale changed" when the scale of a grinder with brews changes.
  */
 
 test('saving an edited grinder stores only the changed values', async ({
@@ -32,7 +32,7 @@ test('saving an edited grinder stores only the changed values', async ({
     page.getByRole('heading', { level: 1, name: 'Edit grinder' }),
   ).toBeVisible();
   await expect(millField(page, 'Name*')).toHaveValue(MILLS.electric);
-  await expect(millField(page, 'Notes')).toHaveValue(ELECTRIC_NOTE);
+  await expect(millField(page, 'Note')).toHaveValue(ELECTRIC_NOTE);
   await expect(
     page.getByRole('switch', { name: 'Adjustable speed' }),
   ).toBeChecked();
@@ -43,7 +43,7 @@ test('saving an edited grinder stores only the changed values', async ({
 
   await millField(page, 'Name*').fill('Electric grinder 2');
   await page.getByRole('switch', { name: 'Grind timer' }).click();
-  await millField(page, 'Notes').fill('New burrs');
+  await millField(page, 'Note').fill('New burrs');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Grinder has been edited')).toBeVisible();
@@ -113,7 +113,7 @@ test('closing asks before dropping changes, and closes at once without them', as
   expect(await storedMills(page)).toEqual(data.MILL);
 });
 
-test('changing the scale of a grinder with brews asks "Rebuilt?"', async ({
+test('changing the scale of a grinder with brews asks whether it was rebuilt', async ({
   page,
 }) => {
   const data = createMillDataSet();
@@ -127,15 +127,20 @@ test('changing the scale of a grinder with brews asks "Rebuilt?"', async ({
   await page.getByRole('button', { name: 'Coarsest 40, increase' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   // The content of a sheet is slotted into its dialog, so it is found from the page.
-  await expect(page.getByRole('dialog', { name: 'Rebuilt?' })).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Scale changed' }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/^\d+ brews so far used Clicks 0 to 40\./),
+  ).toBeVisible();
   await expect(
     page.getByRole('button', {
-      name: /^Yes, rebuilt New burrs or axle\. Old brews keep their scale\./,
+      name: /^Yes, rebuilt New burrs or axle\. Statistics and suggestions start afresh/,
     }),
   ).toBeVisible();
 
   // Cancelling saves nothing and leads back to the scale.
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Clicks' })).toBeFocused();
   expect(await storedMills(page)).toEqual(data.MILL);
 
@@ -152,17 +157,16 @@ test('changing the scale of a grinder with brews asks "Rebuilt?"', async ({
 
   await expect(toast(page, 'Grinder has been edited')).toBeVisible();
   await dialogsClosed(page);
+  // The new scale is the grinder's, old brews included; burrs only keep
+  // statistics and suggestions apart.
   const stored = (await storedMill(page, MILLS.hand)) as unknown as {
-    grind_scale: unknown;
-    burrs: { name: string; grind_scale: { max: number } }[];
+    grind_scale: { max: number };
+    burrs: Record<string, unknown>[];
   };
-  expect(stored.grind_scale).toEqual(
-    (hand as unknown as { grind_scale: unknown }).grind_scale,
-  );
-  expect(stored.burrs.map((burr) => [burr.name, burr.grind_scale.max])).toEqual(
-    [
-      ['Original', 40],
-      ['Red Clix', 41],
-    ],
-  );
+  expect(stored.grind_scale.max).toBe(41);
+  expect(stored.burrs.map((burr) => burr.name)).toEqual([
+    'Original',
+    'Red Clix',
+  ]);
+  expect(stored.burrs.some((burr) => 'grind_scale' in burr)).toBe(false);
 });

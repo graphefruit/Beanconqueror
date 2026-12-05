@@ -162,90 +162,27 @@ describe('MillCommands', () => {
     expect(storedOne('b').finished).toBeFalse();
   });
 
-  describe('burrs', () => {
-    const names = { name: 'SSP', baseName: 'Original' };
-    const burrIds = (uuid: string) =>
-      (storedOne(uuid).burrs ?? []).map((burr) => burr.config.uuid);
+  it('keeps stored burrs a form left out', async () => {
+    const burrs = [
+      {
+        config: { uuid: 'a', unix_timestamp: 1 },
+        name: 'Original',
+        archived: false,
+      },
+      {
+        config: { uuid: 'ssp', unix_timestamp: 2 },
+        name: 'SSP',
+        archived: false,
+      },
+    ];
+    await commands.edit(formOf('a', { burrs }));
 
-    it('adds burrs to a grinder with brews next to its base burrs', async () => {
-      await commands.edit(formOf('a', { grind_scale: CLICKS }));
+    await commands.edit(formOf('a', { burrs: [] }));
 
-      const uuid = await commands.addBurr('a', names);
-
-      expect(uuid).toMatch(/.+/);
-      expect(burrIds('a')).toEqual(['a', uuid]);
-      const [base, added] = storedOne('a').burrs;
-      expect(base.name).toBe('Original');
-      expect(base.config.unix_timestamp).toBe(1_700_000_000);
-      expect(added.name).toBe('SSP');
-      expect(added.grind_scale).toEqual(CLICKS);
-      expect(added.config.unix_timestamp).toBe(NOW / 1000);
-    });
-
-    it('makes the first burrs of a grinder without brews its base burrs', async () => {
-      expect(await commands.addBurr('c', names)).toBe('c');
-
-      expect(burrIds('c')).toEqual(['c']);
-      expect(storedOne('c').burrs[0].name).toBe('SSP');
-    });
-
-    it('archives, restores and installs burrs, never removes them', async () => {
-      const uuid = await commands.addBurr('a', names);
-
-      expect(await commands.archiveBurr('a', uuid, true)).toBeTrue();
-      expect(storedOne('a').burrs[1].archived).toBeTrue();
-      expect(await commands.archiveBurr('a', uuid, false)).toBeTrue();
-      expect(storedOne('a').burrs[1].archived).toBeFalse();
-      expect(await commands.installBurr('a', 'a')).toBeTrue();
-      expect(storedOne('a').burrs[0].installed_at).toBe(NOW / 1000);
-      expect(await commands.archiveBurr('a', 'gone', true)).toBeFalse();
-
-      await commands.edit(formOf('a', { burrs: [] }));
-      expect(burrIds('a')).toEqual(['a', uuid]);
-    });
-
-    it('keeps the old scale for old brews when the grinder was rebuilt', async () => {
-      await commands.edit(formOf('a', { grind_scale: CLICKS }));
-
-      const uuid = await commands.rebuild('a', undefined, RED_CLIX, {
-        name: 'Red Clix',
-        baseName: 'Original',
-      });
-
-      const mill = storedOne('a');
-      expect(mill.grind_scale).toEqual(CLICKS);
-      expect(mill.burrs.map((burr) => burr.grind_scale)).toEqual([
-        CLICKS,
-        RED_CLIX,
-      ]);
-      expect(mill.burrs[1].config.uuid).toBe(uuid);
-    });
-
-    it('corrects the scale for all brews when it was wrong', async () => {
-      await commands.edit(formOf('a', { grind_scale: CLICKS }));
-      expect(await commands.correctScale('a', undefined, RED_CLIX)).toBeTrue();
-      expect(storedOne('a').grind_scale).toEqual(RED_CLIX);
-
-      const uuid = await commands.addBurr('a', names);
-      expect(await commands.correctScale('a', uuid, CLICKS)).toBeTrue();
-      expect(storedOne('a').burrs[1].grind_scale).toEqual(CLICKS);
-      expect(storedOne('a').burrs[0].grind_scale).toEqual(RED_CLIX);
-    });
-
-    it('stores nothing for a grinder that is not stored', async () => {
-      const writes = db.writes('MILL');
-
-      expect(await commands.addBurr('x', names)).toBeUndefined();
-      expect(await commands.installBurr('x', 'x')).toBeFalse();
-      expect(
-        await commands.rebuild('x', undefined, CLICKS, {
-          name: 'n',
-          baseName: 'b',
-        }),
-      ).toBeUndefined();
-
-      expect(db.writes('MILL')).toBe(writes);
-    });
+    expect(storedOne('a').burrs.map((burr) => burr.config.uuid)).toEqual([
+      'a',
+      'ssp',
+    ]);
   });
 
   describe('merging and splitting', () => {
@@ -254,7 +191,6 @@ describe('MillCommands', () => {
       mill: string;
       mill_burr?: string;
     }
-    const names = { name: 'Red Clix', baseName: 'Original' };
     const burrIds = (uuid: string) =>
       storedOne(uuid).burrs.map((burr) => burr.config.uuid);
     const brews = () => db.values.get('BREWS') as StoredBrew[];
@@ -313,7 +249,23 @@ describe('MillCommands', () => {
     });
 
     it('makes a new grinder for burrs that came from none', async () => {
-      const uuid = await commands.addBurr('a', names);
+      const uuid = 'rc';
+      await commands.edit(
+        formOf('a', {
+          burrs: [
+            {
+              config: { uuid: 'a', unix_timestamp: 1 },
+              name: 'Original',
+              archived: false,
+            },
+            {
+              config: { uuid, unix_timestamp: 2 },
+              name: 'Red Clix',
+              archived: false,
+            },
+          ],
+        }),
+      );
       db.values.set('BREWS', [
         {
           config: { uuid: 'b1', unix_timestamp: 1_700_000_100 },

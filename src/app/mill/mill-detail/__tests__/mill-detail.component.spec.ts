@@ -31,7 +31,6 @@ function burr(uuid: string, values: Partial<IMillBurr> = {}): IMillBurr {
     config: { uuid, unix_timestamp: 10 },
     name: uuid,
     archived: false,
-    grind_scale: { kind: 'number', step: 1, min: 0, max: 90 },
     ...values,
   };
 }
@@ -190,6 +189,10 @@ describe('MillDetailComponent', () => {
     const fixture = await render(
       entry({
         name: 'DF64',
+        grind_scale: { kind: 'number', step: 1, min: 0, max: 90 },
+        has_adjustable_speed: true,
+        speed_range: { min: 300, max: 1500, step: 50 },
+        has_timer: false,
         burrs: [
           burr('df64', { name: 'Original' }),
           burr('ssp', { name: 'SSP MP' }),
@@ -203,16 +206,18 @@ describe('MillDetailComponent', () => {
 
     expect(texts(element, 'h2')).toContain('Burrs');
     expect(texts(element, 'ion-item:has(.mark) .visually-hidden')).toEqual([
-      'Original, Number 0 to 90, 1 brew, last 14, 1.5 kg ground, Edit',
-      'SSP MP, installed, Number 0 to 90, 1 brew, last 38, 0.0 kg ground, Edit',
-      'Gen 1, archived, Number 0 to 90, Edit',
+      'Original, 1 brew, last 14, 1.5 kg ground, Edit',
+      'SSP MP, installed, 1 brew, last 38, 0.0 kg ground, Edit',
+      'Gen 1, archived, Edit',
     ]);
     expect(element.querySelectorAll('.mark.on').length).toBe(1);
     element.querySelectorAll<HTMLElement>('ion-item:has(.mark)')[1].click();
     expect(asked).toEqual(['burr:ssp']);
-    // The scale belongs to each set of burrs.
-    expect(texts(element, 'ion-item[data-field="scale"] .field-value')).toEqual(
-      ['per burrs'],
-    );
+    // Scale and speed are the grinder's, whatever burrs are in.
+    expect(texts(element, 'ion-item[data-field] .field-value')).toEqual([
+      'Number 0 to 90',
+      '300–1,500 rpm',
+      'Off',
+    ]);
   });
 });

@@ -84,8 +84,8 @@ test('a grinder from its model to new burrs, brews with each, and deleting with 
   // A second set of burrs: the brews so far keep the first one.
   await openMillPage(page);
   await millBarAction(page, C40, 'Edit');
-  await page.getByRole('button', { name: 'More fields' }).click();
-  await page.getByRole('button', { name: '+ Add burrs' }).click();
+  await page.getByRole('button', { name: /^More fields/ }).click();
+  await page.getByRole('button', { name: 'Add burrs' }).click();
   await expect(millField(page, 'Name for the brews so far*')).toHaveValue(
     'Original',
   );

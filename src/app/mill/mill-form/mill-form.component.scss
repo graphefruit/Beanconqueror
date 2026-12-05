@@ -1,32 +1,26 @@
-// Sections outside a card of rows keep the gutter of the cards.
-.section {
-  display: block;
-  margin-inline: var(--bq-content-gutter);
-}
-
-.burrs-title {
-  margin: var(--bq-space-2) 0;
-  font-size: var(--bq-type-body);
-  font-weight: 600;
-}
-
-ion-accordion-group {
-  margin-block: var(--bq-space-4);
-}
-
+// Save spans the width, as on every screen of the concept.
 ion-footer .bq-btnline {
-  justify-content: flex-end;
-  padding: var(--bq-space-2) var(--bq-content-gutter);
+  padding: var(--bq-space-2) var(--bq-space-3);
+
+  ion-button {
+    flex: 1;
+  }
 }
 
-// In the wide column of a tablet a pill as wide as its text would sit far
-// off on the right; Save spans the column instead.
-:host-context(.bq-tablet) ion-footer .bq-btnline ion-button {
-  flex: 1;
+// A filled field inside its card, without the frame of the legacy screens.
+ion-textarea.note {
+  border: 0;
+  margin: var(--bq-space-3) 0;
 }
 
-.photo-row photo-add {
-  display: block;
-  width: 100%;
-  padding-block: var(--bq-space-3);
+// The photos open the card, without a line to the model below.
+.photo-row {
+  --border-width: 0;
+  --inner-border-width: 0;
+
+  photo-add {
+    display: block;
+    width: 100%;
+    padding: var(--bq-space-3) 0 var(--bq-space-2);
+  }
 }

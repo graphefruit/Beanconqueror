@@ -60,7 +60,7 @@ describe('MillScaleComponent', () => {
       MILL_SCALE_FIT: '{{fitting}} of {{total}} fit.',
       MILL_SCALE_UNFIT: 'Kept as text: {{examples}}.',
       MILL_SCALE_UNFIT_EXAMPLE: '“{{text}}” {{count}}×',
-      MILL_SPEED_VALUE: '{{value}} rpm',
+      MILL_SCALE_OLD_VALUES_OTHER: '{{count}} old values',
       A11Y: { STEPPER_INCREASE: '{{name}} {{value}}, increase' },
     });
     translate.use('en');
@@ -128,6 +128,12 @@ describe('MillScaleComponent', () => {
     expect(element().querySelector('.fit')?.textContent?.trim()).toBe(
       '20 of 30 fit. Kept as text: “24 fein” 9×.',
     );
+    // Under a title of their own, between the scale and the preview.
+    expect(
+      [...element().querySelectorAll('h2')].map((title) =>
+        title.textContent?.trim(),
+      ),
+    ).toEqual(['MILL_SCALE', '30 old values', 'MILL_SCALE_PREVIEW']);
     fixture.componentRef.setInput('fit', {
       fitting: 3,
       unfitting: 0,
@@ -146,18 +152,17 @@ describe('MillScaleComponent', () => {
     expect(element().querySelector('.fit')).toBeNull();
   });
 
-  it('previews the card in the middle of the scale, with speed and timer while on', () => {
-    fixture.componentRef.setInput('speed', { min: 600, max: 1400, step: 50 });
-    fixture.componentRef.setInput('timer', true);
-    fixture.detectChanges();
+  it('previews only the grind size card, in the middle of the scale', () => {
     expect(
       element().querySelector('app-grind-dial .value')?.textContent,
     ).toContain('25');
-    expect(
-      [...element().querySelectorAll('.preview-row')].map((row) =>
-        row.textContent?.replace(/\s+/g, ' ').trim(),
-      ),
-    ).toEqual(['MILL_SPEED 600 rpm', 'MILL_TIMER 0:00']);
+    expect(element().querySelectorAll('.preview-row').length).toBe(0);
+  });
+
+  it('keeps the kind and its settings in one card', () => {
+    const card = element().querySelector('.card');
+    expect(card?.querySelector('app-chip-group')).not.toBeNull();
+    expect(card?.querySelector('.params')).not.toBeNull();
   });
 
   it('shows the explanation behind (i) and focuses the kind on request', () => {

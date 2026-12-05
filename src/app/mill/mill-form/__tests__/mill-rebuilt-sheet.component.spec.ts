@@ -32,6 +32,7 @@ describe('MillRebuiltSheetComponent', () => {
     fixture = TestBed.createComponent(MillRebuiltSheetComponent);
     fixture.componentRef.setInput('brews', 12);
     fixture.componentRef.setInput('unfitting', unfitting);
+    fixture.componentRef.setInput('oldScale', 'Clicks 0 to 40');
     fixture.componentRef.setInput('askBaseName', askBaseName);
     modal.append(element());
     fixture.detectChanges();
@@ -50,10 +51,10 @@ describe('MillRebuiltSheetComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       MILL_BURR_BASE_NAME: 'Original',
-      MILL_REBUILT_TEXT_OTHER: '{{count}} brews were made with the old scale.',
-      MILL_REBUILT_NO_HINT_ALL: 'All fit.',
-      MILL_REBUILT_NO_HINT_ONE: '1 does not fit.',
-      MILL_REBUILT_NO_HINT_OTHER: '{{count}} do not fit.',
+      MILL_REBUILT_TEXT_OTHER: '{{count}} brews so far used {{scale}}.',
+      MILL_REBUILT_FIT_ALL: 'All fit.',
+      MILL_REBUILT_FIT_ONE: '1 does not fit.',
+      MILL_REBUILT_FIT_OTHER: '{{count}} do not fit.',
     });
     translate.use('en');
     modal = Object.assign(document.createElement('ion-modal'), {
@@ -64,10 +65,13 @@ describe('MillRebuiltSheetComponent', () => {
 
   afterEach(() => modal.remove());
 
-  it('offers both answers without a default, each title and line as one button', async () => {
+  it('names the old scale and the fit for both answers, without a default, each title and line as one button on a card of its own', async () => {
     await show(22);
-    expect(element().querySelector('.lead')?.textContent).toBe(
-      '12 brews were made with the old scale.',
+    expect(element().querySelector('.bq-lead')?.textContent?.trim()).toBe(
+      '12 brews so far used Clicks 0 to 40.',
+    );
+    expect(element().querySelector('[role=status]')?.textContent?.trim()).toBe(
+      '22 do not fit.',
     );
     expect(
       answers().map((answer) =>
@@ -75,13 +79,16 @@ describe('MillRebuiltSheetComponent', () => {
       ),
     ).toEqual([
       'MILL_REBUILT_YES MILL_REBUILT_YES_HINT',
-      'MILL_REBUILT_NO 22 do not fit.',
+      'MILL_REBUILT_NO MILL_REBUILT_NO_HINT',
     ]);
+    expect(element().querySelectorAll('ion-list.bq-rows').length).toBe(2);
   });
 
-  it('"No, the scale was wrong" answers at once and says when all fit', async () => {
+  it('"No, only the scale corrected" answers at once and says when all fit', async () => {
     await show(0);
-    expect(answers()[1].textContent).toContain('All fit.');
+    expect(element().querySelector('[role=status]')?.textContent).toContain(
+      'All fit.',
+    );
     answers()[1].dispatchEvent(new Event('click'));
     expect(modal.dismiss).toHaveBeenCalledOnceWith(
       { rebuilt: false },
@@ -91,7 +98,9 @@ describe('MillRebuiltSheetComponent', () => {
 
   it('"Yes, rebuilt" names both burrs before answering', async () => {
     await show(1);
-    expect(answers()[1].textContent).toContain('1 does not fit.');
+    expect(element().querySelector('[role=status]')?.textContent).toContain(
+      '1 does not fit.',
+    );
     answers()[0].dispatchEvent(new Event('click'));
     fixture.detectChanges();
     await fixture.whenStable();
@@ -114,6 +123,14 @@ describe('MillRebuiltSheetComponent', () => {
       { rebuilt: true, baseName: 'Stock', name: 'Red Clix' },
       ANSWERED_ROLE,
     );
+  });
+
+  it('cancels with "Cancel" below the answers', async () => {
+    await show(1);
+    element()
+      .querySelector<HTMLElement>('ion-button.bq-text')
+      ?.dispatchEvent(new Event('click'));
+    expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
   });
 
   it('asks only the new name for burrs, and cancels with the close button', async () => {

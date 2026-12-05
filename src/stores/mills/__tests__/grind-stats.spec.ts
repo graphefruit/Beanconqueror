@@ -164,18 +164,18 @@ describe('millGrindStats', () => {
     expect(took).toBeLessThan(250);
   });
 
-  it('sums up each burrs apart, each in its own scale, never across burrs', () => {
+  it('sums up each burrs apart in the scale of the grinder, never across burrs', () => {
     const MICRON: IGrindScale = { kind: 'micron', step: 10, min: 0, max: 1000 };
     const df64 = {
       config: { uuid: 'c40', unix_timestamp: 1 },
-      grind_scale: { kind: 'text' } as IGrindScale,
+      grind_scale: CLICKS,
       burrs: [
         {
           config: { uuid: 'c40', unix_timestamp: 1 },
           name: 'Original',
           archived: false,
-          grind_scale: CLICKS,
         },
+        // Burrs of a test build still carry a scale of their own.
         {
           config: { uuid: 'ssp', unix_timestamp: 2 },
           name: 'SSP',
@@ -198,7 +198,7 @@ describe('millGrindStats', () => {
       stats.rows.map((row) => [row.burr, row.brews, row.min, row.max]),
     ).toEqual([
       ['c40', 2, 24, 26],
-      ['ssp', 2, 30, 250],
+      ['ssp', 2, 30, 30],
     ]);
   });
 });

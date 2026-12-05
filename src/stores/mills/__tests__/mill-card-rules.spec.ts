@@ -91,30 +91,31 @@ describe('millCardFacts', () => {
       config: { uuid: 'm1', unix_timestamp: 100 },
       name: 'Original',
       archived: false,
-      grind_scale: { kind: 'number' as const, min: 0, max: 90 },
     };
+    // Burrs of a test build still carry a scale of their own; the grinder's counts.
     const ssp = {
       config: { uuid: 'b2', unix_timestamp: 200 },
       name: 'SSP MP',
       archived: false,
       grind_scale: { kind: 'clicks' as const, min: 0, max: 80, rc: true },
     };
+    const number = { kind: 'number' as const, min: 0, max: 90 };
     const brews = jasmine
       .createSpy('brews')
       .and.returnValue([brew({ mill_burr: 'b2', grind_size: '30' })]);
     const facts = millCardFacts(
-      mill({ burrs: [base, ssp] }),
+      mill({ grind_scale: number, burrs: [base, ssp] }),
       { brews: 1, lastBrew: brew({ mill_burr: 'b2', grind_size: '30' }) },
       brews,
       'en',
     );
     expect(facts.installed).toBe('SSP MP');
-    expect(facts.scaleKey).toBe('MILL_SCALE_KIND_RED_CLIX');
+    expect(facts.scaleKey).toBe('MILL_SCALE_KIND_NUMBER');
     expect(facts.lastGrind).toBe('30');
 
     brews.calls.reset();
     const one = millCardFacts(
-      mill({ burrs: [base, { ...ssp, archived: true }] }),
+      mill({ grind_scale: number, burrs: [base, { ...ssp, archived: true }] }),
       { brews: 1, lastBrew: brew({ grind_size: '30' }) },
       brews,
       'en',
