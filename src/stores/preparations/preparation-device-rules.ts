@@ -5,7 +5,6 @@ import { Move2Params } from '../../classes/preparationDevice/move2/move2Device';
 import { SanremoYOUParams } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaParams } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
-import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
 
 /** Rules about the device connected to a preparation method, as pure functions. */
@@ -33,35 +32,6 @@ export function deviceParams(type: PreparationDeviceType): Params {
     default:
       return {};
   }
-}
-
-/** The method types that are a machine of their own, with their device. */
-const MACHINES: Readonly<Record<string, PreparationDeviceType>> = {
-  METICULOUS: PreparationDeviceType.METICULOUS,
-  XENIA: PreparationDeviceType.XENIA,
-  SANREMO_YOU: PreparationDeviceType.SANREMO_YOU,
-  MOVE2: PreparationDeviceType.MOVE2,
-  GAGGIMATE: PreparationDeviceType.GAGGIMATE,
-};
-
-/**
- * The connection the dialog starts with: a method that is a machine and has
- * no device yet is offered its own machine, which is stored with the first
- * change. Any other connection stays as it is.
- */
-export function initialConnection(
-  preparationType: string,
-  device: DeepReadonly<IConnectedPreparationDevice>,
-): IConnectedPreparationDevice {
-  const copy = JSON.parse(
-    JSON.stringify(device),
-  ) as IConnectedPreparationDevice;
-  const machine = MACHINES[preparationType];
-  if (copy.type === PreparationDeviceType.NONE && machine !== undefined) {
-    copy.type = machine;
-    copy.customParams = deviceParams(machine);
-  }
-  return copy;
 }
 
 /**
@@ -133,23 +103,6 @@ export function completedConnection(
       break;
   }
   return copy;
-}
-
-/**
- * A machine needs the scale to stay connected and to stop the shot on its
- * own, and the screen to stay on; a connection to one turns them on.
- */
-export function turnOnMachineSettings(
-  settings: Pick<
-    ISettings,
-    | 'bluetooth_scale_espresso_stop_on_no_weight_change'
-    | 'bluetooth_scale_stay_connected'
-    | 'wake_lock'
-  >,
-): void {
-  settings.bluetooth_scale_espresso_stop_on_no_weight_change = true;
-  settings.bluetooth_scale_stay_connected = true;
-  settings.wake_lock = true;
 }
 
 /** Whether the menu of a method has a section to switch its machine on and off. */
