@@ -90,7 +90,6 @@ import { UIGreenBeanStorage } from '../services/uiGreenBeanStorage';
 import { UIHelper } from '../services/uiHelper';
 import { UILog } from '../services/uiLog';
 import { UIMillStorage } from '../services/uiMillStorage';
-import { UIPreparationHelper } from '../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../services/uiSettingsStorage';
@@ -106,6 +105,7 @@ import {
   recordConnected,
 } from '../stores/settings/known-device-rules';
 import { SettingsStore } from '../stores/settings/settings.store';
+import { preparationMachineLink } from './preparation/preparation-detail-page/preparation-detail-link';
 
 declare var window;
 
@@ -125,7 +125,6 @@ export class AppComponent implements AfterViewInit {
   private readonly uiBaristamodeBrewStorage = inject(UIBaristamodeBrewStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
-  private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
@@ -569,16 +568,9 @@ export class AppComponent implements AfterViewInit {
         this.router.navigate(['/home/dashboard'], { replaceUrl: true });
         break;
       case STARTUP_VIEW_ENUM.SANREMO_YOU:
-        // Until the machine page has a route, its method opens over Home.
-        // Not awaited: the detail resolves only when it is closed, and the start goes on.
-        await this.router.navigate(['/home/dashboard'], { replaceUrl: true });
-        this.uiPreparationHelper
-          .detailPreparation(
-            this.uiPreparationStorage.getByUUID(target.preparation),
-          )
-          .catch((error: unknown) =>
-            this.uiLog.error('Start view: method could not open', error),
-          );
+        await this.router.navigate(preparationMachineLink(target.preparation), {
+          replaceUrl: true,
+        });
         break;
       case STARTUP_VIEW_ENUM.BREW_PAGE:
         this.router.navigate(['/home/brews'], { replaceUrl: true });
