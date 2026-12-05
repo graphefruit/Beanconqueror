@@ -115,7 +115,11 @@ test('the machine of a method shows its state, and is switched on from its row',
   );
   await startWithPreparations(page, data);
 
-  await preparationAction(page, PREPARATIONS.espresso, 'Details');
+  // The heading of today's card also names the connection.
+  await page
+    .getByRole('button', { name: `More actions for ${PREPARATIONS.espresso}` })
+    .click();
+  await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
   await expect(page.getByText('Sanremo YOU, Machine, standby')).toBeAttached();
   await expect(
     page.getByRole('button', { name: 'Barista', exact: true }),
