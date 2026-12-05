@@ -94,7 +94,7 @@ export const ANSWERED_ROLE = 'answer';
     </ion-header>
     <ion-content>
       @if (!naming()) {
-        <p class="bq-lead">{{ brewsText() }}</p>
+        <p class="bq-lead ask">{{ brewsText() }}</p>
         <p class="bq-lead fit" role="status">{{ fitText() }}</p>
         <ion-list class="bq-rows" inset>
           <ion-item
@@ -165,6 +165,13 @@ export const ANSWERED_ROLE = 'answer';
     }
   `,
   styles: `
+    // The question itself reads like the answers, not like a hint.
+    .bq-lead.ask {
+      font-size: var(--bq-type-body);
+      line-height: var(--bq-leading-body);
+      color: var(--bq-text-primary);
+    }
+
     .fit {
       padding-top: 0;
     }
