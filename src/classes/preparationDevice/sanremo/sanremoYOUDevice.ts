@@ -111,7 +111,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   private statusSinceOpen = false;
   private readonly turnedOff = signal(false);
   /** Detected again on every connection: the tags pause during shots and uploads. */
-  private youmod: YoumodState = YOUMOD_NOT_SEEN;
+  private readonly youmod = signal<YoumodState>(YOUMOD_NOT_SEEN);
   private readonly youmodQueue = new YoumodWriteQueue({
     write: (value, timeoutMs) =>
       this.api(youmodKeyTeaPath(value), parseYoumodWrite, timeoutMs),
@@ -186,6 +186,8 @@ export class SanremoYOUDevice extends PreparationDevice {
         throw new Error(`Unexpected HTTP status ${response.status}`);
       }
       this.turnedOff.set(response.data?.status === 0);
+      // The runtime carries the same keyTea as the socket, so a slot can start before it opens.
+      this.youmod.update((state) => noteYoumodFrame(state, response.data));
       return true;
     } catch (error) {
       this.logError('Error in deviceConnected():', error);
@@ -393,7 +395,7 @@ export class SanremoYOUDevice extends PreparationDevice {
     this._isConnected = false;
     this.statusSinceOpen = false;
     // Without telemetry no shot can be seen, so nothing goes to keyTea until the firmware reports again.
-    this.youmod = YOUMOD_NOT_SEEN;
+    this.youmod.set(YOUMOD_NOT_SEEN);
     this.clearKeepAliveInterval();
     if (this.stopRequest?.watch) {
       this.logError('Connection lost before the stop was confirmed');
@@ -502,7 +504,7 @@ export class SanremoYOUDevice extends PreparationDevice {
           this.logInfo('Socket opened');
 
           this._isConnected = true;
-          this.youmod = YOUMOD_NOT_SEEN;
+          this.youmod.set(YOUMOD_NOT_SEEN);
 
           setTimeout(() => {
             this.sendJustAppConnectionToMachine();
@@ -542,7 +544,7 @@ export class SanremoYOUDevice extends PreparationDevice {
           if ('status' in responseJSON) {
             // Kept over a reconnect, so a shot running on does not count as new.
             const previousPhase = this.sanremoShotData.statusPhase;
-            this.youmod = noteYoumodFrame(this.youmod, responseJSON);
+            this.youmod.update((state) => noteYoumodFrame(state, responseJSON));
             //Valid sanremo shot data
             let currentShotData = new SanremoShotData();
             currentShotData = responseJSON;
@@ -719,7 +721,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   /** See sanremoStopRoute: cmd 3 never toggles a shot on again. */
   private stopRoute(): SanremoStopRoute {
     return sanremoStopRoute({
-      youmodDetected: this.youmod.detected,
+      youmodDetected: this.youmod().detected,
       reference: this.currentReference(),
     });
   }
@@ -1112,7 +1114,7 @@ export class SanremoYOUDevice extends PreparationDevice {
 
   /** The custom firmware has reported itself on this connection. */
   public isYoumodDetected(): boolean {
-    return this.youmod.detected;
+    return this.youmod().detected;
   }
 
   /** On the standard firmware keyTea is the hot water dose, so nothing is written before detection. */
@@ -1139,7 +1141,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   }
 
   private requireYoumod() {
-    if (!this.youmod.detected) {
+    if (!this.youmod().detected) {
       throw new SanremoApiError('NOT_CUSTOM');
     }
   }
@@ -1171,6 +1173,7 @@ export class SanremoYOUParams implements ISanremoYOUParams {
   public residualLagTimeP3: number = 0.9;
   public residualLagTimeM: number = 0.9;
   public selectedMode: SanremoYOUMode = SanremoYOUMode.LISTENING;
+  public slot?: number;
 
   public stopAtWeightP1: number = 0;
   public stopAtWeightP2: number = 0;

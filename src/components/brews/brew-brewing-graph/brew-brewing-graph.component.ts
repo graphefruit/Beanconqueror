@@ -3064,16 +3064,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Starts the chosen program; listening modes leave the start to the machine. */
+  /** Starts the chosen program or place; listening modes leave the start to the machine. */
   private startShotOnSanremoYOU(prepDeviceCall: SanremoYOUDevice): void {
-    const mode = this.data.preparationDeviceBrew?.params.selectedMode;
+    const params = this.data.preparationDeviceBrew?.params;
+    const mode = params?.selectedMode;
     if (
       mode === SanremoYOUMode.LISTENING ||
       mode === SanremoYOUMode.LISTENING_AND_CONTROLLING
     ) {
       return;
     }
-    prepDeviceCall.startShot(mode).catch((_msg) => {
+    const start =
+      mode === SanremoYOUMode.SLOT_CONTROLLING
+        ? prepDeviceCall.startSlot(params.slot)
+        : prepDeviceCall.startShot(mode);
+    start.catch((_msg) => {
       this.uiLog.log('We could not start shot on sanremo: ' + _msg);
       this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
     });
