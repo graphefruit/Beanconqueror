@@ -33,6 +33,12 @@ $bq-page: ':where(.bq-page):is(html *)';
       overflow: hidden;
     }
 
+    // A stacked field label wraps as well instead of being cut off.
+    ion-input .label-text {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
     // Every button is a touch target, not the 40px of the legacy screens.
     ion-button {
       height: auto;
@@ -402,7 +408,12 @@ $bq-page: ':where(.bq-page):is(html *)';
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
     --width: min(440px, calc(100% - 2 * var(--bq-content-gutter)));
     --max-height: 80%;
-    --border-radius: var(--bq-radius-card);
+
+    // app.scss squares every modal on wide screens (--border-radius with
+    // !important), so the dialog is rounded on its part.
+    &::part(content) {
+      border-radius: var(--bq-radius-card);
+    }
   }
 
   // ── List | detail on wide tablets (app-split-view) ────────────────────────

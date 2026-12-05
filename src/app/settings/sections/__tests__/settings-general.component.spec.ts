@@ -216,7 +216,10 @@ describe('SettingsGeneralComponent', () => {
       await harness.render();
       const name = harness.t('SETTINGS_STEPPER.SAVE_AUTOMATIC');
       const increase = () =>
-        harness.stepper(name)?.parentElement?.querySelectorAll('button')[1];
+        harness
+          .stepper(name)
+          ?.closest('app-stepper')
+          ?.querySelectorAll('button')[1];
 
       increase().click();
       await harness.settle();
