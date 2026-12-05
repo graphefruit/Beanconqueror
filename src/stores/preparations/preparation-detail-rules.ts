@@ -51,6 +51,8 @@ export function preparationUsageFacts(
 
 /** A brew counts as a success from four of five stars on. */
 const SUCCESS_SHARE = 0.8;
+// 7 × 0.8 is 5.6000000000000005 in floating point; 5.6 of 7 still counts.
+const SUCCESS_SLACK = 1e-9;
 
 /**
  * "Last success": the newest of the stored brews rated at least 4/5 of
@@ -63,7 +65,10 @@ export function lastSuccess(
   let best: Record<string, unknown> | undefined;
   let bestAt = -Infinity;
   for (const brew of brews) {
-    if (!isStoredObject(brew) || rating(brew) < ratingMax * SUCCESS_SHARE) {
+    if (
+      !isStoredObject(brew) ||
+      rating(brew) < ratingMax * SUCCESS_SHARE - SUCCESS_SLACK
+    ) {
       continue;
     }
     const at =

@@ -50,6 +50,7 @@ describe('lastSuccess', () => {
   it('scales the bar with the rating of the settings', () => {
     expect(lastSuccess(BREWS, 10)).toBeUndefined();
     expect(lastSuccess([storedBrew('x', 1, { rating: 8 })], 10)).toBeDefined();
+    expect(lastSuccess([storedBrew('x', 1, { rating: 5.6 })], 7)).toBeDefined();
   });
 
   it('is none without a brew rated so', () => {

@@ -238,14 +238,15 @@ export function toggledTool(
 export function toolSuggestions(
   style: PREPARATION_STYLE_TYPE,
   preparations: readonly {
-    readonly style_type: PREPARATION_STYLE_TYPE;
+    readonly type: PREPARATION_TYPES;
+    readonly style_type?: PREPARATION_STYLE_TYPE;
     readonly tools: readonly Pick<IPreparationTool, 'name' | 'archived'>[];
   }[],
   own: readonly Pick<IPreparationTool, 'name'>[],
 ): string[] {
   const names: string[] = [];
   for (const preparation of preparations) {
-    if (preparation.style_type !== style) {
+    if (styleOf(preparation) !== style) {
       continue;
     }
     for (const tool of preparation.tools) {

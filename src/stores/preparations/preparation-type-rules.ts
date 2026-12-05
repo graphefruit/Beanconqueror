@@ -74,9 +74,10 @@ const DRAWN: readonly TypeGroup[] = [
 ];
 
 /** The style of a method; an old one without a stored style has the one of its type. */
-export function styleOf(
-  preparation: Pick<DeepReadonly<IPreparation>, 'style_type' | 'type'>,
-): PREPARATION_STYLE_TYPE {
+export function styleOf(preparation: {
+  readonly style_type?: PREPARATION_STYLE_TYPE;
+  readonly type: PREPARATION_TYPES;
+}): PREPARATION_STYLE_TYPE {
   return preparation.style_type ?? presetStyleOf(preparation.type);
 }
 

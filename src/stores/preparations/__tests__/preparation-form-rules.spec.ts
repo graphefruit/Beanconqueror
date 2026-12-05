@@ -215,14 +215,20 @@ describe('toggledTool', () => {
 describe('toolSuggestions', () => {
   const others = [
     {
+      type: T.V60,
       style_type: S.POUR_OVER,
       tools: [tool('Hario paper 02', 'a'), tool('Glass carafe', 'b')],
     },
     {
+      type: T.V60,
       style_type: S.POUR_OVER,
       tools: [tool('hario paper 02', 'c'), tool('Old filter', 'd', true)],
     },
-    { style_type: S.ESPRESSO, tools: [tool('Basket 18 g', 'e')] },
+    {
+      type: T.PORTAFILTER,
+      style_type: S.ESPRESSO,
+      tools: [tool('Basket 18 g', 'e')],
+    },
   ];
 
   it('suggests the tools of methods of the same style, once each, without pots and archived ones', () => {
@@ -235,6 +241,14 @@ describe('toolSuggestions', () => {
     expect(
       toolSuggestions(S.POUR_OVER, others, [tool('HARIO paper 02', 'x')]),
     ).toEqual([]);
+  });
+
+  it('takes an older method without a stored style by the style of its type', () => {
+    const older = { type: T.V60, tools: [tool('Kalita filter', 'f')] };
+
+    expect(toolSuggestions(S.POUR_OVER, [older], [])).toEqual([
+      'Kalita filter',
+    ]);
   });
 });
 
