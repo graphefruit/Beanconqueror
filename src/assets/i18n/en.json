@@ -1035,6 +1035,28 @@
         "API_VERSION": "Api Version",
         "RESIDUAL_LAG_TIME": "Residual lag time",
         "RESIDUAL_LAG_TIME_DESCRIPTION": "Set the time to match the remaining water. With a naked portafilter you'd need a lower time, with a spouted one a higher one. As slower your scale reports the weight, as more time change you need",
+        "SANREMO_YOU_PROFILE_PROBLEM": {
+            "NOT_A_PROFILE": "This is not a profile for the Sanremo YOU.",
+            "STAGE_COUNT": "A profile needs 1 to 12 stages.",
+            "CEILING_RANGE": "The pressure ceiling must be between 0.1 and 12.0 bar.",
+            "CEILING_ABOVE_MAX": "The pressure ceiling is above 9.0 bar. BeanConqueror loads profiles up to 9.0 bar.",
+            "STAGE_MODE": "Stage {{stage}}: unknown kind of stage.",
+            "STAGE_SHAPE": "Stage {{stage}}: unknown curve.",
+            "EXIT_KIND": "Stage {{stage}}: unknown end condition.",
+            "STAGE_TEMPERATURE": "Stage {{stage}}: the temperature must be off or between 80.0 and 100.0 °C.",
+            "PRESSURE_ABOVE_MAX": "Stage {{stage}}: pressure above 9.0 bar. BeanConqueror loads profiles up to 9.0 bar."
+        },
+        "SANREMO_YOU_PROFILE_NOTE": {
+            "CEILING_LOWERED": "Pressure ceiling lowered from {{from}} to 9.0 bar",
+            "CONTROLLER_RESET": "The controller values of the shared profile were set to the factory values."
+        },
+        "SANREMO_YOU_LINK_ERROR": {
+            "ENCODING": "The profile link could not be read.",
+            "MAGIC": "This is not a profile link.",
+            "TRUNCATED": "The profile link is incomplete.",
+            "CHECKSUM": "The profile link is damaged.",
+            "PROFILE": "The profile in the link has errors."
+        },
         "TYPE_METICULOUS": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "The connection to the Meticulous machine could not be established. Please make sure you're on the right network (LAN), if you entered the right address, etc.",
             "TITLE": "Meticulous Machine",

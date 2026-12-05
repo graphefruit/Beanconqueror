@@ -1035,6 +1035,28 @@
         "API_VERSION": "API Version",
         "RESIDUAL_LAG_TIME": "Restverzögerungszeit",
         "RESIDUAL_LAG_TIME_DESCRIPTION": "Stelle die Zeit so ein, dass sie zum verbleibenden Wasser passt. Mit einem Bodenlosen Siebträger benötigst du eine kürzere Zeit, mit einem Auslass ausgestatteten eine längere. Je langsamer deine Waage das Gewicht anzeigt, desto mehr Zeitänderung benötigst du.",
+        "SANREMO_YOU_PROFILE_PROBLEM": {
+            "NOT_A_PROFILE": "Das ist kein Profil für die Sanremo YOU.",
+            "STAGE_COUNT": "Ein Profil braucht 1 bis 12 Stufen.",
+            "CEILING_RANGE": "Die Druckdecke muss zwischen 0,1 und 12,0 bar liegen.",
+            "CEILING_ABOVE_MAX": "Die Druckdecke liegt über 9,0 bar. BeanConqueror lädt Profile bis 9,0 bar.",
+            "STAGE_MODE": "Stufe {{stage}}: unbekannte Art der Stufe.",
+            "STAGE_SHAPE": "Stufe {{stage}}: unbekannter Verlauf.",
+            "EXIT_KIND": "Stufe {{stage}}: unbekannte Endbedingung.",
+            "STAGE_TEMPERATURE": "Stufe {{stage}}: Die Temperatur muss aus sein oder zwischen 80,0 und 100,0 °C liegen.",
+            "PRESSURE_ABOVE_MAX": "Stufe {{stage}}: Druck über 9,0 bar. BeanConqueror lädt Profile bis 9,0 bar."
+        },
+        "SANREMO_YOU_PROFILE_NOTE": {
+            "CEILING_LOWERED": "Druckdecke von {{from}} auf 9,0 bar gesenkt",
+            "CONTROLLER_RESET": "Die Reglerwerte des geteilten Profils wurden auf die Werkswerte gesetzt."
+        },
+        "SANREMO_YOU_LINK_ERROR": {
+            "ENCODING": "Der Profil-Link konnte nicht gelesen werden.",
+            "MAGIC": "Das ist kein Profil-Link.",
+            "TRUNCATED": "Der Profil-Link ist unvollständig.",
+            "CHECKSUM": "Der Profil-Link ist beschädigt.",
+            "PROFILE": "Das Profil im Link hat Fehler."
+        },
         "TYPE_METICULOUS": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zur Meticulous Maschine konnte nicht hergestellt werden. Bitte stelle sicher, dass du im richtigen Netzwerk (LAN) bist, die richtige Adresse eingegeben hast, usw.",
             "TITLE": "Meticulous Maschine",
