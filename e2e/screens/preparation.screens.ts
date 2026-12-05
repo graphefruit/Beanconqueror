@@ -6,11 +6,12 @@ import { chooseInBrewSelect, openAddBrew } from '../support/brew-form';
 import {
   createPreparationDataSet,
   createPreparationDataSetWithTools,
+  openPreparationDetail,
+  openPreparationFilter,
   openPreparationMenu,
   preparationAction,
-  preparationCard,
   PREPARATIONS,
-  preparationSegment,
+  showPreparationArchive,
   startAppWith,
   startWithPreparations,
   TOOLS,
@@ -37,7 +38,7 @@ test('preparation page and dialogs', async ({ page }) => {
   await shot(page, 'card-menu');
   await closeDialog(page);
 
-  await preparationCard(page, PREPARATIONS.v60).locator('ion-card').click();
+  await openPreparationDetail(page, PREPARATIONS.v60);
   await expect(
     page.getByRole('dialog', { name: 'Preparation details' }),
   ).toBeVisible();
@@ -66,14 +67,6 @@ test('preparation page and dialogs', async ({ page }) => {
   await page.getByRole('button', { name: 'Cancel' }).click();
   await dialogsClosed(page);
 
-  await preparationAction(page, PREPARATIONS.espresso, 'Customize parameters');
-  await page.getByRole('checkbox', { name: 'Use custom parameters' }).click();
-  await expect(
-    page.locator('app-preparation-custom-parameters').getByRole('tab'),
-  ).toHaveCount(5);
-  await shot(page, 'custom-parameters');
-  await closeDialog(page);
-
   await page.getByRole('button', { name: 'Add preparation method' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Add preparation method' }),
@@ -91,32 +84,29 @@ test('preparation page and dialogs', async ({ page }) => {
   await page.getByRole('button', { name: 'Back', exact: true }).last().click();
   await dialogsClosed(page);
 
-  await page.getByRole('button', { name: /^Sort preparations/ }).click();
-  await page.getByRole('button', { name: 'Apply filter' }).click({
-    trial: true,
-  });
-  await shot(page, 'sort');
+  await openPreparationFilter(page);
+  await shot(page, 'filter');
   await closeDialog(page);
 
-  await preparationAction(page, PREPARATIONS.jebena, 'Delete');
-  await expect(page.getByRole('alertdialog')).toBeVisible();
-  await shot(page, 'delete-question');
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'No' })
-    .click();
+  await preparationAction(page, PREPARATIONS.v60, 'Delete');
+  const sheet = page.getByRole('dialog', { name: 'Used in 5 brews' });
+  await expect(sheet).toBeVisible();
+  await shot(page, 'delete-sheet');
+  await sheet.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
 
-  await preparationAction(page, PREPARATIONS.v60, 'Show brews');
+  await preparationAction(page, PREPARATIONS.v60, 'Show brews · 5');
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   await shot(page, 'show-brews');
   await closeDialog(page);
 
-  await showTab(preparationSegment(page, 'Archive'));
+  await showPreparationArchive(page);
   await shot(page, 'list-archive');
 });
 
-test('device connection dialog', async ({ page }) => {
+// The menu of the list no longer connects a machine (K9); the machine page and the
+// wizard take it over (BQ-990, BQ-989), with their own screens.
+test.fixme('device connection dialog', async ({ page }) => {
   await startWithPreparations(page);
   await preparationAction(page, PREPARATIONS.espresso, 'Device connection');
   const connection = page.locator('app-preparation-connected-device');

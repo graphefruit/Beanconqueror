@@ -110,12 +110,15 @@ test('a known type is added with its name, style and tools', async ({
     toast(page, 'Preparation method added successfully'),
   ).toBeVisible();
   await dialogsClosed(page);
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.v60,
-    PREPARATIONS.espresso,
-    PREPARATIONS.jebena,
-    'Chemex 6 cups',
-  ]);
+  // Unused, so after the used ones, by name.
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual([
+      PREPARATIONS.espresso,
+      PREPARATIONS.v60,
+      PREPARATIONS.jebena,
+      'Chemex 6 cups',
+    ]);
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
   const stored = await storedPreparations(page);

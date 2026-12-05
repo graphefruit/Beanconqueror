@@ -57,7 +57,7 @@ test('preparation methods and grinders open from the profile and lead back', asy
   ).toBeVisible();
   // The sections belong to the profile, so its tab stays selected.
   await expectProfileTabSelected(page);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Profile' }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 
   await page.getByRole('button', { name: 'Grinders' }).click();
@@ -227,7 +227,12 @@ for (const { from, to, add } of [
     await expectProfileTabSelected(page);
 
     // Opened from elsewhere, back still leads to the profile.
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page
+      .getByRole('button', {
+        name: from === '/home/preparations' ? 'Back to Profile' : 'Back',
+        exact: true,
+      })
+      .click();
     await expect(page).toHaveURL(/\/home\/profile$/);
     await expect(
       page.getByRole('button', { name: /^Preparation methods/ }),
@@ -312,8 +317,8 @@ test('the brewing parameters page still links to the preparation methods', async
   await expectProfileTabSelected(page);
   await page
     .getByRole('banner')
-    .filter({ hasText: 'Methods' })
-    .getByRole('button', { name: 'Back', exact: true })
+    .filter({ hasText: 'Preparation methods' })
+    .getByRole('button', { name: 'Back to Profile' })
     .click();
   // The parameters page gave way to the methods; back is the group it came from.
   await expect(page).toHaveURL(/\/home\/profile\/settings\/bruehen$/);
