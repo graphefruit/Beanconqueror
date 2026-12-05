@@ -134,10 +134,10 @@ test('changing the scale of a grinder with brews asks whether it was rebuilt', a
     page.getByText(/^\d+ brews so far used Clicks 0 to 40\./),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', {
-      name: /^Yes, rebuilt New burrs or axle\. Statistics and suggestions start afresh/,
-    }),
-  ).toBeVisible();
+    page.getByRole('button', { name: 'Yes, rebuilt', exact: true }),
+  ).toHaveAccessibleDescription(
+    /^New burrs or axle\. Statistics and suggestions start afresh/,
+  );
 
   // Cancelling saves nothing and leads back to the scale.
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -145,13 +145,17 @@ test('changing the scale of a grinder with brews asks whether it was rebuilt', a
   expect(await storedMills(page)).toEqual(data.MILL);
 
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('button', { name: /^Yes, rebuilt/ }).click();
+  await page.getByRole('button', { name: 'Yes, rebuilt', exact: true }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Name the burrs' }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Name the burrs' }),
+  ).toHaveCount(1);
   await expect(millField(page, 'Name for the brews so far*')).toHaveValue(
     'Original',
   );
+  await expect(millField(page, 'Name for the brews so far*')).toBeFocused();
   await millField(page, 'New burrs*').fill('Red Clix');
   await page.getByRole('button', { name: 'Save' }).click();
 

@@ -19,7 +19,7 @@ describe('MillRebuiltSheetComponent', () => {
   }
 
   function answers(): HTMLElement[] {
-    return [...element().querySelectorAll<HTMLElement>('ion-item[button]')];
+    return [...element().querySelectorAll<HTMLElement>('button.answer')];
   }
 
   function type(index: number, value: string): void {
@@ -65,7 +65,7 @@ describe('MillRebuiltSheetComponent', () => {
 
   afterEach(() => modal.remove());
 
-  it('names the old scale and the fit for both answers, without a default, each title and line as one button on a card of its own', async () => {
+  it('names the old scale and the fit for both answers, without a default, each a button named by its title and described by its line', async () => {
     await show(22);
     expect(element().querySelector('.bq-lead')?.textContent?.trim()).toBe(
       '12 brews so far used Clicks 0 to 40.',
@@ -74,14 +74,17 @@ describe('MillRebuiltSheetComponent', () => {
       '22 do not fit.',
     );
     expect(
-      answers().map((answer) =>
-        answer.textContent?.replace(/\s+/g, ' ').trim(),
-      ),
+      answers().map((answer) => [
+        answer.querySelector('.title')?.textContent?.trim(),
+        element()
+          .querySelector(`#${answer.getAttribute('aria-describedby')}`)
+          ?.textContent?.trim(),
+      ]),
     ).toEqual([
-      'MILL_REBUILT_YES MILL_REBUILT_YES_HINT',
-      'MILL_REBUILT_NO MILL_REBUILT_NO_HINT',
+      ['MILL_REBUILT_YES', 'MILL_REBUILT_YES_HINT'],
+      ['MILL_REBUILT_NO', 'MILL_REBUILT_NO_HINT'],
     ]);
-    expect(element().querySelectorAll('ion-list.bq-rows').length).toBe(2);
+    expect(element().querySelectorAll('ion-list').length).toBe(0);
   });
 
   it('"No, only the scale corrected" answers at once and says when all fit', async () => {
@@ -105,6 +108,9 @@ describe('MillRebuiltSheetComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(element().querySelectorAll('ion-input').length).toBe(2);
+    expect(element().querySelector('[role=heading]')?.textContent).toContain(
+      'MILL_REBUILT_NAMES',
+    );
 
     element()
       .querySelector('ion-footer ion-button')
@@ -138,6 +144,9 @@ describe('MillRebuiltSheetComponent', () => {
     answers()[0].dispatchEvent(new Event('click'));
     fixture.detectChanges();
     expect(element().querySelectorAll('ion-input').length).toBe(1);
+    expect(element().querySelector('[role=heading]')?.textContent).toContain(
+      'MILL_REBUILT_NAME_NEW',
+    );
     element()
       .querySelector('ion-header ion-button')
       ?.dispatchEvent(new Event('click'));

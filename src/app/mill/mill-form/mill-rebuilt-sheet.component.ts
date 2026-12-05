@@ -28,11 +28,13 @@ import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { nameDialogAfterTitle } from '../../../services/a11y/overlay-stack-a11y.service';
 import {
   isBlank,
   RequiredFields,
 } from '../../../services/a11y/required-fields.service';
 import { countKey } from '../../../stores/mills/mill-card-rules';
+import { focusControl } from '../../settings/group/focus-setting';
 
 /** How "Rebuilt?" was answered; cancelling answers nothing. */
 export type RebuiltChoice =
@@ -52,8 +54,8 @@ export const ANSWERED_ROLE = 'answer';
  * included, and it says how many old grind sizes would then not fit. It has
  * no default: "Yes, rebuilt" names the burrs so far and the new ones in a
  * second step, so statistics and suggestions start afresh for them; "No"
- * keeps one set of burrs. Each answer is one button, title and line below
- * as one name, on a card of its own.
+ * keeps the installed burrs. Each answer is a button on a card of its own,
+ * named by its title and described by the line below.
  */
 @Component({
   selector: 'app-mill-rebuilt-sheet',
@@ -86,9 +88,7 @@ export const ANSWERED_ROLE = 'answer';
           </ion-button>
         </ion-buttons>
         <ion-title>
-          <span role="heading" aria-level="1">{{
-            (naming() ? 'MILL_REBUILT_NAMES' : 'MILL_REBUILT_TITLE') | translate
-          }}</span>
+          <span role="heading" aria-level="1">{{ title() | translate }}</span>
         </ion-title>
       </ion-toolbar>
     </ion-header>
@@ -96,32 +96,36 @@ export const ANSWERED_ROLE = 'answer';
       @if (!naming()) {
         <p class="bq-lead ask">{{ brewsText() }}</p>
         <p class="bq-lead fit" role="status">{{ fitText() }}</p>
-        <ion-list class="bq-rows" inset>
-          <ion-item
-            button
-            detail="false"
-            (click)="naming.set(true); focusName()"
+        <div class="answers">
+          <button
+            type="button"
+            class="answer"
+            aria-labelledby="mill-rebuilt-yes-title"
+            aria-describedby="mill-rebuilt-yes-hint"
+            (click)="startNaming()"
           >
-            <span class="answer">
-              <span class="title">{{
-                'MILL_REBUILT_YES' | translate
-              }}</span>&ngsp;
-              <span class="hint">{{
-                'MILL_REBUILT_YES_HINT' | translate
-              }}</span>
-            </span>
-          </ion-item>
-        </ion-list>
-        <ion-list class="bq-rows" inset>
-          <ion-item button detail="false" (click)="answer({ rebuilt: false })">
-            <span class="answer">
-              <span class="title">{{
-                'MILL_REBUILT_NO' | translate
-              }}</span>&ngsp;
-              <span class="hint">{{ 'MILL_REBUILT_NO_HINT' | translate }}</span>
-            </span>
-          </ion-item>
-        </ion-list>
+            <span class="title" id="mill-rebuilt-yes-title">{{
+              'MILL_REBUILT_YES' | translate
+            }}</span>
+            <span class="hint" id="mill-rebuilt-yes-hint">{{
+              'MILL_REBUILT_YES_HINT' | translate
+            }}</span>
+          </button>
+          <button
+            type="button"
+            class="answer"
+            aria-labelledby="mill-rebuilt-no-title"
+            aria-describedby="mill-rebuilt-no-hint"
+            (click)="answer({ rebuilt: false })"
+          >
+            <span class="title" id="mill-rebuilt-no-title">{{
+              'MILL_REBUILT_NO' | translate
+            }}</span>
+            <span class="hint" id="mill-rebuilt-no-hint">{{
+              'MILL_REBUILT_NO_HINT' | translate
+            }}</span>
+          </button>
+        </div>
         <div class="bq-btnline cancel">
           <ion-button class="bq-text" fill="clear" (click)="close()">{{
             'CANCEL' | translate
@@ -165,7 +169,7 @@ export const ANSWERED_ROLE = 'answer';
     }
   `,
   styles: `
-    // The question itself reads like the answers, not like a hint.
+    /* The question itself reads like the answers, not like a hint. */
     .bq-lead.ask {
       font-size: var(--bq-type-body);
       line-height: var(--bq-leading-body);
@@ -176,15 +180,35 @@ export const ANSWERED_ROLE = 'answer';
       padding-top: 0;
     }
 
-    .answer,
     .title,
     .hint {
       display: block;
     }
 
+    /* Two answers, each a card of its own with the edge of a control. */
+    .answers {
+      display: flex;
+      flex-direction: column;
+      gap: var(--bq-space-3);
+      margin: 0 var(--bq-space-3);
+    }
+
     .answer {
-      padding-block: var(--bq-space-3);
+      width: 100%;
+      padding: var(--bq-space-3) var(--bq-space-4);
+      border: 1px solid var(--bq-border-strong);
+      border-radius: var(--bq-radius-card);
+      background: var(--bq-surface-card);
+      color: var(--bq-text-primary);
+      font: inherit;
+      text-align: start;
       hyphens: manual;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+        outline-offset: 2px;
+      }
     }
 
     .title {
@@ -231,6 +255,13 @@ export class MillRebuiltSheetComponent {
     this.translate.instant('MILL_BURR_BASE_NAME') as string,
   );
   protected readonly name = signal('');
+  protected readonly title = computed(() =>
+    !this.naming()
+      ? 'MILL_REBUILT_TITLE'
+      : this.askBaseName()
+        ? 'MILL_REBUILT_NAMES'
+        : 'MILL_REBUILT_NAME_NEW',
+  );
   protected readonly brewsText = computed(() =>
     this.say('MILL_REBUILT_TEXT', this.brews(), { scale: this.oldScale() }),
   );
@@ -244,12 +275,24 @@ export class MillRebuiltSheetComponent {
     addIcons({ closeOutline });
   }
 
-  protected focusName(): void {
+  /**
+   * The pressed answer is gone, so the focus goes to the first name, and the
+   * dialog is named after its new title.
+   */
+  protected startNaming(): void {
+    this.naming.set(true);
     afterNextRender(
-      () =>
-        void this.host.nativeElement
-          .querySelector<HTMLIonInputElement>('ion-input')
-          ?.setFocus(),
+      () => {
+        const sheet = this.sheet();
+        if (sheet) {
+          nameDialogAfterTitle(sheet, true);
+        }
+        const field =
+          this.host.nativeElement.querySelector<HTMLElement>('ion-input');
+        if (field) {
+          void focusControl(field);
+        }
+      },
       { injector: this.injector },
     );
   }

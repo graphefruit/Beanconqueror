@@ -89,7 +89,11 @@ test('a grinder from its model to new burrs, brews with each, and deleting with 
   await expect(millField(page, 'Name for the brews so far*')).toHaveValue(
     'Original',
   );
-  await millField(page, 'New burrs*').fill('Red Clix');
+  await page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: /^unnamed, / }) })
+    .getByRole('textbox', { name: 'Name*', exact: true })
+    .fill('Red Clix');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(toast(page, 'Grinder has been edited')).toBeVisible();
   await dialogsClosed(page);

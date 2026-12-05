@@ -1,8 +1,11 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -31,17 +34,21 @@ import { withoutBurr } from '../../../stores/mills/mill-form-rules';
 interface BurrRow {
   readonly burr: IMillBurr;
   readonly uuid: string;
+  readonly headId: string;
   readonly stored: boolean;
   /** Translation key of the label of the name field. */
   readonly nameLabel: string;
-  /** Name, and "installed" for the installed burrs. */
-  readonly title: string;
+  /** The name, or "unnamed". */
+  readonly name: string;
+  /** "installed", "new": each kept whole with its dot at a line break. */
+  readonly tags: readonly string[];
   /** The brews made with them. */
   readonly sub: string;
   /** What a screen reader says for the row: name, installed, brews. */
   readonly said: string;
   readonly installed: boolean;
   readonly archivable: boolean;
+  readonly discardable: boolean;
 }
 
 /**
@@ -78,7 +85,7 @@ interface BurrRow {
               <button
                 type="button"
                 class="head"
-                [id]="'mill-burr-' + row.uuid"
+                [id]="row.headId"
                 [attr.aria-expanded]="open().has(row.uuid)"
                 (click)="toggle(row.uuid)"
               >
@@ -89,7 +96,12 @@ interface BurrRow {
                 ></span>
                 <span class="visually-hidden">{{ row.said }}</span>
                 <span class="text" aria-hidden="true">
-                  <span class="title">{{ row.title }}</span>
+                  <span class="title">
+                    <span>{{ row.name }}</span>
+                    @for (tag of row.tags; track tag) {
+                      &ngsp;<span class="tag">· {{ tag }}</span>
+                    }
+                  </span>
                   <span class="sub">{{ row.sub }}</span>
                 </span>
                 <ion-icon
@@ -107,6 +119,7 @@ interface BurrRow {
                   <ion-input
                     label-placement="stacked"
                     [label]="(row.nameLabel | translate) + '*'"
+                    [placeholder]="'MILL_BURR_NAME_PLACEHOLDER' | translate"
                     [value]="row.burr.name"
                     [errorText]="'NAME_REQUIRED' | translate"
                     required
@@ -123,20 +136,18 @@ interface BurrRow {
                         >{{ 'MILL_BURR_INSTALL_NOW' | translate }}</ion-button
                       >
                     }
-                    @if (!row.stored) {
+                    @if (row.discardable) {
                       <ion-button
                         class="bq-secondary"
                         fill="outline"
                         (click)="discard(row.uuid)"
                         >{{ 'MILL_BURR_DISCARD' | translate }}</ion-button
                       >
-                    } @else if (row.archivable) {
+                    } @else if (row.stored && row.archivable) {
                       <ion-button
                         class="bq-secondary"
                         fill="outline"
-                        (click)="
-                          change(row.uuid, { archived: !row.burr.archived })
-                        "
+                        (click)="archive(row.uuid, !row.burr.archived)"
                         >{{
                           (row.burr.archived
                             ? 'MILL_UNARCHIVE'
@@ -153,14 +164,18 @@ interface BurrRow {
         </div>
       }
     }
-    <ion-button class="bq-text add" fill="clear" (click)="add()">
-      <ion-icon slot="start" name="add-outline" aria-hidden="true" />
-      {{ 'MILL_BURR_ADD' | translate }}
-    </ion-button>
+    <button type="button" class="add" [id]="addId" (click)="add()">
+      <ion-icon name="add-outline" aria-hidden="true" />
+      <span>{{ 'MILL_BURR_ADD' | translate }}</span>
+    </button>
   `,
 })
 export class MillBurrsComponent {
   private readonly translate = inject(TranslateService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  protected readonly addId = 'mill-burr-add';
 
   /** The grinder as the form has it. */
   public readonly mill = input.required<
@@ -227,14 +242,34 @@ export class MillBurrsComponent {
     this.burrsChange.emit(burrs);
   }
 
+  /** The focus goes to the row shown before, as the pressed button is gone. */
   protected discard(uuid: string): void {
-    this.burrsChange.emit(
-      withoutBurr(this.mill().burrs, uuid, this.storedIds()),
+    const rest = withoutBurr(this.mill().burrs, uuid, this.storedIds());
+    const kept = new Set(rest.map((burr) => burr.config.uuid));
+    const shown = this.groups().flatMap((group) =>
+      group.rows.map((row) => row.uuid),
     );
+    const next =
+      shown
+        .slice(0, shown.indexOf(uuid))
+        .reverse()
+        .find((one) => kept.has(one)) ?? shown.find((one) => kept.has(one));
+    this.burrsChange.emit(rest);
+    this.focusLater(next ? this.headId(next) : this.addId);
+  }
+
+  /** The row moves to its other card closed, and keeps the focus there. */
+  protected archive(uuid: string, archived: boolean): void {
+    this.open.update(
+      (open) => new Set([...open].filter((one) => one !== uuid)),
+    );
+    this.change(uuid, { archived });
+    this.focusLater(this.headId(uuid));
   }
 
   protected install(uuid: string): void {
     this.change(uuid, { installed_at: Math.floor(Date.now() / 1000) });
+    this.focusLater(this.headId(uuid));
   }
 
   protected change(uuid: string, fields: Partial<IMillBurr>): void {
@@ -242,6 +277,20 @@ export class MillBurrsComponent {
       this.mill().burrs.map((burr) =>
         burr.config.uuid === uuid ? { ...burr, ...fields } : burr,
       ),
+    );
+  }
+
+  private headId(uuid: string): string {
+    return `mill-burr-${uuid}`;
+  }
+
+  private focusLater(id: string): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`#${CSS.escape(id)}`)
+          ?.focus(),
+      { injector: this.injector },
     );
   }
 
@@ -256,25 +305,27 @@ export class MillBurrsComponent {
       'MILL_CARD_SAY_BREWS',
       this.uses().get(uuid)?.brews ?? 0,
     );
-    const name = [
-      burr.name.trim() || t('MILL_BURR_NAME_NEW'),
+    const name = burr.name.trim() || t('MILL_BURR_UNNAMED');
+    const tags = [
       installed ? t('MILL_BURR_INSTALLED') : '',
-    ].filter((part) => part !== '');
+      stored ? '' : t('MILL_BURR_NEW'),
+    ].filter((tag) => tag !== '');
     const sub = t(brews.key, brews.params);
     return {
       burr,
       uuid,
+      headId: this.headId(uuid),
       stored,
       installed,
       archivable: archivable(this.mill(), uuid),
-      nameLabel: stored
-        ? 'NAME'
-        : base
-          ? 'MILL_BURR_NAME_OLD'
-          : 'MILL_BURR_NAME_NEW',
-      title: name.join(' · '),
+      // Discarding the new base burrs would discard the new ones with them.
+      discardable: !stored && !(base && this.mill().burrs.length > 1),
+      nameLabel:
+        !stored && base && this.hasBrews() ? 'MILL_BURR_NAME_OLD' : 'NAME',
+      name,
+      tags,
       sub,
-      said: [...name, sub].join(', '),
+      said: [name, ...tags, sub].join(', '),
     };
   }
 }

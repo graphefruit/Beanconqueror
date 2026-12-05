@@ -172,22 +172,27 @@ interface Row {
             }
             <ion-list class="bq-rows" inset>
               @for (row of group.rows; track row.uuid) {
-                <ion-item>
+                @let naming = names().has(row.uuid) && row.burrs === 0;
+                <ion-item [lines]="naming ? 'none' : undefined">
                   <ion-checkbox
                     justify="start"
                     label-placement="end"
                     [checked]="names().has(row.uuid)"
                     (ionChange)="tick(row, $event)"
                   >
-                    <span class="label">{{ row.name }}</span>
+                    <span class="label" [id]="'mill-merge-name-' + row.uuid">{{
+                      row.name
+                    }}</span>
                     <span class="hint">{{ row.line }}</span>
                   </ion-checkbox>
                 </ion-item>
-                @if (names().has(row.uuid) && row.burrs === 0) {
-                  <ion-item>
+                @if (naming) {
+                  <!-- Part of the row above; its grinder describes the field. -->
+                  <ion-item class="burr-name">
                     <ion-input
                       label-placement="stacked"
                       [label]="'MILL_MERGE_BURR_NAME' | translate"
+                      [attr.aria-describedby]="'mill-merge-name-' + row.uuid"
                       [value]="names().get(row.uuid)"
                       (ionInput)="rename(row.uuid, $event.detail.value ?? '')"
                     />

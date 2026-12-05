@@ -40,6 +40,12 @@
   color: var(--bq-text-secondary);
 }
 
+// The name field of a ticked grinder sits in its row, indented to its name;
+// beats the padding of card rows (_bq-blocks.scss).
+ion-list ion-item.burr-name {
+  --padding-start: calc(var(--bq-space-4) + var(--bq-space-8));
+}
+
 ion-checkbox::part(label),
 ion-radio::part(label) {
   white-space: normal;

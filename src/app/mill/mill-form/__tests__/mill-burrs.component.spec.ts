@@ -48,9 +48,20 @@ describe('MillBurrsComponent', () => {
   }
 
   function action(name: string): HTMLElement {
-    return [...element().querySelectorAll<HTMLElement>('ion-button')].find(
-      (button) => button.textContent?.trim() === name,
+    return [
+      ...element().querySelectorAll<HTMLElement>('ion-button, button'),
+    ].find((button) => button.textContent?.trim() === name);
+  }
+
+  /** Passes changes back in, as the form does. */
+  function follow(stored: string[]): void {
+    fixture.componentInstance.burrsChange.subscribe((burrs) =>
+      show(burrs, stored),
     );
+  }
+
+  function focusedId(): string {
+    return document.activeElement?.id ?? '';
   }
 
   beforeEach(() => {
@@ -61,7 +72,8 @@ describe('MillBurrsComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       MILL_BURR_BASE_NAME: 'Original',
-      MILL_BURR_NAME_NEW: 'New burrs',
+      MILL_BURR_UNNAMED: 'unnamed',
+      MILL_BURR_NEW: 'new',
       MILL_BURR_INSTALLED: 'installed',
       MILL_SCALE_SUMMARY_CLICKS: 'Clicks {{min}} to {{max}}',
       MILL_CARD_SAY_BREWS_ONE: '1 brew',
@@ -70,10 +82,13 @@ describe('MillBurrsComponent', () => {
     });
     translate.use('en');
     fixture = TestBed.createComponent(MillBurrsComponent);
+    document.body.append(element());
     fixture.componentInstance.burrsChange.subscribe((burrs) =>
       changes.push(burrs),
     );
   });
+
+  afterEach(() => element().remove());
 
   it('introduces burrs only while there are none', () => {
     show([]);
@@ -82,7 +97,7 @@ describe('MillBurrsComponent', () => {
     expect(texts('.intro')).toEqual([]);
   });
 
-  it('adds the first burrs of a grinder with brews as two burrs with a name only, both open, and discards them together', () => {
+  it('adds the first burrs of a grinder with brews as two burrs with a name only, both open, and discards them together from the new ones', () => {
     fixture.componentRef.setInput('hasBrews', true);
     show([]);
     action('MILL_BURR_ADD').dispatchEvent(new Event('click'));
@@ -98,8 +113,31 @@ describe('MillBurrsComponent', () => {
       'true',
     ]);
     expect(
-      [...element().querySelectorAll('ion-input')].map((input) => input.label),
-    ).toEqual(['MILL_BURR_NAME_OLD*', 'New burrs*']);
+      [...element().querySelectorAll('ion-input')].map((input) => [
+        input.label,
+        input.placeholder,
+      ]),
+    ).toEqual([
+      ['MILL_BURR_NAME_OLD*', 'MILL_BURR_NAME_PLACEHOLDER'],
+      ['NAME*', 'MILL_BURR_NAME_PLACEHOLDER'],
+    ]);
+    expect(texts('button.head .visually-hidden')).toEqual([
+      'Original, new, 0 brews',
+      'unnamed, new, 0 brews',
+    ]);
+    // Only the new burrs can be discarded; the Original goes with them.
+    expect(element().querySelectorAll('.burr')[0].textContent).not.toContain(
+      'MILL_BURR_DISCARD',
+    );
+    action('MILL_BURR_DISCARD').dispatchEvent(new Event('click'));
+    expect(changes[1]).toEqual([]);
+  });
+
+  it('names the first burrs of a grinder without brews just "Name", and lets them be discarded', () => {
+    show([]);
+    action('MILL_BURR_ADD').dispatchEvent(new Event('click'));
+    show(changes[0], []);
+    expect(element().querySelector('ion-input')?.label).toBe('NAME*');
     action('MILL_BURR_DISCARD').dispatchEvent(new Event('click'));
     expect(changes[1]).toEqual([]);
   });
@@ -115,10 +153,10 @@ describe('MillBurrsComponent', () => {
       'Original, 0 brews',
       'SSP, installed, 3 brews',
     ]);
-    expect(texts('button.head .title')).toEqual([
-      'Original',
-      'SSP · installed',
-    ]);
+    expect(
+      texts('button.head .title').map((text) => text.replace(/\s+/g, ' ')),
+    ).toEqual(['Original', 'SSP · installed']);
+    expect(texts('button.head .tag')).toEqual(['· installed']);
     expect(texts('button.head .sub')).toEqual(['0 brews', '3 brews']);
     expect(element().textContent).not.toContain('Clicks');
     expect(element().querySelectorAll('.body').length).toBe(0);
@@ -158,6 +196,9 @@ describe('MillBurrsComponent', () => {
 
     fixture.componentRef.setInput('installed', 'other');
     fixture.detectChanges();
+    // Archiving closed the row.
+    heads()[0].click();
+    fixture.detectChanges();
     action('MILL_BURR_INSTALL_NOW').dispatchEvent(new Event('click'));
     expect(changes[2][0].installed_at).toBeGreaterThan(0);
   });
@@ -181,5 +222,70 @@ describe('MillBurrsComponent', () => {
         new CustomEvent('ionInput', { detail: { value: 'Stock' } }),
       );
     expect(changes).toEqual([[{ ...burr('c40'), name: 'Stock' }]]);
+  });
+
+  describe('keeps the focus in the list', () => {
+    it('on the row after "Archive", closed in the archived card, and after restoring', async () => {
+      fixture.componentRef.setInput('installed', 'c40');
+      show([burr('c40'), burr('ssp')]);
+      follow(['c40', 'ssp']);
+      heads()[1].click();
+      fixture.detectChanges();
+      action('MILL_BURR_ARCHIVE').click();
+      await fixture.whenStable();
+      expect(texts('h3')).toEqual(['Archived (1)']);
+      expect(focusedId()).toBe('mill-burr-ssp');
+      expect(heads()[1].getAttribute('aria-expanded')).toBe('false');
+
+      heads()[1].click();
+      fixture.detectChanges();
+      action('MILL_UNARCHIVE').click();
+      await fixture.whenStable();
+      expect(texts('h3')).toEqual([]);
+      expect(focusedId()).toBe('mill-burr-ssp');
+    });
+
+    it('on the row after "Installed now"', async () => {
+      fixture.componentRef.setInput('installed', 'c40');
+      show([burr('c40'), burr('ssp')]);
+      follow(['c40', 'ssp']);
+      heads()[1].click();
+      fixture.detectChanges();
+      action('MILL_BURR_INSTALL_NOW').click();
+      await fixture.whenStable();
+      expect(focusedId()).toBe('mill-burr-ssp');
+    });
+
+    it('on the row before after "Discard", else on "Add burrs"', async () => {
+      show(
+        [burr('c40'), burr('ssp'), burr('new1'), burr('new2')],
+        ['c40', 'ssp'],
+      );
+      follow(['c40', 'ssp']);
+      heads()[3].click();
+      fixture.detectChanges();
+      action('MILL_BURR_DISCARD').click();
+      await fixture.whenStable();
+      expect(focusedId()).toBe('mill-burr-new1');
+
+      // Archived burrs stand below, so the row shown before is an active one.
+      show(
+        [burr('c40'), burr('old', { archived: true }), burr('new3')],
+        ['c40', 'old'],
+      );
+      heads()[1].click();
+      fixture.detectChanges();
+      action('MILL_BURR_DISCARD').click();
+      await fixture.whenStable();
+      expect(focusedId()).toBe('mill-burr-c40');
+
+      show([burr('c40', { name: '' })], []);
+      follow([]);
+      heads()[0].click();
+      fixture.detectChanges();
+      action('MILL_BURR_DISCARD').click();
+      await fixture.whenStable();
+      expect(focusedId()).toBe('mill-burr-add');
+    });
   });
 });
