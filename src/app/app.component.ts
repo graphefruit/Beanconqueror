@@ -570,10 +570,15 @@ export class AppComponent implements AfterViewInit {
         break;
       case STARTUP_VIEW_ENUM.SANREMO_YOU:
         // Until the machine page has a route, its method opens over Home.
+        // Not awaited: the detail resolves only when it is closed, and the start goes on.
         await this.router.navigate(['/home/dashboard'], { replaceUrl: true });
-        await this.uiPreparationHelper.detailPreparation(
-          this.uiPreparationStorage.getByUUID(target.preparation),
-        );
+        this.uiPreparationHelper
+          .detailPreparation(
+            this.uiPreparationStorage.getByUUID(target.preparation),
+          )
+          .catch((error: unknown) =>
+            this.uiLog.error('Start view: method could not open', error),
+          );
         break;
       case STARTUP_VIEW_ENUM.BREW_PAGE:
         this.router.navigate(['/home/brews'], { replaceUrl: true });

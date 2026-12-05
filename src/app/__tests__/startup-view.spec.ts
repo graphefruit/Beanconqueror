@@ -13,7 +13,9 @@ describe('AppComponent start view', () => {
       .createSpy('detailPreparation')
       .and.resolveTo();
     const trackEvent = jasmine.createSpy('trackEvent');
+    const error = jasmine.createSpy('error');
     const component = Object.assign(Object.create(AppComponent.prototype), {
+      uiLog: { error },
       router: { navigate },
       uiSettingsStorage: { getSettings: () => ({ startup_view: view }) },
       uiAnalytics: { trackEvent },
@@ -27,7 +29,7 @@ describe('AppComponent start view', () => {
       },
       uiPreparationHelper: { detailPreparation },
     }) as { __checkStartupView: () => Promise<void> };
-    return { component, navigate, detailPreparation, trackEvent };
+    return { component, navigate, detailPreparation, trackEvent, error };
   }
   const sanremo = {
     config: { uuid: 'espresso' },
@@ -48,6 +50,34 @@ describe('AppComponent start view', () => {
     expect(detailPreparation).toHaveBeenCalledOnceWith(sanremo);
     // The tracking keeps sending only the number of the view.
     expect(trackEvent.calls.mostRecent().args[2]).toBe('4');
+  });
+
+  it('goes on with the start while the method stays open', async () => {
+    const { component, detailPreparation } = startComponent(
+      STARTUP_VIEW_ENUM.SANREMO_YOU,
+      [sanremo],
+    );
+    // The detail resolves only when it is closed.
+    detailPreparation.and.returnValue(new Promise(() => undefined));
+    let done = false;
+    void component.__checkStartupView().then(() => (done = true));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(detailPreparation).toHaveBeenCalledOnceWith(sanremo);
+    expect(done).toBeTrue();
+  });
+
+  it('reports a method that could not open, and the start goes on', async () => {
+    const { component, detailPreparation, error } = startComponent(
+      STARTUP_VIEW_ENUM.SANREMO_YOU,
+      [sanremo],
+    );
+    detailPreparation.and.rejectWith(new Error('no modal'));
+
+    await component.__checkStartupView();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(error).toHaveBeenCalled();
   });
 
   it('opens Home while no Sanremo YOU has a connection', async () => {
