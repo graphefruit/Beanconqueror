@@ -1,0 +1,65 @@
+@use 'machine' as *;
+
+// Bar of a sub page (concept subHead): the way back as a word in coral, the
+// title below it in the content.
+.bar {
+  display: flex;
+  align-items: center;
+  min-height: var(--bq-touch-target);
+  padding: 0 var(--bq-space-1) 0 var(--bq-space-2);
+  background: var(--bq-surface-page);
+}
+
+.backlink,
+.icon {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--bq-touch-target);
+  min-height: var(--bq-touch-target);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+
+  ion-icon {
+    flex: none;
+    width: var(--bq-space-4);
+    height: var(--bq-space-4);
+  }
+}
+
+.backlink {
+  gap: calc(var(--bq-space-1) / 2);
+  max-width: 100%;
+  padding: 0 var(--bq-space-2) 0 var(--bq-space-1);
+  color: var(--bq-text-accent);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  text-align: start;
+
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.icon {
+  justify-content: center;
+  color: var(--bq-text-primary);
+}
+
+ion-content {
+  --background: var(--bq-surface-page);
+  --padding-bottom: var(--bq-space-4);
+}
+
+// The column of a wide tablet keeps its width.
+:host-context(.bq-tablet) ion-content::part(scroll) {
+  max-width: var(--bq-pane-max-width);
+}

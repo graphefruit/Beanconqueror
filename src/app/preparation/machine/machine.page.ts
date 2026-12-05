@@ -1,0 +1,278 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+
+import {
+  IonContent,
+  IonHeader,
+  IonIcon,
+  IonModalToken,
+  ModalController,
+  NavController,
+} from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import {
+  chevronBackOutline,
+  chevronForwardOutline,
+  closeOutline,
+} from 'ionicons/icons';
+
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+
+import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { DeviceRowComponent } from '../../../components/ui/device-row/device-row.component';
+import { MachineLink } from '../../../services/machine-link.service';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { UIToast } from '../../../services/uiToast';
+import {
+  deviceRowView,
+  machinePageSections,
+} from '../../../stores/preparations/machine-rules';
+import {
+  MachinePower,
+  switchesMachinePower,
+} from '../../../stores/preparations/preparation-device-rules';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { MachineAddressSheetComponent } from './machine-address-sheet.component';
+import {
+  DisconnectAnswer,
+  MachineDisconnectSheetComponent,
+} from './machine-disconnect-sheet.component';
+import { openMachineSheet } from './machine-sheet';
+import {
+  MachineTestSheetComponent,
+  TestReading,
+} from './machine-test-sheet.component';
+import { MachineWrites } from './machine-writes';
+import { MachineGaggimateSectionComponent } from './sections/gaggimate-section.component';
+import { MachineMeticulousSectionComponent } from './sections/meticulous-section.component';
+import { MachineMove2SectionComponent } from './sections/move2-section.component';
+import { MachineSanremoSectionComponent } from './sections/sanremo-section.component';
+import { MachineXeniaSectionComponent } from './sections/xenia-section.component';
+
+const LINK_KEYS = {
+  wifi: 'PREPARATION_MACHINE_LINK_WIFI',
+  bluetooth: 'PREPARATION_MACHINE_LINK_BLUETOOTH',
+  import: 'PREPARATION_MACHINE_LINK_IMPORT',
+} as const;
+
+const SWITCH_TOASTS = {
+  on: [
+    'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
+    'TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY',
+  ],
+  off: [
+    'TOAST_PREPARATION_MACHINE_TURNED_OFF_SUCCESSFULLY',
+    'TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY',
+  ],
+} as const;
+
+/** What the second step of the test reads, by machine. */
+function testReading(type: PreparationDeviceType): TestReading {
+  switch (type) {
+    case PreparationDeviceType.METICULOUS:
+      return 'profiles';
+    case PreparationDeviceType.GAGGIMATE:
+    case PreparationDeviceType.GAGGIUINO:
+      return 'shot';
+    default:
+      return 'values';
+  }
+}
+
+/**
+ * The machine of a method (concept K9 V4, machine pages): its connection
+ * with the device row, the address, Test and Disconnect, then what belongs
+ * to this machine, and that it applies on this device. A page of the
+ * profile tab, or a modal over the barista mode and the devices. Each change
+ * is stored at once; once the method has no machine, it closes.
+ */
+@Component({
+  selector: 'app-machine-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
+  imports: [
+    TranslatePipe,
+    DeviceRowComponent,
+    MachineSanremoSectionComponent,
+    MachineMove2SectionComponent,
+    MachineMeticulousSectionComponent,
+    MachineXeniaSectionComponent,
+    MachineGaggimateSectionComponent,
+    IonHeader,
+    IonContent,
+    IonIcon,
+  ],
+  styleUrl: './machine.page.scss',
+  templateUrl: './machine.page.html',
+})
+export class MachinePage implements OnInit {
+  private readonly store = inject(PreparationStore);
+  private readonly link = inject(MachineLink);
+  private readonly writes = inject(MachineWrites);
+  private readonly translate = inject(TranslateService);
+  private readonly toast = inject(UIToast);
+  private readonly modalController = inject(ModalController);
+  private readonly tablet = inject(TabletLayoutService);
+  private readonly navController = inject(NavController);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly modal = inject(IonModalToken, { optional: true });
+
+  public static readonly COMPONENT_ID = 'machine-page';
+
+  /** The method shown; a page takes it from its route. */
+  public readonly uuid = input<string | undefined>(undefined);
+
+  protected readonly inModal = !!this.modal;
+  private readonly routeUuid =
+    this.route?.snapshot.paramMap.get('uuid') ?? undefined;
+  protected readonly preparation = computed(() => {
+    const uuid = this.uuid() ?? this.routeUuid;
+    return this.store.entries().find((entry) => entry.config.uuid === uuid);
+  });
+  protected readonly type = computed(
+    () =>
+      this.preparation()?.connectedPreparationDevice.type ??
+      PreparationDeviceType.NONE,
+  );
+  protected readonly machineName = computed(
+    () => `PREPARATION_DEVICE.TYPE.${this.type()}`,
+  );
+  protected readonly sections = computed(() =>
+    machinePageSections(this.type()),
+  );
+  protected readonly linkKey = computed(() => LINK_KEYS[this.sections().link]);
+  protected readonly address = computed(
+    () => this.preparation()?.connectedPreparationDevice.url ?? '',
+  );
+
+  private readonly switchable = computed(() =>
+    switchesMachinePower(this.preparation()?.connectedPreparationDevice),
+  );
+  private readonly power = signal<MachinePower>('checking');
+  protected readonly row = computed(() =>
+    deviceRowView(this.power(), this.switchable()),
+  );
+
+  public constructor() {
+    addIcons({ chevronBackOutline, chevronForwardOutline, closeOutline });
+    // Disconnected or deleted, here or elsewhere: no machine is left to show.
+    let shown = false;
+    effect(() => {
+      if (this.type() !== PreparationDeviceType.NONE) {
+        shown = true;
+      } else if (shown) {
+        void this.leave();
+      }
+    });
+  }
+
+  public ngOnInit(): void {
+    void this.readPower();
+  }
+
+  private async readPower(): Promise<void> {
+    const preparation = this.preparation();
+    if (!preparation || !this.switchable()) {
+      return;
+    }
+    this.power.set('checking');
+    this.power.set(await this.link.readPower(preparation));
+  }
+
+  /** The button of the device row: switch, or ask again. */
+  protected async act(): Promise<void> {
+    const preparation = this.preparation();
+    const action = this.row().action;
+    if (!preparation || !action) {
+      return;
+    }
+    if (action !== 'retry') {
+      const switched = await this.link.switchPower(preparation, action);
+      void this.toast.showInfoToast(SWITCH_TOASTS[action][switched ? 0 : 1]);
+    }
+    await this.readPower();
+  }
+
+  protected async editAddress(): Promise<void> {
+    const preparation = this.preparation();
+    if (!preparation) {
+      return;
+    }
+    const url = await openMachineSheet<string>(
+      this.modalController,
+      this.tablet.tablet(),
+      MachineAddressSheetComponent,
+      { preparation },
+      this.text('PREPARATION_MACHINE_ADDRESS'),
+    );
+    if (url !== undefined) {
+      await this.writes.connection(preparation, {
+        ...preparation.connectedPreparationDevice,
+        url,
+      });
+      await this.readPower();
+    }
+  }
+
+  protected async test(): Promise<void> {
+    const preparation = this.preparation();
+    if (!preparation) {
+      return;
+    }
+    const name = this.text(this.machineName());
+    await openMachineSheet(
+      this.modalController,
+      this.tablet.tablet(),
+      MachineTestSheetComponent,
+      { preparation, name, reading: testReading(this.type()) },
+      this.text('PREPARATION_MACHINE_TEST_TITLE', { name }),
+    );
+  }
+
+  protected async disconnect(): Promise<void> {
+    const preparation = this.preparation();
+    if (!preparation) {
+      return;
+    }
+    const name = this.text(this.machineName());
+    const answer = await openMachineSheet<DisconnectAnswer>(
+      this.modalController,
+      this.tablet.tablet(),
+      MachineDisconnectSheetComponent,
+      { name, link: this.sections().link },
+      this.text('PREPARATION_MACHINE_DISCONNECT_TITLE', { name }),
+    );
+    if (answer) {
+      await this.writes.disconnect(preparation, answer === 'forget', {
+        key:
+          answer === 'forget'
+            ? 'PREPARATION_MACHINE_FORGOTTEN_UNDO'
+            : 'PREPARATION_MACHINE_DISCONNECTED_UNDO',
+        params: { name },
+      });
+    }
+  }
+
+  protected async leave(): Promise<void> {
+    if (this.modal) {
+      await this.modal.dismiss(undefined, 'closed');
+    } else {
+      this.navController.back();
+    }
+  }
+
+  private text(key: string, params?: Record<string, string>): string {
+    return this.translate.instant(key, params) as string;
+  }
+}
+
+export default MachinePage;

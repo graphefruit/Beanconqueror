@@ -4,6 +4,7 @@ import {
   addressProblem,
   chosenMachineSettings,
   connectionFor,
+  deviceRowView,
   disconnectedConnection,
   forgottenConnection,
   lagEntries,
@@ -385,5 +386,40 @@ describe('secondsText', () => {
   it('writes seconds with two decimals in the language of the app', () => {
     expect(secondsText(0.9, 'de')).toBe('0,90 s');
     expect(secondsText(1.35, 'en')).toBe('1.35 s');
+  });
+});
+
+describe('deviceRowView', () => {
+  it('offers to turn on a machine in standby', () => {
+    expect(deviceRowView('off', true)).toEqual({
+      state: 'PREPARATION_MACHINE_STATE_STANDBY',
+      warn: false,
+      action: 'on',
+      actionLabel: 'MACHINE_POWER_ON',
+    });
+  });
+
+  it('keeps switching to standby for a machine that is on', () => {
+    expect(deviceRowView('on', true).action).toBe('off');
+    expect(deviceRowView('on', true).actionLabel).toBe('MACHINE_POWER_STANDBY');
+  });
+
+  it('warns about a machine that does not answer and asks again', () => {
+    expect(deviceRowView('offline', true)).toEqual(
+      jasmine.objectContaining({ warn: true, action: 'retry' }),
+    );
+  });
+
+  it('offers nothing while it asks', () => {
+    expect(deviceRowView('checking', true).action).toBeUndefined();
+  });
+
+  it('shows a machine without power control as saved', () => {
+    expect(deviceRowView('on', false)).toEqual({
+      state: 'PREPARATION_MACHINE_STATE_SAVED',
+      warn: false,
+      action: undefined,
+      actionLabel: '',
+    });
   });
 });

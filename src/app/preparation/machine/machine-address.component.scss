@@ -1,0 +1,9 @@
+@use 'machine' as *;
+
+:host {
+  display: block;
+}
+
+p.m-intro:empty {
+  display: none;
+}

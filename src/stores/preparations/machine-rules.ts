@@ -6,6 +6,7 @@ import { lagShots, lagState, LagSummary } from './lag-rules';
 import {
   completedConnection,
   deviceParams,
+  MachinePower,
   normalizeDeviceUrl,
 } from './preparation-device-rules';
 import type { MachineLink } from './preparation-type-rules';
@@ -360,4 +361,63 @@ export function secondsText(seconds: number, language: string): string {
     maximumFractionDigits: 2,
   }).format(seconds);
   return `${number}\u00a0s`;
+}
+
+/** What the button at the end of the device row does. */
+export type DeviceRowAction = 'on' | 'off' | 'retry';
+
+export interface DeviceRowView {
+  /** Translation key of the state word. */
+  readonly state: string;
+  readonly warn: boolean;
+  readonly action: DeviceRowAction | undefined;
+  /** Translation key of the button, empty without one. */
+  readonly actionLabel: string;
+}
+
+const ROW_VIEWS: Record<MachinePower, DeviceRowView> = {
+  checking: {
+    state: 'PREPARATION_MACHINE_STATE_CHECKING',
+    warn: false,
+    action: undefined,
+    actionLabel: '',
+  },
+  on: {
+    state: 'PREPARATION_MACHINE_STATE_ON',
+    warn: false,
+    action: 'off',
+    actionLabel: 'MACHINE_POWER_STANDBY',
+  },
+  off: {
+    state: 'PREPARATION_MACHINE_STATE_STANDBY',
+    warn: false,
+    action: 'on',
+    actionLabel: 'MACHINE_POWER_ON',
+  },
+  offline: {
+    state: 'PREPARATION_MACHINE_STATE_OFFLINE',
+    warn: true,
+    action: 'retry',
+    actionLabel: 'PREPARATION_MACHINE_RECONNECT',
+  },
+};
+
+/**
+ * The device row of a machine: a machine that can be switched shows whether
+ * it is on and offers the one switch that changes that ("Turn on" in
+ * standby, "Switch to standby" when on), or to ask again when it does not
+ * answer. Any other machine is shown as saved, without a button.
+ */
+export function deviceRowView(
+  power: MachinePower,
+  switchable: boolean,
+): DeviceRowView {
+  return switchable
+    ? ROW_VIEWS[power]
+    : {
+        state: 'PREPARATION_MACHINE_STATE_SAVED',
+        warn: false,
+        action: undefined,
+        actionLabel: '',
+      };
 }
