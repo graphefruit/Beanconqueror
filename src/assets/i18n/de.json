@@ -3209,6 +3209,11 @@
         "PLACE_GROUP_BUILTIN": "Eingebaute Plätze",
         "PLACE_GROUP_OWN": "Weitere Plätze",
         "PLACE_BUILTIN": "eingebaut",
-        "PLACE_OWN": "eigener Platz, startet nur aus der App"
+        "PLACE_OWN": "eigener Platz, startet nur aus der App",
+        "PLACE_SENT": "aus BeanConqueror geladen",
+        "PLACE_UNKNOWN": "nicht bekannt, Laden nicht beendet",
+        "START_PLACE": "Start Platz {{place}}",
+        "START_PLACE_SPOKEN": "Start, Platz {{place}}",
+        "START_PLACE_NAMED_SPOKEN": "Start, Platz {{place}}, {{name}}"
     }
 }

@@ -28,11 +28,13 @@ import {
   sanremoPlaceGroups,
   SanremoPlaceRow,
 } from '../../../stores/brews/sanremo-brew-rules';
+import { SanremoSlotRecord } from '../../../stores/sanremo/slot-journal-rules';
 import { CHOSEN_ROLE } from '../../ui/choice-sheet/choice-sheet.component';
 
 /**
  * "Choose a place": the places of the custom firmware in two groups, the
- * built-in ones and the own ones. Choosing closes the sheet with the place
+ * built-in ones and the own ones, each with the profile the slot journal
+ * says it holds. Choosing closes the sheet with the place
  * (role `choose`), like the choice sheet it follows.
  */
 @Component({
@@ -166,9 +168,16 @@ export class SanremoPlaceSheetComponent {
   public readonly value = input<number>();
   /** Names of the built-in profiles on places 1–11; empty until the library loaded. */
   public readonly builtinNames = input<readonly string[]>([]);
+  /** What BeanConqueror loaded onto the places, by slot 0–15. */
+  public readonly slots = input<ReadonlyMap<number, SanremoSlotRecord>>(
+    new Map(),
+  );
 
   protected readonly groups = computed(() => {
-    const { builtin, own } = sanremoPlaceGroups(this.builtinNames());
+    const { builtin, own } = sanremoPlaceGroups(
+      this.builtinNames(),
+      this.slots(),
+    );
     // Shown with "·", spoken with a comma.
     const shown = (rows: readonly SanremoPlaceRow[]) =>
       rows.map((row) => ({

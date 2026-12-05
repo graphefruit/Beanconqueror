@@ -1,4 +1,5 @@
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { SanremoSlotRecord } from '../../sanremo/slot-journal-rules';
 import {
   sanremoControls,
   sanremoModeFor,
@@ -9,7 +10,30 @@ import {
   sanremoProgramOptions,
   sanremoProgramTarget,
   sanremoShotLabel,
+  sanremoStartLabel,
 } from '../sanremo-brew-rules';
+
+/** A record of the slot journal: slot 0–15 is place 1–16. */
+function record(
+  slot: number,
+  state: SanremoSlotRecord['state'],
+  name: string,
+): [number, SanremoSlotRecord] {
+  return [
+    slot,
+    {
+      config: { uuid: `r${slot}`, unix_timestamp: 1 },
+      kind: 'slot',
+      machine: 'you',
+      slot,
+      state,
+      profile: 'own',
+      name,
+      data: 'packed',
+      at: 1,
+    },
+  ];
+}
 
 const BUILTIN = [
   'Blooming',
@@ -126,6 +150,62 @@ describe('sanremoPlaceGroups', () => {
     expect(sanremoPlaceName(4, BUILTIN)).toBe('80s Espresso');
     expect(sanremoPlaceName(12, BUILTIN)).toBeUndefined();
     expect(sanremoPlaceName(undefined, BUILTIN)).toBeUndefined();
+  });
+});
+
+describe('the places after the slot journal', () => {
+  const slots = new Map([
+    record(1, 'sent', 'Turbo 6 bar'),
+    record(11, 'sent', 'Bloom long'),
+    record(12, 'unknown', 'Lever'),
+  ]);
+
+  it('names what BeanConqueror loaded onto a place, built-in or own', () => {
+    const groups = sanremoPlaceGroups(BUILTIN, slots);
+    expect(groups.builtin[1]).toEqual({
+      place: 2,
+      name: 'Turbo 6 bar',
+      detailKey: 'SANREMO_BREW.PLACE_SENT',
+    });
+    expect(groups.builtin[0].detailKey).toBe('SANREMO_BREW.PLACE_BUILTIN');
+    expect(groups.own[0]).toEqual({
+      place: 12,
+      name: 'Bloom long',
+      detailKey: 'SANREMO_BREW.PLACE_SENT',
+    });
+    expect(groups.own[1]).toEqual({
+      place: 13,
+      name: 'Lever',
+      detailKey: 'SANREMO_BREW.PLACE_UNKNOWN',
+    });
+    expect(groups.own[2].detailKey).toBe('SANREMO_BREW.PLACE_OWN');
+    expect(sanremoPlaceName(12, BUILTIN, slots)).toBe('Bloom long');
+    expect(sanremoPlaceDetailKey(2, slots)).toBe('SANREMO_BREW.PLACE_SENT');
+  });
+});
+
+describe('sanremoStartLabel', () => {
+  it('starts a place by its number, said with its profile', () => {
+    expect(
+      sanremoStartLabel(SanremoYOUMode.SLOT_CONTROLLING, 12, 'Turbo 6 bar'),
+    ).toEqual({
+      key: 'SANREMO_BREW.START_PLACE',
+      spokenKey: 'SANREMO_BREW.START_PLACE_NAMED_SPOKEN',
+      params: { place: 12, name: 'Turbo 6 bar' },
+    });
+    expect(
+      sanremoStartLabel(SanremoYOUMode.SLOT_CONTROLLING, 13, undefined)
+        ?.spokenKey,
+    ).toBe('SANREMO_BREW.START_PLACE_SPOKEN');
+  });
+
+  it('keeps the plain start for a key, and for a place not chosen yet', () => {
+    expect(
+      sanremoStartLabel(SanremoYOUMode.PROFILE_P1_CONTROLLING, 12, 'x'),
+    ).toBeUndefined();
+    expect(
+      sanremoStartLabel(SanremoYOUMode.SLOT_CONTROLLING, undefined, undefined),
+    ).toBeUndefined();
   });
 });
 

@@ -114,8 +114,14 @@ import {
   sanremoPlaceName,
   sanremoProgramKey,
   sanremoProgramOptions,
+  sanremoStartLabel,
 } from '../../../stores/brews/sanremo-brew-rules';
 import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
+import { SanremoProfileStore } from '../../../stores/sanremo/sanremo-profile.store';
+import {
+  machineSlots,
+  SanremoSlotRecord,
+} from '../../../stores/sanremo/slot-journal-rules';
 import {
   ChoiceSheetComponent,
   CHOSEN_ROLE,
@@ -296,9 +302,35 @@ export class BrewBrewingPreparationDeviceComponent
       place,
       placeMissing:
         mode === SanremoYOUMode.SLOT_CONTROLLING && place === undefined,
-      placeName: sanremoPlaceName(place, this.sanremoBuiltinNames()),
-      placeDetailKey: sanremoPlaceDetailKey(place ?? 0),
+      placeName: sanremoPlaceName(
+        place,
+        this.sanremoBuiltinNames(),
+        this.sanremoSlots(),
+      ),
+      placeDetailKey: sanremoPlaceDetailKey(place ?? 0, this.sanremoSlots()),
     };
+  });
+  /** "Start Platz 12" for the timer of the form; none for a key or another machine. */
+  public readonly sanremoStart = computed(() => {
+    const group = this.sanremoGroup();
+    return sanremoStartLabel(
+      this.targets()?.selectedMode,
+      group.place,
+      group.placeName,
+    );
+  });
+  /** What BeanConqueror loaded onto the places of this machine (slot journal). */
+  private readonly sanremoSlots = computed(() => {
+    const machine = this.brew()?.getPreparation()?.config.uuid;
+    if (!machine || !this.sanremoYOU()) {
+      return new Map<number, SanremoSlotRecord>();
+    }
+    return machineSlots(
+      this.injector
+        .get(SanremoProfileStore)
+        .slots() as readonly SanremoSlotRecord[],
+      machine,
+    );
   });
   /** Places only with the custom firmware, or when the brew has one already. */
   private readonly sanremoPlacesOffered = computed(
@@ -494,6 +526,7 @@ export class BrewBrewingPreparationDeviceComponent
     return this.openSheet<number>(SanremoPlaceSheetComponent, {
       value,
       builtinNames: this.sanremoBuiltinNames(),
+      slots: this.sanremoSlots(),
     });
   }
 

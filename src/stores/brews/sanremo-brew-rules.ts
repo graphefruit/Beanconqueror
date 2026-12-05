@@ -2,6 +2,7 @@ import type { SanremoShotReference } from '../../classes/preparationDevice/sanre
 import type { ChoiceOption } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { ISanremoYOUParams } from '../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
+import { SanremoSlotRecord, slotOccupant } from '../sanremo/slot-journal-rules';
 
 /** Rules of the Sanremo YOU group of a brew, as pure functions. */
 
@@ -82,11 +83,11 @@ export interface SanremoPlaceRow {
   readonly detailKey: string;
 }
 
-/**
- * The places to brew from. The machine does not tell what a place holds, so
- * 1–11 carry the names of the built-in profiles they hold as shipped.
- */
-export function sanremoPlaceGroups(builtinNames: readonly string[]): {
+/** Each place with the profile it holds: as shipped, or as the slot journal noted a load. */
+export function sanremoPlaceGroups(
+  builtinNames: readonly string[],
+  slots: ReadonlyMap<number, SanremoSlotRecord> = new Map(),
+): {
   readonly builtin: readonly SanremoPlaceRow[];
   readonly own: readonly SanremoPlaceRow[];
 } {
@@ -94,8 +95,8 @@ export function sanremoPlaceGroups(builtinNames: readonly string[]): {
     const place = index + 1;
     return {
       place,
-      name: sanremoPlaceName(place, builtinNames),
-      detailKey: sanremoPlaceDetailKey(place),
+      name: sanremoPlaceName(place, builtinNames, slots),
+      detailKey: sanremoPlaceDetailKey(place, slots),
     };
   });
   return {
@@ -104,8 +105,18 @@ export function sanremoPlaceGroups(builtinNames: readonly string[]): {
   };
 }
 
-/** Built-in as shipped on 1–11, an own place on 12–16. */
-export function sanremoPlaceDetailKey(place: number): string {
+/** Built-in as shipped, loaded by BeanConqueror, a load that broke off, or an own place. */
+export function sanremoPlaceDetailKey(
+  place: number,
+  slots: ReadonlyMap<number, SanremoSlotRecord> = new Map(),
+): string {
+  const occupant = slotOccupant(slots, place - 1, []);
+  if (occupant.kind === 'sent') {
+    return 'SANREMO_BREW.PLACE_SENT';
+  }
+  if (occupant.kind === 'unknown' && occupant.at !== null) {
+    return 'SANREMO_BREW.PLACE_UNKNOWN';
+  }
   return place <= BUILTIN_PLACES
     ? 'SANREMO_BREW.PLACE_BUILTIN'
     : 'SANREMO_BREW.PLACE_OWN';
@@ -114,10 +125,36 @@ export function sanremoPlaceDetailKey(place: number): string {
 export function sanremoPlaceName(
   place: number | undefined,
   builtinNames: readonly string[],
+  slots: ReadonlyMap<number, SanremoSlotRecord> = new Map(),
 ): string | undefined {
-  return place !== undefined && place >= 1 && place <= BUILTIN_PLACES
-    ? builtinNames[place - 1]
-    : undefined;
+  if (place === undefined || place < 1 || place > PLACES) {
+    return undefined;
+  }
+  return slotOccupant(slots, place - 1, builtinNames).name || undefined;
+}
+
+/** "Start Platz 12" for a place, said with its profile; the plain start otherwise. */
+export function sanremoStartLabel(
+  mode: SanremoYOUMode | undefined,
+  place: number | undefined,
+  name: string | undefined,
+):
+  | {
+      readonly key: string;
+      readonly spokenKey: string;
+      readonly params: { readonly place: number; readonly name?: string };
+    }
+  | undefined {
+  if (mode !== SanremoYOUMode.SLOT_CONTROLLING || place === undefined) {
+    return undefined;
+  }
+  return {
+    key: 'SANREMO_BREW.START_PLACE',
+    spokenKey: name
+      ? 'SANREMO_BREW.START_PLACE_NAMED_SPOKEN'
+      : 'SANREMO_BREW.START_PLACE_SPOKEN',
+    params: name ? { place, name } : { place },
+  };
 }
 
 /** What a shot ran: its program, its place, or "program unknown". */

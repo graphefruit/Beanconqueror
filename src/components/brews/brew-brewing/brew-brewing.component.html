@@ -421,6 +421,7 @@
                     (unignoreWeight)="unignoreWeightClicked()"
                     (tareScale)="tareScale($event)" [initialSeconds]="data.brew_time" [initialMilliseconds]="data.brew_time_milliseconds"
                     [bloomTimerVisible]="bloomTimerShown()" [dripTimerVisible]="dripTimerShown()"
+                    [startLabel]="preparationDeviceSection()?.sanremoStart()"
                     label="{{'BREW_DATA_TIME' | translate}}" />
       </ion-item>
     }

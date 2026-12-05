@@ -25,6 +25,7 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import { ChoiceOption } from '../../../ui/choice-sheet/choice-sheet.component';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
@@ -43,6 +44,7 @@ interface SanremoForm {
   sanremoControlChanged: (control: boolean) => void;
   chooseSanremoProgram: () => Promise<void>;
   chooseSanremoPlace: () => Promise<void>;
+  sanremoStart: () => { key: string; spokenKey: string } | undefined;
 }
 
 describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
@@ -110,6 +112,24 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
         { provide: EventQueueService, useValue: {} },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         {
+          provide: SanremoProfileStore,
+          useValue: {
+            slots: () => [
+              {
+                config: { uuid: 'r', unix_timestamp: 1 },
+                kind: 'slot',
+                machine: 'espresso',
+                slot: 11,
+                state: 'sent',
+                profile: 'own',
+                name: 'Turbo 6 bar',
+                data: 'packed',
+                at: 1,
+              },
+            ],
+          },
+        },
+        {
           provide: TranslateService,
           useValue: { instant: (key: string) => key },
         },
@@ -122,6 +142,7 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
     form = component as unknown as SanremoForm;
 
     const preparation = {
+      config: { uuid: 'espresso' },
       connectedPreparationDevice: {
         type: PreparationDeviceType.SANREMO_YOU,
         customParams: {},
@@ -227,6 +248,25 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
     ] as ChoiceOption<SanremoYOUMode>[];
     expect(options.map((option) => option.value)).toContain(
       SanremoYOUMode.SLOT_CONTROLLING,
+    );
+  });
+
+  it('names a place after what BeanConqueror loaded onto it, and starts it by its number', async () => {
+    params.selectedMode = SanremoYOUMode.SLOT_CONTROLLING;
+    params.slot = 2;
+    answers = [12];
+
+    await form.chooseSanremoPlace();
+
+    expect(
+      (opened[0].componentProps['slots'] as Map<number, unknown>).has(11),
+    ).toBeTrue();
+    expect(form.sanremoGroup().placeName).toBe('Turbo 6 bar');
+    expect(form.sanremoStart()).toEqual(
+      jasmine.objectContaining({
+        key: 'SANREMO_BREW.START_PLACE',
+        spokenKey: 'SANREMO_BREW.START_PLACE_NAMED_SPOKEN',
+      }),
     );
   });
 });

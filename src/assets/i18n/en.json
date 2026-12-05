@@ -3209,6 +3209,11 @@
         "PLACE_GROUP_BUILTIN": "Built-in places",
         "PLACE_GROUP_OWN": "Further places",
         "PLACE_BUILTIN": "built in",
-        "PLACE_OWN": "own place, starts only from the app"
+        "PLACE_OWN": "own place, starts only from the app",
+        "PLACE_SENT": "loaded from BeanConqueror",
+        "PLACE_UNKNOWN": "not known, loading did not finish",
+        "START_PLACE": "Start place {{place}}",
+        "START_PLACE_SPOKEN": "Start, place {{place}}",
+        "START_PLACE_NAMED_SPOKEN": "Start, place {{place}}, {{name}}"
     }
 }
