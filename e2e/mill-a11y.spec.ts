@@ -23,8 +23,9 @@ import { liveAnnouncer, toast } from './support/toast';
  */
 
 // The hidden spoken part of a card starts a word of its own: "Name , …".
+// The scale is the grinder's, whatever burrs are installed.
 const HAND_CARD =
-  /^Hand grinder ?, installed SSP, Number, 5 brews, last used 26\.02\.2026, last grind size 40$/;
+  /^Hand grinder ?, installed SSP, Clicks, 5 brews, last used 26\.02\.2026, last grind size 40 clicks$/;
 
 async function showDetail(page: Page): Promise<void> {
   await millBarAction(page, MILLS.hand, 'Details');
