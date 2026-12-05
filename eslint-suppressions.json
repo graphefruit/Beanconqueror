@@ -327,7 +327,7 @@
   },
   "e2e/preparation-actions.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 3
     }
   },
   "e2e/preparation-add.spec.ts": {
@@ -433,7 +433,7 @@
       "count": 1
     },
     "playwright/no-raw-locators": {
-      "count": 11
+      "count": 8
     }
   },
   "e2e/screens/roasting-machine.screens.ts": {
