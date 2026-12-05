@@ -88,7 +88,7 @@ import { closeMachineSheet } from './machine-sheet';
   `,
 })
 export class MachineAddressSheetComponent {
-  private readonly modal = inject(IonModalToken, { optional: true });
+  private readonly hostModal = inject(IonModalToken, { optional: true });
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
 
@@ -99,6 +99,6 @@ export class MachineAddressSheetComponent {
   }
 
   protected answer(url?: string): void {
-    void closeMachineSheet(this.modal, url);
+    void closeMachineSheet(this.hostModal, url);
   }
 }

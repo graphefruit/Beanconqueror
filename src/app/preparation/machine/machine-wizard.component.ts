@@ -118,7 +118,7 @@ export class MachineWizardComponent implements OnInit {
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(Injector);
-  private readonly modal = inject(IonModalToken, { optional: true });
+  private readonly hostModal = inject(IonModalToken, { optional: true });
 
   public static readonly COMPONENT_ID = 'machine-wizard';
 
@@ -256,7 +256,7 @@ export class MachineWizardComponent implements OnInit {
   protected back(): void {
     this.stopSearch();
     if (this.index() === 0) {
-      void this.modal?.dismiss(undefined, 'cancel');
+      void this.hostModal?.dismiss(undefined, 'cancel');
       return;
     }
     this.index.update((index) => index - 1);
@@ -347,7 +347,7 @@ export class MachineWizardComponent implements OnInit {
     }
     this.saving.set(false);
     if (stored) {
-      await this.modal?.dismiss(undefined, 'done');
+      await this.hostModal?.dismiss(undefined, 'done');
     }
   }
 

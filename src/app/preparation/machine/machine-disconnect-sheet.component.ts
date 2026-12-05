@@ -90,7 +90,7 @@ export type DisconnectAnswer = 'disconnect' | 'forget';
   `,
 })
 export class MachineDisconnectSheetComponent {
-  private readonly modal = inject(IonModalToken, { optional: true });
+  private readonly hostModal = inject(IonModalToken, { optional: true });
 
   public readonly name = input.required<string>();
   public readonly link = input.required<Link>();
@@ -120,6 +120,6 @@ export class MachineDisconnectSheetComponent {
   }
 
   protected answer(answer?: DisconnectAnswer): void {
-    void closeMachineSheet(this.modal, answer);
+    void closeMachineSheet(this.hostModal, answer);
   }
 }

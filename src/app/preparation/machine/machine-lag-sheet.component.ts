@@ -124,7 +124,7 @@ export class MachineLagSheetComponent {
   public readonly seconds = input(0);
   public readonly min = input(0);
 
-  private readonly modal = inject(IonModalToken, { optional: true });
+  private readonly hostModal = inject(IonModalToken, { optional: true });
   protected readonly value = linkedSignal(() => this.seconds());
   protected readonly say = announceStep();
 
@@ -133,10 +133,10 @@ export class MachineLagSheetComponent {
   }
 
   protected answer(answer: LagAnswer): void {
-    void closeMachineSheet(this.modal, answer);
+    void closeMachineSheet(this.hostModal, answer);
   }
 
   protected close(): void {
-    void closeMachineSheet(this.modal);
+    void closeMachineSheet(this.hostModal);
   }
 }

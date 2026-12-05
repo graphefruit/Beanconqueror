@@ -144,7 +144,7 @@ export class MachineTestSheetComponent {
   private readonly link = inject(MachineLink);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
-  private readonly modal = inject(IonModalToken, { optional: true });
+  private readonly hostModal = inject(IonModalToken, { optional: true });
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   public readonly name = input.required<string>();
@@ -252,6 +252,6 @@ export class MachineTestSheetComponent {
   }
 
   protected close(): void {
-    void closeMachineSheet(this.modal);
+    void closeMachineSheet(this.hostModal);
   }
 }

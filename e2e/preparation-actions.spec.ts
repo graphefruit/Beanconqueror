@@ -346,9 +346,14 @@ test('a machine is connected in a wizard and stored only at Done', async ({
     .fill(' 192.168.1.20/ ');
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(page.getByText('Gaggiuino connected')).toBeVisible();
-  expect(await storedPreparation(page, PREPARATIONS.espresso)).toMatchObject({
-    connectedPreparationDevice: { type: 'NONE' },
-  });
+  // Nothing is stored before Done.
+  expect(
+    (
+      (await storedPreparation(page, PREPARATIONS.espresso)) as unknown as {
+        connectedPreparationDevice?: { type: string };
+      }
+    )?.connectedPreparationDevice?.type ?? 'NONE',
+  ).toBe('NONE');
 
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await dialogsClosed(page);

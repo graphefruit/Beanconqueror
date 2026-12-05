@@ -124,14 +124,14 @@ export class MachinePage implements OnInit {
   private readonly tablet = inject(TabletLayoutService);
   private readonly navController = inject(NavController);
   private readonly route = inject(ActivatedRoute, { optional: true });
-  private readonly modal = inject(IonModalToken, { optional: true });
+  private readonly hostModal = inject(IonModalToken, { optional: true });
 
   public static readonly COMPONENT_ID = 'machine-page';
 
   /** The method shown; a page takes it from its route. */
   public readonly uuid = input<string | undefined>(undefined);
 
-  protected readonly inModal = !!this.modal;
+  protected readonly inModal = !!this.hostModal;
   private readonly routeUuid =
     this.route?.snapshot.paramMap.get('uuid') ?? undefined;
   protected readonly preparation = computed(() => {
@@ -263,8 +263,8 @@ export class MachinePage implements OnInit {
   }
 
   protected async leave(): Promise<void> {
-    if (this.modal) {
-      await this.modal.dismiss(undefined, 'closed');
+    if (this.hostModal) {
+      await this.hostModal.dismiss(undefined, 'closed');
     } else {
       this.navController.back();
     }
