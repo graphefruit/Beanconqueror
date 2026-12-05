@@ -235,19 +235,22 @@
 
 // 40 visible with 12 inside, as in the frame; the touch target stays 44.
 // At the end of the row, also on a line of its own; the row's classes
-// outweigh the margin of every pill.
+// outweigh the margin of every pill. The larger target lies under the
+// button, so a tap on the button itself still reaches it.
 .device ion-button.switch-on {
   --padding-top: 0;
   --padding-bottom: 0;
   --padding-start: var(--bq-card-pad);
   --padding-end: var(--bq-card-pad);
   position: relative;
+  isolation: isolate;
   min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
   margin-inline-start: auto;
 
   &::after {
     content: '';
     position: absolute;
+    z-index: -1;
     inset-inline: 0;
     top: 50%;
     height: var(--bq-touch-target);
