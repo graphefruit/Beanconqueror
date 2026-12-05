@@ -7,9 +7,9 @@ ion-footer .bq-btnline {
   }
 }
 
-// A filled field inside its card, without the frame of the legacy screens.
+// The framed field keeps off the edges of its card and takes its width.
 ion-textarea.note {
-  border: 0;
+  flex: 1;
   margin: var(--bq-space-3) 0;
 }
 
