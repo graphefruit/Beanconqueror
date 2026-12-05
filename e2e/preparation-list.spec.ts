@@ -92,9 +92,9 @@ test('an open card shows its bar, its tools and all details', async ({
     'aria-expanded',
     'true',
   );
-  expect(
-    await barWords(v60.getByRole('group', { name: 'Actions for V60' })),
-  ).toEqual(['Edit', 'Brew', 'More']);
+  await expect
+    .poll(() => barWords(v60.getByRole('group', { name: 'Actions for V60' })))
+    .toEqual(['Edit', 'Brew', 'More']);
   await expect(
     v60.getByText('Accessories: Paper filter, Metal filter'),
   ).toBeVisible();
@@ -132,9 +132,11 @@ test('the archive is a state of the list that Back leaves first', async ({
     preparationCardHead(page, PREPARATIONS.archived),
   ).toHaveAccessibleName(/, in the archive$/);
   await preparationCardHead(page, PREPARATIONS.archived).click();
-  expect(
-    await barWords(chemex.getByRole('group', { name: 'Actions for Chemex' })),
-  ).toEqual(['Edit', 'Restore', 'More']);
+  await expect
+    .poll(() =>
+      barWords(chemex.getByRole('group', { name: 'Actions for Chemex' })),
+    )
+    .toEqual(['Edit', 'Restore', 'More']);
 
   await page.getByRole('button', { name: 'Back to Profile' }).click();
   await expect(page).toHaveURL(/\/home\/profile\/preparations$/);

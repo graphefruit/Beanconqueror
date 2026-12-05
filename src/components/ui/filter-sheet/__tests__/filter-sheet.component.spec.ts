@@ -172,7 +172,7 @@ describe('FilterSheetComponent', () => {
       await FilterSheetComponent.open(controller, false, MODEL, MODEL.defaults),
     ).toEqual(MODEL.defaults);
     expect(controller.create.calls.mostRecent().args[0]).toEqual(
-      jasmine.objectContaining({ breakpoints: [0, 0.9] }),
+      jasmine.objectContaining({ breakpoints: [0, 1] }),
     );
 
     modal.onWillDismiss = () =>

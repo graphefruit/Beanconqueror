@@ -144,8 +144,9 @@ export class FilterSheetComponent {
   ): Promise<FilterState | undefined> {
     const modal = await modalController.create({
       component: FilterSheetComponent,
-      cssClass: 'bq-sheet',
-      ...(tablet ? {} : { breakpoints: [0, 0.9], initialBreakpoint: 0.9 }),
+      cssClass: ['bq-sheet', 'bq-sheet--tall'],
+      // One size: the foot with its button stays in view.
+      ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
       componentProps: { model, state },
     });
     await modal.present();

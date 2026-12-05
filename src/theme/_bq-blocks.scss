@@ -139,6 +139,8 @@ $bq-page: ':where(.bq-page):is(html *)';
   // The V4 lists name the page Back leads to: "‹ Profile" in the accent,
   // as written, not in capitals.
   ion-toolbar.bq-head ion-back-button.bq-backlink {
+    // Inside a toolbar Ionic colours Back with the toolbar's colour.
+    --ion-toolbar-color: var(--bq-text-accent);
     --color: var(--bq-text-accent);
     min-height: var(--bq-touch-target);
     font-size: var(--bq-type-body);
@@ -423,6 +425,12 @@ $bq-page: ':where(.bq-page):is(html *)';
         var(--bq-surface-card)
       );
     }
+  }
+
+  // A sheet that scrolls, e.g. "Sort and filter": 90 % of the screen, with
+  // its fixed foot in view.
+  ion-modal.bq-sheet.bq-sheet--tall {
+    --height: 90%;
   }
 
   // Tablets: an input sheet is a centred dialog (W14). It opens without
