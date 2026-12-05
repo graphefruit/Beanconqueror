@@ -1,0 +1,389 @@
+import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
+import {
+  addressProblem,
+  chosenMachineSettings,
+  connectionFor,
+  disconnectedConnection,
+  forgottenConnection,
+  lagEntries,
+  machineChoices,
+  machineOfType,
+  machinePageSections,
+  secondsText,
+  withLag,
+  wizardSteps,
+} from '../machine-rules';
+
+function device(
+  type: PreparationDeviceType,
+  customParams: Record<string, unknown> = {},
+  more: Partial<IConnectedPreparationDevice> = {},
+): IConnectedPreparationDevice {
+  return {
+    type,
+    url: '',
+    bluetoothId: '',
+    bluetoothName: '',
+    customParams,
+    ...more,
+  };
+}
+
+function shot(
+  program: string,
+  target: number,
+  weight: number,
+  at: number,
+): Record<string, unknown> {
+  return {
+    config: { uuid: `b${at}`, unix_timestamp: at },
+    method_of_preparation: 'm1',
+    pressure_profile: program,
+    desired_beverage_quantity: target,
+    brew_beverage_quantity: weight,
+  };
+}
+
+describe('machineChoices', () => {
+  it('offers the machines in the order of the wizard', () => {
+    expect(machineChoices({ SANREMO_YOU: true, MOVE2: true })).toEqual([
+      PreparationDeviceType.SANREMO_YOU,
+      PreparationDeviceType.MOVE2,
+      PreparationDeviceType.METICULOUS,
+      PreparationDeviceType.XENIA,
+      PreparationDeviceType.GAGGIUINO,
+      PreparationDeviceType.GAGGIMATE,
+    ]);
+  });
+
+  it('leaves out the machines behind a feature switch that is off', () => {
+    expect(machineChoices({ SANREMO_YOU: false, MOVE2: false })).toEqual([
+      PreparationDeviceType.METICULOUS,
+      PreparationDeviceType.XENIA,
+      PreparationDeviceType.GAGGIUINO,
+      PreparationDeviceType.GAGGIMATE,
+    ]);
+  });
+});
+
+describe('machineOfType', () => {
+  it('names the machine a method type is', () => {
+    expect(machineOfType('SANREMO_YOU')).toBe(
+      PreparationDeviceType.SANREMO_YOU,
+    );
+    expect(machineOfType('GAGGIUINO')).toBe(PreparationDeviceType.GAGGIUINO);
+  });
+
+  it('is undefined for a method that is no machine', () => {
+    expect(machineOfType('V60')).toBeUndefined();
+  });
+});
+
+describe('wizardSteps', () => {
+  it('starts with choosing the machine', () => {
+    expect(wizardSteps(undefined)).toEqual(['choose', 'connect', 'done']);
+  });
+
+  it('skips the choice when the type of the method is the machine', () => {
+    expect(wizardSteps(PreparationDeviceType.MOVE2)).toEqual([
+      'connect',
+      'done',
+    ]);
+  });
+});
+
+describe('addressProblem', () => {
+  it('takes an IP address, a name or a full URL', () => {
+    expect(addressProblem('192.168.178.40')).toBeUndefined();
+    expect(addressProblem('xenia.local')).toBeUndefined();
+    expect(addressProblem('http://192.168.178.40:8080/')).toBeUndefined();
+  });
+
+  it('finds an empty or half typed address incomplete', () => {
+    expect(addressProblem('')).toBe('incomplete');
+    expect(addressProblem('   ')).toBe('incomplete');
+    expect(addressProblem('http://')).toBe('incomplete');
+    expect(addressProblem('192.168.')).toBe('incomplete');
+    expect(addressProblem('192.168.178')).toBe('incomplete');
+    expect(addressProblem('.local')).toBe('incomplete');
+  });
+});
+
+describe('connectionFor', () => {
+  it('starts a new machine with its own settings and completes its address', () => {
+    const connection = connectionFor(
+      device(PreparationDeviceType.NONE),
+      PreparationDeviceType.XENIA,
+      { url: '192.168.178.40/' },
+    );
+
+    expect(connection.type).toBe(PreparationDeviceType.XENIA);
+    expect(connection.url).toBe('http://192.168.178.40');
+    expect(connection.customParams.apiVersion).toBe('V2');
+    expect(connection.customParams.residualLagTime).toBe(1.35);
+  });
+
+  it('keeps the lag of the same machine after it was forgotten', () => {
+    const forgotten = forgottenConnection(
+      device(PreparationDeviceType.SANREMO_YOU, {
+        residualLagTimeP1: 0.75,
+        residualLagTime: 1.1,
+      }),
+    );
+
+    const connection = connectionFor(
+      forgotten,
+      PreparationDeviceType.SANREMO_YOU,
+      { url: '10.0.0.2' },
+    );
+
+    expect(connection.customParams.residualLagTimeP1).toBe(0.75);
+    expect(connection.customParams.residualLagTime).toBe(1.1);
+    expect(connection.customParams.residualLagTimeP2).toBe(0.9);
+    expect(connection.customParams.machine).toBeUndefined();
+  });
+
+  it('gives a forgotten lag to no other machine', () => {
+    const forgotten = forgottenConnection(
+      device(PreparationDeviceType.SANREMO_YOU, { residualLagTime: 1.1 }),
+    );
+
+    expect(
+      connectionFor(forgotten, PreparationDeviceType.MOVE2, {}).customParams
+        .residualLagTime,
+    ).toBe(0.9);
+  });
+
+  it('does not take the settings of another machine', () => {
+    const xenia = device(PreparationDeviceType.XENIA, {
+      residualLagTime: 1.35,
+      apiVersion: 'V1',
+    });
+
+    const connection = connectionFor(xenia, PreparationDeviceType.MOVE2, {
+      bluetoothId: 'AA',
+      bluetoothName: 'MOVE2',
+    });
+
+    // A new Move 2 starts with the value of its device, as today.
+    expect(connection.customParams.residualLagTime).toBe(0.9);
+    expect(connection.customParams.apiVersion).toBeUndefined();
+    expect(connection.bluetoothId).toBe('AA');
+    expect(connection.bluetoothName).toBe('MOVE2');
+    expect(connection.url).toBe('');
+  });
+
+  it('does not change the connection it starts from', () => {
+    const before = device(PreparationDeviceType.NONE, { residualLagTime: 1 });
+
+    connectionFor(before, PreparationDeviceType.MOVE2, {});
+
+    expect(before.customParams).toEqual({ residualLagTime: 1 });
+    expect(before.type).toBe(PreparationDeviceType.NONE);
+  });
+});
+
+describe('disconnectedConnection and forgottenConnection', () => {
+  const sanremo = device(
+    PreparationDeviceType.SANREMO_YOU,
+    { residualLagTimeP1: 0.8 },
+    { url: 'http://10.0.0.2' },
+  );
+
+  it('disconnects and keeps address and lag', () => {
+    expect(disconnectedConnection(sanremo)).toEqual(
+      device(
+        PreparationDeviceType.NONE,
+        { residualLagTimeP1: 0.8, machine: PreparationDeviceType.SANREMO_YOU },
+        { url: 'http://10.0.0.2' },
+      ),
+    );
+    expect(sanremo.type).toBe(PreparationDeviceType.SANREMO_YOU);
+  });
+
+  it('forgets the address and the Bluetooth ID, but keeps the lag', () => {
+    const move = device(
+      PreparationDeviceType.MOVE2,
+      { residualLagTime: 0.7 },
+      { bluetoothId: 'AA', bluetoothName: 'MOVE2' },
+    );
+
+    expect(forgottenConnection(move)).toEqual(
+      device(PreparationDeviceType.NONE, {
+        residualLagTime: 0.7,
+        machine: PreparationDeviceType.MOVE2,
+      }),
+    );
+    expect(forgottenConnection(sanremo).url).toBe('');
+  });
+});
+
+describe('chosenMachineSettings', () => {
+  it('turns on only the chosen settings and turns nothing off', () => {
+    expect(
+      chosenMachineSettings({
+        wakeLock: true,
+        stayConnected: false,
+        stopOnNoWeightChange: true,
+      }),
+    ).toEqual({
+      wake_lock: true,
+      bluetooth_scale_espresso_stop_on_no_weight_change: true,
+    });
+  });
+
+  it('changes nothing when none is chosen', () => {
+    expect(
+      chosenMachineSettings({
+        wakeLock: false,
+        stayConnected: false,
+        stopOnNoWeightChange: false,
+      }),
+    ).toEqual({});
+  });
+});
+
+describe('machinePageSections', () => {
+  it('gives every machine the sections of its page', () => {
+    expect(machinePageSections(PreparationDeviceType.SANREMO_YOU)).toEqual({
+      link: 'wifi',
+      address: true,
+      lag: 'programs',
+    });
+    expect(machinePageSections(PreparationDeviceType.MOVE2)).toEqual({
+      link: 'bluetooth',
+      address: false,
+      lag: 'card',
+    });
+    expect(machinePageSections(PreparationDeviceType.XENIA)).toEqual({
+      link: 'wifi',
+      address: true,
+      lag: 'preset',
+    });
+    expect(machinePageSections(PreparationDeviceType.GAGGIMATE)).toEqual({
+      link: 'import',
+      address: true,
+      lag: 'none',
+    });
+    expect(machinePageSections(PreparationDeviceType.METICULOUS).lag).toBe(
+      'none',
+    );
+  });
+});
+
+describe('lagEntries', () => {
+  it('reads every program of a Sanremo YOU from its shots', () => {
+    const brews = [
+      shot('P1', 36, 36.2, 1),
+      shot('P1', 36, 35.9, 2),
+      shot('P1', 36, 36.1, 3),
+      shot('P1', 36, 36, 4),
+      shot('P1', 36, 36.3, 5),
+      shot('P2', 40, 41, 6),
+    ];
+    const entries = lagEntries(
+      device(PreparationDeviceType.SANREMO_YOU, {
+        residualLagTimeP1: 0.85,
+        residualLagTimeP2: 0,
+        residualLagTime: 0,
+      }),
+      brews,
+      'm1',
+    );
+
+    expect(entries.map((entry) => entry.key)).toEqual([
+      'P1',
+      'P2',
+      'P3',
+      'M',
+      'brewing',
+    ]);
+    expect(entries[0]).toEqual(
+      jasmine.objectContaining({
+        param: 'residualLagTimeP1',
+        seconds: 0.85,
+        reset: 0.9,
+        learned: true,
+        misses: [0.2, -0.1, 0.1, 0, 0.3],
+      }),
+    );
+    expect(entries[0].summary.state).toBe('settled');
+    // A program reads its stored 0 as it is, as the machine does.
+    expect(entries[1].seconds).toBe(0);
+    expect(entries[1].summary.state).toBe('learning');
+    expect(entries[2].seconds).toBe(0.9);
+    // The value of the brew form falls back to 0.9 for 0, as the machine does.
+    expect(entries[4]).toEqual(
+      jasmine.objectContaining({
+        param: 'residualLagTime',
+        seconds: 0.9,
+        learned: false,
+        misses: [],
+      }),
+    );
+    expect(entries[4].summary.state).toBe('fixed');
+  });
+
+  it('shows the lag of a Move 2 as set by the user, with its shots', () => {
+    const entries = lagEntries(
+      device(PreparationDeviceType.MOVE2, { residualLagTime: 0.6 }),
+      [shot('', 36, 36.4, 1)],
+      'm1',
+    );
+
+    expect(entries).toEqual([
+      jasmine.objectContaining({
+        key: 'single',
+        param: 'residualLagTime',
+        seconds: 0.6,
+        reset: 0.9,
+        min: 0.1,
+        learned: false,
+        misses: [0.4],
+      }),
+    ]);
+    expect(entries[0].summary.state).toBe('fixed');
+  });
+
+  it('falls back to the value of the machine where none is set', () => {
+    expect(
+      lagEntries(device(PreparationDeviceType.MOVE2, {}), [], 'm1')[0].seconds,
+    ).toBe(0.9);
+    expect(
+      lagEntries(device(PreparationDeviceType.XENIA, {}), [], 'm1')[0],
+    ).toEqual(
+      jasmine.objectContaining({ key: 'preset', seconds: 1.35, reset: 1.35 }),
+    );
+  });
+
+  it('has no lag for a machine that only imports', () => {
+    expect(
+      lagEntries(device(PreparationDeviceType.GAGGIMATE), [], 'm1'),
+    ).toEqual([]);
+  });
+});
+
+describe('withLag', () => {
+  it('sets one lag to two decimals and keeps the rest', () => {
+    const before = device(PreparationDeviceType.SANREMO_YOU, {
+      residualLagTimeP1: 0.9,
+      residualLagTimeP2: 0.8,
+    });
+
+    const after = withLag(before, 'residualLagTimeP2', 1.0500000001);
+
+    expect(after.customParams).toEqual({
+      residualLagTimeP1: 0.9,
+      residualLagTimeP2: 1.05,
+    });
+    expect(before.customParams.residualLagTimeP2).toBe(0.8);
+  });
+});
+
+describe('secondsText', () => {
+  it('writes seconds with two decimals in the language of the app', () => {
+    expect(secondsText(0.9, 'de')).toBe('0,90 s');
+    expect(secondsText(1.35, 'en')).toBe('1.35 s');
+  });
+});

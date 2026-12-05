@@ -1,0 +1,363 @@
+import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
+import { ISettings } from '../../interfaces/settings/iSettings';
+import { DeepReadonly } from '../core/read-only';
+import { lagShots, lagState, LagSummary } from './lag-rules';
+import {
+  completedConnection,
+  deviceParams,
+  normalizeDeviceUrl,
+} from './preparation-device-rules';
+import type { MachineLink } from './preparation-type-rules';
+
+/**
+ * Rules of the machine of a method: connecting it, its page and its lag, as
+ * pure functions. How the lag is learned stays with the brew; this only reads
+ * and sets the stored values.
+ */
+
+type Connection = DeepReadonly<IConnectedPreparationDevice>;
+type Params = Record<string, unknown>;
+
+/** The machines in the order the wizard offers them (concept K9 V3, frame 10). */
+const MACHINES: readonly PreparationDeviceType[] = [
+  PreparationDeviceType.SANREMO_YOU,
+  PreparationDeviceType.MOVE2,
+  PreparationDeviceType.METICULOUS,
+  PreparationDeviceType.XENIA,
+  PreparationDeviceType.GAGGIUINO,
+  PreparationDeviceType.GAGGIMATE,
+];
+
+/** How the app reaches each machine; as the type grid names it. */
+const LINKS: Record<string, MachineLink> = {
+  [PreparationDeviceType.SANREMO_YOU]: 'wifi',
+  [PreparationDeviceType.MOVE2]: 'bluetooth',
+  [PreparationDeviceType.METICULOUS]: 'wifi',
+  [PreparationDeviceType.XENIA]: 'wifi',
+  [PreparationDeviceType.GAGGIUINO]: 'import',
+  [PreparationDeviceType.GAGGIMATE]: 'import',
+};
+
+/** The machines a feature switch keeps back while it is off. */
+const SWITCHED: readonly PreparationDeviceType[] = [
+  PreparationDeviceType.SANREMO_YOU,
+  PreparationDeviceType.MOVE2,
+];
+
+/** The machines to choose from, without those behind a switch that is off. */
+export function machineChoices(
+  features: Readonly<Record<string, boolean>>,
+): PreparationDeviceType[] {
+  return MACHINES.filter(
+    (type) => !SWITCHED.includes(type) || features[type] === true,
+  );
+}
+
+/** The machine a method of `preparationType` is; undefined for any other method. */
+export function machineOfType(
+  preparationType: string,
+): PreparationDeviceType | undefined {
+  return MACHINES.find((type) => (type as string) === preparationType);
+}
+
+export type WizardStep = 'choose' | 'connect' | 'done';
+
+/** The steps of the wizard; the choice falls away when the method is the machine. */
+export function wizardSteps(
+  machine: PreparationDeviceType | undefined,
+): WizardStep[] {
+  return machine === undefined
+    ? ['choose', 'connect', 'done']
+    : ['connect', 'done'];
+}
+
+export type AddressProblem = 'incomplete';
+
+/**
+ * Whether an address cannot be a machine yet: empty, a protocol alone, a
+ * name that starts or ends with a dot, or an IP address of fewer than four
+ * parts.
+ */
+export function addressProblem(input: string): AddressProblem | undefined {
+  if (input.trim() === '') {
+    return 'incomplete';
+  }
+  const url = normalizeDeviceUrl(input);
+  const host = url.replace(/^[a-z]+:\/\//i, '').split(/[/:]/)[0];
+  if (
+    host === '' ||
+    host.startsWith('.') ||
+    host.endsWith('.') ||
+    (/^[\d.]+$/.test(host) && host.split('.').length !== 4)
+  ) {
+    return 'incomplete';
+  }
+  return undefined;
+}
+
+function copy<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value ?? {})) as T;
+}
+
+/**
+ * The connection to store when the wizard is done: the machine with its
+ * address or Bluetooth device, its own settings completed. The settings of
+ * the same machine, also of one that was disconnected or forgotten, stay, so
+ * a learned lag is not lost; those of another machine do not carry over.
+ */
+export function connectionFor(
+  previous: Connection,
+  type: PreparationDeviceType,
+  link: { url?: string; bluetoothId?: string; bluetoothName?: string },
+): IConnectedPreparationDevice {
+  const { machine, ...kept } = copy(previous.customParams as Params);
+  const keep =
+    previous.type === type ||
+    (previous.type === PreparationDeviceType.NONE &&
+      (machine === undefined || machine === type));
+  return completedConnection({
+    type,
+    url: link.url ?? '',
+    bluetoothId: link.bluetoothId ?? '',
+    bluetoothName: link.bluetoothName ?? '',
+    customParams: keep
+      ? { ...deviceParams(type), ...kept }
+      : deviceParams(type),
+  });
+}
+
+/**
+ * The method no longer uses its machine; address, Bluetooth device and lag
+ * stay, marked with the machine they belong to.
+ */
+export function disconnectedConnection(
+  device: Connection,
+): IConnectedPreparationDevice {
+  const kept = copy(device as IConnectedPreparationDevice);
+  return {
+    ...kept,
+    type: PreparationDeviceType.NONE,
+    customParams: { ...(kept.customParams as Params), machine: device.type },
+  };
+}
+
+/** As disconnecting, and the address and Bluetooth device go too; the lag stays. */
+export function forgottenConnection(
+  device: Connection,
+): IConnectedPreparationDevice {
+  return {
+    ...disconnectedConnection(device),
+    url: '',
+    bluetoothId: '',
+    bluetoothName: '',
+  };
+}
+
+export interface MachineSettingsChoice {
+  readonly wakeLock: boolean;
+  readonly stayConnected: boolean;
+  readonly stopOnNoWeightChange: boolean;
+}
+
+/**
+ * The settings the wizard turns on for a machine: only those the user left
+ * chosen. A setting that is not chosen keeps its value.
+ */
+export function chosenMachineSettings(
+  choice: MachineSettingsChoice,
+): Partial<
+  Pick<
+    ISettings,
+    | 'wake_lock'
+    | 'bluetooth_scale_stay_connected'
+    | 'bluetooth_scale_espresso_stop_on_no_weight_change'
+  >
+> {
+  return {
+    ...(choice.wakeLock ? { wake_lock: true } : {}),
+    ...(choice.stayConnected ? { bluetooth_scale_stay_connected: true } : {}),
+    ...(choice.stopOnNoWeightChange
+      ? { bluetooth_scale_espresso_stop_on_no_weight_change: true }
+      : {}),
+  };
+}
+
+/** How the page shows the lag: per program, one card, a preset, or not at all. */
+export type LagKind = 'programs' | 'card' | 'preset' | 'none';
+
+export interface MachinePageSections {
+  readonly link: MachineLink;
+  readonly address: boolean;
+  readonly lag: LagKind;
+}
+
+const LAG_KINDS: Partial<Record<PreparationDeviceType, LagKind>> = {
+  [PreparationDeviceType.SANREMO_YOU]: 'programs',
+  [PreparationDeviceType.MOVE2]: 'card',
+  [PreparationDeviceType.XENIA]: 'preset',
+};
+
+/** What the page of a machine shows besides its connection. */
+export function machinePageSections(
+  type: PreparationDeviceType,
+): MachinePageSections {
+  const link = LINKS[type] ?? 'wifi';
+  return {
+    link,
+    address: link !== 'bluetooth',
+    lag: LAG_KINDS[type] ?? 'none',
+  };
+}
+
+export type LagKey = 'P1' | 'P2' | 'P3' | 'M' | 'brewing' | 'single' | 'preset';
+
+/** One lag of a machine as its page shows it. */
+export interface LagEntry {
+  readonly key: LagKey;
+  /** The field of `customParams` that holds it. */
+  readonly param: string;
+  /** The value the machine uses. */
+  readonly seconds: number;
+  /** The value "Reset" sets: the one the machine starts with. */
+  readonly reset: number;
+  /** The smallest value the user can set. */
+  readonly min: number;
+  /** Learned from the shots (Sanremo programs in the barista mode). */
+  readonly learned: boolean;
+  /** How far the shots missed their target, oldest first. */
+  readonly misses: readonly number[];
+  readonly summary: LagSummary;
+}
+
+/** The value a Sanremo YOU falls back to, for every program (sanremoYOUDevice.ts). */
+const SANREMO_LAG = 0.9;
+// What connecting a Move 2 sets and its device falls back to (move2Device.ts).
+const MOVE2_LAG = 0.9;
+const XENIA_LAG = 1.35;
+
+const PROGRAMS: readonly { key: LagKey; param: string }[] = [
+  { key: 'P1', param: 'residualLagTimeP1' },
+  { key: 'P2', param: 'residualLagTimeP2' },
+  { key: 'P3', param: 'residualLagTimeP3' },
+  { key: 'M', param: 'residualLagTimeM' },
+];
+
+function stored(params: Params, param: string): unknown {
+  return params[param];
+}
+
+/** A value set and not 0, else the fallback, as the machines read it. */
+function orFallback(value: unknown, fallback: number): number {
+  return typeof value === 'number' && value !== 0 ? value : fallback;
+}
+
+function entry(
+  key: LagKey,
+  param: string,
+  seconds: number,
+  reset: number,
+  min: number,
+  learned: boolean,
+  misses: number[],
+): LagEntry {
+  return {
+    key,
+    param,
+    seconds,
+    reset,
+    min,
+    learned,
+    misses,
+    summary: lagState(misses, !learned),
+  };
+}
+
+/**
+ * The lags of the machine of method `preparationUuid` with how its stored
+ * shots hit their target. A Sanremo YOU learns one per program in the barista
+ * mode and has one more for the brew form, which the user sets; a Move 2 has
+ * one the user sets, a Xenia a preset. Each reads as its machine reads it.
+ */
+export function lagEntries(
+  device: Connection,
+  storedBrews: readonly unknown[],
+  preparationUuid: string,
+): LagEntry[] {
+  const params = (device.customParams ?? {}) as Params;
+  switch (device.type) {
+    case PreparationDeviceType.SANREMO_YOU:
+      return [
+        ...PROGRAMS.map(({ key, param }) => {
+          const value = stored(params, param);
+          return entry(
+            key,
+            param,
+            typeof value === 'number' ? value : SANREMO_LAG,
+            SANREMO_LAG,
+            0,
+            true,
+            lagShots(storedBrews, preparationUuid, key),
+          );
+        }),
+        entry(
+          'brewing',
+          'residualLagTime',
+          orFallback(stored(params, 'residualLagTime'), SANREMO_LAG),
+          SANREMO_LAG,
+          0,
+          false,
+          [],
+        ),
+      ];
+    case PreparationDeviceType.MOVE2:
+      return [
+        entry(
+          'single',
+          'residualLagTime',
+          orFallback(stored(params, 'residualLagTime'), MOVE2_LAG),
+          MOVE2_LAG,
+          0.1,
+          false,
+          lagShots(storedBrews, preparationUuid),
+        ),
+      ];
+    case PreparationDeviceType.XENIA:
+      return [
+        entry(
+          'preset',
+          'residualLagTime',
+          orFallback(stored(params, 'residualLagTime'), XENIA_LAG),
+          XENIA_LAG,
+          0.1,
+          false,
+          [],
+        ),
+      ];
+    default:
+      return [];
+  }
+}
+
+/** The connection with one lag set, to two decimals. */
+export function withLag(
+  device: Connection,
+  param: string,
+  seconds: number,
+): IConnectedPreparationDevice {
+  const changed = copy(device as IConnectedPreparationDevice);
+  changed.customParams = {
+    ...(changed.customParams as Params),
+    [param]: Math.round(seconds * 100) / 100,
+  };
+  return changed;
+}
+
+/** Seconds as the page shows them: two decimals and the unit, e.g. "0,90 s". */
+export function secondsText(seconds: number, language: string): string {
+  const number = new Intl.NumberFormat(language, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(seconds);
+  return `${number}\u00a0s`;
+}
