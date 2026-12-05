@@ -7,9 +7,37 @@ import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremo
 import { ISanremoYOUParams } from '../../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import { ConfirmationDialogResult, UIAlert } from '../../../services/uiAlert';
 import { UILog } from '../../../services/uiLog';
+import {
+  encodeSanremoProfile,
+  SanremoProfile,
+} from '../../../stores/sanremo/profile-codec';
+import { validateSanremoProfile } from '../../../stores/sanremo/profile-rules';
 import { sleep } from '../../devices';
 import { Preparation } from '../../preparation/preparation';
 import { PreparationDevice } from '../preparationDevice';
+import {
+  parseSanremoCounters,
+  parseSanremoIdInfo,
+  parseSanremoName,
+  parseSanremoResult,
+  parseSanremoScheduler,
+  parseSanremoSteamPressure,
+  parseSanremoTemperature,
+  SANREMO_PATH,
+  sanremoActionPath,
+  SanremoApiError,
+  SanremoCounters,
+  SanremoIdInfo,
+  SanremoScheduler,
+  SanremoSchedulerSlot,
+  sanremoSchedulerSwitchPath,
+  sanremoSetSchedulerSlotPath,
+  sanremoSetSteamPressurePath,
+  sanremoSetTemperaturePath,
+  sanremoTemperaturePath,
+  SanremoTemperatureTarget,
+} from './sanremo-api';
+import { sanremoGet } from './sanremo-http';
 import {
   hasSanremoVolumeRestarted,
   isFreshSanremoStatus,
@@ -21,6 +49,18 @@ import {
   SanremoStopWatch,
 } from './sanremo-stop-rules';
 import { SanremoShotData } from './sanremoShotData';
+import {
+  parseYoumodWrite,
+  YoumodCommand,
+  youmodKeyTeaPath,
+  YoumodUploadOptions,
+  YoumodWriteQueue,
+} from './youmod-channel';
+import {
+  noteYoumodFrame,
+  YOUMOD_NOT_SEEN,
+  YoumodState,
+} from './youmod-telemetry';
 
 export type SanremoStopResult =
   | 'confirmed'
@@ -54,6 +94,13 @@ export class SanremoYOUDevice extends PreparationDevice {
   /** sanremoShotData still holds the status from before a reconnect until this is set. */
   private statusSinceOpen = false;
   private readonly turnedOff = signal(false);
+  /** Detected again on every connection: the tags pause during shots and uploads. */
+  private youmod: YoumodState = YOUMOD_NOT_SEEN;
+  private readonly youmodQueue = new YoumodWriteQueue({
+    write: (value, timeoutMs) =>
+      this.api(youmodKeyTeaPath(value), parseYoumodWrite, timeoutMs),
+    isBrewing: () => this.sanremoShotData.groupStatus !== 0,
+  });
   private stopRequest:
     | {
         requestedAt: number;
@@ -444,6 +491,7 @@ export class SanremoYOUDevice extends PreparationDevice {
           this.logInfo('Socket opened');
 
           this._isConnected = true;
+          this.youmod = YOUMOD_NOT_SEEN;
 
           setTimeout(() => {
             this.sendJustAppConnectionToMachine();
@@ -481,6 +529,7 @@ export class SanremoYOUDevice extends PreparationDevice {
           const responseJSON = JSON.parse(event.data);
 
           if ('status' in responseJSON) {
+            this.youmod = noteYoumodFrame(this.youmod, responseJSON);
             //Valid sanremo shot data
             let currentShotData = new SanremoShotData();
             currentShotData = responseJSON;
@@ -897,6 +946,115 @@ export class SanremoYOUDevice extends PreparationDevice {
       this.logError('Error in setDose():', error);
       return false;
     }
+  }
+
+  public getIdInfo(): Promise<SanremoIdInfo> {
+    return this.api(SANREMO_PATH.id, parseSanremoIdInfo);
+  }
+
+  public getApiTemperature(target: SanremoTemperatureTarget): Promise<number> {
+    return this.api(sanremoTemperaturePath(target), (data) =>
+      parseSanremoTemperature(data, target),
+    );
+  }
+
+  public async setApiTemperature(
+    target: SanremoTemperatureTarget,
+    celsius: number,
+  ): Promise<void> {
+    await this.api(
+      sanremoSetTemperaturePath(target, celsius),
+      parseSanremoResult,
+    );
+  }
+
+  public getSteamPressure(): Promise<number> {
+    return this.api(SANREMO_PATH.steamPressure, parseSanremoSteamPressure);
+  }
+
+  public async setSteamPressure(bar: number): Promise<void> {
+    await this.api(sanremoSetSteamPressurePath(bar), parseSanremoResult);
+  }
+
+  public getScheduler(): Promise<SanremoScheduler> {
+    return this.api(SANREMO_PATH.scheduler, parseSanremoScheduler);
+  }
+
+  public setSchedulerEnabled(on: boolean): Promise<void> {
+    return this.api(sanremoSchedulerSwitchPath(on), parseSanremoResult);
+  }
+
+  public async setSchedulerSlot(
+    slot: number,
+    value: SanremoSchedulerSlot,
+  ): Promise<void> {
+    await this.api(
+      sanremoSetSchedulerSlotPath(slot, value),
+      parseSanremoResult,
+    );
+  }
+
+  public getMachineName(): Promise<string> {
+    return this.api(SANREMO_PATH.name, parseSanremoName);
+  }
+
+  public getCounters(): Promise<SanremoCounters> {
+    return this.api(SANREMO_PATH.counters, parseSanremoCounters);
+  }
+
+  public paddle(action: 'start' | 'stop'): Promise<void> {
+    return this.api(sanremoActionPath('pad', action), parseSanremoResult);
+  }
+
+  /** The custom firmware has reported itself on this connection. */
+  public isYoumodDetected(): boolean {
+    return this.youmod.detected;
+  }
+
+  /** On the standard firmware keyTea is the hot water dose, so nothing is written before detection. */
+  public async sendYoumodCommand(command: YoumodCommand): Promise<void> {
+    this.requireYoumod();
+    await this.youmodQueue.command(command);
+  }
+
+  /** Sent, not confirmed: the machine gives no answer to an upload. */
+  public async uploadYoumodProfile(
+    profile: SanremoProfile,
+    slot: number,
+    options?: YoumodUploadOptions,
+  ): Promise<void> {
+    this.requireYoumod();
+    const problems = validateSanremoProfile(profile);
+    if (problems.length > 0) {
+      throw new SanremoApiError(
+        'INVALID_PROFILE',
+        problems.map((problem) => problem.code).join(', '),
+      );
+    }
+    await this.youmodQueue.upload(encodeSanremoProfile(profile), slot, options);
+  }
+
+  private requireYoumod() {
+    if (!this.youmod.detected) {
+      throw new SanremoApiError('NOT_CUSTOM');
+    }
+  }
+
+  /** Logs the path and the error only; answers may hold the serial number or Wi-Fi data. */
+  private api<T>(
+    path: string,
+    parse: (data: unknown) => T,
+    timeoutMs?: number,
+  ): Promise<T> {
+    return sanremoGet(this.connectionURL, path, parse, timeoutMs).catch(
+      (error: unknown) => {
+        this.logError(
+          `${path} failed:`,
+          error instanceof Error ? error.message : typeof error,
+        );
+        throw error;
+      },
+    );
   }
 }
 
