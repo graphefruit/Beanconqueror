@@ -3,6 +3,7 @@ import { decodeSanremoProfile, packSanremoProfile } from './profile-codec';
 import {
   hardenImportedSanremoProfile,
   lowerSanremoCeiling,
+  SANREMO_MAX_PRESSURE,
   SanremoProfileProblem,
   validateSanremoProfile,
 } from './profile-rules';
@@ -67,12 +68,22 @@ export function newOwnProfile(
   };
 }
 
-/** The entry with this recipe; uuid and origin stay. */
+/**
+ * The entry with this recipe; uuid and origin stay. The mark of a lowered
+ * ceiling stays only while the ceiling is still the 9 bar it was lowered to.
+ */
 export function withRecipe(
   entry: SanremoOwnProfile,
   recipe: SanremoRecipe,
 ): SanremoOwnProfile {
-  return { ...entry, ...recipeFields(recipe) };
+  return {
+    ...entry,
+    ...recipeFields(recipe),
+    ceilingLoweredFrom:
+      recipe.profile.pmax === SANREMO_MAX_PRESSURE
+        ? entry.ceilingLoweredFrom
+        : null,
+  };
 }
 
 /** The recipe of a stored entry; null when its data does not read, so it is shown as damaged, not dropped. */

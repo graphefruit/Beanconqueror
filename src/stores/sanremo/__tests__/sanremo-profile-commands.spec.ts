@@ -131,6 +131,14 @@ describe('SanremoProfileCommands', () => {
     ]);
   });
 
+  it('duplicates a profile with the mark of its lowered ceiling', async () => {
+    await start([{ ...stored('a'), ceilingLoweredFrom: 120 }]);
+
+    await commands.duplicate('a');
+
+    expect(entries().map((e) => e.ceilingLoweredFrom)).toEqual([120, 120]);
+  });
+
   it('saves a changed recipe with one write', async () => {
     await start();
     db.set.calls.reset();

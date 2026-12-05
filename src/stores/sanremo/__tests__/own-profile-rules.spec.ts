@@ -79,6 +79,23 @@ describe('Own Sanremo profiles', () => {
     expect(changed.name).toBe('Turbo');
     expect(ownProfileRecipe(changed).profile.pmax).toBe(60);
   });
+
+  it('keeps the mark of a lowered ceiling only while the ceiling stays at 9 bar', () => {
+    const entry = {
+      ...newOwnProfile(RECIPE, [], { ceilingLoweredFrom: 120 }),
+      config: { uuid: 'u1', unix_timestamp: 1 },
+    };
+
+    expect(withRecipe(entry, { ...RECIPE, name: 'Turbo' }).ceilingLoweredFrom)
+      .withContext('other change')
+      .toBe(120);
+    expect(
+      withRecipe(entry, { ...RECIPE, profile: { ...RECIPE.profile, pmax: 75 } })
+        .ceilingLoweredFrom,
+    )
+      .withContext('ceiling changed')
+      .toBeNull();
+  });
 });
 
 describe('Sanremo profile links and files', () => {

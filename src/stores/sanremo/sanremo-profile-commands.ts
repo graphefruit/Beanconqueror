@@ -58,7 +58,10 @@ export class SanremoProfileCommands {
     const entry = this.find(uuid);
     const recipe = entry && ownProfileRecipe(entry);
     return recipe
-      ? this.addRecipe(recipe, { origin: entry.origin ?? undefined })
+      ? this.addRecipe(recipe, {
+          origin: entry.origin ?? undefined,
+          ceilingLoweredFrom: entry.ceilingLoweredFrom,
+        })
       : undefined;
   }
 
