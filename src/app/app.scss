@@ -242,18 +242,6 @@ ion-tab-button {
   right: 10px;
   background: rgba(255, 255, 255, 0.8);
 }
-.position-absolute-button-sort-left {
-  position: absolute;
-  top: 0px;
-  left: 0px;
-  background: rgba(255, 255, 255, 0.8);
-}
-.position-absolute-button-sort-right {
-  position: absolute;
-  top: 0;
-  left: 70px;
-  background: rgba(255, 255, 255, 0.8);
-}
 // Choice dialogs draw their own radios and checkboxes; they follow ion-radio
 // and ion-checkbox: unchecked in the control border, checked in the accent.
 ion-alert {

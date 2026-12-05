@@ -26,7 +26,6 @@ ion-footer .bq-btnline {
 }
 
 .photo-row photo-add {
-  display: block;
   width: 100%;
-  padding-block: var(--bq-space-3);
+  padding-inline: 0;
 }

@@ -1,10 +1,15 @@
 <ion-header>
-  <app-header [title]="'BACK' | translate">
+  <app-header [title]="heading().key | translate: heading().params">
     <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
   </app-header>
 </ion-header>
 <ion-content>
-  @if (attachments().length > 0) {
+  @if (photo(); as photo) {
+    <div class="photo">
+      <ion-icon class="placeholder" aria-hidden="true" name="image-outline" />
+      <async-image class="whole" [filePath]="photo.path" />
+    </div>
+  } @else if (attachments().length > 0) {
     <div>
       <swiper-container  class='swiper'  [pagination]="{ clickable: true, dragable:true }"   pager="true">
         @for (attachment of attachments(); track attachment; let i = $index) {
@@ -16,5 +21,15 @@
     </div>
   }
 </ion-content>
-<!-- needs to be empty-->
-<ion-footer />
+<ion-footer>
+  @if (photo(); as photo) {
+    <div class="bq-btnline actions">
+      @if (photo.cover) {
+        <span class="cover">{{ 'COVER_PHOTO' | translate }}</span>
+      } @else {
+        <ion-button class="bq-secondary" fill="outline" (click)="dismiss('cover')">{{ 'MAKE_COVER_PHOTO' | translate }}</ion-button>
+      }
+      <ion-button class="delete" fill="clear" color="danger" (click)="dismiss('delete')">{{ 'A11Y.DELETE_PHOTO' | translate }}</ion-button>
+    </div>
+  }
+</ion-footer>

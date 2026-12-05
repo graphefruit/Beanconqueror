@@ -1,4 +1,4 @@
-import { inject, Service } from '@angular/core';
+import { DestroyRef, inject, Service } from '@angular/core';
 
 import { ToastButton, ToastController } from '@ionic/angular';
 
@@ -143,12 +143,18 @@ export class UIToast {
   /**
    * Says what was just done and offers to take it back; resolves whether
    * "Undo" was chosen. The message stays in the overlay, so it is not lost
-   * when the page under it renders again.
+   * when the page under it renders again. With `until`, it closes with that
+   * screen, as there is nothing left there to take back; with `above`, it
+   * leaves that element free, e.g. the buttons at the foot of a form.
    */
   public async showUndoToast(
     _message: string,
     params?: Record<string, string>,
+    { until, above }: { until?: DestroyRef; above?: HTMLElement } = {},
   ): Promise<boolean> {
+    if (until?.destroyed) {
+      return false;
+    }
     const message = this.translate.instant(_message, params) as string;
     const undo = this.translate.instant('UNDO') as string;
     const toast = await this.toastController.create({
@@ -157,12 +163,17 @@ export class UIToast {
         ? UNDO_TOAST_SCREEN_READER_MS
         : UNDO_TOAST_MS,
       position: 'bottom',
+      positionAnchor: above,
       animated: false,
       buttons: [{ text: undo, role: 'undo' }, this.closeButton()],
     });
+    const stop = until?.onDestroy(
+      () => void toast.dismiss(undefined, 'cancel'),
+    );
     // Said with the button, which a screen reader user has to find in time.
     await this.present(toast, `${message}, ${undo}`);
     const { role } = await toast.onDidDismiss();
+    stop?.();
     return role === 'undo';
   }
 

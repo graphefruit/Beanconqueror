@@ -1,0 +1,46 @@
+// One photo of a form, with a symbol behind it that shows when its file
+// cannot be read.
+.photo {
+  display: grid;
+  // One cell as large as the screen leaves, so the photo can shrink to it.
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--bq-space-4);
+
+  > * {
+    grid-area: 1 / 1;
+  }
+
+  // Positioned: ion-icon paints like a positioned element (contain: strict)
+  // and would otherwise lie over the picture.
+  async-image {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.placeholder {
+  font-size: 3rem;
+  color: var(--bq-text-secondary);
+}
+
+.actions {
+  justify-content: space-between;
+  padding: var(--bq-space-3) var(--bq-space-4);
+}
+
+.cover {
+  color: var(--bq-text-secondary);
+}
+
+.delete {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}

@@ -1,3 +1,8 @@
+import {
+  createEnvironmentInjector,
+  DestroyRef,
+  EnvironmentInjector,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ToastButton, ToastController } from '@ionic/angular';
@@ -61,6 +66,8 @@ interface FakeToast extends HTMLElement {
   /** aria-live of the toast's own live region when present() was called. */
   liveWhenPresented?: string | null;
   close(role: string): void;
+  dismiss: (data?: unknown, role?: string) => Promise<boolean>;
+  positionAnchor?: HTMLElement;
 }
 
 function createToast(withShadowRoot = true): FakeToast {
@@ -82,6 +89,10 @@ function createToast(withShadowRoot = true): FakeToast {
   });
   toast.onDidDismiss = () => dismissed;
   toast.close = (role) => close({ role });
+  toast.dismiss = (_data, role) => {
+    close({ role });
+    return Promise.resolve(true);
+  };
   return toast;
 }
 
@@ -125,9 +136,11 @@ describe('UIToast', () => {
               message: string;
               buttons?: ToastButton[];
               duration: number;
+              positionAnchor?: HTMLElement;
             }) => {
               const toast = createToast(withShadowRoot);
               toast.message = options.message;
+              toast.positionAnchor = options.positionAnchor;
               toast.buttons = options.buttons;
               toast.duration = options.duration;
               toasts.push(toast);
@@ -277,6 +290,67 @@ describe('UIToast', () => {
     toasts[0].close('timeout');
 
     expect(await undone).toBeFalse();
+  });
+
+  describe('an undo toast for a screen', () => {
+    it('closes without Undo when the screen closes', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+
+      const undone = uiToast.showUndoToast('RESET_DONE', undefined, {
+        until: injector.get(DestroyRef),
+      });
+      await drainMicrotasks();
+      injector.destroy();
+
+      expect(await undone).toBeFalse();
+    });
+
+    it('leaves the screen alone once the toast is gone', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const until = injector.get(DestroyRef);
+
+      const undone = uiToast.showUndoToast('RESET_DONE', undefined, { until });
+      await drainMicrotasks();
+      toasts[0].close('undo');
+      expect(await undone).toBeTrue();
+      const dismiss = spyOn(toasts[0], 'dismiss');
+      injector.destroy();
+
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+
+    it('leaves the buttons at the foot of the screen free', async () => {
+      const uiToast = createService();
+      const footer = document.createElement('ion-footer');
+
+      void uiToast.showUndoToast('RESET_DONE', undefined, { above: footer });
+      await drainMicrotasks();
+
+      expect(toasts[0].positionAnchor).toBe(footer);
+    });
+
+    it('shows no toast for a screen that is already closed', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const until = injector.get(DestroyRef);
+      injector.destroy();
+
+      expect(
+        await uiToast.showUndoToast('RESET_DONE', undefined, { until }),
+      ).toBeFalse();
+      expect(toasts).toEqual([]);
+    });
   });
 
   describe('with a screen reader', () => {

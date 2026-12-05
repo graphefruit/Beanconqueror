@@ -1,33 +1,95 @@
+// A row of small pictures and the tile to add one. It wraps instead of
+// scrolling sideways, so every photo and the tile stay reachable.
 :host {
-  .tile {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--bq-space-1);
-    min-width: 56px;
-    min-height: 56px;
-    padding: var(--bq-space-2) var(--bq-space-3);
-    border: 1px solid var(--bq-border-strong);
-    border-radius: var(--bq-radius-field);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-size: var(--bq-type-caption);
-    cursor: pointer;
+  display: block;
+  padding: var(--bq-space-3) var(--bq-space-4);
+}
 
-    ion-icon {
-      font-size: var(--bq-type-subhead);
-    }
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+}
+
+.thumb,
+.add {
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: var(--bq-radius-field);
+  color: var(--bq-text-primary);
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+// The picture lies over the symbol, which shows when the file cannot be read.
+.thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--bq-border-subtle);
+  background: var(--bq-surface-icon);
+
+  > .placeholder,
+  > async-image {
+    grid-area: 1 / 1;
   }
 
-  ion-item {
-    --border-width: 0px;
-    margin-left: 16px;
-    margin-right: 16px;
-  }
-  .swiper-pagination.swiper-pagination-bullets {
+  // Positioned: ion-icon paints like a positioned element (contain: strict)
+  // and would otherwise lie over the picture.
+  > async-image {
     position: relative;
-    bottom: 0px;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.placeholder {
+  font-size: 1.5rem;
+  color: var(--bq-text-secondary);
+}
+
+// The cover photo, which the cards show.
+.cover-mark {
+  position: absolute;
+  inset-inline-start: var(--bq-space-1);
+  bottom: var(--bq-space-1);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--bq-border-strong);
+  border-radius: 50%;
+  background: var(--bq-surface-card);
+
+  // Fixed like the circle around it, also at large text sizes.
+  ion-icon {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.add {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bq-space-1);
+  padding: var(--bq-space-2) var(--bq-space-3);
+  border: 1px solid var(--bq-border-strong);
+  background: transparent;
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+
+  ion-icon {
+    font-size: 1.25rem;
   }
 }

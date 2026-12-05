@@ -2692,11 +2692,6 @@
       "count": 3
     }
   },
-  "src/components/photo-add/__tests__/photo-add.component.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    }
-  },
   "src/components/preparation-information-card/preparation-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 3
