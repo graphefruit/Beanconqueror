@@ -103,17 +103,17 @@ describe('PreparationToolsComponent', () => {
   });
 
   it('lists the current accessories with their brews, the archived ones behind a row', async () => {
-    expect(rows()).toEqual(['Paper 1 brews', 'Cloth 0 brews']);
+    expect(rows()).toEqual(['Paper 1 brew', 'Cloth 0 brews']);
     expect(
       element()
         .querySelector('.tool')
         ?.closest('ion-item')
         ?.getAttribute('aria-label'),
-    ).toBe('Paper, 1 brews, edit');
+    ).toBe('Paper, 1 brew, edit');
     const archive = element().querySelector<HTMLElement>(
       '.archive ion-item[aria-expanded]',
     );
-    expect(archive?.textContent?.trim()).toBe('Archive · 1 accessories');
+    expect(archive?.textContent?.trim()).toBe('Archive · 1 accessory');
 
     archive?.click();
     await fixture.whenStable();

@@ -97,11 +97,12 @@ export class PreparationToolsComponent {
   });
   private readonly rows = computed(() =>
     (this.preparation()?.tools ?? []).map((tool) => {
+      const count = this.uses().get(tool.config.uuid) ?? 0;
       const brews = this.translate.instant(
-        'PREPARATION_FORM_TOOLS_PAGE_BREWS',
-        {
-          count: this.uses().get(tool.config.uuid) ?? 0,
-        },
+        count === 1
+          ? 'PREPARATION_FORM_TOOLS_PAGE_BREWS_ONE'
+          : 'PREPARATION_FORM_TOOLS_PAGE_BREWS',
+        { count },
       ) as string;
       return {
         tool,

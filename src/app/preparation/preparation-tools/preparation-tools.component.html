@@ -34,7 +34,10 @@
     <ion-list class="bq-rows archive" inset>
       <ion-item button [attr.aria-expanded]="archiveOpen()" (click)="archiveOpen.set(!archiveOpen())">
         <ion-icon slot="start" name="archive-outline" aria-hidden="true" />
-        <span>{{ 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE' | translate: { count: archived().length } }}</span>
+        <span>{{
+          (archived().length === 1 ? 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE_ONE' : 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE')
+            | translate: { count: archived().length }
+        }}</span>
       </ion-item>
       @if (archiveOpen()) {
         @for (row of archived(); track row.tool.config.uuid) {

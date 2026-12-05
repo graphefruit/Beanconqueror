@@ -1,16 +1,12 @@
-// The rows open a dialog or a page: the whole row is the button.
-ion-item:has(> .navrow) {
-  --padding-start: 0;
-  --inner-padding-end: 0;
-}
-
+// The rows open a dialog or a page: the button fills its row, which keeps
+// the card's inset; the line between rows runs across the card.
 .navrow {
   display: flex;
   align-items: center;
   gap: var(--bq-space-3);
   width: 100%;
   min-height: 56px;
-  padding: var(--bq-space-2) var(--bq-card-pad);
+  padding: var(--bq-space-2) 0;
   border: 0;
   background: none;
   color: var(--bq-text-primary);
@@ -104,6 +100,7 @@ ion-content > ion-list.type-rows:first-child {
 
 .field-input {
   --background: var(--bq-surface-icon);
+  --border-width: 0;
   --border-radius: var(--bq-radius-tile);
   --padding-start: var(--bq-card-pad);
   --padding-end: var(--bq-card-pad);
@@ -118,6 +115,9 @@ ion-content > ion-list.type-rows:first-child {
 }
 
 .field-input.note {
+  // Filled like the name, without the frame of the older forms.
+  border: 0;
+  margin: 0;
   --padding-top: var(--bq-space-2);
   --padding-bottom: var(--bq-space-2);
   min-height: 6.5em;
@@ -180,8 +180,9 @@ ion-list.fields-row {
     padding-block: var(--bq-space-1);
 
     &::part(label) {
-      white-space: normal;
+      margin-block: 0;
       margin-inline-start: var(--bq-space-3);
+      white-space: normal;
     }
   }
 }

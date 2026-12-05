@@ -2226,6 +2226,8 @@
     "PREPARATION_FORM_TOOLS_MANAGE": "Manage",
     "PREPARATION_FORM_TOOLS_MANAGE_SAY": "Manage accessories",
     "PREPARATION_FORM_TOOLS_PAGE_BREWS": "{{count}} brews",
+    "PREPARATION_FORM_TOOLS_PAGE_BREWS_ONE": "1 brew",
+    "PREPARATION_FORM_TOOLS_PAGE_ARCHIVE_ONE": "Archive · 1 accessory",
     "PREPARATION_FORM_TOOLS_PAGE_ROW": "{{name}}, {{brews}}, edit",
     "PREPARATION_FORM_TOOLS_PAGE_ORDER": "Order",
     "PREPARATION_FORM_TOOLS_PAGE_ARCHIVE": "Archive · {{count}} accessories",

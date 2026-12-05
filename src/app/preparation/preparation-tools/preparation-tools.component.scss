@@ -33,3 +33,10 @@ ion-icon[slot='start'] {
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
+
+// A text button of the head in coral, as on every head of the concept.
+ion-toolbar ion-button.bq-text {
+  --color: var(--bq-text-accent);
+  font-weight: 600;
+  letter-spacing: normal;
+}
