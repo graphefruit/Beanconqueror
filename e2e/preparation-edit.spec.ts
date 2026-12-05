@@ -280,7 +280,6 @@ test('a tap on a card and "Details" show the method read-only', async ({
   await expect(detail.locator('pre')).toHaveText(ESPRESSO_NOTE, {
     useInnerText: true,
   });
-  // The back button of the dialog, not the one of the page behind it.
-  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
 });
