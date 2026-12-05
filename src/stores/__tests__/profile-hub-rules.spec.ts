@@ -201,6 +201,15 @@ describe('profile hub rules', () => {
     ]);
     expect(
       generalState({
+        language: 'en',
+        startup_view: STARTUP_VIEW_ENUM.SANREMO_YOU,
+      }),
+    ).toEqual([
+      { key: 'PAGE_SETTINGS_LANGUAGE_ENGLISH' },
+      { key: 'PROFILE_HUB.START_SANREMO_YOU' },
+    ]);
+    expect(
+      generalState({
         language: 'xx',
         startup_view: 'unknown' as STARTUP_VIEW_ENUM,
       }),

@@ -1,4 +1,4 @@
-import { WritableSignal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -6,9 +6,12 @@ import { ToggleCustomEvent } from '@ionic/angular';
 
 import { NEVER } from 'rxjs';
 
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { StorageClass } from '../../../../classes/storageClass';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { STARTUP_VIEW_ENUM } from '../../../../enums/settings/startupView';
 import { THEME_MODE_ENUM } from '../../../../enums/settings/themeMode';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { CurrencyService } from '../../../../services/currencyService/currency.service';
 import { HEALTH_PORT } from '../../../../services/ports/health-port';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -18,6 +21,8 @@ import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIHealthKit } from '../../../../services/uiHealthKit';
 import { UIHelper } from '../../../../services/uiHelper';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { FakeHealthPort } from '../../../../test-utils/fake-health-port';
 import {
   SectionHarness,
@@ -38,7 +43,10 @@ describe('SettingsGeneralComponent', () => {
     adjustTheme: Promise.resolve(),
   });
 
+  const preparations = signal<readonly DeepReadonly<IPreparation>[]>([]);
+
   beforeEach(() => {
+    preparations.set([]);
     health = new FakeHealthPort();
     health.available = false;
     harness = new SectionHarness(SettingsGeneralComponent, [
@@ -61,6 +69,7 @@ describe('SettingsGeneralComponent', () => {
       })),
       UIHealthKit,
       { provide: HEALTH_PORT, useFactory: () => health },
+      { provide: PreparationStore, useValue: { entries: preparations } },
     ]);
     harness.configure();
     // Analytics, location and caffeine; tests of other rows pick their group.
@@ -122,6 +131,27 @@ describe('SettingsGeneralComponent', () => {
 
       await harness.choose(name);
       expect(harness.stored().startup_view).toBe(STARTUP_VIEW_ENUM.BEANS_PAGE);
+    });
+
+    it('offers the Sanremo YOU as start view while one has a connection', async () => {
+      preparations.set([
+        {
+          config: { uuid: 'espresso' },
+          type: PREPARATION_TYPES.SANREMO_YOU,
+          finished: false,
+          connectedPreparationDevice: {
+            type: PreparationDeviceType.SANREMO_YOU,
+          },
+        } as unknown as DeepReadonly<IPreparation>,
+      ]);
+      harness.inputs = { group: 'allgemein' };
+      await harness.render();
+      const name = harness.t('PAGE_SETTINGS_STARTUP_VIEW');
+
+      await harness.choose(name, STARTUP_VIEW_ENUM.SANREMO_YOU);
+      expect(harness.offered().options.length).toBe(5);
+      expect(harness.stored().startup_view).toBe(STARTUP_VIEW_ENUM.SANREMO_YOU);
+      expect(harness.choiceRow(name)?.textContent).toContain('Sanremo YOU');
     });
 
     it('opens a sheet on a phone and a centred dialog on a tablet', async () => {
