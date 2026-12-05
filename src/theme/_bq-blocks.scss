@@ -137,9 +137,10 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // ── Section title above a card of rows ────────────────────────────────────
+  // Its text lines up with the edge of the card below.
   .bq-section-title {
     margin: 0;
-    padding: var(--bq-space-4) var(--bq-space-4) var(--bq-space-2);
+    padding: var(--bq-section-gap) var(--bq-gutter) var(--bq-head-gap);
     font-size: var(--bq-type-caption);
     font-weight: 600;
     line-height: var(--bq-leading-caption);
@@ -151,7 +152,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   .bq-lead {
     hyphens: manual;
     margin: 0;
-    padding: var(--bq-space-4) var(--bq-space-4) var(--bq-space-2);
+    padding: var(--bq-space-4) var(--bq-gutter) var(--bq-space-2);
     font-size: var(--bq-type-caption);
     line-height: var(--bq-leading-caption);
     color: var(--bq-text-secondary);
@@ -169,22 +170,23 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // ── Rows in a card: ion-list.bq-rows[inset] with ion-item ─────────────────
   // The section title above sets the gap to the card; Ionic's inset margin
-  // and list padding would leave the title floating. Cards keep the page
-  // gutter of the concept, the title sits a little further in.
+  // and list padding would leave the title floating. Card and title keep the
+  // page gutter. The rows cover the card, so its dark-mode edge is a border.
   ion-list.bq-rows {
-    margin: 0 var(--bq-space-3);
+    margin: 0 var(--bq-gutter);
     padding-block: 0;
     background: var(--bq-surface-card);
-    border: 1px solid var(--bq-border-card);
+    border: 1px solid var(--bq-card-edge);
     border-radius: var(--bq-radius-card);
+    box-shadow: var(--bq-shadow-card);
 
     // app.scss takes the padding off every row; a card keeps its text and
     // controls off its edge.
     ion-item {
       --background: var(--bq-surface-card);
       --min-height: 48px;
-      --padding-start: var(--bq-space-4);
-      --inner-padding-end: var(--bq-space-4);
+      --padding-start: var(--bq-card-pad);
+      --inner-padding-end: var(--bq-card-pad);
       // A row that opens a page ends in a quiet chevron (detail="true").
       --detail-icon-color: var(--bq-text-secondary);
       --detail-icon-opacity: 1;
@@ -251,7 +253,7 @@ $bq-page: ':where(.bq-page):is(html *)';
       flex-direction: column;
       align-items: flex-start;
       gap: var(--bq-space-2);
-      padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-3);
+      padding: var(--bq-space-2) var(--bq-card-pad) var(--bq-space-3);
     }
 
     // State line under the label, e.g. "Acaia Pearl S connected": quiet and
@@ -324,7 +326,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     // A field ends in its underline, which keeps off the card edge like the
     // text of the other rows.
     ion-item:has(> ion-input, > ion-textarea) {
-      --padding-end: var(--bq-space-4);
+      --padding-end: var(--bq-card-pad);
       --inner-padding-end: 0;
     }
 
