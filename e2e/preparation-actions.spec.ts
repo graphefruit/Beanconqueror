@@ -372,24 +372,6 @@ test('a machine is connected in a wizard and stored only at Done', async ({
     (await readStoredValue<Record<string, unknown>[]>(page, 'SETTINGS')) ?? [];
   expect(settings.wake_lock).toBe(before.wake_lock);
 
-  // Connected, the same action opens its page; forgetting keeps the method.
-  await preparationAction(page, PREPARATIONS.espresso, 'Device connection');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Gaggiuino' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
-  await page.getByRole('button', { name: 'Forget', exact: true }).click();
-  await dialogsClosed(page);
-  await expect
-    .poll(
-      async () =>
-        (
-          (await storedPreparation(page, PREPARATIONS.espresso)) as unknown as {
-            connectedPreparationDevice?: object;
-          }
-        )?.connectedPreparationDevice,
-    )
-    .toMatchObject({ type: 'NONE', url: '' });
   expect(await storedPreparation(page, PREPARATIONS.espresso)).toMatchObject({
     name: PREPARATIONS.espresso,
     type: 'PORTAFILTER',

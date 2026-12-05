@@ -150,8 +150,12 @@ export class MachinePage implements OnInit {
     machinePageSections(this.type()),
   );
   protected readonly linkKey = computed(() => LINK_KEYS[this.sections().link]);
-  protected readonly address = computed(
-    () => this.preparation()?.connectedPreparationDevice.url ?? '',
+  // Shown as typed: the protocol the app adds is no part of what the user knows.
+  protected readonly address = computed(() =>
+    (this.preparation()?.connectedPreparationDevice.url ?? '').replace(
+      /^https?:\/\//i,
+      '',
+    ),
   );
 
   private readonly switchable = computed(() =>

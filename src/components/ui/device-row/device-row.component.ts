@@ -146,7 +146,7 @@ export class DeviceRowComponent {
   public readonly state = input.required<string>();
   /** The state is a problem: it shows in the warning colour with a symbol. */
   public readonly warn = input(false);
-  public readonly icon = input('beanconqueror-preparation-portafilter');
+  public readonly icon = input('beanconqueror-preparation');
   /** The one button at the end of the row, e.g. "Turn on"; none when empty. */
   public readonly action = input('');
   /** Its name for a screen reader, with the device: "Turn on, Sanremo YOU". */
