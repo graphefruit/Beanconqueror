@@ -15,7 +15,6 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { PreparationDevice } from '../../../classes/preparationDevice/preparationDevice';
 import {
   ActionsPopoverComponent,
   PopoverAction,
@@ -23,19 +22,16 @@ import {
 } from '../../../components/actions-popover/actions-popover.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { MachineLink } from '../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { PreparationActionRunner } from '../../../stores/preparations/preparation-action-runner';
-import {
-  LONG_PRESS_HINT_KEY,
-  MACHINE_ANSWER_MS,
-  PreparationMenu,
-} from '../preparation-menu';
+import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
+import { LONG_PRESS_HINT_KEY, PreparationMenu } from '../preparation-menu';
 
 function method(fields: Partial<IPreparation> = {}): IPreparation {
   const entry = new Preparation();
@@ -77,15 +73,8 @@ describe('PreparationMenu', () => {
   let helper: jasmine.SpyObj<UIPreparationHelper>;
   let brewHelper: jasmine.SpyObj<UIBrewHelper>;
   let toast: jasmine.SpyObj<UIToast>;
-  let log: jasmine.SpyObj<UILog>;
+  let link: jasmine.SpyObj<MachineLink>;
   let navigateForward: jasmine.Spy;
-  let device: jasmine.SpyObj<
-    PreparationDevice & {
-      deviceConnected: () => Promise<boolean>;
-      isTurnedOff: () => boolean;
-      getOverview: () => Promise<unknown>;
-    }
-  >;
 
   beforeEach(() => {
     localStorage.removeItem(LONG_PRESS_HINT_KEY);
@@ -105,16 +94,11 @@ describe('PreparationMenu', () => {
       'addBrewWithPreparation',
     ]);
     toast = jasmine.createSpyObj<UIToast>('Toast', ['showInfoToast']);
-    log = jasmine.createSpyObj<UILog>('Log', ['error']);
-    navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
-    device = jasmine.createSpyObj('Device', [
-      'deviceConnected',
-      'isTurnedOff',
-      'turnOnMachine',
-      'turnOffMachine',
-      'getOverview',
+    link = jasmine.createSpyObj<MachineLink>('MachineLink', [
+      'readPower',
+      'switchPower',
     ]);
-    spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(device);
+    navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     spyOn(ActionsPopoverComponent, 'pick').and.callFake((_modals, options) => {
       items = options.items;
       anchor = options.anchor;
@@ -136,7 +120,7 @@ describe('PreparationMenu', () => {
         { provide: UIBrewHelper, useValue: brewHelper },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         { provide: UIToast, useValue: toast },
-        { provide: UILog, useValue: log },
+        { provide: MachineLink, useValue: link },
         { provide: ModalController, useValue: {} },
         { provide: PopoverController, useValue: {} },
         { provide: NavController, useValue: { navigateForward } },
@@ -217,8 +201,7 @@ describe('PreparationMenu', () => {
   });
 
   it('asks the machine and offers to switch it on in standby, keeping its answer', async () => {
-    device.deviceConnected.and.resolveTo(true);
-    device.isTurnedOff.and.returnValue(true);
+    link.readPower.and.resolveTo('off');
     void menu.pick(
       method({ connectedPreparationDevice: SANREMO }),
       new MouseEvent('click'),
@@ -231,27 +214,28 @@ describe('PreparationMenu', () => {
     expect(menu.powers().get('p1')).toBe('off');
   });
 
-  it('calls a machine that does not answer in five seconds not reachable', async () => {
-    jasmine.clock().install();
-    device.deviceConnected.and.returnValue(new Promise(() => undefined));
+  it('offers no switch while the machine is asked or not reachable', async () => {
+    let answer: (power: MachinePower) => void = () => undefined;
+    link.readPower.and.returnValue(
+      new Promise<MachinePower>((resolve) => (answer = resolve)),
+    );
     void menu.pick(
       method({ connectedPreparationDevice: SANREMO }),
       new MouseEvent('click'),
     );
     await settle();
     expect(menu.powers().get('p1')).toBeUndefined();
+    expect(rolesOf(items)).not.toContain('TURN_MACHINE_ON');
 
-    jasmine.clock().tick(MACHINE_ANSWER_MS);
+    answer('offline');
     await settle();
     expect(menu.powers().get('p1')).toBe('offline');
     expect(rolesOf(items)).not.toContain('TURN_MACHINE_ON');
     expect(rolesOf(items)).not.toContain('TURN_MACHINE_OFF');
-    jasmine.clock().uninstall();
   });
 
   it('offers standby while the machine is on', async () => {
-    device.deviceConnected.and.resolveTo(true);
-    device.isTurnedOff.and.returnValue(false);
+    link.readPower.and.resolveTo('on');
     void menu.pick(
       method({ connectedPreparationDevice: SANREMO }),
       new MouseEvent('click'),
@@ -262,19 +246,19 @@ describe('PreparationMenu', () => {
 
   it('switches the machine and says whether it worked', async () => {
     const sanremo = method({ connectedPreparationDevice: SANREMO });
-    device.turnOnMachine.and.resolveTo(true);
+    link.switchPower.and.resolveTo(true);
     await menu.run(sanremo, 'TURN_MACHINE_ON', () => undefined);
+    expect(link.switchPower).toHaveBeenCalledWith(sanremo, 'on');
     expect(toast.showInfoToast.calls.allArgs()).toContain([
       'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
     ]);
     expect(menu.powers().get('p1')).toBe('on');
 
-    device.turnOffMachine.and.rejectWith(new Error('no network'));
+    link.switchPower.and.resolveTo(false);
     await menu.run(sanremo, 'TURN_MACHINE_OFF', () => undefined);
     expect(toast.showInfoToast.calls.allArgs()).toContain([
       'TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY',
     ]);
-    expect(log.error.calls.count()).toBe(1);
     expect(menu.powers().get('p1')).toBe('on');
   });
 
@@ -330,7 +314,7 @@ describe('PreparationMenu', () => {
     expect(gone).toHaveBeenCalledTimes(3);
   });
 
-  it('asks only a machine that can be switched, a Xenia for its overview', async () => {
+  it('asks only a machine that can be switched', async () => {
     expect(await menu.readPower(method())).toBe('checking');
     expect(
       await menu.readPower(
@@ -342,29 +326,22 @@ describe('PreparationMenu', () => {
         }),
       ),
     ).toBe('checking');
-    expect(device.deviceConnected).not.toHaveBeenCalled();
+    expect(link.readPower).not.toHaveBeenCalled();
 
-    device.getOverview.and.resolveTo({ MA_STATUS: 0 });
-    expect(
-      await menu.readPower(
-        method({
-          connectedPreparationDevice: {
-            ...SANREMO,
-            type: PreparationDeviceType.XENIA,
-          },
-        }),
-      ),
-    ).toBe('off');
-
-    device.deviceConnected.and.rejectWith(new Error('network'));
-    expect(
-      await menu.readPower(method({ connectedPreparationDevice: SANREMO })),
-    ).toBe('offline');
-    expect(menu.powers().get('p1')).toBe('offline');
+    link.readPower.and.resolveTo('off');
+    const xenia = method({
+      connectedPreparationDevice: {
+        ...SANREMO,
+        type: PreparationDeviceType.XENIA,
+      },
+    });
+    expect(await menu.readPower(xenia)).toBe('off');
+    expect(link.readPower).toHaveBeenCalledOnceWith(xenia);
+    expect(menu.powers().get('p1')).toBe('off');
   });
 
   it('tells whether the entry switched the machine, so its state is asked again', async () => {
-    device.turnOnMachine.and.resolveTo(true);
+    link.switchPower.and.resolveTo(true);
     const sanremo = method({ connectedPreparationDevice: SANREMO });
 
     expect(await menu.run(sanremo, 'TURN_MACHINE_ON', () => undefined)).toBe(

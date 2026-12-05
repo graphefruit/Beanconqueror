@@ -8,9 +8,6 @@ import {
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { PreparationDeviceType } from '../../classes/preparationDevice';
-import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
-import { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -23,10 +20,10 @@ import { DeleteSheetComponent } from '../../components/ui/delete-sheet/delete-sh
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
 import { PREPARATION_ACTION } from '../../enums/preparations/preparationAction';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { MachineLink } from '../../services/machine-link.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
-import { UILog } from '../../services/uiLog';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIToast } from '../../services/uiToast';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
@@ -47,16 +44,12 @@ import {
   MachinePower,
   machinePowerMenu,
   switchesMachinePower,
-  xeniaPower,
 } from '../../stores/preparations/preparation-device-rules';
 import { toLegacyPreparation } from '../../stores/preparations/preparation.store';
 import { BARISTA_MODE } from '../../stores/profile-hub-rules';
 import { preparationDetailLink } from './preparation-detail-page/preparation-detail-link';
 
 type PreparationEntry = DeepReadonly<IPreparation>;
-
-/** How long the menu waits for the machine before it calls it offline. */
-export const MACHINE_ANSWER_MS = 5000;
 
 /** Where this device notes that the hint on the long press was shown. */
 export const LONG_PRESS_HINT_KEY = 'bq-preparation-longpress-hint';
@@ -90,7 +83,7 @@ export class PreparationMenu {
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiToast = inject(UIToast);
-  private readonly uiLog = inject(UILog);
+  private readonly machineLink = inject(MachineLink);
   private readonly modalController = inject(ModalController);
   private readonly popoverController = inject(PopoverController);
   private readonly navController = inject(NavController);
@@ -340,20 +333,12 @@ export class PreparationMenu {
     }
   }
 
-  /** The machine is reached over the network, which can fail at any time. */
+  /** Switches the machine and tells the user whether it worked. */
   public async switchPower(
     preparation: PreparationEntry,
     to: 'on' | 'off',
   ): Promise<void> {
-    let switched = false;
-    try {
-      const device = toLegacyPreparation(preparation).getConnectedDevice();
-      switched = await (to === 'on'
-        ? device.turnOnMachine()
-        : device.turnOffMachine());
-    } catch (error) {
-      this.uiLog.error(`Preparation - could not turn the machine ${to}`, error);
-    }
+    const switched = await this.machineLink.switchPower(preparation, to);
     if (switched) {
       this.learn(preparation.config.uuid, to);
     }
@@ -370,41 +355,9 @@ export class PreparationMenu {
     if (!switchesMachinePower(preparation.connectedPreparationDevice)) {
       return 'checking';
     }
-    const power = await this.askInTime(preparation);
+    const power = await this.machineLink.readPower(preparation);
     this.learn(preparation.config.uuid, power);
     return power;
-  }
-
-  private async askInTime(
-    preparation: PreparationEntry,
-  ): Promise<MachinePower> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<MachinePower>((resolve) => {
-      timer = setTimeout(() => resolve('offline'), MACHINE_ANSWER_MS);
-    });
-    try {
-      return await Promise.race([this.askMachinePower(preparation), timeout]);
-    } catch {
-      // The device logs what went wrong; the menu tells the user.
-      return 'offline';
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  private async askMachinePower(
-    preparation: PreparationEntry,
-  ): Promise<MachinePower> {
-    const device = toLegacyPreparation(preparation).getConnectedDevice();
-    if (
-      preparation.connectedPreparationDevice.type ===
-      PreparationDeviceType.XENIA
-    ) {
-      return xeniaPower(await (device as XeniaDevice).getOverview());
-    }
-    const sanremo = device as SanremoYOUDevice;
-    await sanremo.deviceConnected();
-    return sanremo.isTurnedOff() ? 'off' : 'on';
   }
 
   private askDelete(brews: number): Promise<DeleteChoice> {
