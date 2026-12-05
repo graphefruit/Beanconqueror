@@ -98,6 +98,10 @@ export class MachineLink {
     }
     if (device instanceof BluetoothPreparationDevice) {
       return this.answer(async () => {
+        // A machine the brew holds answers; leaving it would cut the brew off.
+        if (await device.deviceConnected()) {
+          return;
+        }
         const connected = await new Promise<boolean>((resolve) => {
           void device.connect(
             () => resolve(true),
@@ -186,10 +190,16 @@ export class MachineLink {
       : undefined;
   }
 
-  /** Over Bluetooth: connect, listen shortly, leave again. */
+  /**
+   * Over Bluetooth: connect, listen shortly, leave again. A machine the brew
+   * holds is only read, so its brew keeps the connection and the values.
+   */
   private async move2Values(
     device: Move2Device,
   ): Promise<MachineValues | undefined> {
+    if (await device.deviceConnected()) {
+      return this.move2Reading(device);
+    }
     const connected = await new Promise<boolean>((resolve) => {
       void device.connect(
         () => resolve(true),
@@ -202,14 +212,18 @@ export class MachineLink {
     try {
       device.enableValueTransmission();
       await new Promise((resolve) => setTimeout(resolve, 2000));
-      const pressure = device.getPressure();
-      return typeof pressure === 'number'
-        ? { pressure, temperature: device.getTemperature() }
-        : undefined;
+      return this.move2Reading(device);
     } finally {
       await device.disableValueTransmission().catch(() => undefined);
       await device.disconnect();
     }
+  }
+
+  private move2Reading(device: Move2Device): MachineValues | undefined {
+    const pressure = device.getPressure();
+    return typeof pressure === 'number'
+      ? { pressure, temperature: device.getTemperature() }
+      : undefined;
   }
 
   /** Whether a machine that only imports gives its last shot. */

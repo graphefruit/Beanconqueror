@@ -126,6 +126,7 @@ describe('MachineLink', () => {
     it('connects a Bluetooth machine and leaves it again', async () => {
       const disconnect = jasmine.createSpy('disconnect').and.resolveTo();
       device = fake(Move2Device, {
+        deviceConnected: () => Promise.resolve(false),
         connect: (ok: () => void) => {
           ok();
           return Promise.resolve();
@@ -136,6 +137,7 @@ describe('MachineLink', () => {
       expect(disconnect).toHaveBeenCalled();
 
       device = fake(Move2Device, {
+        deviceConnected: () => Promise.resolve(false),
         connect: (_ok: () => void, failed: () => void) => {
           failed();
           return Promise.resolve();
@@ -144,6 +146,35 @@ describe('MachineLink', () => {
       });
       expect(await link.reachable(method())).toBe('failed');
     });
+  });
+
+  it('leaves a Bluetooth machine connected that the brew holds', async () => {
+    const connect = jasmine
+      .createSpy('connect')
+      .and.callFake((ok: () => void) => {
+        ok();
+        return Promise.resolve();
+      });
+    const disconnect = jasmine.createSpy('disconnect').and.resolveTo();
+    const enable = jasmine.createSpy('enableValueTransmission');
+    device = fake(Move2Device, {
+      deviceConnected: () => Promise.resolve(true),
+      connect,
+      disconnect,
+      enableValueTransmission: enable,
+      disableValueTransmission: () => Promise.resolve(),
+      getPressure: () => 1.5,
+      getTemperature: () => 92,
+    });
+
+    expect(await link.reachable(method())).toBe('ok');
+    expect(await link.readValues(method())).toEqual({
+      pressure: 1.5,
+      temperature: 92,
+    });
+    expect(connect).not.toHaveBeenCalled();
+    expect(enable).not.toHaveBeenCalled();
+    expect(disconnect).not.toHaveBeenCalled();
   });
 
   describe('readPower', () => {
@@ -253,6 +284,7 @@ describe('MachineLink', () => {
       withMockClock(async () => {
         const disconnect = jasmine.createSpy('disconnect').and.resolveTo();
         device = fake(Move2Device, {
+          deviceConnected: () => Promise.resolve(false),
           connect: (ok: () => void) => {
             ok();
             return Promise.resolve();
