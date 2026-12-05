@@ -248,9 +248,10 @@ test('the sheet sorts and filters, the sort is kept after a restart', async ({
   await sheet.getByRole('radio', { name: 'Z to A' }).click();
   await sheet.getByRole('button', { name: 'Show 3 methods' }).click();
   await dialogsClosed(page);
+  // By the language: "Ä" comes with the A.
   await expect
     .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.jebena, PREPARATIONS.espresso, PREPARATIONS.v60]);
+    .toEqual([PREPARATIONS.v60, PREPARATIONS.espresso, PREPARATIONS.jebena]);
   expect((await storedPreparationSettings(page)).preparation_sort.OPEN).toEqual(
     { sort_after: 'NAME', sort_order: 'DESCENDING' },
   );
@@ -276,7 +277,7 @@ test('the sheet sorts and filters, the sort is kept after a restart', async ({
   await openPreparationPage(page);
   await expect
     .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.jebena, PREPARATIONS.espresso, PREPARATIONS.v60]);
+    .toEqual([PREPARATIONS.v60, PREPARATIONS.espresso, PREPARATIONS.jebena]);
 });
 
 test('closing the sheet keeps the order', async ({ page }) => {
