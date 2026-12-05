@@ -26,7 +26,6 @@ function burr(uuid: string, archived = false): IMillBurr {
     config: { uuid, unix_timestamp: 1 },
     name: uuid.toUpperCase(),
     archived,
-    grind_scale: { kind: 'text' },
   };
 }
 

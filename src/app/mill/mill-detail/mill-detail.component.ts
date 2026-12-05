@@ -238,7 +238,6 @@ export class MillDetailComponent {
     return detailBurrs(mill, uses, installedBurr(mill, uses)?.config.uuid).map(
       (burr) => {
         const parts = this.burrFacts(burr);
-        const heard = this.burrFacts(burr, 'MILL_DETAIL_SPEED_RANGE_SAY');
         const name = [
           burr.name,
           burr.installed ? this.t('MILL_BURR_INSTALLED') : '',
@@ -250,30 +249,19 @@ export class MillDetailComponent {
           focus: `burr:${burr.uuid}` as MillFormFocus,
           title: name.join(' · '),
           line: parts.join(' · '),
-          said: [...name, ...heard, this.t('EDIT')].join(', '),
+          said: [...name, ...parts, this.t('EDIT')].join(', '),
         };
       },
     );
   });
 
   /**
-   * Scale, speed range, brews, last grind size and ground kilograms; unused
-   * burrs say neither "0 brews" nor "0.0 kg". A screen reader hears the
-   * speed range in words (`speedKey`), not "U/min".
+   * Brews, last grind size and ground kilograms; unused burrs say neither
+   * "0 brews" nor "0.0 kg".
    */
-  private burrFacts(
-    burr: DetailBurr,
-    speedKey = 'MILL_DETAIL_SPEED_RANGE',
-  ): string[] {
-    const mill = this.mill();
-    const scale = scaleSummary(burr.scale, this.language());
-    const speed = mill.has_adjustable_speed
-      ? mill.burrs?.find((one) => one.config.uuid === burr.uuid)?.speed_range
-      : undefined;
+  private burrFacts(burr: DetailBurr): string[] {
     const brews = countKey('MILL_CARD_SAY_BREWS', burr.brews);
     return [
-      this.t(scale.key, scale.params),
-      speed ? this.speedRange(speed, speedKey) : '',
       burr.brews > 0
         ? this.t(brews.key, { count: this.number(burr.brews) })
         : '',
@@ -293,13 +281,10 @@ export class MillDetailComponent {
 
   protected readonly fields = computed((): FieldRow[] => {
     const mill = this.mill();
-    const withBurrs = (mill.burrs?.length ?? 0) > 1;
     const short = scaleSummary(grindScaleOf(mill), this.language());
-    const scale = withBurrs
-      ? this.t('MILL_DETAIL_SCALE_PER_BURR')
-      : this.t(short.key, short.params);
+    const scale = this.t(short.key, short.params);
     const range =
-      mill.has_adjustable_speed && mill.speed_range && !withBurrs
+      mill.has_adjustable_speed && mill.speed_range
         ? mill.speed_range
         : undefined;
     const speed = range

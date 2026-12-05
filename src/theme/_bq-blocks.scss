@@ -33,6 +33,12 @@ $bq-page: ':where(.bq-page):is(html *)';
       overflow: hidden;
     }
 
+    // A stacked field label wraps as well instead of being cut off.
+    ion-input .label-text {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
     // Every button is a touch target, not the 40px of the legacy screens.
     ion-button {
       height: auto;
@@ -42,7 +48,7 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     // Without a colour, Ionic draws outline and clear buttons in its primary,
     // which is close to the background in dark mode; they are drawn in ink.
-    ion-button:not([color]):is(.button-clear, .button-outline) {
+    ion-button:not([color], .bq-text):is(.button-clear, .button-outline) {
       --color: var(--bq-text-primary);
       --border-color: var(--bq-text-primary);
     }
@@ -154,6 +160,11 @@ $bq-page: ':where(.bq-page):is(html *)';
   // A card first on its page, without a title, keeps off the head.
   ion-content > ion-list.bq-rows:first-child {
     margin-top: var(--bq-space-4);
+  }
+
+  // A card right after another, without a title between, keeps off it.
+  ion-list.bq-rows + ion-list.bq-rows {
+    margin-top: var(--bq-space-3);
   }
 
   // ── Rows in a card: ion-list.bq-rows[inset] with ion-item ─────────────────
@@ -397,7 +408,12 @@ $bq-page: ':where(.bq-page):is(html *)';
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
     --width: min(440px, calc(100% - 2 * var(--bq-content-gutter)));
     --max-height: 80%;
-    --border-radius: var(--bq-radius-card);
+
+    // app.scss squares every modal on wide screens (--border-radius with
+    // !important), so the dialog is rounded on its part.
+    &::part(content) {
+      border-radius: var(--bq-radius-card);
+    }
   }
 
   // ── List | detail on wide tablets (app-split-view) ────────────────────────

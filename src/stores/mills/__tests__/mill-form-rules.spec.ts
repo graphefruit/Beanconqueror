@@ -6,7 +6,6 @@ import {
   savedMill,
   scaleForKind,
   scaleSummary,
-  scaleTargets,
   withModel,
   withoutBurr,
 } from '../mill-form-rules';
@@ -39,7 +38,6 @@ function burr(uuid: string, fields: Partial<IMillBurr> = {}): IMillBurr {
     config: { uuid, unix_timestamp: CREATED + 10 },
     name: uuid,
     archived: false,
-    grind_scale: CLICKS,
     ...fields,
   };
 }
@@ -211,21 +209,11 @@ describe('mill form rules', () => {
     });
   });
 
-  describe('scaleTargets', () => {
-    it('is the grinder, then each stored burr but the base burrs', () => {
-      expect(scaleTargets(stored())).toEqual([undefined]);
-      expect(
-        scaleTargets(stored({ burrs: [burr('c40'), burr('rc')] })),
-      ).toEqual([undefined, 'rc']);
-    });
-  });
-
   describe('savedMill', () => {
     it('stores a new grinder without a scale, speed or burrs it never got', () => {
       const fields = savedMill(
         { ...millDraft(undefined), name: ' Kinu ' },
         undefined,
-        [],
       );
       expect(fields).toEqual({
         name: 'Kinu',
@@ -237,7 +225,7 @@ describe('mill form rules', () => {
 
     it('stores model, scale and speed range once speed is on', () => {
       const draft = withModel(millDraft(undefined), 'df64v');
-      expect(savedMill(draft, undefined, [])).toEqual({
+      expect(savedMill(draft, undefined)).toEqual({
         name: 'Turin DF64V',
         note: '',
         model: 'df64v',
@@ -251,7 +239,7 @@ describe('mill form rules', () => {
     it('keeps a stored speed range when speed is switched off', () => {
       const mill = stored({ speed_range: { min: 1, max: 9, step: 50 } });
       const draft = { ...millDraft(mill), has_adjustable_speed: false };
-      expect(savedMill(draft, mill, []).speed_range).toEqual({
+      expect(savedMill(draft, mill).speed_range).toEqual({
         min: 1,
         max: 9,
         step: 50,
@@ -260,86 +248,88 @@ describe('mill form rules', () => {
 
     it('does not add the start range to an old grinder whose speed was on', () => {
       const mill = stored({ has_adjustable_speed: true });
-      expect(savedMill(millDraft(mill), mill, []).speed_range).toBeUndefined();
+      expect(savedMill(millDraft(mill), mill).speed_range).toBeUndefined();
       const changed = {
         ...millDraft(mill),
         speed_range: { ...DEFAULT_SPEED, max: 1600 },
       };
-      expect(savedMill(changed, mill, []).speed_range?.max).toBe(1600);
+      expect(savedMill(changed, mill).speed_range?.max).toBe(1600);
       const off = stored({ has_adjustable_speed: false });
       const switchedOn = { ...millDraft(off), has_adjustable_speed: true };
-      expect(savedMill(switchedOn, off, []).speed_range).toEqual(DEFAULT_SPEED);
+      expect(savedMill(switchedOn, off).speed_range).toEqual(DEFAULT_SPEED);
     });
 
     it('takes the scale back for all brews when it was wrong', () => {
       const mill = stored({ grind_scale: CLICKS });
       const draft = { ...millDraft(mill), grind_scale: RED_CLIX };
-      const fields = savedMill(draft, mill, []);
+      const fields = savedMill(draft, mill);
       expect(fields.grind_scale).toEqual(RED_CLIX);
       expect(fields.burrs).toBeUndefined();
     });
 
-    it('"Rebuilt" keeps the old scale for the old brews and adds burrs with the new one', () => {
+    it('a grinder with burrs changes only its own scale', () => {
+      const mill = stored({ burrs: [burr('c40'), burr('ssp')] });
+      const draft = { ...millDraft(mill), grind_scale: RED_CLIX };
+      const fields = savedMill(draft, mill);
+      expect(fields.grind_scale).toEqual(RED_CLIX);
+      expect(fields.burrs).toEqual([burr('c40'), burr('ssp')]);
+    });
+
+    it('"Rebuilt" stores the new scale for the grinder and adds burrs with a name only', () => {
       const mill = stored({ grind_scale: CLICKS, has_adjustable_speed: false });
       const draft = { ...millDraft(mill), grind_scale: RED_CLIX };
-      const fields = savedMill(draft, mill, [
-        {
-          burr: undefined,
-          uuid: 'rc',
-          name: 'Red Clix',
-          baseName: 'Original',
-          now: CREATED + 50,
-        },
-      ]);
-      expect(fields.grind_scale).toEqual({ ...CLICKS, rc: false });
+      const fields = savedMill(draft, mill, {
+        uuid: 'rc',
+        name: 'Red Clix',
+        baseName: 'Original',
+        now: CREATED + 50,
+      });
+      expect(fields.grind_scale).toEqual(RED_CLIX);
       expect(fields.burrs).toEqual([
         {
           config: { uuid: 'c40', unix_timestamp: CREATED },
           name: 'Original',
           archived: false,
-          grind_scale: { ...CLICKS, rc: false },
         },
         {
           config: { uuid: 'rc', unix_timestamp: CREATED + 50 },
           name: 'Red Clix',
           archived: false,
-          grind_scale: RED_CLIX,
         },
       ]);
     });
 
-    it('"Rebuilt" on burrs keeps their scale and adds burrs with their speed', () => {
+    it('"Rebuilt" on a grinder with burrs adds burrs after them', () => {
       const speed = { min: 600, max: 1400, step: 50 };
       const mill = stored({
-        burrs: [burr('c40'), burr('ssp', { speed_range: speed })],
+        speed_range: speed,
+        burrs: [burr('c40'), burr('ssp')],
       });
-      const draft = millDraft(mill);
-      draft.burrs[1].grind_scale = RED_CLIX;
+      const draft = { ...millDraft(mill), grind_scale: RED_CLIX };
       draft.burrs[1].name = 'SSP MP';
-      const fields = savedMill(draft, mill, [
-        {
-          burr: 'ssp',
-          uuid: 'new',
-          name: 'SSP HU',
-          baseName: 'unused',
-          now: CREATED + 50,
-        },
-      ]);
+      const fields = savedMill(draft, mill, {
+        uuid: 'new',
+        name: 'SSP HU',
+        baseName: 'unused',
+        now: CREATED + 50,
+      });
       expect(fields.burrs?.map((each) => each.name)).toEqual([
         'c40',
         'SSP MP',
         'SSP HU',
       ]);
-      expect(fields.burrs?.[1].grind_scale).toEqual({ ...CLICKS, rc: false });
-      expect(fields.burrs?.[2].grind_scale).toEqual(RED_CLIX);
-      expect(fields.burrs?.[2].speed_range).toEqual(speed);
+      expect(fields.burrs?.[2]).toEqual({
+        config: { uuid: 'new', unix_timestamp: CREATED + 50 },
+        name: 'SSP HU',
+        archived: false,
+      });
+      expect(fields.grind_scale).toEqual(RED_CLIX);
+      expect(fields.speed_range).toEqual(speed);
     });
 
     it('trims the names of burrs', () => {
       const mill = stored({ burrs: [burr('c40', { name: ' Original ' })] });
-      expect(savedMill(millDraft(mill), mill, []).burrs?.[0].name).toBe(
-        'Original',
-      );
+      expect(savedMill(millDraft(mill), mill).burrs?.[0].name).toBe('Original');
     });
   });
 });

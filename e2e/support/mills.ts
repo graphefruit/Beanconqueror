@@ -231,13 +231,12 @@ export async function storedMill(
   return (await storedMills(page)).find((mill) => mill.name === name);
 }
 
-const BURR_CLICKS = { kind: 'clicks', step: 1, min: 0, max: 40, rc: false };
-const BURR_NUMBERS = { kind: 'number', step: 1, min: 0, max: 90 };
+const CLICKS = { kind: 'clicks', step: 1, min: 0, max: 40, rc: false };
 
 /**
- * The grinder data set with burrs on the hand grinder: the base burrs
- * "Original" (clicks 0–40), "SSP" (number 0–90, installed, its two newest
- * brews at 38 and 40) and archived "Old".
+ * The grinder data set with burrs on the hand grinder (clicks 0–40): the
+ * base burrs "Original", "SSP" (installed, its two newest brews at 38 and
+ * 40) and archived "Old".
  */
 export function createBurrMillDataSet() {
   const data = createMillDataSet();
@@ -257,26 +256,23 @@ export function createBurrMillDataSet() {
       mill === hand
         ? {
             ...mill,
-            grind_scale: BURR_CLICKS,
+            grind_scale: CLICKS,
             burrs: [
               {
                 config: { uuid, unix_timestamp: at },
                 name: 'Original',
                 archived: false,
-                grind_scale: BURR_CLICKS,
               },
               {
                 config: { uuid: 'burr-ssp', unix_timestamp: at + 10 },
                 name: 'SSP',
                 archived: false,
-                grind_scale: BURR_NUMBERS,
                 installed_at: at + 10,
               },
               {
                 config: { uuid: 'burr-old', unix_timestamp: at + 5 },
                 name: 'Old',
                 archived: true,
-                grind_scale: BURR_CLICKS,
               },
             ],
           }

@@ -22,9 +22,13 @@ function burr(uuid: string, values: Partial<IMillBurr> = {}): IMillBurr {
     config: { uuid, unix_timestamp: 10 },
     name: uuid,
     archived: false,
-    grind_scale: CLICKS,
     ...values,
   };
+}
+
+/** Burrs of a test build, which still carry a scale of their own. */
+function withOwnScale(one: IMillBurr, grind_scale: IGrindScale): IMillBurr {
+  return { ...one, grind_scale } as IMillBurr;
 }
 
 function mill(burrs?: IMillBurr[], scale: IGrindScale = CLICKS) {
@@ -69,7 +73,7 @@ describe('mill-detail-rules', () => {
       const burrs = [
         burr('old', { name: 'Gen 1', archived: true }),
         burr('df64', { name: 'Original' }),
-        burr('ssp', { name: 'SSP MP', grind_scale: NUMBER }),
+        withOwnScale(burr('ssp', { name: 'SSP MP' }), NUMBER),
       ];
 
       const rows = detailBurrs(mill(burrs), uses, 'ssp');
@@ -80,7 +84,6 @@ describe('mill-detail-rules', () => {
         name: 'SSP MP',
         installed: true,
         archived: false,
-        scale: NUMBER,
         brews: 84,
         lastGrind: '38.5',
         grams: 1500,
@@ -128,10 +131,10 @@ describe('mill-detail-rules', () => {
       expect(only.axis).toEqual({ min: 9, max: 13 });
     });
 
-    it('gives each burr its own section in its own scale, never mixing them', () => {
+    it('gives each burr its own section in the scale of the grinder, never mixing them', () => {
       const burrs = [
         burr('df64', { name: 'Original' }),
-        burr('ssp', { name: 'SSP MP', grind_scale: NUMBER }),
+        withOwnScale(burr('ssp', { name: 'SSP MP' }), CLICKS),
         burr('old', { name: 'Gen 1', archived: true }),
         burr('unused', { name: 'Spare', archived: true }),
       ];
@@ -141,7 +144,7 @@ describe('mill-detail-rules', () => {
 
       const sections = statSections(
         stats([original, ssp, old]),
-        mill(burrs),
+        mill(burrs, NUMBER),
         '',
       );
 

@@ -1,6 +1,6 @@
 import { IGrindScale, IMillBurr } from '../../interfaces/mill/iMill';
 import { DeepReadonly } from '../core/read-only';
-import { BurrMill, burrsOf, BurrUse, scaleOf } from './burr-rules';
+import { BurrMill, burrsOf, BurrUse } from './burr-rules';
 import { grindScaleOf } from './grind-scale';
 import { GrindStatRow, MillGrindStats } from './grind-stats';
 
@@ -17,7 +17,6 @@ export interface DetailBurr {
   readonly name: string;
   readonly installed: boolean;
   readonly archived: boolean;
-  readonly scale: IGrindScale;
   readonly brews: number;
   /** Grind size of the newest brew, as stored; undefined without brews. */
   readonly lastGrind: string | undefined;
@@ -52,7 +51,6 @@ export function detailBurrs(
       name: burr.name,
       installed: burr.config.uuid === installed,
       archived: burr.archived === true,
-      scale: grindScaleOf(burr),
       brews: use?.brews ?? 0,
       lastGrind: use && use.lastGrind !== '' ? use.lastGrind : undefined,
       grams: use?.grams ?? 0,
@@ -126,8 +124,8 @@ function axisOf(
 
 /**
  * The statistics of `preparation` ('' for all) in sections: one for a
- * grinder with fewer than two burrs, else one per burr, each in its own
- * scale, so values of different burrs are never set side by side. Archived
+ * grinder with fewer than two burrs, else one per burr, so values of
+ * different burrs are never set side by side. Archived
  * burrs only show with brews.
  */
 export function statSections(
@@ -139,9 +137,9 @@ export function statSections(
     (row) => preparation === '' || row.preparation === preparation,
   );
   const burrs = burrsOf(mill);
+  const scale = grindScaleOf(mill);
   if (burrs.length < 2) {
     const burr = burrs[0]?.config.uuid ?? mill.config.uuid;
-    const scale = scaleOf(mill, burr);
     return [
       {
         burr,
@@ -156,7 +154,6 @@ export function statSections(
   return inOrder(mill)
     .map((burr): StatSection => {
       const own = rows.filter((row) => row.burr === burr.config.uuid);
-      const scale = grindScaleOf(burr);
       return {
         burr: burr.config.uuid,
         name: burr.name,

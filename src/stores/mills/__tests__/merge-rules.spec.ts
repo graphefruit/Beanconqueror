@@ -7,6 +7,7 @@ import {
   mergedMillByName,
   splitCandidates,
   splitChanges,
+  unfittingAfterMerge,
 } from '../merge-rules';
 
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -32,7 +33,6 @@ function burr(uuid: string, fields: Partial<IMillBurr> = {}): IMillBurr {
     config: { uuid, unix_timestamp: 1_700_000_100 },
     name: uuid,
     archived: false,
-    grind_scale: CLICKS,
     ...fields,
   };
 }
@@ -113,19 +113,19 @@ describe('merge rules', () => {
           config: { uuid: 'df64', unix_timestamp: 1_700_000_000 },
           name: 'Original',
           archived: false,
-          grind_scale: CLICKS,
         },
         {
           // The time of the source: the merge does not make them installed.
           config: { uuid: 'ssp', unix_timestamp: 1_650_000_000 },
           name: 'SSP MP',
           archived: false,
-          grind_scale: MICRON,
-          speed_range: SPEED,
           note: 'Bought in 2025',
         },
       ]);
       expect(changes.target.name).toBe('DF64 Gen 2');
+      // The scale of the target counts for all burrs.
+      expect(changes.target.grind_scale).toEqual(CLICKS);
+      expect(changes.target.speed_range).toBeUndefined();
     });
 
     it('moves the brews of the source with burrs set, and archives the source', () => {
@@ -336,18 +336,12 @@ describe('merge rules', () => {
       expectEveryBrewValid(after, [split.target, split.mill, mill('other')]);
     });
 
-    it('makes a new grinder with the uuid, name and scale of the burrs', () => {
+    it('makes a new grinder with the uuid and name of the burrs and the scale of the grinder', () => {
       const own = mill('df64', {
         has_timer: true,
-        burrs: [
-          burr('df64'),
-          burr('rc', {
-            name: 'Red Clix',
-            grind_scale: MICRON,
-            speed_range: SPEED,
-            note: 'axle',
-          }),
-        ],
+        has_adjustable_speed: true,
+        speed_range: SPEED,
+        burrs: [burr('df64'), burr('rc', { name: 'Red Clix', note: 'axle' })],
       });
       const owned = [brew('b1', 'df64', 1, 'rc'), brew('b2', 'df64', 2)];
 
@@ -361,7 +355,8 @@ describe('merge rules', () => {
           name: 'Red Clix',
           note: 'axle',
           has_timer: true,
-          grind_scale: MICRON,
+          has_adjustable_speed: true,
+          grind_scale: CLICKS,
           speed_range: SPEED,
           finished: false,
           config: { uuid: 'rc', unix_timestamp: 1_700_000_100 },
@@ -426,6 +421,49 @@ describe('merge rules', () => {
         burrs: [burr('df64', { archived: true }), burr('ssp')],
       });
       expect(splitCandidates(baseArchived, [baseArchived])).toEqual([]);
+    });
+  });
+
+  describe('unfittingAfterMerge', () => {
+    const grind = (uuid: string, millUuid: string, size: unknown) => ({
+      ...brew(uuid, millUuid, 1),
+      grind_size: size,
+    });
+    const stored = [
+      grind('a', 'ssp', '12'),
+      grind('b', 'ssp', '55'),
+      grind('c', 'ssp', 'fine'),
+      grind('d', 'ssp', ''),
+      grind('e', 'df64', '99'),
+      null,
+    ];
+
+    it('counts the grind sizes of the source the scale of the target does not take', () => {
+      expect(unfittingAfterMerge(stored, mill('df64'), mill('ssp'))).toBe(2);
+    });
+
+    it('counts none when all fit, and none for a target with free text', () => {
+      expect(
+        unfittingAfterMerge(
+          stored,
+          mill('df64', { grind_scale: MICRON }),
+          mill('other'),
+        ),
+      ).toBe(0);
+      expect(
+        unfittingAfterMerge(
+          [grind('a', 'ssp', '12')],
+          mill('df64'),
+          mill('ssp'),
+        ),
+      ).toBe(0);
+      expect(
+        unfittingAfterMerge(
+          stored,
+          mill('df64', { grind_scale: { kind: 'text' } }),
+          mill('ssp'),
+        ),
+      ).toBe(0);
     });
   });
 

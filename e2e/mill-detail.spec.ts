@@ -100,7 +100,7 @@ test('the rows of scale, speed and timer open the form at their field', async ({
     .click();
   await millBarAction(page, MILLS.hand, 'Details');
   await page
-    .getByRole('button', { name: /^Scale, Clicks 0 to 40, Edit$/ })
+    .getByRole('button', { name: /^Grind scale, Clicks 0 to 40, Edit$/ })
     .click();
   await expect(form).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Clicks' })).toBeFocused();

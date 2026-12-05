@@ -2,6 +2,8 @@ import { IMill, IMillBurr } from '../../interfaces/mill/iMill';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { activeBurrs, baseBurr, burrIdOfBrew, burrsOf } from './burr-rules';
+import { grindScaleOf } from './grind-scale';
+import { scaleFit } from './mill-rules';
 
 /**
  * Merging grinders that are one grinder with other burrs, and splitting
@@ -62,7 +64,7 @@ function withMill(
 
 /**
  * The burrs `source` brings: all of its own, or one set of burrs with its
- * uuid, time, scale, speed and note.
+ * uuid, time and note. Its scale goes: the target's counts for all burrs.
  */
 function burrsFrom(source: MergeSource): IMillBurr[] {
   const uuid = source.mill.config.uuid;
@@ -135,6 +137,26 @@ export function mergeChanges(
 }
 
 /**
+ * How many grind sizes of the brews of `source` will not fit the scale of
+ * `target` after merging, which then counts for them; they stay text. None
+ * for a target with free text.
+ */
+export function unfittingAfterMerge(
+  storedBrews: readonly unknown[],
+  target: Pick<Mill, 'grind_scale'>,
+  source: Pick<Mill, 'config'>,
+): number {
+  const scale = grindScaleOf(target);
+  if (scale.kind === 'text') {
+    return 0;
+  }
+  const brews = storedBrews.filter(
+    (brew) => isStoredObject(brew) && uuidOf(brew) === source.config.uuid,
+  );
+  return scaleFit(brews, scale).unfitting;
+}
+
+/**
  * The grinder `uuid` was merged into: one that has active burrs with its
  * uuid, a current one first.
  */
@@ -194,8 +216,9 @@ export function splitCandidates(
 /**
  * Splits burrs `burrUuid` off `target`, the way back of merging. Their brews
  * go to the archived grinder with that uuid, which is brought back, or to a
- * new grinder with that uuid made from the burrs (`blank` is an empty
- * grinder). The burrs stay at `target`, archived.
+ * new grinder with that uuid made from the burrs, with the scale and speed
+ * of `target` (`blank` is an empty grinder). The burrs stay at `target`,
+ * archived.
  */
 export function splitChanges(
   target: Mill,
@@ -219,8 +242,12 @@ export function splitChanges(
         note: burr.note ?? '',
         has_adjustable_speed: target.has_adjustable_speed,
         has_timer: target.has_timer,
-        grind_scale: plain(burr.grind_scale),
-        ...(burr.speed_range ? { speed_range: plain(burr.speed_range) } : {}),
+        ...(target.grind_scale
+          ? { grind_scale: plain(target.grind_scale) }
+          : {}),
+        ...(target.speed_range
+          ? { speed_range: plain(target.speed_range) }
+          : {}),
         config: {
           ...fresh.config,
           uuid: burrUuid,

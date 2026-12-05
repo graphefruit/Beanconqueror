@@ -1,7 +1,7 @@
 import { IGrindScale } from '../../interfaces/mill/iMill';
 import { field, isStoredObject } from '../core/stored-entry-fields';
-import { burrIdOfBrew, BurrMill, scaleOf } from './burr-rules';
-import { parseGrind } from './grind-scale';
+import { burrIdOfBrew, BurrMill } from './burr-rules';
+import { grindScaleOf, parseGrind } from './grind-scale';
 
 /**
  * The grind statistics of a grinder, as pure functions of stored brews. A
@@ -152,7 +152,7 @@ function asBest(brew: Record<string, unknown>, scale: IGrindScale): BestBrew {
 /**
  * Grind size per bean, preparation and burrs of the brews of `mill`. Takes
  * the stored brews (others are skipped), reads each grind size in the scale
- * of its burrs, never sums up across burrs and changes nothing.
+ * of the grinder, never sums up across burrs and changes nothing.
  */
 export function millGrindStats(
   storedBrews: readonly unknown[],
@@ -163,7 +163,7 @@ export function millGrindStats(
     { bean: string; preparation: string; burr: string; sum: Summing }
   >();
   const best: BestBrew[] = [];
-  const scales = new Map<string, IGrindScale>();
+  const scale = grindScaleOf(mill);
   for (const brew of storedBrews) {
     if (!isStoredObject(brew) || field(brew, 'mill', '') !== mill.config.uuid) {
       continue;
@@ -171,11 +171,6 @@ export function millGrindStats(
     const burr = burrIdOfBrew(mill, {
       mill_burr: field(brew, 'mill_burr', ''),
     });
-    let scale = scales.get(burr);
-    if (!scale) {
-      scale = scaleOf(mill, burr);
-      scales.set(burr, scale);
-    }
     const entry = asBest(brew, scale);
     const bean = textOf(field(brew, 'bean', ''));
     const preparation = textOf(field(brew, 'method_of_preparation', ''));

@@ -326,13 +326,11 @@ describe('UIExcel', () => {
           config: { uuid: 'df64', unix_timestamp: 1 },
           name: 'Original',
           archived: false,
-          grind_scale: { kind: 'text' },
         },
         {
           config: { uuid: 'ssp', unix_timestamp: 2 },
           name: 'SSP MP',
           archived: false,
-          grind_scale: { kind: 'text' },
         },
       ];
 
@@ -351,13 +349,11 @@ describe('UIExcel', () => {
           config: { uuid: 'a', unix_timestamp: 1 },
           name: 'Original',
           archived: false,
-          grind_scale: { kind: 'text' },
         },
         {
           config: { uuid: 'b', unix_timestamp: 2 },
           name: 'SSP MP',
           archived: true,
-          grind_scale: { kind: 'text' },
         },
       ];
       millStorage.entries = [plain, withBurrs];

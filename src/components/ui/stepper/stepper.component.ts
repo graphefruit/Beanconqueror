@@ -113,18 +113,20 @@ function documentLanguage(): string {
     >
       <span aria-hidden="true">−</span>
     </button>
-    <input
-      type="text"
-      inputmode="decimal"
-      autocomplete="off"
-      [id]="controlId()"
-      [value]="isOff() ? offWord : shown()"
-      [attr.aria-label]="fieldName()"
-      (change)="type($event, offWord, offSaid)"
-    />
-    @if (unit() && !isOff()) {
-      <span class="unit" aria-hidden="true">{{ unit() }}</span>
-    }
+    <span class="value">
+      <input
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        [id]="controlId()"
+        [value]="isOff() ? offWord : shown()"
+        [attr.aria-label]="fieldName()"
+        (change)="type($event, offWord, offSaid)"
+      />
+      @if (unit() && !isOff()) {
+        <span class="unit" aria-hidden="true">{{ unit() }}</span>
+      }
+    </span>
     @if (canSwitchOff() && !isOff()) {
       <button
         type="button"
@@ -157,7 +159,18 @@ function documentLanguage(): string {
       display: inline-flex;
       align-items: center;
       flex: none;
+      max-width: 100%;
       font-variant-numeric: tabular-nums;
+    }
+
+    /* At large text sizes the unit goes below the value, so − and + stay
+       within the row. */
+    .value {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
     }
 
     button {

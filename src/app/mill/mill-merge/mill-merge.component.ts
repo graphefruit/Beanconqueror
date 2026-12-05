@@ -47,7 +47,11 @@ import {
   installedBurr,
 } from '../../../stores/mills/burr-rules';
 import { grindScaleOf } from '../../../stores/mills/grind-scale';
-import { mergeChanges, mergedInto } from '../../../stores/mills/merge-rules';
+import {
+  mergeChanges,
+  mergedInto,
+  unfittingAfterMerge,
+} from '../../../stores/mills/merge-rules';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
 import { countKey, lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { scaleSummary } from '../../../stores/mills/mill-form-rules';
@@ -164,25 +168,31 @@ interface Row {
           }
           @for (group of groups(); track group.title) {
             @if (group.title) {
-              <h3 class="group">{{ group.title | translate }}</h3>
+              <h3 class="bq-section-title">{{ group.title | translate }}</h3>
             }
             <ion-list class="bq-rows" inset>
               @for (row of group.rows; track row.uuid) {
-                <ion-item>
+                @let naming = names().has(row.uuid) && row.burrs === 0;
+                <ion-item [lines]="naming ? 'none' : undefined">
                   <ion-checkbox
-                    justify="space-between"
+                    justify="start"
+                    label-placement="end"
                     [checked]="names().has(row.uuid)"
                     (ionChange)="tick(row, $event)"
                   >
-                    <span class="label">{{ row.name }}</span>
+                    <span class="label" [id]="'mill-merge-name-' + row.uuid">{{
+                      row.name
+                    }}</span>
                     <span class="hint">{{ row.line }}</span>
                   </ion-checkbox>
                 </ion-item>
-                @if (names().has(row.uuid) && row.burrs === 0) {
-                  <ion-item>
+                @if (naming) {
+                  <!-- Part of the row above; its grinder describes the field. -->
+                  <ion-item class="burr-name">
                     <ion-input
                       label-placement="stacked"
                       [label]="'MILL_MERGE_BURR_NAME' | translate"
+                      [attr.aria-describedby]="'mill-merge-name-' + row.uuid"
                       [value]="names().get(row.uuid)"
                       (ionInput)="rename(row.uuid, $event.detail.value ?? '')"
                     />
@@ -371,15 +381,7 @@ export class MillMergeComponent {
       }),
     ];
     for (const source of sources) {
-      const brews = this.brewCount(source.mill);
-      lines.push(
-        this.say(countKey('MILL_MERGE_PREVIEW_BREWS', brews), {
-          count: this.number(brews),
-          source: source.mill.name,
-          name: main.name,
-        }),
-        this.t('MILL_MERGE_PREVIEW_SOURCE', { source: source.mill.name }),
-      );
+      lines.push(...this.sourceLines(source.mill, main));
     }
     const installed = installedBurr(changes.target, uses);
     if (installed) {
@@ -546,6 +548,33 @@ export class MillMergeComponent {
         .filter((part) => part !== '')
         .join(' · '),
     };
+  }
+
+  /**
+   * What merging does with `source`: its brews, its note and scale, and how
+   * many of its grind sizes will not fit the scale of `main` (they stay text).
+   */
+  private sourceLines(source: Mill, main: Mill): string[] {
+    const brews = this.brewCount(source);
+    const unfitting = unfittingAfterMerge(
+      this.usage.storedBrewsOf('mill', source.config.uuid),
+      main,
+      source,
+    );
+    const names = { source: source.name, name: main.name };
+    return [
+      this.say(countKey('MILL_MERGE_PREVIEW_BREWS', brews), {
+        ...names,
+        count: this.number(brews),
+      }),
+      this.t('MILL_MERGE_PREVIEW_SOURCE', names),
+      unfitting > 0
+        ? this.say(countKey('MILL_MERGE_PREVIEW_FIT', unfitting), {
+            ...names,
+            count: this.number(unfitting),
+          })
+        : '',
+    ].filter((line) => line !== '');
   }
 
   private brewCount(mill: Mill | undefined): number {

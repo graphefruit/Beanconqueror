@@ -61,12 +61,14 @@
           }
         </ng-template>
       </app-virtual-list>
-      <!-- Last in the list: it floats over the bottom right corner of the list. -->
-      <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-        <ion-fab-button color="accent" [attr.aria-label]="'ADD_MILL' | translate" (click)="add()">
-          <ion-icon name="add" aria-hidden="true" />
-        </ion-fab-button>
-      </ion-fab>
+      <!-- Last in the list: it floats over the bottom right corner of the list; not beside an open form. -->
+      @if (!paneForming()) {
+        <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+          <ion-fab-button color="accent" [attr.aria-label]="'ADD_MILL' | translate" (click)="add()">
+            <ion-icon name="add" aria-hidden="true" />
+          </ion-fab-button>
+        </ion-fab>
+      }
     </ion-content>
   </div>
   <!-- Projected content is built even where it is not shown: only with the column. -->

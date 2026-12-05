@@ -11,14 +11,10 @@ import {
   burrUses,
   installedBurr,
   keptBurrs,
-  rebuiltBurrs,
   scaleChangeQuestion,
-  scaleOf,
   shownBurrName,
   showsBurrChoice,
-  withScale,
 } from '../burr-rules';
-import { grindScaleOf } from '../grind-scale';
 
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
 const RED_CLIX: IGrindScale = {
@@ -31,7 +27,6 @@ const RED_CLIX: IGrindScale = {
 const MICRON: IGrindScale = { kind: 'micron', step: 10, min: 0, max: 1000 };
 const SPEED = { min: 600, max: 1400, step: 50 };
 const CREATED = 1_700_000_000;
-const normal = (scale: IGrindScale) => grindScaleOf({ grind_scale: scale });
 
 function burr(
   uuid: string,
@@ -45,9 +40,13 @@ function burr(
     },
     name: uuid,
     archived: false,
-    grind_scale: CLICKS,
     ...rest,
   };
+}
+
+/** Burrs of a test build, which still carry a scale of their own. */
+function withOwnScale(one: IMillBurr, grind_scale: IGrindScale): IMillBurr {
+  return { ...one, grind_scale } as IMillBurr;
 }
 
 function mill(burrs?: IMillBurr[], fields: Partial<IMill> = {}) {
@@ -60,11 +59,7 @@ function mill(burrs?: IMillBurr[], fields: Partial<IMill> = {}) {
 }
 
 const BASE = burr('df64', { name: 'Original', at: CREATED });
-const SSP = burr('ssp', {
-  name: 'SSP',
-  grind_scale: MICRON,
-  at: CREATED + 500,
-});
+const SSP = burr('ssp', { name: 'SSP', at: CREATED + 500 });
 
 let counter = 0;
 function brew(fields: {
@@ -127,26 +122,6 @@ describe('burr rules', () => {
       expect(burrOfBrew(mill([BASE, archived]), brew({ burr: 'old' }))).toBe(
         archived,
       );
-    });
-  });
-
-  describe('scaleOf', () => {
-    it('reads the scale of the burrs, of the grinder only without burrs', () => {
-      const df64 = mill([BASE, SSP], { grind_scale: RED_CLIX });
-      expect(scaleOf(df64, 'ssp')).toEqual(normal(MICRON));
-      expect(scaleOf(df64, undefined)).toEqual(normal(CLICKS));
-      expect(scaleOf(df64, 'gone')).toEqual(normal(CLICKS));
-      expect(
-        scaleOf(mill(undefined, { grind_scale: RED_CLIX }), 'ssp'),
-      ).toEqual(normal(RED_CLIX));
-      expect(scaleOf(mill(undefined, { grind_scale: undefined }), '')).toEqual({
-        kind: 'text',
-      });
-    });
-
-    it('does not take the scale of the grinder for burrs that have none (rule 2)', () => {
-      const bare = burr('bare', { grind_scale: undefined });
-      expect(scaleOf(mill([BASE, bare]), 'bare')).toEqual({ kind: 'text' });
     });
   });
 
@@ -300,8 +275,6 @@ describe('burr rules', () => {
           }),
           name: 'SSP',
           archived: false,
-          grind_scale: CLICKS,
-          speed_range: SPEED,
         },
       ]);
     });
@@ -317,64 +290,35 @@ describe('burr rules', () => {
       expect(base.name).toBe('Original');
       expect(added.config.uuid).toBe('new');
       expect(added.config.unix_timestamp).toBe(CREATED + 777);
-      expect(added.name).toBe('SSP');
-      expect(added.grind_scale).toEqual(CLICKS);
-      expect(added.speed_range).toBeUndefined();
+      expect(added).toEqual({
+        config: { uuid: 'new', unix_timestamp: CREATED + 777 },
+        name: 'SSP',
+        archived: false,
+      });
+      expect(base).toEqual({
+        config: { uuid: 'df64', unix_timestamp: CREATED },
+        name: 'Original',
+        archived: false,
+      });
     });
 
-    it('adds to the burrs there are, with copies of the template of the grinder', () => {
-      const df64 = mill([BASE, SSP], { grind_scale: RED_CLIX });
+    it('adds to the burrs there are without a scale or speed of their own', () => {
+      const df64 = mill([BASE, SSP], {
+        grind_scale: RED_CLIX,
+        speed_range: SPEED,
+      });
       const burrs = addedBurrs(df64, {
         ...add,
         baseName: 'Original',
         hasBrews: true,
       });
       expect(burrs.length).toBe(3);
-      expect(burrs[2].grind_scale).toEqual(RED_CLIX);
-      expect(burrs[2].grind_scale).not.toBe(df64.grind_scale);
+      expect(Object.keys(burrs[2]).sort()).toEqual([
+        'archived',
+        'config',
+        'name',
+      ]);
       expect(df64.burrs.length).toBe(2);
-    });
-  });
-
-  describe('rebuiltBurrs ("Rebuilt?" yes)', () => {
-    const rebuild = {
-      uuid: 'rc',
-      name: 'Red Clix',
-      now: CREATED + 800,
-      baseName: 'Original',
-    };
-
-    it('keeps the old scale for the old brews and leaves the grinder scale', () => {
-      const c40 = mill(undefined, { speed_range: SPEED });
-      const burrs = rebuiltBurrs(c40, undefined, RED_CLIX, rebuild);
-      expect(burrs.map((one) => one.config.uuid)).toEqual(['df64', 'rc']);
-      expect(burrs[0].grind_scale).toEqual(CLICKS);
-      expect(burrs[0].name).toBe('Original');
-      expect(burrs[1].grind_scale).toEqual(RED_CLIX);
-      expect(burrs[1].speed_range).toEqual(SPEED);
-      expect(c40.grind_scale).toEqual(CLICKS);
-    });
-
-    it('adds new burrs after the chosen ones and copies their speed', () => {
-      const ssp = { ...SSP, speed_range: SPEED };
-      const burrs = rebuiltBurrs(mill([BASE, ssp]), 'ssp', RED_CLIX, rebuild);
-      expect(burrs.length).toBe(3);
-      expect(burrs[1]).toEqual(ssp);
-      expect(burrs[2].grind_scale).toEqual(RED_CLIX);
-      expect(burrs[2].speed_range).toEqual(SPEED);
-    });
-  });
-
-  describe('withScale ("Rebuilt?" no)', () => {
-    it('corrects the scale of the grinder or of the chosen burrs', () => {
-      expect(withScale(mill(), undefined, RED_CLIX)).toEqual({
-        grind_scale: RED_CLIX,
-      });
-      const df64 = mill([BASE, SSP]);
-      const { burrs } = withScale(df64, 'ssp', RED_CLIX);
-      expect(burrs[1].grind_scale).toEqual(RED_CLIX);
-      expect(burrs[0]).toBe(BASE);
-      expect(df64.burrs[1].grind_scale).toEqual(MICRON);
     });
   });
 
@@ -403,35 +347,37 @@ describe('burr rules', () => {
     ];
 
     it('asks when a grinder with brews changes a scale with settings', () => {
-      expect(scaleChangeQuestion(brews, mill(), undefined, RED_CLIX)).toEqual({
+      expect(scaleChangeQuestion(brews, mill(), RED_CLIX)).toEqual({
         ask: true,
         brews: 4,
         unfitting: 1,
       });
     });
 
-    it('asks about the brews of the chosen burrs', () => {
-      expect(
-        scaleChangeQuestion(brews, mill([BASE, SSP]), 'ssp', RED_CLIX),
-      ).toEqual({ ask: true, brews: 1, unfitting: 0 });
+    it('asks once for the brews of all burrs, as the grinder has one scale', () => {
+      expect(scaleChangeQuestion(brews, mill([BASE, SSP]), RED_CLIX)).toEqual({
+        ask: true,
+        brews: 4,
+        unfitting: 1,
+      });
+    });
+
+    it('reads the old scale from the grinder, not from burrs of a test build', () => {
+      const df64 = mill([BASE, withOwnScale(SSP, MICRON)]);
+      expect(scaleChangeQuestion(brews, df64, { ...CLICKS }).ask).toBeFalse();
+      expect(scaleChangeQuestion(brews, df64, MICRON).brews).toBe(4);
     });
 
     it('does not ask from free text, without brews or for the same scale', () => {
       const text = mill(undefined, { grind_scale: undefined });
-      expect(
-        scaleChangeQuestion(brews, text, undefined, CLICKS).ask,
-      ).toBeFalse();
-      expect(
-        scaleChangeQuestion([], mill(), undefined, RED_CLIX).ask,
-      ).toBeFalse();
-      expect(
-        scaleChangeQuestion(brews, mill(), undefined, { ...CLICKS }).ask,
-      ).toBeFalse();
+      expect(scaleChangeQuestion(brews, text, CLICKS).ask).toBeFalse();
+      expect(scaleChangeQuestion([], mill(), RED_CLIX).ask).toBeFalse();
+      expect(scaleChangeQuestion(brews, mill(), { ...CLICKS }).ask).toBeFalse();
     });
   });
 
   it('works out burrs and uses of 30,000 brews in well under 150 ms', () => {
-    const df64 = mill([BASE, SSP, burr('c', { grind_scale: RED_CLIX })]);
+    const df64 = mill([BASE, SSP, burr('c')]);
     const many: unknown[] = [];
     for (let i = 0; i < 30_000; i++) {
       many.push(
@@ -447,9 +393,6 @@ describe('burr rules', () => {
     const started = performance.now();
     const result = burrUses(many, df64);
     installedBurr(df64, result);
-    for (const one of many) {
-      scaleOf(df64, (one as { mill_burr?: string }).mill_burr);
-    }
     expect(performance.now() - started).toBeLessThan(150);
     expect(result.get('ssp').brews).toBe(7500);
   });

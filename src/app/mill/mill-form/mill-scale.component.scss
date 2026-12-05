@@ -1,15 +1,15 @@
 :host {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-3);
+  display: block;
 }
 
-.kind {
+// The title row holds the info button at its end, like the concept.
+.head {
   display: flex;
-  align-items: flex-start;
-  gap: var(--bq-space-2);
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-inline-end: var(--bq-space-2);
 
-  app-chip-group {
+  .bq-section-title {
     flex: 1;
     min-width: 0;
   }
@@ -35,6 +35,19 @@
   }
 }
 
+// Content that is no row sits in a card like the rows of the form.
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-3);
+  margin: 0 var(--bq-space-3);
+  padding: var(--bq-space-3) var(--bq-space-4);
+  border: 1px solid var(--bq-border-card);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  color: var(--bq-text-primary);
+}
+
 // The settings of each kind take the same room, so the preview below does
 // not jump when the kind changes: 112 px at the normal text size.
 .params {
@@ -51,21 +64,11 @@
   color: var(--bq-text-secondary);
 }
 
-.preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-2);
+.fit {
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
 }
 
-.preview-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--bq-space-2);
-  min-block-size: var(--bq-touch-target);
-  align-items: center;
-  padding-inline: var(--bq-space-3);
-  border: 1px solid var(--bq-border-card);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
+.preview {
+  margin-inline: var(--bq-space-3);
 }

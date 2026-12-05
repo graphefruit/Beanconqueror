@@ -4,14 +4,11 @@ import { Settings } from '../../../../classes/settings/settings';
 import { IMill, IMillBurr } from '../../../../interfaces/mill/iMill';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
-const CLICKS = { kind: 'clicks' as const, step: 1, min: 0, max: 90 };
-
 function burr(uuid: string, name: string, at: number): IMillBurr {
   return {
     config: { uuid, unix_timestamp: at },
     name,
     archived: false,
-    grind_scale: CLICKS,
   };
 }
 

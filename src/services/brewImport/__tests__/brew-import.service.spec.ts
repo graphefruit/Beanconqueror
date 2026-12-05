@@ -1173,13 +1173,11 @@ describe('BrewImportService', () => {
         config: { uuid: 'mill-df64', unix_timestamp: 1 },
         name: 'Original',
         archived: false,
-        grind_scale: { kind: 'text' },
       },
       {
         config: { uuid: 'mill-ssp', unix_timestamp: 1 },
         name: 'SSP',
         archived: false,
-        grind_scale: { kind: 'text' },
       },
     ] as Mill['burrs'];
     const merged = entry(new Mill(), 'Any grinder', 'mill-ssp');
@@ -1203,7 +1201,6 @@ describe('BrewImportService', () => {
         config: { uuid: 'mill-studio', unix_timestamp: 1 },
         name: 'Original',
         archived: false,
-        grind_scale: { kind: 'text' },
       },
       {
         config: { uuid: 'mill-any', unix_timestamp: 1 },

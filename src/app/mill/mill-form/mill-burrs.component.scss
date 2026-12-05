@@ -1,27 +1,23 @@
 :host {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-2);
+  display: block;
 }
 
-.note {
-  margin: 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
-.archived {
-  margin: var(--bq-space-3) 0 0;
-  font-size: var(--bq-type-caption);
-  font-weight: 600;
-  color: var(--bq-text-secondary);
-}
-
-.burr {
+// Rows in a card with the gutter of the other cards of the form.
+.card {
+  margin: 0 var(--bq-space-3);
+  overflow: hidden;
   border: 1px solid var(--bq-border-card);
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
+}
+
+.burr + .burr {
+  border-top: 1px solid var(--bq-border-card);
+}
+
+// The open row is set off like a chosen row of a list.
+.burr.open .head {
+  background: var(--bq-surface-icon);
 }
 
 .head {
@@ -30,9 +26,8 @@
   gap: var(--bq-space-3);
   width: 100%;
   min-height: var(--bq-touch-target);
-  padding: var(--bq-space-2) var(--bq-space-3);
+  padding: var(--bq-space-2) var(--bq-space-4);
   border: 0;
-  border-radius: var(--bq-radius-card);
   background: none;
   color: var(--bq-text-primary);
   font: inherit;
@@ -46,9 +41,22 @@
 }
 
 .text {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.sub {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.chevron {
+  flex: none;
+  color: var(--bq-text-secondary);
 }
 
 // The installed burrs carry a filled circle.
@@ -69,9 +77,40 @@
   display: flex;
   flex-direction: column;
   gap: var(--bq-space-3);
-  padding: 0 var(--bq-space-3) var(--bq-space-3);
+  padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-3);
 }
 
+// A "· installed" stays whole when the title wraps.
+.tag {
+  white-space: nowrap;
+}
+
+// A text button in line with the section titles; at large text sizes its
+// words wrap left aligned beside the "+" at the top.
 .add {
-  align-self: flex-start;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+  margin: var(--bq-space-1) var(--bq-space-2) 0;
+  padding: var(--bq-space-3) var(--bq-space-2);
+  border: 0;
+  border-radius: var(--bq-radius-control);
+  background: none;
+  color: var(--bq-text-accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  ion-icon {
+    flex: none;
+    margin-block-start: 0.125em;
+    color: inherit;
+    font-size: 1.25em;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  }
 }
