@@ -335,11 +335,6 @@
       "count": 3
     }
   },
-  "e2e/preparation-edit.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 8
-    }
-  },
   "e2e/preparation-list.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 3

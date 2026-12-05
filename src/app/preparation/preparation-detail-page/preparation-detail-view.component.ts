@@ -191,7 +191,10 @@ interface UseText {
           {{ 'PREPARATION_DETAIL_TOOLS_MANAGE' | translate }}
         </ion-button>
       </div>
-      <ul class="rows">
+      <ul
+        class="rows"
+        [attr.aria-label]="'PREPARATION_DETAIL_TOOLS' | translate"
+      >
         @for (tool of tools(); track tool.uuid) {
           <li class="row tool">
             <span class="tool-name">{{ tool.name }}</span><span

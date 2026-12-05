@@ -155,7 +155,8 @@ export class PreparationDetailPage {
   private readonly actions = inject(PreparationDetailActions);
   private readonly navController = inject(NavController);
   private readonly route = inject(ActivatedRoute, { optional: true });
-  private readonly modal = inject(IonModalToken, { optional: true });
+  // Not `modal`: Ionic reserves that name on a component shown in a modal.
+  private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly destroyed = signal(false);
 
   public static readonly COMPONENT_ID = 'preparation-detail';
@@ -164,7 +165,7 @@ export class PreparationDetailPage {
   public readonly uuid = input<string | undefined>(undefined);
 
   protected readonly listPath = PREPARATIONS_PATH;
-  protected readonly inModal = !!this.modal;
+  protected readonly inModal = !!this.hostModal;
   protected readonly menuOpen = signal(false);
   protected readonly power = signal<MachinePower>('checking');
   private readonly routeUuid =
@@ -276,8 +277,8 @@ export class PreparationDetailPage {
   }
 
   protected async leave(): Promise<void> {
-    if (this.modal) {
-      await this.modal.dismiss(undefined, 'closed');
+    if (this.hostModal) {
+      await this.hostModal.dismiss(undefined, 'closed');
     } else {
       await this.navController.navigateBack(PREPARATIONS_PATH);
     }

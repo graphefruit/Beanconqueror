@@ -23,9 +23,9 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Characterization of editing and showing a preparation method as it works today: what "Save"
- * stores, that leaving the dialog drops the changes without a question, archiving from the
- * dialog, and the read-only details with the use of each tool.
+ * Characterization of editing a preparation method as it works today: what "Save" stores, that
+ * leaving the dialog drops the changes without a question, and archiving from the dialog. The
+ * detail has a spec of its own (preparation-detail.spec.ts).
  */
 
 const notes = (page: Page) =>
@@ -214,50 +214,4 @@ test('"Archived?" in the dialog moves the method to the archive', async ({
   expect((await storedPreparation(page, PREPARATIONS.jebena))?.finished).toBe(
     true,
   );
-});
-
-test('a tap on a card and "Details" show the method read-only', async ({
-  page,
-}) => {
-  await startWithPreparations(page);
-  const details = page.getByRole('dialog', { name: 'Preparation details' });
-
-  for (const open of [
-    () => preparationCard(page, PREPARATIONS.v60).locator('ion-card').click(),
-    () => preparationAction(page, PREPARATIONS.v60, 'Details'),
-  ]) {
-    await open();
-    await expect(details).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Preparation details' }),
-    ).toBeVisible();
-    const detail = page.locator('app-preparation-detail');
-    await expect(detail.locator('ion-item')).toHaveText([
-      /Preparation method:\s*V60/,
-      /Name:\s*V60/,
-      /Preparation style:\s*Pourover/,
-      /Preparation tools:/,
-      /Notes:/,
-    ]);
-    // Every tool, the archived one as well, with the number of brews it was used in.
-    await expect(detail.locator('ion-chip')).toHaveText([
-      /^Paper filter\s*2$/,
-      /^Metal filter\s*1$/,
-      /^Cloth filter\s*1$/,
-    ]);
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    await dialogsClosed(page);
-  }
-
-  await preparationAction(page, PREPARATIONS.espresso, 'Details');
-  const detail = page.locator('app-preparation-detail');
-  await expect(detail.locator('ion-chip')).toHaveCount(0);
-  await expect(detail.locator('ion-item').nth(3)).toHaveText(
-    /Preparation tools:\s*-/,
-  );
-  await expect(detail.locator('pre')).toHaveText(ESPRESSO_NOTE, {
-    useInnerText: true,
-  });
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await dialogsClosed(page);
 });
