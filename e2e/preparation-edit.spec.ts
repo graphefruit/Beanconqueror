@@ -28,8 +28,8 @@ import { toast } from './support/toast';
 
 /**
  * Editing and duplicating a preparation method in the one form (V4 K08, K09): what "Save"
- * stores, that closing with changes asks first, changing the type on the grid, the page of
- * accessories, and the read-only details with the use of each tool.
+ * stores, that closing with changes asks first, changing the type on the grid and the page of
+ * accessories. The detail has a spec of its own (preparation-detail.spec.ts).
  */
 
 const note = (page: Page) =>
@@ -237,50 +237,4 @@ test('the page of accessories stores a new accessory, and the form keeps it', as
   await dialogsClosed(page);
   const v60 = await storedPreparation(page, PREPARATIONS.v60);
   expect(v60?.tools.map((tool) => tool.name)).toContain('Kettle');
-});
-
-test('"All details" and "Details" show the method read-only', async ({
-  page,
-}) => {
-  await startWithPreparations(page);
-  const details = page.getByRole('dialog', { name: 'Preparation details' });
-
-  for (const open of [
-    () => openPreparationDetail(page, PREPARATIONS.v60),
-    () => preparationAction(page, PREPARATIONS.v60, 'Details'),
-  ]) {
-    await open();
-    await expect(details).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Preparation details' }),
-    ).toBeVisible();
-    const detail = page.locator('app-preparation-detail');
-    await expect(detail.locator('ion-item')).toHaveText([
-      /Preparation method:\s*V60/,
-      /Name:\s*V60/,
-      /Preparation style:\s*Pourover/,
-      /Accessories:/,
-      /Notes:/,
-    ]);
-    // Every tool, the archived one as well, with the number of brews it was used in.
-    await expect(detail.locator('ion-chip')).toHaveText([
-      /^Paper filter\s*2$/,
-      /^Metal filter\s*1$/,
-      /^Cloth filter\s*1$/,
-    ]);
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    await dialogsClosed(page);
-  }
-
-  await preparationAction(page, PREPARATIONS.espresso, 'Details');
-  const detail = page.locator('app-preparation-detail');
-  await expect(detail.locator('ion-chip')).toHaveCount(0);
-  await expect(detail.locator('ion-item').nth(3)).toHaveText(
-    /Accessories:\s*-/,
-  );
-  await expect(detail.locator('pre')).toHaveText(ESPRESSO_NOTE, {
-    useInnerText: true,
-  });
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await dialogsClosed(page);
 });

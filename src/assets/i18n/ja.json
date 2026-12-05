@@ -252,7 +252,6 @@
     "CUPPING_SCORE_TOOLTIP": "100〜95 = 卓越, 90〜94 = 傑出, 85〜89 = 非常に良い, 80〜84 = 良い, 75〜79 = 普通, 70〜74 = 不十分",
     "DETAIL_BREW": "抽出の詳細",
     "DETAIL_BEAN": "豆の詳細",
-    "DETAIL_PREPARATION": "抽出方法の詳細",
     "EDIT_BREW": "抽出を編集",
     "ADD_BEAN": "豆を追加",
     "EDIT_BEAN": "豆を編集",

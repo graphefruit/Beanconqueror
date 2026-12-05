@@ -252,7 +252,6 @@
     "CUPPING_SCORE_TOOLTIP": "100-95 = Étonnant, 90-94 = Exceptionnel, 85-89 = Très Bon, 80-84 = Bon, 75-79 = Passable, 70-74 = Médiocre",
     "DETAIL_BREW": "Détails de l’infusion",
     "DETAIL_BEAN": "Détails des grains de café",
-    "DETAIL_PREPARATION": "Details de préparation",
     "EDIT_BREW": "Modifier l'infusion",
     "ADD_BEAN": "Ajouter des grains de café",
     "EDIT_BEAN": "Modifier des grains de café",

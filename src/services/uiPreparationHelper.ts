@@ -5,7 +5,6 @@ import { ModalController } from '@ionic/angular';
 
 import { PreparationAddComponent } from '../app/preparation/preparation-add/preparation-add.component';
 import { PreparationConnectedDeviceComponent } from '../app/preparation/preparation-connected-device/preparation-connected-device.component';
-import { PreparationDetailComponent } from '../app/preparation/preparation-detail/preparation-detail.component';
 import { PreparationEditToolComponent } from '../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
 import { PreparationFormComponent } from '../app/preparation/preparation-edit/preparation-form.component';
 import { PreparationSortToolsComponent } from '../app/preparation/preparation-sort-tools/preparation-sort-tools.component';
@@ -145,11 +144,17 @@ export class UIPreparationHelper {
     await modal.onWillDismiss();
   }
 
+  /**
+   * The detail of the method as a modal, e.g. over a brew. Loaded when
+   * needed: the page reaches the brew helper, which reaches this one.
+   */
   public async detailPreparation(_preparation: DeepReadonly<IPreparation>) {
+    const { PreparationDetailPage } =
+      await import('../app/preparation/preparation-detail-page/preparation-detail.page');
     const modal = await this.modalController.create({
-      component: PreparationDetailComponent,
-      id: PreparationDetailComponent.COMPONENT_ID,
-      componentProps: { preparation: _preparation },
+      component: PreparationDetailPage,
+      id: PreparationDetailPage.COMPONENT_ID,
+      componentProps: { uuid: _preparation.config.uuid },
     });
     await modal.present();
     await modal.onWillDismiss();
