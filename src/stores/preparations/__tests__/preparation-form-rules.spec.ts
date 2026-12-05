@@ -1,0 +1,356 @@
+import { Settings } from '../../../classes/settings/settings';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
+import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import {
+  draftChanged,
+  newPreparationDraft,
+  PreparationDraft,
+  preparationDraft,
+  presetFields,
+  savedPreparation,
+  toggledTool,
+  TOOL_CHIPS_MAX,
+  toolLayout,
+  toolSuggestions,
+  toolSummary,
+  withType,
+} from '../preparation-form-rules';
+import { storedPreparation } from './preparation-fixtures';
+
+const T = PREPARATION_TYPES;
+const S = PREPARATION_STYLE_TYPE;
+
+function tool(name: string, uuid: string, archived = false) {
+  return { name, archived, config: { uuid, unix_timestamp: 1 } };
+}
+
+describe('presetFields', () => {
+  it('records the essentials of a pour-over in eight fields', () => {
+    expect(presetFields('minimal', S.POUR_OVER)).toEqual([
+      'mill',
+      'grind_size',
+      'grind_weight',
+      'brew_quantity',
+      'brew_temperature',
+      'brew_time',
+      'rating',
+      'note',
+    ]);
+  });
+
+  it('records the yield instead of the water and temperature for espresso', () => {
+    expect(presetFields('minimal', S.ESPRESSO)).toEqual([
+      'mill',
+      'grind_size',
+      'grind_weight',
+      'brew_time',
+      'brew_beverage_quantity',
+      'rating',
+      'note',
+    ]);
+  });
+
+  it('adds what it takes to brew again, the bloom only where there is one', () => {
+    const pourOver = presetFields('repeat', S.POUR_OVER);
+    const immersion = presetFields('repeat', S.FULL_IMMERSION);
+
+    expect(pourOver.length).toBe(13);
+    expect(pourOver).toContain('coffee_blooming_time');
+    expect(immersion).not.toContain('coffee_blooming_time');
+    expect(presetFields('repeat', S.ESPRESSO)).toContain('pressure_profile');
+  });
+
+  it('measures all but the bloom of an espresso and the first drip of a pour-over', () => {
+    const espresso = presetFields('all', S.ESPRESSO);
+    const pourOver = presetFields('all', S.POUR_OVER);
+
+    expect(espresso).not.toContain('coffee_blooming_time');
+    expect(espresso).toContain('coffee_first_drip_time');
+    expect(pourOver).not.toContain('coffee_first_drip_time');
+    expect(pourOver).toContain('coffee_blooming_time');
+    expect(presetFields('all', S.PERCOLATION)).toContain('tds');
+  });
+
+  it('keeps the fields of the template for "As template"', () => {
+    expect(presetFields('template', S.POUR_OVER)).toEqual([]);
+  });
+});
+
+describe('newPreparationDraft', () => {
+  it('starts with the name and style of the type and asks what to record', () => {
+    expect(newPreparationDraft(T.AEROPRESS, 'AeroPress')).toEqual({
+      name: 'AeroPress',
+      note: '',
+      type: T.AEROPRESS,
+      style_type: S.FULL_IMMERSION,
+      ownStyle: false,
+      tools: [],
+      preset: 'minimal',
+    });
+  });
+});
+
+describe('preparationDraft', () => {
+  it('edits what is stored, without asking what to record', () => {
+    const stored = storedPreparation('p1', {
+      name: 'V60 02',
+      note: 'Rinse',
+      type: T.V60,
+      style_type: S.POUR_OVER,
+      tools: [tool('Paper', 't1')],
+    });
+
+    expect(preparationDraft(stored)).toEqual({
+      name: 'V60 02',
+      note: 'Rinse',
+      type: T.V60,
+      style_type: S.POUR_OVER,
+      ownStyle: false,
+      tools: [tool('Paper', 't1')],
+      preset: undefined,
+    });
+  });
+
+  it('knows a style the user chose himself', () => {
+    const stored = storedPreparation('p1', {
+      type: T.V60,
+      style_type: S.FULL_IMMERSION,
+    });
+
+    expect(preparationDraft(stored).ownStyle).toBeTrue();
+  });
+});
+
+describe('withType', () => {
+  it('changes the type and the style the type starts with', () => {
+    const draft = newPreparationDraft(T.V60, 'V60');
+
+    expect(withType(draft, T.PORTAFILTER)).toEqual({
+      ...draft,
+      type: T.PORTAFILTER,
+      style_type: S.ESPRESSO,
+    });
+  });
+
+  it('keeps a style the user chose himself, and every stored value', () => {
+    const draft: PreparationDraft = {
+      ...newPreparationDraft(T.V60, 'Mine'),
+      style_type: S.FULL_IMMERSION,
+      ownStyle: true,
+      note: 'kept',
+      tools: [tool('Paper', 't1')],
+    };
+
+    const changed = withType(draft, T.CHEMEX);
+
+    expect(changed.style_type).toBe(S.FULL_IMMERSION);
+    expect(changed.name).toBe('Mine');
+    expect(changed.note).toBe('kept');
+    expect(changed.tools).toEqual([tool('Paper', 't1')]);
+  });
+});
+
+describe('draftChanged', () => {
+  it('is false for the draft as it started, so closing asks nothing', () => {
+    const draft = newPreparationDraft(T.V60, 'V60');
+
+    expect(draftChanged(draft, { ...draft, tools: [] })).toBeFalse();
+  });
+
+  it('is true once a field changed', () => {
+    const draft = newPreparationDraft(T.V60, 'V60');
+
+    expect(draftChanged({ ...draft, note: 'x' }, draft)).toBeTrue();
+    expect(draftChanged({ ...draft, preset: 'all' }, draft)).toBeTrue();
+  });
+});
+
+describe('toggledTool', () => {
+  let ids: number;
+  const newUuid = () => ({ uuid: `new-${++ids}`, unix_timestamp: 0 });
+  const stored = new Set(['t1']);
+
+  beforeEach(() => (ids = 0));
+
+  it('adds a tool by its name', () => {
+    const draft = newPreparationDraft(T.V60, 'V60');
+
+    expect(toggledTool(draft, 'Melodrip', stored, newUuid).tools).toEqual([
+      {
+        name: 'Melodrip',
+        archived: false,
+        config: { uuid: 'new-1', unix_timestamp: 0 },
+      },
+    ]);
+  });
+
+  it('drops a tool added in the form again', () => {
+    const draft = newPreparationDraft(T.V60, 'V60');
+    const added = toggledTool(draft, 'Melodrip', stored, newUuid);
+
+    expect(toggledTool(added, 'melodrip ', stored, newUuid).tools).toEqual([]);
+  });
+
+  it('archives a stored tool instead of removing it, so its brews keep it', () => {
+    const draft = {
+      ...newPreparationDraft(T.V60, 'V60'),
+      tools: [tool('Paper', 't1')],
+    };
+
+    const off = toggledTool(draft, 'Paper', stored, newUuid);
+    const on = toggledTool(off, 'Paper', stored, newUuid);
+
+    expect(off.tools).toEqual([tool('Paper', 't1', true)]);
+    expect(on.tools).toEqual([tool('Paper', 't1')]);
+  });
+
+  it('ignores an empty name', () => {
+    const draft = newPreparationDraft(T.V60, 'V60');
+
+    expect(toggledTool(draft, '  ', stored, newUuid)).toBe(draft);
+  });
+});
+
+describe('toolSuggestions', () => {
+  const others = [
+    {
+      style_type: S.POUR_OVER,
+      tools: [tool('Hario paper 02', 'a'), tool('Glass carafe', 'b')],
+    },
+    {
+      style_type: S.POUR_OVER,
+      tools: [tool('hario paper 02', 'c'), tool('Old filter', 'd', true)],
+    },
+    { style_type: S.ESPRESSO, tools: [tool('Basket 18 g', 'e')] },
+  ];
+
+  it('suggests the tools of methods of the same style, once each, without pots and archived ones', () => {
+    expect(toolSuggestions(S.POUR_OVER, others, [])).toEqual([
+      'Hario paper 02',
+    ]);
+  });
+
+  it('leaves out what the method has already', () => {
+    expect(
+      toolSuggestions(S.POUR_OVER, others, [tool('HARIO paper 02', 'x')]),
+    ).toEqual([]);
+  });
+});
+
+describe('toolLayout and toolSummary', () => {
+  it(`shows up to ${TOOL_CHIPS_MAX} offered tools as chips, more as one row`, () => {
+    expect(toolLayout(6)).toBe('chips');
+    expect(toolLayout(7)).toBe('row');
+  });
+
+  it('sums up the chosen tools of the row', () => {
+    const tools = [
+      tool('Basket', 'a'),
+      tool('Leveler', 'b', true),
+      tool('WDT', 'c'),
+    ];
+
+    expect(toolSummary(tools, ['Dosing cup'])).toEqual({
+      chosen: 2,
+      offered: 4,
+      names: ['Basket', 'WDT'],
+    });
+  });
+});
+
+describe('savedPreparation', () => {
+  let template: Settings;
+
+  beforeEach(() => {
+    template = new Settings();
+    template.manage_parameters.mill_timer = true;
+    template.brew_order.before.mill = 7;
+  });
+
+  it('writes the fields of the form onto the stored method and keeps all others', () => {
+    const stored = storedPreparation('p1', {
+      name: 'V60',
+      type: T.V60,
+      attachments: ['a.jpg'],
+      use_custom_parameters: true,
+      tools: [tool('Paper', 't1')],
+    });
+    const draft = {
+      ...preparationDraft(stored),
+      name: '  V60 02 ',
+      note: 'new',
+      tools: [tool('Paper', 't1', true)],
+    };
+
+    const saved = savedPreparation(draft, stored, template);
+
+    expect(saved.name).toBe('V60 02');
+    expect(saved.note).toBe('new');
+    expect(saved.tools).toEqual([tool('Paper', 't1', true)]);
+    expect(saved.attachments).toEqual(['a.jpg']);
+    expect(saved.config.uuid).toBe('p1');
+    expect(saved.use_custom_parameters).toBeTrue();
+    expect(saved.manage_parameters).toEqual(stored.manage_parameters);
+  });
+
+  it('gives a new method its own fields from the template and the choice', () => {
+    const base = storedPreparation('');
+    const draft = newPreparationDraft(T.V60, 'V60');
+
+    const saved = savedPreparation(draft, base, template);
+
+    expect(saved.use_custom_parameters).toBeTrue();
+    const shown = Object.entries(saved.manage_parameters)
+      .filter(([, on]) => on)
+      .map(([key]) => key);
+    expect(shown.sort()).toEqual(
+      [
+        ...presetFields('minimal', S.POUR_OVER),
+        'bean_type',
+        'method_of_preparation',
+      ].sort(),
+    );
+    expect(saved.brew_order.before.mill).toBe(7);
+    expect(saved.repeat_coffee_parameters).toEqual(
+      JSON.parse(JSON.stringify(template.repeat_coffee_parameters)),
+    );
+  });
+
+  it('writes no field the template does not have', () => {
+    const base = storedPreparation('');
+    delete (
+      template.manage_parameters as Partial<typeof template.manage_parameters>
+    ).vessel;
+
+    const saved = savedPreparation(
+      { ...newPreparationDraft(T.V60, 'V60'), preset: 'all' },
+      base,
+      template,
+    );
+
+    expect(Object.hasOwn(saved.manage_parameters, 'vessel')).toBeFalse();
+  });
+
+  it('lets a new method follow the template for "As template"', () => {
+    const base = storedPreparation('');
+
+    const saved = savedPreparation(
+      { ...newPreparationDraft(T.V60, 'V60'), preset: 'template' },
+      base,
+      template,
+    );
+
+    expect(saved.use_custom_parameters).toBeFalse();
+    expect(saved.manage_parameters).toEqual(base.manage_parameters);
+  });
+
+  it('changes neither the draft nor the stored method', () => {
+    const stored: IPreparation = storedPreparation('p1');
+    const before = JSON.stringify(stored);
+
+    savedPreparation(preparationDraft(stored), stored, template);
+
+    expect(JSON.stringify(stored)).toBe(before);
+  });
+});
