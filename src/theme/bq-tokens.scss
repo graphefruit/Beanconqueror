@@ -217,6 +217,20 @@ $bq-on-action-primary: #ffffff;
   --bq-radius-overlay: 14px;
   // Sheets are rounded at the top only; they sit on the bottom edge.
   --bq-radius-sheet: var(--bq-radius-card);
+
+  // Pictures of the preparation methods (V4 2.12): the SVGs fill their areas
+  // with these roles (style="fill:var(--il-holz,#B07A4F)"), so a picture
+  // follows the mode. Without them, e.g. as an image in a shared brew, the
+  // light colours stand in. The edge keeps the shapes 3:1 off their tile.
+  --il-kachel: #f3e9dc;
+  --il-glas: #ffffff;
+  --il-metall-hell: #d9c8b6;
+  --il-metall-dunkel: #b5a08c;
+  --il-holz: #b07a4f;
+  --il-holz-dunkel: #825634;
+  --il-akzent: #c73545;
+  --il-tinte: #211914;
+  --il-kante: #7a5f4a;
 }
 
 // Tablets keep the wider edge of their content column (TabletLayoutService).
@@ -397,6 +411,16 @@ brew-timer,
   // Card surface (white text 16.0:1); the overlay border keeps its edge on
   // the espresso page.
   --bq-toast-surface: var(--bq-palette-espresso-1000);
+
+  --il-kachel: #3a2f26;
+  --il-glas: #b9a694;
+  --il-metall-hell: #8a7464;
+  --il-metall-dunkel: #6e5b4c;
+  --il-holz: #d9a27a;
+  --il-holz-dunkel: #b07a4f;
+  --il-akzent: #ff7a88;
+  --il-tinte: #e1d1bf;
+  --il-kante: #c2af9c;
 }
 
 // ── Ionic base mapping ──────────────────────────────────────────────────────
