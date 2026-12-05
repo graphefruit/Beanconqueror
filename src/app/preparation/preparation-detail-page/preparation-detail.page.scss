@@ -13,9 +13,12 @@
   }
 
   // The cup draws itself in the grey of inactive icons; on coral it takes
-  // the label colour.
+  // the label colour. 20, and 8 before the word, as in the frames.
   ion-icon {
     --beanconqueror-icon-color-inactive: var(--bq-action-primary-contrast);
+    margin-block: 0;
+    margin-inline: 0 var(--bq-space-2);
+    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
   }
 }
 

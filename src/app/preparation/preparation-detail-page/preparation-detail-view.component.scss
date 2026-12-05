@@ -41,7 +41,7 @@
   margin: 0;
   font-size: var(--bq-type-headline);
   font-weight: 700;
-  line-height: var(--bq-leading-heading);
+  line-height: var(--bq-leading-caption);
   color: var(--bq-text-primary);
   overflow-wrap: anywhere;
 
@@ -139,7 +139,7 @@
 .success-bean {
   font-size: var(--bq-type-lead);
   font-weight: 600;
-  line-height: var(--bq-leading-heading);
+  line-height: var(--bq-leading-caption);
   overflow-wrap: anywhere;
 }
 
@@ -172,7 +172,7 @@
   margin: 0;
   padding: var(--bq-space-2) var(--bq-card-pad);
   font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
+  line-height: var(--bq-leading-caption);
 
   & + & {
     border-top: 1px solid var(--bq-border-subtle);
@@ -185,6 +185,8 @@
   background: transparent;
   color: inherit;
   font: inherit;
+  // `font` took the line height of the card; a row has its own.
+  line-height: var(--bq-leading-caption);
   text-align: start;
   cursor: pointer;
 
@@ -231,13 +233,26 @@
   height: 24px;
 }
 
-// 40 visible, a touch target of 44.
-ion-button.switch-on {
+// 40 visible with 12 inside, as in the frame; the touch target stays 44.
+// At the end of the row, also on a line of its own; the row's classes
+// outweigh the margin of every pill.
+.device ion-button.switch-on {
   --padding-top: 0;
   --padding-bottom: 0;
-  min-height: var(--bq-touch-target);
-  margin-block: calc(-1 * var(--bq-space-1) / 2);
+  --padding-start: var(--bq-card-pad);
+  --padding-end: var(--bq-card-pad);
+  position: relative;
+  min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
   margin-inline-start: auto;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: var(--bq-touch-target);
+    transform: translateY(-50%);
+  }
 }
 
 // The title of the accessories with "Manage" at its end; the button is taller
@@ -275,7 +290,9 @@ ion-button.switch-on {
   text-align: end;
 }
 
+// The note is the user's own text: wrapped at spaces, never hyphenated.
 .note {
+  hyphens: manual;
   white-space: pre-line;
   overflow-wrap: anywhere;
   user-select: text;

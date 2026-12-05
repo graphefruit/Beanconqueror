@@ -46,7 +46,10 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
       padding-top: var(--bq-space-3);
     }
 
+    /* The cup draws itself in the grey of inactive icons, which is lost on a
+      dark card; it takes the colour of the other places. */
     .bar-card {
+      --beanconqueror-icon-color-inactive: var(--bq-text-secondary);
       margin: var(--bq-space-3) var(--bq-gutter) 0;
       padding-inline: var(--bq-card-pad);
       border-radius: var(--bq-radius-card);
