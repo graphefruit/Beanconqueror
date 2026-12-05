@@ -67,6 +67,11 @@ $bq-on-action-primary: #ffffff;
   --bq-text-link: var(--bq-text-accent);
   --bq-nav-inactive: #75604f;
 
+  // Lines of a profile preview (Sanremo YOU): pressure dashed, flow solid,
+  // each at least 3:1 on its card.
+  --bq-graph-pressure: #2f6f8f;
+  --bq-graph-flow: #9a6539;
+
   // Actions. The fill and its label, shade and tint are Ionic's `accent`.
   @include colour-set(
     '--bq-action-primary',
@@ -387,6 +392,8 @@ brew-timer,
 
   // 9.38:1 on the page, 7.89:1 on the tab bar.
   --bq-nav-inactive: #c4b5a6;
+  --bq-graph-pressure: #7fb8d6;
+  --bq-graph-flow: #d9a27a;
 
   --bq-action-secondary: #925c38;
 

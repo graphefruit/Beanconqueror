@@ -1,0 +1,124 @@
+<ion-header class="ion-no-border">
+  <app-sr-page-head [back]="'SANREMO_PROFILE_PROFILES' | translate" (leave)="back()">
+    @if (shown()) {
+      <ion-button head-end fill="clear" aria-haspopup="dialog" [attr.aria-label]="'SANREMO_PROFILE_SHARE_TITLE' | translate" (click)="share()">
+        <ion-icon slot="icon-only" name="share-outline" aria-hidden="true" />
+      </ion-button>
+    }
+    @if (own()) {
+      <ion-button
+        head-end
+        fill="clear"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="menuOpen()"
+        [attr.aria-label]="moreSaid()"
+        (click)="more($event)"
+      >
+        <ion-icon slot="icon-only" name="beanconqueror-dots" aria-hidden="true" />
+      </ion-button>
+    }
+  </app-sr-page-head>
+</ion-header>
+<ion-content>
+  @if (shown(); as profile) {
+    <h1 class="sr-h1">{{ profile.recipe.name }}</h1>
+    <app-sr-profile-curve [profile]="profile.recipe.profile" [language]="language()" />
+
+    @if (placement(); as place) {
+      <div class="info">
+        <span class="sr-choice">{{ place.where }}</span>
+        @if (place.changed) {
+          <span class="sr-value">{{ 'SANREMO_PROFILE_CHANGED_SINCE_UPLOAD' | translate }}</span>
+        }
+      </div>
+    }
+
+    <h2 class="bq-section-title">{{ 'SANREMO_PROFILE_SECTION_PROFILE' | translate }}</h2>
+    <ion-list class="bq-rows" inset>
+      @for (row of fields(); track row.field) {
+        @if (profile.own) {
+          <ion-item button detail="true" aria-haspopup="dialog" [attr.data-field]="row.field" (click)="editField(row.field)">
+            <ion-label>
+              <span class="visually-hidden">{{ row.said }}</span>
+              <span aria-hidden="true">
+                <span class="sr-label">{{ row.label }}</span>
+                <span class="sr-value">{{ row.value }}</span>
+              </span>
+            </ion-label>
+          </ion-item>
+        } @else {
+          <ion-item>
+            <ion-label>
+              <span class="visually-hidden">{{ row.said }}</span>
+              <span aria-hidden="true">
+                <span class="sr-label">{{ row.label }}</span>
+                <span class="sr-value">{{ row.value }}</span>
+              </span>
+            </ion-label>
+          </ion-item>
+        }
+      }
+    </ion-list>
+
+    <h2 class="bq-section-title">{{ 'SANREMO_PROFILE_SECTION_STAGES' | translate }}</h2>
+    <p class="sr-note">{{ 'SANREMO_PROFILE_STAGES_NOTE' | translate }}</p>
+    <ion-list class="bq-rows sr-gap" inset>
+      @for (stage of stages(); track stage.index) {
+        @if (profile.own) {
+          <ion-item button detail="true" aria-haspopup="dialog" (click)="editStage(stage.index)">
+            <ion-label>
+              <span class="visually-hidden">{{ stage.said }}</span>
+              <span aria-hidden="true">
+                <span class="sr-label">{{ stage.title }}</span>
+                <span class="sr-value">{{ stage.line }}</span>
+              </span>
+            </ion-label>
+          </ion-item>
+        } @else {
+          <ion-item>
+            <ion-label>
+              <span class="visually-hidden">{{ stage.said }}</span>
+              <span aria-hidden="true">
+                <span class="sr-label">{{ stage.title }}</span>
+                <span class="sr-value">{{ stage.line }}</span>
+              </span>
+            </ion-label>
+          </ion-item>
+        }
+      }
+      @if (profile.own && canAddStage()) {
+        <ion-item button class="sr-add" (click)="addStage()">
+          <ion-icon slot="start" name="add-outline" aria-hidden="true" />
+          <ion-label>
+            <span class="sr-label">{{ 'SANREMO_PROFILE_ADD_STAGE' | translate }}</span>
+            <span class="sr-value">{{ stageCount() }}</span>
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
+    <p class="sr-note">
+      {{ (profile.own ? 'SANREMO_PROFILE_SAVED_NOTE' : 'SANREMO_PROFILE_SHIPPED_PROFILE_NOTE') | translate }}
+    </p>
+  } @else if (damaged()) {
+    <h1 class="sr-h1">{{ own()?.name }}</h1>
+    <p class="sr-note">{{ 'SANREMO_PROFILE_DAMAGED_TEXT' | translate }}</p>
+  }
+</ion-content>
+@if (shown(); as profile) {
+  @if (!profile.own || detected()) {
+    <ion-footer class="ion-no-border">
+      <div class="sr-foot">
+        @if (profile.own) {
+          <ion-button class="bq-primary" color="accent" (click)="upload()">
+            <ion-icon slot="start" name="arrow-up-outline" aria-hidden="true" />
+            {{ 'SANREMO_PROFILE_UPLOAD_TITLE' | translate }}
+          </ion-button>
+        } @else {
+          <ion-button class="bq-primary" color="accent" (click)="saveAsOwn()">
+            {{ 'SANREMO_PROFILE_SAVE_AS_OWN' | translate }}
+          </ion-button>
+        }
+      </div>
+    </ion-footer>
+  }
+}

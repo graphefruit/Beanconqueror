@@ -56,6 +56,7 @@ import { UIUpdate } from '../../services/uiUpdate';
 import { UiVersionStorage } from '../../services/uiVersionStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { StoreHub } from '../core/store-hub';
+import { SanremoProfileStorage } from '../sanremo/sanremo-profile-storage';
 import {
   BackupContent,
   backupToImport,
@@ -168,6 +169,7 @@ export class BackupCommands {
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiBaristamodeBrewStorage = inject(UIBaristamodeBrewStorage);
+  private readonly sanremoProfileStorage = inject(SanremoProfileStorage);
   private readonly uiGraphStorage = inject(UIGraphStorage);
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
@@ -310,6 +312,7 @@ export class BackupCommands {
             this.uiGraphStorage,
             this.uiMillStorage,
             this.uiBaristamodeBrewStorage,
+            this.sanremoProfileStorage,
           ].map((storage) => storage.getDBPath()),
           this.settingsStore.settings(),
         ),
@@ -858,6 +861,7 @@ export class BackupCommands {
       this.uiWaterStorage,
       this.uiGraphStorage,
       this.uiBaristamodeBrewStorage,
+      this.sanremoProfileStorage,
     ];
     const notRead: string[] = [];
     for (const storage of storages) {

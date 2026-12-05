@@ -79,6 +79,19 @@ export const routes: Routes = [
     path: 'profile/mills/:uuid',
     loadComponent: () => import('../mill/mill-detail/mill-detail.page'),
   },
+  // The profiles of a Sanremo YOU; the machine page of the method leads here.
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles',
+    loadComponent: () => import('../sanremo/sanremo-profiles.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles/library/:group',
+    loadComponent: () => import('../sanremo/sanremo-library.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles/:profile',
+    loadComponent: () => import('../sanremo/sanremo-profile.page'),
+  },
   // The section switches are part of the group General.
   {
     path: 'profile/sections',
