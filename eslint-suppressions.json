@@ -1073,11 +1073,6 @@
       "count": 1
     }
   },
-  "src/app/preparation/preparation-detail/preparation-detail.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 4
-    }
-  },
   "src/app/preparation/preparation-edit/preparation-edit.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 2

@@ -1,0 +1,198 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+
+import { IonModalToken, NavController } from '@ionic/angular';
+
+import { TranslateModule } from '@ngx-translate/core';
+
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import PREPARATION_TRACKING from '../../../../data/tracking/preparationTracking';
+import { PREPARATION_ACTION } from '../../../../enums/preparations/preparationAction';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { storedPreparation } from '../../../../stores/preparations/__tests__/preparation-fixtures';
+import { PreparationActionEntry } from '../../../../stores/preparations/preparation-action-rules';
+import { MachinePower } from '../../../../stores/preparations/preparation-device-rules';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { PreparationDetailActions } from '../preparation-detail-actions';
+import { PreparationDetailViewComponent } from '../preparation-detail-view.component';
+import { PreparationDetailPage } from '../preparation-detail.page';
+
+/** What the tests reach of the page beyond its template. */
+interface PageView {
+  ionViewWillEnter(): void;
+  preparation(): DeepReadonly<IPreparation> | undefined;
+  main(): PreparationActionEntry | undefined;
+  power(): MachinePower;
+  menuOpen(): boolean;
+  act(role: string): Promise<void>;
+  more(event: MouseEvent): Promise<void>;
+  switchOn(): Promise<void>;
+  machineSettings(): Promise<void>;
+  fields(): Promise<void>;
+  leave(): Promise<void>;
+}
+
+const SANREMO = {
+  type: PreparationDeviceType.SANREMO_YOU,
+  url: 'http://sanremo',
+  customParams: {},
+} as IPreparation['connectedPreparationDevice'];
+
+describe('PreparationDetailPage', () => {
+  const entries = signal<readonly DeepReadonly<IPreparation>[]>([]);
+  let navigateBack: jasmine.Spy;
+  let trackEvent: jasmine.Spy;
+  let connectDevice: jasmine.Spy;
+  let actions: jasmine.SpyObj<PreparationDetailActions>;
+
+  function configure(providers: unknown[]) {
+    navigateBack = jasmine.createSpy('navigateBack').and.resolveTo(true);
+    trackEvent = jasmine.createSpy('trackEvent');
+    connectDevice = jasmine.createSpy('connectDevice').and.resolveTo();
+    actions = jasmine.createSpyObj<PreparationDetailActions>(
+      'PreparationDetailActions',
+      ['pick', 'run', 'readPower', 'switchPower', 'fields'],
+    );
+    actions.readPower.and.resolveTo('off');
+    actions.run.and.resolveTo(false);
+    entries.set([
+      storedPreparation('a', { name: 'V60 02' }),
+      storedPreparation('b', {
+        name: 'Espresso Sanremo',
+        connectedPreparationDevice: SANREMO,
+      }),
+      storedPreparation('c', { name: 'Chemex', finished: true }),
+    ]);
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: PreparationStore, useValue: { entries } },
+        { provide: NavController, useValue: { navigateBack } },
+        { provide: UIAnalytics, useValue: { trackEvent } },
+        { provide: UIPreparationHelper, useValue: { connectDevice } },
+        { provide: PreparationDetailActions, useValue: actions },
+        ...(providers as never[]),
+      ],
+    });
+    // The detail itself is tested on its own.
+    TestBed.overrideComponent(PreparationDetailPage, {
+      remove: { imports: [PreparationDetailViewComponent] },
+    });
+    TestBed.overrideTemplate(PreparationDetailPage, '');
+  }
+
+  const route = (uuid: string) => ({
+    provide: ActivatedRoute,
+    useValue: { snapshot: { paramMap: convertToParamMap({ uuid }) } },
+  });
+
+  async function open(uuid = 'a'): Promise<PageView> {
+    configure([route(uuid)]);
+    const fixture = TestBed.createComponent(PreparationDetailPage);
+    await fixture.whenStable();
+    return fixture.componentInstance as unknown as PageView;
+  }
+
+  it('shows the method of its route, tracks the opening and asks its machine', async () => {
+    const page = await open('b');
+    page.ionViewWillEnter();
+
+    expect(page.preparation()?.name).toBe('Espresso Sanremo');
+    expect(trackEvent).toHaveBeenCalledOnceWith(
+      PREPARATION_TRACKING.TITLE,
+      PREPARATION_TRACKING.ACTIONS.DETAIL,
+    );
+    expect(actions.readPower.calls.count()).toBe(1);
+    expect(page.power()).toBe('off');
+  });
+
+  it('has Brew in its foot, Barista with a Sanremo YOU, nothing when archived', async () => {
+    expect((await open('a')).main()?.role).toBe('BREW');
+    TestBed.resetTestingModule();
+    expect((await open('b')).main()?.role).toBe('BARISTA');
+    TestBed.resetTestingModule();
+    expect((await open('c')).main()).toBeUndefined();
+  });
+
+  it('carries out the action of the foot and the one picked in the menu', async () => {
+    const page = await open();
+    actions.pick.and.resolveTo(PREPARATION_ACTION.TURN_MACHINE_ON);
+    actions.run.and.resolveTo(true);
+
+    await page.act('BREW');
+    await page.more(new MouseEvent('click'));
+
+    expect(actions.run.calls.allArgs().map((args) => args[1])).toEqual([
+      'BREW',
+      PREPARATION_ACTION.TURN_MACHINE_ON,
+    ]);
+    // Switched: the machine is asked again.
+    expect(actions.readPower.calls.count()).toBe(3);
+    expect(page.menuOpen()).toBeFalse();
+  });
+
+  it('goes back to the list once the method has left it', async () => {
+    const page = await open();
+    actions.run.and.callFake((_preparation, _role, gone) => {
+      gone();
+      return Promise.resolve(false);
+    });
+
+    await page.act(PREPARATION_ACTION.ARCHIVE);
+
+    expect(navigateBack).toHaveBeenCalledOnceWith('/home/profile/preparations');
+  });
+
+  it('goes back when the method is deleted elsewhere', async () => {
+    await open();
+    entries.set([]);
+    TestBed.tick();
+    await Promise.resolve();
+
+    expect(navigateBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('switches the machine on, opens its settings and the fields', async () => {
+    const page = await open('b');
+
+    await page.switchOn();
+    await page.machineSettings();
+    await page.fields();
+
+    expect(actions.switchPower.calls.allArgs()).toEqual([[entries()[1], 'on']]);
+    expect(connectDevice).toHaveBeenCalledOnceWith(entries()[1]);
+    expect(actions.fields.calls.allArgs()).toEqual([[entries()[1]]]);
+  });
+
+  it('does nothing for a method that is not there', async () => {
+    const page = await open('gone');
+
+    await page.act('BREW');
+    await page.more(new MouseEvent('click'));
+    await page.switchOn();
+    await page.machineSettings();
+    await page.fields();
+
+    expect(actions.pick.calls.count()).toBe(0);
+    expect(actions.run.calls.count()).toBe(0);
+    expect(actions.readPower.calls.count()).toBe(0);
+  });
+
+  it('closes as a modal over a brew', async () => {
+    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    configure([{ provide: IonModalToken, useValue: { dismiss } }]);
+    const fixture = TestBed.createComponent(PreparationDetailPage);
+    fixture.componentRef.setInput('uuid', 'a');
+    await fixture.whenStable();
+    const page = fixture.componentInstance as unknown as PageView;
+
+    expect(page.preparation()?.name).toBe('V60 02');
+    await page.leave();
+    expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
+  });
+});

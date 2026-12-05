@@ -22,6 +22,7 @@
       "files": [
         "src/app/info/**/*.scss",
         "src/app/mill/**/*.scss",
+        "src/app/preparation/preparation-detail-page/**/*.scss",
         "src/app/profile/**/*.scss",
         "src/app/settings/group/**/*.scss",
         "src/app/settings/sections/**/*.scss",

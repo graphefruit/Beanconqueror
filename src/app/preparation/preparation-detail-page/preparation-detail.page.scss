@@ -1,0 +1,14 @@
+// The foot of the detail: 56 high, the main action over the full width
+// between the gutters, 48 high.
+.foot {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  padding: var(--bq-space-1) var(--bq-gutter);
+  background: var(--bq-surface-page);
+
+  ion-button {
+    flex: 1;
+    min-height: var(--bq-space-12);
+  }
+}

@@ -174,6 +174,7 @@ export default defineConfig(
       'src/app/info/info-help.component.ts',
       'src/app/info/log/log-content.component.ts',
       'src/app/mill/**/*.ts',
+      'src/app/preparation/preparation-detail-page/**/*.ts',
     ],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {
