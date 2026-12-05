@@ -50,38 +50,39 @@ const ECO_VALUE: Readonly<Record<YoumodEcoMode, number>> = {
   coffeeEco: 2,
 };
 
-/** [244, command, value]; the value is clamped to the range of the command. */
+/**
+ * [244, command, value]. A value outside the range of the command is refused,
+ * never cut: a cut slot would brew another profile, a cut temperature would
+ * be shown as sent while the machine holds a different one.
+ */
 export function encodeYoumodCommand(command: YoumodCommand): number[] {
   switch (command.kind) {
     case 'eco':
       return [YOUMOD_ESCAPE, 1, ECO_VALUE[command.mode]];
     case 'brewSlot':
-      return [YOUMOD_ESCAPE, 2, clamp(Math.round(command.slot), 0, 27)];
+      return [YOUMOD_ESCAPE, 2, scaled(whole(command.slot), 0, 1, 0, 27)];
     case 'stop':
       return [YOUMOD_ESCAPE, 3, 1];
     case 'coffeeTemperature':
-      return [YOUMOD_ESCAPE, 4, scaled(command.celsius, 80, 0.1, 200)];
+      return [YOUMOD_ESCAPE, 4, scaled(command.celsius, 80, 0.1, 0, 200)];
     case 'groupTemperature':
       return [
         YOUMOD_ESCAPE,
         5,
         scaled(
-          Math.min(command.celsius, YOUMOD_MAX_GROUP_CELSIUS),
+          command.celsius,
           80,
           0.1,
-          250,
+          0,
+          (YOUMOD_MAX_GROUP_CELSIUS - 80) * 10,
         ),
       ];
     case 'deckLights':
-      return [YOUMOD_ESCAPE, 7, clamp(Math.round(command.percent), 0, 100)];
+      return [YOUMOD_ESCAPE, 7, scaled(command.percent, 0, 1, 0, 100)];
     case 'backflush':
       return [YOUMOD_ESCAPE, 8, 1];
     case 'purge':
-      return [
-        YOUMOD_ESCAPE,
-        9,
-        clamp(Math.round(command.seconds * 10), 10, 100),
-      ];
+      return [YOUMOD_ESCAPE, 9, scaled(command.seconds, 0, 0.1, 10, 100)];
   }
 }
 
@@ -199,11 +200,22 @@ export class YoumodWriteQueue {
   }
 }
 
-/** round((x − low) / step), clamped to 0..max like the firmware. */
-function scaled(value: number, low: number, step: number, max: number): number {
-  return clamp(Math.round((value - low) / step), 0, max);
+/** round((x − low) / step) within min..max, otherwise OUT_OF_RANGE. */
+function scaled(
+  value: number,
+  low: number,
+  step: number,
+  min: number,
+  max: number,
+): number {
+  const encoded = Math.round((value - low) / step);
+  if (!(encoded >= min && encoded <= max)) {
+    throw new SanremoApiError('OUT_OF_RANGE', String(value));
+  }
+  return encoded;
 }
 
-function clamp(value: number, low: number, high: number): number {
-  return Math.max(low, Math.min(high, value));
+/** 1.5 is no slot; NaN is refused by scaled. */
+function whole(value: number): number {
+  return Number.isInteger(value) ? value : NaN;
 }

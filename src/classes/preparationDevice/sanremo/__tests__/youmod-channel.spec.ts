@@ -48,35 +48,49 @@ describe('YOUmod command channel', () => {
       ]);
     });
 
-    it('clamps each value to the range of its command', () => {
-      expect(encodeYoumodCommand({ kind: 'brewSlot', slot: 40 })).toEqual([
+    it('refuses a value outside the range of its command instead of cutting it', () => {
+      const refused = [
+        { kind: 'brewSlot', slot: 28 },
+        { kind: 'brewSlot', slot: -1 },
+        { kind: 'brewSlot', slot: 1.5 },
+        { kind: 'coffeeTemperature', celsius: 120 },
+        { kind: 'coffeeTemperature', celsius: 70 },
+        { kind: 'coffeeTemperature', celsius: NaN },
+        { kind: 'deckLights', percent: 150 },
+        { kind: 'purge', seconds: 0.2 },
+        { kind: 'purge', seconds: 30 },
+      ] as const;
+
+      for (const command of refused) {
+        expect(() => encodeYoumodCommand(command))
+          .withContext(JSON.stringify(command))
+          .toThrowMatching(
+            (error) =>
+              error instanceof SanremoApiError && error.code === 'OUT_OF_RANGE',
+          );
+      }
+      expect(encodeYoumodCommand({ kind: 'brewSlot', slot: 27 })).toEqual([
         244, 2, 27,
       ]);
       expect(
-        encodeYoumodCommand({ kind: 'coffeeTemperature', celsius: 120 }),
+        encodeYoumodCommand({ kind: 'coffeeTemperature', celsius: 100 }),
       ).toEqual([244, 4, 200]);
-      expect(
-        encodeYoumodCommand({ kind: 'coffeeTemperature', celsius: 70 }),
-      ).toEqual([244, 4, 0]);
-      expect(encodeYoumodCommand({ kind: 'deckLights', percent: 150 })).toEqual(
-        [244, 7, 100],
-      );
-      expect(encodeYoumodCommand({ kind: 'purge', seconds: 0.2 })).toEqual([
+      expect(encodeYoumodCommand({ kind: 'purge', seconds: 1 })).toEqual([
         244, 9, 10,
-      ]);
-      expect(encodeYoumodCommand({ kind: 'purge', seconds: 30 })).toEqual([
-        244, 9, 100,
       ]);
     });
 
     it('keeps the group below the values that start an upload', () => {
       expect(YOUMOD_MAX_GROUP_CELSIUS).toBe(104);
       expect(
-        encodeYoumodCommand({ kind: 'groupTemperature', celsius: 105 }),
+        encodeYoumodCommand({ kind: 'groupTemperature', celsius: 104 }),
       ).toEqual([244, 5, 240]);
-      expect(
+      expect(() =>
         encodeYoumodCommand({ kind: 'groupTemperature', celsius: 104.1 }),
-      ).toEqual([244, 5, 240]);
+      ).toThrowError(SanremoApiError);
+      expect(() =>
+        encodeYoumodCommand({ kind: 'groupTemperature', celsius: 105 }),
+      ).toThrowError(SanremoApiError);
     });
 
     it('allows only the stop during a shot', () => {
