@@ -88,7 +88,7 @@ import { CHOSEN_ROLE } from '../../ui/choice-sheet/choice-sheet.component';
             </p>
             <ion-list class="bq-rows" inset>
               @for (row of group.rows; track row.place) {
-                <ion-item>
+                <ion-item lines="full">
                   <ion-radio
                     [value]="row.place"
                     justify="start"
@@ -115,8 +115,10 @@ import { CHOSEN_ROLE } from '../../ui/choice-sheet/choice-sheet.component';
     </ion-content>
   `,
   styles: `
+    /* As in the frame: the sentence sits right under the head, inset from the cards. */
     .intro {
-      margin: var(--bq-space-2) var(--bq-gutter) 0;
+      margin: 0;
+      padding: 0 calc(2 * var(--bq-gutter)) var(--bq-space-2);
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
@@ -141,12 +143,15 @@ import { CHOSEN_ROLE } from '../../ui/choice-sheet/choice-sheet.component';
 
     ion-radio::part(label) {
       white-space: normal;
+      margin-block: var(--bq-space-1);
       margin-inline-start: var(--bq-space-3);
     }
 
+    /* Name and hint as tight as in the frame: both lines at 1.4. */
     .label,
     .hint {
       display: block;
+      line-height: var(--bq-leading-caption);
     }
 
     .hint {
