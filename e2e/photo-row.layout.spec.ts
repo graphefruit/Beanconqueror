@@ -139,21 +139,34 @@ test('the undo toast after deleting a photo keeps its message readable', async (
   /* eslint-disable playwright/no-raw-locators -- layout checks measure the overlays without their texts */
   await page.locator('photo-popover ion-footer ion-button').last().click();
   const toast = page.locator('ion-toast');
-  const message = toast.locator('[part="message"]');
+  // Ionic first shows a hidden copy of the message and swaps in the read one
+  // a moment later; only the read one counts.
+  const message = toast.locator('[part="message"]:not([aria-hidden])');
   /* eslint-enable playwright/no-raw-locators */
   await expect(message).toBeVisible();
 
-  const { width, toastWidth, scrollWidth, clientWidth } =
-    await message.evaluate((element) => ({
-      width: element.getBoundingClientRect().width,
-      toastWidth: element.closest('[part="wrapper"]')!.getBoundingClientRect()
-        .width,
-      scrollWidth: element.scrollWidth,
-      clientWidth: element.clientWidth,
-    }));
-  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
-  // Not squeezed beside the buttons to a few letters.
-  expect(width).toBeGreaterThan(toastWidth / 2);
+  // Measured from the toast in one go and retried: the swap can replace the
+  // message between finding and measuring it.
+  await expect(async () => {
+    const sizes = await toast.evaluate((host) => {
+      const wrapper = host.shadowRoot?.querySelector('[part="wrapper"]');
+      const text = wrapper?.querySelector(
+        '[part="message"]:not([aria-hidden])',
+      );
+      return wrapper && text
+        ? {
+            width: text.getBoundingClientRect().width,
+            toastWidth: wrapper.getBoundingClientRect().width,
+            scrollWidth: text.scrollWidth,
+            clientWidth: text.clientWidth,
+          }
+        : null;
+    });
+    expect(sizes).not.toBeNull();
+    expect(sizes!.scrollWidth).toBeLessThanOrEqual(sizes!.clientWidth);
+    // Not squeezed beside the buttons to a few letters.
+    expect(sizes!.width).toBeGreaterThan(sizes!.toastWidth / 2);
+  }).toPass();
   await expect(toast.getByRole('button')).toHaveCount(2);
   for (const button of await toast.getByRole('button').all()) {
     await expect(button).toBeInViewport({ ratio: 1 });
