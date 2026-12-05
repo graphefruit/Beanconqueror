@@ -114,6 +114,10 @@ export class MachineAddressComponent {
 
   protected typed(event: Event): void {
     this.url.set((event.target as HTMLInputElement).value);
+    // What went wrong and "Save anyway" belong to the address that was checked.
+    if (!this.checking()) {
+      this.status.set('idle');
+    }
   }
 
   /** Asks the machine at the address; on an answer, the address is taken. */

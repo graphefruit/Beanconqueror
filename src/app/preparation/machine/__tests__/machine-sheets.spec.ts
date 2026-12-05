@@ -282,6 +282,22 @@ describe('machine sheets', () => {
       buttonNamed(element, 'PREPARATION_MACHINE_SAVE_ANYWAY').click();
       expect(dismiss).toHaveBeenCalledWith('http://10.0.0.2', SHEET_DONE);
     });
+
+    it('takes no address typed after the check that did not answer', async () => {
+      link.reachable.and.resolveTo('timeout');
+      const { fixture, element, input } = open();
+      buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      type(input, '192.168.');
+      fixture.detectChanges();
+
+      expect(
+        buttonNamed(element, 'PREPARATION_MACHINE_SAVE_ANYWAY'),
+      ).toBeUndefined();
+      expect(element.querySelector('app-machine-problem')).toBeNull();
+    });
   });
 
   it('keeps lagState in step with the sheet texts', () => {
