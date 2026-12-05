@@ -1,10 +1,15 @@
+import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { buildEquipmentUsage } from '../../brews/brew-usage.store';
 import {
+  detailMachine,
   detailTools,
   lastSuccess,
   ownFieldCount,
   preparationUsageFacts,
   showsNote,
+  successFacts,
+  usageParts,
 } from '../preparation-detail-rules';
 import { storedBrew, storedPreparation } from './preparation-fixtures';
 
@@ -105,5 +110,148 @@ describe('showsNote and ownFieldCount', () => {
 
     expect(ownFieldCount(own)).toBe(on);
     expect(ownFieldCount(template)).toBeUndefined();
+  });
+});
+
+describe('usageParts', () => {
+  it('names brews, the last brew, beans, kilograms and the mean rating', () => {
+    expect(
+      usageParts({
+        brews: 412,
+        lastAt: 400,
+        beans: 23,
+        grams: 6200,
+        meanRating: 4.2,
+      }),
+    ).toEqual([
+      { kind: 'brews', value: 412 },
+      { kind: 'last', value: 400 },
+      { kind: 'beans', value: 23 },
+      { kind: 'kg', value: 6.2 },
+      { kind: 'rating', value: 4.2 },
+    ]);
+  });
+
+  it('leaves out what is not known, and says "0 brews" alone', () => {
+    expect(
+      usageParts({
+        brews: 2,
+        lastAt: -1,
+        beans: 0,
+        grams: 0,
+        meanRating: undefined,
+      }),
+    ).toEqual([{ kind: 'brews', value: 2 }]);
+    expect(
+      usageParts({
+        brews: 0,
+        lastAt: undefined,
+        beans: 0,
+        grams: 0,
+        meanRating: undefined,
+      }),
+    ).toEqual([{ kind: 'brews', value: 0 }]);
+  });
+});
+
+describe('successFacts', () => {
+  it('takes dose, water, ratio, time, grind size and rating of the brew', () => {
+    expect(
+      successFacts(
+        storedBrew('b1', 300, {
+          bean: 'kenia',
+          grind_weight: 15,
+          brew_quantity: 250,
+          brew_beverage_quantity: 230,
+          brew_time: 165,
+          grind_size: '24',
+          rating: 4.5,
+        }),
+        false,
+      ),
+    ).toEqual({
+      uuid: 'b1',
+      at: 300,
+      bean: 'kenia',
+      dose: 15,
+      water: 250,
+      ratio: 16.7,
+      seconds: 165,
+      grind: '24',
+      rating: 4.5,
+    });
+  });
+
+  it('takes the beverage of an espresso, and of several beans the first', () => {
+    const facts = successFacts(
+      storedBrew('b2', 0, {
+        bean: '',
+        bean_parts: [{ bean: 'brazil' }, { bean: 'kenia' }],
+        grind_weight: 18,
+        brew_quantity: 0,
+        brew_beverage_quantity: 36,
+      }),
+      true,
+    );
+
+    expect(facts.bean).toBe('brazil');
+    expect(facts.water).toBe(36);
+    expect(facts.ratio).toBe(2);
+  });
+
+  it('has no ratio without dose or water, and no time for a brew without one', () => {
+    const facts = successFacts(
+      storedBrew('b3', -5, { grind_weight: 15 }),
+      false,
+    );
+
+    expect(facts.ratio).toBeUndefined();
+    expect(facts.at).toBeUndefined();
+    expect(facts.seconds).toBe(0);
+    expect(facts.grind).toBe('');
+    expect(facts.bean).toBeUndefined();
+  });
+});
+
+describe('detailMachine', () => {
+  const machine = (type: PreparationDeviceType, finished = false) =>
+    storedPreparation('p1', {
+      finished,
+      connectedPreparationDevice: {
+        type,
+        url: 'http://machine',
+        customParams: {},
+      } as IPreparation['connectedPreparationDevice'],
+    });
+
+  it('is none without a connected machine', () => {
+    expect(detailMachine(storedPreparation('p1'), 'checking')).toBeUndefined();
+  });
+
+  it('says the state of a machine that can be switched, and offers to switch it on in standby', () => {
+    const sanremo = machine(PreparationDeviceType.SANREMO_YOU);
+
+    expect(detailMachine(sanremo, 'off')).toEqual({
+      type: PreparationDeviceType.SANREMO_YOU,
+      bluetooth: false,
+      state: 'standby',
+      switchOn: true,
+    });
+    expect(detailMachine(sanremo, 'on')?.switchOn).toBeFalse();
+    expect(detailMachine(sanremo, 'checking')?.state).toBeUndefined();
+    expect(detailMachine(sanremo, 'offline')?.state).toBe('offline');
+  });
+
+  it('switches no archived machine, and names the way of the others', () => {
+    expect(
+      detailMachine(machine(PreparationDeviceType.SANREMO_YOU, true), 'off')
+        ?.switchOn,
+    ).toBeFalse();
+    expect(detailMachine(machine(PreparationDeviceType.MOVE2), 'off')).toEqual({
+      type: PreparationDeviceType.MOVE2,
+      bluetooth: true,
+      state: undefined,
+      switchOn: false,
+    });
   });
 });
