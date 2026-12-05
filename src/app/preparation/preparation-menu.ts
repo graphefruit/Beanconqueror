@@ -1,6 +1,10 @@
 import { computed, inject, Service, Signal, signal } from '@angular/core';
 
-import { ModalController, NavController } from '@ionic/angular';
+import {
+  ModalController,
+  NavController,
+  PopoverController,
+} from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
@@ -92,6 +96,7 @@ export class PreparationMenu {
   private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
   private readonly modalController = inject(ModalController);
+  private readonly popoverController = inject(PopoverController);
   private readonly navController = inject(NavController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
@@ -149,9 +154,16 @@ export class PreparationMenu {
         switchable ? power : undefined,
       ),
     ];
+    // Below its card, flush with its inner edge; in the detail below "…".
+    const target = event.target instanceof Element ? event.target : null;
+    const card = target?.closest('app-list-row');
+    const anchor = card ?? target?.closest('ion-button, button') ?? target;
     return ActionsPopoverComponent.pick(this.modalController, {
       id: 'preparation-popover-actions',
       openedBy: event,
+      anchor: anchor
+        ? { element: anchor, popovers: this.popoverController, card: !!card }
+        : undefined,
       items,
       breakpoints: [0, 0.75, 1],
       initialBreakpoint: 0.75,
@@ -267,7 +279,7 @@ export class PreparationMenu {
           role: entry.role,
           translationKey: this.label(entry),
           icon: entry.icon,
-          iconColor: entry.danger ? 'var(--bq-text-accent)' : undefined,
+          danger: entry.danger,
           visible: computed(() => shows(entry.role)),
         }),
       ),

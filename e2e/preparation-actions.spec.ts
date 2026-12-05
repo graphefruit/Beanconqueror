@@ -42,7 +42,7 @@ test('the menu groups editing, the brews and archiving, Restore for an archived 
   expect(await preparationMenuEntries(page, PREPARATIONS.v60)).toEqual([
     'Edit',
     'Details',
-    'Show brews · 5',
+    'Brews · 5',
     'Brew',
     'Duplicate',
     'Archive',
@@ -61,7 +61,7 @@ test('the menu groups editing, the brews and archiving, Restore for an archived 
   expect(await preparationMenuEntries(page, PREPARATIONS.archived)).toEqual([
     'Edit',
     'Details',
-    'Show brews · 1',
+    'Brews · 1',
     'Duplicate',
     'Restore',
     'Delete',
@@ -286,12 +286,12 @@ test('a method with brews is archived instead, or deleted with its brews', async
     .toBe(data.BREWS.length - 5);
 });
 
-test('"Show brews" lists the brews of the method, newest first', async ({
+test('"Brews" lists the brews of the method, newest first', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
-  await preparationAction(page, PREPARATIONS.v60, 'Show brews · 5');
+  await preparationAction(page, PREPARATIONS.v60, 'Brews · 5');
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   // The page behind the dialog is hidden, so these are the brews of the dialog.

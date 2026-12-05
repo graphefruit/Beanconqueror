@@ -91,6 +91,15 @@ $bq-on-action-primary: #ffffff;
   --bq-surface-card-open: var(--bq-surface-card);
   --bq-shadow-card-open: 0 10px 24px rgba(33, 25, 20, 0.16);
   --bq-card-edge-open: transparent;
+  // The "+" of a list over its cards.
+  --bq-shadow-fab: 0 4px 12px rgba(33, 25, 20, 0.22);
+  // Sheets and menus of the concept: between page and card, lighter than the
+  // page in light mode and darker than a card in dark mode.
+  --bq-surface-sheet: color-mix(
+    in srgb,
+    var(--bq-surface-page) 40%,
+    var(--bq-surface-card)
+  );
   // Keyboard focus: 3px ring 2px away from the element (12.5:1 on cream).
   // Coral fills only reach 3.31:1 against the ring, so they get a double ring:
   // the gap colour fills the offset and separates fill and ring.
@@ -375,6 +384,7 @@ brew-timer,
   --bq-surface-card-open: #33291f;
   --bq-shadow-card-open: 0 8px 24px rgba(0, 0, 0, 0.45);
   --bq-card-edge-open: rgba(234, 217, 196, 0.45);
+  --bq-shadow-fab: 0 4px 12px rgba(0, 0, 0, 0.5);
   --bq-focus-ring: var(--bq-palette-white);
   --bq-focus-ring-gap: var(--bq-palette-espresso-900);
 

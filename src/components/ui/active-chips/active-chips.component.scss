@@ -1,11 +1,11 @@
-// Under the search, 8 apart: chips 32 high (a touch target of 44) and the
-// count beside them.
+// Under the search, which keeps 8 below it, and 8 above the list: chips 32
+// high (a touch target of 44) and the count beside them.
 :host {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--bq-space-2);
-  padding: var(--bq-space-2) var(--bq-gutter) 0;
+  padding: 0 var(--bq-gutter) var(--bq-space-2);
 }
 
 .chips {

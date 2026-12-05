@@ -95,7 +95,7 @@ test('preparation page and dialogs', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
 
-  await preparationAction(page, PREPARATIONS.v60, 'Show brews · 5');
+  await preparationAction(page, PREPARATIONS.v60, 'Brews · 5');
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   await shot(page, 'show-brews');
   await closeDialog(page);

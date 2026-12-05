@@ -5,7 +5,11 @@ import '../../../services/uiPreparationHelper';
 import { Signal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController, NavController } from '@ionic/angular';
+import {
+  ModalController,
+  NavController,
+  PopoverController,
+} from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -70,6 +74,7 @@ async function settle(): Promise<void> {
 describe('PreparationMenu', () => {
   let menu: PreparationMenu;
   let items: PopoverItem[];
+  let anchor: { element: Element; card?: boolean } | undefined;
   let runner: jasmine.SpyObj<PreparationActionRunner>;
   let commands: jasmine.SpyObj<PreparationCommands>;
   let helper: jasmine.SpyObj<UIPreparationHelper>;
@@ -118,6 +123,7 @@ describe('PreparationMenu', () => {
     spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(device);
     spyOn(ActionsPopoverComponent, 'pick').and.callFake((_modals, options) => {
       items = options.items;
+      anchor = options.anchor;
       return Promise.resolve('EDIT');
     });
     TestBed.configureTestingModule({
@@ -140,6 +146,7 @@ describe('PreparationMenu', () => {
         { provide: UIToast, useValue: toast },
         { provide: UILog, useValue: log },
         { provide: ModalController, useValue: {} },
+        { provide: PopoverController, useValue: {} },
         { provide: NavController, useValue: { navigateForward } },
         { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
       ],
@@ -165,11 +172,37 @@ describe('PreparationMenu', () => {
     const brews = items.find(
       (item) => item.itemType === 'action' && item.role === 'SHOW_BREWS',
     ) as PopoverAction;
-    expect(brews.translationKey).toBe('POPOVER_SHOW_BREWS · 412');
+    expect(brews.translationKey).toBe('PREPARATION_MENU_BREWS · 412');
+    const remove = items.find(
+      (item) => item.itemType === 'action' && item.role === 'DELETE',
+    ) as PopoverAction;
+    expect(remove.danger).toBeTrue();
     expect(items.filter((item) => item.itemType === 'divider').length).toBe(2);
     expect(
       items.filter((item) => item.itemType === 'status').filter(visible),
     ).toEqual([]);
+  });
+
+  it('stands below the card it was opened on, else below its button', async () => {
+    const card = document.createElement('app-list-row');
+    const place = document.createElement('button');
+    card.append(place);
+    const click = new MouseEvent('click');
+    spyOnProperty(click, 'target').and.returnValue(place);
+
+    await menu.pick(method(), click);
+
+    expect(anchor.element).toBe(card);
+    expect(anchor.card).toBeTrue();
+
+    const head = document.createElement('ion-button');
+    const inDetail = new MouseEvent('click');
+    spyOnProperty(inDetail, 'target').and.returnValue(head);
+
+    await menu.pick(method(), inDetail, 'more', true);
+
+    expect(anchor.element).toBe(head);
+    expect(anchor.card).toBeFalse();
   });
 
   it('starts with the hint on the first long press on this device only', async () => {

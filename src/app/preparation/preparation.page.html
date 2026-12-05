@@ -1,5 +1,5 @@
 <ion-header>
-  <app-header singleLine title="">
+  <app-header class="bq-list-bar" singleLine title="">
     <ion-back-button
       header-slot="start"
       class="bq-backlink"
@@ -22,7 +22,7 @@
   >
     <!-- Right after the search when tabbing; it floats over the bottom end of the page. -->
     <ion-fab class="add" vertical="bottom" horizontal="end">
-      <ion-fab-button color="accent" [attr.aria-label]="'ADD_PREPARATION' | translate" (click)="add()">
+      <ion-fab-button class="bq-fab" color="accent" [attr.aria-label]="'ADD_PREPARATION' | translate" (click)="add()">
         <ion-icon name="add" aria-hidden="true" />
       </ion-fab-button>
     </ion-fab>

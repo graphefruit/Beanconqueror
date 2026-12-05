@@ -106,10 +106,77 @@ $bq-page: ':where(.bq-page):is(html *)';
     padding-inline-end: calc(var(--bq-space-3) + 1.375rem + var(--bq-space-2));
   }
 
-  // The search of a list head (app-list-head) is as high as the button beside
-  // it. Ionic renders the field in the light DOM.
-  ion-searchbar.bq-search .searchbar-input {
-    min-height: var(--bq-touch-target);
+  // The search of a list head (app-list-head, V4 2.1): as high as the button
+  // beside it plus its 1px edge, the magnifier 20 at 12 from the edge and 8
+  // before the text, 4 at the end; the clear button (44) only with a text.
+  // Ionic renders the field in the light DOM.
+  ion-searchbar.bq-search {
+    --bq-search-icon: calc(var(--bq-space-4) + var(--bq-space-1));
+    --box-shadow: none;
+    --icon-color: var(--bq-text-secondary);
+
+    .searchbar-input {
+      min-height: calc(
+        var(--bq-touch-target) + 2 * var(--bq-field-border-width)
+      );
+      padding-block: 0;
+      padding-inline: calc(var(--bq-space-3) + var(--bq-search-icon) + var(--bq-space-2))
+        var(--bq-space-1);
+      border: var(--bq-field-border-width) solid var(--bq-border-strong);
+      font-size: var(--bq-type-input);
+    }
+
+    &.searchbar-has-value .searchbar-input {
+      padding-inline-end: calc(var(--bq-space-1) + var(--bq-touch-target));
+    }
+
+    .searchbar-search-icon {
+      inset-block-start: calc(50% - var(--bq-search-icon) / 2);
+      inset-inline-start: calc(var(--bq-field-border-width) + var(--bq-space-3));
+      width: var(--bq-search-icon);
+      height: var(--bq-search-icon);
+    }
+
+    .searchbar-clear-button {
+      inset-inline-end: calc(var(--bq-field-border-width) + var(--bq-space-1));
+      width: var(--bq-touch-target);
+      height: 100%;
+    }
+  }
+
+  // The bar of a V4 list above its title: Back in one row of 44.
+  app-header.bq-list-bar ion-toolbar.bq-head {
+    --min-height: var(--bq-touch-target);
+  }
+
+  // The "+" of a V4 list (V4 12.3).
+  ion-fab-button.bq-fab {
+    --box-shadow: var(--bq-shadow-fab);
+  }
+
+  // A menu at its anchor (ActionsPopoverComponent, V4 12.3): 250 wide below
+  // the card, flush with its inner edge. Near the end of the screen Ionic
+  // stretches the box to the bottom edge, so the menu draws its own surface
+  // and the box stays clear.
+  ion-popover.bq-menu {
+    --width: min(250px, calc(100% - 2 * var(--bq-gutter)));
+    --background: transparent;
+    --box-shadow: none;
+    --offset-y: var(--bq-space-1);
+  }
+
+  ion-popover.bq-menu-card {
+    --offset-x: calc(-1 * var(--bq-card-pad));
+  }
+
+  ion-popover.bq-menu::part(content) {
+    overflow: visible;
+    border: 0;
+    pointer-events: none;
+  }
+
+  ion-popover.bq-menu-card:dir(rtl) {
+    --offset-x: var(--bq-card-pad);
   }
 
   // ── Head: ion-toolbar.bq-head ─────────────────────────────────────────────
@@ -138,15 +205,19 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // The V4 lists name the page Back leads to: "‹ Profile" in the accent,
   // as written, not in capitals.
+  // The chevron (20) 4 from its edge, 2 before the word, 8 after it.
   ion-toolbar.bq-head ion-back-button.bq-backlink {
     // Inside a toolbar Ionic colours Back with the toolbar's colour.
     --ion-toolbar-color: var(--bq-text-accent);
     --color: var(--bq-text-accent);
+    --padding-start: var(--bq-space-1);
+    --padding-end: var(--bq-space-2);
     min-height: var(--bq-touch-target);
     font-size: var(--bq-type-body);
   }
 
   ion-toolbar.bq-head ion-back-button.bq-backlink::part(text) {
+    padding-inline: calc(var(--bq-space-1) / 2) 0;
     font-weight: 600;
     letter-spacing: normal;
     text-transform: none;
@@ -410,20 +481,10 @@ $bq-page: ':where(.bq-page):is(html *)';
   ion-modal.bq-sheet {
     --height: auto;
     --max-height: calc(100% - var(--bq-space-8));
-    // The sheet surface of the concept: between page and card, lighter than
-    // the page in light mode and darker than a card in dark mode.
-    --background: color-mix(
-      in srgb,
-      var(--bq-surface-page) 40%,
-      var(--bq-surface-card)
-    );
+    --background: var(--bq-surface-sheet);
 
     :is(ion-content, ion-toolbar) {
-      --background: color-mix(
-        in srgb,
-        var(--bq-surface-page) 40%,
-        var(--bq-surface-card)
-      );
+      --background: var(--bq-surface-sheet);
     }
   }
 

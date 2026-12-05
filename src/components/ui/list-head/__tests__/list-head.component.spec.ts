@@ -48,7 +48,23 @@ describe('ListHeadComponent', () => {
     await fixture.whenStable();
   }
 
+  /** What the field does when its width changes. */
+  let resized: () => void;
+
   beforeEach(async () => {
+    spyOn(window, 'ResizeObserver').and.callFake(
+      class {
+        public constructor(callback: () => void) {
+          resized = callback;
+        }
+        public observe(): void {
+          // Resizes come from the test.
+        }
+        public disconnect(): void {
+          // Nothing to stop.
+        }
+      } as unknown as (callback: ResizeObserverCallback) => ResizeObserver,
+    );
     TestBed.configureTestingModule({
       imports: [HostComponent, TranslateModule.forRoot()],
     });
@@ -105,6 +121,34 @@ describe('ListHeadComponent', () => {
     await settle();
     expect(element().querySelector('.search-row')).toBeNull();
     expect(element().querySelector('h1')).not.toBeNull();
+  });
+
+  it('lines up with the list beside the gutters of a tablet', () => {
+    expect(element().querySelector('app-list-head').classList).toContain(
+      'list-head',
+    );
+  });
+
+  it('says only the short word in the field where its name does not fit', async () => {
+    const search = element().querySelector<
+      HTMLElement & { placeholder: string }
+    >('ion-searchbar');
+    search.style.display = 'block';
+    search.style.flex = 'none';
+    // The app's font settings leave the shorthand "font" empty.
+    const input = search.querySelector('input');
+    input.style.fontSize = '16px';
+    input.style.fontFeatureSettings = '"ss04"';
+
+    search.style.width = '400px';
+    resized();
+    await settle();
+    expect(search.placeholder).toBe('Mühlen durchsuchen');
+
+    search.style.width = '120px';
+    resized();
+    await settle();
+    expect(search.placeholder).toBe('LIST_HEAD_SEARCH_SHORT');
   });
 
   it('reports what is typed into the search', () => {

@@ -1,5 +1,5 @@
 <ion-header>
-  <app-header singleLine title="">
+  <app-header class="bq-list-bar" singleLine title="">
     <ion-back-button
       header-slot="start"
       class="bq-backlink"
@@ -72,7 +72,7 @@
       <!-- Last in the list: it floats over the bottom right corner of the list; not beside an open form. -->
       @if (!paneForming()) {
         <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-          <ion-fab-button color="accent" [attr.aria-label]="'ADD_MILL' | translate" (click)="add()">
+          <ion-fab-button class="bq-fab" color="accent" [attr.aria-label]="'ADD_MILL' | translate" (click)="add()">
             <ion-icon name="add" aria-hidden="true" />
           </ion-fab-button>
         </ion-fab>

@@ -40,7 +40,7 @@ const A = PREPARATION_ACTION;
 const EDIT: PreparationActionEntry = {
   role: A.EDIT,
   translationKey: 'EDIT',
-  icon: 'beanconqueror-edit',
+  icon: 'pencil-outline',
 };
 
 const MAIN: Readonly<
@@ -49,7 +49,7 @@ const MAIN: Readonly<
   BREW: {
     role: 'BREW',
     translationKey: 'PREPARATION_ACTION_BREW',
-    icon: 'beanconqueror-cup',
+    icon: 'cafe-outline',
   },
   BARISTA: {
     role: 'BARISTA',
@@ -112,7 +112,7 @@ function entry(
   return { role, translationKey, icon };
 }
 
-const DETAIL = entry(A.DETAIL, 'DETAIL', 'beanconqueror-detail');
+const DETAIL = entry(A.DETAIL, 'DETAIL', 'list-outline');
 const DUPLICATE = entry(
   A.REPEAT,
   'PREPARATION_ACTION_DUPLICATE',
@@ -125,9 +125,9 @@ const STANDBY = entry(
   'MACHINE_POWER_STANDBY',
   'power-outline',
 );
-const ARCHIVE = entry(A.ARCHIVE, 'ARCHIVE', 'beanconqueror-finished');
+const ARCHIVE = entry(A.ARCHIVE, 'ARCHIVE', 'archive-outline');
 const DELETE: PreparationActionEntry = {
-  ...entry(A.DELETE, 'DELETE', 'beanconqueror-delete'),
+  ...entry(A.DELETE, 'DELETE', 'trash-outline'),
   danger: true,
 };
 
@@ -148,7 +148,7 @@ export function preparationMenu(
     !archived && switchesMachinePower(preparation.connectedPreparationDevice);
   const power = machinePowerMenu(context.power);
   const brews: PreparationActionEntry = {
-    ...entry(A.SHOW_BREWS, 'POPOVER_SHOW_BREWS', 'beanconqueror-brew'),
+    ...entry(A.SHOW_BREWS, 'PREPARATION_MENU_BREWS', 'reorder-three-outline'),
     count: context.brews,
   };
   return [

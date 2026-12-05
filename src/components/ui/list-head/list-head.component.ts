@@ -1,15 +1,52 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  effect,
+  ElementRef,
   input,
   output,
+  signal,
+  viewChild,
 } from '@angular/core';
 
 import { IonIcon, IonSearchbar } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { optionsOutline } from 'ionicons/icons';
 
+import { TranslatePipe } from '@ngx-translate/core';
+
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
+
+type StencilElement = HTMLElement & {
+  componentOnReady?: () => Promise<unknown>;
+};
+
+let ruler: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * Whether `text` fits the text room of the search field `field`: its width
+ * less the room its input keeps for the magnifier and the end.
+ */
+function fitsField(field: HTMLElement, text: string): boolean {
+  const input = field.querySelector('input');
+  if (!input) {
+    return true;
+  }
+  const style = getComputedStyle(input);
+  const room =
+    field.getBoundingClientRect().width -
+    parseFloat(style.paddingInlineStart) -
+    parseFloat(style.paddingInlineEnd) -
+    parseFloat(style.borderInlineStartWidth) -
+    parseFloat(style.borderInlineEndWidth);
+  ruler ??= document.createElement('canvas').getContext('2d');
+  if (!ruler) {
+    return true;
+  }
+  // The shorthand is empty where a part cannot be written in it.
+  ruler.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  return ruler.measureText(text).width <= room;
+}
 
 /**
  * The head of a list (V4 2.1): its title, the search and beside it the one
@@ -20,17 +57,21 @@ import { SearchbarNameDirective } from '../../../directive/searchbar-name.direct
 @Component({
   selector: 'app-list-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonSearchbar, IonIcon, SearchbarNameDirective],
+  host: { class: 'list-head' },
+  imports: [IonSearchbar, IonIcon, SearchbarNameDirective, TranslatePipe],
   styleUrl: './list-head.component.scss',
   template: `
     <h1 class="title" tabindex="-1" [id]="titleId()">{{ title() }}</h1>
     @if (searchable()) {
       <div class="search-row">
         <ion-searchbar
+          #field
           class="bq-search"
           role="search"
           [value]="query()"
-          [placeholder]="searchName()"
+          [placeholder]="
+            fits() ? searchName() : ('LIST_HEAD_SEARCH_SHORT' | translate)
+          "
           [searchName]="searchName()"
           (ionInput)="search($event)"
         />
@@ -72,8 +113,25 @@ export class ListHeadComponent {
   /** The button to sort and filter was chosen. */
   public readonly filter = output<void>();
 
+  /** Whether the name fits the field as its placeholder; else "Search". */
+  protected readonly fits = signal(true);
+  private readonly field = viewChild('field', { read: ElementRef });
+
   public constructor() {
     addIcons({ optionsOutline });
+    // Measured like the field draws it: the width follows screen and text size.
+    effect((onCleanup) => {
+      const field = this.field()?.nativeElement as StencilElement | undefined;
+      const name = this.searchName();
+      if (!field) {
+        return;
+      }
+      const measure = () => this.fits.set(fitsField(field, name));
+      const observer = new ResizeObserver(measure);
+      observer.observe(field);
+      void field.componentOnReady?.().then(measure);
+      onCleanup(() => observer.disconnect());
+    });
   }
 
   protected search(event: CustomEvent<{ value?: string | null }>): void {

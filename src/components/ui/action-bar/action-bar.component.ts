@@ -6,6 +6,8 @@ import {
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { ellipsisHorizontal } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -47,7 +49,7 @@ export interface BarAction {
           [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: name() }"
           (click)="more.emit($event)"
         >
-          <ion-icon name="beanconqueror-dots" aria-hidden="true" />
+          <ion-icon name="ellipsis-horizontal" aria-hidden="true" />
           <span>{{ 'ACTION_BAR_MORE' | translate }}</span>
         </button>
       </div>
@@ -63,4 +65,8 @@ export class ActionBarComponent {
   public readonly action = output<string>();
   /** "More" was chosen; the click, so the menu can take the name of the button. */
   public readonly more = output<MouseEvent>();
+
+  public constructor() {
+    addIcons({ ellipsisHorizontal });
+  }
 }

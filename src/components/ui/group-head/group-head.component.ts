@@ -8,8 +8,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   selector: 'app-group-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
+    /* A row of 44 with the heading 16 below its top, 8 above the group. */
     :host {
       display: block;
+      box-sizing: border-box;
+      min-height: calc(var(--bq-touch-target) + var(--bq-space-2));
       padding: var(--bq-space-4) var(--bq-gutter) var(--bq-space-2);
     }
 
@@ -17,7 +20,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       margin: 0;
       font-size: var(--bq-type-lead);
       font-weight: 700;
-      line-height: var(--bq-leading-heading);
+      line-height: var(--bq-leading-caption);
       color: var(--bq-text-primary);
       overflow-wrap: anywhere;
     }

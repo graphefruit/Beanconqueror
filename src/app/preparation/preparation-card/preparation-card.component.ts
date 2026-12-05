@@ -10,7 +10,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline } from 'ionicons/icons';
+import {
+  cafeOutline,
+  chevronForwardOutline,
+  pencilOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
@@ -200,6 +204,7 @@ export class PreparationCardComponent {
   }
 
   public constructor() {
-    addIcons({ chevronForwardOutline });
+    // The icons of the bar (preparation-action-rules).
+    addIcons({ cafeOutline, chevronForwardOutline, pencilOutline });
   }
 }

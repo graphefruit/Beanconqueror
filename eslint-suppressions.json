@@ -2353,11 +2353,6 @@
       "count": 1
     }
   },
-  "src/components/actions-popover/actions-popover.component.ts": {
-    "@angular-eslint/prefer-signals": {
-      "count": 2
-    }
-  },
   "src/components/ai-import-photo-gallery/__tests__/ai-import-photo-gallery.component.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5

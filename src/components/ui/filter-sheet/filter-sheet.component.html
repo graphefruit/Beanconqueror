@@ -19,7 +19,7 @@
     <ion-list class="bq-rows">
       <ion-radio-group [value]="sort()" (ionChange)="chooseSort($event.detail.value)">
         @for (option of model().sorts; track option.value) {
-          <ion-item>
+          <ion-item lines="full">
             <ion-radio [value]="option.value" justify="start" labelPlacement="end">{{ option.label }}</ion-radio>
           </ion-item>
         }
@@ -31,7 +31,7 @@
     <ion-list class="bq-rows">
       <ion-radio-group [value]="order()" (ionChange)="chooseOrder($event.detail.value)">
         @for (label of orders(); track $index) {
-          <ion-item>
+          <ion-item lines="full">
             <ion-radio [value]="'' + $index" justify="start" labelPlacement="end">{{ label }}</ion-radio>
           </ion-item>
         }
@@ -45,7 +45,7 @@
         @for (option of model().shows; track option.value) {
           <ion-segment-button [value]="option.value">
             <!-- The count is said with the option and shown in the line below. -->
-            <ion-label>{{ option.label }}<span class="visually-hidden">, {{ option.count }}</span></ion-label>
+            <span class="option">{{ option.label }}<span class="visually-hidden">, {{ option.count }}</span></span>
           </ion-segment-button>
         }
       </ion-segment>

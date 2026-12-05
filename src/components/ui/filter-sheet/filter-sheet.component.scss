@@ -1,5 +1,33 @@
 // Sections 8 below the head, the order 12 below the sort, the others 24;
 // legends 14/600 in the secondary text, 8 above their rows.
+// The head: close (44), the title 4 after it at the start, Reset at the end.
+// 12 above the head (52) leave room for the grip of the sheet.
+ion-toolbar {
+  --min-height: calc(
+    var(--bq-space-3) + var(--bq-touch-target) + var(--bq-space-2)
+  );
+  --padding-top: var(--bq-space-3);
+  --padding-start: var(--bq-space-1);
+  --padding-end: var(--bq-space-1);
+}
+
+ion-buttons {
+  margin: 0;
+}
+
+ion-buttons[slot='start'] ion-button {
+  --padding-start: 0;
+  --padding-end: 0;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  margin: 0;
+}
+
+ion-title {
+  padding-inline: var(--bq-space-1) 0;
+  text-align: start;
+}
+
 .title {
   margin: 0;
   font-size: var(--bq-type-subhead);
@@ -7,8 +35,23 @@
   line-height: var(--bq-leading-heading);
 }
 
+// A text button as written; dimmed to the secondary text while nothing
+// differs from the default.
 .reset {
-  font-weight: 600;
+  --padding-start: var(--bq-space-2);
+  --padding-end: var(--bq-space-2);
+  --color: var(--bq-text-accent);
+  min-height: var(--bq-touch-target);
+  margin: 0;
+  font-size: var(--bq-type-body);
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+
+  &.button-disabled {
+    --color: var(--bq-text-secondary);
+    opacity: 1;
+  }
 }
 
 ion-content {
@@ -47,8 +90,65 @@ ion-list.bq-rows {
   margin: 0;
 }
 
+// Radio 20 at the edge of the card, 12 before its word; hairlines from edge
+// to edge between the rows.
+ion-item:last-of-type {
+  --border-width: 0;
+}
+
+ion-radio {
+  --color: var(--bq-border-strong);
+}
+
 ion-radio::part(label) {
+  margin-inline-start: var(--bq-space-3);
   white-space: normal;
+}
+
+// Show: a track of the field colour inside an edge, the chosen option a
+// white pill; 32 high, a touch target of 44 around each option.
+ion-segment {
+  gap: calc(var(--bq-space-1) / 2);
+  padding: calc(var(--bq-space-1) / 2);
+  border: 1px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-surface-icon);
+}
+
+ion-segment-button {
+  --background: transparent;
+  --background-checked: transparent;
+  --color: var(--bq-text-primary);
+  --color-checked: var(--bq-text-primary);
+  --indicator-box-shadow:
+    inset 0 0 0 1px var(--bq-border-strong), var(--bq-shadow-segment);
+  --padding-start: var(--bq-space-3);
+  --padding-end: var(--bq-space-3);
+  min-height: var(--bq-space-8);
+  border-radius: var(--bq-radius-pill);
+  box-shadow: none;
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1.5 * var(--bq-space-1)) 0;
+  }
+
+  &::part(indicator) {
+    inset: 0;
+  }
+
+  &::part(indicator-background) {
+    border-radius: var(--bq-radius-pill);
+  }
+}
+
+.option {
+  line-height: var(--bq-leading-caption);
 }
 
 .counts {
@@ -104,12 +204,19 @@ ion-radio::part(label) {
   }
 }
 
+// The foot stands off the content by its hairline only; its button is 48.
+ion-footer {
+  box-shadow: none;
+}
+
 .foot {
   padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
   border-block-start: 1px solid var(--bq-border-card);
-  background: var(--bq-surface-page);
+  background: var(--bq-surface-sheet);
 
   ion-button {
+    --border-radius: var(--bq-radius-pill);
+    height: var(--bq-space-12);
     margin: 0;
   }
 }
