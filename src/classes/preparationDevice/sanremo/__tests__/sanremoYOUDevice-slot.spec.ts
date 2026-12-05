@@ -99,6 +99,15 @@ describe('SanremoYOUDevice slot shots and the stop over cmd 3', () => {
       expect(keyTeaValues()).toEqual([244, 2, 11]);
     });
 
+    it('refuses another place while a slot shot runs without a program', async () => {
+      detectYoumod();
+      await device.startSlot(12);
+      frame(0, 2);
+      fetch.calls.reset();
+      expect(await failure(device.startSlot(13))).toBe('BREWING');
+      expect(keyTeaValues()).toEqual([]);
+    });
+
     for (const place of [0, 17, 2.5]) {
       it(`refuses place ${place}, which the brew cannot choose`, async () => {
         detectYoumod();

@@ -5,7 +5,7 @@ import type { ISanremoYOUParams } from '../../interfaces/preparationDevices/sanr
 
 /** Rules of the Sanremo YOU group of a brew, as pure functions. */
 
-/** Places 1–11 hold the built-in profiles (until a restart replaces them), 12–16 are own places. */
+/** Places 1–11 hold the built-in profiles (a load replaces one until the next restart), 12–16 are own places. */
 const BUILTIN_PLACES = 11;
 const PLACES = 16;
 

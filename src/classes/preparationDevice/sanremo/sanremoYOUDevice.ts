@@ -115,7 +115,14 @@ export class SanremoYOUDevice extends PreparationDevice {
   private readonly youmodQueue = new YoumodWriteQueue({
     write: (value, timeoutMs) =>
       this.api(youmodKeyTeaPath(value), parseYoumodWrite, timeoutMs),
-    isBrewing: () => this.sanremoShotData.groupStatus !== 0,
+    // A slot shot may report no program, only its running phase.
+    isBrewing: () =>
+      this.sanremoShotData.groupStatus !== 0 ||
+      isSanremoShotShown(
+        'youmodStop',
+        this.sanremoShotData.groupStatus,
+        this.sanremoShotData.statusPhase,
+      ),
   });
   /** The last slot BeanConqueror started, 1–16, with the time of the command. */
   private startedSlot: { slot: number; at: number } | undefined;
