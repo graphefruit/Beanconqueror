@@ -325,24 +325,32 @@ test('custom parameters are stored at once and shape the brew form of the method
   ).toHaveCount(0);
 });
 
-test('a device connection is stored at once, with the address completed', async ({
+test('a machine is connected in a wizard and stored only at Done', async ({
   page,
 }) => {
   await startWithPreparations(page);
+  const [before] =
+    (await readStoredValue<Record<string, unknown>[]>(page, 'SETTINGS')) ?? [];
 
   await preparationAction(page, PREPARATIONS.espresso, 'Device connection');
-  const connection = page.locator('app-preparation-connected-device');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Device connection' }),
+    page.getByRole('heading', { level: 1, name: 'Connect machine' }),
   ).toBeVisible();
-  await connection.locator('ion-select').first().click();
-  await page.getByRole('radio', { name: 'Gaggiuino' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
-  const url = connection.getByRole('textbox', { name: 'Url' });
-  await url.fill(' 192.168.1.20/ ');
-  await url.blur();
+  await page.getByRole('radio', { name: /^Gaggiuino/ }).check();
+  await page
+    .getByRole('textbox', { name: 'Address of the machine' })
+    .fill(' 192.168.1.20/ ');
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  // No machine answers here: the address can be taken anyway.
+  await expect(page.getByRole('alert')).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Save anyway' }).click();
+  await expect(page.getByText('Gaggiuino connected')).toBeVisible();
+  expect(await storedPreparation(page, PREPARATIONS.espresso)).toMatchObject({
+    connectedPreparationDevice: { type: 'NONE' },
+  });
 
-  await expect(url).toHaveValue('http://192.168.1.20');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await dialogsClosed(page);
   await expect
     .poll(
       async () =>
@@ -353,16 +361,29 @@ test('a device connection is stored at once, with the address completed', async 
         )?.connectedPreparationDevice,
     )
     .toMatchObject({ type: 'GAGGIUINO', url: 'http://192.168.1.20' });
-  // A connected machine keeps the scale connected and stops on its own.
+  // A machine that only imports turns on nothing for the scale.
   const [settings] =
     (await readStoredValue<Record<string, unknown>[]>(page, 'SETTINGS')) ?? [];
-  expect(settings).toMatchObject({
-    bluetooth_scale_espresso_stop_on_no_weight_change: true,
-    bluetooth_scale_stay_connected: true,
-    wake_lock: true,
-  });
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  expect(settings.wake_lock).toBe(before.wake_lock);
+
+  // Connected, the same action opens its page; forgetting keeps the method.
+  await preparationAction(page, PREPARATIONS.espresso, 'Device connection');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Gaggiuino' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await page.getByRole('button', { name: 'Forget', exact: true }).click();
   await dialogsClosed(page);
+  await expect
+    .poll(
+      async () =>
+        (
+          (await storedPreparation(page, PREPARATIONS.espresso)) as unknown as {
+            connectedPreparationDevice?: object;
+          }
+        )?.connectedPreparationDevice,
+    )
+    .toMatchObject({ type: 'NONE', url: '' });
   expect(await storedPreparation(page, PREPARATIONS.espresso)).toMatchObject({
     name: PREPARATIONS.espresso,
     type: 'PORTAFILTER',
