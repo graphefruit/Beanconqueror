@@ -383,6 +383,8 @@ export class SanremoYOUDevice extends PreparationDevice {
     this.receivingDataFromWebsocketTimestamp = 0;
     this._isConnected = false;
     this.statusSinceOpen = false;
+    // Without telemetry no shot can be seen, so nothing goes to keyTea until the firmware reports again.
+    this.youmod = YOUMOD_NOT_SEEN;
     this.clearKeepAliveInterval();
     if (this.stopRequest?.watch) {
       this.logError('Connection lost before the stop was confirmed');

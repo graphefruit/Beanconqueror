@@ -197,6 +197,18 @@ describe('SanremoYOUDevice Local API and YOUmod', () => {
       expect(device.isYoumodDetected()).toBeFalse();
     });
 
+    it('writes nothing once the connection is lost, the shot state is unknown then', async () => {
+      frame(0, 10935);
+
+      device.disconnectSocket();
+
+      expect(device.isYoumodDetected()).toBeFalse();
+      expect(
+        await failure(device.sendYoumodCommand({ kind: 'backflush' })),
+      ).toBe('NOT_CUSTOM');
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
     it('uploads only a profile the rules allow and counts a refused write as failure', async () => {
       frame(0, 10935);
 
