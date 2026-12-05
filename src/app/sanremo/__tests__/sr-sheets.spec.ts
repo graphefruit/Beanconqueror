@@ -322,10 +322,10 @@ describe('Sanremo profile sheets', () => {
       });
 
       expect(textOf(element.querySelector('h1'))).toBe('Profile from link');
-      expect(textOf(element.querySelector('.summary'))).toMatch(
+      expect(textOf(element.querySelector('.sr-text'))).toMatch(
         /^Blooming 18 g · 2 stages · \d+ s$/,
       );
-      expect(element.querySelectorAll('.stages ion-item').length).toBe(2);
+      expect(element.querySelectorAll('.sr-gap ion-item').length).toBe(2);
       const notes = [...element.querySelectorAll('.sr-note')].map(textOf);
       expect(notes[0]).toBe(
         'The link holds a pressure ceiling of 10 bar; 9 bar is saved.',

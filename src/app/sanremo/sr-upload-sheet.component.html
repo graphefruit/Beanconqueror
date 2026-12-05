@@ -14,7 +14,7 @@
   <div class="sr-body">
     @switch (phase().kind) {
       @case ('choose') {
-        <p class="sr-text lead">{{ summary() }}</p>
+        <p class="sr-text">{{ summary() }}</p>
         @for (problem of problemTexts(); track $index) {
           <p class="sr-note">{{ problem }}</p>
         }
@@ -31,7 +31,7 @@
                   [attr.data-sr-focus]="key.slot === keyTarget() ? '' : null"
                 >
                   <span aria-hidden="true">
-                    <span class="choice">{{ key.name }}</span>
+                    <span class="sr-choice">{{ key.name }}</span>
                     <span class="sr-value">{{ key.now }}</span>
                   </span>
                 </ion-radio>
@@ -59,7 +59,7 @@
         <p class="sr-note">{{ 'SANREMO_PROFILE_UPLOAD_NOTE' | translate }}</p>
       }
       @case ('run') {
-        <p class="sr-text lead">{{ runTarget() }}</p>
+        <p class="sr-text">{{ runTarget() }}</p>
         @let shown = progress();
         <div
           class="progress"
@@ -71,11 +71,13 @@
         >
           <div class="fill" [style.inline-size.%]="shown.percent"></div>
         </div>
-        <p class="sr-note" aria-hidden="true">{{ shown.said }}</p>
-        <p class="sr-note">{{ 'SANREMO_PROFILE_DO_NOT_BREW' | translate }}</p>
+        <p class="sr-note">
+          <span aria-hidden="true">{{ shown.said }}.</span>
+          {{ 'SANREMO_PROFILE_DO_NOT_BREW' | translate }}
+        </p>
       }
       @case ('done') {
-        <ion-list class="bq-rows state" inset>
+        <ion-list class="bq-rows sr-state" inset>
           <ion-item>
             <ion-icon slot="start" name="checkmark-circle-outline" aria-hidden="true" />
             <ion-label role="status">
@@ -86,7 +88,7 @@
         </ion-list>
       }
       @case ('failed') {
-        <ion-list class="bq-rows state warn" inset>
+        <ion-list class="bq-rows sr-state warn" inset>
           <ion-item>
             <ion-icon slot="start" name="warning-outline" aria-hidden="true" />
             <ion-label role="alert">

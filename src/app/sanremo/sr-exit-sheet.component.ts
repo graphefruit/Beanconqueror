@@ -100,7 +100,7 @@ const UNITS: Readonly<Record<number, readonly [string, string]>> = {
     </ion-header>
     <ion-content>
       <div class="sr-body">
-        <h2 class="bq-section-title sr-section-first" id="sr-exit-kind">
+        <h2 class="bq-section-title" id="sr-exit-kind">
           {{ 'SANREMO_PROFILE_EXIT_KIND' | translate }}
         </h2>
         <ion-list class="bq-rows" inset>

@@ -135,10 +135,6 @@ import { srText } from './sr-text';
     </ion-content>
   `,
   styles: `
-    .sr-text {
-      margin-top: var(--bq-space-4);
-    }
-
     /* Black on white in both modes, so every camera reads it. */
     .qr {
       display: block;

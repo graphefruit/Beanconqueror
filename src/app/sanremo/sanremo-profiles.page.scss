@@ -1,10 +1,15 @@
-// The search field (fill, framed) and the sort button beside it, then the
-// first card 8 below.
+// The search field with the sort button beside it belongs to the head: 8
+// under the title, the first card 8 below.
+.sr-h1 {
+  padding-bottom: var(--bq-space-2);
+}
+
 .search-row {
   display: flex;
   align-items: center;
-  gap: var(--bq-space-1);
-  padding: 0 var(--bq-space-1) 0 var(--bq-gutter);
+  gap: var(--bq-space-2);
+  min-height: var(--bq-touch-target);
+  padding-inline: var(--bq-gutter);
 }
 
 ion-searchbar {
@@ -13,6 +18,14 @@ ion-searchbar {
   padding: 0;
 }
 
-.first {
+.sort {
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  margin: 0;
+  --padding-start: 0;
+  --padding-end: 0;
+}
+
+ion-list.bq-rows.first {
   margin-top: var(--bq-space-2);
 }

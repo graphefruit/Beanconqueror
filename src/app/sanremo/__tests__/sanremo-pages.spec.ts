@@ -227,7 +227,7 @@ describe('Sanremo profile pages', () => {
       const { element, item } = await render(SanremoLibraryPage);
 
       expect(textOf(element.querySelector('h1'))).toBe('Meticulous');
-      expect(textOf(element.querySelector('.intro'))).toMatch(
+      expect(textOf(element.querySelector('p.sr-note'))).toMatch(
         /^11 profiles from the YOUmod library/,
       );
       expect(lines(element, 'ion-item .sr-value')).toContain(
@@ -244,7 +244,7 @@ describe('Sanremo profile pages', () => {
       const { element } = await render(SanremoLibraryPage);
 
       expect(textOf(element.querySelector('h1'))).toBe('Built in');
-      expect(textOf(element.querySelector('.intro'))).toMatch(
+      expect(textOf(element.querySelector('p.sr-note'))).toMatch(
         /^The 11 profiles built into the firmware/,
       );
     });

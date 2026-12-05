@@ -120,6 +120,7 @@ function documentLanguage(): string {
         autocomplete="off"
         [id]="controlId()"
         [value]="isOff() ? offWord : shown()"
+        [style.--bq-stepper-chars]="isOff() ? offWord.length : chars()"
         [attr.aria-label]="fieldName()"
         (change)="type($event, offWord, offSaid)"
       />
@@ -226,6 +227,35 @@ function documentLanguage(): string {
       color: var(--bq-text-secondary);
     }
 
+    /* class="outline", the machine sheets (K9): − and + in a ring, the
+       value in a field, 8 apart. */
+    :host(.outline) {
+      gap: var(--bq-space-2);
+    }
+
+    :host(.outline) button:not(.switch-off) {
+      border: 1px solid var(--bq-border-strong);
+    }
+
+    :host(.outline) .value {
+      min-width: 80px;
+      min-height: var(--bq-touch-target);
+      padding-inline: var(--bq-space-2);
+      border: 1px solid var(--bq-border-strong);
+      border-radius: var(--bq-radius-field);
+    }
+
+    /* As wide as the number, so value and unit sit in the middle. */
+    :host(.outline) input {
+      width: calc(var(--bq-stepper-chars) * 1ch + var(--bq-space-1) / 2);
+      min-height: 0;
+    }
+
+    :host(.outline) .unit {
+      margin-inline: var(--bq-space-1) 0;
+      font-size: var(--bq-type-caption);
+    }
+
     button:focus-visible,
     input:focus-visible {
       outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
@@ -275,6 +305,8 @@ export class StepperComponent {
     () => !this.isOff() && this.value() >= this.max(),
   );
   protected readonly shown = computed(() => this.show(this.value()));
+  /** Characters of the shown value, for the width of its field. */
+  protected readonly chars = computed(() => this.shown().length);
   protected readonly spoken = computed(() => this.say(this.value()));
   protected readonly fieldName = computed(() =>
     this.spokenUnit() ? `${this.label()}, ${this.spokenUnit()}` : this.label(),

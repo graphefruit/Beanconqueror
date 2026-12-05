@@ -115,10 +115,6 @@ interface StepperField {
   styleUrl: './sr-sheet.scss',
   templateUrl: './sr-stage-sheet.component.html',
   styles: `
-    .sr-gap {
-      margin-top: var(--bq-space-3);
-    }
-
     .shape-row {
       display: flex;
       flex-wrap: wrap;
@@ -141,7 +137,7 @@ interface StepperField {
     .segment button {
       position: relative;
       min-height: 32px;
-      padding: 0 var(--bq-space-4);
+      padding: 0 var(--bq-space-3);
       border: 0;
       border-radius: var(--bq-radius-pill);
       background: none;

@@ -70,6 +70,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
     .end {
       display: flex;
+      gap: calc(var(--bq-space-1) / 2);
       margin-inline-start: auto;
     }
   `,

@@ -7,14 +7,8 @@
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
   box-shadow: var(--bq-shadow-card);
-}
 
-.info-where {
-  display: block;
-  font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
-}
-
-.stages-note {
-  margin-top: 0;
+  .sr-value {
+    margin-top: 0;
+  }
 }

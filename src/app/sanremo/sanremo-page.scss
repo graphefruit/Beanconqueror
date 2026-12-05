@@ -1,15 +1,29 @@
 // What the Sanremo YOU profile screens share (K9 concept, measured at 390):
 // a large title under the head, rows of a label over its value, notes
 // between the cards, and the foot with the one main button.
+@use 'sr-rows';
 
 ion-content {
   --padding-bottom: var(--bq-space-4);
 }
 
-// 28/700 under the bar of the head; 8 below it.
+// The buttons at the end of the head: 44 each, the icon 20.
+app-sr-page-head ion-button {
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  margin: 0;
+  --padding-start: 0;
+  --padding-end: 0;
+
+  ion-icon {
+    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+  }
+}
+
+// 28/700 under the bar of the head, then 16 to what follows.
 .sr-h1 {
   margin: 0;
-  padding: 0 var(--bq-gutter) var(--bq-space-2);
+  padding: 0 var(--bq-gutter) var(--bq-space-4);
   font-size: var(--bq-type-screen-title);
   font-weight: 700;
   line-height: var(--bq-leading-heading);
@@ -24,70 +38,19 @@ ion-content {
   color: var(--bq-text-secondary);
 }
 
-// A card after a block that is no section title keeps 12 off it.
-.sr-gap {
+// A card after a block that is no section title keeps 12 off it. The card
+// rule of the theme sets the margin as well, so the list is named in full.
+ion-list.bq-rows.sr-gap {
   margin-top: var(--bq-space-3);
 }
 
-// A row: label 16/600 over the value 14/400, 8 above and below.
-ion-list.bq-rows ion-item ion-label {
-  margin-block: var(--bq-space-2);
-  white-space: normal;
-}
-
-.sr-label {
-  display: block;
-  font-size: var(--bq-type-body);
-  font-weight: 600;
-  line-height: var(--bq-leading-body);
-  color: var(--bq-text-primary);
-}
-
-.sr-value {
-  display: block;
-  margin-top: var(--bq-space-1);
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
-// "+ Neues …": coral, a row that acts instead of opening a page.
-.sr-add {
-  --min-height: 48px;
-
-  ion-icon {
-    margin-inline-end: var(--bq-space-3);
-    color: var(--bq-text-accent);
-    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
-  }
-
-  .sr-label {
-    color: var(--bq-text-accent);
-  }
-}
-
-// The foot of a page or sheet: one main button across, 48 high.
+// The foot of a page: the main button across, 48 high, in a bar of 56.
 ion-footer .sr-foot {
   display: flex;
-  gap: var(--bq-space-2);
-  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
+  padding: var(--bq-space-1) var(--bq-gutter);
 
   ion-button {
     flex: 1;
     min-height: 48px;
   }
-
-  ion-button.bq-text,
-  ion-button.bq-secondary {
-    flex: 0 0 auto;
-  }
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

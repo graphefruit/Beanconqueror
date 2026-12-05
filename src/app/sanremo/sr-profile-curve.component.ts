@@ -104,7 +104,7 @@ const HEIGHT = 100;
       display: flex;
       flex-wrap: wrap;
       gap: var(--bq-space-1) var(--bq-space-3);
-      margin: var(--bq-space-3) 0 0;
+      margin: var(--bq-space-2) 0 0;
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);

@@ -1,13 +1,3 @@
-.lead {
-  margin-top: var(--bq-space-4);
-}
-
-.choice {
-  display: block;
-  font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
-}
-
 ion-radio::part(label) {
   white-space: normal;
 }
@@ -27,12 +17,8 @@ ion-radio::part(label) {
   background: var(--bq-text-primary);
 }
 
-.state {
-  margin-top: var(--bq-space-4);
-
+.sr-state {
   ion-icon {
-    margin-inline-end: var(--bq-space-3);
-    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
     color: var(--bq-text-primary);
   }
 

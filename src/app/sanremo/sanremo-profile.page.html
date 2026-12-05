@@ -26,7 +26,7 @@
 
     @if (placement(); as place) {
       <div class="info">
-        <span class="info-where">{{ place.where }}</span>
+        <span class="sr-choice">{{ place.where }}</span>
         @if (place.changed) {
           <span class="sr-value">{{ 'SANREMO_PROFILE_CHANGED_SINCE_UPLOAD' | translate }}</span>
         }
@@ -61,7 +61,7 @@
     </ion-list>
 
     <h2 class="bq-section-title">{{ 'SANREMO_PROFILE_SECTION_STAGES' | translate }}</h2>
-    <p class="sr-note stages-note">{{ 'SANREMO_PROFILE_STAGES_NOTE' | translate }}</p>
+    <p class="sr-note">{{ 'SANREMO_PROFILE_STAGES_NOTE' | translate }}</p>
     <ion-list class="bq-rows sr-gap" inset>
       @for (stage of stages(); track stage.index) {
         @if (profile.own) {

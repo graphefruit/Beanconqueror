@@ -82,7 +82,7 @@ import { srLine, srText } from './sr-text';
     <ion-content>
       <div class="sr-body">
         @if (preview(); as shown) {
-          <p class="sr-text summary">
+          <p class="sr-text">
             <b>{{ shown.name }}</b> · {{ shown.facts }}
           </p>
           <app-sr-profile-curve
@@ -90,13 +90,13 @@ import { srLine, srText } from './sr-text';
             [profile]="shown.profile"
             [language]="language()"
           />
-          <ion-list class="bq-rows stages" inset>
+          <ion-list class="bq-rows sr-gap" inset>
             @for (stage of shown.stages; track $index) {
               <ion-item>
                 <ion-label>
                   <span class="visually-hidden">{{ stage.said }}</span>
                   <span aria-hidden="true">
-                    <span class="sr-stage">{{ stage.title }}</span>
+                    <span class="sr-choice">{{ stage.title }}</span>
                     <span class="sr-value">{{ stage.line }}</span>
                   </span>
                 </ion-label>
@@ -143,22 +143,8 @@ import { srLine, srText } from './sr-text';
     </ion-footer>
   `,
   styles: `
-    .summary {
-      margin-top: var(--bq-space-4);
-    }
-
     .curve {
       margin-inline: 0;
-    }
-
-    .stages {
-      margin-top: var(--bq-space-3);
-    }
-
-    .sr-stage {
-      display: block;
-      font-size: var(--bq-type-body);
-      line-height: var(--bq-leading-body);
     }
   `,
 })

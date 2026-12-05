@@ -64,7 +64,7 @@ describe('SrUploadSheetComponent', () => {
     const { element, button } = await render();
 
     expect(textOf(element.querySelector('h1'))).toBe('Load onto the machine');
-    expect(textOf(element.querySelector('.lead'))).toBe(
+    expect(textOf(element.querySelector('.sr-text'))).toBe(
       'Blooming 18 g · 2 stages · checked',
     );
     const radios = [...element.querySelectorAll('ion-radio')].map((radio) =>
@@ -212,7 +212,7 @@ describe('SrUploadSheetComponent', () => {
   it('keeps a profile the machine would refuse from being loaded', async () => {
     const { element, button } = await render({ ...RECIPE.profile, pmax: 100 });
 
-    expect(textOf(element.querySelector('.lead'))).toBe(
+    expect(textOf(element.querySelector('.sr-text'))).toBe(
       'Blooming 18 g · 2 stages · cannot be loaded',
     );
     expect(element.querySelector('.sr-note').textContent).toContain('9.0 bar');

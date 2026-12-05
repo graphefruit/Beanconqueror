@@ -62,7 +62,7 @@ const GROUP_TITLES: Readonly<Record<string, string>> = {
     </ion-header>
     <ion-content>
       <h1 class="sr-h1">{{ title() | translate }}</h1>
-      <p class="sr-note intro">{{ intro() }}</p>
+      <p class="sr-note">{{ intro() }}</p>
       @if (rows().length > 0) {
         <ion-list class="bq-rows sr-gap" inset>
           @for (row of rows(); track row.id) {
@@ -76,11 +76,6 @@ const GROUP_TITLES: Readonly<Record<string, string>> = {
         </ion-list>
       }
     </ion-content>
-  `,
-  styles: `
-    .intro {
-      margin-top: 0;
-    }
   `,
 })
 export class SanremoLibraryPage {

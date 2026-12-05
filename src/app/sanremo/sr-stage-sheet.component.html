@@ -10,7 +10,7 @@
 </ion-header>
 <ion-content>
   <div class="sr-body">
-    <h2 class="bq-section-title sr-section-first" id="sr-stage-mode">{{ 'SANREMO_PROFILE_REGULATES' | translate }}</h2>
+    <h2 class="bq-section-title" id="sr-stage-mode">{{ 'SANREMO_PROFILE_REGULATES' | translate }}</h2>
     <ion-list class="bq-rows" inset>
       <ion-radio-group aria-labelledby="sr-stage-mode" [value]="draft().mode" (ionChange)="setMode($event)">
         @for (mode of modes; track mode.value) {
@@ -27,6 +27,7 @@
         <div class="bq-stepper-row">
           <span class="bq-stepper-label" aria-hidden="true">{{ goal.label }}</span>
           <app-stepper
+            class="outline"
             data-sr-focus
             [label]="goal.label"
             [value]="goal.value"
@@ -59,6 +60,7 @@
           <div class="bq-stepper-row">
             <span class="bq-stepper-label" aria-hidden="true">{{ rise.label }}</span>
             <app-stepper
+              class="outline"
               [label]="rise.label"
               [value]="rise.value"
               [min]="rise.min"
@@ -77,6 +79,7 @@
         <div class="bq-stepper-row">
           <span class="bq-stepper-label" aria-hidden="true">{{ most.label }}</span>
           <app-stepper
+            class="outline"
             [label]="most.label"
             [value]="most.value"
             [off]="most.off"
@@ -93,7 +96,7 @@
       @if (index() > 0) {
         <ion-item>
           <ion-toggle [checked]="ownTemperature()" (ionChange)="setTemperature($event.detail.checked)">
-            <span class="sr-label">{{ 'SANREMO_PROFILE_OWN_TEMPERATURE' | translate }}</span>
+            <span class="sr-choice">{{ 'SANREMO_PROFILE_OWN_TEMPERATURE' | translate }}</span>
             <span class="sr-value">{{ 'SANREMO_PROFILE_OWN_TEMPERATURE_HINT' | translate }}</span>
           </ion-toggle>
         </ion-item>
@@ -103,6 +106,7 @@
             <div class="bq-stepper-row">
               <span class="bq-stepper-label" aria-hidden="true">{{ warm.label }}</span>
               <app-stepper
+                class="outline"
                 [label]="warm.label"
                 [value]="warm.value"
                 [min]="warm.min"
