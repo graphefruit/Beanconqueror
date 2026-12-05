@@ -93,6 +93,17 @@ describe('startupTarget', () => {
     ).toEqual({ view: STARTUP_VIEW_ENUM.SANREMO_YOU, preparation: 'first' });
   });
 
+  it('opens the machine of any kind of method with a Sanremo YOU connected', () => {
+    expect(
+      startupTarget(STARTUP_VIEW_ENUM.SANREMO_YOU, [
+        machine('portafilter', { type: PREPARATION_TYPES.PORTAFILTER }),
+      ]),
+    ).toEqual({
+      view: STARTUP_VIEW_ENUM.SANREMO_YOU,
+      preparation: 'portafilter',
+    });
+  });
+
   it('opens Home while no Sanremo YOU has a connection', () => {
     expect(
       startupTarget(STARTUP_VIEW_ENUM.SANREMO_YOU, [

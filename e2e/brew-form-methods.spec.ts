@@ -325,14 +325,16 @@ test('the Sanremo YOU starts a program, and with YOUmod a place 1–16 chosen in
   // The standard firmware: the keys and manual, no place.
   await page.getByRole('radio', { name: 'Control' }).click();
   const program = page.getByRole('button', { name: /^Program/ });
-  await expect(program).toHaveText(/Program\s*P1/);
+  await expect(program).toHaveAccessibleName(/^Program\s*P1$/);
   await program.click();
-  const programs = page.getByRole('dialog').filter({ hasText: 'Program' });
-  await expect(programs.getByRole('radio')).toHaveText(
-    ['P1', 'P2', 'P3', 'Manual'].map((name) => new RegExp(`^${name}`)),
-  );
+  // The dialog role sits in the shadow root of ion-modal; the sheets are its slotted content.
+  const programs = page.locator('app-choice-sheet');
+  for (const name of ['P1', 'P2', 'P3', 'Manual']) {
+    await expect(programs.getByRole('radio', { name })).toBeVisible();
+  }
+  await expect(programs.getByRole('radio', { name: /^Place/ })).toHaveCount(0);
   await programs.getByRole('radio', { name: /^P2/ }).click();
-  await expect(program).toHaveText(/Program\s*P2/);
+  await expect(program).toHaveAccessibleName(/^Program\s*P2$/);
 
   // YOUmod reports itself in the runtime: a place is offered and chosen in its own sheet.
   await chooseMethod(page, 'V60');
@@ -340,7 +342,10 @@ test('the Sanremo YOU starts a program, and with YOUmod a place 1–16 chosen in
   await chooseMethod(page, 'Sanremo');
   await program.click();
   await programs.getByRole('radio', { name: /^Place/ }).click();
-  const places = page.getByRole('dialog', { name: 'Choose a place' });
+  const places = page.locator('app-sanremo-place-sheet');
+  await expect(
+    page.getByRole('dialog', { name: 'Choose a place' }),
+  ).toBeVisible();
   await expect(
     places.getByRole('group', { name: 'Built-in places' }).getByRole('radio'),
   ).toHaveCount(11);
@@ -350,7 +355,7 @@ test('the Sanremo YOU starts a program, and with YOUmod a place 1–16 chosen in
     })
     .click();
   await expect(places).toHaveCount(0);
-  await expect(program).toHaveText(/Program\s*Place/);
+  await expect(program).toHaveAccessibleName(/^Program\s*Place$/);
   await expect(page.getByRole('button', { name: /^Place 12/ })).toBeVisible();
 });
 

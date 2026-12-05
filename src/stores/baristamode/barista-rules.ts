@@ -1,3 +1,4 @@
+import { PreparationDeviceType } from '../../classes/preparationDevice';
 import type { ChoiceOption } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { STARTUP_VIEW_ENUM } from '../../enums/settings/startupView';
@@ -30,20 +31,28 @@ export function baristaPreselection(
     .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))[0];
   return {
     bean: bean?.config.uuid,
-    preparation: firstSanremoMachine(preparations)?.config.uuid,
+    preparation: preparations.find(
+      (entry) =>
+        !entry.finished &&
+        hasDeviceConnection(entry) &&
+        entry.type === PREPARATION_TYPES.SANREMO_YOU,
+    )?.config.uuid,
     mill: millLists(mills).open[0]?.config.uuid,
   };
 }
 
-/** The first open Sanremo YOU with its machine connected, in stored order. */
+/**
+ * The first open method with a Sanremo YOU connected, in stored order,
+ * whatever kind of method it is.
+ */
 export function firstSanremoMachine(
   preparations: readonly DeepReadonly<IPreparation>[],
 ): DeepReadonly<IPreparation> | undefined {
   return preparations.find(
     (entry) =>
       !entry.finished &&
-      hasDeviceConnection(entry) &&
-      entry.type === PREPARATION_TYPES.SANREMO_YOU,
+      entry.connectedPreparationDevice?.type ===
+        PreparationDeviceType.SANREMO_YOU,
   );
 }
 
