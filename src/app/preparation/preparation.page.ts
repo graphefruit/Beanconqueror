@@ -221,12 +221,20 @@ export class PreparationPage {
     const set = countKey('LIST_FILTER_SAY_SET', filters);
     return `${order}, ${this.t(set.key, set.params)}`;
   });
-  /** What shows without a row: no method yet, or nothing found. */
+  /**
+   * Nothing to reset: no method yet, or only archived ones where the
+   * settings hide the archive. The empty list then offers a new method.
+   */
+  private readonly nothingToReset = computed(
+    () => !this.searchable() || !this.narrowed(),
+  );
+
+  /** What shows without a row: no current method, or nothing found. */
   public readonly empty = computed(() => {
     if (this.rows().length > 0) {
       return undefined;
     }
-    if (!this.searchable()) {
+    if (this.nothingToReset()) {
       return {
         text: this.t('PREPARATION_LIST_EMPTY'),
         action: this.t('PREPARATION_LIST_ADD_FIRST'),
@@ -332,10 +340,10 @@ export class PreparationPage {
 
   /** The button of the empty list: add the first method, or show all again. */
   public async emptyAction(): Promise<void> {
-    if (this.searchable()) {
-      this.resetFilters();
-    } else {
+    if (this.nothingToReset()) {
       await this.add();
+    } else {
+      this.resetFilters();
     }
   }
 

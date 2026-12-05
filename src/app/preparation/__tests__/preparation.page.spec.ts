@@ -268,6 +268,23 @@ describe('PreparationPage', () => {
     expect(helper.addPreparation.calls.count()).toBe(1);
   });
 
+  it('offers a new method where all are archived and the settings hide the archive', async () => {
+    settings.set({
+      ...toPlainData<ISettings>(new Settings()),
+      show_archived_preparations: false,
+    });
+    entries.set([
+      preparation('Moka', true, PREPARATION_STYLE_TYPE.PERCOLATION),
+    ]);
+    expect(page().empty()).toEqual({
+      text: 'PREPARATION_LIST_EMPTY',
+      action: 'PREPARATION_LIST_ADD_FIRST',
+      live: false,
+    });
+    await page().emptyAction();
+    expect(helper.addPreparation.calls.count()).toBe(1);
+  });
+
   it('says when nothing is found and resets the filters from there', async () => {
     page().search('nothing');
     expect(page().empty()).toEqual(
