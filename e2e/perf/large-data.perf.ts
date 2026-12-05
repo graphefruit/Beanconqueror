@@ -8,10 +8,13 @@ import { buildBackupZip } from '../support/backup-zip';
 import { tabName } from '../support/beans';
 import {
   brewField,
+  brewList,
   fillBrewField,
   timeParameterHint,
 } from '../support/brew-form';
 import { completeFirstRun } from '../support/first-run';
+import { importSheet } from '../support/import-sheet';
+import { openFromProfile } from '../support/profile';
 import { readStoredValue } from '../support/stored-values';
 import {
   isOpenBrew,
@@ -252,10 +255,9 @@ for (const tier of TIERS) {
     test('saving a new brew', async ({ page }, testInfo) => {
       await startWithData(page, tier, testInfo);
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
-      await page
-        .getByRole('button', { name: 'Add brew' })
-        .filter({ visible: true })
-        .click();
+      // The floating button of the Brews page: while the tab change still runs, the add button
+      // in the header of Home is the visible one, and it is hidden a moment later.
+      await brewList(page).getByRole('button', { name: 'Add brew' }).click();
       const form = brewField(page, 'Creation Date');
       const hint = timeParameterHint(page);
       await expect(form.or(hint)).toBeVisible();
@@ -572,10 +574,9 @@ for (const tier of TIERS) {
 
     test('export builds the backup ZIP', async ({ page }, testInfo) => {
       await startWithData(page, tier, testInfo);
-      await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
-      await page.getByRole('link', { name: /^Settings/ }).click();
+      await openFromProfile(page, 'Data & backup');
 
-      const exportButton = page.getByRole('button', { name: /^Export / });
+      const exportButton = page.getByRole('button', { name: /^Export now/ });
       await expect(exportButton).toBeVisible();
       // A missing or slow download fails within seconds of its budget, not after minutes.
       const [download] = await Promise.all([
@@ -624,12 +625,11 @@ for (const tier of TIERS) {
       await page.goto('/');
       await completeFirstRun(page);
       await throttleCpu(page);
-      await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
-      await page.getByRole('link', { name: /^Settings/ }).click();
+      await openFromProfile(page, 'Data & backup');
 
       const [chooser] = await Promise.all([
         page.waitForEvent('filechooser'),
-        page.getByRole('button', { name: 'Import', exact: true }).click(),
+        page.getByRole('button', { name: /^Import from file/ }).click(),
       ]);
       await markFileChange(chooser, 'import');
       await chooser.setFiles({
@@ -637,21 +637,19 @@ for (const tier of TIERS) {
         mimeType: 'application/zip',
         buffer: zip,
       });
-      // The app reads the file, asks whether to replace all data, and then imports. The time of
-      // the person answering is left out: from the file until the question is on screen, plus
-      // from the answer until the success message is on screen.
+      // The app reads the file, asks in a sheet whether to replace all data, and then imports.
+      // The time of the person answering is left out: from the file until the question is on
+      // screen, plus from the answer until the success message is on screen.
       const read = await waitUntilSettled(
         page,
-        { selector: 'ion-alert', text: 'Replace all data with the import?' },
+        { selector: 'app-import-sheet', text: 'Replace all data?' },
         { mark: 'import' },
       );
-      await page
-        .getByRole('alertdialog', { name: 'Replace all data with the import?' })
-        .getByRole('button', { name: 'Yes' })
-        .click();
+      const sheet = importSheet(page);
+      await sheet.getByRole('button', { name: 'Back up and replace' }).click();
       const written = await waitUntilSettled(
         page,
-        { selector: 'ion-alert', text: 'Import successful' },
+        { selector: 'app-import-sheet', text: 'Import successful' },
         'input',
       );
       const imported = {
@@ -669,7 +667,7 @@ for (const tier of TIERS) {
         checkBudget('import', imported.visible, budget, testInfo);
       }
 
-      await page.getByRole('button', { name: 'Ok' }).click();
+      await sheet.getByRole('button', { name: 'Done', exact: true }).click();
       // The imported brews are there after a restart.
       await page.goto('/');
       await expect(
