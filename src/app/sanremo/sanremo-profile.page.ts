@@ -187,8 +187,17 @@ export class SanremoProfilePage {
   );
   protected readonly menuOpen = signal(false);
 
+  private readonly own = computed(() =>
+    this.store.profiles().find((p) => p.config.uuid === this.id),
+  );
+  /** Its data does not read; it can still be deleted. */
+  protected readonly damaged = computed(() => {
+    const own = this.own();
+    return own !== undefined && ownProfileRecipe(own) === null;
+  });
+
   protected readonly shown = computed<Shown | undefined>(() => {
-    const own = this.store.profiles().find((p) => p.config.uuid === this.id);
+    const own = this.own();
     if (own) {
       const recipe = ownProfileRecipe(own);
       return recipe
@@ -333,7 +342,7 @@ export class SanremoProfilePage {
   protected readonly moreSaid = computed(
     () =>
       this.translate.instant('A11Y.OPTIONS_FOR', {
-        name: this.shown()?.recipe.name ?? '',
+        name: this.own()?.name ?? '',
       }) as string,
   );
 
@@ -349,7 +358,7 @@ export class SanremoProfilePage {
     });
     // Deleted, here or by Undo elsewhere: nothing is left to show.
     effect(() => {
-      if (this.shown()) {
+      if (this.shown() || this.damaged()) {
         this.seen = true;
       } else if (this.seen) {
         void this.navController.back();
@@ -522,11 +531,16 @@ export class SanremoProfilePage {
       id: 'sanremo-profile-actions',
       openedBy: event,
       items: [
-        popoverAction({
-          role: MENU_DUPLICATE,
-          translationKey: 'SANREMO_PROFILE_DUPLICATE',
-          icon: 'copy-outline',
-        }),
+        // A damaged profile has nothing to copy.
+        ...(this.damaged()
+          ? []
+          : [
+              popoverAction({
+                role: MENU_DUPLICATE,
+                translationKey: 'SANREMO_PROFILE_DUPLICATE',
+                icon: 'copy-outline',
+              }),
+            ]),
         popoverAction({
           role: MENU_DELETE,
           translationKey: 'DELETE',
@@ -551,7 +565,7 @@ export class SanremoProfilePage {
 
   /** Asked first; Undo brings it back under its uuid, so its slots still know it. */
   private async remove(): Promise<void> {
-    const name = this.shown()?.recipe.name ?? '';
+    const name = this.own()?.name ?? '';
     const confirmed = await SrConfirmSheetComponent.ask(
       this.modalController,
       this.tablet(),

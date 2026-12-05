@@ -2784,6 +2784,7 @@
     "SANREMO_PROFILE_COUNT": "{{count}} profiles",
     "SANREMO_PROFILE_SHIPPED_NOTE": "Shipped: {{builtin}} built-in and {{library}} from the YOUmod library, pressure at most 9 bar. Own profiles are kept in BeanConqueror and go into the backup.",
     "SANREMO_PROFILE_DAMAGED": "Data damaged; it stays stored as it is",
+    "SANREMO_PROFILE_DAMAGED_TEXT": "This profile cannot be read. Its data stays stored as it is; you can delete it from the menu.",
     "SANREMO_PROFILE_LIBRARY_INTRO": "{{count}} profiles from the YOUmod library. Opening one shows curve and stages; “Save as own” makes a copy to edit.",
     "SANREMO_PROFILE_BUILTIN_INTRO": "The {{count}} profiles built into the firmware, on slots 1 to 11. Opening one shows curve and stages; “Save as own” makes a copy to edit.",
     "SANREMO_PROFILE_LEGEND_PRESSURE": "Pressure 0–9 bar",

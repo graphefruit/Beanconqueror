@@ -2784,6 +2784,7 @@
     "SANREMO_PROFILE_COUNT": "{{count}} Profile",
     "SANREMO_PROFILE_SHIPPED_NOTE": "Mitgeliefert: {{builtin}} eingebaute und {{library}} aus der YOUmod-Bibliothek, Druck höchstens 9 bar. Eigene Profile liegen in BeanConqueror und kommen mit in die Sicherung.",
     "SANREMO_PROFILE_DAMAGED": "Daten beschädigt; sie bleiben gespeichert, wie sie sind",
+    "SANREMO_PROFILE_DAMAGED_TEXT": "Dieses Profil lässt sich nicht lesen. Seine Daten bleiben gespeichert, wie sie sind; im Menü lässt es sich löschen.",
     "SANREMO_PROFILE_LIBRARY_INTRO": "{{count}} Profile aus der YOUmod-Bibliothek. Öffnen zeigt Kurve und Stufen; „Als eigenes speichern“ macht eine Kopie zum Bearbeiten.",
     "SANREMO_PROFILE_BUILTIN_INTRO": "Die {{count}} Profile der Firmware, auf den Plätzen 1 bis 11. Öffnen zeigt Kurve und Stufen; „Als eigenes speichern“ macht eine Kopie zum Bearbeiten.",
     "SANREMO_PROFILE_LEGEND_PRESSURE": "Druck 0–9 bar",

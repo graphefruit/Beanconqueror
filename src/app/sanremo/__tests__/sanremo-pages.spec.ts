@@ -411,6 +411,33 @@ describe('Sanremo profile pages', () => {
       expect(bed.nav.back).toHaveBeenCalled();
     });
 
+    it('names a damaged profile and still lets it be deleted', async () => {
+      bed = setUpSanremo([route({ uuid: 'you', profile: 'own' })]);
+      bed.store.profiles.set([{ ...ownEntry('own'), data: 'AAAA' }]);
+      const { element, settle } = await render(SanremoProfilePage);
+
+      expect(textOf(element.querySelector('ion-content'))).toContain(
+        'This profile cannot be read',
+      );
+      spyOn(ActionsPopoverComponent, 'pick').and.resolveTo('delete');
+      bed.commands.remove.and.resolveTo(bed.store.profiles()[0]);
+      bed.toast.showUndoToast.and.resolveTo(false);
+      bed.modals.results.push({ role: SR_APPLY });
+      // Nothing to share: the menu is the only button of the head.
+      const head = element.querySelectorAll<HTMLElement>(
+        'app-sr-page-head ion-button',
+      );
+      expect(head.length).toBe(1);
+      head[0].click();
+      await settle();
+      await settle();
+      expect(bed.commands.remove).toHaveBeenCalledOnceWith('own');
+
+      bed.store.profiles.set([]);
+      await settle();
+      expect(bed.nav.back).toHaveBeenCalled();
+    });
+
     it('shows a shipped profile to read and copies it as own', async () => {
       const { element, item, settle } = await open('preset-2');
 

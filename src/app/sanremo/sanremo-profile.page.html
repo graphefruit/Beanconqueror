@@ -5,7 +5,7 @@
         <ion-icon slot="icon-only" name="share-outline" aria-hidden="true" />
       </ion-button>
     }
-    @if (shown()?.own) {
+    @if (own()) {
       <ion-button
         head-end
         fill="clear"
@@ -99,6 +99,9 @@
     <p class="sr-note">
       {{ (profile.own ? 'SANREMO_PROFILE_SAVED_NOTE' : 'SANREMO_PROFILE_SHIPPED_PROFILE_NOTE') | translate }}
     </p>
+  } @else if (damaged()) {
+    <h1 class="sr-h1">{{ own()?.name }}</h1>
+    <p class="sr-note">{{ 'SANREMO_PROFILE_DAMAGED_TEXT' | translate }}</p>
   }
 </ion-content>
 @if (shown(); as profile) {
