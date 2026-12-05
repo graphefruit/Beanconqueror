@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
@@ -21,6 +21,8 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { MillDetailComponent } from '../mill-detail/mill-detail.component';
+import { MillFormComponent } from '../mill-form/mill-form.component';
 import { MillPage } from '../mill.page';
 
 function mill(name: string, finished = false): DeepReadonly<IMill> {
@@ -264,6 +266,23 @@ describe('MillPage', () => {
       await shown.choose(mill('C'));
       expect(shown.pane().kind).toBe('detail');
       expect(shown.selected()?.name).toBe('C');
+    });
+
+    it('offers no "+" while a form is open beside the list', async () => {
+      // Detail and form have their own specs; here only the "+" counts.
+      TestBed.overrideComponent(MillPage, {
+        remove: { imports: [MillDetailComponent, MillFormComponent] },
+        add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+      });
+      const fixture = TestBed.createComponent(MillPage);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('ion-fab-button')).not.toBeNull();
+
+      withForm(fixture.componentInstance).edit(mill('B'));
+      fixture.detectChanges();
+      expect(element.querySelector('ion-fab-button')).toBeNull();
     });
 
     it('keeps the form when the tablet is turned', () => {

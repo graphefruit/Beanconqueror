@@ -15,7 +15,7 @@
 
 .lead,
 .preview {
-  margin: var(--bq-space-2) var(--bq-content-gutter) 0;
+  margin: var(--bq-space-2) var(--bq-content-gutter) var(--bq-space-3);
 }
 
 .preview {
@@ -23,12 +23,6 @@
   flex-direction: column;
   gap: var(--bq-space-2);
   padding-inline-start: var(--bq-space-6);
-}
-
-.group {
-  margin: var(--bq-space-4) var(--bq-content-gutter) 0;
-  font-size: var(--bq-type-subhead);
-  line-height: var(--bq-leading-subhead);
 }
 
 .failure {
@@ -51,7 +45,11 @@ ion-radio::part(label) {
   white-space: normal;
 }
 
+// "Back" as wide as its word, the step forward takes the rest.
 ion-footer .bq-btnline {
-  justify-content: flex-end;
-  padding: var(--bq-space-2) var(--bq-content-gutter);
+  padding: var(--bq-space-2) var(--bq-space-3);
+
+  .bq-primary {
+    flex: 1;
+  }
 }
