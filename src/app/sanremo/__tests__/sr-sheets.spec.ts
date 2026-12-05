@@ -13,13 +13,6 @@ import {
   encodeYmr1,
   sanremoProfileLink,
 } from '../../../stores/sanremo/profile-share';
-import { SrConfirmSheetComponent } from '../sr-confirm-sheet.component';
-import { SrExitSheetComponent } from '../sr-exit-sheet.component';
-import { SrImportSheetComponent } from '../sr-import-sheet.component';
-import { SrShareSheetComponent } from '../sr-share-sheet.component';
-import { SR_APPLY, SR_DELETE } from '../sr-sheet';
-import { SrStageSheetComponent } from '../sr-stage-sheet.component';
-import { SrValueSheetComponent } from '../sr-value-sheet.component';
 import {
   dismissed,
   FakeModals,
@@ -28,7 +21,14 @@ import {
   SanremoTestBed,
   setUpSanremo,
   textOf,
-} from './sanremo-testing';
+} from '../../../test-utils/sanremo-testing';
+import { SrConfirmSheetComponent } from '../sr-confirm-sheet.component';
+import { SrExitSheetComponent } from '../sr-exit-sheet.component';
+import { SrImportSheetComponent } from '../sr-import-sheet.component';
+import { SrShareSheetComponent } from '../sr-share-sheet.component';
+import { SR_APPLY, SR_DELETE } from '../sr-sheet';
+import { SrStageSheetComponent } from '../sr-stage-sheet.component';
+import { SrValueSheetComponent } from '../sr-value-sheet.component';
 
 async function render<T>(component: Type<T>, inputs: Record<string, unknown>) {
   const fixture = TestBed.createComponent(component);

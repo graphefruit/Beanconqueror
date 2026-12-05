@@ -12,6 +12,14 @@ import {
   encodeYmr1,
   sanremoProfileLink,
 } from '../../../stores/sanremo/profile-share';
+import {
+  ownEntry,
+  RECIPE,
+  SanremoTestBed,
+  setUpSanremo,
+  slotEntry,
+  textOf,
+} from '../../../test-utils/sanremo-testing';
 import { SanremoLibraryPage } from '../sanremo-library.page';
 import { SanremoProfileLinks } from '../sanremo-profile-links.service';
 import { SanremoProfilePage } from '../sanremo-profile.page';
@@ -22,14 +30,6 @@ import { SR_APPLY, SR_DELETE } from '../sr-sheet';
 import { SrStageSheetComponent } from '../sr-stage-sheet.component';
 import { SrUploadSheetComponent } from '../sr-upload-sheet.component';
 import { SrValueSheetComponent } from '../sr-value-sheet.component';
-import {
-  ownEntry,
-  RECIPE,
-  SanremoTestBed,
-  setUpSanremo,
-  slotEntry,
-  textOf,
-} from './sanremo-testing';
 
 function route(params: Record<string, string>) {
   return {

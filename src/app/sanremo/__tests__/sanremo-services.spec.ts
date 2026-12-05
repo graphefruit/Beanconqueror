@@ -12,16 +12,16 @@ import {
   sanremoProfileLink,
 } from '../../../stores/sanremo/profile-share';
 import { SanremoLibraryStore } from '../../../stores/sanremo/sanremo-library.store';
-import { SanremoMachines } from '../sanremo-machines.service';
-import { SanremoProfileLinks } from '../sanremo-profile-links.service';
-import { SrImportSheetComponent } from '../sr-import-sheet.component';
-import { SR_APPLY } from '../sr-sheet';
 import {
   ownEntry,
   RECIPE,
   SanremoTestBed,
   setUpSanremo,
-} from './sanremo-testing';
+} from '../../../test-utils/sanremo-testing';
+import { SanremoMachines } from '../sanremo-machines.service';
+import { SanremoProfileLinks } from '../sanremo-profile-links.service';
+import { SrImportSheetComponent } from '../sr-import-sheet.component';
+import { SR_APPLY } from '../sr-sheet';
 
 /** A DestroyRef whose callbacks the test runs. */
 function lifetime() {

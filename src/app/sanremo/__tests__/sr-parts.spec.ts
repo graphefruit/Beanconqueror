@@ -8,6 +8,13 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { sanremoTestProfile } from '../../../stores/sanremo/__tests__/sanremo-test-profiles';
 import {
+  dismissed,
+  FakeModals,
+  inModal,
+  setUpSanremo,
+  textOf,
+} from '../../../test-utils/sanremo-testing';
+import {
   sanremoLibraryPath,
   sanremoProfilePath,
   sanremoProfilesPath,
@@ -16,13 +23,6 @@ import { SrPageHeadComponent } from '../sr-page-head.component';
 import { SrProfileCurveComponent } from '../sr-profile-curve.component';
 import { closeSrSheet, openSrSheet, SR_APPLY } from '../sr-sheet';
 import { appLanguage, srLine, srText } from '../sr-text';
-import {
-  dismissed,
-  FakeModals,
-  inModal,
-  setUpSanremo,
-  textOf,
-} from './sanremo-testing';
 
 describe('Sanremo profile screens: shared parts', () => {
   let modals: FakeModals;

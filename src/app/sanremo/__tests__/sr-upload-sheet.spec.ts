@@ -6,9 +6,6 @@ import { SanremoApiError } from '../../../classes/preparationDevice/sanremo/sanr
 import { ChoiceSheetComponent } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { packSanremoProfile } from '../../../stores/sanremo/profile-codec';
 import { encodeBase64Url } from '../../../stores/sanremo/profile-share';
-import { SrConfirmSheetComponent } from '../sr-confirm-sheet.component';
-import { SR_APPLY } from '../sr-sheet';
-import { SrUploadSheetComponent } from '../sr-upload-sheet.component';
 import {
   dismissed,
   inModal,
@@ -17,7 +14,10 @@ import {
   setUpSanremo,
   slotEntry,
   textOf,
-} from './sanremo-testing';
+} from '../../../test-utils/sanremo-testing';
+import { SrConfirmSheetComponent } from '../sr-confirm-sheet.component';
+import { SR_APPLY } from '../sr-sheet';
+import { SrUploadSheetComponent } from '../sr-upload-sheet.component';
 
 const DATA = encodeBase64Url(packSanremoProfile(RECIPE.profile));
 
