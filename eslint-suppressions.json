@@ -355,7 +355,7 @@
       "count": 2
     },
     "playwright/no-raw-locators": {
-      "count": 17
+      "count": 16
     }
   },
   "e2e/profile.spec.ts": {
