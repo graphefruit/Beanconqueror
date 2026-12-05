@@ -657,6 +657,13 @@ export class UIBrewHelper {
     }
   }
 
+  /** "Brew" of a method: the form with the method, and its last values. */
+  public async addBrewWithPreparation(_preparation: Preparation) {
+    if (this.canBrewIfNotShowMessage()) {
+      await this.openBrewForm({ loadSpecificLastPreparation: _preparation });
+    }
+  }
+
   public async addBrewFromVisualizerWithGraph(_brewFlow: BrewFlow) {
     if (this.canBrewIfNotShowMessage()) {
       await this.openBrewForm({ brew_flow_preset: _brewFlow });

@@ -233,6 +233,7 @@ describe('detailMachine', () => {
 
     expect(detailMachine(sanremo, 'off')).toEqual({
       type: PreparationDeviceType.SANREMO_YOU,
+      icon: 'beanconqueror-preparation-sanremo-you',
       bluetooth: false,
       state: 'standby',
       switchOn: true,
@@ -249,6 +250,7 @@ describe('detailMachine', () => {
     ).toBeFalse();
     expect(detailMachine(machine(PreparationDeviceType.MOVE2), 'off')).toEqual({
       type: PreparationDeviceType.MOVE2,
+      icon: 'beanconqueror-preparation-move2',
       bluetooth: true,
       state: undefined,
       switchOn: false,

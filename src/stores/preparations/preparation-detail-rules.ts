@@ -1,4 +1,5 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
@@ -6,6 +7,7 @@ import { field, isStoredObject } from '../core/stored-entry-fields';
 import { MachineState, machineState } from './preparation-card-rules';
 import { MachinePower, switchesMachinePower } from './preparation-device-rules';
 import { FORM_FIELDS } from './preparation-form-rules';
+import { preparationIcon } from './preparation-rules';
 
 /**
  * What the detail of a method shows, as pure functions of the method and of
@@ -225,6 +227,7 @@ export function successFacts(
 /** The row of the section "Machine". */
 export interface DetailMachine {
   readonly type: PreparationDeviceType;
+  readonly icon: string;
   readonly bluetooth: boolean;
   /** Only for a machine that can be switched, once its state is known. */
   readonly state: MachineState | undefined;
@@ -251,6 +254,8 @@ export function detailMachine(
   const state = switchable ? machineState(power) : undefined;
   return {
     type: device.type,
+    // Each machine is a type of method of the same name, with its icon.
+    icon: preparationIcon(PREPARATION_TYPES[device.type]),
     bluetooth: device.type === PreparationDeviceType.MOVE2,
     state,
     switchOn: switchable && !preparation.finished && state === 'standby',
