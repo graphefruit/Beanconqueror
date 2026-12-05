@@ -1,7 +1,6 @@
 :host {
   ion-item {
-    margin-left: 16px;
-    margin-right: 16px;
+    margin-inline: var(--bq-space-4);
     line-height: 0.75rem;
     font-size: var(--bq-type-micro);
   }

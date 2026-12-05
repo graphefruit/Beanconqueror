@@ -67,6 +67,18 @@
           {
             "message": "No endless animation unless bound to a running process (R12); start and end instead of left and right (R11)."
           }
+        ],
+        "declaration-property-unit-disallowed-list": [
+          {
+            "font": ["px"],
+            "font-size": ["px"],
+            "line-height": ["px"],
+            "/^(margin|padding|inset)(-|$)/": ["px"],
+            "/^(row-|column-)?gap$/": ["px"]
+          },
+          {
+            "message": "Font sizes in rem; spacing only through the tokens (--bq-space-*, --bq-gutter, --bq-card-pad …, V4 12.7)."
+          }
         ]
       }
     }
