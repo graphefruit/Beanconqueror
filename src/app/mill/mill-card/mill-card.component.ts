@@ -77,6 +77,7 @@ const BAR: readonly BarAction[] = MILL_CARD_BAR.map((entry) => ({
       [said]="said()"
       [expanded]="expanded()"
       [current]="current()"
+      [hint]="first()"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
     >
@@ -107,6 +108,8 @@ export class MillCardComponent {
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
   public readonly expanded = input(false);
+  /** The first card of the list, which names the gesture. */
+  public readonly first = input(false);
   /** Beside the detail on a wide tablet: whether this grinder is shown. */
   public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);

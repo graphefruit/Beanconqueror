@@ -1,10 +1,18 @@
-// Equal places in one row; with large text the places move below each
-// other rather than break a word ("Detail|s").
+// The bar of an open card (V4 12.3) from card edge to card edge, between two
+// hairlines: equal places, each an icon over its word. Where the words do not
+// fit three in a line (large text), the places become rows below each other
+// rather than break a word ("Bearbei|ten").
 .bar {
+  container-type: inline-size;
+  margin-inline: calc(-1 * var(--bq-card-pad));
+  border-block: 1px solid var(--bq-border-card);
+  font-size: var(--bq-type-caption);
+}
+
+.places {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr));
-  border-block-start: 1px solid var(--bq-border-subtle);
-  font-size: var(--bq-type-micro);
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
 }
 
 .place {
@@ -13,21 +21,22 @@
   align-items: center;
   justify-content: center;
   gap: var(--bq-space-1);
-  min-height: var(--bq-touch-target);
-  padding: var(--bq-space-2) var(--bq-space-1);
+  min-width: 0;
+  min-height: calc(var(--bq-touch-target) + var(--bq-space-3));
+  padding: var(--bq-space-1) 0;
   border: 0;
   background: transparent;
-  color: var(--bq-text-primary);
+  color: var(--bq-text-secondary);
   font: inherit;
   line-height: var(--bq-leading-caption);
-  font-weight: 500;
+  font-weight: 600;
   text-align: center;
-  overflow-wrap: break-word;
+  white-space: nowrap;
   cursor: pointer;
 
+  // Edit in ink, no place in coral (A21).
   &:first-child {
-    color: var(--bq-text-accent);
-    font-weight: 700;
+    color: var(--bq-text-primary);
   }
 
   &:focus-visible {
@@ -36,7 +45,30 @@
   }
 
   ion-icon {
-    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
     flex: none;
+    font-size: calc(var(--bq-space-4) + var(--bq-space-2));
+  }
+}
+
+// About the room three German words need at 14px.
+@container (max-width: 18em) {
+  .places {
+    grid-auto-flow: row;
+    padding-inline: var(--bq-card-pad);
+  }
+
+  .place {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--bq-space-3);
+    min-height: var(--bq-space-12);
+    font-size: var(--bq-type-body);
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .place + .place {
+    border-block-start: 1px solid var(--bq-border-card);
   }
 }

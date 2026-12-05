@@ -38,10 +38,15 @@ describe('MillCardComponent', () => {
     return head().querySelector('.title').textContent;
   }
 
-  async function show(mill: DeepReadonly<IMill>, expanded = false) {
+  async function show(
+    mill: DeepReadonly<IMill>,
+    expanded = false,
+    first = false,
+  ) {
     fixture = TestBed.createComponent(MillCardComponent);
     fixture.componentRef.setInput('mill', mill);
     fixture.componentRef.setInput('expanded', expanded);
+    fixture.componentRef.setInput('first', first);
     fixture.detectChanges();
     await fixture.whenStable();
   }
@@ -79,6 +84,8 @@ describe('MillCardComponent', () => {
       LAST_USED_GRIND_SIZE_SETTING: 'Mahlgrad',
       EDIT: 'Bearbeiten',
       DETAIL: 'Details',
+      ACTION_BAR_MORE: 'Weitere',
+      LIST_ROW_SHOW_MORE: 'Mehr zeigen',
     });
     translate.use('de');
   });
@@ -140,9 +147,19 @@ describe('MillCardComponent', () => {
     expect(places.map((place) => place.textContent.trim())).toEqual([
       'Bearbeiten',
       'Details',
-      '',
+      'Weitere',
     ]);
     places[1].click();
     expect(chosen).toEqual(['DETAIL']);
+  });
+
+  it('names the gesture on the first card of the list only', async () => {
+    await show(niche());
+    expect(element().querySelector('.more').textContent.trim()).toBe('');
+
+    await show(niche(), false, true);
+    expect(element().querySelector('.more').textContent.trim()).toBe(
+      'Mehr zeigen',
+    );
   });
 });

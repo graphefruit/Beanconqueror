@@ -63,8 +63,10 @@ test('an opened card shows the bar, and one card is open at a time', async ({
     'aria-expanded',
     'true',
   );
-  const bar = hand.getByRole('group', { name: 'Actions' });
-  await expect(bar.getByRole('button')).toHaveText(['Edit', 'Details', '']);
+  const bar = hand.getByRole('group', {
+    name: `Actions for ${MILLS.hand}`,
+  });
+  await expect(bar.getByRole('button')).toHaveText(['Edit', 'Details', 'More']);
   await expect(
     bar.getByRole('button', { name: `More actions for ${MILLS.hand}` }),
   ).toHaveAttribute('aria-haspopup', 'menu');

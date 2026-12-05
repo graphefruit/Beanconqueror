@@ -15,6 +15,7 @@ import { ListRowComponent } from '../list-row.component';
     panelId="mill-1-actions"
     [expanded]="open()"
     [current]="current()"
+    [hint]="hint()"
     (toggled)="open.set(!open())"
   >
     <span bqLead>Bild</span>
@@ -26,6 +27,7 @@ class HostComponent {
   public readonly open = signal(false);
   public readonly side = signal('');
   public readonly current = signal<boolean | undefined>(undefined);
+  public readonly hint = signal(false);
 }
 
 describe('ListRowComponent', () => {
@@ -71,8 +73,6 @@ describe('ListRowComponent', () => {
     expect(head().getAttribute('aria-expanded')).toBe('false');
     expect(head().getAttribute('aria-controls')).toBeNull();
     expect(head().textContent).toContain('Bild');
-    expect(head().textContent).toContain('Werte');
-    expect(head().textContent).toContain('Mehr zeigen');
     expect(element().querySelector('.added')).toBeNull();
 
     head().click();
@@ -81,7 +81,35 @@ describe('ListRowComponent', () => {
     expect(head().getAttribute('aria-expanded')).toBe('true');
     expect(head().getAttribute('aria-controls')).toBe('mill-1-actions');
     expect(element().querySelector('#mill-1-actions .added')).not.toBeNull();
-    expect(head().textContent).toContain('Weniger');
+  });
+
+  it('puts the bar of an open card right below its head, before the values', async () => {
+    const values = element().querySelector('.values');
+    expect(head().contains(values)).toBeFalse();
+    expect(values.getAttribute('aria-hidden')).toBe('true');
+    expect(values.textContent).toContain('Werte');
+
+    head().click();
+    await settle();
+
+    const parts = [...element().querySelector('app-list-row').children].map(
+      (part) => part.className.split(' ')[0],
+    );
+    expect(parts).toEqual(['head', 'panel', 'values']);
+  });
+
+  it('names the gesture in words on the first card only', async () => {
+    expect(element().querySelector('.more').textContent.trim()).toBe('');
+
+    fixture.componentInstance.hint.set(true);
+    await settle();
+    expect(element().querySelector('.more').textContent.trim()).toBe(
+      'Mehr zeigen',
+    );
+
+    head().click();
+    await settle();
+    expect(element().querySelector('.more').textContent.trim()).toBe('Weniger');
   });
 
   it('shows the side text only when there is one', async () => {
@@ -96,7 +124,7 @@ describe('ListRowComponent', () => {
     await settle();
     expect(head().getAttribute('aria-expanded')).toBeNull();
     expect(head().getAttribute('aria-current')).toBeNull();
-    expect(head().textContent).not.toContain('Mehr zeigen');
+    expect(element().querySelector('.more')).toBeNull();
 
     fixture.componentInstance.current.set(true);
     await settle();

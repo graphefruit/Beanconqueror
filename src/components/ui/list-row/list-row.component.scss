@@ -1,47 +1,62 @@
+// The object card of the concept (V4 12.3): head, then the bar of an open
+// card, then the values, 8 apart, 12 inside, on the page gutter.
 :host {
-  display: block;
-  margin-block: 0 var(--bq-space-2);
-  margin-inline: var(--bq-content-gutter);
-  overflow: hidden;
-  border: 1px solid var(--bq-border-card);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-stack);
+  margin-block: 0 var(--bq-card-gap);
+  margin-inline: var(--bq-gutter);
+  padding: var(--bq-card-pad);
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-card-edge);
   color: var(--bq-text-primary);
 }
 
 :host(.open) {
-  border-color: var(--bq-border-strong);
+  background: var(--bq-surface-card-open);
+  box-shadow:
+    var(--bq-shadow-card-open),
+    inset 0 0 0 1px var(--bq-card-edge-open);
 }
 
 .head {
   display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-2);
+  align-items: flex-start;
+  gap: var(--bq-space-3);
   width: 100%;
-  padding: var(--bq-space-3);
+  padding: 0;
   border: 0;
-  border-radius: var(--bq-radius-card);
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
 
+  // The button takes a tap anywhere on the card; the bar lies above it.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--bq-radius-card);
+  }
+
   &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::after {
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
     outline-offset: calc(-1 * var(--bq-focus-ring-width));
   }
 }
 
-.values {
-  display: block;
-}
-
-.top {
-  display: flex;
-  align-items: center;
-  gap: var(--bq-space-3);
-  width: 100%;
+.panel {
+  position: relative;
+  z-index: 1;
 }
 
 .lead {
@@ -52,6 +67,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: var(--bq-text-gap);
   min-width: 0;
 }
 
@@ -64,9 +80,9 @@
 }
 
 .title {
-  font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-heading);
-  font-weight: 700;
+  font-size: var(--bq-type-lead);
+  line-height: var(--bq-leading-caption);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -78,15 +94,30 @@
   overflow-wrap: anywhere;
 }
 
+// The values with the chevron at the end of their line; the words of the
+// first card move to a line of their own where they do not fit beside.
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--bq-space-2);
+}
+
+.shown {
+  flex: 1 1 0;
+  min-width: min(100%, 6em);
+}
+
 .more {
   display: flex;
-  align-self: flex-end;
   align-items: center;
   gap: var(--bq-space-1);
-  font-size: var(--bq-type-micro);
+  margin-inline-start: auto;
+  font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   font-weight: 600;
-  color: var(--bq-text-accent);
+  color: var(--bq-text-secondary);
+  white-space: nowrap;
 
   ion-icon {
     flex: none;
@@ -98,14 +129,19 @@
   transform: rotate(180deg);
 }
 
-// The entry shown beside the list: area and an ink stripe at the start, as
-// the chosen row of the profile hub (_bq-blocks.scss).
+// The entry shown beside the list: area, a strong edge and an ink stripe at
+// the start, as the chosen row of the profile hub (_bq-blocks.scss).
 :host(.current) {
-  border-color: var(--bq-border-strong);
   background: var(--bq-surface-icon);
-  box-shadow: inset 3px 0 0 var(--bq-text-primary);
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-border-strong),
+    inset 3px 0 0 var(--bq-text-primary);
 }
 
 :host(.current:dir(rtl)) {
-  box-shadow: inset -3px 0 0 var(--bq-text-primary);
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-border-strong),
+    inset -3px 0 0 var(--bq-text-primary);
 }

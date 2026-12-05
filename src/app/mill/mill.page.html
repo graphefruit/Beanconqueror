@@ -52,6 +52,7 @@
           } @else {
             <app-mill-card
               [mill]="mill"
+              [first]="mill === shown[0]"
               [expanded]="open() === mill.config.uuid"
               [menuOpen]="menuFor() === mill.config.uuid"
               (toggled)="toggle(mill)"

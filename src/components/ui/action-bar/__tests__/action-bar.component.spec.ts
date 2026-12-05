@@ -42,7 +42,8 @@ describe('ActionBarComponent', () => {
     translate.setTranslation('de', {
       EDIT: 'Bearbeiten',
       DETAIL: 'Details',
-      ACTION_BAR_LABEL: 'Aktionen',
+      ACTION_BAR_LABEL: 'Aktionen für {{name}}',
+      ACTION_BAR_MORE: 'Weitere',
       A11Y: { OPTIONS_FOR: 'Weitere Aktionen für {{name}}' },
     });
     translate.use('de');
@@ -51,15 +52,15 @@ describe('ActionBarComponent', () => {
     await fixture.whenStable();
   });
 
-  it('names its places, the group and "…" with the entry', () => {
+  it('names its places, the group and "Weitere" with the entry', () => {
     const group = (fixture.nativeElement as HTMLElement).querySelector(
       '[role="group"]',
     );
-    expect(group.getAttribute('aria-label')).toBe('Aktionen');
+    expect(group.getAttribute('aria-label')).toBe('Aktionen für Niche Zero');
     expect(buttons().map((button) => button.textContent.trim())).toEqual([
       'Bearbeiten',
       'Details',
-      '',
+      'Weitere',
     ]);
     const more = buttons()[2];
     expect(more.getAttribute('aria-label')).toBe(

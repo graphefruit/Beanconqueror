@@ -13,13 +13,14 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 /**
  * The card of an entry in a list: one button with a picture (`[bqLead]`),
- * the name, a line below it and the values (`[bqValues]`), that opens and
- * closes the card (aria-expanded). What an open card adds, usually the
- * action bar, is the content and follows the button. A screen reader says
- * the title and then `said`, the values in words (", 12 brews, …"), as the
- * name of the button; the line below the title and the values are only
- * shown. Beside a detail on a wide tablet (`current` set), the button
- * chooses the entry instead and marks the chosen one (aria-current).
+ * the name and a line below it, that opens and closes the card
+ * (aria-expanded) and takes a tap anywhere on the card. What an open card
+ * adds, usually the action bar, follows right below the button; the values
+ * (`[bqValues]`) come after it. A screen reader says the title and then
+ * `said`, the values in words (", 12 brews, …"), as the name of the button;
+ * the line below the title and the values are only shown. Beside a detail
+ * on a wide tablet (`current` set), the button chooses the entry instead and
+ * marks the chosen one (aria-current).
  */
 @Component({
   selector: 'app-list-row',
@@ -41,43 +42,43 @@ import { TranslatePipe } from '@ngx-translate/core';
       [attr.aria-controls]="expanded() ? panelId() : null"
       (click)="toggled.emit()"
     >
-      <span class="top">
-        <span class="lead" aria-hidden="true"
-          ><ng-content select="[bqLead]"
-        /></span>
-        <span class="text">
-          <span class="line">
-            <span class="title"
-              >{{ title()
-              }}<span class="visually-hidden">{{ said() }}</span></span
-            >
-            @if (side()) {
-              <span class="side" aria-hidden="true">{{ side() }}</span>
-            }
-          </span>
-          @if (subtitle()) {
-            <span class="sub" aria-hidden="true">{{ subtitle() }}</span>
+      <span class="lead" aria-hidden="true"
+        ><ng-content select="[bqLead]"
+      /></span>
+      <span class="text">
+        <span class="line">
+          <span class="title"
+            >{{ title()
+            }}<span class="visually-hidden">{{ said() }}</span></span
+          >
+          @if (side()) {
+            <span class="side" aria-hidden="true">{{ side() }}</span>
           }
         </span>
+        @if (subtitle()) {
+          <span class="sub" aria-hidden="true">{{ subtitle() }}</span>
+        }
       </span>
-      <span class="values" aria-hidden="true"
-        ><ng-content select="[bqValues]"
-      /></span>
-      @if (current() === undefined) {
-        <span class="more" aria-hidden="true">
-          {{
-            (expanded() ? 'LIST_ROW_SHOW_LESS' : 'LIST_ROW_SHOW_MORE')
-              | translate
-          }}
-          <ion-icon name="chevron-down-outline" />
-        </span>
-      }
     </button>
     @if (expanded()) {
       <div class="panel" [id]="panelId()">
         <ng-content />
       </div>
     }
+    <span class="values" aria-hidden="true">
+      <span class="shown"><ng-content select="[bqValues]" /></span>
+      @if (current() === undefined) {
+        <span class="more">
+          @if (hint()) {
+            {{
+              (expanded() ? 'LIST_ROW_SHOW_LESS' : 'LIST_ROW_SHOW_MORE')
+                | translate
+            }}
+          }
+          <ion-icon name="chevron-down-outline" />
+        </span>
+      }
+    </span>
   `,
 })
 export class ListRowComponent {
@@ -90,6 +91,8 @@ export class ListRowComponent {
   public readonly expanded = input(false);
   /** Choosing instead of opening: whether this entry is the one shown. */
   public readonly current = input<boolean | undefined>(undefined);
+  /** The first card of a list names the gesture beside its chevron. */
+  public readonly hint = input(false);
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();

@@ -8,10 +8,10 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--bq-touch-target);
-  height: var(--bq-touch-target);
+  width: calc(var(--bq-space-8) + var(--bq-space-2));
+  height: calc(var(--bq-space-8) + var(--bq-space-2));
   overflow: hidden;
-  border-radius: var(--bq-radius-control);
+  border-radius: var(--bq-radius-tile);
   background: var(--bq-surface-icon);
   color: var(--bq-text-secondary);
 

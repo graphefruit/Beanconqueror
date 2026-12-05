@@ -17,9 +17,9 @@ export interface BarAction {
 }
 
 /**
- * The actions of an opened card in one line of equal places, the first one
- * in the accent colour, and "…" last, which opens the other actions of the
- * entry named `name`. Deleting never has a place of its own.
+ * The actions of an opened card in one line of equal places, and "More"
+ * last, which opens the other actions of the entry named `name`. Deleting
+ * never has a place of its own.
  */
 @Component({
   selector: 'app-action-bar',
@@ -30,24 +30,27 @@ export interface BarAction {
     <div
       class="bar"
       role="group"
-      [attr.aria-label]="'ACTION_BAR_LABEL' | translate"
+      [attr.aria-label]="'ACTION_BAR_LABEL' | translate: { name: name() }"
     >
-      @for (place of actions(); track place.id) {
-        <button type="button" class="place" (click)="action.emit(place.id)">
-          <ion-icon [name]="place.icon" aria-hidden="true" />
-          <span>{{ place.label | translate }}</span>
+      <div class="places">
+        @for (place of actions(); track place.id) {
+          <button type="button" class="place" (click)="action.emit(place.id)">
+            <ion-icon [name]="place.icon" aria-hidden="true" />
+            <span>{{ place.label | translate }}</span>
+          </button>
+        }
+        <button
+          type="button"
+          class="place"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="menuOpen()"
+          [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: name() }"
+          (click)="more.emit($event)"
+        >
+          <ion-icon name="beanconqueror-dots" aria-hidden="true" />
+          <span>{{ 'ACTION_BAR_MORE' | translate }}</span>
         </button>
-      }
-      <button
-        type="button"
-        class="place"
-        aria-haspopup="menu"
-        [attr.aria-expanded]="menuOpen()"
-        [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: name() }"
-        (click)="more.emit($event)"
-      >
-        <ion-icon name="beanconqueror-dots" aria-hidden="true" />
-      </button>
+      </div>
     </div>
   `,
 })
@@ -58,6 +61,6 @@ export class ActionBarComponent {
   public readonly menuOpen = input(false);
   /** The id of the action chosen. */
   public readonly action = output<string>();
-  /** "…" was chosen; the click, so the menu can take the name of the button. */
+  /** "More" was chosen; the click, so the menu can take the name of the button. */
   public readonly more = output<MouseEvent>();
 }
