@@ -111,3 +111,56 @@
     }
   }
 }
+
+/* The machine group of the brew form (K6): a section title over a card of rows. */
+:host .sanremo-group {
+  padding-bottom: var(--bq-space-2);
+
+  ion-item {
+    margin-inline: 0;
+  }
+
+  .sanremo-legend {
+    margin: 0;
+    padding: var(--bq-space-2) var(--bq-card-pad) 0;
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  ion-radio::part(label) {
+    margin-inline-start: var(--bq-space-3);
+    white-space: normal;
+  }
+
+  .sanremo-navrow {
+    --min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  }
+
+  .sanremo-nav-label,
+  .sanremo-nav-value {
+    display: block;
+  }
+
+  .sanremo-nav-label {
+    font-size: var(--bq-type-body);
+    font-weight: 600;
+    line-height: var(--bq-leading-body);
+    color: var(--bq-text-primary);
+  }
+
+  .sanremo-nav-value {
+    margin-top: var(--bq-space-1);
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+    white-space: normal;
+  }
+
+  .sanremo-note {
+    margin: var(--bq-space-2) var(--bq-gutter) 0;
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+}

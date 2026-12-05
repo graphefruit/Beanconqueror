@@ -7,6 +7,7 @@ import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { ScaleType } from '../../../../classes/devices/types';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { SanremoShotReference } from '../../../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import { Settings } from '../../../../classes/settings/settings';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -393,9 +394,11 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
 
     describe('in barista mode with a Sanremo YOU', () => {
       let groupStatus: number;
+      let reference: SanremoShotReference;
       let lagByProgram: jasmine.Spy;
 
       beforeEach(() => {
+        reference = { kind: 'unknown' };
         lagByProgram = jasmine
           .createSpy('getResidualLagTimeByProgram')
           .and.callFake((program: number) => program / 10);
@@ -405,6 +408,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
             getResidualLagTime: () => 1.1,
             getResidualLagTimeByProgram: lagByProgram,
             getActualShotData: () => ({ groupStatus }),
+            getShotReference: () => reference,
             sendActualWeightAndFlowDataToMachine: () => undefined,
           },
           {
@@ -454,6 +458,17 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
           ).toBeTrue();
         });
       }
+
+      it('takes no program target for a place BeanConqueror started', () => {
+        groupStatus = 1;
+        reference = { kind: 'slot', slot: 12 };
+        component.attachToScaleWeightChange();
+
+        weigh(25);
+
+        expect(component.baristaModeTargetWeight).toBeUndefined();
+        expect(stopAsked()).toEqual([[25, 0.1, undefined, true]]);
+      });
 
       it('keeps the target of the device while no program runs', () => {
         groupStatus = 0;

@@ -2709,5 +2709,30 @@
         "THOUSANDTHS": "0,001 s"
     },
     "SMART_SCALE_STOP_AND_RESET_TIMER_ON_BREW": "Waagen-Timer bei neuer Brühung anhalten und zurücksetzen",
-    "SMART_SCALE_TIMER_ON_BREW_MIXED": "Verschieden eingestellt: siehe Fehlersuche & Experten"
+    "SMART_SCALE_TIMER_ON_BREW_MIXED": "Verschieden eingestellt: siehe Fehlersuche & Experten",
+    "SANREMO_BREW": {
+        "GROUP": "Maschine · Sanremo YOU",
+        "GROUP_SPOKEN": "Maschine, Sanremo YOU",
+        "MODE": "Modus",
+        "MODE_CONTROL": "Steuern",
+        "MODE_RECORD": "Nur aufzeichnen",
+        "PROGRAM": "Programm",
+        "PROGRAM_P1": "P1",
+        "PROGRAM_P2": "P2",
+        "PROGRAM_P3": "P3",
+        "PROGRAM_MANUAL": "Manuell",
+        "PROGRAM_PLACE": "Platz",
+        "PROGRAM_PLACE_HINT": "Ein Platz 1–16 von YOUmod, gestartet aus der App",
+        "PROGRAM_UNKNOWN": "Programm unbekannt",
+        "PLACE": "Platz {{place}}",
+        "PLACE_NAMED": "Platz {{place}} · {{name}}",
+        "PLACE_NAMED_SPOKEN": "Platz {{place}}, {{name}}",
+        "PLACE_CHOOSE": "Platz wählen",
+        "PLACE_TITLE": "Platz wählen",
+        "PLACE_INTRO": "Die Maschine sagt nicht, was auf einem Platz liegt. Auf 1–11 liegen die eingebauten Profile, bis etwas anderes darauf geladen wird, längstens bis zum Neustart.",
+        "PLACE_GROUP_BUILTIN": "Eingebaute Plätze",
+        "PLACE_GROUP_OWN": "Weitere Plätze",
+        "PLACE_BUILTIN": "eingebaut",
+        "PLACE_OWN": "eigener Platz, startet nur aus der App"
+    }
 }

@@ -2709,5 +2709,30 @@
         "THOUSANDTHS": "0.001 s"
     },
     "SMART_SCALE_STOP_AND_RESET_TIMER_ON_BREW": "Stop and reset the scale timer on a new brew",
-    "SMART_SCALE_TIMER_ON_BREW_MIXED": "Set differently: see Troubleshooting & expert"
+    "SMART_SCALE_TIMER_ON_BREW_MIXED": "Set differently: see Troubleshooting & expert",
+    "SANREMO_BREW": {
+        "GROUP": "Machine · Sanremo YOU",
+        "GROUP_SPOKEN": "Machine, Sanremo YOU",
+        "MODE": "Mode",
+        "MODE_CONTROL": "Control",
+        "MODE_RECORD": "Record only",
+        "PROGRAM": "Program",
+        "PROGRAM_P1": "P1",
+        "PROGRAM_P2": "P2",
+        "PROGRAM_P3": "P3",
+        "PROGRAM_MANUAL": "Manual",
+        "PROGRAM_PLACE": "Place",
+        "PROGRAM_PLACE_HINT": "A place 1–16 of YOUmod, started from the app",
+        "PROGRAM_UNKNOWN": "Program unknown",
+        "PLACE": "Place {{place}}",
+        "PLACE_NAMED": "Place {{place}} · {{name}}",
+        "PLACE_NAMED_SPOKEN": "Place {{place}}, {{name}}",
+        "PLACE_CHOOSE": "Choose a place",
+        "PLACE_TITLE": "Choose a place",
+        "PLACE_INTRO": "The machine does not tell what a place holds. Places 1–11 hold the built-in profiles until something else is loaded onto them, until the next restart.",
+        "PLACE_GROUP_BUILTIN": "Built-in places",
+        "PLACE_GROUP_OWN": "Further places",
+        "PLACE_BUILTIN": "built in",
+        "PLACE_OWN": "own place, starts only from the app"
+    }
 }
