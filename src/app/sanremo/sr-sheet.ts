@@ -34,9 +34,20 @@ export async function openSrSheet<T>(
     ...(options.canDismiss ? { canDismiss: options.canDismiss } : {}),
   });
   await modal.present();
-  modal.querySelector<HTMLElement>('[data-sr-focus]')?.focus();
+  focusTarget(modal.querySelector<HTMLElement>('[data-sr-focus]'));
   const { data, role } = await modal.onWillDismiss<T>();
   return { data, role };
+}
+
+/**
+ * Focuses the control of the element: the native button of an Ionic button,
+ * the field or first button of a stepper, or the element itself.
+ */
+export function focusTarget(element: HTMLElement | null): void {
+  const inner =
+    element?.shadowRoot?.querySelector<HTMLElement>('button, input') ??
+    element?.querySelector<HTMLElement>('input, button');
+  (inner ?? element)?.focus();
 }
 
 /** Closes the sheet the element sits in. */

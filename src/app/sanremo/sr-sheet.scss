@@ -100,3 +100,9 @@ ion-button.danger {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+// Label and stepper share a line at 390 as in the concept; at large text
+// sizes the stepper still goes below.
+.bq-stepper-row .bq-stepper-label {
+  flex-basis: 6em;
+}

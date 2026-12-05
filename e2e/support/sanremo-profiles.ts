@@ -1,4 +1,10 @@
-import type { Page, Request, WebSocketRoute } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+  type WebSocketRoute,
+} from '@playwright/test';
 
 import {
   createShotDataSet,
@@ -26,19 +32,29 @@ export async function connectYoumodMachine(
     }
     return route.fulfill({ status: 200, json: SANREMO_RUNTIME_OFF });
   });
+  // The machine streams its state about once a second; without it the app takes the
+  // connection for one another app has taken over.
+  const frame = JSON.stringify({
+    ...SANREMO_RUNTIME_OFF,
+    status: 1,
+    groupStatus: 0,
+    // Group 92.4 °C, ready: a value only YOUmod sends.
+    doses: { keyTea: 10924 },
+  });
   await page.routeWebSocket(
     /^ws:\/\/sanremo\.test:81\/?$/,
     (socket: WebSocketRoute) => {
       socket.onMessage(() => undefined);
-      // Group 92.4 °C, ready: a value only YOUmod sends.
-      socket.send(
-        JSON.stringify({
-          ...SANREMO_RUNTIME_OFF,
-          status: 1,
-          groupStatus: 0,
-          doses: { keyTea: 10924 },
-        }),
-      );
+      socket.send(frame);
+      const stream = setInterval(() => {
+        try {
+          socket.send(frame);
+        } catch {
+          clearInterval(stream);
+        }
+      }, 1000);
+      socket.onClose(() => clearInterval(stream));
+      page.once('close', () => clearInterval(stream));
     },
   );
   return { keyTea };
@@ -60,7 +76,10 @@ export function sanremoDataSet(): {
   return { data, machine: machine.config.uuid };
 }
 
-/** Starts the app with the data and opens the profiles of the machine. */
+/**
+ * Starts the app with the data and opens the profiles of the machine the way the router does:
+ * the machine page that leads there is built elsewhere, and the app starts on its home view.
+ */
 export async function openProfiles(
   page: Page,
   data: object,
@@ -68,7 +87,12 @@ export async function openProfiles(
 ): Promise<void> {
   await page.clock.install({ time: SHOT_TEST_NOW });
   await seedDatabase(page, data);
-  await page.goto(`/home/profile/preparations/${machine}/sanremo/profiles`);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/home\/dashboard$/);
+  await page.evaluate((path) => {
+    history.pushState({}, '', path);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, `/home/profile/preparations/${machine}/sanremo/profiles`);
 }
 
 export function storedSanremoEntries(
@@ -80,4 +104,15 @@ export function storedSanremoEntries(
 /** Whether a request wrote to the tea dose, the channel of YOUmod. */
 export function isKeyTea(request: Request): boolean {
   return request.url().includes('/api/doses/keyTea/');
+}
+
+/**
+ * A sheet of the profile screens by its component. Its dialog role sits in the shadow root of
+ * ion-modal, so a locator below the dialog would not find the slotted content.
+ */
+export function sanremoSheet(
+  page: Page,
+  sheet: 'upload' | 'confirm' | 'share' | 'import',
+): Locator {
+  return page.locator(`app-sr-${sheet}-sheet`);
 }

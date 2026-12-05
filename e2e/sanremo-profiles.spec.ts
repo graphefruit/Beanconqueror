@@ -6,6 +6,7 @@ import {
   connectYoumodMachine,
   openProfiles,
   sanremoDataSet,
+  sanremoSheet,
   storedSanremoEntries,
 } from './support/sanremo-profiles';
 
@@ -51,8 +52,8 @@ test('a new profile goes onto P1 after the question, and its link comes back as 
     page.getByRole('heading', { name: 'Library, 45 profiles' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: /^Damian LRv3/ }),
-  ).toContainText('on P1');
+    page.getByRole('button', { name: 'Damian LRv3 8 stages · on P1' }),
+  ).toBeVisible();
 
   await page.getByRole('button', { name: 'New profile' }).click();
   await expect(
@@ -64,7 +65,10 @@ test('a new profile goes onto P1 after the question, and its link comes back as 
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Load onto the machine' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Load onto the machine' });
+  await expect(
+    page.getByRole('dialog', { name: 'Load onto the machine' }),
+  ).toBeVisible();
+  const sheet = sanremoSheet(page, 'upload');
   await expect(
     sheet.getByRole('radio', {
       name: 'P1 · slot 1, there now: Damian LRv3, built in',
@@ -72,7 +76,10 @@ test('a new profile goes onto P1 after the question, and its link comes back as 
   ).toBeChecked();
   await sheet.getByRole('button', { name: 'Load onto P1' }).click();
 
-  const question = page.getByRole('dialog', { name: 'Overwrite P1?' });
+  await expect(
+    page.getByRole('dialog', { name: 'Overwrite P1?' }),
+  ).toBeVisible();
+  const question = sanremoSheet(page, 'confirm');
   await expect(question).toContainText('built-in profile “Damian LRv3”');
   await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await question.getByRole('button', { name: 'Overwrite' }).click();
@@ -95,7 +102,10 @@ test('a new profile goes onto P1 after the question, and its link comes back as 
   await expect(page.getByText('On the machine: P1 · slot 1')).toBeVisible();
 
   await page.getByRole('button', { name: 'Share profile' }).click();
-  const share = page.getByRole('dialog', { name: 'Share profile' });
+  await expect(
+    page.getByRole('dialog', { name: 'Share profile' }),
+  ).toBeVisible();
+  const share = sanremoSheet(page, 'share');
   await expect(
     share.getByRole('img', {
       name: 'QR code with the link to the profile New profile',
@@ -109,11 +119,15 @@ test('a new profile goes onto P1 after the question, and its link comes back as 
   await share.getByRole('button', { name: 'Close' }).click();
 
   await openLink(page, copied[0]);
-  const preview = page.getByRole('dialog', { name: 'Profile from link' });
+  await expect(
+    page.getByRole('dialog', { name: 'Profile from link' }),
+  ).toBeVisible();
+  const preview = sanremoSheet(page, 'import');
   await expect(preview).toContainText('“New profile (2)”');
   await expect(preview.getByRole('button', { name: 'Save' })).toBeFocused();
   await preview.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('“New profile (2)” saved')).toBeVisible();
+  await expect(preview).toHaveCount(0);
   const profiles = (await storedSanremoEntries(page))?.filter(
     (entry) => entry['kind'] === 'profile',
   );
@@ -123,9 +137,13 @@ test('a new profile goes onto P1 after the question, and its link comes back as 
   ]);
 
   await openLink(page, copied[0].slice(0, -4) + 'AAAA');
-  const broken = page.getByRole('dialog', { name: 'Link damaged' });
+  await expect(
+    page.getByRole('dialog', { name: 'Link damaged' }),
+  ).toBeVisible();
+  const broken = sanremoSheet(page, 'import');
   await expect(broken).toContainText('Nothing was saved.');
-  await broken.getByRole('button', { name: 'Close' }).click();
+  // ✕ in the head and the main button at the foot.
+  await broken.getByRole('button', { name: 'Close' }).last().click();
   expect(
     (await storedSanremoEntries(page))?.filter(
       (entry) => entry['kind'] === 'profile',

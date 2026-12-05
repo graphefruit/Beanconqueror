@@ -2,10 +2,6 @@
 // a large title under the head, rows of a label over its value, notes
 // between the cards, and the foot with the one main button.
 
-:host {
-  display: block;
-}
-
 ion-content {
   --padding-bottom: var(--bq-space-4);
 }
@@ -60,7 +56,7 @@ ion-list.bq-rows ion-item ion-label {
   --min-height: 48px;
 
   ion-icon {
-    margin-inline-end: var(--bq-space-6);
+    margin-inline-end: var(--bq-space-3);
     color: var(--bq-text-accent);
     font-size: calc(var(--bq-space-4) + var(--bq-space-1));
   }

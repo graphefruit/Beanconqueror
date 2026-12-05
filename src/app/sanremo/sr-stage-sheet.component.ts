@@ -169,7 +169,7 @@ interface StepperField {
     }
 
     .sr-add ion-icon {
-      margin-inline-end: var(--bq-space-6);
+      margin-inline-end: var(--bq-space-3);
       color: var(--bq-text-accent);
     }
 
