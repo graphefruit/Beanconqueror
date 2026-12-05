@@ -7,7 +7,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline } from 'ionicons/icons';
+import { archiveOutline, chevronForwardOutline } from 'ionicons/icons';
 
 /**
  * The last row of a list of current entries while some are archived:
@@ -25,7 +25,7 @@ import { chevronForwardOutline } from 'ionicons/icons';
       [attr.aria-label]="say()"
       (click)="opened.emit()"
     >
-      <ion-icon name="beanconqueror-finished" aria-hidden="true" />
+      <ion-icon name="archive-outline" aria-hidden="true" />
       <span class="text">{{ label() }}</span>
       <ion-icon
         class="chevron"
@@ -43,6 +43,6 @@ export class ArchiveRowComponent {
   public readonly opened = output<void>();
 
   public constructor() {
-    addIcons({ chevronForwardOutline });
+    addIcons({ archiveOutline, chevronForwardOutline });
   }
 }

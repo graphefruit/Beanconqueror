@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
@@ -31,12 +31,19 @@ const USED_LAST_FIRST = [
 ];
 
 const searchField = (page: Page) =>
-  page.getByRole('searchbox', { name: 'Search preparation methods' });
+  page.getByRole('searchbox', { name: 'Search methods' });
 
 const archiveRow = (page: Page) =>
   page
     .locator('preparation')
     .getByRole('button', { name: 'Archive, 1 method' });
+
+/** The words of the places of a bar. */
+async function barWords(bar: Locator): Promise<string[]> {
+  return (await bar.getByRole('button').allInnerTexts()).map((word) =>
+    word.trim(),
+  );
+}
 
 const listStatus = (page: Page) =>
   page.locator('preparation app-active-chips .status');
@@ -55,13 +62,13 @@ test('the page lists the current methods used last first, each with its brews', 
   // One stop per card: the name says the style and the brews, which the card shows.
   await expect(
     preparationCardHead(page, PREPARATIONS.v60),
-  ).toHaveAccessibleName(/^V60, Pourover, 5 brews, /);
+  ).toHaveAccessibleName(/^V60 ?, Pourover, 5 brews, /);
   await expect(
     preparationCard(page, PREPARATIONS.v60).getByText(/^5 brews · /),
   ).toBeVisible();
   await expect(
     preparationCardHead(page, PREPARATIONS.jebena),
-  ).toHaveAccessibleName('Äthiopische Jebena, Immersion, 0 brews');
+  ).toHaveAccessibleName(/^Äthiopische Jebena ?, Immersion, 0 brews$/);
   // The first card names the gesture.
   await expect(
     preparationCard(page, PREPARATIONS.espresso).getByText('Show more'),
@@ -85,9 +92,9 @@ test('an open card shows its bar, its tools and all details', async ({
     'aria-expanded',
     'true',
   );
-  await expect(
-    v60.getByRole('group', { name: 'Actions for V60' }).getByRole('button'),
-  ).toHaveText(['Edit', 'Brew', 'More']);
+  expect(
+    await barWords(v60.getByRole('group', { name: 'Actions for V60' })),
+  ).toEqual(['Edit', 'Brew', 'More']);
   await expect(
     v60.getByText('Accessories: Paper filter, Metal filter'),
   ).toBeVisible();
@@ -125,11 +132,9 @@ test('the archive is a state of the list that Back leaves first', async ({
     preparationCardHead(page, PREPARATIONS.archived),
   ).toHaveAccessibleName(/, in the archive$/);
   await preparationCardHead(page, PREPARATIONS.archived).click();
-  await expect(
-    chemex
-      .getByRole('group', { name: 'Actions for Chemex' })
-      .getByRole('button'),
-  ).toHaveText(['Edit', 'Restore', 'More']);
+  expect(
+    await barWords(chemex.getByRole('group', { name: 'Actions for Chemex' })),
+  ).toEqual(['Edit', 'Restore', 'More']);
 
   await page.getByRole('button', { name: 'Back to Profile' }).click();
   await expect(page).toHaveURL(/\/home\/profile\/preparations$/);

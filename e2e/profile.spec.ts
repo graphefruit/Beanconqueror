@@ -43,7 +43,7 @@ async function addGrinder(page: Page, name: string): Promise<void> {
   await page.getByRole('textbox', { name: /^Name/ }).fill(name);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: /^Back( to Profile)?$/ }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 }
 
@@ -54,7 +54,7 @@ async function archiveGrinder(page: Page, name: string): Promise<void> {
   await card.getByRole('button', { name: /^More actions for / }).click();
   await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: /^Back( to Profile)?$/ }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 }
 
@@ -257,7 +257,8 @@ for (const { entry, url, shows, back } of [
       page.getByRole(shows.role, { name: shows.name }),
     ).toBeVisible();
     if (back === 'button') {
-      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      // The V4 lists name the page they lead back to.
+      await page.getByRole('button', { name: /^Back( to Profile)?$/ }).click();
     } else {
       await page.goBack();
     }

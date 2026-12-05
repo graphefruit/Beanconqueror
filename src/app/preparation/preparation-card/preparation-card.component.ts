@@ -69,6 +69,7 @@ const MACHINE_STATE_KEYS = {
       [said]="said()"
       [expanded]="expanded()"
       [hint]="first()"
+      [hintBeside]="true"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
       (long-press)="pressed.emit($event)"

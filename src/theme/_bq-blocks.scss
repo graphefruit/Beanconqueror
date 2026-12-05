@@ -136,6 +136,20 @@ $bq-page: ':where(.bq-page):is(html *)';
     --icon-font-size: calc(var(--bq-space-4) + var(--bq-space-1));
   }
 
+  // The V4 lists name the page Back leads to: "‹ Profile" in the accent,
+  // as written, not in capitals.
+  ion-toolbar.bq-head ion-back-button.bq-backlink {
+    --color: var(--bq-text-accent);
+    min-height: var(--bq-touch-target);
+    font-size: var(--bq-type-body);
+  }
+
+  ion-toolbar.bq-head ion-back-button.bq-backlink::part(text) {
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
   // Tab level: large title on the left.
   ion-toolbar.bq-head--main ion-title {
     font-size: var(--bq-type-screen-title);

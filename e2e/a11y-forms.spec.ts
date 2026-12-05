@@ -386,6 +386,10 @@ for (const language of ['en', 'de'] as const) {
       await click(page, t('BACK'));
       await expect(page.getByRole('dialog')).toHaveCount(0);
 
+      // The card opens first; its bar holds "More".
+      await visible(
+        page.getByRole('button', { name: /^Espresso machine ?,/ }),
+      ).click();
       await visible(
         page.getByRole('button', {
           name: t('A11Y.OPTIONS_FOR', { name: 'Espresso machine' }),

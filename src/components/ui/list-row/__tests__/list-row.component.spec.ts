@@ -16,6 +16,7 @@ import { ListRowComponent } from '../list-row.component';
     [expanded]="open()"
     [current]="current()"
     [hint]="hint()"
+    [hintBeside]="beside()"
     (toggled)="open.set(!open())"
   >
     <span bqLead>Bild</span>
@@ -29,6 +30,7 @@ class HostComponent {
   public readonly side = signal('');
   public readonly current = signal<boolean | undefined>(undefined);
   public readonly hint = signal(false);
+  public readonly beside = signal(false);
 }
 
 describe('ListRowComponent', () => {
@@ -132,6 +134,12 @@ describe('ListRowComponent', () => {
     head().click();
     await settle();
     expect(element().querySelector('.more').textContent.trim()).toBe('Weniger');
+
+    // Beside a sentence, the words keep to its line where they fit.
+    expect(element().querySelector('.more').classList).not.toContain('beside');
+    fixture.componentInstance.beside.set(true);
+    await settle();
+    expect(element().querySelector('.more').classList).toContain('beside');
   });
 
   it('shows the side text only when there is one', async () => {

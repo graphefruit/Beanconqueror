@@ -1922,7 +1922,7 @@
     "LIST_FILTER_SAY_SET_ONE": "1 filter set",
     "LIST_FILTER_SAY_SET_OTHER": "{{count}} filters set",
     "PREPARATION_LIST_TITLE": "Preparation methods",
-    "PREPARATION_LIST_SEARCH": "Search preparation methods",
+    "PREPARATION_LIST_SEARCH": "Search methods",
     "PREPARATION_LIST_STATUS_ONE": "{{shown}} of {{total}} method",
     "PREPARATION_LIST_STATUS_OTHER": "{{shown}} of {{total}} methods",
     "PREPARATION_LIST_COUNT_ONE": "{{count}} method",

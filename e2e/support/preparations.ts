@@ -228,7 +228,7 @@ function escaped(text: string): string {
 export function preparationCard(page: Page, name: string): Locator {
   return preparationCards(page).filter({
     has: page.getByRole('button', {
-      name: new RegExp(`^${escaped(name)}(,|$)`),
+      name: new RegExp(`^${escaped(name)} ?(,|$)`),
     }),
   });
 }
@@ -272,20 +272,17 @@ export async function leavePreparationArchive(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Archive, remove filter' }).click();
 }
 
-/** The sheet "Sort and filter". */
-export function preparationFilterSheet(page: Page): Locator {
-  return page.getByRole('dialog').filter({
-    has: page.getByRole('heading', { level: 1, name: 'Sort and filter' }),
-  });
-}
-
-export async function openPreparationFilter(page: Page): Promise<Locator> {
+/**
+ * Opens the sheet "Sort and filter". Ionic slots its content into the dialog,
+ * so it is not found below the dialog's role; the page behind it is hidden
+ * from the roles, so the page is the scope of the sheet.
+ */
+export async function openPreparationFilter(page: Page): Promise<Page> {
   await page.getByRole('button', { name: /^Sort and filter/ }).click();
-  const sheet = preparationFilterSheet(page);
   await expect(
-    sheet.getByRole('heading', { level: 1, name: 'Sort and filter' }),
+    page.getByRole('heading', { level: 1, name: 'Sort and filter' }),
   ).toBeVisible();
-  return sheet;
+  return page;
 }
 
 /** Opens the menu of a card by its bar. */

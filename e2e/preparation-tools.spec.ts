@@ -55,11 +55,7 @@ const toolsField = (page: Page) =>
 
 /** Opens the edit dialog of the V60 on the preparation methods page. */
 async function editPreparationMethod(page: Page): Promise<void> {
-  await page
-    .locator('preparation')
-    .getByRole('button', { name: /^More actions for / })
-    .click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await preparationAction(page, PREPARATIONS.v60, 'Edit');
   await expect(toolsField(page)).toBeVisible();
 }
 

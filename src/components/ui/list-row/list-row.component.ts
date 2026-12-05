@@ -74,7 +74,12 @@ import { TranslatePipe } from '@ngx-translate/core';
         }
       </span>
       @if (current() === undefined) {
-        <span class="more" aria-hidden="true" [class.word]="hint()">
+        <span
+          class="more"
+          aria-hidden="true"
+          [class.word]="hint()"
+          [class.beside]="hintBeside()"
+        >
           @if (hint()) {
             {{
               (expanded() ? 'LIST_ROW_SHOW_LESS' : 'LIST_ROW_SHOW_MORE')
@@ -99,6 +104,11 @@ export class ListRowComponent {
   public readonly current = input<boolean | undefined>(undefined);
   /** The first card of a list names the gesture beside its chevron. */
   public readonly hint = input(false);
+  /**
+   * The words of the gesture stay beside the values where they fit: values
+   * as one sentence, not as pairs that need their width.
+   */
+  public readonly hintBeside = input(false);
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();
