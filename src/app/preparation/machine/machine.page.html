@@ -9,13 +9,11 @@
       >
         <ion-icon name="close-outline" aria-hidden="true" />
       </button>
-    } @else if (preparation(); as method) {
+    } @else {
       <button
         type="button"
         class="icon"
-        [attr.aria-label]="
-          'PREPARATION_MACHINE_BACK_TO' | translate: { name: method.name }
-        "
+        [attr.aria-label]="backName() | translate: { name: methodName() }"
         (click)="leave()"
       >
         <ion-icon

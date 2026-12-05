@@ -138,6 +138,13 @@ export class MachinePage implements OnInit {
     const uuid = this.uuid() ?? this.routeUuid;
     return this.store.entries().find((entry) => entry.config.uuid === uuid);
   });
+  protected readonly methodName = computed(
+    () => this.preparation()?.name ?? '',
+  );
+  // A method that is gone, or not there yet, still leaves a way back.
+  protected readonly backName = computed(() =>
+    this.preparation() ? 'PREPARATION_MACHINE_BACK_TO' : 'BACK',
+  );
   protected readonly type = computed(
     () =>
       this.preparation()?.connectedPreparationDevice.type ??

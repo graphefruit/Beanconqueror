@@ -146,6 +146,20 @@ describe('MachinePage', () => {
     expect(back).toHaveBeenCalled();
   });
 
+  it('keeps the way back when the method is not there', async () => {
+    const other = {
+      ...method(PreparationDeviceType.XENIA),
+      config: { uuid: 'm2' },
+    };
+    const { fixture, element } = setup(other as DeepReadonly<IPreparation>);
+    await settle(fixture);
+
+    const backButton = element.querySelector<HTMLButtonElement>('.bar .icon');
+    expect(backButton.getAttribute('aria-label')).toBe('BACK');
+    backButton.click();
+    expect(back).toHaveBeenCalled();
+  });
+
   it('turns a machine in standby on and asks it again', async () => {
     const { fixture, element } = setup(
       method(PreparationDeviceType.SANREMO_YOU),
