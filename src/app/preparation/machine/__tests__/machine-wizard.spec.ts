@@ -166,6 +166,22 @@ describe('MachineWizardComponent', () => {
     );
   });
 
+  it('starts no search once the wizard is closed during the permission check', async () => {
+    let allow: (problem: undefined) => void = () => undefined;
+    link.searchProblem.and.returnValue(
+      new Promise((resolve) => (allow = resolve)),
+    );
+    link.searchMachines.and.returnValue(new Subject<FoundMachine>());
+    const { fixture } = open(method('MOVE2'));
+
+    fixture.destroy();
+    allow(undefined);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(link.searchMachines.calls.count()).toBe(0);
+  });
+
   it('says that nothing was found when the search ends empty', async () => {
     link.searchProblem.and.resolveTo(undefined);
     const search = new Subject<FoundMachine>();

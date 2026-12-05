@@ -186,6 +186,8 @@ export class MachineWizardComponent implements OnInit {
   protected readonly searching = signal(false);
   protected readonly problem = signal<BluetoothProblem | undefined>(undefined);
   private search?: Subscription;
+  /** Counts the searches, so one asked before a close or a newer search does not start. */
+  private searchRun = 0;
 
   protected readonly settings = signal<MachineSettingsChoice>({
     wakeLock: true,
@@ -280,7 +282,11 @@ export class MachineWizardComponent implements OnInit {
     this.found.set([]);
     this.problem.set(undefined);
     this.searching.set(true);
+    const run = this.searchRun;
     const problem = await this.link.searchProblem();
+    if (run !== this.searchRun) {
+      return;
+    }
     if (problem) {
       this.searching.set(false);
       this.problem.set(problem);
@@ -310,6 +316,7 @@ export class MachineWizardComponent implements OnInit {
   }
 
   private stopSearch(): void {
+    this.searchRun++;
     this.search?.unsubscribe();
     this.search = undefined;
     this.searching.set(false);
