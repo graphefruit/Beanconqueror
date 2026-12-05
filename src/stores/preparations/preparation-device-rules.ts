@@ -154,7 +154,9 @@ export function turnOnMachineSettings(
 
 /** Whether the menu of a method has a section to switch its machine on and off. */
 export function switchesMachinePower(
-  device: DeepReadonly<IConnectedPreparationDevice> | undefined,
+  device:
+    | Pick<DeepReadonly<IConnectedPreparationDevice>, 'type' | 'customParams'>
+    | undefined,
 ): boolean {
   switch (device?.type) {
     case PreparationDeviceType.SANREMO_YOU:
