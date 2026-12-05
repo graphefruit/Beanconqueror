@@ -153,6 +153,8 @@ export async function addPreparationMethod(
   await page.getByRole('button', { name: /^Preparation methods/ }).click();
   await page.getByRole('button', { name: 'Add preparation method' }).click();
   await page.getByRole('button', { name: type, exact: true }).click();
+  // The brew tests start from the fields of the template.
+  await page.getByRole('radio', { name: /^As template/ }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await showBrewsTab(page);

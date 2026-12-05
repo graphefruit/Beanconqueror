@@ -383,7 +383,7 @@ for (const language of ['en', 'de'] as const) {
         }),
       ).toBeVisible();
       expect(await choice.getByRole('button').count()).toBeGreaterThan(40);
-      await click(page, t('BACK'));
+      await click(page, t('CLOSE'));
       await expect(page.getByRole('dialog')).toHaveCount(0);
 
       await visible(
@@ -395,17 +395,14 @@ for (const language of ['en', 'de'] as const) {
         page.getByRole('menuitem', { name: t('EDIT'), exact: true }),
       ).click();
       const edit = openModal(page);
-      const chip = edit.getByRole('button', {
-        name: t('A11Y.EDIT_TOOL', { tool: '18 g basket' }),
-      });
+      // An accessory chip is a toggle button that works by keyboard.
+      const chip = edit
+        .getByRole('group', { name: t('PREPARATION_FORM_TOOLS') })
+        .getByRole('button', { name: '18 g basket', exact: true });
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
       await chip.focus();
       await page.keyboard.press('Enter');
-      // The tool opens in a dialog of its own.
-      await expect(
-        visible(
-          page.getByRole('textbox', { name: startsWith(t('NAME')) }),
-        ).last(),
-      ).toHaveValue('18 g basket');
+      await expect(chip).toHaveAttribute('aria-pressed', 'false');
     });
 
     test('sorting works by keyboard and says the new position', async ({

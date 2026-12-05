@@ -611,7 +611,7 @@ test('the barista mode is listed under equipment once a Sanremo YOU method exist
   await page.getByRole('button', { name: /^Preparation methods/ }).click();
   await page.getByRole('button', { name: 'Add preparation method' }).click();
   await page.getByText('Sanremo YOU', { exact: true }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Next: connect' }).click();
   // A machine method asks for its connection next; it can be set up later.
   await expect(
     page.getByRole('banner').getByText('Device connection'),
