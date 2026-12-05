@@ -1021,12 +1021,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "Url",
-        "CHOOSE_DEVICE": "选择设备",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "无法连接到设备",
-            "SUCCESFULLY": "已成功连接到设备"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",
             "PRESS_START_SCRIPT": "设备启动时执行脚本",
@@ -1044,8 +1038,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "按重量启动冲泡"
         },
         "API_VERSION": "Api 版本",
-        "RESIDUAL_LAG_TIME": "残留延迟时间",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "设置时间以匹配剩余的水量。使用无底手柄时，你需要设定一个较短的时间；使用有底手柄时，则需要设定一个较长的时间。如果秤的重量数据传输的越慢，你需要调整的时间就越多",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous 咖啡机",
             "NO_PROFILE": "无配置文件",
@@ -1097,18 +1089,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate机器",
-            "LATEST_SHOTS": "最后的沖泡",
-            "LATEST_SHOTS_DESCRIPTION": "选择要从 GaggiMate 加载到导入器的最後沖泡数量",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "最近的沖泡列表不可用，请检查您的 GaggiMate 的固件版本。",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "沒有沖泡記錄",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "由于版本可能不匹配，暂无沖泡表。支持的最高文件版本：{{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "无法连接到 GaggiMate，请检查您的网络连接、“设备连接”设置中的 URL 以及 GaggiMate 固件版本。",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "此沖泡已经导入过了，是否次导入?",
-            "CONFIRM_DUPLICATE_IMPORT": "确认是否需要重復导入此沖泡",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "这款咖啡豆沒有資料。你想添加吗？",
-            "CONFIRM_BEAN_ADD": "询问是否应该添加缺失的咖啡豆",
-            "USE_TARGET_TEMPERATURE": "导入目标温度曲线，而不是测量的平均值。",
-            "WRITE_BACK_NOTES": "保存导入的咖啡冲泡记录时，如果 GaggiMate 上的评分、咖啡粉量、研磨度、咖啡豆和备注信息为空，请将其添加到记录中。",
             "WRITE_BACK_NOTES_SUCCESS": "GaggiMate 的沖泡说明已更新",
             "WRITE_BACK_NOTES_ERROR": "无法连接 GaggiMate。您的冲泡记录已保存，但 GaggiMate 上的冲泡笔记未更新。",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "此沖泡已从 GaggiMate 中删除，沖泡注释未被更新。",
@@ -1365,7 +1351,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "冷冻储存类型",
     "BEAN_DATA_FROZEN_NOTE": "冰冻风味叙述",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "激活此功能后，图表将落后一秒",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "保存冲泡时保存机器日志",
     "IMPORT_SHOT_FROM_METICULOUS": "导入一个冲泡记录",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "所有在excel列表中找到的条目，都被转换成新的豆子，享受美味的冲泡！",
     "IMPORT_UNSUCCESSFULLY": "导入失败",

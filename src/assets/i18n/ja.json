@@ -1021,12 +1021,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "URL",
-        "CHOOSE_DEVICE": "デバイスを選択",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "マシンへの接続を確立できませんでした",
-            "SUCCESFULLY": "マシンへの接続が成功しました"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia マシン",
             "PRESS_START_SCRIPT": "開始時にスクリプトを実行",
@@ -1044,8 +1038,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "重量による抽出が有効"
         },
         "API_VERSION": "API バージョン",
-        "RESIDUAL_LAG_TIME": "残留ラグタイム",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "残りの水量に合わせた時間を設定します。ネイキッドポルタフィルターは短め、スパウト付きは長めにします。スケールの応答が遅いほど変更量を増やす必要があります。",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous マシン",
             "NO_PROFILE": "プロファイルなし",
@@ -1097,18 +1089,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate Machine",
-            "LATEST_SHOTS": "Latest Shots",
-            "LATEST_SHOTS_DESCRIPTION": "Select how many latest shots to load from GaggiMate to the importer",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Recent shots list unavailable, check the firmware version of your GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "No shots available",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "No shots available due to possible version mismatch. Max file version supported: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Connection could not be established to GaggiMate, please check your network connection, the url in the \"device connection\" settings, and GaggiMate firmware version",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "This shot has already been imported, do you want to import it again?",
-            "CONFIRM_DUPLICATE_IMPORT": "Confirm if an already imported shot should be imported again",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "This shot bean is missing. Do you want to add it?",
-            "CONFIRM_BEAN_ADD": "Ask if a missing bean should be added",
-            "USE_TARGET_TEMPERATURE": "Import the target temperature of the profile instead of the measured average",
-            "WRITE_BACK_NOTES": "When saving an imported brew, add rating, dose, grind size, bean and notes to the shot on the GaggiMate if they are empty there",
             "WRITE_BACK_NOTES_SUCCESS": "Shot notes on the GaggiMate have been updated",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate is not reachable. Your brew was saved, but the shot notes on the GaggiMate were not updated",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "This shot does not exist on the GaggiMate anymore, the shot notes were not updated",
@@ -1365,7 +1351,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "冷凍保管種別",
     "BEAN_DATA_FROZEN_NOTE": "冷凍メモ",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "有効化するとグラフが 1 秒遅れます",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "抽出保存時にマシンのログを保存する",
     "IMPORT_SHOT_FROM_METICULOUS": "ショットをインポート",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Excel リストで見つかったすべてのエントリを新しい豆として取り込みました。美味しい抽出をお楽しみください！",
     "IMPORT_UNSUCCESSFULLY": "インポートに失敗しました",

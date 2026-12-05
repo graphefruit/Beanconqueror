@@ -1021,12 +1021,6 @@
             "MOVE2": "Move n° 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "Url",
-        "CHOOSE_DEVICE": "Choisir l'appareil",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "La connexion n'a pas pu être établie avec la machine",
-            "SUCCESFULLY": "La connexion à la machine a réussi"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",
             "PRESS_START_SCRIPT": "Lancer le script au démarrage",
@@ -1044,8 +1038,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Brew by weight activé"
         },
         "API_VERSION": "Version de l’API",
-        "RESIDUAL_LAG_TIME": "Temps de latence résiduel",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Règle la durée en fonction de l’eau restante. Avec un porte-filtre bottomless, vous auriez besoin d'une durée inférieure, avec un porte-filtre bottomless, un temps plus élevé. Plus votre balance indique le poids lentement, plus vous avez besoin de changement de durée.",
         "TYPE_METICULOUS": {
             "TITLE": "Machine Meticulous",
             "NO_PROFILE": "Pas de profil",
@@ -1097,18 +1089,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "Machine GaggiMate",
-            "LATEST_SHOTS": "Derniers shots",
-            "LATEST_SHOTS_DESCRIPTION": "Sélectionnez le nombre de shots à charger depuis GaggiMate vers l'importateur.",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "La liste des shots récents n'est pas disponible. Vérifiez la version du micrologiciel de votre GaggiMate.",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Aucun shot disponibles",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Aucun shot n'est disponible en raison d'une éventuelle incompatibilité de version. Version ultérieure du fichier prise en charge : {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Impossible d'établir la connexion avec GaggiMate. Veuillez vérifier votre connexion réseau, l'URL indiquée dans les paramètres « Connexion de l'appareil » et la version du micrologiciel de GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Ce shot a déjà été importé. Voulez-vous l'importer à nouveau ?",
-            "CONFIRM_DUPLICATE_IMPORT": "Confirmer si un shot déjà importé doit être importé à nouveau",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Ce grain est manquant. Voulez-vous l'ajouter ?",
-            "CONFIRM_BEAN_ADD": "Demander s'il faut ajouter un grain manquant",
-            "USE_TARGET_TEMPERATURE": "Importer la température cible du profil plutôt que la moyenne mesurée",
-            "WRITE_BACK_NOTES": "Lorsque vous enregistrez une infusion importée, ajout de la note, la dose, la finesse de mouture, le type de café en grains et les remarques à l'infusion sur le GaggiMate si ces champs sont vides.",
             "WRITE_BACK_NOTES_SUCCESS": "Les notes du shot sur le GaggiMate ont été mises à jour",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate n'est pas accessible. Votre infusion a été enregistrée, mais les notes relatives à l'extraction sur GaggiMate n'ont pas été mises à jour.",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Ce shot n'existe plus sur GaggiMate ; les notes relatives à ce shot n'ont pas été mises à jour.",
@@ -1365,7 +1351,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Récipients pour la congélation",
     "BEAN_DATA_FROZEN_NOTE": "Notes sur la congélation",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "En activant cette fonction, le graphique sera décalé d'une seconde.",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Enregistrer l'historique de la machine lors de l’enregistrement d’une infusion",
     "IMPORT_SHOT_FROM_METICULOUS": "Importer une infusion",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Toutes les entrées trouvées dans la liste Excel ont été transformées en nouveaux cafés, savoure une tasse délicieuse!",
     "IMPORT_UNSUCCESSFULLY": "L'importation n'a pas abouti",

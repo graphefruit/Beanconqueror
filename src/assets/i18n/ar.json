@@ -1020,12 +1020,6 @@
             "GAGGIUINO": "",
             "MOVE2": ""
         },
-        "URL": "",
-        "CHOOSE_DEVICE": "",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "",
-            "SUCCESFULLY": ""
-        },
         "TYPE_XENIA": {
             "TITLE": "",
             "PRESS_START_SCRIPT": "",
@@ -1043,8 +1037,6 @@
             "BREW_BY_WEIGHT_ACTIVE": ""
         },
         "API_VERSION": "",
-        "RESIDUAL_LAG_TIME": "",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "",
         "TYPE_METICULOUS": {
             "TITLE": "",
             "NO_PROFILE": "",
@@ -1343,7 +1335,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "تثبيت نوع التخزين",
     "BEAN_DATA_FROZEN_NOTE": "",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "بتفعيل ذا، يتأخر الرسم البياني ثانية",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "احفظ السجلات بعد حفظ تحضير",
     "IMPORT_SHOT_FROM_METICULOUS": "",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "",
     "IMPORT_UNSUCCESSFULLY": "",

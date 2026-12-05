@@ -1002,15 +1002,8 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "Url",
-        "CHOOSE_DEVICE": "Gerät auswählen",
         "SHOT_START_FAILED": "Der Bezug konnte nicht gestartet werden.",
         "SHOT_STOP_FAILED": "Der Bezug konnte nicht gestoppt werden. Bitte an der Maschine beenden.",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Verbindung zur Maschine konnte nicht hergestellt werden",
-            "SUCCESFULLY": "Verbindung zur Maschine konnte hergestellt werden",
-            "SEARCH_FAILED": "Die Suche nach Bluetooth-Geräten konnte nicht gestartet werden. Bitte prüfe, ob Bluetooth eingeschaltet ist, und versuche es erneut."
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia Maschine",
             "PRESS_START_SCRIPT": "Script beim Start ausführen",
@@ -1033,8 +1026,6 @@
             "LOGS_COULD_NOT_BE_LOADED": "Die Logs konnten nicht von der Xenia geladen werden."
         },
         "API_VERSION": "API Version",
-        "RESIDUAL_LAG_TIME": "Restverzögerungszeit",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Stelle die Zeit so ein, dass sie zum verbleibenden Wasser passt. Mit einem Bodenlosen Siebträger benötigst du eine kürzere Zeit, mit einem Auslass ausgestatteten eine längere. Je langsamer deine Waage das Gewicht anzeigt, desto mehr Zeitänderung benötigst du.",
         "TYPE_METICULOUS": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zur Meticulous Maschine konnte nicht hergestellt werden. Bitte stelle sicher, dass du im richtigen Netzwerk (LAN) bist, die richtige Adresse eingegeben hast, usw.",
             "TITLE": "Meticulous Maschine",
@@ -1089,18 +1080,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate Maschine",
-            "LATEST_SHOTS": "Letzte Brühungen",
-            "LATEST_SHOTS_DESCRIPTION": "Wählen aus, wie viele der neuesten Brühungen aus  der GaggiMate in den Importer geladen werden sollen",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Liste der letzten Brühungen nicht verfügbar. Überprüfen die Firmware-Version der GaggiMate.",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Keine Brühungen verfügbar",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Aufgrund möglicher Versionskonflikte sind keine Brühungen verfügbar. Maximal unterstützte Version: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zur GaggiMate konnte nicht hergestellt werden. Bitte überprüfe die Netzwerkverbindung, die URL in den Einstellungen unter „Geräteverbindung“ sowie die Firmware-Version der GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Dieses Brühung wurde bereits importiert. Soll Sie erneut importiert werden?",
-            "CONFIRM_DUPLICATE_IMPORT": "Bestätige, wenn eine Brühung bereits importiert wurde und erneut Importiert wird",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Die Bohne fehlt zu dieser Brühung, möchtest du sie hinzufügen?",
-            "CONFIRM_BEAN_ADD": "Fragen, ob eine fehlende Bohne hinzugefügt werden soll",
-            "USE_TARGET_TEMPERATURE": "Die Zieltemperatur des Profils anstelle des gemessenen Durchschnittswerts importieren",
-            "WRITE_BACK_NOTES": "Wenn eine importierte Brühung gespeichert wird, füge Bewertung, Dosis, Mahlgrad, Bohne sowie Notizen auf der GaggiMate hinzu, wenn diese leer sind.",
             "WRITE_BACK_NOTES_SUCCESS": "Die Notizen dieser Brühung wurden auf der GaggiMate aktualisiert",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate ist nicht erreichbar. Ihr Brühvorgang wurde gespeichert, die Brühnotizen auf der GaggiMate wurden jedoch nicht aktualisiert.",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Diese Brühung ist auf der GaggiMate nicht mehr vorhanden, die Brühung wurden nicht aktualisiert",
@@ -1376,7 +1361,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Behälter für das Einfrieren",
     "BEAN_DATA_FROZEN_NOTE": "Notizen zum Einfrieren",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Wenn diese Option aktiviert ist, wird ein Diagramm erstellt, das eine Sekunde zurückliegt",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Maschinenprotokolle speichern, wenn die Brühung gespeichert wird",
     "IMPORT_SHOT_FROM_METICULOUS": "Bezug importieren",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Alle gefundenen Einträge in der Excel-Liste wurden in neue Bohnen umgewandelt, genieße eine gute Brühung!",
     "IMPORT_UNSUCCESSFULLY": "Import nicht erfolgreich",
@@ -1696,7 +1680,6 @@
     "PREPARATION_MACHINE_FORGET_HINT_ID": "Vergessen löscht zusätzlich die Kennung.",
     "PREPARATION_MACHINE_DISCONNECTED_UNDO": "{{name}} getrennt",
     "PREPARATION_MACHINE_FORGOTTEN_UNDO": "{{name}} vergessen",
-    "PREPARATION_MACHINE_SAVE_FAILED": "Die Einstellung konnte nicht gespeichert werden. Bitte versuche es erneut.",
     "FREEZE_BEAN": "Bohne einfrieren",
     "BEAN_HAS_BEEN_FROZEN": "Bohne wurde eingefroren",
     "BEAN_FREEZE_NOTHING_FROZEN": "Das Einfrieren ist fehlgeschlagen. Es wurde nichts eingefroren und die Bohne ist unverändert. Bitte versuche es erneut.",

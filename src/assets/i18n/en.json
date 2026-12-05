@@ -1002,15 +1002,8 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "Url",
-        "CHOOSE_DEVICE": "Choose device",
         "SHOT_START_FAILED": "The shot could not be started.",
         "SHOT_STOP_FAILED": "The shot could not be stopped. Please stop it on the machine.",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Connection could not be established to machine",
-            "SUCCESFULLY": "Connection to machine was successful",
-            "SEARCH_FAILED": "The search for Bluetooth devices could not be started. Please check that Bluetooth is turned on and try again."
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",
             "PRESS_START_SCRIPT": "Start script on start",
@@ -1033,8 +1026,6 @@
             "LOGS_COULD_NOT_BE_LOADED": "The logs could not be loaded from the Xenia."
         },
         "API_VERSION": "Api Version",
-        "RESIDUAL_LAG_TIME": "Residual lag time",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Set the time to match the remaining water. With a naked portafilter you'd need a lower time, with a spouted one a higher one. As slower your scale reports the weight, as more time change you need",
         "TYPE_METICULOUS": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "The connection to the Meticulous machine could not be established. Please make sure you're on the right network (LAN), if you entered the right address, etc.",
             "TITLE": "Meticulous Machine",
@@ -1089,18 +1080,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate Machine",
-            "LATEST_SHOTS": "Latest Shots",
-            "LATEST_SHOTS_DESCRIPTION": "Select how many latest shots to load from GaggiMate to the importer",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Recent shots list unavailable, check the firmware version of your GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "No shots available",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "No shots available due to possible version mismatch. Max file version supported: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Connection could not be established to GaggiMate, please check your network connection, the url in the \"device connection\" settings, and GaggiMate firmware version",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "This shot has already been imported, do you want to import it again?",
-            "CONFIRM_DUPLICATE_IMPORT": "Confirm if an already imported shot should be imported again",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "This shot bean is missing. Do you want to add it?",
-            "CONFIRM_BEAN_ADD": "Ask if a missing bean should be added",
-            "USE_TARGET_TEMPERATURE": "Import the target temperature of the profile instead of the measured average",
-            "WRITE_BACK_NOTES": "When saving an imported brew, add rating, dose, grind size, bean and notes to the shot on the GaggiMate if they are empty there",
             "WRITE_BACK_NOTES_SUCCESS": "Shot notes on the GaggiMate have been updated",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate is not reachable. Your brew was saved, but the shot notes on the GaggiMate were not updated",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "This shot does not exist on the GaggiMate anymore, the shot notes were not updated",
@@ -1376,7 +1361,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Freezing storage type",
     "BEAN_DATA_FROZEN_NOTE": "Frozen notes",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Activating this, results into a graph which will be one second behind",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Save the machine logs when saving a brew",
     "IMPORT_SHOT_FROM_METICULOUS": "Import a shot",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "All found entries in the excel list, have been transformed into new beans, enjoy a tasty brew!",
     "IMPORT_UNSUCCESSFULLY": "Import not successful",
@@ -1696,7 +1680,6 @@
     "PREPARATION_MACHINE_FORGET_HINT_ID": "Forget also deletes the ID.",
     "PREPARATION_MACHINE_DISCONNECTED_UNDO": "{{name}} disconnected",
     "PREPARATION_MACHINE_FORGOTTEN_UNDO": "{{name}} forgotten",
-    "PREPARATION_MACHINE_SAVE_FAILED": "The setting could not be saved. Please try again.",
     "FREEZE_BEAN": "Freeze bean",
     "BEAN_HAS_BEEN_FROZEN": "Bean has been frozen",
     "BEAN_FREEZE_NOTHING_FROZEN": "Freezing failed. Nothing was frozen and the bean is unchanged. Please try again.",

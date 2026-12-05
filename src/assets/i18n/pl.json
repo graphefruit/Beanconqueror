@@ -1021,12 +1021,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "Adres URL",
-        "CHOOSE_DEVICE": "Wybierz urządzenie",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Nie można nawiązać połączenia z maszyną",
-            "SUCCESFULLY": "Połączenie z maszyną powiodło się"
-        },
         "TYPE_XENIA": {
             "TITLE": "Maszyna Xenia",
             "PRESS_START_SCRIPT": "Uruchom skrypt na początku",
@@ -1044,8 +1038,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Aktywne parzenie według wagi"
         },
         "API_VERSION": "Wersja API",
-        "RESIDUAL_LAG_TIME": "Pozostały czas opóźnienia",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Ustaw czas tak, aby pasował do pozostałej wody. W przypadku gołej kolby potrzebny będzie krótszy czas, a w przypadku wylewki - dłuższy. Im wolniej waga podaje wagę, tym większa zmiana czasu jest potrzebna.",
         "TYPE_METICULOUS": {
             "TITLE": "Automat Meticulous",
             "NO_PROFILE": "Brak profilu",
@@ -1097,18 +1089,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "Maszyna GaggiMate",
-            "LATEST_SHOTS": "Najnowsze zdjęcia",
-            "LATEST_SHOTS_DESCRIPTION": "Wybierz liczbę najnowszych zdjęć, które mają zostać załadowane z GaggiMate do narzędzia do importowania",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Lista ostatnich zdjęć jest niedostępna – sprawdź wersję oprogramowania sprzętowego urządzenia GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Brak dostępnych strzałów",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Brak dostępnych strzałów ze względu na potencjalną niezgodność wersji. Maksymalna obsługiwana wersja pliku: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Nie udało się nawiązać połączenia z GaggiMate. Sprawdź połączenie sieciowe, adres URL w ustawieniach „połączenia z urządzeniem” oraz wersję oprogramowania sprzętowego GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Ten strzał został już zaimportowany. Czy chcesz je zaimportować ponownie?",
-            "CONFIRM_DUPLICATE_IMPORT": "Potwierdź, czy już zaimportowane ujęcie ma zostać zaimportowane ponownie",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Brakuje tych ziaren. Czy chcesz je dodać?",
-            "CONFIRM_BEAN_ADD": "Zapytaj, czy należy dodać brakujące ziarna",
-            "USE_TARGET_TEMPERATURE": "Zastosuj temperaturę docelową profilu zamiast zmierzonej średniej",
-            "WRITE_BACK_NOTES": "Podczas zapisywania zaimportowanego naparu należy dodać ocenę, dawkę, stopień zmielenia, rodzaj ziaren oraz uwagi dotyczące danej porcji w aplikacji GaggiMate, jeśli pola te są tam puste",
             "WRITE_BACK_NOTES_SUCCESS": "Zaktualizowano notatki dotyczące GaggiMate",
             "WRITE_BACK_NOTES_ERROR": "Nie można połączyć się z urządzeniem GaggiMate. Twoje zaparzenie zostało zapisane, ale notatki dotyczące porcji w urządzeniu GaggiMate nie zostały zaktualizowane",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Tego ujęcia nie ma już w GaggiMate, notatki do ujęcia nie zostały zaktualizowane",
@@ -1365,7 +1351,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Typ przechowywania w stanie zamrożenia",
     "BEAN_DATA_FROZEN_NOTE": "Zamrożone notatki",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Aktywacja tej opcji spowoduje, że wykres będzie opóźniony o jedną sekundę.",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Zapisywanie dzienników urządzenia podczas zapisywania parzenia",
     "IMPORT_SHOT_FROM_METICULOUS": "Importuj strzał",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Wszystkie znalezione wpisy na liście w pliku Excel zostały przekształcone w nowe ziarna. Ciesz się smacznym naparem!",
     "IMPORT_UNSUCCESSFULLY": "Import nie powiódł się",

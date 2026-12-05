@@ -1021,12 +1021,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "URL",
-        "CHOOSE_DEVICE": "Seleccionar dispositivo",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "No se ha podido establecer conexión",
-            "SUCCESFULLY": "Conexión establecida"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia",
             "PRESS_START_SCRIPT": "Iniciar script al inicio",
@@ -1044,8 +1038,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Brew by weight activado"
         },
         "API_VERSION": "Versión de la API",
-        "RESIDUAL_LAG_TIME": "Retraso residual",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Elige el retraso residual tras finalizar una preparación. Con un portafiltro sin fondo necesitarás un tiempo menor, con un portafiltro con vertederas uno mayor. Cuanto más tarde tu báscula en reportar el peso, mayor tiempo necesitarás.",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous",
             "NO_PROFILE": "Sin perfil",
@@ -1097,18 +1089,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate Machine",
-            "LATEST_SHOTS": "Últimas preparaciones",
-            "LATEST_SHOTS_DESCRIPTION": "Selecciona cuantas preparaciones se cargan desde el importador de GaggiMate",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Lista de últimas preparaciones no disponible, revisa la versión del firmware de tu GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Sin preparaciones disponibles",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "No hay shots disponibles debido a una posible incompatibilidad de versiones. Versión máxima del archivo admitida: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "No se pudo establecer la conexión con GaggiMate. Por favor, compruebe su conexión de red, la URL en la configuración de \"conexión del dispositivo\" y la versión del firmware de GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Esta preparación ya ha sido importada, ¿quieres importarla otra vez?",
-            "CONFIRM_DUPLICATE_IMPORT": "Confirma si un shot que ya se ha importado debe importarse de nuevo",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Falta definir el café de esta preparación: ¿quieres añadirlo?",
-            "CONFIRM_BEAN_ADD": "Preguntar si el café en grano faltante debe ser añadido",
-            "USE_TARGET_TEMPERATURE": "Importa la temperatura objetivo del perfil en lugar de la media medida",
-            "WRITE_BACK_NOTES": "Al guardar una infusión importada, agregue la calificación, la dosis, el tamaño de molienda, el tipo de grano y las notas al shot en el GaggiMate si están vacías.",
             "WRITE_BACK_NOTES_SUCCESS": "Las notas de los shots se han actualizado en GaggiMate .",
             "WRITE_BACK_NOTES_ERROR": "No se puede acceder a GaggiMate. Tu preparación se guardó, pero las notas del shot no fueron actualizadas en GaggiMate.",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Este shot ya no existe en GaggiMate, las notas del shot no se actualizaron.",
@@ -1365,7 +1351,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Tipo de envasado",
     "BEAN_DATA_FROZEN_NOTE": "Información de congelado",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Activar esto añadirá un segundo de retardo en los gráficos",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Guardar los registros de la máquina con la preparación",
     "IMPORT_SHOT_FROM_METICULOUS": "Importar tiro de espresso",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Se han importado con éxito los cafés. ¡A disfrutarlos!",
     "IMPORT_UNSUCCESSFULLY": "Importación fallida",

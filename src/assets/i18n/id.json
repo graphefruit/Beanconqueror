@@ -1021,12 +1021,6 @@
             "MOVE2": "Langkah 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "Url",
-        "CHOOSE_DEVICE": "Choose device",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Koneksi ke mesin tidak dapat terbentuk",
-            "SUCCESFULLY": "Koneksi ke mesin berhasil dilakukan"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",
             "PRESS_START_SCRIPT": "Start script on start",
@@ -1044,8 +1038,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Seduh berdasarkan berat aktif"
         },
         "API_VERSION": "Versi API",
-        "RESIDUAL_LAG_TIME": "Residual lag time",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Atur waktu agar sesuai dengan air yang tersisa. Dengan naked portafilter, Anda memerlukan waktu yang lebih rendah, sedangkan dengan portafilter ber-spout, Anda memerlukan waktu yang lebih tinggi. Semakin lambat timbangan Anda melaporkan beratnya, semakin banyak perubahan waktu yang Anda butuhkan",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous Machine",
             "NO_PROFILE": "Tidak ada profil",
@@ -1097,18 +1089,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate Machine",
-            "LATEST_SHOTS": "Seduah terakhir",
-            "LATEST_SHOTS_DESCRIPTION": "Pilih berapa banyak seduhan terbaru yang akan dimuat dari GaggiMate ke pengimpor",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Daftar seduhan espresso terbaru tidak tersedia, silakan periksa versi firmware GaggiMate Anda",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Tidak ada data seduhan espresso",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Tidak ada data seduhan espresso yang tersedia karena kemungkinan ketidaksesuaian versi. Versi file maksimum yang didukung: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Koneksi ke GaggiMate tidak dapat terjalin. Silakan periksa koneksi jaringan Anda, URL pada pengaturan \"koneksi perangkat\", dan versi firmware GaggiMate",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Seduhan espresso ini sudah diimpor, apakah Anda ingin mengulang lagi?",
-            "CONFIRM_DUPLICATE_IMPORT": "Konfirmasikan apakah seduhan espresso yang sudah diimpor perlu diimpor lagi",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Seduhan dengan biji kopi ini tidak ada. Apakah Anda ingin menambahkannya?",
-            "CONFIRM_BEAN_ADD": "Tanyakan apakah biji kopi yang tidak ada perlu ditambahkan",
-            "USE_TARGET_TEMPERATURE": "Impor suhu target pada profil, bukan suhu rata-rata yang terukur",
-            "WRITE_BACK_NOTES": "Saat menyimpan data seduhan yang telah diimpor, tambahkan penilaian, takaran, ukuran gilingan, jenis biji kopi, dan catatan pada hasil seduhan di GaggiMate jika kolom-kolom tersebut masih kosong",
             "WRITE_BACK_NOTES_SUCCESS": "Catatan seduhan espresso di GaggiMate telah diperbarui",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate tidak dapat diakses. Seduhan Anda telah disimpan, tetapi catatan seduhan espresso pada GaggiMate belum diperbarui.",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Seduhan espresso ini sudah tidak ada lagi di GaggiMate, catatan seduhan tidak diperbarui.",
@@ -1365,7 +1351,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Jenis penyimpanan beku",
     "BEAN_DATA_FROZEN_NOTE": "Notes beku",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Mengaktifkannya akan menghasilkan grafik yang tertinggal satu detik",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Simpan log mesin saat menyimpan seduhan",
     "IMPORT_SHOT_FROM_METICULOUS": "Mengimpor seduhan",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Semua entri yang ditemukan dalam daftar Excel, telah diubah menjadi entri biji baru, selamat menikmati!",
     "IMPORT_UNSUCCESSFULLY": "Impor tidak berhasil",
