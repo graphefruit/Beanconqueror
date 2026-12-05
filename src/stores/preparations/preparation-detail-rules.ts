@@ -151,8 +151,10 @@ export function usageParts(facts: PreparationUsageFacts): UsagePart[] {
   if (facts.beans > 0) {
     parts.push({ kind: 'beans', value: facts.beans });
   }
-  if (facts.grams > 0) {
-    parts.push({ kind: 'kg', value: Math.round(facts.grams / 100) / 10 });
+  // Below 50 g it would read "0.0 kg".
+  const kg = Math.round(facts.grams / 100) / 10;
+  if (kg > 0) {
+    parts.push({ kind: 'kg', value: kg });
   }
   if (facts.meanRating !== undefined) {
     parts.push({ kind: 'rating', value: facts.meanRating });

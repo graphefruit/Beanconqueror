@@ -132,6 +132,18 @@ describe('usageParts', () => {
     ]);
   });
 
+  it('leaves out kilograms that round to 0.0', () => {
+    expect(
+      usageParts({
+        brews: 1,
+        lastAt: undefined,
+        beans: 0,
+        grams: 18,
+        meanRating: undefined,
+      }),
+    ).toEqual([{ kind: 'brews', value: 1 }]);
+  });
+
   it('leaves out what is not known, and says "0 brews" alone', () => {
     expect(
       usageParts({
