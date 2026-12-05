@@ -328,6 +328,10 @@ test('custom parameters are stored at once and shape the brew form of the method
 test('a machine is connected in a wizard and stored only at Done', async ({
   page,
 }) => {
+  // The machine answers its status, as a Gaggiuino in the same Wi-Fi does.
+  await page.route('http://192.168.1.20/**', (route) =>
+    route.fulfill({ status: 200, json: {} }),
+  );
   await startWithPreparations(page);
   const [before] =
     (await readStoredValue<Record<string, unknown>[]>(page, 'SETTINGS')) ?? [];
@@ -341,9 +345,6 @@ test('a machine is connected in a wizard and stored only at Done', async ({
     .getByRole('textbox', { name: 'Address of the machine' })
     .fill(' 192.168.1.20/ ');
   await page.getByRole('button', { name: 'Check', exact: true }).click();
-  // No machine answers here: the address can be taken anyway.
-  await expect(page.getByRole('alert')).toBeVisible({ timeout: 10_000 });
-  await page.getByRole('button', { name: 'Save anyway' }).click();
   await expect(page.getByText('Gaggiuino connected')).toBeVisible();
   expect(await storedPreparation(page, PREPARATIONS.espresso)).toMatchObject({
     connectedPreparationDevice: { type: 'NONE' },
