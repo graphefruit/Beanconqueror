@@ -16,7 +16,7 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { imageOutline } from 'ionicons/icons';
+import { imageOutline, star } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -97,7 +97,7 @@ export class PhotoPopoverComponent {
   });
 
   constructor() {
-    addIcons({ imageOutline });
+    addIcons({ imageOutline, star });
   }
 
   public dismiss(action?: PhotoAction): void {

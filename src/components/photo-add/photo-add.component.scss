@@ -6,6 +6,9 @@
 }
 
 .row {
+  // Grows with the text, so that the tile and the pictures stay alike.
+  --photo-size: max(56px, 3.5rem);
+
   display: flex;
   flex-wrap: wrap;
   gap: var(--bq-space-2);
@@ -13,8 +16,8 @@
 
 .thumb,
 .add {
-  min-width: 56px;
-  min-height: 56px;
+  min-width: var(--photo-size);
+  min-height: var(--photo-size);
   border-radius: var(--bq-radius-field);
   color: var(--bq-text-primary);
   font: inherit;
@@ -31,8 +34,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: var(--photo-size);
+  height: var(--photo-size);
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--bq-border-subtle);
@@ -83,7 +86,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--bq-space-1);
-  padding: var(--bq-space-2) var(--bq-space-3);
+  padding: var(--bq-space-1) var(--bq-space-2);
   border: 1px solid var(--bq-border-strong);
   background: transparent;
   font-size: var(--bq-type-caption);

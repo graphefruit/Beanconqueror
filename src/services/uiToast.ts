@@ -152,9 +152,6 @@ export class UIToast {
     params?: Record<string, string>,
     { until, above }: { until?: DestroyRef; above?: HTMLElement } = {},
   ): Promise<boolean> {
-    if (until?.destroyed) {
-      return false;
-    }
     const message = this.translate.instant(_message, params) as string;
     const undo = this.translate.instant('UNDO') as string;
     const toast = await this.toastController.create({
@@ -167,6 +164,11 @@ export class UIToast {
       animated: false,
       buttons: [{ text: undo, role: 'undo' }, this.closeButton()],
     });
+    // Checked once the toast exists: the screen may close while it is made.
+    if (until?.destroyed) {
+      toast.remove();
+      return false;
+    }
     const stop = until?.onDestroy(
       () => void toast.dismiss(undefined, 'cancel'),
     );

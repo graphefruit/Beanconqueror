@@ -650,7 +650,19 @@ ion-alert {
     font-weight: bold;
     letter-spacing: 0.03em;
 
-    --height: 75px;
+    --min-height: 75px;
+  }
+  // With large text the buttons go below the message instead of squeezing it
+  // to a few letters.
+  ion-toast::part(container) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  ion-toast::part(content) {
+    min-width: min(100%, 8em);
+  }
+  ion-toast::part(button) {
+    text-transform: none;
   }
   ion-toast::part(button cancel) {
     color: var(--bq-toast-text);

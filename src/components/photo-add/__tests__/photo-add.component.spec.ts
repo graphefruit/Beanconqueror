@@ -216,6 +216,17 @@ describe('PhotoAddComponent', () => {
       expect(uiToast.showUndoToast).not.toHaveBeenCalled();
     });
 
+    // WebKit does not focus a tapped button, so Ionic has no photo to give
+    // the focus back to.
+    it('puts the focus back on the photo when it is closed without a choice', async () => {
+      open(['a.jpg', 'b.jpg', 'c.jpg'], 'bean-1');
+
+      await tapPhoto(1, undefined);
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(thumbs()[1]);
+    });
+
     it('keeps the photos when the photo cannot be opened', async () => {
       open(['a.jpg']);
       uiImage.openPhoto.and.rejectWith(new Error('no modal'));

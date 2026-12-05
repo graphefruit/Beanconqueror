@@ -7,7 +7,7 @@
   @if (photo(); as photo) {
     <div class="photo">
       <ion-icon class="placeholder" aria-hidden="true" name="image-outline" />
-      <async-image class="whole" [filePath]="photo.path" />
+      <async-image class="whole" aria-hidden="true" [filePath]="photo.path" />
     </div>
   } @else if (attachments().length > 0) {
     <div>
@@ -25,7 +25,7 @@
   @if (photo(); as photo) {
     <div class="bq-btnline actions">
       @if (photo.cover) {
-        <span class="cover">{{ 'COVER_PHOTO' | translate }}</span>
+        <span class="cover"><ion-icon aria-hidden="true" name="star" />{{ 'COVER_PHOTO' | translate }}</span>
       } @else {
         <ion-button class="bq-secondary" fill="outline" (click)="dismiss('cover')">{{ 'MAKE_COVER_PHOTO' | translate }}</ion-button>
       }

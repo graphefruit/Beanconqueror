@@ -30,13 +30,23 @@
   color: var(--bq-text-secondary);
 }
 
+// Side by side while both fit; else one above the other, each as wide as
+// the screen, so large text does not leave them ragged.
 .actions {
-  justify-content: space-between;
   padding: var(--bq-space-3) var(--bq-space-4);
+
+  > * {
+    flex: 1 1 auto;
+  }
 }
 
 .cover {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bq-space-1);
   color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
 }
 
 .delete {

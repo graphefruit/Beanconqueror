@@ -8,8 +8,9 @@ import { seedDatabase } from './support/seed';
 /**
  * The photo row of the forms on the smallest phone at 200 % text size, in German and in Arabic
  * (layout projects in playwright.config.ts): with many photos it wraps instead of scrolling
- * sideways, nothing overlaps, and the photo opened in full keeps its buttons on the screen. The
- * screens are found without their texts, which differ per language.
+ * sideways, nothing overlaps, the photo opened in full keeps its buttons on the screen, and the
+ * toast after deleting one keeps its message readable. The screens are found without their
+ * texts, which differ per language.
  */
 
 // Apple's minimum; WCAG 2.5.5 asks the same.
@@ -121,4 +122,40 @@ test('a photo opened in full keeps its buttons on the screen', async ({
     expect(box.bottom - box.top).toBeGreaterThanOrEqual(MIN_TARGET);
   }
   expect(overlap(placed[0], placed[1])).toBe(false);
+  // They do not fit side by side: one above the other, alike.
+  expect(placed[1].top).toBeGreaterThanOrEqual(placed[0].bottom);
+  expect(placed[1].left).toBeCloseTo(placed[0].left, 0);
+  expect(placed[1].right).toBeCloseTo(placed[0].right, 0);
+});
+
+test('the undo toast after deleting a photo keeps its message readable', async ({
+  page,
+  baseURL,
+  appLanguage,
+}) => {
+  const row = await openFormWithPhotos(page, baseURL, appLanguage);
+
+  await row.getByRole('button').nth(1).click();
+  /* eslint-disable playwright/no-raw-locators -- layout checks measure the overlays without their texts */
+  await page.locator('photo-popover ion-footer ion-button').last().click();
+  const toast = page.locator('ion-toast');
+  const message = toast.locator('[part="message"]');
+  /* eslint-enable playwright/no-raw-locators */
+  await expect(message).toBeVisible();
+
+  const { width, toastWidth, scrollWidth, clientWidth } =
+    await message.evaluate((element) => ({
+      width: element.getBoundingClientRect().width,
+      toastWidth: element.closest('[part="wrapper"]')!.getBoundingClientRect()
+        .width,
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  // Not squeezed beside the buttons to a few letters.
+  expect(width).toBeGreaterThan(toastWidth / 2);
+  await expect(toast.getByRole('button')).toHaveCount(2);
+  for (const button of await toast.getByRole('button').all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
 });

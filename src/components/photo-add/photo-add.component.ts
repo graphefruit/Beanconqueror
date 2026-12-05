@@ -186,6 +186,10 @@ export class PhotoAddComponent implements DoCheck {
       this.focusAfterRender(0);
     } else if (action === 'delete') {
       await this.delete(at);
+    } else {
+      // WebKit does not focus a tapped button, so Ionic has nothing to give
+      // the focus back to.
+      this.focusAfterRender(at);
     }
   }
 

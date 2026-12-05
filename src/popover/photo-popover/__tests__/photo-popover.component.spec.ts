@@ -129,6 +129,18 @@ describe('PhotoPopoverComponent', () => {
       const symbol = page().querySelector('ion-content ion-icon.placeholder');
       expect(symbol?.getAttribute('aria-hidden')).toBe('true');
     });
+
+    // The heading names the photo; an image without a name would be read
+    // as its file address.
+    it('hides the photo itself from screen readers', async () => {
+      await openPhoto(1);
+
+      expect(
+        page()
+          .querySelector('ion-content async-image')
+          ?.closest('[aria-hidden="true"]'),
+      ).not.toBeNull();
+    });
   });
 
   it('offers nothing to change when it shows the photos of an entry', async () => {

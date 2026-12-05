@@ -5,6 +5,7 @@ import { ModalController } from '@ionic/angular';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
+import { Mill } from '../../../../classes/mill/mill';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
 import { CHOSEN_ROLE } from '../../../../components/ui/choice-sheet/choice-sheet.component';
 import { IMill } from '../../../../interfaces/mill/iMill';
@@ -221,6 +222,17 @@ describe('MillFormComponent', () => {
     expect(title?.getAttribute('aria-level')).toBe('2');
     expect(document.activeElement).toBe(title);
     expect(await fixture.componentInstance.confirmLeave()).toBeTrue();
+  });
+
+  it('tells the photo field which photos are stored, so that cancelling keeps their files', () => {
+    const photoField = () =>
+      element().querySelector<HTMLElement & { data?: Mill }>('photo-add');
+    show({ ...MILL, attachments: ['a.jpg'] });
+    expect(photoField()?.data?.config.uuid).toBe('c40');
+    expect(photoField()?.data?.attachments).toEqual(['a.jpg']);
+
+    show();
+    expect(photoField()?.data?.config.uuid).toBe('');
   });
 
   it('opens the row of the burrs it is asked to focus', () => {

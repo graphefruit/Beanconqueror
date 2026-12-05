@@ -349,7 +349,28 @@ describe('UIToast', () => {
       expect(
         await uiToast.showUndoToast('RESET_DONE', undefined, { until }),
       ).toBeFalse();
-      expect(toasts).toEqual([]);
+      expect(toasts.filter((toast) => toast.present.calls.any())).toEqual([]);
+    });
+
+    it('shows no toast for a screen that closes while the toast is made', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const controller = TestBed.inject(ToastController);
+      const create = controller.create.bind(controller);
+      spyOn(controller, 'create').and.callFake((options) => {
+        injector.destroy();
+        return create(options);
+      });
+
+      expect(
+        await uiToast.showUndoToast('RESET_DONE', undefined, {
+          until: injector.get(DestroyRef),
+        }),
+      ).toBeFalse();
+      expect(toasts[0].present).not.toHaveBeenCalled();
     });
   });
 

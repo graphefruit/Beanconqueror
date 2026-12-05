@@ -218,9 +218,14 @@ export class MillFormComponent implements OnInit {
       isBlank(value()) ? requiredError() : undefined,
     );
   });
-  /** The photo field puts its photos on this entry. */
+  /**
+   * The photo field puts its photos on this entry. With the id of the stored
+   * grinder it leaves the files of removed photos to the save, so a cancelled
+   * form keeps them.
+   */
   protected readonly photos = linkedSignal(() => {
     const entry = new Mill();
+    entry.config.uuid = this.mill()?.config.uuid ?? '';
     entry.attachments = [...(this.mill()?.attachments ?? [])];
     return entry;
   });
