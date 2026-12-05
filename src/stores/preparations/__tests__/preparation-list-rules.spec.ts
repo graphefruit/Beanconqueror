@@ -1,3 +1,5 @@
+import { PREPARATION_SORT_AFTER } from '../../../enums/preparations/preparationSortAfter';
+import { PREPARATION_SORT_ORDER } from '../../../enums/preparations/preparationSortOrder';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { EquipmentUsage } from '../../brews/brew-usage.store';
@@ -8,11 +10,13 @@ import {
   filterCount,
   isDefaultList,
   listRows,
+  listSortOf,
   orderKey,
   preparationList,
   PreparationListState,
   showsArchiveRow,
   showsListStatus,
+  storedSortOf,
   withoutChip,
 } from '../preparation-list-rules';
 
@@ -261,5 +265,48 @@ describe('what the head of the list shows', () => {
     expect(orderKey('style', true)).toBe('PREPARATION_LIST_ORDER_STYLE_BACK');
     expect(orderKey('brews', false)).toBe('PREPARATION_LIST_ORDER_MOST');
     expect(orderKey('brews', true)).toBe('PREPARATION_LIST_ORDER_FEWEST');
+  });
+});
+
+describe('the stored sort of the list', () => {
+  const AFTER = PREPARATION_SORT_AFTER;
+  const ORDER = PREPARATION_SORT_ORDER;
+
+  it('reads the sort stored before: by name, by type as by style, else used last first', () => {
+    expect(
+      listSortOf({ sort_after: AFTER.NAME, sort_order: ORDER.DESCENDING }),
+    ).toEqual({ sort: 'name', reversed: true });
+    expect(
+      listSortOf({ sort_after: AFTER.TYPE, sort_order: ORDER.ASCENDING }),
+    ).toEqual({ sort: 'style', reversed: false });
+    expect(
+      listSortOf({ sort_after: AFTER.UNKNOWN, sort_order: ORDER.UNKNOWN }),
+    ).toEqual({ sort: 'lastUsed', reversed: false });
+    expect(listSortOf(undefined)).toEqual({
+      sort: 'lastUsed',
+      reversed: false,
+    });
+  });
+
+  it('stores every sort so that it reads back the same', () => {
+    for (const sort of ['lastUsed', 'name', 'style', 'brews'] as const) {
+      for (const reversed of [false, true]) {
+        expect(listSortOf(storedSortOf({ sort, reversed }))).toEqual({
+          sort,
+          reversed,
+        });
+      }
+    }
+  });
+
+  it('stores used last first as no sort, which the choosers read as stored order', () => {
+    expect(storedSortOf({ sort: 'lastUsed', reversed: false })).toEqual({
+      sort_after: AFTER.UNKNOWN,
+      sort_order: ORDER.UNKNOWN,
+    });
+    expect(storedSortOf({ sort: 'lastUsed', reversed: true })).toEqual({
+      sort_after: AFTER.UNKNOWN,
+      sort_order: ORDER.DESCENDING,
+    });
   });
 });

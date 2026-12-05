@@ -28,6 +28,7 @@ import { add } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
+import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderComponent } from '../../components/header/header.component';
 import { ActiveChipsComponent } from '../../components/ui/active-chips/active-chips.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
@@ -48,6 +49,7 @@ import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../services/uiAlert';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
@@ -63,11 +65,13 @@ import {
   listRows,
   ListShow,
   ListSort,
+  listSortOf,
   orderKey,
   preparationList,
   PreparationListState,
   showKey,
   showsListStatus,
+  storedSortOf,
   styleKey,
   withoutChip,
 } from '../../stores/preparations/preparation-list-rules';
@@ -128,7 +132,9 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
 export class PreparationPage {
   private readonly preparationStore = inject(PreparationStore);
   private readonly usageStore = inject(BrewUsageStore);
-  private readonly settings = inject(SettingsStore).settings;
+  private readonly settingsStore = inject(SettingsStore);
+  private readonly settings = this.settingsStore.settings;
+  private readonly uiAlert = inject(UIAlert);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly runner = inject(PreparationActionRunner);
   private readonly menu = inject(PreparationMenu);
@@ -145,6 +151,7 @@ export class PreparationPage {
   private readonly content = viewChild(IonContent);
   public readonly rowKey = (row: Row): string => row.key;
 
+  /** The search and the filters; the sort is stored in the settings. */
   private readonly state = signal<PreparationListState>(DEFAULT_LIST_STATE);
   /** The uuid of the open card. */
   public readonly open = signal<string | null>(null);
@@ -161,7 +168,10 @@ export class PreparationPage {
     () => this.settings().show_archived_preparations,
   );
   public readonly shownState = computed((): PreparationListState => {
-    const state = this.state();
+    const state = {
+      ...this.state(),
+      ...listSortOf(this.settings().preparation_sort?.OPEN),
+    };
     return this.archive() ? state : { ...state, show: 'active' };
   });
   private readonly entries = computed(() => {
@@ -284,11 +294,22 @@ export class PreparationPage {
       this.filterModel(),
       toFilterState(state),
     );
-    if (chosen) {
-      this.state.set({ ...fromFilterState(chosen), query: state.query });
-      this.open.set(null);
-      this.list()?.scrollToTop();
+    if (!chosen) {
+      return;
     }
+    const sort = storedSortOf(fromFilterState(chosen));
+    if (
+      !(await storedOrReported(this.uiAlert, () =>
+        this.settingsStore.update((settings) => {
+          settings.preparation_sort.OPEN = sort;
+        }),
+      ))
+    ) {
+      return;
+    }
+    this.state.set({ ...fromFilterState(chosen), query: state.query });
+    this.open.set(null);
+    this.list()?.scrollToTop();
   }
 
   public showArchive(): void {
@@ -306,11 +327,7 @@ export class PreparationPage {
 
   /** Back to all current methods: the search and the filters cleared, the sort kept. */
   public resetFilters(): void {
-    this.state.update((state) => ({
-      ...DEFAULT_LIST_STATE,
-      sort: state.sort,
-      reversed: state.reversed,
-    }));
+    this.state.set(DEFAULT_LIST_STATE);
   }
 
   /** The button of the empty list: add the first method, or show all again. */

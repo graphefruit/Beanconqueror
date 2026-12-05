@@ -12,12 +12,15 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
 import { FilterSheetComponent } from '../../../components/ui/filter-sheet/filter-sheet.component';
+import { PREPARATION_SORT_AFTER } from '../../../enums/preparations/preparationSortAfter';
+import { PREPARATION_SORT_ORDER } from '../../../enums/preparations/preparationSortOrder';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../../services/uiAlert';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly, toPlainData } from '../../../stores/core/read-only';
@@ -49,6 +52,8 @@ describe('PreparationPage', () => {
   let helper: jasmine.SpyObj<UIPreparationHelper>;
   let menu: jasmine.SpyObj<PreparationMenu>;
   let announce: jasmine.Spy;
+  let update: jasmine.Spy;
+  let uiAlert: jasmine.SpyObj<UIAlert>;
   let fixture: ComponentFixture<PreparationPage>;
 
   beforeEach(() => {
@@ -77,11 +82,22 @@ describe('PreparationPage', () => {
       return Promise.resolve();
     });
     announce = jasmine.createSpy('announce');
+    update = jasmine
+      .createSpy('update')
+      .and.callFake((change: (draft: ISettings) => void) => {
+        const draft = JSON.parse(JSON.stringify(settings())) as ISettings;
+        change(draft);
+        settings.set(draft);
+        return Promise.resolve(true);
+      });
+    uiAlert = jasmine.createSpyObj<UIAlert>('UIAlert', ['showMessage']);
+    uiAlert.showMessage.and.resolveTo();
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
         { provide: PreparationStore, useValue: { entries } },
-        { provide: SettingsStore, useValue: { settings } },
+        { provide: SettingsStore, useValue: { settings, update } },
+        { provide: UIAlert, useValue: uiAlert },
         { provide: UIPreparationHelper, useValue: helper },
         { provide: PreparationActionRunner, useValue: { hidden } },
         { provide: PreparationMenu, useValue: menu },
@@ -189,16 +205,49 @@ describe('PreparationPage', () => {
     expect(model.shows.map((show) => show.count)).toEqual([2, 2, 4]);
     expect(model.result(model.defaults)).toBe('PREPARATION_LIST_COUNT_OTHER');
     expect(kinds()).toEqual(['card:Espresso', 'card:Espresso old']);
+    expect(settings().preparation_sort.OPEN).toEqual({
+      sort_after: PREPARATION_SORT_AFTER.NAME,
+      sort_order: PREPARATION_SORT_ORDER.ASCENDING,
+    });
     expect(page().filters()).toBe(1);
     expect(page().filterSay()).toContain('LIST_FILTER_SAY_SET_ONE');
 
     page().resetFilters();
     expect(page().filters()).toBe(0);
+    // The sort stays: by name.
     expect(kinds()).toEqual([
       'card:Espresso',
       'card:V60',
       'archiveRow:archive-row',
     ]);
+    expect(page().shownState().sort).toBe('name');
+  });
+
+  it('starts with the sort stored before and keeps the list when it cannot store a new one', async () => {
+    settings.set({
+      ...settings(),
+      preparation_sort: {
+        OPEN: {
+          sort_after: PREPARATION_SORT_AFTER.NAME,
+          sort_order: PREPARATION_SORT_ORDER.DESCENDING,
+        },
+        ARCHIVED: settings().preparation_sort.ARCHIVED,
+      },
+    });
+    expect(kinds().slice(0, 2)).toEqual(['card:V60', 'card:Espresso']);
+
+    update.and.resolveTo(false);
+    spyOn(FilterSheetComponent, 'open').and.resolveTo({
+      sort: 'brews',
+      reversed: false,
+      show: 'archive',
+      picked: [],
+    });
+    await page().openFilter();
+    expect(page().shownState()).toEqual(
+      jasmine.objectContaining({ sort: 'name', show: 'active' }),
+    );
+    expect(uiAlert.showMessage.calls.count()).toBe(1);
   });
 
   it('changes nothing when the sheet is closed', async () => {

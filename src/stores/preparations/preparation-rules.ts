@@ -71,9 +71,9 @@ export function preparationView<P extends ListFields>(
       sort.sort_after === PREPARATION_SORT_AFTER.TYPE
     ) {
       view.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
-    }
-    if (sort.sort_order === PREPARATION_SORT_ORDER.DESCENDING) {
-      view.reverse();
+      if (sort.sort_order === PREPARATION_SORT_ORDER.DESCENDING) {
+        view.reverse();
+      }
     }
   }
   // An empty term ("v60," or ", ") would match every method.

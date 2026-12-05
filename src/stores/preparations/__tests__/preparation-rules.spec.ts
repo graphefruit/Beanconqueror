@@ -101,6 +101,19 @@ describe('preparationView', () => {
     ]);
   });
 
+  it('keeps the stored order for a sort of the list it cannot apply', () => {
+    expect(
+      names(
+        preparationView(
+          OPEN,
+          METHODS,
+          '',
+          sort(PREPARATION_SORT_AFTER.BREWS, PREPARATION_SORT_ORDER.DESCENDING),
+        ),
+      ),
+    ).toEqual(['V60 at home', 'Äthiopien', 'espresso']);
+  });
+
   it('sorts by name or type by character code, without changing the list', () => {
     const stored = [...METHODS];
     const byName = sort(

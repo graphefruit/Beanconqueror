@@ -3,6 +3,7 @@ import { PREPARATION_SORT_AFTER } from '../../enums/preparations/preparationSort
 import { PREPARATION_SORT_ORDER } from '../../enums/preparations/preparationSortOrder';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
 import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
 import { preparationCounts, preparationView } from './preparation-rules';
 import { styleOf } from './preparation-type-rules';
@@ -295,4 +296,45 @@ const ORDER_KEYS: Record<ListSort, readonly [string, string]> = {
 /** The order in the words of its sort: "Used last first", "Z to A". */
 export function orderKey(sort: ListSort, reversed: boolean): string {
   return ORDER_KEYS[sort][reversed ? 1 : 0];
+}
+
+/** The sort of the list and its direction. */
+export type ListOrder = Pick<PreparationListState, 'sort' | 'reversed'>;
+
+const STORED_SORTS: Partial<Record<PREPARATION_SORT_AFTER, ListSort>> = {
+  [PREPARATION_SORT_AFTER.NAME]: 'name',
+  [PREPARATION_SORT_AFTER.TYPE]: 'style',
+  [PREPARATION_SORT_AFTER.BREWS]: 'brews',
+};
+
+/**
+ * The sort of the list from the one stored for the current methods; the
+ * sort by type of before is the one by style, none is used last first.
+ */
+export function listSortOf(
+  stored: Readonly<IPreparationPageSort> | undefined,
+): ListOrder {
+  return {
+    sort: (stored ? STORED_SORTS[stored.sort_after] : undefined) ?? 'lastUsed',
+    reversed: stored?.sort_order === PREPARATION_SORT_ORDER.DESCENDING,
+  };
+}
+
+/**
+ * The sort to store for the list. Used last first stores no field, so the
+ * choosers, which read the same setting, keep the stored order.
+ */
+export function storedSortOf(order: ListOrder): IPreparationPageSort {
+  const after =
+    (Object.keys(STORED_SORTS) as PREPARATION_SORT_AFTER[]).find(
+      (key) => STORED_SORTS[key] === order.sort,
+    ) ?? PREPARATION_SORT_AFTER.UNKNOWN;
+  const forward =
+    after === PREPARATION_SORT_AFTER.UNKNOWN
+      ? PREPARATION_SORT_ORDER.UNKNOWN
+      : PREPARATION_SORT_ORDER.ASCENDING;
+  return {
+    sort_after: after,
+    sort_order: order.reversed ? PREPARATION_SORT_ORDER.DESCENDING : forward,
+  };
 }
