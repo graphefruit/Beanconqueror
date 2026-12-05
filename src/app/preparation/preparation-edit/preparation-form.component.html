@@ -100,7 +100,7 @@
     <fieldset class="capture">
       <legend>{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}</legend>
       <ion-list class="bq-rows" inset>
-        <ion-radio-group [value]="draft().preset" (ionChange)="setPreset($any($event).detail.value)">
+        <ion-radio-group [value]="draft().preset" (ionChange)="setPreset($event.detail.value)">
           @for (preset of presets(); track preset.value) {
             <ion-item lines="full">
               <ion-radio [value]="preset.value" justify="start" label-placement="end" [attr.aria-label]="preset.say">
@@ -116,7 +116,7 @@
         </ion-radio-group>
       </ion-list>
     </fieldset>
-    @if (link(); as link) {
+    @if (link()) {
       <h2 class="bq-section-title">{{ 'PREPARATION_FORM_MACHINE' | translate }}</h2>
       <ion-list class="bq-rows" inset>
         <ion-item>
@@ -124,7 +124,7 @@
             <ion-icon class="lead-icon" name="flash-outline" aria-hidden="true" />
             <span class="tt">
               <span class="label">{{ typeName() }}</span>
-              <span class="value">{{ 'PREPARATION_FORM_MACHINE_NEXT_' + link.toUpperCase() | translate }}</span>
+              <span class="value">{{ linkHint() | translate }}</span>
             </span>
           </div>
         </ion-item>

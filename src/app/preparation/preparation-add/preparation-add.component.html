@@ -29,7 +29,7 @@
       class="search bq-field"
       [placeholder]="'PREPARATION_FORM_TYPE_SEARCH' | translate"
       [value]="query()"
-      (ionInput)="query.set($any($event).detail.value ?? '')"
+      (ionInput)="query.set($event.detail.value ?? '')"
     />
     <app-type-grid [groups]="groups()" [selected]="current()" (chosen)="choose($event)" />
     <div class="end"></div>

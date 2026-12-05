@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -109,7 +110,7 @@ export const SEARCH_FROM = 9;
               #newField
               [attr.aria-label]="addLabel()"
               [value]="newName()"
-              (ionInput)="newName.set($any($event).detail.value ?? '')"
+              (ionInput)="newName.set($event.detail.value ?? '')"
               (keyup.enter)="addNew()"
               autocapitalize="sentences"
             />
@@ -140,7 +141,7 @@ export const SEARCH_FROM = 9;
           class="search bq-field"
           [placeholder]="searchLabel()"
           [value]="query()"
-          (ionInput)="query.set($any($event).detail.value ?? '')"
+          (ionInput)="query.set($event.detail.value ?? '')"
         />
       }
       @for (section of shown(); track section.title) {
@@ -152,7 +153,7 @@ export const SEARCH_FROM = 9;
                 justify="start"
                 label-placement="end"
                 [checked]="option.checked"
-                (ionChange)="toggle(option.value, $any($event).detail.checked)"
+                (ionChange)="toggle(option.value, $event.detail.checked)"
                 ><span class="label">{{ option.label }}</span>
                 @if (option.count !== undefined) {
                   <span class="count">{{ option.count }}</span>
@@ -226,6 +227,12 @@ export class ChoiceMultiSheetComponent {
 
   public constructor() {
     addIcons({ add, closeOutline });
+    // The field for a new value takes the focus once it is shown.
+    afterRenderEffect(() => {
+      const field = this.newField()?.nativeElement as
+        HTMLIonInputElement | undefined;
+      void field?.setFocus?.();
+    });
   }
 
   protected toggle(value: string, checked: boolean): void {
@@ -238,11 +245,6 @@ export class ChoiceMultiSheetComponent {
 
   protected startAdding(): void {
     this.adding.set(true);
-    setTimeout(() => {
-      const field = this.newField()?.nativeElement as
-        HTMLIonInputElement | undefined;
-      void field?.setFocus?.();
-    });
   }
 
   /** Adds the typed name as chosen; a name already there is only chosen. */

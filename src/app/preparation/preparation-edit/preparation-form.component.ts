@@ -382,6 +382,11 @@ export class PreparationFormComponent implements OnInit {
   protected readonly link = computed(() =>
     this.mode() === 'new' ? machineLink(this.draft().type) : undefined,
   );
+  /** Text key of what follows "Save" for that machine. */
+  protected readonly linkHint = computed(() => {
+    const link = this.link();
+    return link ? `PREPARATION_FORM_MACHINE_NEXT_${link.toUpperCase()}` : '';
+  });
   /** The machine the copied method keeps. */
   protected readonly copiedMachine = computed(() => {
     const type = this.copyOf()?.connectedPreparationDevice?.type;
