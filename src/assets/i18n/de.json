@@ -1035,6 +1035,69 @@
         "API_VERSION": "API Version",
         "RESIDUAL_LAG_TIME": "Restverzögerungszeit",
         "RESIDUAL_LAG_TIME_DESCRIPTION": "Stelle die Zeit so ein, dass sie zum verbleibenden Wasser passt. Mit einem Bodenlosen Siebträger benötigst du eine kürzere Zeit, mit einem Auslass ausgestatteten eine längere. Je langsamer deine Waage das Gewicht anzeigt, desto mehr Zeitänderung benötigst du.",
+        "SANREMO_YOU_ERROR": {
+            "UNREACHABLE": "Die Sanremo YOU ist nicht erreichbar. Ist sie eingeschaltet und im selben WLAN wie dieses Gerät?",
+            "HTTP_STATUS": "Die Sanremo YOU hat mit einem Fehler geantwortet.",
+            "REJECTED": "Die Sanremo YOU hat den Wert nicht übernommen.",
+            "BAD_ANSWER": "Die Antwort der Sanremo YOU konnte nicht gelesen werden.",
+            "OUT_OF_RANGE": "Der Wert liegt außerhalb des Bereichs, den die Sanremo YOU erlaubt.",
+            "BREWING": "Während eines Bezugs nicht möglich. Bitte nach dem Bezug erneut versuchen.",
+            "UPLOAD_RUNNING": "Gerade wird ein Profil auf die Maschine geladen. Bitte warten, bis es fertig ist.",
+            "NOT_CUSTOM": "Dafür braucht es die Custom-Firmware YOUmod, und die Maschine hat sie noch nicht gemeldet.",
+            "ABORTED": "Abgebrochen.",
+            "INVALID_PROFILE": "Das Profil hat Fehler und kann nicht auf die Maschine geladen werden.",
+            "UNKNOWN": "Bei der Sanremo YOU ist etwas schiefgegangen."
+        },
+        "SANREMO_YOU_ALARM": {
+            "NO_FLOWMETER_PULSES": "Keine Impulse vom Durchflussmesser",
+            "TANK_EMPTY": "Wassertank leer",
+            "FILLING_TIMEOUT": "Das Befüllen mit Wasser dauert zu lange",
+            "NO_TANK": "Wassertank fehlt",
+            "STEAM_BOILER_SENSOR_SHORT": "Temperaturfühler Dampfboiler: Kurzschluss",
+            "STEAM_BOILER_SENSOR_OPEN": "Temperaturfühler Dampfboiler: keine Verbindung",
+            "COFFEE_BOILER_SENSOR_SHORT": "Temperaturfühler Kaffeeboiler: Kurzschluss",
+            "COFFEE_BOILER_SENSOR_OPEN": "Temperaturfühler Kaffeeboiler: keine Verbindung",
+            "GROUP_SENSOR_SHORT": "Temperaturfühler Brühgruppe: Kurzschluss",
+            "GROUP_SENSOR_OPEN": "Temperaturfühler Brühgruppe: keine Verbindung",
+            "PADDLE_SENSOR_SHORT": "Paddelsensor: Kurzschluss",
+            "PADDLE_SENSOR_OPEN": "Paddelsensor: keine Verbindung",
+            "PUMP_PRESSURE_SENSOR_SHORT": "Drucksensor der Pumpe: Kurzschluss",
+            "PUMP_PRESSURE_SENSOR_OPEN": "Drucksensor der Pumpe: keine Verbindung",
+            "BOILER_PRESSURE_SENSOR_SHORT": "Drucksensor Dampfboiler: Kurzschluss",
+            "BOILER_PRESSURE_SENSOR_OPEN": "Drucksensor Dampfboiler: keine Verbindung",
+            "UNKNOWN": "Ein weiterer Alarm, den die Dokumentation nicht beschreibt"
+        },
+        "SANREMO_YOU_WARNING": {
+            "TANK_LOADING": "Wasser wird nachgefüllt",
+            "FIRST_TANK_LOADING": "Erstbefüllung aus dem Tank",
+            "FIRST_BOILER_LOADING": "Erstbefüllung des Boilers",
+            "MACHINE_BLOCKED": "Die Maschine ist gesperrt",
+            "LOW_BOILER_LEVEL": "Wenig Wasser im Dampfboiler",
+            "GROUP_SENSOR_OPEN": "Temperaturfühler Brühgruppe: keine Verbindung",
+            "UNKNOWN": "Ein weiterer Hinweis, den die Dokumentation nicht beschreibt"
+        },
+        "SANREMO_YOU_PROFILE_PROBLEM": {
+            "NOT_A_PROFILE": "Das ist kein Profil für die Sanremo YOU.",
+            "STAGE_COUNT": "Ein Profil braucht 1 bis 12 Stufen.",
+            "CEILING_RANGE": "Die Druckdecke muss zwischen 0,1 und 12,0 bar liegen.",
+            "CEILING_ABOVE_MAX": "Die Druckdecke liegt über 9,0 bar. BeanConqueror lädt Profile bis 9,0 bar.",
+            "STAGE_MODE": "Stufe {{stage}}: unbekannte Art der Stufe.",
+            "STAGE_SHAPE": "Stufe {{stage}}: unbekannter Verlauf.",
+            "EXIT_KIND": "Stufe {{stage}}: unbekannte Endbedingung.",
+            "STAGE_TEMPERATURE": "Stufe {{stage}}: Die Temperatur muss aus sein oder zwischen 80,0 und 100,0 °C liegen.",
+            "PRESSURE_ABOVE_MAX": "Stufe {{stage}}: Druck über 9,0 bar. BeanConqueror lädt Profile bis 9,0 bar."
+        },
+        "SANREMO_YOU_PROFILE_NOTE": {
+            "CEILING_LOWERED": "Druckdecke von {{from}} auf 9,0 bar gesenkt",
+            "CONTROLLER_RESET": "Die Reglerwerte des geteilten Profils wurden auf die Werkswerte gesetzt."
+        },
+        "SANREMO_YOU_LINK_ERROR": {
+            "ENCODING": "Der Profil-Link konnte nicht gelesen werden.",
+            "MAGIC": "Das ist kein Profil-Link.",
+            "TRUNCATED": "Der Profil-Link ist unvollständig.",
+            "CHECKSUM": "Der Profil-Link ist beschädigt.",
+            "PROFILE": "Das Profil im Link hat Fehler."
+        },
         "TYPE_METICULOUS": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zur Meticulous Maschine konnte nicht hergestellt werden. Bitte stelle sicher, dass du im richtigen Netzwerk (LAN) bist, die richtige Adresse eingegeben hast, usw.",
             "TITLE": "Meticulous Maschine",
