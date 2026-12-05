@@ -20,7 +20,6 @@ import {
   IonFabButton,
   IonHeader,
   IonIcon,
-  IonSearchbar,
   ModalController,
   NavController,
 } from '@ionic/angular';
@@ -34,6 +33,7 @@ import {
   popoverAction,
 } from '../../components/actions-popover/actions-popover.component';
 import { HeaderComponent } from '../../components/header/header.component';
+import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import {
   SplitShown,
   SplitViewComponent,
@@ -42,7 +42,6 @@ import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
-import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
 import { FOCUS_LOST_EVENT } from '../../services/a11y/page-focus.service';
@@ -51,10 +50,7 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { UIMillHelper } from '../../services/uiMillHelper';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { MillActionRunner } from '../../stores/mills/mill-action-runner';
-import {
-  millMatches,
-  SEARCH_FROM_ACTIVE_MILLS,
-} from '../../stores/mills/mill-card-rules';
+import { millMatches } from '../../stores/mills/mill-card-rules';
 import { millLists, MillSegment } from '../../stores/mills/mill-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -115,8 +111,7 @@ const FAB_ROOM_PX = 88;
     IonFab,
     IonFabButton,
     IonIcon,
-    IonSearchbar,
-    SearchbarNameDirective,
+    ListHeadComponent,
   ],
 })
 export class MillPage {
@@ -174,8 +169,9 @@ export class MillPage {
   public readonly segment = computed((): MillSegment =>
     this.showArchiveChip() ? this.chosen() : 'open',
   );
+  /** The search is there as soon as there is a grinder (V4 2.1). */
   public readonly showSearch = computed(
-    () => this.lists().open.length >= SEARCH_FROM_ACTIVE_MILLS,
+    () => this.lists().open.length + this.lists().archive.length > 0,
   );
   /** The grinders shown, by name. */
   public readonly mills = computed(() =>
@@ -255,10 +251,6 @@ export class MillPage {
     this.chosen.set(this.segment() === 'archive' ? 'open' : 'archive');
     this.open.set(null);
     this.list()?.scrollToTop();
-  }
-
-  public search(event: CustomEvent<{ value?: string | null }>): void {
-    this.query.set(event.detail.value ?? '');
   }
 
   public async add(): Promise<void> {

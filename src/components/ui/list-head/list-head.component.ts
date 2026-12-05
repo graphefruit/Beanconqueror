@@ -34,18 +34,20 @@ import { SearchbarNameDirective } from '../../../directive/searchbar-name.direct
           [searchName]="searchName()"
           (ionInput)="search($event)"
         />
-        <button
-          type="button"
-          class="filter"
-          aria-haspopup="dialog"
-          [attr.aria-label]="filterSay()"
-          (click)="filter.emit()"
-        >
-          <ion-icon name="options-outline" aria-hidden="true" />
-          @if (filterCount() > 0) {
-            <span class="badge" aria-hidden="true">{{ filterCount() }}</span>
-          }
-        </button>
+        @if (filterSay()) {
+          <button
+            type="button"
+            class="filter"
+            aria-haspopup="dialog"
+            [attr.aria-label]="filterSay()"
+            (click)="filter.emit()"
+          >
+            <ion-icon name="options-outline" aria-hidden="true" />
+            @if (filterCount() > 0) {
+              <span class="badge" aria-hidden="true">{{ filterCount() }}</span>
+            }
+          </button>
+        }
       </div>
     }
     <ng-content />
@@ -59,8 +61,11 @@ export class ListHeadComponent {
   public readonly query = input('');
   /** Without entries there is nothing to search or sort. */
   public readonly searchable = input(true);
-  /** Name of the button: "Sort and filter, sorted by …, 2 filters set". */
-  public readonly filterSay = input.required<string>();
+  /**
+   * Name of the button: "Sort and filter, sorted by …, 2 filters set". A
+   * list without a sort leaves it empty and has no button.
+   */
+  public readonly filterSay = input('');
   /** The filters set, not the sorting. */
   public readonly filterCount = input(0);
   public readonly searched = output<string>();

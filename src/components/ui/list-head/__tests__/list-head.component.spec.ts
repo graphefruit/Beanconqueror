@@ -12,7 +12,8 @@ import { ListHeadComponent } from '../list-head.component';
     titleId="mill-title"
     searchName="Mühlen durchsuchen"
     [query]="query()"
-    filterSay="Sortieren und filtern, sortiert nach zuletzt benutzt zuerst"
+    [filterSay]="say()"
+    [searchable]="searchable()"
     [filterCount]="filters()"
     (searched)="searches.push($event)"
     (filter)="opened = opened + 1"
@@ -23,6 +24,10 @@ import { ListHeadComponent } from '../list-head.component';
 class HostComponent {
   public readonly query = signal('');
   public readonly filters = signal(0);
+  public readonly searchable = signal(true);
+  public readonly say = signal(
+    'Sortieren und filtern, sortiert nach zuletzt benutzt zuerst',
+  );
   public readonly searches: string[] = [];
   public opened = 0;
 }
@@ -88,10 +93,15 @@ describe('ListHeadComponent', () => {
     expect(badge.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('has no button to sort and filter where the list has no sort', async () => {
+    fixture.componentInstance.say.set('');
+    await settle();
+    expect(filterButton()).toBeNull();
+    expect(element().querySelector('ion-searchbar')).not.toBeNull();
+  });
+
   it('leaves the search and the button out without entries', async () => {
-    const head = fixture.debugElement.children[0];
-    head.componentInstance.searchable = () => false;
-    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.componentInstance.searchable.set(false);
     await settle();
     expect(element().querySelector('.search-row')).toBeNull();
     expect(element().querySelector('h1')).not.toBeNull();

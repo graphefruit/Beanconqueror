@@ -33,7 +33,7 @@ test('the grinder page lists the current grinders by name with three values', as
     MILLS.hand,
     MILLS.unused,
   ]);
-  await expectScreenContract(page, { heading: 'Grinders 3' });
+  await expectScreenContract(page, { heading: 'Grinders' });
 
   expect(await values(page, MILLS.electric)).toEqual(['1', 'Yesterday', '2.5']);
   expect(await values(page, MILLS.hand)).toEqual(['5', '26.02.2026', '14']);
@@ -99,7 +99,7 @@ test('the archive chip counts the archived grinders and shows them', async ({
 
 test('the profile counts the current grinders', async ({ page }) => {
   await startWithMills(page);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Profile' }).click();
 
   await expect(
     page.getByRole('button', { name: 'Grinders 3 grinders' }),
@@ -134,9 +134,7 @@ test('an empty list says that no grinder was added', async ({ page }) => {
   await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
 });
 
-test('from nine current grinders on, a search finds them by a word of the name', async ({
-  page,
-}) => {
+test('the search finds grinders by a word of the name', async ({ page }) => {
   const data = createMillDataSet();
   const [template] = data.MILL;
   const more = [

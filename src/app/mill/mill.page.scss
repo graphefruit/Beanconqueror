@@ -1,19 +1,8 @@
-.list-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-2);
-  padding-block: var(--bq-space-2);
-  padding-inline: var(--bq-gutter);
-}
-
-ion-searchbar {
-  padding: 0;
-}
-
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--bq-space-2);
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
 }
 
 // A filter chip: 32 visible, a touch target of 44 through its padding box.

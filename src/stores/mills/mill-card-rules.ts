@@ -14,9 +14,6 @@ import {
 } from './grind-scale';
 import { MILL_MODELS, MillKind, nameMatches } from './mill-models';
 
-/** The grinder page offers a search from this many current grinders on. */
-export const SEARCH_FROM_ACTIVE_MILLS = 9;
-
 type Mill = DeepReadonly<IMill>;
 
 /** What the card of a grinder shows, before it is translated. */
