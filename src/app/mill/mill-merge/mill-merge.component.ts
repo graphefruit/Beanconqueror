@@ -47,11 +47,15 @@ import {
   installedBurr,
 } from '../../../stores/mills/burr-rules';
 import { grindScaleOf } from '../../../stores/mills/grind-scale';
-import { mergeChanges, mergedInto } from '../../../stores/mills/merge-rules';
+import {
+  mergeChanges,
+  mergedInto,
+  unfittingAfterMerge,
+} from '../../../stores/mills/merge-rules';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
 import { countKey, lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { scaleSummary } from '../../../stores/mills/mill-form-rules';
-import { millLists, scaleFit } from '../../../stores/mills/mill-rules';
+import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
@@ -547,12 +551,11 @@ export class MillMergeComponent {
    */
   private sourceLines(source: Mill, main: Mill): string[] {
     const brews = this.brewCount(source);
-    const scale = grindScaleOf(main);
-    const unfitting =
-      scale.kind === 'text'
-        ? 0
-        : scaleFit(this.usage.storedBrewsOf('mill', source.config.uuid), scale)
-            .unfitting;
+    const unfitting = unfittingAfterMerge(
+      this.usage.storedBrewsOf('mill', source.config.uuid),
+      main,
+      source,
+    );
     const names = { source: source.name, name: main.name };
     return [
       this.say(countKey('MILL_MERGE_PREVIEW_BREWS', brews), {

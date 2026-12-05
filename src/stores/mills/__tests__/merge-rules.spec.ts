@@ -7,6 +7,7 @@ import {
   mergedMillByName,
   splitCandidates,
   splitChanges,
+  unfittingAfterMerge,
 } from '../merge-rules';
 
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -420,6 +421,49 @@ describe('merge rules', () => {
         burrs: [burr('df64', { archived: true }), burr('ssp')],
       });
       expect(splitCandidates(baseArchived, [baseArchived])).toEqual([]);
+    });
+  });
+
+  describe('unfittingAfterMerge', () => {
+    const grind = (uuid: string, millUuid: string, size: unknown) => ({
+      ...brew(uuid, millUuid, 1),
+      grind_size: size,
+    });
+    const stored = [
+      grind('a', 'ssp', '12'),
+      grind('b', 'ssp', '55'),
+      grind('c', 'ssp', 'fine'),
+      grind('d', 'ssp', ''),
+      grind('e', 'df64', '99'),
+      null,
+    ];
+
+    it('counts the grind sizes of the source the scale of the target does not take', () => {
+      expect(unfittingAfterMerge(stored, mill('df64'), mill('ssp'))).toBe(2);
+    });
+
+    it('counts none when all fit, and none for a target with free text', () => {
+      expect(
+        unfittingAfterMerge(
+          stored,
+          mill('df64', { grind_scale: MICRON }),
+          mill('other'),
+        ),
+      ).toBe(0);
+      expect(
+        unfittingAfterMerge(
+          [grind('a', 'ssp', '12')],
+          mill('df64'),
+          mill('ssp'),
+        ),
+      ).toBe(0);
+      expect(
+        unfittingAfterMerge(
+          stored,
+          mill('df64', { grind_scale: { kind: 'text' } }),
+          mill('ssp'),
+        ),
+      ).toBe(0);
     });
   });
 

@@ -2,6 +2,8 @@ import { IMill, IMillBurr } from '../../interfaces/mill/iMill';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { activeBurrs, baseBurr, burrIdOfBrew, burrsOf } from './burr-rules';
+import { grindScaleOf } from './grind-scale';
+import { scaleFit } from './mill-rules';
 
 /**
  * Merging grinders that are one grinder with other burrs, and splitting
@@ -132,6 +134,26 @@ export function mergeChanges(
       finished: true,
     })),
   };
+}
+
+/**
+ * How many grind sizes of the brews of `source` will not fit the scale of
+ * `target` after merging, which then counts for them; they stay text. None
+ * for a target with free text.
+ */
+export function unfittingAfterMerge(
+  storedBrews: readonly unknown[],
+  target: Pick<Mill, 'grind_scale'>,
+  source: Pick<Mill, 'config'>,
+): number {
+  const scale = grindScaleOf(target);
+  if (scale.kind === 'text') {
+    return 0;
+  }
+  const brews = storedBrews.filter(
+    (brew) => isStoredObject(brew) && uuidOf(brew) === source.config.uuid,
+  );
+  return scaleFit(brews, scale).unfitting;
 }
 
 /**
