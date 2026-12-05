@@ -1,0 +1,83 @@
+import {
+  SANREMO_STARTED_SLOT_MS,
+  sanremoShotReference,
+  sanremoStopRoute,
+} from '../sanremo-shot-reference';
+
+const START = 1_000_000;
+
+describe('Reference of a Sanremo shot', () => {
+  it('takes a slot BeanConqueror started within 6 s, whatever the machine reports', () => {
+    expect(SANREMO_STARTED_SLOT_MS).toBe(6000);
+    for (const groupStatus of [0, 1, 3, 5, 6]) {
+      expect(
+        sanremoShotReference({
+          startedSlot: { slot: 12, at: START },
+          groupStatus,
+          shotSeenAt: START + 6000,
+        }),
+      )
+        .withContext(String(groupStatus))
+        .toEqual({ kind: 'slot', slot: 12 });
+    }
+  });
+
+  it('falls back to the program the machine reports once the slot start is older', () => {
+    expect(
+      sanremoShotReference({
+        startedSlot: { slot: 12, at: START },
+        groupStatus: 2,
+        shotSeenAt: START + 6001,
+      }),
+    ).toEqual({ kind: 'program', program: 2 });
+    expect(sanremoShotReference({ groupStatus: 4, shotSeenAt: START })).toEqual(
+      { kind: 'program', program: 4 },
+    );
+  });
+
+  it('does not take a slot started after the shot began', () => {
+    expect(
+      sanremoShotReference({
+        startedSlot: { slot: 3, at: START + 10 },
+        groupStatus: 1,
+        shotSeenAt: START,
+      }),
+    ).toEqual({ kind: 'program', program: 1 });
+  });
+
+  it('knows no reference for rinsing, the paddle or nothing', () => {
+    for (const groupStatus of [0, 5, 6, 7, -1, NaN]) {
+      expect(sanremoShotReference({ groupStatus, shotSeenAt: START }))
+        .withContext(String(groupStatus))
+        .toEqual({ kind: 'unknown' });
+    }
+  });
+
+  it('stops with command 3 on the custom firmware and with key 220 otherwise', () => {
+    expect(
+      sanremoStopRoute({
+        youmodDetected: true,
+        reference: { kind: 'program', program: 1 },
+      }),
+    ).toBe('youmodStop');
+    expect(
+      sanremoStopRoute({
+        youmodDetected: false,
+        reference: { kind: 'program', program: 1 },
+      }),
+    ).toBe('key220');
+    // Key 220 toggles a program and could start P1 for a slot shot.
+    expect(
+      sanremoStopRoute({
+        youmodDetected: false,
+        reference: { kind: 'slot', slot: 12 },
+      }),
+    ).toBe('youmodStop');
+    expect(
+      sanremoStopRoute({
+        youmodDetected: false,
+        reference: { kind: 'unknown' },
+      }),
+    ).toBe('key220');
+  });
+});
