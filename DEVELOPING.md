@@ -862,14 +862,15 @@ description. Lint suppressions follow [Running tests](#running-tests).
 
 - Rule: The only source is `src/theme/bq-tokens.scss`; values of the design handoff are mapped
   there. New SCSS has no hex colour, no `!important`, no `::ng-deep`, no `style="…"`, spacing only
-  through `--bq-space-*`, and logical properties only. A test checks the native copies (widgets,
+  through `--bq-space-*` and the roles built on them (`--bq-gutter`, `--bq-card-pad`,
+  `--bq-section-gap` …), and logical properties only. A test checks the native copies (widgets,
   splash, system bars) against the tokens. `variables.scss` is deleted at the end. The existing uses
   may only shrink.
 - Why: Three palettes, 220 `!important`, 433 inline styles; of 556 spacing values 19 use tokens, and
   252 physical directions break right-to-left.
 - Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`, and in the
-  redesigned folders hex colours, `!important`, `::ng-deep` and `left`/`right` in `text-align`,
-  `float` and `clear` (the override in `.stylelintrc.json`, which each newly redesigned folder
+  redesigned folders hex colours, `!important`, `::ng-deep`, `px` in margins, paddings, insets and
+  gaps, and `left`/`right` in `text-align`, `float` and `clear` (the override in `.stylelintrc.json`, which each newly redesigned folder
   joins); `pnpm check:ratchets` counts the existing uses. Inline `styles` of
   components are not linted.
 
