@@ -26,6 +26,7 @@
         "src/app/preparation/preparation-edit/**/*.scss",
         "src/app/preparation/preparation-tools/**/*.scss",
         "src/app/preparation/preparation-detail-page/**/*.scss",
+        "src/app/preparation/machine/**/*.scss",
         "src/app/profile/**/*.scss",
         "src/app/settings/group/**/*.scss",
         "src/app/settings/sections/**/*.scss",

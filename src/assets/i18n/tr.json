@@ -1020,12 +1020,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "Url",
-        "CHOOSE_DEVICE": "Cihaz seç",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Cihazla bağlantı kurulamadı",
-            "SUCCESFULLY": "Cihazla bağlantı kuruldu"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia Makinesi",
             "PRESS_START_SCRIPT": "Başlangıçta betiği başlat",
@@ -1043,8 +1037,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Ağırlığa göre demleme aktif"
         },
         "API_VERSION": "Api Sürümü",
-        "RESIDUAL_LAG_TIME": "Kalan gecikme süresi",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Kalan suyla eşleşecek süreyi ayarlayın. Dipsiz bir portafiltre ile daha düşük bir zamana, ağızlı bir portafiltre ile daha yüksek bir zamana ihtiyacınız olacaktır. Tartınız ağırlığı ne kadar yavaş bildirirse, o kadar fazla zamana ihtiyacınız olur",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous Cihazı",
             "NO_PROFILE": "Profil yok",
@@ -1096,18 +1088,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate Makinesi",
-            "LATEST_SHOTS": "Son Shotlar",
-            "LATEST_SHOTS_DESCRIPTION": "GaggiMate'ten içe aktarıcıya yüklenecek son shot sayısını seçin",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Son shot listesi kullanılamıyor, GaggiMate'inizin donanım yazılımı sürümünü kontrol edin",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Hiç shot yok",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Olası sürüm uyuşmazlığı nedeniyle kullanılabilir çekim bulunmamaktadır. Desteklenen en yüksek dosya sürümü: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "GaggiMate ile bağlantı kurulamadı; lütfen ağ bağlantınızı, “cihaz bağlantısı” ayarlarında yer alan URL’yi ve GaggiMate donanım yazılımı sürümünü kontrol edin.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Bu shot daha önce içe aktarıldı, tekrar içe aktarmak istiyor musunuz?",
-            "CONFIRM_DUPLICATE_IMPORT": "Daha önce içe aktarılmış bir shot'ın tekrar içe aktarılıp aktarılmayacağını onayla",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Bu shot çekirdeği eksik. Eklemek ister misiniz?",
-            "CONFIRM_BEAN_ADD": "Eksik çekirdeğin eklenip eklenmeyeceğini sor",
-            "USE_TARGET_TEMPERATURE": "Ölçülen ortalama sıcaklık yerine profilin hedef sıcaklığını içe aktar",
-            "WRITE_BACK_NOTES": "İçe aktarılan bir demleme kaydedilirken; GaggiMate üzerindeki puan, doz, öğütme boyutu, çekirdek ve not alanları boşsa bu bilgileri oraya ekleyin",
             "WRITE_BACK_NOTES_SUCCESS": "GaggiMate üzerindeki demleme notları güncellendi",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate'e ulaşılamıyor. Demlemeniz kaydedildi, ancak GaggiMate üzerindeki demleme notları güncellenmedi",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Bu shot artık GaggiMate üzerinde bulunmuyor, demleme notları güncellenmedi",
@@ -1364,7 +1350,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Dondurucu depolama tipi",
     "BEAN_DATA_FROZEN_NOTE": "Dondurulmuş notlar",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Bunu etkinleştirdiğinizde bir saniye geride olacak bir grafik ortaya çıkar",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Bir demlemeyi kaydederken makine günlüklerini kaydedin",
     "IMPORT_SHOT_FROM_METICULOUS": "Çekimi içe aktar",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Excel listesinde bulunan tüm girişler yeni çekirdeklere dönüştürüldü, lezzetli bir demlemenin tadını çıkarın!",
     "IMPORT_UNSUCCESSFULLY": "İçe aktarma başarısız oldu",

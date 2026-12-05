@@ -4,7 +4,6 @@ import { inject, Injector, Service } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 
 import { PreparationAddComponent } from '../app/preparation/preparation-add/preparation-add.component';
-import { PreparationConnectedDeviceComponent } from '../app/preparation/preparation-connected-device/preparation-connected-device.component';
 import { PreparationEditToolComponent } from '../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
 import { PreparationFormComponent } from '../app/preparation/preparation-edit/preparation-form.component';
 import { PreparationSortToolsComponent } from '../app/preparation/preparation-sort-tools/preparation-sort-tools.component';
@@ -84,9 +83,10 @@ export class UIPreparationHelper {
     });
   }
   /**
-   * The dialog stores the connection of the stored method. A `Preparation`
-   * passed in takes it on afterwards: the barista mode holds the one of its
-   * brew, which its machine reads.
+   * A method without a machine gets the wizard "Connect machine"; one with a
+   * machine shows its machine page. Both store on their own. A `Preparation`
+   * passed in takes the stored connection on afterwards: the barista mode
+   * holds the one of its brew, which its machine reads.
    */
   public async connectDevice(
     _preparation: DeepReadonly<IPreparation> | Preparation,
@@ -95,22 +95,32 @@ export class UIPreparationHelper {
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.CONNECT_DEVICE,
     );
-    const modal = await this.modalController.create({
-      component: PreparationConnectedDeviceComponent,
-      componentProps: { preparation: _preparation },
-      id: PreparationConnectedDeviceComponent.COMPONENT_ID,
-    });
-    await modal.present();
-    await modal.onWillDismiss();
-    if (_preparation instanceof Preparation) {
-      // Taken when needed: the store is created with its first use.
-      const stored = this.injector
-        .get(PreparationStore)
+    // Taken when needed: the store is created with its first use.
+    const store = this.injector.get(PreparationStore);
+    const stored = () =>
+      store
         .entries()
         .find((entry) => entry.config.uuid === _preparation.config.uuid);
-      if (stored) {
-        _preparation.initializeByObject(toLegacyPreparation(stored));
-      }
+    const method = stored() ?? _preparation;
+    // Loaded when needed: the machine screens use this helper themselves.
+    if (method.connectedPreparationDevice.type === PreparationDeviceType.NONE) {
+      const { MachineWizardComponent } =
+        await import('../app/preparation/machine/machine-wizard.component');
+      await MachineWizardComponent.open(this.modalController, method);
+    } else {
+      const { MachinePage } =
+        await import('../app/preparation/machine/machine.page');
+      const modal = await this.modalController.create({
+        component: MachinePage,
+        componentProps: { uuid: method.config.uuid },
+        id: MachinePage.COMPONENT_ID,
+      });
+      await modal.present();
+      await modal.onWillDismiss();
+    }
+    const after = stored();
+    if (_preparation instanceof Preparation && after) {
+      _preparation.initializeByObject(toLegacyPreparation(after));
     }
   }
 

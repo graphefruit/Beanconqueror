@@ -178,6 +178,7 @@ export default defineConfig(
       'src/app/preparation/preparation-edit/**/*.ts',
       'src/app/preparation/preparation-tools/**/*.ts',
       'src/app/preparation/preparation-detail-page/**/*.ts',
+      'src/app/preparation/machine/**/*.ts',
     ],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {

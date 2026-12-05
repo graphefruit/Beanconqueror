@@ -1020,12 +1020,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "URL",
-        "CHOOSE_DEVICE": "Velg enhet",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Tilkoblingen kunne ikke opprettes til maskinen",
-            "SUCCESFULLY": "Tilkoblingen til maskinen var vellykket"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia-maskin",
             "PRESS_START_SCRIPT": "Start skript ved start",
@@ -1043,8 +1037,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Brygg etter vekt er aktiv"
         },
         "API_VERSION": "API-versjon",
-        "RESIDUAL_LAG_TIME": "Gjenværende forsinkelsestid",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Still inn tiden for å matche gjenværende vann. Med et bunnløst portafilter trenger du kortere tid enn portafilter med tut. Jo langsommere vekten din rapporterer vekten, jo mer tid trenger du.",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous-maskin",
             "NO_PROFILE": "Ingen profil",
@@ -1096,18 +1088,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate-maskin",
-            "LATEST_SHOTS": "Siste brygg",
-            "LATEST_SHOTS_DESCRIPTION": "Velg hvor mange av de nyeste bryggene som skal lastes inn fra GaggiMate til importveiviser.",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Listen over nylige brygg er ikke tilgjengelig. Sjekk firmware-versjonen til GaggiMate-en din.",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Ingen brygg tilgjengelig",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Ingen brygg tilgjengelig på grunn av mulig versjonsavvik. Maksimal støttet filversjon: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Kunne ikke opprette tilkobling til GaggiMate. Sjekk nettverkstilkoblingen din, URL-en i innstillingene for «enhetstilkobling» og GaggiMate-firmwareversjonen.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Dette brygget er allerede importert. Vil du importere det på nytt?",
-            "CONFIRM_DUPLICATE_IMPORT": "Bekreft om et allerede importert brygg skal importeres på nytt",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Dette bryggets bønner mangler. Vil du legge det til?",
-            "CONFIRM_BEAN_ADD": "Spør om manglende bønner bør legges til",
-            "USE_TARGET_TEMPERATURE": "Importer måltemperaturen for profilen i stedet for det målte gjennomsnittet",
-            "WRITE_BACK_NOTES": "Når du lagrer et importert brygg, legg til en vurdering, dose, kvernegrad, bønner og merknader til brygget på GaggiMate hvis de er tomme der.",
             "WRITE_BACK_NOTES_SUCCESS": "Bryggenotatene på GaggiMate er oppdatert",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate er ikke tilgjengelig. Brygget ditt ble lagret, men bryggenotatene på GaggiMate ble ikke oppdatert.",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Dette brygget finnes ikke lenger på GaggiMate, bryggenotatene ble ikke oppdatert.",
@@ -1364,7 +1350,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Oppbevart i",
     "BEAN_DATA_FROZEN_NOTE": "Nedfrysingsmerknader",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Når du aktiverer dette, vil grafen være ett sekund på etterskudd",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Lagre maskinloggene når brygget lagres",
     "IMPORT_SHOT_FROM_METICULOUS": "Importér et brygg",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Opplasting av Excel-arket er fullført og importert til ny(e) bønneoppføring(er). God brygging!",
     "IMPORT_UNSUCCESSFULLY": "Importen feilet",

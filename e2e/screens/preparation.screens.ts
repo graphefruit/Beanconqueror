@@ -104,31 +104,18 @@ test('preparation page and dialogs', async ({ page }) => {
   await shot(page, 'list-archive');
 });
 
-// The menu of the list no longer connects a machine (K9); the machine page and the
-// wizard take it over (BQ-990, BQ-989), with their own screens.
-test.fixme('device connection dialog', async ({ page }) => {
+test('machine wizard', async ({ page }) => {
   await startWithPreparations(page);
   await preparationAction(page, PREPARATIONS.espresso, 'Device connection');
-  const connection = page.locator('app-preparation-connected-device');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Device connection' }),
+    page.getByRole('heading', { level: 1, name: 'Connect machine' }),
   ).toBeVisible();
-  await shot(page, 'device-connection');
-  await connection.locator('ion-select').first().click();
-  await page.getByRole('radio', { name: 'Xenia' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
-  // The connection fills in the address of the machine on its own.
-  await expect(connection.getByRole('textbox', { name: 'Url' })).toHaveValue(
-    'http://xenia.local',
-  );
-  await shot(page, 'device-connection-xenia');
-  await connection.locator('ion-select').first().click();
-  await page.getByRole('radio', { name: 'GaggiMate' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
+  await shot(page, 'machine-wizard-choose');
+  await page.getByRole('radio', { name: /^Xenia/ }).check();
   await expect(
-    connection.getByRole('switch', { name: /^When saving an imported brew/ }),
+    page.getByRole('textbox', { name: 'Address of the machine' }),
   ).toBeVisible();
-  await shot(page, 'device-connection-gaggimate');
+  await shot(page, 'machine-wizard-address');
 });
 
 test('empty preparation page', async ({ page }) => {

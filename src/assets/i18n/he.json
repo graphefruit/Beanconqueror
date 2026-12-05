@@ -1019,12 +1019,6 @@
             "GAGGIUINO": "",
             "MOVE2": ""
         },
-        "URL": "",
-        "CHOOSE_DEVICE": "",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "",
-            "SUCCESFULLY": ""
-        },
         "TYPE_XENIA": {
             "TITLE": "",
             "PRESS_START_SCRIPT": "",
@@ -1042,8 +1036,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "הפעלת חליטה לפי משקל"
         },
         "API_VERSION": "גרסת API",
-        "RESIDUAL_LAG_TIME": "זמן פיגור שיורי",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "הגדר את הזמן כך שיתאים למים שנותרו. עם פורטאפילטר עירום תזדקק לזמן נמוך יותר. עם פיה, לזמן גבוה יותר. ככל שהמשקל שלך מדווח על המשקל לאט יותר, כך תצטרך שינוי זמן גדול יותר",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous Machine",
             "NO_PROFILE": "ללא פרופיל",
@@ -1342,7 +1334,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "",
     "BEAN_DATA_FROZEN_NOTE": "",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "",
     "IMPORT_SHOT_FROM_METICULOUS": "",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "",
     "IMPORT_UNSUCCESSFULLY": "",

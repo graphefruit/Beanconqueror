@@ -1,0 +1,127 @@
+<ion-header class="ion-no-border">
+  <div class="bar">
+    @if (inModal) {
+      <button
+        type="button"
+        class="icon"
+        [attr.aria-label]="'CLOSE' | translate"
+        (click)="leave()"
+      >
+        <ion-icon name="close-outline" aria-hidden="true" />
+      </button>
+    } @else {
+      <button
+        type="button"
+        class="icon"
+        [attr.aria-label]="backName() | translate: { name: methodName() }"
+        (click)="leave()"
+      >
+        <ion-icon
+          name="chevron-back-outline"
+          [flipRtl]="true"
+          aria-hidden="true"
+        />
+      </button>
+    }
+  </div>
+</ion-header>
+<ion-content>
+  @if (preparation(); as method) {
+    <h1 class="m-title">{{ machineName() | translate }}</h1>
+    <p class="m-sub">
+      {{
+        'PREPARATION_MACHINE_SUBTITLE'
+          | translate: { name: method.name, link: linkKey() | translate }
+      }}
+    </p>
+
+    <h2 class="bq-section-title">
+      {{ 'PREPARATION_MACHINE_CONNECTION' | translate }}
+    </h2>
+    <section
+      class="m-card"
+      [attr.aria-label]="'PREPARATION_MACHINE_DEVICES' | translate"
+    >
+      <app-device-row
+        [name]="machineName() | translate"
+        [role]="'PREPARATION_MACHINE_ROLE' | translate"
+        [state]="row().state | translate"
+        [warn]="row().warn"
+        [action]="row().actionLabel ? (row().actionLabel | translate) : ''"
+        [actionName]="
+          row().actionLabel
+            ? ('PREPARATION_MACHINE_ACTION_FOR'
+              | translate
+                : {
+                    action: row().actionLabel | translate,
+                    name: machineName() | translate,
+                  })
+            : ''
+        "
+        (act)="act()"
+      />
+    </section>
+    @if (sections().address) {
+      <div class="m-card m-gap">
+        <button
+          type="button"
+          class="m-navrow"
+          aria-haspopup="dialog"
+          (click)="editAddress()"
+        >
+          <span class="m-texts">
+            <span class="m-label">{{
+              'PREPARATION_MACHINE_ADDRESS' | translate
+            }}</span>
+            <span class="m-value">{{ address() }}</span>
+          </span>
+          <ion-icon
+            name="chevron-forward-outline"
+            [flipRtl]="true"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    }
+    <div class="m-btnrow">
+      <button
+        type="button"
+        class="m-outline"
+        aria-haspopup="dialog"
+        (click)="test()"
+      >
+        {{ 'PREPARATION_MACHINE_TEST' | translate }}
+      </button>
+      <button
+        type="button"
+        class="m-outline"
+        aria-haspopup="dialog"
+        (click)="disconnect()"
+      >
+        {{ 'DISCONNECT' | translate }}
+      </button>
+    </div>
+
+    @switch (type()) {
+      @case ('SANREMO_YOU') {
+        <app-machine-sanremo-section [preparation]="method" />
+      }
+      @case ('MOVE2') {
+        <app-machine-move2-section [preparation]="method" />
+      }
+      @case ('METICULOUS') {
+        <app-machine-meticulous-section [preparation]="method" />
+      }
+      @case ('XENIA') {
+        <app-machine-xenia-section [preparation]="method" />
+      }
+      @case ('GAGGIMATE') {
+        <app-machine-gaggimate-section [preparation]="method" />
+      }
+    }
+
+    <p class="m-intro last">
+      {{ 'PREPARATION_MACHINE_THIS_DEVICE' | translate }}
+    </p>
+  }
+</ion-content>

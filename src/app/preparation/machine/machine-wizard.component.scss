@@ -1,0 +1,102 @@
+@use 'machine' as *;
+
+ion-content {
+  --background: var(--bq-surface-page);
+  --padding-bottom: var(--bq-space-4);
+}
+
+ion-title h1 {
+  margin: 0;
+  font: inherit;
+}
+
+.counter {
+  padding-inline-end: var(--bq-space-3);
+  font-size: var(--bq-type-caption);
+  color: var(--bq-text-secondary);
+  white-space: nowrap;
+}
+
+.first {
+  margin-top: var(--bq-space-2);
+}
+
+app-machine-address.first {
+  display: block;
+}
+
+// A choice row: the radio at its end, the whole row is the label.
+.radio {
+  flex-wrap: nowrap;
+  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
+    margin: 0;
+    accent-color: var(--bq-text-primary);
+  }
+
+  &:has(input:focus-visible) {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.symbol {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--bq-space-8);
+  height: var(--bq-space-8);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-surface-icon);
+  color: var(--bq-text-primary);
+}
+
+.nearby {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-inline-end: var(--bq-space-2);
+
+  .bq-section-title {
+    flex: 1 1 auto;
+  }
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  margin-bottom: var(--bq-space-2);
+
+  ion-spinner {
+    width: var(--bq-space-4);
+    height: var(--bq-space-4);
+  }
+}
+
+.connected {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  min-height: 0;
+  padding: var(--bq-card-pad);
+
+  // The tick of the concept: 20, in the colour of success.
+  ion-icon {
+    flex: none;
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
+    color: var(--ion-color-success);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--bq-type-body);
+    font-weight: 700;
+    line-height: var(--bq-leading-caption);
+  }
+}

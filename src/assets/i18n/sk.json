@@ -1019,12 +1019,6 @@
             "GAGGIUINO": "Gaggiuino",
             "MOVE2": ""
         },
-        "URL": "URL",
-        "CHOOSE_DEVICE": "Vyberte zariadenie",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Nepodarilo sa nadviazať spojenie so zariadením",
-            "SUCCESFULLY": "Pripojenie k zariadeniu bolo úspešné"
-        },
         "TYPE_XENIA": {
             "TITLE": "Stroj Xenia",
             "PRESS_START_SCRIPT": "Spustiť skript pri štarte",
@@ -1042,8 +1036,6 @@
             "BREW_BY_WEIGHT_ACTIVE": ""
         },
         "API_VERSION": "",
-        "RESIDUAL_LAG_TIME": "",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "",
         "TYPE_METICULOUS": {
             "TITLE": "Stroj Meticulous",
             "NO_PROFILE": "Bez profilu",
@@ -1342,7 +1334,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Typ skladovania pri zamrazení",
     "BEAN_DATA_FROZEN_NOTE": "",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "",
     "IMPORT_SHOT_FROM_METICULOUS": "Importovať shot",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "",
     "IMPORT_UNSUCCESSFULLY": "Import neúspešný",
