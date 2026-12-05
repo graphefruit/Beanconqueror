@@ -58,11 +58,14 @@
   color: var(--bq-text-secondary);
 }
 
-// A line breaks only before "·": each part keeps its words together.
+// A line breaks only before "·": each part keeps its words together, and a
+// part is a box, so the line may break between parts without a space.
 .use {
   margin: var(--bq-space-2) var(--bq-gutter) 0;
 
   .part {
+    display: inline-block;
+    margin-inline-end: 0.3em;
     white-space: nowrap;
   }
 
@@ -92,14 +95,20 @@
 
 .success {
   @extend %card;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--bq-stack);
-  width: calc(100% - 2 * var(--bq-gutter));
   padding: var(--bq-card-pad);
+}
+
+.success-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
   border: 0;
-  font: inherit;
-  text-align: start;
+  border-radius: var(--bq-radius-card);
+  background: transparent;
   cursor: pointer;
 
   &:focus-visible {

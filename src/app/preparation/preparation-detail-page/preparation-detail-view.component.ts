@@ -110,12 +110,9 @@ interface UseText {
       <h2 class="bq-section-title">
         {{ 'PREPARATION_DETAIL_SUCCESS' | translate }}
       </h2>
-      <button
-        type="button"
-        class="success"
-        [attr.aria-label]="card.said"
-        (click)="openBrew(card.brew)"
-      >
+      <!-- What is shown is not the name: a screen reader hears no "·". The
+        button covers the card and holds only its name. -->
+      <div class="success">
         <span class="success-head" aria-hidden="true">
           <ion-icon class="sil" [name]="icon()" />
           <span class="success-titles">
@@ -124,7 +121,14 @@ interface UseText {
           </span>
         </span>
         <app-value-row aria-hidden="true" [values]="card.values" />
-      </button>
+        <button
+          type="button"
+          class="success-open"
+          (click)="openBrew(card.brew)"
+        >
+          <span class="visually-hidden">{{ card.said }}</span>
+        </button>
+      </div>
     }
 
     @if (machine(); as row) {

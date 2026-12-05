@@ -11,4 +11,16 @@
     flex: 1;
     min-height: var(--bq-space-12);
   }
+
+  // The cup draws itself in the grey of inactive icons; on coral it takes
+  // the label colour.
+  ion-icon {
+    --beanconqueror-icon-color-inactive: var(--bq-action-primary-contrast);
+  }
+}
+
+// The icons of the head are 20, as in the frames; their buttons stay 44.
+ion-header ion-button ion-icon {
+  width: 20px;
+  height: 20px;
 }

@@ -168,7 +168,7 @@ describe('PreparationDetailViewComponent', () => {
 
   it('shows the last success as a small card that opens its brew', async () => {
     const root = (await render(v60())).nativeElement as HTMLElement;
-    const card = root.querySelector<HTMLButtonElement>('button.success');
+    const card = root.querySelector<HTMLElement>('.success');
 
     expect(text(card.querySelector('.success-bean'))).toBe('Kenia Kiambu AA');
     expect(text(card.querySelector('.success-when'))).toBe(
@@ -181,11 +181,12 @@ describe('PreparationDetailViewComponent', () => {
       '24',
       '★ 4.5',
     ]);
-    expect(card.getAttribute('aria-label')).toBe(
+    const open = card.querySelector<HTMLButtonElement>('button.success-open');
+    expect(text(open)).toBe(
       'Kenia Kiambu AA, Yesterday 7:10, V60 02, Dose and water 15 g, 250 g, Ratio 1:16.7, Brew time 2:45 min, Grind size 24, 4.5 of 5 stars',
     );
 
-    card.click();
+    open.click();
     expect(detailBrew).toHaveBeenCalledTimes(1);
     expect(
       (detailBrew.calls.first().args[0] as { config: { uuid: string } }).config
@@ -230,7 +231,7 @@ describe('PreparationDetailViewComponent', () => {
     expect(root.querySelector('h1')).toBeNull();
     expect(root.querySelector('h2.title')?.id).toBe('pane-title');
     expect(all(root, '.use .part')).toEqual(['0 brews']);
-    expect(root.querySelector('button.success')).toBeNull();
+    expect(root.querySelector('.success')).toBeNull();
     expect(root.querySelector('.note')).toBeNull();
     expect(root.querySelector('li.tool')).toBeNull();
     expect(text(root.querySelector('.navrow .sub'))).toMatch(/^\d+ fields?$/);
