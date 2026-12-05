@@ -332,7 +332,7 @@
   },
   "e2e/preparation-add.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 1
     }
   },
   "e2e/preparation-edit.spec.ts": {
@@ -355,7 +355,7 @@
       "count": 2
     },
     "playwright/no-raw-locators": {
-      "count": 17
+      "count": 14
     }
   },
   "e2e/profile.spec.ts": {
@@ -2681,7 +2681,7 @@
   },
   "src/components/preparation-information-card/preparation-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     },
     "max-lines-per-function": {
       "count": 1

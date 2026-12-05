@@ -286,16 +286,75 @@ export function preparationField(page: Page, name: string | RegExp): Locator {
   });
 }
 
-/** The field for the name of the next tool; it is named after its label "Preparation tools". */
-export function toolField(page: Page): Locator {
-  return preparationField(page, 'Preparation tools');
+/**
+ * A dialog by the title it shows. Ionic puts the content of a dialog into it
+ * through a slot, so the dialog is found by its element.
+ */
+export function dialogTitled(page: Page, title: string | RegExp): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- see above
+  const dialogs = page.locator('ion-modal');
+  return dialogs.filter({
+    has: page.getByRole('heading', { level: 1, name: title }),
+  });
 }
 
-/** The chips of the tools in a preparation dialog, from left to right. */
-export async function toolChips(page: Page, scope: string): Promise<string[]> {
-  return (await page.locator(`${scope} ion-chip`).allInnerTexts()).map((chip) =>
-    chip.trim(),
+/** The one form for adding, editing and duplicating a method. */
+export function preparationForm(page: Page): Locator {
+  return dialogTitled(page, /^(New method|Edit method)$/);
+}
+
+/** The name field of the form. */
+export function formName(page: Page): Locator {
+  return preparationForm(page).getByRole('textbox', { name: 'Name' });
+}
+
+/** The chips of the accessories in the form, without the add chip; a pressed one ends in "✓". */
+export async function toolChips(page: Page): Promise<string[]> {
+  const chips = preparationForm(page)
+    .getByRole('group', { name: 'Accessories' })
+    .getByRole('button');
+  const all = await chips.evaluateAll((buttons) =>
+    buttons.map((chip) => ({
+      name: chip.textContent?.trim() ?? '',
+      pressed: chip.getAttribute('aria-pressed'),
+    })),
   );
+  return all
+    .filter((chip) => chip.pressed !== null)
+    .map((chip) => (chip.pressed === 'true' ? `${chip.name} ✓` : chip.name));
+}
+
+/** Adds a new accessory in the form through its sheet. */
+export async function addToolInForm(page: Page, name: string): Promise<void> {
+  await preparationForm(page)
+    .getByRole('button', { name: 'Add accessory' })
+    .click();
+  const sheet = dialogTitled(page, 'Accessories');
+  await sheet.getByText('New accessory').click();
+  await sheet.getByRole('textbox', { name: 'New accessory' }).fill(name);
+  await sheet.getByRole('button', { name: 'New accessory' }).click();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toHaveCount(0);
+}
+
+/** The accessories of the page of accessories, as their rows name them: "Paper, 2 brews". */
+export async function pageTools(page: Page): Promise<string[]> {
+  const rows = dialogTitled(page, 'Accessories').getByRole('button', {
+    name: /, edit$/,
+  });
+  return (
+    await rows.evaluateAll((all) =>
+      all.map((row) => row.getAttribute('aria-label') ?? ''),
+    )
+  ).map((label) => label.replace(/, edit$/, ''));
+}
+
+/** Opens the form of a stored method from its card. */
+export async function openEditForm(page: Page, name: string): Promise<void> {
+  await preparationAction(page, name, 'Edit');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Edit method' }),
+  ).toBeVisible();
 }
 
 export async function storedPreparations(

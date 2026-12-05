@@ -4,6 +4,7 @@ import { chooseInBrewSelect, openAddBrew } from './support/brew-form';
 import { localDateTime } from './support/local-time';
 import {
   createPreparationDataSet,
+  formName,
   preparationAction,
   preparationCard,
   preparationMenuEntries,
@@ -149,7 +150,7 @@ test('archiving a method moves it to the archive and resets the brew and bean fi
   ]);
 });
 
-test('"Repeat" adds a copy with new ids for the method and its tools', async ({
+test('"Repeat" adds a copy with new ids for the method and its tools after "Save"', async ({
   page,
 }) => {
   const data = createPreparationDataSet();
@@ -157,6 +158,8 @@ test('"Repeat" adds a copy with new ids for the method and its tools', async ({
   const v60 = seededPreparation(data, PREPARATIONS.v60);
 
   await preparationAction(page, PREPARATIONS.v60, 'Repeat');
+  await expect(formName(page)).toHaveValue('Copy of V60');
+  await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(
     toast(page, 'Preparation method copied successfully'),
@@ -166,13 +169,13 @@ test('"Repeat" adds a copy with new ids for the method and its tools', async ({
     PREPARATIONS.v60,
     PREPARATIONS.espresso,
     PREPARATIONS.jebena,
-    'Copy V60',
+    'Copy of V60',
   ]);
   const stored = await storedPreparations(page);
   expect(stored.slice(0, -1)).toEqual(data.PREPARATION);
   const copy = stored.at(-1)!;
   expect(copy).toMatchObject({
-    name: 'Copy V60',
+    name: 'Copy of V60',
     type: 'V60',
     style_type: 'POUR OVER',
     finished: false,
@@ -193,7 +196,7 @@ test('"Repeat" adds a copy with new ids for the method and its tools', async ({
   }
   // The copy has no brews.
   await expect(
-    preparationCard(page, 'Copy V60').locator('ion-text').first(),
+    preparationCard(page, 'Copy of V60').locator('ion-text').first(),
   ).toHaveText('0');
 });
 

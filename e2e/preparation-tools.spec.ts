@@ -13,10 +13,13 @@ import {
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
 import {
+  addToolInForm,
   createPreparationDataSet,
   createPreparationDataSetWithTools,
-  preparationAction,
-  preparationField,
+  dialogTitled,
+  openEditForm,
+  pageTools,
+  preparationForm,
   PREPARATIONS,
   seededPreparation,
   startAppWith,
@@ -50,17 +53,14 @@ interface StoredPreparation {
 // default 30 s.
 test.describe.configure({ timeout: 60_000 });
 
-const toolsField = (page: Page) =>
-  page.getByRole('textbox', { name: 'Preparation tools' });
-
-/** Opens the edit dialog of the V60 on the preparation methods page. */
+/** Opens the form of the first method on the preparation methods page. */
 async function editPreparationMethod(page: Page): Promise<void> {
   await page
     .locator('preparation')
     .getByRole('button', { name: /^More actions for / })
     .click();
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-  await expect(toolsField(page)).toBeVisible();
+  await expect(preparationForm(page)).toBeVisible();
 }
 
 /**
@@ -69,7 +69,7 @@ async function editPreparationMethod(page: Page): Promise<void> {
  * chooser shows up.
  */
 async function chooseTool(page: Page, tool: string): Promise<void> {
-  const select = page.getByRole('button', { name: /^Preparation tools, / });
+  const select = page.getByRole('button', { name: /^Accessories, / });
   const checkbox = page.getByRole('checkbox', { name: tool });
   await expect(async () => {
     if ((await page.getByRole('dialog').count()) < 2) {
@@ -80,23 +80,45 @@ async function chooseTool(page: Page, tool: string): Promise<void> {
   await checkbox.click();
   await page.getByRole('button', { name: 'Choose', exact: true }).click();
   await expect(
-    page.getByRole('button', { name: `Preparation tools, ${tool}` }),
+    page.getByRole('button', { name: `Accessories, ${tool}` }),
   ).toBeVisible();
 }
 
-test('deleting a preparation tool removes it from the brews that used it', async ({
+const toolsPage = (page: Page) => dialogTitled(page, 'Accessories');
+const toolSheet = (page: Page) => page.locator('app-preparation-edit-tool');
+
+/** Opens the page of accessories from the form of a method. */
+async function openToolsPage(page: Page, name: string): Promise<void> {
+  await openEditForm(page, name);
+  await page.getByRole('button', { name: 'Manage accessories' }).click();
+  await expect(toolsPage(page)).toBeVisible();
+}
+
+async function openToolSheet(page: Page, tool: string): Promise<void> {
+  await toolsPage(page).getByText(tool, { exact: true }).click();
+  // A trial click waits until the sheet has finished sliding in.
+  await toolSheet(page)
+    .getByRole('button', { name: 'Save' })
+    .click({ trial: true });
+}
+
+/** The names of the accessories on the page, the archived ones after opening their row. */
+async function toolNames(page: Page): Promise<string[]> {
+  return (await pageTools(page)).map((row) => row.replace(/, \d+ brews?$/, ''));
+}
+
+test('deleting an accessory removes it from the brews that used it', async ({
   page,
 }) => {
   await startWithFirstBrew(page);
   await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Preparation tools', true);
+  await setParameter(page, 'Accessories', true);
   await backToBrews(page);
 
   await page.getByRole('tab', { name: 'Profile' }).click();
   await page.getByRole('button', { name: /^Preparation methods/ }).click();
   await editPreparationMethod(page);
-  await toolsField(page).fill('Scale');
-  await page.getByRole('button', { name: 'Add tool' }).click();
+  await addToolInForm(page, 'Scale');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -118,13 +140,21 @@ test('deleting a preparation tool removes it from the brews that used it', async
   // The tab still shows the preparation methods page.
   await page.getByRole('tab', { name: 'Profile' }).click();
   await editPreparationMethod(page);
-  await page.getByText('Scale', { exact: true }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'Manage accessories' }).click();
+  await openToolSheet(page, 'Scale');
+  await toolSheet(page)
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click();
   const confirm = page.getByRole('alertdialog');
   await confirm.getByRole('button', { name: 'Yes' }).click();
   await expect(confirm).toBeHidden();
-  await expect(page.getByText('Scale', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(toolsPage(page).getByText('Scale', { exact: true })).toHaveCount(
+    0,
+  );
+  await toolsPage(page)
+    .getByRole('button', { name: 'Back to Edit method' })
+    .click();
+  await page.getByRole('button', { name: 'Close editing' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await expect
@@ -145,91 +175,65 @@ test('deleting a preparation tool removes it from the brews that used it', async
   expect(storedPreparation.config.rev).toBe(preparation.config.rev! + 1);
 });
 
-/** Opens the edit dialog of a method of the preparation data set. */
-async function openEdit(page: Page, name: string): Promise<void> {
-  await preparationAction(page, name, 'Edit');
-  await expect(toolsField(page)).toBeVisible();
-}
-
-/** The tool chips of the edit dialog: the current ones, then the archived ones. */
-const editChips = (page: Page) => toolChips(page, 'preparation-edit');
-
-async function openToolSheet(page: Page, tool: string): Promise<void> {
-  await page.getByRole('button', { name: `Edit tool: ${tool}` }).click();
-  // A trial click waits until the sheet has finished sliding in.
-  await page
-    .locator('app-preparation-edit-tool')
-    .getByRole('button', { name: 'Save' })
-    .click({ trial: true });
-}
-
-const toolSheet = (page: Page) => page.locator('app-preparation-edit-tool');
-
-test('the edit dialog lists the current tools before the archived ones', async ({
+test('the page lists the current accessories with their brews, the archived ones behind a row', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
-  await openEdit(page, PREPARATIONS.v60);
-  expect(await editChips(page)).toEqual([
-    TOOLS.paper,
-    TOOLS.metal,
-    TOOLS.cloth,
-  ]);
-  await expect(page.getByText('Archived tools', { exact: true })).toBeVisible();
-  await expect(
-    page.locator('preparation-edit ion-chip').last(),
-  ).toHaveAccessibleName(`Edit tool: ${TOOLS.cloth}`);
+  await openToolsPage(page, PREPARATIONS.v60);
+  await expect.poll(() => toolNames(page)).toEqual([TOOLS.paper, TOOLS.metal]);
+  expect(await pageTools(page)).toContain(`${TOOLS.paper}, 2 brews`);
+  await toolsPage(page).getByText('Archive · 1 accessory').click();
+  await expect
+    .poll(() => toolNames(page))
+    .toEqual([TOOLS.paper, TOOLS.metal, TOOLS.cloth]);
 });
 
-test('a tool sheet stores the tool at once, without the other changes of the dialog', async ({
+test('an accessory sheet stores the accessory at once, the form keeps its own changes', async ({
   page,
 }) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);
   const v60 = seededPreparation(data, PREPARATIONS.v60);
 
-  await openEdit(page, PREPARATIONS.v60);
-  await preparationField(page, 'Name*').fill('V60 changed');
+  await openEditForm(page, PREPARATIONS.v60);
+  await preparationForm(page)
+    .getByRole('textbox', { name: 'Name' })
+    .fill('V60 changed');
+  await page.getByRole('button', { name: 'Manage accessories' }).click();
   await openToolSheet(page, TOOLS.paper);
-  await expect(
-    toolSheet(page).getByRole('textbox', { name: 'Name', disabled: false }),
-  ).toHaveValue(TOOLS.paper);
-  await toolSheet(page)
-    .getByRole('textbox', { name: 'Name', disabled: false })
-    .fill('Paper filter 02');
+  const name = toolSheet(page).getByRole('textbox', {
+    name: 'Name',
+    disabled: false,
+  });
+  await expect(name).toHaveValue(TOOLS.paper);
+  await name.fill('Paper filter 02');
   await toolSheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(toast(page, 'Preparation tool edited')).toBeVisible();
+  await expect(toast(page, 'Accessory changed')).toBeVisible();
   await expect(toolSheet(page)).toHaveCount(0);
+  await expect
+    .poll(() => toolNames(page))
+    .toEqual(['Paper filter 02', TOOLS.metal]);
+  await toolsPage(page)
+    .getByRole('button', { name: 'Back to Edit method' })
+    .click();
 
-  // The dialog shows the new name and keeps its own changes.
-  expect(await editChips(page)).toEqual([
-    'Paper filter 02',
-    TOOLS.metal,
-    TOOLS.cloth,
-  ]);
-  await expect(preparationField(page, 'Name*')).toHaveValue('V60 changed');
+  await expect
+    .poll(() => toolChips(page))
+    .toEqual(['Paper filter 02 ✓', `${TOOLS.metal} ✓`, TOOLS.cloth]);
+  await expect(
+    preparationForm(page).getByRole('textbox', { name: 'Name' }),
+  ).toHaveValue('V60 changed');
   const stored = await storedPreparation(page, PREPARATIONS.v60);
-  expect(stored?.tools.map((tool) => tool.name)).toEqual([
-    'Paper filter 02',
-    TOOLS.metal,
-    TOOLS.cloth,
-  ]);
   expect(stored?.tools[0].config.uuid).toBe(v60.tools[0].config.uuid);
-
-  // Cancel drops the name, not the tool.
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await dialogsClosed(page);
-  const after = await storedPreparation(page, PREPARATIONS.v60);
-  expect(after?.tools[0].name).toBe('Paper filter 02');
-  expect(after?.config.rev).toBe(1);
+  expect(stored?.name).toBe(PREPARATIONS.v60);
 });
 
-test('a tool without a name is not stored', async ({ page }) => {
+test('an accessory without a name is not stored', async ({ page }) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);
 
-  await openEdit(page, PREPARATIONS.v60);
+  await openToolsPage(page, PREPARATIONS.v60);
   await openToolSheet(page, TOOLS.metal);
   const name = toolSheet(page).getByRole('textbox', {
     name: 'Name',
@@ -246,22 +250,16 @@ test('a tool without a name is not stored', async ({ page }) => {
   );
 });
 
-test('archiving and restoring a tool is stored at once', async ({ page }) => {
+test('archiving and restoring an accessory is stored at once', async ({
+  page,
+}) => {
   await startWithPreparations(page);
 
-  await openEdit(page, PREPARATIONS.v60);
+  await openToolsPage(page, PREPARATIONS.v60);
   await openToolSheet(page, TOOLS.metal);
   await toolSheet(page).getByRole('button', { name: 'Archive' }).click();
   await expect(toolSheet(page)).toHaveCount(0);
-  // The archived tools come last, in the order they are stored.
-  expect(await editChips(page)).toEqual([
-    TOOLS.paper,
-    TOOLS.metal,
-    TOOLS.cloth,
-  ]);
-  await expect(
-    page.locator('preparation-edit ion-chip').first(),
-  ).toHaveAccessibleName(`Edit tool: ${TOOLS.paper}`);
+  await expect.poll(() => toolNames(page)).toEqual([TOOLS.paper]);
   const archived = await storedPreparation(page, PREPARATIONS.v60);
   expect(archived?.tools.map((tool) => [tool.name, tool.archived])).toEqual([
     [TOOLS.paper, false],
@@ -269,6 +267,7 @@ test('archiving and restoring a tool is stored at once', async ({ page }) => {
     [TOOLS.cloth, true],
   ]);
 
+  await toolsPage(page).getByText('Archive · 2 accessories').click();
   await openToolSheet(page, TOOLS.cloth);
   await expect(
     toolSheet(page).getByRole('button', { name: 'Archive' }),
@@ -281,57 +280,44 @@ test('archiving and restoring a tool is stored at once', async ({ page }) => {
     [TOOLS.metal, true],
     [TOOLS.cloth, false],
   ]);
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await dialogsClosed(page);
 });
 
-test('the sorted tools are stored with "Save" of the dialog', async ({
+test('the order of the accessories is stored when its dialog closes', async ({
   page,
 }) => {
-  const data = createPreparationDataSet();
-  await startWithPreparations(page, data);
+  await startWithPreparations(page);
   const sortedNames = async () =>
     (
       await page.locator('app-preparation-sort-tools ion-label').allInnerTexts()
     ).map((label) => label.replace(/\s+/g, ' ').trim());
 
-  for (const leave of ['Cancel', 'Save'] as const) {
-    await openEdit(page, PREPARATIONS.v60);
-    await page.getByRole('button', { name: 'Sort preparation tools' }).click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Sort preparation tools' }),
-    ).toBeVisible();
-    expect(await sortedNames()).toEqual([
-      TOOLS.paper,
-      TOOLS.metal,
-      `(Archived) - ${TOOLS.cloth}`,
-    ]);
-    await page.getByRole('button', { name: `Move ${TOOLS.cloth} up` }).click();
-    await page.getByRole('button', { name: `Move ${TOOLS.cloth} up` }).click();
-    await expect
-      .poll(sortedNames)
-      .toEqual([`(Archived) - ${TOOLS.cloth}`, TOOLS.paper, TOOLS.metal]);
-    await page
-      .getByRole('button', { name: 'Back', exact: true })
-      .last()
-      .click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Edit preparation method' }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: leave }).click();
-    await dialogsClosed(page);
-    if (leave === 'Cancel') {
-      expect(await storedPreparation(page, PREPARATIONS.v60)).toEqual(
-        seededPreparation(data, PREPARATIONS.v60),
-      );
-    }
-  }
+  await openToolsPage(page, PREPARATIONS.v60);
+  await toolsPage(page).getByRole('button', { name: 'Order' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sort accessories' }),
+  ).toBeVisible();
+  expect(await sortedNames()).toEqual([
+    TOOLS.paper,
+    TOOLS.metal,
+    `(Archived) - ${TOOLS.cloth}`,
+  ]);
+  await page.getByRole('button', { name: `Move ${TOOLS.cloth} up` }).click();
+  await page.getByRole('button', { name: `Move ${TOOLS.cloth} up` }).click();
+  await expect
+    .poll(sortedNames)
+    .toEqual([`(Archived) - ${TOOLS.cloth}`, TOOLS.paper, TOOLS.metal]);
+  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
 
-  expect(
-    (await storedPreparation(page, PREPARATIONS.v60))?.tools.map(
-      (tool) => tool.name,
-    ),
-  ).toEqual([TOOLS.cloth, TOOLS.paper, TOOLS.metal]);
+  await expect
+    .poll(async () =>
+      (await storedPreparation(page, PREPARATIONS.v60))?.tools.map(
+        (tool) => tool.name,
+      ),
+    )
+    .toEqual([TOOLS.cloth, TOOLS.paper, TOOLS.metal]);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sort accessories' }),
+  ).toHaveCount(0);
 });
 
 test('the brew form offers the tools of the chosen method, the archived ones in a tab', async ({
@@ -348,11 +334,11 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
     page.getByRole('button', { name: /^Preparation method, / }),
   ).toHaveAccessibleName(`Preparation method, ${PREPARATIONS.jebena}`);
   await expect(
-    page.getByRole('button', { name: /^Preparation tools, / }),
+    page.getByRole('button', { name: /^Accessories, / }),
   ).toHaveCount(0);
 
   await chooseInBrewSelect(page, 'Preparation method', PREPARATIONS.v60);
-  const select = page.getByRole('button', { name: /^Preparation tools, / });
+  const select = page.getByRole('button', { name: /^Accessories, / });
   const chooser = page.locator('preparation-tool-modal-select');
   await expect(async () => {
     if ((await page.getByRole('dialog').count()) < 2) {
@@ -363,7 +349,7 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
     });
   }).toPass({ timeout: 20_000 });
   await expect(
-    page.getByRole('dialog', { name: 'Please choose your preparation tools' }),
+    page.getByRole('dialog', { name: 'Please choose your accessories' }),
   ).toBeVisible();
   await expect(chooser.getByRole('checkbox')).toHaveCount(2);
   await expect(chooser.locator('.choice-label')).toHaveText([
@@ -387,8 +373,8 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
   await expect(chooser).toHaveCount(0);
   // In the order of the tools, not of the taps.
   await expect(
-    page.getByRole('button', { name: /^Preparation tools, / }),
-  ).toHaveAccessibleName(`Preparation tools, ${TOOLS.metal}, ${TOOLS.cloth}`);
+    page.getByRole('button', { name: /^Accessories, / }),
+  ).toHaveAccessibleName(`Accessories, ${TOOLS.metal}, ${TOOLS.cloth}`);
 
   await saveBrew(page);
   const brews = (await readStoredValue<StoredBrew[]>(page, 'BREWS')) ?? [];

@@ -97,9 +97,9 @@ test('a filter method shows the default fields, sorted by the default order', as
     await expect(brewField(page, name), name).toHaveCount(0);
   }
   await expect(page.getByRole('button', { name: /^Water, / })).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: /^Preparation tools/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Accessories/ })).toHaveCount(
+    0,
+  );
   await expect(page.getByRole('button', { name: 'Add Photo' })).toHaveCount(0);
 
   // The bean comes first on screen and in the markup, which screen readers
