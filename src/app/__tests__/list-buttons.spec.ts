@@ -15,7 +15,6 @@ import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-b
 import { BeanSortFilterHelperService } from '../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
 import { NfcService } from '../../services/nfcService/nfc-service.service';
-import { PreparationSortFilterHelperService } from '../../services/preparationSortFilterHelper/preparation-sort-filter-helper.service';
 import { QrScannerService } from '../../services/qrScanner/qr-scanner.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -37,12 +36,14 @@ import { BrewListStore } from '../../stores/brews/brew-list.store';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { MillActionRunner } from '../../stores/mills/mill-action-runner';
 import { MillStore } from '../../stores/mills/mill.store';
+import { PreparationActionRunner } from '../../stores/preparations/preparation-action-runner';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
 import { BeansPage } from '../beans/beans.page';
 import { BrewPage } from '../brew/brew.page';
 import { MillPage } from '../mill/mill.page';
+import { PreparationMenu } from '../preparation/preparation-menu';
 import { PreparationPage } from '../preparation/preparation.page';
 import { WaterPage } from '../water-section/water/water.page';
 
@@ -133,9 +134,17 @@ function providers() {
     { provide: MillActionRunner, useValue: { hidden: signal(new Set()) } },
     {
       provide: BrewUsageStore,
-      useValue: { byMill: signal(new Map()), storedBrewsOf: () => [] },
+      useValue: {
+        byMill: signal(new Map()),
+        byPreparation: signal(new Map()),
+        storedBrewsOf: () => [],
+      },
     },
     { provide: PreparationStore, useValue: { entries: signal([]) } },
+    {
+      provide: PreparationActionRunner,
+      useValue: { hidden: signal(new Set()) },
+    },
     { provide: WaterStore, useValue: { entries: signal([]) } },
     { provide: SettingsStore, useValue: { settings: signal(settings) } },
     {
@@ -155,7 +164,7 @@ function providers() {
       UIMillHelper,
       UIPreparationHelper,
       UIWaterHelper,
-      PreparationSortFilterHelperService,
+      PreparationMenu,
       BeanSortFilterHelperService,
       QrScannerService,
       IntentHandlerService,

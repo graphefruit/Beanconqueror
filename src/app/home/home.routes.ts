@@ -47,6 +47,15 @@ export const routes: Routes = [
   {
     path: 'profile/preparations',
     loadComponent: () => import('../preparation/preparation.page'),
+    // Back while the archive shows goes back to the current methods first.
+    canDeactivate: [
+      (
+        page: { mayLeave?: (to: string) => boolean },
+        _route: unknown,
+        _state: unknown,
+        next: { url: string },
+      ) => page.mayLeave?.(next.url) ?? true,
+    ],
   },
   {
     path: 'profile/mills',

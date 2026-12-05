@@ -24,28 +24,30 @@ import { SearchbarNameDirective } from '../../../directive/searchbar-name.direct
   styleUrl: './list-head.component.scss',
   template: `
     <h1 class="title" tabindex="-1" [id]="titleId()">{{ title() }}</h1>
-    <div class="search-row">
-      <ion-searchbar
-        class="bq-search"
-        role="search"
-        [value]="query()"
-        [placeholder]="searchName()"
-        [searchName]="searchName()"
-        (ionInput)="search($event)"
-      />
-      <button
-        type="button"
-        class="filter"
-        aria-haspopup="dialog"
-        [attr.aria-label]="filterSay()"
-        (click)="filter.emit()"
-      >
-        <ion-icon name="options-outline" aria-hidden="true" />
-        @if (filterCount() > 0) {
-          <span class="badge" aria-hidden="true">{{ filterCount() }}</span>
-        }
-      </button>
-    </div>
+    @if (searchable()) {
+      <div class="search-row">
+        <ion-searchbar
+          class="bq-search"
+          role="search"
+          [value]="query()"
+          [placeholder]="searchName()"
+          [searchName]="searchName()"
+          (ionInput)="search($event)"
+        />
+        <button
+          type="button"
+          class="filter"
+          aria-haspopup="dialog"
+          [attr.aria-label]="filterSay()"
+          (click)="filter.emit()"
+        >
+          <ion-icon name="options-outline" aria-hidden="true" />
+          @if (filterCount() > 0) {
+            <span class="badge" aria-hidden="true">{{ filterCount() }}</span>
+          }
+        </button>
+      </div>
+    }
     <ng-content />
   `,
 })
@@ -55,6 +57,8 @@ export class ListHeadComponent {
   /** What the search finds, e.g. "Search grinders": placeholder and name. */
   public readonly searchName = input.required<string>();
   public readonly query = input('');
+  /** Without entries there is nothing to search or sort. */
+  public readonly searchable = input(true);
   /** Name of the button: "Sort and filter, sorted by …, 2 filters set". */
   public readonly filterSay = input.required<string>();
   /** The filters set, not the sorting. */

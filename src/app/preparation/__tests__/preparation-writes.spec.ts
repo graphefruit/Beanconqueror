@@ -9,7 +9,6 @@ import { ModalController } from '@ionic/angular';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
 import { StorageClass } from '../../../classes/storageClass';
-import { PreparationInformationCardComponent } from '../../../components/preparation-information-card/preparation-information-card.component';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
@@ -42,7 +41,7 @@ function storedPreparation(
 }
 
 /**
- * The writes of the preparation forms and card, through the preparation
+ * The writes of the preparation forms, through the preparation
  * store into the real preparation storage. A failed save leaves the stored
  * method and the one in memory as they were, the user gets one message and
  * no success.
@@ -124,7 +123,6 @@ describe('Saving preparation methods', () => {
     for (const component of [
       PreparationAddTypeComponent,
       PreparationEditComponent,
-      PreparationInformationCardComponent,
     ]) {
       TestBed.overrideComponent(component, {
         set: { template: '', imports: [] },
@@ -344,64 +342,6 @@ describe('Saving preparation methods', () => {
       await edit.edit({ valid: true });
 
       expect(stored().length).toBe(1);
-      expect(messages()).toBe(1);
-      expect(showInfoToast).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('on the card', () => {
-    function card(uuid: string): PreparationInformationCardComponent {
-      const fixture = TestBed.createComponent(
-        PreparationInformationCardComponent,
-      );
-      fixture.componentRef.setInput('preparation', entry(uuid));
-      return fixture.componentInstance;
-    }
-
-    it('archives the method and tells of it', async () => {
-      await card('a').archive();
-
-      expect(stored()[0].finished).toBeTrue();
-      expect(showInfoToast).toHaveBeenCalledOnceWith(
-        'TOAST_PREPARATION_ARCHIVED_SUCCESSFULLY',
-      );
-      expect(saveSettings).toHaveBeenCalledTimes(1);
-    });
-
-    it('tells of the failed archiving only and leaves the method current', async () => {
-      db.failingWrites.add('PREPARATION');
-      const archived = card('a');
-
-      await archived.archive();
-
-      expect(stored()[0].finished).toBeFalse();
-      expect(storage.getByUUID('a').finished).toBeFalse();
-      expect(archived.preparation().finished).toBeFalse();
-      expect(entry('a').finished).toBeFalse();
-      expect(messages()).toBe(1);
-      expect(showInfoToast).not.toHaveBeenCalled();
-      expect(saveSettings).not.toHaveBeenCalled();
-    });
-
-    it('adds a copy of the method and tells of it', async () => {
-      await card('a').repeatPreparation();
-
-      const copy = stored()[2];
-      expect(copy.name).toBe('COPY V60');
-      expect(copy.config.uuid).not.toBe('a');
-      expect(stored()[0].name).toBe('V60');
-      expect(showInfoToast).toHaveBeenCalledOnceWith(
-        'TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY',
-      );
-    });
-
-    it('tells of the failed copy only', async () => {
-      db.failingWrites.add('PREPARATION');
-
-      await card('a').repeatPreparation();
-
-      expect(stored().length).toBe(2);
-      expect(storage.getAllEntries().length).toBe(2);
       expect(messages()).toBe(1);
       expect(showInfoToast).not.toHaveBeenCalled();
     });

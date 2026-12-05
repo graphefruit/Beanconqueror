@@ -88,6 +88,15 @@ describe('ListHeadComponent', () => {
     expect(badge.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('leaves the search and the button out without entries', async () => {
+    const head = fixture.debugElement.children[0];
+    head.componentInstance.searchable = () => false;
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    await settle();
+    expect(element().querySelector('.search-row')).toBeNull();
+    expect(element().querySelector('h1')).not.toBeNull();
+  });
+
   it('reports what is typed into the search', () => {
     const search = element().querySelector('ion-searchbar');
     search.dispatchEvent(
