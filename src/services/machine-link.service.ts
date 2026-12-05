@@ -178,7 +178,12 @@ export class MachineLink {
         values = await this.move2Values(device);
       }
     });
-    return values;
+    // A machine that answered without its values sent nothing to show.
+    return values &&
+      Number.isFinite(values.pressure) &&
+      Number.isFinite(values.temperature)
+      ? values
+      : undefined;
   }
 
   /** Over Bluetooth: connect, listen shortly, leave again. */

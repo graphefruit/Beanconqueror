@@ -208,6 +208,18 @@ describe('MachineLink', () => {
       });
     });
 
+    it('has none when the machine answers without its values', async () => {
+      device = fake(SanremoYOUDevice, {
+        fetchRuntimeData: (done: () => void) => {
+          done();
+          return Promise.resolve();
+        },
+        getPressure: () => undefined,
+        getTemperature: () => undefined,
+      });
+      expect(await link.readValues(method())).toBeUndefined();
+    });
+
     it('reads a Xenia', async () => {
       device = fake(XeniaDevice, {
         fetchPressureAndTemperature: (done: () => void) => {
