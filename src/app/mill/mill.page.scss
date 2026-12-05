@@ -3,7 +3,7 @@
   flex-direction: column;
   gap: var(--bq-space-2);
   padding-block: var(--bq-space-2);
-  padding-inline: var(--bq-content-gutter);
+  padding-inline: var(--bq-gutter);
 }
 
 ion-searchbar {
@@ -59,7 +59,7 @@ app-virtual-list {
 }
 
 .empty {
-  padding: var(--bq-space-6) var(--bq-content-gutter);
+  padding: var(--bq-section-gap) var(--bq-gutter);
   text-align: center;
   color: var(--bq-text-secondary);
 

@@ -125,6 +125,13 @@
   }
 }
 
+// With its words the chevron takes a line of its own, so the values keep
+// their width.
+.more.word {
+  flex-basis: 100%;
+  justify-content: flex-end;
+}
+
 :host(.open) .more ion-icon {
   transform: rotate(180deg);
 }

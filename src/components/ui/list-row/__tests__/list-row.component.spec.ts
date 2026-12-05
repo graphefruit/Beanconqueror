@@ -101,11 +101,14 @@ describe('ListRowComponent', () => {
   it('names the gesture in words on the first card only', async () => {
     expect(element().querySelector('.more').textContent.trim()).toBe('');
 
+    expect(element().querySelector('.more').classList).not.toContain('word');
+
     fixture.componentInstance.hint.set(true);
     await settle();
     expect(element().querySelector('.more').textContent.trim()).toBe(
       'Mehr zeigen',
     );
+    expect(element().querySelector('.more').classList).toContain('word');
 
     head().click();
     await settle();

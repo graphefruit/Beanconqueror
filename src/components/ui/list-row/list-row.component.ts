@@ -68,7 +68,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     <span class="values" aria-hidden="true">
       <span class="shown"><ng-content select="[bqValues]" /></span>
       @if (current() === undefined) {
-        <span class="more">
+        <span class="more" [class.word]="hint()">
           @if (hint()) {
             {{
               (expanded() ? 'LIST_ROW_SHOW_LESS' : 'LIST_ROW_SHOW_MORE')
