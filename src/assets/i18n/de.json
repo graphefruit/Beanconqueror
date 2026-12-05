@@ -2773,7 +2773,7 @@
     "SANREMO_PROFILE_NEW": "Neues Profil",
     "SANREMO_PROFILE_NEW_NAME": "Neues Profil",
     "SANREMO_PROFILE_IMPORT_FILE": "Aus Datei importieren",
-    "SANREMO_PROFILE_IMPORT_FILE_HINT": "JSON-Datei oder Profil-Link aus BeanConqueror oder YOUmod",
+    "SANREMO_PROFILE_IMPORT_FILE_HINT": "Datei aus „Als Datei sichern“ oder Text mit Profil-Link",
     "SANREMO_PROFILE_OWN": "Eigene",
     "SANREMO_PROFILE_OWN_SAID": "Eigene, {{count}} Profile",
     "SANREMO_PROFILE_BUILTIN": "Eingebaut",
