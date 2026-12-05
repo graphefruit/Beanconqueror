@@ -137,13 +137,13 @@ describe('preparationLastUsed', () => {
   const formats = { date: 'D.M.', withYear: 'D.M.YYYY' };
   const at = (date: string) => moment(date).unix();
 
-  it('says today and yesterday', () => {
+  it('says today and yesterday in the words of a sentence', () => {
     expect(
       preparationLastUsed(at('2026-12-05T07:10:00'), t, formats, now),
-    ).toBe('TODAY');
+    ).toBe('PREPARATION_LIST_TODAY');
     expect(
       preparationLastUsed(at('2026-12-04T07:10:00'), t, formats, now),
-    ).toBe('YESTERDAY');
+    ).toBe('PREPARATION_LIST_YESTERDAY');
   });
 
   it('names the year only for a date outside this year', () => {

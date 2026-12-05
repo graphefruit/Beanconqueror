@@ -74,8 +74,14 @@ export function preparationCardFacts(
   };
 }
 
+/** Today and yesterday as words within the sentence "412 brews · today". */
+const SENTENCE_WORDS: Readonly<Record<string, string>> = {
+  TODAY: 'PREPARATION_LIST_TODAY',
+  YESTERDAY: 'PREPARATION_LIST_YESTERDAY',
+};
+
 /**
- * When a method was used last: "Today", "Yesterday", else the date of unix
+ * When a method was used last: "today", "yesterday", else the date of unix
  * seconds `at`, with the year only outside the year of `now`; undefined
  * without a brew or for one without a time.
  */
@@ -86,7 +92,12 @@ export function preparationLastUsed(
   now: moment.Moment = moment(),
 ): string | undefined {
   const thisYear = at !== undefined && moment.unix(at).isSame(now, 'year');
-  return lastUsedText(at, thisYear ? formats.date : formats.withYear, t, now);
+  return lastUsedText(
+    at,
+    thisYear ? formats.date : formats.withYear,
+    (key) => t(SENTENCE_WORDS[key] ?? key),
+    now,
+  );
 }
 
 /**

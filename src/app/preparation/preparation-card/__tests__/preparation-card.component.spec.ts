@@ -69,7 +69,7 @@ describe('PreparationCardComponent', () => {
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
-      TODAY: 'heute',
+      PREPARATION_LIST_TODAY: 'heute',
       PREPARATION_STYLE_POUR_OVER: 'Handfilter',
       PREPARATION_LIST_BREWS_OTHER: '{{count}} Brühungen',
       PREPARATION_LIST_BREWS_ONE: '{{count}} Brühung',

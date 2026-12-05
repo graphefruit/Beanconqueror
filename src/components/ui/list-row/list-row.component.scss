@@ -111,6 +111,12 @@
   min-width: min(100%, 6em);
 }
 
+// The values as blocks: a line of 14 is no higher than its text.
+.shown > span {
+  display: flex;
+  flex-direction: column;
+}
+
 // What an open card adds below its values lies above the button of the head.
 .extra {
   position: relative;
