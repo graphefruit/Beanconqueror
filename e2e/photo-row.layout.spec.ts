@@ -1,0 +1,124 @@
+import type { Locator, Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
+import { BEAN_TEST_NOW } from './support/beans';
+import { createMillDataSet, MILLS } from './support/mills';
+import { seedDatabase } from './support/seed';
+
+/**
+ * The photo row of the forms on the smallest phone at 200 % text size, in German and in Arabic
+ * (layout projects in playwright.config.ts): with many photos it wraps instead of scrolling
+ * sideways, nothing overlaps, and the photo opened in full keeps its buttons on the screen. The
+ * screens are found without their texts, which differ per language.
+ */
+
+// Apple's minimum; WCAG 2.5.5 asks the same.
+const MIN_TARGET = 44;
+
+const PHOTO_COUNT = 5;
+
+/** Opens the form of a grinder with five photos: its card on the grinder page, then Edit. */
+async function openFormWithPhotos(
+  page: Page,
+  baseURL: string | undefined,
+  appLanguage: string,
+) {
+  const data = createMillDataSet();
+  data.SETTINGS[0].language = appLanguage;
+  const mill = data.MILL.find((entry) => entry.name === MILLS.electric)!;
+  // Each photo its own address: the row tells photos apart by it.
+  mill.attachments = Array.from(
+    { length: PHOTO_COUNT },
+    (_, index) => `${baseURL}/assets/img/empirical_water_spring.png?${index}`,
+  );
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, data);
+  await page.goto('/');
+  // eslint-disable-next-line playwright/no-raw-locators -- the language is the one stored above
+  await expect(page.locator('html')).toHaveAttribute(
+    'lang',
+    appLanguage.replace('_', '-'),
+  );
+  /* eslint-disable playwright/no-raw-locators -- the way there by places, not by texts */
+  await page.locator('ion-tab-button[tab=profile]').click();
+  await page
+    .locator('app-profile ion-item[rowLink="/home/profile/mills"]')
+    .click();
+  const card = page.locator(`app-mill-card[data-mill="${mill.config.uuid}"]`);
+  await card.getByRole('button').first().click();
+  await card.locator('app-action-bar button.place').first().click();
+  const row = page.locator('ion-modal photo-add [role="group"]');
+  /* eslint-enable playwright/no-raw-locators */
+  await expect(row.getByRole('button')).toHaveCount(PHOTO_COUNT + 1);
+  return row;
+}
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+async function boxes(buttons: Locator): Promise<Box[]> {
+  return buttons.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return { left, right, top, bottom };
+    }),
+  );
+}
+
+const overlap = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+test('the photo row wraps, keeps every photo and the add tile on the screen and overlaps nothing', async ({
+  page,
+  baseURL,
+  appLanguage,
+}) => {
+  const row = await openFormWithPhotos(page, baseURL, appLanguage);
+
+  const { scrollWidth, clientWidth } = await row.evaluate((element) => ({
+    scrollWidth: element.scrollWidth,
+    clientWidth: element.clientWidth,
+  }));
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+
+  const viewport = page.viewportSize()!;
+  const placed = await boxes(row.getByRole('button'));
+  for (const box of placed) {
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(viewport.width);
+    expect(box.right - box.left).toBeGreaterThanOrEqual(MIN_TARGET);
+    expect(box.bottom - box.top).toBeGreaterThanOrEqual(MIN_TARGET);
+  }
+  const overlapping = placed.flatMap((a, i) =>
+    placed.slice(i + 1).filter((b) => overlap(a, b)),
+  );
+  expect(overlapping).toEqual([]);
+  // Five photos and the tile do not fit in one line at 320 px.
+  expect(new Set(placed.map((box) => box.top)).size).toBeGreaterThan(1);
+});
+
+test('a photo opened in full keeps its buttons on the screen', async ({
+  page,
+  baseURL,
+  appLanguage,
+}) => {
+  const row = await openFormWithPhotos(page, baseURL, appLanguage);
+
+  await row.getByRole('button').nth(1).click();
+  // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure the dialog without a role
+  const actions = page.locator('photo-popover ion-footer ion-button');
+  await expect(actions).toHaveCount(2);
+  // Retried: the dialog slides in.
+  await expect(actions.first()).toBeInViewport({ ratio: 1 });
+  await expect(actions.last()).toBeInViewport({ ratio: 1 });
+
+  const placed = await boxes(actions);
+  for (const box of placed) {
+    expect(box.bottom - box.top).toBeGreaterThanOrEqual(MIN_TARGET);
+  }
+  expect(overlap(placed[0], placed[1])).toBe(false);
+});

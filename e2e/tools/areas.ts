@@ -130,6 +130,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/overlay-stack-a11y.spec.ts': ['@a11y'],
   'e2e/overlays.spec.ts': ['@a11y'],
   'e2e/phone-landscape.spec.ts': ['@layout'],
+  'e2e/photo-row.layout.spec.ts': ['@layout', '@mill', '@bean'],
   'e2e/preparation-actions.spec.ts': ['@preparation', '@date'],
   'e2e/preparation-add.spec.ts': ['@preparation'],
   'e2e/preparation-edit.spec.ts': ['@preparation'],
@@ -235,6 +236,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/components/cupping-flavors/': ['@brew'],
   'src/components/cupping-radar/': ['@brew'],
   'src/components/graph-information-card/': ['@graph'],
+  'src/components/photo-add/': ['@bean', '@mill', '@layout'],
   'src/components/green-bean-information/': ['@roasting'],
   'src/components/ui/': ['@mill', '@settings'],
   'src/components/preparation-information-card/': ['@preparation'],
@@ -257,7 +259,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/popover/data-corruption-found/': ['@overlay'],
   'src/popover/datetime-popover/': ['@overlay', '@brew'],
   'src/popover/filesystem-error-popover/': ['@overlay'],
-  'src/popover/photo-popover/': ['@overlay', '@bean'],
+  'src/popover/photo-popover/': ['@overlay', '@bean', '@mill'],
   'src/popover/settings-choose-automatic-backup-to-import/': [
     '@overlay',
     '@import',
@@ -276,6 +278,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/stores/brews/': ['@brew'],
   'src/stores/core/': ['@data'],
   'src/stores/delete-commands.ts': ['@data'],
+  'src/stores/photo-rules.ts': ['@bean', '@mill'],
   'src/stores/preparations/': ['@preparation'],
   'src/stores/statistics/': ['@app', '@statistic'],
 };

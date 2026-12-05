@@ -134,6 +134,6 @@ export async function startWithBeanPhotos(
   return { card: await findBean(page, BEANS.blend), data };
 }
 
-/** The photos of the gallery or the form: one slide per photo, named "1 / 2", "2 / 2", … */
+/** The photos of the gallery: one slide per photo, named "1 / 2", "2 / 2", … */
 export const photoSlides = (page: Page): Locator =>
   page.getByRole('group', { name: /^\d+ \/ \d+$/ });

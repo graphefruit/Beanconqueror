@@ -166,3 +166,40 @@ test('changing the scale of a grinder with brews asks "Rebuilt?"', async ({
     ],
   );
 });
+
+test('the photo made the cover photo comes first once the grinder is saved', async ({
+  page,
+  baseURL,
+}) => {
+  const data = createMillDataSet();
+  const photos = ['empirical_water_spring', 'empirical_water_glacial'].map(
+    (_name) => `${baseURL}/assets/img/${_name}.png`,
+  );
+  data.MILL.find((mill) => mill.name === MILLS.electric)!.attachments = [
+    ...photos,
+  ];
+  await startWithMills(page, data);
+
+  await millBarAction(page, MILLS.electric, 'Edit');
+  await expect(page.getByRole('group', { name: 'Photos, 2' })).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Photo 2 of 2, open', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Photo 2 of 2' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Make cover photo' }).click();
+  await expect(
+    page.getByRole('button', {
+      name: 'Photo 1 of 2, cover photo, open',
+      exact: true,
+    }),
+  ).toBeFocused();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await dialogsClosed(page);
+
+  expect((await storedMill(page, MILLS.electric))?.attachments).toEqual([
+    photos[1],
+    photos[0],
+  ]);
+});
