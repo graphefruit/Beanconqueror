@@ -308,7 +308,7 @@ export class PreparationDetailViewComponent {
         case 'brews':
           return {
             kind: part.kind,
-            text: dot + this.count('BREWS', part.value),
+            text: dot + this.count('PREPARATION_DETAIL_BREWS', part.value),
           };
         case 'last':
           return {
@@ -318,7 +318,7 @@ export class PreparationDetailViewComponent {
         case 'beans':
           return {
             kind: part.kind,
-            text: dot + this.count('BEANS', part.value),
+            text: dot + this.count('PREPARATION_DETAIL_BEANS', part.value),
           };
         case 'kg':
           return {
@@ -433,7 +433,10 @@ export class PreparationDetailViewComponent {
   protected readonly tools = computed(() => {
     const preparation = this.preparation();
     return detailTools(preparation, toolUses(preparation, this.brews())).map(
-      (tool) => ({ ...tool, brews: this.count('BREWS', tool.brews) }),
+      (tool) => ({
+        ...tool,
+        brews: this.count('PREPARATION_DETAIL_BREWS', tool.brews),
+      }),
     );
   });
 
@@ -443,7 +446,7 @@ export class PreparationDetailViewComponent {
     const count = ownFieldCount(this.preparation());
     return count === undefined
       ? this.t('PREPARATION_DETAIL_FIELDS_TEMPLATE')
-      : this.count('FIELDS', count);
+      : this.count('PREPARATION_DETAIL_FIELDS', count);
   });
 
   public constructor() {
@@ -465,8 +468,8 @@ export class PreparationDetailViewComponent {
     return `${word} ${moment.unix(at).format('H:mm')}`.trim();
   }
 
-  private count(what: string, value: number): string {
-    const text = countKey(`PREPARATION_DETAIL_${what}`, value);
+  private count(key: string, value: number): string {
+    const text = countKey(key, value);
     return this.t(text.key, { count: this.number(value, 0) });
   }
 
