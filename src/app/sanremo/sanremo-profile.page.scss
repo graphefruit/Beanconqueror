@@ -1,0 +1,20 @@
+// "Auf der Maschine: P1 · Platz 1": a card of text, not a button.
+.info {
+  display: block;
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  padding: var(--bq-space-2) var(--bq-card-pad);
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+}
+
+.info-where {
+  display: block;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.stages-note {
+  margin-top: 0;
+}

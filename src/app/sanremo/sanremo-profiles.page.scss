@@ -1,0 +1,18 @@
+// The search field (fill, framed) and the sort button beside it, then the
+// first card 8 below.
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  padding: 0 var(--bq-space-1) 0 var(--bq-gutter);
+}
+
+ion-searchbar {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+.first {
+  margin-top: var(--bq-space-2);
+}

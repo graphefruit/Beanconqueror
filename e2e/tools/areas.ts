@@ -147,6 +147,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/roasting-machine-select.spec.ts': ['@roasting', '@bean'],
   'e2e/sections.spec.ts': ['@profile', '@settings'],
   'e2e/settings-data.spec.ts': ['@settings', '@import', '@date'],
+  'e2e/sanremo-profiles.spec.ts': ['@preparation', '@data'],
   'e2e/settings-devices.spec.ts': ['@settings', '@brew', '@date'],
   'e2e/settings-page.spec.ts': ['@settings', '@date'],
   'e2e/shared-overlays.spec.ts': ['@overlay', '@brew', '@settings'],
@@ -207,6 +208,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/app/info/': ['@info'],
   'src/app/mill/': ['@mill'],
   'src/app/preparation/': ['@preparation'],
+  'src/app/sanremo/': ['@preparation'],
   'src/app/profile/': ['@profile'],
   'src/app/profile/data/': ['@profile', '@settings', '@import'],
   'src/app/roasting-section/': ['@app', '@bean', '@roasting'],
@@ -280,6 +282,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/stores/delete-commands.ts': ['@data'],
   'src/stores/photo-rules.ts': ['@bean', '@mill'],
   'src/stores/preparations/': ['@preparation'],
+  'src/stores/sanremo/': ['@preparation'],
   'src/stores/statistics/': ['@app', '@statistic'],
 };
 

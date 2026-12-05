@@ -1,0 +1,200 @@
+import './load-first';
+
+import { HttpClient } from '@angular/common/http';
+import { DestroyRef, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import { UILog } from '../../../services/uiLog';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import {
+  encodeYmr1,
+  sanremoProfileLink,
+} from '../../../stores/sanremo/profile-share';
+import { SanremoLibraryStore } from '../../../stores/sanremo/sanremo-library.store';
+import { SanremoMachines } from '../sanremo-machines.service';
+import { SanremoProfileLinks } from '../sanremo-profile-links.service';
+import { SrImportSheetComponent } from '../sr-import-sheet.component';
+import { SR_APPLY } from '../sr-sheet';
+import {
+  ownEntry,
+  RECIPE,
+  SanremoTestBed,
+  setUpSanremo,
+} from './sanremo-testing';
+
+/** A DestroyRef whose callbacks the test runs. */
+function lifetime() {
+  const callbacks: (() => void)[] = [];
+  const ref = {
+    onDestroy: (callback: () => void) => {
+      callbacks.push(callback);
+      return () => undefined;
+    },
+  } as unknown as DestroyRef;
+  return { ref, end: () => callbacks.splice(0).forEach((done) => done()) };
+}
+
+function preparation(uuid: string, type: string, url = 'http://you.test') {
+  return {
+    config: { uuid, unix_timestamp: 1 },
+    name: 'Sanremo YOU',
+    type: 'SANREMO_YOU',
+    tools: [],
+    attachments: [],
+    connectedPreparationDevice: { type, url, customParams: {} },
+  };
+}
+
+describe('SanremoMachines', () => {
+  let machines: SanremoMachines;
+  let connect: jasmine.Spy;
+  let disconnect: jasmine.Spy;
+  let detected: jasmine.Spy;
+  let upload: jasmine.Spy;
+
+  beforeEach(() => {
+    jasmine.clock().install();
+    connect = spyOn(
+      SanremoYOUDevice.prototype,
+      'connectToSocket',
+    ).and.resolveTo(true);
+    disconnect = spyOn(SanremoYOUDevice.prototype, 'disconnectSocket');
+    detected = spyOn(
+      SanremoYOUDevice.prototype,
+      'isYoumodDetected',
+    ).and.returnValue(false);
+    upload = spyOn(
+      SanremoYOUDevice.prototype,
+      'uploadYoumodProfile',
+    ).and.resolveTo();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: HttpClient, useValue: {} },
+        {
+          provide: UILog,
+          useValue: jasmine.createSpyObj('UILog', ['log', 'info', 'error']),
+        },
+        {
+          provide: PreparationStore,
+          useValue: {
+            entries: signal([
+              preparation('you', 'SANREMO_YOU'),
+              preparation('other', 'XENIA'),
+              preparation('no-address', 'SANREMO_YOU', ''),
+            ]),
+          },
+        },
+      ],
+    });
+    machines = TestBed.inject(SanremoMachines);
+  });
+
+  afterEach(() => jasmine.clock().uninstall());
+
+  it('has no machine for a method without a Sanremo YOU with an address', () => {
+    expect(machines.use('other', lifetime().ref)).toBeUndefined();
+    expect(machines.use('no-address', lifetime().ref)).toBeUndefined();
+    expect(machines.use('unknown', lifetime().ref)).toBeUndefined();
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it('connects once for all screens and closes with the last one', async () => {
+    const first = lifetime();
+    const second = lifetime();
+    const machine = machines.use('you', first.ref);
+    machines.use('you', second.ref);
+
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(machine.detected()).toBeFalse();
+    detected.and.returnValue(true);
+    jasmine.clock().tick(1000);
+    expect(machine.detected()).toBeTrue();
+
+    await machine.upload(RECIPE.profile, 11, {});
+    expect(upload).toHaveBeenCalledOnceWith(RECIPE.profile, 11, {});
+
+    first.end();
+    expect(disconnect).not.toHaveBeenCalled();
+    second.end();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    machines.use('you', lifetime().ref);
+    expect(connect).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('SanremoProfileLinks', () => {
+  let bed: SanremoTestBed;
+  let links: SanremoProfileLinks;
+  const link = sanremoProfileLink(
+    encodeYmr1({ ...RECIPE, profile: { ...RECIPE.profile, pmax: 100 } }),
+  );
+
+  beforeEach(() => {
+    bed = setUpSanremo();
+    bed.store.profiles.set([ownEntry('own')]);
+    links = TestBed.inject(SanremoProfileLinks);
+  });
+
+  it('shows the preview with the free name and saves only with Save', async () => {
+    bed.modals.results.push({ role: SR_APPLY });
+
+    expect(await links.open(link)).toBe('new');
+
+    const props = bed.modals.propsOf(SrImportSheetComponent);
+    expect(props.savedName).toBe('Blooming 18 g (2)');
+    expect(props.source).toBe('link');
+    expect(bed.commands.addRecipe).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ name: 'Blooming 18 g' }),
+      { ceilingLoweredFrom: 100 },
+    );
+    expect(bed.toast.showInfoToast).toHaveBeenCalledOnceWith(
+      '“Blooming 18 g (2)” saved',
+      false,
+    );
+  });
+
+  it('saves nothing when closed, or for a damaged link', async () => {
+    expect(await links.open(link)).toBeUndefined();
+    bed.modals.results.push({ role: SR_APPLY });
+    expect(await links.open(link.slice(0, -2) + 'zz')).toBeUndefined();
+    expect(bed.modals.created[1].htmlAttributes).toEqual({
+      'aria-label': 'Link damaged',
+    });
+    expect(bed.commands.addRecipe).not.toHaveBeenCalled();
+
+    bed.commands.addRecipe.and.resolveTo(undefined);
+    bed.modals.results.push({ role: SR_APPLY });
+    expect(
+      await links.preview(
+        {
+          ok: true,
+          recipe: RECIPE,
+          ceilingLoweredFrom: null,
+          controllerReset: false,
+          problems: [],
+        },
+        'file',
+      ),
+    ).toBeUndefined();
+    expect(bed.toast.showInfoToast).not.toHaveBeenCalled();
+  });
+});
+
+describe('SanremoLibraryStore', () => {
+  it('loads the shipped profiles once and names the built-in ones by slot', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
+      ],
+    });
+    const library = TestBed.inject(SanremoLibraryStore);
+    expect(library.profiles()).toBeUndefined();
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(library.profiles().length).toBe(56);
+    expect(library.builtinNames()[0]).toBe('Damian LRv3');
+    expect(library.builtinNames().length).toBe(11);
+  });
+});

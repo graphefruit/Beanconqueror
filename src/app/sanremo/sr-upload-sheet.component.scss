@@ -1,0 +1,46 @@
+.lead {
+  margin-top: var(--bq-space-4);
+}
+
+.choice {
+  display: block;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+ion-radio::part(label) {
+  white-space: normal;
+}
+
+// 8 high, framed, the track in the fill colour and the part sent in ink.
+.progress {
+  height: var(--bq-space-2);
+  margin-top: var(--bq-space-2);
+  overflow: hidden;
+  border: 1px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-surface-icon);
+}
+
+.fill {
+  height: 100%;
+  background: var(--bq-text-primary);
+}
+
+.state {
+  margin-top: var(--bq-space-4);
+
+  ion-icon {
+    margin-inline-end: var(--bq-space-3);
+    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+    color: var(--bq-text-primary);
+  }
+
+  .strong {
+    font-weight: 700;
+  }
+}
+
+.warn ion-icon {
+  color: var(--bq-text-accent);
+}

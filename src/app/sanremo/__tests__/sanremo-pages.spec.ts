@@ -1,0 +1,440 @@
+import './load-first';
+
+import { Type } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+
+import { FilePickerWeb } from '@capawesome/capacitor-file-picker/dist/esm/web';
+
+import { ActionsPopoverComponent } from '../../../components/actions-popover/actions-popover.component';
+import { ChoiceSheetComponent } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import {
+  encodeYmr1,
+  sanremoProfileLink,
+} from '../../../stores/sanremo/profile-share';
+import { SanremoLibraryPage } from '../sanremo-library.page';
+import { SanremoProfileLinks } from '../sanremo-profile-links.service';
+import { SanremoProfilePage } from '../sanremo-profile.page';
+import { SanremoProfilesPage } from '../sanremo-profiles.page';
+import { SrConfirmSheetComponent } from '../sr-confirm-sheet.component';
+import { SrShareSheetComponent } from '../sr-share-sheet.component';
+import { SR_APPLY, SR_DELETE } from '../sr-sheet';
+import { SrStageSheetComponent } from '../sr-stage-sheet.component';
+import { SrUploadSheetComponent } from '../sr-upload-sheet.component';
+import { SrValueSheetComponent } from '../sr-value-sheet.component';
+import {
+  ownEntry,
+  RECIPE,
+  SanremoTestBed,
+  setUpSanremo,
+  slotEntry,
+  textOf,
+} from './sanremo-testing';
+
+function route(params: Record<string, string>) {
+  return {
+    provide: ActivatedRoute,
+    useValue: { snapshot: { paramMap: convertToParamMap(params) } },
+  };
+}
+
+async function render<T>(page: Type<T>) {
+  const fixture = TestBed.createComponent(page);
+  await fixture.whenStable();
+  const element = fixture.nativeElement as HTMLElement;
+  const item = (text: string) =>
+    [...element.querySelectorAll<HTMLElement>('ion-item, ion-button')].find(
+      (one) =>
+        textOf(one).startsWith(text) || one.getAttribute('aria-label') === text,
+    );
+  const settle = async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  };
+  return { fixture, element, item, settle };
+}
+
+let lastPath: () => string[];
+
+const lines = (element: HTMLElement, selector: string) =>
+  [...element.querySelectorAll(selector)].map(textOf);
+
+describe('Sanremo profile pages', () => {
+  let bed: SanremoTestBed;
+  lastPath = () =>
+    bed.nav.navigateForward.calls.mostRecent().args[0] as string[];
+  const links = { preview: jasmine.createSpy('preview') };
+
+  describe('the list', () => {
+    beforeEach(() => {
+      links.preview.calls.reset();
+      bed = setUpSanremo([
+        route({ uuid: 'you' }),
+        { provide: SanremoProfileLinks, useValue: links },
+      ]);
+      bed.store.profiles.set([
+        ownEntry('own'),
+        ownEntry('lever', { ...RECIPE, name: 'Lever 2026' }),
+      ]);
+      bed.store.slots.set([
+        slotEntry({ slot: 11, profile: 'own', data: 'old' }),
+        slotEntry({ slot: 5, profile: 'lever', name: 'Lever 2026' }),
+      ]);
+    });
+
+    it('shows own, built-in and library profiles with their places', async () => {
+      const { element } = await render(SanremoProfilesPage);
+
+      expect(lines(element, 'h2 [aria-hidden=true]')).toEqual([
+        'Own · 2',
+        'Built in · 11',
+        'Library · 45',
+      ]);
+      expect(lines(element, 'h2 .visually-hidden')).toEqual([
+        'Own, 2 profiles',
+        'Built in, 11 profiles',
+        'Library, 45 profiles',
+      ]);
+      const rows = lines(element, 'ion-item ion-label');
+      expect(rows).toContain(
+        'Blooming 18 g2 stages · Flow · on slot 12 · changed since it was loaded',
+      );
+      expect(rows).toContain(
+        'Lever 20262 stages · Flow · on P2 · changed since it was loaded',
+      );
+      expect(rows).toContain('Damian LRv38 stages · on P1');
+
+      expect(rows).toContain('All 11 built-in profiles');
+      expect(rows).toContain('Meticulous11 profiles');
+      expect(textOf(element.querySelector('p.sr-note'))).toContain(
+        'Shipped: 11 built-in and 45 from the YOUmod library',
+      );
+    });
+
+    it('opens profiles and groups, finds by name and sorts by name', async () => {
+      const { fixture, element, item, settle } =
+        await render(SanremoProfilesPage);
+
+      item('Blooming 18 g').click();
+      expect(bed.nav.navigateForward).toHaveBeenCalledWith([
+        '/home/profile/preparations',
+        'you',
+        'sanremo',
+        'profiles',
+        'own',
+      ]);
+      item('Meticulous').click();
+      expect(bed.nav.navigateForward.calls.mostRecent().args[0]).toEqual([
+        '/home/profile/preparations',
+        'you',
+        'sanremo',
+        'profiles',
+        'library',
+        'meticulous',
+      ]);
+      item('All 11 built-in profiles').click();
+      expect(lastPath().at(-1)).toBe('builtin');
+
+      element
+        .querySelector('ion-searchbar')
+        .dispatchEvent(
+          new CustomEvent('ionInput', { detail: { value: 'lever' } }),
+        );
+      await fixture.whenStable();
+      expect(textOf(element.querySelector('h2 .visually-hidden'))).toMatch(
+        /^Found, \d+ profiles$/,
+      );
+      expect(lines(element, 'ion-item')).toContain('Lever 2026');
+      element
+        .querySelector('ion-searchbar')
+        .dispatchEvent(
+          new CustomEvent('ionInput', { detail: { value: 'zzz' } }),
+        );
+      await fixture.whenStable();
+      expect(textOf(element.querySelector('p.sr-note'))).toBe(
+        'No profile has this in its name.',
+      );
+      element
+        .querySelector('ion-searchbar')
+        .dispatchEvent(
+          new CustomEvent('ionInput', { detail: { value: null } }),
+        );
+      await fixture.whenStable();
+
+      bed.modals.results.push({ data: 'name', role: 'choose' });
+      element.querySelector<HTMLElement>('ion-button.sort').click();
+      await settle();
+      expect(bed.modals.propsOf(ChoiceSheetComponent).value).toBe('group');
+      // Ionic moves the name from the host into its button.
+      expect(
+        (
+          fixture.componentInstance as unknown as { sortSaid(): string }
+        ).sortSaid(),
+      ).toBe('Sort, sorted by Name');
+      expect(
+        lines(element, 'ion-item ion-label .sr-label').slice(2, 4),
+      ).toEqual(['Blooming 18 g', 'Lever 2026']);
+      item('Back to Sanremo YOU');
+    });
+
+    it('adds a new profile and opens it', async () => {
+      const { item, settle } = await render(SanremoProfilesPage);
+
+      item('New profile').click();
+      await settle();
+
+      expect(bed.commands.addRecipe.calls.argsFor(0)[0].name).toBe(
+        'New profile',
+      );
+      expect(lastPath().at(-1)).toBe('new');
+    });
+
+    it('imports a file through the preview and opens what was saved', async () => {
+      const link = sanremoProfileLink(encodeYmr1(RECIPE));
+      const pick = spyOn(FilePickerWeb.prototype, 'pickFiles').and.resolveTo({
+        files: [
+          {
+            name: 'p.json',
+            mimeType: 'application/json',
+            size: 1,
+            data: btoa(link),
+          },
+        ],
+      });
+      links.preview.and.resolveTo('imported');
+      const { item, settle } = await render(SanremoProfilesPage);
+
+      item('Import from file').click();
+      await settle();
+      await settle();
+
+      expect(links.preview).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ ok: true }),
+        'file',
+      );
+      expect(lastPath().at(-1)).toBe('imported');
+
+      pick.and.rejectWith(new Error('pickFiles canceled.'));
+      item('Import from file').click();
+      await settle();
+      expect(links.preview).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('a group of the library', () => {
+    it('lists its profiles with their tags and a lowered ceiling', async () => {
+      bed = setUpSanremo([route({ uuid: 'you', group: 'meticulous' })]);
+      const { element, item } = await render(SanremoLibraryPage);
+
+      expect(textOf(element.querySelector('h1'))).toBe('Meticulous');
+      expect(textOf(element.querySelector('.intro'))).toMatch(
+        /^11 profiles from the YOUmod library/,
+      );
+      expect(lines(element, 'ion-item .sr-value')).toContain(
+        'Med-Dark · Lever · 1:2 · 8 stages · pressure ceiling 10 bar, saved as 9 bar',
+      );
+      item('Substance').click();
+      expect(lastPath().at(-1)).toBe('preset-0');
+      element.querySelector<HTMLElement>('app-sr-page-head button').click();
+      expect(bed.nav.back).toHaveBeenCalled();
+    });
+
+    it('names the built-in profiles', async () => {
+      bed = setUpSanremo([route({ uuid: 'you', group: 'builtin' })]);
+      const { element } = await render(SanremoLibraryPage);
+
+      expect(textOf(element.querySelector('h1'))).toBe('Built in');
+      expect(textOf(element.querySelector('.intro'))).toMatch(
+        /^The 11 profiles built into the firmware/,
+      );
+    });
+  });
+
+  describe('a profile', () => {
+    async function open(id: string) {
+      bed = setUpSanremo([route({ uuid: 'you', profile: id })]);
+      bed.store.profiles.set([ownEntry('own')]);
+      bed.store.slots.set([
+        slotEntry({ slot: 0, profile: 'own', data: 'old' }),
+      ]);
+      return render(SanremoProfilePage);
+    }
+
+    it('shows an own profile with its place, values and stages', async () => {
+      const { element } = await open('own');
+
+      expect(textOf(element.querySelector('h1'))).toBe('Blooming 18 g');
+      expect(element.querySelector('app-sr-profile-curve')).not.toBeNull();
+      expect(textOf(element.querySelector('.info'))).toBe(
+        'On the machine: P1 · slot 1changed since it was loaded',
+      );
+      expect(lines(element, 'ion-item .visually-hidden')).toEqual([
+        'Name, Blooming 18 g',
+        'Stop volume, 36 ml',
+        'Maximum time, 120 s',
+        'Pressure ceiling, 9.0 bar · at most 9 bar',
+        'Target weight, 36.0 g · needs a scale on the machine',
+        'Stage 1, Pressure 9.0 bar, linear 4 s · at most 4.0 ml/s · until 30 s or 36 ml',
+        'Stage 2, Flow 2.0 ml/s, 93.0 °C · until below 1.0 ml/s',
+      ]);
+      expect(lines(element, 'ion-item.sr-add .sr-value')).toEqual(['2 of 12']);
+    });
+
+    it('edits a value and the name through their sheet, one save each', async () => {
+      const { item, settle } = await open('own');
+
+      bed.modals.results.push({ data: 60, role: SR_APPLY });
+      item('Maximum time').click();
+      await settle();
+      expect(bed.modals.propsOf(SrValueSheetComponent).field).toEqual(
+        jasmine.objectContaining({ kind: 'number', value: 120 }),
+      );
+      expect(bed.commands.saveRecipe.calls.argsFor(0)[1].profile.maxTime).toBe(
+        600,
+      );
+
+      bed.modals.results.push({ data: 'Turbo', role: SR_APPLY });
+      item('Name').click();
+      await settle();
+      expect(bed.commands.saveRecipe.calls.argsFor(1)[1].name).toBe('Turbo');
+
+      bed.modals.results.push({ role: 'cancel' });
+      item('Pressure ceiling').click();
+      await settle();
+      expect(bed.modals.propsOf(SrValueSheetComponent).note).toBe(
+        'BeanConqueror loads profiles up to 9 bar.',
+      );
+      expect(bed.commands.saveRecipe).toHaveBeenCalledTimes(2);
+    });
+
+    it('edits, deletes and adds stages', async () => {
+      const { element, item, settle } = await open('own');
+      const stages = () =>
+        [...element.querySelectorAll<HTMLElement>('ion-item')].filter((one) =>
+          textOf(one).includes('Stage '),
+        );
+
+      bed.modals.results.push({
+        data: { ...RECIPE.profile.stages[1], target: 30 },
+        role: SR_APPLY,
+      });
+      stages()[1].click();
+      await settle();
+      expect(bed.modals.propsOf(SrStageSheetComponent).index).toBe(1);
+      expect(
+        bed.commands.saveRecipe.calls.argsFor(0)[1].profile.stages[1].target,
+      ).toBe(30);
+
+      bed.modals.results.push({ role: SR_DELETE });
+      stages()[0].click();
+      await settle();
+      expect(
+        bed.commands.saveRecipe.calls.argsFor(1)[1].profile.stages.length,
+      ).toBe(1);
+
+      bed.modals.results.push({ role: 'cancel' });
+      item('Add stage').click();
+      await settle();
+      await settle();
+      expect(
+        bed.commands.saveRecipe.calls.argsFor(2)[1].profile.stages.length,
+      ).toBe(3);
+      expect(bed.modals.propsOf(SrStageSheetComponent).index).toBe(2);
+    });
+
+    it('shares, loads onto the machine once detected, and hides loading before', async () => {
+      const { fixture, element, settle } = await open('own');
+      const foot = () => element.querySelector('ion-footer');
+
+      element.querySelector<HTMLElement>('app-sr-page-head ion-button').click();
+      await settle();
+      expect(bed.modals.propsOf(SrShareSheetComponent).recipe).toEqual(
+        jasmine.objectContaining({ name: 'Blooming 18 g' }),
+      );
+
+      foot().querySelector<HTMLElement>('ion-button').click();
+      await settle();
+      expect(bed.modals.propsOf(SrUploadSheetComponent)).toEqual(
+        jasmine.objectContaining({
+          machineUuid: 'you',
+          profileId: 'own',
+          name: 'Blooming 18 g',
+        }),
+      );
+
+      bed.detected.set(false);
+      await fixture.whenStable();
+      expect(foot()).toBeNull();
+    });
+
+    it('duplicates and deletes from its menu, with the question and Undo', async () => {
+      const { element, settle } = await open('own');
+      const pick = spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(
+        'duplicate',
+      );
+      const more = element.querySelectorAll<HTMLElement>(
+        'app-sr-page-head ion-button',
+      )[1];
+
+      more.click();
+      await settle();
+      expect(bed.commands.duplicate).toHaveBeenCalledOnceWith('own');
+      expect(lastPath().at(-1)).toBe('dup');
+
+      pick.and.resolveTo('delete');
+      bed.modals.results.push({ role: 'cancel' });
+      more.click();
+      await settle();
+      expect(bed.commands.remove).not.toHaveBeenCalled();
+      expect(bed.modals.propsOf(SrConfirmSheetComponent).title).toBe(
+        'Delete “Blooming 18 g”?',
+      );
+
+      const removed = bed.store.profiles()[0];
+      bed.commands.remove.and.resolveTo(removed);
+      bed.toast.showUndoToast.and.resolveTo(true);
+      bed.modals.results.push({ role: SR_APPLY });
+      more.click();
+      await settle();
+      await settle();
+      expect(bed.commands.remove).toHaveBeenCalledOnceWith('own');
+      expect(bed.toast.showUndoToast).toHaveBeenCalledWith(
+        'SANREMO_PROFILE_DELETED',
+        {
+          name: 'Blooming 18 g',
+        },
+      );
+      expect(bed.commands.restore).toHaveBeenCalledOnceWith(removed);
+
+      bed.store.profiles.set([]);
+      await settle();
+      expect(bed.nav.back).toHaveBeenCalled();
+    });
+
+    it('shows a shipped profile to read and copies it as own', async () => {
+      const { element, item, settle } = await open('preset-2');
+
+      expect(textOf(element.querySelector('h1'))).toBe("Damian's LRv3");
+      expect(element.querySelectorAll('ion-item[button]').length).toBe(0);
+      expect(lines(element, 'ion-item .visually-hidden')).toContain(
+        'Pressure ceiling, 9.0 bar · ceiling 10 bar, saved as 9 bar',
+      );
+      expect(
+        element.querySelectorAll('app-sr-page-head ion-button').length,
+      ).toBe(1);
+
+      item('Save as own').click();
+      await settle();
+      expect(bed.commands.copyShipped.calls.argsFor(0)[0].id).toBe('preset-2');
+      expect(lastPath().at(-1)).toBe('copy');
+    });
+
+    it('shows a built-in profile on its slot', async () => {
+      const { element } = await open('builtin-5');
+
+      expect(textOf(element.querySelector('.info'))).toBe(
+        'On the machine: P2 · slot 6',
+      );
+    });
+  });
+});
