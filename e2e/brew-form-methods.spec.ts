@@ -38,6 +38,8 @@ const heading = (page: Page, name: string) =>
   page.getByRole('heading', { name, exact: true, level: 2 });
 const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true });
+/** The machine group of the form, named with a comma where it shows a dot. */
+const SANREMO_GROUP = 'Machine, Sanremo YOU';
 const deviceChip = (page: Page) =>
   page.getByRole('img', { name: /^Device connection: / });
 
@@ -109,16 +111,17 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   // A connected machine gets its own section between "Before brewing" and "While brewing"; the
   // toolbar shows its connection in the add and the edit form alike.
   const sanremo = kind === 'sanremo';
-  await shown(heading(page, 'Sanremo YOU Machine'), sanremo);
-  await shown(page.getByRole('button', { name: /^Select mode, / }), sanremo);
+  await shown(heading(page, SANREMO_GROUP), sanremo);
+  await shown(page.getByRole('radiogroup', { name: 'Mode' }), sanremo);
   if (sanremo) {
+    // A new brew only records until the program is chosen.
     await expect(
-      page.getByRole('button', { name: 'Select mode, Listening' }),
-    ).toBeVisible();
-    expect(await top(heading(page, 'Sanremo YOU Machine'))).toBeGreaterThan(
+      page.getByRole('radio', { name: 'Record only' }),
+    ).toBeChecked();
+    expect(await top(heading(page, SANREMO_GROUP))).toBeGreaterThan(
       await top(heading(page, 'Before brewing')),
     );
-    expect(await top(heading(page, 'Sanremo YOU Machine'))).toBeLessThan(
+    expect(await top(heading(page, SANREMO_GROUP))).toBeLessThan(
       await top(heading(page, 'While brewing')),
     );
   }
@@ -223,7 +226,7 @@ test.describe('the Sanremo YOU check', () => {
     await startWithFirstBrew(page, BREW_TEST_START, (data) => {
       addSanremo(data);
     });
-    const machine = heading(page, 'Sanremo YOU Machine');
+    const machine = heading(page, SANREMO_GROUP);
 
     // Switched on or off it answers, and the form shows the machine; the chip says when it is off.
     await openAdd(page);
@@ -306,6 +309,56 @@ test.describe('the Sanremo YOU check', () => {
       );
     }
   });
+});
+
+test('the Sanremo YOU starts a program, and with YOUmod a place 1–16 chosen in its own sheet', async ({
+  page,
+}) => {
+  await page.clock.install({ time: BREW_TEST_START });
+  await connectSanremo(page, 'on');
+  await startWithFirstBrew(page, BREW_TEST_START, (data) => {
+    addSanremo(data);
+  });
+  await openAdd(page);
+  await chooseMethod(page, 'Sanremo');
+
+  // The standard firmware: the keys and manual, no place.
+  await page.getByRole('radio', { name: 'Control' }).click();
+  const program = page.getByRole('button', { name: /^Program/ });
+  await expect(program).toHaveAccessibleName('Program, P1');
+  await program.click();
+  // The dialog role sits in the shadow root of ion-modal and its content is slotted, so the
+  // radios are found on the page: one sheet is open at a time.
+  for (const name of ['P1', 'P2', 'P3', 'Manual']) {
+    await expect(page.getByRole('radio', { name })).toBeVisible();
+  }
+  await expect(page.getByRole('radio', { name: /^Place/ })).toHaveCount(0);
+  await page.getByRole('radio', { name: /^P2/ }).click();
+  await expect(program).toHaveAccessibleName('Program, P2');
+
+  // YOUmod reports itself in the runtime: a place is offered and chosen in its own sheet.
+  await chooseMethod(page, 'V60');
+  await connectSanremo(page, 'youmod');
+  await chooseMethod(page, 'Sanremo');
+  await program.click();
+  await page.getByRole('radio', { name: /^Place/ }).click();
+  const places = page.getByRole('dialog', { name: 'Choose a place' });
+  await expect(places).toBeVisible();
+  await expect(
+    page.getByRole('group', { name: 'Built-in places' }).getByRole('radio'),
+  ).toHaveCount(11);
+  await page
+    .getByRole('radio', {
+      name: 'Place 12, own place, starts only from the app',
+    })
+    .click();
+  await expect(places).toHaveCount(0);
+  await expect(program).toHaveAccessibleName('Program, Place');
+  await expect(
+    page.getByRole('button', {
+      name: 'Place 12, own place, starts only from the app, change',
+    }),
+  ).toBeVisible();
 });
 
 test('the parameters of a method hide its sections and suggestion fields until another method is chosen', async ({

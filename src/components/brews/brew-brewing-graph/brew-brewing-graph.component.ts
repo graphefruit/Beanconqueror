@@ -83,6 +83,7 @@ import {
   Move2Device,
   Move2Params,
 } from '../../../classes/preparationDevice/move2/move2Device';
+import { SanremoShotReference } from '../../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
@@ -116,6 +117,10 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import {
+  sanremoProgramTarget,
+  sanremoShotLabel,
+} from '../../../stores/brews/sanremo-brew-rules';
 import {
   hasShotEndedByPressure,
   hasShotEndedByWeight,
@@ -2354,19 +2359,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       const prepDeviceCall: SanremoYOUDevice = this.brewComponent
         .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
 
-      if (
-        this.data.preparationDeviceBrew?.params.selectedMode !==
-          SanremoYOUMode.LISTENING &&
-        this.data.preparationDeviceBrew?.params.selectedMode !==
-          SanremoYOUMode.LISTENING_AND_CONTROLLING
-      ) {
-        prepDeviceCall
-          .startShot(this.data.preparationDeviceBrew?.params.selectedMode)
-          .catch((_msg) => {
-            this.uiLog.log('We could not start shot on sanremo: ' + _msg);
-            this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
-          });
-      }
+      this.startShotOnSanremoYOU(prepDeviceCall);
 
       if (
         this.settings.bluetooth_scale_maximize_on_start_timer === true &&
@@ -3076,6 +3069,38 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Starts the chosen program or place; listening modes leave the start to the machine. */
+  private startShotOnSanremoYOU(prepDeviceCall: SanremoYOUDevice): void {
+    const params = this.data.preparationDeviceBrew?.params;
+    const mode = params?.selectedMode;
+    if (
+      mode === SanremoYOUMode.LISTENING ||
+      mode === SanremoYOUMode.LISTENING_AND_CONTROLLING
+    ) {
+      return;
+    }
+    const start =
+      mode === SanremoYOUMode.SLOT_CONTROLLING
+        ? prepDeviceCall.startSlot(params.slot)
+        : prepDeviceCall.startShot(mode);
+    start.catch((_msg) => {
+      this.uiLog.log('We could not start shot on sanremo: ' + _msg);
+      this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
+    });
+  }
+
+  /**
+   * A place BeanConqueror started is the shot's profile; otherwise the
+   * program the machine reports.
+   */
+  private sanremoReference(
+    device: SanremoYOUDevice,
+    program: number,
+  ): SanremoShotReference {
+    const reference = device.getShotReference();
+    return reference.kind === 'slot' ? reference : { kind: 'program', program };
+  }
+
   private stopShotOnSanremoYOU(
     prepDeviceCall: SanremoYOUDevice,
     toastWhenConfirmed: boolean,
@@ -3257,18 +3282,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
                       .preparationDevice as SanremoYOUDevice
                   ).getActualShotData().groupStatus;
                   if (groupStatus !== 0) {
-                    if (groupStatus === 1) {
-                      this.baristaModeTargetWeight =
-                        this.data.preparationDeviceBrew.params.stopAtWeightP1;
-                    } else if (groupStatus === 2) {
-                      this.baristaModeTargetWeight =
-                        this.data.preparationDeviceBrew.params.stopAtWeightP2;
-                    } else if (groupStatus === 3) {
-                      this.baristaModeTargetWeight =
-                        this.data.preparationDeviceBrew.params.stopAtWeightP3;
-                    } else if (groupStatus === 4) {
-                      this.baristaModeTargetWeight =
-                        this.data.preparationDeviceBrew.params.stopAtWeightM;
+                    const program = sanremoProgramTarget(
+                      this.sanremoReference(
+                        this.brewComponent.brewBrewingPreparationDeviceEl
+                          .preparationDevice as SanremoYOUDevice,
+                        groupStatus,
+                      ),
+                      this.data.preparationDeviceBrew.params,
+                    );
+                    if (program) {
+                      this.baristaModeTargetWeight = program.targetWeight;
                     }
 
                     //We overwrite for this shot the target weight, because we have a barista mode target weight
@@ -4568,17 +4591,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       this.smartScaleAvgFlowPerSecondBaristaEl.nativeElement.innerText =
         avgFlow + ' g/s';
       this.timerBaristaEl.nativeElement.innerText = brewtime + 's';
-      this.lastShotEl.nativeElement.innerText =
-        prepDeviceCall?.lastRunnedProgramm;
-      if (prepDeviceCall.lastRunnedProgramm === 1) {
-        this.lastShotEl.nativeElement.innerText = 'P1';
-      } else if (prepDeviceCall.lastRunnedProgramm === 2) {
-        this.lastShotEl.nativeElement.innerText = 'P2';
-      } else if (prepDeviceCall.lastRunnedProgramm === 3) {
-        this.lastShotEl.nativeElement.innerText = 'P3';
-      } else if (prepDeviceCall.lastRunnedProgramm === 4) {
-        this.lastShotEl.nativeElement.innerText = 'M';
-      }
+      const shot = sanremoShotLabel(
+        this.sanremoReference(
+          prepDeviceCall,
+          prepDeviceCall.lastRunnedProgramm,
+        ),
+      );
+      this.lastShotEl.nativeElement.innerText = this.translate.instant(
+        shot.key,
+        shot.params,
+      );
 
       this.shotVolumeEl.nativeElement.innerText =
         prepDeviceCall.getActualShotData().counterVol + 'ml';

@@ -4,6 +4,7 @@ import {
   computed,
   EventEmitter,
   inject,
+  Injector,
   Input,
   OnDestroy,
   OnInit,
@@ -23,6 +24,9 @@ import {
   IonInput,
   IonItem,
   IonLabel,
+  IonList,
+  IonRadio,
+  IonRadioGroup,
   IonRow,
   IonSelect,
   IonSelectOption,
@@ -32,7 +36,7 @@ import { addIcons } from 'ionicons';
 import { cloudDownloadOutline, informationCircleOutline } from 'ionicons/icons';
 
 import { HistoryListingEntry } from '@meticulous-home/espresso-api/dist/types';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { BrewModalImportShotGaggimateComponent } from '../../../app/brew/brew-modal-import-shot-gaggimate/brew-modal-import-shot-gaggimate.component';
@@ -88,6 +92,7 @@ import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
@@ -102,7 +107,21 @@ import {
   hasPreparationDevice,
   preparationDeviceConnected,
 } from '../../../stores/brews/brew-visibility-rules';
+import {
+  sanremoControls,
+  sanremoModeFor,
+  sanremoPlaceDetailKey,
+  sanremoPlaceName,
+  sanremoProgramKey,
+  sanremoProgramOptions,
+} from '../../../stores/brews/sanremo-brew-rules';
+import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
+import {
+  ChoiceSheetComponent,
+  CHOSEN_ROLE,
+} from '../../ui/choice-sheet/choice-sheet.component';
 import { BrewBrewingComponent } from '../brew-brewing/brew-brewing.component';
+import { SanremoPlaceSheetComponent } from './sanremo-place-sheet.component';
 
 type ConnectedMachine =
   | XeniaDevice
@@ -166,6 +185,9 @@ const NOT_CONNECTED_MESSAGE: Partial<Record<PreparationDeviceType, string>> = {
     IonCol,
     IonCardHeader,
     IonCardContent,
+    IonList,
+    IonRadio,
+    IonRadioGroup,
   ],
 })
 export class BrewBrewingPreparationDeviceComponent
@@ -181,6 +203,8 @@ export class BrewBrewingPreparationDeviceComponent
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly modalController = inject(ModalController);
+  // Taken when a sheet opens: the tests of the other machines provide neither.
+  private readonly injector = inject(Injector);
   readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly brew = signal<Brew | undefined>(undefined);
   @Input() public set data(value: Brew) {
@@ -254,6 +278,35 @@ export class BrewBrewingPreparationDeviceComponent
   public get uiHasAPreparationDeviceSet(): boolean | undefined {
     return this.shownMachine().deviceSet;
   }
+  /** Names of the built-in profiles on places 1–11, once the library is loaded. */
+  private readonly sanremoBuiltinNames = signal<readonly string[]>([]);
+  /** The program to return to after "record only". */
+  private sanremoLastProgram: SanremoYOUMode | undefined;
+  /** What the Sanremo group of the form shows. */
+  protected readonly sanremoGroup = computed(() => {
+    const mode = this.targets()?.selectedMode;
+    const place =
+      mode === SanremoYOUMode.SLOT_CONTROLLING
+        ? this.targets()?.slot
+        : undefined;
+    return {
+      control: sanremoControls(mode),
+      manual: mode === SanremoYOUMode.MANUAL_CONTROLLING,
+      programKey: sanremoProgramKey(mode),
+      place,
+      placeMissing:
+        mode === SanremoYOUMode.SLOT_CONTROLLING && place === undefined,
+      placeName: sanremoPlaceName(place, this.sanremoBuiltinNames()),
+      placeDetailKey: sanremoPlaceDetailKey(place ?? 0),
+    };
+  });
+  /** Places only with the custom firmware, or when the brew has one already. */
+  private readonly sanremoPlacesOffered = computed(
+    () =>
+      (this.sanremoYOU()?.isYoumodDetected() ?? false) ||
+      this.targets()?.selectedMode === SanremoYOUMode.SLOT_CONTROLLING,
+  );
+
   /** Reachable but switched off; only the Sanremo YOU tells this. */
   private readonly sanremoTurnedOff = computed(
     () => this.sanremoYOU()?.isTurnedOff() ?? false,
@@ -385,6 +438,98 @@ export class BrewBrewingPreparationDeviceComponent
       this.publishTargets();
     }
     this.sanremoYOUModeSelected();
+  }
+
+  protected sanremoControlChanged(control: boolean): void {
+    const params = this.targets() as SanremoYOUParams;
+    if (sanremoControls(params.selectedMode)) {
+      this.sanremoLastProgram = params.selectedMode;
+    }
+    params.selectedMode = sanremoModeFor(
+      control,
+      this.sanremoLastProgram ?? params.selectedMode,
+    );
+    this.publishTargets();
+    this.sanremoSelectedModeChange();
+  }
+
+  protected async chooseSanremoProgram(): Promise<void> {
+    const params = this.targets() as SanremoYOUParams;
+    const mode = await this.openSheet<SanremoYOUMode>(ChoiceSheetComponent, {
+      title: this.injector
+        .get(TranslateService)
+        .instant('SANREMO_BREW.PROGRAM'),
+      options: sanremoProgramOptions(this.sanremoPlacesOffered()),
+      value: params.selectedMode,
+    });
+    if (mode === undefined || mode === params.selectedMode) {
+      return;
+    }
+    if (mode === SanremoYOUMode.SLOT_CONTROLLING && !params.slot) {
+      // A place without a number would not start; the program stays until one is chosen.
+      const place = await this.pickSanremoPlace(undefined);
+      if (place === undefined) {
+        return;
+      }
+      params.slot = place;
+    }
+    params.selectedMode = mode;
+    this.publishTargets();
+    this.sanremoSelectedModeChange();
+  }
+
+  protected async chooseSanremoPlace(): Promise<void> {
+    const params = this.targets() as SanremoYOUParams;
+    const place = await this.pickSanremoPlace(params.slot);
+    if (place !== undefined && place !== params.slot) {
+      params.slot = place;
+      this.publishTargets();
+    }
+  }
+
+  private async pickSanremoPlace(
+    value: number | undefined,
+  ): Promise<number | undefined> {
+    await this.loadSanremoNames();
+    return this.openSheet<number>(SanremoPlaceSheetComponent, {
+      value,
+      builtinNames: this.sanremoBuiltinNames(),
+    });
+  }
+
+  /** The library is a chunk of its own; without it the places have no names. */
+  private async loadSanremoNames(): Promise<void> {
+    if (this.sanremoBuiltinNames().length > 0) {
+      return;
+    }
+    try {
+      const library = await loadSanremoLibrary();
+      this.sanremoBuiltinNames.set(
+        library
+          .filter((profile) => profile.group === 'builtin')
+          .map((profile) => profile.name),
+      );
+    } catch (error) {
+      this.uiLog.error('Sanremo profile library could not be loaded', error);
+    }
+  }
+
+  /** A sheet as high as its content on a phone, a centred dialog on a tablet. */
+  private async openSheet<T>(
+    component: unknown,
+    componentProps: Record<string, unknown>,
+  ): Promise<T | undefined> {
+    const modal = await this.modalController.create({
+      component: component as never,
+      cssClass: 'bq-sheet',
+      ...(this.injector.get(TabletLayoutService).tablet()
+        ? {}
+        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      componentProps,
+    });
+    await modal.present();
+    const { data, role } = await modal.onWillDismiss<T>();
+    return role === CHOSEN_ROLE ? data : undefined;
   }
 
   public sanremoYOUModeSelected() {
@@ -910,6 +1055,13 @@ export class BrewBrewingPreparationDeviceComponent
       //Ignore the rest of this function
       return;
     } else {
+      if (
+        this.baristamode === false &&
+        this.data.preparationDeviceBrew.params.selectedMode ===
+          SanremoYOUMode.SLOT_CONTROLLING
+      ) {
+        void this.loadSanremoNames();
+      }
       if (this.baristamode === true) {
         this.data.preparationDeviceBrew.params.selectedMode =
           SanremoYOUMode.LISTENING_AND_CONTROLLING;
