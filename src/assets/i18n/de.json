@@ -1701,6 +1701,8 @@
     "PREPARATION_MACHINE_PROFILES_UNREACHABLE": "Maschine nicht erreichbar",
     "PREPARATION_MACHINE_PROFILES_REFRESH": "Aktualisieren",
     "PREPARATION_MACHINE_PROFILES_REFRESH_SAID": "Profile aktualisieren",
+    "PREPARATION_MACHINE_SANREMO_PROFILES": "{{builtin}} eingebaut · {{own}} eigene · {{library}} in der Bibliothek",
+    "PREPARATION_MACHINE_SANREMO_PROFILES_SAID": "Profile, {{builtin}} eingebaut, {{own}} eigene, {{library}} in der Bibliothek",
     "PREPARATION_MACHINE_IMPORT": "Import",
     "PREPARATION_MACHINE_LATEST_SHOTS": "Letzte Shots",
     "PREPARATION_MACHINE_ASK_DUPLICATES": "Doppelte nachfragen",

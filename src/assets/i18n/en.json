@@ -1701,6 +1701,8 @@
     "PREPARATION_MACHINE_PROFILES_UNREACHABLE": "machine not reachable",
     "PREPARATION_MACHINE_PROFILES_REFRESH": "Refresh",
     "PREPARATION_MACHINE_PROFILES_REFRESH_SAID": "Refresh profiles",
+    "PREPARATION_MACHINE_SANREMO_PROFILES": "{{builtin}} built-in · {{own}} own · {{library}} in the library",
+    "PREPARATION_MACHINE_SANREMO_PROFILES_SAID": "Profiles, {{builtin}} built-in, {{own}} own, {{library}} in the library",
     "PREPARATION_MACHINE_IMPORT": "Import",
     "PREPARATION_MACHINE_LATEST_SHOTS": "Latest shots",
     "PREPARATION_MACHINE_ASK_DUPLICATES": "Ask about duplicates",

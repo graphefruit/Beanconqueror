@@ -35,6 +35,7 @@ import {
   builtinPlacements,
   libraryGroups,
   newSanremoRecipe,
+  profileCounts,
   SanremoProfileSort,
   searchProfiles,
   shownBuiltins,
@@ -149,7 +150,10 @@ export class SanremoProfilesPage {
     ),
   );
 
-  protected readonly builtinCount = computed(() => this.builtins().length);
+  private readonly counts = computed(() =>
+    profileCounts(this.library.profiles(), this.store.profiles().length),
+  );
+  protected readonly builtinCount = computed(() => this.counts().builtin);
 
   protected readonly shownBuiltins = computed<Row[]>(() =>
     shownBuiltins(this.builtins(), this.slots()).map((profile) => {
@@ -179,12 +183,7 @@ export class SanremoProfilesPage {
     })),
   );
 
-  protected readonly libraryCount = computed(
-    () =>
-      (this.library.profiles() ?? []).filter(
-        (profile) => profile.group !== 'builtin',
-      ).length,
-  );
+  protected readonly libraryCount = computed(() => this.counts().library);
 
   protected readonly hits = computed(() =>
     searchProfiles(

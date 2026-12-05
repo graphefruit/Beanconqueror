@@ -4,6 +4,7 @@ import {
   builtinPlacements,
   libraryGroups,
   newSanremoRecipe,
+  profileCounts,
   searchProfiles,
   shownBuiltins,
   sortOwnProfiles,
@@ -73,6 +74,25 @@ describe('Sanremo profile list', () => {
       { group: 'meticulous', count: 2 },
       { group: 'turbo', count: 1 },
     ]);
+  });
+
+  it('counts the built-in, own and library profiles for the machine page', () => {
+    expect(
+      profileCounts(
+        [
+          ...BUILTINS,
+          shipped('a', 'Lever', 'lever'),
+          shipped('b', 'Bloom', 'decent'),
+        ],
+        3,
+      ),
+    ).toEqual({ builtin: 11, own: 3, library: 2 });
+    // Not loaded yet: nothing shipped is counted.
+    expect(profileCounts(undefined, 0)).toEqual({
+      builtin: 0,
+      own: 0,
+      library: 0,
+    });
   });
 
   it('finds profiles by a part of their name, whatever the case', () => {

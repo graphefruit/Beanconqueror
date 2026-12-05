@@ -15,6 +15,8 @@ import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
+import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import { MachineAddressSheetComponent } from '../machine-address-sheet.component';
 import { MachineDisconnectSheetComponent } from '../machine-disconnect-sheet.component';
 import { MachineLagSheetComponent } from '../machine-lag-sheet.component';
@@ -87,6 +89,8 @@ describe('MachinePage', () => {
         { provide: MachineWrites, useValue: writes },
         { provide: ModalController, useValue: { create } },
         { provide: NavController, useValue: { back } },
+        { provide: SanremoLibraryStore, useValue: { profiles: () => [] } },
+        { provide: SanremoProfileStore, useValue: { profiles: () => [] } },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         {
@@ -271,7 +275,8 @@ describe('MachinePage', () => {
     const rows = element.querySelectorAll<HTMLButtonElement>(
       'app-machine-sanremo-section .m-navrow',
     );
-    expect(rows.length).toBe(4);
+    // The three further programs, then the profiles.
+    expect(rows.length).toBe(5);
 
     sheetAnswer = { data: 'reset', role: SHEET_DONE };
     rows[0].click();

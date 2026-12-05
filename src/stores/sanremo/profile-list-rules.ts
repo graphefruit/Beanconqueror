@@ -96,6 +96,21 @@ export function libraryGroups(
   })).filter(({ count }) => count > 0);
 }
 
+/** How many profiles are built in, own and in the library; none shipped before loading. */
+export function profileCounts(
+  shipped: readonly { readonly group: SanremoLibraryGroup }[] | undefined,
+  own: number,
+): {
+  readonly builtin: number;
+  readonly own: number;
+  readonly library: number;
+} {
+  const builtin = (shipped ?? []).filter(
+    (profile) => profile.group === 'builtin',
+  ).length;
+  return { builtin, own, library: (shipped?.length ?? 0) - builtin };
+}
+
 export interface SanremoSearchHit {
   readonly id: string;
   readonly name: string;
