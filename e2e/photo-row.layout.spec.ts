@@ -47,10 +47,20 @@ async function openFormWithPhotos(
     .click();
   const card = page.locator(`app-mill-card[data-mill="${mill.config.uuid}"]`);
   await card.getByRole('button').first().click();
-  await card.locator('app-action-bar button.place').first().click();
-  const row = page.locator('ion-modal photo-add [role="group"]');
+  const edit = card.locator('app-action-bar button.place').first();
+  const modal = page.locator('ion-modal');
+  const row = modal.locator('photo-add [role="group"]');
   /* eslint-enable playwright/no-raw-locators */
-  await expect(row.getByRole('button')).toHaveCount(PHOTO_COUNT + 1);
+  // Retried: at 200 % text in WebKit a click while the card still opens
+  // can miss Edit; clicked again only while no form is open.
+  await expect(async () => {
+    if ((await modal.count()) === 0) {
+      await edit.click();
+    }
+    await expect(row.getByRole('button')).toHaveCount(PHOTO_COUNT + 1, {
+      timeout: 3000,
+    });
+  }).toPass({ timeout: 20_000 });
   return row;
 }
 
