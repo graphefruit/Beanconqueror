@@ -119,6 +119,17 @@ export class FilterSheetComponent {
     const defaults = this.model().defaults;
     return this.show() !== defaults.show || this.picked().length > 0;
   });
+  /** The groups of the model, each value with whether it is picked. */
+  protected readonly groups = computed(() => {
+    const picked = this.picked();
+    return this.model().groups.map((group) => ({
+      title: group.title,
+      options: group.options.map((option) => ({
+        ...option,
+        pressed: picked.includes(option.value),
+      })),
+    }));
+  });
   /** "7 · 4 · 11" under the segment. */
   protected readonly counts = computed(() =>
     this.model()

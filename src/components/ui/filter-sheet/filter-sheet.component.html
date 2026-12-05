@@ -52,15 +52,15 @@
       <p class="counts" aria-hidden="true">{{ counts() }}</p>
     </fieldset>
   }
-  @if (model().groups.length > 0) {
+  @if (groups().length > 0) {
     <section class="apart" aria-labelledby="filter-sheet-properties">
       <h2 id="filter-sheet-properties" class="legend">{{ 'LIST_FILTER_PROPERTIES' | translate }}</h2>
-      @for (group of model().groups; track group.title; let index = $index) {
+      @for (group of groups(); track group.title; let index = $index) {
         <div class="group" role="group" [attr.aria-labelledby]="'filter-sheet-group-' + index">
           <h3 class="legend" [id]="'filter-sheet-group-' + index">{{ group.title }}</h3>
           <div class="chips">
             @for (option of group.options; track option.value) {
-              <button type="button" class="chip" [attr.aria-pressed]="picked().includes(option.value)" (click)="toggle(option.value)">
+              <button type="button" class="chip" [attr.aria-pressed]="option.pressed" (click)="toggle(option.value)">
                 {{ option.label }}
               </button>
             }
