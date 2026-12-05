@@ -34,6 +34,8 @@ export interface SanremoMachine {
 
 interface Session {
   readonly device: SanremoYOUDevice;
+  /** Opened here, so closed here; a lent device stays with its holder. */
+  readonly owned: boolean;
   readonly detected: WritableSignal<boolean>;
   readonly timer: ReturnType<typeof setInterval>;
   users: number;
@@ -45,13 +47,28 @@ const DETECTION_POLL_MS = 1000;
 /**
  * The Sanremo YOU of a preparation method while a profile screen is open:
  * one connection for all of them, closed when the last one goes. The
- * firmware tells itself only through the telemetry of that connection.
+ * firmware tells itself only through the telemetry of that connection. A
+ * machine the brew holds open is used instead of a second connection.
  */
 @Service()
 export class SanremoMachines {
   private readonly preparations = inject(PreparationStore);
   private readonly httpClient = inject(HttpClient);
   private readonly sessions = new Map<string, Session>();
+  private readonly lent = new Map<string, SanremoYOUDevice>();
+
+  /**
+   * The brew lends its connected machine while it holds it; the screens
+   * opened meanwhile use it. Returns the call that gives it back.
+   */
+  public lend(uuid: string, device: SanremoYOUDevice): () => void {
+    this.lent.set(uuid, device);
+    return () => {
+      if (this.lent.get(uuid) === device) {
+        this.lent.delete(uuid);
+      }
+    };
+  }
 
   /** Undefined when the method has no Sanremo YOU with an address. */
   public use(uuid: string, destroyRef: DestroyRef): SanremoMachine | undefined {
@@ -69,6 +86,7 @@ export class SanremoMachines {
   }
 
   private open(uuid: string): Session | undefined {
+    const borrowed = this.lent.get(uuid);
     const stored = this.preparations
       .entries()
       .find((entry) => entry.config.uuid === uuid);
@@ -79,14 +97,17 @@ export class SanremoMachines {
     ) {
       return undefined;
     }
-    const device = makePreparationDevice(
-      PreparationDeviceType.SANREMO_YOU,
-      this.httpClient,
-      toLegacyPreparation(stored),
-    ) as SanremoYOUDevice;
+    const device =
+      borrowed ??
+      (makePreparationDevice(
+        PreparationDeviceType.SANREMO_YOU,
+        this.httpClient,
+        toLegacyPreparation(stored),
+      ) as SanremoYOUDevice);
     const detected = signal(device.isYoumodDetected());
     const session: Session = {
       device,
+      owned: !borrowed,
       detected,
       users: 0,
       timer: setInterval(
@@ -95,8 +116,10 @@ export class SanremoMachines {
       ),
     };
     this.sessions.set(uuid, session);
-    // A machine that is off or away is no error here: it is just not detected.
-    device.connectToSocket().catch(() => false);
+    if (session.owned) {
+      // A machine that is off or away is no error here: it is just not detected.
+      device.connectToSocket().catch(() => false);
+    }
     return session;
   }
 
@@ -106,7 +129,9 @@ export class SanremoMachines {
       return;
     }
     clearInterval(session.timer);
-    session.device.disconnectSocket();
+    if (session.owned) {
+      session.device.disconnectSocket();
+    }
     this.sessions.delete(uuid);
   }
 }

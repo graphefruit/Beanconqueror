@@ -42,6 +42,7 @@ import moment from 'moment';
 import { BrewModalImportShotGaggimateComponent } from '../../../app/brew/brew-modal-import-shot-gaggimate/brew-modal-import-shot-gaggimate.component';
 import { BrewModalImportShotGaggiuinoComponent } from '../../../app/brew/brew-modal-import-shot-gaggiuino/brew-modal-import-shot-gaggiuino.component';
 import { BrewModalImportShotMeticulousComponent } from '../../../app/brew/brew-modal-import-shot-meticulous/brew-modal-import-shot-meticulous.component';
+import { SanremoMachines } from '../../../app/sanremo/sanremo-machines.service';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -226,6 +227,8 @@ export class BrewBrewingPreparationDeviceComponent
   @Input() public baristamode = false;
 
   private readonly device = signal<ConnectedMachine | undefined>(undefined);
+  /** Gives the Sanremo YOU lent to the profile screens back. */
+  private giveBackSanremo: (() => void) | undefined;
   private readonly shownMachine = signal<ShownMachine>({
     connected: undefined,
     type: undefined,
@@ -771,7 +774,19 @@ export class BrewBrewingPreparationDeviceComponent
     await this.uiAlert.hideLoadingSpinner();
   }
 
+  /** The profile screens opened meanwhile use this machine, not a second connection. */
+  private lendSanremo(device: SanremoYOUDevice): void {
+    const machine = this.data.getPreparation()?.config?.uuid;
+    if (machine) {
+      this.giveBackSanremo = this.injector
+        .get(SanremoMachines)
+        .lend(machine, device);
+    }
+  }
+
   private async disconnectCurrentDevice() {
+    this.giveBackSanremo?.();
+    this.giveBackSanremo = undefined;
     const device = this.device() || this.activeConnectingDevice;
     if (device) {
       if (device instanceof BluetoothPreparationDevice) {
@@ -1071,6 +1086,7 @@ export class BrewBrewingPreparationDeviceComponent
       async () => {
         await this.uiAlert.hideLoadingSpinner();
         this.device.set(connectedDevice);
+        this.lendSanremo(connectedDevice);
       },
       async () => {
         await this.uiAlert.hideLoadingSpinner();

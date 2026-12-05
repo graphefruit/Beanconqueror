@@ -1013,15 +1013,6 @@ export class SanremoYOUDevice extends PreparationDevice {
     }
   }
 
-  public async setDose(_key: string, _value: number): Promise<boolean> {
-    try {
-      await this.api(`/api/doses/${_key}/${_value}`, parseSanremoResult);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   public getIdInfo(): Promise<SanremoIdInfo> {
     return this.api(SANREMO_PATH.id, parseSanremoIdInfo);
   }

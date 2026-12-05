@@ -81,21 +81,6 @@ describe('SanremoYOUDevice start, keep-alive and frames', () => {
     });
   });
 
-  describe('setting a dose', () => {
-    it('is false on an HTTP error answer, even when it carries a result', async () => {
-      answer({ result: true }, 500);
-      await expectAsync(device.setDose('key1', 40)).toBeResolvedTo(false);
-    });
-
-    it('is true when the machine takes the dose', async () => {
-      answer({ result: true });
-      await expectAsync(device.setDose('key1', 40)).toBeResolvedTo(true);
-      expect(String(fetch.calls.mostRecent().args[0])).toBe(
-        'http://192.168.1.20/api/doses/key1/40',
-      );
-    });
-  });
-
   describe('keep-alive', () => {
     beforeEach(() => {
       jasmine.clock().install();

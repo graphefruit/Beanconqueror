@@ -4,6 +4,7 @@ import { ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { SanremoMachines } from '../../../../app/sanremo/sanremo-machines.service';
 import { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceBrew } from '../../../../classes/brew/preparationDeviceBrew';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -55,9 +56,13 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
   /** What the sheets answer, in order: a value, or undefined for closed. */
   let answers: unknown[];
   let opened: { component: unknown; componentProps: Record<string, unknown> }[];
+  let lend: jasmine.Spy;
+  let giveBack: jasmine.Spy;
 
   beforeEach(async () => {
     youmodDetected = false;
+    giveBack = jasmine.createSpy('giveBack');
+    lend = jasmine.createSpy('lend').and.returnValue(giveBack);
     answers = [];
     opened = [];
     const modalController = {
@@ -111,6 +116,7 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
         { provide: UIBrewHelper, useValue: {} },
         { provide: EventQueueService, useValue: {} },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        { provide: SanremoMachines, useValue: { lend } },
         {
           provide: SanremoProfileStore,
           useValue: {
@@ -268,5 +274,15 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
         spokenKey: 'SANREMO_BREW.START_PLACE_NAMED_SPOKEN',
       }),
     );
+  });
+
+  it('lends the connected machine to the profile screens until it lets it go', async () => {
+    expect(lend).toHaveBeenCalledTimes(1);
+    expect(lend.calls.first().args[0]).toBe('espresso');
+    expect(giveBack).not.toHaveBeenCalled();
+
+    await component.ngOnDestroy();
+
+    expect(giveBack).toHaveBeenCalledTimes(1);
   });
 });

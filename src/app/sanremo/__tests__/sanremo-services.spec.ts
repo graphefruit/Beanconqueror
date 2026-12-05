@@ -121,6 +121,25 @@ describe('SanremoMachines', () => {
     machines.use('you', lifetime().ref);
     expect(connect).toHaveBeenCalledTimes(2);
   });
+
+  it('uses the machine the brew holds open instead of a second connection', async () => {
+    const held = Object.create(SanremoYOUDevice.prototype) as SanremoYOUDevice;
+    const giveBack = machines.lend('you', held);
+    const screen = lifetime();
+
+    const machine = machines.use('you', screen.ref);
+    await machine.upload(RECIPE.profile, 11, {});
+
+    expect(connect).not.toHaveBeenCalled();
+    expect(upload.calls.mostRecent().object).toBe(held);
+    screen.end();
+    // The brew keeps its connection.
+    expect(disconnect).not.toHaveBeenCalled();
+
+    giveBack();
+    machines.use('you', lifetime().ref);
+    expect(connect).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('SanremoProfileLinks', () => {
