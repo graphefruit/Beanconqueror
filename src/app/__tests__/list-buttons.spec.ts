@@ -91,7 +91,7 @@ const LISTS: ListPage[] = [
   {
     name: 'preparation methods',
     page: PreparationPage,
-    add: { en: 'Add preparation method', de: 'Brühmethode hinzufügen' },
+    add: { en: 'Add preparation method', de: 'Zubereitung hinzufügen' },
   },
   {
     name: 'water',

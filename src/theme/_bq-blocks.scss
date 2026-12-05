@@ -158,9 +158,11 @@ $bq-page: ':where(.bq-page):is(html *)';
   // the card, flush with its inner edge. Near the end of the screen Ionic
   // stretches the box to the bottom edge, so the menu draws its own surface
   // and the box stays clear.
+  // The page stays undimmed: the lifted card shows which entry the menu is of.
   ion-popover.bq-menu {
     --width: min(250px, calc(100% - 2 * var(--bq-gutter)));
     --background: transparent;
+    --backdrop-opacity: 0;
     --box-shadow: none;
     --offset-y: var(--bq-space-1);
   }

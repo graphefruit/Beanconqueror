@@ -347,10 +347,17 @@ const MOVES: Record<string, (index: number, count: number) => number> = {
      * by the class of its popover, which is there when Ionic measures it.
      */
     :host-context(ion-popover.bq-menu) {
+      /* Within the box Ionic gives it; the menu scrolls where it ends at the
+         bottom edge of the screen. */
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      max-height: 100%;
+
       .menu {
         box-sizing: border-box;
+        flex: 0 1 auto;
         min-height: 0;
-        max-height: 100%;
         overflow-y: auto;
         padding-block: var(--bq-space-1);
         border: 1px solid var(--bq-border-strong);
