@@ -170,3 +170,129 @@ export function afterBack(
 ): PreparationListState | undefined {
   return state.show === 'active' ? undefined : { ...state, show: 'active' };
 }
+
+/** A row of the list: a card, the head of the archived hits, the archive row. */
+export type ListRow<P> =
+  | {
+      readonly kind: 'card';
+      readonly key: string;
+      readonly item: P;
+      /** The first card names the gestures. */
+      readonly first: boolean;
+    }
+  | {
+      readonly kind: 'archiveHead';
+      readonly key: string;
+      readonly count: number;
+    }
+  | {
+      readonly kind: 'archiveRow';
+      readonly key: string;
+      readonly count: number;
+    };
+
+/**
+ * The rows of `list`: its cards, then the archived hits of a search under
+ * their head, else the archive row. Without `archive` (hidden in the
+ * settings) neither shows.
+ */
+export function listRows<P extends ListItem>(
+  list: PreparationList<P>,
+  state: PreparationListState,
+  archive: boolean,
+): ListRow<P>[] {
+  const card = (item: P, index: number): ListRow<P> => ({
+    kind: 'card',
+    key: item.config.uuid,
+    item,
+    first: index === 0,
+  });
+  const rows = list.items.map(card);
+  if (!archive) {
+    return rows;
+  }
+  if (list.archiveHits.length > 0) {
+    const head: ListRow<P> = {
+      kind: 'archiveHead',
+      key: 'archive-head',
+      count: list.archiveHits.length,
+    };
+    return [
+      ...rows,
+      head,
+      ...list.archiveHits.map((item) => card(item, rows.length + 1)),
+    ];
+  }
+  return showsArchiveRow(state, list.counts)
+    ? [
+        ...rows,
+        { kind: 'archiveRow', key: 'archive-row', count: list.counts.archive },
+      ]
+    : rows;
+}
+
+/** "4 of 11 methods" shows while a search, the archive or a filter narrows the list. */
+export function showsListStatus(state: PreparationListState): boolean {
+  return (
+    state.query.trim() !== '' ||
+    state.show !== DEFAULT_LIST_STATE.show ||
+    state.styles.length > 0
+  );
+}
+
+/** A chip under the search that names what narrows the list; removing it undoes that. */
+export interface ListChip {
+  readonly key: 'show' | 'styles';
+  /** Translation keys of the words of the chip. */
+  readonly labels: readonly string[];
+}
+
+const SHOW_KEYS: Record<ListShow, string> = {
+  active: 'PREPARATION_LIST_SHOW_ACTIVE',
+  archive: 'PREPARATION_LIST_SHOW_ARCHIVE',
+  all: 'PREPARATION_LIST_SHOW_ALL',
+};
+
+/** The words for what the list shows: current, archive, all. */
+export function showKey(show: ListShow): string {
+  return SHOW_KEYS[show];
+}
+
+/** The translation key of a style. */
+export function styleKey(style: PREPARATION_STYLE_TYPE): string {
+  return `PREPARATION_STYLE_${style.replace(' ', '_')}`;
+}
+
+/** The chips of `state`: the archive or all methods, the chosen styles. */
+export function activeChips(state: PreparationListState): ListChip[] {
+  const chips: ListChip[] = [];
+  if (state.show !== DEFAULT_LIST_STATE.show) {
+    chips.push({ key: 'show', labels: [showKey(state.show)] });
+  }
+  if (state.styles.length > 0) {
+    chips.push({ key: 'styles', labels: state.styles.map(styleKey) });
+  }
+  return chips;
+}
+
+/** `state` without what the chip `key` names. */
+export function withoutChip(
+  state: PreparationListState,
+  key: ListChip['key'],
+): PreparationListState {
+  return key === 'show'
+    ? { ...state, show: DEFAULT_LIST_STATE.show }
+    : { ...state, styles: [] };
+}
+
+const ORDER_KEYS: Record<ListSort, readonly [string, string]> = {
+  lastUsed: ['PREPARATION_LIST_ORDER_RECENT', 'PREPARATION_LIST_ORDER_UNUSED'],
+  name: ['PREPARATION_LIST_ORDER_AZ', 'PREPARATION_LIST_ORDER_ZA'],
+  style: ['PREPARATION_LIST_ORDER_STYLE', 'PREPARATION_LIST_ORDER_STYLE_BACK'],
+  brews: ['PREPARATION_LIST_ORDER_MOST', 'PREPARATION_LIST_ORDER_FEWEST'],
+};
+
+/** The order in the words of its sort: "Used last first", "Z to A". */
+export function orderKey(sort: ListSort, reversed: boolean): string {
+  return ORDER_KEYS[sort][reversed ? 1 : 0];
+}
