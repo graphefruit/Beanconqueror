@@ -73,6 +73,15 @@ export type SanremoStopResult =
 /** A machine on the local network opens the socket within milliseconds; a log showed one attempt hanging for 24 s. */
 const SANREMO_CONNECT_TIMEOUT_MS = 3000;
 const SANREMO_STOP_CHECK_MS = 100;
+/** The module drops an app it has not heard from for about 4 s. */
+const SANREMO_KEEP_ALIVE_MS = 3000;
+
+/** Start and stop answers carry no documented result; only an explicit false is a refusal. */
+function parseSanremoAction(data: unknown): void {
+  if ((data as { result?: unknown } | null)?.result === false) {
+    throw new SanremoApiError('REJECTED');
+  }
+}
 
 export class SanremoYOUDevice extends PreparationDevice {
   public scriptList: Array<{ INDEX: number; TITLE: string }> = [];
@@ -325,23 +334,12 @@ export class SanremoYOUDevice extends PreparationDevice {
     }
   }
 
-  public async startShot(_mode: SanremoYOUMode): Promise<any> {
-    try {
-      const options = {
-        url:
-          this.getPreparation().connectedPreparationDevice.url +
-          this.getApiEndpointForMode(_mode, 'start'),
-      };
-      CapacitorHttp.get(options)
-        .then((_response) => {
-          const responseJSON = _response.data;
-        })
-        .catch((_error) => {
-          this.logError('Error in startShot():', _error);
-        });
-    } catch (error) {
-      this.logError('Error in startShot():', error);
-    }
+  /** Rejects when the machine cannot be reached or refuses, so the brew can say so. */
+  public async startShot(_mode: SanremoYOUMode): Promise<void> {
+    await this.api(
+      this.getApiEndpointForMode(_mode, 'start'),
+      parseSanremoAction,
+    );
   }
 
   public async stopShot(_mode: SanremoYOUMode): Promise<any> {
@@ -517,7 +515,7 @@ export class SanremoYOUDevice extends PreparationDevice {
             } else {
               this.clearKeepAliveInterval();
             }
-          }, 5000);
+          }, SANREMO_KEEP_ALIVE_MS);
 
           if (hasPromiseBeenCalled === false) {
             resolve(true);
@@ -555,7 +553,7 @@ export class SanremoYOUDevice extends PreparationDevice {
                 (currentShotData.pumpPress / 10).toFixed(2),
               );
             }
-            if (this.sanremoShotData.groupStatus === 0) {
+            if (currentShotData.groupStatus === 0) {
               //Currently if the sanremo you is attached to the water line, it would report pressure like 1 bar because of the line pressure, which is correctly
               //To avoid this kind of issue, we overwrite the pressure when the groupstatus gets to 0 we reset the press on our side :)
               currentShotData.pumpPress = 0;
@@ -933,19 +931,9 @@ export class SanremoYOUDevice extends PreparationDevice {
 
   public async setDose(_key: string, _value: number): Promise<boolean> {
     try {
-      const options = {
-        url:
-          this.getPreparation().connectedPreparationDevice.url +
-          '/api/doses/' +
-          _key +
-          '/' +
-          _value,
-      };
-      const response: HttpResponse = await CapacitorHttp.get(options);
-      const responseJSON = response.data;
-      return responseJSON.result;
-    } catch (error) {
-      this.logError('Error in setDose():', error);
+      await this.api(`/api/doses/${_key}/${_value}`, parseSanremoResult);
+      return true;
+    } catch {
       return false;
     }
   }

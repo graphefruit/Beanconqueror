@@ -2354,19 +2354,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       const prepDeviceCall: SanremoYOUDevice = this.brewComponent
         .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
 
-      if (
-        this.data.preparationDeviceBrew?.params.selectedMode !==
-          SanremoYOUMode.LISTENING &&
-        this.data.preparationDeviceBrew?.params.selectedMode !==
-          SanremoYOUMode.LISTENING_AND_CONTROLLING
-      ) {
-        prepDeviceCall
-          .startShot(this.data.preparationDeviceBrew?.params.selectedMode)
-          .catch((_msg) => {
-            this.uiLog.log('We could not start shot on sanremo: ' + _msg);
-            this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
-          });
-      }
+      this.startShotOnSanremoYOU(prepDeviceCall);
 
       if (
         this.settings.bluetooth_scale_maximize_on_start_timer === true &&
@@ -3074,6 +3062,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     } else {
       // We weight for the normal "setFlow" to stop the detection of the graph, there then aswell is the stop fetch of the xenia triggered.
     }
+  }
+
+  /** Starts the chosen program; listening modes leave the start to the machine. */
+  private startShotOnSanremoYOU(prepDeviceCall: SanremoYOUDevice): void {
+    const mode = this.data.preparationDeviceBrew?.params.selectedMode;
+    if (
+      mode === SanremoYOUMode.LISTENING ||
+      mode === SanremoYOUMode.LISTENING_AND_CONTROLLING
+    ) {
+      return;
+    }
+    prepDeviceCall.startShot(mode).catch((_msg) => {
+      this.uiLog.log('We could not start shot on sanremo: ' + _msg);
+      this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
+    });
   }
 
   private stopShotOnSanremoYOU(
