@@ -21,6 +21,7 @@ import { ListRowComponent } from '../list-row.component';
     <span bqLead>Bild</span>
     <span bqValues>Werte</span>
     <span class="added">Leiste</span>
+    <a bqExtra href="#detail" class="extra-link">Alle Details</a>
   </app-list-row>`,
 })
 class HostComponent {
@@ -86,8 +87,13 @@ describe('ListRowComponent', () => {
   it('puts the bar of an open card right below its head, before the values', async () => {
     const values = element().querySelector('.values');
     expect(head().contains(values)).toBeFalse();
-    expect(values.getAttribute('aria-hidden')).toBe('true');
-    expect(values.textContent).toContain('Werte');
+    expect(
+      element().querySelector('.values .shown > [aria-hidden="true"]')
+        .textContent,
+    ).toContain('Werte');
+    expect(
+      element().querySelector('.values .more').getAttribute('aria-hidden'),
+    ).toBe('true');
 
     head().click();
     await settle();
@@ -96,6 +102,19 @@ describe('ListRowComponent', () => {
       (part) => part.className.split(' ')[0],
     );
     expect(parts).toEqual(['head', 'panel', 'values']);
+  });
+
+  it('adds what an open card shows below its values, reachable and above the head', async () => {
+    expect(element().querySelector('.extra-link')).toBeNull();
+
+    head().click();
+    await settle();
+
+    const extra = element().querySelector('.values .shown .extra');
+    expect(extra.querySelector('.extra-link').textContent).toBe('Alle Details');
+    expect(extra.closest('[aria-hidden]')).toBeNull();
+    expect(getComputedStyle(extra).position).toBe('relative');
+    expect(getComputedStyle(extra).zIndex).toBe('1');
   });
 
   it('names the gesture in words on the first card only', async () => {

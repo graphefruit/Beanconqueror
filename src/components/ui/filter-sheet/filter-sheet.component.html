@@ -1,0 +1,80 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    <ion-buttons slot="start">
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close($event.target, false)">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+    <ion-title>
+      <h1 class="title">{{ 'LIST_FILTER_TITLE' | translate }}</h1>
+    </ion-title>
+    <ion-buttons slot="end">
+      <ion-button class="reset" [disabled]="!dirty()" (click)="reset()">{{ 'LIST_FILTER_RESET' | translate }}</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  <fieldset>
+    <legend class="legend">{{ 'LIST_FILTER_SORT' | translate }}</legend>
+    <ion-list class="bq-rows">
+      <ion-radio-group [value]="sort()" (ionChange)="chooseSort($event.detail.value)">
+        @for (option of model().sorts; track option.value) {
+          <ion-item>
+            <ion-radio [value]="option.value" justify="start" labelPlacement="end">{{ option.label }}</ion-radio>
+          </ion-item>
+        }
+      </ion-radio-group>
+    </ion-list>
+  </fieldset>
+  <fieldset class="order">
+    <legend class="legend">{{ 'LIST_FILTER_ORDER' | translate }}</legend>
+    <ion-list class="bq-rows">
+      <ion-radio-group [value]="order()" (ionChange)="chooseOrder($event.detail.value)">
+        @for (label of orders(); track $index) {
+          <ion-item>
+            <ion-radio [value]="'' + $index" justify="start" labelPlacement="end">{{ label }}</ion-radio>
+          </ion-item>
+        }
+      </ion-radio-group>
+    </ion-list>
+  </fieldset>
+  @if (model().shows.length > 0) {
+    <fieldset class="apart">
+      <legend class="legend">{{ 'LIST_FILTER_SHOW' | translate }}</legend>
+      <ion-segment [value]="show()" (ionChange)="chooseShow($event.detail.value)">
+        @for (option of model().shows; track option.value) {
+          <ion-segment-button [value]="option.value">
+            <!-- The count is said with the option and shown in the line below. -->
+            <ion-label>{{ option.label }}<span class="visually-hidden">, {{ option.count }}</span></ion-label>
+          </ion-segment-button>
+        }
+      </ion-segment>
+      <p class="counts" aria-hidden="true">{{ counts() }}</p>
+    </fieldset>
+  }
+  @if (model().groups.length > 0) {
+    <section class="apart" aria-labelledby="filter-sheet-properties">
+      <h2 id="filter-sheet-properties" class="legend">{{ 'LIST_FILTER_PROPERTIES' | translate }}</h2>
+      @for (group of model().groups; track group.title; let index = $index) {
+        <div class="group" role="group" [attr.aria-labelledby]="'filter-sheet-group-' + index">
+          <h3 class="legend" [id]="'filter-sheet-group-' + index">{{ group.title }}</h3>
+          <div class="chips">
+            @for (option of group.options; track option.value) {
+              <button type="button" class="chip" [attr.aria-pressed]="picked().includes(option.value)" (click)="toggle(option.value)">
+                {{ option.label }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </section>
+  }
+</ion-content>
+<ion-footer>
+  <div class="foot">
+    <ion-button class="bq-primary" color="accent" expand="block" (click)="close($event.target, true)">
+      {{ 'LIST_FILTER_APPLY' | translate: { result: result() } }}
+    </ion-button>
+    <span class="visually-hidden" role="status">{{ result() }}</span>
+  </div>
+</ion-footer>

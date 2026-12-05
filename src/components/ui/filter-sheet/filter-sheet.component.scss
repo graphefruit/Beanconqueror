@@ -1,0 +1,115 @@
+// Sections 8 below the head, the order 12 below the sort, the others 24;
+// legends 14/600 in the secondary text, 8 above their rows.
+.title {
+  margin: 0;
+  font-size: var(--bq-type-subhead);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+}
+
+.reset {
+  font-weight: 600;
+}
+
+ion-content {
+  --padding-top: var(--bq-space-2);
+  --padding-bottom: var(--bq-space-4);
+  --padding-start: var(--bq-gutter);
+  --padding-end: var(--bq-gutter);
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.order {
+  margin-block-start: var(--bq-space-3);
+}
+
+.apart {
+  margin-block-start: var(--bq-section-gap);
+}
+
+.legend {
+  margin: 0;
+  padding: 0 0 var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// The rows reach the edges of the content, which has the gutter already.
+ion-list.bq-rows {
+  margin: 0;
+}
+
+ion-radio::part(label) {
+  white-space: normal;
+}
+
+.counts {
+  margin: var(--bq-space-1) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.group {
+  margin-block-start: var(--bq-space-3);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+}
+
+// 32 visible, a touch target of 44 around it; picked filled in ink.
+.chip {
+  position: relative;
+  min-height: var(--bq-space-8);
+  padding: var(--bq-space-1) var(--bq-space-3);
+  border: 1px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-card);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-caption);
+  font-weight: 500;
+  line-height: var(--bq-leading-caption);
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--bq-space-1) / 2) 0;
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--bq-text-primary);
+    background: var(--bq-text-primary);
+    color: var(--bq-surface-page);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.foot {
+  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
+  border-block-start: 1px solid var(--bq-border-card);
+  background: var(--bq-surface-page);
+
+  ion-button {
+    margin: 0;
+  }
+}
