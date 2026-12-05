@@ -157,6 +157,59 @@ describe('PreparationDetailPage', () => {
     expect(navigateBack).toHaveBeenCalledTimes(1);
   });
 
+  it('goes back once when the deleted method leaves the store and reports it gone', async () => {
+    const page = await open();
+    actions.run.and.callFake((_preparation, _role, gone) => {
+      entries.set(entries().slice(1));
+      TestBed.tick();
+      gone();
+      return Promise.resolve(false);
+    });
+
+    await page.act(PREPARATION_ACTION.DELETE);
+    TestBed.tick();
+    await Promise.resolve();
+
+    expect(navigateBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the machine again only when the method or its machine changes', async () => {
+    await open('b');
+    const [a, b, c] = entries();
+    entries.set([a, { ...b, note: 'Descaled' }, c]);
+    TestBed.tick();
+    expect(actions.readPower.calls.count()).toBe(1);
+
+    entries.set([
+      a,
+      {
+        ...b,
+        connectedPreparationDevice: { ...SANREMO, url: 'http://other' },
+      },
+      c,
+    ]);
+    TestBed.tick();
+    expect(actions.readPower.calls.count()).toBe(2);
+  });
+
+  it('keeps the answer of the newest question to the machine', async () => {
+    let answerFirst: (power: MachinePower) => void = () => undefined;
+    configure([route('b')]);
+    actions.readPower.and.returnValues(
+      new Promise<MachinePower>((resolve) => (answerFirst = resolve)),
+      Promise.resolve('on'),
+    );
+    const fixture = TestBed.createComponent(PreparationDetailPage);
+    await fixture.whenStable();
+    const page = fixture.componentInstance as unknown as PageView;
+
+    await page.switchOn();
+    answerFirst('offline');
+    await Promise.resolve();
+
+    expect(page.power()).toBe('on');
+  });
+
   it('switches the machine on, opens its settings and the fields', async () => {
     const page = await open('b');
 

@@ -34,6 +34,7 @@ import {
   preparationBar,
   PreparationRole,
 } from '../../../stores/preparations/preparation-action-rules';
+import { machineAsked } from '../../../stores/preparations/preparation-detail-rules';
 import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { PreparationDetailActions } from './preparation-detail-actions';
@@ -183,7 +184,14 @@ export class PreparationDetailPage {
       ? preparationBar(preparation)[1]
       : undefined;
   });
+  private readonly asked = computed(() => {
+    const preparation = this.preparation();
+    return preparation ? machineAsked(preparation) : undefined;
+  });
   private shown = false;
+  private leaving = false;
+  /** Only the answer to the newest question is shown. */
+  private question = 0;
 
   public constructor() {
     addIcons({ closeOutline, flashOutline });
@@ -196,10 +204,10 @@ export class PreparationDetailPage {
         void untracked(() => this.leave());
       }
     });
-    // The state of the machine is asked once the method is known.
+    // The state of the machine is asked once the method is known, and
+    // again when its machine changes.
     effect(() => {
-      const uuid = this.preparation()?.config.uuid;
-      if (uuid) {
+      if (this.asked()) {
         untracked(() => void this.readPower());
       }
     });
@@ -269,14 +277,20 @@ export class PreparationDetailPage {
     if (!preparation) {
       return;
     }
+    const question = ++this.question;
     this.power.set('checking');
     const power = await this.actions.readPower(preparation);
-    if (!this.destroyed()) {
+    if (!this.destroyed() && question === this.question) {
       this.power.set(power);
     }
   }
 
+  /** Once: a deleted method is both gone from the store and reported gone. */
   protected async leave(): Promise<void> {
+    if (this.leaving) {
+      return;
+    }
+    this.leaving = true;
     if (this.hostModal) {
       await this.hostModal.dismiss(undefined, 'closed');
     } else {

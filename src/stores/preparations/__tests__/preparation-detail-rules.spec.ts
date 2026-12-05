@@ -5,6 +5,7 @@ import {
   detailMachine,
   detailTools,
   lastSuccess,
+  machineAsked,
   ownFieldCount,
   preparationUsageFacts,
   showsNote,
@@ -265,5 +266,33 @@ describe('detailMachine', () => {
       state: undefined,
       switchOn: false,
     });
+  });
+});
+
+describe('machineAsked', () => {
+  const sanremo = (url: string) =>
+    storedPreparation('p1', {
+      connectedPreparationDevice: {
+        type: PreparationDeviceType.SANREMO_YOU,
+        url,
+        bluetoothId: '',
+        bluetoothName: '',
+        customParams: {},
+      },
+    });
+
+  it('stays the same for another note, and changes with the method or its machine', () => {
+    const asked = machineAsked(sanremo('http://a'));
+
+    const noted: IPreparation = { ...sanremo('http://a'), note: 'new' };
+    expect(machineAsked(noted)).toBe(asked);
+    expect(machineAsked(sanremo('http://b'))).not.toBe(asked);
+    expect(
+      machineAsked({
+        ...sanremo('http://a'),
+        config: { ...sanremo('').config, uuid: 'p2' },
+      }),
+    ).not.toBe(asked);
+    expect(machineAsked(storedPreparation('p1'))).not.toBe(asked);
   });
 });

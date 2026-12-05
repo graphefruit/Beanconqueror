@@ -258,3 +258,20 @@ export function detailMachine(
     switchOn: switchable && !preparation.finished && state === 'standby',
   };
 }
+
+/**
+ * What the detail asks for the state of a machine: the method and the
+ * address of its machine. It is asked again when this changes, not for every
+ * other change to the method.
+ */
+export function machineAsked(
+  preparation: Pick<
+    DeepReadonly<IPreparation>,
+    'config' | 'connectedPreparationDevice'
+  >,
+): string {
+  const device = preparation.connectedPreparationDevice;
+  return [preparation.config.uuid, device?.type ?? '', device?.url ?? ''].join(
+    ' ',
+  );
+}

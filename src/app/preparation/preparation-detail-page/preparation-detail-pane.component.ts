@@ -22,6 +22,7 @@ import {
   preparationBar,
   PreparationRole,
 } from '../../../stores/preparations/preparation-action-rules';
+import { machineAsked } from '../../../stores/preparations/preparation-detail-rules';
 import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationDetailActions } from './preparation-detail-actions';
 import { PreparationDetailViewComponent } from './preparation-detail-view.component';
@@ -106,13 +107,16 @@ export class PreparationDetailPaneComponent {
     })),
   );
 
+  private readonly asked = computed(() => machineAsked(this.preparation()));
+  /** Only the answer to the newest question is shown. */
+  private question = 0;
+
   public constructor() {
     inject(DestroyRef).onDestroy(() => this.destroyed.set(true));
+    // Asked again for another method shown in the column, or another machine.
     effect(() => {
-      // Asked again for another method shown in the column.
-      if (this.preparation().config.uuid) {
-        untracked(() => void this.readPower());
-      }
+      this.asked();
+      untracked(() => void this.readPower());
     });
   }
 
@@ -155,9 +159,10 @@ export class PreparationDetailPaneComponent {
   }
 
   private async readPower(): Promise<void> {
+    const question = ++this.question;
     this.power.set('checking');
     const power = await this.actions.readPower(this.preparation());
-    if (!this.destroyed()) {
+    if (!this.destroyed() && question === this.question) {
       this.power.set(power);
     }
   }

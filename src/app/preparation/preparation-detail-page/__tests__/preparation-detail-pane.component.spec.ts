@@ -5,6 +5,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { PREPARATION_ACTION } from '../../../../enums/preparations/preparationAction';
 import { storedPreparation } from '../../../../stores/preparations/__tests__/preparation-fixtures';
+import { MachinePower } from '../../../../stores/preparations/preparation-device-rules';
 import { PreparationDetailActions } from '../preparation-detail-actions';
 import { PreparationDetailPaneComponent } from '../preparation-detail-pane.component';
 import { PreparationDetailViewComponent } from '../preparation-detail-view.component';
@@ -12,6 +13,7 @@ import { PreparationDetailViewComponent } from '../preparation-detail-view.compo
 /** What the tests reach of the pane beyond its template. */
 interface PaneView {
   bar(): { id: string; label: string }[];
+  power(): MachinePower;
   menuOpen(): boolean;
   act(role: string): Promise<void>;
   more(event: MouseEvent): Promise<void>;
@@ -94,5 +96,26 @@ describe('PreparationDetailPaneComponent', () => {
 
     expect(actions.switchPower.calls.allArgs()).toEqual([[v60, 'on']]);
     expect(actions.fields.calls.allArgs()).toEqual([[v60]]);
+  });
+
+  it('asks again for another method, and keeps the state of the method shown', async () => {
+    let answerFirst: (power: MachinePower) => void = () => undefined;
+    actions.readPower.and.returnValues(
+      new Promise<MachinePower>((resolve) => (answerFirst = resolve)),
+      Promise.resolve('on'),
+    );
+    fixture.componentRef.setInput('preparation', { ...v60, note: 'other' });
+    await fixture.whenStable();
+    expect(actions.readPower.calls.count()).toBe(1);
+
+    fixture.componentRef.setInput('preparation', storedPreparation('b'));
+    await fixture.whenStable();
+    fixture.componentRef.setInput('preparation', storedPreparation('c'));
+    await fixture.whenStable();
+    answerFirst('offline');
+    await Promise.resolve();
+
+    expect(actions.readPower.calls.count()).toBe(3);
+    expect(pane.power()).toBe('on');
   });
 });
