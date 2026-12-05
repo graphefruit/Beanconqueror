@@ -1,44 +1,49 @@
+import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 describe('BrewBrewingGraphComponent Sanremo start', () => {
-  let component: any;
-  let uiToast: jasmine.SpyObj<any>;
-  let device: jasmine.SpyObj<any>;
+  let component: { startShotOnSanremoYOU: (device: SanremoYOUDevice) => void };
+  let showInfoToast: jasmine.Spy;
+  let startShot: jasmine.Spy;
+  let startSlot: jasmine.Spy;
+  let device: SanremoYOUDevice;
 
   function setup(selectedMode: SanremoYOUMode, slot?: number) {
-    device = jasmine.createSpyObj('Device', ['startShot', 'startSlot']);
-    uiToast = jasmine.createSpyObj('UIToast', ['showInfoToast']);
+    startShot = jasmine.createSpy('startShot');
+    startSlot = jasmine.createSpy('startSlot');
+    device = { startShot, startSlot } as unknown as SanremoYOUDevice;
+    showInfoToast = jasmine.createSpy('showInfoToast');
     component = Object.assign(
-      Object.create(BrewBrewingGraphComponent.prototype),
+      Object.create(BrewBrewingGraphComponent.prototype) as object,
       {
-        uiToast,
+        uiToast: { showInfoToast },
         uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
         data: { preparationDeviceBrew: { params: { selectedMode, slot } } },
       },
-    );
+    ) as unknown as typeof component;
   }
   const flush = () => new Promise((resolve) => setTimeout(resolve));
 
   it('tells the user when the machine did not start the shot', async () => {
     setup(SanremoYOUMode.PROFILE_P1_CONTROLLING);
-    device.startShot.and.rejectWith(new Error('UNREACHABLE'));
+    startShot.and.rejectWith(new Error('UNREACHABLE'));
     component.startShotOnSanremoYOU(device);
     await flush();
-    expect(device.startShot).toHaveBeenCalledOnceWith(
+    expect(startShot).toHaveBeenCalledOnceWith(
       SanremoYOUMode.PROFILE_P1_CONTROLLING,
     );
-    expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith(
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
       'PREPARATION_DEVICE.SHOT_START_FAILED',
     );
   });
 
   it('shows nothing when the shot started', async () => {
     setup(SanremoYOUMode.MANUAL_CONTROLLING);
-    device.startShot.and.resolveTo();
+    startShot.and.resolveTo();
     component.startShotOnSanremoYOU(device);
     await flush();
-    expect(uiToast.showInfoToast).not.toHaveBeenCalled();
+    expect(showInfoToast).not.toHaveBeenCalled();
   });
 
   for (const mode of [
@@ -48,26 +53,26 @@ describe('BrewBrewingGraphComponent Sanremo start', () => {
     it(`leaves the start to the machine in ${mode}`, () => {
       setup(mode);
       component.startShotOnSanremoYOU(device);
-      expect(device.startShot).not.toHaveBeenCalled();
+      expect(startShot).not.toHaveBeenCalled();
     });
   }
 
   it('starts the chosen place over the custom firmware', async () => {
     setup(SanremoYOUMode.SLOT_CONTROLLING, 12);
-    device.startSlot.and.resolveTo();
+    startSlot.and.resolveTo();
     component.startShotOnSanremoYOU(device);
     await flush();
-    expect(device.startSlot).toHaveBeenCalledOnceWith(12);
-    expect(device.startShot).not.toHaveBeenCalled();
-    expect(uiToast.showInfoToast).not.toHaveBeenCalled();
+    expect(startSlot).toHaveBeenCalledOnceWith(12);
+    expect(startShot).not.toHaveBeenCalled();
+    expect(showInfoToast).not.toHaveBeenCalled();
   });
 
   it('tells the user when the place could not be started', async () => {
     setup(SanremoYOUMode.SLOT_CONTROLLING, 12);
-    device.startSlot.and.rejectWith(new Error('NOT_CUSTOM'));
+    startSlot.and.rejectWith(new Error('NOT_CUSTOM'));
     component.startShotOnSanremoYOU(device);
     await flush();
-    expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith(
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
       'PREPARATION_DEVICE.SHOT_START_FAILED',
     );
   });
