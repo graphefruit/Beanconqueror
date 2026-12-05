@@ -1,7 +1,9 @@
+// Room above and below for the targets of the outer chips.
 [role='group'] {
   display: flex;
   flex-wrap: wrap;
   gap: var(--bq-space-2);
+  padding-block: var(--bq-space-1);
 }
 
 // 32 high to the eye, a 44 target to the finger: the target reaches into the

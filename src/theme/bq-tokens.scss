@@ -310,6 +310,8 @@ $bq-font-stack-base:
   --bq-type-screen-title: min(var(--bq-type-title), 28px);
   // Title of a sub page head (.bq-head), between a back button and actions.
   --bq-type-head-title: min(var(--bq-type-lead), 18px);
+  // Title of a sheet head (.bq-head--sheet), at the start beside Close.
+  --bq-type-sheet-title: min(var(--bq-type-subhead), 20px);
 
   // Line heights, unitless so they scale with the font size.
   --bq-leading-display: 1.2;

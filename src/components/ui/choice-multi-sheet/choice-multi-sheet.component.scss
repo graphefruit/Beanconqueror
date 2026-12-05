@@ -6,8 +6,9 @@ ion-searchbar.search {
   padding: var(--bq-space-2) var(--bq-gutter);
 }
 
-ion-list.bq-rows:first-child {
-  margin-top: var(--bq-space-2);
+// The first card sits right under the head, as in the concept's sheets.
+ion-content > ion-list.bq-rows:first-child {
+  margin-top: 0;
 }
 
 ion-checkbox {
@@ -37,8 +38,10 @@ ion-icon[slot='start'] {
 }
 
 // A text button of the head in coral, as on every head of the concept.
+// Ionic draws a button of a toolbar in the toolbar's colour first.
 ion-toolbar ion-button.bq-text {
   --color: var(--bq-text-accent);
+  --ion-toolbar-color: var(--bq-text-accent);
   font-weight: 600;
   letter-spacing: normal;
 }

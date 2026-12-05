@@ -26,7 +26,7 @@
       <p class="intro">{{ 'PREPARATION_FORM_TYPE_CHANGE_INTRO' | translate: { name: methodName() } }}</p>
     }
     <ion-searchbar
-      class="search"
+      class="search bq-field"
       [placeholder]="'PREPARATION_FORM_TYPE_SEARCH' | translate"
       [value]="query()"
       (ionInput)="query.set($any($event).detail.value ?? '')"

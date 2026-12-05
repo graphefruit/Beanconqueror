@@ -24,7 +24,7 @@
     <span class="field-label" id="preparation-form-name-label">{{ 'PREPARATION_FORM_NAME' | translate }}</span>
     <ion-input
       id="preparation-form-name"
-      class="field-input"
+      class="field-input bq-field"
       aria-labelledby="preparation-form-name-label"
       [formField]="prepForm.name"
       [errorText]="'NAME_REQUIRED' | translate"
@@ -102,7 +102,7 @@
       <ion-list class="bq-rows" inset>
         <ion-radio-group [value]="draft().preset" (ionChange)="setPreset($any($event).detail.value)">
           @for (preset of presets(); track preset.value) {
-            <ion-item>
+            <ion-item lines="full">
               <ion-radio [value]="preset.value" justify="start" label-placement="end" [attr.aria-label]="preset.say">
                 <span class="preset-title"
                   >{{ preset.title }}@if (preset.count) {

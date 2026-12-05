@@ -76,8 +76,8 @@ export const SEARCH_FROM = 9;
     IonToolbar,
   ],
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head">
+    <ion-header class="ion-no-border">
+      <ion-toolbar class="bq-head bq-head--sheet">
         <ion-buttons slot="start">
           <ion-button
             class="close"
@@ -123,7 +123,13 @@ export const SEARCH_FROM = 9;
             </ion-button>
           </ion-item>
         } @else {
-          <ion-item button detail="false" class="new" (click)="startAdding()">
+          <ion-item
+            button
+            detail="false"
+            lines="none"
+            class="new"
+            (click)="startAdding()"
+          >
             <ion-icon slot="start" name="add" aria-hidden="true" />
             <span class="bq-action">{{ addLabel() }}</span>
           </ion-item>
@@ -131,7 +137,7 @@ export const SEARCH_FROM = 9;
       </ion-list>
       @if (searchable()) {
         <ion-searchbar
-          class="search"
+          class="search bq-field"
           [placeholder]="searchLabel()"
           [value]="query()"
           (ionInput)="query.set($any($event).detail.value ?? '')"
@@ -141,7 +147,7 @@ export const SEARCH_FROM = 9;
         <h2 class="bq-section-title">{{ section.title }}</h2>
         <ion-list class="bq-rows" inset>
           @for (option of section.options; track option.value) {
-            <ion-item>
+            <ion-item lines="full">
               <ion-checkbox
                 justify="start"
                 label-placement="end"
