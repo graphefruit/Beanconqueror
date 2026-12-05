@@ -95,6 +95,7 @@ import {
   withStoredTools,
   withType,
 } from '../../../stores/preparations/preparation-form-rules';
+import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import {
   preparationIcon,
   toolUses,
@@ -106,7 +107,6 @@ import {
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { PreparationAddComponent } from '../preparation-add/preparation-add.component';
-import { PreparationCustomParametersComponent } from '../preparation-custom-parameters/preparation-custom-parameters.component';
 import { PreparationToolsComponent } from '../preparation-tools/preparation-tools.component';
 
 const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
@@ -118,11 +118,6 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
 
 /** Names of a tool row before "…". */
 const SUMMARY_NAMES = 3;
-
-/** Text key of the name of a style. */
-export function styleKey(style: PREPARATION_STYLE_TYPE): string {
-  return `PREPARATION_STYLE_${style.replace(' ', '_')}`;
-}
 
 /**
  * One form for adding, editing and duplicating a preparation method (V4
@@ -610,13 +605,7 @@ export class PreparationFormComponent implements OnInit {
     if (!stored) {
       return;
     }
-    const modal = await this.modalController.create({
-      component: PreparationCustomParametersComponent,
-      componentProps: { preparation: stored },
-      id: PreparationCustomParametersComponent.COMPONENT_ID,
-    });
-    await modal.present();
-    await modal.onWillDismiss();
+    await this.uiPreparationHelper.editCustomParameters(stored);
     this.focusRow('preparation-form-fields');
   }
 

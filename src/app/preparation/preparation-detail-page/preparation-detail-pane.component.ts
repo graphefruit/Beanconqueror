@@ -17,14 +17,12 @@ import {
 } from '../../../components/ui/action-bar/action-bar.component';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import {
-  preparationBar,
-  PreparationRole,
-} from '../../../stores/preparations/preparation-action-rules';
+import { preparationBar } from '../../../stores/preparations/preparation-action-rules';
 import { machineAsked } from '../../../stores/preparations/preparation-detail-rules';
 import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
-import { PreparationDetailActions } from './preparation-detail-actions';
+import { PreparationMenu } from '../preparation-menu';
 import { PreparationDetailViewComponent } from './preparation-detail-view.component';
 
 /** Id of the title that names the right column (`app-split-view`). */
@@ -85,7 +83,8 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
   `,
 })
 export class PreparationDetailPaneComponent {
-  private readonly actions = inject(PreparationDetailActions);
+  private readonly menu = inject(PreparationMenu);
+  private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly destroyed = signal(false);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
@@ -121,36 +120,32 @@ export class PreparationDetailPaneComponent {
   }
 
   protected async act(role: string): Promise<void> {
-    await this.run(role as PreparationRole);
+    await this.run(role);
   }
 
   protected async more(event: MouseEvent): Promise<void> {
     this.menuOpen.set(true);
-    const role = await this.actions.pick(
-      this.preparation(),
-      this.power(),
-      event,
-    );
+    const role = await this.menu.pick(this.preparation(), event, 'more', true);
     this.menuOpen.set(false);
     await this.run(role);
   }
 
   protected async switchOn(): Promise<void> {
-    await this.actions.switchPower(this.preparation(), 'on');
+    await this.menu.switchPower(this.preparation(), 'on');
     await this.readPower();
   }
 
   protected async fields(): Promise<void> {
-    await this.actions.fields(this.preparation());
+    await this.uiPreparationHelper.editCustomParameters(this.preparation());
   }
 
   /** Edit opens in the column; the rest as on the page. */
-  private async run(role: PreparationRole | undefined): Promise<void> {
+  private async run(role: string | undefined): Promise<void> {
     if (role === PREPARATION_ACTION.EDIT) {
       this.edit.emit();
       return;
     }
-    const switched = await this.actions.run(this.preparation(), role, () =>
+    const switched = await this.menu.run(this.preparation(), role, () =>
       this.gone.emit(),
     );
     if (switched) {
@@ -161,7 +156,7 @@ export class PreparationDetailPaneComponent {
   private async readPower(): Promise<void> {
     const question = ++this.question;
     this.power.set('checking');
-    const power = await this.actions.readPower(this.preparation());
+    const power = await this.menu.readPower(this.preparation());
     if (!this.destroyed() && question === this.question) {
       this.power.set(power);
     }

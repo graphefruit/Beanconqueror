@@ -24,7 +24,6 @@ import {
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
-import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UILog } from '../../../services/uiLog';
@@ -32,7 +31,6 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { PreparationActionRunner } from '../../../stores/preparations/preparation-action-runner';
-import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import {
   LONG_PRESS_HINT_KEY,
   MACHINE_ANSWER_MS,
@@ -76,17 +74,16 @@ describe('PreparationMenu', () => {
   let items: PopoverItem[];
   let anchor: { element: Element; card?: boolean } | undefined;
   let runner: jasmine.SpyObj<PreparationActionRunner>;
-  let commands: jasmine.SpyObj<PreparationCommands>;
   let helper: jasmine.SpyObj<UIPreparationHelper>;
   let brewHelper: jasmine.SpyObj<UIBrewHelper>;
   let toast: jasmine.SpyObj<UIToast>;
-  let alert: jasmine.SpyObj<UIAlert>;
   let log: jasmine.SpyObj<UILog>;
   let navigateForward: jasmine.Spy;
   let device: jasmine.SpyObj<
     PreparationDevice & {
       deviceConnected: () => Promise<boolean>;
       isTurnedOff: () => boolean;
+      getOverview: () => Promise<unknown>;
     }
   >;
 
@@ -99,19 +96,15 @@ describe('PreparationMenu', () => {
     ]);
     runner.archive.and.resolveTo(true);
     runner.unarchive.and.resolveTo(true);
-    commands = jasmine.createSpyObj<PreparationCommands>('Commands', ['add']);
-    commands.add.and.resolveTo('copy');
     helper = jasmine.createSpyObj<UIPreparationHelper>('Helper', [
       'editPreparation',
-      'detailPreparation',
+      'duplicatePreparation',
     ]);
     brewHelper = jasmine.createSpyObj<UIBrewHelper>('BrewHelper', [
       'showAssociatedBrews',
       'addBrewWithPreparation',
     ]);
     toast = jasmine.createSpyObj<UIToast>('Toast', ['showInfoToast']);
-    alert = jasmine.createSpyObj<UIAlert>('Alert', ['showMessage']);
-    alert.showMessage.and.resolveTo();
     log = jasmine.createSpyObj<UILog>('Log', ['error']);
     navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     device = jasmine.createSpyObj('Device', [
@@ -119,6 +112,7 @@ describe('PreparationMenu', () => {
       'isTurnedOff',
       'turnOnMachine',
       'turnOffMachine',
+      'getOverview',
     ]);
     spyOn(Preparation.prototype, 'getConnectedDevice').and.returnValue(device);
     spyOn(ActionsPopoverComponent, 'pick').and.callFake((_modals, options) => {
@@ -138,11 +132,9 @@ describe('PreparationMenu', () => {
           },
         },
         { provide: PreparationActionRunner, useValue: runner },
-        { provide: PreparationCommands, useValue: commands },
         { provide: UIPreparationHelper, useValue: helper },
         { provide: UIBrewHelper, useValue: brewHelper },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        { provide: UIAlert, useValue: alert },
         { provide: UIToast, useValue: toast },
         { provide: UILog, useValue: log },
         { provide: ModalController, useValue: {} },
@@ -291,13 +283,19 @@ describe('PreparationMenu', () => {
     const gone = jasmine.createSpy('gone');
     await menu.run(entry, 'EDIT', gone);
     await menu.run(entry, 'DETAIL', gone);
+    await menu.run(entry, 'REPEAT', gone);
     await menu.run(entry, 'SHOW_BREWS', gone);
     await menu.run(entry, 'BREW', gone);
     await menu.run(entry, 'BARISTA', gone);
     await menu.run(entry, undefined, gone);
 
     expect(helper.editPreparation.calls.allArgs()).toContain([entry]);
-    expect(helper.detailPreparation.calls.allArgs()).toContain([entry]);
+    expect(navigateForward).toHaveBeenCalledWith([
+      '/home/profile/preparations',
+      'p1',
+    ]);
+    // Duplicate opens the form of a copy; only its "Save" adds it.
+    expect(helper.duplicatePreparation.calls.allArgs()).toEqual([[entry]]);
     expect(brewHelper.showAssociatedBrews.calls.allArgs()).toContain([
       'p1',
       'preparation',
@@ -332,25 +330,47 @@ describe('PreparationMenu', () => {
     expect(gone).toHaveBeenCalledTimes(3);
   });
 
-  it('duplicates the method without its machine and photos, and says so', async () => {
-    await menu.run(
-      method({ connectedPreparationDevice: SANREMO, attachments: ['a.jpg'] }),
-      'REPEAT',
-      () => undefined,
-    );
-    const copy = commands.add.calls.first().args[0];
-    expect(copy.name).toBe('COPY V60');
-    expect(copy.connectedPreparationDevice.type).toBe(
-      PreparationDeviceType.NONE,
-    );
-    expect(copy.attachments).toEqual([]);
-    expect(toast.showInfoToast.calls.allArgs()).toEqual([
-      ['TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY'],
-    ]);
+  it('asks only a machine that can be switched, a Xenia for its overview', async () => {
+    expect(await menu.readPower(method())).toBe('checking');
+    expect(
+      await menu.readPower(
+        method({
+          connectedPreparationDevice: {
+            ...SANREMO,
+            type: PreparationDeviceType.MOVE2,
+          },
+        }),
+      ),
+    ).toBe('checking');
+    expect(device.deviceConnected).not.toHaveBeenCalled();
 
-    commands.add.and.resolveTo(undefined);
-    await menu.run(method(), 'REPEAT', () => undefined);
-    expect(toast.showInfoToast.calls.count()).toBe(1);
-    expect(alert.showMessage.calls.count()).toBe(1);
+    device.getOverview.and.resolveTo({ MA_STATUS: 0 });
+    expect(
+      await menu.readPower(
+        method({
+          connectedPreparationDevice: {
+            ...SANREMO,
+            type: PreparationDeviceType.XENIA,
+          },
+        }),
+      ),
+    ).toBe('off');
+
+    device.deviceConnected.and.rejectWith(new Error('network'));
+    expect(
+      await menu.readPower(method({ connectedPreparationDevice: SANREMO })),
+    ).toBe('offline');
+    expect(menu.powers().get('p1')).toBe('offline');
+  });
+
+  it('tells whether the entry switched the machine, so its state is asked again', async () => {
+    device.turnOnMachine.and.resolveTo(true);
+    const sanremo = method({ connectedPreparationDevice: SANREMO });
+
+    expect(await menu.run(sanremo, 'TURN_MACHINE_ON', () => undefined)).toBe(
+      true,
+    );
+    expect(await menu.run(sanremo, 'EDIT', () => undefined)).toBe(false);
+    expect(await menu.run(sanremo, 'ARCHIVE', () => undefined)).toBe(false);
   });
 });

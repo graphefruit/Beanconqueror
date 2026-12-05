@@ -8,3 +8,8 @@ export const PREPARATIONS_PATH = '/home/profile/preparations';
 export function preparationDetailLink(uuid: string): string[] {
   return [PREPARATIONS_PATH, uuid];
 }
+
+/** The machine page of the method `uuid`. */
+export function preparationMachineLink(uuid: string): string[] {
+  return [...preparationDetailLink(uuid), 'machine'];
+}

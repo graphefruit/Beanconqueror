@@ -79,7 +79,7 @@ describe('PreparationPage', () => {
     menu.pick.and.resolveTo('ARCHIVE');
     menu.run.and.callFake((_entry, _role, gone) => {
       gone();
-      return Promise.resolve();
+      return Promise.resolve(false);
     });
     announce = jasmine.createSpy('announce');
     update = jasmine

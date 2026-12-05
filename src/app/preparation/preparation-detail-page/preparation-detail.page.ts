@@ -26,19 +26,20 @@ import { closeOutline, flashOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { HeaderComponent } from '../../../components/header/header.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import {
-  preparationBar,
-  PreparationRole,
-} from '../../../stores/preparations/preparation-action-rules';
+import { preparationBar } from '../../../stores/preparations/preparation-action-rules';
 import { machineAsked } from '../../../stores/preparations/preparation-detail-rules';
 import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
-import { PreparationDetailActions } from './preparation-detail-actions';
-import { PREPARATIONS_PATH } from './preparation-detail-link';
+import { PreparationMenu } from '../preparation-menu';
+import {
+  preparationMachineLink,
+  PREPARATIONS_PATH,
+} from './preparation-detail-link';
 import { PreparationDetailViewComponent } from './preparation-detail-view.component';
 
 /**
@@ -153,7 +154,7 @@ export class PreparationDetailPage {
   private readonly preparationStore = inject(PreparationStore);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly actions = inject(PreparationDetailActions);
+  private readonly menu = inject(PreparationMenu);
   private readonly navController = inject(NavController);
   private readonly route = inject(ActivatedRoute, { optional: true });
   // Not `modal`: Ionic reserves that name on a component shown in a modal.
@@ -230,7 +231,7 @@ export class PreparationDetailPage {
       return;
     }
     this.menuOpen.set(true);
-    const role = await this.actions.pick(preparation, this.power(), event);
+    const role = await this.menu.pick(preparation, event, 'more', true);
     this.menuOpen.set(false);
     await this.run(role);
   }
@@ -238,22 +239,34 @@ export class PreparationDetailPage {
   protected async switchOn(): Promise<void> {
     const preparation = this.preparation();
     if (preparation) {
-      await this.actions.switchPower(preparation, 'on');
+      await this.menu.switchPower(preparation, 'on');
       await this.readPower();
     }
   }
 
   protected async machineSettings(): Promise<void> {
     const preparation = this.preparation();
-    if (preparation) {
+    if (!preparation) {
+      return;
+    }
+    // In the profile stack the machine page is a page of its own; over a
+    // brew, and for the wizard of a method without machine, a modal.
+    if (
+      this.inModal ||
+      preparation.connectedPreparationDevice.type === PreparationDeviceType.NONE
+    ) {
       await this.uiPreparationHelper.connectDevice(preparation);
+    } else {
+      await this.navController.navigateForward(
+        preparationMachineLink(preparation.config.uuid),
+      );
     }
   }
 
   protected async fields(): Promise<void> {
     const preparation = this.preparation();
     if (preparation) {
-      await this.actions.fields(preparation);
+      await this.uiPreparationHelper.editCustomParameters(preparation);
     }
   }
 
@@ -262,9 +275,9 @@ export class PreparationDetailPage {
     if (!preparation) {
       return;
     }
-    const switched = await this.actions.run(
+    const switched = await this.menu.run(
       preparation,
-      role as PreparationRole | undefined,
+      role,
       () => void this.leave(),
     );
     if (switched) {
@@ -279,7 +292,7 @@ export class PreparationDetailPage {
     }
     const question = ++this.question;
     this.power.set('checking');
-    const power = await this.actions.readPower(preparation);
+    const power = await this.menu.readPower(preparation);
     if (!this.destroyed() && question === this.question) {
       this.power.set(power);
     }

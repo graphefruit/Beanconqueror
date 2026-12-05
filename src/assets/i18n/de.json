@@ -311,8 +311,6 @@
     "PREPARATION_DETAIL_FIELDS_ONE": "{{count}} Feld",
     "PREPARATION_DETAIL_FIELDS_OTHER": "{{count}} Felder",
     "PREPARATION_DETAIL_FIELDS_TEMPLATE": "wie Vorlage",
-    "PREPARATION_DETAIL_DELETE_ONE": "Zubereitung und 1 Brühung löschen",
-    "PREPARATION_DETAIL_DELETE_OTHER": "Zubereitung und {{count}} Brühungen löschen",
     "EDIT_BREW": "Bezug editieren",
     "ADD_BEAN": "Bohne hinzufügen",
     "EDIT_BEAN": "Bohne editieren",

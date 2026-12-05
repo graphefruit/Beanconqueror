@@ -11,7 +11,6 @@ import { TranslateService } from '@ngx-translate/core';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
-import { storedOrReported } from '../../classes/storedOrReported';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -25,7 +24,6 @@ import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
 import { PREPARATION_ACTION } from '../../enums/preparations/preparationAction';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
-import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UILog } from '../../services/uiLog';
@@ -45,15 +43,15 @@ import {
   PreparationActionRunner,
   PreparationRef,
 } from '../../stores/preparations/preparation-action-runner';
-import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import {
   MachinePower,
   machinePowerMenu,
   switchesMachinePower,
   xeniaPower,
 } from '../../stores/preparations/preparation-device-rules';
-import { duplicatePreparation } from '../../stores/preparations/preparation-type-rules';
 import { toLegacyPreparation } from '../../stores/preparations/preparation.store';
+import { BARISTA_MODE } from '../../stores/profile-hub-rules';
+import { preparationDetailLink } from './preparation-detail-page/preparation-detail-link';
 
 type PreparationEntry = DeepReadonly<IPreparation>;
 
@@ -88,11 +86,9 @@ export type MenuTrigger = 'more' | 'longPress';
 export class PreparationMenu {
   private readonly usage = inject(BrewUsageStore);
   private readonly runner = inject(PreparationActionRunner);
-  private readonly commands = inject(PreparationCommands);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
   private readonly modalController = inject(ModalController);
@@ -125,10 +121,7 @@ export class PreparationMenu {
       switchesMachinePower(preparation.connectedPreparationDevice);
     const power = signal<MachinePower>('checking');
     if (switchable) {
-      void this.readMachinePower(preparation).then((answer) => {
-        power.set(answer);
-        this.learn(uuid, answer);
-      });
+      void this.readPower(preparation).then((answer) => power.set(answer));
     }
     const shown = computed(
       () =>
@@ -173,29 +166,27 @@ export class PreparationMenu {
   /**
    * Carries out `role`. `gone` is called once the method has left the list
    * it was in: archived, restored, or hidden while its deletion can be undone.
+   * Resolves whether the machine was switched, so its state is asked again.
    */
   public async run(
     preparation: PreparationEntry,
     role: string | undefined,
     gone: () => void,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const ref: PreparationRef = {
       uuid: preparation.config.uuid,
       name: preparation.name,
     };
     if (await this.open(preparation, role as PreparationRole | undefined)) {
-      return;
+      return false;
     }
     switch (role as PreparationRole | undefined) {
-      case PREPARATION_ACTION.REPEAT:
-        await this.duplicate(preparation);
-        break;
       case PREPARATION_ACTION.TURN_MACHINE_ON:
-        await this.switchMachine(preparation, 'on');
-        break;
+        await this.switchPower(preparation, 'on');
+        return true;
       case PREPARATION_ACTION.TURN_MACHINE_OFF:
-        await this.switchMachine(preparation, 'off');
-        break;
+        await this.switchPower(preparation, 'off');
+        return true;
       case PREPARATION_ACTION.ARCHIVE:
         if (await this.runner.archive(ref)) {
           gone();
@@ -222,6 +213,7 @@ export class PreparationMenu {
       default:
         break;
     }
+    return false;
   }
 
   /** Opens what `role` names; whether it named something to open. */
@@ -234,7 +226,16 @@ export class PreparationMenu {
         await this.uiPreparationHelper.editPreparation(preparation);
         return true;
       case PREPARATION_ACTION.DETAIL:
-        await this.uiPreparationHelper.detailPreparation(preparation);
+        await this.navController.navigateForward(
+          preparationDetailLink(preparation.config.uuid),
+        );
+        return true;
+      case PREPARATION_ACTION.REPEAT:
+        this.uiAnalytics.trackEvent(
+          PREPARATION_TRACKING.TITLE,
+          PREPARATION_TRACKING.ACTIONS.REPEAT,
+        );
+        await this.uiPreparationHelper.duplicatePreparation(preparation);
         return true;
       case PREPARATION_ACTION.SHOW_BREWS:
         await this.uiBrewHelper.showAssociatedBrews(
@@ -248,7 +249,7 @@ export class PreparationMenu {
         );
         return true;
       case 'BARISTA':
-        await this.navController.navigateForward('/baristamode');
+        await this.navController.navigateForward(BARISTA_MODE.link);
         return true;
       default:
         return false;
@@ -339,30 +340,8 @@ export class PreparationMenu {
     }
   }
 
-  /** A copy as a new method: without machine and photos, the tools anew. */
-  private async duplicate(preparation: PreparationEntry): Promise<void> {
-    this.uiAnalytics.trackEvent(
-      PREPARATION_TRACKING.TITLE,
-      PREPARATION_TRACKING.ACTIONS.REPEAT,
-    );
-    const name = `${this.translate.instant('COPY') as string} ${preparation.name}`;
-    const copy = duplicatePreparation(preparation, name, () =>
-      crypto.randomUUID(),
-    );
-    if (
-      await storedOrReported(
-        this.uiAlert,
-        async () => (await this.commands.add(copy)) !== undefined,
-      )
-    ) {
-      void this.uiToast.showInfoToast(
-        'TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY',
-      );
-    }
-  }
-
   /** The machine is reached over the network, which can fail at any time. */
-  private async switchMachine(
+  public async switchPower(
     preparation: PreparationEntry,
     to: 'on' | 'off',
   ): Promise<void> {
@@ -383,8 +362,20 @@ export class PreparationMenu {
     );
   }
 
-  /** Asks the machine whether it is on; no answer in time counts as offline. */
-  private async readMachinePower(
+  /**
+   * Asks a machine that can be switched whether it is on, and keeps the
+   * answer; no answer in time counts as offline. Other machines are not asked.
+   */
+  public async readPower(preparation: PreparationEntry): Promise<MachinePower> {
+    if (!switchesMachinePower(preparation.connectedPreparationDevice)) {
+      return 'checking';
+    }
+    const power = await this.askInTime(preparation);
+    this.learn(preparation.config.uuid, power);
+    return power;
+  }
+
+  private async askInTime(
     preparation: PreparationEntry,
   ): Promise<MachinePower> {
     let timer: ReturnType<typeof setTimeout> | undefined;

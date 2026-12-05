@@ -33,16 +33,14 @@ import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { environment } from '../../../environments/environment';
 import { UIAnalytics } from '../../../services/uiAnalytics';
+import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import { preparationIcon } from '../../../stores/preparations/preparation-rules';
 import {
   machineLink,
   typeGroups,
   typesMatching,
 } from '../../../stores/preparations/preparation-type-rules';
-import {
-  PreparationFormComponent,
-  styleKey,
-} from '../preparation-edit/preparation-form.component';
+import { PreparationFormComponent } from '../preparation-edit/preparation-form.component';
 
 /**
  * "New method": the types as a grid of pictures in their groups, with a

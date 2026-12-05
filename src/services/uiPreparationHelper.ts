@@ -4,6 +4,7 @@ import { inject, Injector, Service } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 
 import { PreparationAddComponent } from '../app/preparation/preparation-add/preparation-add.component';
+import { PreparationCustomParametersComponent } from '../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component';
 import { PreparationEditToolComponent } from '../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
 import { PreparationFormComponent } from '../app/preparation/preparation-edit/preparation-form.component';
 import { PreparationSortToolsComponent } from '../app/preparation/preparation-sort-tools/preparation-sort-tools.component';
@@ -149,6 +150,21 @@ export class UIPreparationHelper {
       component: PreparationSortToolsComponent,
       id: PreparationSortToolsComponent.COMPONENT_ID,
       componentProps: { preparation: _preparation },
+    });
+    await modal.present();
+    await modal.onWillDismiss();
+  }
+
+  /** The fields of a stored method in their dialog, which stores them itself. */
+  public async editCustomParameters(_preparation: DeepReadonly<IPreparation>) {
+    this.uiAnalytics.trackEvent(
+      PREPARATION_TRACKING.TITLE,
+      PREPARATION_TRACKING.ACTIONS.CUSTOM_PARAMETERS,
+    );
+    const modal = await this.modalController.create({
+      component: PreparationCustomParametersComponent,
+      componentProps: { preparation: _preparation },
+      id: PreparationCustomParametersComponent.COMPONENT_ID,
     });
     await modal.present();
     await modal.onWillDismiss();

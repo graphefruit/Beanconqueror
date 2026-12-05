@@ -17,7 +17,7 @@ import { storedPreparation } from '../../../../stores/preparations/__tests__/pre
 import { PreparationActionEntry } from '../../../../stores/preparations/preparation-action-rules';
 import { MachinePower } from '../../../../stores/preparations/preparation-device-rules';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
-import { PreparationDetailActions } from '../preparation-detail-actions';
+import { PreparationMenu } from '../../preparation-menu';
 import { PreparationDetailViewComponent } from '../preparation-detail-view.component';
 import { PreparationDetailPage } from '../preparation-detail.page';
 
@@ -46,17 +46,25 @@ describe('PreparationDetailPage', () => {
   const entries = signal<readonly DeepReadonly<IPreparation>[]>([]);
   let navigateBack: jasmine.Spy;
   let trackEvent: jasmine.Spy;
+  let navigateForward: jasmine.Spy;
   let connectDevice: jasmine.Spy;
-  let actions: jasmine.SpyObj<PreparationDetailActions>;
+  let editCustomParameters: jasmine.Spy;
+  let actions: jasmine.SpyObj<PreparationMenu>;
 
   function configure(providers: unknown[]) {
     navigateBack = jasmine.createSpy('navigateBack').and.resolveTo(true);
     trackEvent = jasmine.createSpy('trackEvent');
+    navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     connectDevice = jasmine.createSpy('connectDevice').and.resolveTo();
-    actions = jasmine.createSpyObj<PreparationDetailActions>(
-      'PreparationDetailActions',
-      ['pick', 'run', 'readPower', 'switchPower', 'fields'],
-    );
+    editCustomParameters = jasmine
+      .createSpy('editCustomParameters')
+      .and.resolveTo();
+    actions = jasmine.createSpyObj<PreparationMenu>('PreparationMenu', [
+      'pick',
+      'run',
+      'readPower',
+      'switchPower',
+    ]);
     actions.readPower.and.resolveTo('off');
     actions.run.and.resolveTo(false);
     entries.set([
@@ -72,10 +80,13 @@ describe('PreparationDetailPage', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: PreparationStore, useValue: { entries } },
-        { provide: NavController, useValue: { navigateBack } },
+        { provide: NavController, useValue: { navigateBack, navigateForward } },
         { provide: UIAnalytics, useValue: { trackEvent } },
-        { provide: UIPreparationHelper, useValue: { connectDevice } },
-        { provide: PreparationDetailActions, useValue: actions },
+        {
+          provide: UIPreparationHelper,
+          useValue: { connectDevice, editCustomParameters },
+        },
+        { provide: PreparationMenu, useValue: actions },
         ...(providers as never[]),
       ],
     });
@@ -127,6 +138,7 @@ describe('PreparationDetailPage', () => {
     await page.act('BREW');
     await page.more(new MouseEvent('click'));
 
+    expect(actions.pick.calls.first().args.slice(2)).toEqual(['more', true]);
     expect(actions.run.calls.allArgs().map((args) => args[1])).toEqual([
       'BREW',
       PREPARATION_ACTION.TURN_MACHINE_ON,
@@ -210,7 +222,7 @@ describe('PreparationDetailPage', () => {
     expect(page.power()).toBe('on');
   });
 
-  it('switches the machine on, opens its settings and the fields', async () => {
+  it('switches the machine on, opens its page and the fields', async () => {
     const page = await open('b');
 
     await page.switchOn();
@@ -218,8 +230,30 @@ describe('PreparationDetailPage', () => {
     await page.fields();
 
     expect(actions.switchPower.calls.allArgs()).toEqual([[entries()[1], 'on']]);
+    expect(navigateForward).toHaveBeenCalledOnceWith([
+      '/home/profile/preparations',
+      'b',
+      'machine',
+    ]);
+    expect(connectDevice).not.toHaveBeenCalled();
+    expect(editCustomParameters.calls.allArgs()).toEqual([[entries()[1]]]);
+  });
+
+  it('connects a method without machine in the wizard, and any over a brew', async () => {
+    await (await open('a')).machineSettings();
+    expect(connectDevice).toHaveBeenCalledOnceWith(entries()[0]);
+
+    TestBed.resetTestingModule();
+    configure([
+      { provide: IonModalToken, useValue: { dismiss: () => undefined } },
+    ]);
+    const fixture = TestBed.createComponent(PreparationDetailPage);
+    fixture.componentRef.setInput('uuid', 'b');
+    await fixture.whenStable();
+    await (fixture.componentInstance as unknown as PageView).machineSettings();
+
     expect(connectDevice).toHaveBeenCalledOnceWith(entries()[1]);
-    expect(actions.fields.calls.allArgs()).toEqual([[entries()[1]]]);
+    expect(navigateForward).not.toHaveBeenCalled();
   });
 
   it('does nothing for a method that is not there', async () => {

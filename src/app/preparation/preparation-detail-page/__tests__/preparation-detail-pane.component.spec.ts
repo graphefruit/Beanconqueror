@@ -4,9 +4,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { PREPARATION_ACTION } from '../../../../enums/preparations/preparationAction';
+import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { storedPreparation } from '../../../../stores/preparations/__tests__/preparation-fixtures';
 import { MachinePower } from '../../../../stores/preparations/preparation-device-rules';
-import { PreparationDetailActions } from '../preparation-detail-actions';
+import { PreparationMenu } from '../../preparation-menu';
 import { PreparationDetailPaneComponent } from '../preparation-detail-pane.component';
 import { PreparationDetailViewComponent } from '../preparation-detail-view.component';
 
@@ -22,23 +23,30 @@ interface PaneView {
 }
 
 describe('PreparationDetailPaneComponent', () => {
-  let actions: jasmine.SpyObj<PreparationDetailActions>;
+  let actions: jasmine.SpyObj<PreparationMenu>;
+  let editCustomParameters: jasmine.Spy;
   let fixture: ComponentFixture<PreparationDetailPaneComponent>;
   let pane: PaneView;
   const v60 = storedPreparation('a', { name: 'V60 02' });
 
   beforeEach(async () => {
-    actions = jasmine.createSpyObj<PreparationDetailActions>(
-      'PreparationDetailActions',
-      ['pick', 'run', 'readPower', 'switchPower', 'fields'],
-    );
+    actions = jasmine.createSpyObj<PreparationMenu>('PreparationMenu', [
+      'pick',
+      'run',
+      'readPower',
+      'switchPower',
+    ]);
+    editCustomParameters = jasmine
+      .createSpy('editCustomParameters')
+      .and.resolveTo();
     actions.readPower.and.resolveTo('checking');
     actions.run.and.resolveTo(false);
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
         provideZonelessChangeDetection(),
-        { provide: PreparationDetailActions, useValue: actions },
+        { provide: PreparationMenu, useValue: actions },
+        { provide: UIPreparationHelper, useValue: { editCustomParameters } },
       ],
     });
     TestBed.overrideComponent(PreparationDetailPaneComponent, {
@@ -95,7 +103,7 @@ describe('PreparationDetailPaneComponent', () => {
     await pane.fields();
 
     expect(actions.switchPower.calls.allArgs()).toEqual([[v60, 'on']]);
-    expect(actions.fields.calls.allArgs()).toEqual([[v60]]);
+    expect(editCustomParameters.calls.allArgs()).toEqual([[v60]]);
   });
 
   it('asks again for another method, and keeps the state of the method shown', async () => {
