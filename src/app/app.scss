@@ -659,7 +659,7 @@ ion-alert {
     justify-content: flex-end;
   }
   ion-toast::part(content) {
-    min-width: min(100%, 8em);
+    min-width: min(100%, 6em);
   }
   ion-toast::part(button) {
     text-transform: none;
