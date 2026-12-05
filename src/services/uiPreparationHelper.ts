@@ -5,8 +5,6 @@ import { ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { MachineWizardComponent } from '../app/preparation/machine/machine-wizard.component';
-import { MachinePage } from '../app/preparation/machine/machine.page';
 import { PreparationAddComponent } from '../app/preparation/preparation-add/preparation-add.component';
 import { PreparationDetailComponent } from '../app/preparation/preparation-detail/preparation-detail.component';
 import { PreparationEditToolComponent } from '../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
@@ -105,9 +103,14 @@ export class UIPreparationHelper {
         .entries()
         .find((entry) => entry.config.uuid === _preparation.config.uuid);
     const method = stored() ?? _preparation;
+    // Loaded when needed: the machine screens use this helper themselves.
     if (method.connectedPreparationDevice.type === PreparationDeviceType.NONE) {
+      const { MachineWizardComponent } =
+        await import('../app/preparation/machine/machine-wizard.component');
       await MachineWizardComponent.open(this.modalController, method);
     } else {
+      const { MachinePage } =
+        await import('../app/preparation/machine/machine.page');
       const modal = await this.modalController.create({
         component: MachinePage,
         componentProps: { uuid: method.config.uuid },
