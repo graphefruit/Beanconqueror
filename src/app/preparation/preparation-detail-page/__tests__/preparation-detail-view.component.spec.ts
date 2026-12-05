@@ -156,13 +156,13 @@ describe('PreparationDetailViewComponent', () => {
     );
     expect(all(root, '.use .part')).toEqual([
       '2 brews',
-      '· last Today 7:10',
+      '· last today 7:10',
       '· 2 beans',
       '· 6.2 kg',
       '· Mean 3.8',
     ]);
     expect(text(root.querySelector('.use .visually-hidden'))).toBe(
-      '2 brews, last Today 7:10, 2 beans, 6.2 kg, mean rating 3.8 of 5 stars',
+      '2 brews, last today 7:10, 2 beans, 6.2 kg, mean rating 3.8 of 5 stars',
     );
   });
 

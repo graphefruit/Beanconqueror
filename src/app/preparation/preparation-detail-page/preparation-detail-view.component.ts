@@ -137,7 +137,11 @@ interface UseText {
       </h2>
       <div class="rows">
         <div class="row device">
-          <ion-icon class="device-icon" [name]="row.icon" aria-hidden="true" />
+          <ion-icon
+            class="device-icon"
+            name="beanconqueror-machine"
+            aria-hidden="true"
+          />
           <span class="device-text">
             <span aria-hidden="true">
               <span class="label">{{ row.name }}</span>
@@ -309,7 +313,7 @@ export class PreparationDetailViewComponent {
         case 'last':
           return {
             kind: part.kind,
-            text: `${dot}${this.t('PREPARATION_DETAIL_LAST', { when: this.when(part.value) })}`,
+            text: `${dot}${this.t('PREPARATION_DETAIL_LAST', { when: this.when(part.value, true) })}`,
           };
         case 'beans':
           return {
@@ -450,12 +454,15 @@ export class PreparationDetailViewComponent {
     await this.uiBrewHelper.detailBrew(toLegacyBrew(brew));
   }
 
-  /** "Today 7:10", "Yesterday 7:10" or the date with the time. */
-  private when(at: number): string {
-    const day = lastUsedText(at, this.settings().date_format, (key) =>
-      this.t(key),
-    );
-    return `${day ?? ''} ${moment.unix(at).format('H:mm')}`.trim();
+  /**
+   * "Today 7:10", "Yesterday 7:10" or the date with the time; inside a
+   * sentence "last today 7:10".
+   */
+  private when(at: number, inSentence = false): string {
+    const day =
+      lastUsedText(at, this.settings().date_format, (key) => this.t(key)) ?? '';
+    const word = inSentence ? day.toLocaleLowerCase(this.language()) : day;
+    return `${word} ${moment.unix(at).format('H:mm')}`.trim();
   }
 
   private count(what: string, value: number): string {

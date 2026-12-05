@@ -183,6 +183,10 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-love.svg',
   },
   {
+    name: 'beanconqueror-machine',
+    path: 'beanconqueror-machine.svg',
+  },
+  {
     name: 'beanconqueror-manage-parameter',
     path: 'beanconqueror-manage-parameter.svg',
   },
