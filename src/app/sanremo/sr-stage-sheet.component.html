@@ -1,0 +1,160 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar class="sr-sheet-head">
+    <ion-buttons slot="start">
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close($event.target)">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+    <h1 class="sr-sheet-title">{{ title() }}</h1>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  <div class="sr-body">
+    <h2 class="bq-section-title sr-section-first" id="sr-stage-mode">{{ 'SANREMO_PROFILE_REGULATES' | translate }}</h2>
+    <ion-list class="bq-rows" inset>
+      <ion-radio-group aria-labelledby="sr-stage-mode" [value]="draft().mode" (ionChange)="setMode($event)">
+        @for (mode of modes; track mode.value) {
+          <ion-item>
+            <ion-radio [value]="mode.value" justify="start" labelPlacement="end">{{ mode.label | translate }}</ion-radio>
+          </ion-item>
+        }
+      </ion-radio-group>
+    </ion-list>
+
+    <ion-list class="bq-rows sr-gap" inset>
+      @let goal = target();
+      <ion-item>
+        <div class="bq-stepper-row">
+          <span class="bq-stepper-label" aria-hidden="true">{{ goal.label }}</span>
+          <app-stepper
+            data-sr-focus
+            [label]="goal.label"
+            [value]="goal.value"
+            [min]="goal.min"
+            [max]="goal.max"
+            [step]="goal.step"
+            [unit]="goal.unit"
+            [unitName]="goal.unitName"
+            (valueChange)="setValue('target', $event)"
+            (announce)="announce($event)"
+          />
+        </div>
+      </ion-item>
+      <ion-item>
+        <div class="shape-row">
+          <span id="sr-stage-shape">{{ 'SANREMO_PROFILE_SHAPE' | translate }}</span>
+          <div class="segment" role="radiogroup" aria-labelledby="sr-stage-shape">
+            <button type="button" role="radio" [attr.aria-checked]="!linear()" (click)="setShape(0)">
+              {{ 'SANREMO_PROFILE_SHAPE_STEP' | translate }}
+            </button>
+            <button type="button" role="radio" [attr.aria-checked]="linear()" (click)="setShape(1)">
+              {{ 'SANREMO_PROFILE_SHAPE_LINEAR' | translate }}
+            </button>
+          </div>
+        </div>
+      </ion-item>
+      @if (linear()) {
+        @let rise = ramp();
+        <ion-item>
+          <div class="bq-stepper-row">
+            <span class="bq-stepper-label" aria-hidden="true">{{ rise.label }}</span>
+            <app-stepper
+              [label]="rise.label"
+              [value]="rise.value"
+              [min]="rise.min"
+              [max]="rise.max"
+              [step]="rise.step"
+              [unit]="rise.unit"
+              [unitName]="rise.unitName"
+              (valueChange)="setValue('ramp', $event)"
+              (announce)="announce($event)"
+            />
+          </div>
+        </ion-item>
+      }
+      @let most = limit();
+      <ion-item>
+        <div class="bq-stepper-row">
+          <span class="bq-stepper-label" aria-hidden="true">{{ most.label }}</span>
+          <app-stepper
+            [label]="most.label"
+            [value]="most.value"
+            [off]="most.off"
+            [min]="most.min"
+            [max]="most.max"
+            [step]="most.step"
+            [unit]="most.unit"
+            [unitName]="most.unitName"
+            (valueChange)="setValue('limit', $event)"
+            (announce)="announce($event)"
+          />
+        </div>
+      </ion-item>
+      @if (index() > 0) {
+        <ion-item>
+          <ion-toggle [checked]="ownTemperature()" (ionChange)="setTemperature($event.detail.checked)">
+            <span class="sr-label">{{ 'SANREMO_PROFILE_OWN_TEMPERATURE' | translate }}</span>
+            <span class="sr-value">{{ 'SANREMO_PROFILE_OWN_TEMPERATURE_HINT' | translate }}</span>
+          </ion-toggle>
+        </ion-item>
+        @if (ownTemperature()) {
+          @let warm = temperature();
+          <ion-item>
+            <div class="bq-stepper-row">
+              <span class="bq-stepper-label" aria-hidden="true">{{ warm.label }}</span>
+              <app-stepper
+                [label]="warm.label"
+                [value]="warm.value"
+                [min]="warm.min"
+                [max]="warm.max"
+                [step]="warm.step"
+                [unit]="warm.unit"
+                [unitName]="warm.unitName"
+                (valueChange)="setValue('temperature', $event)"
+                (announce)="announce($event)"
+              />
+            </div>
+          </ion-item>
+        }
+      }
+    </ion-list>
+    <p class="sr-note">{{ 'SANREMO_PROFILE_STAGE_NOTE' | translate }}</p>
+
+    <h2 class="bq-section-title">{{ 'SANREMO_PROFILE_ENDS_WHEN' | translate }}</h2>
+    <ion-list class="bq-rows" inset>
+      @for (row of exits(); track row.index) {
+        <ion-item button detail="true" aria-haspopup="dialog" (click)="editExit(row.index)">
+          <ion-label>
+            <span class="visually-hidden">{{ row.said }}</span>
+            <span aria-hidden="true">
+              <span class="sr-label">{{ row.label }}</span>
+              <span class="sr-value">{{ row.value }}</span>
+            </span>
+          </ion-label>
+        </ion-item>
+      }
+      @if (canAddExit()) {
+        <ion-item button class="sr-add" aria-haspopup="dialog" (click)="editExit(null)">
+          <ion-icon slot="start" name="add-outline" aria-hidden="true" />
+          <ion-label>
+            <span class="sr-label">{{ 'SANREMO_PROFILE_ADD_EXIT' | translate }}</span>
+            <span class="sr-value">{{ 'SANREMO_PROFILE_ADD_EXIT_HINT' | translate }}</span>
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
+  </div>
+</ion-content>
+<ion-footer class="ion-no-border">
+  <div class="sr-foot">
+    @if (count() > 1) {
+      <ion-button class="bq-text danger" fill="clear" (click)="remove($event.target)">
+        <ion-icon slot="start" name="trash-outline" aria-hidden="true" />
+        {{ 'SANREMO_PROFILE_DELETE_STAGE' | translate }}
+      </ion-button>
+    }
+    <ion-button class="bq-primary main" color="accent" (click)="apply($event.target)">
+      {{ 'SANREMO_PROFILE_APPLY' | translate }}
+    </ion-button>
+  </div>
+</ion-footer>

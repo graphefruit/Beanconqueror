@@ -1,0 +1,102 @@
+// The sheets of the profile screens (K9): head 52 with ✕ and the title at
+// its side, body 8/16/16, foot 8/16/12 with the buttons.
+
+ion-toolbar.sr-sheet-head {
+  --min-height: 52px;
+  --padding-start: var(--bq-space-1);
+  --padding-end: var(--bq-gutter);
+  --background: transparent;
+  --border-width: 0;
+}
+
+.sr-sheet-title {
+  margin: 0;
+  padding-inline-start: var(--bq-space-1);
+  font-size: var(--bq-type-subhead);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+  overflow-wrap: break-word;
+}
+
+// Without ✕ the title stands at the gutter.
+.sr-sheet-title.alone {
+  padding-inline-start: calc(var(--bq-gutter) - var(--bq-space-1));
+}
+
+.sr-body {
+  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-4);
+}
+
+// The edge of the sheet keeps the 16; cards and titles take its width.
+.sr-body ion-list.bq-rows {
+  margin-inline: 0;
+}
+
+.sr-body .bq-section-title {
+  padding-inline: 0;
+}
+
+.sr-body .sr-section-first {
+  padding-top: var(--bq-space-2);
+}
+
+.sr-text {
+  margin: 0;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.sr-note {
+  margin: var(--bq-space-2) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+ion-list.bq-rows ion-item ion-label {
+  margin-block: var(--bq-space-2);
+  white-space: normal;
+}
+
+.sr-label {
+  display: block;
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: var(--bq-leading-body);
+}
+
+.sr-value {
+  display: block;
+  margin-top: var(--bq-space-1);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+ion-footer .sr-foot {
+  display: flex;
+  gap: var(--bq-space-2);
+  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
+  box-shadow: var(--bq-shadow-bar);
+
+  ion-button {
+    min-height: 48px;
+  }
+
+  .main {
+    flex: 1;
+  }
+}
+
+ion-button.danger {
+  --color: var(--bq-text-accent);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

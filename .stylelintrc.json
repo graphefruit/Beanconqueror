@@ -23,6 +23,7 @@
         "src/app/info/**/*.scss",
         "src/app/mill/**/*.scss",
         "src/app/profile/**/*.scss",
+        "src/app/sanremo/**/*.scss",
         "src/app/settings/group/**/*.scss",
         "src/app/settings/sections/**/*.scss",
         "src/components/ui/**/*.scss",

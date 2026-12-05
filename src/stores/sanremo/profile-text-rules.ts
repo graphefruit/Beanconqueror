@@ -83,9 +83,31 @@ const EXIT_KEYS: Readonly<Record<number, string>> = {
   [SANREMO_EXIT.totalWeight]: P + 'EXIT_TOTAL_WEIGHT',
 };
 
+/** The end conditions in the order the editor offers them. */
+export const EDITABLE_EXITS: readonly number[] = [
+  SANREMO_EXIT.time,
+  SANREMO_EXIT.stageVolume,
+  SANREMO_EXIT.totalVolume,
+  SANREMO_EXIT.pressureAbove,
+  SANREMO_EXIT.pressureBelow,
+  SANREMO_EXIT.flowAbove,
+  SANREMO_EXIT.flowBelow,
+  SANREMO_EXIT.stageWeight,
+  SANREMO_EXIT.totalWeight,
+];
+
+/** The name of an end condition, "Druck unter". */
+export function exitKindKey(kind: number): string {
+  return P + 'EXIT_KIND_' + kind;
+}
+
 /** Every key the rules hand out, for the test that en and de have them. */
 export function srTextKeys(): string[] {
-  return [...Object.values(K), ...Object.values(EXIT_KEYS)];
+  return [
+    ...Object.values(K),
+    ...Object.values(EXIT_KEYS),
+    ...EDITABLE_EXITS.map(exitKindKey),
+  ];
 }
 
 const MODE_KEYS = [K.modePressure, K.modeFlow, K.modePower];
