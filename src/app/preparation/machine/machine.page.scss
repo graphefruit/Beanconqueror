@@ -1,24 +1,24 @@
 @use 'machine' as *;
 
-// Bar of a sub page (concept subHead): the way back as a word in coral, the
-// title below it in the content.
+// Bar of a machine page (concept K9 machineFrame): only the way back, 44
+// square in a bar of 52; the title stands in the content.
 .bar {
   display: flex;
   align-items: center;
-  min-height: var(--bq-touch-target);
-  padding: 0 var(--bq-space-1) 0 var(--bq-space-2);
+  min-height: calc(var(--bq-touch-target) + var(--bq-space-2));
+  padding: 0 var(--bq-space-1);
   background: var(--bq-surface-page);
 }
 
-.backlink,
 .icon {
-  display: inline-flex;
-  align-items: center;
-  min-width: var(--bq-touch-target);
-  min-height: var(--bq-touch-target);
+  display: inline-grid;
+  place-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
   border: 0;
+  border-radius: var(--bq-radius-pill);
   background: transparent;
-  font: inherit;
+  color: var(--bq-text-primary);
   cursor: pointer;
 
   &:focus-visible {
@@ -27,31 +27,9 @@
   }
 
   ion-icon {
-    flex: none;
-    width: var(--bq-space-4);
-    height: var(--bq-space-4);
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
   }
-}
-
-.backlink {
-  gap: calc(var(--bq-space-1) / 2);
-  max-width: 100%;
-  padding: 0 var(--bq-space-2) 0 var(--bq-space-1);
-  color: var(--bq-text-accent);
-  font-size: var(--bq-type-body);
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  text-align: start;
-
-  span {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-}
-
-.icon {
-  justify-content: center;
-  color: var(--bq-text-primary);
 }
 
 ion-content {
@@ -59,7 +37,8 @@ ion-content {
   --padding-bottom: var(--bq-space-4);
 }
 
-// The column of a wide tablet keeps its width.
-:host-context(.bq-tablet) ion-content::part(scroll) {
-  max-width: var(--bq-pane-max-width);
+// On a tablet the page is the detail column of the concept (k14 "breit"):
+// the app's centred column, as wide as a pane, with the page's own gutters.
+:host-context(.bq-tablet) {
+  --bq-content-max-width: var(--bq-pane-max-width);
 }

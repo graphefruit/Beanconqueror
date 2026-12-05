@@ -47,7 +47,7 @@ import { closeMachineSheet } from './machine-sheet';
   styleUrl: './machine-lag-sheet.component.scss',
   template: `
     <ion-header>
-      <ion-toolbar class="bq-head">
+      <ion-toolbar class="bq-head m-sheet-head">
         <ion-buttons slot="start">
           <ion-button
             [attr.aria-label]="'CLOSE' | translate"

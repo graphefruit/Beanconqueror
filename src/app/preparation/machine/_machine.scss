@@ -6,15 +6,16 @@
 // Title of the page under the bar, and the line below it.
 .m-title {
   margin: 0;
-  padding: 0 var(--bq-gutter) var(--bq-space-2);
-  font-size: var(--bq-type-title);
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+  font-size: var(--bq-type-headline);
   font-weight: 700;
-  line-height: var(--bq-leading-display);
+  line-height: var(--bq-leading-caption);
   overflow-wrap: break-word;
 }
 
 .m-sub {
-  margin: calc(-1 * var(--bq-space-1)) var(--bq-gutter) 0;
+  hyphens: manual;
+  margin: var(--bq-space-1) var(--bq-gutter) 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
@@ -57,8 +58,8 @@
 
   ion-icon {
     flex: none;
-    width: var(--bq-space-4);
-    height: var(--bq-space-4);
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
     color: var(--bq-text-secondary);
   }
 }
@@ -102,10 +103,17 @@
   font-size: var(--bq-type-body);
   line-height: var(--bq-leading-caption);
 
+  // A name with its line below, without a gap, as in the concept's rows;
+  // what follows stays beside it while the name keeps 10em.
+  .m-texts {
+    flex: 1 1 0;
+    gap: 0;
+    min-width: min(100%, 10em);
+  }
+
+  // Switch on in coral (V4 F9), as the app's toggle is.
   ion-toggle {
     width: 100%;
-    --track-background-checked: var(--bq-text-primary);
-    --handle-background-checked: var(--bq-surface-card);
   }
 }
 
@@ -117,6 +125,7 @@
 .m-btnrow {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--bq-space-2);
   margin: var(--bq-space-3) var(--bq-gutter) 0;
 }
@@ -197,6 +206,7 @@
 
 // A sentence under a card.
 .m-intro {
+  hyphens: manual;
   margin: var(--bq-space-2) var(--bq-gutter) 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
@@ -207,7 +217,7 @@
 .m-field {
   display: flex;
   flex-direction: column;
-  gap: var(--bq-space-2);
+  gap: var(--bq-space-1);
   padding: var(--bq-card-pad);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
@@ -228,4 +238,20 @@
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
     outline-offset: 0;
   }
+}
+
+// Head of a sheet (concept .bq-head--sheet): the title at the start beside
+// the close button, 20/700, wrapping instead of cut off.
+ion-toolbar.m-sheet-head ion-title {
+  padding-inline: var(--bq-space-1) var(--bq-space-3);
+  font-size: var(--bq-type-subhead);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+// Symbols of a head are 20 (concept .bq-icon), not Ionic's 24.
+ion-toolbar.bq-head ion-icon[slot='icon-only'] {
+  width: calc(var(--bq-space-4) + var(--bq-space-1));
+  height: calc(var(--bq-space-4) + var(--bq-space-1));
 }

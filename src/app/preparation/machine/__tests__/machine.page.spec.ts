@@ -126,9 +126,12 @@ describe('MachinePage', () => {
     expect(element.querySelector('h1')?.textContent?.trim()).toBe(
       'PREPARATION_DEVICE.TYPE.XENIA',
     );
-    expect(element.querySelector('.backlink')?.textContent?.trim()).toBe(
-      'Espresso',
+    // The bar holds only the way back, named with the method.
+    const backButton = element.querySelector<HTMLButtonElement>('.bar .icon');
+    expect(backButton.getAttribute('aria-label')).toBe(
+      'PREPARATION_MACHINE_BACK_TO',
     );
+    expect(backButton.textContent?.trim()).toBe('');
     expect(element.querySelector('.m-sub')?.textContent?.trim()).toBe(
       'PREPARATION_MACHINE_SUBTITLE',
     );
@@ -139,7 +142,7 @@ describe('MachinePage', () => {
       'PREPARATION_MACHINE_THIS_DEVICE',
     );
 
-    element.querySelector<HTMLButtonElement>('.backlink').click();
+    backButton.click();
     expect(back).toHaveBeenCalled();
   });
 
@@ -275,8 +278,9 @@ describe('MachinePage', () => {
     ]);
     await settle(fixture);
 
-    expect(element.querySelector('.backlink')).toBeNull();
-    element.querySelector<HTMLButtonElement>('.bar .icon').click();
+    const close = element.querySelector<HTMLButtonElement>('.bar .icon');
+    expect(close.getAttribute('aria-label')).toBe('CLOSE');
+    close.click();
     expect(dismiss).toHaveBeenCalledWith(undefined, 'closed');
   });
 });

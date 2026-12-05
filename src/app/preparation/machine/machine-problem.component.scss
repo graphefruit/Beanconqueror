@@ -13,8 +13,8 @@
 
 ion-icon {
   flex: none;
-  width: var(--bq-space-6);
-  height: var(--bq-space-6);
+  width: calc(var(--bq-space-4) + var(--bq-space-1));
+  height: calc(var(--bq-space-4) + var(--bq-space-1));
   color: var(--bq-text-accent);
 }
 
@@ -23,7 +23,7 @@ ion-icon {
   flex: 1 1 auto;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--bq-space-2);
+  gap: var(--bq-space-1);
   min-width: 0;
 }
 

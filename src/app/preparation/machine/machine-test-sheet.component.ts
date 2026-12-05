@@ -81,7 +81,7 @@ const STATE_ICONS: Record<Exclude<TestStepState, 'running'>, string> = {
   styleUrl: './machine-test-sheet.component.scss',
   template: `
     <ion-header>
-      <ion-toolbar class="bq-head">
+      <ion-toolbar class="bq-head m-sheet-head">
         <ion-buttons slot="start">
           <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
             <ion-icon

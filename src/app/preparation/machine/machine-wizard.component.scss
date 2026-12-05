@@ -33,8 +33,8 @@ app-machine-address.first {
 
   input {
     flex: none;
-    width: var(--bq-space-6);
-    height: var(--bq-space-6);
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
     margin: 0;
     accent-color: var(--bq-text-primary);
   }
@@ -82,17 +82,21 @@ app-machine-address.first {
 .connected {
   justify-content: flex-start;
   flex-wrap: nowrap;
+  min-height: 0;
+  padding: var(--bq-card-pad);
 
+  // The tick of the concept: 20, in the colour of success.
   ion-icon {
     flex: none;
-    width: var(--bq-space-4);
-    height: var(--bq-space-4);
-    color: var(--bq-text-primary);
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
+    color: var(--ion-color-success);
   }
 
   h2 {
     margin: 0;
     font-size: var(--bq-type-body);
     font-weight: 700;
+    line-height: var(--bq-leading-caption);
   }
 }

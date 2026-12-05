@@ -163,6 +163,7 @@ export function lagDots(misses: readonly number[]): LagDot[] {
     .actions {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: var(--bq-space-2);
     }
 

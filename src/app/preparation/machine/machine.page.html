@@ -12,7 +12,7 @@
     } @else if (preparation(); as method) {
       <button
         type="button"
-        class="backlink"
+        class="icon"
         [attr.aria-label]="
           'PREPARATION_MACHINE_BACK_TO' | translate: { name: method.name }
         "
@@ -23,7 +23,6 @@
           [flipRtl]="true"
           aria-hidden="true"
         />
-        <span>{{ method.name }}</span>
       </button>
     }
   </div>
