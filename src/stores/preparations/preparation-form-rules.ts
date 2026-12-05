@@ -134,6 +134,59 @@ export function presetFields(
   return FORM_FIELDS.filter((key) => set.has(key));
 }
 
+/** The presets of "What do you record?" in the order shown. */
+export const CAPTURE_PRESETS: readonly CapturePreset[] = [
+  'minimal',
+  'repeat',
+  'all',
+  'template',
+];
+
+/** Fields a preset row names before "and 2 more fields". */
+const NAMED_FIELDS = 6;
+
+/**
+ * A preset as its row tells it: the number of fields, the first six by name
+ * and how many more. "As template" has no fields of its own.
+ */
+export function presetSummary(
+  preset: CapturePreset,
+  style: PREPARATION_STYLE_TYPE,
+): { count: number | undefined; shown: FieldKey[]; more: number } {
+  if (preset === 'template') {
+    return { count: undefined, shown: [], more: 0 };
+  }
+  const fields = presetFields(preset, style);
+  return {
+    count: fields.length,
+    shown: fields.slice(0, NAMED_FIELDS),
+    more: Math.max(0, fields.length - NAMED_FIELDS),
+  };
+}
+
+/** Fields named after the style: bloom or pre-infusion, beverage or yield, pour method or pressure profile. */
+const NAMED_BY_STYLE: Partial<
+  Record<FieldKey, readonly PREPARATION_STYLE_TYPE[]>
+> = {
+  coffee_blooming_time: [PREPARATION_STYLE_TYPE.ESPRESSO],
+  brew_beverage_quantity: [PREPARATION_STYLE_TYPE.ESPRESSO],
+  pressure_profile: [
+    PREPARATION_STYLE_TYPE.ESPRESSO,
+    PREPARATION_STYLE_TYPE.POUR_OVER,
+  ],
+};
+
+/** Text key of the short name of a field, as the style calls it. */
+export function fieldNameKey(
+  key: FieldKey,
+  style: PREPARATION_STYLE_TYPE,
+): string {
+  const base = `PREPARATION_FORM_FIELD_${key.toUpperCase()}`;
+  return NAMED_BY_STYLE[key]?.includes(style)
+    ? `${base}_${style === PREPARATION_STYLE_TYPE.POUR_OVER ? 'POUR_OVER' : style}`
+    : base;
+}
+
 /** The form of a new method of `type`, named as the type is in the language. */
 export function newPreparationDraft(
   type: PREPARATION_TYPES,
@@ -262,6 +315,89 @@ export function toolSuggestions(
     }
   }
   return names;
+}
+
+/** A chip of a tool: pressed while the method has it. */
+export interface ToolChip {
+  readonly name: string;
+  readonly pressed: boolean;
+}
+
+/** The chips: the tools of the method in their order, then the suggestions. */
+export function toolChips(
+  tools: readonly Pick<IPreparationTool, 'name' | 'archived'>[],
+  suggestions: readonly string[],
+): ToolChip[] {
+  return [
+    ...tools.map((tool) => ({ name: tool.name, pressed: !tool.archived })),
+    ...suggestions.map((name) => ({ name, pressed: false })),
+  ];
+}
+
+/** A tool in the sheet of tools, with its brews; a suggestion has none. */
+export interface SheetTool {
+  readonly name: string;
+  readonly brews: number | undefined;
+}
+
+/** Tools the sheet offers as "Last used with this method". */
+const RECENT_TOOLS = 3;
+
+/**
+ * The sections of the sheet of tools: the chosen ones in their order, the
+ * three not chosen that were used most with the method, and all not chosen,
+ * by their brews (`uses` from `toolUses`), the suggestions last.
+ */
+export function toolSheetSections(
+  tools: readonly Pick<IPreparationTool, 'name' | 'archived' | 'config'>[],
+  suggestions: readonly string[],
+  uses: ReadonlyMap<string, number>,
+): { chosen: SheetTool[]; recent: SheetTool[]; others: SheetTool[] } {
+  const withBrews = (tool: (typeof tools)[number]): SheetTool => ({
+    name: tool.name,
+    brews: uses.get(tool.config.uuid) ?? 0,
+  });
+  const notChosen = tools
+    .filter((tool) => tool.archived)
+    .map(withBrews)
+    .sort((a, b) => (b.brews ?? 0) - (a.brews ?? 0));
+  return {
+    chosen: tools.filter((tool) => !tool.archived).map(withBrews),
+    recent: notChosen
+      .filter((tool) => (tool.brews ?? 0) > 0)
+      .slice(0, RECENT_TOOLS),
+    others: [
+      ...notChosen,
+      ...suggestions.map((name) => ({ name, brews: undefined })),
+    ],
+  };
+}
+
+/**
+ * The draft with exactly the tools `chosen` names, as the sheet of tools
+ * left them: each tool whose state differs is toggled (`toggledTool`), a
+ * new name is added.
+ */
+export function withChosenTools(
+  draft: PreparationDraft,
+  chosen: readonly string[],
+  storedIds: ReadonlySet<string>,
+  newConfig: () => IConfig,
+): PreparationDraft {
+  const isChosen = (name: string) =>
+    chosen.some((other) => sameName(other, name));
+  let next = draft;
+  for (const tool of draft.tools) {
+    if (isChosen(tool.name) === tool.archived) {
+      next = toggledTool(next, tool.name, storedIds, newConfig);
+    }
+  }
+  for (const name of chosen) {
+    if (!next.tools.some((tool) => sameName(tool.name, name))) {
+      next = toggledTool(next, name, storedIds, newConfig);
+    }
+  }
+  return next;
 }
 
 /** Up to this many offered tools show as chips; more as one row with a sheet. */

@@ -104,9 +104,20 @@ export function hasDeviceConnection(
   );
 }
 
-/** The icon of a type of method. */
+/** Machines whose icon is a photo: drawn as a portafilter, like the other pictures. */
+const PHOTO_ICONS: readonly string[] = [
+  PREPARATION_TYPES.SANREMO_YOU,
+  PREPARATION_TYPES.MOVE2,
+  PREPARATION_TYPES.METICULOUS,
+  PREPARATION_TYPES.XENIA,
+  PREPARATION_TYPES.GAGGIUINO,
+];
+
+/** The picture of a type of method. */
 export function preparationIcon(type: PREPARATION_TYPES): string {
-  return new Preparation().getIcon(type);
+  return new Preparation().getIcon(
+    PHOTO_ICONS.includes(type) ? PREPARATION_TYPES.PORTAFILTER : type,
+  );
 }
 
 /**

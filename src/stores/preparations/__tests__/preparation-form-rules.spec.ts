@@ -4,16 +4,21 @@ import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes'
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import {
   draftChanged,
+  fieldNameKey,
   newPreparationDraft,
   PreparationDraft,
   preparationDraft,
   presetFields,
+  presetSummary,
   savedPreparation,
   toggledTool,
   TOOL_CHIPS_MAX,
+  toolChips,
   toolLayout,
+  toolSheetSections,
   toolSuggestions,
   toolSummary,
+  withChosenTools,
   withType,
 } from '../preparation-form-rules';
 import { storedPreparation } from './preparation-fixtures';
@@ -366,5 +371,155 @@ describe('savedPreparation', () => {
     savedPreparation(preparationDraft(stored), stored, template);
 
     expect(JSON.stringify(stored)).toBe(before);
+  });
+});
+
+describe('presetSummary', () => {
+  it('counts the fields of a preset and names the first six, the rest as a number', () => {
+    expect(presetSummary('minimal', S.POUR_OVER)).toEqual({
+      count: 8,
+      shown: [
+        'mill',
+        'grind_size',
+        'grind_weight',
+        'brew_quantity',
+        'brew_temperature',
+        'brew_time',
+      ],
+      more: 2,
+    });
+  });
+
+  it('names all fields of a preset with six or fewer', () => {
+    const fields = presetFields('minimal', S.PERCOLATION);
+
+    expect(fields.length).toBeLessThanOrEqual(7);
+    expect(presetSummary('minimal', S.PERCOLATION).more).toBe(
+      Math.max(0, fields.length - 6),
+    );
+  });
+
+  it('has no fields of its own for "As template"', () => {
+    expect(presetSummary('template', S.ESPRESSO)).toEqual({
+      count: undefined,
+      shown: [],
+      more: 0,
+    });
+  });
+});
+
+describe('fieldNameKey', () => {
+  it('names a field by its short key', () => {
+    expect(fieldNameKey('grind_weight', S.POUR_OVER)).toBe(
+      'PREPARATION_FORM_FIELD_GRIND_WEIGHT',
+    );
+  });
+
+  it('names bloom, yield and profile as the style calls them', () => {
+    expect(fieldNameKey('coffee_blooming_time', S.ESPRESSO)).toBe(
+      'PREPARATION_FORM_FIELD_COFFEE_BLOOMING_TIME_ESPRESSO',
+    );
+    expect(fieldNameKey('brew_beverage_quantity', S.ESPRESSO)).toBe(
+      'PREPARATION_FORM_FIELD_BREW_BEVERAGE_QUANTITY_ESPRESSO',
+    );
+    expect(fieldNameKey('pressure_profile', S.POUR_OVER)).toBe(
+      'PREPARATION_FORM_FIELD_PRESSURE_PROFILE_POUR_OVER',
+    );
+    expect(fieldNameKey('pressure_profile', S.FULL_IMMERSION)).toBe(
+      'PREPARATION_FORM_FIELD_PRESSURE_PROFILE',
+    );
+    expect(fieldNameKey('coffee_blooming_time', S.POUR_OVER)).toBe(
+      'PREPARATION_FORM_FIELD_COFFEE_BLOOMING_TIME',
+    );
+  });
+});
+
+describe('toolChips', () => {
+  it('shows the tools of the method, the current ones pressed, then the suggestions', () => {
+    const tools = [tool('Paper', 'a'), tool('Cloth', 'b', true)];
+
+    expect(toolChips(tools, ['Melodrip'])).toEqual([
+      { name: 'Paper', pressed: true },
+      { name: 'Cloth', pressed: false },
+      { name: 'Melodrip', pressed: false },
+    ]);
+  });
+});
+
+describe('toolSheetSections', () => {
+  const tools = [
+    tool('Basket 18 g', 'a'),
+    tool('Leveler', 'b', true),
+    tool('Dosing ring', 'c', true),
+    tool('Old basket', 'd', true),
+    tool('Tamper', 'e'),
+    tool('Spare ring', 'f', true),
+  ];
+  const uses = new Map([
+    ['a', 40],
+    ['b', 22],
+    ['c', 25],
+    ['d', 0],
+    ['e', 28],
+    ['f', 3],
+  ]);
+
+  it('lists the chosen tools in their order with their brews', () => {
+    expect(toolSheetSections(tools, [], uses).chosen).toEqual([
+      { name: 'Basket 18 g', brews: 40 },
+      { name: 'Tamper', brews: 28 },
+    ]);
+  });
+
+  it('offers the three tools last used with the method, most used first', () => {
+    expect(
+      toolSheetSections(tools, [], uses).recent.map((tool) => tool.name),
+    ).toEqual(['Dosing ring', 'Leveler', 'Spare ring']);
+  });
+
+  it('lists all others by their brews, the suggestions without brews after them', () => {
+    expect(toolSheetSections(tools, ['WDT'], uses).others).toEqual([
+      { name: 'Dosing ring', brews: 25 },
+      { name: 'Leveler', brews: 22 },
+      { name: 'Spare ring', brews: 3 },
+      { name: 'Old basket', brews: 0 },
+      { name: 'WDT', brews: undefined },
+    ]);
+  });
+});
+
+describe('withChosenTools', () => {
+  let ids: number;
+  const newUuid = () => ({ uuid: `new-${++ids}`, unix_timestamp: 0 });
+  const stored = new Set(['a', 'b']);
+
+  beforeEach(() => (ids = 0));
+
+  it('archives what is no longer chosen, brings back and adds what is', () => {
+    const draft = {
+      ...newPreparationDraft(T.PORTAFILTER, 'Espresso'),
+      tools: [tool('Basket', 'a'), tool('Leveler', 'b', true)],
+    };
+
+    const chosen = withChosenTools(draft, ['Leveler', 'WDT'], stored, newUuid);
+
+    expect(chosen.tools).toEqual([
+      tool('Basket', 'a', true),
+      tool('Leveler', 'b'),
+      {
+        name: 'WDT',
+        archived: false,
+        config: { uuid: 'new-1', unix_timestamp: 0 },
+      },
+    ]);
+  });
+
+  it('keeps the draft when the choice is the same', () => {
+    const draft = {
+      ...newPreparationDraft(T.PORTAFILTER, 'Espresso'),
+      tools: [tool('Basket', 'a')],
+    };
+
+    expect(withChosenTools(draft, ['basket'], stored, newUuid)).toEqual(draft);
   });
 });
