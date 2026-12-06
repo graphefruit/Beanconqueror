@@ -7,7 +7,6 @@ import {
   BREW_TEST_START,
   brewAction,
   brewField,
-  dragParameterAbove,
   openAddBrew,
   openAddBrewWithoutTime,
   openBrewParameterPage,
@@ -31,7 +30,6 @@ test.describe.configure({ timeout: 60_000 });
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: BREW_TEST_START });
-  await startWithFirstBrew(page, BREW_TEST_START);
 });
 
 async function top(locator: Locator): Promise<number> {
@@ -40,14 +38,16 @@ async function top(locator: Locator): Promise<number> {
   return box!.y;
 }
 
-/** Drags "Brew Temperature" above "Bean Type" in the global sort order. */
-async function sortBrewTemperatureFirst(page: Page): Promise<void> {
-  await openBrewParameterPage(page, 'Sort parameters');
-  await dragParameterAbove(page, 'Brew Temperature', 'Bean Type');
-  await expect(
-    page.getByRole('main').filter({ hasText: 'Before brewing' }),
-  ).toContainText(/Before brewing\s*Brew Temperature\s*Bean Type/);
-  await backToBrews(page);
+/**
+ * Starts with "Brew Temperature" sorted above "Bean Type" in the global
+ * order. The order is stored before the start rather than dragged: the drag
+ * itself is covered in brew-parameters.spec.ts, and in WebKit on CI it made
+ * these tests flaky.
+ */
+async function startWithBrewTemperatureFirst(page: Page): Promise<void> {
+  await startWithFirstBrew(page, BREW_TEST_START, (data) => {
+    data.SETTINGS[0].brew_order.before.brew_temperature = 0;
+  });
 }
 
 /** A section card ("Before brewing", …) of the dialog on top. */
@@ -125,7 +125,7 @@ async function expectReadingOrder(
 test('the brew form reads its fields in the sorted order', async ({
   page,
 }, testInfo) => {
-  await sortBrewTemperatureFirst(page);
+  await startWithBrewTemperatureFirst(page);
   await openAddBrew(page);
 
   expect(await expectReadingOrder(page, 'Before brewing')).toEqual([
@@ -150,7 +150,7 @@ test('the brew form reads its fields in the sorted order', async ({
 test('the brew details read their fields in the sorted order', async ({
   page,
 }, testInfo) => {
-  await sortBrewTemperatureFirst(page);
+  await startWithBrewTemperatureFirst(page);
   await brewAction(page, 'Details');
 
   expect(await expectReadingOrder(page, 'Before brewing')).toEqual([
@@ -174,6 +174,7 @@ test('the brew details read their fields in the sorted order', async ({
 test('the brew graph stays in the brew form when the brew time is hidden', async ({
   page,
 }) => {
+  await startWithFirstBrew(page, BREW_TEST_START);
   await openBrewParameterPage(page, 'Manage parameters');
   await setParameter(page, 'Time', false);
   await backToBrews(page);
@@ -196,7 +197,7 @@ test('the brew graph stays in the brew form when the brew time is hidden', async
 test('Tab moves through the brew form in the sorted order', async ({
   page,
 }) => {
-  await sortBrewTemperatureFirst(page);
+  await startWithBrewTemperatureFirst(page);
   await openAddBrew(page);
 
   const fields = [
@@ -225,6 +226,7 @@ test('Tab moves through the brew form in the sorted order', async ({
 test('Tab reaches the buttons beside a field right after the field', async ({
   page,
 }) => {
+  await startWithFirstBrew(page, BREW_TEST_START);
   await openAddBrew(page);
 
   const controls = [
