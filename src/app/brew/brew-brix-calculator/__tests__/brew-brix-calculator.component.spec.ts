@@ -1,3 +1,4 @@
+import BREW_TRACKING from '../../../../data/tracking/brewTracking';
 import { BrewBrixCalculatorComponent } from '../brew-brix-calculator.component';
 
 /**
@@ -7,12 +8,23 @@ import { BrewBrixCalculatorComponent } from '../brew-brix-calculator.component';
 describe('Brix calculator', () => {
   let component: BrewBrixCalculatorComponent;
   let dismiss: jasmine.Spy;
+  let trackEvent: jasmine.Spy;
 
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss');
+    trackEvent = jasmine.createSpy('trackEvent');
     component = Object.assign(
       Object.create(BrewBrixCalculatorComponent.prototype),
-      { modalController: { dismiss } },
+      { modalController: { dismiss }, uiAnalytics: { trackEvent } },
+    );
+  });
+
+  it('counts each opening as a Brix calculation of a brew', () => {
+    component.ionViewWillEnter();
+
+    expect(trackEvent).toHaveBeenCalledOnceWith(
+      BREW_TRACKING.TITLE,
+      BREW_TRACKING.ACTIONS.BRIX_CALCULATION,
     );
   });
 
