@@ -150,6 +150,12 @@ describe('the shot a stop watches', () => {
     expect(isSanremoShotShown('youmodStop', 0, 0)).toBeFalse();
   });
 
+  it('counts a running phase for 245 like for cmd 3, as neither toggles', () => {
+    expect(isSanremoShotShown('youmodWeightStop', 0, 3)).toBeTrue();
+    expect(isSanremoShotShown('youmodWeightStop', 0, 0)).toBeFalse();
+    expect(isSanremoShotShown('youmodWeightStop', 5, 2)).toBeFalse();
+  });
+
   for (const other of [5, 6]) {
     it(`is never a rinse or paddle run (${other}), which cmd 3 might cancel`, () => {
       expect(isSanremoShotShown('youmodStop', other, 2)).toBeFalse();

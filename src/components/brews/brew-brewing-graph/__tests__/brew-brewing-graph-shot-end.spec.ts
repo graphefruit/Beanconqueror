@@ -318,6 +318,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       getResidualLagTimeByProgram: () => number;
       sendActualWeightAndFlowDataToMachine: jasmine.Spy;
       connectToSocket: () => Promise<boolean>;
+      holdWeightStop: () => () => void;
     };
 
     beforeEach(() => {
@@ -333,6 +334,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
           'sendActualWeightAndFlowDataToMachine',
         ),
         connectToSocket: () => Promise.resolve(true),
+        holdWeightStop: () => () => undefined,
       };
       data.preparationDeviceBrew = {
         type: PreparationDeviceType.SANREMO_YOU,

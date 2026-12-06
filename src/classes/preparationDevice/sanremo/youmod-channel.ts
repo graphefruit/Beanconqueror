@@ -9,14 +9,27 @@ import { YoumodEcoMode } from './youmod-telemetry';
  * 250. A profile upload knocks with 241, 242, 243, sends the 256 bytes
  * (a byte from 240 as 240 and byte − 240) and commits a slot 0–15.
  *
- * All writes go through one queue, so two sequences never mix. During a shot
- * the firmware takes only the stop; during an upload nothing else is sent
- * (a stop waits and runs once the upload ends, which it does when a shot
- * starts). Not built: cmd 6 (steam temperature; the official API sets the
- * steam pressure) and cmd 10 (USB update, destructive).
+ * Two single values need no escape: 245 stops any shot and counts as a weight
+ * stop (idempotent, without effect when idle); 246 every ~8 s tells the
+ * machine that the app holds the target weight, so it raises its volumetric
+ * limit and keeps that as the fallback when the phone goes away.
+ *
+ * All writes go through one queue, so two sequences never mix; rapid writes
+ * (100 or 500 ms apart) stall the Modbus queue of the module. During a shot
+ * the firmware takes only the stop; during an upload nothing else is sent.
+ * A stop goes ahead of waiting writes but after the running one: inside a 244
+ * sequence or an upload a stop value would be read as its command or a byte
+ * (an upload ends itself when a shot starts). Not built: cmd 6 (steam
+ * temperature; the official API sets the steam pressure) and cmd 10 (USB
+ * update, destructive).
  */
 
 export const YOUMOD_ESCAPE = 244;
+export const YOUMOD_WEIGHT_STOP = 245;
+export const YOUMOD_HEARTBEAT = 246;
+export const YOUMOD_HEARTBEAT_MS = 8000;
+/** 245 does not toggle, so a write without answer is sent once more. */
+const WEIGHT_STOP_ATTEMPTS = 2;
 /** A 2 s answer is what the YOUmod app waits per request. */
 export const YOUMOD_COMMAND_TIMEOUT_MS = 2000;
 /** The firmware drops the knock when its steps are 1.5 s apart. */
@@ -122,6 +135,26 @@ export function encodeYoumodUpload(image: Uint8Array, slot: number): number[] {
   return values;
 }
 
+/** The app holds the target on a detected YOUmod and the last heartbeat is 8 s old. */
+export function youmodHeartbeatDue(state: {
+  readonly held: boolean;
+  readonly detected: boolean;
+  readonly uploading: boolean;
+  /** A heartbeat is still on its way. */
+  readonly sending: boolean;
+  /** Undefined before the first heartbeat of this hold. */
+  readonly sinceLastMs: number | undefined;
+}): boolean {
+  return (
+    state.held &&
+    state.detected &&
+    !state.uploading &&
+    !state.sending &&
+    (state.sinceLastMs === undefined ||
+      state.sinceLastMs >= YOUMOD_HEARTBEAT_MS)
+  );
+}
+
 export interface YoumodQueueHost {
   /** One GET of a keyTea value; rejects unless the machine took it. */
   write(value: number, timeoutMs: number): Promise<void>;
@@ -135,8 +168,15 @@ export interface YoumodUploadOptions {
   readonly signal?: AbortSignal;
 }
 
+interface YoumodJob {
+  /** A stop: ahead of every waiting write that is no stop. */
+  readonly urgent: boolean;
+  readonly run: () => Promise<void>;
+}
+
 export class YoumodWriteQueue {
-  private tail: Promise<unknown> = Promise.resolve();
+  private readonly waiting: YoumodJob[] = [];
+  private running = false;
   private uploading = false;
 
   constructor(private readonly host: YoumodQueueHost) {}
@@ -152,7 +192,7 @@ export class YoumodWriteQueue {
       throw new SanremoApiError('UPLOAD_RUNNING');
     }
     const values = encodeYoumodCommand(command);
-    await this.enqueue(async () => {
+    await this.enqueue(allowed, async () => {
       if (!allowed && this.host.isBrewing()) {
         throw new SanremoApiError('BREWING');
       }
@@ -160,6 +200,32 @@ export class YoumodWriteQueue {
         await this.host.write(value, YOUMOD_COMMAND_TIMEOUT_MS);
       }
     });
+  }
+
+  /** 245; rejects with the last error when no attempt got through. */
+  public weightStop(): Promise<void> {
+    return this.enqueue(true, async () => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await this.host.write(YOUMOD_WEIGHT_STOP, YOUMOD_COMMAND_TIMEOUT_MS);
+          return;
+        } catch (error) {
+          if (attempt >= WEIGHT_STOP_ATTEMPTS) {
+            throw error;
+          }
+        }
+      }
+    });
+  }
+
+  /** 246, also during a shot; none during an upload. */
+  public async heartbeat(): Promise<void> {
+    if (this.uploading) {
+      throw new SanremoApiError('UPLOAD_RUNNING');
+    }
+    await this.enqueue(false, () =>
+      this.host.write(YOUMOD_HEARTBEAT, YOUMOD_COMMAND_TIMEOUT_MS),
+    );
   }
 
   public async upload(
@@ -172,7 +238,7 @@ export class YoumodWriteQueue {
     }
     const values = encodeYoumodUpload(image, slot);
     this.uploading = true;
-    await this.enqueue(async () => {
+    await this.enqueue(false, async () => {
       try {
         for (let i = 0; i < values.length; i++) {
           if (options.signal?.aborted) {
@@ -193,10 +259,34 @@ export class YoumodWriteQueue {
     });
   }
 
-  private enqueue(task: () => Promise<void>): Promise<void> {
-    const run = this.tail.then(task);
-    this.tail = run.catch(() => undefined);
-    return run;
+  private enqueue(urgent: boolean, task: () => Promise<void>): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const job = {
+        urgent,
+        run: () => Promise.resolve().then(task).then(resolve, reject),
+      };
+      const at = urgent
+        ? this.waiting.findIndex((waiting) => !waiting.urgent)
+        : -1;
+      if (at < 0) {
+        this.waiting.push(job);
+      } else {
+        this.waiting.splice(at, 0, job);
+      }
+      void this.drain();
+    });
+  }
+
+  /** Takes the next job at once, so a stop asked later cannot pass it. */
+  private async drain(): Promise<void> {
+    if (this.running) {
+      return;
+    }
+    this.running = true;
+    while (this.waiting.length > 0) {
+      await this.waiting.shift().run();
+    }
+    this.running = false;
   }
 }
 
