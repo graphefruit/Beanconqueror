@@ -42,6 +42,7 @@ repositories {
 dependencies {
     implementation project(':capacitor-android')
     implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
-    // Bundled Latin model: works offline, without Google Play services, and sends no device id.
+    // Bundled Latin model: recognition runs offline, without Google Play services. ML Kit still
+    // sends diagnostic and usage data with an installation id to Google; there is no opt-out.
     implementation 'com.google.mlkit:text-recognition:16.0.1'
 }
