@@ -95,7 +95,6 @@
   "src/generated/src/classes/bean/bean.ts",
   "src/main.ts",
   "src/mapper/bean/beanMapper.ts",
-  "src/pipes/bean/beanFunction.ts",
   "src/popover/datetime-popover/datetime-popover.component.ts",
   "src/services/aiBeanImport/apple-intelligence-ai-bean-import.service.ts",
   "src/services/aiBeanImport/camera-ocr.service.ts",

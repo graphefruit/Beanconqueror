@@ -229,12 +229,6 @@ export class Bean implements IBean {
       } as IFlavor;
     }
   }
-  public hasCustomFlavors(): boolean {
-    return this.cupped_flavor.custom_flavors.length > 0;
-  }
-  public hasPredefinedFlavors(): boolean {
-    return Object.keys(this.cupped_flavor.predefined_flavors).length > 0;
-  }
   public fixDataTypes(): boolean {
     let fixNeeded: boolean = false;
 
