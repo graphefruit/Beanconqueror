@@ -6,6 +6,7 @@ import { localDateTime } from './support/local-time';
 import {
   createPreparationDataSet,
   formName,
+  openPreparationDetailRow,
   preparationAction,
   preparationCardHead,
   preparationMenuEntries,
@@ -309,4 +310,62 @@ test('"Brews" lists the brews of the method, newest first', async ({
   ].entries()) {
     await expect(dates.nth(i)).toHaveAccessibleName(date);
   }
+});
+
+test('a machine is connected in a wizard and stored only at Done', async ({
+  page,
+}) => {
+  // The machine answers its status, as a Gaggiuino in the same Wi-Fi does.
+  await page.route('http://192.168.1.20/**', (route) =>
+    route.fulfill({ status: 200, json: {} }),
+  );
+  await startWithPreparations(page);
+  const [before] =
+    (await readStoredValue<Record<string, unknown>[]>(page, 'SETTINGS')) ?? [];
+
+  // An espresso method without a machine offers it in its detail.
+  await openPreparationDetailRow(
+    page,
+    PREPARATIONS.espresso,
+    /^Connect machine/,
+  );
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Connect machine' }),
+  ).toBeVisible();
+  await page.getByRole('radio', { name: /^Gaggiuino/ }).check();
+  await page
+    .getByRole('textbox', { name: 'Address of the machine' })
+    .fill(' 192.168.1.20/ ');
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(page.getByText('Gaggiuino connected')).toBeVisible();
+  // Nothing is stored before Done.
+  expect(
+    (
+      (await storedPreparation(page, PREPARATIONS.espresso)) as unknown as {
+        connectedPreparationDevice?: { type: string };
+      }
+    )?.connectedPreparationDevice?.type ?? 'NONE',
+  ).toBe('NONE');
+
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await dialogsClosed(page);
+  await expect
+    .poll(
+      async () =>
+        (
+          (await storedPreparation(page, PREPARATIONS.espresso)) as unknown as {
+            connectedPreparationDevice?: object;
+          }
+        )?.connectedPreparationDevice,
+    )
+    .toMatchObject({ type: 'GAGGIUINO', url: 'http://192.168.1.20' });
+  // A machine that only imports turns on nothing for the scale.
+  const [settings] =
+    (await readStoredValue<Record<string, unknown>[]>(page, 'SETTINGS')) ?? [];
+  expect(settings.wake_lock).toBe(before.wake_lock);
+
+  expect(await storedPreparation(page, PREPARATIONS.espresso)).toMatchObject({
+    name: PREPARATIONS.espresso,
+    type: 'PORTAFILTER',
+  });
 });

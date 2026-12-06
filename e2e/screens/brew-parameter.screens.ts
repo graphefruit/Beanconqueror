@@ -4,7 +4,7 @@ import { expect, test } from '../fixtures';
 import { dialogsClosed, showTab } from '../support/beans';
 import { startWithSkippedFirstRun } from '../support/first-run';
 import {
-  preparationAction,
+  openPreparationDetailRow,
   PREPARATIONS,
   startWithPreparations,
 } from '../support/preparations';
@@ -121,12 +121,11 @@ test('brew parameter pages', async ({ page }) => {
   );
 });
 
-// The menu of the list no longer opens the parameters (K9); the form takes them
-// over with "What do you record?" (BQ-988).
-test.fixme('custom parameter tabs of a method', async ({ page }) => {
+// The fields of a method open from its detail (K9).
+test('custom parameter tabs of a method', async ({ page }) => {
   test.setTimeout(300_000);
   await startWithPreparations(page);
-  await preparationAction(page, PREPARATIONS.espresso, 'Customize parameters');
+  await openPreparationDetailRow(page, PREPARATIONS.espresso, /^Fields/);
   await page.getByRole('checkbox', { name: 'Use custom parameters' }).click();
   const dialog = page.locator('app-preparation-custom-parameters');
   await expect(dialog.getByRole('tab')).toHaveCount(5);

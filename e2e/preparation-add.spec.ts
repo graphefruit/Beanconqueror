@@ -251,7 +251,9 @@ test('a machine goes on with connecting it after "Next: connect"', async ({
   ).toBeVisible();
   await page.getByRole('button', { name: 'Next: connect' }).click();
 
-  await expect(dialogTitled(page, 'Device connection')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Connect machine' }),
+  ).toBeVisible();
   const added = (await storedPreparations(page)).at(-1)!;
   expect([added.name, added.type]).toEqual(['Meticulous', 'METICULOUS']);
 });

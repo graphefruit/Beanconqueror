@@ -19,7 +19,10 @@ import { PREPARATION_ACTION } from '../../../enums/preparations/preparationActio
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { preparationBar } from '../../../stores/preparations/preparation-action-rules';
+import {
+  preparationBar,
+  PreparationRole,
+} from '../../../stores/preparations/preparation-action-rules';
 import { machineAsked } from '../../../stores/preparations/preparation-detail-rules';
 import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationMenu } from '../preparation-menu';
@@ -120,14 +123,14 @@ export class PreparationDetailPaneComponent {
   }
 
   protected async act(role: string): Promise<void> {
-    await this.run(role);
+    await this.run(role as PreparationRole | undefined);
   }
 
   protected async more(event: MouseEvent): Promise<void> {
     this.menuOpen.set(true);
     const role = await this.menu.pick(this.preparation(), event, 'more', true);
     this.menuOpen.set(false);
-    await this.run(role);
+    await this.run(role as PreparationRole | undefined);
   }
 
   protected async switchOn(): Promise<void> {
@@ -140,7 +143,7 @@ export class PreparationDetailPaneComponent {
   }
 
   /** Edit opens in the column; the rest as on the page. */
-  private async run(role: string | undefined): Promise<void> {
+  private async run(role: PreparationRole | undefined): Promise<void> {
     if (role === PREPARATION_ACTION.EDIT) {
       this.edit.emit();
       return;

@@ -1,13 +1,13 @@
 import { expect, test } from './fixtures';
 import { expectNoAxeViolations } from './support/axe';
 import { connectMachine } from './support/baristamode';
-import { dialogsClosed } from './support/beans';
 import { brewField } from './support/brew-form';
 import {
   createPreparationDataSet,
   ESPRESSO_NOTE,
+  leavePreparationDetail,
+  openPreparationDetail,
   preparationAction,
-  preparationCard,
   PREPARATIONS,
   seededPreparation,
   startAppWith,
@@ -19,20 +19,17 @@ import { toast } from './support/toast';
 
 /**
  * The detail of a preparation method: a page of its own with the type, the line of use, the
- * accessories with their brews, the note and the fields, and "Brew" in its foot; over the list
- * of today it opens as a modal from the card and from "Details".
+ * accessories with their brews, the note and the fields, and "Brew" in its foot. The list opens
+ * it from "All details" of a card and from "Details" of its menu.
  */
 
-test('a tap on a card and "Details" show the detail of the method', async ({
+test('"All details" of a card and "Details" show the detail of the method', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
   for (const open of [
-    () =>
-      preparationCard(page, PREPARATIONS.v60)
-        .getByRole('heading', { name: PREPARATIONS.v60 })
-        .click(),
+    () => openPreparationDetail(page, PREPARATIONS.v60),
     () => preparationAction(page, PREPARATIONS.v60, 'Details'),
   ]) {
     await open();
@@ -50,8 +47,7 @@ test('a tap on a card and "Details" show the detail of the method', async ({
     await expect(
       page.getByRole('button', { name: /^Fields\s+as the template$/ }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
-    await dialogsClosed(page);
+    await leavePreparationDetail(page);
   }
 
   await preparationAction(page, PREPARATIONS.espresso, 'Details');
@@ -115,11 +111,7 @@ test('the machine of a method shows its state, and is switched on from its row',
   );
   await startWithPreparations(page, data);
 
-  // The heading of today's card also names the connection.
-  await page
-    .getByRole('button', { name: `More actions for ${PREPARATIONS.espresso}` })
-    .click();
-  await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
+  await preparationAction(page, PREPARATIONS.espresso, 'Details');
   await expect(page.getByText('Sanremo YOU, Machine, standby')).toBeAttached();
   await expect(
     page.getByRole('button', { name: 'Barista', exact: true }),

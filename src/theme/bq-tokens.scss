@@ -242,7 +242,7 @@ $bq-on-action-primary: #ffffff;
   --il-metall-dunkel: #b5a08c;
   --il-holz: #b07a4f;
   --il-holz-dunkel: #825634;
-  --il-akzent: #c73545;
+  --il-akzent: #{$bq-action-primary};
   --il-tinte: #211914;
   --il-kante: #7a5f4a;
 }

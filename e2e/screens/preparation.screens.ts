@@ -7,6 +7,7 @@ import {
   createPreparationDataSet,
   createPreparationDataSetWithTools,
   openPreparationDetail,
+  openPreparationDetailRow,
   openPreparationFilter,
   openPreparationMenu,
   preparationAction,
@@ -106,7 +107,11 @@ test('preparation page and dialogs', async ({ page }) => {
 
 test('machine wizard', async ({ page }) => {
   await startWithPreparations(page);
-  await preparationAction(page, PREPARATIONS.espresso, 'Device connection');
+  await openPreparationDetailRow(
+    page,
+    PREPARATIONS.espresso,
+    /^Connect machine/,
+  );
   await expect(
     page.getByRole('heading', { level: 1, name: 'Connect machine' }),
   ).toBeVisible();

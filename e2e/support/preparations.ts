@@ -319,6 +319,25 @@ export async function openPreparationDetail(
     .click();
 }
 
+/** Back from the detail page to the list of the methods. */
+export async function leavePreparationDetail(page: Page): Promise<void> {
+  await page
+    .getByRole('button', { name: 'Back to preparation methods' })
+    .click();
+  await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
+}
+
+/** Opens a row of the detail page of a method: "Fields", "Connect machine" … */
+export async function openPreparationDetailRow(
+  page: Page,
+  name: string,
+  row: RegExp,
+): Promise<void> {
+  await openPreparationDetail(page, name);
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await page.getByRole('button', { name: row }).click();
+}
+
 /** The entries of the menu of a card. */
 export async function preparationMenuEntries(
   page: Page,

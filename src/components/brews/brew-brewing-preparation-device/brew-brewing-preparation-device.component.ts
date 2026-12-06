@@ -329,9 +329,7 @@ export class BrewBrewingPreparationDeviceComponent
       return new Map<number, SanremoSlotRecord>();
     }
     return machineSlots(
-      this.injector
-        .get(SanremoProfileStore)
-        .slots() as readonly SanremoSlotRecord[],
+      this.injector.get(SanremoProfileStore).slots(),
       machine,
     );
   });
@@ -1269,11 +1267,11 @@ export class BrewBrewingPreparationDeviceComponent
   ) {
     const newMoment = moment(new Date()).startOf('day');
 
-    let firstDripTimeSet: boolean = false;
+    let firstDripTimeSet = false;
     const newBrewFlow = new BrewFlow();
 
-    let seconds: number = 0;
-    let milliseconds: number = 0;
+    let seconds = 0;
+    let milliseconds = 0;
 
     const datapoints = shotData.rawData.datapoints;
 
@@ -1376,14 +1374,14 @@ export class BrewBrewingPreparationDeviceComponent
   private generateShotFlowProfileFromMeticulousData(_historyData) {
     const newMoment = moment(new Date()).startOf('day');
 
-    let firstDripTimeSet: boolean = false;
+    let firstDripTimeSet = false;
     const newBrewFlow = MeticulousDevice.returnBrewFlowForShotData(
       _historyData.data,
     );
 
-    let seconds: number = 0;
-    let milliseconds: number = 0;
-    for (const entry of _historyData.data as any) {
+    let seconds = 0;
+    let milliseconds = 0;
+    for (const entry of _historyData.data) {
       const shotEntry: any = entry.shot;
       const shotEntryTime = newMoment.clone().add('milliseconds', entry.time);
       const timestamp = shotEntryTime.format('HH:mm:ss.SSS');
@@ -1455,7 +1453,7 @@ export class BrewBrewingPreparationDeviceComponent
 
     await modal.present();
     const rData = await modal.onWillDismiss();
-    if (rData && rData.data && rData.data.choosenData) {
+    if (rData?.data?.choosenData) {
       const chosenEntry = rData.data.choosenData as GaggimateShotData;
       try {
         await this.generateShotFlowProfileFromGaggimateData(chosenEntry);
@@ -1668,8 +1666,7 @@ export class BrewBrewingPreparationDeviceComponent
   public preinfusionPauseStartBlur() {
     const params = this.data.preparationDeviceBrew.params as Move2Params;
     if (
-      params &&
-      params.preinfusionPauseStart !== undefined &&
+      params?.preinfusionPauseStart !== undefined &&
       params.preinfusionPauseStart !== null
     ) {
       let val = params.preinfusionPauseStart;
@@ -1695,8 +1692,7 @@ export class BrewBrewingPreparationDeviceComponent
   public preinfusionPauseTimeBlur() {
     const params = this.data.preparationDeviceBrew.params as Move2Params;
     if (
-      params &&
-      params.preinfusionPauseTime !== undefined &&
+      params?.preinfusionPauseTime !== undefined &&
       params.preinfusionPauseTime !== null
     ) {
       let val = params.preinfusionPauseTime;

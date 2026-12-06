@@ -84,10 +84,12 @@ describe('PreparationDetailPaneComponent', () => {
     const gone = jasmine.createSpy('gone');
     fixture.componentInstance.gone.subscribe(gone);
     actions.run.and.callFake((_preparation, role, leave) => {
-      if (role === PREPARATION_ACTION.ARCHIVE) {
+      if (role === (PREPARATION_ACTION.ARCHIVE as string)) {
         leave();
       }
-      return Promise.resolve(role === PREPARATION_ACTION.TURN_MACHINE_OFF);
+      return Promise.resolve(
+        role === (PREPARATION_ACTION.TURN_MACHINE_OFF as string),
+      );
     });
 
     await pane.act('BREW');

@@ -9,7 +9,6 @@ import {
   ESPRESSO_NOTE,
   formName,
   openEditForm,
-  openPreparationDetail,
   pageTools,
   preparationAction,
   preparationCard,

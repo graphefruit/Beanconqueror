@@ -18,6 +18,7 @@ import {
   WATER,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
+import { openPreparationDetailRow } from './support/preparations';
 
 /**
  * Characterization of the brew parameter customizing as it works today:
@@ -227,18 +228,13 @@ test('sorted parameters change the order of the brew form', async ({
   ]);
 });
 
-// The menu of the method list no longer opens the custom parameters (K9); the form of a
-// method takes them over with "What do you record?" and brings this test back (BQ-988).
-test.fixme('custom parameters of a method replace the global ones for that method only', async ({
+// The fields of a method open from "Fields and hints" of its detail (K9).
+test('custom parameters of a method replace the global ones for that method only', async ({
   page,
 }) => {
   await page.getByRole('tab', { name: 'Profile' }).click();
   await page.getByRole('button', { name: /^Preparation methods/ }).click();
-  await page
-    .locator('preparation')
-    .getByRole('button', { name: /^More actions for / })
-    .click();
-  await page.getByRole('menuitem', { name: 'Customize parameters' }).click();
+  await openPreparationDetailRow(page, 'V60', /^Fields/);
   // Ionic projects modal content into the dialog through a slot, so locators
   // cannot be chained below the dialog; the page behind it is hidden anyway.
   await setParameter(page, 'Use custom parameters', true);

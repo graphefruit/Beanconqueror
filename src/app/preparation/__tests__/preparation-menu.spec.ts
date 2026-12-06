@@ -248,7 +248,7 @@ describe('PreparationMenu', () => {
     const sanremo = method({ connectedPreparationDevice: SANREMO });
     link.switchPower.and.resolveTo(true);
     await menu.run(sanremo, 'TURN_MACHINE_ON', () => undefined);
-    expect(link.switchPower).toHaveBeenCalledWith(sanremo, 'on');
+    expect(link.switchPower.calls.mostRecent().args).toEqual([sanremo, 'on']);
     expect(toast.showInfoToast.calls.allArgs()).toContain([
       'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
     ]);
@@ -326,7 +326,7 @@ describe('PreparationMenu', () => {
         }),
       ),
     ).toBe('checking');
-    expect(link.readPower).not.toHaveBeenCalled();
+    expect(link.readPower.calls.count()).toBe(0);
 
     link.readPower.and.resolveTo('off');
     const xenia = method({
@@ -336,7 +336,7 @@ describe('PreparationMenu', () => {
       },
     });
     expect(await menu.readPower(xenia)).toBe('off');
-    expect(link.readPower).toHaveBeenCalledOnceWith(xenia);
+    expect(link.readPower.calls.allArgs()).toEqual([[xenia]]);
     expect(menu.powers().get('p1')).toBe('off');
   });
 
