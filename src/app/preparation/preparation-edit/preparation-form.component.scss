@@ -110,7 +110,9 @@ ion-content > ion-list.type-rows:first-child {
   min-height: var(--bq-touch-target);
   border-radius: var(--bq-radius-tile);
   // The frame inside the box, so the field stays 44 high (3:1 to the page).
-  box-shadow: inset 0 0 0 var(--bq-field-border-width) var(--bq-border-strong);
+  // An outline: an inset shadow lay under Ionic's filled wrapper and vanished.
+  outline: var(--bq-field-border-width) solid var(--bq-border-strong);
+  outline-offset: calc(-1 * var(--bq-field-border-width));
   font-size: var(--bq-type-input);
   // What the user typed is not hyphenated.
   hyphens: manual;
@@ -118,8 +120,8 @@ ion-content > ion-list.type-rows:first-child {
 
 // The focused field: its frame turns into a 2px coral one, inside its box.
 .field-input.has-focus {
-  box-shadow: inset 0 0 0 calc(2 * var(--bq-field-border-width))
-    var(--bq-text-accent);
+  outline: calc(2 * var(--bq-field-border-width)) solid var(--bq-text-accent);
+  outline-offset: calc(-2 * var(--bq-field-border-width));
 }
 
 .field-input.note {
