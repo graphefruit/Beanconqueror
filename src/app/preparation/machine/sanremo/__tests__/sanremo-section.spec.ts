@@ -510,11 +510,11 @@ describe('MachineSanremoSectionComponent', () => {
     // A tap asks again; only when it is refused again does it say so.
     coffee.click();
     await settle(fixture);
-    expect(device.getApiTemperature).toHaveBeenCalledWith('coffeBoiler');
+    expect(device.getApiTemperature).toHaveBeenCalledWith('coffeeBoiler');
     expect(
       device.getApiTemperature.calls
         .allArgs()
-        .filter(([target]) => target === 'coffeBoiler').length,
+        .filter(([target]) => target === 'coffeeBoiler').length,
     ).toBe(2);
     expect(modals.created.length).toBe(0);
     expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
@@ -526,8 +526,15 @@ describe('MachineSanremoSectionComponent', () => {
     await settle(fixture);
     const props = modals.propsOf(SanremoTempSheetComponent);
     expect(props.values).toEqual({ group: 87, steam: 0.9 });
+    // The sheet holds only the value tapped, not every value read.
     expect((props.rows as { key: string }[]).map((row) => row.key)).toEqual([
       'group',
+    ]);
+
+    rowNamed(element, 'Steam pressure').click();
+    await settle(fixture);
+    const steam = modals.propsOf(SanremoTempSheetComponent);
+    expect((steam.rows as { key: string }[]).map((row) => row.key)).toEqual([
       'steam',
     ]);
   });
@@ -849,7 +856,7 @@ describe('MachineSanremoSectionComponent', () => {
       status: 'fulfilled',
       value: 94,
     });
-    expect(device.setApiTemperature).toHaveBeenCalledWith('coffeBoiler', 94);
+    expect(device.setApiTemperature).toHaveBeenCalledWith('coffeeBoiler', 94);
     fixture.detectChanges();
     expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain('Set 94.0');
 

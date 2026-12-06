@@ -52,8 +52,11 @@ export const SANREMO_PATH = {
   steamPressure: '/api/pressure/steamPressure',
 } as const;
 
-/** The spelling of the API: coffe, not coffee. */
-export type SanremoTemperatureTarget = 'group' | 'coffeBoiler';
+/**
+ * The documentation spells the path coffeBoiler, but a machine answers that
+ * with {"result":false}; it reads the coffee boiler only at coffeeBoiler.
+ */
+export type SanremoTemperatureTarget = 'group' | 'coffeeBoiler';
 
 /** °C, documented for both targets. */
 export const SANREMO_TEMPERATURE_RANGE = { min: 80, max: 110 } as const;

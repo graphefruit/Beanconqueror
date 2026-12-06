@@ -83,7 +83,7 @@ import {
   SanremoTempSheetComponent,
 } from '../sanremo/sanremo-temp-sheet.component';
 
-const TARGETS = { coffee: 'coffeBoiler', group: 'group' } as const;
+const TARGETS = { coffee: 'coffeeBoiler', group: 'group' } as const;
 
 /** One setpoint as the machine holds it. */
 function readSetpoint(
@@ -640,7 +640,7 @@ export class MachineSanremoSectionComponent {
         }
       });
     const [coffee, group, steam] = await Promise.allSettled([
-      device.getApiTemperature('coffeBoiler'),
+      device.getApiTemperature('coffeeBoiler'),
       device.getApiTemperature('group'),
       device.getSteamPressure(),
     ]);
@@ -724,16 +724,14 @@ export class MachineSanremoSectionComponent {
       );
       return readBack;
     };
+    // Only the value tapped: a tap on steam pressure is about steam pressure.
+    const row = this.sheetRows().find((each) => each.key === key);
     await openSrSheet(
       this.modalController,
       this.tablet.tablet(),
       SanremoTempSheetComponent,
-      {
-        rows: this.sheetRows().filter((row) => values[row.key] !== undefined),
-        values,
-        write,
-      },
-      this.text('SANREMO_MACHINE_TEMPERATURES'),
+      { rows: [row], values, write },
+      row.label,
     );
   }
 

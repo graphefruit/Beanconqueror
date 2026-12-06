@@ -103,16 +103,16 @@ describe('Sanremo official Local API', () => {
   describe('temperatures', () => {
     it('reads group and coffee boiler with their field names', () => {
       expect(sanremoTemperaturePath('group')).toBe('/api/temperature/group');
-      expect(sanremoTemperaturePath('coffeBoiler')).toBe(
-        '/api/temperature/coffeBoiler',
+      expect(sanremoTemperaturePath('coffeeBoiler')).toBe(
+        '/api/temperature/coffeeBoiler',
       );
       expect(parseSanremoTemperature({ tempGroup: 95.2 }, 'group')).toBe(95.2);
       expect(
-        parseSanremoTemperature({ coffeeBoiler: 94.2 }, 'coffeBoiler'),
+        parseSanremoTemperature({ coffeeBoiler: 94.2 }, 'coffeeBoiler'),
       ).toBe(94.2);
       expect(
         errorCode(() =>
-          parseSanremoTemperature({ tempGroup: 95.2 }, 'coffeBoiler'),
+          parseSanremoTemperature({ tempGroup: 95.2 }, 'coffeeBoiler'),
         ),
       ).toBe('BAD_ANSWER');
     });
@@ -120,7 +120,7 @@ describe('Sanremo official Local API', () => {
     it('names a read the machine refuses, as a Sanremo YOU does for the coffee boiler', () => {
       expect(
         errorCode(() =>
-          parseSanremoTemperature({ result: false }, 'coffeBoiler'),
+          parseSanremoTemperature({ result: false }, 'coffeeBoiler'),
         ),
       ).toBe('REJECTED');
       expect(
@@ -133,11 +133,11 @@ describe('Sanremo official Local API', () => {
       expect(sanremoSetTemperaturePath('group', 94.2)).toBe(
         '/api/temperature/group/942',
       );
-      expect(sanremoSetTemperaturePath('coffeBoiler', 80)).toBe(
-        '/api/temperature/coffeBoiler/800',
+      expect(sanremoSetTemperaturePath('coffeeBoiler', 80)).toBe(
+        '/api/temperature/coffeeBoiler/800',
       );
-      expect(sanremoSetTemperaturePath('coffeBoiler', 110)).toBe(
-        '/api/temperature/coffeBoiler/1100',
+      expect(sanremoSetTemperaturePath('coffeeBoiler', 110)).toBe(
+        '/api/temperature/coffeeBoiler/1100',
       );
       // Floating point: 93.3 × 10 is 932.9999…
       expect(sanremoSetTemperaturePath('group', 93.3)).toBe(
