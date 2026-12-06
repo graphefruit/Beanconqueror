@@ -252,21 +252,25 @@ describe('machinePageSections', () => {
       link: 'wifi',
       address: true,
       lag: 'programs',
+      foot: 'SANREMO_MACHINE_THIS_DEVICE',
     });
     expect(machinePageSections(PreparationDeviceType.MOVE2)).toEqual({
       link: 'bluetooth',
       address: false,
       lag: 'card',
+      foot: 'PREPARATION_MACHINE_THIS_DEVICE',
     });
     expect(machinePageSections(PreparationDeviceType.XENIA)).toEqual({
       link: 'wifi',
       address: true,
       lag: 'preset',
+      foot: 'PREPARATION_MACHINE_THIS_DEVICE',
     });
     expect(machinePageSections(PreparationDeviceType.GAGGIMATE)).toEqual({
       link: 'import',
       address: true,
       lag: 'none',
+      foot: 'PREPARATION_MACHINE_THIS_DEVICE',
     });
     expect(machinePageSections(PreparationDeviceType.METICULOUS).lag).toBe(
       'none',

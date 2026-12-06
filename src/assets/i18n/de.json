@@ -1800,6 +1800,7 @@
     "SANREMO_MACHINE_AWAY_CHECK": "Ist die Maschine eingeschaltet und im selben WLAN wie das Telefon?",
     "SANREMO_MACHINE_FIND": "Maschine suchen",
     "SANREMO_MACHINE_AWAY_HINT": "Temperaturen, Dampfdruck und Zeitplan liest die App, sobald die Maschine wieder erreichbar ist. Nachlauf und Profile liegen in BeanConqueror und bleiben bedienbar.",
+    "SANREMO_MACHINE_THIS_DEVICE": "Adresse, Firmware-Wahl und Nachlauf gelten auf diesem Gerät. Temperaturen und Zeitplan speichert die Maschine selbst.",
     "SANREMO_MACHINE_AWAY": "Maschine nicht erreichbar",
     "SANREMO_MACHINE_REACHED": "Maschine erreichbar, Werte gelesen",
     "SANREMO_MACHINE_TEMPERATURES": "Temperaturen und Dampf",
