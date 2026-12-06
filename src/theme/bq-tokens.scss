@@ -326,6 +326,17 @@ $bq-font-stack-base:
   --bq-type-head-title: min(var(--bq-type-lead), 18px);
   // Title of a sheet head (.bq-head--sheet), at the start beside Close.
   --bq-type-sheet-title: min(var(--bq-type-subhead), 20px);
+  // Titles of a list (28) and of a detail (24) grow with the text size up to
+  // 1.25 times, never below the body text (V4 12.5): at 200 % the page keeps
+  // room for its content.
+  --bq-type-page-title: max(
+    var(--bq-type-body),
+    min(var(--bq-type-title), 35px)
+  );
+  --bq-type-detail-title: max(
+    var(--bq-type-body),
+    min(var(--bq-type-headline), 30px)
+  );
 
   // Line heights, unitless so they scale with the font size.
   --bq-leading-display: 1.2;

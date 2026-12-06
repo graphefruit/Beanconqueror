@@ -153,6 +153,23 @@ $bq-page: ':where(.bq-page):is(html *)';
     --min-height: var(--bq-touch-target);
   }
 
+  // A symbol at the end of the bar is 44 × 44 like Back, so the bar stays 44
+  // (V4 2.1); a symbol alone grows with the text, at most to 36.
+  app-header.bq-list-bar ion-toolbar.bq-head ion-button {
+    --padding-start: 0;
+    --padding-end: 0;
+    --padding-top: 0;
+    --padding-bottom: 0;
+    width: var(--bq-touch-target);
+    height: var(--bq-touch-target);
+    margin: 0;
+
+    ion-icon {
+      width: min(1.5rem, 36px);
+      height: min(1.5rem, 36px);
+    }
+  }
+
   // The "+" of a V4 list (V4 12.3).
   ion-fab-button.bq-fab {
     --box-shadow: var(--bq-shadow-fab);
@@ -255,6 +272,24 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-size: var(--bq-type-caption);
     line-height: var(--bq-leading-caption);
     color: var(--bq-text-secondary);
+  }
+
+  // ── A card of content that is no rows, e.g. a chart or a choice ─────────
+  // On the page gutter with the card padding and the shadow of the cards of
+  // rows (V4 12.7); in dark mode its edge.
+  .bq-card {
+    margin: 0 var(--bq-gutter);
+    padding: var(--bq-card-pad);
+    border: 1px solid var(--bq-card-edge);
+    border-radius: var(--bq-radius-card);
+    background: var(--bq-surface-card);
+    box-shadow: var(--bq-shadow-card);
+    color: var(--bq-text-primary);
+  }
+
+  // A title inside such a card lines up with its content.
+  .bq-card .bq-section-title {
+    padding: var(--bq-space-3) 0 var(--bq-head-gap);
   }
 
   // A card first on its page, without a title, keeps off the head.
@@ -598,16 +633,20 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // ── Photo in the head of a detail (V4 8.6) ────────────────────────────────
-  // The first photo over the full width, a button that shows all of them;
-  // 160 high, 200 on a tablet held upright. Without a photo there is no area.
+  // The first photo as a rounded area on the gutter, a button that shows all
+  // of them; 160 high, 200 on a tablet held upright. Without a photo there is
+  // no area.
   .bq-detail-photo {
     position: relative;
     display: block;
-    width: 100%;
+    width: calc(100% - 2 * var(--bq-gutter));
     height: 160px;
+    margin: var(--bq-space-1) var(--bq-gutter) 0;
     padding: 0;
     border: 0;
+    border-radius: var(--bq-radius-card);
     background: var(--bq-surface-icon);
+    overflow: hidden;
     cursor: pointer;
 
     async-image {
@@ -640,8 +679,44 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // ── Field of the redesigned forms (V4 12.8) ───────────────────────────────
-  // Filled and framed, 44 high. Ionic keeps room for the error under a field
-  // even while there is none. The frame keeps the field 3:1 off the page.
+  // Its name above it, the field labelled by it (aria-labelledby); filled and
+  // framed, 44 high. The frame lies inside the box and keeps the field 3:1 off
+  // the page; the focused field gets a 2px coral one.
+  .bq-field-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bq-space-1);
+    min-width: 0;
+  }
+
+  .bq-field-label {
+    margin: 0;
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  :is(ion-input, ion-textarea).bq-field {
+    --background: var(--bq-surface-icon);
+    --border-width: 0;
+    --border-radius: var(--bq-radius-tile);
+    --padding-start: var(--bq-card-pad);
+    --padding-end: var(--bq-card-pad);
+    --highlight-height: 0;
+    min-height: var(--bq-touch-target);
+    border-radius: var(--bq-radius-tile);
+    box-shadow: inset 0 0 0 var(--bq-field-border-width) var(--bq-border-strong);
+    font-size: var(--bq-type-input);
+    // What the user typed is not hyphenated.
+    hyphens: manual;
+  }
+
+  :is(ion-input, ion-textarea).bq-field.has-focus {
+    box-shadow: inset 0 0 0 calc(2 * var(--bq-field-border-width))
+      var(--bq-text-accent);
+  }
+
+  // Ionic keeps room for the error under a field even while there is none.
   ion-input.bq-field:not(.ion-touched.ion-invalid) .input-bottom {
     display: none;
   }

@@ -205,7 +205,7 @@ function documentLanguage(): string {
       min-height: var(--bq-touch-target);
       padding: 0;
       border: 0;
-      border-radius: var(--bq-radius-control);
+      border-radius: var(--bq-radius-tile);
       background: none;
       color: var(--bq-text-primary);
       font: inherit;

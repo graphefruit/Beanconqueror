@@ -20,8 +20,8 @@ const STEPS: Readonly<Record<string, number>> = {
 };
 
 /**
- * A single choice as chips with a circle before them: a radio group whose
- * chips wrap into further lines. Tab reaches the chosen chip, the arrow keys
+ * A single choice as chips of text (V4: 32 to the eye, a 44 target): a radio
+ * group whose chips wrap into further lines. Tab reaches the chosen chip, the arrow keys
  * choose the neighbour (roving tabindex), as in a native radio group. Labels
  * are translated text keys or text, as in the choice sheet. The value is a
  * model, so a form binds it with `[formField]` or `[value]`/`(valueChange)`.
@@ -42,40 +42,44 @@ const STEPS: Readonly<Record<string, number>> = {
           (click)="value.set(option.value)"
           (keydown)="move($event, $index)"
         >
-          <span class="dot" aria-hidden="true"></span
-          >{{ option.label | translate }}
+          {{ option.label | translate }}
         </button>
       }
     </div>
   `,
   styles: `
+    /* Room above and below for the targets of the outer chips. */
     [role='radiogroup'] {
       display: flex;
       flex-wrap: wrap;
       gap: var(--bq-space-2);
+      padding-block: var(--bq-space-1);
     }
 
+    /* The target reaches into the gap above and below. */
     button {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      gap: var(--bq-space-2);
-      min-height: var(--bq-touch-target);
-      padding-inline: var(--bq-space-3);
+      min-height: var(--bq-space-8);
+      padding: var(--bq-space-1) var(--bq-space-3);
       border: 1px solid var(--bq-border-strong);
       border-radius: var(--bq-radius-pill);
       background: transparent;
       color: var(--bq-text-primary);
       font: inherit;
-      font-size: var(--bq-type-ui-label);
+      font-size: var(--bq-type-caption);
       font-weight: 500;
+      line-height: var(--bq-leading-caption);
+      text-align: start;
       cursor: pointer;
     }
 
-    .dot {
-      width: 0.75em;
-      height: 0.75em;
-      border: 2px solid currentcolor;
-      border-radius: 50%;
+    button::after {
+      content: '';
+      position: absolute;
+      inset-block: calc(var(--bq-space-3) / -2);
+      inset-inline: 0;
     }
 
     [aria-checked='true'] {
@@ -83,10 +87,6 @@ const STEPS: Readonly<Record<string, number>> = {
       background: var(--bq-text-primary);
       color: var(--bq-surface-page);
       font-weight: 600;
-
-      .dot {
-        background: currentcolor;
-      }
     }
 
     button:focus-visible {

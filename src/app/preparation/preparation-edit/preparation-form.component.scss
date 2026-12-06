@@ -85,44 +85,12 @@ ion-content > ion-list.type-rows:first-child {
   color: var(--bq-text-secondary);
 }
 
-// A field: its name above a filled box, as on the concept frames.
+// A field (bq-field-group) on the page gutter.
 .field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-1);
   padding: var(--bq-space-3) var(--bq-gutter) 0;
 }
 
-.field-label {
-  margin: 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
-.field-input {
-  --background: var(--bq-surface-icon);
-  --border-width: 0;
-  --border-radius: var(--bq-radius-tile);
-  --padding-start: var(--bq-card-pad);
-  --padding-end: var(--bq-card-pad);
-  --highlight-height: 0;
-  min-height: var(--bq-touch-target);
-  border-radius: var(--bq-radius-tile);
-  // The frame inside the box, so the field stays 44 high (3:1 to the page).
-  box-shadow: inset 0 0 0 var(--bq-field-border-width) var(--bq-border-strong);
-  font-size: var(--bq-type-input);
-  // What the user typed is not hyphenated.
-  hyphens: manual;
-}
-
-// The focused field: its frame turns into a 2px coral one, inside its box.
-.field-input.has-focus {
-  box-shadow: inset 0 0 0 calc(2 * var(--bq-field-border-width))
-    var(--bq-text-accent);
-}
-
-.field-input.note {
+.bq-field.note {
   // Framed like the name; the older forms draw their own frame.
   border: 0;
   margin: 0;

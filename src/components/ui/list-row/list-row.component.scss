@@ -158,19 +158,11 @@
   transform: rotate(180deg);
 }
 
-// The entry shown beside the list: area, a strong edge and an ink stripe at
-// the start, as the chosen row of the profile hub (_bq-blocks.scss).
+// The card shown beside the list keeps its area and gets a 2px ink frame
+// inside its edge: a shape, not a colour alone (K14, every list beside its
+// detail).
 :host(.current) {
-  background: var(--bq-surface-icon);
   box-shadow:
     var(--bq-shadow-card),
-    inset 0 0 0 1px var(--bq-border-strong),
-    inset 3px 0 0 var(--bq-text-primary);
-}
-
-:host(.current:dir(rtl)) {
-  box-shadow:
-    var(--bq-shadow-card),
-    inset 0 0 0 1px var(--bq-border-strong),
-    inset -3px 0 0 var(--bq-text-primary);
+    inset 0 0 0 2px var(--bq-text-primary);
 }
