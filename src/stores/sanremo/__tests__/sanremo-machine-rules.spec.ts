@@ -11,11 +11,13 @@ import {
   goesAway,
   machineReport,
   readsAgain,
+  sameWindow,
   sanremoParts,
   sanremoTelemetry,
   scheduleWindows,
   setpointOutcome,
   suggestedFirmware,
+  windowOutcome,
 } from '../sanremo-machine-rules';
 
 const NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -268,6 +270,29 @@ describe('sanremo machine rules', () => {
         2,
       ]);
       expect(freeWindow(scheduler)).toBe(1);
+    });
+
+    it('takes two windows for the same when they switch alike, and two free slots too', () => {
+      expect(sameWindow(WINDOW, { ...WINDOW })).toBeTrue();
+      expect(sameWindow(WINDOW, { ...WINDOW, offMinute: 31 })).toBeFalse();
+      expect(sameWindow(WINDOW, { ...WINDOW, after: 'off' })).toBeFalse();
+      expect(sameWindow(null, { ...WINDOW, days: 0 })).toBeTrue();
+      expect(sameWindow(null, null)).toBeTrue();
+      expect(sameWindow(null, WINDOW)).toBeFalse();
+      expect(sameWindow(WINDOW, null)).toBeFalse();
+    });
+
+    it('says whether the machine holds the window it was sent', () => {
+      expect(windowOutcome(WINDOW, { ...WINDOW })).toBe('accepted');
+      // The documentation names ecoMode one way to read and the other to write.
+      expect(windowOutcome(WINDOW, { ...WINDOW, after: 'off' })).toBe(
+        'afterSwapped',
+      );
+      expect(windowOutcome(WINDOW, { ...WINDOW, onHour: 7 })).toBe('differs');
+      expect(
+        windowOutcome(WINDOW, { ...WINDOW, onHour: 7, after: 'off' }),
+      ).toBe('differs');
+      expect(windowOutcome(WINDOW, null)).toBe('differs');
     });
   });
 });
