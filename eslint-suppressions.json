@@ -423,7 +423,7 @@
       "count": 1
     },
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 5
     }
   },
   "e2e/screens/roasting-machine.screens.ts": {

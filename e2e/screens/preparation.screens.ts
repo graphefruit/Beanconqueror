@@ -6,11 +6,16 @@ import { chooseInBrewSelect, openAddBrew } from '../support/brew-form';
 import {
   createPreparationDataSet,
   createPreparationDataSetWithTools,
+  dialogTitled,
+  formName,
+  leavePreparationDetail,
+  openEditForm,
   openPreparationDetail,
   openPreparationDetailRow,
   openPreparationFilter,
   openPreparationMenu,
   preparationAction,
+  preparationForm,
   PREPARATIONS,
   showPreparationArchive,
   startAppWith,
@@ -41,17 +46,23 @@ test('preparation page and dialogs', async ({ page }) => {
 
   await openPreparationDetail(page, PREPARATIONS.v60);
   await expect(
-    page.getByRole('dialog', { name: 'Preparation details' }),
+    page.getByRole('heading', { level: 1, name: PREPARATIONS.v60 }),
   ).toBeVisible();
   await shot(page, 'detail');
-  await closeDialog(page);
+  await leavePreparationDetail(page);
 
-  await preparationAction(page, PREPARATIONS.v60, 'Edit');
-  await expect(
-    page.getByRole('dialog', { name: 'Edit preparation method' }),
-  ).toBeVisible();
+  await openEditForm(page, PREPARATIONS.v60);
   await shot(page, 'edit');
-  await page.getByRole('button', { name: `Edit tool: ${TOOLS.paper}` }).click();
+  await page.getByRole('button', { name: 'Manage accessories' }).click();
+  const tools = dialogTitled(page, 'Accessories');
+  await expect(tools).toBeVisible();
+  await shot(page, 'tools');
+  await tools
+    .getByRole('button', { name: `More actions for ${TOOLS.paper}` })
+    .click();
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+  await shot(page, 'tool-menu');
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   const toolSave = page
     .locator('app-preparation-edit-tool')
     .getByRole('button', { name: 'Save' });
@@ -59,30 +70,27 @@ test('preparation page and dialogs', async ({ page }) => {
   await shot(page, 'edit-tool');
   await page.keyboard.press('Escape');
   await expect(toolSave).toHaveCount(0);
-  await page.getByRole('button', { name: 'Sort preparation tools' }).click();
+  await tools.getByRole('button', { name: 'Order' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Sort preparation tools' }),
+    page.getByRole('heading', { level: 1, name: 'Sort accessories' }),
   ).toBeVisible();
   await shot(page, 'sort-tools');
   await page.getByRole('button', { name: 'Back', exact: true }).last().click();
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await tools.getByRole('button', { name: 'Back to Edit method' }).click();
+  await page.getByRole('button', { name: 'Close editing' }).click();
   await dialogsClosed(page);
 
   await page.getByRole('button', { name: 'Add preparation method' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Add preparation method' }),
+    page.getByRole('heading', { level: 1, name: 'New method' }),
   ).toBeVisible();
   await shot(page, 'add');
-  await page.getByRole('button', { name: 'Add custom method' }).click();
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-  await shot(page, 'add-type');
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(
-    page.locator('preparation-add-type').getByText('Please enter a name.'),
-  ).toBeVisible();
-  await shot(page, 'add-type-without-name');
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await dialogTitled(page, 'New method')
+    .getByRole('button', { name: 'Own method', exact: true })
+    .click();
+  await expect(formName(page)).toBeVisible();
+  await shot(page, 'add-form');
+  await preparationForm(page).getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
 
   await openPreparationFilter(page);
@@ -152,11 +160,11 @@ test('preparation choosers of the brew form', async ({ page }) => {
   await expect(page.locator('preparation-modal-select')).toHaveCount(0);
 
   await chooseInBrewSelect(page, 'Preparation method', PREPARATIONS.v60);
-  const tools = page.getByRole('button', { name: /^Preparation tools, / });
+  const accessories = page.getByRole('button', { name: /^Accessories, / });
   const chooser = page.locator('preparation-tool-modal-select');
   await expect(async () => {
     if ((await page.getByRole('dialog').count()) < 2) {
-      await tools.click({ force: true });
+      await accessories.click({ force: true });
     }
     await expect(chooser.getByRole('checkbox').first()).toBeVisible({
       timeout: 5000,
