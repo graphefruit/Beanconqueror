@@ -12,7 +12,8 @@ import type { JSONReport, JSONReportSuite } from '@playwright/test/reporter';
  *   node e2e/tools/shard-weights.ts 4 durations/*
  *
  * The durations of one run vary by about a tenth; with several runs each test counts with its
- * median over the runs that have it.
+ * median over the runs that have it. Take green runs of feature/redesign: a test that only another
+ * branch or an older run has still counts.
  *
  * Playwright cuts the shards by test count in run order; the weights are the counts that give
  * every shard about the same test time. A file in serial mode moves as a whole with its first

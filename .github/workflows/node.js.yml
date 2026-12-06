@@ -128,8 +128,8 @@ jobs:
           PWTEST_SHARD_WEIGHTS: ${{ matrix.run.browser == 'chromium' && !matrix.run.area && '188:173:189:189' || '' }}
       # Layout rules on the smallest phone at 200 % text (layout projects in playwright.config.ts).
       # Outside the shards, so their weights stay; split over the two UTC jobs, which have the most
-      # room (about 4 instead of 6 to 7 minutes; 06.12.2026). Still in Berlin time: only the job
-      # moved. Own output folders: a run empties test-results/ first.
+      # room: with them 218 and 237 s of tests, against about 290 s per Chromium shard (06.12.2026).
+      # Still in Berlin time: only the job moved. Own output folders: a run empties test-results/ first.
       - run: pnpm e2e --project='layout-*' --shard=${{ matrix.run.shard }} --workers=2 --output=test-results-layout
         if: ${{ !cancelled() && matrix.tz == 'UTC' }}
         timeout-minutes: 4
@@ -144,6 +144,7 @@ jobs:
           path: test-durations.json
           retention-days: 30
       # Traces and screenshots only contain synthetic test data; external requests are blocked.
+      # Failed layout rules (WebKit) land in the report of their UTC job: playwright-report-chromium-*.
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
