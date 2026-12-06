@@ -1817,6 +1817,7 @@
     "SANREMO_MACHINE_OUTCOME_ACCEPTED": "Accepted · now {{value}}",
     "SANREMO_MACHINE_OUTCOME_DIFFERS": "Accepted, but the machine now holds {{value}}",
     "SANREMO_MACHINE_OUTCOME_REJECTED": "Rejected by the machine",
+    "SANREMO_MACHINE_OUTCOME_UNCONFIRMED": "Accepted, but the machine does not report the value back",
     "SANREMO_MACHINE_SCHEDULE": "Schedule",
     "SANREMO_MACHINE_SCHEDULE_ON": "on",
     "SANREMO_MACHINE_SCHEDULE_OFF": "off",

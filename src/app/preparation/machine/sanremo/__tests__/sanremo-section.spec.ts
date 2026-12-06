@@ -495,8 +495,15 @@ describe('MachineSanremoSectionComponent', () => {
     expect(textOf(rowNamed(element, 'Schedule'))).toContain('on · 2 time');
     expect(textOf(element)).not.toContain('machine not reachable');
 
+    // A tap asks again; only when it is refused again does it say so.
     coffee.click();
     await settle(fixture);
+    expect(device.getApiTemperature).toHaveBeenCalledWith('coffeBoiler');
+    expect(
+      device.getApiTemperature.calls
+        .allArgs()
+        .filter(([target]) => target === 'coffeBoiler').length,
+    ).toBe(2);
     expect(modals.created.length).toBe(0);
     expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
       'SANREMO_MACHINE_UNREADABLE',
@@ -510,6 +517,92 @@ describe('MachineSanremoSectionComponent', () => {
       'group',
       'steam',
     ]);
+  });
+
+  /** As a Sanremo YOU answers: group and steam, the coffee boiler refused. */
+  function refusesCoffee() {
+    device.getApiTemperature.and.callFake((target) =>
+      target === 'group'
+        ? Promise.resolve(87)
+        : Promise.reject(new SanremoApiError('REJECTED')),
+    );
+    device.getSteamPressure.and.resolveTo(0.9);
+  }
+
+  it('reads a value it could not read once tapped, and opens it when the machine now gives it', async () => {
+    refusesCoffee();
+    const { element, fixture } = await render();
+
+    device.getApiTemperature.and.resolveTo(93);
+    rowNamed(element, 'Coffee boiler').click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(toast.showInfoToast).not.toHaveBeenCalled();
+    expect(modals.propsOf(SanremoTempSheetComponent).values).toEqual({
+      coffee: 93,
+      group: 93,
+      steam: 0.9,
+    });
+  });
+
+  it('reads what it could not read when the socket comes up, once', async () => {
+    refusesCoffee();
+    readScheduler = () => Promise.reject(new SanremoApiError('BAD_ANSWER'));
+    scheduler.set(undefined);
+    telemetry.set(undefined);
+    const { element, fixture } = await render();
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain(
+      'not readable',
+    );
+
+    device.getApiTemperature.and.resolveTo(93);
+    let schedulerReads = 0;
+    readScheduler = () => {
+      schedulerReads++;
+      return Promise.resolve();
+    };
+    telemetry.set(ON);
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain('Set 93.0');
+    expect(schedulerReads).toBe(1);
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(2);
+
+    // Further reports read nothing again.
+    telemetry.set({ ...ON, coffeeCelsius: 93.4 });
+    await settle(fixture);
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads what it could not read on Check again', async () => {
+    refusesCoffee();
+    const { element, fixture } = await render({ firmware: 'custom' });
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(1);
+
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => textOf(button) === 'Check again')
+      .click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(2);
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain(
+      'not readable',
+    );
+  });
+
+  it('takes a machine answering every read as no Sanremo as not reached', async () => {
+    device.getApiTemperature.and.rejectWith(
+      new SanremoApiError('HTTP_STATUS', '404'),
+    );
+    device.getSteamPressure.and.rejectWith(new SanremoApiError('BAD_ANSWER'));
+    const { element } = await render();
+
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain(
+      'machine not reachable',
+    );
   });
 
   it('says the schedule cannot be read when the machine answers it with nothing usable', async () => {
@@ -634,6 +727,11 @@ describe('MachineSanremoSectionComponent', () => {
     expect(device.setApiTemperature).toHaveBeenCalledWith('group', 93);
     await write('steam', 1.2);
     expect(device.setSteamPressure).toHaveBeenCalledWith(1.2);
+
+    // Taken, but the machine refuses to read it back.
+    device.getApiTemperature.and.rejectWith(new SanremoApiError('REJECTED'));
+    expect(await write('coffee', 94)).toBeUndefined();
+    expect(device.setApiTemperature).toHaveBeenCalledWith('coffeBoiler', 94);
   });
 
   it('leads to the schedule page', async () => {

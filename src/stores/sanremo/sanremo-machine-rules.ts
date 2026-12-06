@@ -95,11 +95,13 @@ export function goesAway(reach: SanremoReach, wentOffline: boolean): boolean {
 }
 
 /**
- * The socket coming up is the signal to read the setpoints again; a machine
- * that answers its socket but not the API is not asked in a loop.
+ * Whether a signal (the socket coming up, Check again, a tap on a value it
+ * could not read) asks the machine again: when nothing answered or something
+ * is missing. Only signals ask, so a machine that keeps refusing is not
+ * asked in a loop.
  */
-export function readsAgain(reach: SanremoReach, cameOnline: boolean): boolean {
-  return reach === 'away' && cameOnline;
+export function readsAgain(reach: SanremoReach, incomplete: boolean): boolean {
+  return reach === 'away' || (reach === 'read' && incomplete);
 }
 
 /** What the page shows of the latest socket status. */
@@ -187,10 +189,22 @@ const SETPOINT_KEYS: readonly SanremoSetpointKey[] = [
   'steam',
 ];
 
+/** A setpoint or the scheduler the machine did not give; nothing read yet is no gap. */
+export function readIncomplete(
+  setpoints: Partial<SanremoSetpoints> | undefined,
+  scheduleUnreadable: boolean,
+): boolean {
+  return (
+    scheduleUnreadable ||
+    (!!setpoints && SETPOINT_KEYS.some((key) => setpoints[key] === undefined))
+  );
+}
+
 /**
  * The three setpoints are read one by one: a value the machine refuses or
- * answers unreadably stays out, the others are shown. Away only when no
- * read got any answer at all.
+ * answers unreadably stays out, the others are shown. It counts as reached
+ * only with a value or a Sanremo refusal ({"result":false}); another device
+ * at the address answers too, but not like that.
  */
 export function setpointsRead(
   results: Readonly<Record<SanremoSetpointKey, PromiseSettledResult<number>>>,
@@ -205,7 +219,7 @@ export function setpointsRead(
     } else {
       const reason: unknown = result.reason;
       answered ||=
-        reason instanceof SanremoApiError && reason.code !== 'UNREACHABLE';
+        reason instanceof SanremoApiError && reason.code === 'REJECTED';
     }
   }
   return { reach: answered ? 'read' : 'away', values };
@@ -230,11 +244,15 @@ export function changedSetpoints(
 /**
  * After the machine took a value, BeanConqueror reads it back: what it now
  * holds is either what was sent, or something else that the sheet names.
+ * Undefined is a read back the machine refused: taken, but not confirmed.
  */
 export function setpointOutcome(
   sent: number,
-  readBack: number,
-): 'accepted' | 'differs' {
+  readBack: number | undefined,
+): 'accepted' | 'differs' | 'unconfirmed' {
+  if (readBack === undefined) {
+    return 'unconfirmed';
+  }
   return Math.abs(readBack - sent) < SAME ? 'accepted' : 'differs';
 }
 

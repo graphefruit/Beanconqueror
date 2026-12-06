@@ -13,6 +13,7 @@ import {
   freeWindow,
   goesAway,
   machineReport,
+  readIncomplete,
   readsAgain,
   sanremoParts,
   sanremoTelemetry,
@@ -115,11 +116,23 @@ describe('sanremo machine rules', () => {
       expect(goesAway('away', true)).toBeFalse();
     });
 
-    it('reads again only when the machine came up after it was found away', () => {
-      expect(readsAgain('away', true)).toBeTrue();
-      expect(readsAgain('away', false)).toBeFalse();
+    it('reads again when the machine was away or left something out, never while reading', () => {
+      expect(readsAgain('away', false)).toBeTrue();
+      expect(readsAgain('read', true)).toBeTrue();
+      expect(readsAgain('read', false)).toBeFalse();
       expect(readsAgain('reading', true)).toBeFalse();
-      expect(readsAgain('read', true)).toBeFalse();
+    });
+
+    it('counts a missing setpoint or an unreadable scheduler as incomplete', () => {
+      expect(readIncomplete({ group: 87, steam: 0.9 }, false)).toBeTrue();
+      expect(
+        readIncomplete({ coffee: 93, group: 87, steam: 0.9 }, true),
+      ).toBeTrue();
+      expect(
+        readIncomplete({ coffee: 93, group: 87, steam: 0.9 }, false),
+      ).toBeFalse();
+      // Nothing read yet is not a gap: the machine is being asked or away.
+      expect(readIncomplete(undefined, false)).toBeFalse();
     });
   });
 
@@ -236,7 +249,7 @@ describe('sanremo machine rules', () => {
         value,
       });
       const failed = (
-        code: 'UNREACHABLE' | 'REJECTED',
+        code: 'UNREACHABLE' | 'REJECTED' | 'HTTP_STATUS' | 'BAD_ANSWER',
       ): PromiseSettledResult<number> => ({
         status: 'rejected',
         reason: new SanremoApiError(code),
@@ -249,14 +262,22 @@ describe('sanremo machine rules', () => {
           steam: ok(0.9),
         }),
       ).toEqual({ reach: 'read', values: { group: 87, steam: 0.9 } });
-      // Refusing every value is still an answer.
+      // A Sanremo refusing every value with {"result":false} is still an answer.
       expect(
         setpointsRead({
           coffee: failed('REJECTED'),
-          group: failed('REJECTED'),
+          group: failed('HTTP_STATUS'),
           steam: failed('UNREACHABLE'),
         }),
       ).toEqual({ reach: 'read', values: {} });
+      // Another device at the address answers, but not as a Sanremo.
+      expect(
+        setpointsRead({
+          coffee: failed('HTTP_STATUS'),
+          group: failed('BAD_ANSWER'),
+          steam: failed('BAD_ANSWER'),
+        }),
+      ).toEqual({ reach: 'away', values: {} });
       expect(
         setpointsRead({
           coffee: failed('UNREACHABLE'),
@@ -270,6 +291,8 @@ describe('sanremo machine rules', () => {
       expect(setpointOutcome(93.5, 93.5)).toBe('accepted');
       expect(setpointOutcome(93.5, 93.54)).toBe('accepted');
       expect(setpointOutcome(93.5, 93)).toBe('differs');
+      // Taken, but the read after it was refused.
+      expect(setpointOutcome(93.5, undefined)).toBe('unconfirmed');
     });
   });
 

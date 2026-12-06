@@ -46,6 +46,7 @@ import {
   firmwareState,
   goesAway,
   machineReport,
+  readIncomplete,
   readsAgain,
   SANREMO_DECK_LIGHT,
   SANREMO_DECK_LIGHT_DEFAULT,
@@ -153,7 +154,7 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
           class="m-navrow"
           [attr.aria-haspopup]="row.open ? 'dialog' : null"
           [attr.aria-disabled]="!row.open"
-          (click)="openTemperatures(row.open)"
+          (click)="openTemperatures(row.key)"
         >
           <span class="m-texts">
             <span class="m-label">{{ row.label }}</span>
@@ -348,6 +349,13 @@ export class MachineSanremoSectionComponent {
     undefined,
   );
   private readonly scheduleUnreadable = signal(false);
+  /** The schedule page may have read the scheduler since. */
+  private readonly incomplete = computed(() =>
+    readIncomplete(
+      this.setpoints(),
+      this.scheduleUnreadable() && !this.machine()?.scheduler(),
+    ),
+  );
   protected readonly reach = signal<SanremoReach>('reading');
   /** The last outcome of a read, so only a change is told. */
   private settled: SanremoReach = 'reading';
@@ -460,31 +468,35 @@ export class MachineSanremoSectionComponent {
         : 'SANREMO_MACHINE_READING';
     const open = this.parts().temperatures === 'open';
     return this.sheetRows().map((row) => {
-      let value = this.text(waiting);
-      if (set && set[row.key] === undefined) {
-        value = this.text('SANREMO_MACHINE_UNREADABLE');
-      } else if (set && row.key === 'steam') {
+      const held = set?.[row.key];
+      let value: string;
+      if (held === undefined) {
+        // While the machine is asked again, a gap says so instead of "not readable".
+        value = this.text(
+          set && this.reach() === 'read'
+            ? 'SANREMO_MACHINE_UNREADABLE'
+            : waiting,
+        );
+      } else if (row.key === 'steam') {
         value = [
-          this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(set.steam) }),
+          this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(held) }),
           actual.steam,
         ]
           .filter(Boolean)
           .join(' · ');
-      } else if (set) {
+      } else {
         value = actual[row.key]
           ? this.text('SANREMO_MACHINE_SET_ACTUAL', {
-              set: decimal(set[row.key]),
+              set: decimal(held),
               actual: actual[row.key],
             })
-          : this.text('SANREMO_MACHINE_SET_ONLY', {
-              set: row.format(set[row.key]),
-            });
+          : this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(held) });
       }
       return {
         key: row.key,
         label: row.label,
         value,
-        open: open && set?.[row.key] !== undefined,
+        open: open && held !== undefined,
       };
     });
   });
@@ -552,7 +564,7 @@ export class MachineSanremoSectionComponent {
         if (goesAway(this.reach(), wasOnline && !online)) {
           this.setpoints.set(undefined);
           this.settle('away');
-        } else if (readsAgain(this.reach(), online)) {
+        } else if (online && readsAgain(this.reach(), this.incomplete())) {
           void this.read();
         }
         wasOnline = online;
@@ -629,9 +641,10 @@ export class MachineSanremoSectionComponent {
       this.settle('read');
       return;
     }
+    this.setpoints.set(undefined);
     this.settle('away');
     // It came up while this read waited: once more, never in a loop.
-    if (readsAgain(this.reach(), !wasOnline && this.online())) {
+    if (!wasOnline && this.online()) {
       void this.read();
     }
   }
@@ -652,7 +665,7 @@ export class MachineSanremoSectionComponent {
       if (!device.isConnected()) {
         await device.connectToSocket();
       }
-      if (this.reach() === 'away') {
+      if (readsAgain(this.reach(), this.incomplete())) {
         void this.read();
       }
     } catch {
@@ -663,22 +676,31 @@ export class MachineSanremoSectionComponent {
     this.checking.set(false);
   }
 
-  protected async openTemperatures(open: boolean): Promise<void> {
+  /** A value it could not read is asked again; only a second refusal is told. */
+  protected async openTemperatures(key: SanremoSetpointKey): Promise<void> {
+    if (this.reach() === 'read' && this.setpoints()?.[key] === undefined) {
+      await this.read();
+    }
     const machine = this.machine();
     const values = this.setpoints();
-    if (!open || !machine || !values) {
+    if (
+      this.parts().temperatures !== 'open' ||
+      !machine ||
+      values?.[key] === undefined
+    ) {
       this.sayLocked();
       return;
     }
+    // The machine took the value; a read back it refuses leaves it unconfirmed.
     const write: SanremoSetpointWrite = async (key, value) => {
       const device = machine.device;
       if (key === 'steam') {
         await device.setSteamPressure(value);
-        return device.getSteamPressure();
+        return device.getSteamPressure().catch((): undefined => undefined);
       }
       const target = key === 'coffee' ? 'coffeBoiler' : 'group';
       await device.setApiTemperature(target, value);
-      return device.getApiTemperature(target);
+      return device.getApiTemperature(target).catch((): undefined => undefined);
     };
     const { data } = await openSrSheet<Partial<SanremoSetpoints>>(
       this.modalController,

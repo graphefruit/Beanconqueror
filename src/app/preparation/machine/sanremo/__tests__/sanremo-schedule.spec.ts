@@ -160,6 +160,43 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       );
     });
 
+    it('says a value was taken although the machine does not read it back', async () => {
+      const write = jasmine
+        .createSpy('write')
+        .and.callFake((key: string, value: number) =>
+          Promise.resolve(key === 'group' ? undefined : value),
+        );
+      const { element, fixture } = await render(SanremoTempSheetComponent, {
+        rows,
+        values,
+        write: write as SanremoSetpointWrite,
+      });
+      const component = fixture.componentInstance as unknown as {
+        pick(key: string, value: number): void;
+      };
+      component.pick('group', 93);
+      component.pick('steam', 1.2);
+      fixture.detectChanges();
+
+      button(element, 'Apply').click();
+      await settle(fixture);
+
+      const outcomes = element.querySelectorAll('.outcome');
+      expect(textOf(outcomes[0])).toBe(
+        'Accepted, but the machine does not report the value back',
+      );
+      expect(outcomes[0].classList).not.toContain('refused');
+      expect(textOf(outcomes[1])).toBe('Accepted · now 1.2 °C');
+      expect(dismissed).not.toHaveBeenCalled();
+
+      // A value the machine did not confirm is not handed back as held.
+      element.querySelector<HTMLElement>('ion-buttons ion-button').click();
+      expect(dismissed).toHaveBeenCalledWith(
+        { coffee: 93, steam: 1.2 },
+        SR_APPLY,
+      );
+    });
+
     it('names an error of the connection', async () => {
       const write = jasmine
         .createSpy('write')
