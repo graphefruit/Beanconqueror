@@ -124,9 +124,6 @@ importers:
       '@ionic/storage':
         specifier: ^4.0.0
         version: 4.0.0
-      '@ionic/storage-angular':
-        specifier: ^4.0.0
-        version: 4.0.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2)
       '@mediapipe/tasks-genai':
         specifier: ^0.10.30
         version: 0.10.30
@@ -1220,12 +1217,6 @@ packages:
   '@ionic/core@9.0.14':
     resolution: {integrity: sha512-l6ejZDw62pd+iIhLOJlTEss8fSCosLpvUP/JLPFrzZ8yvzxgwPdn/1njOCCapcvxp1+Jk8xCIxqEcPCiJiuCeg==}
     engines: {node: '>= 16'}
-
-  '@ionic/storage-angular@4.0.0':
-    resolution: {integrity: sha512-FeSmCMCm1bMRfu5TFSqLtjdfEo/dLLUhLIrPmbhSYomVZdV/dNn4mBZv9SabyxSqn4bF31hw40y+4buhG+durQ==}
-    peerDependencies:
-      '@angular/core': '*'
-      rxjs: '*'
 
   '@ionic/storage@4.0.0':
     resolution: {integrity: sha512-3N21P19Xk6cICLnSXZ3ilRqbSXAGSFeIF3HNqz+1kARcm0UFT/vwmZreaXtFyq437vvEWOfJ2enlj3JHLKS0FA==}
@@ -5599,13 +5590,6 @@ snapshots:
     dependencies:
       '@stencil/core': 4.45.5
       ionicons: 8.1.1
-      tslib: 2.9.1
-
-  '@ionic/storage-angular@4.0.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2)':
-    dependencies:
-      '@angular/core': 22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)
-      '@ionic/storage': 4.0.0
-      rxjs: 7.8.2
       tslib: 2.9.1
 
   '@ionic/storage@4.0.0':
