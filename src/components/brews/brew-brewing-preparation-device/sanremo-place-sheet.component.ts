@@ -56,7 +56,7 @@ import { CHOSEN_ROLE } from '../../ui/choice-sheet/choice-sheet.component';
   ],
   template: `
     <ion-header>
-      <ion-toolbar class="bq-head">
+      <ion-toolbar class="bq-head bq-head--sheet">
         <ion-buttons slot="start">
           <ion-button
             [attr.aria-label]="'CLOSE' | translate"
