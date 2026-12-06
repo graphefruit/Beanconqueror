@@ -6,6 +6,10 @@ import {
   platformBrowserTesting,
 } from '@angular/platform-browser/testing';
 
+import { addIcons } from 'ionicons';
+
+import { beanconquerorIcons } from './generated/icon-registry';
+
 // First, initialize the Angular testing environment.
 getTestBed().initTestEnvironment(
   BrowserTestingModule,
@@ -22,6 +26,27 @@ const noScrollbars = document.createElement('style');
 noScrollbars.textContent =
   '*, ion-content::part(scroll) { scrollbar-width: none; }';
 document.head.append(noScrollbars);
+
+// AppComponent registers the custom icons; without it every ion-icon with such
+// a name logs a warning and a URL error with a stack trace, which buries real
+// failures in the log. The URLs are the ones AppComponent uses: a spec that
+// calls its registration then adds nothing new, and a different value for a
+// name would log a warning of its own. The made-up names of some specs get an
+// empty icon; real ionicons stay with the components that register them.
+addIcons({
+  ...Object.fromEntries(
+    beanconquerorIcons.map(({ name, path }) => [
+      name,
+      `/assets/custom-ion-icons/${path}`,
+    ]),
+  ),
+  ...Object.fromEntries(
+    ['edit', 'delete', 'power'].map((name) => [
+      name,
+      'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"/>',
+    ]),
+  ),
+});
 
 // Focus moves of earlier tests scroll the page; a test that needs its element
 // in view (an IntersectionObserver) would otherwise see it above the viewport.

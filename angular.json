@@ -76,9 +76,6 @@
                   "maximumError": "5659kb"
                 }
               ]
-            },
-            "ci": {
-              "progress": false
             }
           },
           "defaultConfiguration": ""
@@ -91,8 +88,7 @@
           "configurations": {
             "production": {
               "buildTarget": "app:build:production"
-            },
-            "ci": {}
+            }
           }
         },
         "extract-i18n": {
@@ -123,24 +119,10 @@
             ]
           },
           "configurations": {
-            "ci": {
-              "progress": false,
-              "watch": false
-            },
             "coverage": {
               "codeCoverage": true,
-              "reporters": [
-                "progress",
-                "coverage-istanbul",
-                "new-code-coverage"
-              ]
+              "reporters": ["dots", "coverage-istanbul", "new-code-coverage"]
             }
-          }
-        },
-        "lint": {
-          "builder": "@angular-eslint/builder:lint",
-          "options": {
-            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"]
           }
         }
       }
