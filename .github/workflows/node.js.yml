@@ -59,6 +59,9 @@ jobs:
         timeout-minutes: 6
       - run: pnpm test:e2e-tools
         timeout-minutes: 2
+      # Release notes export for the store upload (tools/extractTranslations.py, called by fastlane).
+      - run: python3 -m unittest discover -s tools/tests
+        timeout-minutes: 1
       # Once per run instead of in every E2E job; Playwright itself runs the specs without it.
       - run: pnpm exec tsc -p e2e/tsconfig.json
         timeout-minutes: 3
