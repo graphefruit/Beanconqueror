@@ -1,5 +1,6 @@
 import { test, type Page, type TestInfo } from '@playwright/test';
 
+import { tapAddBrew } from '../support/brew-form';
 import {
   generateDataSet,
   type SyntheticDataSet,
@@ -209,10 +210,7 @@ for (const tier of TIERS) {
 
     test('brew form for a new brew', async ({ page }, testInfo) => {
       await startWithData(page, tier, testInfo);
-      await page
-        .getByRole('button', { name: 'Add brew' })
-        .filter({ visible: true })
-        .click();
+      await tapAddBrew(page);
       const form = await waitUntilSettled(
         page,
         { selector: 'brew-add brew-brewing' },
