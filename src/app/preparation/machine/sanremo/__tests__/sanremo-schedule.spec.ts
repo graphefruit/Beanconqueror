@@ -375,6 +375,68 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       expect(toggle.checked).toBeTrue();
     });
 
+    it('keeps what the machine took when only reading it back fails', async () => {
+      const shown = await page();
+      const toggle = shown.element.querySelector('ion-toggle');
+      const unread = () => {
+        readScheduler.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+        return Promise.resolve();
+      };
+      const unconfirmed =
+        'Sent to the machine, but it could not be read back. What is shown may be out of date.';
+      device.setSchedulerEnabled.and.callFake(unread);
+
+      toggle.checked = false;
+      toggle.dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked: false } }),
+      );
+      await settle(shown.fixture);
+      expect(bed.toast.showInfoToast).toHaveBeenCalledOnceWith(
+        unconfirmed,
+        false,
+      );
+      expect(toggle.checked).toBeFalse();
+
+      bed.toast.showInfoToast.calls.reset();
+      readScheduler.and.callFake(() => {
+        scheduler.set({ enabled: false, slots: [...held] });
+        return Promise.resolve();
+      });
+      device.setSchedulerSlot.and.callFake(unread);
+      await save(shown, 0, { ...WEEKDAYS, onHour: 7 });
+      expect(bed.toast.showInfoToast).toHaveBeenCalledOnceWith(
+        unconfirmed,
+        false,
+      );
+    });
+
+    it('opens no window while a write is on its way, so no edit is dropped', async () => {
+      const shown = await page();
+      let finish: () => void;
+      device.setSchedulerSlot.and.returnValue(
+        new Promise<void>((resolve) => (finish = resolve)),
+      );
+
+      await save(shown, 0, { ...WEEKDAYS, onHour: 7 });
+      const rows = shown.element.querySelectorAll<HTMLIonItemElement>(
+        'ion-item[detail], .sr-add',
+      );
+      expect([...rows].map((row) => row.disabled)).toEqual([true, true, true]);
+      bed.modals.results.push({ data: SATURDAY, role: SR_APPLY });
+      rows[1].click();
+      shown.element.querySelector<HTMLElement>('.sr-add').click();
+      await settle(shown.fixture);
+      expect(bed.modals.create).toHaveBeenCalledTimes(1);
+
+      finish();
+      await settle(shown.fixture);
+      expect(
+        shown.element.querySelector<HTMLIonItemElement>('ion-item[detail]')
+          .disabled,
+      ).toBeFalse();
+      expect(device.setSchedulerSlot).toHaveBeenCalledTimes(1);
+    });
+
     it('reads before it writes only the window saved, reads it back and says it was taken', async () => {
       const shown = await page();
       calls = [];

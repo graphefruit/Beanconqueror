@@ -124,6 +124,7 @@ const OUTCOME_TEXT: Readonly<Record<SanremoWindowOutcome, string>> = {
               button
               detail
               [attr.aria-label]="row.said"
+              [disabled]="busy()"
               (click)="open(row.slot, row.value)"
             >
               <ion-label>
@@ -133,7 +134,12 @@ const OUTCOME_TEXT: Readonly<Record<SanremoWindowOutcome, string>> = {
             </ion-item>
           }
           @if (free(); as slot) {
-            <ion-item button class="sr-add" (click)="add(slot)">
+            <ion-item
+              button
+              class="sr-add"
+              [disabled]="busy()"
+              (click)="add(slot)"
+            >
               <ion-icon slot="start" name="add-outline" aria-hidden="true" />
               <ion-label>
                 <span class="sr-label">{{
@@ -232,7 +238,7 @@ export class SanremoSchedulePage implements OnInit {
     const on = event.detail.checked;
     const done = await this.change(async () => {
       await this.machine.device.setSchedulerEnabled(on);
-      await this.machine.readScheduler();
+      return this.readBack();
     });
     if (!done) {
       // The binding still holds the old value, so it would not set it back.
@@ -244,6 +250,10 @@ export class SanremoSchedulePage implements OnInit {
     slot: number,
     window: SanremoSchedulerSlot,
   ): Promise<void> {
+    // A write on its way would drop what the sheet hands back.
+    if (this.busy()) {
+      return;
+    }
     const { data, role } = await this.sheet(slot, window);
     if (role === SR_APPLY && data) {
       await this.save(slot, window, data);
@@ -251,6 +261,9 @@ export class SanremoSchedulePage implements OnInit {
   }
 
   protected async add(slot: number): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
     const { data, role } = await this.sheet(slot, NEW_WINDOW);
     if (role === SR_APPLY && data) {
       await this.save(slot, null, data);
@@ -285,7 +298,10 @@ export class SanremoSchedulePage implements OnInit {
         return this.text('SANREMO_MACHINE_WINDOW_CHANGED');
       }
       await this.machine.device.setSchedulerSlot(slot, value);
-      await this.machine.readScheduler();
+      const unconfirmed = await this.readBack();
+      if (unconfirmed) {
+        return unconfirmed;
+      }
       const held = this.held(slot);
       return this.text(OUTCOME_TEXT[windowOutcome(value, held)], {
         after:
@@ -297,6 +313,19 @@ export class SanremoSchedulePage implements OnInit {
           ),
       });
     });
+  }
+
+  /**
+   * Reads back after the machine took a write. A failed read is no failed
+   * write: it says so instead of undoing what is shown.
+   */
+  private async readBack(): Promise<string | undefined> {
+    try {
+      await this.machine.readScheduler();
+      return undefined;
+    } catch {
+      return this.text('SANREMO_MACHINE_SENT_UNCONFIRMED');
+    }
   }
 
   private held(slot: number): SanremoSchedulerSlot | null {

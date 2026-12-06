@@ -1835,6 +1835,7 @@
     "SANREMO_MACHINE_WINDOW_AFTER_SWAPPED": "The machine took the time window, but goes to “{{after}}” afterwards. The list shows what it holds.",
     "SANREMO_MACHINE_WINDOW_DIFFERS": "The machine holds another time window than the one sent. The list shows what it holds.",
     "SANREMO_MACHINE_WINDOW_CHANGED": "This time window was changed on the machine meanwhile, so nothing was written. The list shows what it holds now.",
+    "SANREMO_MACHINE_SENT_UNCONFIRMED": "Sent to the machine, but it could not be read back. What is shown may be out of date.",
     "SANREMO_MACHINE_DAYS": "Days",
     "SANREMO_MACHINE_AFTER": "Afterwards",
     "SANREMO_MACHINE_AFTER_ECO": "Standby (Eco)",
