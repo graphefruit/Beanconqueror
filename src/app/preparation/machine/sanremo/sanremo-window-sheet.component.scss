@@ -1,13 +1,18 @@
-// A time row: the label at the start, the system's time field at the end.
+// A time row: the label at the start, the system's time field at the end;
+// at large text sizes the field wraps below the label, as a stepper does.
 .time-row {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--bq-space-3);
+  gap: var(--bq-space-1) var(--bq-space-3);
+  min-width: 0;
   min-height: var(--bq-space-12);
+  padding-block: var(--bq-space-1);
 
   input {
+    max-width: 100%;
     min-height: var(--bq-touch-target);
     padding: 0 var(--bq-space-2);
     border: 1px solid var(--bq-border-strong);
@@ -25,7 +30,7 @@
 }
 
 .bq-fgroup-title {
-  margin: var(--bq-space-6) 0 var(--bq-space-2);
+  margin: var(--bq-space-3) 0 var(--bq-space-2);
   font-size: var(--bq-type-caption);
   font-weight: 600;
   line-height: var(--bq-leading-caption);
@@ -37,6 +42,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--bq-space-2);
+  padding-block: var(--bq-space-1);
 }
 
 .day {
@@ -50,7 +56,7 @@
   color: var(--bq-text-primary);
   font: inherit;
   font-size: var(--bq-type-caption);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 
   &::after {
@@ -65,6 +71,7 @@
     border-color: var(--bq-text-primary);
     background: var(--bq-text-primary);
     color: var(--bq-surface-page);
+    font-weight: 600;
   }
 
   &:focus-visible {
