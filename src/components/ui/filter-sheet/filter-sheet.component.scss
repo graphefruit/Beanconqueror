@@ -36,8 +36,9 @@ ion-title {
 }
 
 // A text button as written; dimmed to the secondary text while nothing
-// differs from the default.
-.reset {
+// differs from the default. bq-text keeps the blocks from drawing it in
+// ink; :host lets its weight and colours win over that of bq-text.
+:host ion-button.reset {
   --padding-start: var(--bq-space-2);
   --padding-end: var(--bq-space-2);
   --color: var(--bq-text-accent);
