@@ -22,12 +22,12 @@ jobs:
     timeout-minutes: 12
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # The ratchets compare with the commit where the branch left feature/redesign.
           fetch-depth: 0
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: 10
       - uses: actions/setup-node@v6
@@ -84,7 +84,8 @@ jobs:
           - { browser: chromium, shard: 4/4 }
         # Names, focus and announcements as Safari on iOS exposes them; see playwright.config.ts.
         # Only in Berlin time: UTC date logic is covered by Chromium, and eight jobs per run let two
-        # branches check at once within the 20 concurrent jobs of the free plan.
+        # branches check at once within the 20 concurrent jobs of the free plan. The UTC jobs also
+        # run the layout rules, in Berlin time (step below).
         include:
           - { tz: 'Europe/Berlin', run: { browser: webkit, shard: 1/2 } }
           - { tz: 'Europe/Berlin', run: { browser: webkit, shard: 2/2 } }
@@ -92,9 +93,9 @@ jobs:
           - { tz: 'UTC', run: { browser: chromium, shard: 2/2, area: '@date' } }
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: 10
       - uses: actions/setup-node@v6
@@ -110,8 +111,8 @@ jobs:
       # pnpm e2e serves this development build; see playwright.config.ts.
       - run: pnpm run build
         timeout-minutes: 4
-      # WebKit keeps two workers: it was never the slowest job, and three made timing-sensitive
-      # focus tests flaky on the 4-vCPU runner (28.11.2026).
+      # WebKit keeps two workers: without the layout rules it is not the slowest job, and three
+      # made timing-sensitive focus tests flaky on the 4-vCPU runner (28.11.2026).
       # The JSON report keeps the test durations for the shard weights below.
       - run: pnpm ${{ matrix.run.area && format('e2e:area {0}', matrix.run.area) || 'e2e' }} --project='*-${{ matrix.run.browser }}' --shard=${{ matrix.run.shard }} --workers=${{ matrix.run.browser == 'webkit' && 2 || 3 }} --reporter=github,html,json
         timeout-minutes: 12
@@ -121,27 +122,30 @@ jobs:
           # Undocumented Playwright internal (1.65.1, filterForShard in playwright/lib/runner):
           # splits the test count by these weights instead of evenly, because Chromium shard 2
           # holds the slow brew journeys. Derive them with e2e/tools/shard-weights.ts from the
-          # e2e-durations artifacts of a green run. Check after every Playwright update: an unread
-          # variable only falls back to even shards; should it go, more shards are the way out.
-          PWTEST_SHARD_WEIGHTS: ${{ matrix.run.browser == 'chromium' && !matrix.run.area && '7:5:7:6' || '' }}
+          # e2e-durations artifacts of five to seven green runs (median per test; one run alone
+          # varies too much). Check after every Playwright update: an unread variable only falls
+          # back to even shards; should it go, more shards are the way out.
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.run.browser == 'chromium' && !matrix.run.area && '188:173:189:189' || '' }}
       # Layout rules on the smallest phone at 200 % text (layout projects in playwright.config.ts).
-      # Outside the shards, so their weights stay; in the WebKit job with the most room (about 4
-      # instead of 6 minutes). Own output folders: a run empties test-results/ first.
-      - run: pnpm e2e --project='layout-*' --workers=2 --output=test-results-layout
-        if: ${{ !cancelled() && matrix.run.browser == 'webkit' && matrix.run.shard == '2/2' }}
+      # Outside the shards, so their weights stay; split over the two UTC jobs, which have the most
+      # room: with them 218 and 237 s of tests, against about 290 s per Chromium shard (06.12.2026).
+      # Still in Berlin time: only the job moved. Own output folders: a run empties test-results/ first.
+      - run: pnpm e2e --project='layout-*' --shard=${{ matrix.run.shard }} --workers=2 --output=test-results-layout
+        if: ${{ !cancelled() && matrix.tz == 'UTC' }}
         timeout-minutes: 4
         env:
-          TZ: ${{ matrix.tz }}
+          TZ: Europe/Berlin
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-layout
       # Named so that the shards of one job group sort in shard order (see e2e/tools/shard-weights.ts).
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
           name: e2e-durations-${{ matrix.run.browser }}-${{ matrix.tz == 'UTC' && 'utc' || 'berlin' }}-${{ strategy.job-index }}
           path: test-durations.json
           retention-days: 30
       # Traces and screenshots only contain synthetic test data; external requests are blocked.
-      - uses: actions/upload-artifact@v4
+      # Failed layout rules (WebKit) land in the report of their UTC job: playwright-report-chromium-*.
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: playwright-report-${{ matrix.run.browser }}-${{ strategy.job-index }}
