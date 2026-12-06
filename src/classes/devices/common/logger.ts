@@ -67,9 +67,7 @@ export class Logger {
     }
   }
   public logDirect(...args: any) {
-    if (false) {
-      Logger.__sendLog('DEBUG', `${this.prefix}: ${JSON.stringify(args)}`);
-    }
+    this.debug(...args);
   }
 
   private isLogEnabled(): boolean {
