@@ -49,3 +49,9 @@ ul {
 ul {
   padding-inline-start: var(--bq-space-4);
 }
+
+// The heading takes the focus so a screen reader starts there; it cannot be
+// operated and gets no ring, as the titles of a screen.
+h3:focus {
+  outline: none;
+}
