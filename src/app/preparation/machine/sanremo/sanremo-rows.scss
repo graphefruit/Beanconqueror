@@ -11,6 +11,7 @@
   flex-wrap: nowrap;
   justify-content: flex-start;
   min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  padding-block: var(--bq-space-1);
   cursor: pointer;
 
   input {
@@ -46,7 +47,7 @@
   }
 
   .m-outline {
-    margin-top: var(--bq-space-2);
+    margin-top: var(--bq-space-1);
   }
 
   &.warn ion-icon {
@@ -65,8 +66,13 @@
   line-height: var(--bq-leading-caption);
 }
 
-// On the page ground, without a card (k9-sr-nichts, k9-sr-weg).
+// A state that only confirms ("YOUmod erkannt") reads as a plain line.
+.m-state-title--plain {
+  font-weight: 400;
+}
+
+// On the page ground, without a card (k9-sr-nichts, k9-sr-weg): its text in
+// the column of the rows of a card.
 .m-state.bare {
   margin: var(--bq-space-2) var(--bq-gutter) 0;
-  padding-inline: var(--bq-space-2);
 }

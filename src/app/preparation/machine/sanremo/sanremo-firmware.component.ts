@@ -70,7 +70,7 @@ let nextId = 0;
           <div class="m-state" role="status">
             <ion-icon name="checkmark-outline" aria-hidden="true" />
             <span class="m-texts">
-              <span class="m-state-title">{{
+              <span class="m-state-title m-state-title--plain">{{
                 'SANREMO_MACHINE_DETECTED' | translate
               }}</span>
               <span class="m-value">{{ detail() }}</span>
