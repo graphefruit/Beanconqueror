@@ -152,7 +152,9 @@ test('deleting an accessory removes it from the brews that used it', async ({
   await page.getByRole('button', { name: 'Manage accessories' }).click();
   await toolAction(page, 'Scale', 'Delete');
   // The sheet offers archiving first; deleting takes the tool out of the brew.
-  const sheet = page.getByRole('dialog', { name: 'Delete Scale?' });
+  // The dialog role sits inside the modal's shadow root, around a slot, so
+  // its buttons are found from the modal that carries the title.
+  const sheet = dialogTitled(page, 'Delete Scale?');
   await expect(
     sheet.getByRole('button', { name: 'Archive instead' }),
   ).toBeVisible();
