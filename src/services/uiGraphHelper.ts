@@ -82,16 +82,25 @@ export class UIGraphHelper {
     await modal.onWillDismiss();
   }
 
-  public async chooseGraph(): Promise<unknown> {
+  /**
+   * The content of a file the user picks; undefined when the picker was
+   * closed or the file could not be read, which is reported already.
+   */
+  public async chooseGraph(): Promise<{ data: unknown } | undefined> {
+    let path: string | undefined;
     try {
-      const fileUri = await FilePicker.pickFiles({ limit: 1 });
-
-      if (!fileUri.files?.[0]?.path) {
-        return undefined;
-      }
-      const uri = fileUri.files[0]?.path;
-      const data = await this.uiFileHelper.readJSONFile(uri);
-      return data;
+      const { files } = await FilePicker.pickFiles({ limit: 1 });
+      path = files?.[0]?.path;
+    } catch (error) {
+      // Closing the picker rejects as well.
+      this.uiLog.info('No file picked', error);
+      return undefined;
+    }
+    if (!path) {
+      return undefined;
+    }
+    try {
+      return { data: await this.uiFileHelper.readJSONFile(path) };
     } catch (error) {
       this.uiLog.error('Graph file could not be read', error);
       void this.uiAlert.showMessage(
@@ -103,8 +112,8 @@ export class UIGraphHelper {
 
   /**
    * Lets the user choose a file with a flow profile; the browser build has
-   * no file system and takes a bundled profile. Resolves undefined, after a
-   * message, when there is none.
+   * no file system and takes a bundled profile. Resolves undefined when the
+   * user picks none, and after a message when the file holds none.
    */
   public async chooseFlowProfile(): Promise<FlowProfileFile | undefined> {
     if (!this.platform.is('capacitor')) {
@@ -113,7 +122,11 @@ export class UIGraphHelper {
       ).default;
       return { flow: dummy as BrewFlow };
     }
-    const file = flowProfileFromFile(await this.chooseGraph());
+    const chosen = await this.chooseGraph();
+    if (!chosen) {
+      return undefined;
+    }
+    const file = flowProfileFromFile(chosen.data);
     if (!file) {
       void this.uiAlert.showMessage(
         this.translate.instant('INVALID_FILE_FORMAT'),

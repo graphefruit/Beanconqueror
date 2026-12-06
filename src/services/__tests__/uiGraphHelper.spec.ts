@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { ModalController, Platform } from '@ionic/angular';
 
 import { FilePickerWeb } from '@capawesome/capacitor-file-picker/dist/esm/web';
 import { TranslateModule } from '@ngx-translate/core';
@@ -16,6 +16,7 @@ describe('UIGraphHelper', () => {
   let uiAlert: jasmine.SpyObj<any>;
   let uiFileHelper: jasmine.SpyObj<any>;
   let uiLog: ReturnType<typeof createMockUILog>;
+  let pickFiles: jasmine.Spy;
 
   beforeEach(() => {
     uiAlert = createMockUIAlert();
@@ -24,6 +25,7 @@ describe('UIGraphHelper', () => {
       'replaceInternalFileFromText',
     ]);
     uiLog = createMockUILog();
+    uiLog.info = jasmine.createSpy('info');
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
@@ -34,7 +36,7 @@ describe('UIGraphHelper', () => {
       ],
     });
     helper = TestBed.inject(UIGraphHelper);
-    spyOn(FilePickerWeb.prototype, 'pickFiles').and.resolveTo({
+    pickFiles = spyOn(FilePickerWeb.prototype, 'pickFiles').and.resolveTo({
       files: [{ path: '/picked/graph.json', mimeType: '', name: 'graph.json' }],
     } as Awaited<ReturnType<FilePickerWeb['pickFiles']>>);
   });
@@ -57,7 +59,7 @@ describe('UIGraphHelper', () => {
     it('returns the content of the chosen file', async () => {
       uiFileHelper.readJSONFile.and.resolveTo({ weight: [] });
 
-      expect(await helper.chooseGraph()).toEqual({ weight: [] });
+      expect(await helper.chooseGraph()).toEqual({ data: { weight: [] } });
       expect(uiAlert.showMessage).not.toHaveBeenCalled();
     });
 
@@ -74,6 +76,76 @@ describe('UIGraphHelper', () => {
         'Graph file could not be read',
         cause,
       );
+    });
+  });
+
+  describe('choosing a flow profile in the browser', () => {
+    it('takes the bundled profile without a picker', async () => {
+      spyOn(TestBed.inject(Platform), 'is').and.returnValue(false);
+
+      const file = await helper.chooseFlowProfile();
+
+      expect(file?.flow.weight.length).toBeGreaterThan(0);
+      expect(pickFiles).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('choosing a flow profile on a device', () => {
+    beforeEach(() => {
+      spyOn(TestBed.inject(Platform), 'is').and.callFake(
+        (platform: string) => platform === 'capacitor',
+      );
+    });
+
+    it('stays quiet when the picker is closed without a file', async () => {
+      const closed = new Error('pickFiles canceled.');
+      pickFiles.and.rejectWith(closed);
+
+      expect(await helper.chooseFlowProfile()).toBeUndefined();
+
+      expect(uiAlert.showMessage).not.toHaveBeenCalled();
+      expect(uiLog.error).not.toHaveBeenCalled();
+      expect(uiLog.info).toHaveBeenCalledOnceWith('No file picked', closed);
+      expect(uiFileHelper.readJSONFile).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet when the picker hands back no path', async () => {
+      pickFiles.and.resolveTo({ files: [] });
+
+      expect(await helper.chooseFlowProfile()).toBeUndefined();
+
+      expect(uiAlert.showMessage).not.toHaveBeenCalled();
+      expect(uiFileHelper.readJSONFile).not.toHaveBeenCalled();
+    });
+
+    it('reports a file that cannot be read once', async () => {
+      uiFileHelper.readJSONFile.and.rejectWith(new Error('read failed'));
+
+      expect(await helper.chooseFlowProfile()).toBeUndefined();
+
+      expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+        ['ERROR_ON_FILE_READING'],
+      ]);
+    });
+
+    it('reports a readable file without a flow as invalid', async () => {
+      uiFileHelper.readJSONFile.and.resolveTo({ beans: [] });
+
+      expect(await helper.chooseFlowProfile()).toBeUndefined();
+
+      expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+        ['INVALID_FILE_FORMAT'],
+      ]);
+      expect(uiLog.error).not.toHaveBeenCalled();
+    });
+
+    it('hands on the flow of the chosen file', async () => {
+      uiFileHelper.readJSONFile.and.resolveTo({ weight: [] });
+
+      expect(await helper.chooseFlowProfile()).toEqual({
+        flow: { weight: [] } as never,
+      });
+      expect(uiAlert.showMessage).not.toHaveBeenCalled();
     });
   });
 });
