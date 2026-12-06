@@ -9,7 +9,7 @@
   </app-header>
 </ion-header>
 <ion-content>
-  <brew-brewing [isEdit]="true" #brewBrewing [(data)]="data" (loaded)="brewLoaded()" />
+  <brew-brewing [isEdit]="true" #brewBrewing [(data)]="data" (loaded)="brewLoaded()" [attr.aria-busy]="filling()" />
 </ion-content>
 
 @if(showFooter()) {
