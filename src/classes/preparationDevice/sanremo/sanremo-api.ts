@@ -263,28 +263,6 @@ export function sanremoSetSchedulerSlotPath(
   ].join('/');
 }
 
-/** Weekdays from 0 (Monday) to 6 (Sunday). */
-export function sanremoDaysMask(days: readonly number[]): number {
-  return days.reduce((mask, day) => mask | (1 << day), 0);
-}
-
-export function sanremoDays(mask: number): number[] {
-  return [0, 1, 2, 3, 4, 5, 6].filter((day) => mask & (1 << day));
-}
-
-export type SanremoMachineState = 'off' | 'on' | 'eco' | 'unknown';
-
-/** status of /api/runtime: 0 off, 1 on, 2 standby (ECO). */
-export function sanremoMachineState(status: unknown): SanremoMachineState {
-  return status === 0
-    ? 'off'
-    : status === 1
-      ? 'on'
-      : status === 2
-        ? 'eco'
-        : 'unknown';
-}
-
 /**
  * Alarm bits of /api/runtime. CC is a short circuit, CO an open circuit of a
  * sensor; the documentation lists 0x2000 as CC a second time, the pairs make

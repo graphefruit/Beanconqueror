@@ -16,10 +16,7 @@ import {
   sanremoActionPath,
   sanremoAlarmKeys,
   SanremoApiError,
-  sanremoDays,
-  sanremoDaysMask,
   sanremoErrorKey,
-  sanremoMachineState,
   sanremoSchedulerSwitchPath,
   sanremoSetSchedulerSlotPath,
   sanremoSetSteamPressurePath,
@@ -270,13 +267,6 @@ describe('Sanremo official Local API', () => {
       expect(sanremoSchedulerSwitchPath(true)).toBe('/api/scheduler/on');
       expect(sanremoSchedulerSwitchPath(false)).toBe('/api/scheduler/off');
     });
-
-    it('turns days into the bit mask Monday = 1 … Sunday = 64 and back', () => {
-      expect(sanremoDaysMask([0, 1])).toBe(3);
-      expect(sanremoDaysMask([6, 0, 6])).toBe(65);
-      expect(sanremoDays(37)).toEqual([0, 2, 5]);
-      expect(sanremoDays(127)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    });
   });
 
   describe('name, counters, buttons', () => {
@@ -318,7 +308,7 @@ describe('Sanremo official Local API', () => {
     });
   });
 
-  describe('answers and state', () => {
+  describe('answers', () => {
     it('accepts only result true', () => {
       expect(() => parseSanremoResult({ result: true })).not.toThrow();
       expect(errorCode(() => parseSanremoResult({ result: false }))).toBe(
@@ -326,14 +316,6 @@ describe('Sanremo official Local API', () => {
       );
       expect(errorCode(() => parseSanremoResult({}))).toBe('BAD_ANSWER');
       expect(errorCode(() => parseSanremoResult('ok'))).toBe('BAD_ANSWER');
-    });
-
-    it('tells off, on and standby (ECO) apart', () => {
-      expect(sanremoMachineState(0)).toBe('off');
-      expect(sanremoMachineState(1)).toBe('on');
-      expect(sanremoMachineState(2)).toBe('eco');
-      expect(sanremoMachineState(9)).toBe('unknown');
-      expect(sanremoMachineState(undefined)).toBe('unknown');
     });
   });
 

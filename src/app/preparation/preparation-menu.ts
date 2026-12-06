@@ -337,7 +337,6 @@ export class PreparationMenu {
     }
   }
 
-  /** Switches the machine and tells the user whether it worked. */
   /**
    * The settings of the machine: in the profile stack its page, over a brew
    * (`inModal`) and for a method without a machine the wizard as a modal.
@@ -358,6 +357,7 @@ export class PreparationMenu {
     }
   }
 
+  /** Switches the machine and tells the user whether it worked. */
   public async switchPower(
     preparation: PreparationEntry,
     to: 'on' | 'off',
