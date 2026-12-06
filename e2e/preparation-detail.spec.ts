@@ -113,8 +113,12 @@ test('the machine of a method shows its state, and is switched on from its row',
 
   await preparationAction(page, PREPARATIONS.espresso, 'Details');
   await expect(page.getByText('Sanremo YOU, Machine, standby')).toBeAttached();
+  // The card of the list stays behind the page; Barista is the foot of the page.
   await expect(
-    page.getByRole('button', { name: 'Barista', exact: true }),
+    page.getByRole('contentinfo').getByRole('button', {
+      name: 'Barista',
+      exact: true,
+    }),
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Power on, Sanremo YOU' }).click();
