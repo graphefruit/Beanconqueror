@@ -32,6 +32,8 @@ export default defineConfig({
     timezoneId: 'Europe/Berlin',
     permissions: [],
     serviceWorkers: 'block',
+    // A broken click path fails within seconds instead of only at the 10-minute test limit.
+    actionTimeout: 30_000,
     // Traces of 15,000 brews are large and slow the measured page down.
     trace: 'off',
     screenshot: 'only-on-failure',
