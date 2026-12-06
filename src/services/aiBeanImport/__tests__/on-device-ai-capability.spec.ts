@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { Platform } from '@ionic/angular';
 
+import { CapgoLLM } from '@capgo/capacitor-llm';
 import { CapgoLLMWeb } from '@capgo/capacitor-llm/dist/esm/web';
 
 import { UILog } from '../../uiLog';
@@ -13,6 +14,9 @@ describe('OnDeviceAiCapability', () => {
   let readiness: jasmine.Spy;
   let platforms: string[];
   const logError = jasmine.createSpy('error');
+
+  // The plugin loads its web part on the first call, which takes longer than the one tick the tests wait.
+  beforeAll(() => CapgoLLM.getReadiness());
 
   beforeEach(() => {
     platforms = [];

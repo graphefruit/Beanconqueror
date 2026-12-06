@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { CapgoLLM } from '@capgo/capacitor-llm';
 import { CapgoLLMWeb } from '@capgo/capacitor-llm/dist/esm/web';
 import { Subject } from 'rxjs';
 
@@ -498,6 +499,9 @@ describe('settings sections of the general tab', () => {
     let harness: SectionHarness<SettingsAiComponent>;
     let nano: jasmine.SpyObj<GeminiNano>;
     let appleReadiness: jasmine.Spy;
+
+    // The plugin loads its web part on the first call, which takes longer than rendering waits.
+    beforeAll(() => CapgoLLM.getReadiness());
 
     beforeEach(() => {
       nano = jasmine.createSpyObj<GeminiNano>('GeminiNano', {
