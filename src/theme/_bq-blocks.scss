@@ -711,6 +711,15 @@ $bq-page: ':where(.bq-page):is(html *)';
     hyphens: manual;
   }
 
+  // A text area: 8 above and below its text, no frame or margin of the older
+  // forms (app.scss).
+  ion-textarea.bq-field {
+    --padding-top: var(--bq-space-2);
+    --padding-bottom: var(--bq-space-2);
+    margin: 0;
+    border: 0;
+  }
+
   :is(ion-input, ion-textarea).bq-field.has-focus {
     box-shadow: inset 0 0 0 calc(2 * var(--bq-field-border-width))
       var(--bq-text-accent);

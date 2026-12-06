@@ -127,20 +127,18 @@
   }
 
   <h2 class="bq-section-title">{{ 'MILL_NOTE' | translate }}</h2>
-  <ion-list class="bq-rows" inset>
-    <ion-item>
-      <ion-textarea
-        class="note"
-        [attr.aria-label]="'MILL_NOTE' | translate"
-        [formField]="millForm.note"
-        [placeholder]="'MILL.PLACE_HOLDER.NOTES' | translate"
-        autocapitalize="sentences"
-        spellcheck="true"
-        [autoGrow]="true"
-        rows="3"
-      />
-    </ion-item>
-  </ion-list>
+  <div class="bq-card">
+    <ion-textarea
+      class="bq-field"
+      [attr.aria-label]="'MILL_NOTE' | translate"
+      [formField]="millForm.note"
+      [placeholder]="'MILL.PLACE_HOLDER.NOTES' | translate"
+      autocapitalize="sentences"
+      spellcheck="true"
+      [autoGrow]="true"
+      rows="3"
+    />
+  </div>
 </ion-content>
 <ion-footer class="ion-no-border">
   <div class="bq-btnline">
