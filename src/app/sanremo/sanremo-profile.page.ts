@@ -26,6 +26,7 @@ import {
   addOutline,
   arrowUpOutline,
   copyOutline,
+  ellipsisHorizontal,
   shareOutline,
   trashOutline,
 } from 'ionicons/icons';
@@ -353,6 +354,7 @@ export class SanremoProfilePage {
       addOutline,
       arrowUpOutline,
       copyOutline,
+      ellipsisHorizontal,
       shareOutline,
       trashOutline,
     });

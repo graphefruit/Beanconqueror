@@ -22,7 +22,7 @@ import {
   NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline, flashOutline } from 'ionicons/icons';
+import { closeOutline, ellipsisHorizontal, flashOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -113,7 +113,7 @@ import { PreparationDetailViewComponent } from './preparation-detail-view.compon
             >
               <ion-icon
                 slot="icon-only"
-                name="beanconqueror-dots"
+                name="ellipsis-horizontal"
                 aria-hidden="true"
               />
             </ion-button>
@@ -195,7 +195,7 @@ export class PreparationDetailPage {
   private question = 0;
 
   public constructor() {
-    addIcons({ closeOutline, flashOutline });
+    addIcons({ closeOutline, ellipsisHorizontal, flashOutline });
     inject(DestroyRef).onDestroy(() => this.destroyed.set(true));
     // Deleted, here or on another device: nothing is left to show.
     effect(() => {
