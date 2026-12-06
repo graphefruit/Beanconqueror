@@ -11,3 +11,19 @@ ion-fab.add {
 app-virtual-list {
   padding-block-start: 0;
 }
+
+// Wide tablets (K11): list and detail below the bar, each scrolling in its
+// own content. The "+" stays in the corner of the list column.
+app-split-view {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.column {
+  height: 100%;
+}
+
+:host(.bq-split-page) .column {
+  contain: layout;
+}

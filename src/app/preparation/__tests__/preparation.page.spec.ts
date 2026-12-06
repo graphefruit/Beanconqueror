@@ -49,6 +49,7 @@ describe('PreparationPage', () => {
     toPlainData<ISettings>(new Settings()),
   );
   const hidden = signal<ReadonlySet<string>>(new Set());
+  const split = signal(false);
   let helper: jasmine.SpyObj<UIPreparationHelper>;
   let menu: jasmine.SpyObj<PreparationMenu>;
   let announce: jasmine.Spy;
@@ -64,6 +65,7 @@ describe('PreparationPage', () => {
       preparation('Espresso old', true, PREPARATION_STYLE_TYPE.ESPRESSO),
     ]);
     hidden.set(new Set());
+    split.set(false);
     settings.set({
       ...toPlainData<ISettings>(new Settings()),
       show_archived_preparations: true,
@@ -73,7 +75,11 @@ describe('PreparationPage', () => {
     ]);
     helper.addPreparation.and.resolveTo();
     menu = Object.assign(
-      jasmine.createSpyObj<PreparationMenu>('PreparationMenu', ['pick', 'run']),
+      jasmine.createSpyObj<PreparationMenu>('PreparationMenu', [
+        'pick',
+        'run',
+        'machineSettings',
+      ]),
       { powers: signal(new Map()) },
     );
     menu.pick.and.resolveTo('ARCHIVE');
@@ -108,7 +114,7 @@ describe('PreparationPage', () => {
         { provide: ModalController, useValue: {} },
         {
           provide: TabletLayoutService,
-          useValue: { tablet: signal(false), split: signal(false) },
+          useValue: { tablet: signal(false), split },
         },
         { provide: ReducedMotion, useValue: { on: signal(false) } },
         { provide: Announcer, useValue: { announce } },
@@ -148,6 +154,22 @@ describe('PreparationPage', () => {
     expect(page().mayLeave('/home/profile')).toBeFalse();
     expect(kinds()[0]).toBe('card:Espresso');
     expect(page().mayLeave('/home/profile')).toBeTrue();
+  });
+
+  it('shows the first card beside the list on a wide tablet, then the one chosen while it is listed', async () => {
+    split.set(true);
+    expect(page().pane()?.name).toBe('Espresso');
+
+    page().choose(entries()[0]);
+    expect(page().paneKey()).toBe('V60');
+
+    page().search('chemex');
+    expect(page().paneKey()).toBeNull();
+    page().search('');
+    expect(page().paneKey()).toBe('V60');
+
+    await page().openMachine(entries()[0]);
+    expect(menu.machineSettings.calls.allArgs()).toEqual([[entries()[0]]]);
   });
 
   it('removes a limit by its chip', () => {

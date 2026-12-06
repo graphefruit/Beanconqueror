@@ -72,6 +72,7 @@ const MACHINE_STATE_KEYS = {
       [subtitle]="subtitle()"
       [said]="said()"
       [expanded]="expanded()"
+      [current]="current()"
       [hint]="first()"
       [hintBeside]="true"
       [panelId]="panelId()"
@@ -115,6 +116,8 @@ export class PreparationCardComponent {
   /** The first card of the list, which names the gesture. */
   public readonly first = input(false);
   public readonly menuOpen = input(false);
+  /** Beside the detail on a wide tablet: the head chooses, the shown one is current. */
+  public readonly current = input<boolean | undefined>(undefined);
   public readonly toggled = output<void>();
   /** A place of the bar: its role. */
   public readonly action = output<string>();

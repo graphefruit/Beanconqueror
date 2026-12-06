@@ -26,7 +26,6 @@ import { closeOutline, ellipsisHorizontal, flashOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { HeaderComponent } from '../../../components/header/header.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -36,10 +35,7 @@ import { machineAsked } from '../../../stores/preparations/preparation-detail-ru
 import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { PreparationMenu } from '../preparation-menu';
-import {
-  preparationMachineLink,
-  PREPARATIONS_PATH,
-} from './preparation-detail-link';
+import { PREPARATIONS_PATH } from './preparation-detail-link';
 import { PreparationDetailViewComponent } from './preparation-detail-view.component';
 
 /**
@@ -249,18 +245,7 @@ export class PreparationDetailPage {
     if (!preparation) {
       return;
     }
-    // In the profile stack the machine page is a page of its own; over a
-    // brew, and for the wizard of a method without machine, a modal.
-    if (
-      this.inModal ||
-      preparation.connectedPreparationDevice.type === PreparationDeviceType.NONE
-    ) {
-      await this.uiPreparationHelper.connectDevice(preparation);
-    } else {
-      await this.navController.navigateForward(
-        preparationMachineLink(preparation.config.uuid),
-      );
-    }
+    await this.menu.machineSettings(preparation, this.inModal);
   }
 
   protected async fields(): Promise<void> {

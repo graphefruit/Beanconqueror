@@ -13,6 +13,11 @@ import {
 } from './support/layout';
 import { MILLS, startWithMills } from './support/mills';
 import { openTab } from './support/navigation';
+import {
+  preparationCards,
+  preparationNames,
+  startWithPreparations,
+} from './support/preparations';
 import { openFromProfile, profileHub, showProfileHub } from './support/profile';
 
 /**
@@ -263,4 +268,30 @@ test('grinders: the list beside the detail, edited in the right column, asks bef
     unused.getByRole('button', { name: 'Edit', exact: true }),
   ).toBeFocused();
   await expect(card(MILLS.hand)).toBeVisible();
+});
+
+test('methods: the list beside the detail, a card chooses the method shown', async ({
+  page,
+}) => {
+  test.skip(
+    page.viewportSize()!.width < SPLIT_MIN_WIDTH,
+    'list and detail sit side by side only from 900 wide',
+  );
+  await startWithPreparations(page);
+  const [first, second] = await preparationNames(page);
+  const head = (index: number) =>
+    preparationCards(page).nth(index).getByRole('button').first();
+
+  // The first method is shown and marked in the list.
+  await expect(head(0)).toHaveAttribute('aria-current', 'true');
+  await expect(
+    page
+      .getByRole('region', { name: first })
+      .getByRole('heading', { level: 2, name: first }),
+  ).toBeVisible();
+
+  await head(1).click();
+  await expect(head(1)).toHaveAttribute('aria-current', 'true');
+  await expect(head(0)).not.toHaveAttribute('aria-current');
+  await expect(page.getByRole('region', { name: second })).toBeVisible();
 });

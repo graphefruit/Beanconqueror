@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -40,6 +41,7 @@ import {
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
+import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
 import {
   VirtualListComponent,
   VirtualRowDirective,
@@ -67,6 +69,7 @@ import {
   ListSort,
   listSortOf,
   orderKey,
+  paneChoice,
   preparationList,
   PreparationListState,
   showKey,
@@ -78,6 +81,10 @@ import {
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { PreparationCardComponent } from './preparation-card/preparation-card.component';
+import {
+  PREPARATION_PANE_TITLE,
+  PreparationDetailPaneComponent,
+} from './preparation-detail-page/preparation-detail-pane.component';
 import { MenuTrigger, PreparationMenu } from './preparation-menu';
 
 type PreparationEntry = DeepReadonly<IPreparation>;
@@ -109,9 +116,12 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
   templateUrl: './preparation.page.html',
   styleUrl: './preparation.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-split-page]': 'split()' },
   imports: [
     TranslatePipe,
+    NgTemplateOutlet,
+    SplitViewComponent,
+    PreparationDetailPaneComponent,
     HeaderComponent,
     ListHeadComponent,
     ActiveChipsComponent,
@@ -157,6 +167,11 @@ export class PreparationPage {
   public readonly open = signal<string | null>(null);
   /** The uuid of the card whose menu is open. */
   public readonly menuFor = signal<string | null>(null);
+  /** List and detail side by side on a wide tablet (K11). */
+  public readonly split = this.tabletLayout.split;
+  /** The uuid of the card chosen for the column beside the list. */
+  public readonly chosen = signal<string | null>(null);
+  public readonly paneTitle = PREPARATION_PANE_TITLE;
 
   private readonly language = toSignal(
     this.translate.onLangChange.pipe(map((change) => change.lang)),
@@ -190,6 +205,9 @@ export class PreparationPage {
   public readonly rows = computed(() =>
     listRows(this.shown(), this.shownState(), this.archive()),
   );
+  /** The method beside the list: the chosen card, else the first. */
+  public readonly pane = computed(() => paneChoice(this.rows(), this.chosen()));
+  public readonly paneKey = computed(() => this.pane()?.config.uuid ?? null);
   public readonly query = computed(() => this.state().query);
   /** No search and no sort without a method. */
   public readonly searchable = computed(() => this.shown().total > 0);
@@ -360,6 +378,16 @@ export class PreparationPage {
         injector: this.injector,
       });
     }
+  }
+
+  /** The settings of the machine of the method in the column. */
+  public async openMachine(preparation: PreparationEntry): Promise<void> {
+    await this.menu.machineSettings(preparation);
+  }
+
+  /** Beside the detail: a card shows its method in the column. */
+  public choose(preparation: PreparationEntry): void {
+    this.chosen.set(preparation.config.uuid);
   }
 
   /** A place of the bar, or "All details". */

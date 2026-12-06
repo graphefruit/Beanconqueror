@@ -64,6 +64,7 @@ describe('PreparationDetailPage', () => {
       'run',
       'readPower',
       'switchPower',
+      'machineSettings',
     ]);
     actions.readPower.and.resolveTo('off');
     actions.run.and.resolveTo(false);
@@ -230,20 +231,13 @@ describe('PreparationDetailPage', () => {
     await page.fields();
 
     expect(actions.switchPower.calls.allArgs()).toEqual([[entries()[1], 'on']]);
-    expect(navigateForward).toHaveBeenCalledOnceWith([
-      '/home/profile/preparations',
-      'b',
-      'machine',
+    expect(actions.machineSettings.calls.allArgs()).toEqual([
+      [entries()[1], false],
     ]);
-    expect(connectDevice).not.toHaveBeenCalled();
     expect(editCustomParameters.calls.allArgs()).toEqual([[entries()[1]]]);
   });
 
-  it('connects a method without machine in the wizard, and any over a brew', async () => {
-    await (await open('a')).machineSettings();
-    expect(connectDevice).toHaveBeenCalledOnceWith(entries()[0]);
-
-    TestBed.resetTestingModule();
+  it('opens the machine settings as a modal over a brew', async () => {
     configure([
       { provide: IonModalToken, useValue: { dismiss: () => undefined } },
     ]);
@@ -252,8 +246,9 @@ describe('PreparationDetailPage', () => {
     await fixture.whenStable();
     await (fixture.componentInstance as unknown as PageView).machineSettings();
 
-    expect(connectDevice).toHaveBeenCalledOnceWith(entries()[1]);
-    expect(navigateForward).not.toHaveBeenCalled();
+    expect(actions.machineSettings.calls.allArgs()).toEqual([
+      [entries()[1], true],
+    ]);
   });
 
   it('does nothing for a method that is not there', async () => {

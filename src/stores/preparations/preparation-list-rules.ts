@@ -193,6 +193,18 @@ export type ListRow<P> =
     };
 
 /**
+ * The method a wide tablet shows beside the list (K11): the chosen one while
+ * a card of the list holds it, else the first card.
+ */
+export function paneChoice<P>(
+  rows: readonly ListRow<P>[],
+  chosen: string | null,
+): P | undefined {
+  const cards = rows.filter((row) => row.kind === 'card');
+  return (cards.find((row) => row.key === chosen) ?? cards[0])?.item;
+}
+
+/**
  * The rows of `list`: its cards, then the archived hits of a search under
  * their head, else the archive row. Without `archive` (hidden in the
  * settings) neither shows.

@@ -12,6 +12,7 @@ import {
   listRows,
   listSortOf,
   orderKey,
+  paneChoice,
   preparationList,
   PreparationListState,
   showsArchiveRow,
@@ -211,6 +212,28 @@ describe('the rows of the list', () => {
         true,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('the method beside the list on a wide tablet', () => {
+  const rows = () =>
+    listRows(
+      preparationList(PREPS, USAGE, DEFAULT_LIST_STATE),
+      DEFAULT_LIST_STATE,
+      true,
+    );
+
+  it('shows the chosen method while the list holds it', () => {
+    expect(paneChoice(rows(), 'c')?.config.uuid).toBe('c');
+  });
+
+  it('shows the first card without a choice or once the chosen one left the list', () => {
+    expect(paneChoice(rows(), null)?.config.uuid).toBe('b');
+    expect(paneChoice(rows(), 'gone')?.config.uuid).toBe('b');
+  });
+
+  it('shows nothing without a card', () => {
+    expect(paneChoice([], null)).toBeUndefined();
   });
 });
 

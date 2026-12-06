@@ -8,6 +8,7 @@ import {
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { PreparationDeviceType } from '../../classes/preparationDevice';
 import {
   ActionsPopoverComponent,
   popoverAction,
@@ -47,7 +48,10 @@ import {
 } from '../../stores/preparations/preparation-device-rules';
 import { toLegacyPreparation } from '../../stores/preparations/preparation.store';
 import { BARISTA_MODE } from '../../stores/profile-hub-rules';
-import { preparationDetailLink } from './preparation-detail-page/preparation-detail-link';
+import {
+  preparationDetailLink,
+  preparationMachineLink,
+} from './preparation-detail-page/preparation-detail-link';
 
 type PreparationEntry = DeepReadonly<IPreparation>;
 
@@ -334,6 +338,26 @@ export class PreparationMenu {
   }
 
   /** Switches the machine and tells the user whether it worked. */
+  /**
+   * The settings of the machine: in the profile stack its page, over a brew
+   * (`inModal`) and for a method without a machine the wizard as a modal.
+   */
+  public async machineSettings(
+    preparation: PreparationEntry,
+    inModal = false,
+  ): Promise<void> {
+    if (
+      inModal ||
+      preparation.connectedPreparationDevice.type === PreparationDeviceType.NONE
+    ) {
+      await this.uiPreparationHelper.connectDevice(preparation);
+    } else {
+      await this.navController.navigateForward(
+        preparationMachineLink(preparation.config.uuid),
+      );
+    }
+  }
+
   public async switchPower(
     preparation: PreparationEntry,
     to: 'on' | 'off',

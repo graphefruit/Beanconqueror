@@ -88,6 +88,7 @@ describe('PreparationMenu', () => {
     helper = jasmine.createSpyObj<UIPreparationHelper>('Helper', [
       'editPreparation',
       'duplicatePreparation',
+      'connectDevice',
     ]);
     brewHelper = jasmine.createSpyObj<UIBrewHelper>('BrewHelper', [
       'showAssociatedBrews',
@@ -289,6 +290,25 @@ describe('PreparationMenu', () => {
     );
     expect(navigateForward).toHaveBeenCalledWith('/baristamode');
     expect(gone).not.toHaveBeenCalled();
+  });
+
+  it('opens the page of a machine, and the wizard without one or over a brew', async () => {
+    const machine = method({ connectedPreparationDevice: SANREMO });
+    await menu.machineSettings(machine);
+
+    expect(navigateForward).toHaveBeenCalledOnceWith([
+      '/home/profile/preparations',
+      'p1',
+      'machine',
+    ]);
+    expect(helper.connectDevice.calls.count()).toBe(0);
+
+    const none = method();
+    await menu.machineSettings(none);
+    await menu.machineSettings(machine, true);
+
+    expect(helper.connectDevice.calls.allArgs()).toEqual([[none], [machine]]);
+    expect(navigateForward).toHaveBeenCalledTimes(1);
   });
 
   it('archives, restores and deletes through the runner, the method gone after', async () => {
