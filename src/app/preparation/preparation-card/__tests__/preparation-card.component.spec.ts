@@ -162,6 +162,31 @@ describe('PreparationCardComponent', () => {
     );
   });
 
+  it('draws the symbol of Barista on its place, not an empty spot', async () => {
+    fixture.componentRef.setInput(
+      'preparation',
+      method({
+        connectedPreparationDevice: {
+          type: PreparationDeviceType.SANREMO_YOU,
+          url: '',
+          customParams: {},
+        } as IPreparation['connectedPreparationDevice'],
+      }),
+    );
+    fixture.componentRef.setInput('expanded', true);
+    await settle();
+
+    const names = [
+      ...element().querySelectorAll('app-action-bar button ion-icon'),
+    ].map((icon) => icon.getAttribute('name'));
+    expect(names).toContain('flash-outline');
+    // Ionicons keeps what addIcons registered on window.Ionicons.map.
+    const registered = (
+      window as unknown as { Ionicons: { map: Map<string, string> } }
+    ).Ionicons.map;
+    expect(names.filter((name) => !registered.has(name))).toEqual([]);
+  });
+
   it('lifts while its menu is open', async () => {
     fixture.componentRef.setInput('menuOpen', true);
     await settle();

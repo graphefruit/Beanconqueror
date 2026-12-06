@@ -13,6 +13,7 @@ import { addIcons } from 'ionicons';
 import {
   cafeOutline,
   chevronForwardOutline,
+  flashOutline,
   pencilOutline,
 } from 'ionicons/icons';
 
@@ -208,6 +209,11 @@ export class PreparationCardComponent {
 
   public constructor() {
     // The icons of the bar (preparation-action-rules).
-    addIcons({ cafeOutline, chevronForwardOutline, pencilOutline });
+    addIcons({
+      cafeOutline,
+      chevronForwardOutline,
+      flashOutline,
+      pencilOutline,
+    });
   }
 }
