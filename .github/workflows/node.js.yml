@@ -22,12 +22,12 @@ jobs:
     timeout-minutes: 12
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # The ratchets compare with the commit where the branch left feature/redesign.
           fetch-depth: 0
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: 10
       - uses: actions/setup-node@v6
@@ -93,9 +93,9 @@ jobs:
           - { tz: 'UTC', run: { browser: chromium, shard: 2/2, area: '@date' } }
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: 10
       - uses: actions/setup-node@v6
@@ -137,14 +137,14 @@ jobs:
           TZ: Europe/Berlin
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-layout
       # Named so that the shards of one job group sort in shard order (see e2e/tools/shard-weights.ts).
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
           name: e2e-durations-${{ matrix.run.browser }}-${{ matrix.tz == 'UTC' && 'utc' || 'berlin' }}-${{ strategy.job-index }}
           path: test-durations.json
           retention-days: 30
       # Traces and screenshots only contain synthetic test data; external requests are blocked.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: playwright-report-${{ matrix.run.browser }}-${{ strategy.job-index }}
