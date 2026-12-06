@@ -58,18 +58,21 @@ describe('Reference of a Sanremo shot', () => {
     expect(
       sanremoStopRoute({
         youmodDetected: true,
+        weightStopIgnored: false,
         reference: { kind: 'program', program: 1 },
       }),
     ).toBe('youmodWeightStop');
     expect(
       sanremoStopRoute({
         youmodDetected: true,
+        weightStopIgnored: false,
         reference: { kind: 'slot', slot: 12 },
       }),
     ).toBe('youmodWeightStop');
     expect(
       sanremoStopRoute({
         youmodDetected: false,
+        weightStopIgnored: false,
         reference: { kind: 'program', program: 1 },
       }),
     ).toBe('key220');
@@ -78,15 +81,35 @@ describe('Reference of a Sanremo shot', () => {
     expect(
       sanremoStopRoute({
         youmodDetected: false,
+        weightStopIgnored: false,
         reference: { kind: 'slot', slot: 12 },
       }),
     ).toBe('youmodStop');
     expect(
       sanremoStopRoute({
         youmodDetected: false,
+        weightStopIgnored: false,
         reference: { kind: 'unknown' },
       }),
     ).toBe('key220');
+  });
+
+  it('stops a YOUmod that ignored 245 with cmd 3 from then on', () => {
+    for (const reference of [
+      { kind: 'program', program: 1 },
+      { kind: 'slot', slot: 12 },
+      { kind: 'unknown' },
+    ] as const) {
+      expect(
+        sanremoStopRoute({
+          youmodDetected: true,
+          weightStopIgnored: true,
+          reference,
+        }),
+      )
+        .withContext(reference.kind)
+        .toBe('youmodStop');
+    }
   });
 
   it('falls back to cmd 3 for the second stop, as an older YOUmod knows no 245', () => {

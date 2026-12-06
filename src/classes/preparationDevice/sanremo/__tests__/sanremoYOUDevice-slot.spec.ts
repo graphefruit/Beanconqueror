@@ -180,6 +180,8 @@ describe('SanremoYOUDevice slot shots and the stop over cmd 3', () => {
     }
     /** A reconnect: the tags pause during a shot, so YOUmod is not seen again yet. */
     function reconnect() {
+      device.disconnectSocket();
+      void device.connectToSocket();
       socket.onopen({});
     }
 

@@ -138,6 +138,8 @@ export class SanremoYOUDevice extends PreparationDevice {
   /** Kept over a new hold, so a brew that holds again at once sends no second 246 right away. */
   private lastHeartbeatAt: number | undefined;
   private heartbeatSending = false;
+  /** See sanremoStopRoute; kept for the device, as a reconnect does not change the firmware. */
+  private weightStopIgnored = false;
   private stopRequest:
     | {
         requestedAt: number;
@@ -145,6 +147,8 @@ export class SanremoYOUDevice extends PreparationDevice {
         /** Undefined while the stop waits for a reconnect. */
         watch?: SanremoStopWatch & { startedAt: number };
         onResend?: () => void;
+        /** The machine took the 245 of this stop. */
+        weightStopSent?: boolean;
         resolve: (result: SanremoStopResult) => void;
         result: Promise<SanremoStopResult>;
       }
@@ -521,8 +525,8 @@ export class SanremoYOUDevice extends PreparationDevice {
           this.reconnectTries = 0;
           this.logInfo('Socket opened');
 
+          // Every close cleared the detection; one from the runtime since then is kept, as the tags pause during a shot.
           this._isConnected = true;
-          this.youmod.set(YOUMOD_NOT_SEEN);
 
           setTimeout(() => {
             this.sendJustAppConnectionToMachine();
@@ -740,6 +744,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   private stopRoute(): SanremoStopRoute {
     return sanremoStopRoute({
       youmodDetected: this.youmod().detected,
+      weightStopIgnored: this.weightStopIgnored,
       reference: this.currentReference(),
     });
   }
@@ -760,9 +765,13 @@ export class SanremoYOUDevice extends PreparationDevice {
 
   private sendStop(groupStatus: number, route: SanremoStopRoute): boolean {
     if (route === 'youmodWeightStop') {
+      const request = this.stopRequest;
       // A 245 that did not get through is no failed stop yet: the watch falls back to cmd 3.
       this.youmodQueue.weightStop().then(
-        () => this.logInfo(`Stop (245) sent at ${new Date().toISOString()}`),
+        () => {
+          request.weightStopSent = true;
+          this.logInfo(`Stop (245) sent at ${new Date().toISOString()}`);
+        },
         (error: unknown) =>
           this.logError(
             'Stop (245) could not be sent',
@@ -874,11 +883,10 @@ export class SanremoYOUDevice extends PreparationDevice {
           : `no status from ${SANREMO_FRESH_STATUS_MS} ms after the stop, a second stop could start a new shot`;
     if (step === 'resend') {
       const route = sanremoResendRoute(watch.route);
+      const fallback =
+        route === watch.route ? '' : this.fallBackFrom245(request);
       this.logInfo(
-        `Stop not effective (${reason}, groupStatus ${watch.groupStatus}), resending` +
-          (route === watch.route
-            ? ''
-            : ' with cmd 3, as the firmware may not know 245'),
+        `Stop not effective (${reason}, groupStatus ${watch.groupStatus}), resending${fallback}`,
       );
       if (!this.sendStop(watch.groupStatus, route)) {
         this.endStop('failed');
@@ -903,6 +911,15 @@ export class SanremoYOUDevice extends PreparationDevice {
       );
     }
     this.endStop(step);
+  }
+
+  /** Only a 245 the machine took shows that the firmware ignores it, not a slow connection. */
+  private fallBackFrom245(request: { weightStopSent?: boolean }): string {
+    if (!request.weightStopSent) {
+      return ' with cmd 3, as 245 was not sent';
+    }
+    this.weightStopIgnored = true;
+    return ' with cmd 3, as the firmware ignored 245; later stops use cmd 3';
   }
 
   private endStop(result: SanremoStopResult) {
@@ -1155,8 +1172,8 @@ export class SanremoYOUDevice extends PreparationDevice {
 
   /**
    * Tells YOUmod with 246 that the app holds the target weight: at once, then
-   * every 8 s while `armed` says so, YOUmod is seen on this connection and no
-   * upload runs. Ends with the returned release or the disconnect; a failed
+   * every 8 s while `armed` says so, YOUmod is seen, knows 245 and no upload
+   * runs. Ends with the returned release or the disconnect; a failed
    * heartbeat is only logged.
    */
   public holdWeightStop(armed: () => boolean): () => void {
@@ -1176,7 +1193,8 @@ export class SanremoYOUDevice extends PreparationDevice {
 
   private beat() {
     const held = this.heartbeat.armed();
-    const detected = this.youmod().detected;
+    // A YOUmod that ignored 245 predates 246 too.
+    const detected = this.youmod().detected && !this.weightStopIgnored;
     if (!held) {
       // The next hold starts with a heartbeat at once; a reconnect keeps the 8 s.
       this.lastHeartbeatAt = undefined;

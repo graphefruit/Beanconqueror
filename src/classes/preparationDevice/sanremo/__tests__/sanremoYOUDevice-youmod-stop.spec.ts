@@ -121,6 +121,67 @@ describe('SanremoYOUDevice external stop of YOUmod (245) and its heartbeat (246)
       expect(keyTeaValues()).toEqual([245, 244, 3, 1]);
     });
 
+    /** 245 gets through, the shot runs on for 3 s, cmd 3 then stops it. */
+    async function stopIgnoringWeightStop() {
+      detectYoumod();
+      frame(1, 1);
+      stop();
+      await flush();
+      for (let t = 0; t < 3000; t += 300) {
+        jasmine.clock().tick(300);
+        frame(1, 1);
+      }
+      await flush();
+      frame(0, 0);
+      await tick(2000);
+      expect(result).toBe('confirmed');
+    }
+
+    it('stops every later shot at once with cmd 3 once the firmware ignored 245', async () => {
+      await stopIgnoringWeightStop();
+      expect(logged()).toContain('the firmware ignored 245');
+      expect(logged()).not.toContain('192.168');
+      // A reconnect does not change the firmware.
+      device.disconnectSocket();
+      void device.connectToSocket();
+      socket.onopen({});
+      detectYoumod();
+      fetch.calls.reset();
+
+      frame(1, 1);
+      stop();
+      await flush();
+      expect(keyTeaValues()).toEqual([244, 3, 1]);
+    });
+
+    it('keeps 245 when it could not be sent, the firmware may well know it', async () => {
+      detectYoumod();
+      frame(1, 1);
+      let calls = 0;
+      fetch.and.callFake(() =>
+        calls++ < 2
+          ? Promise.reject(new Error('timeout'))
+          : Promise.resolve(Response.json({ result: true })),
+      );
+      stop();
+      await flush();
+      for (let t = 0; t < 3000; t += 300) {
+        jasmine.clock().tick(300);
+        frame(1, 1);
+      }
+      await flush();
+      expect(logged()).toContain('as 245 was not sent');
+      expect(logged()).not.toContain('ignored 245');
+      frame(0, 0);
+      await tick(2000);
+      fetch.calls.reset();
+
+      frame(1, 1);
+      stop();
+      await flush();
+      expect(keyTeaValues()).toEqual([245]);
+    });
+
     it('sends 245 a second time when the first one gets no answer', async () => {
       detectYoumod();
       frame(1, 1);
@@ -287,6 +348,74 @@ describe('SanremoYOUDevice external stop of YOUmod (245) and its heartbeat (246)
       );
       await tick(8000);
       expect(keyTeaValues()).toEqual([246, 246]);
+    });
+
+    it('ends for a firmware that ignored 245, as it knows no 246 either', async () => {
+      detectYoumod();
+      frame(1, 1);
+      void device.stopActualShot().then((_result) => (result = _result));
+      await flush();
+      for (let t = 0; t < 3000; t += 300) {
+        jasmine.clock().tick(300);
+        frame(1, 1);
+      }
+      frame(0, 0);
+      await tick(2000);
+      fetch.calls.reset();
+
+      hold();
+      await tick(20000);
+      expect(keyTeaValues()).toEqual([]);
+    });
+
+    it('keeps the detection of the runtime when the socket opens, as the tags pause during the shot', async () => {
+      fetch.and.callFake((url: RequestInfo | URL) =>
+        Promise.resolve(
+          Response.json(
+            (url instanceof Request ? url.url : url.toString()).endsWith(
+              '/api/runtime',
+            )
+              ? { status: 1, doses: { keyTea: 10924 } }
+              : { result: true },
+          ),
+        ),
+      );
+      await device.deviceConnected();
+      hold();
+      await flush();
+      socket.onopen({});
+      frame(1, 1);
+      await tick(8000);
+      expect(keyTeaValues()).toEqual([246, 246]);
+    });
+
+    it('sends a stop right after a heartbeat still on its way, never beside it', async () => {
+      detectYoumod();
+      let answer: () => void;
+      fetch.and.callFake(
+        () =>
+          new Promise<Response>(
+            (resolve) =>
+              (answer = () => resolve(Response.json({ result: true }))),
+          ),
+      );
+      hold();
+      await flush();
+      frame(1, 1);
+      void device.stopActualShot().then((_result) => (result = _result));
+      const waiting = device
+        .sendYoumodCommand({ kind: 'stop' })
+        .catch(() => undefined);
+      await flush();
+      expect(keyTeaValues()).toEqual([246]);
+
+      fetch.and.callFake(() =>
+        Promise.resolve(Response.json({ result: true })),
+      );
+      answer();
+      await waiting;
+      await flush();
+      expect(keyTeaValues()).toEqual([246, 245, 244, 3, 1]);
     });
 
     it('does not hold up a stop', async () => {
