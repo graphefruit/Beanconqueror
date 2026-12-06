@@ -310,18 +310,21 @@ test('the brewing parameters page still links to the preparation methods', async
     page.getByRole('button', { name: 'Add preparation method' }),
   ).toBeVisible();
   await expectProfileTabSelected(page);
+  // The title scrolls with the list (V4); the bar keeps Back.
   await page
     .getByRole('banner')
-    .filter({ hasText: 'Preparation methods' })
     .getByRole('button', { name: 'Back to Profile' })
+    .filter({ visible: true })
     .click();
   // The parameters page gave way to the methods; back is the group it came from.
   await expect(page).toHaveURL(/\/home\/profile\/settings\/bruehen$/);
 });
 
-/** Whether Ionic ellipsizes the screen title shown in the header. */
+/** Whether the screen title is cut: in the header, or as the heading of a V4 list head. */
 async function screenTitleIsCut(page: Page, title: string): Promise<boolean> {
-  const span = page.getByRole('banner').getByText(title, { exact: true });
+  const span = page
+    .getByRole('heading', { level: 1, name: title, exact: true })
+    .filter({ visible: true });
   await expect(span).toBeVisible();
   return span.evaluate((element) => {
     // The title of a V4 list is the heading of its head, which wraps.

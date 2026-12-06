@@ -50,8 +50,9 @@ test('the brew form offers the current grinders with their last use', async ({
   ).toBeVisible();
   // Ionic puts the content of a dialog into it through a slot, so it is found by element.
   const chooser = page.locator('mill-modal-select');
-  // No tabs: the brew form leaves the archived grinders out.
-  await expect(chooser.getByRole('tab')).toHaveCount(0);
+  // No archive tab: the brew form leaves the archived grinders out.
+  await expect(chooser.getByRole('tab')).toHaveCount(1);
+  await expect(chooser.getByRole('tab')).toHaveAccessibleName('Current');
   const radios = chooser.getByRole('radio');
   await expect(radios).toHaveCount(3);
   for (const [i, name] of [
@@ -151,9 +152,9 @@ test('the brew filter chooses several grinders', async ({ page }) => {
     page.getByRole('dialog', { name: 'Select grinders' }),
   ).toBeVisible();
   const chooser = page.locator('mill-modal-select');
-  // The filter of the current brews leaves the archived grinders out as well:
-  // no tabs.
-  await expect(chooser.getByRole('tab')).toHaveCount(0);
+  // The filter of the current brews leaves the archived grinders out as well.
+  await expect(chooser.getByRole('tab')).toHaveCount(1);
+  await expect(chooser.getByRole('tab')).toHaveAccessibleName('Current');
   await expect(chooser.getByRole('checkbox')).toHaveCount(3);
   await chooser
     .getByRole('checkbox', { name: new RegExp(`^${MILLS.hand}`) })

@@ -11,17 +11,16 @@
   </ion-toolbar>
 </ion-header>
 <ion-content>
-  <!-- A tab of its own only beside the archive. -->
-  @if (showArchive()) {
-    <ion-segment [(ngModel)]="segment">
-      <ion-segment-button value="open">
-        <ion-label>{{ "CURRENT" | translate }}</ion-label>
-      </ion-segment-button>
+  <ion-segment [(ngModel)]="segment">
+    <ion-segment-button value="open">
+      <ion-label>{{ "CURRENT" | translate }}</ion-label>
+    </ion-segment-button>
+    @if (showArchive()) {
       <ion-segment-button value="archive">
         <ion-label>{{ "TAB_ARCHIVE" | translate }}</ion-label>
       </ion-segment-button>
-    </ion-segment>
-  }
+    }
+  </ion-segment>
   <div appTabPanel>
     @switch (segment()) {
       @case ('open') {
