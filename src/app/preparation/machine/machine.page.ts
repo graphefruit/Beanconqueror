@@ -35,6 +35,7 @@ import { UIToast } from '../../../services/uiToast';
 import {
   deviceRowView,
   machinePageSections,
+  powerOutdated,
 } from '../../../stores/preparations/machine-rules';
 import {
   MachinePower,
@@ -204,6 +205,13 @@ export class MachinePage implements OnInit {
     }
     this.power.set('checking');
     this.power.set(await this.link.readPower(preparation));
+  }
+
+  /** The Sanremo part reached the machine, or lost it: the device row follows. */
+  protected sanremoReached(reached: boolean): void {
+    if (powerOutdated(this.power(), reached)) {
+      void this.readPower();
+    }
   }
 
   /** The button of the device row: switch, or ask again. */

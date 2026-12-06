@@ -191,6 +191,8 @@ export interface MachinePageSections {
   readonly link: MachineLink;
   readonly address: boolean;
   readonly lag: LagKind;
+  /** The sentence under the page: what stays on this device. */
+  readonly foot: string;
 }
 
 const LAG_KINDS: Partial<Record<PreparationDeviceType, LagKind>> = {
@@ -208,6 +210,11 @@ export function machinePageSections(
     link,
     address: link !== 'bluetooth',
     lag: LAG_KINDS[type] ?? 'none',
+    // The Sanremo YOU keeps temperatures and schedule itself (concept K9 V4).
+    foot:
+      type === PreparationDeviceType.SANREMO_YOU
+        ? 'SANREMO_MACHINE_THIS_DEVICE'
+        : 'PREPARATION_MACHINE_THIS_DEVICE',
   };
 }
 
@@ -420,4 +427,12 @@ export function deviceRowView(
         action: undefined,
         actionLabel: '',
       };
+}
+
+/**
+ * The machine page reads the power once; when a part of the page later
+ * reaches the machine, or loses it, a state that says otherwise is read again.
+ */
+export function powerOutdated(power: MachinePower, reached: boolean): boolean {
+  return reached ? power === 'offline' : power === 'on' || power === 'off';
 }
