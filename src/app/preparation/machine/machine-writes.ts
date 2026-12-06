@@ -55,7 +55,7 @@ export class MachineWrites {
     });
   }
 
-  /** Stores a lag, to two decimals, with when it was set. */
+  /** Stores a lag, to two decimals; a program lag with when it was set. */
   public lag(
     preparation: Method,
     param: string,

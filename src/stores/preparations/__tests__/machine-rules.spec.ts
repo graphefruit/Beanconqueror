@@ -398,6 +398,19 @@ describe('withLag', () => {
     });
     expect(before.customParams.residualLagTimeP2).toBe(0.8);
   });
+
+  it('keeps no time for a lag nothing learns from shots', () => {
+    // Only the programs of a Sanremo YOU read their shots since the lag was set.
+    for (const type of [
+      PreparationDeviceType.SANREMO_YOU,
+      PreparationDeviceType.MOVE2,
+      PreparationDeviceType.XENIA,
+    ]) {
+      expect(
+        withLag(device(type), 'residualLagTime', 1.1, 1700).customParams,
+      ).toEqual({ residualLagTime: 1.1 });
+    }
+  });
 });
 
 describe('secondsText', () => {

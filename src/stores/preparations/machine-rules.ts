@@ -361,8 +361,8 @@ export function lagEntries(
 }
 
 /**
- * The connection with one lag set, to two decimals, and when (unix seconds):
- * its shots before tell nothing about the new value.
+ * The connection with one lag set, to two decimals; a program lag also with
+ * when (unix seconds), as its shots before tell nothing about the new value.
  */
 export function withLag(
   device: Connection,
@@ -374,7 +374,9 @@ export function withLag(
   changed.customParams = {
     ...(changed.customParams as Params),
     [param]: Math.round(seconds * 100) / 100,
-    [setAtParam(param)]: setAt,
+    ...(PROGRAMS.some((program) => program.param === param) && {
+      [setAtParam(param)]: setAt,
+    }),
   };
   return changed;
 }

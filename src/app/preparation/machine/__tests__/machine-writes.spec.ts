@@ -84,6 +84,7 @@ describe('MachineWrites and MachineLags', () => {
 
   it('resets a lag and stores the value before on Undo', async () => {
     showUndoToast.and.resolveTo(true);
+    spyOn(Date, 'now').and.returnValue(1_700_000_000_900);
     const writes = TestBed.inject(MachineWrites);
 
     await writes.resetLag(
@@ -98,9 +99,7 @@ describe('MachineWrites and MachineLags', () => {
 
     expect(stored(0).customParams.residualLagTimeP1).toBe(0.9);
     // From now on the card reads only the shots after this reset.
-    expect(stored(0).customParams.residualLagTimeP1SetAt).toBe(
-      Math.floor(Date.now() / 1000),
-    );
+    expect(stored(0).customParams.residualLagTimeP1SetAt).toBe(1_700_000_000);
     expect(stored(1).customParams.residualLagTimeP1).toBe(0.7);
     expect(stored(1).customParams.residualLagTimeP1SetAt).toBeUndefined();
     expect(announceUndone).toHaveBeenCalled();
@@ -161,6 +160,7 @@ describe('MachineWrites and MachineLags', () => {
     // A dialog on a tablet: no breakpoints of a sheet.
     expect(create.calls.mostRecent().args[0].breakpoints).toBeUndefined();
     expect(stored().customParams.residualLagTime).toBe(1.1);
+    expect(stored().customParams.residualLagTimeSetAt).toBeUndefined();
 
     sheet = { data: 'reset', role: SHEET_DONE };
     await lags.open(preparation, shown[1], false);
