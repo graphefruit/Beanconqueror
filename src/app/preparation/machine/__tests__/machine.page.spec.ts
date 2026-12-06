@@ -21,6 +21,7 @@ import { SanremoMachines } from '../../../sanremo/sanremo-machines.service';
 import { MachineAddressSheetComponent } from '../machine-address-sheet.component';
 import { MachineDisconnectSheetComponent } from '../machine-disconnect-sheet.component';
 import { MachineLagSheetComponent } from '../machine-lag-sheet.component';
+import { MachineSearchSheetComponent } from '../machine-search-sheet.component';
 import { SHEET_DONE } from '../machine-sheet';
 import { MachineTestSheetComponent } from '../machine-test-sheet.component';
 import { MachineWrites } from '../machine-writes';
@@ -190,6 +191,48 @@ describe('MachinePage', () => {
     expect(
       element.querySelector('app-device-row button')?.textContent?.trim(),
     ).toBe('MACHINE_POWER_STANDBY');
+  });
+
+  it('says what to check when a Sanremo does not answer, and finds it again in the Wi-Fi', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.SANREMO_YOU, { residualLagTimeP1: 1.1 }),
+    );
+    link.readPower.and.resolveTo('offline');
+    await settle(fixture);
+    element.querySelector<HTMLButtonElement>('app-device-row button').click();
+    await settle(fixture);
+
+    const problem = element.querySelector('app-machine-problem');
+    expect(problem?.querySelector('h3')?.textContent).toBe(
+      'SANREMO_MACHINE_AWAY_TITLE',
+    );
+    expect(problem?.querySelector('p')?.textContent).toBe(
+      'SANREMO_MACHINE_AWAY_CHECK',
+    );
+
+    sheetAnswer = { data: 'http://10.0.0.57', role: SHEET_DONE };
+    link.readPower.and.resolveTo('on');
+    problem.querySelector<HTMLButtonElement>('button').click();
+    await settle(fixture);
+
+    expect(create.calls.mostRecent().args[0].component).toBe(
+      MachineSearchSheetComponent,
+    );
+    // Only the address changes: the learned lags stay with the machine.
+    const written = writes.connection.calls.mostRecent().args[1];
+    expect(written.url).toBe('http://10.0.0.57');
+    expect(written.customParams).toEqual(
+      jasmine.objectContaining({ residualLagTimeP1: 1.1 }),
+    );
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+  });
+
+  it('offers no Wi-Fi search for a machine that answers', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.SANREMO_YOU),
+    );
+    await settle(fixture);
+    expect(element.querySelector('app-machine-problem')).toBeNull();
   });
 
   it('shows a machine without power control as saved, without a button', async () => {

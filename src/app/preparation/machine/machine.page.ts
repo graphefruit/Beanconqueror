@@ -47,6 +47,8 @@ import {
   DisconnectAnswer,
   MachineDisconnectSheetComponent,
 } from './machine-disconnect-sheet.component';
+import { MachineProblemComponent } from './machine-problem.component';
+import { MachineSearchSheetComponent } from './machine-search-sheet.component';
 import { openMachineSheet } from './machine-sheet';
 import {
   MachineTestSheetComponent,
@@ -103,6 +105,7 @@ function testReading(type: PreparationDeviceType): TestReading {
   imports: [
     TranslatePipe,
     DeviceRowComponent,
+    MachineProblemComponent,
     MachineSanremoSectionComponent,
     MachineMove2SectionComponent,
     MachineMeticulousSectionComponent,
@@ -170,6 +173,12 @@ export class MachinePage implements OnInit {
   protected readonly row = computed(() =>
     deviceRowView(this.power(), this.switchable()),
   );
+  // A Sanremo YOU that does not answer may have a new address in the Wi-Fi.
+  protected readonly lost = computed(
+    () =>
+      this.power() === 'offline' &&
+      this.type() === PreparationDeviceType.SANREMO_YOU,
+  );
 
   public constructor() {
     addIcons({ chevronBackOutline, chevronForwardOutline, closeOutline });
@@ -222,6 +231,28 @@ export class MachinePage implements OnInit {
       MachineAddressSheetComponent,
       { preparation },
       this.text('PREPARATION_MACHINE_ADDRESS'),
+    );
+    if (url !== undefined) {
+      await this.writes.connection(preparation, {
+        ...preparation.connectedPreparationDevice,
+        url,
+      });
+      await this.readPower();
+    }
+  }
+
+  /** Searches the Wi-Fi for the machine; only its address changes. */
+  protected async findMachine(): Promise<void> {
+    const preparation = this.preparation();
+    if (!preparation) {
+      return;
+    }
+    const url = await openMachineSheet<string>(
+      this.modalController,
+      this.tablet.tablet(),
+      MachineSearchSheetComponent,
+      { preparation },
+      this.text('SANREMO_MACHINE_FIND'),
     );
     if (url !== undefined) {
       await this.writes.connection(preparation, {

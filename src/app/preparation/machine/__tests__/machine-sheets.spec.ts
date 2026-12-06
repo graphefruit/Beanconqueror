@@ -14,6 +14,7 @@ import { lagState } from '../../../../stores/preparations/lag-rules';
 import { MachineAddressSheetComponent } from '../machine-address-sheet.component';
 import { MachineDisconnectSheetComponent } from '../machine-disconnect-sheet.component';
 import { MachineLagSheetComponent } from '../machine-lag-sheet.component';
+import { MachineSearchSheetComponent } from '../machine-search-sheet.component';
 import { SHEET_DONE } from '../machine-sheet';
 import { MachineTestSheetComponent } from '../machine-test-sheet.component';
 import { LagTexts } from '../machine-texts';
@@ -297,6 +298,63 @@ describe('machine sheets', () => {
         buttonNamed(element, 'PREPARATION_MACHINE_SAVE_ANYWAY'),
       ).toBeUndefined();
       expect(element.querySelector('app-machine-problem')).toBeNull();
+    });
+  });
+
+  describe('MachineSearchSheetComponent', () => {
+    function open() {
+      const preparation = method();
+      preparation.connectedPreparationDevice.url = 'http://192.168.1.40';
+      const fixture = TestBed.createComponent(MachineSearchSheetComponent);
+      fixture.componentRef.setInput('preparation', preparation);
+      fixture.detectChanges();
+      return { fixture, element: fixture.nativeElement as HTMLElement };
+    }
+
+    it('answers the address of the Sanremo YOU it found in the Wi-Fi', async () => {
+      // Only 192.168.1.40 answers, now as "Küche".
+      spyOn(window, 'fetch').and.callFake((input) => {
+        const url = new URL(
+          input instanceof Request ? input.url : input.toString(),
+        );
+        if (url.hostname !== '192.168.1.40') {
+          return Promise.reject(new Error('silent'));
+        }
+        const answers: Record<string, unknown> = {
+          '/api/runtime': {
+            status: 1,
+            tempBoilerCoffe: 93,
+            pumpPress: 0,
+            doses: { keyTea: 40 },
+          },
+          '/api/name': { name: 'Küche' },
+          '/api/id': { fwBoard: '12.26', fwDisplay: '1.39' },
+        };
+        return Promise.resolve(Response.json(answers[url.pathname] ?? {}));
+      });
+      const { fixture, element } = open();
+      expect(element.querySelector('[role=heading]')?.textContent).toBe(
+        'SANREMO_MACHINE_FIND',
+      );
+      for (
+        let i = 0;
+        i < 200 && !element.querySelector('[name=sanremo-found]');
+        i++
+      ) {
+        await new Promise((resolve) => setTimeout(resolve));
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
+      expect(dismiss).toHaveBeenCalledWith('http://192.168.1.40', SHEET_DONE);
+    });
+
+    it('closes without an answer', () => {
+      spyOn(window, 'fetch').and.rejectWith(new Error('silent'));
+      const { element } = open();
+      element.querySelector<HTMLElement>('ion-header ion-button').click();
+      expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
     });
   });
 

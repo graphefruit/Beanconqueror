@@ -55,6 +55,14 @@
         (act)="act()"
       />
     </section>
+    @if (lost()) {
+      <app-machine-problem
+        [title]="'SANREMO_MACHINE_AWAY_TITLE' | translate"
+        [text]="'SANREMO_MACHINE_AWAY_CHECK' | translate"
+        [action]="'SANREMO_MACHINE_FIND' | translate"
+        (act)="findMachine()"
+      />
+    }
     @if (sections().address) {
       <div class="m-card m-gap">
         <button
