@@ -20,11 +20,11 @@
   @if (mode() === 'new') {
     <ng-container *ngTemplateOutlet="typeRows" />
   }
-  <div class="field">
-    <span class="field-label" id="preparation-form-name-label">{{ 'PREPARATION_FORM_NAME' | translate }}</span>
+  <div class="field bq-field-group">
+    <span class="bq-field-label" id="preparation-form-name-label">{{ 'PREPARATION_FORM_NAME' | translate }}</span>
     <ion-input
       id="preparation-form-name"
-      class="field-input bq-field"
+      class="bq-field"
       aria-labelledby="preparation-form-name-label"
       [formField]="prepForm.name"
       [errorText]="'NAME_REQUIRED' | translate"
@@ -35,10 +35,10 @@
   </div>
   @if (mode() !== 'new') {
     <ng-container *ngTemplateOutlet="photoRows" />
-    <div class="field">
-      <span class="field-label" id="preparation-form-note-label">{{ 'PREPARATION_FORM_NOTE' | translate }}</span>
+    <div class="field bq-field-group">
+      <span class="bq-field-label" id="preparation-form-note-label">{{ 'PREPARATION_FORM_NOTE' | translate }}</span>
       <ion-textarea
-        class="field-input note"
+        class="bq-field note"
         aria-labelledby="preparation-form-note-label"
         [formField]="prepForm.note"
         [placeholder]="'PREPARATION_FORM_NOTE_PLACEHOLDER' | translate"

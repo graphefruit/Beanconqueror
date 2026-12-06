@@ -210,9 +210,9 @@ describe('MillGrindStatsComponent', () => {
 
   it('says when the grinder has no brews', async () => {
     const fixture = await render(entry({}));
-    expect(texts(fixture.nativeElement as HTMLElement, '.card .note')).toEqual([
-      'No brews with this grinder yet.',
-    ]);
+    expect(
+      texts(fixture.nativeElement as HTMLElement, '.bq-card .note'),
+    ).toEqual(['No brews with this grinder yet.']);
   });
 
   it('lists the three best brews, the trophy first, with the rating of the settings', async () => {

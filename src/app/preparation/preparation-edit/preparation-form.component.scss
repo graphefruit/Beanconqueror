@@ -85,51 +85,12 @@ ion-content > ion-list.type-rows:first-child {
   color: var(--bq-text-secondary);
 }
 
-// A field: its name above a filled box, as on the concept frames.
+// A field (bq-field-group) on the page gutter.
 .field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-1);
   padding: var(--bq-space-3) var(--bq-gutter) 0;
 }
 
-.field-label {
-  margin: 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
-.field-input {
-  --background: var(--bq-surface-icon);
-  --border-width: 0;
-  --border-radius: var(--bq-radius-tile);
-  --padding-start: var(--bq-card-pad);
-  --padding-end: var(--bq-card-pad);
-  --highlight-height: 0;
-  // Ionic's wrapper takes this height inside the border: 44 with it.
-  min-height: calc(var(--bq-touch-target) - 2 * var(--bq-field-border-width));
-  border-radius: var(--bq-radius-tile);
-  // The frame inside the box, so the field stays 44 high (3:1 to the page).
-  // A border: Ionic's filled wrapper paints over an inset shadow or outline.
-  box-sizing: border-box;
-  border: var(--bq-field-border-width) solid var(--bq-border-strong);
-  font-size: var(--bq-type-input);
-  // What the user typed is not hyphenated.
-  hyphens: manual;
-}
-
-// The focused field: its frame turns into a 2px coral one, inside its box.
-.field-input.has-focus {
-  border-color: var(--bq-text-accent);
-  box-shadow: 0 0 0 var(--bq-field-border-width) var(--bq-text-accent);
-}
-
-.field-input.note {
-  // Framed like the name, by .field-input; the older forms draw their own.
-  margin: 0;
-  --padding-top: var(--bq-space-2);
-  --padding-bottom: var(--bq-space-2);
+.bq-field.note {
   min-height: 6.5em;
 }
 

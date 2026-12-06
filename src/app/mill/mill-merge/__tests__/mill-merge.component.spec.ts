@@ -235,6 +235,20 @@ describe('MillMergeComponent', () => {
       'Original',
       'DF64 SSP',
     ]);
+    // Fields of V4: each is labelled by the name shown above its box.
+    expect(
+      inputs.map((input) => {
+        // Ionic moves the name to its native input once it is drawn.
+        const id =
+          input.getAttribute('aria-labelledby') ??
+          input.querySelector('input')?.getAttribute('aria-labelledby') ??
+          '';
+        return (
+          input.classList.contains('bq-field') &&
+          !!element().querySelector(`#${id}`)?.textContent?.trim()
+        );
+      }),
+    ).toEqual([true, true]);
     expect(
       (nextButton() as HTMLElement & { disabled?: boolean }).disabled,
     ).toBeFalse();

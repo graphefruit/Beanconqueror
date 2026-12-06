@@ -49,6 +49,13 @@ describe('ChipGroupComponent', () => {
       'false',
     ]);
     expect(chips().map((chip) => chip.tabIndex)).toEqual([-1, 0, -1]);
+    // Chips of text only, as every chip of V4: no radio circle before them.
+    expect(chips().map((chip) => chip.textContent?.trim())).toEqual([
+      'A',
+      'B',
+      'C',
+    ]);
+    expect(chips().every((chip) => chip.childElementCount === 0)).toBeTrue();
   });
 
   it('chooses by tap', () => {

@@ -11,23 +11,32 @@
   </ion-toolbar>
 </ion-header>
 <ion-content>
-  <ion-list class="bq-rows" inset>
-    <ion-item class="photo-row">
-      <photo-add [(data)]="photos" />
-    </ion-item>
-    <ion-item>
-      <app-choice-row
-        [label]="'MILL_MODEL' | translate"
-        [valueLabel]="modelName()"
-        [controlId]="modelRowId"
-        [description]="modelTaken() ? ('MILL_MODEL_TAKEN' | translate) : ''"
-        (opened)="chooseModel()"
-      />
-    </ion-item>
-    <ion-item>
+  <!-- Photos, model and name in one card, each field with its name above it (K10). -->
+  <div class="bq-card top">
+    <photo-add [(data)]="photos" />
+    <div class="bq-field-group">
+      <span class="bq-field-label" aria-hidden="true">{{ 'MILL_MODEL' | translate }}</span>
+      <button
+        type="button"
+        class="model"
+        aria-haspopup="dialog"
+        [id]="modelRowId"
+        [attr.aria-label]="('MILL_MODEL' | translate) + ', ' + modelName()"
+        [attr.aria-describedby]="modelTaken() ? 'mill-form-model-taken' : null"
+        (click)="chooseModel()"
+      >
+        <span class="model-name">{{ modelName() }}</span>
+        <ion-icon name="chevron-down-outline" aria-hidden="true" />
+      </button>
+      @if (modelTaken()) {
+        <span class="taken" id="mill-form-model-taken">{{ 'MILL_MODEL_TAKEN' | translate }}</span>
+      }
+    </div>
+    <div class="bq-field-group">
+      <span class="bq-field-label" id="mill-form-name-label">{{ 'NAME' | translate }}</span>
       <ion-input
-        label-placement="stacked"
-        [label]="('NAME' | translate) + '*'"
+        class="bq-field"
+        aria-labelledby="mill-form-name-label"
         [formField]="millForm.name"
         [placeholder]="'MILL.PLACE_HOLDER.NAME' | translate"
         [errorText]="'NAME_REQUIRED' | translate"
@@ -35,8 +44,8 @@
         autocapitalize="sentences"
         required
       />
-    </ion-item>
-  </ion-list>
+    </div>
+  </div>
 
   <app-mill-scale
     #scale
@@ -118,20 +127,18 @@
   }
 
   <h2 class="bq-section-title">{{ 'MILL_NOTE' | translate }}</h2>
-  <ion-list class="bq-rows" inset>
-    <ion-item>
-      <ion-textarea
-        class="note"
-        [attr.aria-label]="'MILL_NOTE' | translate"
-        [formField]="millForm.note"
-        [placeholder]="'MILL.PLACE_HOLDER.NOTES' | translate"
-        autocapitalize="sentences"
-        spellcheck="true"
-        [autoGrow]="true"
-        rows="3"
-      />
-    </ion-item>
-  </ion-list>
+  <div class="bq-card">
+    <ion-textarea
+      class="bq-field"
+      [attr.aria-label]="'MILL_NOTE' | translate"
+      [formField]="millForm.note"
+      [placeholder]="'MILL.PLACE_HOLDER.NOTES' | translate"
+      autocapitalize="sentences"
+      spellcheck="true"
+      [autoGrow]="true"
+      rows="3"
+    />
+  </div>
 </ion-content>
 <ion-footer class="ion-no-border">
   <div class="bq-btnline">

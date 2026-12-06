@@ -31,7 +31,7 @@ test('saving an edited grinder stores only the changed values', async ({
   await expect(
     page.getByRole('heading', { level: 1, name: 'Edit grinder' }),
   ).toBeVisible();
-  await expect(millField(page, 'Name*')).toHaveValue(MILLS.electric);
+  await expect(millField(page, 'Name')).toHaveValue(MILLS.electric);
   await expect(millField(page, 'Note')).toHaveValue(ELECTRIC_NOTE);
   await expect(
     page.getByRole('switch', { name: 'Adjustable speed' }),
@@ -41,7 +41,7 @@ test('saving an edited grinder stores only the changed values', async ({
     0,
   );
 
-  await millField(page, 'Name*').fill('Electric grinder 2');
+  await millField(page, 'Name').fill('Electric grinder 2');
   await page.getByRole('switch', { name: 'Grind timer' }).click();
   await millField(page, 'Note').fill('New burrs');
   await page.getByRole('button', { name: 'Save' }).click();
@@ -75,13 +75,10 @@ test('a grinder without a name is not saved', async ({ page }) => {
   await startWithMills(page, data);
 
   await millBarAction(page, MILLS.hand, 'Edit');
-  await millField(page, 'Name*').fill('');
+  await millField(page, 'Name').fill('');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await expect(millField(page, 'Name*')).toHaveAttribute(
-    'aria-invalid',
-    'true',
-  );
+  await expect(millField(page, 'Name')).toHaveAttribute('aria-invalid', 'true');
   await expect(
     page.getByRole('dialog', { name: 'Edit grinder' }),
   ).toBeVisible();
@@ -100,12 +97,12 @@ test('closing asks before dropping changes, and closes at once without them', as
   await dialogsClosed(page);
 
   await millBarAction(page, MILLS.hand, 'Edit');
-  await millField(page, 'Name*').fill('Dropped');
+  await millField(page, 'Name').fill('Dropped');
   await pressHardwareBack(page);
   const question = page.getByRole('alertdialog');
   await question.getByRole('button', { name: 'No', exact: true }).click();
   await expect(question).toHaveCount(0);
-  await expect(millField(page, 'Name*')).toHaveValue('Dropped');
+  await expect(millField(page, 'Name')).toHaveValue('Dropped');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await question.getByRole('button', { name: 'Yes', exact: true }).click();
   await dialogsClosed(page);
@@ -152,11 +149,11 @@ test('changing the scale of a grinder with brews asks whether it was rebuilt', a
   await expect(
     page.getByRole('dialog', { name: 'Name the burrs' }),
   ).toHaveCount(1);
-  await expect(millField(page, 'Name for the brews so far*')).toHaveValue(
+  await expect(millField(page, 'Name for the brews so far')).toHaveValue(
     'Original',
   );
-  await expect(millField(page, 'Name for the brews so far*')).toBeFocused();
-  await millField(page, 'New burrs*').fill('Red Clix');
+  await expect(millField(page, 'Name for the brews so far')).toBeFocused();
+  await millField(page, 'New burrs').fill('Red Clix');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Grinder has been edited')).toBeVisible();

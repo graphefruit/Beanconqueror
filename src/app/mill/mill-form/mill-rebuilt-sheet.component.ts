@@ -18,8 +18,6 @@ import {
   IonHeader,
   IonIcon,
   IonInput,
-  IonItem,
-  IonList,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
@@ -70,14 +68,12 @@ export const ANSWERED_ROLE = 'answer';
     IonHeader,
     IonIcon,
     IonInput,
-    IonItem,
-    IonList,
     IonTitle,
     IonToolbar,
   ],
   template: `
     <ion-header>
-      <ion-toolbar class="bq-head">
+      <ion-toolbar class="bq-head bq-head--sheet">
         <ion-buttons slot="start">
           <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
             <ion-icon
@@ -132,30 +128,36 @@ export const ANSWERED_ROLE = 'answer';
           }}</ion-button>
         </div>
       } @else {
-        <ion-list class="bq-rows" inset>
+        <div class="bq-card names">
           @if (askBaseName()) {
-            <ion-item>
+            <div class="bq-field-group">
+              <span class="bq-field-label" id="mill-rebuilt-old-label">{{
+                'MILL_BURR_NAME_OLD' | translate
+              }}</span>
               <ion-input
-                label-placement="stacked"
-                [label]="('MILL_BURR_NAME_OLD' | translate) + '*'"
+                class="bq-field"
+                aria-labelledby="mill-rebuilt-old-label"
                 [value]="baseName()"
                 [errorText]="'NAME_REQUIRED' | translate"
                 required
                 (ionInput)="baseName.set($event.detail.value ?? '')"
               />
-            </ion-item>
+            </div>
           }
-          <ion-item>
+          <div class="bq-field-group">
+            <span class="bq-field-label" id="mill-rebuilt-new-label">{{
+              'MILL_BURR_NAME_NEW' | translate
+            }}</span>
             <ion-input
-              label-placement="stacked"
-              [label]="('MILL_BURR_NAME_NEW' | translate) + '*'"
+              class="bq-field"
+              aria-labelledby="mill-rebuilt-new-label"
               [value]="name()"
               [errorText]="'NAME_REQUIRED' | translate"
               required
               (ionInput)="name.set($event.detail.value ?? '')"
             />
-          </ion-item>
-        </ion-list>
+          </div>
+        </div>
       }
     </ion-content>
     @if (naming()) {
@@ -190,7 +192,7 @@ export const ANSWERED_ROLE = 'answer';
       display: flex;
       flex-direction: column;
       gap: var(--bq-space-3);
-      margin: 0 var(--bq-space-3);
+      margin: 0 var(--bq-gutter);
     }
 
     .answer {
@@ -219,6 +221,14 @@ export const ANSWERED_ROLE = 'answer';
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
+    }
+
+    /* The names in one card, 12 apart, 16 below the head. */
+    .bq-card.names {
+      display: flex;
+      flex-direction: column;
+      gap: var(--bq-space-3);
+      margin-top: var(--bq-space-4);
     }
 
     .cancel {

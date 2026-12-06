@@ -155,16 +155,17 @@ interface Row {
         @case (2) {
           <p class="lead">{{ 'MILL_MERGE_SOURCES_HINT' | translate }}</p>
           @if (askBaseName()) {
-            <ion-list class="bq-rows" inset>
-              <ion-item>
-                <ion-input
-                  label-placement="stacked"
-                  [label]="baseLabel()"
-                  [value]="baseName()"
-                  (ionInput)="baseName.set($event.detail.value ?? '')"
-                />
-              </ion-item>
-            </ion-list>
+            <div class="bq-card bq-field-group base">
+              <span class="bq-field-label" id="mill-merge-base-label">{{
+                baseLabel()
+              }}</span>
+              <ion-input
+                class="bq-field"
+                aria-labelledby="mill-merge-base-label"
+                [value]="baseName()"
+                (ionInput)="baseName.set($event.detail.value ?? '')"
+              />
+            </div>
           }
           @for (group of groups(); track group.title) {
             @if (group.title) {
@@ -189,13 +190,22 @@ interface Row {
                 @if (naming) {
                   <!-- Part of the row above; its grinder describes the field. -->
                   <ion-item class="burr-name">
-                    <ion-input
-                      label-placement="stacked"
-                      [label]="'MILL_MERGE_BURR_NAME' | translate"
-                      [attr.aria-describedby]="'mill-merge-name-' + row.uuid"
-                      [value]="names().get(row.uuid)"
-                      (ionInput)="rename(row.uuid, $event.detail.value ?? '')"
-                    />
+                    <div class="bq-field-group">
+                      <span
+                        class="bq-field-label"
+                        [id]="'mill-merge-burr-label-' + row.uuid"
+                        >{{ 'MILL_MERGE_BURR_NAME' | translate }}</span
+                      >
+                      <ion-input
+                        class="bq-field"
+                        [attr.aria-labelledby]="
+                          'mill-merge-burr-label-' + row.uuid
+                        "
+                        [attr.aria-describedby]="'mill-merge-name-' + row.uuid"
+                        [value]="names().get(row.uuid)"
+                        (ionInput)="rename(row.uuid, $event.detail.value ?? '')"
+                      />
+                    </div>
                   </ion-item>
                 }
               }

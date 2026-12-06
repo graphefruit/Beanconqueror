@@ -75,10 +75,11 @@ app-split-view {
   height: 100%;
 }
 
-// Head of the right column: the name in one line, Edit and "…".
+// Head of the right column: Edit and "…" at its end.
 .pane-head {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--bq-space-1);
   min-height: var(--bq-touch-target);
   padding: var(--bq-space-1) var(--bq-space-2) var(--bq-space-1)
@@ -92,19 +93,6 @@ app-split-view {
   }
 }
 
-.pane-title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--bq-type-head-title);
-  font-weight: 700;
-  line-height: var(--bq-leading-heading);
-  color: var(--bq-text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .pane-empty {
   display: flex;
   flex-direction: column;
@@ -112,9 +100,12 @@ app-split-view {
   gap: var(--bq-space-4);
   padding: var(--bq-space-12) var(--bq-content-gutter);
   text-align: center;
+}
 
-  .pane-title {
-    flex: none;
-    white-space: normal;
-  }
+.pane-title {
+  margin: 0;
+  font-size: var(--bq-type-head-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+  color: var(--bq-text-primary);
 }

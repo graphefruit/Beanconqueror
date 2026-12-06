@@ -2,12 +2,13 @@
   display: block;
 }
 
-// The title row holds the info button at its end, like the concept.
+// The title row holds the info button at its end, on the gutter like the
+// cards below (K10).
 .head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  padding-inline-end: var(--bq-space-2);
+  padding-inline-end: var(--bq-gutter);
 
   .bq-section-title {
     flex: 1;
@@ -35,17 +36,11 @@
   }
 }
 
-// Content that is no row sits in a card like the rows of the form.
+// The kind and its settings in one card (bq-card).
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--bq-space-3);
-  margin: 0 var(--bq-space-3);
-  padding: var(--bq-space-3) var(--bq-space-4);
-  border: 1px solid var(--bq-border-card);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
-  color: var(--bq-text-primary);
 }
 
 // The settings of each kind take the same room, so the preview below does
@@ -67,8 +62,4 @@
 .fit {
   font-size: var(--bq-type-body);
   line-height: var(--bq-leading-body);
-}
-
-.preview {
-  margin-inline: var(--bq-space-3);
 }

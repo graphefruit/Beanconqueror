@@ -2,17 +2,14 @@
   display: block;
 }
 
-// Rows in a card with the gutter of the other cards of the form.
-.card {
-  margin: 0 var(--bq-space-3);
+// Rows in a card (bq-card): they reach its edge and keep the card padding.
+.bq-card.card {
+  padding: 0;
   overflow: hidden;
-  border: 1px solid var(--bq-border-card);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
 }
 
 .burr + .burr {
-  border-top: 1px solid var(--bq-border-card);
+  border-top: 1px solid var(--bq-border-subtle);
 }
 
 // The open row is set off like a chosen row of a list.
@@ -25,8 +22,8 @@
   align-items: center;
   gap: var(--bq-space-3);
   width: 100%;
-  min-height: var(--bq-touch-target);
-  padding: var(--bq-space-2) var(--bq-space-4);
+  min-height: var(--bq-space-12);
+  padding: var(--bq-space-2) var(--bq-card-pad);
   border: 0;
   background: none;
   color: var(--bq-text-primary);
@@ -76,8 +73,8 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--bq-space-3);
-  padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-3);
+  gap: var(--bq-space-2);
+  padding: var(--bq-space-1) var(--bq-space-4) var(--bq-space-3);
 }
 
 // A "· installed" stays whole when the title wraps.

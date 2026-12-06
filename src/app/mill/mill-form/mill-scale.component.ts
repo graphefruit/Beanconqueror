@@ -77,7 +77,7 @@ let nextId = 0;
         <ion-icon name="information-circle-outline" aria-hidden="true" />
       </button>
     </div>
-    <div class="card">
+    <div class="bq-card card">
       <p class="note" [id]="infoId" [hidden]="!info()">
         {{ 'MILL_SCALE_INFO' | translate }}
       </p>
@@ -160,11 +160,10 @@ let nextId = 0;
     </div>
     @if (fitText(); as text) {
       <h2 class="bq-section-title">{{ oldValues() }}</h2>
-      <p class="card fit" role="status">{{ text }}</p>
+      <p class="bq-card fit" role="status">{{ text }}</p>
     }
     <h2 class="bq-section-title">{{ 'MILL_SCALE_PREVIEW' | translate }}</h2>
     <app-grind-dial
-      class="preview"
       [scale]="scale()"
       [label]="dialLabel()"
       [(value)]="preview"

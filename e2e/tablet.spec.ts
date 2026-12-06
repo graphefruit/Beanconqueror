@@ -245,16 +245,18 @@ test('grinders: the list beside the detail, edited in the right column, asks bef
   await expect(card(MILLS.unused)).toBeVisible();
   // The grinder being edited stays marked in the list.
   await expect(card(MILLS.hand)).toHaveAttribute('aria-current', 'true');
-  await form.getByRole('textbox', { name: 'Name*' }).fill('Dropped');
+  await form
+    .getByRole('textbox', { name: 'Name', exact: true })
+    .fill('Dropped');
 
   // Another grinder with changes asks; "No" keeps the input.
   await card(MILLS.unused).click();
   const question = page.getByRole('alertdialog');
   await question.getByRole('button', { name: 'No', exact: true }).click();
   await expect(question).toHaveCount(0);
-  await expect(form.getByRole('textbox', { name: 'Name*' })).toHaveValue(
-    'Dropped',
-  );
+  await expect(
+    form.getByRole('textbox', { name: 'Name', exact: true }),
+  ).toHaveValue('Dropped');
   await card(MILLS.unused).click();
   await question.getByRole('button', { name: 'Yes', exact: true }).click();
   await expect(page.getByRole('region', { name: MILLS.unused })).toBeVisible();

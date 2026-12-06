@@ -1,27 +1,33 @@
+// Pairs wrap instead of being computed (V4 12.7): three at 390, fewer as the
+// text grows; a column never gets narrower than a date.
 :host {
   display: grid;
-  // Three values at the normal text size; fewer per line as the text grows.
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5em), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr));
   gap: var(--bq-space-2);
 }
 
+// Label and value take the rows of the row they stand in, so the values of a
+// row stay on one line when one label wraps.
 .pair {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: var(--bq-text-gap);
   min-width: 0;
 }
 
 .label {
-  font-size: var(--bq-type-micro);
+  font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
+// A value breaks between its words only, never inside a number.
 .value {
   font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
+  line-height: var(--bq-leading-caption);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }

@@ -129,7 +129,7 @@ const ALL = '';
           [(value)]="preparation"
         />
       }
-      <div class="card">
+      <div class="bq-card card">
         @if (!hasBrews()) {
           <p class="note">{{ 'MILL_STATS_NONE' | translate }}</p>
         } @else {
@@ -214,18 +214,20 @@ const ALL = '';
           <ion-item>
             <ion-label>
               <span class="visually-hidden">{{ line.said }}</span>
-              <span aria-hidden="true">
-                {{ line.bean }}
-                <p>{{ line.sub }}</p>
+              <span class="best" aria-hidden="true">
+                <span class="best-text">
+                  {{ line.bean }}
+                  <p>{{ line.sub }}</p>
+                </span>
+                <span class="best-value">
+                  {{ line.grind }} ·
+                  @if (line.stars) {
+                    <ion-icon name="star" />
+                  }
+                  {{ line.rating }}
+                </span>
               </span>
             </ion-label>
-            <span slot="end" class="best-value" aria-hidden="true">
-              {{ line.grind }} ·
-              @if (line.stars) {
-                <ion-icon name="star" />
-              }
-              {{ line.rating }}
-            </span>
           </ion-item>
         }
       </ion-list>

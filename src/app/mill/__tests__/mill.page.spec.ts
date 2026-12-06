@@ -518,6 +518,9 @@ describe('MillPage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('app-list-head h1')).not.toBeNull();
+    // Title and search scroll with the list; only the bar stays (V4 2.1).
+    expect(element.querySelector('ion-header app-list-head')).toBeNull();
+    expect(element.querySelector('ion-content app-list-head')).not.toBeNull();
     element
       .querySelector('ion-searchbar')
       .dispatchEvent(new CustomEvent('ionInput', { detail: { value: 'ni' } }));

@@ -12,28 +12,29 @@ import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
-  IonCard,
+  IonButtons,
   IonCheckbox,
-  IonCol,
   IonContent,
   IonFooter,
   IonHeader,
+  IonIcon,
   IonItem,
   IonLabel,
+  IonList,
   IonRadio,
   IonRadioGroup,
-  IonRow,
   IonSegment,
   IonSegmentButton,
-  IonThumbnail,
+  IonTitle,
+  IonToolbar,
   ModalController,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
-import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
-import { HeaderComponent } from '../../../components/header/header.component';
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -52,6 +53,7 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
   templateUrl: './mill-modal-select.component.html',
   styleUrls: ['./mill-modal-select.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     TabPanelDirective,
     FormsModule,
@@ -60,21 +62,20 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
     TranslatePipe,
     FormatDatePipe,
     IonHeader,
+    IonToolbar,
+    IonButtons,
+    IonTitle,
+    IonIcon,
     IonContent,
-    HeaderComponent,
-    HeaderDismissButtonComponent,
     IonSegment,
     IonSegmentButton,
     IonLabel,
     IonRadioGroup,
-    IonCard,
+    IonList,
     IonItem,
     IonCheckbox,
     IonRadio,
     IonFooter,
-    IonRow,
-    IonCol,
-    IonThumbnail,
     IonButton,
   ],
 })
@@ -165,6 +166,10 @@ export class MillModalSelectComponent {
       choice.burrs.find((row) => row.installed) ??
       choice.burrs[0];
     return burr.key;
+  }
+
+  public constructor() {
+    addIcons({ closeOutline });
   }
 
   public tick(uuid: string, ticked: boolean): void {
