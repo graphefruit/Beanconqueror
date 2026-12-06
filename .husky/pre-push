@@ -1,0 +1,9 @@
+pnpm -s test:e2e-tools
+# The ratchets compare with the base branch; without a fetched copy they would
+# fail on every push, so they are skipped with a note instead.
+base="${RATCHET_BASE:-origin/feature/redesign}"
+if git rev-parse -q --verify "$base" >/dev/null; then
+  pnpm -s check:ratchets
+else
+  echo "pre-push: $base not found locally (git fetch origin), ratchets skipped."
+fi
