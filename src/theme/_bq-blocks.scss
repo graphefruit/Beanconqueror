@@ -703,26 +703,29 @@ $bq-page: ':where(.bq-page):is(html *)';
     --padding-start: var(--bq-card-pad);
     --padding-end: var(--bq-card-pad);
     --highlight-height: 0;
-    min-height: var(--bq-touch-target);
+    // Ionic's wrapper takes this height inside the border: 44 with it.
+    min-height: calc(var(--bq-touch-target) - 2 * var(--bq-field-border-width));
     border-radius: var(--bq-radius-tile);
-    box-shadow: inset 0 0 0 var(--bq-field-border-width) var(--bq-border-strong);
+    // A border, not an inset shadow: Ionic's filled wrapper paints over that.
+    box-sizing: border-box;
+    border: var(--bq-field-border-width) solid var(--bq-border-strong);
     font-size: var(--bq-type-input);
     // What the user typed is not hyphenated.
     hyphens: manual;
   }
 
-  // A text area: 8 above and below its text, no frame or margin of the older
+  // A text area: 8 above and below its text, without the margin of the older
   // forms (app.scss).
   ion-textarea.bq-field {
     --padding-top: var(--bq-space-2);
     --padding-bottom: var(--bq-space-2);
     margin: 0;
-    border: 0;
   }
 
+  // The focused field: its frame turns into a 2px coral one.
   :is(ion-input, ion-textarea).bq-field.has-focus {
-    box-shadow: inset 0 0 0 calc(2 * var(--bq-field-border-width))
-      var(--bq-text-accent);
+    border-color: var(--bq-text-accent);
+    box-shadow: 0 0 0 var(--bq-field-border-width) var(--bq-text-accent);
   }
 
   // Ionic keeps room for the error under a field even while there is none.

@@ -15,7 +15,7 @@ ion-icon {
   flex: none;
   width: calc(var(--bq-space-4) + var(--bq-space-1));
   height: calc(var(--bq-space-4) + var(--bq-space-1));
-  color: var(--bq-text-accent);
+  color: var(--bq-warn);
 }
 
 .body {
@@ -48,4 +48,10 @@ ul {
 
 ul {
   padding-inline-start: var(--bq-space-4);
+}
+
+// The heading takes the focus so a screen reader starts there; it cannot be
+// operated and gets no ring, as the titles of a screen.
+h3:focus {
+  outline: none;
 }

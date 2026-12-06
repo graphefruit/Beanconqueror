@@ -46,6 +46,7 @@
 .text {
   display: flex;
   flex-direction: column;
+  gap: var(--bq-space-1);
   min-width: 0;
   max-width: 100%;
 }

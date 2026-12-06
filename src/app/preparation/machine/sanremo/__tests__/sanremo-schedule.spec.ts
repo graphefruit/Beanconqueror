@@ -4,6 +4,9 @@ import { signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 
+import { defineCustomElement as defineItem } from '@ionic/core/components/ion-item.js';
+import { defineCustomElement as defineLabel } from '@ionic/core/components/ion-label.js';
+
 import {
   SanremoApiError,
   SanremoScheduler,
@@ -308,6 +311,20 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       return { fixture, element: fixture.nativeElement as HTMLElement };
     }
 
+    /**
+     * The row "add a window" once ion-item drew itself again for its label:
+     * each drawing sets aria-disabled from its own state.
+     */
+    async function addRow(element: HTMLElement) {
+      defineItem();
+      defineLabel();
+      const add = element.querySelector<HTMLElement>('.sr-add');
+      while (!add.classList.contains('item-label')) {
+        await new Promise(requestAnimationFrame);
+      }
+      return add;
+    }
+
     it('lists the windows of the machine with their days and what follows', async () => {
       const { element } = await page();
 
@@ -317,9 +334,9 @@ describe('Sanremo YOU machine sheets and schedule', () => {
         'Mo–Fr · 06:45–09:30then Eco',
         'Sa, Su · 06:45–09:30then off',
       ]);
-      expect(
-        element.querySelector('.sr-add').getAttribute('aria-disabled'),
-      ).toBe('true');
+      expect((await addRow(element)).getAttribute('aria-disabled')).toBe(
+        'true',
+      );
       expect(textOf(element)).toContain('Until then, set them on the machine');
     });
 
@@ -383,8 +400,10 @@ describe('Sanremo YOU machine sheets and schedule', () => {
     it('adds a window in the first free slot', async () => {
       const { element, fixture } = await page(true);
       bed.modals.results.push({ data: WEEKDAYS, role: SR_APPLY });
+      const add = await addRow(element);
+      expect(add.hasAttribute('aria-disabled')).toBeFalse();
 
-      element.querySelector<HTMLElement>('.sr-add').click();
+      add.click();
       await settle(fixture);
 
       expect(bed.modals.propsOf(SanremoWindowSheetComponent).isNew).toBeTrue();

@@ -36,11 +36,11 @@ ion-title {
 }
 
 // A text button as written; dimmed to the secondary text while nothing
-// differs from the default.
-.reset {
+// differs from the default. bq-text keeps the blocks from drawing it in
+// ink; :host lets its weight and colours win over that of bq-text.
+:host ion-button.reset {
   --padding-start: var(--bq-space-2);
   --padding-end: var(--bq-space-2);
-  --color: var(--bq-text-accent);
   min-height: var(--bq-touch-target);
   margin: 0;
   font-size: var(--bq-type-body);
@@ -48,9 +48,17 @@ ion-title {
   letter-spacing: normal;
   text-transform: none;
 
+  // A toolbar sets the colour of its buttons' native part itself.
+  &::part(native) {
+    color: var(--bq-text-accent);
+  }
+
   &.button-disabled {
-    --color: var(--bq-text-secondary);
     opacity: 1;
+
+    &::part(native) {
+      color: var(--bq-text-secondary);
+    }
   }
 }
 

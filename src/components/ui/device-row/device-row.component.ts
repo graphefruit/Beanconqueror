@@ -94,7 +94,7 @@ import { warningOutline } from 'ionicons/icons';
       align-items: center;
       gap: var(--bq-space-1);
       font-weight: 600;
-      color: var(--bq-text-accent);
+      color: var(--bq-warn);
 
       ion-icon {
         flex: none;

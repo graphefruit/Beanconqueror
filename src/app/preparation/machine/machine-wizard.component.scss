@@ -49,13 +49,14 @@ app-machine-address.first {
   }
 }
 
-// The radio of before, drawn: a ring, filled with a dot once chosen.
+// The radio of before, drawn as the radio of V4: a ring of 2 in the control
+// colour, filled with a dot once chosen.
 .mark {
   flex: none;
   box-sizing: border-box;
   width: calc(var(--bq-space-4) + var(--bq-space-1));
   height: calc(var(--bq-space-4) + var(--bq-space-1));
-  border: 1px solid var(--bq-text-secondary);
+  border: var(--bq-control-border-width) solid var(--bq-border-strong);
   border-radius: var(--bq-radius-pill);
 
   &.on {
