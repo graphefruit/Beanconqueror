@@ -48,7 +48,10 @@ import {
   preparationIcon,
   toolUses,
 } from '../../../stores/preparations/preparation-rules';
-import { styleOf } from '../../../stores/preparations/preparation-type-rules';
+import {
+  styleOf,
+  typeNameKey,
+} from '../../../stores/preparations/preparation-type-rules';
 import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';

@@ -9,6 +9,7 @@ import {
   machineLink,
   presetStyleOf,
   typeGroups,
+  typeNameKey,
   typesMatching,
 } from '../preparation-type-rules';
 import { storedPreparation } from './preparation-fixtures';
@@ -68,6 +69,29 @@ describe('typeGroups', () => {
     expect(presetStyleOf(T.KARLSBADER_KANNE)).toBe(S.POUR_OVER);
   });
 
+  it('offers Melitta, Clever Dripper and the filter machine where the concept draws them', () => {
+    const [pourOver, immersion, , pots] = typeGroups(ALL_ON);
+
+    expect(pourOver.types.slice(3, 6)).toEqual([
+      T.CHEMEX,
+      T.MELITTA,
+      T.FELLOW_STAGG,
+    ]);
+    expect(immersion.types.slice(1, 4)).toEqual([
+      T.FRENCH_PRESS,
+      T.CLEVER_DRIPPER,
+      T.HARIO_SWITCH,
+    ]);
+    expect(pots.types.slice(0, 3)).toEqual([
+      T.BIALETTI,
+      T.FILTER_MACHINE,
+      T.MOCCA_MASTER,
+    ]);
+    expect(presetStyleOf(T.MELITTA)).toBe(S.POUR_OVER);
+    expect(presetStyleOf(T.CLEVER_DRIPPER)).toBe(S.FULL_IMMERSION);
+    expect(presetStyleOf(T.FILTER_MACHINE)).toBe(S.PERCOLATION);
+  });
+
   it('puts an unknown type, as from a newer app, under pour-over', () => {
     expect(groupOfType('NEW_DRIPPER')).toBe(S.POUR_OVER);
   });
@@ -78,6 +102,18 @@ describe('typeGroups', () => {
     expect(espresso.types).not.toContain(T.SANREMO_YOU);
     expect(espresso.types).not.toContain(T.MOVE2);
     expect(espresso.types).toContain(T.XENIA);
+  });
+});
+
+describe('typeNameKey', () => {
+  it('names a type by its own text', () => {
+    expect(typeNameKey(T.MELITTA)).toBe('PREPARATION_TYPE_MELITTA');
+  });
+
+  it('names an unknown type, as from a newer app, as an own method', () => {
+    expect(typeNameKey('NEW_DRIPPER')).toBe(
+      'PREPARATION_TYPE_CUSTOM_PREPARATION',
+    );
   });
 });
 

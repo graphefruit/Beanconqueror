@@ -118,6 +118,17 @@ describe('preparationDraft', () => {
     });
   });
 
+  it('stores an unknown type, as from a newer app, unchanged', () => {
+    const stored = storedPreparation('p1', {
+      type: 'NEW_DRIPPER' as PREPARATION_TYPES,
+      style_type: S.FULL_IMMERSION,
+    });
+
+    expect(
+      savedPreparation(preparationDraft(stored), stored, new Settings()).type,
+    ).toBe('NEW_DRIPPER' as PREPARATION_TYPES);
+  });
+
   it('knows a style the user chose himself', () => {
     const stored = storedPreparation('p1', {
       type: T.V60,

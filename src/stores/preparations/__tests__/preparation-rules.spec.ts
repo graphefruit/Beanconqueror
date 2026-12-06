@@ -217,6 +217,24 @@ describe('preparationIcon', () => {
     );
   });
 
+  it('draws Melitta and Clever Dripper as a dripper, the filter machine as a Moccamaster', () => {
+    expect(preparationIcon(PREPARATION_TYPES.MELITTA)).toBe(
+      'beanconqueror-preparation-dripper',
+    );
+    expect(preparationIcon(PREPARATION_TYPES.CLEVER_DRIPPER)).toBe(
+      'beanconqueror-preparation-dripper',
+    );
+    expect(preparationIcon(PREPARATION_TYPES.FILTER_MACHINE)).toBe(
+      'beanconqueror-preparation-mocca-master',
+    );
+  });
+
+  it('draws an unknown type, as from a newer app, as an own method', () => {
+    expect(preparationIcon('NEW_DRIPPER' as PREPARATION_TYPES)).toBe(
+      'beanconqueror-preparation-custom',
+    );
+  });
+
   it('draws the machines with a photo as a portafilter, GaggiMate with its drawing', () => {
     for (const type of [
       PREPARATION_TYPES.SANREMO_YOU,

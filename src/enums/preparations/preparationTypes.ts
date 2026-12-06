@@ -47,4 +47,10 @@ export enum PREPARATION_TYPES {
   TORNADO_DUO = 'TORNADO_DUO',
   TRICOLATE = 'TRICOLATE',
   XBLOOM = 'XBLOOM',
+
+  // An app before them shows these as its fallback, without a name or own
+  // picture; it reads and keeps them all the same.
+  MELITTA = 'MELITTA',
+  CLEVER_DRIPPER = 'CLEVER_DRIPPER',
+  FILTER_MACHINE = 'FILTER_MACHINE',
 }

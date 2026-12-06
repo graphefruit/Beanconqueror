@@ -32,6 +32,7 @@ const DRAWN: readonly TypeGroup[] = [
       T.KALITA_WAVE,
       T.ORIGAMI,
       T.CHEMEX,
+      T.MELITTA,
       T.FELLOW_STAGG,
       T.KONO,
       T.APRIL_BREWER,
@@ -43,7 +44,14 @@ const DRAWN: readonly TypeGroup[] = [
   },
   {
     group: S.FULL_IMMERSION,
-    types: [T.AEROPRESS, T.FRENCH_PRESS, T.HARIO_SWITCH, T.SIPHON, T.COLD_BREW],
+    types: [
+      T.AEROPRESS,
+      T.FRENCH_PRESS,
+      T.CLEVER_DRIPPER,
+      T.HARIO_SWITCH,
+      T.SIPHON,
+      T.COLD_BREW,
+    ],
   },
   {
     group: S.ESPRESSO,
@@ -64,6 +72,7 @@ const DRAWN: readonly TypeGroup[] = [
     group: S.PERCOLATION,
     types: [
       T.BIALETTI,
+      T.FILTER_MACHINE,
       T.MOCCA_MASTER,
       T.RATIO_SIX_COFFEE_BREWER,
       T.KARLSBADER_KANNE,
@@ -131,6 +140,16 @@ export function typeGroups(
       types: types.filter((type) => isPreparationTypeOffered(type, features)),
     }))
     .filter((group) => group.types.length > 0);
+}
+
+/**
+ * The key of the name of a type; an unknown type, as of a newer app, is
+ * named as an own method. Only the name: its stored type stays.
+ */
+export function typeNameKey(type: string): string {
+  return (Object.values(T) as string[]).includes(type)
+    ? `PREPARATION_TYPE_${type}`
+    : `PREPARATION_TYPE_${T.CUSTOM_PREPARATION}`;
 }
 
 /** The group a type shows in; an unknown type, as of a newer app, under pour-over. */
