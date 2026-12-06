@@ -2980,12 +2980,6 @@
   },
   "src/pipes/bean/beanFunction.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    },
-    "complexity": {
       "count": 1
     },
     "no-empty": {
@@ -3040,9 +3034,6 @@
   },
   "src/pipes/preparation/preparationFunction.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
       "count": 1
     },
     "no-empty": {
