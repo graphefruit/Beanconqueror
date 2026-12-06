@@ -55,7 +55,7 @@ export class MachineWrites {
     });
   }
 
-  /** Stores a lag, to two decimals. */
+  /** Stores a lag, to two decimals, with when it was set. */
   public lag(
     preparation: Method,
     param: string,
@@ -63,7 +63,12 @@ export class MachineWrites {
   ): Promise<boolean> {
     return this.connection(
       preparation,
-      withLag(preparation.connectedPreparationDevice, param, seconds),
+      withLag(
+        preparation.connectedPreparationDevice,
+        param,
+        seconds,
+        Math.floor(Date.now() / 1000),
+      ),
     );
   }
 

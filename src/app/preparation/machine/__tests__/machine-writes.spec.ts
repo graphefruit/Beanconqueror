@@ -11,7 +11,6 @@ import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-la
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIToast } from '../../../../services/uiToast';
 import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
-import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { MachineLagSheetComponent } from '../machine-lag-sheet.component';
 import { MachineLags } from '../machine-lags';
@@ -61,7 +60,6 @@ describe('MachineWrites and MachineLags', () => {
         { provide: UIToast, useValue: { showUndoToast, announceUndone } },
         { provide: ModalController, useValue: { create } },
         { provide: TabletLayoutService, useValue: { tablet: () => true } },
-        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         {
           provide: BaristamodeBrewStore,
           useValue: { entries: () => baristaShots },
@@ -99,7 +97,12 @@ describe('MachineWrites and MachineLags', () => {
     );
 
     expect(stored(0).customParams.residualLagTimeP1).toBe(0.9);
+    // From now on the card reads only the shots after this reset.
+    expect(stored(0).customParams.residualLagTimeP1SetAt).toBe(
+      Math.floor(Date.now() / 1000),
+    );
     expect(stored(1).customParams.residualLagTimeP1).toBe(0.7);
+    expect(stored(1).customParams.residualLagTimeP1SetAt).toBeUndefined();
     expect(announceUndone).toHaveBeenCalled();
   });
 
@@ -169,15 +172,21 @@ describe('MachineWrites and MachineLags', () => {
     expect(saveConnectedDevice.calls.count()).toBe(before);
   });
 
-  it('reads the programs of a Sanremo YOU from the shots of the barista mode', () => {
+  it('reads the programs of a Sanremo YOU from the shots of the barista mode the weight stopped', () => {
     // Only the barista mode stores a shot with its program and target weight.
-    baristaShots = [1, 2, 3, 4, 5].map((at) => ({
+    const shot = (at: number, weight: number, stopped: boolean) => ({
       config: { uuid: `s${at}`, unix_timestamp: at },
       method_of_preparation: 'm1',
       pressure_profile: 'P1',
       desired_beverage_quantity: 36,
-      brew_beverage_quantity: 36.2,
-    }));
+      brew_beverage_quantity: weight,
+      stopped_by_weight: stopped,
+    });
+    baristaShots = [
+      ...[1, 2, 3, 4, 5].map((at) => shot(at, 36.2, true)),
+      // Stopped by hand at 22 g: no shot of the lag.
+      shot(6, 22, false),
+    ];
 
     const shown = TestBed.inject(MachineLags).of(method({}));
 

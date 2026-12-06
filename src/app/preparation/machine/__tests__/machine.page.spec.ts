@@ -13,7 +13,6 @@ import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
 import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
-import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
@@ -98,10 +97,6 @@ describe('MachinePage', () => {
         { provide: SanremoProfileStore, useValue: { profiles: () => [] } },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
-        {
-          provide: BrewUsageStore,
-          useValue: { storedBrewsOf: () => [] },
-        },
         { provide: BaristamodeBrewStore, useValue: { entries: () => [] } },
         {
           provide: ActivatedRoute,

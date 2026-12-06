@@ -63,34 +63,37 @@ function numberField(brew: Record<string, unknown>, key: string): number {
 }
 
 /**
- * How far each stored shot of method `preparationUuid` missed its target
- * weight, in grams, oldest first; with `program` ("P1", "P2", "P3", "M")
- * only the shots of that program. A shot without target or weight is no
- * shot of stopping by weight.
+ * How far each shot of program `program` ("P1", "P2", "P3", "M") of method
+ * `preparationUuid` missed its target weight, in grams, oldest first: only
+ * shots the weight stopped, made at `since` (unix seconds) or later. A shot
+ * stopped by hand or ended by its program says nothing about the lag; older
+ * shots do not say how they ended.
  */
 export function lagShots(
-  storedBrews: readonly unknown[],
+  shots: readonly unknown[],
   preparationUuid: string,
-  program?: string,
+  program: string,
+  since = 0,
 ): number[] {
-  const shots: { at: number; miss: number }[] = [];
-  for (const brew of storedBrews) {
+  const read: { at: number; miss: number }[] = [];
+  for (const shot of shots) {
     if (
-      !isStoredObject(brew) ||
-      field(brew, 'method_of_preparation', '') !== preparationUuid ||
-      (program !== undefined && field(brew, 'pressure_profile', '') !== program)
+      !isStoredObject(shot) ||
+      field(shot, 'method_of_preparation', '') !== preparationUuid ||
+      field(shot, 'pressure_profile', '') !== program ||
+      field(shot, 'stopped_by_weight', false) !== true
     ) {
       continue;
     }
-    const target = numberField(brew, 'desired_beverage_quantity');
-    const weight = numberField(brew, 'brew_beverage_quantity');
-    if (target <= 0 || weight <= 0) {
+    const target = numberField(shot, 'desired_beverage_quantity');
+    const weight = numberField(shot, 'brew_beverage_quantity');
+    const at =
+      (field(shot, 'config', null) as { unix_timestamp?: number } | null)
+        ?.unix_timestamp ?? 0;
+    if (target <= 0 || weight <= 0 || at < since) {
       continue;
     }
-    const at =
-      (field(brew, 'config', null) as { unix_timestamp?: number } | null)
-        ?.unix_timestamp ?? 0;
-    shots.push({ at, miss: Math.round((weight - target) * 100) / 100 });
+    read.push({ at, miss: Math.round((weight - target) * 100) / 100 });
   }
-  return shots.sort((a, b) => a.at - b.at).map((shot) => shot.miss);
+  return read.sort((a, b) => a.at - b.at).map((each) => each.miss);
 }

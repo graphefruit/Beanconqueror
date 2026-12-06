@@ -7,7 +7,6 @@ import { TranslateService } from '@ngx-translate/core';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { BaristamodeBrewStore } from '../../../stores/baristamode/baristamode-brew.store';
-import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   lagEntries,
@@ -36,7 +35,6 @@ export interface ShownLag {
  */
 @Injectable({ providedIn: 'root' })
 export class MachineLags {
-  private readonly brews = inject(BrewUsageStore);
   private readonly shots = inject(BaristamodeBrewStore);
   private readonly translate = inject(TranslateService);
   private readonly modalController = inject(ModalController);
@@ -50,7 +48,6 @@ export class MachineLags {
       this.translate.instant(key, params) as string;
     return lagEntries(
       preparation.connectedPreparationDevice,
-      this.brews.storedBrewsOf('method_of_preparation', uuid),
       this.shots.entries(),
       uuid,
     ).map((entry) => ({

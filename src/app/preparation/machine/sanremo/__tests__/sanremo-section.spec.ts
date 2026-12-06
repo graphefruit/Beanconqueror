@@ -21,7 +21,6 @@ import { Announcer } from '../../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../../services/uiToast';
 import { BaristamodeBrewStore } from '../../../../../stores/baristamode/baristamode-brew.store';
-import { BrewUsageStore } from '../../../../../stores/brews/brew-usage.store';
 import { SanremoLibraryStore } from '../../../../../stores/sanremo/sanremo-library.store';
 import { SanremoTelemetry } from '../../../../../stores/sanremo/sanremo-machine-rules';
 import { SanremoProfileStore } from '../../../../../stores/sanremo/sanremo-profile.store';
@@ -137,7 +136,6 @@ describe('MachineSanremoSectionComponent', () => {
         { provide: NavController, useValue: { navigateForward } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         { provide: Announcer, useValue: { announce: () => undefined } },
-        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         { provide: BaristamodeBrewStore, useValue: { entries: () => [] } },
         {
           provide: SanremoLibraryStore,

@@ -45,43 +45,67 @@ describe('lagState', () => {
 });
 
 describe('lagShots', () => {
-  const brews = [
+  const shots = [
     storedBrew('b3', 300, {
       desired_beverage_quantity: 36,
       brew_beverage_quantity: 36.4,
       pressure_profile: 'P1',
+      stopped_by_weight: true,
     }),
     storedBrew('b1', 100, {
       desired_beverage_quantity: 36,
       brew_beverage_quantity: 35.5,
       pressure_profile: 'P1',
+      stopped_by_weight: true,
     }),
     storedBrew('b2', 200, {
       desired_beverage_quantity: 40,
       brew_beverage_quantity: 41,
       pressure_profile: 'P2',
+      stopped_by_weight: true,
+    }),
+    // Stopped by hand, or the program ended before the target.
+    storedBrew('b7', 250, {
+      desired_beverage_quantity: 36,
+      brew_beverage_quantity: 22,
+      pressure_profile: 'P1',
+      stopped_by_weight: false,
+    }),
+    // Older shots do not say how they ended.
+    storedBrew('b8', 260, {
+      desired_beverage_quantity: 36,
+      brew_beverage_quantity: 36.1,
+      pressure_profile: 'P1',
     }),
     storedBrew('b4', 400, {
       desired_beverage_quantity: 0,
       brew_beverage_quantity: 36,
+      pressure_profile: 'P1',
+      stopped_by_weight: true,
     }),
     storedBrew('b5', 500, {
       desired_beverage_quantity: 36,
       brew_beverage_quantity: 0,
+      pressure_profile: 'P1',
+      stopped_by_weight: true,
     }),
     storedBrew('b6', 600, {
       method_of_preparation: 'other',
       desired_beverage_quantity: 36,
       brew_beverage_quantity: 37,
+      pressure_profile: 'P1',
+      stopped_by_weight: true,
     }),
     'damaged',
   ];
 
-  it('reads how far each shot of the method missed its target, oldest first', () => {
-    expect(lagShots(brews, 'p1')).toEqual([-0.5, 1, 0.4]);
+  it('reads how far each shot of a program the weight stopped missed its target, oldest first', () => {
+    expect(lagShots(shots, 'p1', 'P1')).toEqual([-0.5, 0.4]);
+    expect(lagShots(shots, 'p1', 'P2')).toEqual([1]);
   });
 
-  it('reads the shots of one program only', () => {
-    expect(lagShots(brews, 'p1', 'P1')).toEqual([-0.5, 0.4]);
+  it('reads only the shots since the lag was last set', () => {
+    expect(lagShots(shots, 'p1', 'P1', 300)).toEqual([0.4]);
+    expect(lagShots(shots, 'p1', 'P1', 301)).toEqual([]);
   });
 });
