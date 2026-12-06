@@ -1303,6 +1303,56 @@ describe('BeanPopoverFreezeComponent', () => {
       expect(component.freezePartialBagGrams).toBe(20.1);
     });
 
+    describe('with a weight typed with a comma, before the input has turned it into a number', () => {
+      /** Bags that fail instead of growing without end. */
+      function boundedBags(): typeof component.addedBags {
+        const bags: typeof component.addedBags = [];
+        bags.push = (...items) => {
+          if (bags.length + items.length > 100) {
+            throw new Error('More than 100 bags: the filling does not end');
+          }
+          return Array.prototype.push.apply(bags, items);
+        };
+        return bags;
+      }
+
+      beforeEach(() => {
+        bean.weight = 10;
+        component.ngOnInit();
+        component.addedBags = boundedBags();
+      });
+
+      it('fills the rest with bags of that weight', () => {
+        component.freezePartialBagGrams = '2,5' as unknown as number;
+
+        component.addMaxPartialBags();
+
+        expect(component.addedBags.map((bag) => bag.weight)).toEqual([
+          2.5, 2.5, 2.5, 2.5,
+        ]);
+        expect(component.freezePartialBagGrams).toBe(0);
+      });
+
+      it('adds one bag of that weight', () => {
+        component.freezePartialBagGrams = '2,5' as unknown as number;
+
+        expect(component.isAddingBagDisabled()).toBeFalse();
+        component.addOnePartialBag();
+
+        expect(component.addedBags.map((bag) => bag.weight)).toEqual([2.5]);
+      });
+
+      it('allows no bag and adds none for a weight that is no number', () => {
+        component.freezePartialBagGrams = 'abc' as unknown as number;
+
+        expect(component.isAddingBagDisabled()).toBeTrue();
+        component.addOnePartialBag();
+        component.addMaxPartialBags();
+
+        expect(component.addedBags.length).toBe(0);
+      });
+    });
+
     it('removes a bag and keeps a proposal that still fits', () => {
       component.freezePartialBagGrams = 100;
       component.addMaxPartialBags();
