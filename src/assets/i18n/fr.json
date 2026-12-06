@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Supprimer ces grains de café verts ? Tous les grains torréfiés associés, ainsi que les infusions, seront supprimés !",
     "DELETE_MILL_QUESTION": "Supprimer le moulin ? Tous les infusions associés seront également supprimés!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Supprimer la méthode de préparation ? Toutes les infusions associées seront également supprimés !",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Supprimer l'outil de préparation ? Toutes les infusions associées à cet outil seront mises à jour.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "L'application n'a pas pu démarrer correctement en raison d'un système de fichiers manquant",
     "CARE": "Attention",
     "ERROR_OCCURED": "Une erreur s'est produite",

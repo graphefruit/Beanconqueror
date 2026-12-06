@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "確定要刪除這款生豆嗎？ 所有相關的咖啡豆以及萃取資料都將被刪除！",
     "DELETE_MILL_QUESTION": "確定要刪除這個研磨機嗎？ 所有相關的萃取資料也將被刪除！",
     "DELETE_PREPARATION_METHOD_QUESTION": "確定要刪除這個器具嗎？ 所有相關的萃取資料也將被刪除！",
-    "DELETE_PREPARATION_TOOL_QUESTION": "確定要刪除這個工具嗎？ 所有相關的萃取資料也將被刪除。",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "由於缺少檔案系統，應用程式無法正確啟動",
     "CARE": "關心",
     "ERROR_OCCURED": "出現錯誤",

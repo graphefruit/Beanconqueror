@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Excluir grãos verdes? Todos os grãos torrados associados, assim como as cervejas, serão excluídos!",
     "DELETE_MILL_QUESTION": "Excluir grinder? Todas as extrações associadas também serão excluídas!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Excluir método de preparação? Todas as extrações associadas também serão excluídas!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Excluir ferramenta de extração? Todas as extrações associadas a esta ferramenta serão atualizadas.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "O aplicativo não pôde ser iniciado corretamente devido à ausência do sistema de arquivos",
     "CARE": "Cuidado",
     "ERROR_OCCURED": "Ocorreu um erro",

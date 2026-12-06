@@ -1,7 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   signal,
@@ -20,17 +22,39 @@ import {
   IonTitle,
   IonToolbar,
   ModalController,
+  PopoverController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, archiveOutline, chevronBackOutline } from 'ionicons/icons';
+import {
+  add,
+  archiveOutline,
+  chevronBackOutline,
+  ellipsisHorizontal,
+} from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
+import {
+  ActionsPopoverComponent,
+  popoverAction,
+  popoverDivider,
+  popoverHeader,
+} from '../../../components/actions-popover/actions-popover.component';
+import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
+import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
+import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import {
+  PreparationRole,
+  toolMenu,
+} from '../../../stores/preparations/preparation-action-rules';
+import { PreparationActionRunner } from '../../../stores/preparations/preparation-action-runner';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { toolUses } from '../../../stores/preparations/preparation-rules';
 import {
@@ -39,17 +63,20 @@ import {
 } from '../../../stores/preparations/preparation.store';
 import { PreparationSortToolsComponent } from '../preparation-sort-tools/preparation-sort-tools.component';
 
+type Tool = DeepReadonly<IPreparationTool>;
+
 /**
  * "Accessories" of a stored method (V4 K09): its accessories with their
  * brews, the archived ones behind a row, their order, and a new one. A row
- * opens the sheet of its accessory, which renames, archives or deletes it;
- * like the order and a new accessory, that is stored at once.
+ * opens the sheet that renames its accessory; its "More" also archives,
+ * brings back or deletes it, with Undo. All of it is stored at once.
  */
 @Component({
   selector: 'app-preparation-tools',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
     IonButton,
     IonButtons,
@@ -74,6 +101,11 @@ export class PreparationToolsComponent {
   private readonly usage = inject(BrewUsageStore);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiAlert = inject(UIAlert);
+  private readonly uiToast = inject(UIToast);
+  private readonly runner = inject(PreparationActionRunner);
+  private readonly popoverController = inject(PopoverController);
+  private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   public static readonly COMPONENT_ID = 'preparation-tools';
 
@@ -96,23 +128,28 @@ export class PreparationToolsComponent {
       : new Map<string, number>();
   });
   private readonly rows = computed(() =>
-    (this.preparation()?.tools ?? []).map((tool) => {
-      const count = this.uses().get(tool.config.uuid) ?? 0;
-      const brews = this.translate.instant(
-        count === 1
-          ? 'PREPARATION_FORM_TOOLS_PAGE_BREWS_ONE'
-          : 'PREPARATION_FORM_TOOLS_PAGE_BREWS',
-        { count },
-      ) as string;
-      return {
-        tool,
-        brews,
-        say: this.translate.instant('PREPARATION_FORM_TOOLS_PAGE_ROW', {
-          name: tool.name,
+    (this.preparation()?.tools ?? [])
+      .filter((tool) => !this.runner.hidden().has(tool.config.uuid))
+      .map((tool) => {
+        const count = this.uses().get(tool.config.uuid) ?? 0;
+        const brews = this.translate.instant(
+          count === 1
+            ? 'PREPARATION_FORM_TOOLS_PAGE_BREWS_ONE'
+            : 'PREPARATION_FORM_TOOLS_PAGE_BREWS',
+          { count },
+        ) as string;
+        return {
+          tool,
           brews,
-        }) as string,
-      };
-    }),
+          say: this.translate.instant('PREPARATION_FORM_TOOLS_PAGE_ROW', {
+            name: tool.name,
+            brews,
+          }) as string,
+          more: this.translate.instant('A11Y.OPTIONS_FOR', {
+            name: tool.name,
+          }) as string,
+        };
+      }),
   );
   protected readonly current = computed(() =>
     this.rows().filter((row) => !row.tool.archived),
@@ -122,19 +159,86 @@ export class PreparationToolsComponent {
   );
 
   public constructor() {
-    addIcons({ add, archiveOutline, chevronBackOutline });
+    addIcons({ add, archiveOutline, chevronBackOutline, ellipsisHorizontal });
   }
 
   protected async back(): Promise<void> {
     await this.hostModal?.dismiss(undefined, 'closed');
   }
 
-  protected async edit(tool: IPreparationTool): Promise<void> {
+  /** The menu of "More" on a row, and the entry chosen carried out. */
+  protected async more(tool: Tool, event: Event): Promise<void> {
+    const groups = toolMenu(tool);
+    const role = await ActionsPopoverComponent.pick(this.modalController, {
+      id: 'preparation-tool-popover-actions',
+      openedBy: event,
+      anchor:
+        event.currentTarget instanceof Element
+          ? { element: event.currentTarget, popovers: this.popoverController }
+          : undefined,
+      items: [
+        popoverHeader({ translationKey: tool.name }),
+        ...groups.flatMap((group, index) => [
+          ...(index > 0 ? [popoverDivider()] : []),
+          ...group.map((entry) => popoverAction(entry)),
+        ]),
+      ],
+      breakpoints: [0, 0.5, 1],
+      initialBreakpoint: 0.5,
+    });
+    const uuid = this.uuid();
+    switch (role as PreparationRole | undefined) {
+      case PREPARATION_ACTION.EDIT:
+        await this.edit(tool);
+        break;
+      case PREPARATION_ACTION.ARCHIVE:
+      case 'UNARCHIVE':
+        if (await this.runner.archiveTool(uuid, tool, role !== 'UNARCHIVE')) {
+          this.focusTitle();
+        }
+        break;
+      case PREPARATION_ACTION.DELETE:
+        await this.runner.deleteTool(
+          uuid,
+          tool,
+          () => this.uses().get(tool.config.uuid) ?? 0,
+          (brews) => this.askDelete(tool, brews),
+        );
+        this.focusTitle();
+        break;
+      default:
+        break;
+    }
+  }
+
+  private askDelete(tool: Tool, brews: number) {
+    return DeleteSheetComponent.ask(
+      this.modalController,
+      this.translate,
+      this.tabletLayout.tablet(),
+      {
+        brews,
+        deletePlural: 'PREPARATION_TOOL_DELETE_SHEET_DELETE',
+        titlePlural: 'PREPARATION_TOOL_DELETE_SHEET_TITLE',
+        textPlural: 'PREPARATION_TOOL_DELETE_SHEET_TEXT',
+        params: { name: tool.name, seconds: this.uiToast.undoSeconds() },
+      },
+    );
+  }
+
+  /** The row that had the focus is gone; the title of the page takes it. */
+  private focusTitle(): void {
+    this.host.nativeElement
+      .querySelector<HTMLElement>('[role="heading"]')
+      ?.focus();
+  }
+
+  protected async edit(tool: Tool): Promise<void> {
     const preparation = this.preparation();
     if (preparation) {
       await this.uiPreparationHelper.editPreparationTool(
         toLegacyPreparation(preparation),
-        tool,
+        structuredClone(tool),
       );
     }
   }

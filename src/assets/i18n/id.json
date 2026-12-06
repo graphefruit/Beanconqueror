@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Hapus green beans? Semua biji kopi terkait, serta seduhan akan dihapus!",
     "DELETE_MILL_QUESTION": "Hapus grinder? Semua seduhan terkait juga akan dihapus!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Hapus metode seduh? Semua seduhan terkait juga akan dihapus!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Hapus alat seduh? Semua seduhan terkait juga akan ter-update.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Aplikasi tidak dapat dijalankan dengan benar karena sistem file tidak ada",
     "CARE": "Peduli",
     "ERROR_OCCURED": "Terjadi kesalahan",

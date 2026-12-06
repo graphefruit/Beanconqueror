@@ -11,10 +11,7 @@ import { PreparationTool } from '../../../../classes/preparation/preparationTool
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
 import { DeviceIdentityService } from '../../../../services/deviceIdentity/device-identity.service';
-import {
-  ConfirmationDialogResult,
-  UIAlert,
-} from '../../../../services/uiAlert';
+import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIHelper } from '../../../../services/uiHelper';
@@ -25,7 +22,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIStorage } from '../../../../services/uiStorage';
 import { UIToast } from '../../../../services/uiToast';
-import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { createMockTranslateService } from '../../../../test-utils';
 import { PreparationEditToolComponent } from '../preparation-edit-tool.component';
 
@@ -211,7 +208,9 @@ function openToolDialog(
   return dialog;
 }
 
-describe('PreparationEditToolComponent deleting a tool', () => {
+// Deleting goes through the menu of the accessories page with Undo; what
+// it stores is checked here on the storages of a running app.
+describe('Deleting a tool of a stored preparation', () => {
   let now: number;
   let device: Device;
 
@@ -237,39 +236,20 @@ describe('PreparationEditToolComponent deleting a tool', () => {
   });
 
   /** Starts the app again after the tool was deleted. */
-  async function deleteToolAndRestart(
-    _toolUuid: string,
-    _choice: ConfirmationDialogResult = 'YES',
-  ) {
-    await deleteTool(_toolUuid, _choice);
+  async function deleteToolAndRestart(_toolUuid: string) {
+    await deleteTool(_toolUuid);
     return startApp(device);
   }
 
-  /**
-   * Deletes the tool in the tool dialog, opened from the edit dialog of the
-   * preparation.
-   */
-  async function deleteTool(
-    _toolUuid: string,
-    _choice: ConfirmationDialogResult = 'YES',
-  ) {
+  /** Deletes the tool as the accessories page does once Undo is gone. */
+  async function deleteTool(_toolUuid: string) {
     const app = await startApp(device);
-    app.uiAlert.showConfirm.and.resolveTo(_choice);
-    // The edit dialog works on its own copy of the preparation and hands it
-    // over together with the tapped tool.
-    const preparation = new Preparation();
-    preparation.initializeByObject(
-      app.preparationStorage.getByUUID(PREPARATION_UUID),
-    );
-    const dialog = openToolDialog(
-      preparation,
-      preparation.tools.find((_tool) => _tool.config.uuid === _toolUuid),
-    );
-
     now = DELETED_AT;
-    await dialog.deleteTool();
-
-    return app;
+    const deleted = await TestBed.inject(PreparationCommands).deleteTool(
+      PREPARATION_UUID,
+      _toolUuid,
+    );
+    return { ...app, deleted };
   }
 
   it('removes the tool from the stored preparation instead of archiving it', async () => {
@@ -325,9 +305,7 @@ describe('PreparationEditToolComponent deleting a tool', () => {
     const app = await deleteTool(SCALE_UUID);
 
     expect(device.writes).toEqual(['BREWS', 'PREPARATION']);
-    expect(app.uiAlert.showMessage).not.toHaveBeenCalled();
-    expect(app.uiSettingsStorage.saveSettings).toHaveBeenCalledTimes(1);
-    expect(app.dismiss).toHaveBeenCalledTimes(1);
+    expect(app.deleted).toBeTrue();
   });
 
   it('keeps the tool in brews and preparation when the brews cannot be saved', async () => {
@@ -354,12 +332,7 @@ describe('PreparationEditToolComponent deleting a tool', () => {
     expect(
       app.preparationStorage.getByUUID(PREPARATION_UUID).tools.length,
     ).toBe(3);
-    expect(app.uiAlert.showMessage.calls.allArgs()).toEqual([
-      ['ERROR_OCCURED', 'CARE', undefined, true],
-    ]);
-    // The dialog stays open and the filters stay as they are.
-    expect(app.dismiss).not.toHaveBeenCalled();
-    expect(app.uiSettingsStorage.saveSettings).not.toHaveBeenCalled();
+    expect(app.deleted).toBeFalse();
   });
 
   it('reports a preparation that could not be saved after the brews', async () => {
@@ -372,33 +345,21 @@ describe('PreparationEditToolComponent deleting a tool', () => {
     expect(
       app.preparationStorage.getByUUID(PREPARATION_UUID).tools.length,
     ).toBe(3);
-    expect(app.uiAlert.showMessage).toHaveBeenCalledTimes(1);
-    expect(app.dismiss).not.toHaveBeenCalled();
+    expect(app.deleted).toBeFalse();
   });
 
   it('writes nothing when the preparations could not be read', async () => {
     const app = await startApp(device);
-    const preparation = new Preparation();
-    preparation.initializeByObject(
-      app.preparationStorage.getByUUID(PREPARATION_UUID),
-    );
-    const dialog = openToolDialog(preparation, preparation.tools[2]);
     spyOn(device.uiStorage, 'getOrFail').and.rejectWith(new Error('no read'));
     await app.preparationStorage.reinitializeStorage().catch(() => undefined);
 
-    await dialog.deleteTool();
+    const deleted = await TestBed.inject(PreparationCommands).deleteTool(
+      PREPARATION_UUID,
+      SCALE_UUID,
+    );
 
     expect(device.writes).toEqual([]);
-    expect(app.uiAlert.showMessage).toHaveBeenCalledTimes(1);
-    expect(app.dismiss).not.toHaveBeenCalled();
-  });
-
-  it('changes nothing when the deletion is not confirmed', async () => {
-    const stored = structuredClone(Object.fromEntries(device.data));
-
-    await deleteToolAndRestart(SCALE_UUID, 'NO');
-
-    expect(Object.fromEntries(device.data)).toEqual(stored);
+    expect(deleted).toBeFalse();
   });
 });
 
@@ -437,11 +398,6 @@ describe('PreparationEditToolComponent changing a tool', () => {
       },
       ['Paper filter', 'Kettle', 'Scale renamed'],
     ],
-    [
-      'archived',
-      (dialog: PreparationEditToolComponent) => dialog.archiveTool(),
-      ['Paper filter', 'Kettle', 'Scale archived'],
-    ],
   ] as const) {
     it(`tells of success and closes as stored when the ${name} tool was saved`, async () => {
       const { app, dialog, toast, toolsInMemory } = await openDialog();
@@ -462,7 +418,6 @@ describe('PreparationEditToolComponent changing a tool', () => {
 
     it(`stays open with one message when the ${name} tool could not be saved`, async () => {
       const { app, form, dialog, toast, toolsInMemory } = await openDialog();
-      const archived = dialog.archived();
       device.failing.add('PREPARATION');
 
       await change(dialog);
@@ -470,11 +425,10 @@ describe('PreparationEditToolComponent changing a tool', () => {
       expect(toast.showInfoToast).not.toHaveBeenCalled();
       expect(app.dismiss).not.toHaveBeenCalled();
       expect(app.uiAlert.showMessage).toHaveBeenCalledTimes(1);
-      expect(dialog.archived()).toBe(archived);
       // Neither the form nor the entries in memory have the change, so the
       // next save of the collection does not store it.
       expect(form.tools[2].name).toBe('Scale');
-      expect(form.tools[2].archived).toBe(archived);
+      expect(form.tools[2].archived).toBeFalse();
       expect(toolsInMemory()).toEqual(['Paper filter', 'Kettle', 'Scale']);
     });
   }

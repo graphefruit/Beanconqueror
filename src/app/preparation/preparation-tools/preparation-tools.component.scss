@@ -18,10 +18,42 @@ ion-icon[slot='start'] {
   color: var(--bq-text-accent);
 }
 
+// A row: its button over the name and brews, then "More" (44 × 44).
+.tool-row {
+  --min-height: 56px;
+  --padding-start: var(--bq-space-3);
+  --inner-padding-end: var(--bq-space-1);
+}
+
 .tool {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  padding-block: var(--bq-space-2);
+  align-self: stretch;
+  justify-content: center;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.more {
+  --padding-start: 0;
+  --padding-end: 0;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  color: var(--bq-text-primary);
 }
 
 .name {

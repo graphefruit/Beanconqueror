@@ -22,12 +22,7 @@
       <span class="bq-action">{{ 'PREPARATION_FORM_TOOLS_ADD' | translate }}</span>
     </ion-item>
     @for (row of current(); track row.tool.config.uuid) {
-      <ion-item button detail="false" lines="full" [attr.aria-label]="row.say" (click)="edit(row.tool)">
-        <span class="tool" aria-hidden="true">
-          <span class="name">{{ row.tool.name }}</span>
-          <span class="brews">{{ row.brews }}</span>
-        </span>
-      </ion-item>
+      <ng-container *ngTemplateOutlet="toolRow; context: { $implicit: row }" />
     }
   </ion-list>
   @if (archived().length > 0) {
@@ -41,14 +36,23 @@
       </ion-item>
       @if (archiveOpen()) {
         @for (row of archived(); track row.tool.config.uuid) {
-          <ion-item button detail="false" lines="full" [attr.aria-label]="row.say" (click)="edit(row.tool)">
-            <span class="tool" aria-hidden="true">
-              <span class="name">{{ row.tool.name }}</span>
-              <span class="brews">{{ row.brews }}</span>
-            </span>
-          </ion-item>
+          <ng-container *ngTemplateOutlet="toolRow; context: { $implicit: row }" />
         }
       }
     </ion-list>
   }
 </ion-content>
+
+<!-- The row opens the sheet that renames the accessory; "More" beside it is
+  a button of its own, not inside the row's. -->
+<ng-template #toolRow let-row>
+  <ion-item lines="full" class="tool-row">
+    <button type="button" class="tool" [attr.aria-label]="row.say" (click)="edit(row.tool)">
+      <span class="name" aria-hidden="true">{{ row.tool.name }}</span>
+      <span class="brews" aria-hidden="true">{{ row.brews }}</span>
+    </button>
+    <ion-button slot="end" fill="clear" class="more" [attr.aria-label]="row.more" (click)="more(row.tool, $event)">
+      <ion-icon slot="icon-only" name="ellipsis-horizontal" aria-hidden="true" />
+    </ion-button>
+  </ion-item>
+</ng-template>

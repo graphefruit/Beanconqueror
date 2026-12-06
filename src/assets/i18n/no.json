@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Slette grønne bønner? Alle tilknyttede brente bønner, samt brygg vil bli slettet!",
     "DELETE_MILL_QUESTION": "Slette kvern? Alle tilknyttede brygg vil også bli slettet!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Slette bryggemetode? Alle tilknyttede brygg vil også bli slettet!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Slette bryggeutstyr? Alle tilknyttede brygg med dette bryggeutstyret vil bli oppdatert.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Appen kunne ikke starte riktig på grunn av manglende filsystem",
     "CARE": "Forsiktig",
     "ERROR_OCCURED": "Det oppsto en feil",

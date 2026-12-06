@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "生豆を削除しますか？関連する焙煎豆および抽出もすべて削除されます！",
     "DELETE_MILL_QUESTION": "グラインダーを削除しますか？関連する抽出もすべて削除されます！",
     "DELETE_PREPARATION_METHOD_QUESTION": "抽出方法を削除しますか？関連する抽出もすべて削除されます！",
-    "DELETE_PREPARATION_TOOL_QUESTION": "抽出器具を削除しますか？この器具を使った抽出が更新されます。",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "ファイルシステムが見つからないため、アプリを正しく起動できませんでした",
     "CARE": "注意",
     "ERROR_OCCURED": "エラーが発生しました",

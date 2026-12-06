@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Smazat zelenou kávu? Všechny související pražené kávy i přípravy vaření budou smazány!",
     "DELETE_MILL_QUESTION": "Smazat mlýnek? Všechny související přípravy vaření kávy budou také smazány!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Smazat způsob přípravy? Všechny související přípravy vaření budou také smazány!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Odstranit přípravný nástroj? Všechny s ním spojené přípravy vaření budou aktualizovány.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Aplikaci se nepodařilo správně spustit kvůli chybějícímu souborovému systému",
     "CARE": "Péče",
     "ERROR_OCCURED": "Došlo k chybě",

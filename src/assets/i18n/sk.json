@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Zmazať toto zelené zrno? Všetky pražené zrná a prípravy spojené s ním budú tiež vymazané!",
     "DELETE_MILL_QUESTION": "Zmazať tento mlynček? Všetky prípravy spojené s ním budú tiež vymazané!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Zmazať metódu prípravy? Všetky prípravy spojené s ňou budú tiež vymazané!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Zmazať pomôcku pre prípravu? Všetky prípravy spojené s ňou budú tiež vymazané!",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Aplikácia sa nemohla správne spustiť kvôli chýbajúcemu súborovému systému",
     "CARE": "Starostlivosť",
     "ERROR_OCCURED": "Vyskytla sa chyba",

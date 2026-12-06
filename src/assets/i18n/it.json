@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Eliminare verde? Tutte le sue tostature e preparazioni verranno eliminate!",
     "DELETE_MILL_QUESTION": "Eliminare macinacaffè? Tutte le sue preparazioni verranno eliminate!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Eliminare metodo di preparazione? Tutte le sue preparazioni verranno eliminate!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Eliminare strumento di preparazione? Tutte le preparazioni verranno aggiornate ma non eliminate",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "L'app non ha potuto avviarsi correttamente a causa della mancanza del file system",
     "CARE": "",
     "ERROR_OCCURED": "Si è verificato un errore",

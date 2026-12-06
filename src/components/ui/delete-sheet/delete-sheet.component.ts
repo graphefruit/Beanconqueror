@@ -23,12 +23,25 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 /** The answer chosen; undefined when the sheet was closed. */
 type DeleteChoice = 'archive' | 'delete' | undefined;
 
-/** `<prefix>_ONE` or `<prefix>_OTHER` with the count. */
-function countKey(prefix: string, count: number) {
+/** `<prefix>_ONE` or `<prefix>_OTHER` with the count and `params`. */
+function countKey(
+  prefix: string,
+  count: number,
+  params: Readonly<Record<string, unknown>> = {},
+) {
   return {
     key: `${prefix}_${count === 1 ? 'ONE' : 'OTHER'}`,
-    params: { count },
+    params: { ...params, count },
   };
+}
+
+/** What the sheet says; the title and text default to deleting brews along. */
+interface DeleteSheetTexts {
+  brews: number;
+  deletePlural: string;
+  titlePlural?: string;
+  textPlural?: string;
+  params?: Readonly<Record<string, unknown>>;
 }
 
 /** The role the sheet closes with when one of its answers was chosen. */
@@ -101,15 +114,20 @@ export class DeleteSheetComponent {
   public readonly brews = input.required<number>();
   /** Count key of the text button, e.g. "Delete grinder and N brews". */
   public readonly deletePlural = input.required<string>();
+  /** Count keys of title and text, for an entry whose brews stay. */
+  public readonly titlePlural = input('DELETE_SHEET_TITLE');
+  public readonly textPlural = input('DELETE_SHEET_TEXT');
+  /** Further parameters of the texts, such as the name. */
+  public readonly params = input<Readonly<Record<string, unknown>>>({});
 
   protected readonly title = computed(() =>
-    countKey('DELETE_SHEET_TITLE', this.brews()),
+    countKey(this.titlePlural(), this.brews(), this.params()),
   );
   protected readonly text = computed(() =>
-    countKey('DELETE_SHEET_TEXT', this.brews()),
+    countKey(this.textPlural(), this.brews(), this.params()),
   );
   protected readonly remove = computed(() =>
-    countKey(this.deletePlural(), this.brews()),
+    countKey(this.deletePlural(), this.brews(), this.params()),
   );
 
   public constructor() {
@@ -121,9 +139,13 @@ export class DeleteSheetComponent {
     modalController: ModalController,
     translate: TranslateService,
     tablet: boolean,
-    props: { brews: number; deletePlural: string },
+    props: DeleteSheetTexts,
   ): Promise<DeleteChoice> {
-    const title = countKey('DELETE_SHEET_TITLE', props.brews);
+    const title = countKey(
+      props.titlePlural ?? 'DELETE_SHEET_TITLE',
+      props.brews,
+      props.params,
+    );
     const modal = await modalController.create({
       component: DeleteSheetComponent,
       cssClass: 'bq-sheet',

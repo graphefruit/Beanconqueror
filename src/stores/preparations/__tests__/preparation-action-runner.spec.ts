@@ -34,10 +34,19 @@ describe('PreparationActionRunner', () => {
     stored = true;
     const commands = jasmine.createSpyObj<PreparationCommands>(
       'PreparationCommands',
-      ['archive', 'unarchive'],
+      ['archive', 'unarchive', 'saveTool', 'deleteTool'],
     );
     commands.archive.and.callFake(step('archive', () => stored));
     commands.unarchive.and.callFake(step('unarchive', () => stored));
+    commands.saveTool.and.callFake((preparation, tool) =>
+      step(
+        `tool ${preparation} ${tool.name}${tool.archived ? ' archived' : ''}`,
+        () => stored,
+      )(),
+    );
+    commands.deleteTool.and.callFake((preparation, uuid) =>
+      step(`tool deleted ${preparation} ${uuid}`, () => stored)(),
+    );
     const deletes = jasmine.createSpyObj<DeleteCommands>('DeleteCommands', [
       'brewCount',
       'deletePreparation',
@@ -226,5 +235,131 @@ describe('PreparationActionRunner', () => {
 
     expect(steps.filter((name) => name === 'backup').length).toBe(1);
     expect(steps.indexOf('backup')).toBeLessThan(steps.indexOf('delete'));
+  });
+
+  describe('of an accessory', () => {
+    const PAPER = {
+      name: 'Paper',
+      archived: false,
+      config: { uuid: 't1', unix_timestamp: 1 },
+    };
+    const deleteRun = (count: number, choice: DeleteChoice = 'delete') =>
+      runner.deleteTool(
+        'p1',
+        PAPER,
+        () => count,
+        () => Promise.resolve(choice),
+      );
+
+    it('archives it and restores it on Undo', async () => {
+      undo = true;
+
+      expect(await runner.archiveTool('p1', PAPER, true)).toBeTrue();
+      await settled();
+
+      expect(steps).toEqual([
+        'tool p1 Paper archived',
+        'undo offered PREPARATION_TOOL_ARCHIVED_UNDO Paper',
+        'tool p1 Paper',
+        'undone said',
+      ]);
+    });
+
+    it('restores an archived one and offers to archive it again', async () => {
+      expect(
+        await runner.archiveTool('p1', { ...PAPER, archived: true }, false),
+      ).toBeTrue();
+      await settled();
+
+      expect(steps).toEqual([
+        'tool p1 Paper',
+        'undo offered PREPARATION_TOOL_UNARCHIVED_UNDO Paper',
+      ]);
+    });
+
+    it('offers no Undo when archiving was not stored', async () => {
+      stored = false;
+
+      expect(await runner.archiveTool('p1', PAPER, true)).toBeFalse();
+      await settled();
+
+      expect(steps).toEqual([
+        'tool p1 Paper archived',
+        'message STORAGE_SAVE_FAILED',
+      ]);
+    });
+
+    it('backs up before deleting one without brews, hidden while Undo is offered', async () => {
+      let hiddenWhileOffered = false;
+      const toast = TestBed.inject(UIToast) as jasmine.SpyObj<UIToast>;
+      toast.showUndoToast.and.callFake((key, params) => {
+        hiddenWhileOffered = runner.hidden().has('t1');
+        steps.push(`undo offered ${key} ${params?.name}`);
+        return Promise.resolve(false);
+      });
+
+      expect(await deleteRun(0)).toBe('deleted');
+
+      expect(steps).toEqual([
+        'spinner',
+        'backup',
+        'track PREPARATION TOOL_DELETED',
+        'undo offered PREPARATION_TOOL_DELETED_UNDO Paper',
+        'tool deleted p1 t1',
+        'filters reset',
+      ]);
+      expect(hiddenWhileOffered).toBeTrue();
+      expect(runner.hidden().has('t1')).toBeFalse();
+    });
+
+    it('deletes nothing when Undo is chosen', async () => {
+      undo = true;
+
+      expect(await deleteRun(0)).toBe('undone');
+
+      expect(steps).not.toContain('tool deleted p1 t1');
+      expect(runner.hidden().has('t1')).toBeFalse();
+    });
+
+    it('asks with brews, backs up once and then takes it out of them', async () => {
+      const asked: number[] = [];
+
+      expect(
+        await runner.deleteTool(
+          'p1',
+          PAPER,
+          () => 1270,
+          (count) => {
+            asked.push(count);
+            return Promise.resolve('delete');
+          },
+        ),
+      ).toBe('deleted');
+
+      expect(asked).toEqual([1270]);
+      expect(steps.filter((name) => name === 'backup').length).toBe(1);
+      expect(steps.indexOf('backup')).toBeLessThan(
+        steps.indexOf('tool deleted p1 t1'),
+      );
+    });
+
+    it('archives it instead when chosen on the sheet', async () => {
+      expect(await deleteRun(3, 'archive')).toBe('archived');
+      await settled();
+
+      expect(steps).toContain('tool p1 Paper archived');
+      expect(steps).not.toContain('backup');
+      expect(steps).not.toContain('tool deleted p1 t1');
+    });
+
+    it('reports a deletion that was not stored once', async () => {
+      stored = false;
+
+      expect(await deleteRun(0)).toBe('failed');
+
+      expect(steps.filter((name) => name.startsWith('message'))).toEqual([
+        'message STORAGE_SAVE_FAILED',
+      ]);
+    });
   });
 });

@@ -47,4 +47,36 @@ describe('DeleteSheetComponent', () => {
     archive.click();
     expect(dismiss).toHaveBeenCalledWith('archive', 'chosen');
   });
+
+  it('takes its own title and text with the name of what is deleted', async () => {
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      TOOL_TITLE_OTHER: '{{name}} löschen?',
+      TOOL_TEXT_OTHER: 'Es steht in {{count}} Brühungen; {{seconds}} s.',
+      TOOL_DELETE_OTHER: 'Aus {{count}} Brühungen entfernen',
+    });
+    translate.use('de');
+    const fixture = TestBed.createComponent(DeleteSheetComponent);
+    fixture.componentRef.setInput('brews', 1270);
+    fixture.componentRef.setInput('deletePlural', 'TOOL_DELETE');
+    fixture.componentRef.setInput('titlePlural', 'TOOL_TITLE');
+    fixture.componentRef.setInput('textPlural', 'TOOL_TEXT');
+    fixture.componentRef.setInput('params', { name: 'Paper', seconds: 8 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('[role="heading"]').textContent.trim()).toBe(
+      'Paper löschen?',
+    );
+    expect(element.querySelector('p').textContent).toBe(
+      'Es steht in 1270 Brühungen; 8 s.',
+    );
+    expect(element.querySelectorAll('ion-button')[2].textContent.trim()).toBe(
+      'Aus 1270 Brühungen entfernen',
+    );
+  });
 });

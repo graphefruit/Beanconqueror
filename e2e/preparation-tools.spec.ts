@@ -99,6 +99,18 @@ async function openToolSheet(page: Page, tool: string): Promise<void> {
     .click({ trial: true });
 }
 
+/** Picks `action` in the menu of "More" of an accessory's row. */
+async function toolAction(
+  page: Page,
+  tool: string,
+  action: string,
+): Promise<void> {
+  await toolsPage(page)
+    .getByRole('button', { name: `More actions for ${tool}` })
+    .click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
 /** The names of the accessories on the page, the archived ones after opening their row. */
 async function toolNames(page: Page): Promise<string[]> {
   return (await pageTools(page)).map((row) => row.replace(/, \d+ brews?$/, ''));
@@ -138,16 +150,22 @@ test('deleting an accessory removes it from the brews that used it', async ({
   await page.getByRole('tab', { name: 'Profile' }).click();
   await editPreparationMethod(page);
   await page.getByRole('button', { name: 'Manage accessories' }).click();
-  await openToolSheet(page, 'Scale');
-  await toolSheet(page)
-    .getByRole('button', { name: 'Delete', exact: true })
-    .click();
-  const confirm = page.getByRole('alertdialog');
-  await confirm.getByRole('button', { name: 'Yes' }).click();
-  await expect(confirm).toBeHidden();
+  await toolAction(page, 'Scale', 'Delete');
+  // The sheet offers archiving first; deleting takes the tool out of the brew.
+  const sheet = page.getByRole('dialog', { name: 'Delete Scale?' });
+  await expect(
+    sheet.getByRole('button', { name: 'Archive instead' }),
+  ).toBeVisible();
+  await sheet.getByRole('button', { name: 'Remove from 1 brew' }).click();
+  await expect(sheet).toHaveCount(0);
   await expect(toolsPage(page).getByText('Scale', { exact: true })).toHaveCount(
     0,
   );
+  // Nothing is changed while Undo is offered.
+  const [whileUndo] =
+    (await readStoredValue<StoredBrew[]>(page, 'BREWS')) ?? [];
+  expect(whileUndo.method_of_preparation_tools).toEqual([tool.config.uuid]);
+  await expect(toast(page, '“Scale” deleted')).toBeVisible();
   await toolsPage(page)
     .getByRole('button', { name: 'Back to Edit method' })
     .click();
@@ -155,11 +173,14 @@ test('deleting an accessory removes it from the brews that used it', async ({
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await expect
-    .poll(async () => {
-      const [stored] =
-        (await readStoredValue<StoredBrew[]>(page, 'BREWS')) ?? [];
-      return stored?.method_of_preparation_tools;
-    })
+    .poll(
+      async () => {
+        const [stored] =
+          (await readStoredValue<StoredBrew[]>(page, 'BREWS')) ?? [];
+        return stored?.method_of_preparation_tools;
+      },
+      { timeout: 20_000 },
+    )
     .toEqual([]);
   const [storedBrew] =
     (await readStoredValue<StoredBrew[]>(page, 'BREWS')) ?? [];
@@ -253,9 +274,7 @@ test('archiving and restoring an accessory is stored at once', async ({
   await startWithPreparations(page);
 
   await openToolsPage(page, PREPARATIONS.v60);
-  await openToolSheet(page, TOOLS.metal);
-  await toolSheet(page).getByRole('button', { name: 'Archive' }).click();
-  await expect(toolSheet(page)).toHaveCount(0);
+  await toolAction(page, TOOLS.metal, 'Archive');
   await expect.poll(() => toolNames(page)).toEqual([TOOLS.paper]);
   const archived = await storedPreparation(page, PREPARATIONS.v60);
   expect(archived?.tools.map((tool) => [tool.name, tool.archived])).toEqual([
@@ -265,18 +284,21 @@ test('archiving and restoring an accessory is stored at once', async ({
   ]);
 
   await toolsPage(page).getByText('Archive · 2 accessories').click();
-  await openToolSheet(page, TOOLS.cloth);
-  await expect(
-    toolSheet(page).getByRole('button', { name: 'Archive' }),
-  ).toHaveCount(0);
-  await toolSheet(page).getByRole('button', { name: 'Restore' }).click();
-  await expect(toolSheet(page)).toHaveCount(0);
-  const restored = await storedPreparation(page, PREPARATIONS.v60);
-  expect(restored?.tools.map((tool) => [tool.name, tool.archived])).toEqual([
-    [TOOLS.paper, false],
-    [TOOLS.metal, true],
-    [TOOLS.cloth, false],
-  ]);
+  await toolAction(page, TOOLS.cloth, 'Restore');
+  await expect
+    .poll(async () =>
+      (await storedPreparation(page, PREPARATIONS.v60))?.tools.map((tool) => [
+        tool.name,
+        tool.archived,
+      ]),
+    )
+    .toEqual([
+      [TOOLS.paper, false],
+      [TOOLS.metal, true],
+      [TOOLS.cloth, false],
+    ]);
+
+  await expect(toast(page, `“${TOOLS.cloth}” restored`)).toBeVisible();
 });
 
 test('the order of the accessories is stored when its dialog closes', async ({

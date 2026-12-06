@@ -6,6 +6,7 @@ import {
   preparationMenu,
   PreparationRole,
   showsLongPressHint,
+  toolMenu,
 } from '../preparation-action-rules';
 
 const A = PREPARATION_ACTION;
@@ -143,5 +144,24 @@ describe('showsLongPressHint', () => {
     expect(showsLongPressHint('longPress', false)).toBeTrue();
     expect(showsLongPressHint('longPress', true)).toBeFalse();
     expect(showsLongPressHint('more', false)).toBeFalse();
+  });
+});
+
+describe('toolMenu', () => {
+  const groups = (menu: PreparationActionEntry[][]) => menu.map(roles);
+
+  it('edits an accessory on top, then archives or deletes it', () => {
+    expect(groups(toolMenu({ archived: false }))).toEqual([
+      [A.EDIT],
+      [A.ARCHIVE, A.DELETE],
+    ]);
+  });
+
+  it('brings an archived accessory back instead of archiving it', () => {
+    const menu = toolMenu({ archived: true });
+
+    expect(groups(menu)).toEqual([[A.EDIT], ['UNARCHIVE', A.DELETE]]);
+    expect(menu[1][0].translationKey).toBe('PREPARATION_UNARCHIVE');
+    expect(menu[1][1].danger).toBeTrue();
   });
 });

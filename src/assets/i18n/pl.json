@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Usunąć zielone ziarna? Wszystkie powiązane wypały zostaną również usunięte!",
     "DELETE_MILL_QUESTION": "Usunąć młynek? Wszystkie powiązane napary zostaną również usunięte!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Usunąć metodę parzenia? Wszystkie powiązane napary zostaną również usunięte!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Usunąć narzędzie przygotowywania? Wszystkie powiązane napary zostaną uaktualnione.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Aplikacja nie może się uruchomić, ponieważ brakuje pliku systemu",
     "CARE": "Opieka",
     "ERROR_OCCURED": "Wystąpił błąd",

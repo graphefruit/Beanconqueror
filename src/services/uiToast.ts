@@ -156,9 +156,7 @@ export class UIToast {
     const undo = this.translate.instant('UNDO') as string;
     const toast = await this.toastController.create({
       message: message,
-      duration: this.screenReader.on()
-        ? UNDO_TOAST_SCREEN_READER_MS
-        : UNDO_TOAST_MS,
+      duration: this.undoSeconds() * 1000,
       position: 'bottom',
       positionAnchor: above,
       animated: false,
@@ -177,6 +175,14 @@ export class UIToast {
     const { role } = await toast.onDidDismiss();
     stop?.();
     return role === 'undo';
+  }
+
+  /** How long a message with "Undo" stays, which a question may tell. */
+  public undoSeconds(): number {
+    return (
+      (this.screenReader.on() ? UNDO_TOAST_SCREEN_READER_MS : UNDO_TOAST_MS) /
+      1000
+    );
   }
 
   /** After "Undo" was carried out: the toast is gone, so this is said. */

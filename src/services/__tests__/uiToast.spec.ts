@@ -444,6 +444,17 @@ describe('UIToast', () => {
       ]);
     });
 
+    it('tells in seconds how long Undo is offered, off and on', async () => {
+      const uiToast = createService(
+        screenReader(Promise.resolve({ value: false })),
+      );
+      await drainMicrotasks();
+      expect(uiToast.undoSeconds()).toBe(UNDO_TOAST_MS / 1000);
+
+      stateChange({ value: true });
+      expect(uiToast.undoSeconds()).toBe(UNDO_TOAST_SCREEN_READER_MS / 1000);
+    });
+
     it('keeps the undo toast longer while it is on', async () => {
       const uiToast = createService(
         screenReader(Promise.resolve({ value: true })),

@@ -84,6 +84,7 @@ import {
   fieldNameKey,
   FORM_FIELDS,
   newPreparationDraft,
+  PreparationDraft,
   preparationDraft,
   presetSummary,
   savedPreparation,
@@ -632,7 +633,7 @@ export class PreparationFormComponent implements OnInit {
     if (stored) {
       // As stored now: the fields and the accessories store themselves.
       const saved = {
-        ...savedPreparation(this.draft(), stored, template),
+        ...savedPreparation(this.withToolsNow(stored), stored, template),
         attachments,
       };
       if (
@@ -679,6 +680,14 @@ export class PreparationFormComponent implements OnInit {
     if (entry && (connect || this.link() !== undefined)) {
       await this.uiPreparationHelper.connectDevice(entry);
     }
+  }
+
+  /**
+   * The draft with the accessories as stored now: one may have been deleted
+   * since the page of accessories closed, once its Undo was gone.
+   */
+  private withToolsNow(stored: DeepReadonly<IPreparation>): PreparationDraft {
+    return withStoredTools(this.draft(), this.storedTools(), stored.tools);
   }
 
   private trackAdded(added: IPreparation): void {

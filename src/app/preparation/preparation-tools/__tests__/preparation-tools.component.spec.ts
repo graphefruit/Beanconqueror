@@ -9,19 +9,26 @@ import {
   AlertController,
   IonModalToken,
   ModalController,
+  PopoverController,
 } from '@ionic/angular';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
+import { ActionsPopoverComponent } from '../../../../components/actions-popover/actions-popover.component';
+import { DeleteSheetComponent } from '../../../../components/ui/delete-sheet/delete-sheet.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
+import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { DeleteChoice } from '../../../../stores/delete-flow';
 import {
   storedBrew,
   storedPreparation,
 } from '../../../../stores/preparations/__tests__/preparation-fixtures';
+import { PreparationActionRunner } from '../../../../stores/preparations/preparation-action-runner';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { PreparationSortToolsComponent } from '../../preparation-sort-tools/preparation-sort-tools.component';
@@ -41,6 +48,8 @@ describe('PreparationToolsComponent', () => {
   let createModal: jasmine.Spy;
   let createAlert: jasmine.Spy;
   let dismiss: jasmine.Spy;
+  let runner: jasmine.SpyObj<PreparationActionRunner>;
+  let hidden: ReturnType<typeof signal<ReadonlySet<string>>>;
 
   const element = () => fixture.nativeElement as HTMLElement;
   const rows = () =>
@@ -71,6 +80,14 @@ describe('PreparationToolsComponent', () => {
     createModal = jasmine.createSpy('create');
     createAlert = jasmine.createSpy('create');
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    hidden = signal<ReadonlySet<string>>(new Set());
+    runner = jasmine.createSpyObj<PreparationActionRunner>(
+      'runner',
+      ['archiveTool', 'deleteTool'],
+      { hidden },
+    );
+    runner.archiveTool.and.resolveTo(true);
+    runner.deleteTool.and.resolveTo('deleted');
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
@@ -92,6 +109,10 @@ describe('PreparationToolsComponent', () => {
         { provide: AlertController, useValue: { create: createAlert } },
         { provide: IonModalToken, useValue: { dismiss } },
         { provide: UIAlert, useValue: {} },
+        { provide: PreparationActionRunner, useValue: runner },
+        { provide: PopoverController, useValue: {} },
+        { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        { provide: UIToast, useValue: { undoSeconds: () => 8 } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -104,12 +125,9 @@ describe('PreparationToolsComponent', () => {
 
   it('lists the current accessories with their brews, the archived ones behind a row', async () => {
     expect(rows()).toEqual(['Paper 1 brew', 'Cloth 0 brews']);
-    expect(
-      element()
-        .querySelector('.tool')
-        ?.closest('ion-item')
-        ?.getAttribute('aria-label'),
-    ).toBe('Paper, 1 brew, edit');
+    expect(element().querySelector('.tool')?.getAttribute('aria-label')).toBe(
+      'Paper, 1 brew, edit',
+    );
     const archive = element().querySelector<HTMLElement>(
       '.archive ion-item[aria-expanded]',
     );
@@ -123,7 +141,7 @@ describe('PreparationToolsComponent', () => {
   });
 
   it('opens the sheet of an accessory', () => {
-    element().querySelector<HTMLElement>('.tool')?.closest('ion-item')?.click();
+    element().querySelector<HTMLElement>('.tool')?.click();
 
     expect(helper.editPreparationTool.calls.count()).toBe(1);
     expect(helper.editPreparationTool.calls.mostRecent().args[1].name).toBe(
@@ -185,5 +203,101 @@ describe('PreparationToolsComponent', () => {
       ?.click();
 
     expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
+  });
+
+  describe('menu of a row', () => {
+    let pick: jasmine.Spy;
+
+    const more = (index: number) =>
+      element().querySelectorAll<HTMLElement>('ion-button.more')[index];
+
+    async function choose(index: number, role: string | undefined) {
+      pick.and.resolveTo(role);
+      more(index).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      pick = spyOn(ActionsPopoverComponent, 'pick');
+    });
+
+    it('names its More after the accessory and offers edit, archive and delete', async () => {
+      expect(more(0).getAttribute('aria-label')).toBe('More actions for Paper');
+
+      await choose(0, undefined);
+
+      const items = pick.calls.mostRecent().args[1].items as {
+        itemType: string;
+        role?: string;
+        translationKey: string;
+      }[];
+      expect(items[0].translationKey).toBe('Paper');
+      expect(
+        items.filter((item) => item.itemType === 'action').map((i) => i.role),
+      ).toEqual(['EDIT', 'ARCHIVE', 'DELETE']);
+      expect(runner.archiveTool.calls.count()).toBe(0);
+    });
+
+    it('opens the sheet of the accessory to edit it', async () => {
+      await choose(1, 'EDIT');
+
+      expect(helper.editPreparationTool.calls.mostRecent().args[1].name).toBe(
+        'Cloth',
+      );
+    });
+
+    it('archives an accessory', async () => {
+      await choose(0, 'ARCHIVE');
+
+      expect(runner.archiveTool.calls.allArgs()).toEqual([
+        ['p1', jasmine.objectContaining({ name: 'Paper' }), true],
+      ]);
+    });
+
+    it('brings an archived accessory back', async () => {
+      element()
+        .querySelector<HTMLElement>('.archive ion-item[aria-expanded]')
+        ?.click();
+      fixture.detectChanges();
+
+      await choose(2, 'UNARCHIVE');
+
+      expect(
+        (pick.calls.mostRecent().args[1].items as { role?: string }[])
+          .map((item) => item.role)
+          .filter(Boolean),
+      ).toEqual(['EDIT', 'UNARCHIVE', 'DELETE']);
+      expect(runner.archiveTool.calls.allArgs()).toEqual([
+        ['p1', jasmine.objectContaining({ name: 'Old filter' }), false],
+      ]);
+    });
+
+    it('deletes with the brews of the accessory, asked on the sheet', async () => {
+      const ask = spyOn(DeleteSheetComponent, 'ask').and.resolveTo('delete');
+
+      await choose(0, 'DELETE');
+
+      const [preparation, tool, brews, askDelete] =
+        runner.deleteTool.calls.mostRecent().args;
+      expect(preparation).toBe('p1');
+      expect(tool.name).toBe('Paper');
+      expect(brews()).toBe(1);
+      expect(await askDelete(1)).toBe('delete' as DeleteChoice);
+      expect(ask.calls.mostRecent().args[3]).toEqual({
+        brews: 1,
+        deletePlural: 'PREPARATION_TOOL_DELETE_SHEET_DELETE',
+        titlePlural: 'PREPARATION_TOOL_DELETE_SHEET_TITLE',
+        textPlural: 'PREPARATION_TOOL_DELETE_SHEET_TEXT',
+        params: { name: 'Paper', seconds: 8 },
+      });
+    });
+
+    it('leaves out an accessory while its deletion can be undone', () => {
+      hidden.set(new Set(['t1']));
+      fixture.detectChanges();
+
+      expect(rows()).toEqual(['Cloth 0 brews']);
+    });
   });
 });

@@ -2,9 +2,11 @@ import { inject, Service, signal } from '@angular/core';
 
 import { storedOrReported } from '../../classes/storedOrReported';
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
+import { IPreparationTool } from '../../interfaces/preparation/iPreparationTool';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIToast } from '../../services/uiToast';
+import { DeepReadonly } from '../core/read-only';
 import { DeleteCommands } from '../delete-commands';
 import {
   DeleteChoice,
@@ -24,11 +26,14 @@ export interface PreparationRef {
 
 const SPINNER = 'PLEASE_WAIT_DO_NOT_CLOSE_APP';
 
+type Tool = DeepReadonly<IPreparationTool>;
+
 /**
  * Archiving, bringing back and deleting a method from its card, menu or
- * detail, each with Undo. Every deletion is backed up first, also of a
- * method without brews. Opens no screen: the sheet before deleting a method
- * with brews is asked through `ask`, which the page passes.
+ * detail, and an accessory from its page, each with Undo. Every deletion is
+ * backed up first, also of one without brews. Opens no screen: the sheet
+ * before deleting one with brews is asked through `ask`, which the page
+ * passes.
  */
 @Service()
 export class PreparationActionRunner {
@@ -41,7 +46,7 @@ export class PreparationActionRunner {
   private readonly analytics = inject(UIAnalytics);
 
   private readonly hiddenUuids = signal<ReadonlySet<string>>(new Set());
-  /** Methods out of the lists while Undo of their deletion is offered. */
+  /** Methods and accessories out of the lists while Undo of their deletion is offered. */
   public readonly hidden = this.hiddenUuids.asReadonly();
 
   private readonly undoUi: DeleteWithUndoUi = {
@@ -112,6 +117,73 @@ export class PreparationActionRunner {
         this.toast.showUndoToast('PREPARATION_DELETED_UNDO', { name }),
       run: () => this.deletes.deletePreparation(uuid),
       track: () => this.track(PREPARATION_TRACKING.ACTIONS.DELETE),
+      afterDeleted: async () => {
+        await this.settings.resetFilters();
+      },
+      spinner: SPINNER,
+    });
+  }
+
+  /** Archives an accessory of the method or brings it back, with Undo. */
+  public async archiveTool(
+    preparation: string,
+    tool: Tool,
+    archived: boolean,
+  ): Promise<boolean> {
+    const save = (to: boolean) => () =>
+      this.commands.saveTool(preparation, {
+        ...(structuredClone(tool) as IPreparationTool),
+        archived: to,
+      });
+    if (!(await this.write(save(archived)))) {
+      return false;
+    }
+    void this.undoable(
+      archived
+        ? 'PREPARATION_TOOL_ARCHIVED_UNDO'
+        : 'PREPARATION_TOOL_UNARCHIVED_UNDO',
+      { uuid: tool.config.uuid, name: tool.name },
+      save(!archived),
+    );
+    return true;
+  }
+
+  /**
+   * Takes an accessory out of the method and its brews once Undo is gone,
+   * after a backup of all data. With brews (`brews` counts them as they are
+   * then) it first asks `ask`, which may archive it instead.
+   */
+  public async deleteTool(
+    preparation: string,
+    tool: Tool,
+    brews: () => number,
+    ask: (brews: number) => Promise<DeleteChoice>,
+  ): Promise<UndoableDeletion> {
+    const uuid = tool.config.uuid;
+    const count = brews();
+    if (count === 0 && !(await this.backedUp())) {
+      return 'failed';
+    }
+    return deleteWithUndo(this.undoUi, {
+      dependents: count,
+      dependentsNow: brews,
+      ask: () => ask(count),
+      archiveInstead: async () => {
+        await this.archiveTool(preparation, tool, true);
+      },
+      backup: () => this.backup.backupBeforeChange(),
+      hide: (hide) => this.setHidden(uuid, hide),
+      offerUndo: () =>
+        this.toast.showUndoToast('PREPARATION_TOOL_DELETED_UNDO', {
+          name: tool.name,
+        }),
+      // A failure has been told once here, so the flow adds none.
+      run: async () =>
+        (await this.write(() => this.commands.deleteTool(preparation, uuid)))
+          ? 'deleted'
+          : 'reported',
+      track: () => this.track(PREPARATION_TRACKING.ACTIONS.TOOL_DELETED),
+      // The brew filters may name the accessory.
       afterDeleted: async () => {
         await this.settings.resetFilters();
       },

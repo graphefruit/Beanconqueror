@@ -327,6 +327,33 @@ describe('PreparationFormComponent', () => {
     });
   });
 
+  it('does not store again an accessory deleted after the page of accessories closed', async () => {
+    const edit = jasmine.createSpy('edit').and.resolveTo(true);
+    Object.assign(TestBed.inject(PreparationCommands), { edit });
+    Object.assign(TestBed.inject(UIImage), {
+      deleteRemovedPhotos: () => Promise.resolve(),
+    });
+    Object.assign(TestBed.inject(UIToast), {
+      showInfoToast: () => Promise.resolve(),
+    });
+    show({ preparation: entries()[0] });
+    // Its deletion ran once Undo was gone, with the form open again.
+    entries.update(([v60, ...rest]) => [
+      { ...v60, tools: v60.tools.filter((t) => t.config.uuid !== 't1') },
+      ...rest,
+    ]);
+
+    await (
+      fixture.componentInstance as unknown as { save(): Promise<void> }
+    ).save();
+
+    expect(
+      (edit.calls.mostRecent().args[0] as IPreparation).tools.map(
+        (t) => t.name,
+      ),
+    ).toEqual(['Cloth']);
+  });
+
   describe('of a copy', () => {
     it('says what it copies and offers to connect the machine the method keeps', () => {
       show({ copyOf: entries()[2] });

@@ -177,3 +177,13 @@ export function showsLongPressHint(
 ): boolean {
   return trigger === 'longPress' && !shownBefore;
 }
+
+/**
+ * The menu of "More" on a row of the accessories page: editing on top, then
+ * archiving, or bringing an archived one back, and deleting.
+ */
+export function toolMenu(tool: {
+  readonly archived: boolean;
+}): PreparationActionEntry[][] {
+  return [[EDIT], [tool.archived ? MAIN.UNARCHIVE : ARCHIVE, DELETE]];
+}

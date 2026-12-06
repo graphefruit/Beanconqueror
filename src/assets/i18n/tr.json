@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Yeşil çekirdeği sil? İlgili tüm kavrulmuş çekirdekler ve demlemeler silinecek!",
     "DELETE_MILL_QUESTION": "Öğütücüyü sil? İlgili tüm demlemeler silinecek!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Hazırlama yöntemini sil? İlgili tüm demlemeler silinecek!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Hazırlık aracını sil? Bu araçla ilişkili tüm demlemeler güncellenecek.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Eksik dosya sistemi nedeniyle uygulama düzgün başlatılamadı",
     "CARE": "Bakım",
     "ERROR_OCCURED": "Bir hata oluştu",
