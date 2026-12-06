@@ -79,7 +79,6 @@ import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIToast } from '../uiToast';
 
 declare var ble: any;
-declare var cordova: any;
 
 /** Another caller started or stopped the one native scan, so this search gets no more devices. */
 export class BluetoothScanDisplacedError extends Error {

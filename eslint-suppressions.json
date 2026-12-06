@@ -3342,7 +3342,7 @@
       "count": 18
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 33
+      "count": 32
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 20
@@ -3363,7 +3363,7 @@
       "count": 4
     },
     "no-var": {
-      "count": 2
+      "count": 1
     },
     "prefer-const": {
       "count": 1
