@@ -120,6 +120,7 @@ import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   sanremoProgramTarget,
   sanremoShotLabel,
+  sanremoWeightStopArmed,
 } from '../../../stores/brews/sanremo-brew-rules';
 import {
   hasShotEndedByPressure,
@@ -335,6 +336,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   private xeniaOverviewInterval: any = undefined;
   private meticulousInterval: any = undefined;
   private sanremoYOUFetchingInterval: any = undefined;
+  /** Ends the heartbeat that tells YOUmod the app holds the target weight. */
+  private releaseSanremoTarget: (() => void) | undefined;
   private move2FetchingInterval: any = undefined;
 
   public ignoreScaleWeight = false;
@@ -1708,6 +1711,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
 
     this.stopFetchingDataFromSanremoYOU();
+    // Before the shot starts, so YOUmod already knows the app stops it.
+    this.releaseSanremoTarget = prepDeviceCall.holdWeightStop(() =>
+      this.sanremoWeightStopArmed(prepDeviceCall),
+    );
 
     /**const setSanremoData = () => {
           const temp = prepDeviceCall.getTemperature();
@@ -2006,6 +2013,24 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       clearInterval(this.sanremoYOUFetchingInterval);
       this.sanremoYOUFetchingInterval = undefined;
     }
+    this.releaseSanremoTarget?.();
+    this.releaseSanremoTarget = undefined;
+  }
+
+  private sanremoWeightStopArmed(device: SanremoYOUDevice): boolean {
+    const params = this.data.preparationDeviceBrew?.params;
+    return (
+      params !== undefined &&
+      sanremoWeightStopArmed({
+        mode: params.selectedMode,
+        baristaMode: this.baristamode,
+        scaleConnected: this.smartScaleConnected(),
+        params,
+        shot: device.getActualShotData().statusPhase
+          ? device.getShotReference()
+          : undefined,
+      })
+    );
   }
 
   public startFetchingDataFromMove2() {
@@ -2359,6 +2384,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       const prepDeviceCall: SanremoYOUDevice = this.brewComponent
         .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
 
+      // Its heartbeat tells YOUmod before the shot that the app stops it.
+      if (this.baristamode === false) {
+        this.startFetchingDataFromSanremoYOU();
+      }
       this.startShotOnSanremoYOU(prepDeviceCall);
 
       if (
@@ -2367,10 +2396,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         !this.baristamode
       ) {
         this.brewComponent.maximizeFlowGraph();
-      }
-
-      if (this.baristamode === false) {
-        this.startFetchingDataFromSanremoYOU();
       }
     } else if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&

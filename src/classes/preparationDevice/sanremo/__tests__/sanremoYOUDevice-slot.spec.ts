@@ -178,8 +178,12 @@ describe('SanremoYOUDevice slot shots and the stop over cmd 3', () => {
     function stop() {
       void device.stopActualShot().then((_result) => (result = _result));
     }
+    /** A reconnect: the tags pause during a shot, so YOUmod is not seen again yet. */
+    function reconnect() {
+      socket.onopen({});
+    }
 
-    it('goes over cmd 3 for a slot shot, never over the toggling key 220', async () => {
+    it('goes over 245 for a slot shot, never over the toggling key 220', async () => {
       detectYoumod();
       await device.startSlot(12);
       frame(0, 2);
@@ -187,7 +191,7 @@ describe('SanremoYOUDevice slot shots and the stop over cmd 3', () => {
 
       stop();
       await flush();
-      expect(keyTeaValues()).toEqual([244, 3, 1]);
+      expect(keyTeaValues()).toEqual([245]);
       expect(key220Sent()).toBeFalse();
 
       jasmine.clock().tick(300);
@@ -197,12 +201,25 @@ describe('SanremoYOUDevice slot shots and the stop over cmd 3', () => {
       expect(result).toBe('confirmed');
     });
 
-    it('goes over cmd 3 for a program shot once the custom firmware was detected', async () => {
+    it('goes over cmd 3 for a slot shot when YOUmod is not seen on this connection', async () => {
+      detectYoumod();
+      await device.startSlot(12);
+      reconnect();
+      frame(0, 2);
+      fetch.calls.reset();
+
+      stop();
+      await flush();
+      expect(keyTeaValues()).toEqual([244, 3, 1]);
+      expect(key220Sent()).toBeFalse();
+    });
+
+    it('goes over 245 for a program shot once the custom firmware was detected', async () => {
       detectYoumod();
       frame(1, 1);
       stop();
       await flush();
-      expect(keyTeaValues()).toEqual([244, 3, 1]);
+      expect(keyTeaValues()).toEqual([245]);
       expect(key220Sent()).toBeFalse();
     });
 
@@ -217,7 +234,9 @@ describe('SanremoYOUDevice slot shots and the stop over cmd 3', () => {
 
     it('reports a failed stop when cmd 3 cannot be sent', async () => {
       detectYoumod();
-      frame(1, 1);
+      await device.startSlot(12);
+      reconnect();
+      frame(0, 2);
       fetch.and.rejectWith(new Error('unreachable'));
       stop();
       await flush();
@@ -228,6 +247,7 @@ describe('SanremoYOUDevice slot shots and the stop over cmd 3', () => {
     it('resends cmd 3 at most once while the slot shot still runs', async () => {
       detectYoumod();
       await device.startSlot(12);
+      reconnect();
       frame(0, 2);
       fetch.calls.reset();
       stop();

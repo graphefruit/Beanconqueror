@@ -176,6 +176,7 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
         getResidualLagTime: () => 1,
         sendActualWeightAndFlowDataToMachine: send,
         connectToSocket: () => Promise.resolve(true),
+        holdWeightStop: () => () => undefined,
       };
       prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
       prepDeviceEl.getPreparationDeviceType.and.returnValue(

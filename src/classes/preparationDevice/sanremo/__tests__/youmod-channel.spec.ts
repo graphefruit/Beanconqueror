@@ -4,9 +4,13 @@ import {
   encodeYoumodUpload,
   YOUMOD_BYTE_TIMEOUT_MS,
   YOUMOD_COMMAND_TIMEOUT_MS,
+  YOUMOD_HEARTBEAT,
+  YOUMOD_HEARTBEAT_MS,
   YOUMOD_KNOCK_TIMEOUT_MS,
   YOUMOD_MAX_GROUP_CELSIUS,
+  YOUMOD_WEIGHT_STOP,
   youmodAllowedWhileBrewing,
+  youmodHeartbeatDue,
   youmodKeyTeaPath,
   YoumodWriteQueue,
 } from '../youmod-channel';
@@ -292,12 +296,146 @@ describe('YOUmod command channel', () => {
       ]);
     });
 
+    it('sends the weight stop as the single value 245, also during a shot', async () => {
+      brewing = true;
+      await queue.weightStop();
+      expect(written).toEqual([
+        [YOUMOD_WEIGHT_STOP, YOUMOD_COMMAND_TIMEOUT_MS],
+      ]);
+      expect(YOUMOD_WEIGHT_STOP).toBe(245);
+    });
+
+    it('sends the weight stop ahead of waiting commands, after the running one', async () => {
+      slow = true;
+      const running = queue.command({ kind: 'deckLights', percent: 50 });
+      const waiting = queue.command({ kind: 'eco', mode: 'lowReady' });
+      const beat = queue.heartbeat();
+      await release(1);
+      const stop = queue.weightStop();
+
+      await release(8);
+      await Promise.all([running, waiting, beat, stop]);
+
+      // A 245 inside the 244 sequence would be read as its command or value.
+      expect(written.map(([value]) => value)).toEqual([
+        244, 7, 50, 245, 244, 1, 1, 246,
+      ]);
+    });
+
+    it('sends cmd 3 ahead of waiting commands too', async () => {
+      slow = true;
+      const running = queue.command({ kind: 'deckLights', percent: 50 });
+      const waiting = queue.command({ kind: 'eco', mode: 'lowReady' });
+      const stop = queue.command({ kind: 'stop' });
+
+      await release(9);
+      await Promise.all([running, waiting, stop]);
+
+      expect(written.map(([value]) => value)).toEqual([
+        244, 7, 50, 244, 3, 1, 244, 1, 1,
+      ]);
+    });
+
+    it('keeps two stops in the order they were asked for', async () => {
+      slow = true;
+      const running = queue.command({ kind: 'deckLights', percent: 50 });
+      const first = queue.weightStop();
+      const second = queue.command({ kind: 'stop' });
+
+      await release(7);
+      await Promise.all([running, first, second]);
+
+      expect(written.map(([value]) => value)).toEqual([
+        244, 7, 50, 245, 244, 3, 1,
+      ]);
+    });
+
+    it('sends 245 once more after a failure, as it does not toggle', async () => {
+      let fails = 1;
+      const flaky = new YoumodWriteQueue({
+        write: (value) => {
+          written.push([value, YOUMOD_COMMAND_TIMEOUT_MS]);
+          return fails-- > 0
+            ? Promise.reject(new SanremoApiError('UNREACHABLE'))
+            : Promise.resolve();
+        },
+        isBrewing: () => true,
+      });
+
+      await flaky.weightStop();
+      expect(written.map(([value]) => value)).toEqual([245, 245]);
+
+      fails = 2;
+      written = [];
+      expect(await failure(flaky.weightStop())).toBe('UNREACHABLE');
+      expect(written.map(([value]) => value)).toEqual([245, 245]);
+    });
+
+    it('waits for a running upload before the weight stop', async () => {
+      slow = true;
+      const upload = queue.upload(new Uint8Array(256), 12);
+      await release(2);
+      const stop = queue.weightStop();
+
+      await release(261);
+      await Promise.all([upload, stop]);
+
+      expect(written.length).toBe(261);
+      expect(written[260][0]).toBe(245);
+    });
+
+    it('sends the heartbeat as the single value 246, also during a shot', async () => {
+      brewing = true;
+      await queue.heartbeat();
+      expect(written).toEqual([[YOUMOD_HEARTBEAT, YOUMOD_COMMAND_TIMEOUT_MS]]);
+      expect(YOUMOD_HEARTBEAT).toBe(246);
+    });
+
+    it('sends no heartbeat during an upload', async () => {
+      slow = true;
+      const upload = queue.upload(new Uint8Array(256), 12);
+      expect(await failure(queue.heartbeat())).toBe('UPLOAD_RUNNING');
+      await release(260);
+      await upload;
+      expect(written.some(([value]) => value === 246)).toBeFalse();
+    });
+
     it('refuses a broken upload before it locks anything', async () => {
       expect(await failure(queue.upload(new Uint8Array(10), 12))).toBe(
         'INVALID_PROFILE',
       );
       expect(queue.isUploading()).toBeFalse();
       await expectAsync(queue.command({ kind: 'backflush' })).toBeResolved();
+    });
+  });
+
+  describe('the heartbeat', () => {
+    const due = {
+      held: true,
+      detected: true,
+      uploading: false,
+      sending: false,
+      sinceLastMs: undefined as number | undefined,
+    };
+
+    it('is due at once when the app starts to hold the target', () => {
+      expect(youmodHeartbeatDue(due)).toBeTrue();
+    });
+
+    it('is due again 8 s after the last one', () => {
+      expect(YOUMOD_HEARTBEAT_MS).toBe(8000);
+      expect(youmodHeartbeatDue({ ...due, sinceLastMs: 7999 })).toBeFalse();
+      expect(youmodHeartbeatDue({ ...due, sinceLastMs: 8000 })).toBeTrue();
+    });
+
+    it('is never due without the custom firmware, where keyTea is the tea dose', () => {
+      expect(youmodHeartbeatDue({ ...due, detected: false })).toBeFalse();
+    });
+
+    it('waits while nothing holds the target, during an upload and while one is on its way', () => {
+      expect(youmodHeartbeatDue({ ...due, held: false })).toBeFalse();
+      expect(youmodHeartbeatDue({ ...due, uploading: true })).toBeFalse();
+      expect(youmodHeartbeatDue({ ...due, sending: true })).toBeFalse();
     });
   });
 });
