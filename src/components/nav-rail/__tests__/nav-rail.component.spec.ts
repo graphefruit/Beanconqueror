@@ -93,6 +93,17 @@ describe('NavRailComponent', () => {
     }
   });
 
+  it('registers the ionicons of its sections itself', () => {
+    // HomePage registers them as well; drop them so this checks the rail alone.
+    const icons = (window as { Ionicons?: { map: Map<string, string> } })
+      .Ionicons?.map;
+    icons?.delete('person-outline');
+
+    open('dashboard');
+
+    expect(icons?.has('person-outline')).toBeTrue();
+  });
+
   it('hands a chosen section to the tabs instead of following the link', () => {
     const rail = open('dashboard');
     const chosen: HomeTab[] = [];

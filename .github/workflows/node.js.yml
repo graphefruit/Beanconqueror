@@ -47,8 +47,8 @@ jobs:
       # warning budget does not fail the run but shows up as an annotation and in the job summary.
       - name: Production build
         timeout-minutes: 4
+        # The default shell runs with -eo pipefail, so a failed build still fails the step despite tee.
         run: |
-          set -o pipefail
           pnpm exec ng build --configuration production 2>&1 | tee build.log
           if grep -q 'exceeded maximum budget' build.log; then
             echo '::warning::Production build exceeded a warning budget (angular.json budgets)'

@@ -1,3 +1,5 @@
+# Checks HEAD and the working tree, not the pushed ref; CI repeats the checks
+# on what was pushed and stays binding.
 pnpm -s test:e2e-tools
 # The ratchets compare with the base branch; without a fetched copy they would
 # fail on every push, so they are skipped with a note instead.

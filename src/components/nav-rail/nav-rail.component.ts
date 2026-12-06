@@ -6,6 +6,8 @@ import {
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { personOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -118,4 +120,8 @@ export class NavRailComponent {
   public readonly items = input.required<readonly HomeNavItem[]>();
   public readonly selected = input<string | undefined>();
   public readonly choose = output<HomeTab>();
+
+  constructor() {
+    addIcons({ personOutline });
+  }
 }
