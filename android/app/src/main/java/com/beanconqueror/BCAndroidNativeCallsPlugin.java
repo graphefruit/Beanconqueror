@@ -591,6 +591,8 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
     }
 
     new Thread(() -> {
+      // One budget for the whole call, so it ends when the app stops waiting for it.
+      long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
       Future<GenerateContentResponse> response = null;
       try {
         GenerativeModelFutures model = getGeminiNanoModel();
@@ -598,7 +600,7 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
         GenerateContentRequest.Builder builder;
         if (instructions == null) {
           builder = new GenerateContentRequest.Builder(promptPart);
-        } else if (model.isSystemPromptAvailable().get(timeoutMs, TimeUnit.MILLISECONDS)) {
+        } else if (model.isSystemPromptAvailable().get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) {
           builder = new GenerateContentRequest.Builder(new SystemInstruction(instructions), promptPart);
         } else {
           builder = new GenerateContentRequest.Builder(new TextPart(instructions + "\n\n" + prompt));
@@ -607,7 +609,7 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
         builder.setMaxOutputTokens(512);
 
         response = model.generateContent(builder.build());
-        List<Candidate> candidates = response.get(timeoutMs, TimeUnit.MILLISECONDS).getCandidates();
+        List<Candidate> candidates = response.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS).getCandidates();
         JSObject result = new JSObject();
         result.put("text", candidates.isEmpty() ? "" : candidates.get(0).getText());
         call.resolve(result);
