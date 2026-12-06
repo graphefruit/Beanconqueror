@@ -66,11 +66,15 @@
     color: var(--bq-text-secondary);
   }
 
-  // Greyed out: name and arrow fade, the reason in the value stays readable.
+  // Greyed out as in V4 (bq.css): the name in the secondary colour keeps its
+  // contrast; only the arrow fades. The value says why.
   &[aria-disabled='true'] {
     cursor: default;
 
-    .m-label,
+    .m-label {
+      color: var(--bq-text-secondary);
+    }
+
     ion-icon {
       opacity: 0.38;
     }

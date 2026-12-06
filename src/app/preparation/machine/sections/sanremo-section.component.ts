@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -30,17 +31,20 @@ import { YoumodCommand } from '../../../../classes/preparationDevice/sanremo/you
 import { YoumodEcoMode } from '../../../../classes/preparationDevice/sanremo/youmod-telemetry';
 import { LagCardComponent } from '../../../../components/ui/lag-card/lag-card.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { profileCounts } from '../../../../stores/sanremo/profile-list-rules';
 import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
 import {
+  careLock,
   careState,
   clockText,
   daysText,
   firmwareOf,
   firmwareState,
+  goesAway,
   machineReport,
   readsAgain,
   SANREMO_DECK_LIGHT,
@@ -146,7 +150,9 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
         <button
           type="button"
           class="m-navrow"
-          aria-haspopup="dialog"
+          [attr.aria-haspopup]="
+            parts().temperatures === 'open' ? 'dialog' : null
+          "
           [attr.aria-disabled]="parts().temperatures !== 'open'"
           (click)="openTemperatures()"
         >
@@ -267,7 +273,7 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
           <button
             type="button"
             class="m-navrow"
-            aria-haspopup="dialog"
+            [attr.aria-haspopup]="row.reason ? null : 'dialog'"
             [attr.data-care]="row.id"
             [attr.aria-disabled]="!!row.reason"
             (click)="care(row.id, row.reason)"
@@ -295,6 +301,7 @@ export class MachineSanremoSectionComponent {
   private readonly writes = inject(MachineWrites);
   private readonly toast = inject(UIToast);
   private readonly translate = inject(TranslateService);
+  private readonly announcer = inject(Announcer);
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService);
   private readonly navController = inject(NavController);
@@ -304,6 +311,8 @@ export class MachineSanremoSectionComponent {
   private readonly language = appLanguage();
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
+  /** Whether the machine answered the last read; the page above shows its power. */
+  public readonly reached = output<boolean>();
 
   private readonly machine = signal<SanremoMachine | undefined>(undefined);
   private readonly params = computed(
@@ -337,6 +346,8 @@ export class MachineSanremoSectionComponent {
   private readonly board = signal('');
   private readonly setpoints = signal<SanremoSetpoints | undefined>(undefined);
   protected readonly reach = signal<SanremoReach>('reading');
+  /** The last outcome of a read, so only a change is told. */
+  private settled: SanremoReach = 'reading';
   protected readonly checking = signal(false);
   protected readonly parts = computed(() =>
     sanremoParts(this.state(), this.reach()),
@@ -469,8 +480,7 @@ export class MachineSanremoSectionComponent {
 
   protected readonly careRows = computed(() => {
     this.language();
-    const waiting =
-      this.parts().care === 'locked' ? 'SANREMO_MACHINE_CARE_NOT_DETECTED' : '';
+    const waiting = careLock(this.state(), this.reach());
     const care = careState(this.telemetry());
     const busy = waiting || (care === 'ready' ? '' : CARE_HINTS[care]);
     const light = SANREMO_DECK_LIGHT.findIndex(
@@ -519,19 +529,36 @@ export class MachineSanremoSectionComponent {
 
   public constructor() {
     addIcons({ chevronForwardOutline, warningOutline });
-    // The first address comes from the wizard while the page is open.
+    // The address sheet or the Wi-Fi search may set an address while the page is open.
     effect(() => {
       this.address();
       untracked(() => this.connect());
     });
+    let wasOnline = false;
     effect(() => {
       const online = this.online();
       untracked(() => {
-        if (readsAgain(this.reach(), online)) {
+        if (goesAway(this.reach(), wasOnline && !online)) {
+          this.setpoints.set(undefined);
+          this.settle('away');
+        } else if (readsAgain(this.reach(), online)) {
           void this.read();
         }
+        wasOnline = online;
       });
     });
+  }
+
+  /** The page above learns a change; a screen reader hears the machine come back. */
+  private settle(reach: 'read' | 'away'): void {
+    if (reach !== this.settled) {
+      if (this.settled === 'away') {
+        this.announcer.announce(this.text('SANREMO_MACHINE_REACHED'));
+      }
+      this.reached.emit(reach === 'read');
+    }
+    this.settled = reach;
+    this.reach.set(reach);
   }
 
   /** A new address is another machine: nothing of the old one stays. */
@@ -549,7 +576,7 @@ export class MachineSanremoSectionComponent {
   private async read(): Promise<void> {
     const machine = this.machine();
     if (!machine) {
-      this.reach.set('away');
+      this.settle('away');
       return;
     }
     const wasOnline = this.online();
@@ -573,11 +600,11 @@ export class MachineSanremoSectionComponent {
       ]);
       if (current()) {
         this.setpoints.set({ coffee, group, steam });
-        this.reach.set('read');
+        this.settle('read');
       }
     } catch {
       if (current()) {
-        this.reach.set('away');
+        this.settle('away');
         // It came up while this read waited: once more, never in a loop.
         if (readsAgain(this.reach(), !wasOnline && this.online())) {
           void this.read();
@@ -616,7 +643,8 @@ export class MachineSanremoSectionComponent {
   protected async openTemperatures(): Promise<void> {
     const machine = this.machine();
     const values = this.setpoints();
-    if (!machine || !values) {
+    if (this.parts().temperatures !== 'open' || !machine || !values) {
+      this.sayLocked();
       return;
     }
     const write: SanremoSetpointWrite = async (key, value) => {
@@ -643,9 +671,19 @@ export class MachineSanremoSectionComponent {
 
   protected async openSchedule(): Promise<void> {
     if (this.parts().schedule !== 'open') {
+      this.sayLocked();
       return;
     }
     await this.navigate(sanremoSchedulePath(this.preparation().config.uuid));
+  }
+
+  /** A greyed-out row says why, as the care rows do. */
+  private sayLocked(): void {
+    void this.toast.showInfoToast(
+      this.reach() === 'away'
+        ? 'SANREMO_MACHINE_AWAY'
+        : 'SANREMO_MACHINE_READING',
+    );
   }
 
   protected openProfiles(): Promise<void> {

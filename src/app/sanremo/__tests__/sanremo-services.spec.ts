@@ -207,8 +207,30 @@ describe('SanremoMachines', () => {
     expect(machines.use('you', lifetime().ref).device).toBe(fresh.device);
   });
 
-  it('uses the machine the brew holds open instead of a second connection', async () => {
+  /** The connected machine of a brew, at the address it was opened with. */
+  function brewMachine(url = 'http://you.test'): SanremoYOUDevice {
     const held = Object.create(SanremoYOUDevice.prototype) as SanremoYOUDevice;
+    spyOn(held, 'getConnectionURL').and.returnValue(url);
+    return held;
+  }
+
+  it('lets its own connection retry quietly, since the screens show the state', () => {
+    const machine = machines.use('you', lifetime().ref);
+
+    expect(machine.device.askToReconnect).toBeFalse();
+  });
+
+  it('opens its own connection when the brew holds the machine at an old address', () => {
+    machines.lend('you', brewMachine('http://old.test'));
+
+    const machine = machines.use('you', lifetime().ref);
+
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(machine.device.getConnectionURL()).toBe('http://you.test');
+  });
+
+  it('uses the machine the brew holds open instead of a second connection', async () => {
+    const held = brewMachine();
     const giveBack = machines.lend('you', held);
     const screen = lifetime();
 

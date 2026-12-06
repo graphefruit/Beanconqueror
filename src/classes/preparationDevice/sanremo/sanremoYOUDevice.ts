@@ -82,6 +82,8 @@ const SANREMO_CONNECT_TIMEOUT_MS = 3000;
 const SANREMO_STOP_CHECK_MS = 100;
 /** The module drops an app it has not heard from for about 4 s. */
 const SANREMO_KEEP_ALIVE_MS = 3000;
+/** After its quick tries a quiet connection asks again this often, so a machine switched on later is found. */
+const SANREMO_QUIET_RETRY_MS = 10000;
 
 /** Start and stop answers carry no documented result; only an explicit false is a refusal. */
 function parseSanremoAction(data: unknown): void {
@@ -105,6 +107,9 @@ export class SanremoYOUDevice extends PreparationDevice {
   public reconnectTries = 0;
   public keepAliveInterval = undefined;
   public reconnectionCounter = 0;
+  /** Off where a screen shows the state itself: then it keeps trying quietly instead of a dialog. */
+  public askToReconnect = true;
+  private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
   public lastRunnedProgramm: number = 0;
   /** sanremoShotData still holds the status from before a reconnect until this is set. */
@@ -170,6 +175,10 @@ export class SanremoYOUDevice extends PreparationDevice {
   }
   private logInfo(...args: any[]) {
     UILog.getInstance().info('SanremoYOUDevice:', ...args);
+  }
+
+  public getConnectionURL(): string {
+    return this.connectionURL;
   }
 
   public getActualShotData() {
@@ -382,6 +391,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   }
 
   public disconnectSocket() {
+    clearTimeout(this.reconnectTimer);
     this.endStop('aborted');
     this.closeSocket();
   }
@@ -429,9 +439,12 @@ export class SanremoYOUDevice extends PreparationDevice {
       } else if (this.reconnectTries === 10) {
         timeout = 4000;
       }
-      setTimeout(() => {
-        this.reconnectToSocket();
-      }, timeout);
+      this.reconnectTimer = setTimeout(() => this.reconnectToSocket(), timeout);
+    } else if (!this.askToReconnect) {
+      this.reconnectTimer = setTimeout(
+        () => this.reconnectToSocket(),
+        SANREMO_QUIET_RETRY_MS,
+      );
     } else {
       this.reconnectTries = this.reconnectTries + 1;
 
@@ -456,6 +469,8 @@ export class SanremoYOUDevice extends PreparationDevice {
   /** retryWhenStuck: nobody awaits a reconnect, so it may give up a hanging socket. */
   public connectToSocket(retryWhenStuck = false): Promise<boolean> {
     this.logInfo('Connect to socket');
+    // A retry still waiting would open a second socket next to this one.
+    clearTimeout(this.reconnectTimer);
     let hasPromiseBeenCalled: boolean = false;
     const promise: Promise<boolean> = new Promise(async (resolve, reject) => {
       if (this.socket !== undefined) {

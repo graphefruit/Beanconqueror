@@ -138,7 +138,10 @@ export class SanremoMachines {
   }
 
   private open(uuid: string, stored: DeepReadonly<IPreparation>): Session {
-    const borrowed = this.lent.get(uuid);
+    const url = stored.connectedPreparationDevice.url;
+    // A brew opened before a new address was found still holds the old one.
+    const lent = this.lent.get(uuid);
+    const borrowed = lent?.getConnectionURL() === url ? lent : undefined;
     const device =
       borrowed ??
       (makePreparationDevice(
@@ -153,7 +156,7 @@ export class SanremoMachines {
       equal: sameValues,
     });
     const session: Session = {
-      url: stored.connectedPreparationDevice.url,
+      url,
       device,
       owned: !borrowed,
       detected,
@@ -173,7 +176,8 @@ export class SanremoMachines {
     };
     this.sessions.set(uuid, session);
     if (session.owned) {
-      // A machine that is off or away is no error here: it is just not detected.
+      // The screens show a machine that is off or away; it is found once it comes.
+      device.askToReconnect = false;
       device.connectToSocket().catch(() => false);
     }
     return session;

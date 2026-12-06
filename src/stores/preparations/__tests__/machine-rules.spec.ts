@@ -11,6 +11,7 @@ import {
   machineChoices,
   machineOfType,
   machinePageSections,
+  powerOutdated,
   secondsText,
   withLag,
   wizardSteps,
@@ -386,6 +387,19 @@ describe('secondsText', () => {
   it('writes seconds with two decimals in the language of the app', () => {
     expect(secondsText(0.9, 'de')).toBe('0,90 s');
     expect(secondsText(1.35, 'en')).toBe('1.35 s');
+  });
+});
+
+describe('powerOutdated', () => {
+  it('reads the power again when the machine answers or stops answering otherwise', () => {
+    expect(powerOutdated('offline', true)).toBeTrue();
+    expect(powerOutdated('on', true)).toBeFalse();
+    expect(powerOutdated('off', true)).toBeFalse();
+    expect(powerOutdated('on', false)).toBeTrue();
+    expect(powerOutdated('off', false)).toBeTrue();
+    expect(powerOutdated('offline', false)).toBeFalse();
+    expect(powerOutdated('checking', true)).toBeFalse();
+    expect(powerOutdated('checking', false)).toBeFalse();
   });
 });
 

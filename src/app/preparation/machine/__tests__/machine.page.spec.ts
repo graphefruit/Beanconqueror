@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { IonModalToken, ModalController, NavController } from '@ionic/angular';
@@ -26,6 +27,7 @@ import { SHEET_DONE } from '../machine-sheet';
 import { MachineTestSheetComponent } from '../machine-test-sheet.component';
 import { MachineWrites } from '../machine-writes';
 import { MachinePage } from '../machine.page';
+import { MachineSanremoSectionComponent } from '../sections/sanremo-section.component';
 
 function method(
   type: PreparationDeviceType,
@@ -224,6 +226,25 @@ describe('MachinePage', () => {
     expect(written.customParams).toEqual(
       jasmine.objectContaining({ residualLagTimeP1: 1.1 }),
     );
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+  });
+
+  it('asks the machine again once the Sanremo part reaches it', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.SANREMO_YOU),
+    );
+    link.readPower.and.resolveTo('offline');
+    await settle(fixture);
+    element.querySelector<HTMLButtonElement>('app-device-row button').click();
+    await settle(fixture);
+    expect(element.querySelector('app-machine-problem')).not.toBeNull();
+
+    link.readPower.and.resolveTo('on');
+    fixture.debugElement
+      .query(By.directive(MachineSanremoSectionComponent))
+      .componentInstance.reached.emit(true);
+    await settle(fixture);
+
     expect(element.querySelector('app-machine-problem')).toBeNull();
   });
 

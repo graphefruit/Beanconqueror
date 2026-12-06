@@ -421,3 +421,11 @@ export function deviceRowView(
         actionLabel: '',
       };
 }
+
+/**
+ * The machine page reads the power once; when a part of the page later
+ * reaches the machine, or loses it, a state that says otherwise is read again.
+ */
+export function powerOutdated(power: MachinePower, reached: boolean): boolean {
+  return reached ? power === 'offline' : power === 'on' || power === 'off';
+}

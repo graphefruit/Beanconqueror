@@ -58,7 +58,7 @@ export interface SanremoParts {
  * Every part stays in view, greyed out while the machine cannot answer, so
  * the page does not change its shape when it connects. Profiles live in
  * BeanConqueror and are open with custom chosen; only loading one onto the
- * machine waits for YOUmod, and care waits for it entirely.
+ * machine waits for YOUmod, and care waits for it and for the machine.
  */
 export function sanremoParts(
   firmware: SanremoFirmwareState,
@@ -67,7 +67,7 @@ export function sanremoParts(
   const custom = firmware !== 'standard';
   let care: SanremoPartState = 'hidden';
   if (custom) {
-    care = firmware === 'detected' ? 'open' : 'locked';
+    care = careLock(firmware, reach) ? 'locked' : 'open';
   }
   return {
     temperatures: reach === 'read' ? 'open' : 'locked',
@@ -75,6 +75,22 @@ export function sanremoParts(
     profiles: custom ? 'open' : 'hidden',
     care,
   };
+}
+
+/** Why care waits, as a text key; empty when it may send. Away is said first. */
+export function careLock(
+  firmware: SanremoFirmwareState,
+  reach: SanremoReach,
+): string {
+  if (reach === 'away') {
+    return 'SANREMO_MACHINE_AWAY';
+  }
+  return firmware === 'detected' ? '' : 'SANREMO_MACHINE_CARE_NOT_DETECTED';
+}
+
+/** A dropped socket makes what was read old: it may have changed at the machine. */
+export function goesAway(reach: SanremoReach, wentOffline: boolean): boolean {
+  return reach === 'read' && wentOffline;
 }
 
 /**
