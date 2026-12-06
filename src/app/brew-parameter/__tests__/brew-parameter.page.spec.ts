@@ -44,6 +44,12 @@ describe('BrewParameterPage', () => {
  */
 describe('the parameter pages', () => {
   async function openAt<T>(page: Type<T>, base: string, sub: string) {
+    const harness = await harnessFor(page, base, sub);
+    return harness.navigateByUrl(base, page);
+  }
+
+  /** A router with `page` at `base` and the pages `subs` below it. */
+  function harnessFor<T>(page: Type<T>, base: string, ...subs: string[]) {
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
@@ -53,14 +59,13 @@ describe('the parameter pages', () => {
             path: base.slice(1),
             children: [
               { path: '', component: page },
-              { path: sub, component: SubPage },
+              ...subs.map((path) => ({ path, component: SubPage })),
             ],
           },
         ]),
       ],
     });
-    const harness = await RouterTestingHarness.create();
-    return harness.navigateByUrl(base, page);
+    return RouterTestingHarness.create();
   }
 
   /** Runs `open` and waits for the navigation it starts. */
@@ -99,6 +104,33 @@ describe('the parameter pages', () => {
     expect(await urlAfter(() => page.openManageParameters())).toBe(
       '/home/profile/brew-parameter/manage',
     );
+  });
+
+  it('open each brew page from its tile', async () => {
+    const base = '/home/brews/brew-parameter';
+    const tiles: Record<string, string> = {
+      NAV_MANAGE_PARAMETERS: 'manage',
+      NAV_SORT_PARAMETERS: 'sort',
+      NAV_DEFAULT_PARAMETERS: 'default',
+      NAV_REPEAT_PARAMETERS: 'repeat',
+      NAV_LIST_VIEW_CUSTOM_PARAMETERS: 'listview',
+    };
+    const harness = await harnessFor(
+      BrewParameterPage,
+      base,
+      ...Object.values(tiles),
+    );
+
+    for (const [name, sub] of Object.entries(tiles)) {
+      await harness.navigateByUrl(base, BrewParameterPage);
+      const tile = [
+        ...harness.routeNativeElement.querySelectorAll<HTMLElement>(
+          'ion-card[button]',
+        ),
+      ].find((card) => accessibleName(card) === name);
+
+      expect(await urlAfter(() => tile.click())).toBe(`${base}/${sub}`);
+    }
   });
 
   it('open the bean pages in the Beans tab', async () => {
