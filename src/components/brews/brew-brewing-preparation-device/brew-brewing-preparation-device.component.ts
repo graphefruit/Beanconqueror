@@ -10,6 +10,7 @@ import {
   OnInit,
   Output,
   signal,
+  Type,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -125,7 +126,7 @@ import {
 } from '../../../stores/sanremo/slot-journal-rules';
 import {
   ChoiceSheetComponent,
-  CHOSEN_ROLE,
+  openChosen,
 } from '../../ui/choice-sheet/choice-sheet.component';
 import { BrewBrewingComponent } from '../brew-brewing/brew-brewing.component';
 import { SanremoPlaceSheetComponent } from './sanremo-place-sheet.component';
@@ -549,21 +550,16 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   /** A sheet as high as its content on a phone, a centred dialog on a tablet. */
-  private async openSheet<T>(
-    component: unknown,
+  private openSheet<T>(
+    component: Type<unknown>,
     componentProps: Record<string, unknown>,
   ): Promise<T | undefined> {
-    const modal = await this.modalController.create({
-      component: component as never,
-      cssClass: 'bq-sheet',
-      ...(this.injector.get(TabletLayoutService).tablet()
-        ? {}
-        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+    return openChosen<T>(
+      this.modalController,
+      this.injector.get(TabletLayoutService).tablet(),
+      component,
       componentProps,
-    });
-    await modal.present();
-    const { data, role } = await modal.onWillDismiss<T>();
-    return role === CHOSEN_ROLE ? data : undefined;
+    );
   }
 
   public sanremoYOUModeSelected() {

@@ -10,6 +10,7 @@ import {
   linkedSignal,
   OnInit,
   output,
+  Type,
 } from '@angular/core';
 import {
   form,
@@ -54,6 +55,7 @@ import {
   ChoiceOption,
   ChoiceSheetComponent,
   CHOSEN_ROLE,
+  openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { MultiChipGroupComponent } from '../../../components/ui/multi-chip-group/multi-chip-group.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
@@ -698,21 +700,16 @@ export class PreparationFormComponent implements OnInit {
   }
 
   /** A sheet of the form: the value it was closed with, if one was chosen. */
-  private async sheet<T>(
-    component: unknown,
+  private sheet<T>(
+    component: Type<unknown>,
     componentProps: Record<string, unknown>,
   ): Promise<T | undefined> {
-    const sheet = await this.modalController.create({
-      component: component as typeof ChoiceSheetComponent,
-      cssClass: 'bq-sheet',
-      ...(this.tabletLayout.tablet()
-        ? {}
-        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+    return openChosen<T>(
+      this.modalController,
+      this.tabletLayout.tablet(),
+      component,
       componentProps,
-    });
-    await sheet.present();
-    const { data, role } = await sheet.onWillDismiss<T>();
-    return role === CHOSEN_ROLE ? data : undefined;
+    );
   }
 
   private focusRow(id: string): void {
