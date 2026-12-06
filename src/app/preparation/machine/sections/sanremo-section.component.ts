@@ -25,6 +25,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   SANREMO_STEAM_PRESSURE_RANGE,
   SANREMO_TEMPERATURE_RANGE,
+  SanremoApiError,
   sanremoErrorKey,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
 import { YoumodCommand } from '../../../../classes/preparationDevice/sanremo/youmod-channel';
@@ -46,6 +47,7 @@ import {
   firmwareState,
   goesAway,
   machineReport,
+  readIncomplete,
   readsAgain,
   SANREMO_DECK_LIGHT,
   SANREMO_DECK_LIGHT_DEFAULT,
@@ -57,6 +59,7 @@ import {
   SanremoSetpointKey,
   SanremoSetpoints,
   scheduleWindows,
+  setpointsRead,
 } from '../../../../stores/sanremo/sanremo-machine-rules';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import {
@@ -80,6 +83,18 @@ import {
   SanremoTempRow,
   SanremoTempSheetComponent,
 } from '../sanremo/sanremo-temp-sheet.component';
+
+const TARGETS = { coffee: 'coffeBoiler', group: 'group' } as const;
+
+/** One setpoint as the machine holds it. */
+function readSetpoint(
+  device: SanremoMachine['device'],
+  key: SanremoSetpointKey,
+): Promise<number> {
+  return key === 'steam'
+    ? device.getSteamPressure()
+    : device.getApiTemperature(TARGETS[key]);
+}
 
 const ENERGY_KEYS: Readonly<Record<YoumodEcoMode, string>> = {
   ready: 'SANREMO_MACHINE_ENERGY_READY',
@@ -150,11 +165,10 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
         <button
           type="button"
           class="m-navrow"
-          [attr.aria-haspopup]="
-            parts().temperatures === 'open' ? 'dialog' : null
-          "
-          [attr.aria-disabled]="parts().temperatures !== 'open'"
-          (click)="openTemperatures()"
+          [attr.aria-haspopup]="row.open ? 'dialog' : null"
+          [attr.aria-disabled]="row.idle"
+          [attr.aria-label]="row.said"
+          (click)="openTemperatures(row.key)"
         >
           <span class="m-texts">
             <span class="m-label">{{ row.label }}</span>
@@ -344,10 +358,25 @@ export class MachineSanremoSectionComponent {
   });
 
   private readonly board = signal('');
-  private readonly setpoints = signal<SanremoSetpoints | undefined>(undefined);
+  /** What the machine gave; a value it refused or garbled stays out. */
+  private readonly setpoints = signal<Partial<SanremoSetpoints> | undefined>(
+    undefined,
+  );
+  /** The setpoint a tap on its "not readable" row asks for again. */
+  private readonly asking = signal<SanremoSetpointKey | undefined>(undefined);
+  private readonly scheduleUnreadable = signal(false);
+  /** The schedule page may have read the scheduler since. */
+  private readonly incomplete = computed(() =>
+    readIncomplete(
+      this.setpoints(),
+      this.scheduleUnreadable() && !this.machine()?.scheduler(),
+    ),
+  );
   protected readonly reach = signal<SanremoReach>('reading');
   /** The last outcome of a read, so only a change is told. */
   private settled: SanremoReach = 'reading';
+  /** The board version is asked once per machine that answered, not with each read. */
+  private boardAsked = false;
   protected readonly checking = signal(false);
   protected readonly parts = computed(() =>
     sanremoParts(this.state(), this.reach()),
@@ -455,26 +484,44 @@ export class MachineSanremoSectionComponent {
       this.reach() === 'away'
         ? 'SANREMO_MACHINE_AWAY'
         : 'SANREMO_MACHINE_READING';
+    const reached = this.parts().temperatures === 'open';
     return this.sheetRows().map((row) => {
-      let value = this.text(waiting);
-      if (set && row.key === 'steam') {
+      const held = set?.[row.key];
+      const asking = this.asking() === row.key;
+      // A gap the machine was reached for is read again on a tap.
+      const unreadable = held === undefined && !!set && reached && !asking;
+      let value: string;
+      if (unreadable) {
+        value = this.text('SANREMO_MACHINE_UNREADABLE');
+      } else if (held === undefined) {
+        // While the machine is asked again, a gap says so instead of "not readable".
+        value = this.text(asking ? 'SANREMO_MACHINE_READING' : waiting);
+      } else if (row.key === 'steam') {
         value = [
-          this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(set.steam) }),
+          this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(held) }),
           actual.steam,
         ]
           .filter(Boolean)
           .join(' · ');
-      } else if (set) {
+      } else {
         value = actual[row.key]
           ? this.text('SANREMO_MACHINE_SET_ACTUAL', {
-              set: decimal(set[row.key]),
+              set: decimal(held),
               actual: actual[row.key],
             })
-          : this.text('SANREMO_MACHINE_SET_ONLY', {
-              set: row.format(set[row.key]),
-            });
+          : this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(held) });
       }
-      return { key: row.key, label: row.label, value };
+      return {
+        key: row.key,
+        label: row.label,
+        value,
+        open: reached && held !== undefined,
+        /** A tap does nothing but say why. */
+        idle: !reached || asking,
+        said: unreadable
+          ? this.text('SANREMO_MACHINE_UNREADABLE_SAID', { label: row.label })
+          : null,
+      };
     });
   });
 
@@ -541,7 +588,7 @@ export class MachineSanremoSectionComponent {
         if (goesAway(this.reach(), wasOnline && !online)) {
           this.setpoints.set(undefined);
           this.settle('away');
-        } else if (readsAgain(this.reach(), online)) {
+        } else if (online && readsAgain(this.reach(), this.incomplete())) {
           void this.read();
         }
         wasOnline = online;
@@ -568,7 +615,10 @@ export class MachineSanremoSectionComponent {
       this.machines.use(this.preparation().config.uuid, this.destroyRef),
     );
     this.setpoints.set(undefined);
+    this.asking.set(undefined);
+    this.scheduleUnreadable.set(false);
     this.board.set('');
+    this.boardAsked = false;
     void this.read();
   }
 
@@ -583,33 +633,48 @@ export class MachineSanremoSectionComponent {
     const current = () => this.machine() === machine;
     this.reach.set('reading');
     const device = machine.device;
-    device
-      .getIdInfo()
-      .then((info) => {
+    if (!this.boardAsked) {
+      device
+        .getIdInfo()
+        .then((info) => {
+          if (current()) {
+            this.board.set(info.fwBoard);
+          }
+        })
+        .catch(() => undefined);
+    }
+    // The device logs which path failed and why.
+    void machine
+      .readScheduler()
+      .then(
+        () => false,
+        () => true,
+      )
+      .then((unreadable) => {
         if (current()) {
-          this.board.set(info.fwBoard);
+          this.scheduleUnreadable.set(unreadable);
         }
-      })
-      .catch(() => undefined);
-    machine.readScheduler().catch(() => undefined);
-    try {
-      const [coffee, group, steam] = await Promise.all([
-        device.getApiTemperature('coffeBoiler'),
-        device.getApiTemperature('group'),
-        device.getSteamPressure(),
-      ]);
-      if (current()) {
-        this.setpoints.set({ coffee, group, steam });
-        this.settle('read');
-      }
-    } catch {
-      if (current()) {
-        this.settle('away');
-        // It came up while this read waited: once more, never in a loop.
-        if (readsAgain(this.reach(), !wasOnline && this.online())) {
-          void this.read();
-        }
-      }
+      });
+    const [coffee, group, steam] = await Promise.allSettled([
+      device.getApiTemperature('coffeBoiler'),
+      device.getApiTemperature('group'),
+      device.getSteamPressure(),
+    ]);
+    if (!current()) {
+      return;
+    }
+    const { reach, values } = setpointsRead({ coffee, group, steam });
+    if (reach === 'read') {
+      this.boardAsked = true;
+      this.setpoints.set(values);
+      this.settle('read');
+      return;
+    }
+    this.setpoints.set(undefined);
+    this.settle('away');
+    // It came up while this read waited: once more, never in a loop.
+    if (!wasOnline && this.online()) {
+      void this.read();
     }
   }
 
@@ -629,7 +694,7 @@ export class MachineSanremoSectionComponent {
       if (!device.isConnected()) {
         await device.connectToSocket();
       }
-      if (this.reach() === 'away') {
+      if (readsAgain(this.reach(), this.incomplete())) {
         void this.read();
       }
     } catch {
@@ -640,33 +705,99 @@ export class MachineSanremoSectionComponent {
     this.checking.set(false);
   }
 
-  protected async openTemperatures(): Promise<void> {
+  /** A value it could not read is asked again; only a second refusal is told. */
+  protected async openTemperatures(key: SanremoSetpointKey): Promise<void> {
+    if (this.asking()) {
+      return;
+    }
+    if (this.reach() === 'read' && this.setpoints()?.[key] === undefined) {
+      await this.readAgain(key);
+    }
     const machine = this.machine();
     const values = this.setpoints();
-    if (this.parts().temperatures !== 'open' || !machine || !values) {
+    if (
+      this.parts().temperatures !== 'open' ||
+      !machine ||
+      values?.[key] === undefined
+    ) {
       this.sayLocked();
       return;
     }
+    // The page learns each value at once, so a sheet swiped away loses none.
     const write: SanremoSetpointWrite = async (key, value) => {
       const device = machine.device;
       if (key === 'steam') {
         await device.setSteamPressure(value);
-        return device.getSteamPressure();
+      } else {
+        await device.setApiTemperature(TARGETS[key], value);
       }
-      const target = key === 'coffee' ? 'coffeBoiler' : 'group';
-      await device.setApiTemperature(target, value);
-      return device.getApiTemperature(target);
+      const [readBack] = await Promise.allSettled([readSetpoint(device, key)]);
+      // A value it took but did not read back is asked for again, like any gap.
+      this.hold(
+        machine,
+        key,
+        readBack.status === 'fulfilled' ? readBack.value : undefined,
+      );
+      return readBack;
     };
-    const { data } = await openSrSheet<SanremoSetpoints>(
+    await openSrSheet(
       this.modalController,
       this.tablet.tablet(),
       SanremoTempSheetComponent,
-      { rows: this.sheetRows(), values, write },
+      {
+        rows: this.sheetRows().filter((row) => values[row.key] !== undefined),
+        values,
+        write,
+      },
       this.text('SANREMO_MACHINE_TEMPERATURES'),
     );
-    if (data) {
-      this.setpoints.set(data);
+  }
+
+  /** Only the value asked for; the result is said once, a refusal by the toast. */
+  private async readAgain(key: SanremoSetpointKey): Promise<void> {
+    const machine = this.machine();
+    this.asking.set(key);
+    const [result] = await Promise.allSettled([
+      readSetpoint(machine.device, key),
+    ]);
+    this.asking.set(undefined);
+    // Only a refusal is an answer; anything else may mean the machine is gone.
+    if (
+      result.status === 'rejected' &&
+      !(
+        result.reason instanceof SanremoApiError &&
+        result.reason.code === 'REJECTED'
+      )
+    ) {
+      await this.read();
+      return;
     }
+    if (
+      result.status === 'fulfilled' &&
+      this.hold(machine, key, result.value)
+    ) {
+      const row = this.sheetRows().find((each) => each.key === key);
+      this.announcer.announce(
+        this.text('SANREMO_MACHINE_VALUE_READ', {
+          label: row.label,
+          value: row.format(result.value),
+        }),
+      );
+    }
+  }
+
+  /** Whether the page now shows what this machine holds for the key. */
+  private hold(
+    machine: SanremoMachine,
+    key: SanremoSetpointKey,
+    value: number | undefined,
+  ): boolean {
+    // Gone or replaced meanwhile: its next read brings everything.
+    if (this.machine() !== machine || !this.setpoints()) {
+      return false;
+    }
+    this.setpoints.update((set) => ({ ...set, [key]: value }));
+    return true;
   }
 
   protected async openSchedule(): Promise<void> {
@@ -679,10 +810,13 @@ export class MachineSanremoSectionComponent {
 
   /** A greyed-out row says why, as the care rows do. */
   private sayLocked(): void {
+    const reach = this.reach();
     void this.toast.showInfoToast(
-      this.reach() === 'away'
+      reach === 'away'
         ? 'SANREMO_MACHINE_AWAY'
-        : 'SANREMO_MACHINE_READING',
+        : reach === 'read'
+          ? 'SANREMO_MACHINE_UNREADABLE'
+          : 'SANREMO_MACHINE_READING',
     );
   }
 
@@ -841,7 +975,11 @@ export class MachineSanremoSectionComponent {
   private scheduleLine(): string {
     const scheduler = this.machine()?.scheduler();
     if (!scheduler) {
-      return this.text('SANREMO_MACHINE_READING');
+      return this.text(
+        this.scheduleUnreadable()
+          ? 'SANREMO_MACHINE_UNREADABLE'
+          : 'SANREMO_MACHINE_READING',
+      );
     }
     const windows = scheduleWindows(scheduler);
     const parts = [

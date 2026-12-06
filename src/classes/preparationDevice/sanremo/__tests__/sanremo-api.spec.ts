@@ -117,6 +117,18 @@ describe('Sanremo official Local API', () => {
       ).toBe('BAD_ANSWER');
     });
 
+    it('names a read the machine refuses, as a Sanremo YOU does for the coffee boiler', () => {
+      expect(
+        errorCode(() =>
+          parseSanremoTemperature({ result: false }, 'coffeBoiler'),
+        ),
+      ).toBe('REJECTED');
+      expect(
+        errorCode(() => parseSanremoSteamPressure({ result: false })),
+      ).toBe('REJECTED');
+      expect(parseSanremoSteamPressure({ steamPressure: 0.9 })).toBe(0.9);
+    });
+
     it('sets in tenths from 80.0 to 110.0 °C', () => {
       expect(sanremoSetTemperaturePath('group', 94.2)).toBe(
         '/api/temperature/group/942',

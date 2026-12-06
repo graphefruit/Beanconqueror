@@ -127,15 +127,12 @@ export function parseSanremoTemperature(
   data: unknown,
   target: SanremoTemperatureTarget,
 ): number {
-  return number(
-    record(data),
-    target === 'group' ? 'tempGroup' : 'coffeeBoiler',
-  );
+  return reading(data, target === 'group' ? 'tempGroup' : 'coffeeBoiler');
 }
 
 /** bar, as the documented example shows (1.5). */
 export function parseSanremoSteamPressure(data: unknown): number {
-  return number(record(data), 'steamPressure');
+  return reading(data, 'steamPressure');
 }
 
 export function parseSanremoName(data: unknown): string {
@@ -342,6 +339,15 @@ function record(data: unknown): Record<string, unknown> {
     throw new SanremoApiError('BAD_ANSWER', typeof data);
   }
   return data as Record<string, unknown>;
+}
+
+/** A machine may refuse a read with {"result":false}, as a Sanremo YOU does for its coffee boiler. */
+function reading(data: unknown, key: string): number {
+  const answer = record(data);
+  if (answer.result === false && !(key in answer)) {
+    throw new SanremoApiError('REJECTED', key);
+  }
+  return number(answer, key);
 }
 
 function number(answer: Record<string, unknown>, key: string): number {
