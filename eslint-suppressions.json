@@ -1493,9 +1493,6 @@
   "src/classes/devices/common/logger.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
-    },
-    "no-constant-condition": {
-      "count": 1
     }
   },
   "src/classes/devices/decentScale.ts": {
