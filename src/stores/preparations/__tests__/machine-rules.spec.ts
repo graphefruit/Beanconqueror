@@ -274,8 +274,8 @@ describe('machinePageSections', () => {
 });
 
 describe('lagEntries', () => {
-  it('reads every program of a Sanremo YOU from its shots', () => {
-    const brews = [
+  it('reads every program of a Sanremo YOU from its barista shots', () => {
+    const shots = [
       shot('P1', 36, 36.2, 1),
       shot('P1', 36, 35.9, 2),
       shot('P1', 36, 36.1, 3),
@@ -289,7 +289,8 @@ describe('lagEntries', () => {
         residualLagTimeP2: 0,
         residualLagTime: 0,
       }),
-      brews,
+      [],
+      shots,
       'm1',
     );
 
@@ -330,6 +331,7 @@ describe('lagEntries', () => {
     const entries = lagEntries(
       device(PreparationDeviceType.MOVE2, { residualLagTime: 0.6 }),
       [shot('', 36, 36.4, 1)],
+      [],
       'm1',
     );
 
@@ -349,10 +351,11 @@ describe('lagEntries', () => {
 
   it('falls back to the value of the machine where none is set', () => {
     expect(
-      lagEntries(device(PreparationDeviceType.MOVE2, {}), [], 'm1')[0].seconds,
+      lagEntries(device(PreparationDeviceType.MOVE2, {}), [], [], 'm1')[0]
+        .seconds,
     ).toBe(0.9);
     expect(
-      lagEntries(device(PreparationDeviceType.XENIA, {}), [], 'm1')[0],
+      lagEntries(device(PreparationDeviceType.XENIA, {}), [], [], 'm1')[0],
     ).toEqual(
       jasmine.objectContaining({ key: 'preset', seconds: 1.35, reset: 1.35 }),
     );
@@ -360,7 +363,7 @@ describe('lagEntries', () => {
 
   it('has no lag for a machine that only imports', () => {
     expect(
-      lagEntries(device(PreparationDeviceType.GAGGIMATE), [], 'm1'),
+      lagEntries(device(PreparationDeviceType.GAGGIMATE), [], [], 'm1'),
     ).toEqual([]);
   });
 });

@@ -10,6 +10,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIToast } from '../../../../services/uiToast';
+import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { MachineLagSheetComponent } from '../machine-lag-sheet.component';
@@ -33,8 +34,10 @@ describe('MachineWrites and MachineLags', () => {
   let announceUndone: jasmine.Spy;
   let sheet: { data?: unknown; role?: string };
   let create: jasmine.Spy;
+  let baristaShots: unknown[];
 
   beforeEach(() => {
+    baristaShots = [];
     saveConnectedDevice = jasmine
       .createSpy('saveConnectedDevice')
       .and.resolveTo(true);
@@ -59,6 +62,10 @@ describe('MachineWrites and MachineLags', () => {
         { provide: ModalController, useValue: { create } },
         { provide: TabletLayoutService, useValue: { tablet: () => true } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        {
+          provide: BaristamodeBrewStore,
+          useValue: { entries: () => baristaShots },
+        },
       ],
     });
     TestBed.inject(TranslateService).use('de');
@@ -160,5 +167,22 @@ describe('MachineWrites and MachineLags', () => {
     const before = saveConnectedDevice.calls.count();
     await lags.open(preparation, shown[1], false);
     expect(saveConnectedDevice.calls.count()).toBe(before);
+  });
+
+  it('reads the programs of a Sanremo YOU from the shots of the barista mode', () => {
+    // Only the barista mode stores a shot with its program and target weight.
+    baristaShots = [1, 2, 3, 4, 5].map((at) => ({
+      config: { uuid: `s${at}`, unix_timestamp: at },
+      method_of_preparation: 'm1',
+      pressure_profile: 'P1',
+      desired_beverage_quantity: 36,
+      brew_beverage_quantity: 36.2,
+    }));
+
+    const shown = TestBed.inject(MachineLags).of(method({}));
+
+    expect(shown[0].entry.misses).toEqual([0.2, 0.2, 0.2, 0.2, 0.2]);
+    expect(shown[0].entry.summary.state).toBe('settled');
+    expect(shown[1].entry.summary.state).toBe('learning');
   });
 });

@@ -12,6 +12,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
+import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
@@ -101,6 +102,7 @@ describe('MachinePage', () => {
           provide: BrewUsageStore,
           useValue: { storedBrewsOf: () => [] },
         },
+        { provide: BaristamodeBrewStore, useValue: { entries: () => [] } },
         {
           provide: ActivatedRoute,
           useValue: {

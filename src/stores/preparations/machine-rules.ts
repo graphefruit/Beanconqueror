@@ -277,12 +277,15 @@ function entry(
 /**
  * The lags of the machine of method `preparationUuid` with how its stored
  * shots hit their target. A Sanremo YOU learns one per program in the barista
- * mode and has one more for the brew form, which the user sets; a Move 2 has
- * one the user sets, a Xenia a preset. Each reads as its machine reads it.
+ * mode, read from `baristaShots` (only those carry program and target), and
+ * has one more for the brew form, which the user sets; a Move 2 has one the
+ * user sets, read from `storedBrews`, a Xenia a preset. Each reads as its
+ * machine reads it.
  */
 export function lagEntries(
   device: Connection,
   storedBrews: readonly unknown[],
+  baristaShots: readonly unknown[],
   preparationUuid: string,
 ): LagEntry[] {
   const params = (device.customParams ?? {}) as Params;
@@ -298,7 +301,7 @@ export function lagEntries(
             SANREMO_LAG,
             0,
             true,
-            lagShots(storedBrews, preparationUuid, key),
+            lagShots(baristaShots, preparationUuid, key),
           );
         }),
         entry(
