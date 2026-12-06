@@ -1,5 +1,6 @@
 import {
   sanremoAlarmKeys,
+  SanremoApiError,
   SanremoScheduler,
   SanremoSchedulerSlot,
   sanremoWarningKeys,
@@ -186,15 +187,43 @@ const SETPOINT_KEYS: readonly SanremoSetpointKey[] = [
   'steam',
 ];
 
+/**
+ * The three setpoints are read one by one: a value the machine refuses or
+ * answers unreadably stays out, the others are shown. Away only when no
+ * read got any answer at all.
+ */
+export function setpointsRead(
+  results: Readonly<Record<SanremoSetpointKey, PromiseSettledResult<number>>>,
+): { reach: 'read' | 'away'; values: Partial<SanremoSetpoints> } {
+  const values: Partial<Record<SanremoSetpointKey, number>> = {};
+  let answered = false;
+  for (const key of SETPOINT_KEYS) {
+    const result = results[key];
+    if (result.status === 'fulfilled') {
+      values[key] = result.value;
+      answered = true;
+    } else {
+      const reason: unknown = result.reason;
+      answered ||=
+        reason instanceof SanremoApiError && reason.code !== 'UNREACHABLE';
+    }
+  }
+  return { reach: answered ? 'read' : 'away', values };
+}
+
 /** Steps are tenths; anything smaller is no change. */
 const SAME = 0.05;
 
+/** Only values both sides hold; a value the machine did not give is never sent. */
 export function changedSetpoints(
-  before: SanremoSetpoints,
-  after: SanremoSetpoints,
+  before: Partial<SanremoSetpoints>,
+  after: Partial<SanremoSetpoints>,
 ): SanremoSetpointKey[] {
   return SETPOINT_KEYS.filter(
-    (key) => Math.abs(after[key] - before[key]) >= SAME,
+    (key) =>
+      before[key] !== undefined &&
+      after[key] !== undefined &&
+      Math.abs(after[key] - before[key]) >= SAME,
   );
 }
 

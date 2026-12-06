@@ -57,6 +57,7 @@ import {
   SanremoSetpointKey,
   SanremoSetpoints,
   scheduleWindows,
+  setpointsRead,
 } from '../../../../stores/sanremo/sanremo-machine-rules';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import {
@@ -150,11 +151,9 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
         <button
           type="button"
           class="m-navrow"
-          [attr.aria-haspopup]="
-            parts().temperatures === 'open' ? 'dialog' : null
-          "
-          [attr.aria-disabled]="parts().temperatures !== 'open'"
-          (click)="openTemperatures()"
+          [attr.aria-haspopup]="row.open ? 'dialog' : null"
+          [attr.aria-disabled]="!row.open"
+          (click)="openTemperatures(row.open)"
         >
           <span class="m-texts">
             <span class="m-label">{{ row.label }}</span>
@@ -344,7 +343,11 @@ export class MachineSanremoSectionComponent {
   });
 
   private readonly board = signal('');
-  private readonly setpoints = signal<SanremoSetpoints | undefined>(undefined);
+  /** What the machine gave; a value it refused or garbled stays out. */
+  private readonly setpoints = signal<Partial<SanremoSetpoints> | undefined>(
+    undefined,
+  );
+  private readonly scheduleUnreadable = signal(false);
   protected readonly reach = signal<SanremoReach>('reading');
   /** The last outcome of a read, so only a change is told. */
   private settled: SanremoReach = 'reading';
@@ -455,9 +458,12 @@ export class MachineSanremoSectionComponent {
       this.reach() === 'away'
         ? 'SANREMO_MACHINE_AWAY'
         : 'SANREMO_MACHINE_READING';
+    const open = this.parts().temperatures === 'open';
     return this.sheetRows().map((row) => {
       let value = this.text(waiting);
-      if (set && row.key === 'steam') {
+      if (set && set[row.key] === undefined) {
+        value = this.text('SANREMO_MACHINE_UNREADABLE');
+      } else if (set && row.key === 'steam') {
         value = [
           this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(set.steam) }),
           actual.steam,
@@ -474,7 +480,12 @@ export class MachineSanremoSectionComponent {
               set: row.format(set[row.key]),
             });
       }
-      return { key: row.key, label: row.label, value };
+      return {
+        key: row.key,
+        label: row.label,
+        value,
+        open: open && set?.[row.key] !== undefined,
+      };
     });
   });
 
@@ -568,6 +579,7 @@ export class MachineSanremoSectionComponent {
       this.machines.use(this.preparation().config.uuid, this.destroyRef),
     );
     this.setpoints.set(undefined);
+    this.scheduleUnreadable.set(false);
     this.board.set('');
     void this.read();
   }
@@ -591,25 +603,36 @@ export class MachineSanremoSectionComponent {
         }
       })
       .catch(() => undefined);
-    machine.readScheduler().catch(() => undefined);
-    try {
-      const [coffee, group, steam] = await Promise.all([
-        device.getApiTemperature('coffeBoiler'),
-        device.getApiTemperature('group'),
-        device.getSteamPressure(),
-      ]);
-      if (current()) {
-        this.setpoints.set({ coffee, group, steam });
-        this.settle('read');
-      }
-    } catch {
-      if (current()) {
-        this.settle('away');
-        // It came up while this read waited: once more, never in a loop.
-        if (readsAgain(this.reach(), !wasOnline && this.online())) {
-          void this.read();
+    // The device logs which path failed and why.
+    void machine
+      .readScheduler()
+      .then(
+        () => false,
+        () => true,
+      )
+      .then((unreadable) => {
+        if (current()) {
+          this.scheduleUnreadable.set(unreadable);
         }
-      }
+      });
+    const [coffee, group, steam] = await Promise.allSettled([
+      device.getApiTemperature('coffeBoiler'),
+      device.getApiTemperature('group'),
+      device.getSteamPressure(),
+    ]);
+    if (!current()) {
+      return;
+    }
+    const { reach, values } = setpointsRead({ coffee, group, steam });
+    if (reach === 'read') {
+      this.setpoints.set(values);
+      this.settle('read');
+      return;
+    }
+    this.settle('away');
+    // It came up while this read waited: once more, never in a loop.
+    if (readsAgain(this.reach(), !wasOnline && this.online())) {
+      void this.read();
     }
   }
 
@@ -640,10 +663,10 @@ export class MachineSanremoSectionComponent {
     this.checking.set(false);
   }
 
-  protected async openTemperatures(): Promise<void> {
+  protected async openTemperatures(open: boolean): Promise<void> {
     const machine = this.machine();
     const values = this.setpoints();
-    if (this.parts().temperatures !== 'open' || !machine || !values) {
+    if (!open || !machine || !values) {
       this.sayLocked();
       return;
     }
@@ -657,11 +680,15 @@ export class MachineSanremoSectionComponent {
       await device.setApiTemperature(target, value);
       return device.getApiTemperature(target);
     };
-    const { data } = await openSrSheet<SanremoSetpoints>(
+    const { data } = await openSrSheet<Partial<SanremoSetpoints>>(
       this.modalController,
       this.tablet.tablet(),
       SanremoTempSheetComponent,
-      { rows: this.sheetRows(), values, write },
+      {
+        rows: this.sheetRows().filter((row) => values[row.key] !== undefined),
+        values,
+        write,
+      },
       this.text('SANREMO_MACHINE_TEMPERATURES'),
     );
     if (data) {
@@ -679,10 +706,13 @@ export class MachineSanremoSectionComponent {
 
   /** A greyed-out row says why, as the care rows do. */
   private sayLocked(): void {
+    const reach = this.reach();
     void this.toast.showInfoToast(
-      this.reach() === 'away'
+      reach === 'away'
         ? 'SANREMO_MACHINE_AWAY'
-        : 'SANREMO_MACHINE_READING',
+        : reach === 'read'
+          ? 'SANREMO_MACHINE_UNREADABLE'
+          : 'SANREMO_MACHINE_READING',
     );
   }
 
@@ -841,7 +871,11 @@ export class MachineSanremoSectionComponent {
   private scheduleLine(): string {
     const scheduler = this.machine()?.scheduler();
     if (!scheduler) {
-      return this.text('SANREMO_MACHINE_READING');
+      return this.text(
+        this.scheduleUnreadable()
+          ? 'SANREMO_MACHINE_UNREADABLE'
+          : 'SANREMO_MACHINE_READING',
+      );
     }
     const windows = scheduleWindows(scheduler);
     const parts = [

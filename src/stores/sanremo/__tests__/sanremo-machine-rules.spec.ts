@@ -1,4 +1,7 @@
-import { SanremoScheduler } from '../../../classes/preparationDevice/sanremo/sanremo-api';
+import {
+  SanremoApiError,
+  SanremoScheduler,
+} from '../../../classes/preparationDevice/sanremo/sanremo-api';
 import {
   careLock,
   careState,
@@ -15,6 +18,7 @@ import {
   sanremoTelemetry,
   scheduleWindows,
   setpointOutcome,
+  setpointsRead,
   suggestedFirmware,
 } from '../sanremo-machine-rules';
 
@@ -221,6 +225,45 @@ describe('sanremo machine rules', () => {
       expect(
         changedSetpoints(before, { coffee: 94, group: 92, steam: 1.2 }),
       ).toEqual(['coffee', 'steam']);
+      expect(
+        changedSetpoints({ group: 92 }, { coffee: 94, group: 93 }),
+      ).toEqual(['group']);
+    });
+
+    it('keeps each value the machine gave and calls it away only when it answered nothing', () => {
+      const ok = (value: number): PromiseSettledResult<number> => ({
+        status: 'fulfilled',
+        value,
+      });
+      const failed = (
+        code: 'UNREACHABLE' | 'REJECTED',
+      ): PromiseSettledResult<number> => ({
+        status: 'rejected',
+        reason: new SanremoApiError(code),
+      });
+
+      expect(
+        setpointsRead({
+          coffee: failed('REJECTED'),
+          group: ok(87),
+          steam: ok(0.9),
+        }),
+      ).toEqual({ reach: 'read', values: { group: 87, steam: 0.9 } });
+      // Refusing every value is still an answer.
+      expect(
+        setpointsRead({
+          coffee: failed('REJECTED'),
+          group: failed('REJECTED'),
+          steam: failed('UNREACHABLE'),
+        }),
+      ).toEqual({ reach: 'read', values: {} });
+      expect(
+        setpointsRead({
+          coffee: failed('UNREACHABLE'),
+          group: failed('UNREACHABLE'),
+          steam: { status: 'rejected', reason: new Error('socket') },
+        }),
+      ).toEqual({ reach: 'away', values: {} });
     });
 
     it('tells a value read back as sent from one the machine holds otherwise', () => {

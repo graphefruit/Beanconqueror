@@ -12,6 +12,7 @@ import { Preparation } from '../../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../../classes/preparationDevice';
 import {
   SanremoApiError,
+  SanremoScheduler,
   SanremoSchedulerSlot,
 } from '../../../../../classes/preparationDevice/sanremo/sanremo-api';
 import { YoumodState } from '../../../../../classes/preparationDevice/sanremo/youmod-telemetry';
@@ -90,6 +91,8 @@ describe('MachineSanremoSectionComponent', () => {
   let use: jasmine.Spy;
   let release: jasmine.Spy;
   let announce: jasmine.Spy;
+  let scheduler: ReturnType<typeof signal<SanremoScheduler | undefined>>;
+  let readScheduler: () => Promise<void>;
 
   beforeEach(() => {
     device = jasmine.createSpyObj('SanremoYOUDevice', [
@@ -124,7 +127,8 @@ describe('MachineSanremoSectionComponent', () => {
     navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     release = jasmine.createSpy('release');
     announce = jasmine.createSpy('announce');
-    const scheduler = signal({
+    readScheduler = () => Promise.resolve();
+    scheduler = signal<SanremoScheduler | undefined>({
       enabled: true,
       slots: [
         WEEKDAYS,
@@ -142,7 +146,7 @@ describe('MachineSanremoSectionComponent', () => {
             youmod,
             telemetry,
             scheduler,
-            readScheduler: () => Promise.resolve(),
+            readScheduler: () => readScheduler(),
             device,
             release,
           }
@@ -196,6 +200,12 @@ describe('MachineSanremoSectionComponent', () => {
     return [...element.querySelectorAll<HTMLButtonElement>('.m-navrow')].find(
       (row) => textOf(row.querySelector('.m-label')) === label,
     );
+  }
+
+  /** A machine that answers nothing. */
+  function away() {
+    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    device.getSteamPressure.and.rejectWith(new SanremoApiError('UNREACHABLE'));
   }
 
   function custom() {
@@ -279,13 +289,14 @@ describe('MachineSanremoSectionComponent', () => {
   });
 
   it('reads the machine again once Check again reached it', async () => {
-    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    away();
     const { element, fixture } = await render({ firmware: 'custom' });
     expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain(
       'machine not reachable',
     );
 
     device.getApiTemperature.and.resolveTo(93);
+    device.getSteamPressure.and.resolveTo(1.5);
     [...element.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => textOf(button) === 'Check again')
       .click();
@@ -437,7 +448,7 @@ describe('MachineSanremoSectionComponent', () => {
   });
 
   it('greys out temperatures and schedule while the machine does not answer, with nothing old', async () => {
-    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    away();
     telemetry.set(undefined);
     const { element, fixture } = await render();
     const coffee = rowNamed(element, 'Coffee boiler');
@@ -463,6 +474,52 @@ describe('MachineSanremoSectionComponent', () => {
       ['SANREMO_MACHINE_AWAY'],
       ['SANREMO_MACHINE_AWAY'],
     ]);
+  });
+
+  it('shows what the machine answers when it refuses one value, as a Sanremo YOU does for the coffee boiler', async () => {
+    device.getApiTemperature.and.callFake((target) =>
+      target === 'group'
+        ? Promise.resolve(87)
+        : Promise.reject(new SanremoApiError('REJECTED')),
+    );
+    device.getSteamPressure.and.resolveTo(0.9);
+    const { element, fixture } = await render();
+
+    const coffee = rowNamed(element, 'Coffee boiler');
+    expect(textOf(coffee.querySelector('.m-value'))).toBe('not readable');
+    expect(coffee.getAttribute('aria-disabled')).toBe('true');
+    expect(textOf(rowNamed(element, 'Group'))).toContain('Set 87.0');
+    expect(textOf(rowNamed(element, 'Steam pressure'))).toContain(
+      'Set 0.9 bar',
+    );
+    expect(textOf(rowNamed(element, 'Schedule'))).toContain('on · 2 time');
+    expect(textOf(element)).not.toContain('machine not reachable');
+
+    coffee.click();
+    await settle(fixture);
+    expect(modals.created.length).toBe(0);
+    expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+      'SANREMO_MACHINE_UNREADABLE',
+    );
+
+    rowNamed(element, 'Group').click();
+    await settle(fixture);
+    const props = modals.propsOf(SanremoTempSheetComponent);
+    expect(props.values).toEqual({ group: 87, steam: 0.9 });
+    expect((props.rows as { key: string }[]).map((row) => row.key)).toEqual([
+      'group',
+      'steam',
+    ]);
+  });
+
+  it('says the schedule cannot be read when the machine answers it with nothing usable', async () => {
+    readScheduler = () => Promise.reject(new SanremoApiError('BAD_ANSWER'));
+    scheduler.set(undefined);
+    const { element } = await render();
+
+    const schedule = rowNamed(element, 'Schedule');
+    expect(textOf(schedule.querySelector('.m-value'))).toBe('not readable');
+    expect(textOf(rowNamed(element, 'Group'))).toContain('Set 92.0');
   });
 
   it('greys out what it read once the socket drops, and fills in again when the machine is back', async () => {
@@ -493,7 +550,7 @@ describe('MachineSanremoSectionComponent', () => {
   });
 
   it('names the machine being away, not YOUmod, as the reason care waits', async () => {
-    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    away();
     telemetry.set(undefined);
     const { element, fixture } = await render({ firmware: 'custom' });
 
@@ -509,12 +566,13 @@ describe('MachineSanremoSectionComponent', () => {
   });
 
   it('reads the machine again as soon as its socket reports', async () => {
-    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    away();
     telemetry.set(undefined);
     const { element, fixture } = await render();
     expect(device.getSteamPressure).toHaveBeenCalledTimes(1);
 
     device.getApiTemperature.and.resolveTo(93);
+    device.getSteamPressure.and.resolveTo(1.5);
     telemetry.set(ON);
     await settle(fixture);
     await settle(fixture);

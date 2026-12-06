@@ -171,7 +171,8 @@ export class SanremoTempSheetComponent {
   private readonly translate = inject(TranslateService);
 
   public readonly rows = input.required<readonly SanremoTempRow[]>();
-  public readonly values = input.required<SanremoSetpoints>();
+  /** Only what the machine gave; the rows are the same keys. */
+  public readonly values = input.required<Partial<SanremoSetpoints>>();
   public readonly write = input.required<SanremoSetpointWrite>();
 
   protected readonly announce = announceStep();
@@ -181,7 +182,7 @@ export class SanremoTempSheetComponent {
   >({});
   protected readonly sending = signal(false);
   /** What the machine holds now; the next Apply starts from it. */
-  private held: SanremoSetpoints | undefined;
+  private held: Partial<SanremoSetpoints> | undefined;
 
   public constructor() {
     addIcons({ closeOutline });

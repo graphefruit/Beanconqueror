@@ -1802,6 +1802,7 @@
     "SANREMO_MACHINE_AWAY_HINT": "Temperatures, steam pressure and schedule are read once the machine can be reached again. Lag and profiles live in BeanConqueror and stay usable.",
     "SANREMO_MACHINE_THIS_DEVICE": "Address, firmware choice and lag apply on this device. The machine keeps temperatures and schedule itself.",
     "SANREMO_MACHINE_AWAY": "machine not reachable",
+    "SANREMO_MACHINE_UNREADABLE": "not readable",
     "SANREMO_MACHINE_REACHED": "Machine reachable, values read",
     "SANREMO_MACHINE_TEMPERATURES": "Temperatures and steam",
     "SANREMO_MACHINE_COFFEE_BOILER": "Coffee boiler",
