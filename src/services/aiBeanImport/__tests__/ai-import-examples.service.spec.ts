@@ -7,10 +7,7 @@ import {
   createMockTranslateService,
   MockTranslateService,
 } from '../../../test-utils';
-import {
-  AIImportExamplesService,
-  MergedExamples,
-} from '../ai-import-examples.service';
+import { AIImportExamplesService } from '../ai-import-examples.service';
 
 describe('AIImportExamplesService', () => {
   let service: AIImportExamplesService;

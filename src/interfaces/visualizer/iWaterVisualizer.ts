@@ -3,7 +3,6 @@
  */
 import { WATER_UNIT } from '../../enums/water/waterUnit';
 import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
-import { IConfig } from '../objectConfig/iObjectConfig';
 
 export interface IWaterVisualizer {
   name: string;

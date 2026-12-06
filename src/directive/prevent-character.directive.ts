@@ -18,9 +18,6 @@ export class PreventCharacterDirective {
     }
     val = val.replace(/,/g, '.');
 
-    // Emit worked aswell but I don't know what its doing in depth
-    // this.ngModelChange.emit(parseFloat(val));
-
     const parsedFloat: number = parseFloat(val);
     if (Number.isNaN(parsedFloat)) {
       this.model.control?.setValue('');

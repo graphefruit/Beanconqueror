@@ -28,7 +28,6 @@
   "src/app/roasting-section/roasting-section.routes.ts",
   "src/app/water-section/water/water-add/water-add.component.ts",
   "src/classes/brew/baristamodeBrew.ts",
-  "src/classes/brew/brewView.ts",
   "src/classes/devices/acaia/acaia.ts",
   "src/classes/devices/acaia/decoder.ts",
   "src/classes/devices/argosThermometer.ts",

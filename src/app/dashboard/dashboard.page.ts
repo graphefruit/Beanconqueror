@@ -131,10 +131,7 @@ export class DashboardPage {
   public readonly showUnwrappedButton = computed(() => {
     this.clock();
     return showUnwrapped({
-      forced: !!(
-        environment.SHOW_UNWRAPPED ??
-        environment.FEATURES_ACTIVE?.SHOW_UNWRAPPED
-      ),
+      forced: !!environment.SHOW_UNWRAPPED,
       now: new Date(),
       hasDataInYear: (year) => this.unwrappedService.hasUnwrappedData(year),
     });
@@ -172,11 +169,7 @@ export class DashboardPage {
 
   public async openUnwrapped(year: number) {
     let stats = this.unwrappedService.getUnwrappedData(year);
-    if (
-      !stats &&
-      (environment.SHOW_UNWRAPPED ??
-        environment.FEATURES_ACTIVE?.SHOW_UNWRAPPED)
-    ) {
+    if (!stats && environment.SHOW_UNWRAPPED) {
       const availableYears = this.unwrappedService.getAvailableYears();
       if (availableYears.length > 0) {
         stats = this.unwrappedService.getUnwrappedData(availableYears[0]);
