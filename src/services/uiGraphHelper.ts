@@ -92,8 +92,15 @@ export class UIGraphHelper {
       const { files } = await FilePicker.pickFiles({ limit: 1 });
       path = files?.[0]?.path;
     } catch (error) {
-      // Closing the picker rejects as well.
-      this.uiLog.info('No file picked', error);
+      // Closing the picker rejects with this message on Android and iOS.
+      if ((error as Error)?.message === 'pickFiles canceled.') {
+        this.uiLog.info('No file picked', error);
+      } else {
+        this.uiLog.error('File picker failed', error);
+        void this.uiAlert.showMessage(
+          this.translate.instant('ERROR_ON_FILE_READING'),
+        );
+      }
       return undefined;
     }
     if (!path) {

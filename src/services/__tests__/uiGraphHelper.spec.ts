@@ -25,7 +25,6 @@ describe('UIGraphHelper', () => {
       'replaceInternalFileFromText',
     ]);
     uiLog = createMockUILog();
-    uiLog.info = jasmine.createSpy('info');
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
@@ -106,6 +105,22 @@ describe('UIGraphHelper', () => {
       expect(uiAlert.showMessage).not.toHaveBeenCalled();
       expect(uiLog.error).not.toHaveBeenCalled();
       expect(uiLog.info).toHaveBeenCalledOnceWith('No file picked', closed);
+      expect(uiFileHelper.readJSONFile).not.toHaveBeenCalled();
+    });
+
+    it('reports a picker that fails for another reason', async () => {
+      const failure = new Error('Activity not found.');
+      pickFiles.and.rejectWith(failure);
+
+      expect(await helper.chooseFlowProfile()).toBeUndefined();
+
+      expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+        ['ERROR_ON_FILE_READING'],
+      ]);
+      expect(uiLog.error).toHaveBeenCalledOnceWith(
+        'File picker failed',
+        failure,
+      );
       expect(uiFileHelper.readJSONFile).not.toHaveBeenCalled();
     });
 
