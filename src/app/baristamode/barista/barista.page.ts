@@ -12,6 +12,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 
 import {
   IonBackButton,
@@ -71,6 +72,7 @@ import {
   BaristamodeBrewCommands,
   RecordedShot,
 } from '../../../stores/baristamode/baristamode-brew-commands';
+import { stoppedByWeight } from '../../../stores/baristamode/baristamode-brew-rules';
 import { toLegacyShot } from '../../../stores/baristamode/baristamode-brew.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { MillStore } from '../../../stores/mills/mill.store';
@@ -175,6 +177,8 @@ export class BaristaPage implements OnInit, OnDestroy {
       inject(BeanStore).entries(),
       inject(PreparationStore).entries(),
       inject(MillStore).entries(),
+      inject(ActivatedRoute).snapshot.queryParamMap.get('preparation') ??
+        undefined,
     );
     this.data.bean = preselection.bean;
     this.data.method_of_preparation = preselection.preparation;
@@ -471,6 +475,7 @@ export class BaristaPage implements OnInit, OnDestroy {
 
     brewObj.pressure_profile = _data.usedProfile;
     brewObj.desired_beverage_quantity = _data.desiredWeight;
+    brewObj.stopped_by_weight = stoppedByWeight(_data.flowProfile);
 
     brewObj.brew_temperature = _data.brew.brew_temperature;
     brewObj.water_volume_intake = _data.shotData.counterVol;

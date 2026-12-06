@@ -30,7 +30,6 @@ import {
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
 import { YoumodCommand } from '../../../../classes/preparationDevice/sanremo/youmod-channel';
 import { YoumodEcoMode } from '../../../../classes/preparationDevice/sanremo/youmod-telemetry';
-import { LagCardComponent } from '../../../../components/ui/lag-card/lag-card.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -129,7 +128,7 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
 @Component({
   selector: 'app-machine-sanremo-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, LagCardComponent, SanremoFirmwareComponent, IonIcon],
+  imports: [TranslatePipe, SanremoFirmwareComponent, IonIcon],
   styleUrls: ['./machine-section.scss', '../sanremo/sanremo-rows.scss'],
   template: `
     @if (report(); as shown) {
@@ -243,21 +242,8 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
     <h2 class="bq-section-title">
       {{ 'PREPARATION_MACHINE_LAG_PER_PROGRAM' | translate }}
     </h2>
-    @if (first(); as lag) {
-      <app-lag-card
-        cardId="lag-p1"
-        [program]="lag.texts.label"
-        [title]="lag.texts.title"
-        [origin]="lag.texts.origin"
-        [misses]="lag.entry.misses"
-        [alt]="lag.texts.alt"
-        [hint]="lag.texts.hint"
-        [resetLabel]="lag.texts.reset"
-        (resetTapped)="reset(lag)"
-      />
-    }
-    <div class="m-card m-gap">
-      @for (lag of others(); track lag.entry.key) {
+    <div class="m-card">
+      @for (lag of lagRows(); track lag.entry.key) {
         <button
           type="button"
           class="m-navrow"
@@ -391,9 +377,7 @@ export class MachineSanremoSectionComponent {
     return typeof percent === 'number' ? percent : SANREMO_DECK_LIGHT_DEFAULT;
   });
 
-  private readonly all = computed(() => this.lags.of(this.preparation()));
-  protected readonly first = computed(() => this.all()[0]);
-  protected readonly others = computed(() => this.all().slice(1));
+  protected readonly lagRows = computed(() => this.lags.of(this.preparation()));
   protected readonly counts = computed(() =>
     profileCounts(this.library.profiles(), this.profiles.profiles().length),
   );
@@ -946,10 +930,6 @@ export class MachineSanremoSectionComponent {
       void this.toast.showInfoToast(sentKey);
     }
     return true;
-  }
-
-  protected reset(lag: ShownLag): void {
-    void this.lags.reset(this.preparation(), lag.entry);
   }
 
   protected open(lag: ShownLag): void {

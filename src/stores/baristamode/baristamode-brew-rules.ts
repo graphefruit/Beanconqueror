@@ -27,6 +27,20 @@ export function hasFlowData(flow: {
 }
 
 /**
+ * Whether the weight stopped the shot: the same frame the lag learns from
+ * (`calculateNextResidualLagTime`). Without it the shot was stopped by hand
+ * or ended by its program.
+ */
+export function stoppedByWeight(flow: {
+  readonly brewbyweight?: readonly { readonly calc_exceeds_weight: boolean }[];
+}): boolean {
+  return (
+    flow.brewbyweight?.some((frame) => frame.calc_exceeds_weight === true) ??
+    false
+  );
+}
+
+/**
  * Whether one of the shots still points to the flow profile file: a shot
  * stored twice under the same uuid shares its file with its copy.
  */

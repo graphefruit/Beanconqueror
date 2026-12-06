@@ -281,33 +281,53 @@ function entry(
   };
 }
 
+/** The field of `customParams` with when the user last set lag `param`. */
+function setAtParam(param: string): string {
+  return `${param}SetAt`;
+}
+
+/** The lags a Sanremo YOU learns, one per program, from the shots since each was set. */
+function programEntries(
+  params: Params,
+  baristaShots: readonly unknown[],
+  preparationUuid: string,
+): LagEntry[] {
+  return PROGRAMS.map(({ key, param }) => {
+    const value = stored(params, param);
+    return entry(
+      key,
+      param,
+      typeof value === 'number' ? value : SANREMO_LAG,
+      SANREMO_LAG,
+      0,
+      true,
+      lagShots(
+        baristaShots,
+        preparationUuid,
+        key,
+        orFallback(stored(params, setAtParam(param)), 0),
+      ),
+    );
+  });
+}
+
 /**
- * The lags of the machine of method `preparationUuid` with how its stored
- * shots hit their target. A Sanremo YOU learns one per program in the barista
- * mode and has one more for the brew form, which the user sets; a Move 2 has
- * one the user sets, a Xenia a preset. Each reads as its machine reads it.
+ * The lags of the machine of method `preparationUuid`. A Sanremo YOU learns
+ * one per program in the barista mode, with how the shots of `baristaShots`
+ * since it was last set hit their target (only those carry program and
+ * target), and has one more for the brew form, which the user sets; a Move 2
+ * has one the user sets, a Xenia a preset. Each reads as its machine reads it.
  */
 export function lagEntries(
   device: Connection,
-  storedBrews: readonly unknown[],
+  baristaShots: readonly unknown[],
   preparationUuid: string,
 ): LagEntry[] {
   const params = (device.customParams ?? {}) as Params;
   switch (device.type) {
     case PreparationDeviceType.SANREMO_YOU:
       return [
-        ...PROGRAMS.map(({ key, param }) => {
-          const value = stored(params, param);
-          return entry(
-            key,
-            param,
-            typeof value === 'number' ? value : SANREMO_LAG,
-            SANREMO_LAG,
-            0,
-            true,
-            lagShots(storedBrews, preparationUuid, key),
-          );
-        }),
+        ...programEntries(params, baristaShots, preparationUuid),
         entry(
           'brewing',
           'residualLagTime',
@@ -327,7 +347,7 @@ export function lagEntries(
           MOVE2_LAG,
           0.1,
           false,
-          lagShots(storedBrews, preparationUuid),
+          [],
         ),
       ];
     case PreparationDeviceType.XENIA:
@@ -347,16 +367,23 @@ export function lagEntries(
   }
 }
 
-/** The connection with one lag set, to two decimals. */
+/**
+ * The connection with one lag set, to two decimals; a program lag also with
+ * when (unix seconds), as its shots before tell nothing about the new value.
+ */
 export function withLag(
   device: Connection,
   param: string,
   seconds: number,
+  setAt: number,
 ): IConnectedPreparationDevice {
   const changed = copy(device as IConnectedPreparationDevice);
   changed.customParams = {
     ...(changed.customParams as Params),
     [param]: Math.round(seconds * 100) / 100,
+    ...(PROGRAMS.some((program) => program.param === param) && {
+      [setAtParam(param)]: setAt,
+    }),
   };
   return changed;
 }

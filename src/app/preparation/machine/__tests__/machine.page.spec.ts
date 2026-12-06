@@ -13,7 +13,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
-import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
@@ -99,10 +99,7 @@ describe('MachinePage', () => {
         { provide: SanremoProfileStore, useValue: { profiles: () => [] } },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
-        {
-          provide: BrewUsageStore,
-          useValue: { storedBrewsOf: () => [] },
-        },
+        { provide: BaristamodeBrewStore, useValue: { entries: () => [] } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -340,15 +337,21 @@ describe('MachinePage', () => {
     );
     await settle(fixture);
 
-    expect(element.querySelectorAll('app-lag-card').length).toBe(1);
-    const rows = element.querySelectorAll<HTMLButtonElement>(
-      'app-machine-sanremo-section .m-gap .m-navrow',
+    expect(element.querySelectorAll('app-lag-card').length).toBe(0);
+    const lagTitle = [
+      ...element.querySelectorAll('app-machine-sanremo-section h2'),
+    ].find((title) =>
+      title.textContent.includes('PREPARATION_MACHINE_LAG_PER_PROGRAM'),
     );
-    // The three further programs and the brew form.
-    expect(rows.length).toBe(4);
+    const rows =
+      lagTitle.nextElementSibling.querySelectorAll<HTMLButtonElement>(
+        '.m-navrow',
+      );
+    // The four programs and the brew form.
+    expect(rows.length).toBe(5);
 
     sheetAnswer = { data: 'reset', role: SHEET_DONE };
-    rows[0].click();
+    rows[1].click();
     await settle(fixture);
 
     const options = create.calls.mostRecent().args[0];
