@@ -278,12 +278,13 @@ test('methods: the list beside the detail, a card chooses the method shown', asy
     'list and detail sit side by side only from 900 wide',
   );
   await startWithPreparations(page);
-  const [first, second] = await preparationNames(page);
   const head = (index: number) =>
     preparationCards(page).nth(index).getByRole('button').first();
 
   // The first method is shown and marked in the list.
   await expect(head(0)).toHaveAttribute('aria-current', 'true');
+  // Read only once the list is drawn: the names are not awaited.
+  const [first, second] = await preparationNames(page);
   await expect(
     page
       .getByRole('region', { name: first })

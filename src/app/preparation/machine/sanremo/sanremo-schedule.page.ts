@@ -128,7 +128,7 @@ const NEW_WINDOW: SanremoSchedulerSlot = {
             <ion-item
               button
               class="sr-add"
-              [attr.aria-disabled]="!writable()"
+              [disabled]="!writable()"
               (click)="add(slot)"
             >
               <ion-icon slot="start" name="add-outline" aria-hidden="true" />
