@@ -399,6 +399,9 @@ for (const language of ['en', 'de'] as const) {
         page.getByRole('menuitem', { name: t('EDIT'), exact: true }),
       ).click();
       const edit = openModal(page);
+      // Once slid in, the form takes the focus to its title; a chip focused
+      // before that would lose it and Enter would land on the title.
+      await expect(edit.getByRole('heading', { level: 1 })).toBeFocused();
       // An accessory chip is a toggle button that works by keyboard.
       const chip = edit
         .getByRole('group', { name: t('PREPARATION_FORM_TOOLS') })
