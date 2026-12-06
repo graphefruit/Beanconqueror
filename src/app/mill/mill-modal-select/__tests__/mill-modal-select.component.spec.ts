@@ -119,7 +119,8 @@ describe('MillModalSelectComponent', () => {
     const tabs = (element: HTMLElement) =>
       element.querySelectorAll('ion-segment-button').length;
 
-    expect(tabs((await render({})).nativeElement as HTMLElement)).toBe(1);
+    // A tab of its own only beside the archive.
+    expect(tabs((await render({})).nativeElement as HTMLElement)).toBe(0);
     const fixture = await render({ showFinished: true });
     const element = fixture.nativeElement as HTMLElement;
     expect(tabs(element)).toBe(2);
@@ -130,7 +131,7 @@ describe('MillModalSelectComponent', () => {
 
     entries.set([mill('Hand')]);
     await fixture.whenStable();
-    expect(tabs(element)).toBe(1);
+    expect(tabs(element)).toBe(0);
   });
 
   it('chooses one grinder by its uuid and name', async () => {

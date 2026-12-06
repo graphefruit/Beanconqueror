@@ -47,7 +47,6 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Mill } from '../../../classes/mill/mill';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
-import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import MILL_TRACKING from '../../../data/tracking/millTracking';
@@ -130,7 +129,6 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     TranslatePipe,
     FormField,
     PhotoAddComponent,
-    ChoiceRowComponent,
     StepperComponent,
     MillScaleComponent,
     MillBurrsComponent,

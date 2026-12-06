@@ -137,6 +137,20 @@ describe('MillDetailComponent', () => {
     ]);
   });
 
+  it('names the column beside the list with the name below the photo', async () => {
+    const fixture = TestBed.createComponent(MillDetailComponent);
+    fixture.componentRef.setInput('mill', entry({ name: 'Electric grinder' }));
+    fixture.componentRef.setInput('heading', 'Electric grinder');
+    fixture.componentRef.setInput('titleId', 'mill-pane-title');
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('h1')).toBeNull();
+    const title = element.querySelector('h2#mill-pane-title');
+    expect(title?.textContent?.trim()).toBe('Electric grinder');
+    expect(title?.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('shows the first photo with a counter and opens the photo viewer', async () => {
     const fixture = await render(
       entry({ name: 'DF64', attachments: ['a.jpg', 'b.jpg'] }),

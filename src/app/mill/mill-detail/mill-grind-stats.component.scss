@@ -4,16 +4,12 @@
 
 .chips {
   display: block;
-  padding: 0 var(--bq-space-3) var(--bq-space-2);
+  padding: 0 var(--bq-gutter) var(--bq-space-2);
 }
 
-.card {
-  margin: 0 var(--bq-space-3);
-  padding: var(--bq-space-2) var(--bq-space-3);
-  border: 1px solid var(--bq-border-card);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
-  color: var(--bq-text-primary);
+// A chart card: 8 above and below its rows, as the grind ladder of the frame.
+.bq-card.card {
+  padding-block: var(--bq-space-2);
 }
 
 .note,
@@ -26,7 +22,13 @@
 
 .burr {
   display: block;
-  margin-top: var(--bq-space-2);
+}
+
+// The second line of a row is quiet, as in every card of rows.
+ion-label p {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
 }
 
 // A row of the statistics: bean and most used value, the bar, then the
@@ -120,6 +122,22 @@
   font-size: var(--bq-type-micro);
   color: var(--bq-text-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+// Bean and date beside the value; at large text sizes the value moves below
+// instead of squeezing the date into a narrow column.
+.best {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-3);
+}
+
+.best-text {
+  flex: 1 1 10em;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .best-value {

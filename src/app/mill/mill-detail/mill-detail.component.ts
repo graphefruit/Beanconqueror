@@ -92,7 +92,9 @@ interface FieldRow {
         }
       </button>
     }
-    @if (heading()) {
+    @if (titleId()) {
+      <h2 class="title" tabindex="-1" [id]="titleId()">{{ heading() }}</h2>
+    } @else if (heading()) {
       <h1 class="title">{{ heading() }}</h1>
     }
     @if (meta()) {
@@ -163,6 +165,8 @@ export class MillDetailComponent {
   public readonly mill = input.required<DeepReadonly<IMill>>();
   /** The name as the page title below the photo, where the head has none. */
   public readonly heading = input('');
+  /** Beside the list: the name is the title of the column (h2) by this id. */
+  public readonly titleId = input('');
   /** A value asks to open the form at its field. */
   public readonly edit = output<MillFormFocus>();
 

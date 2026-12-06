@@ -21,17 +21,13 @@
       </ion-button>
     }
   </app-header>
-  @if (!columns()) {
-    <ng-container [ngTemplateOutlet]="listHead" />
-  }
 </ion-header>
 
 <app-split-view [show]="layout()" [labelledBy]="paneForming() ? 'mill-form-title' : 'mill-pane-title'">
   <div bqList class="column">
     <ion-content>
-      @if (split()) {
-        <ng-container [ngTemplateOutlet]="listHead" />
-      }
+      <!-- Title and search scroll with the list; only the bar stays (V4 2.1). -->
+      <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = mills();
       <app-virtual-list [items]="shown" [itemKey]="millKey" [estimateSize]="150">
         @if (shown.length === 0) {
@@ -87,8 +83,8 @@
       } @else if (selected(); as mill) {
         <div class="ion-page">
           <ion-header>
+            <!-- Edit and "…" at the end; the name is the title below the photo (K10). -->
             <div class="pane-head">
-              <h2 id="mill-pane-title" class="pane-title" tabindex="-1">{{ mill.name }}</h2>
               <ion-button fill="clear" class="pane-edit" [attr.aria-label]="'EDIT' | translate" (click)="edit(mill)">
                 <ion-icon slot="icon-only" name="beanconqueror-edit" aria-hidden="true" />
               </ion-button>
@@ -104,7 +100,13 @@
             </div>
           </ion-header>
           <ion-content>
-            <app-mill-detail appSubordinateHeadings [mill]="mill" (edit)="edit(mill, $event)" />
+            <app-mill-detail
+              appSubordinateHeadings
+              titleId="mill-pane-title"
+              [mill]="mill"
+              [heading]="mill.name"
+              (edit)="edit(mill, $event)"
+            />
           </ion-content>
         </div>
       } @else {

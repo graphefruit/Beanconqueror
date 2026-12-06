@@ -119,9 +119,17 @@ describe('MillFormComponent', () => {
     expect(element().querySelector('[role="heading"]')?.textContent).toBe(
       'New grinder',
     );
-    expect(element().querySelector('app-choice-row')?.textContent).toContain(
-      'Other grinder',
-    );
+    // Model and name are fields: the name above a framed box (V4 12.8).
+    const model = element().querySelector('#mill-form-model');
+    expect(model?.textContent).toContain('Other grinder');
+    expect(model?.getAttribute('aria-haspopup')).toBe('dialog');
+    const name = element().querySelector('ion-input.bq-field');
+    // Ionic moves the name to its native input once it is drawn.
+    const labelledBy =
+      name?.getAttribute('aria-labelledby') ??
+      name?.querySelector('input')?.getAttribute('aria-labelledby');
+    const label = element().querySelector(`#${labelledBy}`);
+    expect(label?.textContent?.trim()).toBe('NAME');
     expect(element().querySelector('app-mill-burrs')).toBeNull();
     expect(trackEvent).toHaveBeenCalledWith('MILL', 'ADD');
   });
@@ -181,7 +189,7 @@ describe('MillFormComponent', () => {
     expect(form().draft().name).toBe('Niche Zero');
     expect(form().draft().grind_scale.kind).toBe('number');
     expect(announce).toHaveBeenCalledWith('Taken from the model.');
-    expect(element().querySelector('app-choice-row')?.textContent).toContain(
+    expect(element().querySelector('#mill-form-model')?.textContent).toContain(
       'Niche Zero',
     );
     expect(document.activeElement?.id).toBe('mill-form-model');

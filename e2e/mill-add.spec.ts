@@ -49,7 +49,7 @@ test('a grinder is added with a model from the search sheet', async ({
   await expect(
     page.getByRole('button', { name: 'Model, Mahlkönig EK43' }),
   ).toBeFocused();
-  await expect(millField(page, 'Name*')).toHaveValue('Mahlkönig EK43');
+  await expect(millField(page, 'Name')).toHaveValue('Mahlkönig EK43');
   await expect(
     page.getByText('Scale, speed and timer were taken from the model.', {
       exact: false,
@@ -83,7 +83,7 @@ test('without a matching model the scale is chosen by hand', async ({
   await startWithMills(page);
 
   await openAddMill(page);
-  await millField(page, 'Name*').fill('My grinder');
+  await millField(page, 'Name').fill('My grinder');
   await page.getByRole('button', { name: 'Model, Other grinder' }).click();
   const sheet = page.getByRole('dialog', { name: 'Choose model' });
   await page.getByRole('searchbox', { name: 'Search model' }).fill('xyz');
@@ -117,7 +117,11 @@ test('a grinder without a name is not added, and closing with input asks first',
   await page.getByRole('switch', { name: 'Adjustable speed' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
 
-  const name = page.getByRole('textbox', { name: 'Name*', disabled: false });
+  const name = page.getByRole('textbox', {
+    name: 'Name',
+    exact: true,
+    disabled: false,
+  });
   await expect(name).toHaveAttribute('aria-invalid', 'true');
   await expect(
     page.locator('app-mill-form').getByText('Please enter a name.'),

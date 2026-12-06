@@ -75,7 +75,7 @@ interface BurrRow {
             }}
           </h3>
         }
-        <div class="card" role="list">
+        <div class="bq-card card" role="list">
           @for (row of group.rows; track row.uuid) {
             <div
               class="burr"
@@ -116,17 +116,22 @@ interface BurrRow {
               </button>
               @if (open().has(row.uuid)) {
                 <div class="body">
-                  <ion-input
-                    label-placement="stacked"
-                    [label]="(row.nameLabel | translate) + '*'"
-                    [placeholder]="'MILL_BURR_NAME_PLACEHOLDER' | translate"
-                    [value]="row.burr.name"
-                    [errorText]="'NAME_REQUIRED' | translate"
-                    required
-                    (ionInput)="
-                      change(row.uuid, { name: $event.detail.value ?? '' })
-                    "
-                  />
+                  <div class="bq-field-group">
+                    <span class="bq-field-label" [id]="row.headId + '-name'">{{
+                      row.nameLabel | translate
+                    }}</span>
+                    <ion-input
+                      class="bq-field"
+                      [attr.aria-labelledby]="row.headId + '-name'"
+                      [placeholder]="'MILL_BURR_NAME_PLACEHOLDER' | translate"
+                      [value]="row.burr.name"
+                      [errorText]="'NAME_REQUIRED' | translate"
+                      required
+                      (ionInput)="
+                        change(row.uuid, { name: $event.detail.value ?? '' })
+                      "
+                    />
+                  </div>
                   <div class="bq-btnline">
                     @if (!row.installed && !row.burr.archived) {
                       <ion-button

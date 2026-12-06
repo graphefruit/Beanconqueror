@@ -9,12 +9,9 @@
       defaultHref="/home/profile"
     />
   </app-header>
-  @if (!split()) {
-    <ng-container [ngTemplateOutlet]="listHead" />
-  }
 </ion-header>
 
-<!-- Beside the detail on a wide tablet (K11), the head goes with the list into its column. -->
+<!-- Title and search scroll with the list, in its column beside the detail on a wide tablet (K11); only the bar stays (V4 2.1). -->
 <ng-template #listHead>
   <app-list-head
     [title]="'PREPARATION_LIST_TITLE' | translate"
@@ -39,9 +36,7 @@
 <app-split-view [show]="split() ? 'both' : 'list'" [labelledBy]="paneTitle">
   <div bqList class="column">
     <ion-content>
-      @if (split()) {
-        <ng-container [ngTemplateOutlet]="listHead" />
-      }
+      <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="116">
         @if (narrowed()) {

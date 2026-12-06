@@ -37,6 +37,16 @@ describe('MillBurrsComponent', () => {
     fixture.detectChanges();
   }
 
+  /** The name above a field, which the field is labelled by. */
+  function nameOf(input: Element | null): string {
+    // Ionic moves the name to its native input once it is drawn.
+    const id =
+      input?.getAttribute('aria-labelledby') ??
+      input?.querySelector('input')?.getAttribute('aria-labelledby') ??
+      '';
+    return element().querySelector(`#${id}`)?.textContent?.trim() ?? '';
+  }
+
   function heads(): HTMLButtonElement[] {
     return [...element().querySelectorAll<HTMLButtonElement>('button.head')];
   }
@@ -114,12 +124,13 @@ describe('MillBurrsComponent', () => {
     ]);
     expect(
       [...element().querySelectorAll('ion-input')].map((input) => [
-        input.label,
+        nameOf(input),
         input.placeholder,
+        input.required,
       ]),
     ).toEqual([
-      ['MILL_BURR_NAME_OLD*', 'MILL_BURR_NAME_PLACEHOLDER'],
-      ['NAME*', 'MILL_BURR_NAME_PLACEHOLDER'],
+      ['MILL_BURR_NAME_OLD', 'MILL_BURR_NAME_PLACEHOLDER', true],
+      ['NAME', 'MILL_BURR_NAME_PLACEHOLDER', true],
     ]);
     expect(texts('button.head .visually-hidden')).toEqual([
       'Original, new, 0 brews',
@@ -137,7 +148,7 @@ describe('MillBurrsComponent', () => {
     show([]);
     action('MILL_BURR_ADD').dispatchEvent(new Event('click'));
     show(changes[0], []);
-    expect(element().querySelector('ion-input')?.label).toBe('NAME*');
+    expect(nameOf(element().querySelector('ion-input'))).toBe('NAME');
     action('MILL_BURR_DISCARD').dispatchEvent(new Event('click'));
     expect(changes[1]).toEqual([]);
   });

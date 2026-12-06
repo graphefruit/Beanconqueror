@@ -46,6 +46,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-grind-dial',
+  host: { class: 'bq-card' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe],
   styleUrl: './grind-dial.component.scss',

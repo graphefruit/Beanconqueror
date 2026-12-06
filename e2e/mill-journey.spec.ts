@@ -65,7 +65,7 @@ test('a grinder from its model to new burrs, brews with each, and deleting with 
     .getByRole('radio', { name: new RegExp(`^${C40}`) })
     .first()
     .click();
-  await expect(millField(page, 'Name*')).toHaveValue(C40);
+  await expect(millField(page, 'Name')).toHaveValue(C40);
   await expect(
     page.getByRole('radio', { name: 'Clicks', exact: true }),
   ).toBeChecked();
@@ -86,13 +86,13 @@ test('a grinder from its model to new burrs, brews with each, and deleting with 
   await millBarAction(page, C40, 'Edit');
   await page.getByRole('button', { name: /^More fields/ }).click();
   await page.getByRole('button', { name: 'Add burrs' }).click();
-  await expect(millField(page, 'Name for the brews so far*')).toHaveValue(
+  await expect(millField(page, 'Name for the brews so far')).toHaveValue(
     'Original',
   );
   await page
     .getByRole('listitem')
     .filter({ has: page.getByRole('button', { name: /^unnamed, / }) })
-    .getByRole('textbox', { name: 'Name*', exact: true })
+    .getByRole('textbox', { name: 'Name', exact: true })
     .fill('Red Clix');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(toast(page, 'Grinder has been edited')).toBeVisible();

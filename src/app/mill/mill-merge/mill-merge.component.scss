@@ -1,5 +1,5 @@
 .question {
-  margin: var(--bq-space-4) var(--bq-content-gutter) 0;
+  margin: var(--bq-space-4) var(--bq-gutter) 0;
   font-size: var(--bq-type-lead);
   line-height: var(--bq-leading-heading);
   font-weight: 600;
@@ -15,7 +15,19 @@
 
 .lead,
 .preview {
-  margin: var(--bq-space-2) var(--bq-content-gutter) var(--bq-space-3);
+  margin: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
+}
+
+// What to do in a quiet line below the question, as in every sheet (K10).
+.lead {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// The name of the brews so far in a card of its own above the grinders.
+.bq-card.base {
+  margin-bottom: var(--bq-space-2);
 }
 
 .preview {
@@ -25,7 +37,7 @@
   padding-inline-start: var(--bq-space-6);
 }
 
-.failure {
+.lead.failure {
   color: var(--ion-color-danger);
 }
 
@@ -44,6 +56,11 @@
 // beats the padding of card rows (_bq-blocks.scss).
 ion-list ion-item.burr-name {
   --padding-start: calc(var(--bq-space-4) + var(--bq-space-8));
+  --padding-bottom: var(--bq-space-3);
+
+  .bq-field-group {
+    flex: 1;
+  }
 }
 
 ion-checkbox::part(label),

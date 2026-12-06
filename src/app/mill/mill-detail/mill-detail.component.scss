@@ -4,23 +4,35 @@
 }
 
 // Below the photo, so a long name wraps instead of ending in "…" in the head.
+// Every edge on the gutter, the meta line right below the title (K10).
 .title {
-  margin: var(--bq-space-3) var(--bq-space-4) 0;
-  font-size: var(--bq-type-title);
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  font-size: var(--bq-type-detail-title);
   font-weight: 700;
   line-height: var(--bq-leading-heading);
   overflow-wrap: break-word;
+
+  &:focus {
+    outline: none;
+  }
 }
 
 .meta {
-  margin: var(--bq-space-3) var(--bq-space-4) 0;
+  margin: var(--bq-text-gap) var(--bq-gutter) 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
 .values {
-  margin: var(--bq-space-3) var(--bq-space-4) var(--bq-space-2);
+  margin: var(--bq-space-3) var(--bq-gutter) var(--bq-space-2);
+}
+
+// The second line of a row is quiet, as in every card of rows.
+ion-label p {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
 }
 
 // The installed burrs carry a filled circle, the others an empty one.
@@ -50,7 +62,7 @@
 }
 
 .note {
-  margin: 0 var(--bq-space-4);
+  margin: 0 var(--bq-gutter);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
