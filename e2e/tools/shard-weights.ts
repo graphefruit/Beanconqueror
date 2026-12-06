@@ -6,10 +6,13 @@ import type { JSONReport, JSONReportSuite } from '@playwright/test/reporter';
 
 /**
  * Prints the PWTEST_SHARD_WEIGHTS of one job group of the CI matrix from the test durations of
- * its shards, e.g. for the Chromium shards in Berlin time:
+ * its shards, e.g. for the Chromium shards in Berlin time, one folder per green run:
  *
- *   gh run download <run> -p 'e2e-durations-chromium-berlin-*' -D durations
- *   node e2e/tools/shard-weights.ts 4 durations
+ *   gh run download <run> -p 'e2e-durations-chromium-berlin-*' -D durations/<run>
+ *   node e2e/tools/shard-weights.ts 4 durations/*
+ *
+ * The durations of one run vary by about a tenth; with several runs each test counts with its
+ * median over the runs that have it.
  *
  * Playwright cuts the shards by test count in run order; the weights are the counts that give
  * every shard about the same test time. A file in serial mode moves as a whole with its first
@@ -19,6 +22,8 @@ import type { JSONReport, JSONReportSuite } from '@playwright/test/reporter';
 interface TimedTest {
   project: number;
   file: string;
+  /** Project, file and titles: unlike the position, it stays when lines above the test change. */
+  key: string;
   /** Line, column and first appearance of each describe block and of the test itself. */
   position: number[];
   duration: number;
@@ -65,6 +70,7 @@ export function testsInRunOrder(reports: readonly JSONReport[]): TimedTest[] {
         tests.push({
           project: projects.indexOf(test.projectName),
           file: spec.file,
+          key: `${test.projectName}\0${path}\0${spec.title}`,
           position: [...position, spec.line, spec.column, 0],
           duration: test.results.reduce(
             (sum, { duration }) => sum + duration,
@@ -87,12 +93,42 @@ export function testsInRunOrder(reports: readonly JSONReport[]): TimedTest[] {
       visit(file, file.file, []);
     }
   }
-  return tests.sort(
-    (a, b) =>
-      a.project - b.project ||
-      compareFiles(a.file, b.file) ||
-      comparePositions(a.position, b.position),
+  return tests.sort(compareRunOrder);
+}
+
+function compareRunOrder(a: TimedTest, b: TimedTest): number {
+  return (
+    a.project - b.project ||
+    compareFiles(a.file, b.file) ||
+    comparePositions(a.position, b.position)
   );
+}
+
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? sorted[middle]
+    : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+/**
+ * The tests of several runs, each with its median duration over the runs that have it, in run
+ * order. A test keeps its place from the last run that has it.
+ */
+export function medianDurations(
+  runs: readonly (readonly TimedTest[])[],
+): TimedTest[] {
+  const byKey = new Map<string, { test: TimedTest; durations: number[] }>();
+  for (const run of runs) {
+    for (const test of run) {
+      const durations = byKey.get(test.key)?.durations ?? [];
+      byKey.set(test.key, { test, durations: [...durations, test.duration] });
+    }
+  }
+  return [...byKey.values()]
+    .map(({ test, durations }) => ({ ...test, duration: median(durations) }))
+    .sort(compareRunOrder);
 }
 
 /** Test counts per shard: each cut lies after the test that ends nearest to its even share. */
@@ -123,17 +159,20 @@ export function shardWeights(
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [shards, folder] = process.argv.slice(2);
+  const [shards, ...runs] = process.argv.slice(2);
   // One folder per artifact; their names end with the job index, so they sort in shard order.
-  const reports = readdirSync(folder)
-    .sort()
-    .map(
-      (artifact) =>
-        JSON.parse(
-          readFileSync(join(folder, artifact, 'test-durations.json'), 'utf8'),
-        ) as JSONReport,
-    );
-  const tests = testsInRunOrder(reports);
+  const reports = (run: string) =>
+    readdirSync(run)
+      .sort()
+      .map(
+        (artifact) =>
+          JSON.parse(
+            readFileSync(join(run, artifact, 'test-durations.json'), 'utf8'),
+          ) as JSONReport,
+      );
+  const tests = medianDurations(
+    runs.map((run) => testsInRunOrder(reports(run))),
+  );
   const weights = shardWeights(
     tests.map(({ duration }) => duration),
     Number(shards),
