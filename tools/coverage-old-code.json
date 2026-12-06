@@ -92,7 +92,6 @@
   "src/classes/preparationDevice/sanremo/sanremoYOUDevice.ts",
   "src/classes/preparationDevice/xenia/xeniaDevice.ts",
   "src/classes/settings/brewByWeightWebhook.ts",
-  "src/classes/version/iVersion.ts",
   "src/components/brew-graph-reference-card/brew-graph-reference-card.component.ts",
   "src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts",
   "src/components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component.ts",
