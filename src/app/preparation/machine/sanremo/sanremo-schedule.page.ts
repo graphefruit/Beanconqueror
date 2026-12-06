@@ -4,7 +4,6 @@ import {
   computed,
   DestroyRef,
   inject,
-  input,
   OnInit,
   signal,
 } from '@angular/core';
@@ -27,7 +26,6 @@ import { addOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import {
-  SANREMO_SCHEDULER_SLOT_WRITES,
   SANREMO_SCHEDULER_SLOTS,
   sanremoErrorKey,
   SanremoSchedulerSlot,
@@ -38,14 +36,17 @@ import {
   clockText,
   daysText,
   freeWindow,
+  sameWindow,
+  SanremoWindowOutcome,
   scheduleWindows,
+  windowOutcome,
 } from '../../../../stores/sanremo/sanremo-machine-rules';
 import {
   SanremoMachine,
   SanremoMachines,
 } from '../../../sanremo/sanremo-machines.service';
 import { SrPageHeadComponent } from '../../../sanremo/sr-page-head.component';
-import { openSrSheet, SR_APPLY, SR_DELETE } from '../../../sanremo/sr-sheet';
+import { openSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
 import { appLanguage } from '../../../sanremo/sr-text';
 import { SanremoWindowSheetComponent } from './sanremo-window-sheet.component';
 
@@ -59,10 +60,17 @@ const NEW_WINDOW: SanremoSchedulerSlot = {
   after: 'eco',
 };
 
+const OUTCOME_TEXT: Readonly<Record<SanremoWindowOutcome, string>> = {
+  accepted: 'SANREMO_MACHINE_WINDOW_SAVED',
+  afterSwapped: 'SANREMO_MACHINE_WINDOW_AFTER_SWAPPED',
+  differs: 'SANREMO_MACHINE_WINDOW_DIFFERS',
+};
+
 /**
  * The scheduler of a Sanremo YOU (concept K9, k9-sr-zeitplan): on or off,
  * its windows, and a window more up to six. The machine keeps all of it;
- * every change is written at once and read back.
+ * a window is written only over what the machine still holds, read back at
+ * once, and the page shows what the machine holds then.
  */
 @Component({
   selector: 'app-sanremo-schedule-page',
@@ -125,12 +133,7 @@ const NEW_WINDOW: SanremoSchedulerSlot = {
             </ion-item>
           }
           @if (free(); as slot) {
-            <ion-item
-              button
-              class="sr-add"
-              [disabled]="!writable()"
-              (click)="add(slot)"
-            >
+            <ion-item button class="sr-add" (click)="add(slot)">
               <ion-icon slot="start" name="add-outline" aria-hidden="true" />
               <ion-label>
                 <span class="sr-label">{{
@@ -145,11 +148,6 @@ const NEW_WINDOW: SanremoSchedulerSlot = {
           }
         </ion-list>
         <p class="sr-note">{{ 'SANREMO_MACHINE_SCHEDULE_NOTE' | translate }}</p>
-        @if (!writable()) {
-          <p class="sr-note">
-            {{ 'SANREMO_MACHINE_SCHEDULE_LOCKED' | translate }}
-          </p>
-        }
       } @else {
         <p class="sr-note" role="status">{{ status() | translate }}</p>
       }
@@ -166,9 +164,6 @@ export class SanremoSchedulePage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly language = appLanguage();
-
-  /** Window writes wait for a machine that confirmed them (sanremo-api). */
-  public readonly writable = input(SANREMO_SCHEDULER_SLOT_WRITES);
 
   protected readonly slots = SANREMO_SCHEDULER_SLOTS;
   private machine: SanremoMachine | undefined;
@@ -235,9 +230,10 @@ export class SanremoSchedulePage implements OnInit {
 
   protected async switchTo(event: CustomEvent<{ checked: boolean }>) {
     const on = event.detail.checked;
-    const done = await this.change(() =>
-      this.machine.device.setSchedulerEnabled(on),
-    );
+    const done = await this.change(async () => {
+      await this.machine.device.setSchedulerEnabled(on);
+      await this.machine.readScheduler();
+    });
     if (!done) {
       // The binding still holds the old value, so it would not set it back.
       (event.target as HTMLIonToggleElement).checked = !on;
@@ -248,65 +244,92 @@ export class SanremoSchedulePage implements OnInit {
     slot: number,
     window: SanremoSchedulerSlot,
   ): Promise<void> {
-    const { data, role } = await this.sheet(slot, window, false);
+    const { data, role } = await this.sheet(slot, window);
     if (role === SR_APPLY && data) {
-      await this.change(() => this.machine.device.setSchedulerSlot(slot, data));
-    } else if (role === SR_DELETE) {
-      // A window without days never switches: the slot is free again.
-      const deleted = await this.change(() =>
-        this.machine.device.setSchedulerSlot(slot, { ...window, days: 0 }),
-      );
-      if (
-        deleted &&
-        (await this.toast.showUndoToast('SANREMO_MACHINE_WINDOW_DELETED'))
-      ) {
-        await this.change(() =>
-          this.machine.device.setSchedulerSlot(slot, window),
-        );
-      }
+      await this.save(slot, window, data);
     }
   }
 
   protected async add(slot: number): Promise<void> {
-    if (!this.writable()) {
-      return;
-    }
-    const { data, role } = await this.sheet(slot, NEW_WINDOW, true);
+    const { data, role } = await this.sheet(slot, NEW_WINDOW);
     if (role === SR_APPLY && data) {
-      await this.change(() => this.machine.device.setSchedulerSlot(slot, data));
+      await this.save(slot, null, data);
     }
   }
 
-  private sheet(slot: number, window: SanremoSchedulerSlot, isNew: boolean) {
+  private sheet(slot: number, window: SanremoSchedulerSlot) {
     return openSrSheet<SanremoSchedulerSlot>(
       this.modalController,
       this.tablet.tablet(),
       SanremoWindowSheetComponent,
-      { slot, window, isNew, writable: this.writable() },
+      { slot, window },
       this.translate.instant('SANREMO_MACHINE_WINDOW_TITLE', {
         slot,
       }) as string,
     );
   }
 
-  /** Writes, says what went wrong, and reads back what the machine holds. */
-  private async change(write: () => Promise<void>): Promise<boolean> {
+  /**
+   * Writes the window only if the machine still holds what the sheet
+   * started from (`before`, null for a free slot), so nothing set on the
+   * machine meanwhile is overwritten unseen.
+   */
+  private save(
+    slot: number,
+    before: SanremoSchedulerSlot | null,
+    value: SanremoSchedulerSlot,
+  ): Promise<boolean> {
+    return this.change(async () => {
+      await this.machine.readScheduler();
+      if (!sameWindow(before, this.held(slot))) {
+        return this.text('SANREMO_MACHINE_WINDOW_CHANGED');
+      }
+      await this.machine.device.setSchedulerSlot(slot, value);
+      await this.machine.readScheduler();
+      const held = this.held(slot);
+      return this.text(OUTCOME_TEXT[windowOutcome(value, held)], {
+        after:
+          held &&
+          this.text(
+            held.after === 'eco'
+              ? 'SANREMO_MACHINE_AFTER_ECO'
+              : 'SANREMO_MACHINE_AFTER_OFF',
+          ),
+      });
+    });
+  }
+
+  private held(slot: number): SanremoSchedulerSlot | null {
+    return this.scheduler()?.slots[slot - 1] ?? null;
+  }
+
+  /**
+   * Runs a write that reads back itself and says how it went; after an
+   * error it says what went wrong and reads what the machine holds.
+   */
+  private async change(write: () => Promise<string | void>): Promise<boolean> {
     if (!this.machine || this.busy()) {
       return false;
     }
     this.busy.set(true);
-    let done = true;
     try {
-      await write();
+      const message = await write();
+      if (message) {
+        void this.toast.showInfoToast(message, false);
+      }
+      return true;
     } catch (error) {
-      done = false;
       // The key names what went wrong; the cause stays in the log.
-      const message = sanremoErrorKey(error);
-      void this.toast.showInfoToast(message);
+      void this.toast.showInfoToast(sanremoErrorKey(error));
+      await this.reload();
+      return false;
+    } finally {
+      this.busy.set(false);
     }
-    await this.reload();
-    this.busy.set(false);
-    return done;
+  }
+
+  private text(key: string, params?: Record<string, unknown>): string {
+    return this.translate.instant(key, params) as string;
   }
 
   protected back(): void {

@@ -71,8 +71,4 @@
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
     outline-offset: 2px;
   }
-
-  &:disabled {
-    cursor: default;
-  }
 }
