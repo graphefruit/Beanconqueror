@@ -3,7 +3,6 @@ import {
   Component,
   computed,
   inject,
-  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -15,7 +14,6 @@ import {
   IonList,
   IonTextarea,
   ModalController,
-  Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { listOutline } from 'ionicons/icons';
@@ -29,7 +27,7 @@ import {
   ChoiceOption,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
-import { GEMINI_NANO } from '../../../services/aiBeanImport/gemini-nano';
+import { OnDeviceAiCapability } from '../../../services/aiBeanImport/on-device-ai-capability';
 import {
   isAiProviderOffered,
   isCloudAiProvider,
@@ -77,22 +75,16 @@ const PROVIDERS: readonly ChoiceOption<AI_PROVIDER_ENUM>[] = [
 })
 export class SettingsAiComponent {
   private readonly modalCtrl = inject(ModalController);
-  private readonly platform = inject(Platform);
   private readonly translate = inject(TranslateService);
   private readonly openChoice = openChoice();
 
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
   protected readonly aiProviderEnum = AI_PROVIDER_ENUM;
-  private readonly geminiNano = inject(GEMINI_NANO);
-  private readonly hasGeminiNano = signal(false);
+  private readonly onDeviceAi = inject(OnDeviceAiCapability);
   /** On-device models only where the device has them; a stored choice still shows its name. */
   private readonly providers = computed(() => {
-    const onDevice = {
-      appleIntelligence:
-        this.platform.is('ios') && this.platform.is('capacitor'),
-      geminiNano: this.hasGeminiNano(),
-    };
+    const onDevice = this.onDeviceAi.onDevice();
     return PROVIDERS.filter(({ value }) =>
       isAiProviderOffered(value, onDevice),
     );
@@ -109,12 +101,6 @@ export class SettingsAiComponent {
 
   public constructor() {
     addIcons({ listOutline });
-    if (this.platform.is('android') && this.platform.is('capacitor')) {
-      this.geminiNano.status().then(
-        (status) => this.hasGeminiNano.set(status !== 'unavailable'),
-        () => this.hasGeminiNano.set(false),
-      );
-    }
   }
 
   protected async chooseProvider(): Promise<void> {

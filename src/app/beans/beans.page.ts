@@ -63,6 +63,7 @@ import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-bean-import.service';
 import { OnDeviceAIBeanImportService } from '../../services/aiBeanImport/on-device-ai-bean-import.service';
+import { OnDeviceAiCapability } from '../../services/aiBeanImport/on-device-ai-capability';
 import { BeanSortFilterHelperService } from '../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
 import { NfcService } from '../../services/nfcService/nfc-service.service';
@@ -160,6 +161,7 @@ export class BeansPage {
   private readonly nfcService = inject(NfcService);
   private readonly uiImage = inject(UIImage);
   private readonly onDeviceImportService = inject(OnDeviceAIBeanImportService);
+  private readonly onDeviceAi = inject(OnDeviceAiCapability);
   private readonly cloudAiBeanImportService = inject(CloudAIBeanImportService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiFileHelper = inject(UIFileHelper);
@@ -514,10 +516,10 @@ export class BeansPage {
   private isAiImportAvailable(): boolean {
     return (
       this.platform.is('capacitor') &&
-      isAiImportOffered(this.uiSettingsStorage.getSettings(), {
-        appleIntelligence: this.platform.is('ios'),
-        geminiNano: this.platform.is('android'),
-      })
+      isAiImportOffered(
+        this.uiSettingsStorage.getSettings(),
+        this.onDeviceAi.onDevice(),
+      )
     );
   }
 

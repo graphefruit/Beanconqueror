@@ -1,5 +1,7 @@
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import {
+  canRunAppleIntelligence,
+  canRunGeminiNano,
   isAiImportOffered,
   isAiProviderOffered,
   isCloudAiProvider,
@@ -112,5 +114,38 @@ describe('isAiImportOffered', () => {
         geminiNano: true,
       }),
     ).toBeFalse();
+  });
+});
+
+describe('canRunGeminiNano', () => {
+  it('counts a device that has the model or can download it', () => {
+    expect(canRunGeminiNano('available')).toBeTrue();
+    expect(canRunGeminiNano('downloadable')).toBeTrue();
+    expect(canRunGeminiNano('downloading')).toBeTrue();
+    expect(canRunGeminiNano('unavailable')).toBeFalse();
+  });
+});
+
+describe('canRunAppleIntelligence', () => {
+  it('counts a device with Apple Intelligence, also while it is off or loads', () => {
+    expect(canRunAppleIntelligence('ready')).toBeTrue();
+    expect(
+      canRunAppleIntelligence('Apple Intelligence is not enabled'),
+    ).toBeTrue();
+    expect(canRunAppleIntelligence('Model is not ready')).toBeTrue();
+  });
+
+  it('leaves out devices that are too old or not eligible', () => {
+    for (const readiness of [
+      'Device is not eligible for Apple Intelligence',
+      'Apple Intelligence requires iOS 26.0 or later',
+      'Apple Intelligence is not available on this device',
+      'Error: unknown',
+      '',
+    ]) {
+      expect(canRunAppleIntelligence(readiness))
+        .withContext(readiness)
+        .toBeFalse();
+    }
   });
 });

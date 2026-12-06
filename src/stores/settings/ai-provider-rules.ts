@@ -1,4 +1,5 @@
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
+import type { GeminiNanoStatus } from '../../services/aiBeanImport/gemini-nano';
 
 /** Which on-device model this device offers. */
 export interface OnDeviceAi {
@@ -46,4 +47,24 @@ export function isAiImportOffered(
     settings.ai_provider !== AI_PROVIDER_ENUM.NO_PROVIDER &&
     isAiProviderOffered(settings.ai_provider, onDevice)
   );
+}
+
+/** The device has Gemini Nano or can download it; the import starts the download. */
+export function canRunGeminiNano(status: GeminiNanoStatus): boolean {
+  return status !== 'unavailable';
+}
+
+/**
+ * CapgoLLM's readiness texts on iOS for a device with Apple Intelligence,
+ * also while it is switched off or still loads its model; the import then
+ * says so. Too old or not eligible devices answer anything else.
+ */
+const APPLE_INTELLIGENCE_ON_DEVICE = [
+  'ready',
+  'Apple Intelligence is not enabled',
+  'Model is not ready',
+];
+
+export function canRunAppleIntelligence(readiness: string): boolean {
+  return APPLE_INTELLIGENCE_ON_DEVICE.includes(readiness);
 }
