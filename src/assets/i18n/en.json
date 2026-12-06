@@ -304,6 +304,7 @@
     "PREPARATION_DETAIL_TOOLS": "Accessories",
     "PREPARATION_DETAIL_TOOLS_MANAGE": "Manage",
     "PREPARATION_DETAIL_TOOLS_MANAGE_SAY": "Manage accessories",
+    "PREPARATION_DETAIL_PHOTO_SAY": "Photo 1 of {{count}} of the method {{name}}, show full screen",
     "PREPARATION_DETAIL_NOTE": "Note",
     "PREPARATION_DETAIL_FIELDS_SECTION": "Fields and hints",
     "PREPARATION_DETAIL_FIELDS": "Fields",

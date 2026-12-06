@@ -16,6 +16,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { map } from 'rxjs';
 
+import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
 import {
   ValuePair,
   ValueRowComponent,
@@ -23,6 +24,7 @@ import {
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
+import { UIImage } from '../../../services/uiImage';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -47,6 +49,7 @@ import {
   toolUses,
 } from '../../../stores/preparations/preparation-rules';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
+import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
 
@@ -64,8 +67,8 @@ interface UseText {
 }
 
 /**
- * What the detail of a method shows below its head: the title with the
- * picture of its type, the line of use, the last success, the machine, the
+ * What the detail of a method shows below its head: its first photo, which
+ * opens all of them, the title with the picture of its type, the line of use, the last success, the machine, the
  * accessories, the note and the fields. A page on a phone, the right column
  * on a wide tablet and a modal over a brew give it its head; the tablet puts
  * its bar after the title (`[bqAfterTitle]`).
@@ -73,9 +76,30 @@ interface UseText {
 @Component({
   selector: 'app-preparation-detail-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonButton, IonIcon, ValueRowComponent],
+  imports: [
+    TranslatePipe,
+    IonButton,
+    IonIcon,
+    ValueRowComponent,
+    AsyncImageComponent,
+  ],
   styleUrl: './preparation-detail-view.component.scss',
   template: `
+    @if (photo(); as path) {
+      <button
+        type="button"
+        class="photo bq-detail-photo"
+        [attr.aria-label]="photoSaid()"
+        (click)="showPhotos()"
+      >
+        <async-image class="cover" [filePath]="path" aria-hidden="true" />
+        @if (photoCount() > 1) {
+          <span class="count bq-detail-photo-count" aria-hidden="true"
+            >1 / {{ photoCount() }}</span
+          >
+        }
+      </button>
+    }
     <div class="top">
       <span class="illu" aria-hidden="true"><ion-icon [name]="icon()" /></span>
       <div class="titles">
@@ -276,6 +300,7 @@ export class PreparationDetailViewComponent {
   private readonly settings = inject(SettingsStore).settings;
   private readonly translate = inject(TranslateService);
   private readonly uiBrewHelper = inject(UIBrewHelper);
+  private readonly uiImage = inject(UIImage);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   /** What the app learned of the machine; "checking" until it answered. */
@@ -309,6 +334,19 @@ export class PreparationDetailViewComponent {
   );
   private readonly espresso = computed(
     () => styleOf(this.preparation()) === PREPARATION_STYLE_TYPE.ESPRESSO,
+  );
+
+  protected readonly photoCount = computed(
+    () => this.preparation().attachments?.length ?? 0,
+  );
+  protected readonly photo = computed(() =>
+    this.photoCount() > 0 ? this.preparation().attachments[0] : undefined,
+  );
+  protected readonly photoSaid = computed(() =>
+    this.t('PREPARATION_DETAIL_PHOTO_SAY', {
+      count: this.photoCount(),
+      name: this.preparation().name,
+    }),
   );
 
   protected readonly icon = computed(() =>
@@ -483,6 +521,10 @@ export class PreparationDetailViewComponent {
 
   public constructor() {
     addIcons({ chevronForwardOutline, star });
+  }
+
+  protected async showPhotos(): Promise<void> {
+    await this.uiImage.viewPhotos(toLegacyPreparation(this.preparation()));
   }
 
   protected async openBrew(brew: Record<string, unknown>): Promise<void> {

@@ -304,6 +304,7 @@
     "PREPARATION_DETAIL_TOOLS": "Zubehör",
     "PREPARATION_DETAIL_TOOLS_MANAGE": "Verwalten",
     "PREPARATION_DETAIL_TOOLS_MANAGE_SAY": "Zubehör verwalten",
+    "PREPARATION_DETAIL_PHOTO_SAY": "Foto 1 von {{count}} der Zubereitung {{name}}, im Vollbild zeigen",
     "PREPARATION_DETAIL_NOTE": "Notiz",
     "PREPARATION_DETAIL_FIELDS_SECTION": "Felder und Hinweise",
     "PREPARATION_DETAIL_FIELDS": "Felder",

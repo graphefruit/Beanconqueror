@@ -11,6 +11,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
+import { UIImage } from '../../../../services/uiImage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { freezeInDev } from '../../../../stores/core/read-only';
@@ -64,6 +65,7 @@ function brew(uuid: string, at: number, values: Record<string, unknown>) {
 describe('PreparationDetailViewComponent', () => {
   let brews: Record<string, unknown>[];
   let detailBrew: jasmine.Spy;
+  let viewPhotos: jasmine.Spy;
 
   beforeEach(() => {
     jasmine.clock().install();
@@ -73,6 +75,7 @@ describe('PreparationDetailViewComponent', () => {
       brew('b2', TODAY, { rating: 3, bean: 'brazil' }),
     ];
     detailBrew = jasmine.createSpy('detailBrew').and.resolveTo();
+    viewPhotos = jasmine.createSpy('viewPhotos').and.resolveTo();
     TestBed.configureTestingModule({
       imports: [PreparationDetailViewComponent, TranslateModule.forRoot()],
       providers: [
@@ -113,6 +116,7 @@ describe('PreparationDetailViewComponent', () => {
           useValue: { settings: signal(new Settings()) },
         },
         { provide: UIBrewHelper, useValue: { detailBrew } },
+        { provide: UIImage, useValue: { viewPhotos } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -164,6 +168,29 @@ describe('PreparationDetailViewComponent', () => {
     expect(text(root.querySelector('.use .visually-hidden'))).toBe(
       '2 brews, last today 7:10, 2 beans, 6.2 kg, mean rating 3.8 of 5 stars',
     );
+  });
+
+  it('shows no photo area without a photo', async () => {
+    const root = (await render(v60())).nativeElement as HTMLElement;
+
+    expect(root.querySelector('.photo')).toBeNull();
+  });
+
+  it('shows the first photo over the title and opens the photo viewer', async () => {
+    const root = (await render(v60({ attachments: ['a.jpg', 'b.jpg'] })))
+      .nativeElement as HTMLElement;
+    const photo = root.querySelector<HTMLButtonElement>('button.photo');
+
+    expect(photo?.getAttribute('aria-label')).toBe(
+      'Photo 1 of 2 of the method V60 02, show full screen',
+    );
+    expect(text(photo?.querySelector('.count') ?? null)).toBe('1 / 2');
+    expect(
+      photo?.compareDocumentPosition(root.querySelector('h1') as Node),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    photo?.click();
+    expect(viewPhotos).toHaveBeenCalledTimes(1);
+    expect(viewPhotos.calls.mostRecent().args[0].config.uuid).toBe('v60');
   });
 
   it('shows the last success as a small card that opens its brew', async () => {

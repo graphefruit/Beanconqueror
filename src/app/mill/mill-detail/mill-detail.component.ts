@@ -80,13 +80,15 @@ interface FieldRow {
     @if (photo(); as path) {
       <button
         type="button"
-        class="photo"
+        class="photo bq-detail-photo"
         [attr.aria-label]="photoSaid()"
         (click)="showPhotos()"
       >
         <async-image class="cover" [filePath]="path" aria-hidden="true" />
         @if (photoCount() > 1) {
-          <span class="count" aria-hidden="true">1 / {{ photoCount() }}</span>
+          <span class="count bq-detail-photo-count" aria-hidden="true"
+            >1 / {{ photoCount() }}</span
+          >
         }
       </button>
     }
