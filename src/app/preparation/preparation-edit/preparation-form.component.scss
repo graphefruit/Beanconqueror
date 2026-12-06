@@ -107,7 +107,8 @@ ion-content > ion-list.type-rows:first-child {
   --padding-start: var(--bq-card-pad);
   --padding-end: var(--bq-card-pad);
   --highlight-height: 0;
-  min-height: var(--bq-touch-target);
+  // Ionic's wrapper takes this height inside the border: 44 with it.
+  min-height: calc(var(--bq-touch-target) - 2 * var(--bq-field-border-width));
   border-radius: var(--bq-radius-tile);
   // The frame inside the box, so the field stays 44 high (3:1 to the page).
   // A border: Ionic's filled wrapper paints over an inset shadow or outline.
