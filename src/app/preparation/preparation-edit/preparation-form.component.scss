@@ -110,9 +110,9 @@ ion-content > ion-list.type-rows:first-child {
   min-height: var(--bq-touch-target);
   border-radius: var(--bq-radius-tile);
   // The frame inside the box, so the field stays 44 high (3:1 to the page).
-  // An outline: an inset shadow lay under Ionic's filled wrapper and vanished.
-  outline: var(--bq-field-border-width) solid var(--bq-border-strong);
-  outline-offset: calc(-1 * var(--bq-field-border-width));
+  // A border: Ionic's filled wrapper paints over an inset shadow or outline.
+  box-sizing: border-box;
+  border: var(--bq-field-border-width) solid var(--bq-border-strong);
   font-size: var(--bq-type-input);
   // What the user typed is not hyphenated.
   hyphens: manual;
@@ -120,13 +120,12 @@ ion-content > ion-list.type-rows:first-child {
 
 // The focused field: its frame turns into a 2px coral one, inside its box.
 .field-input.has-focus {
-  outline: calc(2 * var(--bq-field-border-width)) solid var(--bq-text-accent);
-  outline-offset: calc(-2 * var(--bq-field-border-width));
+  border-color: var(--bq-text-accent);
+  box-shadow: 0 0 0 var(--bq-field-border-width) var(--bq-text-accent);
 }
 
 .field-input.note {
-  // Framed like the name; the older forms draw their own frame.
-  border: 0;
+  // Framed like the name, by .field-input; the older forms draw their own.
   margin: 0;
   --padding-top: var(--bq-space-2);
   --padding-bottom: var(--bq-space-2);
