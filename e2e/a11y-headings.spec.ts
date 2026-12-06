@@ -10,6 +10,7 @@ import {
   outlineProblems,
 } from './support/headings';
 import { showScreen as show } from './support/navigation';
+import { preparationCards, preparationNames } from './support/preparations';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 import { startsWith, text, type Language } from './support/texts';
@@ -218,6 +219,24 @@ for (const language of ['en', 'de'] as const) {
       });
     }
 
+    test('the detail page of a preparation method has its title as the one level-1 heading', async ({
+      page,
+    }) => {
+      await start(page, language);
+      await show(page, '/home/profile/preparations');
+      // The first card opens; its "All details" shows the method on a page of its own.
+      const card = preparationCards(page).first();
+      await expect(card).toBeVisible();
+      const [name] = await preparationNames(page);
+      await card.getByRole('button').first().click();
+      await addBy(page, t('PREPARATION_LIST_ALL_DETAILS'));
+      await expect(page).toHaveURL(/\/home\/profile\/preparations\/[^/]+$/);
+      await expect(
+        page.getByRole('heading', { level: 1, name, exact: true }),
+      ).toBeVisible();
+      await expectOutline(page, 'the preparation method detail page');
+    });
+
     const dialogs: {
       name: string;
       route: string;
@@ -280,20 +299,6 @@ for (const language of ['en', 'de'] as const) {
         name: 'add preparation method',
         route: '/home/profile/preparations',
         open: (page, t) => addBy(page, t('ADD_PREPARATION')),
-      },
-      {
-        name: 'preparation method details',
-        route: '/home/profile/preparations',
-        open: async (page, t) => {
-          // The first card opens; its "All details" shows the method.
-          await page
-            .getByRole('listitem')
-            .first()
-            .getByRole('button')
-            .first()
-            .click();
-          await addBy(page, t('PREPARATION_LIST_ALL_DETAILS'));
-        },
       },
       {
         name: 'sort and filter preparation methods',

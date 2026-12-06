@@ -332,7 +332,8 @@ test('a machine is connected in a wizard and stored only at Done', async ({
   await expect(
     page.getByRole('heading', { level: 1, name: 'Connect machine' }),
   ).toBeVisible();
-  await page.getByRole('radio', { name: /^Gaggiuino/ }).check();
+  // Choosing a machine goes on to its connection, so the radio is gone after the click.
+  await page.getByRole('radio', { name: /^Gaggiuino/ }).click();
   await page
     .getByRole('textbox', { name: 'Address of the machine' })
     .fill(' 192.168.1.20/ ');
