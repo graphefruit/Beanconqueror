@@ -930,8 +930,9 @@ export class UIUpdate {
     }
   }
 
-  public async checkUpdateScreen(): Promise<any> {
-    const promise = new Promise(async (resolve, reject) => {
+  /** Never rejects: the start goes on without the update screen. */
+  public async checkUpdateScreen(): Promise<void> {
+    try {
       let versionCode: string;
       if (this.platform.is('capacitor')) {
         versionCode = (await App.getInfo()).version;
@@ -951,10 +952,9 @@ export class UIUpdate {
         }
         await this.uiVersionStorage.saveVersion(version);
       }
-
-      resolve(undefined);
-    });
-    return promise;
+    } catch (ex) {
+      this.uiLog.error('Update screen - not shown', ex);
+    }
   }
 
   private async __showUpdateScreen(showingVersions: Array<string>) {

@@ -1381,3 +1381,93 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
 });
 
 const UPDATES = ['UPDATE_16', 'UPDATE_17', 'UPDATE_18', 'UPDATE_19'];
+
+describe('UIUpdate update screen at the start', () => {
+  let version: Version;
+  let createModal: jasmine.Spy;
+  let saveVersion: jasmine.Spy;
+  let logError: jasmine.Spy;
+  let native: boolean;
+
+  /** 'hangs' when the check does not settle: the start would stop there. */
+  function outcome(_check: Promise<void>): Promise<string> {
+    return Promise.race([
+      _check.then(
+        () => 'resolved',
+        () => 'rejected',
+      ),
+      new Promise<string>((resolve) => setTimeout(() => resolve('hangs'), 500)),
+    ]);
+  }
+
+  beforeEach(() => {
+    version = new Version();
+    native = false;
+    createModal = jasmine.createSpy('ModalController.create').and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({}),
+    });
+    saveVersion = jasmine.createSpy('saveVersion').and.resolveTo(true);
+    logError = jasmine.createSpy('error');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        UIUpdate,
+        {
+          provide: UiVersionStorage,
+          useValue: { getVersion: () => version, saveVersion },
+        },
+        { provide: ModalController, useValue: { create: createModal } },
+        { provide: Platform, useValue: { is: () => native } },
+        {
+          provide: UILog,
+          useValue: { log: () => undefined, error: logError },
+        },
+        ...[
+          UIBrewStorage,
+          UIMillStorage,
+          UIBeanStorage,
+          UIPreparationStorage,
+          UISettingsStorage,
+          UIFileHelper,
+          UIAlert,
+          TranslateService,
+          UIStorage,
+          UIHelper,
+          ChangeTrackingMigrationService,
+          DuplicateEntriesMigrationService,
+        ].map((token) => ({ provide: token, useValue: {} })),
+      ],
+    });
+  });
+
+  it('shows the screens not seen yet and stores them as seen', async () => {
+    await TestBed.inject(UIUpdate).checkUpdateScreen();
+
+    expect(createModal).toHaveBeenCalledTimes(1);
+    expect(saveVersion).toHaveBeenCalledOnceWith(version);
+    expect(version.whichUpdateScreensShallBeDisplayed('8.8.0')).toEqual([]);
+  });
+
+  it('lets the start go on and logs when the screen cannot be opened', async () => {
+    createModal.and.rejectWith(new Error('no modal'));
+
+    expect(await outcome(TestBed.inject(UIUpdate).checkUpdateScreen())).toBe(
+      'resolved',
+    );
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(saveVersion).not.toHaveBeenCalled();
+  });
+
+  it('lets the start go on and logs when the app version cannot be read', async () => {
+    // The web build of the App plugin throws on getInfo.
+    native = true;
+
+    expect(await outcome(TestBed.inject(UIUpdate).checkUpdateScreen())).toBe(
+      'resolved',
+    );
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(createModal).not.toHaveBeenCalled();
+  });
+});
