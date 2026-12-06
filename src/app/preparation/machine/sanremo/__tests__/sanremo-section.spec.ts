@@ -581,6 +581,27 @@ describe('MachineSanremoSectionComponent', () => {
     expect(device.getIdInfo).toHaveBeenCalledTimes(1);
   });
 
+  it('calls the machine away when it does not answer the value asked again', async () => {
+    refusesCoffee();
+    const { element, fixture } = await render();
+
+    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    device.getSteamPressure.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    rowNamed(element, 'Coffee boiler').click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(modals.created.length).toBe(0);
+    expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+      'SANREMO_MACHINE_AWAY',
+    );
+    for (const name of ['Coffee boiler', 'Group']) {
+      expect(textOf(rowNamed(element, name).querySelector('.m-value'))).toBe(
+        'machine not reachable',
+      );
+    }
+  });
+
   it('asks the board version once per machine, not with each read again', async () => {
     refusesCoffee();
     const { element, fixture } = await render({ firmware: 'custom' });

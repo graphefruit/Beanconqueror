@@ -25,6 +25,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   SANREMO_STEAM_PRESSURE_RANGE,
   SANREMO_TEMPERATURE_RANGE,
+  SanremoApiError,
   sanremoErrorKey,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
 import { YoumodCommand } from '../../../../classes/preparationDevice/sanremo/youmod-channel';
@@ -760,6 +761,17 @@ export class MachineSanremoSectionComponent {
       readSetpoint(machine.device, key),
     ]);
     this.asking.set(undefined);
+    // Only a refusal is an answer; anything else may mean the machine is gone.
+    if (
+      result.status === 'rejected' &&
+      !(
+        result.reason instanceof SanremoApiError &&
+        result.reason.code === 'REJECTED'
+      )
+    ) {
+      await this.read();
+      return;
+    }
     if (
       result.status === 'fulfilled' &&
       this.hold(machine, key, result.value)
