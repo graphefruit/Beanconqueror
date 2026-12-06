@@ -3196,11 +3196,6 @@
       "count": 1
     }
   },
-  "src/services/aiBeanImport/apple-intelligence-ai-bean-import.service.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 2
-    }
-  },
   "src/services/aiBeanImport/bean-construction.service.ts": {
     "eqeqeq": {
       "count": 5

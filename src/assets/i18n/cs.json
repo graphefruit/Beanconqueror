@@ -1591,7 +1591,6 @@
     "AI_IMPORT_PHOTO": "Fotografie",
     "AI_IMPORT_NOT_AVAILABLE": "Import pomocí AI není k dispozici",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "Import založený na umělé inteligenci je k dispozici pouze na mobilních zařízeních.",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "Import pomocí AI je momentálně dostupný pouze na zařízeních iOS s povolenou funkcí Apple Intelligence. Podpora pro Android může být přidána v budoucí aktualizaci.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "Import pomocí AI vyžaduje Apple Intelligence, které je dostupné na zařízeních s iOS 18.1 a novějším. Postup aktivace Apple Intelligence:\n\n1. Přejděte do Nastavení\n2. Klepněte na „Apple Intelligence a Siri\"\n3. Zapněte Apple Intelligence\n4. Počkejte na dokončení stahování\n\nPo aktivaci se sem můžete vrátit a použít import zrn pomocí AI.",
     "AI_IMPORT_ERROR": "Při importu AI došlo k chybě. Zkuste to prosím znovu.",
     "AI_IMPORT_STEP_CAPTURING": "Probíhá pořizování snímku...",

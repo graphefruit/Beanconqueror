@@ -35,12 +35,6 @@ export class CloudAIBeanImportService {
         message: this.translate.instant('APPLE_INTELLIGENCE_USE_ON_DEVICE'),
       };
     }
-    if (settings.ai_provider === AI_PROVIDER_ENUM.GEMINI_NANO) {
-      return {
-        ready: false,
-        message: this.translate.instant('GEMINI_NANO_USE_ON_DEVICE'),
-      };
-    }
     if (settings.ai_provider === AI_PROVIDER_ENUM.NO_PROVIDER) {
       return {
         ready: false,

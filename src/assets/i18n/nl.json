@@ -1591,7 +1591,6 @@
     "AI_IMPORT_PHOTO": "Foto",
     "AI_IMPORT_NOT_AVAILABLE": "AI-import niet beschikbaar",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "Importeren met behulp van AI is alleen beschikbaar op mobiele apparaten.",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "Het importeren met behulp van AI is momenteel alleen beschikbaar op iOS-apparaten waarop Apple Intelligence is ingeschakeld. Ondersteuning voor Android wordt mogelijk in een toekomstige update toegevoegd.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "Voor het importeren met behulp van AI is Apple Intelligence vereist, dat beschikbaar is op apparaten met iOS 18.1 of hoger. Zo schakel je Apple Intelligence in:\n\n1. Ga naar Instellingen\n2. Tik op ‘Apple Intelligence & Siri’\n3. Schakel Apple Intelligence in\n4. Wacht tot het downloaden is voltooid\n\nNadat je deze functie hebt ingeschakeld, kun je hier terugkeren om de AI-gebaseerde import van bonen te gebruiken.",
     "AI_IMPORT_ERROR": "er is een fout opgetreden tijdens de AI import probeer het nog eens.",
     "AI_IMPORT_STEP_CAPTURING": "Beeld wordt vastgelegd...",

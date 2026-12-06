@@ -261,7 +261,7 @@ export async function sendGeminiNanoPrompt(
 ): Promise<string> {
   const { timeoutMs = 15000, instructions, logger } = options;
 
-  logger?.log('[Gemini Nano] prompt: ' + prompt);
+  logger?.log('[Gemini Nano] prompt: ' + textSummary(prompt));
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
   const timeoutPromise = new Promise<string>((resolve) => {
     timeoutHandle = setTimeout(() => {
@@ -269,10 +269,7 @@ export async function sendGeminiNanoPrompt(
       resolve('');
     }, timeoutMs);
   });
-  const generatePromise = generate({
-    prompt,
-    instructions,
-  }).then(
+  const generatePromise = generate({ prompt, instructions, timeoutMs }).then(
     ({ text }) => text,
     (e) => {
       logger?.error('[Gemini Nano] error: ' + e);
@@ -281,6 +278,6 @@ export async function sendGeminiNanoPrompt(
   );
   const response = await Promise.race([generatePromise, timeoutPromise]);
   clearTimeout(timeoutHandle);
-  logger?.log('[Gemini Nano] response: ' + response);
+  logger?.log('[Gemini Nano] response: ' + textSummary(response));
   return response;
 }

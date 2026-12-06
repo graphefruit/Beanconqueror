@@ -60,6 +60,9 @@ export interface GeminiNanoGenerateOptions {
    * System-level instructions that take priority over the prompt content.
    */
   instructions?: string;
+
+  /** Milliseconds after which the generation is cancelled. */
+  timeoutMs?: number;
 }
 
 export interface BCAndroidNativeCalls {
@@ -99,12 +102,18 @@ export interface BCAndroidNativeCalls {
   setBackgroundColor(options: { color: string }): Promise<void>;
 
   /**
-   * Get the availability of Gemini Nano on this device. If the model is
-   * downloadable, the download is started and `downloading` is reported.
+   * Get the availability of Gemini Nano on this device, as ML Kit's
+   * FeatureStatus; `unavailable` also when the device cannot tell.
    */
   geminiNanoStatus(): Promise<{
     status: 'available' | 'downloadable' | 'downloading' | 'unavailable';
   }>;
+
+  /**
+   * Start the download of the Gemini Nano model through AICore; resolves once
+   * it has started, the progress shows in `geminiNanoStatus`.
+   */
+  geminiNanoDownload(): Promise<void>;
 
   /**
    * Generate a complete text response with the on-device Gemini Nano model.

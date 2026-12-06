@@ -1,5 +1,6 @@
 // The plugin object is a proxy that cannot be spied on; the web
 // implementation behind it can.
+import { Capacitor } from '@capacitor/core';
 import { CapgoLLMWeb } from '@capgo/capacitor-llm/dist/esm/web';
 
 import { GeminiNanoGenerateOptions } from '../../../native/android-native-calls-plugin';
@@ -15,6 +16,7 @@ describe('sendLLMPrompt', () => {
     const answer =
       '{"name":"Ethiopia Guji","roaster":"Roastery Example"}'.repeat(4);
     const listeners = new Map<string, (event: { text?: string }) => void>();
+    spyOn(Capacitor, 'getPlatform').and.returnValue('ios');
     spyOn(CapgoLLMWeb.prototype, 'setModel').and.resolveTo();
     spyOn(CapgoLLMWeb.prototype, 'createChat').and.resolveTo({ id: 'chat' });
     spyOn(CapgoLLMWeb.prototype, 'addListener').and.callFake(((
@@ -141,7 +143,40 @@ describe('llm-communication.service', () => {
       expect(generate).toHaveBeenCalledOnceWith({
         prompt: 'Detect the language',
         instructions: 'Answer with an ISO code',
+        timeoutMs: 15000,
       } satisfies GeminiNanoGenerateOptions);
+    });
+
+    it('logs only the start of prompt and answer', async () => {
+      const prompt = 'Label: Roastery Example, Ethiopia Guji. '.repeat(10);
+      const answer = '{"name":"Ethiopia Guji"}'.repeat(8);
+      const generate = jasmine
+        .createSpy('generate')
+        .and.resolveTo({ text: answer });
+
+      expect(await sendGeminiNanoPrompt(prompt, { logger }, generate)).toBe(
+        answer,
+      );
+
+      expect(logger.log.calls.allArgs()).toEqual([
+        [
+          `[Gemini Nano] prompt: ${prompt.slice(0, 100)}… (${prompt.length} chars)`,
+        ],
+        [
+          `[Gemini Nano] response: ${answer.slice(0, 100)}… (${answer.length} chars)`,
+        ],
+      ]);
+    });
+
+    it('is what the Android app sends its prompts to', async () => {
+      spyOn(Capacitor, 'getPlatform').and.returnValue('android');
+
+      // Outside the app the Android plugin is missing and answers an error.
+      expect(await sendLLMPrompt('prompt', { logger })).toBe('');
+
+      expect(logger.error).toHaveBeenCalledWith(
+        jasmine.stringContaining('[Gemini Nano] error'),
+      );
     });
 
     it('returns an empty string and logs when the native call fails', async () => {

@@ -23,8 +23,11 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.mlkit.genai.common.DownloadCallback;
 import com.google.mlkit.genai.common.FeatureStatus;
+import com.google.mlkit.genai.common.GenAiException;
+import com.google.mlkit.genai.prompt.Candidate;
 import com.google.mlkit.genai.prompt.Generation;
 import com.google.mlkit.genai.prompt.GenerateContentRequest;
+import com.google.mlkit.genai.prompt.GenerateContentResponse;
 import com.google.mlkit.genai.prompt.GenerativeModel;
 import com.google.mlkit.genai.prompt.SystemInstruction;
 import com.google.mlkit.genai.prompt.TextPart;
@@ -49,6 +52,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @CapacitorPlugin(name = "BCAndroidNativeCalls")
 public class BCAndroidNativeCallsPlugin extends Plugin {
@@ -534,22 +540,21 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
     super.handleOnDestroy();
   }
 
+  /** Raw threads: an exception escaping one would end the app, so each catches all. */
   @PluginMethod
   public void geminiNanoStatus(PluginCall call) {
     new Thread(() -> {
       String status = "unavailable";
       try {
-        GenerativeModelFutures model = getGeminiNanoModel();
-        int featureStatus = model.checkStatus().get();
+        int featureStatus = getGeminiNanoModel().checkStatus().get(10, TimeUnit.SECONDS);
         if (featureStatus == FeatureStatus.AVAILABLE) {
           status = "available";
         } else if (featureStatus == FeatureStatus.DOWNLOADING) {
           status = "downloading";
         } else if (featureStatus == FeatureStatus.DOWNLOADABLE) {
-          model.download(new DownloadCallback() {});
-          status = "downloading";
+          status = "downloadable";
         }
-      } catch (Exception e) {
+      } catch (Exception | LinkageError e) {
         Log.e(TAG, "Error while checking Gemini Nano status.", e);
       }
       JSObject result = new JSObject();
@@ -559,9 +564,26 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
   }
 
   @PluginMethod
+  public void geminiNanoDownload(PluginCall call) {
+    try {
+      getGeminiNanoModel().download(new DownloadCallback() {
+        @Override
+        public void onDownloadFailed(GenAiException e) {
+          Log.e(TAG, "Gemini Nano download failed.", e);
+        }
+      });
+      call.resolve();
+    } catch (Exception | LinkageError e) {
+      Log.e(TAG, "Could not start the Gemini Nano download.", e);
+      call.reject("Could not start the Gemini Nano download: " + e);
+    }
+  }
+
+  @PluginMethod
   public void geminiNanoGenerate(PluginCall call) {
     String prompt = call.getString("prompt");
     String instructions = call.getString("instructions");
+    long timeoutMs = call.getInt("timeoutMs", 15000);
 
     if (prompt == null) {
       call.reject("prompt was null");
@@ -569,13 +591,14 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
     }
 
     new Thread(() -> {
+      Future<GenerateContentResponse> response = null;
       try {
         GenerativeModelFutures model = getGeminiNanoModel();
         TextPart promptPart = new TextPart(prompt);
         GenerateContentRequest.Builder builder;
         if (instructions == null) {
           builder = new GenerateContentRequest.Builder(promptPart);
-        } else if (model.isSystemPromptAvailable().get()) {
+        } else if (model.isSystemPromptAvailable().get(timeoutMs, TimeUnit.MILLISECONDS)) {
           builder = new GenerateContentRequest.Builder(new SystemInstruction(instructions), promptPart);
         } else {
           builder = new GenerateContentRequest.Builder(new TextPart(instructions + "\n\n" + prompt));
@@ -583,13 +606,20 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
         builder.setTemperature(0.1f);
         builder.setMaxOutputTokens(512);
 
-        String text = model.generateContent(builder.build()).get().getCandidates().get(0).getText();
+        response = model.generateContent(builder.build());
+        List<Candidate> candidates = response.get(timeoutMs, TimeUnit.MILLISECONDS).getCandidates();
         JSObject result = new JSObject();
-        result.put("text", text);
+        result.put("text", candidates.isEmpty() ? "" : candidates.get(0).getText());
         call.resolve(result);
-      } catch (Exception e) {
+      } catch (TimeoutException e) {
+        // Frees AICore for the next prompt instead of letting it queue behind this one.
+        if (response != null) {
+          response.cancel(true);
+        }
+        call.reject("Gemini Nano did not answer in time", "TIMEOUT");
+      } catch (Exception | LinkageError e) {
         Log.e(TAG, "Error while generating with Gemini Nano.", e);
-        call.reject("An error occurred while generating", e);
+        call.reject("An error occurred while generating: " + e);
       }
     }).start();
   }

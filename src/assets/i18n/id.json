@@ -1591,7 +1591,6 @@
     "AI_IMPORT_PHOTO": "Foto",
     "AI_IMPORT_NOT_AVAILABLE": "Impor AI Tidak Tersedia",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "Impor berbasis AI hanya tersedia di perangkat seluler.",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "Impor berbasis AI saat ini hanya tersedia di perangkat iOS dengan Apple Intelligence yang diaktifkan. Dukungan Android mungkin akan ditambahkan dalam pembaruan mendatang.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "Impor berbasis AI memerlukan Apple Intelligence, yang tersedia di perangkat iOS 18.1+. Untuk mengaktifkan Apple Intelligence:\n\n1. Buka Pengaturan\n2. Ketuk 'Apple Intelligence & Siri'\n3. Aktifkan Apple Intelligence\n4. Tunggu hingga pengunduhan selesai.\n\nSetelah diaktifkan, Anda dapat kembali ke sini untuk menggunakan impor bean berbasis AI.",
     "AI_IMPORT_ERROR": "Terjadi kesalahan selama impor AI. Silakan coba lagi.",
     "AI_IMPORT_STEP_CAPTURING": "Mengambil gambar...",

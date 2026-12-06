@@ -1591,7 +1591,6 @@
     "AI_IMPORT_PHOTO": "Foto",
     "AI_IMPORT_NOT_AVAILABLE": "La importación mediante IA no está disponible",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "La importación basada en IA solo está disponible en dispositivos móviles.",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "Actualmente, la importación basada en IA solo está disponible en dispositivos iOS con Apple Intelligence activado. Es posible que se añada compatibilidad con Android en una futura actualización.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "La importación basada en IA requiere Apple Intelligence, que está disponible en dispositivos con iOS 18.1 o posterior. Para activar Apple Intelligence:\n\n1. Ve a Ajustes\n2. Pulsa en «Apple Intelligence y Siri»\n3. Activa Apple Intelligence\n4. Espera a que finalice la descarga\n\nUna vez activada, puedes volver aquí para utilizar la importación de datos basada en IA.",
     "AI_IMPORT_ERROR": "Se ha producido un error durante la importación de IA. Inténtalo de nuevo.",
     "AI_IMPORT_STEP_CAPTURING": "Capturando imagen...",
