@@ -11,9 +11,11 @@ function brew(fields: {
   rating?: number;
   trophy?: boolean;
   mill?: string;
+  burr?: string;
 }): Record<string, unknown> {
   counter++;
   return {
+    ...(fields.burr ? { mill_burr: fields.burr } : {}),
     config: { uuid: `b${counter}`, unix_timestamp: fields.at },
     grind_size: fields.grind ?? '',
     bean: fields.bean ?? 'guji',
@@ -25,7 +27,7 @@ function brew(fields: {
 }
 
 function mill(scale: IGrindScale | undefined) {
-  return { config: { uuid: 'c40' }, grind_scale: scale };
+  return { config: { uuid: 'c40', unix_timestamp: 1 }, grind_scale: scale };
 }
 
 const deepFreeze = <T>(value: T): T => {
@@ -160,5 +162,43 @@ describe('millGrindStats', () => {
 
     expect(stats.rows.length).toBe(300);
     expect(took).toBeLessThan(250);
+  });
+
+  it('sums up each burrs apart in the scale of the grinder, never across burrs', () => {
+    const MICRON: IGrindScale = { kind: 'micron', step: 10, min: 0, max: 1000 };
+    const df64 = {
+      config: { uuid: 'c40', unix_timestamp: 1 },
+      grind_scale: CLICKS,
+      burrs: [
+        {
+          config: { uuid: 'c40', unix_timestamp: 1 },
+          name: 'Original',
+          archived: false,
+        },
+        // Burrs of a test build still carry a scale of their own.
+        {
+          config: { uuid: 'ssp', unix_timestamp: 2 },
+          name: 'SSP',
+          archived: true,
+          grind_scale: MICRON,
+        },
+      ],
+    };
+    const stats = millGrindStats(
+      [
+        brew({ at: 1, grind: '24' }),
+        brew({ at: 2, grind: '250', burr: 'ssp' }),
+        brew({ at: 3, grind: '30', burr: 'ssp' }),
+        brew({ at: 4, grind: '26', burr: 'gone' }),
+      ],
+      df64,
+    );
+
+    expect(
+      stats.rows.map((row) => [row.burr, row.brews, row.min, row.max]),
+    ).toEqual([
+      ['c40', 2, 24, 26],
+      ['ssp', 2, 30, 30],
+    ]);
   });
 });

@@ -1,0 +1,70 @@
+// The rows of the profile pages and their sheets (K9, measured at 390):
+// a label 16/600 over its value 14/400, 8 above and below. A row that is
+// a choice, a switch, a state or "+ …" keeps the value right under its text.
+
+ion-list.bq-rows ion-item ion-label {
+  margin-block: var(--bq-space-2);
+  white-space: normal;
+}
+
+.sr-label {
+  display: block;
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: var(--bq-leading-body);
+  color: var(--bq-text-primary);
+}
+
+// The text of a choice, a switch or a stage that is shown, not opened.
+.sr-choice {
+  display: block;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.sr-value {
+  display: block;
+  margin-top: var(--bq-space-1);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.sr-choice + .sr-value,
+.sr-add .sr-value,
+.sr-state .sr-value {
+  margin-top: 0;
+}
+
+// The icon of "+ …" and of a state is 20, 12 before the text; over two
+// lines it stands at the first.
+.sr-add ion-icon,
+.sr-state ion-icon {
+  margin-inline-end: var(--bq-space-3);
+  font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+}
+
+.sr-add:has(.sr-value) ion-icon,
+.sr-state ion-icon {
+  align-self: flex-start;
+  margin-block: calc(var(--bq-space-2) + var(--bq-space-1) / 2) 0;
+}
+
+// "+ Neues …": coral, a row that acts instead of opening a page.
+.sr-add {
+  --min-height: 48px;
+
+  ion-icon,
+  .sr-label {
+    color: var(--bq-text-accent);
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

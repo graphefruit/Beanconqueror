@@ -1,0 +1,383 @@
+// Loaded first: preparation.ts and this helper import each other through the
+// brew detail page, which needs the finished Preparation class on load.
+import '../../../../services/uiPreparationHelper';
+
+import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { IonModalToken, ModalController } from '@ionic/angular';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import en from '../../../../assets/i18n/en.json';
+import { Settings } from '../../../../classes/settings/settings';
+import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
+import { ChoiceMultiSheetComponent } from '../../../../components/ui/choice-multi-sheet/choice-multi-sheet.component';
+import {
+  ChoiceSheetComponent,
+  CHOSEN_ROLE,
+} from '../../../../components/ui/choice-sheet/choice-sheet.component';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { RequiredFields } from '../../../../services/a11y/required-fields.service';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../../../services/uiAlert';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIImage } from '../../../../services/uiImage';
+import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
+import { UIToast } from '../../../../services/uiToast';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { storedPreparation } from '../../../../stores/preparations/__tests__/preparation-fixtures';
+import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
+import { PreparationDraft } from '../../../../stores/preparations/preparation-form-rules';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { PreparationAddComponent } from '../../preparation-add/preparation-add.component';
+import { PreparationToolsComponent } from '../../preparation-tools/preparation-tools.component';
+import { PreparationFormComponent } from '../preparation-form.component';
+
+const tool = (name: string, uuid: string, archived = false) => ({
+  name,
+  archived,
+  config: { uuid, unix_timestamp: 1 },
+});
+
+describe('PreparationFormComponent', () => {
+  let fixture: ComponentFixture<PreparationFormComponent>;
+  let create: jasmine.Spy;
+  let modalDismiss: jasmine.Spy;
+  let trackEvent: jasmine.Spy;
+  let entries: ReturnType<typeof signal<IPreparation[]>>;
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const text = (selector: string) =>
+    element().querySelector(selector)?.textContent?.trim();
+  const form = () =>
+    fixture.componentInstance as unknown as {
+      draft: () => PreparationDraft;
+      close(): Promise<void>;
+    };
+
+  function show(props: Record<string, unknown>): void {
+    fixture = TestBed.createComponent(PreparationFormComponent);
+    for (const [key, value] of Object.entries(props)) {
+      fixture.componentRef.setInput(key, value);
+    }
+    fixture.detectChanges();
+  }
+
+  function sheetAnswers(data: unknown, role = CHOSEN_ROLE): void {
+    create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({ data, role }),
+    });
+  }
+
+  async function click(selector: string): Promise<void> {
+    element().querySelector<HTMLElement>(selector)?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  /** The labels of the rows and blocks in the order shown. */
+  function order(): string[] {
+    return [
+      ...element().querySelectorAll<HTMLElement>(
+        '#preparation-form-type, #preparation-form-name-label, #preparation-form-note-label, .tools .head, fieldset legend, h2.bq-section-title, #preparation-form-fields',
+      ),
+    ].map(
+      (node) =>
+        node.getAttribute('aria-label')?.split(',')[0] ??
+        node.textContent?.trim() ??
+        '',
+    );
+  }
+
+  beforeEach(() => {
+    create = jasmine.createSpy('create');
+    modalDismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    trackEvent = jasmine.createSpy('trackEvent');
+    entries = signal([
+      storedPreparation('v60', {
+        name: 'V60 02',
+        type: PREPARATION_TYPES.V60,
+        note: 'Rinse the paper',
+        tools: [tool('Paper', 't1'), tool('Cloth', 't2', true)],
+      }),
+      storedPreparation('kalita', {
+        name: 'Kalita',
+        type: PREPARATION_TYPES.KALITA_WAVE,
+        tools: [tool('Melodrip', 't3')],
+      }),
+      storedPreparation('sanremo', {
+        name: 'Espresso Sanremo',
+        type: PREPARATION_TYPES.SANREMO_YOU,
+        connectedPreparationDevice: {
+          type: 'SANREMO_YOU',
+          url: 'http://you',
+          customParams: {},
+        } as never,
+      }),
+    ]);
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        { provide: ModalController, useValue: { create } },
+        {
+          provide: IonModalToken,
+          useValue: {
+            dismiss: modalDismiss,
+            addEventListener: () => undefined,
+          },
+        },
+        { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        { provide: PreparationStore, useValue: { entries } },
+        { provide: PreparationCommands, useValue: {} },
+        {
+          provide: SettingsStore,
+          useValue: { settings: () => new Settings() },
+        },
+        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: UIPreparationHelper, useValue: {} },
+        { provide: UIImage, useValue: {} },
+        { provide: UIToast, useValue: {} },
+        { provide: UIAlert, useValue: {} },
+        { provide: RequiredFields, useValue: {} },
+        { provide: UIAnalytics, useValue: { trackEvent } },
+      ],
+    });
+    TestBed.overrideComponent(PreparationFormComponent, {
+      remove: { imports: [PhotoAddComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
+  });
+
+  describe('of a new method', () => {
+    it('is "New method" with type and style first and asks what it records', () => {
+      show({ type: PREPARATION_TYPES.V60 });
+
+      expect(text('[role="heading"]')).toBe('New method');
+      expect(order()).toEqual([
+        'Type',
+        'Name',
+        'Accessories',
+        'What do you record?',
+        'Photo',
+      ]);
+      expect(
+        element()
+          .querySelector('#preparation-form-type')
+          ?.getAttribute('aria-label'),
+      ).toBe('Type, V60');
+      expect(trackEvent).toHaveBeenCalledWith('PREPARATION', 'ADD_TYPE');
+    });
+
+    it('names each preset with its fields, the essentials chosen', () => {
+      show({ type: PREPARATION_TYPES.V60 });
+      const radios = [...element().querySelectorAll('ion-radio')];
+
+      expect(radios.map((radio) => radio.getAttribute('aria-label'))).toEqual([
+        'The essentials, 8 fields: Grinder, Grind size, Dose, Water amount, Temperature, Brew time, and 2 more fields',
+        jasmine.stringMatching(/^To brew again, 13 fields: /),
+        jasmine.stringMatching(/^Measure everything, \d+ fields: /),
+        'As template: Applies to new methods.',
+      ]);
+      expect(form().draft().preset).toBe('minimal');
+    });
+
+    it('offers the accessories of methods of the same style as chips after the add chip', () => {
+      show({ type: PREPARATION_TYPES.ORIGAMI });
+
+      expect(
+        [...element().querySelectorAll('app-multi-chip-group button')].map(
+          (chip) => chip.textContent?.trim(),
+        ),
+      ).toEqual(['Add accessory', 'Paper', 'Melodrip']);
+    });
+
+    it('goes on with connecting a machine', () => {
+      show({ type: PREPARATION_TYPES.MOVE2 });
+
+      expect(order()).toContain('Machine');
+      expect(text('.navrow.static .value')).toBe(
+        'Bluetooth · connected in the next step',
+      );
+      expect(text('ion-footer ion-button')).toBe('Next: connect');
+    });
+
+    it('changes the type on the grid and the style with it', async () => {
+      show({ type: PREPARATION_TYPES.V60 });
+      sheetAnswers(PREPARATION_TYPES.PORTAFILTER);
+
+      await click('#preparation-form-type');
+
+      expect(create.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({
+          component: PreparationAddComponent,
+          componentProps: {
+            current: PREPARATION_TYPES.V60,
+            methodName: 'V60',
+          },
+        }),
+      );
+      expect(form().draft().type).toBe(PREPARATION_TYPES.PORTAFILTER);
+      expect(form().draft().style_type).toBe(PREPARATION_STYLE_TYPE.ESPRESSO);
+    });
+
+    it('keeps a style chosen in its sheet when the type changes', async () => {
+      show({ type: PREPARATION_TYPES.V60 });
+      sheetAnswers(PREPARATION_STYLE_TYPE.FULL_IMMERSION);
+      await click('#preparation-form-style');
+      expect(create.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({ component: ChoiceSheetComponent }),
+      );
+
+      sheetAnswers(PREPARATION_TYPES.PORTAFILTER);
+      await click('#preparation-form-type');
+
+      expect(form().draft().style_type).toBe(
+        PREPARATION_STYLE_TYPE.FULL_IMMERSION,
+      );
+    });
+
+    it('takes the accessories chosen in their sheet', async () => {
+      show({ type: PREPARATION_TYPES.ORIGAMI });
+      sheetAnswers({ chosen: ['Melodrip', 'Kettle'] });
+
+      await click('app-multi-chip-group button');
+
+      expect(create.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({ component: ChoiceMultiSheetComponent }),
+      );
+      expect(
+        form()
+          .draft()
+          .tools.map((t) => t.name),
+      ).toEqual(['Melodrip', 'Kettle']);
+    });
+
+    it('closes at once without changes', async () => {
+      show({ type: PREPARATION_TYPES.V60 });
+
+      await form().close();
+
+      expect(modalDismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
+    });
+  });
+
+  describe('of a stored method', () => {
+    it('is "Edit method" with name, photo, note, type, accessories and fields', () => {
+      show({ preparation: entries()[0] });
+
+      expect(text('[role="heading"]')).toBe('Edit method');
+      expect(
+        element()
+          .querySelector('ion-buttons ion-button')
+          ?.getAttribute('aria-label'),
+      ).toBe('Close editing');
+      expect(order()).toEqual([
+        'Name',
+        'Photo',
+        'Note',
+        'Type',
+        'Accessories',
+        'Fields',
+      ]);
+      expect(text('#preparation-form-fields .value')).toBe('As template');
+      expect(
+        [...element().querySelectorAll('app-multi-chip-group button')].map(
+          (chip) => chip.getAttribute('aria-pressed'),
+        ),
+      ).toEqual([null, 'true', 'false', 'false']);
+      expect(trackEvent).toHaveBeenCalledWith('PREPARATION', 'EDIT');
+    });
+
+    it('takes over what the page of accessories stored', async () => {
+      show({ preparation: entries()[0] });
+      create.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => {
+          entries.update(([v60, ...rest]) => [
+            { ...v60, tools: [tool('Hario paper', 't1')] },
+            ...rest,
+          ]);
+          return Promise.resolve({});
+        },
+      });
+
+      await click('#preparation-form-tools-manage');
+
+      expect(create.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({
+          component: PreparationToolsComponent,
+          componentProps: { uuid: 'v60' },
+        }),
+      );
+      expect(
+        form()
+          .draft()
+          .tools.map((t) => t.name),
+      ).toEqual(['Hario paper']);
+      await form().close();
+      expect(modalDismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
+    });
+  });
+
+  it('does not store again an accessory deleted after the page of accessories closed', async () => {
+    const edit = jasmine.createSpy('edit').and.resolveTo(true);
+    Object.assign(TestBed.inject(PreparationCommands), { edit });
+    Object.assign(TestBed.inject(UIImage), {
+      deleteRemovedPhotos: () => Promise.resolve(),
+    });
+    Object.assign(TestBed.inject(UIToast), {
+      showInfoToast: () => Promise.resolve(),
+    });
+    show({ preparation: entries()[0] });
+    // Its deletion ran once Undo was gone, with the form open again.
+    entries.update(([v60, ...rest]) => [
+      { ...v60, tools: v60.tools.filter((t) => t.config.uuid !== 't1') },
+      ...rest,
+    ]);
+
+    await (
+      fixture.componentInstance as unknown as { save(): Promise<void> }
+    ).save();
+
+    expect(
+      (edit.calls.mostRecent().args[0] as IPreparation).tools.map(
+        (t) => t.name,
+      ),
+    ).toEqual(['Cloth']);
+  });
+
+  describe('of a copy', () => {
+    it('says what it copies and offers to connect the machine the method keeps', () => {
+      show({ copyOf: entries()[2] });
+
+      expect(text('.intro')).toBe(
+        'Copy of Espresso Sanremo with type, style, accessories and fields. There was no note.',
+      );
+      expect(form().draft().name).toBe('Copy of Espresso Sanremo');
+      expect(text('.machine-note')).toBe(
+        'Machine not taken over. Sanremo YOU stays with Espresso Sanremo.',
+      );
+      expect(
+        element().querySelector('#preparation-form-tools-manage'),
+      ).toBeNull();
+      expect(trackEvent).toHaveBeenCalledWith('PREPARATION', 'REPEAT');
+    });
+
+    it('says that the note came along', () => {
+      show({ copyOf: entries()[0] });
+
+      expect(text('.intro')).toBe(
+        'Copy of V60 02 with type, style, accessories, fields and note.',
+      );
+      expect(element().querySelector('.machine-note')).toBeNull();
+    });
+  });
+});

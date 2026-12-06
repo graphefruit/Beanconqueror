@@ -1,4 +1,11 @@
-import { effect, inject, Service, signal, untracked } from '@angular/core';
+import {
+  effect,
+  inject,
+  Injector,
+  Service,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import { Platform } from '@ionic/angular';
 
@@ -10,6 +17,7 @@ import QR_TRACKING from '../../data/tracking/qrTracking';
 import { BEAN_CODE_ACTION } from '../../enums/beans/beanCodeAction';
 import type { IHandoffEnvelope } from '../../interfaces/brew/IHandoff';
 import { ServerBean } from '../../models/bean/serverBean';
+import { isSanremoProfileLink } from '../../stores/sanremo/own-profile-rules';
 import {
   BrewImportRollbackError,
   BrewImportService,
@@ -100,6 +108,7 @@ export class IntentHandlerService {
   private readonly brewImportService = inject(BrewImportService);
   private readonly quickActions = inject(QuickActionService);
   private readonly platform = inject(Platform);
+  private readonly injector = inject(Injector);
 
   /**
    * Links from the OS and from NFC tags arrive in native callbacks. The
@@ -185,6 +194,11 @@ export class IntentHandlerService {
             );
           } else {
             this.uiLog.log('Handle deeplink: ' + url);
+          }
+          // Before the other links: its data can hold "?qr=", "int/" or "bean.html".
+          if (isSanremoProfileLink(url)) {
+            await this.openSanremoProfile(url);
+            return;
           }
           const urlParams = new URLSearchParams(url.split('?')[1]);
           const quickAction = this.quickActionOfLink(url);
@@ -498,6 +512,10 @@ export class IntentHandlerService {
    * single brew.
    */
   private handoffIntentName(url: string): string | undefined {
+    // A profile of the Sanremo YOU; its name can be a person's name.
+    if (isSanremoProfileLink(url)) {
+      return 'SANREMO_PROFILE';
+    }
     if (
       this.matchesIntent(url, IntentHandlerService.SUPPORTED_INTENTS.ADD_BREWS)
     ) {
@@ -517,6 +535,16 @@ export class IntentHandlerService {
       return 'INTERNAL_BEAN';
     }
     return undefined;
+  }
+
+  /**
+   * The profile screens load with the first profile link; the service that
+   * shows the link is created then, through the injector.
+   */
+  private async openSanremoProfile(url: string): Promise<void> {
+    const { SanremoProfileLinks } =
+      await import('../../app/sanremo/sanremo-profile-links.service');
+    await this.injector.get(SanremoProfileLinks).open(url);
   }
 
   private async removeCreatedHandoffBean(

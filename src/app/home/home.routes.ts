@@ -47,10 +47,55 @@ export const routes: Routes = [
   {
     path: 'profile/preparations',
     loadComponent: () => import('../preparation/preparation.page'),
+    // Back while the archive shows goes back to the current methods first.
+    canDeactivate: [
+      (
+        page: { mayLeave?: (to: string) => boolean },
+        _route: unknown,
+        _state: unknown,
+        next: { url: string },
+      ) => page.mayLeave?.(next.url) ?? true,
+    ],
+  },
+  {
+    path: 'profile/preparations/:uuid',
+    loadComponent: () =>
+      import('../preparation/preparation-detail-page/preparation-detail.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/machine',
+    loadComponent: () => import('../preparation/machine/machine.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/machine/schedule',
+    loadComponent: () =>
+      import('../preparation/machine/sanremo/sanremo-schedule.page'),
   },
   {
     path: 'profile/mills',
     loadComponent: () => import('../mill/mill.page'),
+    // A form beside the list on a wide tablet asks before its input is lost.
+    canDeactivate: [
+      (page: { mayLeave?: () => Promise<boolean> }) =>
+        page.mayLeave?.() ?? true,
+    ],
+  },
+  {
+    path: 'profile/mills/:uuid',
+    loadComponent: () => import('../mill/mill-detail/mill-detail.page'),
+  },
+  // The profiles of a Sanremo YOU; the machine page of the method leads here.
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles',
+    loadComponent: () => import('../sanremo/sanremo-profiles.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles/library/:group',
+    loadComponent: () => import('../sanremo/sanremo-library.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles/:profile',
+    loadComponent: () => import('../sanremo/sanremo-profile.page'),
   },
   // The section switches are part of the group General.
   {

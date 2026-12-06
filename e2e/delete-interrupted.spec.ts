@@ -61,7 +61,7 @@ async function startWith(page: Page, data: object): Promise<void> {
   await seedDatabase(page, data);
   await page.goto('/');
   await openFromProfile(page, 'Grinders');
-  await expect(page.locator('mill-information-card').first()).toBeVisible();
+  await expect(page.locator('app-mill-card').first()).toBeVisible();
 }
 
 test('the next start deletes the entry that was left without the entries depending on it', async ({
@@ -72,7 +72,7 @@ test('the next start deletes the entry that was left without the entries dependi
   await startWith(page, data);
 
   await expect(
-    page.locator('mill-information-card').filter({ hasText: DOOMED }),
+    page.locator('app-mill-card').filter({ hasText: DOOMED }),
   ).toHaveCount(0);
   expect(await storedUuids(page, 'MILL')).toEqual([kept.config.uuid]);
   expect(await storedUuids(page, 'BREWS')).toEqual(uuids(data.BREWS));
@@ -102,7 +102,7 @@ test('the next start deletes nothing while entries still depend on the entry', a
   await startWith(page, data);
 
   await expect(
-    page.locator('mill-information-card').filter({ hasText: DOOMED }),
+    page.locator('app-mill-card').filter({ hasText: DOOMED }),
   ).toBeVisible();
   expect(await storedUuids(page, 'MILL')).toEqual([
     kept.config.uuid,
@@ -140,10 +140,10 @@ test('the next start finishes the deletion only after the data updates', async (
   // Finished before the update, the copy would keep the uuid of the entry
   // that was deleted.
   await expect(
-    page.locator('mill-information-card').filter({ hasText: copy.name }),
+    page.locator('app-mill-card').filter({ hasText: copy.name }),
   ).toBeVisible();
   await expect(
-    page.locator('mill-information-card').filter({ hasText: DOOMED }),
+    page.locator('app-mill-card').filter({ hasText: DOOMED }),
   ).toHaveCount(0);
   const mills = (await readStoredValue<(typeof copy)[]>(page, 'MILL')) ?? [];
   expect(mills.map((mill) => mill.name)).toEqual([kept.name, copy.name]);

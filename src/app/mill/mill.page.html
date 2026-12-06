@@ -1,50 +1,140 @@
 <ion-header>
-  <app-header [title]="'NAV_MILL' | translate">
-    <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
+  <app-header class="bq-list-bar" singleLine title="">
+    <ion-back-button
+      header-slot="start"
+      class="bq-backlink"
+      icon="chevron-back-outline"
+      [text]="'NAV_PROFILE' | translate"
+      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: 'NAV_PROFILE' | translate }"
+      defaultHref="/home/profile"
+    />
+    @if (mergeOffered()) {
+      <ion-button
+        header-slot="end"
+        class="list-more"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="listMenuOpen()"
+        [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: 'NAV_MILL' | translate }"
+        (click)="listMore($event)"
+      >
+        <ion-icon slot="icon-only" name="beanconqueror-dots" aria-hidden="true" />
+      </ion-button>
+    }
   </app-header>
-  <div class="list-head">
-    <ion-segment (ionChange)="segmentChanged()" [(ngModel)]="segment" class="ion-padding-vertical tabs">
-      <ion-segment-button value="open">
-        <ion-label>
-          {{"CURRENT" | translate }}
-        </ion-label>
-      </ion-segment-button>
-      @if (showArchive()) {
-        <ion-segment-button value="archive">
-          <ion-label>
-            {{"TAB_ARCHIVE" | translate }}
-          </ion-label>
-        </ion-segment-button>
-      }
-    </ion-segment>
-  </div>
 </ion-header>
 
-<ion-content>
-  @let shown = mills();
-  <app-virtual-list [items]="shown" [itemKey]="millKey" [estimateSize]="263">
-    @if (shown.length === 0) {
-      <div class="ion-padding ion-text-center">
-        <div>
-          <ion-icon color="inactive" name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
-        </div>
-        <div class="text-color-inactive ion-margin-top">
-          @if (segment() === 'open') {
-            {{"PAGE_MILL_LIST_NO_MILL_EXISTING" | translate}}
+<app-split-view [show]="layout()" [labelledBy]="paneForming() ? 'mill-form-title' : 'mill-pane-title'">
+  <div bqList class="column">
+    <ion-content>
+      <!-- Title and search scroll with the list; only the bar stays (V4 2.1). -->
+      <ng-container [ngTemplateOutlet]="listHead" />
+      @let shown = mills();
+      <app-virtual-list [items]="shown" [itemKey]="millKey" [estimateSize]="150">
+        @if (shown.length === 0) {
+          <div class="empty">
+            <ion-icon name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
+            <p>
+              @if (searching()) {
+                {{ 'MILL_SEARCH_NONE' | translate: { query: query() } }}
+              } @else if (segment() === 'open') {
+                {{ 'PAGE_MILL_LIST_NO_MILL_EXISTING' | translate }}
+              } @else {
+                {{ 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING' | translate }}
+              }
+            </p>
+          </div>
+        }
+        <ng-template [appVirtualRow]="shown" let-mill>
+          @if (split()) {
+            <app-mill-card
+              [mill]="mill"
+              [current]="mill.config.uuid === current()"
+              [menuOpen]="menuFor() === mill.config.uuid"
+              (toggled)="choose(mill)"
+            />
           } @else {
-            {{"PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING" | translate}}
+            <app-mill-card
+              [mill]="mill"
+              [first]="mill === shown[0]"
+              [expanded]="open() === mill.config.uuid"
+              [menuOpen]="menuFor() === mill.config.uuid"
+              (toggled)="toggle(mill)"
+              (action)="act(mill, $event)"
+              (more)="more(mill, $event)"
+            />
           }
+        </ng-template>
+      </app-virtual-list>
+      <!-- Last in the list: it floats over the bottom right corner of the list; not beside an open form. -->
+      @if (!paneForming()) {
+        <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+          <ion-fab-button class="bq-fab" color="accent" [attr.aria-label]="'ADD_MILL' | translate" (click)="add()">
+            <ion-icon name="add" aria-hidden="true" />
+          </ion-fab-button>
+        </ion-fab>
+      }
+    </ion-content>
+  </div>
+  <!-- Projected content is built even where it is not shown: only with the column. -->
+  <div bqDetail class="column">
+    @if (layout() !== 'list') {
+      @if (paneForming()) {
+        <app-mill-form class="ion-page" [mill]="editing()" [focus]="editFocus()" (closed)="formClosed($event)" />
+      } @else if (selected(); as mill) {
+        <div class="ion-page">
+          <ion-header>
+            <!-- Edit and "…" at the end; the name is the title below the photo (K10). -->
+            <div class="pane-head">
+              <ion-button fill="clear" class="pane-edit" [attr.aria-label]="'EDIT' | translate" (click)="edit(mill)">
+                <ion-icon slot="icon-only" name="beanconqueror-edit" aria-hidden="true" />
+              </ion-button>
+              <ion-button
+                fill="clear"
+                aria-haspopup="menu"
+                [attr.aria-expanded]="menuFor() === mill.config.uuid"
+                [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: mill.name }"
+                (click)="more(mill, $event)"
+              >
+                <ion-icon slot="icon-only" name="beanconqueror-dots" aria-hidden="true" />
+              </ion-button>
+            </div>
+          </ion-header>
+          <ion-content>
+            <app-mill-detail
+              appSubordinateHeadings
+              titleId="mill-pane-title"
+              [mill]="mill"
+              [heading]="mill.name"
+              (edit)="edit(mill, $event)"
+            />
+          </ion-content>
         </div>
+      } @else {
+        <div class="pane-empty">
+          <h2 id="mill-pane-title" class="pane-title">{{ 'MILL_PANE_EMPTY' | translate }}</h2>
+          <ion-button class="bq-primary pane-add" color="accent" (click)="add()">{{ 'ADD_MILL' | translate }}</ion-button>
+        </div>
+      }
+    }
+  </div>
+</app-split-view>
+
+<ng-template #listHead>
+  <!-- The head of the V4 lists: the title, the search while there are grinders. -->
+  <app-list-head
+    [title]="'NAV_MILL' | translate"
+    titleId="mill-list-title"
+    [searchName]="'MILL_SEARCH' | translate"
+    [searchable]="showSearch()"
+    [query]="query()"
+    (searched)="query.set($event)"
+  >
+    @if (showArchiveChip()) {
+      <div class="chips">
+        <button type="button" class="archive-chip" [attr.aria-pressed]="segment() === 'archive'" (click)="toggleArchive()">
+          {{ 'TAB_ARCHIVE' | translate }} <span class="count">{{ archiveCount() }}</span>
+        </button>
       </div>
     }
-    <ng-template [appVirtualRow]="shown" let-mill>
-      <mill-information-card [mill]="mill" />
-    </ng-template>
-  </app-virtual-list>
-  <!-- Last in the page: it floats over the bottom right corner of the list. -->
-  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-    <ion-fab-button color="accent" [attr.aria-label]="'ADD_MILL' | translate" (click)="add()">
-      <ion-icon name="add" aria-hidden="true" />
-    </ion-fab-button>
-  </ion-fab>
-</ion-content>
+  </app-list-head>
+</ng-template>

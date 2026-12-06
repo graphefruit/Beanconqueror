@@ -1,0 +1,142 @@
+// The sheets of the profile screens (K9): 12 for the grabber, head 52 with
+// ✕ 44 and the title at its side, body 8/16/16, foot 8/16/12 with the
+// buttons. Head and body share the surface of the sheet.
+@use 'sr-rows';
+
+ion-header {
+  background: none;
+}
+
+// The shadow over the foot runs across the whole sheet, also in the dialog.
+ion-footer {
+  box-shadow: var(--bq-shadow-bar);
+}
+
+:host-context(ion-modal.modal-sheet) ion-header {
+  padding-top: var(--bq-space-3);
+}
+
+ion-toolbar.sr-sheet-head {
+  --min-height: 52px;
+  --padding-start: var(--bq-space-1);
+  --padding-end: var(--bq-gutter);
+  --border-width: 0;
+
+  ion-buttons {
+    margin: 0;
+  }
+
+  ion-button {
+    width: var(--bq-touch-target);
+    height: var(--bq-touch-target);
+    margin: 0;
+    --padding-start: 0;
+    --padding-end: 0;
+
+    ion-icon {
+      font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+    }
+  }
+}
+
+.sr-sheet-title {
+  margin: 0;
+  padding-inline-start: var(--bq-space-1);
+  font-size: var(--bq-type-subhead);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+  overflow-wrap: break-word;
+}
+
+// Without ✕ the title stands at the gutter.
+.sr-sheet-title.alone {
+  padding-inline-start: calc(var(--bq-gutter) - var(--bq-space-1));
+}
+
+// On a tablet the sheet is a dialog whose content and foot already keep the
+// inset of a page (app.scss); the sheet adds only what is missing of its 16.
+.sr-body,
+ion-footer .sr-foot {
+  --sr-edge: max(
+    0px,
+    calc(var(--bq-gutter) - var(--bq-content-inset, 0px))
+  );
+}
+
+.sr-body {
+  padding: var(--bq-space-2) var(--sr-edge) var(--bq-space-4);
+}
+
+// The edge of the sheet keeps the 16; cards and titles take its width.
+.sr-body ion-list.bq-rows {
+  margin-inline: 0;
+}
+
+.sr-body .bq-section-title {
+  padding-inline: 0;
+}
+
+// A card after a block that is no section title keeps 12 off it. The card
+// rule of the theme sets the margin as well, so the list is named in full.
+.sr-body ion-list.bq-rows.sr-gap {
+  margin-top: var(--bq-space-3);
+}
+
+.sr-text {
+  margin: var(--bq-space-2) 0 0;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.sr-note {
+  margin: var(--bq-space-2) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// A choice row is 56 high, its text 12 after the radio.
+ion-radio-group ion-item {
+  --min-height: 56px;
+}
+
+ion-radio::part(label) {
+  margin-block: 0;
+  margin-inline-start: var(--bq-space-3);
+}
+
+// Label and stepper share a line at 390 as in the concept, the row 8 above
+// and below; at large text sizes the stepper goes below.
+.bq-stepper-row {
+  padding-block: var(--bq-space-2);
+}
+
+.bq-stepper-row .bq-stepper-label {
+  flex: 1 1 4em;
+}
+
+// On a narrow screen the main button goes below the other one rather than
+// break its word.
+ion-footer .sr-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+  padding: var(--bq-space-2) var(--sr-edge) var(--bq-space-3);
+
+  ion-button {
+    min-height: 48px;
+  }
+
+  ion-button.bq-text {
+    --padding-start: var(--bq-space-2);
+    --padding-end: var(--bq-space-2);
+  }
+
+  .main {
+    flex: 1 0 auto;
+  }
+}
+
+ion-button.danger {
+  --color: var(--bq-text-accent);
+}

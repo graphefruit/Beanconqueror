@@ -8,8 +8,6 @@ import en from '../../assets/i18n/en.json';
 import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
 import GREEN_BEAN_TRACKING from '../../data/tracking/greenBeanTracking';
-import MILL_TRACKING from '../../data/tracking/millTracking';
-import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
@@ -20,7 +18,6 @@ import { UIGreenBeanHelper } from '../../services/uiGreenBeanHelper';
 import { UIGreenBeanStorage } from '../../services/uiGreenBeanStorage';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
-import { UIMillHelper } from '../../services/uiMillHelper';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
@@ -30,8 +27,6 @@ import { DeleteCommands } from '../../stores/delete-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { MemoryDatabase, uuidsOf } from '../../test-utils/memory-database';
 import { GreenBeanInformationComponent } from '../green-bean-information/green-bean-information.component';
-import { MillInformationCardComponent } from '../mill-information-card/mill-information-card.component';
-import { PreparationInformationCardComponent } from '../preparation-information-card/preparation-information-card.component';
 
 type Entry = Record<string, unknown> & { config: { uuid: string } };
 type Seed = Record<string, Entry[]>;
@@ -48,7 +43,7 @@ interface Card {
   key: string;
   input: string;
   delete: string;
-  command: 'deleteMill' | 'deletePreparation' | 'deleteGreenBean';
+  command: 'deleteGreenBean';
   question: string;
   toast: string;
   tracking: { TITLE: string; ACTIONS: { DELETE: string } };
@@ -58,48 +53,7 @@ interface Card {
   removed: [key: string, uuids: string[]][];
 }
 
-const brewsBy = (field: string): Entry[] => [
-  entry('other-1', { [field]: 'kept' }),
-  entry('brew-1', { [field]: 'doomed' }),
-  entry('brew-2', { [field]: 'doomed' }),
-  entry('other-2', { [field]: 'kept' }),
-  entry('brew-3', { [field]: 'doomed' }),
-  entry('other-3', {}),
-];
-
 const CARDS: Card[] = [
-  {
-    name: 'mill',
-    component: MillInformationCardComponent,
-    key: 'MILL',
-    input: 'mill',
-    delete: 'delete',
-    command: 'deleteMill',
-    question: 'DELETE_MILL_QUESTION',
-    toast: 'TOAST_MILL_DELETED_SUCCESSFULLY',
-    tracking: MILL_TRACKING,
-    seed: {
-      MILL: [entry('kept'), entry('doomed')],
-      BREWS: brewsBy('mill'),
-    },
-    removed: [['BREWS', ['brew-1', 'brew-2', 'brew-3']]],
-  },
-  {
-    name: 'preparation',
-    component: PreparationInformationCardComponent,
-    key: 'PREPARATION',
-    input: 'preparation',
-    delete: 'deletePreparation',
-    command: 'deletePreparation',
-    question: 'DELETE_PREPARATION_METHOD_QUESTION',
-    toast: 'TOAST_PREPARATION_DELETED_SUCCESSFULLY',
-    tracking: PREPARATION_TRACKING,
-    seed: {
-      PREPARATION: [entry('doomed'), entry('kept')],
-      BREWS: brewsBy('method_of_preparation'),
-    },
-    removed: [['BREWS', ['brew-1', 'brew-2', 'brew-3']]],
-  },
   {
     name: 'green bean',
     component: GreenBeanInformationComponent,
@@ -223,7 +177,6 @@ for (const card of CARDS) {
           ...[
             ModalController,
             UIBeanHelper,
-            UIMillHelper,
             UIPreparationHelper,
             UIGreenBeanHelper,
             UIBrewHelper,

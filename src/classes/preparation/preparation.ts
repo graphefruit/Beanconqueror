@@ -177,6 +177,10 @@ export class Preparation implements IPreparation {
         return PREPARATION_STYLE_TYPE.ESPRESSO;
       case PREPARATION_TYPES.GAGGIMATE:
         return PREPARATION_STYLE_TYPE.ESPRESSO;
+      case PREPARATION_TYPES.CLEVER_DRIPPER:
+        return PREPARATION_STYLE_TYPE.FULL_IMMERSION;
+      case PREPARATION_TYPES.FILTER_MACHINE:
+        return PREPARATION_STYLE_TYPE.PERCOLATION;
       default:
         return PREPARATION_STYLE_TYPE.POUR_OVER;
     }
@@ -206,6 +210,8 @@ export class Preparation implements IPreparation {
       case PREPARATION_TYPES.AEROPRESS_INVERTED:
         return 'beanconqueror-preparation-aeropress-inverted';
       case PREPARATION_TYPES.DRIPPER:
+      case PREPARATION_TYPES.MELITTA:
+      case PREPARATION_TYPES.CLEVER_DRIPPER:
         return 'beanconqueror-preparation-dripper';
       case PREPARATION_TYPES.DELTER_PRESS:
         return 'beanconqueror-preparation-delter-press';
@@ -240,6 +246,7 @@ export class Preparation implements IPreparation {
       case PREPARATION_TYPES.KARLSBADER_KANNE:
         return 'beanconqueror-preparation-karlsbader-kanne';
       case PREPARATION_TYPES.MOCCA_MASTER:
+      case PREPARATION_TYPES.FILTER_MACHINE:
         return 'beanconqueror-preparation-mocca-master';
       case PREPARATION_TYPES.SIPHON:
         return 'beanconqueror-preparation-siphon';

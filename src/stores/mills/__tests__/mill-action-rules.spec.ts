@@ -44,4 +44,26 @@ describe('millActions', () => {
       A.DELETE,
     ]);
   });
+
+  it('offers splitting burrs off and merging before deleting', () => {
+    expect(
+      roles(
+        millActions(
+          { finished: false },
+          { brews: 2, merge: true, split: true },
+        ),
+      ),
+    ).toEqual([A.SHOW_BREWS, A.ARCHIVE, A.SPLIT, A.MERGE, A.DELETE]);
+  });
+
+  it('brings a merged grinder back by splitting only, and merges no archived one', () => {
+    expect(
+      roles(
+        millActions(
+          { finished: true },
+          { brews: 0, merge: true, split: true, merged: true },
+        ),
+      ),
+    ).toEqual([A.SPLIT, A.DELETE]);
+  });
 });

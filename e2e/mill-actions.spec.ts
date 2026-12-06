@@ -1,15 +1,16 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, NO_BEAN_FILTER, showTab } from './support/beans';
+import { dialogsClosed, NO_BEAN_FILTER } from './support/beans';
 import { localDateTime } from './support/local-time';
 import {
+  archiveChip,
   createMillDataSet,
   millAction,
-  millCard,
+  millBarAction,
+  millCardButton,
   millNames,
   MILLS,
-  millSegment,
   openMillMenu,
   startWithMills,
   storedMill,
@@ -19,9 +20,9 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Characterization of the menu of a grinder card as it works today: details, archiving,
- * deleting a grinder without brews and the brews of a grinder. Deleting a grinder with brews is
- * in delete-with-brews.spec.ts.
+ * The bar and the menu "…" of a grinder card: details,
+ * archiving and restoring with Undo, deleting with Undo, and before deleting
+ * a grinder with brews the sheet that offers to archive it instead.
  */
 
 async function menuEntries(page: Page, name: string): Promise<string[]> {
@@ -34,97 +35,70 @@ async function menuEntries(page: Page, name: string): Promise<string[]> {
   return texts.map((entry) => entry.trim());
 }
 
-test('the menu offers archiving only for a current grinder', async ({
+/** A button of the toast showing `message`; an earlier toast may still be there. */
+function toastButton(page: Page, message: string, name: 'Undo' | 'Close') {
+  return page
+    .locator('ion-toast')
+    .filter({ hasText: message })
+    .getByRole('button', { name, exact: true });
+}
+
+test('the menu names the brews and offers archiving or restoring', async ({
   page,
 }) => {
   await startWithMills(page);
 
   expect(await menuEntries(page, MILLS.hand)).toEqual([
-    'Details',
-    'Edit',
-    'Show brews',
+    'Show brews · 5',
     'Archive',
+    'Merge grinders',
     'Delete',
   ]);
-  await showTab(millSegment(page, 'Archive'));
+  // Without brews there is nothing to show.
+  expect(await menuEntries(page, MILLS.unused)).toEqual([
+    'Archive',
+    'Merge grinders',
+    'Delete',
+  ]);
+  await archiveChip(page).click();
   expect(await menuEntries(page, MILLS.archived)).toEqual([
-    'Details',
-    'Edit',
-    'Show brews',
+    'Show brews · 1',
+    'Restore',
     'Delete',
   ]);
 });
 
-test('a tap on a card and "Details" show the grinder read-only', async ({
+test('"Details" in the bar opens the page of the grinder, and Back returns', async ({
   page,
 }) => {
   await startWithMills(page);
-  const details = page.getByRole('dialog', { name: 'Grinder details' });
 
-  for (const open of [
-    () => millCard(page, MILLS.electric).locator('ion-card').click(),
-    () => millAction(page, MILLS.electric, 'Details'),
-  ]) {
-    await open();
-    await expect(details).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Grinder details' }),
-    ).toBeVisible();
-    await expect(page.getByText('Name:', { exact: true })).toBeVisible();
-    await expect(
-      page.locator('app-mill-detail').getByText(MILLS.electric, {
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(page.getByText('Notes:', { exact: true })).toBeVisible();
-    await expect(page.locator('app-mill-detail pre')).toHaveText(
-      'Burrs changed\nin spring',
-      { useInnerText: true },
-    );
-    for (const ability of ['Has adjustable speed:', 'Has timer:']) {
-      const box = page.getByRole('checkbox', { name: ability });
-      await expect(box).toBeChecked();
-      await expect(box).toBeDisabled();
-    }
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    await dialogsClosed(page);
-  }
+  await millBarAction(page, MILLS.electric, 'Details');
 
-  await millAction(page, MILLS.unused, 'Details');
-  for (const ability of ['Has adjustable speed:', 'Has timer:']) {
-    await expect(
-      page.getByRole('checkbox', { name: ability }),
-    ).not.toBeChecked();
-  }
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await dialogsClosed(page);
+  await expect(
+    page.getByRole('heading', { level: 1, name: MILLS.electric }),
+  ).toBeVisible();
+  // The list stays in the stack below the detail, with its own Back.
+  await page
+    .getByRole('button', { name: 'Back' })
+    .filter({ visible: true })
+    .last()
+    .click();
+  await expect(page.getByRole('button', { name: 'Add grinder' })).toBeVisible();
 });
 
-test('archiving a grinder moves it to the archive and resets the brew and bean filters', async ({
+test('archiving a grinder offers Undo, resets the filters and moves the focus on', async ({
   page,
 }) => {
   const data = createMillDataSet();
   const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
   const [settings] = data.SETTINGS;
-  const filtered = {
-    mill: [hand.config.uuid],
-    bean: [],
-    method_of_preparation: [],
-    method_of_preparation_tools: [],
-    water: [],
-    favourite: true,
-    best_brew: false,
-    chart_data: false,
-    profiles: [],
-    rating: { upper: 5, lower: -1 },
-  };
   const favourites = { ...NO_BEAN_FILTER, favourite: true };
   await startWithMills(page, {
     ...data,
     SETTINGS: [
       {
         ...settings,
-        brew_filter: { OPEN: filtered, ARCHIVED: filtered },
         bean_filter: {
           OPEN: favourites,
           ARCHIVED: favourites,
@@ -136,44 +110,50 @@ test('archiving a grinder moves it to the archive and resets the brew and bean f
 
   await millAction(page, MILLS.hand, 'Archive');
 
-  await expect(toast(page, 'Grinder has been archived')).toBeVisible();
-  await dialogsClosed(page);
+  await expect(toast(page, `“${MILLS.hand}” archived`)).toBeVisible();
   expect(await millNames(page)).toEqual([MILLS.electric, MILLS.unused]);
-  const stored = await storedMill(page, MILLS.hand);
-  expect(stored).toEqual({
-    ...hand,
-    finished: true,
-    config: {
-      ...hand.config,
-      rev: 1,
-      updated_at: expect.any(Number),
-      updated_by: expect.any(String),
-    },
-  });
+  await expect(millCardButton(page, MILLS.unused)).toBeFocused();
+  await expect
+    .poll(async () => (await storedMill(page, MILLS.hand))?.finished)
+    .toBe(true);
   await expect
     .poll(async () => {
       const [after] =
         (await readStoredValue<
-          {
-            brew_filter: Record<string, { mill: string[]; favourite: boolean }>;
-            bean_filter: Record<string, { favourite: boolean }>;
-          }[]
+          { bean_filter: { OPEN: { favourite: boolean } } }[]
         >(page, 'SETTINGS')) ?? [];
-      return [
-        after.brew_filter.OPEN.mill,
-        after.brew_filter.ARCHIVED.mill,
-        after.brew_filter.OPEN.favourite,
-        after.bean_filter.OPEN.favourite,
-        after.bean_filter.FROZEN.favourite,
-      ];
+      return after.bean_filter.OPEN.favourite;
     })
-    .toEqual([[], [], false, false, false]);
+    .toBe(false);
 
-  await showTab(millSegment(page, 'Archive'));
-  expect(await millNames(page)).toEqual([MILLS.hand, MILLS.archived]);
+  await toastButton(page, `“${MILLS.hand}” archived`, 'Undo').click();
+
+  await expect
+    .poll(() => millNames(page))
+    .toEqual([MILLS.electric, MILLS.hand, MILLS.unused]);
+  const stored = await storedMill(page, MILLS.hand);
+  expect(stored?.finished).toBe(false);
+  expect(stored?.config.uuid).toBe(hand.config.uuid);
 });
 
-test('a grinder without brews is deleted after a question', async ({
+test('restoring an archived grinder brings it back to the current ones', async ({
+  page,
+}) => {
+  await startWithMills(page);
+  await archiveChip(page).click();
+
+  await millAction(page, MILLS.archived, 'Restore');
+
+  await expect(toast(page, `“${MILLS.archived}” restored`)).toBeVisible();
+  // The archive is empty, so the chip is gone and the current grinders show.
+  await expect(archiveChip(page)).toHaveCount(0);
+  await expect.poll(() => millNames(page)).toContain(MILLS.archived);
+  await expect
+    .poll(async () => (await storedMill(page, MILLS.archived))?.finished)
+    .toBe(false);
+});
+
+test('a grinder without brews is deleted without a question once Undo is gone', async ({
   page,
 }) => {
   const data = createMillDataSet();
@@ -181,19 +161,19 @@ test('a grinder without brews is deleted after a question', async ({
   const unused = data.MILL.find((mill) => mill.name === MILLS.unused)!;
 
   await millAction(page, MILLS.unused, 'Delete');
-  const question = page.getByRole('alertdialog');
-  await expect(question).toHaveAccessibleName(
-    'Are you sure? Delete grinder? No brews will be deleted.',
-  );
-  await question.getByRole('button', { name: 'Yes' }).click();
 
-  await expect(toast(page, 'Grinder has been deleted')).toBeVisible();
-  await dialogsClosed(page);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(toast(page, `“${MILLS.unused}” deleted`)).toBeVisible();
   expect(await millNames(page)).toEqual([MILLS.electric, MILLS.hand]);
-  expect(await storedMills(page)).toEqual(
-    data.MILL.filter((mill) => mill !== unused),
-  );
-  expect(((await readStoredValue<unknown[]>(page, 'BREWS')) ?? []).length).toBe(
+  // Nothing is deleted while Undo is offered.
+  expect(await storedMills(page)).toEqual(data.MILL);
+
+  await toastButton(page, `“${MILLS.unused}” deleted`, 'Close').click();
+
+  await expect
+    .poll(() => storedMills(page))
+    .toEqual(data.MILL.filter((mill) => mill !== unused));
+  expect((await readStoredValue<unknown[]>(page, 'BREWS')) ?? []).toHaveLength(
     data.BREWS.length,
   );
   await expect
@@ -203,12 +183,65 @@ test('a grinder without brews is deleted after a question', async ({
     ]);
 });
 
+test('Undo keeps a grinder that was to be deleted', async ({ page }) => {
+  const data = createMillDataSet();
+  await startWithMills(page, data);
+
+  await millAction(page, MILLS.unused, 'Delete');
+  await toastButton(page, `“${MILLS.unused}” deleted`, 'Undo').click();
+
+  await expect.poll(() => millNames(page)).toContain(MILLS.unused);
+  expect(await storedMills(page)).toEqual(data.MILL);
+  expect(await readStoredValue(page, 'DELETION_JOURNAL')).toBeNull();
+});
+
+test('a grinder with brews is archived instead, or deleted with its brews', async ({
+  page,
+}) => {
+  const data = createMillDataSet();
+  await startWithMills(page, data);
+  const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
+  const own = data.BREWS.filter((brew) => brew.mill === hand.config.uuid);
+  expect(own).toHaveLength(5);
+
+  await millAction(page, MILLS.hand, 'Delete');
+  const sheet = page.getByRole('dialog', { name: 'Used in 5 brews' });
+  await expect(sheet).toBeVisible();
+  await expect(
+    page.getByText('Deleting also removes these 5 brews.', { exact: false }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Archive instead' }).click();
+  await expect(toast(page, `“${MILLS.hand}” archived`)).toBeVisible();
+  await expect
+    .poll(async () => (await storedMill(page, MILLS.hand))?.finished)
+    .toBe(true);
+
+  await archiveChip(page).click();
+  await millAction(page, MILLS.hand, 'Delete');
+  await expect(
+    page.getByRole('dialog', { name: 'Used in 5 brews' }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Delete grinder and 5 brews' })
+    .click();
+  await expect(toast(page, `“${MILLS.hand}” deleted`)).toBeVisible();
+  await toastButton(page, `“${MILLS.hand}” deleted`, 'Close').click();
+
+  await expect
+    .poll(async () => (await storedMill(page, MILLS.hand)) === undefined)
+    .toBe(true);
+  const brews =
+    (await readStoredValue<{ mill: string }[]>(page, 'BREWS')) ?? [];
+  expect(brews).toHaveLength(data.BREWS.length - own.length);
+  expect(brews.some((brew) => brew.mill === hand.config.uuid)).toBe(false);
+});
+
 test('"Show brews" lists the brews of the grinder, newest first', async ({
   page,
 }) => {
   await startWithMills(page);
 
-  await millAction(page, MILLS.hand, 'Show brews');
+  await millAction(page, MILLS.hand, 'Show brews · 5');
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   // The grinder page behind the dialog is hidden, so these are the brews of the dialog.
@@ -223,7 +256,4 @@ test('"Show brews" lists the brews of the grinder, newest first', async ({
   ].entries()) {
     await expect(dates.nth(i)).toHaveAccessibleName(date);
   }
-  await expect(
-    page.getByRole('listitem').getByText(MILLS.hand, { exact: true }),
-  ).toHaveCount(5);
 });

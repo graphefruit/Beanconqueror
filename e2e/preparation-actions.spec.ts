@@ -1,16 +1,19 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './fixtures';
-import { dialogsClosed, NO_BEAN_FILTER, showTab } from './support/beans';
-import { chooseInBrewSelect, openAddBrew } from './support/brew-form';
+import { dialogsClosed, NO_BEAN_FILTER } from './support/beans';
 import { localDateTime } from './support/local-time';
 import {
   createPreparationDataSet,
+  formName,
+  openPreparationDetailRow,
   preparationAction,
-  preparationCard,
+  preparationCardHead,
   preparationMenuEntries,
   preparationNames,
   PREPARATIONS,
-  preparationSegment,
   seededPreparation,
+  showPreparationArchive,
   startWithPreparations,
   storedPreparation,
   storedPreparations,
@@ -20,47 +23,54 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Characterization of the menu of a preparation card as it works today: archiving, copying,
- * deleting a method without brews, its brews and its custom parameters. Deleting a method with
- * brews is in delete-with-brews.spec.ts, its tools in preparation-tools.spec.ts.
+ * The menu of a preparation card (K9): the same for "More" and a long press, in groups of
+ * editing, brewing and archiving; archiving and deleting with Undo, duplicating, the brews. Its
+ * tools are in preparation-tools.spec.ts.
  */
 
-test('the menu offers archiving only for a current method and the device only for espresso', async ({
+/** A button of the toast showing `message`; an earlier toast may still be there. */
+function toastButton(page: Page, message: string, name: 'Undo' | 'Close') {
+  return page
+    .locator('ion-toast')
+    .filter({ hasText: message })
+    .getByRole('button', { name, exact: true });
+}
+
+test('the menu groups editing, the brews and archiving, Restore for an archived method', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
   expect(await preparationMenuEntries(page, PREPARATIONS.v60)).toEqual([
-    'Details',
-    'Customize parameters',
-    'Repeat',
     'Edit',
-    'Show brews',
+    'Details',
+    'Brews · 5',
+    'Brew',
+    'Duplicate',
     'Archive',
     'Delete',
   ]);
-  expect(await preparationMenuEntries(page, PREPARATIONS.espresso)).toEqual([
-    'Details',
-    'Customize parameters',
-    'Repeat',
+  // Without brews there is nothing to show.
+  expect(await preparationMenuEntries(page, PREPARATIONS.jebena)).toEqual([
     'Edit',
-    'Show brews',
+    'Details',
+    'Brew',
+    'Duplicate',
     'Archive',
-    'Device connection',
     'Delete',
   ]);
-  await showTab(preparationSegment(page, 'Archive'));
+  await showPreparationArchive(page);
   expect(await preparationMenuEntries(page, PREPARATIONS.archived)).toEqual([
-    'Details',
-    'Customize parameters',
-    'Repeat',
     'Edit',
-    'Show brews',
+    'Details',
+    'Brews · 1',
+    'Duplicate',
+    'Restore',
     'Delete',
   ]);
 });
 
-test('archiving a method moves it to the archive and resets the brew and bean filters', async ({
+test('archiving a method offers Undo and resets the brew and bean filters', async ({
   page,
 }) => {
   const data = createPreparationDataSet();
@@ -96,16 +106,11 @@ test('archiving a method moves it to the archive and resets the brew and bean fi
 
   await preparationAction(page, PREPARATIONS.v60, 'Archive');
 
-  await expect(
-    toast(page, 'Preparation method has been archived'),
-  ).toBeVisible();
-  await dialogsClosed(page);
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.espresso,
-    PREPARATIONS.jebena,
-  ]);
-  const stored = await storedPreparation(page, PREPARATIONS.v60);
-  expect(stored).toMatchObject({
+  await expect(toast(page, `“${PREPARATIONS.v60}” archived`)).toBeVisible();
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual([PREPARATIONS.espresso, PREPARATIONS.jebena]);
+  expect(await storedPreparation(page, PREPARATIONS.v60)).toMatchObject({
     ...v60,
     finished: true,
     config: {
@@ -141,38 +146,44 @@ test('archiving a method moves it to the archive and resets the brew and bean fi
     })
     .toEqual([[], [], [], false, false]);
 
-  await showTab(preparationSegment(page, 'Archive'));
-  // As stored: the V60 was stored first.
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.v60,
-    PREPARATIONS.archived,
-  ]);
+  await toastButton(page, `“${PREPARATIONS.v60}” archived`, 'Undo').click();
+  await expect
+    .poll(
+      async () => (await storedPreparation(page, PREPARATIONS.v60))?.finished,
+    )
+    .toBe(false);
+  await expect.poll(() => preparationNames(page)).toContain(PREPARATIONS.v60);
 });
 
-test('"Repeat" adds a copy with new ids for the method and its tools', async ({
+test('"Duplicate" opens a copy without machine and photos, which "Save" adds with new ids for its tools', async ({
   page,
 }) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);
   const v60 = seededPreparation(data, PREPARATIONS.v60);
 
-  await preparationAction(page, PREPARATIONS.v60, 'Repeat');
+  await preparationAction(page, PREPARATIONS.v60, 'Duplicate');
+  await expect(formName(page)).toHaveValue('Copy of V60');
+  await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(
     toast(page, 'Preparation method copied successfully'),
   ).toBeVisible();
   await dialogsClosed(page);
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.v60,
-    PREPARATIONS.espresso,
-    PREPARATIONS.jebena,
-    'Copy V60',
-  ]);
+  // Unused, so after the used ones, by name.
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual([
+      PREPARATIONS.espresso,
+      PREPARATIONS.v60,
+      PREPARATIONS.jebena,
+      'Copy of V60',
+    ]);
   const stored = await storedPreparations(page);
   expect(stored.slice(0, -1)).toEqual(data.PREPARATION);
   const copy = stored.at(-1)!;
   expect(copy).toMatchObject({
-    name: 'Copy V60',
+    name: 'Copy of V60',
     type: 'V60',
     style_type: 'POUR OVER',
     finished: false,
@@ -191,36 +202,34 @@ test('"Repeat" adds a copy with new ids for the method and its tools', async ({
   for (const [i, tool] of copy.tools.entries()) {
     expect(tool.config.uuid).not.toBe(v60.tools[i].config.uuid);
   }
-  // The copy has no brews.
-  await expect(
-    preparationCard(page, 'Copy V60').locator('ion-text').first(),
-  ).toHaveText('0');
+  await expect(preparationCardHead(page, 'Copy of V60')).toHaveAccessibleName(
+    /^Copy of V60 ?, Pourover, 0 brews$/,
+  );
 });
 
-test('a method without brews is deleted after a question', async ({ page }) => {
+test('a method without brews is deleted without a question once Undo is gone', async ({
+  page,
+}) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);
   const jebena = seededPreparation(data, PREPARATIONS.jebena);
 
   await preparationAction(page, PREPARATIONS.jebena, 'Delete');
-  const question = page.getByRole('alertdialog');
-  await expect(question).toHaveAccessibleName(
-    'Are you sure? Delete preparation method? No brews will be deleted.',
-  );
-  await question.getByRole('button', { name: 'Yes' }).click();
 
-  await expect(
-    toast(page, 'Preparation method has been deleted'),
-  ).toBeVisible();
-  await dialogsClosed(page);
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.v60,
-    PREPARATIONS.espresso,
-  ]);
-  expect(await storedPreparations(page)).toEqual(
-    data.PREPARATION.filter((entry) => entry !== jebena),
-  );
-  expect(((await readStoredValue<unknown[]>(page, 'BREWS')) ?? []).length).toBe(
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(toast(page, `“${PREPARATIONS.jebena}” deleted`)).toBeVisible();
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual([PREPARATIONS.espresso, PREPARATIONS.v60]);
+  // Nothing is deleted while Undo is offered.
+  expect(await storedPreparations(page)).toEqual(data.PREPARATION);
+
+  await toastButton(page, `“${PREPARATIONS.jebena}” deleted`, 'Close').click();
+
+  await expect
+    .poll(() => storedPreparations(page))
+    .toEqual(data.PREPARATION.filter((entry) => entry !== jebena));
+  expect((await readStoredValue<unknown[]>(page, 'BREWS')) ?? []).toHaveLength(
     data.BREWS.length,
   );
   await expect
@@ -233,12 +242,60 @@ test('a method without brews is deleted after a question', async ({ page }) => {
     ]);
 });
 
-test('"Show brews" lists the brews of the method, newest first', async ({
+test('Undo keeps a method that was to be deleted', async ({ page }) => {
+  const data = createPreparationDataSet();
+  await startWithPreparations(page, data);
+
+  await preparationAction(page, PREPARATIONS.jebena, 'Delete');
+  await toastButton(page, `“${PREPARATIONS.jebena}” deleted`, 'Undo').click();
+
+  await expect
+    .poll(() => preparationNames(page))
+    .toContain(PREPARATIONS.jebena);
+  expect(await storedPreparations(page)).toEqual(data.PREPARATION);
+});
+
+test('a method with brews is archived instead, or deleted with its brews', async ({
+  page,
+}) => {
+  const data = createPreparationDataSet();
+  await startWithPreparations(page, data);
+
+  await preparationAction(page, PREPARATIONS.v60, 'Delete');
+  // Ionic slots the sheet into its dialog; the page behind it is hidden.
+  await expect(
+    page.getByRole('dialog', { name: 'Used in 5 brews' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Archive instead' }).click();
+  await expect(toast(page, `“${PREPARATIONS.v60}” archived`)).toBeVisible();
+  await expect
+    .poll(
+      async () => (await storedPreparation(page, PREPARATIONS.v60))?.finished,
+    )
+    .toBe(true);
+
+  await showPreparationArchive(page);
+  await preparationAction(page, PREPARATIONS.v60, 'Delete');
+  await page.getByRole('button', { name: 'Delete method and 5 brews' }).click();
+  await expect(toast(page, `“${PREPARATIONS.v60}” deleted`)).toBeVisible();
+  await toastButton(page, `“${PREPARATIONS.v60}” deleted`, 'Close').click();
+  await expect
+    .poll(async () => (await storedPreparations(page)).length)
+    .toBe(data.PREPARATION.length - 1);
+  await expect
+    .poll(
+      async () =>
+        ((await readStoredValue<unknown[]>(page, 'BREWS')) ?? []).length,
+    )
+    .toBe(data.BREWS.length - 5);
+});
+
+test('"Brews" lists the brews of the method, newest first', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
-  await preparationAction(page, PREPARATIONS.v60, 'Show brews');
+  await preparationAction(page, PREPARATIONS.v60, 'Brews · 5');
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   // The page behind the dialog is hidden, so these are the brews of the dialog.
@@ -255,94 +312,54 @@ test('"Show brews" lists the brews of the method, newest first', async ({
   }
 });
 
-test('custom parameters are stored at once and shape the brew form of the method', async ({
+test('a machine is connected in a wizard and stored only at Done', async ({
   page,
 }) => {
-  const data = createPreparationDataSet();
-  await startWithPreparations(page, data);
-
-  await preparationAction(page, PREPARATIONS.espresso, 'Customize parameters');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Customize parameters' }),
-  ).toBeVisible();
-  const enable = page.getByRole('checkbox', { name: 'Use custom parameters' });
-  await expect(enable).not.toBeChecked();
-  // The tabs come with the checkbox.
-  await expect(
-    page.locator('app-preparation-custom-parameters').getByRole('tab'),
-  ).toHaveCount(0);
-  await enable.click();
-  await expect
-    .poll(
-      async () =>
-        (await storedPreparation(page, PREPARATIONS.espresso))
-          ?.use_custom_parameters,
-    )
-    .toBe(true);
-  const tabs = page
-    .locator('app-preparation-custom-parameters')
-    .getByRole('tab');
-  await expect(tabs).toHaveCount(5);
-  for (const [i, name] of [
-    'Manage',
-    'Default',
-    'Sort',
-    'List view parameters',
-    'Repeat',
-  ].entries()) {
-    await expect(tabs.nth(i)).toHaveAccessibleName(name);
-  }
-  await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
-  await page
-    .getByRole('checkbox', { name: 'Grind Setting', exact: true })
-    .click();
-  await expect
-    .poll(async () => {
-      const stored = (await storedPreparation(
-        page,
-        PREPARATIONS.espresso,
-      )) as unknown as { manage_parameters?: Record<string, boolean> };
-      return stored?.manage_parameters?.grind_size;
-    })
-    .toBe(false);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await dialogsClosed(page);
-  await expect(
-    preparationCard(page, PREPARATIONS.espresso).getByText(
-      'Parameters customized',
-    ),
-  ).toBeVisible();
-
-  // The brew form shows the parameters of the method chosen.
-  await page.goto('/');
-  await openAddBrew(page);
-  await expect(
-    page.getByRole('textbox', { name: 'Grind Setting' }),
-  ).toBeVisible();
-  await chooseInBrewSelect(page, 'Preparation method', PREPARATIONS.espresso);
-  await expect(
-    page.getByRole('textbox', { name: 'Grind Setting' }),
-  ).toHaveCount(0);
-});
-
-test('a device connection is stored at once, with the address completed', async ({
-  page,
-}) => {
+  // The machine answers its status, as a Gaggiuino in the same Wi-Fi does.
+  await page.route('http://192.168.1.20/**', (route) =>
+    route.fulfill({ status: 200, json: {} }),
+  );
   await startWithPreparations(page);
+  const [before] =
+    (await readStoredValue<Record<string, unknown>[]>(page, 'SETTINGS')) ?? [];
 
-  await preparationAction(page, PREPARATIONS.espresso, 'Device connection');
-  const connection = page.locator('app-preparation-connected-device');
+  // An espresso method without a machine offers it in its detail.
+  await openPreparationDetailRow(
+    page,
+    PREPARATIONS.espresso,
+    /^Connect machine/,
+  );
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Device connection' }),
+    page.getByRole('heading', { level: 1, name: 'Connect machine' }),
   ).toBeVisible();
-  await connection.locator('ion-select').first().click();
-  await page.getByRole('radio', { name: 'Gaggiuino' }).click();
-  await page.getByRole('button', { name: 'Choose' }).click();
-  const url = connection.getByRole('textbox', { name: 'Url' });
-  await url.fill(' 192.168.1.20/ ');
-  await url.blur();
+  // The machines are buttons in a list: keys only move the focus over them,
+  // a press goes on to the connection.
+  const machines = page.getByRole('list', { name: 'Machine' });
+  const gaggiuino = machines.getByRole('button', {
+    name: /^Gaggiuino.*, next step$/,
+  });
+  await gaggiuino.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await expect(page.getByText('1 of 3')).toBeVisible();
+  await gaggiuino.focus();
+  await page.keyboard.press('Enter');
+  await page
+    .getByRole('textbox', { name: 'Address of the machine' })
+    .fill(' 192.168.1.20/ ');
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(page.getByText('Gaggiuino connected')).toBeVisible();
+  // Nothing is stored before Done.
+  expect(
+    (
+      (await storedPreparation(page, PREPARATIONS.espresso)) as unknown as {
+        connectedPreparationDevice?: { type: string };
+      }
+    )?.connectedPreparationDevice?.type ?? 'NONE',
+  ).toBe('NONE');
 
-  await expect(url).toHaveValue('http://192.168.1.20');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await dialogsClosed(page);
   await expect
     .poll(
       async () =>
@@ -353,16 +370,11 @@ test('a device connection is stored at once, with the address completed', async 
         )?.connectedPreparationDevice,
     )
     .toMatchObject({ type: 'GAGGIUINO', url: 'http://192.168.1.20' });
-  // A connected machine keeps the scale connected and stops on its own.
+  // A machine that only imports turns on nothing for the scale.
   const [settings] =
     (await readStoredValue<Record<string, unknown>[]>(page, 'SETTINGS')) ?? [];
-  expect(settings).toMatchObject({
-    bluetooth_scale_espresso_stop_on_no_weight_change: true,
-    bluetooth_scale_stay_connected: true,
-    wake_lock: true,
-  });
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await dialogsClosed(page);
+  expect(settings.wake_lock).toBe(before.wake_lock);
+
   expect(await storedPreparation(page, PREPARATIONS.espresso)).toMatchObject({
     name: PREPARATIONS.espresso,
     type: 'PORTAFILTER',

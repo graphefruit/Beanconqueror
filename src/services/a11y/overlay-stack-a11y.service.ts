@@ -93,11 +93,12 @@ function childOfRootHolding(root: Element, element: Element): Element | null {
  * title is no part of the name. The dialog role sits on a wrapper inside the
  * modal's shadow root, out of reach of `aria-labelledby` from the title, and
  * Ionic reads `aria-label` of the host only before the content exists. A
- * name given at creation (`htmlAttributes`) is kept.
+ * name given at creation (`htmlAttributes`) is kept, unless the title
+ * changed (`again`).
  */
-function nameDialogAfterTitle(modal: HTMLElement): void {
+export function nameDialogAfterTitle(modal: HTMLElement, again = false): void {
   const dialog = modal.shadowRoot?.querySelector('[role="dialog"]');
-  if (!dialog || dialog.hasAttribute('aria-label')) {
+  if (!dialog || (!again && dialog.hasAttribute('aria-label'))) {
     return;
   }
   const title = (

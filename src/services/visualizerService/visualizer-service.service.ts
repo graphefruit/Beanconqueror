@@ -11,6 +11,7 @@ import { storedOrReported } from '../../classes/storedOrReported';
 import { Visualizer } from '../../classes/visualizer/visualizer';
 import { BaristamodeBrewCommands } from '../../stores/baristamode/baristamode-brew-commands';
 import { BrewCommands } from '../../stores/brews/brew-commands';
+import { shownBurrName } from '../../stores/mills/burr-rules';
 import { BrewBeanNames } from '../brewBeanNames/brew-bean-names';
 import { UIAlert } from '../uiAlert';
 import { UIBrewHelper } from '../uiBrewHelper';
@@ -124,7 +125,7 @@ export class VisualizerService {
       vS.mapBeanShares(this.beanNames.view(_brew).sharesText);
       vS.mapWater(_brew.getWater());
       vS.mapPreparation(_brew.getPreparation());
-      vS.mapMill(_brew.getMill());
+      vS.mapMill(_brew.getMill(), shownBurrName(_brew.getMill(), _brew));
       vS.brewFlow = await this.readFlowProfile(_brew);
       // Put the actual visualizer id into the request if we stored one
       if (_brew.customInformation && _brew.customInformation.visualizer_id) {

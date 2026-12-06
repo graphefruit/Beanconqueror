@@ -1,0 +1,76 @@
+ion-content > ion-list.bq-rows:first-child {
+  margin-top: var(--bq-space-3);
+}
+
+ion-list.archive {
+  margin-top: var(--bq-space-3);
+}
+
+ion-item {
+  --min-height: 48px;
+}
+
+ion-icon[slot='start'] {
+  margin-inline-end: var(--bq-space-3);
+}
+
+.add ion-icon {
+  color: var(--bq-text-accent);
+}
+
+// A row: its button over the name and brews, then "More" (44 × 44).
+.tool-row {
+  --min-height: 56px;
+  --padding-start: var(--bq-space-3);
+  --inner-padding-end: var(--bq-space-1);
+}
+
+.tool {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: center;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.more {
+  --padding-start: 0;
+  --padding-end: 0;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  color: var(--bq-text-primary);
+}
+
+.name {
+  font-size: var(--bq-type-body);
+}
+
+.brews {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// A text button of the head in coral, as on every head of the concept.
+// Ionic draws a button of a toolbar in the toolbar's colour first.
+ion-toolbar ion-button.bq-text {
+  --color: var(--bq-text-accent);
+  --ion-toolbar-color: var(--bq-text-accent);
+  font-weight: 600;
+  letter-spacing: normal;
+}

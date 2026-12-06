@@ -1,0 +1,125 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar class="sr-sheet-head">
+    @if (!running()) {
+      <ion-buttons slot="start">
+        <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close($event.target)">
+          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+        </ion-button>
+      </ion-buttons>
+    }
+    <h1 class="sr-sheet-title" [class.alone]="running()">{{ title() }}</h1>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  <div class="sr-body">
+    @switch (phase().kind) {
+      @case ('choose') {
+        <p class="sr-text">{{ summary() }}</p>
+        @for (problem of problemTexts(); track $index) {
+          <p class="sr-note">{{ problem }}</p>
+        }
+        <h2 class="bq-section-title" id="sr-upload-keys">{{ 'SANREMO_PROFILE_ON_A_KEY' | translate }}</h2>
+        <ion-list class="bq-rows" inset>
+          <ion-radio-group aria-labelledby="sr-upload-keys" [value]="keyTarget()" (ionChange)="chooseKey($event)">
+            @for (key of keys(); track key.slot) {
+              <ion-item>
+                <ion-radio
+                  [value]="key.slot"
+                  justify="start"
+                  labelPlacement="end"
+                  [attr.aria-label]="key.said"
+                  [attr.data-sr-focus]="key.slot === keyTarget() ? '' : null"
+                >
+                  <span aria-hidden="true">
+                    <span class="sr-choice">{{ key.name }}</span>
+                    <span class="sr-value">{{ key.now }}</span>
+                  </span>
+                </ion-radio>
+              </ion-item>
+            }
+          </ion-radio-group>
+        </ion-list>
+        <h2 class="bq-section-title">{{ 'SANREMO_PROFILE_WITHOUT_KEY' | translate }}</h2>
+        <ion-list class="bq-rows" inset>
+          <ion-item button detail="true" aria-haspopup="dialog" (click)="chooseFree()">
+            <ion-label>
+              @if (free(); as chosen) {
+                <span class="visually-hidden">{{ chosen.said }}</span>
+                <span aria-hidden="true">
+                  <span class="sr-label">{{ chosen.name }}</span>
+                  <span class="sr-value">{{ chosen.now }}</span>
+                </span>
+              } @else {
+                <span class="sr-label">{{ 'SANREMO_PROFILE_FREE_SLOTS' | translate }}</span>
+                <span class="sr-value">{{ 'SANREMO_PROFILE_FREE_SLOTS_HINT' | translate }}</span>
+              }
+            </ion-label>
+          </ion-item>
+        </ion-list>
+        <p class="sr-note">{{ 'SANREMO_PROFILE_UPLOAD_NOTE' | translate }}</p>
+      }
+      @case ('run') {
+        <p class="sr-text">{{ runTarget() }}</p>
+        @let shown = progress();
+        <div
+          class="progress"
+          role="progressbar"
+          [attr.aria-label]="shown.said"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="shown.total"
+          [attr.aria-valuenow]="shown.sent"
+        >
+          <div class="fill" [style.inline-size.%]="shown.percent"></div>
+        </div>
+        <p class="sr-note">
+          <span aria-hidden="true">{{ shown.said }}.</span>
+          {{ 'SANREMO_PROFILE_DO_NOT_BREW' | translate }}
+        </p>
+      }
+      @case ('done') {
+        <ion-list class="bq-rows sr-state" inset>
+          <ion-item>
+            <ion-icon slot="start" name="checkmark-circle-outline" aria-hidden="true" />
+            <ion-label role="status">
+              <span class="sr-label strong">{{ 'SANREMO_PROFILE_SENT_STATE' | translate }}</span>
+              <span class="sr-value">{{ doneText() }}</span>
+            </ion-label>
+          </ion-item>
+        </ion-list>
+      }
+      @case ('failed') {
+        <ion-list class="bq-rows sr-state warn" inset>
+          <ion-item>
+            <ion-icon slot="start" name="warning-outline" aria-hidden="true" />
+            <ion-label role="alert">
+              <span class="sr-label strong">{{ 'SANREMO_PROFILE_NOT_SENT_STATE' | translate }}</span>
+              <span class="sr-value">{{ failedText() }}</span>
+            </ion-label>
+          </ion-item>
+        </ion-list>
+      }
+    }
+  </div>
+</ion-content>
+<ion-footer class="ion-no-border">
+  <div class="sr-foot">
+    @switch (phase().kind) {
+      @case ('choose') {
+        <ion-button class="bq-primary main" color="accent" [disabled]="!checked()" (click)="load()">
+          <ion-icon slot="start" name="arrow-up-outline" aria-hidden="true" />
+          {{ loadLabel() }}
+        </ion-button>
+      }
+      @case ('run') {
+        <ion-button class="bq-secondary" fill="outline" data-sr-focus (click)="stop()">
+          {{ 'SANREMO_PROFILE_STOP_UPLOAD' | translate }}
+        </ion-button>
+      }
+      @default {
+        <ion-button class="bq-primary main" color="accent" (click)="close($event.target)">
+          {{ (phase().kind === 'done' ? 'SANREMO_PROFILE_DONE' : 'CLOSE') | translate }}
+        </ion-button>
+      }
+    }
+  </div>
+</ion-footer>

@@ -18,6 +18,7 @@ import {
   WATER,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
+import { openPreparationDetailRow } from './support/preparations';
 
 /**
  * Characterization of the brew parameter customizing as it works today:
@@ -97,9 +98,9 @@ test('a filter method shows the default fields, sorted by the default order', as
     await expect(brewField(page, name), name).toHaveCount(0);
   }
   await expect(page.getByRole('button', { name: /^Water, / })).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: /^Preparation tools/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Accessories/ })).toHaveCount(
+    0,
+  );
   await expect(page.getByRole('button', { name: 'Add Photo' })).toHaveCount(0);
 
   // The bean comes first on screen and in the markup, which screen readers
@@ -227,25 +228,21 @@ test('sorted parameters change the order of the brew form', async ({
   ]);
 });
 
+// The fields of a method open from "Fields and hints" of its detail (K9).
 test('custom parameters of a method replace the global ones for that method only', async ({
   page,
 }) => {
   await page.getByRole('tab', { name: 'Profile' }).click();
   await page.getByRole('button', { name: /^Preparation methods/ }).click();
-  await page
-    .locator('preparation')
-    .getByRole('button', { name: /^More actions for / })
-    .click();
-  await page.getByRole('menuitem', { name: 'Customize parameters' }).click();
+  await openPreparationDetailRow(page, 'V60', /^Fields/);
   // Ionic projects modal content into the dialog through a slot, so locators
   // cannot be chained below the dialog; the page behind it is hidden anyway.
   await setParameter(page, 'Use custom parameters', true);
-  // A filter method starts with the global set, but first drip time off.
+  // A method added "As template" starts with the global set.
   await expect(
     page.getByRole('checkbox', { name: /^First drip time/ }),
-  ).not.toBeChecked();
+  ).toBeChecked();
   await setParameter(page, 'Brew Temperature', false);
-  await setParameter(page, 'First drip time', true);
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await addPreparationMethod(page, 'Espresso Machine');

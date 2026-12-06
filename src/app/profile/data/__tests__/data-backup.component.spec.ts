@@ -37,6 +37,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { StoreHub } from '../../../../stores/core/store-hub';
+import { SanremoProfileStorage } from '../../../../stores/sanremo/sanremo-profile-storage';
 import {
   BackupCommands,
   ImportOutcome,
@@ -381,6 +382,7 @@ describe('DataBackupComponent files of an export and an import', () => {
       uiRoastingMachineStorage: storages.roastingMachines,
       uiGraphStorage: storages.graphs,
       uiBaristamodeBrewStorage: storages.baristaBrews,
+      sanremoProfileStorage: TestBed.inject(SanremoProfileStorage),
       uiSettingsStorage: { getDBPath: () => 'SETTINGS' },
       uiVersionStorage: { getDBPath: () => 'VERSION' },
     });

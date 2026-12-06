@@ -1,0 +1,113 @@
+:host {
+  display: block;
+}
+
+// Rows in a card (bq-card): they reach its edge and keep the card padding.
+.bq-card.card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.burr + .burr {
+  border-top: 1px solid var(--bq-border-subtle);
+}
+
+// The open row is set off like a chosen row of a list.
+.burr.open .head {
+  background: var(--bq-surface-icon);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  width: 100%;
+  min-height: var(--bq-space-12);
+  padding: var(--bq-space-2) var(--bq-card-pad);
+  border: 0;
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.chevron {
+  flex: none;
+  color: var(--bq-text-secondary);
+}
+
+// The installed burrs carry a filled circle.
+.dot {
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+  border: 2px solid var(--bq-text-secondary);
+  border-radius: 50%;
+
+  &.filled {
+    border-color: var(--bq-text-primary);
+    background: var(--bq-text-primary);
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-2);
+  padding: var(--bq-space-1) var(--bq-space-4) var(--bq-space-3);
+}
+
+// A "· installed" stays whole when the title wraps.
+.tag {
+  white-space: nowrap;
+}
+
+// A text button in line with the section titles; at large text sizes its
+// words wrap left aligned beside the "+" at the top.
+.add {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+  margin: var(--bq-space-1) var(--bq-space-2) 0;
+  padding: var(--bq-space-3) var(--bq-space-2);
+  border: 0;
+  border-radius: var(--bq-radius-control);
+  background: none;
+  color: var(--bq-text-accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  ion-icon {
+    flex: none;
+    margin-block-start: 0.125em;
+    color: inherit;
+    font-size: 1.25em;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  }
+}

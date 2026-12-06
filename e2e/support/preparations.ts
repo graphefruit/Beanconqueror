@@ -215,39 +215,82 @@ export async function openPreparationPage(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-/** The cards of the page. A card has neither a role nor a name, so it is found by its element. */
+/** The cards of the page, found by their element. */
 export function preparationCards(page: Page): Locator {
-  return page.locator('preparation-information-card').filter({ visible: true });
+  return page.locator('app-preparation-card').filter({ visible: true });
 }
 
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** The card of `name`: its head is one button named by the name and its values. */
 export function preparationCard(page: Page, name: string): Locator {
   return preparationCards(page).filter({
-    has: page.getByRole('heading', { level: 2, name, exact: true }),
+    has: page.getByRole('button', {
+      name: new RegExp(`^${escaped(name)} ?(,|$)`),
+    }),
   });
+}
+
+/** The button that opens and closes the card of `name`: the first of the card. */
+export function preparationCardHead(page: Page, name: string): Locator {
+  return preparationCard(page, name).getByRole('button').first();
 }
 
 /** The names of the cards on screen, from top to bottom. */
 export async function preparationNames(page: Page): Promise<string[]> {
-  return (
-    await preparationCards(page).getByRole('heading').allInnerTexts()
-  ).map((name) => name.trim());
+  return preparationCards(page).evaluateAll((cards) =>
+    cards.map((card) =>
+      (card.querySelector('.title')?.firstChild?.textContent ?? '').trim(),
+    ),
+  );
 }
 
-/** One of the tabs "Current" and "Archive" above the list. */
-export function preparationSegment(
+/** Opens the card of `name`, unless it is open. */
+export async function openPreparationCard(
   page: Page,
-  name: 'Current' | 'Archive',
-): Locator {
-  return page
-    .locator('preparation')
-    .getByRole('tab', { name: new RegExp(`^${name}\\b`) });
+  name: string,
+): Promise<void> {
+  const head = preparationCardHead(page, name);
+  if ((await head.getAttribute('aria-expanded')) !== 'true') {
+    await head.click();
+  }
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
 }
 
-/** Opens the menu of a card. */
+/** Shows the archive through the row at the end of the current methods. */
+export async function showPreparationArchive(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^Archive, \d+ methods?$/ }).click();
+  await expect(
+    page.getByRole('button', { name: 'Archive, remove filter' }),
+  ).toBeVisible();
+}
+
+/** Back to the current methods from the archive, by its chip. */
+export async function leavePreparationArchive(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Archive, remove filter' }).click();
+}
+
+/**
+ * Opens the sheet "Sort and filter". Ionic slots its content into the dialog,
+ * so it is not found below the dialog's role; the page behind it is hidden
+ * from the roles, so the page is the scope of the sheet.
+ */
+export async function openPreparationFilter(page: Page): Promise<Page> {
+  await page.getByRole('button', { name: /^Sort and filter/ }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sort and filter' }),
+  ).toBeVisible();
+  return page;
+}
+
+/** Opens the menu of a card by its bar. */
 export async function openPreparationMenu(
   page: Page,
   name: string,
 ): Promise<void> {
+  await openPreparationCard(page, name);
   await preparationCard(page, name)
     .getByRole('button', { name: `More actions for ${name}` })
     .click();
@@ -257,10 +300,42 @@ export async function openPreparationMenu(
 export async function preparationAction(
   page: Page,
   name: string,
-  action: string,
+  action: string | RegExp,
 ): Promise<void> {
   await openPreparationMenu(page, name);
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
+  await page
+    .getByRole('menuitem', { name: action, exact: typeof action === 'string' })
+    .click();
+}
+
+/** Opens the detail of a method by "All details" of its card. */
+export async function openPreparationDetail(
+  page: Page,
+  name: string,
+): Promise<void> {
+  await openPreparationCard(page, name);
+  await preparationCard(page, name)
+    .getByRole('button', { name: 'All details' })
+    .click();
+}
+
+/** Back from the detail page to the list of the methods. */
+export async function leavePreparationDetail(page: Page): Promise<void> {
+  await page
+    .getByRole('button', { name: 'Back to preparation methods' })
+    .click();
+  await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
+}
+
+/** Opens a row of the detail page of a method: "Fields", "Connect machine" … */
+export async function openPreparationDetailRow(
+  page: Page,
+  name: string,
+  row: RegExp,
+): Promise<void> {
+  await openPreparationDetail(page, name);
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await page.getByRole('button', { name: row }).click();
 }
 
 /** The entries of the menu of a card. */
@@ -286,16 +361,75 @@ export function preparationField(page: Page, name: string | RegExp): Locator {
   });
 }
 
-/** The field for the name of the next tool; it is named after its label "Preparation tools". */
-export function toolField(page: Page): Locator {
-  return preparationField(page, 'Preparation tools');
+/**
+ * A dialog by the title it shows. Ionic puts the content of a dialog into it
+ * through a slot, so the dialog is found by its element.
+ */
+export function dialogTitled(page: Page, title: string | RegExp): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- see above
+  const dialogs = page.locator('ion-modal');
+  return dialogs.filter({
+    has: page.getByRole('heading', { level: 1, name: title }),
+  });
 }
 
-/** The chips of the tools in a preparation dialog, from left to right. */
-export async function toolChips(page: Page, scope: string): Promise<string[]> {
-  return (await page.locator(`${scope} ion-chip`).allInnerTexts()).map((chip) =>
-    chip.trim(),
+/** The one form for adding, editing and duplicating a method. */
+export function preparationForm(page: Page): Locator {
+  return dialogTitled(page, /^(New method|Edit method)$/);
+}
+
+/** The name field of the form. */
+export function formName(page: Page): Locator {
+  return preparationForm(page).getByRole('textbox', { name: 'Name' });
+}
+
+/** The chips of the accessories in the form, without the add chip; a pressed one ends in "✓". */
+export async function toolChips(page: Page): Promise<string[]> {
+  const chips = preparationForm(page)
+    .getByRole('group', { name: 'Accessories' })
+    .getByRole('button');
+  const all = await chips.evaluateAll((buttons) =>
+    buttons.map((chip) => ({
+      name: chip.textContent?.trim() ?? '',
+      pressed: chip.getAttribute('aria-pressed'),
+    })),
   );
+  return all
+    .filter((chip) => chip.pressed !== null)
+    .map((chip) => (chip.pressed === 'true' ? `${chip.name} ✓` : chip.name));
+}
+
+/** Adds a new accessory in the form through its sheet. */
+export async function addToolInForm(page: Page, name: string): Promise<void> {
+  await preparationForm(page)
+    .getByRole('button', { name: 'Add accessory' })
+    .click();
+  const sheet = dialogTitled(page, 'Accessories');
+  await sheet.getByText('New accessory').click();
+  await sheet.getByRole('textbox', { name: 'New accessory' }).fill(name);
+  await sheet.getByRole('button', { name: 'New accessory' }).click();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toHaveCount(0);
+}
+
+/** The accessories of the page of accessories, as their rows name them: "Paper, 2 brews". */
+export async function pageTools(page: Page): Promise<string[]> {
+  const rows = dialogTitled(page, 'Accessories').getByRole('button', {
+    name: /, edit$/,
+  });
+  return (
+    await rows.evaluateAll((all) =>
+      all.map((row) => row.getAttribute('aria-label') ?? ''),
+    )
+  ).map((label) => label.replace(/, edit$/, ''));
+}
+
+/** Opens the form of a stored method from its card. */
+export async function openEditForm(page: Page, name: string): Promise<void> {
+  await preparationAction(page, name, 'Edit');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Edit method' }),
+  ).toBeVisible();
 }
 
 export async function storedPreparations(

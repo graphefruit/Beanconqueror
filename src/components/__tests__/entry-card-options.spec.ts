@@ -6,8 +6,6 @@ import { ModalController, Platform } from '@ionic/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { Graph } from '../../classes/graph/graph';
-import { Mill } from '../../classes/mill/mill';
-import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
 import { Water } from '../../classes/water/water';
 import { UIAlert } from '../../services/uiAlert';
@@ -21,8 +19,6 @@ import { UIGraphStorage } from '../../services/uiGraphStorage.service';
 import { UIHelper } from '../../services/uiHelper';
 import { UIImage } from '../../services/uiImage';
 import { UILog } from '../../services/uiLog';
-import { UIMillHelper } from '../../services/uiMillHelper';
-import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
@@ -32,13 +28,10 @@ import { BeanStore } from '../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { GraphCommands } from '../../stores/graphs/graph-commands';
-import { MillCommands } from '../../stores/mills/mill-commands';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterCommands } from '../../stores/waters/water-commands';
 import { GraphInformationCardComponent } from '../graph-information-card/graph-information-card.component';
-import { MillInformationCardComponent } from '../mill-information-card/mill-information-card.component';
-import { PreparationInformationCardComponent } from '../preparation-information-card/preparation-information-card.component';
 import { WaterInformationCardComponent } from '../water-information-card/water-information-card.component';
 
 /**
@@ -47,13 +40,6 @@ import { WaterInformationCardComponent } from '../water-information-card/water-i
  */
 describe('the options button of a list entry', () => {
   const cards: [string, Type<unknown>, string, () => { name: string }][] = [
-    [
-      'preparation method',
-      PreparationInformationCardComponent,
-      'preparation',
-      () => new Preparation(),
-    ],
-    ['grinder', MillInformationCardComponent, 'mill', () => new Mill()],
     ['water', WaterInformationCardComponent, 'water', () => new Water()],
     ['graph', GraphInformationCardComponent, 'graph', () => new Graph()],
   ];
@@ -68,15 +54,12 @@ describe('the options button of a list entry', () => {
       UIGraphStorage,
       UIImage,
       UILog,
-      UIMillHelper,
-      UIMillStorage,
       UIPreparationHelper,
       UIPreparationStorage,
       PreparationCommands,
       UIToast,
       UIWaterHelper,
       DeleteCommands,
-      MillCommands,
       WaterCommands,
       GraphCommands,
       ModalController,

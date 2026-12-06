@@ -1,0 +1,16 @@
+// The progress of the search (concept .k9-prog): 8 high, a pill with an
+// edge, filled in ink.
+.progress {
+  height: var(--bq-space-2);
+  margin: var(--bq-space-2) var(--bq-gutter) 0;
+  overflow: hidden;
+  border: 1px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-surface-icon);
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--bq-text-primary);
+  }
+}

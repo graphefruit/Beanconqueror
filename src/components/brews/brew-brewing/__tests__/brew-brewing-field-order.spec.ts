@@ -75,6 +75,8 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { MillStore } from '../../../../stores/mills/mill.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { TimerComponent } from '../../../timer/timer.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
@@ -225,6 +227,8 @@ describe('BrewBrewingComponent field order', () => {
           provide: UIMillStorage,
           useValue: jasmine.createSpyObj('UIMillStorage', ['getAllEntries']),
         },
+        { provide: MillStore, useValue: { entries: () => [] } },
+        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         {
           provide: UIBeanStorage,
           useValue: jasmine.createSpyObj('UIBeanStorage', ['getAllEntries']),
