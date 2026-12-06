@@ -2,18 +2,15 @@
   <app-sr-page-head [back]="'SANREMO_PROFILE_MACHINE' | translate" (leave)="back()" />
 </ion-header>
 <ion-content>
-  <h1 class="sr-h1">{{ 'SANREMO_PROFILE_PROFILES' | translate }}</h1>
-  <div class="search-row">
-    <ion-searchbar
-      [value]="query()"
-      [placeholder]="'SANREMO_PROFILE_SEARCH' | translate"
-      [searchName]="'SANREMO_PROFILE_SEARCH' | translate"
-      (ionInput)="search($event.detail.value)"
-    />
-    <ion-button fill="clear" class="sort" aria-haspopup="dialog" [attr.aria-label]="sortSaid()" (click)="chooseOrder()">
-      <ion-icon slot="icon-only" name="options-outline" aria-hidden="true" />
-    </ion-button>
-  </div>
+  <app-list-head
+    [title]="'SANREMO_PROFILE_PROFILES' | translate"
+    titleId="sanremo-profiles-title"
+    [searchName]="'SANREMO_PROFILE_SEARCH' | translate"
+    [query]="query()"
+    [filterSay]="sortSaid()"
+    (searched)="search($event)"
+    (filter)="chooseOrder()"
+  />
 
   @if (query().trim()) {
     <h2 class="bq-section-title">

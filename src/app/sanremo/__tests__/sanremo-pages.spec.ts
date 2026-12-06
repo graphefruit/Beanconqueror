@@ -162,7 +162,7 @@ describe('Sanremo profile pages', () => {
       await fixture.whenStable();
 
       bed.modals.results.push({ data: 'name', role: 'choose' });
-      element.querySelector<HTMLElement>('ion-button.sort').click();
+      element.querySelector<HTMLElement>('app-list-head button.filter').click();
       await settle();
       expect(bed.modals.propsOf(ChoiceSheetComponent).value).toBe('group');
       // Ionic moves the name from the host into its button.

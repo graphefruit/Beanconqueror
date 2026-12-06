@@ -1,31 +1,4 @@
-// The search field with the sort button beside it belongs to the head: 8
-// under the title, the first card 8 below.
-.sr-h1 {
-  padding-bottom: var(--bq-space-2);
-}
-
-.search-row {
-  display: flex;
-  align-items: center;
-  gap: var(--bq-space-2);
-  min-height: var(--bq-touch-target);
-  padding-inline: var(--bq-gutter);
-}
-
-ion-searchbar {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-}
-
-.sort {
-  width: var(--bq-touch-target);
-  height: var(--bq-touch-target);
-  margin: 0;
-  --padding-start: 0;
-  --padding-end: 0;
-}
-
+// The head of the list pattern (app-list-head) ends 8 above the first card.
 ion-list.bq-rows.first {
-  margin-top: var(--bq-space-2);
+  margin-top: 0;
 }

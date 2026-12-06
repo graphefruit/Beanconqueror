@@ -9,23 +9,21 @@ import {
 import { ActivatedRoute } from '@angular/router';
 
 import {
-  IonButton,
   IonContent,
   IonHeader,
   IonIcon,
   IonItem,
   IonLabel,
   IonList,
-  IonSearchbar,
   NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { addOutline, optionsOutline } from 'ionicons/icons';
+import { addOutline } from 'ionicons/icons';
 
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
+import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { UILog } from '../../services/uiLog';
 import {
   ownProfileRecipe,
@@ -88,15 +86,13 @@ interface Row {
   imports: [
     TranslatePipe,
     SrPageHeadComponent,
-    SearchbarNameDirective,
-    IonButton,
+    ListHeadComponent,
     IonContent,
     IonHeader,
     IonIcon,
     IonItem,
     IonLabel,
     IonList,
-    IonSearchbar,
   ],
   styleUrls: ['./sanremo-page.scss', './sanremo-profiles.page.scss'],
   templateUrl: './sanremo-profiles.page.html',
@@ -205,7 +201,7 @@ export class SanremoProfilesPage {
   );
 
   public constructor() {
-    addIcons({ addOutline, optionsOutline });
+    addIcons({ addOutline });
     inject(SanremoMachines).use(this.machineUuid, inject(DestroyRef));
   }
 
