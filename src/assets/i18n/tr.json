@@ -880,7 +880,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Bilinmiyor",
-    "SMART_SCALE_LOG": "Akıllı tartı için günlük dosyalarını etkinleştir (sadece hata ayıklamak için günlükleri göndermek için kullanın)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Hazırlık aracı düzenlendi",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bluetooth tartı",
     "PAGE_SETTINGS_TAB_GENERAL": "Genel",
@@ -924,7 +923,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Espresso için grafikleri göster",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Basınç cihazı",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Termometre",
-    "PRESSURE_LOG": "Basınç cihazı için günlük dosyalarını etkinleştirme",
     "PRESSURE_THRESHOLD_ACTIVE": "Zamanlayıcıyı önceden tanımlanmış basınçla başlat",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Milisaniye?",
@@ -1117,7 +1115,6 @@
             "LOCATION": "Termometreleri bulmak için uygulama konuma erişime ihtiyaç duyar.",
             "BLUETOOTH": "Termometreleri bulmak için uygulama Bluetooth erişimine ihtiyaç duyar."
         },
-        "LOG": "Termometre için log dosyalarını etkinleştirin",
         "THRESHOLD_ACTIVE": "Önceden tanımlanmış sıcaklıkla zamanlayıcıyı başlat"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Sıcaklık ölçme cihazını yeniden bağlayın",
@@ -1150,7 +1147,6 @@
             "LOCATION": "Refraktometre cihazlarını bulmak için uygulamanın konuma erişime ihtiyacı vardır.",
             "BLUETOOTH": "Refraktometre cihazlarını bulmak için uygulamanın bluetooth'a erişime ihtiyacı vardır."
         },
-        "LOG": "Refraktometre cihazı için günlük dosyalarını etkinleştir",
         "READ_END": "Test tamamlandı - sonuç alındı",
         "TEST_TYPE": "Test türü",
         "TEST_TYPES": {

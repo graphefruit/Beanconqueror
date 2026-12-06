@@ -13,13 +13,7 @@
     data-pane-page="logs" (click)="pane?.open('logs')">
     <ion-label>
       {{ 'NAV_LOGS' | translate }}
-      <p class="bq-state">
-        @for (log of activeLogs(); track log) {
-          {{ log | translate }}{{ $last ? '' : ', ' }}
-        } @empty {
-          {{ 'INFO_HELP.LOGS_ALL_OFF' | translate }}
-        }
-      </p>
+      <p class="bq-state">{{ logState() | translate }}</p>
     </ion-label>
   </ion-item>
 </ion-list>

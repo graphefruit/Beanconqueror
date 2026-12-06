@@ -880,7 +880,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "意式浓缩\/Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "均可\/Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "不清楚",
-    "SMART_SCALE_LOG": "为智能电子秤激活日志文件（仅用于发送日志进行调试)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "杯测工具编辑",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "蓝牙电子秤",
     "PAGE_SETTINGS_TAB_GENERAL": "常规",
@@ -924,7 +923,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "展示意式浓缩图表",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "压强设备",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "温度设备",
-    "PRESSURE_LOG": "启用压强设备日志",
     "PRESSURE_THRESHOLD_ACTIVE": "在预定义压强开始计时",
     "TIMER_MILLISECONDS": "毫秒",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "毫秒?",
@@ -1117,7 +1115,6 @@
             "LOCATION": "为了查找温度设备，应用程序需要访问位置信息。",
             "BLUETOOTH": "为了查找温度设备，应用程序需要访问蓝牙。"
         },
-        "LOG": "为温度设备激活日志文件",
         "THRESHOLD_ACTIVE": "使用预定义的温度启动计时器"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "重新连接温度设备",
@@ -1150,7 +1147,6 @@
             "LOCATION": "为了找到浓度仪，应用需要访问位置信息。",
             "BLUETOOTH": "为了找到浓度仪，应用需要访问蓝牙"
         },
-        "LOG": "为浓度仪启用日志文件",
         "READ_END": "测试完成 - 收到结果",
         "TEST_TYPE": "测试类型",
         "TEST_TYPES": {

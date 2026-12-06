@@ -575,7 +575,7 @@ describe('ProfilePage', () => {
     expect(navigate).not.toHaveBeenCalled();
 
     // The logs and the page of a device open beside the hub as well.
-    await fixture.componentInstance.openSetting('logs.scale');
+    await fixture.componentInstance.openSetting('logs.bluetooth');
     fixture.detectChanges();
     expect(fixture.componentInstance.selected()).toBe('info');
     expect(fixture.componentInstance.panePage()).toBe('logs');

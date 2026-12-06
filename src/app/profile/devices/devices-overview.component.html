@@ -65,16 +65,11 @@
       {{ "DEVICES.CONNECTION_MESSAGES" | translate }}
     </ion-toggle>
   </ion-item>
-  <ion-item detail="true" data-pane-page="logs" [rowLink]="pane ? null : logsLink" (click)="pane?.open('logs')">
-    <ion-label class="ion-text-wrap">
-      {{ "DEVICES.LOGS" | translate }}
-      <p class="bq-state">
-        @for (log of activeLogs(); track log) {
-        {{ log | translate }}{{ $last ? "" : ", " }}
-        } @empty {
-        {{ "DEVICES.LOGS_ALL_OFF" | translate }}
-        }
-      </p>
-    </ion-label>
+  <ion-item lines="none">
+    <ion-toggle justify="space-between" [checked]="settings().bluetooth_log"
+      [helperText]="'SETTINGS_ROW.BLUETOOTH_LOG_HINT' | translate"
+      (ionChange)="devices.switchLog($event.detail.checked)">
+      {{ "SETTINGS_ROW.BLUETOOTH_LOG" | translate }}
+    </ion-toggle>
   </ion-item>
 </ion-list>

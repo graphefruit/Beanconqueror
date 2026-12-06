@@ -8,7 +8,7 @@ import { DeepReadonly } from './core/read-only';
 import { DevicesOverview } from './settings/device-rules';
 import { calendarDaysSince } from './settings/import-sheet-rules';
 import { SettingsGroup } from './settings/settings-registry';
-import { activeDeviceLogs, SettingsPatch } from './settings/settings-rules';
+import { SettingsPatch } from './settings/settings-rules';
 
 /** A translation key and its parameters. */
 export interface StatePart {
@@ -331,12 +331,15 @@ export function privacyState(
     : [{ key: 'PROFILE_HUB.SENDS', params: { names: sends.join(', ') } }];
 }
 
-/** Info: how many device logs are switched on. */
+/** Info: whether the Bluetooth log is switched on. */
 export function infoState(
-  settings: Parameters<typeof activeDeviceLogs>[0],
+  settings: Pick<SettingsView, 'bluetooth_log'>,
 ): StateLine {
-  const on = activeDeviceLogs(settings).length;
-  return on === 0
-    ? [{ key: 'PROFILE_HUB.LOGS_OFF' }]
-    : [plural('PROFILE_HUB.LOGS_ON', on)];
+  return [
+    {
+      key: settings.bluetooth_log
+        ? 'PROFILE_HUB.BLUETOOTH_LOG_ON'
+        : 'PROFILE_HUB.BLUETOOTH_LOG_OFF',
+    },
+  ];
 }

@@ -880,7 +880,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Neznáme",
-    "SMART_SCALE_LOG": "Aktivovanie logovacích súborov pre inteligentné váhy (len pre debugovanie)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Pomôcka pre prípravu upravená",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bluetooth váha",
     "PAGE_SETTINGS_TAB_GENERAL": "Všeobecné",
@@ -924,7 +923,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Zobraziť grafy pre espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Tlakové zariadenie",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Teplotné zariadenie",
-    "PRESSURE_LOG": "Aktivovať logovacie súbory pre tlakové zariadenie",
     "PRESSURE_THRESHOLD_ACTIVE": "Spustiť časovač pri preddefinovanom tlaku",
     "TIMER_MILLISECONDS": "ms",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Milisekundy?",
@@ -1101,7 +1099,6 @@
             "LOCATION": "",
             "BLUETOOTH": ""
         },
-        "LOG": "",
         "THRESHOLD_ACTIVE": ""
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "",
@@ -1134,7 +1131,6 @@
             "LOCATION": "Na nájdenie refraktometrov potrebuje aplikácia prístup k polohe.",
             "BLUETOOTH": "Na nájdenie refraktometrov potrebuje aplikácia prístup k Bluetooth"
         },
-        "LOG": "Aktivovať logovacie súbory pre refraktometer",
         "READ_END": "Test ukončený - výsledok prijatý",
         "TEST_TYPE": "Typ testu",
         "TEST_TYPES": {

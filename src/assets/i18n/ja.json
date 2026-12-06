@@ -880,7 +880,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "エスプレッソ",
     "BEAN_ROASTING_TYPE_OMNI": "オムニ",
     "BEAN_ROASTING_TYPE_UNKNOWN": "不明",
-    "SMART_SCALE_LOG": "スマートスケールのログを有効化（デバッグ専用）",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "抽出器具を更新しました",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bluetooth スケール",
     "PAGE_SETTINGS_TAB_GENERAL": "一般",
@@ -924,7 +923,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "エスプレッソ用グラフを表示",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "圧力センサー",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "温度センサー",
-    "PRESSURE_LOG": "圧力センサーのログを有効化",
     "PRESSURE_THRESHOLD_ACTIVE": "指定圧力でタイマーを開始する",
     "TIMER_MILLISECONDS": "ミリ秒",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "ミリ秒を使用しますか？",
@@ -1117,7 +1115,6 @@
             "LOCATION": "温度センサーを見つけるには位置情報へのアクセスが必要です。",
             "BLUETOOTH": "温度センサーを見つけるには Bluetooth へのアクセスが必要です"
         },
-        "LOG": "温度センサーのログを有効化",
         "THRESHOLD_ACTIVE": "指定温度でタイマーを開始する"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "温度センサーを再接続",
@@ -1150,7 +1147,6 @@
             "LOCATION": "屈折計を見つけるには位置情報へのアクセスが必要です。",
             "BLUETOOTH": "屈折計を見つけるには Bluetooth へのアクセスが必要です"
         },
-        "LOG": "屈折計のログを有効化",
         "READ_END": "テスト完了 - 結果を受信しました",
         "TEST_TYPE": "テスト種別",
         "TEST_TYPES": {

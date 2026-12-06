@@ -880,7 +880,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Sconosciuto",
-    "SMART_SCALE_LOG": "Attiva i file di log per la bilancia (solo debug)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Strumento di preparazione modificato correttamente",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bilancia",
     "PAGE_SETTINGS_TAB_GENERAL": "Generali",
@@ -924,7 +923,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Grafici modalità espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Manometro",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Termometro",
-    "PRESSURE_LOG": "Attiva i file di log per il manometro",
     "PRESSURE_THRESHOLD_ACTIVE": "Avvia il timer alla pressione stabilita",
     "TIMER_MILLISECONDS": "ms",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Mostra millisecondi",
@@ -1117,7 +1115,6 @@
             "LOCATION": "Per trovare i termometri, l'app deve avere accesso alla posizione.",
             "BLUETOOTH": "Per trovare i termometri, l'app deve avere accesso al Bluetooth."
         },
-        "LOG": "Attiva i file di log per il termometro",
         "THRESHOLD_ACTIVE": "Avvia il timer alla temperatura stabilita"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Riconnetti termometro",
@@ -1150,7 +1147,6 @@
             "LOCATION": "Per trovare i rifrattometri, l'app deve avere accesso alla posizione.",
             "BLUETOOTH": "Per trovare i rifrattometri, l'app deve avere accesso al Bluetooth."
         },
-        "LOG": "Attiva i file di log per il rifrattometro",
         "READ_END": "Test terminato - risultato ricevuto",
         "TEST_TYPE": "Tipo di test",
         "TEST_TYPES": {

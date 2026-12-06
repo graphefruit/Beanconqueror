@@ -880,7 +880,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Эспрессо",
     "BEAN_ROASTING_TYPE_OMNI": "Омни",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Неизвестно",
-    "SMART_SCALE_LOG": "",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "",
     "PAGE_SETTINGS_TAB_GENERAL": "",
@@ -924,7 +923,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "",
-    "PRESSURE_LOG": "",
     "PRESSURE_THRESHOLD_ACTIVE": "",
     "TIMER_MILLISECONDS": "",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "",
@@ -1101,7 +1099,6 @@
             "LOCATION": "",
             "BLUETOOTH": ""
         },
-        "LOG": "",
         "THRESHOLD_ACTIVE": ""
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "",
@@ -1134,7 +1131,6 @@
             "LOCATION": "",
             "BLUETOOTH": ""
         },
-        "LOG": "",
         "READ_END": "",
         "TEST_TYPE": "",
         "TEST_TYPES": {
