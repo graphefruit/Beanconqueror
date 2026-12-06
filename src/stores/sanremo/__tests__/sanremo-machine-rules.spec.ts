@@ -1,5 +1,6 @@
 import {
   SanremoApiError,
+  SanremoApiErrorCode,
   SanremoScheduler,
 } from '../../../classes/preparationDevice/sanremo/sanremo-api';
 import {
@@ -288,11 +289,23 @@ describe('sanremo machine rules', () => {
     });
 
     it('tells a value read back as sent from one the machine holds otherwise', () => {
-      expect(setpointOutcome(93.5, 93.5)).toBe('accepted');
-      expect(setpointOutcome(93.5, 93.54)).toBe('accepted');
-      expect(setpointOutcome(93.5, 93)).toBe('differs');
+      const read = (value: number) => ({
+        status: 'fulfilled' as const,
+        value,
+      });
+      const failed = (code: SanremoApiErrorCode) => ({
+        status: 'rejected' as const,
+        reason: new SanremoApiError(code),
+      });
+      expect(setpointOutcome(93.5, read(93.5))).toBe('accepted');
+      expect(setpointOutcome(93.5, read(93.54))).toBe('accepted');
+      expect(setpointOutcome(93.5, read(93))).toBe('differs');
       // Taken, but the read after it was refused.
-      expect(setpointOutcome(93.5, undefined)).toBe('unconfirmed');
+      expect(setpointOutcome(93.5, failed('REJECTED'))).toBe('unconfirmed');
+      // Taken, but the read after it did not get through.
+      expect(setpointOutcome(93.5, failed('UNREACHABLE'))).toBe('unverified');
+      expect(setpointOutcome(93.5, failed('HTTP_STATUS'))).toBe('unverified');
+      expect(setpointOutcome(93.5, failed('BAD_ANSWER'))).toBe('unverified');
     });
   });
 

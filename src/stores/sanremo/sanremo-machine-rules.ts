@@ -243,17 +243,21 @@ export function changedSetpoints(
 
 /**
  * After the machine took a value, BeanConqueror reads it back: what it now
- * holds is either what was sent, or something else that the sheet names.
- * Undefined is a read back the machine refused: taken, but not confirmed.
+ * holds is either what was sent, or something else that the sheet names. A
+ * read back the machine refuses leaves the value taken but unconfirmed; one
+ * that fails otherwise, e.g. over the connection, leaves it unverified.
  */
 export function setpointOutcome(
   sent: number,
-  readBack: number | undefined,
-): 'accepted' | 'differs' | 'unconfirmed' {
-  if (readBack === undefined) {
-    return 'unconfirmed';
+  readBack: PromiseSettledResult<number>,
+): 'accepted' | 'differs' | 'unconfirmed' | 'unverified' {
+  if (readBack.status === 'rejected') {
+    const reason: unknown = readBack.reason;
+    return reason instanceof SanremoApiError && reason.code === 'REJECTED'
+      ? 'unconfirmed'
+      : 'unverified';
   }
-  return Math.abs(readBack - sent) < SAME ? 'accepted' : 'differs';
+  return Math.abs(readBack.value - sent) < SAME ? 'accepted' : 'differs';
 }
 
 /** "06:45". */

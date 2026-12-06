@@ -9,6 +9,7 @@ import { defineCustomElement as defineLabel } from '@ionic/core/components/ion-l
 
 import {
   SanremoApiError,
+  SanremoApiErrorCode,
   SanremoScheduler,
   SanremoSchedulerSlot,
 } from '../../../../../classes/preparationDevice/sanremo/sanremo-api';
@@ -94,6 +95,13 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       },
     ];
     const values = { coffee: 93, group: 92, steam: 1.5 };
+    const readBack = (value: number) =>
+      Promise.resolve({ status: 'fulfilled' as const, value });
+    const readFailed = (code: SanremoApiErrorCode) =>
+      Promise.resolve({
+        status: 'rejected' as const,
+        reason: new SanremoApiError(code),
+      });
 
     beforeEach(() => {
       bed = setUpSanremo();
@@ -102,7 +110,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
     it('closes when every changed value was taken and read back', async () => {
       const write = jasmine
         .createSpy('write')
-        .and.callFake((_key: string, value: number) => Promise.resolve(value));
+        .and.callFake((_key: string, value: number) => readBack(value));
       const { element, fixture } = await render(SanremoTempSheetComponent, {
         rows,
         values,
@@ -114,7 +122,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       button(element, 'Apply').click();
       await settle(fixture);
       expect(write).not.toHaveBeenCalled();
-      expect(dismissed).toHaveBeenCalledWith(values, SR_APPLY);
+      expect(dismissed).toHaveBeenCalled();
     });
 
     it('stays open and says which value the machine refused or holds otherwise', async () => {
@@ -123,7 +131,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
         .and.callFake((key: string) =>
           key === 'coffee'
             ? Promise.reject(new SanremoApiError('REJECTED'))
-            : Promise.resolve(91.5),
+            : readBack(91.5),
         );
       const { element, fixture } = await render(SanremoTempSheetComponent, {
         rows,
@@ -152,19 +160,19 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       );
       expect(dismissed).not.toHaveBeenCalled();
 
-      // Closing hands back what the machine holds now.
-      element.querySelector<HTMLElement>('ion-buttons ion-button').click();
-      expect(dismissed).toHaveBeenCalledWith(
-        { coffee: 93, group: 91.5, steam: 1.5 },
-        SR_APPLY,
-      );
+      // The next Apply starts from what the machine holds now.
+      write.calls.reset();
+      component.pick('group', 91.5);
+      button(element, 'Apply').click();
+      await settle(fixture);
+      expect(write.calls.allArgs()).toEqual([['coffee', 95]]);
     });
 
     it('says a value was taken although the machine does not read it back', async () => {
       const write = jasmine
         .createSpy('write')
         .and.callFake((key: string, value: number) =>
-          Promise.resolve(key === 'group' ? undefined : value),
+          key === 'group' ? readFailed('REJECTED') : readBack(value),
         );
       const { element, fixture } = await render(SanremoTempSheetComponent, {
         rows,
@@ -188,13 +196,34 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       expect(outcomes[0].classList).not.toContain('refused');
       expect(textOf(outcomes[1])).toBe('Accepted · now 1.2 °C');
       expect(dismissed).not.toHaveBeenCalled();
+    });
 
-      // A value the machine did not confirm is not handed back as held.
-      element.querySelector<HTMLElement>('ion-buttons ion-button').click();
-      expect(dismissed).toHaveBeenCalledWith(
-        { coffee: 93, steam: 1.2 },
-        SR_APPLY,
+    it('says honestly when reading a value back failed over the connection', async () => {
+      const write = jasmine
+        .createSpy('write')
+        .and.callFake(() => readFailed('UNREACHABLE'));
+      const { element, fixture } = await render(SanremoTempSheetComponent, {
+        rows,
+        values,
+        write: write as SanremoSetpointWrite,
+      });
+      (
+        fixture.componentInstance as unknown as {
+          pick(key: string, value: number): void;
+        }
+      ).pick('group', 93);
+      fixture.detectChanges();
+
+      button(element, 'Apply').click();
+      await settle(fixture);
+
+      const outcome = element.querySelector('.outcome');
+      expect(textOf(outcome)).toBe(
+        'Accepted, but reading it back failed – check the connection',
       );
+      expect(outcome.classList).toContain('refused');
+      expect(outcome.getAttribute('role')).toBe('alert');
+      expect(dismissed).not.toHaveBeenCalled();
     });
 
     it('names an error of the connection', async () => {

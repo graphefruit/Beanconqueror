@@ -34,7 +34,7 @@ import {
   SanremoSetpoints,
   setpointOutcome,
 } from '../../../../stores/sanremo/sanremo-machine-rules';
-import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
+import { closeSrSheet } from '../../../sanremo/sr-sheet';
 import { announceStep } from '../../../settings/group/open-choice';
 
 /** One setpoint of the sheet with what is said beside its stepper. */
@@ -53,18 +53,20 @@ export interface SanremoTempRow {
 }
 
 /**
- * Sends one value and resolves what the machine holds afterwards, or
- * undefined when it took the value but refused to read it back.
+ * Sends one value, rejecting when the machine did not take it, and resolves
+ * how reading it back went. It tells the page what the machine now holds, so
+ * the page is right however the sheet is closed.
  */
 export type SanremoSetpointWrite = (
   key: SanremoSetpointKey,
   value: number,
-) => Promise<number | undefined>;
+) => Promise<PromiseSettledResult<number>>;
 
 const OUTCOME_KEYS = {
   accepted: 'SANREMO_MACHINE_OUTCOME_ACCEPTED',
   differs: 'SANREMO_MACHINE_OUTCOME_DIFFERS',
   unconfirmed: 'SANREMO_MACHINE_OUTCOME_UNCONFIRMED',
+  unverified: 'SANREMO_MACHINE_OUTCOME_UNVERIFIED',
 } as const;
 
 interface Outcome {
@@ -77,7 +79,8 @@ interface Outcome {
  * and steam pressure with their range and what the machine reports. Apply
  * sends what changed, one value after the other, and reads each back. When
  * every value was taken the sheet closes; otherwise it stays open and says
- * beside each value whether it was taken, refused or not reported back.
+ * beside each value whether it was taken, refused, not reported back or not
+ * read back.
  */
 @Component({
   selector: 'app-sanremo-temp-sheet',
@@ -192,8 +195,6 @@ export class SanremoTempSheetComponent {
   protected readonly sending = signal(false);
   /** What the machine holds now; the next Apply starts from it. */
   private held: Partial<SanremoSetpoints> | undefined;
-  /** Sent and taken, but not read back: the page is not told it as held. */
-  private readonly unconfirmed = new Set<SanremoSetpointKey>();
 
   public constructor() {
     addIcons({ closeOutline });
@@ -206,11 +207,7 @@ export class SanremoTempSheetComponent {
   }
 
   protected close(from: EventTarget | null): void {
-    void closeSrSheet(
-      from,
-      this.held && this.confirmed(this.held),
-      this.held ? SR_APPLY : 'cancel',
-    );
+    void closeSrSheet(from);
   }
 
   protected async apply(from: EventTarget | null): Promise<void> {
@@ -228,16 +225,12 @@ export class SanremoTempSheetComponent {
       let outcome: Outcome;
       try {
         const readBack = await this.write()(key, picked[key]);
-        const value = readBack ?? picked[key];
+        const value =
+          readBack.status === 'fulfilled' ? readBack.value : picked[key];
         const result = setpointOutcome(picked[key], readBack);
         held = { ...held, [key]: value };
-        if (result === 'unconfirmed') {
-          this.unconfirmed.add(key);
-        } else {
-          this.unconfirmed.delete(key);
-        }
         outcome = {
-          ok: result !== 'differs',
+          ok: result === 'accepted' || result === 'unconfirmed',
           text: this.text(OUTCOME_KEYS[result], { value: row.format(value) }),
         };
         allTaken &&= result === 'accepted';
@@ -256,18 +249,8 @@ export class SanremoTempSheetComponent {
     this.held = held;
     this.sending.set(false);
     if (allTaken) {
-      void closeSrSheet(from, this.confirmed(held), SR_APPLY);
+      void closeSrSheet(from);
     }
-  }
-
-  private confirmed(
-    held: Partial<SanremoSetpoints>,
-  ): Partial<SanremoSetpoints> {
-    return Object.fromEntries(
-      Object.entries(held).filter(
-        ([key]) => !this.unconfirmed.has(key as SanremoSetpointKey),
-      ),
-    );
   }
 
   private text(key: string, params?: Record<string, unknown>): string {
