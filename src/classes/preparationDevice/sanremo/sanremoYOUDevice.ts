@@ -1115,6 +1115,16 @@ export class SanremoYOUDevice extends PreparationDevice {
     return this.youmod().detected;
   }
 
+  /** What YOUmod last reported: group temperature and energy mode. */
+  public getYoumodState(): YoumodState {
+    return this.youmod();
+  }
+
+  /** The socket has sent a status since it opened. */
+  public hasStatus(): boolean {
+    return this.statusSinceOpen;
+  }
+
   /** On the standard firmware keyTea is the hot water dose, so nothing is written before detection. */
   public async sendYoumodCommand(command: YoumodCommand): Promise<void> {
     this.requireYoumod();

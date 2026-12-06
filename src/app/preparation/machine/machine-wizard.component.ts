@@ -40,6 +40,10 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import {
+  readSanremoInfo,
+  SanremoInfo,
+} from '../../../classes/preparationDevice/sanremo/sanremo-discovery';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { environment } from '../../../environments/environment';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
@@ -60,10 +64,17 @@ import {
   MachineSettingsChoice,
   wizardSteps,
 } from '../../../stores/preparations/machine-rules';
+import {
+  firmwareState,
+  SanremoFirmware,
+  suggestedFirmware,
+} from '../../../stores/sanremo/sanremo-machine-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MachineAddressComponent } from './machine-address.component';
 import { MachineProblemComponent } from './machine-problem.component';
 import { MachineWrites } from './machine-writes';
+import { SanremoFirmwareComponent } from './sanremo/sanremo-firmware.component';
+import { SanremoWifiSearchComponent } from './sanremo/sanremo-wifi-search.component';
 
 const LINK_KEYS = {
   wifi: 'PREPARATION_MACHINE_LINK_WIFI',
@@ -96,6 +107,8 @@ const SETTINGS: readonly {
     TranslatePipe,
     MachineAddressComponent,
     MachineProblemComponent,
+    SanremoWifiSearchComponent,
+    SanremoFirmwareComponent,
     IonHeader,
     IonToolbar,
     IonButtons,
@@ -151,6 +164,33 @@ export class MachineWizardComponent implements OnInit {
       this.machine() !== undefined &&
       machinePageSections(this.machine()).link === 'bluetooth',
   );
+  /** A Sanremo YOU is searched in the Wi-Fi and asked for its firmware. */
+  protected readonly sanremo = computed(
+    () => this.machine() === PreparationDeviceType.SANREMO_YOU,
+  );
+  protected readonly sanremoInfo = signal<SanremoInfo | undefined>(undefined);
+  protected readonly reading = signal(false);
+  protected readonly firmware = signal<SanremoFirmware>('standard');
+  protected readonly firmwareState = computed(() =>
+    firmwareState(this.firmware(), !!this.sanremoInfo()?.youmod),
+  );
+  protected readonly sanremoTexts = computed(() => {
+    const info = this.sanremoInfo();
+    const board = info?.board
+      ? this.text('SANREMO_MACHINE_BOARD', { version: info.board })
+      : '';
+    return {
+      connected: this.text('SANREMO_MACHINE_CONNECTED_TO', {
+        name: info?.name || this.text('PREPARATION_DEVICE.TYPE.SANREMO_YOU'),
+      }),
+      line: [this.link$().url?.replace(/^https?:\/\//i, ''), board]
+        .filter(Boolean)
+        .join(' · '),
+      standard: [this.text('SANREMO_MACHINE_FIRMWARE_STANDARD_HINT'), board]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  });
   protected readonly importOnly = computed(
     () =>
       this.machine() !== undefined &&
@@ -200,6 +240,7 @@ export class MachineWizardComponent implements OnInit {
   private readonly saving = signal(false);
 
   protected readonly address = viewChild(MachineAddressComponent);
+  protected readonly wifiSearch = viewChild(SanremoWifiSearchComponent);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   public constructor() {
@@ -269,6 +310,24 @@ export class MachineWizardComponent implements OnInit {
   protected taken(url: string): void {
     this.link$.set({ url });
     this.next();
+    if (this.sanremo()) {
+      void this.readSanremo(true);
+    }
+  }
+
+  /** Asks the machine for its name, board and YOUmod; the first answer proposes the firmware. */
+  protected async readSanremo(propose = false): Promise<void> {
+    const url = this.link$().url;
+    if (!url || this.reading()) {
+      return;
+    }
+    this.reading.set(true);
+    const info = await readSanremoInfo(url);
+    this.reading.set(false);
+    this.sanremoInfo.set(info);
+    if (propose) {
+      this.firmware.set(suggestedFirmware(info.youmod));
+    }
   }
 
   protected pick(machine: FoundMachine): void {
@@ -334,13 +393,22 @@ export class MachineWizardComponent implements OnInit {
     }
     this.saving.set(true);
     const preparation = this.preparation();
+    const connection = connectionFor(
+      preparation.connectedPreparationDevice,
+      machine,
+      this.link$(),
+    );
     const stored = await this.writes.connection(
       preparation,
-      connectionFor(
-        preparation.connectedPreparationDevice,
-        machine,
-        this.link$(),
-      ),
+      this.sanremo()
+        ? {
+            ...connection,
+            customParams: {
+              ...(connection.customParams as Record<string, unknown>),
+              firmware: this.firmware(),
+            },
+          }
+        : connection,
     );
     if (stored && !this.importOnly()) {
       const patch = chosenMachineSettings(this.settings());
@@ -359,6 +427,10 @@ export class MachineWizardComponent implements OnInit {
   }
 
   private announce(key: string, params?: Record<string, string>): void {
-    this.announcer.announce(this.translate.instant(key, params) as string);
+    this.announcer.announce(this.text(key, params));
+  }
+
+  private text(key: string, params?: Record<string, unknown>): string {
+    return this.translate.instant(key, params) as string;
   }
 }

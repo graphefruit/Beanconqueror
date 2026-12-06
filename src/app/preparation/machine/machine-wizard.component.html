@@ -139,6 +139,13 @@
             />
           }
         }
+      } @else if (sanremo()) {
+        <app-sanremo-wifi-search
+          [preparation]="preparation()"
+          [connection]="draft()"
+          [address]="keptAddress()"
+          (taken)="taken($event)"
+        />
       } @else {
         <app-machine-address
           class="first"
@@ -150,17 +157,45 @@
       }
     }
     @case ('done') {
-      <div class="m-card first">
-        <div class="m-row connected" role="status">
+      @if (sanremo()) {
+        <div class="m-row connected bare first" role="status">
           <ion-icon name="checkmark-outline" aria-hidden="true" />
-          <h2>
-            {{
-              'PREPARATION_MACHINE_CONNECTED'
-                | translate: { name: machineName() | translate }
-            }}
-          </h2>
+          <span class="m-texts">
+            <h2>{{ sanremoTexts().connected }}</h2>
+            <span class="m-value">{{ sanremoTexts().line }}</span>
+          </span>
         </div>
-      </div>
+        @if (sanremoInfo()) {
+          <app-sanremo-firmware
+            [choice]="firmware()"
+            [state]="firmwareState()"
+            [standardLine]="sanremoTexts().standard"
+            [detail]="'SANREMO_MACHINE_SUGGESTED' | translate"
+            [checking]="reading()"
+            (chose)="firmware.set($event)"
+            (recheck)="readSanremo()"
+          />
+          <p class="m-intro">
+            {{ 'SANREMO_MACHINE_FIRMWARE_LATER' | translate }}
+          </p>
+        } @else {
+          <p class="m-intro" role="status">
+            {{ 'SANREMO_MACHINE_READING' | translate }}
+          </p>
+        }
+      } @else {
+        <div class="m-card first">
+          <div class="m-row connected" role="status">
+            <ion-icon name="checkmark-outline" aria-hidden="true" />
+            <h2>
+              {{
+                'PREPARATION_MACHINE_CONNECTED'
+                  | translate: { name: machineName() | translate }
+              }}
+            </h2>
+          </div>
+        </div>
+      }
       @if (!importOnly()) {
         <h2 class="bq-section-title">
           {{ 'PREPARATION_MACHINE_TURN_ON_FOR' | translate }}
@@ -191,6 +226,17 @@
   <ion-footer class="m-foot ion-no-border">
     <button type="button" class="m-primary" (click)="done()">
       {{ 'PREPARATION_MACHINE_DONE' | translate }}
+    </button>
+  </ion-footer>
+} @else if (step() === 'connect' && sanremo()) {
+  <ion-footer class="m-foot ion-no-border">
+    <button
+      type="button"
+      class="m-primary"
+      [attr.aria-disabled]="wifiSearch()?.busy()"
+      (click)="wifiSearch()?.act()"
+    >
+      {{ (wifiSearch()?.primary() ?? 'PREPARATION_MACHINE_CHECK') | translate }}
     </button>
   </ion-footer>
 } @else if (step() === 'connect' && !bluetooth()) {

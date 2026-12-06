@@ -100,3 +100,14 @@ app-machine-address.first {
     line-height: var(--bq-leading-caption);
   }
 }
+
+// "Verbunden mit …" of a Sanremo YOU stands on the page ground, its tick at
+// the column of the radios below.
+.connected.bare {
+  margin-inline: var(--bq-gutter);
+  padding-inline: var(--bq-card-pad);
+
+  .m-texts {
+    gap: 0;
+  }
+}

@@ -92,21 +92,108 @@ describe('MachineWizardComponent', () => {
     );
   }
 
-  it('starts at the address when the method is the machine and stores only at Done', async () => {
+  /** The machine at 192.168.1.40 answers; every other address is silent. */
+  function sanremoAt(youmod: boolean) {
+    return spyOn(window, 'fetch').and.callFake((input) => {
+      const url = new URL(
+        input instanceof Request ? input.url : input.toString(),
+      );
+      if (url.hostname !== '192.168.1.40') {
+        return Promise.reject(new Error('silent'));
+      }
+      const answers: Record<string, unknown> = {
+        '/api/runtime': {
+          status: 1,
+          tempBoilerCoffe: 93,
+          pumpPress: 0,
+          doses: { keyTea: youmod ? 10924 : 40 },
+        },
+        '/api/name': { name: 'Küche' },
+        '/api/id': { fwBoard: '12.26', fwDisplay: '1.39' },
+      };
+      return Promise.resolve(Response.json(answers[url.pathname] ?? {}));
+    });
+  }
+
+  async function until(
+    fixture: ComponentFixture<MachineWizardComponent>,
+    done: () => boolean,
+  ) {
+    for (let i = 0; i < 200 && !done(); i++) {
+      await new Promise((resolve) => setTimeout(resolve));
+      await settle(fixture);
+    }
+  }
+
+  it('finds a Sanremo YOU in the Wi-Fi, proposes its firmware and stores only at Done', async () => {
+    sanremoAt(true);
+    const known = method('SANREMO_YOU');
+    known.connectedPreparationDevice.url = 'http://192.168.1.40';
+    const { fixture, element } = open(known);
+
+    await until(fixture, () => !!element.querySelector('[name=sanremo-found]'));
+    await until(
+      fixture,
+      () => !element.textContent.includes('SANREMO_MACHINE_STOP_SEARCH'),
+    );
+    expect(element.textContent).toContain('SANREMO_MACHINE_FOUND_IN_WIFI');
+    expect(element.textContent).toContain('Küche');
+    const radio = element.querySelector<HTMLInputElement>(
+      'input[name=sanremo-found]',
+    );
+    expect(radio.checked).toBeTrue();
+
+    buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
+    await until(fixture, () =>
+      element.textContent.includes('SANREMO_MACHINE_DETECTED'),
+    );
+
+    const custom = element.querySelector<HTMLInputElement>(
+      'app-sanremo-firmware input[value=custom]',
+    );
+    expect(custom.checked).toBeTrue();
+    expect(writes.connection.calls.count()).toBe(0);
+
+    buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
+    await settle(fixture);
+
+    const stored = writes.connection.calls.mostRecent().args[1];
+    expect(stored.type).toBe(PreparationDeviceType.SANREMO_YOU);
+    expect(stored.url).toBe('http://192.168.1.40');
+    expect(stored.customParams).toEqual(
+      jasmine.objectContaining({ firmware: 'custom' }),
+    );
+    expect(dismiss).toHaveBeenCalledWith(undefined, 'done');
+  });
+
+  it('asks for the address by hand when no Sanremo YOU answers, and keeps the standard firmware', async () => {
+    sanremoAt(false);
     link.reachable.and.resolveTo('ok');
     const { fixture, element } = open(method('SANREMO_YOU'));
     expect(element.querySelector('.counter')?.textContent).toBe(
       'PREPARATION_MACHINE_WIZARD_STEP',
     );
-    const input = element.querySelector('input');
-    input.value = '192.168.178.40';
+    await until(fixture, () =>
+      element.textContent.includes('SANREMO_MACHINE_NOTHING_TITLE'),
+    );
+    expect(element.querySelector('app-machine-problem')).not.toBeNull();
+
+    const input = element.querySelector<HTMLInputElement>(
+      'app-machine-address input',
+    );
+    input.value = '192.168.1.40';
     input.dispatchEvent(new Event('input'));
-
     buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
-    await settle(fixture);
+    await until(fixture, () =>
+      element.textContent.includes('SANREMO_MACHINE_FIRMWARE_LATER'),
+    );
 
-    expect(writes.connection.calls.count()).toBe(0);
-    expect(element.textContent).toContain('PREPARATION_MACHINE_TURN_ON_FOR');
+    expect(
+      element.querySelector<HTMLInputElement>(
+        'app-sanremo-firmware input[value=standard]',
+      ).checked,
+    ).toBeTrue();
+    expect(element.textContent).not.toContain('SANREMO_MACHINE_DETECTED');
     const toggles = element.querySelectorAll('ion-toggle');
     expect(toggles.length).toBe(3);
     toggles[0].dispatchEvent(
@@ -117,13 +204,14 @@ describe('MachineWizardComponent', () => {
     await settle(fixture);
 
     const stored = writes.connection.calls.mostRecent().args[1];
-    expect(stored.type).toBe(PreparationDeviceType.SANREMO_YOU);
-    expect(stored.url).toBe('http://192.168.178.40');
+    expect(stored.url).toBe('http://192.168.1.40');
+    expect(stored.customParams).toEqual(
+      jasmine.objectContaining({ firmware: 'standard' }),
+    );
     expect(settings).toEqual({
       bluetooth_scale_stay_connected: true,
       bluetooth_scale_espresso_stop_on_no_weight_change: true,
     });
-    expect(dismiss).toHaveBeenCalledWith(undefined, 'done');
   });
 
   it('lets the user choose the machine and finds a Move 2 over Bluetooth', async () => {

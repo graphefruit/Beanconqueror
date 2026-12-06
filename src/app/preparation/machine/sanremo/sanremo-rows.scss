@@ -1,0 +1,72 @@
+// Rows of the Sanremo YOU parts of the machine page and the wizard
+// (concept K9, bqFirmwareRows, measured at 390): the radio at the start at
+// 20, the text from 60; a state row with its symbol in the same column.
+@use '../machine' as *;
+
+:host {
+  display: block;
+}
+
+.radio {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
+    margin: 0;
+    accent-color: var(--bq-text-primary);
+  }
+
+  &:has(input:focus-visible) {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+// ✓ or ⚠ with a title 16/700 and a sentence; a button under the sentence.
+.m-state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bq-space-3);
+  padding: var(--bq-space-2) var(--bq-card-pad);
+
+  ion-icon {
+    flex: none;
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
+    color: var(--ion-color-success);
+  }
+
+  .m-texts {
+    gap: 0;
+  }
+
+  .m-outline {
+    margin-top: var(--bq-space-2);
+  }
+
+  &.warn ion-icon {
+    color: var(--bq-text-accent);
+  }
+}
+
+// The state belongs to the custom radio above it: no line between them.
+.m-card > .m-state {
+  border-top: 0;
+}
+
+.m-state-title {
+  font-size: var(--bq-type-body);
+  font-weight: 700;
+  line-height: var(--bq-leading-caption);
+}
+
+// On the page ground, without a card (k9-sr-nichts, k9-sr-weg).
+.m-state.bare {
+  margin: var(--bq-space-2) var(--bq-gutter) 0;
+  padding-inline: var(--bq-space-2);
+}

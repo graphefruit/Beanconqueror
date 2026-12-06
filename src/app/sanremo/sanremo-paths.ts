@@ -10,3 +10,8 @@ export function sanremoProfilePath(machine: string, profile: string): string[] {
 export function sanremoLibraryPath(machine: string, group: string): string[] {
   return [...sanremoProfilesPath(machine), 'library', group];
 }
+
+/** The scheduler of the Sanremo YOU, below its machine page. */
+export function sanremoSchedulePath(machine: string): string[] {
+  return ['/home/profile/preparations', machine, 'machine', 'schedule'];
+}

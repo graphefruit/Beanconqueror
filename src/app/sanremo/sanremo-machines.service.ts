@@ -12,18 +12,37 @@ import {
   makePreparationDevice,
   PreparationDeviceType,
 } from '../../classes/preparationDevice';
+import { SanremoScheduler } from '../../classes/preparationDevice/sanremo/sanremo-api';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { YoumodUploadOptions } from '../../classes/preparationDevice/sanremo/youmod-channel';
+import {
+  YOUMOD_NOT_SEEN,
+  YoumodState,
+} from '../../classes/preparationDevice/sanremo/youmod-telemetry';
 import {
   PreparationStore,
   toLegacyPreparation,
 } from '../../stores/preparations/preparation.store';
 import { SanremoProfile } from '../../stores/sanremo/profile-codec';
+import {
+  SanremoTelemetry,
+  sanremoTelemetry,
+} from '../../stores/sanremo/sanremo-machine-rules';
 
 /** A Sanremo YOU as the profile screens need it. */
 export interface SanremoMachine {
   /** The custom firmware has reported itself on this connection. */
   readonly detected: Signal<boolean>;
+  /** What YOUmod last reported; nothing on the standard firmware. */
+  readonly youmod: Signal<YoumodState>;
+  /** The latest socket status; undefined until one came. */
+  readonly telemetry: Signal<SanremoTelemetry | undefined>;
+  /** The machine page reads and sets temperatures, scheduler and care on it. */
+  readonly device: SanremoYOUDevice;
+  /** As last read; the machine page and the schedule page share it. */
+  readonly scheduler: Signal<SanremoScheduler | undefined>;
+  /** Reads the scheduler again; rejects when the machine does not answer. */
+  readScheduler(): Promise<void>;
   /** Sent, never confirmed: rejects on a refusal, a timeout or an abort. */
   upload(
     profile: SanremoProfile,
@@ -37,11 +56,14 @@ interface Session {
   /** Opened here, so closed here; a lent device stays with its holder. */
   readonly owned: boolean;
   readonly detected: WritableSignal<boolean>;
+  readonly youmod: WritableSignal<YoumodState>;
+  readonly telemetry: WritableSignal<SanremoTelemetry | undefined>;
+  readonly scheduler: WritableSignal<SanremoScheduler | undefined>;
   readonly timer: ReturnType<typeof setInterval>;
   users: number;
 }
 
-/** How often the screens look whether the custom firmware has reported. */
+/** How often the screens look at what the socket has reported. */
 const DETECTION_POLL_MS = 1000;
 
 /**
@@ -80,6 +102,12 @@ export class SanremoMachines {
     destroyRef.onDestroy(() => this.release(uuid, session));
     return {
       detected: session.detected.asReadonly(),
+      youmod: session.youmod.asReadonly(),
+      telemetry: session.telemetry.asReadonly(),
+      device: session.device,
+      scheduler: session.scheduler.asReadonly(),
+      readScheduler: async () =>
+        session.scheduler.set(await session.device.getScheduler()),
       upload: (profile, slot, options) =>
         session.device.uploadYoumodProfile(profile, slot, options),
     };
@@ -105,15 +133,28 @@ export class SanremoMachines {
         toLegacyPreparation(stored),
       ) as SanremoYOUDevice);
     const detected = signal(device.isYoumodDetected());
+    // Polled each second: only a change may render the pages again.
+    const youmod = signal<YoumodState>(YOUMOD_NOT_SEEN, { equal: sameValues });
+    const telemetry = signal<SanremoTelemetry | undefined>(undefined, {
+      equal: sameValues,
+    });
     const session: Session = {
       device,
       owned: !borrowed,
       detected,
+      youmod,
+      telemetry,
+      scheduler: signal<SanremoScheduler | undefined>(undefined),
       users: 0,
-      timer: setInterval(
-        () => detected.set(device.isYoumodDetected()),
-        DETECTION_POLL_MS,
-      ),
+      timer: setInterval(() => {
+        detected.set(device.isYoumodDetected());
+        youmod.set(device.getYoumodState());
+        telemetry.set(
+          device.hasStatus()
+            ? sanremoTelemetry(device.getActualShotData())
+            : undefined,
+        );
+      }, DETECTION_POLL_MS),
     };
     this.sessions.set(uuid, session);
     if (session.owned) {
@@ -134,4 +175,8 @@ export class SanremoMachines {
     }
     this.sessions.delete(uuid);
   }
+}
+
+function sameValues(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }

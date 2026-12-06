@@ -187,6 +187,13 @@ export const SANREMO_SCHEDULER_END_MODE: Readonly<
 
 export const SANREMO_SCHEDULER_SLOTS = 6;
 
+/**
+ * Windows are written once a machine has shown which ecoMode is "off" and
+ * how an unused window reads (see above); until then the app shows them.
+ * Switching the scheduler on and off is documented and stays writable.
+ */
+export const SANREMO_SCHEDULER_SLOT_WRITES = false;
+
 export interface SanremoSchedulerSlot {
   readonly onHour: number;
   readonly onMinute: number;

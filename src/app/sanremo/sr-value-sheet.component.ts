@@ -140,7 +140,7 @@ export type SrValue =
           [disabled]="blank()"
           (click)="apply($event.target)"
         >
-          {{ 'SANREMO_PROFILE_APPLY' | translate }}
+          {{ applyLabel() | translate }}
         </ion-button>
       </div>
     </ion-footer>
@@ -150,6 +150,8 @@ export class SrValueSheetComponent {
   public readonly title = input.required<string>();
   public readonly field = input.required<SrValue>();
   public readonly note = input('');
+  /** Text key of the main button, when it does more than take the value. */
+  public readonly applyLabel = input('SANREMO_PROFILE_APPLY');
 
   protected readonly announce = announceStep();
   protected readonly number = computed(() => {

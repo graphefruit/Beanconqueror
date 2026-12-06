@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ModalController, NavController } from '@ionic/angular';
+import { ModalController } from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -11,14 +11,11 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
-import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
-import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import { MachineLags } from '../machine-lags';
 import { MachineWrites } from '../machine-writes';
 import { MachineGaggimateSectionComponent } from '../sections/gaggimate-section.component';
 import { MachineMeticulousSectionComponent } from '../sections/meticulous-section.component';
 import { MachineMove2SectionComponent } from '../sections/move2-section.component';
-import { MachineSanremoSectionComponent } from '../sections/sanremo-section.component';
 import { MachineXeniaSectionComponent } from '../sections/xenia-section.component';
 
 function method(
@@ -37,14 +34,12 @@ describe('machine sections', () => {
   let lags: { open: jasmine.Spy; reset: jasmine.Spy };
   let link: jasmine.SpyObj<MachineLink>;
   let chosen: unknown;
-  let navigateForward: jasmine.Spy;
 
   beforeEach(() => {
     writes = jasmine.createSpyObj<MachineWrites>('MachineWrites', ['param']);
     writes.param.and.resolveTo(true);
     link = jasmine.createSpyObj<MachineLink>('MachineLink', ['profileCount']);
     chosen = undefined;
-    navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
@@ -53,21 +48,6 @@ describe('machine sections', () => {
         { provide: MachineLink, useValue: link },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
-        { provide: NavController, useValue: { navigateForward } },
-        {
-          provide: SanremoLibraryStore,
-          useValue: {
-            profiles: () => [
-              { group: 'builtin' },
-              { group: 'builtin' },
-              { group: 'lever' },
-            ],
-          },
-        },
-        {
-          provide: SanremoProfileStore,
-          useValue: { profiles: () => [{}] },
-        },
         {
           provide: ModalController,
           useValue: {
@@ -245,34 +225,6 @@ describe('machine sections', () => {
 
       expect(lags.open.calls.mostRecent().args[2]).toBeTrue();
       expect(lags.reset.calls.mostRecent().args[1].seconds).toBe(0.6);
-    });
-  });
-
-  describe('Sanremo YOU', () => {
-    it('leads to its profiles, with how many there are', async () => {
-      const { element } = render(
-        MachineSanremoSectionComponent,
-        method(PreparationDeviceType.SANREMO_YOU, {}),
-      );
-      const row = element.querySelector<HTMLButtonElement>(
-        '#machine-sanremo-profiles',
-      );
-
-      expect(row.getAttribute('aria-label')).toBe(
-        'PREPARATION_MACHINE_SANREMO_PROFILES_SAID',
-      );
-      expect(row.querySelector('.m-value')?.textContent).toBe(
-        'PREPARATION_MACHINE_SANREMO_PROFILES',
-      );
-      row.click();
-      await new Promise((resolve) => setTimeout(resolve));
-
-      expect(navigateForward).toHaveBeenCalledOnceWith([
-        '/home/profile/preparations',
-        'm1',
-        'sanremo',
-        'profiles',
-      ]);
     });
   });
 });

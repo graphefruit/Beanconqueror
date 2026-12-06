@@ -1,85 +1,24 @@
-import { SANREMO_PATH } from './sanremo-api';
-import { sanremoRequest } from './sanremo-http';
+import {
+  parseSanremoIdInfo,
+  parseSanremoName,
+  SANREMO_PATH,
+} from './sanremo-api';
+import { sanremoGet, sanremoRequest } from './sanremo-http';
+import { noteYoumodFrame, YOUMOD_NOT_SEEN } from './youmod-telemetry';
 
 /**
- * Finding a Sanremo YOU in the Wi-Fi. The official way is a UDP broadcast
- * of "###discover" to x.x.x.255:1025 (Android; iOS needs Apple's multicast
- * entitlement). The reply format is not documented, so a reply only makes
- * its sender a candidate, and only a name is taken from a JSON reply, never
- * MAC, serial number or Wi-Fi data. Without UDP the /24 network is probed
- * like the YOUmod app does: /api/runtime with status 200 and telemetry.
+ * Finding a Sanremo YOU in the Wi-Fi: the /24 network of the phone is
+ * probed like the YOUmod app does, /api/runtime with status 200 and
+ * telemetry, on Android and iOS alike. The official UDP "###discover" needs
+ * a UDP plugin on Android and Apple's multicast entitlement on iOS; the
+ * probe finds the same machines without either. From a machine only its
+ * name, versions and whether YOUmod reports are taken, never MAC, serial
+ * number or Wi-Fi data.
  */
 
-export const SANREMO_DISCOVER_MESSAGE = '###discover';
-export const SANREMO_DISCOVER_PORT = 1025;
 /** Probes at a time and per probe, as in the YOUmod app (254 hosts in a few seconds). */
 export const SANREMO_SCAN_PARALLEL = 32;
 export const SANREMO_SCAN_TIMEOUT_MS = 800;
-
-/** The UDP plugin of the platform; not part of the app yet. */
-export interface SanremoUdpTransport {
-  broadcast(
-    address: string,
-    port: number,
-    message: string,
-    listenMs: number,
-  ): Promise<readonly { address: string; message: string }[]>;
-}
-
-export interface SanremoDiscoveryHit {
-  readonly ip: string;
-  /** Empty when the reply carries no name. */
-  readonly name: string;
-}
-
-export function sanremoBroadcastAddress(ownIp: string): string | null {
-  const parts = ipv4(ownIp);
-  return parts ? `${parts[0]}.${parts[1]}.${parts[2]}.255` : null;
-}
-
-export function sanremoDiscoverHit(reply: {
-  address: string;
-  message: string;
-}): SanremoDiscoveryHit | null {
-  if (!ipv4(reply.address)) {
-    return null;
-  }
-  let name = '';
-  try {
-    const parsed: unknown = JSON.parse(reply.message);
-    const value = (parsed as { name?: unknown } | null)?.name;
-    name = typeof value === 'string' ? value : '';
-  } catch {
-    // A reply that is no JSON still names its sender.
-  }
-  return { ip: reply.address, name };
-}
-
-/** Each machine once, in address order; nothing without an own IPv4 address. */
-export async function discoverSanremoByUdp(
-  transport: SanremoUdpTransport,
-  ownIp: string,
-  listenMs: number,
-): Promise<SanremoDiscoveryHit[]> {
-  const broadcast = sanremoBroadcastAddress(ownIp);
-  if (!broadcast) {
-    return [];
-  }
-  const replies = await transport.broadcast(
-    broadcast,
-    SANREMO_DISCOVER_PORT,
-    SANREMO_DISCOVER_MESSAGE,
-    listenMs,
-  );
-  const hits = new Map<string, SanremoDiscoveryHit>();
-  for (const reply of replies) {
-    const hit = sanremoDiscoverHit(reply);
-    if (hit && !hits.get(hit.ip)?.name) {
-      hits.set(hit.ip, hit);
-    }
-  }
-  return [...hits.values()].sort((a, b) => ipOrder(a.ip) - ipOrder(b.ip));
-}
 
 /** .1 to .254 of the own /24 network, without the own device. */
 export function sanremoSubnetCandidates(ownIp: string): string[] {
@@ -95,6 +34,23 @@ export function sanremoSubnetCandidates(ownIp: string): string[] {
     }
   }
   return candidates;
+}
+
+/**
+ * The addresses to probe: the network of the phone, or, when the phone does
+ * not tell it, the one of the address the method had.
+ */
+export function sanremoSearchCandidates(
+  ownIp: string | null,
+  knownUrl: string,
+): string[] {
+  const known = /^https?:\/\/([\d.]+)/i.exec(knownUrl)?.[1] ?? '';
+  const base = ownIp && ipv4(ownIp) ? ownIp : known;
+  if (!ipv4(base)) {
+    return [];
+  }
+  const candidates = sanremoSubnetCandidates(base);
+  return base === known ? [...candidates, known].sort(byIp) : candidates;
 }
 
 /** A Sanremo answers /api/runtime with 200 and its telemetry; a router or printer does not. */
@@ -153,13 +109,45 @@ export async function scanSanremoSubnet(
       worker,
     ),
   );
-  return found.sort((a, b) => ipOrder(a) - ipOrder(b));
+  return found.sort(byIp);
+}
+
+export interface SanremoInfo {
+  /** The name set on the machine, empty when it gives none. */
+  readonly name: string;
+  readonly board: string;
+  readonly display: string;
+  /** The custom firmware YOUmod reports in the runtime. */
+  readonly youmod: boolean;
+}
+
+/** What a machine tells about itself; what it does not answer stays empty. */
+export async function readSanremoInfo(url: string): Promise<SanremoInfo> {
+  const [name, id, youmod] = await Promise.all([
+    sanremoGet(url, SANREMO_PATH.name, parseSanremoName).catch(() => ''),
+    sanremoGet(url, SANREMO_PATH.id, parseSanremoIdInfo).catch(() => null),
+    sanremoGet(
+      url,
+      SANREMO_PATH.runtime,
+      (data) => noteYoumodFrame(YOUMOD_NOT_SEEN, data).detected,
+    ).catch(() => false),
+  ]);
+  return {
+    name,
+    board: id?.fwBoard ?? '',
+    display: id?.fwDisplay ?? '',
+    youmod,
+  };
 }
 
 function ipv4(text: string): number[] | null {
   const parts = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text);
   const numbers = parts?.slice(1).map(Number);
   return numbers?.every((n) => n <= 255) ? numbers : null;
+}
+
+function byIp(a: string, b: string): number {
+  return ipOrder(a) - ipOrder(b);
 }
 
 function ipOrder(ip: string): number {

@@ -17,6 +17,7 @@ import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
+import { SanremoMachines } from '../../../sanremo/sanremo-machines.service';
 import { MachineAddressSheetComponent } from '../machine-address-sheet.component';
 import { MachineDisconnectSheetComponent } from '../machine-disconnect-sheet.component';
 import { MachineLagSheetComponent } from '../machine-lag-sheet.component';
@@ -85,6 +86,8 @@ describe('MachinePage', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: PreparationStore, useValue: { entries } },
+        // No machine to ask: the Sanremo section shows what is kept on the phone.
+        { provide: SanremoMachines, useValue: { use: () => undefined } },
         { provide: MachineLink, useValue: link },
         { provide: MachineWrites, useValue: writes },
         { provide: ModalController, useValue: { create } },
@@ -275,8 +278,8 @@ describe('MachinePage', () => {
     const rows = element.querySelectorAll<HTMLButtonElement>(
       'app-machine-sanremo-section .m-navrow',
     );
-    // The three further programs, then the profiles.
-    expect(rows.length).toBe(5);
+    // The three further programs and the brew form; the rest waits for the machine.
+    expect(rows.length).toBe(4);
 
     sheetAnswer = { data: 'reset', role: SHEET_DONE };
     rows[0].click();

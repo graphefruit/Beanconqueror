@@ -1,0 +1,78 @@
+// A time row: the label at the start, the system's time field at the end.
+.time-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-3);
+  min-height: var(--bq-space-12);
+
+  input {
+    min-height: var(--bq-touch-target);
+    padding: 0 var(--bq-space-2);
+    border: 1px solid var(--bq-border-strong);
+    border-radius: var(--bq-radius-tile);
+    background: transparent;
+    color: var(--bq-text-primary);
+    font: inherit;
+    font-size: var(--bq-type-body);
+  }
+
+  input:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: 0;
+  }
+}
+
+.bq-fgroup-title {
+  margin: var(--bq-space-6) 0 var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// Seven chips, 32 to see and 44 to touch (plan 12.7).
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+}
+
+.day {
+  position: relative;
+  min-width: calc(var(--bq-space-8) + var(--bq-space-2));
+  min-height: var(--bq-space-8);
+  padding: var(--bq-space-1) var(--bq-space-3);
+  border: 1px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-card);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 50% 0 auto;
+    height: var(--bq-touch-target);
+    transform: translateY(-50%);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--bq-text-primary);
+    background: var(--bq-text-primary);
+    color: var(--bq-surface-page);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}

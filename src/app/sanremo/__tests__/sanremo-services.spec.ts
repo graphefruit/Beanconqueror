@@ -99,6 +99,70 @@ describe('SanremoMachines', () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
+  it('follows the status and the YOUmod values of the socket', () => {
+    const shot = spyOn(SanremoYOUDevice.prototype, 'getActualShotData');
+    const seen = spyOn(SanremoYOUDevice.prototype, 'hasStatus').and.returnValue(
+      false,
+    );
+    const youmod = spyOn(
+      SanremoYOUDevice.prototype,
+      'getYoumodState',
+    ).and.returnValue({ detected: false });
+    const machine = machines.use('you', lifetime().ref);
+
+    expect(machine.telemetry()).toBeUndefined();
+    seen.and.returnValue(true);
+    shot.and.returnValue({
+      status: 2,
+      alarms: 0,
+      warnings: 1,
+      tempBoilerCoffe: 71.4,
+      tempBolierService: 96,
+      groupStatus: 0,
+      statusPhase: 0,
+    } as ReturnType<SanremoYOUDevice['getActualShotData']>);
+    youmod.and.returnValue({
+      detected: true,
+      groupCelsius: 92.4,
+      eco: 'ready',
+    });
+    jasmine.clock().tick(1000);
+
+    expect(machine.telemetry()).toEqual({
+      status: 2,
+      alarms: 0,
+      warnings: 1,
+      coffeeCelsius: 71.4,
+      steamCelsius: 96,
+      brewing: false,
+    });
+    expect(machine.youmod()).toEqual({
+      detected: true,
+      groupCelsius: 92.4,
+      eco: 'ready',
+    });
+    expect(machine.device).toBeInstanceOf(SanremoYOUDevice);
+  });
+
+  it('shares the scheduler it read among the screens of the machine', async () => {
+    const scheduler = {
+      enabled: true,
+      slots: [null, null, null, null, null, null],
+    };
+    const read = spyOn(
+      SanremoYOUDevice.prototype,
+      'getScheduler',
+    ).and.resolveTo(scheduler);
+    const first = machines.use('you', lifetime().ref);
+    const second = machines.use('you', lifetime().ref);
+
+    expect(second.scheduler()).toBeUndefined();
+    await first.readScheduler();
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(second.scheduler()).toEqual(scheduler);
+  });
+
   it('connects once for all screens and closes with the last one', async () => {
     const first = lifetime();
     const second = lifetime();

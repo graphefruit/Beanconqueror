@@ -67,6 +67,11 @@ export const routes: Routes = [
     loadComponent: () => import('../preparation/machine/machine.page'),
   },
   {
+    path: 'profile/preparations/:uuid/machine/schedule',
+    loadComponent: () =>
+      import('../preparation/machine/sanremo/sanremo-schedule.page'),
+  },
+  {
     path: 'profile/mills',
     loadComponent: () => import('../mill/mill.page'),
     // A form beside the list on a wide tablet asks before its input is lost.

@@ -1,82 +1,14 @@
 import {
-  discoverSanremoByUdp,
   isSanremoProbeHit,
   probeSanremoHost,
-  SANREMO_DISCOVER_MESSAGE,
-  SANREMO_DISCOVER_PORT,
+  readSanremoInfo,
   SANREMO_SCAN_PARALLEL,
-  sanremoBroadcastAddress,
-  sanremoDiscoverHit,
+  sanremoSearchCandidates,
   sanremoSubnetCandidates,
   scanSanremoSubnet,
 } from '../sanremo-discovery';
 
 describe('Finding a Sanremo YOU', () => {
-  describe('UDP ###discover', () => {
-    it('sends to .255 of the own network on port 1025', () => {
-      expect(SANREMO_DISCOVER_MESSAGE).toBe('###discover');
-      expect(SANREMO_DISCOVER_PORT).toBe(1025);
-      expect(sanremoBroadcastAddress('192.168.178.23')).toBe('192.168.178.255');
-      expect(sanremoBroadcastAddress('192.168.178')).toBeNull();
-      expect(sanremoBroadcastAddress('192.168.300.2')).toBeNull();
-      expect(sanremoBroadcastAddress('fe80::1')).toBeNull();
-    });
-
-    it('takes the sender of a reply as candidate and only a name from it', () => {
-      expect(
-        sanremoDiscoverHit({
-          address: '192.168.178.40',
-          message: JSON.stringify({
-            name: 'Kitchen',
-            mac: '5CCF7F8DAA59',
-            serialNumber: 'SN-1',
-          }),
-        }),
-      ).toEqual({ ip: '192.168.178.40', name: 'Kitchen' });
-      expect(
-        sanremoDiscoverHit({ address: '192.168.178.41', message: 'YOU' }),
-      ).toEqual({ ip: '192.168.178.41', name: '' });
-      expect(
-        sanremoDiscoverHit({
-          address: '192.168.178.42',
-          message: '{"name":7}',
-        }),
-      ).toEqual({ ip: '192.168.178.42', name: '' });
-      expect(sanremoDiscoverHit({ address: 'nope', message: '' })).toBeNull();
-    });
-
-    it('asks the transport, keeps each machine once and in address order', async () => {
-      const transport = {
-        broadcast: jasmine.createSpy('broadcast').and.resolveTo([
-          { address: '192.168.1.57', message: '{"name":"Bar"}' },
-          { address: '192.168.1.40', message: 'x' },
-          { address: '192.168.1.57', message: 'again' },
-          { address: 'garbage', message: 'x' },
-        ]),
-      };
-
-      const hits = await discoverSanremoByUdp(transport, '192.168.1.23', 1500);
-
-      expect(transport.broadcast).toHaveBeenCalledOnceWith(
-        '192.168.1.255',
-        1025,
-        '###discover',
-        1500,
-      );
-      expect(hits).toEqual([
-        { ip: '192.168.1.40', name: '' },
-        { ip: '192.168.1.57', name: 'Bar' },
-      ]);
-    });
-
-    it('finds nothing without an own IPv4 address', async () => {
-      const transport = { broadcast: jasmine.createSpy('broadcast') };
-
-      expect(await discoverSanremoByUdp(transport, '', 1500)).toEqual([]);
-      expect(transport.broadcast).not.toHaveBeenCalled();
-    });
-  });
-
   describe('HTTP search in the /24 network', () => {
     it('lists .1 to .254 without the own device', () => {
       const candidates = sanremoSubnetCandidates('10.0.5.7');
@@ -86,6 +18,18 @@ describe('Finding a Sanremo YOU', () => {
       expect(candidates).not.toContain('10.0.5.7');
       expect(candidates[candidates.length - 1]).toBe('10.0.5.254');
       expect(sanremoSubnetCandidates('nonsense')).toEqual([]);
+    });
+
+    it('searches the network of the phone, else the one of the address known', () => {
+      expect(sanremoSearchCandidates('10.0.5.7', '').length).toBe(253);
+      expect(sanremoSearchCandidates(null, 'http://192.168.178.40')[0]).toBe(
+        '192.168.178.1',
+      );
+      expect(sanremoSearchCandidates(null, 'http://192.168.178.40')).toContain(
+        '192.168.178.40',
+      );
+      expect(sanremoSearchCandidates(null, 'http://you.local')).toEqual([]);
+      expect(sanremoSearchCandidates(null, '')).toEqual([]);
     });
 
     it('counts a 200 answer with telemetry as a machine', () => {
@@ -162,6 +106,50 @@ describe('Finding a Sanremo YOU', () => {
       );
 
       expect(found).toEqual([]);
+    });
+  });
+
+  describe('what a found machine tells about itself', () => {
+    function answers(byPath: Record<string, unknown>) {
+      return spyOn(window, 'fetch').and.callFake((input) => {
+        const path = new URL(
+          input instanceof Request ? input.url : input.toString(),
+        ).pathname;
+        return path in byPath
+          ? Promise.resolve(Response.json(byPath[path]))
+          : Promise.reject(new Error('down'));
+      });
+    }
+
+    it('takes its name, the versions and whether YOUmod reports', async () => {
+      answers({
+        '/api/name': { name: 'Küche' },
+        '/api/id': {
+          fwBoard: '12.26',
+          fwDisplay: '1.39',
+          serialNumber: 'SN-1',
+          password: 'secret',
+        },
+        '/api/runtime': { status: 1, doses: { keyTea: 10924 } },
+      });
+
+      expect(await readSanremoInfo('http://192.168.1.57')).toEqual({
+        name: 'Küche',
+        board: '12.26',
+        display: '1.39',
+        youmod: true,
+      });
+    });
+
+    it('leaves out what it does not answer', async () => {
+      answers({ '/api/runtime': { status: 1, doses: { keyTea: 40 } } });
+
+      expect(await readSanremoInfo('http://192.168.1.40')).toEqual({
+        name: '',
+        board: '',
+        display: '',
+        youmod: false,
+      });
     });
   });
 });
