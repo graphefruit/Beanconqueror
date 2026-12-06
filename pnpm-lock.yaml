@@ -245,9 +245,6 @@ importers:
       angular-eslint:
         specifier: ^22.8.0
         version: 22.8.0(chokidar@6.0.0)(eslint@9.39.5)(typescript-eslint@8.74.0(eslint@9.39.5)(typescript@6.0.3))(typescript@6.0.3)
-      cordova-plugin-android-permissions:
-        specifier: ^1.1.5
-        version: 1.1.5
       cordova-plugin-ble-central:
         specifier: 2.0.0
         version: 2.0.0
@@ -2651,10 +2648,6 @@ packages:
   cookie@0.7.2:
     resolution: {integrity: sha512-yki5XnKuf750l50uGTllt6kKILY4nQ1eNIQatoXEByZ5dWgnKqbnqmTrBE5B4N7lrMJKQ2ytWMiTO2o0v6Ew/w==}
     engines: {node: '>= 0.6'}
-
-  cordova-plugin-android-permissions@1.1.5:
-    resolution: {integrity: sha512-oTTV9cCMBqXTCmU+nYRebsP2IQfrtdvl2vYXHjoJgv5NHCIDgY4KFg6kJTcwXQOiymeGXuw0+MTvJJOueAdleA==}
-    engines: {'0': {name: cordova, version: '>=5.0.0'}}
 
   cordova-plugin-ble-central@2.0.0:
     resolution: {integrity: sha512-IYXIR6EeKJiIprKiGV/9shNktBqAI8AVgACSlJKbF6pqCOXuFXdjaUG9f6ODssSGnV0LEaL9gKtoLLHGaW+FzA==}
@@ -6782,8 +6775,6 @@ snapshots:
   convert-source-map@2.0.0: {}
 
   cookie@0.7.2: {}
-
-  cordova-plugin-android-permissions@1.1.5: {}
 
   cordova-plugin-ble-central@2.0.0: {}
 

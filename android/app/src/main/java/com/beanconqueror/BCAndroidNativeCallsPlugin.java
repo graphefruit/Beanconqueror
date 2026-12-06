@@ -1,17 +1,21 @@
 package com.beanconqueror;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.DocumentsContract;
 import android.util.Log;
 import android.view.View;
 import android.webkit.MimeTypeMap;
 
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.ContextCompat;
 import androidx.documentfile.provider.DocumentFile;
 
 import com.getcapacitor.JSArray;
@@ -21,6 +25,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -42,7 +48,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-@CapacitorPlugin(name = "BCAndroidNativeCalls")
+@CapacitorPlugin(
+  name = "BCAndroidNativeCalls",
+  permissions = {
+    @Permission(alias = "location", strings = {Manifest.permission.ACCESS_FINE_LOCATION}),
+    @Permission(
+      alias = "bluetooth",
+      strings = {Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT})
+  })
 public class BCAndroidNativeCallsPlugin extends Plugin {
   private static final String TAG = BCAndroidNativeCallsPlugin.class.getSimpleName();
 
@@ -109,6 +122,51 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
       ((View) getBridge().getWebView().getParent()).setBackgroundColor(parsedColor);
       call.resolve();
     });
+  }
+
+  @PluginMethod
+  public void checkBluetoothPermissions(PluginCall call) {
+    call.resolve(bluetoothPermissions());
+  }
+
+  /** Asks for "location" or "bluetooth" and answers like checkBluetoothPermissions. */
+  @PluginMethod
+  public void requestBluetoothPermissions(PluginCall call) {
+    String permission = call.getString("permission", "");
+    if (!"location".equals(permission) && !"bluetooth".equals(permission)) {
+      call.reject("permission must be location or bluetooth");
+      return;
+    }
+    // Up to Android 11 Bluetooth is granted on install; there is nothing to ask for.
+    if ("bluetooth".equals(permission) && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+      call.resolve(bluetoothPermissions());
+      return;
+    }
+    requestPermissionForAlias(permission, call, "bluetoothPermissionsResult");
+  }
+
+  @PermissionCallback
+  private void bluetoothPermissionsResult(PluginCall call) {
+    if (call != null) {
+      call.resolve(bluetoothPermissions());
+    }
+  }
+
+  private JSObject bluetoothPermissions() {
+    JSObject result = new JSObject();
+    result.put("location", granted(Manifest.permission.ACCESS_FINE_LOCATION));
+    result.put("bluetooth", granted(BluetoothPermissionRules.bluetooth(Build.VERSION.SDK_INT)));
+    return result;
+  }
+
+  private boolean granted(String... permissions) {
+    for (String permission : permissions) {
+      if (ContextCompat.checkSelfPermission(getContext(), permission)
+        != PackageManager.PERMISSION_GRANTED) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @PluginMethod()

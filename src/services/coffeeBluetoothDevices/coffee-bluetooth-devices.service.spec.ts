@@ -13,6 +13,10 @@ import {
 import { Logger } from '../../classes/devices/common/logger';
 import { BluetoothTypes } from '../../classes/devices/types';
 import {
+  BCAndroidNativeCalls,
+  BluetoothPermissions,
+} from '../../native/android-native-calls-plugin';
+import {
   FakePressure,
   FakeRefractometer,
   FakeScale,
@@ -120,42 +124,29 @@ describe('CoffeeBluetoothDevicesService logging', () => {
 });
 
 describe('CoffeeBluetoothDevicesService Android permissions', () => {
-  const ADMIN = 'android.permission.BLUETOOTH_ADMIN';
-  const SCAN = 'android.permission.BLUETOOTH_SCAN';
-  const CONNECT = 'android.permission.BLUETOOTH_CONNECT';
-  const LOCATION = 'android.permission.ACCESS_FINE_LOCATION';
-  const globalScope = window as unknown as { cordova?: unknown };
-  let granted: Set<string>;
-  let requestPermissions: jasmine.Spy;
+  let granted: BluetoothPermissions;
+  let native: jasmine.SpyObj<
+    Pick<
+      BCAndroidNativeCalls,
+      'checkBluetoothPermissions' | 'requestBluetoothPermissions'
+    >
+  >;
+  let platform: jasmine.Spy;
   let service: CoffeeBluetoothDevicesService;
 
   beforeEach(() => {
-    granted = new Set();
-    requestPermissions = jasmine
-      .createSpy('requestPermissions')
-      .and.callFake(
-        (
-          permissions: string[],
-          success: (status: { hasPermission: boolean }) => void,
-        ) =>
-          success({ hasPermission: permissions.every((p) => granted.has(p)) }),
-      );
-    globalScope.cordova = {
-      plugins: {
-        permissions: {
-          BLUETOOTH_ADMIN: ADMIN,
-          BLUETOOTH_SCAN: SCAN,
-          BLUETOOTH_CONNECT: CONNECT,
-          ACCESS_FINE_LOCATION: LOCATION,
-          hasPermission: (
-            permission: string,
-            success: (status: { hasPermission: boolean }) => void,
-          ) => success({ hasPermission: granted.has(permission) }),
-          requestPermissions,
-        },
-      },
-    };
-    spyOn(Capacitor, 'getPlatform').and.returnValue('android');
+    granted = { location: false, bluetooth: false };
+    native = jasmine.createSpyObj('BCAndroidNativeCalls', [
+      'checkBluetoothPermissions',
+      'requestBluetoothPermissions',
+    ]);
+    native.checkBluetoothPermissions.and.callFake(() =>
+      Promise.resolve({ ...granted }),
+    );
+    native.requestBluetoothPermissions.and.callFake(() =>
+      Promise.resolve({ ...granted }),
+    );
+    platform = spyOn(Capacitor, 'getPlatform').and.returnValue('android');
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -168,46 +159,60 @@ describe('CoffeeBluetoothDevicesService Android permissions', () => {
       ],
     });
     service = TestBed.inject(CoffeeBluetoothDevicesService);
+    (
+      service as unknown as { androidNativeCalls: typeof native }
+    ).androidNativeCalls = native;
   });
 
-  afterEach(() => {
-    delete globalScope.cordova;
-  });
-
-  const cases: { name: string; granted: string[]; allowed: boolean }[] = [
-    { name: 'up to Android 11 (admin)', granted: [ADMIN], allowed: true },
-    {
-      name: 'from Android 12 on (scan and connect)',
-      granted: [SCAN, CONNECT],
-      allowed: true,
-    },
-    { name: 'not with scan only', granted: [SCAN], allowed: false },
-    { name: 'not with connect only', granted: [CONNECT], allowed: false },
-    { name: 'not without any', granted: [], allowed: false },
-  ];
-  for (const { name, granted: given, allowed } of cases) {
-    it(`allows Bluetooth ${name}`, async () => {
-      given.forEach((p) => granted.add(p));
+  for (const allowed of [true, false]) {
+    it(`reports Bluetooth as the plugin does (${allowed})`, async () => {
+      granted.bluetooth = allowed;
 
       expect(await service.hasBluetoothPermission()).toBe(allowed);
     });
+
+    it(`reports location as the plugin does (${allowed})`, async () => {
+      granted.location = allowed;
+
+      expect(await service.hasLocationPermission()).toBe(allowed);
+    });
   }
 
-  it('asks for scan and connect and reports the answer', async () => {
-    granted.add(SCAN);
-    granted.add(CONNECT);
+  it('asks for Bluetooth and reports the answer', async () => {
+    native.requestBluetoothPermissions.and.resolveTo({
+      location: false,
+      bluetooth: true,
+    });
 
     expect(await service.requestBluetoothPermissions()).toBeTrue();
-    expect(requestPermissions.calls.mostRecent().args[0]).toEqual([
-      SCAN,
-      CONNECT,
-    ]);
+    expect(native.requestBluetoothPermissions).toHaveBeenCalledOnceWith({
+      permission: 'bluetooth',
+    });
   });
 
-  it('reports a denied location', async () => {
-    expect(await service.hasLocationPermission()).toBeFalse();
+  it('asks for location and reports a denial', async () => {
     expect(await service.requestLocationPermissions()).toBeFalse();
-    expect(requestPermissions.calls.mostRecent().args[0]).toEqual([LOCATION]);
+    expect(native.requestBluetoothPermissions).toHaveBeenCalledOnceWith({
+      permission: 'location',
+    });
+  });
+
+  it('takes a failing plugin as a missing permission', async () => {
+    native.checkBluetoothPermissions.and.rejectWith(new Error('failed'));
+    native.requestBluetoothPermissions.and.rejectWith(new Error('failed'));
+
+    expect(await service.hasBluetoothPermission()).toBeFalse();
+    expect(await service.hasLocationPermission()).toBeFalse();
+    expect(await service.requestBluetoothPermissions()).toBeFalse();
+    expect(await service.requestLocationPermissions()).toBeFalse();
+  });
+
+  it('needs no permission outside Android', async () => {
+    platform.and.returnValue('ios');
+
+    expect(await service.hasBluetoothPermission()).toBeTrue();
+    expect(await service.hasLocationPermission()).toBeTrue();
+    expect(native.checkBluetoothPermissions).not.toHaveBeenCalled();
   });
 });
 
