@@ -14,12 +14,24 @@
   padding-block: var(--bq-space-1);
   cursor: pointer;
 
+  // Drawn as the radio of V4: a ring of 2 in the control colour, the chosen
+  // one filled in ink around a dot; the browser's ring was a light grey.
   input {
     flex: none;
+    box-sizing: border-box;
     width: calc(var(--bq-space-4) + var(--bq-space-1));
     height: calc(var(--bq-space-4) + var(--bq-space-1));
     margin: 0;
-    accent-color: var(--bq-text-primary);
+    border: var(--bq-control-border-width) solid var(--bq-border-strong);
+    border-radius: var(--bq-radius-pill);
+    background: var(--bq-surface-card);
+    appearance: none;
+
+    &:checked {
+      border-color: var(--bq-text-primary);
+      background: var(--bq-text-primary);
+      box-shadow: inset 0 0 0 3px var(--bq-surface-card);
+    }
   }
 
   &:has(input:focus-visible) {
