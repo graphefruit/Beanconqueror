@@ -3703,10 +3703,10 @@
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 13
+      "count": 12
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "complexity": {
       "count": 2
@@ -3715,7 +3715,7 @@
       "count": 3
     },
     "no-async-promise-executor": {
-      "count": 2
+      "count": 1
     },
     "no-case-declarations": {
       "count": 17
