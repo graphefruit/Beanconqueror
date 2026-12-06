@@ -34,29 +34,36 @@
 <ion-content>
   @switch (step()) {
     @case ('choose') {
-      <div
-        class="m-card first"
-        role="radiogroup"
+      <!-- A press goes on (K9), so the rows are buttons, not radios: arrow
+           keys and a screen reader move over them without leaving the step. -->
+      <ul
+        class="m-card first choices"
         [attr.aria-label]="'PREPARATION_MACHINE_ROLE' | translate"
       >
         @for (choice of choices(); track choice.type) {
-          <label class="m-row radio">
-            <span class="m-texts">
-              <span class="m-plain">{{
-                choice.nameKey | translate
-              }}</span>
-              <span class="m-value">{{ choice.linkKey | translate }}</span>
-            </span>
-            <input
-              type="radio"
-              name="machine"
-              [value]="choice.type"
-              [checked]="machine() === choice.type"
-              (change)="choose(choice.type)"
-            />
-          </label>
+          <li>
+            <button
+              type="button"
+              class="m-row radio"
+              [attr.aria-current]="machine() === choice.type ? 'true' : null"
+              (click)="choose(choice.type)"
+            >
+              <span class="m-texts">
+                <span class="m-plain">{{ choice.nameKey | translate }}</span>
+                <span class="m-value">{{ choice.linkKey | translate }}</span>
+                <span class="visually-hidden"
+                  >, {{ 'PREPARATION_MACHINE_NEXT_STEP' | translate }}</span
+                >
+              </span>
+              <span
+                class="mark"
+                [class.on]="machine() === choice.type"
+                aria-hidden="true"
+              ></span>
+            </button>
+          </li>
         }
-      </div>
+      </ul>
     }
     @case ('connect') {
       @if (bluetooth()) {
@@ -85,29 +92,28 @@
           </p>
         }
         @if (found().length > 0) {
-          <div
-            class="m-card"
-            role="radiogroup"
+          <ul
+            class="m-card choices"
             [attr.aria-label]="'PREPARATION_MACHINE_FOUND_GROUP' | translate"
           >
             @for (device of found(); track device.id) {
-              <label class="m-row radio">
-                <span class="symbol" aria-hidden="true">
-                  <ion-icon name="bluetooth-outline" />
-                </span>
-                <span class="m-texts">
-                  <span class="m-plain">{{ device.name || device.id }}</span>
-                  <span class="m-value">{{ machineName() | translate }}</span>
-                </span>
-                <input
-                  type="radio"
-                  name="found"
-                  [value]="device.id"
-                  (change)="pick(device)"
-                />
-              </label>
+              <li>
+                <button type="button" class="m-row radio" (click)="pick(device)">
+                  <span class="symbol" aria-hidden="true">
+                    <ion-icon name="bluetooth-outline" />
+                  </span>
+                  <span class="m-texts">
+                    <span class="m-plain">{{ device.name || device.id }}</span>
+                    <span class="m-value">{{ machineName() | translate }}</span>
+                    <span class="visually-hidden"
+                      >, {{ 'PREPARATION_MACHINE_NEXT_STEP' | translate }}</span
+                    >
+                  </span>
+                  <span class="mark" aria-hidden="true"></span>
+                </button>
+              </li>
             }
-          </div>
+          </ul>
         }
         @switch (problem()) {
           @case ('bluetooth-off') {

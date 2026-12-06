@@ -1736,6 +1736,7 @@
     "PREPARATION_MACHINE_NEARBY": "In der Nähe",
     "PREPARATION_MACHINE_SEARCH_AGAIN": "Erneut suchen",
     "PREPARATION_MACHINE_SEARCHING": "Sucht …",
+    "PREPARATION_MACHINE_NEXT_STEP": "weiter zum nächsten Schritt",
     "PREPARATION_MACHINE_FOUND_GROUP": "Gefundene Geräte",
     "PREPARATION_MACHINE_FOUND_ONE": "{{count}} Maschine gefunden",
     "PREPARATION_MACHINE_FOUND_OTHER": "{{count}} Maschinen gefunden",

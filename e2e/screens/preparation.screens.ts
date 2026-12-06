@@ -116,7 +116,7 @@ test('machine wizard', async ({ page }) => {
     page.getByRole('heading', { level: 1, name: 'Connect machine' }),
   ).toBeVisible();
   await shot(page, 'machine-wizard-choose');
-  await page.getByRole('radio', { name: /^Xenia/ }).check();
+  await page.getByRole('button', { name: /^Xenia/ }).click();
   await expect(
     page.getByRole('textbox', { name: 'Address of the machine' }),
   ).toBeVisible();

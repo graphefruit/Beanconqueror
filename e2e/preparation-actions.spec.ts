@@ -332,8 +332,18 @@ test('a machine is connected in a wizard and stored only at Done', async ({
   await expect(
     page.getByRole('heading', { level: 1, name: 'Connect machine' }),
   ).toBeVisible();
-  // Choosing a machine goes on to its connection, so the radio is gone after the click.
-  await page.getByRole('radio', { name: /^Gaggiuino/ }).click();
+  // The machines are buttons in a list: keys only move the focus over them,
+  // a press goes on to the connection.
+  const machines = page.getByRole('list', { name: 'Machine' });
+  const gaggiuino = machines.getByRole('button', {
+    name: /^Gaggiuino.*, next step$/,
+  });
+  await gaggiuino.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await expect(page.getByText('1 of 3')).toBeVisible();
+  await gaggiuino.focus();
+  await page.keyboard.press('Enter');
   await page
     .getByRole('textbox', { name: 'Address of the machine' })
     .fill(' 192.168.1.20/ ');

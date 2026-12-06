@@ -214,25 +214,68 @@ describe('MachineWizardComponent', () => {
     });
   });
 
+  /** The rows of a list that go on when pressed, named by the list. */
+  function rowsOf(element: HTMLElement, list: string): HTMLButtonElement[] {
+    return [
+      ...element.querySelectorAll<HTMLButtonElement>(
+        `ul[aria-label=${list}] > li > button`,
+      ),
+    ];
+  }
+
+  function machineRow(
+    element: HTMLElement,
+    type: PreparationDeviceType,
+  ): HTMLButtonElement {
+    return rowsOf(element, 'PREPARATION_MACHINE_ROLE').find((row) =>
+      row.textContent.includes(`PREPARATION_DEVICE.TYPE.${type}`),
+    );
+  }
+
+  it('lists the machines as buttons, so arrow keys only move the focus and a press goes on', async () => {
+    const { fixture, element } = open(method('PORTAFILTER'));
+    expect(element.querySelector('[role=radiogroup], [role=radio]')).toBeNull();
+    expect(element.querySelector('input[type=radio]')).toBeNull();
+    const rows = rowsOf(element, 'PREPARATION_MACHINE_ROLE');
+    expect(rows.length).toBeGreaterThanOrEqual(4);
+    // The name says that the row goes on.
+    expect(rows[0].textContent).toContain('PREPARATION_MACHINE_NEXT_STEP');
+    expect(rows.some((row) => row.hasAttribute('aria-current'))).toBeFalse();
+
+    rows[0].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    await settle(fixture);
+    expect(rowsOf(element, 'PREPARATION_MACHINE_ROLE').length).toBe(
+      rows.length,
+    );
+
+    machineRow(element, PreparationDeviceType.XENIA).click();
+    await settle(fixture);
+    expect(element.querySelector('app-machine-address')).not.toBeNull();
+
+    // Back again, the chosen machine is marked as the current one.
+    element.querySelector<HTMLElement>('ion-buttons ion-button').click();
+    await settle(fixture);
+    const current = rowsOf(element, 'PREPARATION_MACHINE_ROLE').filter((row) =>
+      row.hasAttribute('aria-current'),
+    );
+    expect(current).toEqual([machineRow(element, PreparationDeviceType.XENIA)]);
+    expect(current[0].getAttribute('aria-current')).toBe('true');
+  });
+
   it('lets the user choose the machine and finds a Move 2 over Bluetooth', async () => {
     link.searchProblem.and.resolveTo(undefined);
     link.searchMachines.and.returnValue(
       of<FoundMachine>({ id: 'AA', name: 'MOVE2' }),
     );
     const { fixture, element } = open(method('PORTAFILTER'));
-    const radios = element.querySelectorAll<HTMLInputElement>(
-      'input[name=machine]',
-    );
-    expect(radios.length).toBeGreaterThanOrEqual(4);
-
-    const move = [...radios].find(
-      (radio) => radio.value === String(PreparationDeviceType.MOVE2),
-    );
-    move.click();
+    machineRow(element, PreparationDeviceType.MOVE2).click();
     await settle(fixture);
 
-    const found = element.querySelector<HTMLInputElement>('input[name=found]');
-    expect(found.closest('label')?.textContent).toContain('MOVE2');
+    const [found] = rowsOf(element, 'PREPARATION_MACHINE_FOUND_GROUP');
+    expect(found.textContent).toContain('MOVE2');
+    expect(found.textContent).toContain('PREPARATION_MACHINE_NEXT_STEP');
     found.click();
     await settle(fixture);
     buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
@@ -307,16 +350,13 @@ describe('MachineWizardComponent', () => {
 
   it('goes back a step and closes without storing', async () => {
     const { fixture, element } = open(method('PORTAFILTER'));
-    const xenia = [
-      ...element.querySelectorAll<HTMLInputElement>('input[name=machine]'),
-    ].find((radio) => radio.value === String(PreparationDeviceType.XENIA));
-    xenia.click();
+    machineRow(element, PreparationDeviceType.XENIA).click();
     await settle(fixture);
     expect(element.querySelector('app-machine-address')).not.toBeNull();
 
     element.querySelector<HTMLElement>('ion-buttons ion-button').click();
     await settle(fixture);
-    expect(element.querySelector('input[name=machine]')).not.toBeNull();
+    expect(machineRow(element, PreparationDeviceType.XENIA)).toBeDefined();
 
     element.querySelector<HTMLElement>('ion-buttons ion-button').click();
     expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
