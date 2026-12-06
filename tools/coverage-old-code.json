@@ -41,7 +41,6 @@
   "src/classes/devices/coffeeSensorPressure.ts",
   "src/classes/devices/coffeeSensorTemperature.ts",
   "src/classes/devices/combustionThermometer.ts",
-  "src/classes/devices/common/logger.ts",
   "src/classes/devices/decentScale.ts",
   "src/classes/devices/difluidMicrobalance.ts",
   "src/classes/devices/difluidMicrobalanceTi.ts",

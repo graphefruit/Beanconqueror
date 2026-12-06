@@ -1,18 +1,12 @@
 import { Observable, Subject } from 'rxjs';
 
-import { DEBUG } from './constants';
-
 export class Logger {
   private static logSubject = new Subject<{ type: string; log: string }>();
   private static __isLogEnabled: boolean = true;
   private prefix: string;
-  private noLoggingOnThisClass: boolean = false;
 
   constructor(prefix = 'DEFAULT') {
     this.prefix = prefix;
-  }
-  public enableNoLogOnThisClass() {
-    this.noLoggingOnThisClass = true;
   }
 
   public static attachOnLog(): Observable<{ type: string; log: string }> {
@@ -32,49 +26,29 @@ export class Logger {
   }
 
   public log(...args: any) {
-    if (this.noLoggingOnThisClass) {
-      return;
-    }
-    if (this.isLogEnabled() || DEBUG) {
+    if (Logger.__isLogEnabled) {
       Logger.__sendLog('LOG', `${this.prefix}: ${JSON.stringify(args)}`);
     }
   }
 
   public info(...args: any) {
-    if (this.noLoggingOnThisClass) {
-      return;
-    }
-    if (this.isLogEnabled() || DEBUG) {
+    if (Logger.__isLogEnabled) {
       Logger.__sendLog('INFO', `${this.prefix}: ${JSON.stringify(args)}`);
     }
   }
 
   public error(...args: any) {
-    if (this.noLoggingOnThisClass) {
-      return;
-    }
-    if (this.isLogEnabled() || DEBUG) {
+    if (Logger.__isLogEnabled) {
       Logger.__sendLog('ERROR', `${this.prefix}: ${JSON.stringify(args)}`);
     }
   }
 
   public debug(...args: any) {
-    if (this.noLoggingOnThisClass) {
-      return;
-    }
-    if (this.isLogEnabled() || DEBUG) {
+    if (Logger.__isLogEnabled) {
       Logger.__sendLog('DEBUG', `${this.prefix}: ${JSON.stringify(args)}`);
     }
   }
   public logDirect(...args: any) {
     this.debug(...args);
-  }
-
-  private isLogEnabled(): boolean {
-    try {
-      return Logger.__isLogEnabled;
-    } catch (ex) {
-      return false;
-    }
   }
 }
