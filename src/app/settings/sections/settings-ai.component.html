@@ -4,7 +4,7 @@
     <app-choice-row controlId="ai.provider" [label]="'AI_PROVIDER' | translate"
       [valueLabel]="providerLabel() | translate" (opened)="chooseProvider()" />
   </ion-item>
-  @if (settings().ai_provider !== aiProviderEnum.APPLE_INTELLIGENCE && settings().ai_provider !== aiProviderEnum.NO_PROVIDER) {
+  @if (cloudAi()) {
   <ion-item>
     <ion-input id="ai.apiKey" labelPlacement="stacked" [label]="'CLOUD_AI_API_KEY' | translate"
       [ngModel]="settings().cloud_ai_api_key" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ cloud_ai_api_key: $event })"

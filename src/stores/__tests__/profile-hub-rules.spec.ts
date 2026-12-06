@@ -236,6 +236,9 @@ describe('profile hub rules', () => {
     } as Parameters<typeof privacyState>[0];
     expect(privacyState(none)).toEqual([{ key: 'PROFILE_HUB.SENDS_NOTHING' }]);
     expect(
+      privacyState({ ...none, ai_provider: AI_PROVIDER_ENUM.GEMINI_NANO }),
+    ).toEqual([{ key: 'PROFILE_HUB.SENDS_NOTHING' }]);
+    expect(
       privacyState({
         ...none,
         matomo_analytics: true,

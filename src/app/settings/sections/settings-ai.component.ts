@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -28,6 +29,11 @@ import {
   ChoiceOption,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
+import { GEMINI_NANO } from '../../../services/aiBeanImport/gemini-nano';
+import {
+  isAiProviderOffered,
+  isCloudAiProvider,
+} from '../../../stores/settings/ai-provider-rules';
 import {
   aiProviderChange,
   modelPlaceholder,
@@ -42,6 +48,7 @@ const PROVIDERS: readonly ChoiceOption<AI_PROVIDER_ENUM>[] = [
     value: AI_PROVIDER_ENUM.APPLE_INTELLIGENCE,
     label: 'AI_PROVIDER_APPLE_INTELLIGENCE',
   },
+  { value: AI_PROVIDER_ENUM.GEMINI_NANO, label: 'AI_PROVIDER_GEMINI_NANO' },
   { value: AI_PROVIDER_ENUM.OPENAI, label: 'AI_PROVIDER_OPENAI' },
   { value: AI_PROVIDER_ENUM.GOOGLE, label: 'AI_PROVIDER_GOOGLE' },
   { value: AI_PROVIDER_ENUM.ANTHROPIC, label: 'AI_PROVIDER_ANTHROPIC' },
@@ -77,16 +84,24 @@ export class SettingsAiComponent {
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
   protected readonly aiProviderEnum = AI_PROVIDER_ENUM;
-  private readonly isAppleIntelligenceAvailable =
-    this.platform.is('ios') && this.platform.is('capacitor');
-  /** Apple Intelligence only on iOS; a stored choice still shows its name. */
-  private readonly providers = PROVIDERS.filter(
-    ({ value }) =>
-      value !== AI_PROVIDER_ENUM.APPLE_INTELLIGENCE ||
-      this.isAppleIntelligenceAvailable,
-  );
+  private readonly geminiNano = inject(GEMINI_NANO);
+  private readonly hasGeminiNano = signal(false);
+  /** On-device models only where the device has them; a stored choice still shows its name. */
+  private readonly providers = computed(() => {
+    const onDevice = {
+      appleIntelligence:
+        this.platform.is('ios') && this.platform.is('capacitor'),
+      geminiNano: this.hasGeminiNano(),
+    };
+    return PROVIDERS.filter(({ value }) =>
+      isAiProviderOffered(value, onDevice),
+    );
+  });
   protected readonly providerLabel = computed(() =>
     choiceLabel(PROVIDERS, this.settings().ai_provider),
+  );
+  protected readonly cloudAi = computed(() =>
+    isCloudAiProvider(this.settings().ai_provider),
   );
   protected readonly modelPlaceholder = computed(() =>
     modelPlaceholder(this.settings().ai_provider),
@@ -94,13 +109,19 @@ export class SettingsAiComponent {
 
   public constructor() {
     addIcons({ listOutline });
+    if (this.platform.is('android') && this.platform.is('capacitor')) {
+      this.geminiNano.status().then(
+        (status) => this.hasGeminiNano.set(status !== 'unavailable'),
+        () => this.hasGeminiNano.set(false),
+      );
+    }
   }
 
   protected async chooseProvider(): Promise<void> {
     const current = this.settings().ai_provider;
     const provider = await this.openChoice(
       this.translate.instant('AI_PROVIDER'),
-      this.providers,
+      this.providers(),
       current,
     );
     if (provider !== undefined && provider !== current) {

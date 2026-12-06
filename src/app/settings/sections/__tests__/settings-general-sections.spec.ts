@@ -6,6 +6,10 @@ import { AI_PROVIDER_ENUM } from '../../../../enums/settings/aiProvider';
 import { VISUALIZER_SERVER_ENUM } from '../../../../enums/settings/visualizerServer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../../enums/settings/webhookAuthType';
 import { environment } from '../../../../environments/environment';
+import {
+  GEMINI_NANO,
+  GeminiNano,
+} from '../../../../services/aiBeanImport/gemini-nano';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -491,9 +495,16 @@ describe('settings sections of the general tab', () => {
 
   describe('AI provider', () => {
     let harness: SectionHarness<SettingsAiComponent>;
+    let nano: jasmine.SpyObj<GeminiNano>;
 
     beforeEach(() => {
-      harness = new SectionHarness(SettingsAiComponent);
+      nano = jasmine.createSpyObj<GeminiNano>('GeminiNano', {
+        status: Promise.resolve('available'),
+        download: Promise.resolve(),
+      });
+      harness = new SectionHarness(SettingsAiComponent, [
+        { provide: GEMINI_NANO, useValue: nano },
+      ]);
       harness.configure();
       harness.given({
         ai_provider: AI_PROVIDER_ENUM.ANTHROPIC,
@@ -523,6 +534,68 @@ describe('settings sections of the general tab', () => {
       await harness.render();
       await harness.choose(harness.t('AI_PROVIDER'));
       expect(harness.offered().options.length).toBe(8);
+    });
+
+    async function offeredProviders(): Promise<unknown[]> {
+      await harness.render();
+      await harness.choose(harness.t('AI_PROVIDER'));
+      return harness.offered().options.map(({ value }) => value);
+    }
+
+    it('offers Gemini Nano in the Android app where the device has it', async () => {
+      harness.platforms = ['android', 'capacitor'];
+
+      const offered = await offeredProviders();
+
+      expect(offered).toContain(AI_PROVIDER_ENUM.GEMINI_NANO);
+      expect(offered).not.toContain(AI_PROVIDER_ENUM.APPLE_INTELLIGENCE);
+    });
+
+    it('offers Gemini Nano while its model still has to be downloaded', async () => {
+      harness.platforms = ['android', 'capacitor'];
+      nano.status.and.resolveTo('downloadable');
+
+      expect(await offeredProviders()).toContain(AI_PROVIDER_ENUM.GEMINI_NANO);
+    });
+
+    it('hides Gemini Nano on Android devices without it, such as a Pixel 2 XL', async () => {
+      harness.platforms = ['android', 'capacitor'];
+      nano.status.and.resolveTo('unavailable');
+
+      expect(await offeredProviders()).not.toContain(
+        AI_PROVIDER_ENUM.GEMINI_NANO,
+      );
+    });
+
+    it('hides Gemini Nano when the device cannot tell', async () => {
+      harness.platforms = ['android', 'capacitor'];
+      nano.status.and.rejectWith(new Error('AICore not installed'));
+
+      expect(await offeredProviders()).not.toContain(
+        AI_PROVIDER_ENUM.GEMINI_NANO,
+      );
+    });
+
+    it('never asks for Gemini Nano outside the Android app', async () => {
+      harness.platforms = ['ios', 'capacitor'];
+
+      expect(await offeredProviders()).not.toContain(
+        AI_PROVIDER_ENUM.GEMINI_NANO,
+      );
+      expect(nano.status).not.toHaveBeenCalled();
+    });
+
+    it('names a chosen Gemini Nano and asks for no key', async () => {
+      harness.given({ ai_provider: AI_PROVIDER_ENUM.GEMINI_NANO });
+
+      await harness.render();
+
+      expect(
+        accessibleName(harness.choiceRow(harness.t('AI_PROVIDER'))),
+      ).toContain('Gemini Nano (on-device)');
+      expect(
+        harness.element.querySelector('ion-input[name="cloud_ai_api_key"]'),
+      ).toBeNull();
     });
 
     it('stores the model chosen in the list', async () => {

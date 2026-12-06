@@ -58,7 +58,6 @@ import { SearchbarNameDirective } from '../../directive/searchbar-name.directive
 import { BEAN_IMPORT_ACTION } from '../../enums/beans/beanImportAction';
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
-import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { BeanGroup } from '../../interfaces/bean/beanGroup';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
@@ -82,6 +81,10 @@ import {
   perSegment,
 } from '../../stores/beans/bean-list-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
+import {
+  isAiImportOffered,
+  isCloudAiProvider,
+} from '../../stores/settings/ai-provider-rules';
 import { BeansAddComponent } from './beans-add/beans-add.component';
 
 type BeanRow = Bean | BeanGroup;
@@ -509,24 +512,13 @@ export class BeansPage {
   }
 
   private isAiImportAvailable(): boolean {
-    if (!this.platform.is('capacitor')) {
-      return false;
-    }
-
-    const settings = this.uiSettingsStorage.getSettings();
-    if (settings.ai_provider === AI_PROVIDER_ENUM.NO_PROVIDER) {
-      return false;
-    }
-
-    if (settings.ai_provider === AI_PROVIDER_ENUM.APPLE_INTELLIGENCE) {
-      return this.platform.is('ios');
-    }
-
-    if (settings.ai_provider === AI_PROVIDER_ENUM.GEMINI_NANO) {
-      return this.platform.is('android');
-    }
-
-    return !!settings.cloud_ai_api_key && !!settings.cloud_ai_model;
+    return (
+      this.platform.is('capacitor') &&
+      isAiImportOffered(this.uiSettingsStorage.getSettings(), {
+        appleIntelligence: this.platform.is('ios'),
+        geminiNano: this.platform.is('android'),
+      })
+    );
   }
 
   public async aiImportBean() {
@@ -901,12 +893,7 @@ export class BeansPage {
   }
 
   private isCloudProvider(): boolean {
-    const settings = this.uiSettingsStorage.getSettings();
-    return (
-      settings.ai_provider !== AI_PROVIDER_ENUM.APPLE_INTELLIGENCE &&
-      settings.ai_provider !== AI_PROVIDER_ENUM.GEMINI_NANO &&
-      settings.ai_provider !== AI_PROVIDER_ENUM.NO_PROVIDER
-    );
+    return isCloudAiProvider(this.uiSettingsStorage.getSettings().ai_provider);
   }
 
   private async __saveBeanFilter() {
