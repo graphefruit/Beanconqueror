@@ -1,6 +1,7 @@
 import { routes } from '../../../home/home.routes';
 import {
   preparationDetailLink,
+  preparationMachineLink,
   PREPARATIONS_PATH,
 } from '../preparation-detail-link';
 
@@ -10,6 +11,19 @@ describe('preparationDetailLink', () => {
     expect(PREPARATIONS_PATH).toBe('/home/profile/preparations');
     expect(
       routes.some((route) => route.path === 'profile/preparations/:uuid'),
+    ).toBeTrue();
+  });
+
+  it('leads to the machine page of the method', () => {
+    expect(preparationMachineLink('v60')).toEqual([
+      PREPARATIONS_PATH,
+      'v60',
+      'machine',
+    ]);
+    expect(
+      routes.some(
+        (route) => route.path === 'profile/preparations/:uuid/machine',
+      ),
     ).toBeTrue();
   });
 });

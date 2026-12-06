@@ -271,6 +271,29 @@ describe('PreparationDetailViewComponent', () => {
     expect(root.querySelector('.switch-on')).toBeNull();
   });
 
+  it('offers to connect a machine to an espresso method that has none', async () => {
+    const fixture = await render(
+      v60({
+        type: PREPARATION_TYPES.PORTAFILTER,
+        style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
+      }),
+    );
+    const root = fixture.nativeElement as HTMLElement;
+    const settings = jasmine.createSpy('settings');
+    fixture.componentInstance.machineSettings.subscribe(settings);
+
+    const connect = root.querySelector<HTMLButtonElement>(
+      '#preparation-detail-connect',
+    );
+    expect(text(connect.querySelector('.label'))).toBe('Connect machine');
+    expect(text(connect.querySelector('.sub'))).toBe(
+      'Sanremo, Move 2, Meticulous, Xenia …',
+    );
+    connect.click();
+    expect(settings).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('.device')).toBeNull();
+  });
+
   it('names the way of a machine without a state', async () => {
     const move2 = v60({
       connectedPreparationDevice: {

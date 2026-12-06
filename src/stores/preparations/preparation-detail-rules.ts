@@ -1,4 +1,5 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
@@ -6,6 +7,7 @@ import { field, isStoredObject } from '../core/stored-entry-fields';
 import { MachineState, machineState } from './preparation-card-rules';
 import { MachinePower, switchesMachinePower } from './preparation-device-rules';
 import { FORM_FIELDS } from './preparation-form-rules';
+import { machineLink } from './preparation-type-rules';
 
 /**
  * What the detail of a method shows, as pure functions of the method and of
@@ -257,6 +259,25 @@ export function detailMachine(
     state,
     switchOn: switchable && !preparation.finished && state === 'standby',
   };
+}
+
+/**
+ * "Connect machine" for a method without one that can have one: a machine
+ * type, or an espresso method as before; not for an archived one.
+ */
+export function connectsMachine(
+  preparation: Pick<
+    DeepReadonly<IPreparation>,
+    'connectedPreparationDevice' | 'finished' | 'type' | 'style_type'
+  >,
+): boolean {
+  const type = preparation.connectedPreparationDevice?.type;
+  return (
+    !preparation.finished &&
+    (!type || type === PreparationDeviceType.NONE) &&
+    (machineLink(preparation.type) !== undefined ||
+      preparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO)
+  );
 }
 
 /**

@@ -31,6 +31,7 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { countKey, lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import {
+  connectsMachine,
   detailMachine,
   detailTools,
   lastSuccess,
@@ -176,6 +177,32 @@ interface UseText {
             }}</span>
             <span class="sub">{{
               'PREPARATION_DETAIL_MACHINE_SETTINGS_HINT' | translate
+            }}</span>
+          </span>
+          <ion-icon
+            class="chevron"
+            name="chevron-forward-outline"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    } @else if (connects()) {
+      <h2 class="bq-section-title">
+        {{ 'PREPARATION_DETAIL_MACHINE' | translate }}
+      </h2>
+      <div class="rows">
+        <button
+          type="button"
+          class="row navrow"
+          id="preparation-detail-connect"
+          (click)="machineSettings.emit()"
+        >
+          <span class="navrow-text">
+            <span class="label">{{
+              'PREPARATION_FORM_CONNECT' | translate
+            }}</span>
+            <span class="sub">{{
+              'PREPARATION_FORM_CONNECT_HINT' | translate
             }}</span>
           </span>
           <ion-icon
@@ -429,6 +456,11 @@ export class PreparationDetailViewComponent {
       said: spokenName([name, line]),
     };
   });
+
+  /** A method without a machine that can have one: "Connect machine". */
+  protected readonly connects = computed(() =>
+    connectsMachine(this.preparation()),
+  );
 
   protected readonly tools = computed(() => {
     const preparation = this.preparation();

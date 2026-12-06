@@ -1,7 +1,10 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { buildEquipmentUsage } from '../../brews/brew-usage.store';
 import {
+  connectsMachine,
   detailMachine,
   detailTools,
   lastSuccess,
@@ -223,6 +226,55 @@ describe('successFacts', () => {
     expect(facts.seconds).toBe(0);
     expect(facts.grind).toBe('');
     expect(facts.bean).toBeUndefined();
+  });
+});
+
+describe('connectsMachine', () => {
+  it('offers to connect a machine type or an espresso method that has none', () => {
+    expect(
+      connectsMachine(
+        storedPreparation('p1', { type: PREPARATION_TYPES.SANREMO_YOU }),
+      ),
+    ).toBeTrue();
+    expect(
+      connectsMachine(
+        storedPreparation('p1', {
+          type: PREPARATION_TYPES.PORTAFILTER,
+          style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
+        }),
+      ),
+    ).toBeTrue();
+  });
+
+  it('offers nothing for a filter, an archived method or one with a machine', () => {
+    expect(
+      connectsMachine(
+        storedPreparation('p1', {
+          type: PREPARATION_TYPES.V60,
+          style_type: PREPARATION_STYLE_TYPE.POUR_OVER,
+        }),
+      ),
+    ).toBeFalse();
+    expect(
+      connectsMachine(
+        storedPreparation('p1', {
+          type: PREPARATION_TYPES.XENIA,
+          finished: true,
+        }),
+      ),
+    ).toBeFalse();
+    expect(
+      connectsMachine(
+        storedPreparation('p1', {
+          type: PREPARATION_TYPES.XENIA,
+          connectedPreparationDevice: {
+            type: PreparationDeviceType.XENIA,
+            url: 'http://xenia',
+            customParams: {},
+          } as IPreparation['connectedPreparationDevice'],
+        }),
+      ),
+    ).toBeFalse();
   });
 });
 
