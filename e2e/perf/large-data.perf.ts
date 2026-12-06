@@ -8,8 +8,8 @@ import { buildBackupZip } from '../support/backup-zip';
 import { tabName } from '../support/beans';
 import {
   brewField,
-  brewList,
   fillBrewField,
+  tapAddBrew,
   timeParameterHint,
 } from '../support/brew-form';
 import { completeFirstRun } from '../support/first-run';
@@ -255,9 +255,7 @@ for (const tier of TIERS) {
     test('saving a new brew', async ({ page }, testInfo) => {
       await startWithData(page, tier, testInfo);
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
-      // The floating button of the Brews page: while the tab change still runs, the add button
-      // in the header of Home is the visible one, and it is hidden a moment later.
-      await brewList(page).getByRole('button', { name: 'Add brew' }).click();
+      await tapAddBrew(page);
       const form = brewField(page, 'Creation Date');
       const hint = timeParameterHint(page);
       await expect(form.or(hint)).toBeVisible();
