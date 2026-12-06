@@ -19,6 +19,10 @@ export interface LagSummary {
   readonly within: number;
   /** Mean miss of the last ten, in grams to one decimal. */
   readonly mean: number;
+  /** The last five shots, or as many as there are: what "settled" looks at. */
+  readonly recent: number;
+  /** Of those, the ones within the band. */
+  readonly recentWithin: number;
 }
 
 /**
@@ -54,6 +58,8 @@ export function lagState(
     shots: shots.length,
     within: last10.filter(inBand).length,
     mean: Math.round(mean * 10) / 10,
+    recent: last5.length,
+    recentWithin: last5.filter(inBand).length,
   };
 }
 

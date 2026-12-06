@@ -316,15 +316,15 @@ describe('MachinePage', () => {
     );
     await settle(fixture);
 
-    expect(element.querySelectorAll('app-lag-card').length).toBe(1);
+    expect(element.querySelectorAll('app-lag-card').length).toBe(0);
     const rows = element.querySelectorAll<HTMLButtonElement>(
       'app-machine-sanremo-section .m-navrow',
     );
-    // The three further programs and the brew form; the rest waits for the machine.
-    expect(rows.length).toBe(4);
+    // The four programs and the brew form; the rest waits for the machine.
+    expect(rows.length).toBe(5);
 
     sheetAnswer = { data: 'reset', role: SHEET_DONE };
-    rows[0].click();
+    rows[1].click();
     await settle(fixture);
 
     const options = create.calls.mostRecent().args[0];

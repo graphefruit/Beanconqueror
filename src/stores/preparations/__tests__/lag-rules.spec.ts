@@ -12,6 +12,8 @@ describe('lagState', () => {
       shots: 7,
       within: 5,
       mean: 0.1,
+      recent: 5,
+      recentWithin: 5,
     });
   });
 
@@ -32,7 +34,17 @@ describe('lagState', () => {
       shots: 14,
       within: 0,
       mean: 0.7,
+      recent: 5,
+      recentWithin: 0,
     });
+  });
+
+  it('counts the hits among the last five shots, or as many as there are', () => {
+    const five = lagState([0.1, 0.9, -0.1, 0.6, 0.3, -0.7], false);
+    expect([five.recent, five.recentWithin]).toEqual([5, 2]);
+
+    const two = lagState([0.1, 0.8], false);
+    expect([two.recent, two.recentWithin]).toEqual([2, 1]);
   });
 
   it('is fixed when the user set the lag, whatever the shots say', () => {
