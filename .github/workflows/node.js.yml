@@ -122,9 +122,10 @@ jobs:
           # Undocumented Playwright internal (1.65.1, filterForShard in playwright/lib/runner):
           # splits the test count by these weights instead of evenly, because Chromium shard 2
           # holds the slow brew journeys. Derive them with e2e/tools/shard-weights.ts from the
-          # e2e-durations artifacts of a green run. Check after every Playwright update: an unread
-          # variable only falls back to even shards; should it go, more shards are the way out.
-          PWTEST_SHARD_WEIGHTS: ${{ matrix.run.browser == 'chromium' && !matrix.run.area && '7:5:7:6' || '' }}
+          # e2e-durations artifacts of five to seven green runs (median per test; one run alone
+          # varies too much). Check after every Playwright update: an unread variable only falls
+          # back to even shards; should it go, more shards are the way out.
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.run.browser == 'chromium' && !matrix.run.area && '188:173:189:189' || '' }}
       # Layout rules on the smallest phone at 200 % text (layout projects in playwright.config.ts).
       # Outside the shards, so their weights stay; split over the two UTC jobs, which have the most
       # room (about 4 instead of 6 to 7 minutes; 06.12.2026). Still in Berlin time: only the job
