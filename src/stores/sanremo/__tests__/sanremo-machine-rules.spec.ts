@@ -8,6 +8,8 @@ import {
   firmwareState,
   freeWindow,
   machineReport,
+  readsAgain,
+  sanremoParts,
   sanremoTelemetry,
   scheduleWindows,
   setpointOutcome,
@@ -43,6 +45,51 @@ describe('sanremo machine rules', () => {
     it('suggests custom when the machine sends YOUmod values', () => {
       expect(suggestedFirmware(true)).toBe('custom');
       expect(suggestedFirmware(false)).toBe('standard');
+    });
+  });
+
+  describe('reach', () => {
+    it('keeps every part of the standard firmware in view, greyed out while the machine is away', () => {
+      expect(sanremoParts('standard', 'read')).toEqual({
+        temperatures: 'open',
+        schedule: 'open',
+        profiles: 'hidden',
+        care: 'hidden',
+      });
+      expect(sanremoParts('standard', 'reading')).toEqual({
+        temperatures: 'locked',
+        schedule: 'open',
+        profiles: 'hidden',
+        care: 'hidden',
+      });
+      expect(sanremoParts('standard', 'away')).toEqual({
+        temperatures: 'locked',
+        schedule: 'locked',
+        profiles: 'hidden',
+        care: 'hidden',
+      });
+    });
+
+    it('shows the profiles of custom at once and care greyed out until YOUmod reported', () => {
+      expect(sanremoParts('notDetected', 'away')).toEqual({
+        temperatures: 'locked',
+        schedule: 'locked',
+        profiles: 'open',
+        care: 'locked',
+      });
+      expect(sanremoParts('detected', 'read')).toEqual({
+        temperatures: 'open',
+        schedule: 'open',
+        profiles: 'open',
+        care: 'open',
+      });
+    });
+
+    it('reads again only when the machine came up after it was found away', () => {
+      expect(readsAgain('away', true)).toBeTrue();
+      expect(readsAgain('away', false)).toBeFalse();
+      expect(readsAgain('reading', true)).toBeFalse();
+      expect(readsAgain('read', true)).toBeFalse();
     });
   });
 

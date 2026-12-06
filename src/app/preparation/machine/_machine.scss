@@ -65,6 +65,16 @@
     height: calc(var(--bq-space-4) + var(--bq-space-1));
     color: var(--bq-text-secondary);
   }
+
+  // Greyed out: name and arrow fade, the reason in the value stays readable.
+  &[aria-disabled='true'] {
+    cursor: default;
+
+    .m-label,
+    ion-icon {
+      opacity: 0.38;
+    }
+  }
 }
 
 .m-label,

@@ -321,9 +321,9 @@ describe('MachinePage', () => {
 
     expect(element.querySelectorAll('app-lag-card').length).toBe(1);
     const rows = element.querySelectorAll<HTMLButtonElement>(
-      'app-machine-sanremo-section .m-navrow',
+      'app-machine-sanremo-section .m-gap .m-navrow',
     );
-    // The three further programs and the brew form; the rest waits for the machine.
+    // The three further programs and the brew form.
     expect(rows.length).toBe(4);
 
     sheetAnswer = { data: 'reset', role: SHEET_DONE };

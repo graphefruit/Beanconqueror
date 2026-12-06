@@ -54,11 +54,15 @@ const ON: SanremoTelemetry = {
   brewing: false,
 };
 
-function method(customParams: Record<string, unknown>): IPreparation {
+function method(
+  customParams: Record<string, unknown>,
+  url = 'http://you.test',
+): IPreparation {
   const preparation = new Preparation();
   preparation.config.uuid = 'm1';
   preparation.connectedPreparationDevice.type =
     PreparationDeviceType.SANREMO_YOU;
+  preparation.connectedPreparationDevice.url = url;
   preparation.connectedPreparationDevice.customParams = customParams;
   return JSON.parse(JSON.stringify(preparation)) as IPreparation;
 }
@@ -83,6 +87,8 @@ describe('MachineSanremoSectionComponent', () => {
   let writes: { param: jasmine.Spy };
   let toast: { showInfoToast: jasmine.Spy };
   let navigateForward: jasmine.Spy;
+  let use: jasmine.Spy;
+  let release: jasmine.Spy;
 
   beforeEach(() => {
     device = jasmine.createSpyObj('SanremoYOUDevice', [
@@ -115,6 +121,7 @@ describe('MachineSanremoSectionComponent', () => {
       showInfoToast: jasmine.createSpy('showInfoToast').and.resolveTo(),
     };
     navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
+    release = jasmine.createSpy('release');
     const scheduler = signal({
       enabled: true,
       slots: [
@@ -126,6 +133,19 @@ describe('MachineSanremoSectionComponent', () => {
         null,
       ],
     });
+    use = jasmine.createSpy('use').and.callFake(() =>
+      machineThere
+        ? {
+            detected,
+            youmod,
+            telemetry,
+            scheduler,
+            readScheduler: () => Promise.resolve(),
+            device,
+            release,
+          }
+        : undefined,
+    );
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
@@ -142,22 +162,7 @@ describe('MachineSanremoSectionComponent', () => {
           useValue: { profiles: () => [{ group: 'builtin' }] },
         },
         { provide: SanremoProfileStore, useValue: { profiles: () => [] } },
-        {
-          provide: SanremoMachines,
-          useValue: {
-            use: () =>
-              machineThere
-                ? {
-                    detected,
-                    youmod,
-                    telemetry,
-                    scheduler,
-                    readScheduler: () => Promise.resolve(),
-                    device,
-                  }
-                : undefined,
-          },
-        },
+        { provide: SanremoMachines, useValue: { use } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -165,12 +170,15 @@ describe('MachineSanremoSectionComponent', () => {
     translate.use('en');
   });
 
-  async function render(customParams: Record<string, unknown> = {}): Promise<{
+  async function render(
+    customParams: Record<string, unknown> = {},
+    url?: string,
+  ): Promise<{
     fixture: ComponentFixture<MachineSanremoSectionComponent>;
     element: HTMLElement;
   }> {
     const fixture = TestBed.createComponent(MachineSanremoSectionComponent);
-    fixture.componentRef.setInput('preparation', method(customParams));
+    fixture.componentRef.setInput('preparation', method(customParams, url));
     fixture.detectChanges();
     await settle(fixture);
     return { fixture, element: fixture.nativeElement as HTMLElement };
@@ -236,8 +244,6 @@ describe('MachineSanremoSectionComponent', () => {
     const { element, fixture } = await render({ firmware: 'custom' });
 
     expect(textOf(element)).toContain('YOUmod not detected yet');
-    expect(element.querySelector('#machine-sanremo-profiles')).toBeNull();
-    expect(element.querySelector('[data-care]')).toBeNull();
 
     [...element.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => textOf(button) === 'Check again')
@@ -246,6 +252,45 @@ describe('MachineSanremoSectionComponent', () => {
 
     expect(device.deviceConnected).toHaveBeenCalled();
     expect(device.connectToSocket).toHaveBeenCalled();
+  });
+
+  it('shows the profiles of custom before detection and greys out care with the reason', async () => {
+    const { element, fixture } = await render({ firmware: 'custom' });
+
+    expect(element.querySelector('#machine-sanremo-profiles')).not.toBeNull();
+    const rows = [...element.querySelectorAll('[data-care]')];
+    expect(rows.map((row) => row.getAttribute('aria-disabled'))).toEqual([
+      'true',
+      'true',
+      'true',
+      'true',
+    ]);
+    expect(textOf(rows[2])).toContain('waits for YOUmod');
+
+    element.querySelector<HTMLButtonElement>('[data-care=light]').click();
+    await settle(fixture);
+    expect(modals.created.length).toBe(0);
+    expect(device.sendYoumodCommand).not.toHaveBeenCalled();
+    expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+      'SANREMO_MACHINE_CARE_NOT_DETECTED',
+    );
+  });
+
+  it('reads the machine again once Check again reached it', async () => {
+    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    const { element, fixture } = await render({ firmware: 'custom' });
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain(
+      'machine not reachable',
+    );
+
+    device.getApiTemperature.and.resolveTo(93);
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => textOf(button) === 'Check again')
+      .click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain('Set 93.0');
   });
 
   it('tells when the machine cannot be asked again', async () => {
@@ -389,23 +434,78 @@ describe('MachineSanremoSectionComponent', () => {
     expect(textOf(report)).toContain('Low water level in the steam boiler');
   });
 
-  it('shows nothing old when the machine does not answer', async () => {
+  it('greys out temperatures and schedule while the machine does not answer, with nothing old', async () => {
     device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
-    const { element } = await render();
+    telemetry.set(undefined);
+    const { element, fixture } = await render();
+    const coffee = rowNamed(element, 'Coffee boiler');
+    const schedule = rowNamed(element, 'Schedule');
 
-    expect(rowNamed(element, 'Coffee boiler')).toBeUndefined();
-    expect(rowNamed(element, 'Schedule')).toBeUndefined();
+    for (const row of [coffee, schedule]) {
+      expect(row.getAttribute('aria-disabled')).toBe('true');
+      expect(textOf(row.querySelector('.m-value'))).toBe(
+        'machine not reachable',
+      );
+    }
     expect(textOf(element)).toContain(
       'Temperatures, steam pressure and schedule are read once',
     );
+
+    coffee.click();
+    schedule.click();
+    await settle(fixture);
+    expect(modals.created.length).toBe(0);
+    expect(navigateForward).not.toHaveBeenCalled();
   });
 
-  it('has no machine to ask without an address', async () => {
-    machineThere = false;
-    const { element } = await render();
+  it('reads the machine again as soon as its socket reports', async () => {
+    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    telemetry.set(undefined);
+    const { element, fixture } = await render();
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(1);
 
-    expect(rowNamed(element, 'Coffee boiler')).toBeUndefined();
+    device.getApiTemperature.and.resolveTo(93);
+    telemetry.set(ON);
+    await settle(fixture);
+    await settle(fixture);
+
+    const coffee = rowNamed(element, 'Coffee boiler');
+    expect(coffee.getAttribute('aria-disabled')).toBe('false');
+    expect(textOf(coffee)).toContain('Set 93.0 · now 93.1 °C');
+    expect(textOf(rowNamed(element, 'Schedule'))).toContain('on · 2 time');
+
+    // Further reports read nothing again.
+    telemetry.set({ ...ON, coffeeCelsius: 93.4 });
+    await settle(fixture);
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(2);
+  });
+
+  it('connects once an address is given and lets the old machine go for a new one', async () => {
+    machineThere = false;
+    const { element, fixture } = await render({}, '');
+    expect(
+      rowNamed(element, 'Coffee boiler').getAttribute('aria-disabled'),
+    ).toBe('true');
     expect(element.querySelector('app-lag-card')).not.toBeNull();
+
+    machineThere = true;
+    fixture.componentRef.setInput('preparation', method({}));
+    await settle(fixture);
+    await settle(fixture);
+    expect(use).toHaveBeenCalledTimes(2);
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain('Set 93.0');
+
+    fixture.componentRef.setInput(
+      'preparation',
+      method({ firmware: 'custom' }),
+    );
+    await settle(fixture);
+    expect(use).toHaveBeenCalledTimes(2);
+
+    fixture.componentRef.setInput('preparation', method({}, 'http://new.test'));
+    await settle(fixture);
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(use).toHaveBeenCalledTimes(3);
   });
 
   it('opens the temperatures with a write that reads back', async () => {

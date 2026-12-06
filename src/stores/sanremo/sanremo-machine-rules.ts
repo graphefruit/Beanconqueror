@@ -21,8 +21,8 @@ export function firmwareOf(
 }
 
 /**
- * Profiles, care and energy show only when custom is chosen and the machine
- * has reported YOUmod on this connection; until then the page says so.
+ * Care and energy work only when custom is chosen and the machine has
+ * reported YOUmod on this connection; until then the page says so.
  */
 export type SanremoFirmwareState = 'standard' | 'notDetected' | 'detected';
 
@@ -39,6 +39,50 @@ export function firmwareState(
 /** The wizard proposes custom when the machine sends YOUmod values. */
 export function suggestedFirmware(detected: boolean): SanremoFirmware {
   return detected ? 'custom' : 'standard';
+}
+
+/** Whether the setpoints were read: the page shows only what the machine said. */
+export type SanremoReach = 'reading' | 'read' | 'away';
+
+/** A part of the page: usable, greyed out with the reason, or not there. */
+export type SanremoPartState = 'open' | 'locked' | 'hidden';
+
+export interface SanremoParts {
+  readonly temperatures: SanremoPartState;
+  readonly schedule: SanremoPartState;
+  readonly profiles: SanremoPartState;
+  readonly care: SanremoPartState;
+}
+
+/**
+ * Every part stays in view, greyed out while the machine cannot answer, so
+ * the page does not change its shape when it connects. Profiles live in
+ * BeanConqueror and are open with custom chosen; only loading one onto the
+ * machine waits for YOUmod, and care waits for it entirely.
+ */
+export function sanremoParts(
+  firmware: SanremoFirmwareState,
+  reach: SanremoReach,
+): SanremoParts {
+  const custom = firmware !== 'standard';
+  let care: SanremoPartState = 'hidden';
+  if (custom) {
+    care = firmware === 'detected' ? 'open' : 'locked';
+  }
+  return {
+    temperatures: reach === 'read' ? 'open' : 'locked',
+    schedule: reach === 'away' ? 'locked' : 'open',
+    profiles: custom ? 'open' : 'hidden',
+    care,
+  };
+}
+
+/**
+ * The socket coming up is the signal to read the setpoints again; a machine
+ * that answers its socket but not the API is not asked in a loop.
+ */
+export function readsAgain(reach: SanremoReach, cameOnline: boolean): boolean {
+  return reach === 'away' && cameOnline;
 }
 
 /** What the page shows of the latest socket status. */

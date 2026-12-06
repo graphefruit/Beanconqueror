@@ -19,6 +19,8 @@ import {
   YOUMOD_NOT_SEEN,
   YoumodState,
 } from '../../classes/preparationDevice/sanremo/youmod-telemetry';
+import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { DeepReadonly } from '../../stores/core/read-only';
 import {
   PreparationStore,
   toLegacyPreparation,
@@ -43,6 +45,8 @@ export interface SanremoMachine {
   readonly scheduler: Signal<SanremoScheduler | undefined>;
   /** Reads the scheduler again; rejects when the machine does not answer. */
   readScheduler(): Promise<void>;
+  /** Gives the machine back before the screen ends, as for a new address. */
+  release(): void;
   /** Sent, never confirmed: rejects on a refusal, a timeout or an abort. */
   upload(
     profile: SanremoProfile,
@@ -52,6 +56,8 @@ export interface SanremoMachine {
 }
 
 interface Session {
+  /** The address it connected to; a new one needs a new connection. */
+  readonly url: string;
   readonly device: SanremoYOUDevice;
   /** Opened here, so closed here; a lent device stays with its holder. */
   readonly owned: boolean;
@@ -94,12 +100,29 @@ export class SanremoMachines {
 
   /** Undefined when the method has no Sanremo YOU with an address. */
   public use(uuid: string, destroyRef: DestroyRef): SanremoMachine | undefined {
-    const session = this.sessions.get(uuid) ?? this.open(uuid);
-    if (!session) {
+    const stored = this.preparations
+      .entries()
+      .find((entry) => entry.config.uuid === uuid);
+    const url = stored?.connectedPreparationDevice.url;
+    if (
+      stored?.connectedPreparationDevice.type !==
+        PreparationDeviceType.SANREMO_YOU ||
+      !url
+    ) {
       return undefined;
     }
+    const known = this.sessions.get(uuid);
+    // The old connection stays with its screens until they give it back.
+    const session = known?.url === url ? known : this.open(uuid, stored);
     session.users++;
-    destroyRef.onDestroy(() => this.release(uuid, session));
+    let given = false;
+    const release = () => {
+      if (!given) {
+        given = true;
+        this.release(uuid, session);
+      }
+    };
+    destroyRef.onDestroy(release);
     return {
       detected: session.detected.asReadonly(),
       youmod: session.youmod.asReadonly(),
@@ -108,23 +131,14 @@ export class SanremoMachines {
       scheduler: session.scheduler.asReadonly(),
       readScheduler: async () =>
         session.scheduler.set(await session.device.getScheduler()),
+      release,
       upload: (profile, slot, options) =>
         session.device.uploadYoumodProfile(profile, slot, options),
     };
   }
 
-  private open(uuid: string): Session | undefined {
+  private open(uuid: string, stored: DeepReadonly<IPreparation>): Session {
     const borrowed = this.lent.get(uuid);
-    const stored = this.preparations
-      .entries()
-      .find((entry) => entry.config.uuid === uuid);
-    const connection = stored?.connectedPreparationDevice;
-    if (
-      connection?.type !== PreparationDeviceType.SANREMO_YOU ||
-      !connection.url
-    ) {
-      return undefined;
-    }
     const device =
       borrowed ??
       (makePreparationDevice(
@@ -139,6 +153,7 @@ export class SanremoMachines {
       equal: sameValues,
     });
     const session: Session = {
+      url: stored.connectedPreparationDevice.url,
       device,
       owned: !borrowed,
       detected,
@@ -166,14 +181,16 @@ export class SanremoMachines {
 
   private release(uuid: string, session: Session): void {
     session.users--;
-    if (session.users > 0 || this.sessions.get(uuid) !== session) {
+    if (session.users > 0) {
       return;
     }
     clearInterval(session.timer);
     if (session.owned) {
       session.device.disconnectSocket();
     }
-    this.sessions.delete(uuid);
+    if (this.sessions.get(uuid) === session) {
+      this.sessions.delete(uuid);
+    }
   }
 }
 
