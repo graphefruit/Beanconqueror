@@ -41,6 +41,7 @@ import {
   switchesMachinePower,
 } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { SrPageHeadComponent } from '../../sanremo/sr-page-head.component';
 import { MachineAddressSheetComponent } from './machine-address-sheet.component';
 import {
   DisconnectAnswer,
@@ -107,6 +108,7 @@ function testReading(type: PreparationDeviceType): TestReading {
     MachineMeticulousSectionComponent,
     MachineXeniaSectionComponent,
     MachineGaggimateSectionComponent,
+    SrPageHeadComponent,
     IonHeader,
     IonContent,
     IonIcon,
@@ -140,10 +142,6 @@ export class MachinePage implements OnInit {
   });
   protected readonly methodName = computed(
     () => this.preparation()?.name ?? '',
-  );
-  // A method that is gone, or not there yet, still leaves a way back.
-  protected readonly backName = computed(() =>
-    this.preparation() ? 'PREPARATION_MACHINE_BACK_TO' : 'BACK',
   );
   protected readonly type = computed(
     () =>

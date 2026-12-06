@@ -3,19 +3,20 @@
 // titles from _bq-blocks.scss. Used by the page, its sections, the sheets and
 // the wizard, each in its own encapsulated styles.
 
-// Title of the page under the bar, and the line below it.
+// Title of the page under the bar (28/700 as every list title), and the line
+// below it 12 under the title.
 .m-title {
   margin: 0;
-  padding: var(--bq-space-2) var(--bq-gutter) 0;
-  font-size: var(--bq-type-headline);
+  padding: 0 var(--bq-gutter) var(--bq-space-3);
+  font-size: var(--bq-type-title);
   font-weight: 700;
-  line-height: var(--bq-leading-caption);
+  line-height: var(--bq-leading-display);
   overflow-wrap: break-word;
 }
 
 .m-sub {
   hyphens: manual;
-  margin: var(--bq-space-1) var(--bq-gutter) 0;
+  margin: 0 var(--bq-gutter);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
@@ -26,10 +27,12 @@
   display: block;
   margin: 0 var(--bq-gutter);
   overflow: hidden;
-  border: 1px solid var(--bq-card-edge);
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
-  box-shadow: var(--bq-shadow-card);
+  // The edge of a dark card lies inside, so the card keeps its measures.
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-card-edge);
 
   > * + * {
     border-top: 1px solid var(--bq-border-card);

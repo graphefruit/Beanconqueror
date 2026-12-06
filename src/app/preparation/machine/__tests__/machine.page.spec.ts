@@ -133,12 +133,14 @@ describe('MachinePage', () => {
     expect(element.querySelector('h1')?.textContent?.trim()).toBe(
       'PREPARATION_DEVICE.TYPE.XENIA',
     );
-    // The bar holds only the way back, named with the method.
-    const backButton = element.querySelector<HTMLButtonElement>('.bar .icon');
-    expect(backButton.getAttribute('aria-label')).toBe(
-      'PREPARATION_MACHINE_BACK_TO',
+    // The bar names the way back with the method, as every subpage does.
+    const backButton = element.querySelector<HTMLButtonElement>(
+      'app-sr-page-head button.back',
     );
-    expect(backButton.textContent?.trim()).toBe('');
+    expect(backButton.getAttribute('aria-label')).toBe(
+      'SANREMO_PROFILE_BACK_TO',
+    );
+    expect(backButton.textContent?.trim()).toBe('Espresso');
     expect(element.querySelector('.m-sub')?.textContent?.trim()).toBe(
       'PREPARATION_MACHINE_SUBTITLE',
     );

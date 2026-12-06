@@ -1,29 +1,23 @@
 <ion-header class="ion-no-border">
-  <div class="bar">
-    @if (inModal) {
+  @if (!inModal && preparation()) {
+    <!-- "‹ {method}" over the title, as on every subpage of K9. -->
+    <app-sr-page-head [back]="methodName()" (leave)="leave()" />
+  } @else {
+    <div class="bar">
       <button
         type="button"
         class="icon"
-        [attr.aria-label]="'CLOSE' | translate"
-        (click)="leave()"
-      >
-        <ion-icon name="close-outline" aria-hidden="true" />
-      </button>
-    } @else {
-      <button
-        type="button"
-        class="icon"
-        [attr.aria-label]="backName() | translate: { name: methodName() }"
+        [attr.aria-label]="(inModal ? 'CLOSE' : 'BACK') | translate"
         (click)="leave()"
       >
         <ion-icon
-          name="chevron-back-outline"
-          [flipRtl]="true"
+          [name]="inModal ? 'close-outline' : 'chevron-back-outline'"
+          [flipRtl]="!inModal"
           aria-hidden="true"
         />
       </button>
-    }
-  </div>
+    </div>
+  }
 </ion-header>
 <ion-content>
   @if (preparation(); as method) {

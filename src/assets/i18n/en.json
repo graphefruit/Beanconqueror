@@ -1659,7 +1659,6 @@
     "PREPARATION_MACHINE_LINK_IMPORT": "import only",
     "PREPARATION_MACHINE_LINK_WIFI_IMPORT": "Wi-Fi · import only",
     "PREPARATION_MACHINE_SUBTITLE": "Machine of the method {{name}} · {{link}}",
-    "PREPARATION_MACHINE_BACK_TO": "Back to {{name}}",
     "PREPARATION_MACHINE_CONNECTION": "Connection",
     "PREPARATION_MACHINE_ADDRESS": "Address",
     "PREPARATION_MACHINE_TEST": "Test",
