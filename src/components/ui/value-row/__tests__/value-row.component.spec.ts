@@ -16,6 +16,19 @@ class HostComponent {
   ]);
 }
 
+@Component({
+  imports: [ValueRowComponent],
+  styles: ':host { display: block; font: 16px sans-serif; }',
+  template: `<app-value-row [values]="values" />`,
+})
+class WideHostComponent {
+  public readonly values: readonly ValuePair[] = [
+    { label: 'Brews', value: '5' },
+    { label: 'Last used on this grinder', value: '26.02.2026' },
+    { label: 'Grind', value: '40' },
+  ];
+}
+
 describe('ValueRowComponent', () => {
   it('shows each value under its translated label, in order', async () => {
     TestBed.configureTestingModule({
@@ -38,4 +51,31 @@ describe('ValueRowComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('.pair').length,
     ).toBe(1);
   });
+
+  // The row of a mill card at 390 and 320 (less the gutters): one label wraps.
+  for (const width of [358, 288]) {
+    it(`keeps the values of a row on one line at ${width}px`, async () => {
+      TestBed.configureTestingModule({
+        imports: [WideHostComponent, TranslateModule.forRoot()],
+      });
+      const fixture = TestBed.createComponent(WideHostComponent);
+      const element = fixture.nativeElement as HTMLElement;
+      element.style.width = `${width}px`;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const top = (selector: string) =>
+        [...element.querySelectorAll(selector)].map(
+          (node) => node.getBoundingClientRect().top,
+        );
+      // The height of the text, not of the label box, which the row stretches.
+      const heights = [...element.querySelectorAll('.label')].map((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect().height;
+      });
+      expect(Math.max(...heights)).toBeGreaterThan(Math.min(...heights) * 1.5);
+      expect(new Set(top('.label')).size).toBe(1);
+      expect(new Set(top('.value')).size).toBe(1);
+    });
+  }
 });
