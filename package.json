@@ -68,7 +68,6 @@
     "@ionic/angular": "^9.0.14",
     "@ionic/core": "^9.0.14",
     "@ionic/storage": "^4.0.0",
-    "@ionic/storage-angular": "^4.0.0",
     "@mediapipe/tasks-genai": "^0.10.30",
     "@meticulous-home/espresso-api": "^0.10.12",
     "@meticulous-home/espresso-profile": "^0.4.2",
