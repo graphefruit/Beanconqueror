@@ -184,11 +184,9 @@ test('leaving the dialog drops the changes without a question', async ({
   ]);
   expect(await storedPreparations(page)).toEqual(data.PREPARATION);
   await openEdit(page, PREPARATIONS.v60);
-  expect(await toolChips(page, 'preparation-edit')).toEqual([
-    TOOLS.paper,
-    TOOLS.metal,
-    TOOLS.cloth,
-  ]);
+  await expect
+    .poll(() => toolChips(page, 'preparation-edit'))
+    .toEqual([TOOLS.paper, TOOLS.metal, TOOLS.cloth]);
 });
 
 test('"Archived?" in the dialog moves the method to the archive', async ({
@@ -250,6 +248,9 @@ test('a tap on a card and "Details" show the method read-only', async ({
   }
 
   await preparationAction(page, PREPARATIONS.espresso, 'Details');
+  // The content is there before the dialog opens, while the menu still closes and the page with
+  // its own "Back" can still be reached.
+  await expect(details).toBeVisible();
   const detail = page.locator('app-preparation-detail');
   await expect(detail.locator('ion-chip')).toHaveCount(0);
   await expect(detail.locator('ion-item').nth(3)).toHaveText(
