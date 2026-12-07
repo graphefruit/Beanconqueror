@@ -1,0 +1,320 @@
+import moment from 'moment';
+
+import { IStatisticDateRange } from '../../../services/statistic/statistic-date-range';
+import {
+  beanStock,
+  chartSummary,
+  countByValue,
+  perDayTable,
+  ratingsByCountry,
+  restLine,
+  seriesSummary,
+  topRows,
+} from '../statistic-chart-rules';
+
+const at = (date: string) => moment(date).unix();
+
+const COUNTRIES = [
+  { label: 'Ethiopia', value: 11 },
+  { label: 'Kenya', value: 8 },
+  { label: 'Colombia', value: 7 },
+  { label: 'Brazil', value: 5 },
+  { label: 'Rwanda', value: 4 },
+  { label: 'Peru', value: 3 },
+  { label: 'Burundi', value: 2 },
+  { label: 'Panama', value: 1 },
+];
+
+describe('statistic chart rules', () => {
+  describe('countByValue', () => {
+    it('counts each entry once per value, the most first, of equal counts the first seen first', () => {
+      expect(
+        countByValue(
+          [['Kenya'], ['Brazil', 'Kenya'], ['Brazil'], ['Peru', 'Peru'], []],
+          (values) => values,
+        ),
+      ).toEqual([
+        { label: 'Kenya', value: 2 },
+        { label: 'Brazil', value: 2 },
+        { label: 'Peru', value: 1 },
+      ]);
+    });
+
+    it('leaves out empty values', () => {
+      expect(countByValue([['', 'Kenya', ' ']], (values) => values)).toEqual([
+        { label: 'Kenya', value: 1 },
+      ]);
+    });
+  });
+
+  describe('topRows', () => {
+    it('shows five rows and gathers the rest in one line', () => {
+      const { top, rest, max } = topRows(COUNTRIES);
+      expect(top.map((row) => row.label)).toEqual([
+        'Ethiopia',
+        'Kenya',
+        'Colombia',
+        'Brazil',
+        'Rwanda',
+      ]);
+      expect(rest).toEqual({ count: 3, sum: 6 });
+      expect(max).toBe(11);
+    });
+
+    it('has no rest line with five rows or fewer', () => {
+      expect(topRows(COUNTRIES.slice(0, 5)).rest).toBeUndefined();
+      expect(topRows([])).toEqual({ top: [], rest: undefined, max: 0 });
+    });
+  });
+
+  describe('restLine', () => {
+    it('names one more value in the singular and several in the plural', () => {
+      const total = { key: 'STATISTIC_QTY_BEANS_OTHER', params: { count: 6 } };
+      expect(restLine('country', { count: 1, sum: 2 }, total)).toEqual({
+        key: 'STATISTIC_REST_COUNTRY_ONE',
+        params: { count: 1, total },
+      });
+      expect(restLine('country', { count: 3, sum: 6 }, total)).toEqual({
+        key: 'STATISTIC_REST_COUNTRY_OTHER',
+        params: { count: 3, total },
+      });
+    });
+  });
+
+  describe('chartSummary', () => {
+    const total = { key: 'STATISTIC_QTY_BEANS_OTHER', params: { count: 41 } };
+
+    it('says the whole in one sentence with the largest value', () => {
+      expect(chartSummary(COUNTRIES, 'country', total)).toEqual({
+        key: 'STATISTIC_SAY_COUNTRY_OTHER',
+        params: { total, count: 8, top: 'Ethiopia', value: 11 },
+      });
+    });
+
+    it('says a single value in the singular', () => {
+      expect(
+        chartSummary([{ label: 'Washed', value: 3 }], 'processing', total),
+      ).toEqual({
+        key: 'STATISTIC_SAY_PROCESSING_ONE',
+        params: { total, count: 1, top: 'Washed', value: 3 },
+      });
+    });
+
+    it('says that there is nothing without rows', () => {
+      expect(chartSummary([], 'roaster', total)).toEqual({
+        key: 'STATISTIC_SAY_EMPTY',
+        params: {},
+      });
+    });
+
+    it('names the best rating with the highest rating there is', () => {
+      expect(
+        chartSummary(
+          [
+            { label: 'Kenya', value: 4.4 },
+            { label: 'Peru', value: 3.5 },
+          ],
+          'rating',
+          undefined,
+          5,
+        ),
+      ).toEqual({
+        key: 'STATISTIC_SAY_RATING_OTHER',
+        params: {
+          total: undefined,
+          count: 2,
+          top: 'Kenya',
+          value: 4.4,
+          max: 5,
+        },
+      });
+    });
+  });
+
+  describe('seriesSummary', () => {
+    const total = { key: 'STATISTIC_QTY_BREWS_OTHER', params: { count: 995 } };
+
+    it('says the total, the highest and the last value of the months', () => {
+      expect(
+        seriesSummary(
+          [
+            { label: 'January 2026', value: 61 },
+            { label: 'October 2026', value: 112 },
+            { label: 'December 2026', value: 2 },
+          ],
+          'month',
+          total,
+        ),
+      ).toEqual({
+        key: 'STATISTIC_SAY_MONTHS_OTHER',
+        params: {
+          total,
+          count: 3,
+          top: 'October 2026',
+          value: 112,
+          last: 'December 2026',
+          lastValue: 2,
+        },
+      });
+    });
+
+    it('takes the first of several highest values', () => {
+      expect(
+        seriesSummary(
+          [
+            { label: '1', value: 2 },
+            { label: '2', value: 2 },
+          ],
+          'day',
+          total,
+        ).params['top'],
+      ).toBe('1');
+    });
+
+    it('says a single day or month in the singular and nothing as empty', () => {
+      expect(
+        seriesSummary([{ label: '10.03.2026', value: 2 }], 'day', total).key,
+      ).toBe('STATISTIC_SAY_DAYS_ONE');
+      expect(seriesSummary([], 'month', total).key).toBe('STATISTIC_SAY_EMPTY');
+    });
+  });
+
+  describe('perDayTable', () => {
+    const days = [
+      { at: at('2026-01-15T10:00:00'), count: 1 },
+      { at: at('2026-02-05T10:00:00'), count: 1 },
+      { at: at('2026-02-20T10:00:00'), count: 3 },
+      { at: at('2026-03-10T10:00:00'), count: 2 },
+    ];
+    const now = at('2026-03-15T12:00:00');
+
+    it('lists the days with brews of a period shorter than 62 days', () => {
+      const range: IStatisticDateRange = {
+        mode: 'CUSTOM',
+        start: at('2026-02-01T00:00:00'),
+        end: at('2026-03-15T23:59:59'),
+      };
+      expect(perDayTable(days.slice(1), range, now)).toEqual([
+        { at: days[1].at, unit: 'day', sum: 1 },
+        { at: days[2].at, unit: 'day', sum: 3 },
+        { at: days[3].at, unit: 'day', sum: 2 },
+      ]);
+    });
+
+    it('sums up the months of a period of 62 days and more, with the mean per day of the month', () => {
+      const range: IStatisticDateRange = {
+        mode: 'THIS_YEAR',
+        start: at('2026-01-01T00:00:00'),
+        end: at('2026-12-31T23:59:59'),
+      };
+      expect(perDayTable(days, range, now)).toEqual([
+        { at: at('2026-01-01T00:00:00'), unit: 'month', sum: 1, mean: 1 / 31 },
+        { at: at('2026-02-01T00:00:00'), unit: 'month', sum: 4, mean: 4 / 28 },
+        // Only the 15 days of March up to today.
+        { at: at('2026-03-01T00:00:00'), unit: 'month', sum: 2, mean: 2 / 15 },
+      ]);
+    });
+
+    it('measures all time from the first day with brews', () => {
+      const range: IStatisticDateRange = {
+        mode: 'ALL',
+        start: null,
+        end: null,
+      };
+      // 15 January to 15 March: 60 days.
+      expect(
+        perDayTable(days, range, now).every((row) => row.unit === 'day'),
+      ).toBeTrue();
+      const earlier = [{ at: at('2025-12-01T10:00:00'), count: 4 }, ...days];
+      const rows = perDayTable(earlier, range, now);
+      expect(rows.map((row) => row.unit)).toEqual([
+        'month',
+        'month',
+        'month',
+        'month',
+      ]);
+      expect(rows[0]).toEqual({
+        at: at('2025-12-01T00:00:00'),
+        unit: 'month',
+        sum: 4,
+        mean: 4 / 31,
+      });
+    });
+
+    it('has no rows without brews', () => {
+      expect(
+        perDayTable([], { mode: 'ALL', start: null, end: null }, now),
+      ).toEqual([]);
+    });
+  });
+
+  describe('ratingsByCountry', () => {
+    const bean = (uuid: string, country: string, rating = 0) => ({
+      config: { uuid },
+      rating,
+      bean_information: [{ country }],
+    });
+
+    it('averages the rating of the beans of a country, the best first', () => {
+      expect(
+        ratingsByCountry(
+          [bean('a', 'Kenya', 4), bean('b', 'Kenya', 5), bean('c', 'Peru', 3)],
+          new Map(),
+          1,
+        ),
+      ).toEqual([
+        { label: 'Kenya', value: 4.5 },
+        { label: 'Peru', value: 3 },
+      ]);
+    });
+
+    it('takes the rated brews of a bean without a rating, on the scale of the beans', () => {
+      expect(
+        ratingsByCountry(
+          [bean('a', 'Kenya')],
+          new Map([['a', { sum: 6, count: 2 }]]),
+          0.5,
+        ),
+      ).toEqual([{ label: 'Kenya', value: 1.5 }]);
+    });
+
+    it('leaves out countries without any rating and empty countries', () => {
+      expect(
+        ratingsByCountry(
+          [bean('a', 'Kenya'), bean('b', ' ', 4), bean('c', '', 4)],
+          new Map(),
+          1,
+        ),
+      ).toEqual([]);
+    });
+  });
+
+  describe('beanStock', () => {
+    const bean = (uuid: string, weight: number, fields: object = {}) => ({
+      config: { uuid },
+      weight,
+      finished: false,
+      frozenDate: '',
+      unfrozenDate: '',
+      ...fields,
+    });
+
+    it('counts the available beans and what is left of them', () => {
+      expect(
+        beanStock(
+          [
+            bean('a', 250),
+            bean('b', 1000),
+            bean('c', 250, { finished: true }),
+            bean('d', 250, { frozenDate: '2026-01-01T10:00:00.000Z' }),
+            bean('e', 0),
+          ],
+          new Map([
+            ['a', { grams: 50 }],
+            ['b', { grams: 1200 }],
+          ]),
+        ),
+      ).toEqual({ beans: 3, grams: 200 });
+    });
+  });
+});
