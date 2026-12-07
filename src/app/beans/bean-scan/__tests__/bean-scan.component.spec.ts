@@ -415,11 +415,16 @@ describe('BeanScanComponent', () => {
       camera.permission = 'denied';
       await open();
 
-      // The name comes from the text slotted into the button. An ID reference
-      // would not reach the button in Ionic's shadow root.
+      // The text stays as shown; the name on the button in Ionic's shadow root
+      // begins with it and says the part. Hidden text in the slot gave Chromium
+      // "Open settings , NFC".
       const names = [...element().querySelectorAll<HTMLElement>('ion-button')]
-        .map((candidate) => candidate.textContent.replace(/\s+/g, ' ').trim())
-        .filter((name) => name.startsWith('Open settings'));
+        .filter((candidate) => candidate.textContent.trim() === 'Open settings')
+        .map((candidate) =>
+          candidate.shadowRoot
+            ?.querySelector('button')
+            ?.getAttribute('aria-label'),
+        );
       expect(names).toEqual(['Open settings, camera', 'Open settings, NFC']);
       expect(element().querySelector('[aria-describedby]')).toBeNull();
     });

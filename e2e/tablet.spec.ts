@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { settle } from './support/axe';
 import { startWithFirstBrew } from './support/first-brew';
 import { startWithSkippedFirstRun } from './support/first-run';
 import {
@@ -311,7 +312,9 @@ test('"Scan pack" dims the whole camera picture around the finder, not only the 
   await expect(
     page.getByText('Point the camera at the QR code on the pack.'),
   ).toBeAttached();
-  await waitForAnimations(page);
+  // The page fades in inside the shadow root of ion-modal, which
+  // waitForAnimations does not see; half faded, the dimming reads too light.
+  await settle(page);
 
   // The camera lies behind the transparent page; the browser shows white
   // there. Beside the column, as beside the finder, the picture is dimmed.

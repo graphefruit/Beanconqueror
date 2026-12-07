@@ -24,9 +24,9 @@
         <div class="blocked">
           <ion-icon name="camera-outline" aria-hidden="true" />
           <p>{{ 'SCAN_CAMERA_DENIED' | translate }}</p>
-          <!-- Each "Open settings" names its part in hidden text: an ID reference
-            would not reach the button in Ionic's shadow root. -->
-          <ion-button class="bq-text" fill="clear" (click)="allowCamera()">{{ 'SCAN_OPEN_SETTINGS' | translate }}<span class="visually-hidden">, {{ 'SCAN_SETTINGS_CAMERA' | translate }}</span></ion-button>
+          <!-- Each "Open settings" names its part. Ionic hands aria-label on to the
+            button in its shadow root; an ID reference would not reach it. -->
+          <ion-button class="bq-text" fill="clear" [attr.aria-label]="'SCAN_OPEN_SETTINGS_CAMERA' | translate" (click)="allowCamera()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
         </div>
       }
       @case ('failed') {
@@ -67,7 +67,7 @@
           <ion-button class="bq-secondary read" fill="outline" (click)="readNfc()">{{ 'SCAN_NFC_READ' | translate }}</ion-button>
         }
         @case ('settings') {
-          <ion-button class="bq-text" fill="clear" (click)="openNfcSettings()">{{ 'SCAN_OPEN_SETTINGS' | translate }}<span class="visually-hidden">, {{ 'SCAN_SETTINGS_NFC' | translate }}</span></ion-button>
+          <ion-button class="bq-text" fill="clear" [attr.aria-label]="'SCAN_OPEN_SETTINGS_NFC' | translate" (click)="openNfcSettings()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
         }
       }
     </div>
