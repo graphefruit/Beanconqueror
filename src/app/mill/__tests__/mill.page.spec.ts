@@ -158,11 +158,14 @@ describe('MillPage', () => {
     expect(kinds()).toEqual(['card', 'archiveRow']);
     shown.showArchive();
     expect(shown.segment()).toBe('archive');
-    expect(kinds()).toEqual(['archiveHead', 'card']);
+    // The page is titled "Archive", so no head of its own above the cards.
+    expect(kinds()).toEqual(['card']);
+    expect(shown.listTitle()).toBe('TAB_ARCHIVE');
 
     settings.set({ ...new Settings(), show_archived_mills: false });
     expect(shown.segment()).toBe('open');
     expect(kinds()).toEqual(['card']);
+    expect(shown.listTitle()).toBe('NAV_MILL');
   });
 
   it('leaves the archive first on Back to the profile', async () => {
@@ -232,13 +235,8 @@ describe('MillPage', () => {
 
     shown.query.set('');
     shown.showArchive();
-    expect(shown.archiveTexts().head).toBe('Archive');
-    expect(shown.archiveTexts().headSay).toBe('Archive, 3 grinders');
     shown.query.set('coman');
-    expect(shown.rows()[0]).toEqual(
-      jasmine.objectContaining({ kind: 'archiveHead', count: 1 }),
-    );
-    expect(shown.archiveTexts().headSay).toBe('Archive, 1 grinder');
+    expect(shown.rows().map((row) => row.kind)).toEqual(['card']);
   });
 
   it('opens one card at a time', () => {
@@ -337,6 +335,23 @@ describe('MillPage', () => {
       expect(element.querySelector('app-add-button button')).not.toBeNull();
 
       withForm(fixture.componentInstance).edit(mill('B'));
+      fixture.detectChanges();
+      expect(element.querySelector('app-add-button button')).toBeNull();
+    });
+
+    it('offers no "+" in the archive', async () => {
+      TestBed.overrideComponent(MillPage, {
+        remove: { imports: [MillDetailComponent, MillFormComponent] },
+        add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+      });
+      entries.set([mill('A'), mill('Z', true)]);
+      const fixture = TestBed.createComponent(MillPage);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('app-add-button button')).not.toBeNull();
+
+      fixture.componentInstance.showArchive();
       fixture.detectChanges();
       expect(element.querySelector('app-add-button button')).toBeNull();
     });

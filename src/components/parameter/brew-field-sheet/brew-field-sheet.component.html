@@ -19,6 +19,7 @@
     </div>
   }
   @if (row().preset || row().card || row().repeat) {
+    <!-- &ngsp; keeps the words of a row apart for screen readers. -->
     <ion-list class="bq-rows" inset>
       @if (row().preset; as preset) {
         <ion-item>
@@ -26,10 +27,8 @@
             <!-- Fixed on: said in words, not as a switch that cannot move. -->
             <div class="fixed">
               <span class="text">
-                <span class="label">{{ 'PREPARATION_FIELD_PRESET' | translate }}</span>
-                <span class="sub">{{ 'PREPARATION_FIELD_PRESET_HINT' | translate }}</span>
-              </span>
-              <span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
+                <span class="label">{{ 'PREPARATION_FIELD_PRESET' | translate }}</span>&ngsp;<span class="sub">{{ 'PREPARATION_FIELD_PRESET_HINT' | translate }}</span>
+              </span>&ngsp;<span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
             </div>
           } @else {
             <ion-toggle
@@ -38,8 +37,7 @@
               [disabled]="preset.locked"
               (ionChange)="toggle('default_last_coffee_parameters', $event.detail.checked)"
             >
-              <span class="label">{{ 'PREPARATION_FIELD_PRESET' | translate }}</span>
-              <span class="sub">{{ 'PREPARATION_FIELD_PRESET_HINT' | translate }}</span>
+              <span class="label">{{ 'PREPARATION_FIELD_PRESET' | translate }}</span>&ngsp;<span class="sub">{{ 'PREPARATION_FIELD_PRESET_HINT' | translate }}</span>
             </ion-toggle>
           }
         </ion-item>
@@ -50,10 +48,8 @@
             <!-- Fixed on: said in words, not as a switch that cannot move. -->
             <div class="fixed">
               <span class="text">
-                <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>
-                <span class="sub">{{ 'PREPARATION_FIELD_ON_CARD_HINT' | translate }}</span>
-              </span>
-              <span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
+                <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>&ngsp;<span class="sub">{{ 'PREPARATION_FIELD_ON_CARD_HINT' | translate }}</span>
+              </span>&ngsp;<span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
             </div>
           } @else {
             <ion-toggle
@@ -62,8 +58,7 @@
               [disabled]="card.locked"
               (ionChange)="toggle('visible_list_view_parameters', $event.detail.checked)"
             >
-              <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>
-              <span class="sub">{{ 'PREPARATION_FIELD_ON_CARD_HINT' | translate }}</span>
+              <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>&ngsp;<span class="sub">{{ 'PREPARATION_FIELD_ON_CARD_HINT' | translate }}</span>
             </ion-toggle>
           }
         </ion-item>
@@ -75,8 +70,7 @@
             <div class="fixed">
               <span class="text">
                 <span class="label">{{ 'PREPARATION_FIELD_REPEAT' | translate }}</span>
-              </span>
-              <span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
+              </span>&ngsp;<span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
             </div>
           } @else {
             <ion-toggle
@@ -92,9 +86,11 @@
       }
     </ion-list>
   }
-  <!-- The position describes the group, and so says why a button at the start or end is off. -->
-  <div class="move" role="group" [attr.aria-label]="'PREPARATION_FIELD_ORDER' | translate" aria-describedby="brew-field-sheet-position">
-    <p id="brew-field-sheet-position" class="position">
+  <!-- The position stands before the buttons and says why one at the start or end is off. It does not
+       describe the group: at the start or end the focus goes to the other button and would read it again
+       beside the announcement of the move. -->
+  <div class="move" role="group" [attr.aria-label]="'PREPARATION_FIELD_ORDER' | translate">
+    <p class="position">
       {{ 'PREPARATION_FIELD_POSITION' | translate: { position: index() + 1, count: count() } }}
     </p>
     <app-reorder-buttons [labelled]="true" [index]="index()" [count]="count()" [name]="row().name" (moved)="move($event)" />

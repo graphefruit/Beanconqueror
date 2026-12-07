@@ -17,11 +17,13 @@ import {
   SheetGroup,
 } from '../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
+import { UIImage } from '../../../services/uiImage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -35,6 +37,7 @@ import { PreparationMenu } from '../preparation-menu';
 function method(fields: Partial<IPreparation> = {}): IPreparation {
   const entry = new Preparation();
   entry.name = 'V60';
+  entry.type = PREPARATION_TYPES.V60;
   entry.config.uuid = 'p1';
   Object.assign(entry, fields);
   return JSON.parse(JSON.stringify(entry)) as IPreparation;
@@ -68,6 +71,7 @@ describe('PreparationMenu', () => {
   let toast: jasmine.SpyObj<UIToast>;
   let link: jasmine.SpyObj<MachineLink>;
   let navigateForward: jasmine.Spy;
+  let viewPhotos: jasmine.Spy;
 
   beforeEach(() => {
     runner = jasmine.createSpyObj<PreparationActionRunner>('Runner', [
@@ -81,6 +85,7 @@ describe('PreparationMenu', () => {
       'editPreparation',
       'duplicatePreparation',
       'connectDevice',
+      'editCustomParameters',
     ]);
     brewHelper = jasmine.createSpyObj<UIBrewHelper>('BrewHelper', [
       'showAssociatedBrews',
@@ -92,6 +97,7 @@ describe('PreparationMenu', () => {
       'switchPower',
     ]);
     navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
+    viewPhotos = jasmine.createSpy('viewPhotos').and.resolveTo();
     spyOn(ActionSheetComponent, 'pick').and.callFake((_modals, opened) => {
       options = opened;
       return Promise.resolve('EDIT');
@@ -110,6 +116,7 @@ describe('PreparationMenu', () => {
         { provide: PreparationActionRunner, useValue: runner },
         { provide: UIPreparationHelper, useValue: helper },
         { provide: UIBrewHelper, useValue: brewHelper },
+        { provide: UIImage, useValue: { viewPhotos } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         { provide: UIToast, useValue: toast },
         { provide: MachineLink, useValue: link },
@@ -133,7 +140,7 @@ describe('PreparationMenu', () => {
       items().map((group) => group.actions.map((entry) => entry.role)),
     ).toEqual([
       ['DETAIL', 'EDIT'],
-      ['SHOW_BREWS', 'BREW', 'REPEAT'],
+      ['SHOW_BREWS', 'BREW', 'REPEAT', 'CUSTOM_PARAMETERS'],
       ['ARCHIVE', 'DELETE'],
     ]);
     expect(items()[1].actions[0]).toEqual({
@@ -237,6 +244,30 @@ describe('PreparationMenu', () => {
     expect(navigateForward).toHaveBeenCalledWith('/baristamode', {
       queryParams: { preparation: 'p1' },
     });
+    expect(gone).not.toHaveBeenCalled();
+  });
+
+  it('opens the fields, the photos and the machine as the former menu did', async () => {
+    const entry = method({ attachments: ['photo.jpg'] });
+    const machine = method({ connectedPreparationDevice: SANREMO });
+    const gone = jasmine.createSpy('gone');
+
+    expect(await menu.run(entry, 'CUSTOM_PARAMETERS', gone)).toBeFalse();
+    await menu.run(entry, 'PHOTO_GALLERY', gone);
+    await menu.run(entry, 'CONNECT_DEVICE', gone);
+    await menu.run(machine, 'EDIT_DEVICE_CONNECTION', gone);
+
+    expect(helper.editCustomParameters.calls.allArgs()).toEqual([[entry]]);
+    expect(viewPhotos).toHaveBeenCalledOnceWith(jasmine.any(Preparation));
+    expect(
+      (viewPhotos.calls.first().args[0] as Preparation).attachments,
+    ).toEqual(['photo.jpg']);
+    expect(helper.connectDevice.calls.allArgs()).toEqual([[entry]]);
+    expect(navigateForward).toHaveBeenCalledOnceWith([
+      '/home/profile/preparations',
+      'p1',
+      'machine',
+    ]);
     expect(gone).not.toHaveBeenCalled();
   });
 

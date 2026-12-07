@@ -186,6 +186,10 @@ export class MillPage {
   public readonly segment = computed((): MillSegment =>
     this.archiveShown() ? this.chosen() : 'open',
   );
+  /** The title of the list: "Archive" while the archive is shown. */
+  public readonly listTitle = computed(() =>
+    this.segment() === 'archive' ? 'TAB_ARCHIVE' : 'NAV_MILL',
+  );
   /** Where Back goes, which names it: from the archive to the current grinders. */
   public readonly backTo = computed(() =>
     this.segment() === 'archive' ? 'NAV_MILL' : 'NAV_PROFILE',
@@ -211,8 +215,8 @@ export class MillPage {
     this.rows().flatMap((row) => (row.kind === 'card' ? [row.mill] : [])),
   );
   /**
-   * "Archive · 2 grinders" with its name; the head of the archive or of the
-   * archived hits with the number it shows.
+   * "Archive · 2 grinders" with its name; the head of the archived hits with
+   * the number it shows.
    */
   public readonly archiveTexts = computed(() => {
     const say = (prefix: string, count: number) => {
@@ -221,17 +225,11 @@ export class MillPage {
     };
     const head = this.rows().find((row) => row.kind === 'archiveHead');
     const shown = head?.kind === 'archiveHead' ? head.count : 0;
-    const archive = this.segment() === 'archive';
     return {
       row: say('MILL_LIST_ARCHIVE_ROW', this.archiveCount()),
       rowSay: say('MILL_LIST_ARCHIVE_ROW_SAY', this.archiveCount()),
-      head: this.translate.instant(
-        archive ? 'TAB_ARCHIVE' : 'LIST_IN_ARCHIVE_HEAD',
-      ) as string,
-      headSay: say(
-        archive ? 'MILL_LIST_ARCHIVE_ROW_SAY' : 'MILL_LIST_IN_ARCHIVE_SAY',
-        shown,
-      ),
+      head: this.translate.instant('LIST_IN_ARCHIVE_HEAD') as string,
+      headSay: say('MILL_LIST_IN_ARCHIVE_SAY', shown),
     };
   });
 

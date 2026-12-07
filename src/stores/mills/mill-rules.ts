@@ -54,7 +54,7 @@ export type MillRow<M> =
  * the current ones, ending with the row of the archive while there is one
  * and `archive` shows it; while searching, the archived hits under their
  * head instead, as the search finds every grinder (V5-11). The archive
- * under its head.
+ * alone: the page is titled by it.
  */
 export function millRows<
   M extends Pick<DeepReadonly<IMill>, 'name'> & {
@@ -79,7 +79,7 @@ export function millRows<
   });
   const shown = millMatches(lists[segment], query);
   if (segment === 'archive') {
-    return [head(shown.length), ...cards(shown)];
+    return cards(shown);
   }
   if (!archive) {
     return cards(shown);
