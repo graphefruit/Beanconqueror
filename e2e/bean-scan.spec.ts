@@ -1,12 +1,8 @@
-import type { CameraPreviewPlugin } from '@capgo/camera-preview';
-import type { CapacitorNfcPlugin, NfcStatus } from '@capgo/capacitor-nfc';
-import { devices, type Page } from '@playwright/test';
+import { devices } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
-import type { NativeBoundary } from './support/native';
-import { NativeError } from './support/native';
-import { openTab } from './support/navigation';
+import { fakeCamera, fakeNfc, openScan, uri } from './support/scan';
 
 /**
  * "Scan pack" (K12) in the browser: the camera and the NFC plugin are faked
@@ -16,65 +12,6 @@ import { openTab } from './support/navigation';
  */
 
 const UNKNOWN_BEAN_CODE = 'beanconqueror://int/bean/NOPE01/START_BREW';
-
-function uri(link: string) {
-  return {
-    tnf: 1,
-    type: [0x55],
-    id: [],
-    payload: [0, ...Buffer.from(link, 'utf8')],
-  };
-}
-
-async function fakeCamera(
-  native: NativeBoundary,
-  camera: 'granted' | 'denied' = 'granted',
-): Promise<void> {
-  await native.mockCapacitor<CameraPreviewPlugin>('CameraPreview', {
-    checkPermissions: () => ({ camera }),
-    requestPermissions: () => ({ camera }),
-    start: () => ({ width: 0, height: 0, x: 0, y: 0 }),
-    stop: () => undefined,
-    startBarcodeScanner: () => undefined,
-    stopBarcodeScanner: () => undefined,
-    getSupportedFlashModes: () => ({ result: ['off', 'torch'] }),
-    setFlashMode: () => undefined,
-  });
-}
-
-/** The NFC adapter of the device; `switchTo` is NFC switched on or off in the system. */
-async function fakeNfc(
-  native: NativeBoundary,
-  initial: NfcStatus | 'none',
-): Promise<{ switchTo(status: NfcStatus): Promise<void> }> {
-  let status = initial;
-  await native.mockCapacitor<CapacitorNfcPlugin>('CapacitorNfc', {
-    isSupported: () => ({ supported: status !== 'none' }),
-    getStatus: () => ({ status: status === 'none' ? 'NO_NFC' : status }),
-    startScanning: () => {
-      if (status === 'NFC_DISABLED') {
-        throw new NativeError('NFC is currently disabled.', 'NFC_DISABLED');
-      }
-    },
-    stopScanning: () => undefined,
-    showSettings: () => undefined,
-  });
-  return {
-    switchTo: (next) => {
-      status = next;
-      return native.emit('CapacitorNfc', 'nfcStateChange', {
-        status: next,
-        enabled: next === 'NFC_OK',
-      });
-    },
-  };
-}
-
-async function openScan(page: Page, name: string): Promise<void> {
-  await openTab(page, 'Beans');
-  await page.getByRole('button', { name, exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Scan pack' })).toBeVisible();
-}
 
 test.describe('on Android', () => {
   test.use({ userAgent: devices['Pixel 7'].userAgent });
@@ -151,12 +88,18 @@ test.describe('on the iPhone', () => {
     await startWithSkippedFirstRun(page);
 
     await openScan(page, 'Scan pack, camera or NFC');
-    await page.getByRole('button', { name: 'Read NFC' }).click();
+    const readNfc = page.getByRole('button', { name: 'Read NFC' });
+    await readNfc.click();
     await expect(page.getByText('Reading the tag …')).toBeVisible();
+    // The button stays while the system sheet reads, and has focus after it.
+    await expect(readNfc).toBeVisible();
     await native.emit('CapacitorNfc', 'nfcSessionEnd', {
       reason: 'userCancelled',
     });
-    await expect(page.getByRole('button', { name: 'Read NFC' })).toBeVisible();
+    await expect(
+      page.getByText('NFC: hold your phone to the tin'),
+    ).toBeVisible();
+    await expect(readNfc).toBeFocused();
 
     const scan = page.getByRole('button', {
       name: 'Scan pack, camera or NFC',
@@ -193,6 +136,16 @@ test('without NFC and camera, "Enter code" still loads a code', async ({
     disabled: false,
   });
   await expect(field).toBeFocused();
+  // As high as its content: the field, its hint, then the foot with the buttons.
+  const gap = await page.evaluate(() => {
+    const sheet = document.querySelector('ion-modal#bean-scan-code-sheet')!;
+    const hint = sheet.querySelector('ion-input .input-bottom')!;
+    const foot = sheet.querySelector('ion-footer')!;
+    return (
+      foot.getBoundingClientRect().top - hint.getBoundingClientRect().bottom
+    );
+  });
+  expect(gap).toBeLessThan(48);
   await field.fill('hello');
   await page.getByRole('button', { name: 'Load' }).click();
   await expect(

@@ -277,6 +277,11 @@ test('a sheet menu keeps the page and its tab bar out of reach', async ({
   await expect(entries.nth(1)).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(entries.first()).toBeFocused();
+  // And go round at the ends.
+  await page.keyboard.press('ArrowUp');
+  await expect(entries.last()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(entries.first()).toBeFocused();
 
   await page.keyboard.press('Escape');
   await expect(entries).toHaveCount(0);
@@ -360,6 +365,11 @@ test('a sheet hides the brew form, also where the form shows above it', async ({
     connectPressure,
     behind(page, 'textbox', 'Ground Coffee (gr)'),
   );
+  // With one sheet size the drag handle cannot change anything: it is no
+  // control and hidden from screen readers.
+  await expect(
+    page.getByRole('button', { name: 'Resize dialog', exact: true }),
+  ).toHaveCount(0);
 
   await page.keyboard.press('Escape');
   await expect(connectPressure).toHaveCount(0);
