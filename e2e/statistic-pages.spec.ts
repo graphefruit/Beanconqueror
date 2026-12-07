@@ -1,0 +1,243 @@
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
+import {
+  backToOverview,
+  cardSentences,
+  expectPageRows,
+  openRangeSheet,
+  openStatisticPage,
+  openStatistics,
+  pageRow,
+  rangeChoice,
+  rangeRow,
+  startWithStatistics,
+  statisticCard,
+} from './support/statistics';
+import { readStoredValue } from './support/stored-values';
+import { liveAnnouncer } from './support/toast';
+
+/**
+ * The statistics as an overview with five pages (concept V5): the choice of the available beans,
+ * which the app keeps, the sheet of the period by keyboard, the table behind a chart and
+ * customizing a page. The data set is in `support/statistics.ts`; the clock stands at
+ * 15 March 2026.
+ */
+
+interface StoredStatistics {
+  statistics: {
+    bean_scope?: string;
+    cards?: Record<string, { pos: number; on: boolean }>;
+  };
+}
+
+async function storedStatistics(
+  page: Page,
+): Promise<StoredStatistics['statistics'] | undefined> {
+  return (await readStoredValue<StoredStatistics[]>(page, 'SETTINGS'))?.[0]
+    ?.statistics;
+}
+
+test('the overview lists five pages with their numbers, each page its cards', async ({
+  page,
+}) => {
+  await startWithStatistics(page);
+
+  await expect(rangeRow(page)).toHaveAccessibleName(
+    /All time · since May 2025/,
+  );
+  await expectPageRows(page, [
+    'General 8 key figures',
+    'Brews 9 brews',
+    'Beans 4 beans',
+    'Preparations 2 preparations',
+    'Grinders 2 grinders',
+  ]);
+  await expect(page.getByRole('tab', { name: 'General' })).toHaveCount(0);
+
+  await openStatisticPage(page, 'Preparations');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    'Preparation use',
+    'Preparation usage history',
+  ]);
+  await expect
+    .poll(() => cardSentences(page))
+    .toEqual([
+      '9 brews with 2 preparations, most with V60 (7).',
+      '9 brews with 2 preparations, most with V60 (7).',
+    ]);
+});
+
+test('the available beans replace the period on the page Beans and stay chosen', async ({
+  page,
+}) => {
+  await startWithStatistics(page);
+  await openStatisticPage(page, 'Beans');
+  const which = page.getByRole('radiogroup', { name: 'Which beans' });
+  const available = which.getByRole('radio', { name: 'Available' });
+  await expect(
+    which.getByRole('radio', { name: 'In the period' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await expect(rangeRow(page)).toHaveAccessibleName(/by Date added/);
+
+  await available.click();
+
+  await expect(available).toHaveAttribute('aria-checked', 'true');
+  await expect(available).toBeFocused();
+  await expect(rangeRow(page)).toHaveCount(0);
+  await expect(page.getByText('3 beans · 0.6 kg')).toBeVisible();
+  await expect(page.getByText('not archived, not frozen')).toBeVisible();
+  // Kenya, Colombia and Brazil; the Sumatra is archived.
+  await expect
+    .poll(() => cardSentences(page))
+    .toEqual([
+      '3 available beans from 3 countries, most from Kenya (1).',
+      '3 available beans in 2 processings, most Washed (2).',
+      '3 available beans from 2 roasters, most from Roastery North (2).',
+      'Rated in 3 countries, best Kenya with 4 of 5 stars.',
+    ]);
+  await expect(liveAnnouncer(page)).toHaveText(
+    'Available: 3 beans, 0.6 kilograms, not archived, not frozen. The period does not apply here.',
+  );
+  await expect
+    .poll(async () => (await storedStatistics(page))?.bean_scope)
+    .toBe('active');
+
+  // Kept when the statistics are opened again, and after a restart.
+  await backToOverview(page);
+  await expect(pageRow(page, 'Beans')).toHaveAccessibleName(
+    'Beans 3 available beans',
+  );
+  await page.reload();
+  await openStatistics(page);
+  await expect(pageRow(page, 'Beans')).toHaveAccessibleName(
+    'Beans 3 available beans',
+  );
+});
+
+test('the arrow keys go through the periods without choosing one', async ({
+  page,
+}) => {
+  await startWithStatistics(page);
+  await openRangeSheet(page);
+  const periods = rangeChoice(page);
+  const allTime = periods.getByRole('radio', { name: /^All time/ });
+  await expect(allTime).toHaveAttribute('aria-checked', 'true');
+  await expect(allTime).toBeFocused();
+  await expect(periods.getByRole('radio')).toHaveText([
+    'All time since May 2025',
+    'This month March 2026',
+    'Last month February 2026',
+    'This year 2026',
+    'Custom 01.03.2026 to 15.03.2026',
+  ]);
+
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+
+  const lastMonth = periods.getByRole('radio', { name: /^Last month/ });
+  await expect(lastMonth).toBeFocused();
+  await expect(lastMonth).toHaveAttribute('aria-checked', 'false');
+  await expect(allTime).toHaveAttribute('aria-checked', 'true');
+  await expect(periods).toBeVisible();
+
+  await page.keyboard.press('Enter');
+  await expect(periods).toHaveCount(0);
+  await expect(rangeRow(page)).toHaveAccessibleName(
+    /Last month · February 2026/,
+  );
+});
+
+test('a chart opens its values as a table', async ({ page }) => {
+  await startWithStatistics(page);
+  await openStatisticPage(page, 'Brews');
+  const card = statisticCard(page, 'Total brews');
+  const toggle = card.getByRole('button', { name: 'Total brews as a table' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(card.getByRole('table')).toHaveCount(0);
+
+  await toggle.click();
+
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const table = card.getByRole('table', { name: 'Total brews' });
+  await expect(table.getByRole('columnheader')).toHaveText(['Month', 'Count']);
+  await expect(table.getByRole('rowheader')).toHaveText([
+    'May 2025',
+    'November 2025',
+    'December 2025',
+    'January 2026',
+    'February 2026',
+    'March 2026',
+  ]);
+  await expect(table.getByRole('cell')).toHaveText([
+    '1',
+    '1',
+    '1',
+    '1',
+    '2',
+    '3',
+  ]);
+
+  // All time spans more than 62 days: the brews per day by month.
+  const perDay = statisticCard(page, 'Brews per day');
+  await perDay
+    .getByRole('button', { name: 'Brews per day as a table' })
+    .click();
+  await expect(perDay.getByRole('table').getByRole('columnheader')).toHaveText([
+    'Month',
+    'Count',
+    'Mean per day',
+  ]);
+});
+
+test('customizing a page switches its cards off and moves them', async ({
+  page,
+}) => {
+  await startWithStatistics(page);
+  await openStatisticPage(page, 'Beans');
+  const customize = page.getByRole('button', { name: /^Customize Beans/ });
+  await expect(customize).toHaveAccessibleName(/4 of 4 cards/);
+  await customize.click();
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Customize Beans' }),
+  ).toBeVisible();
+  const list = page.getByRole('list', { name: /^Cards/ });
+  await expect(list.getByRole('listitem')).toHaveCount(4);
+  await list
+    .getByRole('switch', { name: 'Beans by Processing on the page' })
+    .click();
+  await expect(page.getByRole('heading', { name: /^Cards/ })).toHaveText(
+    /3 of 4 on the page/,
+  );
+
+  // Without dragging: the sheet of the card moves it up.
+  await list.getByRole('button', { name: 'Beans by Roaster' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText('Position 3 of 4')).toBeVisible();
+  const up = sheet.getByRole('button', { name: 'Move Beans by Roaster up' });
+  await up.click();
+  await expect(sheet.getByText('Position 2 of 4')).toBeVisible();
+  await up.click();
+  await expect(sheet.getByText('Position 1 of 4')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+
+  await expect
+    .poll(async () => (await storedStatistics(page))?.cards)
+    .toEqual({
+      'beans.roaster': { pos: 1, on: true },
+      'beans.country': { pos: 2, on: true },
+      'beans.processing': { pos: 3, on: false },
+      'beans.ratingByCountry': { pos: 4, on: true },
+    });
+
+  await page.getByRole('button', { name: 'Back to Beans' }).click();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    'Beans by Roaster',
+    'Beans by Country',
+    'Average Bean Rating by Country',
+  ]);
+  await expect(
+    page.getByRole('button', { name: /^Customize Beans/ }),
+  ).toHaveAccessibleName(/3 of 4 cards/);
+});

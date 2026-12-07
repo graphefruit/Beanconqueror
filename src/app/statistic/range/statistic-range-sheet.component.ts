@@ -138,10 +138,13 @@ export class StatisticRangeSheetComponent {
   public constructor() {
     addIcons({ closeOutline });
     // Ionic shows its modal after the content is rendered; the chosen row
-    // comes into view once the sheet stands.
+    // comes into view and takes the focus once the sheet stands.
     afterNextRender(() => {
       const modal = this.host.closest('ion-modal');
-      const reveal = () => this.rows().reveal();
+      const reveal = () => {
+        this.rows().reveal();
+        this.rows().focus(this.mode());
+      };
       if (modal) {
         modal.addEventListener('ionModalDidPresent', reveal, { once: true });
       } else {
@@ -189,13 +192,20 @@ export class StatisticRangeSheetComponent {
     afterNextRender(() => this.focusFrom(), { injector: this.injector });
   }
 
-  private focusFrom(): void {
-    const button = this.host.querySelector<HTMLElement>(
+  /**
+   * Ionic draws the button of "From" only once it has found its calendar; the
+   * focus waits for it a few frames at most.
+   */
+  private focusFrom(frames = 10): void {
+    const host = this.host.querySelector<HTMLElement>(
       'ion-datetime-button.from',
     );
-    (
-      button?.shadowRoot?.querySelector<HTMLElement>('button') ?? button
-    )?.focus();
+    const button = host?.shadowRoot?.querySelector<HTMLElement>('button');
+    if (button) {
+      button.focus();
+    } else if (frames > 0 && host) {
+      requestAnimationFrame(() => this.focusFrom(frames - 1));
+    }
   }
 
   protected changedStart(event: DateChange, popover: IonPopover): void {

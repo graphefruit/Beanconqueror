@@ -204,8 +204,12 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       await openFromProfile(page, language, 'NAV_STATISTICS');
-      // The host takes the tap; Playwright would wait for the inner tab.
-      await page.locator('ion-segment-button[value="CUSTOM"]').click();
+      await page
+        .getByRole('button', { name: startsWith(t('STATISTIC_RANGE')) })
+        .click();
+      await page
+        .getByRole('radio', { name: startsWith(t('STATISTIC_RANGE_CUSTOM')) })
+        .click();
       await visible(page.locator('ion-datetime-button')).first().click();
 
       const calendar = visible(page.locator('ion-datetime'));

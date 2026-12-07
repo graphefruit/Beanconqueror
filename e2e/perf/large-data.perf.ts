@@ -44,6 +44,13 @@ import { dataSet, END_DATE, startWithData, tabBar } from './start';
 const TIERS = (process.env.PERF_TIERS?.split(',').map(Number) ??
   Object.keys(BUDGETS).map(Number)) as PerfTier[];
 
+/** The row of a page in the overview of the statistics. */
+function statisticRow(page: Page, name: string) {
+  return page
+    .locator('statistic')
+    .getByRole('button', { name: new RegExp(`^${name}\\b`) });
+}
+
 /** Brews of the bean that the deletion test removes. */
 const BREWS_OF_DELETED_BEAN = 200;
 const DELETED_BEAN_NAME = 'Bean with many brews';
@@ -532,17 +539,44 @@ for (const tier of TIERS) {
 
       await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
       await page.getByRole('button', { name: /^Statistics/ }).click();
+      // The overview counts the brews of all time beside the page Brews.
       const general = await waitUntilSettled(
         page,
-        { selector: 'ion-card-header', text: tier.toLocaleString('en-US') },
+        {
+          selector: 'statistic ion-list.pages ion-label',
+          text: tier.toLocaleString('en-US'),
+        },
         'input',
       );
-      // The statistics segment; the hidden tab bar has a "Brews" tab as well, and a role
-      // query scoped to the segment's tablist never resolved here.
-      await page.locator('ion-segment-button[value="BREWS"]').click();
+      await statisticRow(page, 'Brews').click();
       const charts = await waitUntilSettled(
         page,
-        { selector: 'canvas', drawn: true },
+        { selector: 'statistic-section app-statistic-card .columns' },
+        'input',
+      );
+      // All time spans more than 62 days: the table sums up the days per month.
+      await page
+        .getByRole('button', { name: 'Brews per day as a table' })
+        .click();
+      const dayTable = await waitUntilSettled(
+        page,
+        { selector: 'statistic-section table', text: 'Mean per day' },
+        'input',
+      );
+      await page
+        .getByRole('button', { name: 'Back to Statistics' })
+        .filter({ visible: true })
+        .click();
+      await statisticRow(page, 'Beans').click();
+      const beanCharts = await waitUntilSettled(
+        page,
+        { selector: 'statistic-section app-statistic-card .bars' },
+        'input',
+      );
+      await page.getByRole('radio', { name: 'Available' }).click();
+      const activeCharts = await waitUntilSettled(
+        page,
+        { selector: 'statistic-section .stock-value' },
         'input',
       );
       await measureMachineLoad(testInfo, 'after');
@@ -551,12 +585,26 @@ for (const tier of TIERS) {
         openLongestTask: general.longestTask,
         brewCharts: charts.settled,
         brewChartsLongestTask: charts.longestTask,
-        brewChartsFirstDraw: charts.firstDraw ?? 0,
-        brewChartsLastDraw: charts.lastDraw ?? 0,
+        dayTable: dayTable.settled,
+        beanCharts: beanCharts.settled,
+        beanChartsActive: activeCharts.settled,
       });
       if (checkBudgets) {
         checkBudget('statisticsOpen', general.settled, budget, testInfo);
         checkBudget('statisticsBrewCharts', charts.settled, budget, testInfo);
+        checkBudget('statisticsDayTable', dayTable.settled, budget, testInfo);
+        checkBudget(
+          'statisticsBeanCharts',
+          beanCharts.settled,
+          budget,
+          testInfo,
+        );
+        checkBudget(
+          'statisticsBeanCharts',
+          activeCharts.settled,
+          budget,
+          testInfo,
+        );
       }
     });
 

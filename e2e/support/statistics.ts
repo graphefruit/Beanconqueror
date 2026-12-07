@@ -307,61 +307,138 @@ export async function startWithStatistics(
   await openStatistics(page);
 }
 
+/*
+ * Ionic hides the pages below the one in view from screen readers (aria-hidden), so the role
+ * queries below find the overview, a page or a sheet in view only.
+ */
+
+/** Opens the overview "Statistics" from the profile. */
 export async function openStatistics(page: Page): Promise<void> {
   await openFromProfile(page, 'Statistics');
-  await expect(statisticPage(page).locator('ion-card').first()).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Statistics', level: 1 }),
+  ).toBeVisible();
 }
 
-export function statisticPage(page: Page): Locator {
-  return page.locator('statistic');
+/** The pages of the statistics, by their names in the overview. */
+export type StatisticPageName =
+  'General' | 'Brews' | 'Beans' | 'Preparations' | 'Grinders';
+
+const PAGE_NAMES: StatisticPageName[] = [
+  'General',
+  'Brews',
+  'Beans',
+  'Preparations',
+  'Grinders',
+];
+
+/** The row of a page in the overview, named "Beans 41 beans". */
+export function pageRow(page: Page, name: StatisticPageName): Locator {
+  return page.getByRole('button', { name: new RegExp(`^${name} \\d`) });
 }
 
-export type StatisticTab =
-  'GENERAL' | 'BREWS' | 'BEANS' | 'PREPARATIONS' | 'GRINDERS';
-export type StatisticRange =
-  'ALL' | 'THIS_MONTH' | 'LAST_MONTH' | 'THIS_YEAR' | 'CUSTOM';
-
-/** Selects a tab or a period. The host takes the tap; Playwright would wait for the inner tab. */
-export async function chooseStatistic(
+/** The rows of the five pages in the overview, as "name number". */
+export async function expectPageRows(
   page: Page,
-  value: StatisticTab | StatisticRange,
+  expected: readonly string[],
 ): Promise<void> {
-  const button = statisticPage(page).locator(
-    `ion-segment-button[value="${value}"]`,
-  );
-  await button.click();
-  await expect(button).toHaveClass(/segment-button-checked/);
+  for (const [index, name] of PAGE_NAMES.entries()) {
+    await expect(pageRow(page, name)).toHaveAccessibleName(expected[index]);
+  }
 }
 
-/** The cards of the General tab as "label: value", in the order of the page. */
+/** Opens a page from the overview. */
+export async function openStatisticPage(
+  page: Page,
+  name: StatisticPageName,
+): Promise<void> {
+  await pageRow(page, name).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+}
+
+/** Back from a page to the overview. */
+export async function backToOverview(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Back to Statistics' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Statistics', level: 1 }),
+  ).toBeVisible();
+}
+
+/** The row "Period" of the overview or page in view, named with the period. */
+export function rangeRow(page: Page): Locator {
+  return page.getByRole('button', { name: /^Period\b/ });
+}
+
+/** The app words of the periods in the sheet "Period". */
+export type StatisticRange =
+  'All time' | 'This month' | 'Last month' | 'This year' | 'Custom';
+
+/** The sheet "Period". */
+export function rangeSheet(page: Page): Locator {
+  return page.getByRole('dialog');
+}
+
+/** The periods in the sheet "Period". */
+export function rangeChoice(page: Page): Locator {
+  return page.getByRole('radiogroup', { name: 'Period' });
+}
+
+/** Opens the sheet "Period" from the row of the overview or page in view. */
+export async function openRangeSheet(page: Page): Promise<Locator> {
+  await rangeRow(page).click();
+  await expect(rangeChoice(page)).toBeVisible();
+  return rangeSheet(page);
+}
+
+/** Takes a period in the sheet, from the row of the overview or page in view. */
+export async function chooseRange(
+  page: Page,
+  range: StatisticRange,
+): Promise<void> {
+  await openRangeSheet(page);
+  await rangeChoice(page)
+    .getByRole('radio', { name: new RegExp(`^${range}\\b`) })
+    .click();
+  if (range !== 'Custom') {
+    await expect(rangeChoice(page)).toHaveCount(0);
+  }
+}
+
+/** What a screen reader hears of each element: its text without what is hidden from it. */
+function heard(elements: Element[]): string[] {
+  return elements.map((element) => {
+    const copy = element.cloneNode(true) as Element;
+    copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => {
+      hidden.remove();
+    });
+    return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+  });
+}
+
+/** The numbers of the page General as a screen reader hears them, in the order of the page. */
 export async function generalNumbers(page: Page): Promise<string[]> {
-  return statisticPage(page)
-    .locator('ion-card.small-card')
+  return page
+    .getByRole('region', { name: 'Key figures' })
+    .getByRole('listitem')
+    .evaluateAll(heard);
+}
+
+/** The sentences of the cards in view, each the text alternative of its chart. */
+export async function cardSentences(page: Page): Promise<string[]> {
+  return page
+    .getByRole('region')
     .evaluateAll((cards) =>
-      cards.map((card) => {
-        const text = (selector: string) =>
-          (card.querySelector(selector)?.textContent ?? '')
+      cards
+        .filter((card) => card.querySelector('[role="heading"]'))
+        .map((card) =>
+          (card.querySelector('p')?.textContent ?? '')
             .replace(/\s+/g, ' ')
-            .trim();
-        return `${text('ion-card-content')}: ${text('ion-card-header')}`;
-      }),
+            .trim(),
+        ),
     );
 }
 
-/** The charts of the open tab, named by their text alternatives. */
-export function statisticCharts(page: Page): Locator {
-  return statisticPage(page).locator('canvas');
-}
-
-/** Waits until the charts of the open tab are named as given, in this order. */
-export async function expectCharts(
-  page: Page,
-  names: readonly string[],
-): Promise<void> {
-  const charts = statisticCharts(page);
-  await expect(charts).toHaveCount(names.length);
-  for (const [index, name] of names.entries()) {
-    await expect(charts.nth(index)).toHaveAttribute('role', 'img');
-    await expect(charts.nth(index)).toHaveAccessibleName(name);
-  }
+/** The card in view named by its title. */
+export function statisticCard(page: Page, title: string): Locator {
+  return page.getByRole('region', { name: title, exact: true });
 }

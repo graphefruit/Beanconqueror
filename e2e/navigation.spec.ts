@@ -90,11 +90,6 @@ async function switchOnSections(page: Page, toggles: string[]): Promise<void> {
  */
 const FORMER_MENU_PAGES = [
   {
-    entry: 'Statistics',
-    url: /\/home\/profile\/statistic$/,
-    title: 'Statistics',
-  },
-  {
     entry: 'Brew fields',
     url: /\/home\/profile\/brew-parameter$/,
     title: 'Brewing Parameters',
@@ -236,7 +231,6 @@ for (const { from, to, add } of [
 }
 
 for (const { from, to, title } of [
-  { from: '/statistic', to: '/home/profile/statistic', title: 'Statistics' },
   {
     from: '/brew-parameter',
     to: '/home/profile/brew-parameter',
@@ -287,12 +281,43 @@ test('the statistics card on Home opens the statistics in the Home tab', async (
   await expect(page).toHaveURL(/\/home\/dashboard\/statistic$/);
   const homeTab = tabBar(page).getByRole('tab', { name: 'Home', exact: true });
   await expect(homeTab).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Statistics' }),
+  ).toBeVisible();
   await page
     .getByRole('banner')
-    .filter({ hasText: 'Statistics' })
-    .getByRole('button', { name: 'Back', exact: true })
+    .getByRole('button', { name: 'Back to Home' })
+    .filter({ visible: true })
     .click();
   await expect(page).toHaveURL(/\/home\/dashboard$/);
+});
+
+// The statistics have the title of a V4 list: it scrolls with the page, the bar keeps Back.
+test('the statistics open from the profile and from their former link, and lead back to the profile', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+
+  await openFromProfile(page, 'Statistics');
+  await expect(page).toHaveURL(/\/home\/profile\/statistic$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Statistics' }),
+  ).toBeVisible();
+  await expect(tabBar(page)).toBeVisible();
+  await expectProfileTabSelected(page);
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Back to Profile' })
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(/\/home\/profile$/);
+
+  await followInAppLink(page, '/statistic');
+  await expect(page).toHaveURL(/\/home\/profile\/statistic$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Statistics' }),
+  ).toBeVisible();
+  await expectProfileTabSelected(page);
 });
 
 test('the brewing parameters page still links to the preparation methods', async ({

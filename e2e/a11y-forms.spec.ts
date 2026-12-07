@@ -468,31 +468,43 @@ for (const language of ['en', 'de'] as const) {
     test('charts have a text with their title and values', async ({ page }) => {
       await start(page, language);
       await show(page, '/home/profile/statistic');
-      const statistic = page.locator('statistic');
       for (const tab of ['STATISTIC_TAB_BREWS', 'STATISTIC_TAB_BEANS']) {
-        const segment = statistic.getByRole('tab', { name: t(tab) });
-        // Ionic's segment button takes the pointer; the keyboard reaches the tab.
-        await segment.focus();
-        await page.keyboard.press('Enter');
-        const charts = visible(statistic.locator('canvas'));
-        await expect(charts.first()).toBeVisible();
-        for (const chart of await charts.all()) {
-          await expect(chart).toHaveAttribute('role', 'img');
-          await expect(chart).toHaveAccessibleName(/\S+\. \S/);
+        await page
+          .getByRole('button', { name: startsWith(`${t(tab)} `) })
+          .click();
+        await expect(
+          page.getByRole('heading', { level: 1, name: t(tab) }),
+        ).toBeVisible();
+        // A card is a region named by its title, with a sentence below it.
+        const cards = page.getByRole('region');
+        await expect(cards.first()).toBeVisible();
+        for (const card of await cards.all()) {
+          await expect(card).toHaveAccessibleName(/\S/);
+          await expect(card.getByRole('paragraph').first()).toHaveText(
+            /\S+ \S/,
+          );
         }
+        await page
+          .getByRole('button', {
+            name: t('LIST_HEAD_BACK_TO', { name: t('NAV_STATISTICS') }),
+          })
+          .click();
       }
 
-      await statistic
-        .getByRole('tab', { name: t('STATISTIC_RANGE_CUSTOM') })
-        .focus();
-      await page.keyboard.press('Enter');
+      await page
+        .getByRole('button', { name: startsWith(t('STATISTIC_RANGE')) })
+        .click();
+      await page
+        .getByRole('radio', { name: startsWith(t('STATISTIC_RANGE_CUSTOM')) })
+        .click();
+      const sheet = page.getByRole('dialog');
       await expect(
-        statistic.getByRole('button', {
+        sheet.getByRole('button', {
           name: startsWith(`${t('STATISTIC_RANGE_FROM')} `),
         }),
       ).toBeVisible();
       await expect(
-        statistic.getByRole('button', {
+        sheet.getByRole('button', {
           name: startsWith(`${t('STATISTIC_RANGE_TO')} `),
         }),
       ).toBeVisible();

@@ -169,6 +169,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   [SMOKE_SPEC]: ['@app'],
   'e2e/speech-settings.spec.ts': ['@a11y', '@brew', '@settings'],
   'e2e/standard-mill.spec.ts': ['@mill', '@data'],
+  'e2e/statistic-pages.spec.ts': ['@statistic', '@date'],
   'e2e/statistic.spec.ts': ['@statistic', '@date'],
   'e2e/suggestion-list.spec.ts': ['@bean'],
   'e2e/system-bars.spec.ts': ['@layout', '@settings'],
