@@ -87,11 +87,12 @@ test('the best brews name bean and preparation, also two of the same bean and pr
   const data = clicksDataSet();
   const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
   const overused = data.BEANS.find((bean) => bean.name === BEANS.overused)!;
+  // Above the 4 of the newer brew of Alpha, so all three are the best.
   await startWithMills(page, {
     ...data,
     BREWS: data.BREWS.map((brew) =>
       brew.mill === hand.config.uuid && brew.bean === overused.config.uuid
-        ? { ...brew, rating: 4 }
+        ? { ...brew, rating: 5 }
         : brew,
     ),
   });
