@@ -41,21 +41,31 @@ const EMPTY: TranslatedText = { key: 'STATISTIC_SAY_EMPTY', params: {} };
 
 /**
  * How many of `items` have each value, an item once per value; the most
- * first, of equal counts the one seen first. Blank values are left out.
+ * first, of equal counts the one seen first. Blank values are left out;
+ * `without` counts the items that have none but blank ones.
  */
 export function countByValue<T>(
   items: readonly T[],
   valuesOf: (item: T) => readonly (string | null | undefined)[],
-): ChartRow[] {
+): { rows: ChartRow[]; without: number } {
   const counts = new Map<string, number>();
+  let without = 0;
   for (const item of items) {
+    let counted = false;
     for (const value of new Set(valuesOf(item))) {
       if (value && value.trim() !== '') {
         counts.set(value, (counts.get(value) ?? 0) + 1);
+        counted = true;
       }
     }
+    if (!counted) {
+      without++;
+    }
   }
-  return byValue([...counts].map(([label, value]) => ({ label, value })));
+  return {
+    rows: byValue([...counts].map(([label, value]) => ({ label, value }))),
+    without,
+  };
 }
 
 /** The rows, the largest value first; equal values keep their order. */
@@ -105,8 +115,9 @@ export function restLine(
 
 /**
  * The sentence above a chart of categories, its text alternative: "41 beans
- * from 8 countries, most from Ethiopia (11)." `rows` come the largest first;
- * `total` says what they count, `max` is the highest rating there is.
+ * from 8 countries, most from Ethiopia (11)."; of several with the largest
+ * value none is named. `rows` come the largest first; `total` says what they
+ * count, `max` is the highest rating there is.
  */
 export function chartSummary(
   rows: readonly ChartRow[],
@@ -117,8 +128,9 @@ export function chartSummary(
   if (rows.length === 0) {
     return EMPTY;
   }
+  const tie = rows.length > 1 && rows[1].value === rows[0].value;
   return {
-    key: pluralKey(SAY[kind], rows.length),
+    key: tie ? `${SAY[kind]}_TIE` : pluralKey(SAY[kind], rows.length),
     params: {
       total,
       count: rows.length,
@@ -345,8 +357,11 @@ export function ratingsByCountry(
   const rows: ChartRow[] = [];
   for (const [label, list] of ratings) {
     if (list.length > 0) {
-      const average = list.reduce((sum, r) => sum + r, 0) / list.length;
-      rows.push({ label, value: Math.round(average * 100) / 100 });
+      // Rounded only when shown, so it is not rounded twice.
+      rows.push({
+        label,
+        value: list.reduce((sum, r) => sum + r, 0) / list.length,
+      });
     }
   }
   return byValue(rows);

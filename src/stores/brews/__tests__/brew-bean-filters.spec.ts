@@ -198,7 +198,7 @@ describe('filters of brews with more than one bean', () => {
 
       expect(totals.brews).toBe(2);
       expect(totals.grindWeight).toBe(36);
-      expect(totals.groundKg).toBe(0.04);
+      expect(totals.groundKg).toBeCloseTo(0.036, 10);
       expect(totals.drunk).toBe(0.6);
     });
 

@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -111,12 +112,15 @@ export class StatisticRangeSheetComponent {
     ChoiceRowsComponent<STATISTIC_RANGE_MODE>,
   );
 
+  /** Opened on the page Beans, whose all time starts with its first bean. */
+  public readonly beans = input(false);
+
   protected readonly mode = computed(() => this.range.range().mode);
   protected readonly options = computed(
     (): ChoiceRowsOption<STATISTIC_RANGE_MODE>[] => {
       const texts = this.texts();
       const now = this.now();
-      const first = this.store.firstBrewAt();
+      const first = this.store.since()[this.beans() ? 'beans' : 'others'];
       const current = this.range.range();
       return MODES.map((mode) => ({
         value: mode,

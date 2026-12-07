@@ -61,6 +61,8 @@ export class StatisticRangeRowComponent {
 
   /** A line below the period, e.g. "by roast date". */
   public readonly extra = input('');
+  /** On the page Beans, whose all time starts with its first bean. */
+  public readonly beans = input(false);
 
   /** "This year", "2026". */
   protected readonly value = computed(() => {
@@ -70,7 +72,7 @@ export class StatisticRangeRowComponent {
       texts,
       range,
       Math.floor(Date.now() / 1000),
-      this.store.firstBrewAt(),
+      this.store.since()[this.beans() ? 'beans' : 'others'],
     );
     const word = texts.translate(RANGE_WORDS[range.mode]);
     return hint ? [word, hint] : [word];
@@ -87,6 +89,7 @@ export class StatisticRangeRowComponent {
     const sheet = await this.modalController.create({
       component: StatisticRangeSheetComponent,
       cssClass: 'bq-sheet',
+      componentProps: { beans: this.beans() },
       ...(this.tablet() ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
     });
     await sheet.present();

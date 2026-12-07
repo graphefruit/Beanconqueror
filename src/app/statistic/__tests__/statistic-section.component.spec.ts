@@ -117,7 +117,7 @@ describe('StatisticSectionComponent', () => {
 
     expect(element().querySelector('app-statistic-range-row')).not.toBeNull();
     expect(texts('app-statistic-range-row p')).toEqual([
-      'All time · since March 2019',
+      'All time · since March 2025',
       'by roast date',
     ]);
     const choice = element().querySelector('[role=radiogroup]');
@@ -167,7 +167,7 @@ describe('StatisticSectionComponent', () => {
     await fixture.whenStable();
     await new Promise((resolve) => setTimeout(resolve));
     expect(bed.heard[1]).toBe(
-      'In the period: 41 beans, All time, since March 2019, by roast date.',
+      'In the period: 41 beans, All time, since March 2025, by roast date.',
     );
   });
 
@@ -192,6 +192,14 @@ describe('StatisticSectionComponent', () => {
     ]);
     expect(radios()[0].getAttribute('aria-checked')).toBe('true');
     saves.forEach((save) => save(true));
+  });
+
+  it('counts all time on the other pages since the first brew or bean', async () => {
+    await render('brews');
+
+    expect(texts('app-statistic-range-row p')).toEqual([
+      'All time · since March 2019',
+    ]);
   });
 
   it('shows only the cards in the preview, their tables closed', async () => {

@@ -131,6 +131,10 @@ export function factsInPeriod(
   return undated === 0 ? inRange : [...facts.slice(0, undated), ...inRange];
 }
 
+/**
+ * Sums are not rounded, so the totals of months add up to the whole; they are
+ * rounded only when shown.
+ */
 export interface BrewTotals {
   readonly brews: number;
   /** Beans ground in kg: the weight put in, else the ground weight. */
@@ -142,9 +146,6 @@ export interface BrewTotals {
   readonly brewTime: number;
   readonly photos: number;
 }
-
-const toKiloRounded = (grams: number): number =>
-  Math.round((grams / 1000) * 100) / 100;
 
 /** What the facts add up to, in one pass. */
 export function brewTotals(facts: readonly BrewFact[]): BrewTotals {
@@ -162,8 +163,8 @@ export function brewTotals(facts: readonly BrewFact[]): BrewTotals {
   }
   return {
     brews: facts.length,
-    groundKg: toKiloRounded(ground),
-    drunk: toKiloRounded(quantity),
+    groundKg: ground / 1000,
+    drunk: quantity / 1000,
     grindWeight,
     brewTime,
     photos,
@@ -362,6 +363,42 @@ export function spentOnBeans(
     }
   }
   return spent;
+}
+
+/**
+ * The earliest date of the beans by `field`, as the page Beans counts them:
+ * the date they were added where they have none; undefined without beans.
+ */
+export function firstBeanAt(
+  beans: readonly DatedBean[],
+  field: STATISTIC_BEAN_DATE_FIELD_ENUM,
+): number | undefined {
+  let first: number | undefined;
+  for (const bean of beans) {
+    const at = resolveBeanRangeDate(bean, field);
+    if (Number.isFinite(at) && (first === undefined || at < first)) {
+      first = at;
+    }
+  }
+  return first;
+}
+
+/**
+ * Since when all time counts, for "since March 2019": the page Beans since
+ * its first bean, the overview and the other pages since the first brew or
+ * bean, as the overview counts both; undefined without either.
+ */
+export function allTimeStart(
+  firstBrewAt: number | undefined,
+  firstBean: number | undefined,
+): { readonly beans?: number; readonly others?: number } {
+  const known = [firstBrewAt, firstBean].filter(
+    (at): at is number => at !== undefined,
+  );
+  return {
+    beans: firstBean,
+    others: known.length === 0 ? undefined : Math.min(...known),
+  };
 }
 
 /** What the charts need of a grinder or preparation method. */

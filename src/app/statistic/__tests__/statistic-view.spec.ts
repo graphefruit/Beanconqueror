@@ -110,6 +110,60 @@ describe('statistic views', () => {
     expect(view.tableMore).toBeUndefined();
   });
 
+  it('counts only the beans with a value and names the others in a sentence of their own', () => {
+    const three: BarsData = {
+      kind: 'bars',
+      category: 'country',
+      rows: [
+        { label: 'Ethiopia', value: 1 },
+        { label: 'Kenya', value: 1 },
+        { label: 'Colombia', value: 1 },
+      ],
+      without: 13,
+    };
+    const view = chartView(
+      'beans.country',
+      three,
+      context({ beans: () => 16 }),
+    );
+    expect(view.say).toBe(
+      '3 beans from 3 countries. 13 beans without a country.',
+    );
+    expect(view.table?.rows.map((row) => row.label)).toEqual([
+      'Ethiopia',
+      'Kenya',
+      'Colombia',
+    ]);
+    expect(
+      chartView(
+        'beans.roaster',
+        {
+          kind: 'bars',
+          category: 'roaster',
+          rows: [{ label: 'North', value: 2 }],
+          without: 1,
+        },
+        context({ active: true, beans: () => 3 }),
+      ).say,
+    ).toBe(
+      '2 available beans from one roaster: North. 1 available bean without a roaster.',
+    );
+    expect(
+      chartView(
+        'beans.processing',
+        { kind: 'bars', category: 'processing', rows: [], without: 16 },
+        context({ beans: () => 16 }),
+      ).say,
+    ).toBe('16 beans without a processing method.');
+    expect(
+      chartView(
+        'beans.processing',
+        { kind: 'bars', category: 'processing', rows: [], without: 9 },
+        context({ active: true, beans: () => 9 }),
+      ).say,
+    ).toBe('9 available beans without a processing method.');
+  });
+
   it('shows a rating as a star and its number, said only once with its scale', () => {
     const view = chartView(
       'beans.ratingByCountry',
@@ -466,6 +520,15 @@ describe('statistic views', () => {
       });
       expect(generalValue(texts, 'general.quantity', 1, '€').said).toBe(
         '1 litre',
+      );
+      expect(generalValue(texts, 'general.quantity', 0.9996, '€')).toEqual(
+        jasmine.objectContaining({ shown: '1\u00a0l', said: '1 litre' }),
+      );
+      expect(generalValue(texts, 'general.ground', 1.4448, '€')).toEqual(
+        jasmine.objectContaining({
+          shown: '1.44\u00a0kg',
+          said: '1.44 kilograms',
+        }),
       );
       expect(generalValue(texts, 'general.time', 3720, '€')).toEqual(
         jasmine.objectContaining({

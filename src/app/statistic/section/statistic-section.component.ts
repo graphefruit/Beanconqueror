@@ -212,7 +212,7 @@ export class StatisticSectionComponent {
           texts,
           range,
           Math.floor(Date.now() / 1000),
-          this.store.firstBrewAt(),
+          this.store.since().beans,
         ),
       ]
         .filter((part) => part !== '')

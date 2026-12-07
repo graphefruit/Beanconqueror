@@ -68,6 +68,15 @@ describe('the period of the statistics', () => {
       ).toBe('statistic-range-title');
     });
 
+    it('says since when the page Beans counts its beans', async () => {
+      fixture.componentRef.setInput('beans', true);
+      await fixture.whenStable();
+
+      expect(rows()[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'All time since March 2025',
+      );
+    });
+
     it('does not choose a period with the arrow keys', async () => {
       rows()[0].focus();
       press(rows()[0], 'ArrowDown');
@@ -184,9 +193,29 @@ describe('the period of the statistics', () => {
           component: StatisticRangeSheetComponent,
           cssClass: 'bq-sheet',
           initialBreakpoint: 1,
+          componentProps: { beans: false },
         }),
       );
       expect(present).toHaveBeenCalled();
+    });
+
+    it('says since when the page Beans counts its beans, and the sheet too', async () => {
+      bed.create.and.resolveTo({ present: () => Promise.resolve() });
+      const fixture = TestBed.createComponent(StatisticRangeRowComponent);
+      fixture.componentRef.setInput('beans', true);
+      await fixture.whenStable();
+      const row = (fixture.nativeElement as HTMLElement).querySelector(
+        'ion-item',
+      );
+
+      expect(row?.querySelector('p')?.textContent?.trim()).toBe(
+        'All time · since March 2025',
+      );
+      row?.dispatchEvent(new Event('click'));
+      await fixture.whenStable();
+      expect(bed.create).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ componentProps: { beans: true } }),
+      );
     });
   });
 });

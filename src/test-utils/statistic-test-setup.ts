@@ -150,7 +150,10 @@ export function fakeStatisticStore(settings: () => Settings) {
     ),
     beanDateField: computed(() => statistics().bean_date_field),
     cards,
-    firstBrewAt: signal(at('2019-03-02T10:00:00')),
+    since: signal({
+      beans: at('2025-03-01T10:00:00'),
+      others: at('2019-03-02T10:00:00'),
+    }),
     overview: computed(() => ({
       general: cards().general.filter((card) => card.on).length,
       brews: 995,

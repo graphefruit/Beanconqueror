@@ -8,12 +8,14 @@ import { BeanStore } from '../beans/bean.store';
 import { BrewStatsStore } from '../brews/brew-stats.store';
 import {
   addedInPeriod,
+  allTimeStart,
   BrewFact,
   BrewGroup,
   brewTotals,
   equipmentByUuid,
   equipmentName,
   factsInPeriod,
+  firstBeanAt,
   groupByPeriod,
   photosInPeriod,
   ratingsByBean,
@@ -53,6 +55,8 @@ export interface BarsData {
   readonly kind: 'bars';
   readonly category: CategoryKind;
   readonly rows: readonly ChartRow[];
+  /** The beans of the page without a value; of the charts of the beans only. */
+  readonly without?: number;
 }
 
 /** What a chart over time counts or adds up. */
@@ -134,9 +138,12 @@ export class StatisticStore {
     },
   );
 
-  /** The time of the first brew, for "since March 2019"; undefined without one. */
-  public readonly firstBrewAt = computed(
-    () => this.brewStats.facts().find((fact) => Number.isFinite(fact.at))?.at,
+  /** Since when all time counts, for "since March 2019": see `allTimeStart`. */
+  public readonly since = computed(() =>
+    allTimeStart(
+      this.brewStats.facts().find((fact) => Number.isFinite(fact.at))?.at,
+      firstBeanAt(this.beans(), this.beanDateField()),
+    ),
   );
 
   public readonly brewsInRange = computed(() =>
@@ -289,7 +296,7 @@ export class StatisticStore {
       ),
     ),
     'beans.ratingByCountry': computed(() =>
-      this.bars('rating', this.ratingRows()),
+      this.bars('rating', { rows: this.ratingRows() }),
     ),
     'preps.usage': computed(() => this.preparationBars()),
     'preps.timeline': computed(() =>
@@ -330,8 +337,11 @@ export class StatisticStore {
     };
   }
 
-  private bars(category: CategoryKind, rows: readonly ChartRow[]): BarsData {
-    return { kind: 'bars', category, rows };
+  private bars(
+    category: CategoryKind,
+    counted: Pick<BarsData, 'rows' | 'without'>,
+  ): BarsData {
+    return { kind: 'bars', category, ...counted };
   }
 
   private ratingRows(): ChartRow[] {
@@ -355,15 +365,14 @@ export class StatisticStore {
     const ids = this.preparationsUsed();
     const counts = usageCounts(this.brewsInRange(), ids, 'preparation');
     const byUuid = this.preparationsByUuid();
-    return this.bars(
-      'preparation',
-      byValue(
+    return this.bars('preparation', {
+      rows: byValue(
         ids.map((id, index) => ({
           label: equipmentName(id, byUuid, ''),
           value: counts[index],
         })),
       ),
-    );
+    });
   }
 
   /** Every method or grinder with a brew in the shown months, over them. */

@@ -36,17 +36,26 @@ describe('statistic chart rules', () => {
           [['Kenya'], ['Brazil', 'Kenya'], ['Brazil'], ['Peru', 'Peru'], []],
           (values) => values,
         ),
-      ).toEqual([
-        { label: 'Kenya', value: 2 },
-        { label: 'Brazil', value: 2 },
-        { label: 'Peru', value: 1 },
-      ]);
+      ).toEqual({
+        rows: [
+          { label: 'Kenya', value: 2 },
+          { label: 'Brazil', value: 2 },
+          { label: 'Peru', value: 1 },
+        ],
+        without: 1,
+      });
     });
 
-    it('leaves out empty values', () => {
-      expect(countByValue([['', 'Kenya', ' ']], (values) => values)).toEqual([
-        { label: 'Kenya', value: 1 },
-      ]);
+    it('leaves out empty values and counts the entries without any', () => {
+      expect(
+        countByValue(
+          [
+            ['', 'Kenya', ' '],
+            ['', null, undefined, ' '],
+          ],
+          (values) => values,
+        ),
+      ).toEqual({ rows: [{ label: 'Kenya', value: 1 }], without: 1 });
     });
   });
 
@@ -111,6 +120,42 @@ describe('statistic chart rules', () => {
         key: 'STATISTIC_SAY_PROCESSING_ONE',
         params: { total, count: 1, top: 'Washed', value: 3 },
       });
+    });
+
+    it('names no largest value when several share it', () => {
+      for (const kind of [
+        'country',
+        'processing',
+        'roaster',
+        'preparation',
+        'mill',
+      ] as const) {
+        expect(
+          chartSummary(
+            [
+              { label: 'Ethiopia', value: 1 },
+              { label: 'Kenya', value: 1 },
+              { label: 'Colombia', value: 1 },
+            ],
+            kind,
+            total,
+          ),
+        ).toEqual({
+          key: `STATISTIC_SAY_${kind.toUpperCase()}_TIE`,
+          params: { total, count: 3, top: 'Ethiopia', value: 1 },
+        });
+      }
+      expect(
+        chartSummary(
+          [
+            { label: 'Kenya', value: 4.4 },
+            { label: 'Peru', value: 4.4 },
+          ],
+          'rating',
+          undefined,
+          5,
+        ).key,
+      ).toBe('STATISTIC_SAY_RATING_TIE');
     });
 
     it('says that there is nothing without rows', () => {
@@ -409,6 +454,15 @@ describe('statistic chart rules', () => {
         { label: 'Kenya', value: 4.5 },
         { label: 'Peru', value: 3 },
       ]);
+    });
+
+    it('keeps the average unrounded, so it is rounded only once when shown', () => {
+      const [kenya] = ratingsByCountry(
+        [bean('a', 'Kenya', 4), bean('b', 'Kenya', 4.898)],
+        new Map(),
+        1,
+      );
+      expect(kenya.value).toBeCloseTo(4.449, 10);
     });
 
     it('takes the rated brews of a bean without a rating, on the scale of the beans', () => {

@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
+import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import {
   IStatisticDateRange,
@@ -10,10 +11,12 @@ import {
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import {
   addedInPeriod,
+  allTimeStart,
   brewTotals,
   equipmentByUuid,
   equipmentName,
   factsInPeriod,
+  firstBeanAt,
   groupByPeriod,
   photosInPeriod,
   ratingsByBean,
@@ -260,13 +263,33 @@ describe('statistic rules', () => {
       expect(brewTotals(toBrewFacts(stored))).toEqual({
         brews: 6,
         // 18 + 16 (put in) + 17 + 0.5 + 0 + 1 g
-        groundKg: 0.05,
+        groundKg: 0.0525,
         // 250 + 36 + 40 + 200 + 0 + 0
-        drunk: 0.53,
+        drunk: 0.526,
         grindWeight: 52,
         brewTime: 150,
         photos: 2,
       });
+    });
+
+    it('adds up without rounding, so the months add up to the whole', () => {
+      const months = [424.9, 524.9, 494.9].map((grams, month) =>
+        storedBrew(moment('2026-01-10').add(month, 'months').format(), {
+          brew_quantity: grams,
+          bean_weight_in: grams / 20,
+        }),
+      );
+      const whole = brewTotals(toBrewFacts(months));
+      const ofMonths = months.map((one) => brewTotals(toBrewFacts([one])));
+
+      expect(whole.drunk).toBeCloseTo(1.4447, 10);
+      expect(
+        ofMonths.reduce((sum, totals) => sum + totals.drunk, 0),
+      ).toBeCloseTo(whole.drunk, 10);
+      expect(whole.groundKg).toBeCloseTo(0.072235, 10);
+      expect(
+        ofMonths.reduce((sum, totals) => sum + totals.groundKg, 0),
+      ).toBeCloseTo(whole.groundKg, 10);
     });
 
     it('is 0 without brews', () => {
@@ -489,6 +512,43 @@ describe('statistic rules', () => {
 
       expect(spentOnBeans([withDate], all)).toBe(4);
       expect(read).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('since when all time counts', () => {
+  function bean(added: number, roastingDate = ''): Bean {
+    const entry = new Bean();
+    entry.roastingDate = roastingDate;
+    entry.config.unix_timestamp = added;
+    return entry;
+  }
+
+  it('finds the first bean by the date the page Beans counts by, else by the date added', () => {
+    const roasted = moment.unix(100).toISOString();
+    const beans = [bean(500), bean(300, roasted), bean(200)];
+
+    expect(firstBeanAt(beans, STATISTIC_BEAN_DATE_FIELD_ENUM.ADDED)).toBe(200);
+    expect(firstBeanAt(beans, STATISTIC_BEAN_DATE_FIELD_ENUM.ROAST)).toBe(100);
+    expect(
+      firstBeanAt([bean(500, roasted)], STATISTIC_BEAN_DATE_FIELD_ENUM.BUY),
+    ).toBe(500);
+    expect(
+      firstBeanAt([], STATISTIC_BEAN_DATE_FIELD_ENUM.ADDED),
+    ).toBeUndefined();
+  });
+
+  it('starts the page Beans with its first bean and the others with the first brew or bean', () => {
+    expect(allTimeStart(900, 300)).toEqual({ beans: 300, others: 300 });
+    expect(allTimeStart(200, 300)).toEqual({ beans: 300, others: 200 });
+    expect(allTimeStart(200, undefined)).toEqual({
+      beans: undefined,
+      others: 200,
+    });
+    expect(allTimeStart(undefined, 300)).toEqual({ beans: 300, others: 300 });
+    expect(allTimeStart(undefined, undefined)).toEqual({
+      beans: undefined,
+      others: undefined,
     });
   });
 });
