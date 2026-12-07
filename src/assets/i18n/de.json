@@ -1562,6 +1562,7 @@
         "USE_OTHER": "{{name}} verwenden",
         "USE_OTHER_A11Y": "{{name}} für diese Brühung verwenden",
         "PREP_SCALE": "Waage: {{name}}",
+        "PREP_SCALE_SAY": "Waage {{name}}",
         "FORGOTTEN_PROMOTED": "{{name}} vergessen. {{other}} verwendet jetzt: Alles"
     },
     "BLUETOOTH_SWITCH_DEVICE": "Gerät wechseln",
@@ -2608,7 +2609,6 @@
     "PREPARATION_FORM_LINK_BLUETOOTH": "Maschine · Bluetooth",
     "PREPARATION_FORM_LINK_IMPORT": "Maschine · nur Import",
     "PREPARATION_FORM_TYPE": "Typ",
-    "PREPARATION_FORM_STYLE": "Stil",
     "PREPARATION_FORM_NAME": "Name",
     "PREPARATION_FORM_TOOLS": "Zubehör",
     "PREPARATION_FORM_TOOLS_ADD": "Zubehör hinzufügen",

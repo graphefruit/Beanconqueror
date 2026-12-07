@@ -1562,6 +1562,7 @@
         "USE_OTHER": "Use {{name}}",
         "USE_OTHER_A11Y": "Use {{name}} for this brew",
         "PREP_SCALE": "Scale: {{name}}",
+        "PREP_SCALE_SAY": "Scale {{name}}",
         "FORGOTTEN_PROMOTED": "{{name}} forgotten. {{other}} is now used for: Everything"
     },
     "BLUETOOTH_SWITCH_DEVICE": "Switch device",
@@ -2608,7 +2609,6 @@
     "PREPARATION_FORM_LINK_BLUETOOTH": "Machine · Bluetooth",
     "PREPARATION_FORM_LINK_IMPORT": "Machine · import only",
     "PREPARATION_FORM_TYPE": "Type",
-    "PREPARATION_FORM_STYLE": "Style",
     "PREPARATION_FORM_NAME": "Name",
     "PREPARATION_FORM_TOOLS": "Accessories",
     "PREPARATION_FORM_TOOLS_ADD": "Add accessory",

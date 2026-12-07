@@ -368,16 +368,16 @@ export class PreparationFormComponent implements OnInit {
       : undefined;
     return setup ? scaleTitle(settings, setup.id) : '';
   });
-  /** "Brewing style, Espresso, Scale: Bookoo Themis". */
+  /** "Preparation style, Espresso, Scale Bookoo Themis". */
   protected readonly styleLabel = computed(() => {
     const scale = this.styleScale();
     const parts = [
-      this.translate.instant('PREPARATION_FORM_STYLE') as string,
+      this.translate.instant('PREPARATION_TYPE_STYLE') as string,
       this.styleName(),
     ];
     if (scale !== '') {
       parts.push(
-        this.translate.instant('SCALE_ROLE.PREP_SCALE', { name: scale }),
+        this.translate.instant('SCALE_ROLE.PREP_SCALE_SAY', { name: scale }),
       );
     }
     return parts.join(', ');
@@ -611,7 +611,7 @@ export class PreparationFormComponent implements OnInit {
     const style = await this.sheet<PREPARATION_STYLE_TYPE>(
       ChoiceSheetComponent,
       {
-        title: this.translate.instant('PREPARATION_FORM_STYLE') as string,
+        title: this.translate.instant('PREPARATION_TYPE_STYLE') as string,
         options,
         value: this.draft().style_type,
       },

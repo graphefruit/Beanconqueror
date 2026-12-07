@@ -419,7 +419,9 @@ describe('PreparationFormComponent', () => {
       show({ type: PREPARATION_TYPES.CUSTOM_PREPARATION });
       const style = () => element().querySelector('#preparation-form-style');
       // One scale: as before.
-      expect(style()?.getAttribute('aria-label')).not.toContain('Scale');
+      expect(style()?.getAttribute('aria-label')).toBe(
+        'Preparation style, Espresso',
+      );
 
       settings.scale_setups = [
         { id: 'E', role: 'espresso' },
@@ -428,8 +430,12 @@ describe('PreparationFormComponent', () => {
       show({ type: PREPARATION_TYPES.CUSTOM_PREPARATION });
 
       // The own method starts as an espresso, so it takes the scale for espresso.
+      // One word for the field everywhere; spoken without the colon.
       expect(style()?.getAttribute('aria-label')).toBe(
-        'Style, Espresso, Scale: Bookoo Themis',
+        'Preparation style, Espresso, Scale Bookoo Themis',
+      );
+      expect(style()?.querySelector('.label')?.textContent).toBe(
+        'Preparation style',
       );
       // A quiet second line below the value.
       expect(style()?.querySelector('.meta')?.textContent).toBe(
@@ -442,7 +448,12 @@ describe('PreparationFormComponent', () => {
       sheetAnswers(PREPARATION_STYLE_TYPE.FULL_IMMERSION);
       await click('#preparation-form-style');
       expect(create.calls.mostRecent().args[0]).toEqual(
-        jasmine.objectContaining({ component: ChoiceSheetComponent }),
+        jasmine.objectContaining({
+          component: ChoiceSheetComponent,
+          componentProps: jasmine.objectContaining({
+            title: 'Preparation style',
+          }),
+        }),
       );
 
       sheetAnswers(PREPARATION_TYPES.PORTAFILTER);
