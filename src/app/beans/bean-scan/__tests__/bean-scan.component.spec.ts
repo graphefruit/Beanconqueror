@@ -173,7 +173,7 @@ describe('BeanScanComponent', () => {
     // Ionic moves the name of ion-button to the button in its shadow root.
     return [...element().querySelectorAll<HTMLElement>('ion-button')].find(
       (candidate) =>
-        candidate.textContent.trim() === name ||
+        candidate.textContent.replace(/\s+/g, ' ').trim() === name ||
         (candidate.getAttribute('aria-label') ??
           candidate.shadowRoot
             ?.querySelector('button')
@@ -382,7 +382,7 @@ describe('BeanScanComponent', () => {
       expect(text('.nfc-text')).toBe('NFC is off');
       expect(nfc.reading).toBeFalse();
 
-      button('Open settings').click();
+      button('Open settings, NFC').click();
       await settle();
       expect(nfc.settingsOpened).toBe(1);
 
@@ -401,8 +401,8 @@ describe('BeanScanComponent', () => {
 
     it('moves focus to the row once NFC is on and its button is gone', async () => {
       await open();
-      focus(button('Open settings'));
-      button('Open settings').click();
+      focus(button('Open settings, NFC'));
+      button('Open settings, NFC').click();
       await settle();
 
       nfc.switchState('on');
@@ -411,24 +411,17 @@ describe('BeanScanComponent', () => {
       expect(document.activeElement).toBe(element().querySelector('.nfc-text'));
     });
 
-    it('tells the two "Open settings" apart by what they belong to', async () => {
+    it('tells the two "Open settings" apart in their names', async () => {
       camera.permission = 'denied';
       await open();
 
-      const [cameraSettings, nfcSettings] = [
-        ...element().querySelectorAll<HTMLElement>('ion-button'),
-      ].filter((candidate) => candidate.textContent.trim() === 'Open settings');
-      const describedBy = (host: HTMLElement) =>
-        host.getAttribute('aria-describedby') ??
-        host.shadowRoot
-          ?.querySelector('button')
-          ?.getAttribute('aria-describedby');
-      expect(
-        element().querySelector(`#${describedBy(cameraSettings)}`)?.textContent,
-      ).toContain('Camera not allowed.');
-      expect(
-        element().querySelector(`#${describedBy(nfcSettings)}`)?.textContent,
-      ).toContain('NFC is off');
+      // The name comes from the text slotted into the button. An ID reference
+      // would not reach the button in Ionic's shadow root.
+      const names = [...element().querySelectorAll<HTMLElement>('ion-button')]
+        .map((candidate) => candidate.textContent.replace(/\s+/g, ' ').trim())
+        .filter((name) => name.startsWith('Open settings'));
+      expect(names).toEqual(['Open settings, camera', 'Open settings, NFC']);
+      expect(element().querySelector('[aria-describedby]')).toBeNull();
     });
 
     it('does not read while "Enter code" is open, only after', async () => {
@@ -588,7 +581,7 @@ describe('BeanScanComponent', () => {
         camera.permission = 'granted';
         return Promise.resolve({ camera: 'granted' });
       });
-      button('Open settings').click();
+      button('Open settings, camera').click();
       await settle();
 
       expect(camera.requestPermissions).toHaveBeenCalledOnceWith(
@@ -612,7 +605,7 @@ describe('BeanScanComponent', () => {
         return Promise.resolve({ camera: 'granted' });
       });
 
-      button('Open settings').click();
+      button('Open settings, camera').click();
       await settle();
 
       expect(camera.start).toHaveBeenCalledTimes(1);
@@ -625,9 +618,9 @@ describe('BeanScanComponent', () => {
         camera.permission = 'granted';
         return Promise.resolve({ camera: 'granted' });
       });
-      focus(button('Open settings'));
+      focus(button('Open settings, camera'));
 
-      button('Open settings').click();
+      button('Open settings, camera').click();
       await settle();
 
       expect(document.activeElement).toBe(

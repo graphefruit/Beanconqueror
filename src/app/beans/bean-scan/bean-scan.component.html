@@ -23,8 +23,10 @@
       @case ('denied') {
         <div class="blocked">
           <ion-icon name="camera-outline" aria-hidden="true" />
-          <p id="bean-scan-camera-denied">{{ 'SCAN_CAMERA_DENIED' | translate }}</p>
-          <ion-button class="bq-text" fill="clear" aria-describedby="bean-scan-camera-denied" (click)="allowCamera()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
+          <p>{{ 'SCAN_CAMERA_DENIED' | translate }}</p>
+          <!-- Each "Open settings" names its part in hidden text: an ID reference
+            would not reach the button in Ionic's shadow root. -->
+          <ion-button class="bq-text" fill="clear" (click)="allowCamera()">{{ 'SCAN_OPEN_SETTINGS' | translate }}<span class="visually-hidden">, {{ 'SCAN_SETTINGS_CAMERA' | translate }}</span></ion-button>
         </div>
       }
       @case ('failed') {
@@ -54,7 +56,7 @@
   @if (row(); as nfc) {
     <div class="nfc" [class.warn]="nfc.warn">
       <ion-icon name="beanconqueror-nfc-logo" aria-hidden="true" />
-      <p class="nfc-text" id="bean-scan-nfc-text" tabindex="-1">
+      <p class="nfc-text" tabindex="-1">
         <span>{{ nfc.text | translate }}</span>
         @if (nfc.detail) {
           <span class="nfc-detail">{{ nfc.detail | translate }}</span>
@@ -65,7 +67,7 @@
           <ion-button class="bq-secondary read" fill="outline" (click)="readNfc()">{{ 'SCAN_NFC_READ' | translate }}</ion-button>
         }
         @case ('settings') {
-          <ion-button class="bq-text" fill="clear" aria-describedby="bean-scan-nfc-text" (click)="openNfcSettings()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
+          <ion-button class="bq-text" fill="clear" (click)="openNfcSettings()">{{ 'SCAN_OPEN_SETTINGS' | translate }}<span class="visually-hidden">, {{ 'SCAN_SETTINGS_NFC' | translate }}</span></ion-button>
         }
       }
     </div>

@@ -64,7 +64,9 @@ test.describe('on Android', () => {
 
     await openScan(page, 'Scan pack, camera or NFC');
     await expect(page.getByText('NFC is off')).toBeVisible();
-    await page.getByRole('button', { name: 'Open settings' }).click();
+    await page
+      .getByRole('button', { name: 'Open settings, NFC', exact: true })
+      .click();
     expect(await native.calls()).toContainEqual({
       plugin: 'CapacitorNfc',
       method: 'showSettings',
@@ -122,8 +124,9 @@ test('without NFC and camera, "Enter code" still loads a code', async ({
 
   await openScan(page, 'Scan pack, camera');
   await expect(page.getByText('Camera not allowed.')).toBeVisible();
+  // Screen readers hear which part the settings are for.
   await expect(
-    page.getByRole('button', { name: 'Open settings' }),
+    page.getByRole('button', { name: 'Open settings, camera', exact: true }),
   ).toBeVisible();
   await expect(page.getByText('NFC: hold your phone to the tin')).toHaveCount(
     0,

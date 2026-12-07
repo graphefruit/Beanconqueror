@@ -2317,6 +2317,8 @@
     "SCAN_CAMERA_FAILED": "Die Kamera startet nicht.",
     "SCAN_CAMERA_CANNOT_READ": "Die Kamera kann auf diesem Gerät keine Codes lesen. Gib den Code ein.",
     "SCAN_OPEN_SETTINGS": "Einstellungen öffnen",
+    "SCAN_SETTINGS_CAMERA": "Kamera",
+    "SCAN_SETTINGS_NFC": "NFC",
     "SCAN_CAMERA_SETTINGS_TITLE": "Kamera erlauben",
     "SCAN_CAMERA_SETTINGS_MESSAGE": "Erlaube BeanConqueror in den Einstellungen die Kamera, um Codes zu scannen.",
     "SCAN_NO_CODE": "Noch kein Code im Bild. Du kannst den Code auch eingeben.",
