@@ -42,10 +42,12 @@ async function fakeCamera(
   });
 }
 
+/** The NFC adapter of the device; `switchTo` is NFC switched on or off in the system. */
 async function fakeNfc(
   native: NativeBoundary,
-  status: NfcStatus | 'none',
-): Promise<void> {
+  initial: NfcStatus | 'none',
+): Promise<{ switchTo(status: NfcStatus): Promise<void> }> {
+  let status = initial;
   await native.mockCapacitor<CapacitorNfcPlugin>('CapacitorNfc', {
     isSupported: () => ({ supported: status !== 'none' }),
     getStatus: () => ({ status: status === 'none' ? 'NO_NFC' : status }),
@@ -57,6 +59,15 @@ async function fakeNfc(
     stopScanning: () => undefined,
     showSettings: () => undefined,
   });
+  return {
+    switchTo: (next) => {
+      status = next;
+      return native.emit('CapacitorNfc', 'nfcStateChange', {
+        status: next,
+        enabled: next === 'NFC_OK',
+      });
+    },
+  };
 }
 
 async function openScan(page: Page, name: string): Promise<void> {
@@ -111,7 +122,7 @@ test.describe('on Android', () => {
     native,
   }) => {
     await fakeCamera(native);
-    await fakeNfc(native, 'NFC_DISABLED');
+    const nfc = await fakeNfc(native, 'NFC_DISABLED');
     await startWithSkippedFirstRun(page);
 
     await openScan(page, 'Scan pack, camera or NFC');
@@ -123,10 +134,7 @@ test.describe('on Android', () => {
       mocked: true,
     });
 
-    await native.emit('CapacitorNfc', 'nfcStateChange', {
-      status: 'NFC_OK',
-      enabled: true,
-    });
+    await nfc.switchTo('NFC_OK');
     await expect(page.getByText('Ready, reading along')).toBeVisible();
   });
 });
@@ -179,7 +187,11 @@ test('without NFC and camera, "Enter code" still loads a code', async ({
   );
 
   await page.getByRole('button', { name: 'Enter code' }).click();
-  const field = page.getByRole('textbox', { name: 'Code or link' });
+  const field = page.getByRole('textbox', {
+    name: 'Code or link',
+    // Ionic clones the field while it scrolls it into view.
+    disabled: false,
+  });
   await expect(field).toBeFocused();
   await field.fill('hello');
   await page.getByRole('button', { name: 'Load' }).click();

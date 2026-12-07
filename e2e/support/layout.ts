@@ -189,10 +189,12 @@ export async function measureSheet(page: Page): Promise<SheetPanel> {
 /** Opens the menu sheet of the first bean card; needs a bean (startWithFirstBrew). */
 export async function openBeanMenuSheet(page: Page): Promise<void> {
   await openTab(page, 'Beans');
+  // From the keyboard: on a phone turned sideways the tab bar covers the button.
   await page
     .getByRole('button', { name: /^More actions for / })
     .first()
-    .click();
+    .focus();
+  await page.keyboard.press('Enter');
   await expect(
     page.locator('ion-modal.modal-sheet').getByRole('menuitem').first(),
   ).toBeVisible();
