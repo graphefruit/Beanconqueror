@@ -1,6 +1,6 @@
 @if(choosenPreparation && baristamode === false) {
   <!-- One list of fields without sections. The machine and the devices with the graph are blocks, no fields: they stay at their
-       place right after the recipe, so a new layout never creates them anew. -->
+       place before the first measured field, so a new layout never creates them anew. -->
   @if(fields().before.length > 0) {
     <ion-card class="popover brew-fields" style="display:flex; flex-direction: column;">
       @for(field of fields().before; track field) {

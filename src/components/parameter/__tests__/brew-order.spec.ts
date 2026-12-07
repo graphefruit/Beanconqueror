@@ -43,9 +43,10 @@ describe('brew order', () => {
       'attachments',
       'set_custom_brew_time',
     ]);
-    // Time of the brew and photos are not preset.
+    // Time of the brew and photos are not preset; the others follow in the
+    // order of the parts.
     expect(preset.length).toBe(24);
-    expect(preset[0].key).toBe('bean_type');
+    expect(preset[0].key).toBe('grind_size');
   });
 
   it('fixes the fields that are always there, the brew quantity of an espresso as well', () => {

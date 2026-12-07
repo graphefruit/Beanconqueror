@@ -65,7 +65,9 @@ describe('brewFieldLayout', () => {
     settings = new Settings();
   });
 
-  it('lists the stored parts one after the other without sections, the blocks after the recipe', () => {
+  it('lists the stored parts one after the other without sections, the blocks before the first measured field', () => {
+    // The blocks stand where "While brewing" began, for a filter method and
+    // an espresso alike.
     expect(brewFieldLayout(BREW_FORM_FIELDS, settings, filterMethod())).toEqual(
       [
         'bean_type',
@@ -74,19 +76,16 @@ describe('brewFieldLayout', () => {
         'grind_size',
         'method_of_preparation',
         'brew_temperature',
+        'blocks',
         'brew_time',
         'coffee_blooming_time',
-        // The amount of water is the last shown recipe field.
         'brew_quantity',
-        'blocks',
         'brew_beverage_quantity',
         'rating',
         'note',
         'set_custom_brew_time',
       ],
     );
-    // An espresso shows no amount of water: the blocks follow the
-    // temperature, where the machine stood before.
     expect(
       brewFieldLayout(BREW_FORM_FIELDS, settings, espressoMethod()),
     ).toEqual([
@@ -108,15 +107,23 @@ describe('brewFieldLayout', () => {
     ]);
   });
 
+  it('orders equal numbers like the brew form, whose table holds every parameter once', () => {
+    const parameters = BREW_FORM_FIELDS.filter(
+      (entry) => entry.key === entry.sortedAs && entry.key !== 'blocks',
+    ).map((entry) => entry.key);
+
+    expect(readBrewFieldOrder({})).toEqual(parameters as BrewOrderField[]);
+  });
+
   it('sorts the brew form of a new installation by topic', () => {
     Object.assign(settings.brew_order, newInstallBrewOrder());
 
     expect(brewFieldLayout(BREW_FORM_FIELDS, settings, filterMethod())).toEqual(
       [
         'bean_type',
+        'method_of_preparation',
         'mill',
         'grind_size',
-        'method_of_preparation',
         'grind_weight',
         'brew_quantity',
         'brew_temperature',
@@ -143,7 +150,13 @@ describe('brewFieldLayout', () => {
 
     const form = brewFieldLayout(BREW_FORM_FIELDS, settings, filterMethod());
 
-    expect(form.slice(0, 3)).toEqual(['rating', 'brew_time', 'bean_type']);
+    // The brew time is the first measured field, so the blocks precede it.
+    expect(form.slice(0, 4)).toEqual([
+      'rating',
+      'blocks',
+      'brew_time',
+      'grind_size',
+    ]);
   });
 
   it('applies the switches and the order of a preparation with custom parameters', () => {
@@ -158,13 +171,13 @@ describe('brewFieldLayout', () => {
     setOrder(settings, 'before', { grind_size: 0 });
 
     // The brew temperature and the bean share the number 1: the order of
-    // the class decides.
+    // the brew form decides.
     expect(
       brewFieldLayout(BREW_FORM_FIELDS, settings, preparation).slice(0, 6),
     ).toEqual([
       'water',
-      'bean_type',
       'brew_temperature',
+      'bean_type',
       'grind_weight',
       'mill',
       'method_of_preparation',
@@ -205,9 +218,12 @@ describe('brewFieldLayout', () => {
           }
           const context = `${key}, custom parameters: ${custom}`;
           const shown = brewFieldLayout(table, globalSettings, preparation);
-          // Only entries placed with the same parameter (the graph with the
-          // brew time) can come first.
-          const first = shown.slice(0, shown.indexOf(key));
+          // Only the blocks, before a measured field, and entries placed
+          // with the same parameter (the graph with the brew time) can come
+          // first.
+          const first = shown
+            .slice(0, shown.indexOf(key))
+            .filter((entry) => entry !== 'blocks');
           expect(shown).withContext(context).toContain(key);
           for (const entry of first) {
             expect(table.find((each) => each.key === entry).sortedAs)
@@ -225,30 +241,50 @@ describe('brewFieldLayout', () => {
     }
   });
 
-  it('keeps the blocks out of the list and right after the last shown field of bean, grind and recipe', () => {
+  it('keeps the blocks out of the list and right before the first shown measured field', () => {
     switchAllOn(settings);
-    const moved = movedBrewFields(
-      readBrewFieldOrder(newInstallBrewOrder()),
-      0,
-      25,
-    );
-    sortAs(settings, moved);
+    const order = readBrewFieldOrder(newInstallBrewOrder());
+    sortAs(settings, movedBrewFields(order, order.indexOf('tds'), 0));
 
     const form = brewFieldLayout(BREW_FORM_FIELDS, settings, filterMethod());
 
-    // The bean went last, so the blocks follow it.
-    expect(form.slice(-2)).toEqual(['bean_type', 'blocks']);
+    // The TDS went first, so the blocks precede it.
+    expect(form.slice(0, 3)).toEqual([
+      'blocks',
+      'tds',
+      'calculated_extraction_yield',
+    ]);
 
-    settings.manage_parameters.bean_type = false;
-    const withoutBean = brewFieldLayout(
+    settings.manage_parameters.tds = false;
+    const withoutTds = brewFieldLayout(
       BREW_FORM_FIELDS,
       settings,
       filterMethod(),
     );
-    expect(withoutBean[withoutBean.indexOf('blocks') - 1]).toBe(
+    const blocks = withoutTds.indexOf('blocks');
+    expect(withoutTds.slice(blocks - 1, blocks + 2)).toEqual([
       'coffee_concentration',
-    );
-    expect(withoutBean.filter((key) => key === 'blocks').length).toBe(1);
+      'blocks',
+      'brew_time',
+    ]);
+    expect(withoutTds.filter((key) => key === 'blocks').length).toBe(1);
+  });
+
+  it('places the blocks after the last field when no measured field is shown', () => {
+    for (const key of [
+      'brew_time',
+      'coffee_blooming_time',
+      'coffee_first_drip_time',
+      'brew_temperature_time',
+      'brew_beverage_quantity',
+      'tds',
+    ]) {
+      switches(settings)[key] = false;
+    }
+
+    const form = brewFieldLayout(BREW_FORM_FIELDS, settings, filterMethod());
+
+    expect(form.slice(-3)).toEqual(['note', 'set_custom_brew_time', 'blocks']);
   });
 
   it('places the machine of the details like the blocks of the form', () => {

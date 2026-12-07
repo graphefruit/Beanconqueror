@@ -84,7 +84,7 @@ export const EMPTY_BREW_FIELD_LAYOUT: BrewFieldLayout = [];
 
 /**
  * The blocks of machine and devices: no field, so they cannot be moved; they
- * stand right after the last field about bean, grind or recipe.
+ * stand right before the first measured field.
  */
 const BLOCKS: BrewFieldEntry = { key: 'blocks', sortedAs: BLOCKS_PLACE };
 

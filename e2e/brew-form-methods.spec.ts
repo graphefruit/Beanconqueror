@@ -105,7 +105,7 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   await expect(button(page, 'Brew options')).toBeVisible();
   await expect(button(page, 'Tare scale')).toHaveCount(0);
 
-  // A connected machine is a block right after the last field of the recipe, before the time; the
+  // A connected machine is a block right before the first measured field, the time; the
   // toolbar shows its connection in the add and the edit form alike.
   const sanremo = kind === 'sanremo';
   await shown(heading(page, SANREMO_GROUP), sanremo);

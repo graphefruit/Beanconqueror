@@ -7,7 +7,7 @@
 </ion-header>
 @if(loaded()) {
 <ion-content>
-  <!-- One list of fields without sections; the machine stands right after the recipe, like in the brew form. -->
+  <!-- One list of fields without sections; the machine stands before the first measured field, like in the brew form. -->
   @if(fields().before.length > 0) {
     <ion-card class="popover brew-fields"
               style="display:flex; flex-direction: column;">

@@ -466,32 +466,16 @@ describe('BrewBrewingComponent field order', () => {
     }
   }
 
-  /**
-   * Sorts a timer before or after the blocks, as saved in the settings: the
-   * blocks follow the brew temperature, the last field of the recipe.
-   */
-  function sortToSideOfBlocks(
-    _stored: StoredTimer,
-    _side: 'before' | 'after',
-  ): void {
-    settings.manage_parameters.brew_temperature = true;
-    const rest = BREW_ORDER_FIELDS.filter(
-      (key) => key !== _stored.parameter && key !== 'brew_temperature',
-    );
+  /** Sorts a timer first, as saved in the settings. */
+  function sortFirst(_stored: StoredTimer): void {
     Object.assign(
       settings.brew_order,
-      writtenBrewOrder(
-        _side === 'before'
-          ? [_stored.parameter, 'brew_temperature', ...rest]
-          : ['brew_temperature', _stored.parameter, ...rest],
-      ),
+      writtenBrewOrder([
+        _stored.parameter,
+        ...BREW_ORDER_FIELDS.filter((key) => key !== _stored.parameter),
+      ]),
     );
     sendSettings();
-
-    const around = rowsAround();
-    expect(around[_side].map(labelOf))
-      .withContext(_stored.name)
-      .toContain(_stored.label);
   }
 
   /** Expects a timer to show the time stored for it, which is unchanged. */
@@ -512,8 +496,8 @@ describe('BrewBrewingComponent field order', () => {
       .toEqual([_stored.seconds, _stored.milliseconds]);
   }
 
-  it('renders the fields in the configured order as one list, the blocks with the graph after the recipe', () => {
-    // Without a field of bean, grind or recipe the blocks come first.
+  it('renders the fields in the configured order as one list, the blocks with the graph before the first measured field', () => {
+    // The blocks stand before the first measured field.
     expect(rowsAround().before).toEqual([]);
     expect(labels()).toEqual([
       'BREW_DATA_TEMPERATURE_TIME',
@@ -718,18 +702,20 @@ describe('BrewBrewingComponent field order', () => {
   });
 
   for (const stored of STORED_TIMERS) {
-    it(`shows the stored ${stored.name} when its timer changes sides at the blocks`, () => {
+    it(`keeps the stored ${stored.name} after the blocks, also when its timer is sorted first`, () => {
       chooseEspressoMethod();
-      sortToSideOfBlocks(stored, 'before');
-      storeTimes();
+      const timer = stored.timer();
 
-      // The fields on either side of the blocks are rendered apart, so a
-      // timer that changes sides is created anew.
-      sortToSideOfBlocks(stored, 'after');
-      expectStoredTimeShown(stored, 'sorted after the blocks');
-
-      sortToSideOfBlocks(stored, 'before');
-      expectStoredTimeShown(stored, 'sorted before the blocks again');
+      // A measured field never stands before the blocks, so a move never
+      // creates its timer anew.
+      sortFirst(stored);
+      expect(rowsAround().before.map(labelOf))
+        .withContext(stored.name)
+        .toEqual([]);
+      expect(rowsAround().after.map(labelOf)[0])
+        .withContext(stored.name)
+        .toBe(stored.label);
+      expect(stored.timer()).withContext(stored.name).toBe(timer);
     });
 
     it(`shows the stored ${stored.name} when its timer is shown again`, () => {

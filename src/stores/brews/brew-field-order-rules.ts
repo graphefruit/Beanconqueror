@@ -12,22 +12,26 @@
 /** The parts of the stored order. */
 export type BrewPhase = 'before' | 'while' | 'after';
 
-/** The fields of each part, in the order of the class. */
+/**
+ * The fields of each part, in the order of the brew form with sections
+ * (`BREW_FORM_FIELDS`): it decided between equal numbers, which a move in 8.x
+ * (numbers from 0) and a field missing in an old method give.
+ */
 const PARTS = {
   before: [
-    'bean_type',
-    'bean_weight_in',
-    'grind_weight',
-    'mill',
     'grind_size',
-    'mill_timer',
-    'mill_speed',
-    'method_of_preparation',
-    'method_of_preparation_tool',
+    'grind_weight',
     'brew_temperature',
-    'water',
-    'vessel',
+    'method_of_preparation',
+    'bean_type',
+    'mill',
+    'mill_speed',
+    'mill_timer',
     'pressure_profile',
+    'method_of_preparation_tool',
+    'water',
+    'bean_weight_in',
+    'vessel',
   ],
   while: [
     'brew_temperature_time',
@@ -36,13 +40,13 @@ const PARTS = {
     'coffee_first_drip_time',
   ],
   after: [
+    'brew_quantity',
     'coffee_type',
     'coffee_concentration',
-    'brew_quantity',
-    'brew_beverage_quantity',
-    'tds',
     'rating',
     'note',
+    'brew_beverage_quantity',
+    'tds',
     'set_custom_brew_time',
     'attachments',
   ],
@@ -53,7 +57,7 @@ const PHASES: readonly BrewPhase[] = ['before', 'while', 'after'];
 /** A field with a place in the order. */
 export type BrewOrderField = (typeof PARTS)[BrewPhase][number];
 
-/** Every field, in the order of the class. */
+/** Every field, in the order of the parts. */
 export const BREW_ORDER_FIELDS: readonly BrewOrderField[] = PHASES.flatMap(
   (phase) => PARTS[phase],
 );
@@ -68,7 +72,8 @@ export function isBrewOrderField(value: unknown): value is BrewOrderField {
 
 /**
  * What a field is about. Only orders the default of a new installation and
- * places the blocks of the brew form; never stored, never shown.
+ * places the blocks of the brew form before the first measured field; never
+ * stored, never shown.
  */
 export type BrewFieldTopic =
   'bean' | 'grind' | 'recipe' | 'measured' | 'rating';
@@ -78,11 +83,11 @@ export const BREW_FIELD_TOPIC: Readonly<
 > = {
   bean_type: 'bean',
   bean_weight_in: 'bean',
+  method_of_preparation: 'bean',
   mill: 'grind',
   grind_size: 'grind',
   mill_timer: 'grind',
   mill_speed: 'grind',
-  method_of_preparation: 'recipe',
   method_of_preparation_tool: 'recipe',
   pressure_profile: 'recipe',
   grind_weight: 'recipe',
@@ -104,15 +109,19 @@ export const BREW_FIELD_TOPIC: Readonly<
   attachments: 'rating',
 };
 
-/** The order of a new installation: by topic, in this order within each. */
+/**
+ * The order of a new installation: by topic, in this order within each. The
+ * method of preparation stands before the grinder: changing it changes the
+ * fields shown, and only those below it move.
+ */
 export const DEFAULT_BREW_FIELD_ORDER: readonly BrewOrderField[] = [
   'bean_type',
   'bean_weight_in',
+  'method_of_preparation',
   'mill',
   'grind_size',
   'mill_timer',
   'mill_speed',
-  'method_of_preparation',
   'method_of_preparation_tool',
   'pressure_profile',
   'grind_weight',
@@ -159,7 +168,7 @@ function numberOf(part: unknown, key: string): number {
   return Number.isInteger(value) ? (value as number) : 0;
 }
 
-/** The fields of a part by their numbers; equal numbers keep the class order. */
+/** The fields of a part by their numbers; equal numbers keep the part's order. */
 function partOrder(order: StoredBrewOrder, phase: BrewPhase): BrewOrderField[] {
   const part = order[phase];
   return [...PARTS[phase]].sort(
@@ -213,7 +222,7 @@ export function readBrewFieldOrder(order: StoredBrewOrder): BrewOrderField[] {
 
 /**
  * What to store for `fields`: the list with every known field once (missing
- * ones at the end in the order of the class) and the parts numbered from 1 in
+ * ones at the end in the order of the parts) and the parts numbered from 1 in
  * the same relative order.
  */
 export function writtenBrewOrder(fields: readonly unknown[]): WrittenBrewOrder {
@@ -252,25 +261,16 @@ export function movedBrewFields<T>(
   return moved;
 }
 
-const BEFORE_BLOCKS: ReadonlySet<BrewFieldTopic> = new Set([
-  'bean',
-  'grind',
-  'recipe',
-]);
-
 /**
  * How many of the shown `fields` stand before the blocks of the brew form
- * (machine and devices): all up to the last one about the bean, the grind or
- * the recipe. Entries that are no field count for nothing.
+ * (machine and devices): all before the first measured one, or all when none
+ * is. With the old default that is where "While brewing" began.
  */
 export function brewBlocksPlace(fields: readonly string[]): number {
-  for (let index = fields.length - 1; index >= 0; index--) {
-    const topic = BREW_FIELD_TOPIC[fields[index] as BrewOrderField];
-    if (BEFORE_BLOCKS.has(topic)) {
-      return index + 1;
-    }
-  }
-  return 0;
+  const measured = fields.findIndex(
+    (key) => BREW_FIELD_TOPIC[key as BrewOrderField] === 'measured',
+  );
+  return measured < 0 ? fields.length : measured;
 }
 
 /** The order the settings of a new installation start with. */

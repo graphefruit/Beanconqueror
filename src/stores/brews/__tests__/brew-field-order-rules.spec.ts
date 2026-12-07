@@ -44,15 +44,52 @@ const CLASS_ORDER: BrewOrderField[] = [
   'attachments',
 ];
 
-/** The order of a new installation by topic (bean, grind, recipe, measured, rating). */
+/**
+ * The order of the brew form before the sections were dropped: the parts one
+ * after the other, each in the order of `BREW_FORM_FIELDS`. It decides
+ * between equal numbers.
+ */
+const FORM_ORDER: BrewOrderField[] = [
+  'grind_size',
+  'grind_weight',
+  'brew_temperature',
+  'method_of_preparation',
+  'bean_type',
+  'mill',
+  'mill_speed',
+  'mill_timer',
+  'pressure_profile',
+  'method_of_preparation_tool',
+  'water',
+  'bean_weight_in',
+  'vessel',
+  'brew_temperature_time',
+  'brew_time',
+  'coffee_blooming_time',
+  'coffee_first_drip_time',
+  'brew_quantity',
+  'coffee_type',
+  'coffee_concentration',
+  'rating',
+  'note',
+  'brew_beverage_quantity',
+  'tds',
+  'set_custom_brew_time',
+  'attachments',
+];
+
+/**
+ * The order of a new installation by topic: bean and method of preparation,
+ * grind, recipe, measured, rating.
+ */
 const NEW_INSTALL_ORDER: BrewOrderField[] = [
   'bean_type',
   'bean_weight_in',
+  'method_of_preparation',
   'mill',
   'grind_size',
   'mill_timer',
   'mill_speed',
-  'method_of_preparation',
   'method_of_preparation_tool',
   'pressure_profile',
   'grind_weight',
@@ -159,7 +196,7 @@ describe('brew field order rules', () => {
       ]);
     });
 
-    it('reads numbers from 0 after a move, and a missing number as 0 in the order of the class', () => {
+    it('reads numbers from 0 after a move, and a missing number as 0', () => {
       const order = stored();
       order.while = movedIn8x(order.while, 1, 3);
       delete order.before.vessel;
@@ -176,11 +213,32 @@ describe('brew field order rules', () => {
       ]);
     });
 
+    it('orders equal numbers like the brew form did, not like the class', () => {
+      const order = stored();
+      // An old method without the bean weight in, whose grind size 8.x
+      // moved to the top: both read as 0.
+      delete order.before.bean_weight_in;
+      order.before = movedIn8x(
+        order.before,
+        Object.keys(order.before).indexOf('grind_size'),
+        0,
+      );
+      expect(order.before.grind_size).toBe(0);
+
+      const read = readBrewFieldOrder(order);
+
+      expect(read.slice(0, 3)).toEqual([
+        'grind_size',
+        'bean_weight_in',
+        'bean_type',
+      ]);
+    });
+
     it('reads parts that are missing or no objects as all 0', () => {
       expect(
         readBrewFieldOrder({ before: null, while: 'x', after: undefined }),
-      ).toEqual(CLASS_ORDER);
-      expect(readBrewFieldOrder({})).toEqual(CLASS_ORDER);
+      ).toEqual(FORM_ORDER);
+      expect(readBrewFieldOrder({})).toEqual(FORM_ORDER);
     });
 
     it('takes a valid flat list, across the parts', () => {
@@ -270,11 +328,11 @@ describe('brew field order rules', () => {
       expect(read).toEqual([
         'bean_type',
         'bean_weight_in',
+        'method_of_preparation',
         'mill',
         'grind_size',
         'mill_timer',
         'mill_speed',
-        'method_of_preparation',
         'method_of_preparation_tool',
         'pressure_profile',
         'grind_weight',
@@ -318,11 +376,11 @@ describe('brew field order rules', () => {
       expect(written.before).toEqual({
         bean_type: 1,
         bean_weight_in: 2,
-        mill: 3,
-        grind_size: 4,
-        mill_timer: 5,
-        mill_speed: 6,
-        method_of_preparation: 7,
+        method_of_preparation: 3,
+        mill: 4,
+        grind_size: 5,
+        mill_timer: 6,
+        mill_speed: 7,
         method_of_preparation_tool: 8,
         pressure_profile: 9,
         grind_weight: 10,
@@ -368,7 +426,7 @@ describe('brew field order rules', () => {
 
       expect(written.fields).toEqual([
         'note',
-        ...CLASS_ORDER.filter((key) => key !== 'note'),
+        ...FORM_ORDER.filter((key) => key !== 'note'),
       ]);
       expect(written.after.note).toBe(1);
     });
@@ -397,7 +455,7 @@ describe('brew field order rules', () => {
 
   describe('new installation and topics', () => {
     it('knows every field of the stored order', () => {
-      expect([...BREW_ORDER_FIELDS]).toEqual(CLASS_ORDER);
+      expect([...BREW_ORDER_FIELDS]).toEqual(FORM_ORDER);
       expect(Object.keys(BREW_FIELD_TOPIC).sort()).toEqual(
         [...CLASS_ORDER].sort(),
       );
@@ -412,23 +470,30 @@ describe('brew field order rules', () => {
         (key) => BREW_FIELD_TOPIC[key],
       );
       expect(topics).toEqual([
-        ...Array(2).fill('bean'),
+        ...Array(3).fill('bean'),
         ...Array(4).fill('grind'),
-        ...Array(10).fill('recipe'),
+        ...Array(9).fill('recipe'),
         ...Array(6).fill('measured'),
         ...Array(4).fill('rating'),
       ]);
     });
 
-    it('places the blocks right after the last field of bean, grind and recipe', () => {
+    it('places the blocks right before the first measured field', () => {
       // After "Coffee concentration", before "Time".
       expect(brewBlocksPlace(NEW_INSTALL_ORDER)).toBe(16);
-      // The old default ends the recipe with the amount of water.
-      expect(brewBlocksPlace(CLASS_ORDER)).toBe(20);
+      // The old default: where "While brewing" began, before the
+      // temperature time; type, concentration and water follow later.
+      expect(brewBlocksPlace(CLASS_ORDER)).toBe(13);
       expect(
         brewBlocksPlace(['rating', 'brew_time', 'bean_type', 'note']),
-      ).toBe(3);
-      expect(brewBlocksPlace(['rating', 'note'])).toBe(0);
+      ).toBe(1);
+      expect(brewBlocksPlace(['tds', 'rating'])).toBe(0);
+    });
+
+    it('places the blocks after the last field when none is measured', () => {
+      expect(brewBlocksPlace(['rating', 'bean_type', 'note'])).toBe(3);
+      expect(brewBlocksPlace(['graph', 'blocks'])).toBe(2);
+      expect(brewBlocksPlace([])).toBe(0);
     });
   });
 });
