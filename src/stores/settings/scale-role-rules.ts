@@ -4,7 +4,7 @@ import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetooth
 import { IScaleSetup, ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
-import { storedKnownDevices } from './known-device-rules';
+import { deviceTitle, storedKnownDevices } from './known-device-rules';
 
 type Setup = DeepReadonly<IScaleSetup>;
 type Setups = readonly Setup[];
@@ -325,6 +325,14 @@ export function scaleJoinsRecording(
     return true;
   }
   return recording !== null && sameId(recording, id);
+}
+
+/** The name the user knows a scale by (see deviceTitle); its id when it is not known. */
+export function scaleTitle(settings: ScaleSetupSettings, id: string): string {
+  const entry = (settings.known_bluetooth_devices ?? []).find(
+    (device) => device.kind === BluetoothTypes.SCALE && sameId(device.id, id),
+  );
+  return entry ? deviceTitle(entry) : id;
 }
 
 /** The type of a scale: from the known devices, else from the scale in use. */

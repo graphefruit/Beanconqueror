@@ -17,6 +17,8 @@ import {
   scaleJoinsRecording,
   scaleOnStart,
   ScaleSetupSettings,
+  scaleTitle,
+  scaleTypeOf,
   setupValues,
   swapPartner,
   withDeviceScaleSetups,
@@ -457,6 +459,22 @@ describe('scale-role-rules', () => {
     it('changes nothing with one scale', () => {
       expect(scaleJoinsRecording(null, E, false)).toBeTrue();
       expect(scaleJoinsRecording(E, F, false)).toBeTrue();
+    });
+  });
+
+  describe('scaleTitle and scaleTypeOf', () => {
+    it('names a scale by its label or name, else by its id', () => {
+      const settings = settingsWith({
+        scale_id: G,
+        scale_type: ScaleType.DECENT,
+        known_bluetooth_devices: [{ ...known(E), label: 'Kitchen' }, known(F)],
+      });
+      expect(scaleTitle(settings, E.toLowerCase())).toBe('Kitchen');
+      expect(scaleTitle(settings, F)).toBe('Scale 0F');
+      expect(scaleTitle(settings, G)).toBe(G);
+      expect(scaleTypeOf(settings, F)).toBe(ScaleType.LUNAR);
+      expect(scaleTypeOf(settings, G)).toBe(ScaleType.DECENT);
+      expect(scaleTypeOf(settings, 'other')).toBeNull();
     });
   });
 

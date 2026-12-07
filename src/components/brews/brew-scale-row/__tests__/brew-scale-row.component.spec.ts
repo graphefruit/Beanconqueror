@@ -1,0 +1,150 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import en from '../../../../assets/i18n/en.json';
+import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
+import { BluetoothTypes, ScaleType } from '../../../../classes/devices/types';
+import { IScaleSetup } from '../../../../interfaces/settings/iScaleSetup';
+import { Announcer } from '../../../../services/a11y/announcer.service';
+import { ScaleSwitch } from '../../../../services/scale-switch.service';
+import { DeviceState } from '../../../../stores/devices/device-state';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { BrewScaleRowComponent } from '../brew-scale-row.component';
+
+const E = 'AA:BB:CC:DD:EE:0E';
+const F = 'AA:BB:CC:DD:EE:0F';
+
+describe('BrewScaleRowComponent', () => {
+  let settings: ReturnType<typeof signal<Record<string, unknown>>>;
+  let scaleSwitch: { retry: jasmine.Spy; useOther: jasmine.Spy };
+  let announce: jasmine.Spy;
+  let deviceState: DeviceState;
+
+  async function render(started = false) {
+    const fixture = TestBed.createComponent(BrewScaleRowComponent);
+    fixture.componentRef.setInput('started', started);
+    await fixture.whenStable();
+    return { fixture, element: fixture.nativeElement as HTMLElement };
+  }
+
+  function text(element: HTMLElement): string {
+    return (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  beforeEach(() => {
+    announce = jasmine.createSpy('announce');
+    scaleSwitch = {
+      retry: jasmine.createSpy('retry'),
+      useOther: jasmine.createSpy('useOther'),
+    };
+    const known = (id: string, name: string) => ({
+      kind: BluetoothTypes.SCALE,
+      type: ScaleType.LUNAR,
+      id,
+      name,
+      label: '',
+      last_connected: 0,
+      platform: '' as const,
+    });
+    settings = signal({
+      scale_id: E,
+      known_bluetooth_devices: [
+        known(E, 'Bookoo Themis'),
+        known(F, 'Acaia Pearl S'),
+      ],
+      scale_setups: [
+        { id: E, role: 'espresso' },
+        { id: F, role: 'all' },
+      ] as IScaleSetup[],
+    });
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        { provide: ScaleSwitch, useValue: scaleSwitch },
+        { provide: SettingsStore, useValue: { settings } },
+        { provide: Announcer, useValue: { announce } },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
+    deviceState = TestBed.inject(DeviceState);
+  });
+
+  it('shows nothing without a search or with one scale', async () => {
+    let { element } = await render();
+    expect(text(element)).toBe('');
+
+    settings.update((s) => ({ ...s, scale_setups: [{ id: E, role: 'all' }] }));
+    deviceState.setScaleSearch({ id: E, state: 'searching' });
+    ({ element } = await render());
+    expect(text(element)).toBe('');
+  });
+
+  it('names the scale of the method while searching, without buttons', async () => {
+    deviceState.setScaleSearch({ id: E, state: 'searching' });
+    const { element } = await render();
+
+    expect(element.querySelector('.visually-hidden')?.textContent).toBe(
+      'Bookoo Themis, Scale for Espresso, searching …',
+    );
+    expect(element.querySelectorAll('button').length).toBe(0);
+    expect(element.querySelector('[role="group"]')).toBeNull();
+  });
+
+  it('shows the scale as connected once it is', async () => {
+    deviceState.setScaleSearch({ id: F, state: 'searching' });
+    deviceState.setScale({ device_id: F } as BluetoothScale);
+    const { element } = await render();
+
+    expect(element.querySelector('.visually-hidden')?.textContent).toBe(
+      'Acaia Pearl S, Scale for everything, connected',
+    );
+  });
+
+  it('offers to try again or to use the other scale when not found', async () => {
+    deviceState.setScaleSearch({ id: E, state: 'not-found' });
+    const { element } = await render();
+
+    const group = element.querySelector('[role="group"]');
+    expect(group?.getAttribute('aria-label')).toBe(
+      'Bookoo Themis, Scale for Espresso, not found',
+    );
+    const buttons = [...element.querySelectorAll('button')];
+    expect(buttons.map((button) => text(button))).toEqual([
+      'Try again',
+      'Use Acaia Pearl S',
+    ]);
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Try again, Bookoo Themis',
+      'Use Acaia Pearl S for this brew',
+    ]);
+
+    buttons[0].click();
+    expect(scaleSwitch.retry).toHaveBeenCalled();
+    expect(document.activeElement).toBe(group);
+    buttons[1].click();
+    expect(scaleSwitch.useOther).toHaveBeenCalled();
+  });
+
+  it('drops both buttons once the brew started', async () => {
+    deviceState.setScaleSearch({ id: E, state: 'not-found' });
+    const { element } = await render(true);
+
+    expect(element.querySelectorAll('button').length).toBe(0);
+    expect(text(element)).toContain('not found');
+  });
+
+  it('announces only the end of a search', async () => {
+    deviceState.setScaleSearch({ id: E, state: 'searching' });
+    const { fixture } = await render();
+    expect(announce).not.toHaveBeenCalled();
+
+    deviceState.setScaleSearch({ id: E, state: 'not-found' });
+    await fixture.whenStable();
+
+    expect(announce).toHaveBeenCalledOnceWith('Bookoo Themis, not found');
+  });
+});

@@ -5,10 +5,10 @@ import { BluetoothTypes, ScaleType } from '../../classes/devices';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IScaleSetup } from '../../interfaces/settings/iScaleSetup';
 import { DeviceState } from '../../stores/devices/device-state';
-import { SettingsStore } from '../../stores/settings/settings.store';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { ScaleSwitch } from '../scale-switch.service';
 import { UILog } from '../uiLog';
+import { UISettingsStorage } from '../uiSettingsStorage';
 
 const E = 'AA:BB:CC:DD:EE:0E';
 const F = 'AA:BB:CC:DD:EE:0F';
@@ -46,7 +46,10 @@ describe('ScaleSwitch', () => {
     TestBed.configureTestingModule({
       providers: [
         ScaleSwitch,
-        { provide: SettingsStore, useValue: { settings } },
+        {
+          provide: UISettingsStorage,
+          useValue: { getSettings: () => settings() },
+        },
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: { connectScale, getScale: () => connected },
@@ -105,6 +108,14 @@ describe('ScaleSwitch', () => {
     ]);
   });
 
+  it('knows no scale without settings', () => {
+    settings.set(undefined as never);
+
+    expect(scaleSwitch.setups()).toEqual([]);
+    scaleSwitch.follow(PREPARATION_STYLE_TYPE.POUR_OVER, true);
+    expect(connectScale).not.toHaveBeenCalled();
+  });
+
   it('knows no other scale without a search', () => {
     scaleSwitch.retry();
     scaleSwitch.useOther();
@@ -130,6 +141,6 @@ describe('ScaleSwitch', () => {
     await Promise.resolve();
 
     expect(deviceState.scaleSearch()).toEqual({ id: F, state: 'not-found' });
-    expect(uiLog.error).toHaveBeenCalled();
+    expect(uiLog.error.calls.count()).toBe(1);
   });
 });

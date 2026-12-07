@@ -8,6 +8,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   EventEmitter,
   HostListener,
@@ -123,6 +124,7 @@ import {
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { HapticService } from '../../../services/hapticService/haptic.service';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
+import { ScaleSwitch } from '../../../services/scale-switch.service';
 import {
   brewTimeToSay,
   spokenBrewValues,
@@ -186,6 +188,7 @@ import {
   showsBurrChoice,
 } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
+import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import {
   webhookLag,
   webhookLearns,
@@ -205,6 +208,7 @@ import {
   SCALE_BUTTON,
 } from '../brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
+import { BrewScaleRowComponent } from '../brew-scale-row/brew-scale-row.component';
 
 declare var cordova;
 
@@ -219,6 +223,7 @@ const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
   styleUrls: ['./brew-brewing.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    BrewScaleRowComponent,
     FormsModule,
     NgTemplateOutlet,
     PreventCharacterDirective,
@@ -489,6 +494,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    */
   private graphDevices: GraphDeviceState<BrewBrewingGraphComponent> = undefined;
 
+  private readonly scaleSwitch = inject(ScaleSwitch);
+  /** From the start of the brew until its reset: the scale stays as it began. */
+  protected readonly scaleRecording = signal(false);
+
   constructor() {
     addIcons({
       globeOutline,
@@ -496,6 +505,22 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       expandOutline,
       analyticsOutline,
       addCircleOutline,
+    });
+    // With two scales the one of the method connects, on opening and on every
+    // change of the method; within a recording only after its reset.
+    let scaleFollowed = false;
+    effect(() => {
+      const preparation = this.preparation();
+      if (!preparation || this.isEdit || this.scaleRecording()) {
+        return;
+      }
+      const style = this.baristamode
+        ? PREPARATION_STYLE_TYPE.ESPRESSO
+        : styleOf(preparation);
+      untracked(() => {
+        this.scaleSwitch.follow(style, !scaleFollowed);
+        scaleFollowed = true;
+      });
     });
     // After rendering, so a graph shown for the new method exists.
     afterRenderEffect(() =>
@@ -1145,6 +1170,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     this.brewBrewingGraphEl.timerStarted(_event);
+    this.scaleRecording.set(true);
     if (
       this.settings.haptic_feedback_active &&
       this.settings.haptic_feedback_brew_started
@@ -1578,6 +1604,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public async timerReset(_event) {
     await this.brewBrewingGraphEl.timerReset(_event);
+    this.scaleRecording.set(false);
   }
 
   public temperatureTimeChanged(_event): void {

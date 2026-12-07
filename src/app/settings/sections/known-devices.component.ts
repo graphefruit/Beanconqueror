@@ -23,6 +23,7 @@ import { createOutline, trashOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { BluetoothTypes } from '../../../classes/devices/types';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { UIAlert } from '../../../services/uiAlert';
@@ -33,6 +34,10 @@ import {
   knownDeviceRows,
   phonePlatform,
 } from '../../../stores/settings/known-device-rules';
+import {
+  scaleTitle,
+  withoutScaleSetup,
+} from '../../../stores/settings/scale-role-rules';
 import { HEADING_OFFSET } from '../group/section-title.component';
 import { SettingsDevices } from '../settings-devices';
 import { SettingsEditor } from '../settings-editor';
@@ -179,17 +184,27 @@ export class KnownDevicesComponent {
       { name: row.title },
     );
     const entry = this.devices.known(this.kind(), row.id);
+    // A scale left over alone becomes the one for everything; the message says so.
+    const settings = this.editor.settings();
+    const promoted =
+      this.kind() === BluetoothTypes.SCALE
+        ? withoutScaleSetup(settings, row.id).promoted
+        : undefined;
+    const scales = this.devices.scaleState();
     if (answer !== 'YES' || !(await this.devices.forget(this.kind(), row.id))) {
       return;
     }
     this.focusAfterForget(index);
-    if (
-      entry &&
-      (await this.uiToast.showUndoToast('KNOWN_DEVICES.FORGOTTEN', {
-        name: row.title,
-      }))
-    ) {
-      if (await this.devices.restore(entry)) {
+    const message = promoted
+      ? this.uiToast.showUndoToast('SCALE_ROLE.FORGOTTEN_PROMOTED', {
+          name: row.title,
+          other: scaleTitle(settings, promoted),
+        })
+      : this.uiToast.showUndoToast('KNOWN_DEVICES.FORGOTTEN', {
+          name: row.title,
+        });
+    if (entry && (await message)) {
+      if (await this.devices.restore(entry, scales)) {
         this.uiToast.announceUndone();
       }
     }

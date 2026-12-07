@@ -33,6 +33,8 @@
         </ion-button>
       }
     </ion-item>
+    <!-- With two scales: which one fits the method, and when it was not found. -->
+    <brew-scale-row [started]="scaleRecording()" />
     <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' />
     <!-- The timer records the brew with the devices; without the field "Time" it stays here. -->
     @if(!brewTimeShown()) {

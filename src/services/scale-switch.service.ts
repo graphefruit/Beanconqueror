@@ -1,7 +1,8 @@
-import { computed, inject, Service } from '@angular/core';
+import { inject, Service } from '@angular/core';
 
-import { ScaleType } from '../classes/devices/types';
+import { Settings } from '../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
+import { IScaleSetup } from '../interfaces/settings/iScaleSetup';
 import { DeviceState } from '../stores/devices/device-state';
 import {
   differentRoles,
@@ -11,9 +12,9 @@ import {
   scaleTypeOf,
   setupOf,
 } from '../stores/settings/scale-role-rules';
-import { SettingsStore } from '../stores/settings/settings.store';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UILog } from './uiLog';
+import { UISettingsStorage } from './uiSettingsStorage';
 
 /**
  * Connects the scale that fits, on demand, once two scales are set up by
@@ -26,11 +27,22 @@ import { UILog } from './uiLog';
 export class ScaleSwitch {
   private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
   private readonly deviceState = inject(DeviceState);
-  private readonly settings = inject(SettingsStore).settings;
+  // Read when needed, not as a store signal: the legacy brew and bean forms inject this.
+  private readonly uiSettings = inject(UISettingsStorage);
   private readonly uiLog = inject(UILog);
 
-  public readonly setups = computed(() => readSetups(this.settings()));
-  public readonly twoScales = computed(() => differentRoles(this.setups()));
+  private settings(): Settings | undefined {
+    return this.uiSettings.getSettings();
+  }
+
+  public setups(): IScaleSetup[] {
+    const settings = this.settings();
+    return settings ? readSetups(settings) : [];
+  }
+
+  public twoScales(): boolean {
+    return differentRoles(this.setups());
+  }
 
   /**
    * Connects the scale of `style` (undefined: the scale for everything).
@@ -65,7 +77,7 @@ export class ScaleSwitch {
     const setup = scaleForBeanWeighing(
       this.setups(),
       '',
-      this.settings().scale_id,
+      this.settings()?.scale_id ?? '',
     );
     if (setup && this.deviceState.scaleSearch()?.state !== 'searching') {
       this.connect(setup.id);
@@ -102,9 +114,10 @@ export class ScaleSwitch {
   }
 
   private connect(id: string): void {
-    const type =
-      scaleTypeOf(this.settings(), id) ??
-      (this.settings().scale_type as ScaleType);
+    const settings = this.settings();
+    const type = settings
+      ? (scaleTypeOf(settings, id) ?? settings.scale_type)
+      : null;
     this.bluetooth.connectScale(id, type).catch((error: unknown) => {
       this.uiLog.error('Scale could not be connected', error);
       this.deviceState.setScaleSearch({ id, state: 'not-found' });

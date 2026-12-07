@@ -117,6 +117,12 @@ import {
   PreparationStore,
   toLegacyPreparation,
 } from '../../../stores/preparations/preparation.store';
+import {
+  differentRoles,
+  readSetups,
+  scaleFor,
+  scaleTitle,
+} from '../../../stores/settings/scale-role-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { whenShown } from '../../settings/group/focus-setting';
 import { PreparationAddComponent } from '../preparation-add/preparation-add.component';
@@ -350,6 +356,32 @@ export class PreparationFormComponent implements OnInit {
   protected readonly styleName = computed(
     () => this.translate.instant(styleKey(this.draft().style_type)) as string,
   );
+  /**
+   * With two scales by brewing style, the scale the style takes, so that
+   * e.g. "Own method = espresso" shows already when the method is made.
+   */
+  protected readonly styleScale = computed(() => {
+    const settings = this.settings.settings();
+    const setups = readSetups(settings);
+    const setup = differentRoles(setups)
+      ? scaleFor(this.draft().style_type, setups)
+      : undefined;
+    return setup ? scaleTitle(settings, setup.id) : '';
+  });
+  /** "Brewing style, Espresso, Scale: Bookoo Themis". */
+  protected readonly styleLabel = computed(() => {
+    const scale = this.styleScale();
+    const parts = [
+      this.translate.instant('PREPARATION_FORM_STYLE') as string,
+      this.styleName(),
+    ];
+    if (scale !== '') {
+      parts.push(
+        this.translate.instant('SCALE_ROLE.PREP_SCALE', { name: scale }),
+      );
+    }
+    return parts.join(', ');
+  });
   protected readonly title = computed(() =>
     this.mode() === 'new'
       ? 'PREPARATION_FORM_NEW_TITLE'
