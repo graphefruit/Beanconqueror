@@ -503,7 +503,7 @@ describe('UplotRenderer', () => {
     renderer.setCursor(1.5);
     renderer.setCutMarkers([0.5, 1]);
     renderer.setAnnotations([
-      { kind: 'vline', t: 1, label: 'Drip', colour: '#000' },
+      { id: 'firstDrip', kind: 'vline', t: 1, label: 'Drip' },
     ]);
     await frames.run();
 
@@ -519,6 +519,79 @@ describe('UplotRenderer', () => {
     expect(state.defAt(2)?.id).toBe('pressure');
     expect(state.lastSample('weight')?.t).toBeCloseTo(1.9, 6);
     expect(state.lastSample('temperature')).toBeNull();
+  });
+
+  describe('marks', () => {
+    const target = (y: number) =>
+      ({
+        id: 'target',
+        kind: 'hline',
+        y,
+        axisId: 'weight',
+        label: 'Stop',
+      }) as const;
+    const drip = {
+      id: 'firstDrip',
+      kind: 'vline',
+      t: 1,
+      label: 'First drip',
+      tappable: true,
+    } as const;
+
+    it('lets the live weight axis reach the stop weight from the start', async () => {
+      await mount();
+      renderer.setAnnotations([target(60)]);
+      feed(buffer, 0, 1);
+      await frames.run();
+      expect(plot().scales.weight.max).toBeGreaterThanOrEqual(60);
+    });
+
+    it('lets the weight axis of a saved brew reach the stop weight', async () => {
+      await mount('detail');
+      feed(buffer, 0, 2);
+      renderer.setAnnotations([target(36)]);
+      await frames.run();
+      expect(plot().scales.weight.max).toBeGreaterThanOrEqual(36);
+    });
+
+    it('gives the box of a tappable label, at least 44 by 44, and none for others', async () => {
+      await mount('detail');
+      feed(buffer, 0, 2);
+      renderer.setAnnotations([drip, target(30)]);
+      await frames.run();
+
+      const box = renderer.markBox('firstDrip');
+      expect(box.w).toBeGreaterThanOrEqual(44);
+      expect(box.h).toBeGreaterThanOrEqual(44);
+      expect(renderer.markBox('target')).toBeNull();
+      expect(renderer.markBox('bloom')).toBeNull();
+    });
+
+    it('draws the marks of a picture at its scale', async () => {
+      await mount('detail');
+      feed(buffer, 0, 2);
+      renderer.setAnnotations([drip]);
+      await frames.run();
+      const fonts: string[] = [];
+      const fillText = spyOn(
+        CanvasRenderingContext2D.prototype,
+        'fillText',
+      ).and.callFake(function (this: CanvasRenderingContext2D, text: string) {
+        if (text === 'First drip') {
+          fonts.push(this.font);
+        }
+      });
+      await renderer.exportImage({
+        width: 400,
+        height: 200,
+        theme: 'light',
+        transparent: false,
+        scale: 6,
+      });
+      fillText.and.callThrough();
+      const px = parseFloat(/([\d.]+)px/.exec(fonts[0])?.[1] ?? '');
+      expect(px).toBeCloseTo(11 * 6, 0);
+    });
   });
 
   it('resizes on the next frame, once for several calls, and waits for a size', async () => {

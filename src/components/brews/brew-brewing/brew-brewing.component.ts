@@ -433,9 +433,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly bloomTimerShown = computed(() =>
     this.withLayout(bloomTimerShown),
   );
-  protected readonly dripTimerShown = computed(() =>
-    this.withLayout(dripTimerShown),
-  );
+  /** A scale or machine delivers the weight; the graph sets it. */
+  public readonly weightDelivered = signal(false);
+  /**
+   * The first drip button, only where the app does not detect the drip
+   * itself; a detected time is changed by a tap on its mark in the graph.
+   */
+  protected readonly dripTimerShown = computed(() => {
+    const weightDelivered = this.weightDelivered();
+    return this.withLayout((preparation, settings) =>
+      dripTimerShown(preparation, settings, weightDelivered),
+    );
+  });
   protected readonly espresso = computed(
     () => this.preparation()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   );
@@ -818,6 +827,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
     await modal.present();
     await modal.onWillDismiss();
+    // Also when the automatic save closes the view by its id: the form shows through its leave animation.
+    this.brewBrewingGraphEl?.closeMaximized();
     this.maximizeFlowGraphIsShown = false;
   }
 

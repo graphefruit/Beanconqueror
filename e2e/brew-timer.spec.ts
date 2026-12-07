@@ -13,6 +13,7 @@ import {
   topDialog,
 } from './support/brew-form';
 import { startWithFirstBrew, type FirstBrewData } from './support/first-brew';
+import { timeInput } from './support/overlays';
 import { openFromProfile } from './support/profile';
 import { choose } from './support/settings';
 import { readStoredValue } from './support/stored-values';
@@ -170,7 +171,7 @@ test.describe(() => {
   `);
   });
 
-  test('an espresso method marks the first drip and shows the brew time after it', async ({
+  test('an espresso method takes the first drip from the scale and changes it at its mark', async ({
     page,
   }) => {
     // "Espresso Machine" sorts before "V60", so a new brew starts with it.
@@ -184,8 +185,15 @@ test.describe(() => {
 
     await startTimer(page);
     await tick(page, 8);
-    await page.getByRole('button', { name: 'Set first drip time' }).click();
-    const drip = await expectAbout(brewField(page, 'First drip time'), 8);
+    // The scale finds the first drip itself, so the timer offers no button
+    // that could overwrite it.
+    await expect(
+      page.getByRole('button', { name: 'Set first drip time' }),
+    ).toHaveCount(0);
+    const dripField = brewField(page, 'First drip time');
+    await expect(dripField).toHaveValue(/^00:(0[1-9]|[1-5]\d)$/);
+    const drip = await dripField.inputValue();
+
     await tick(page, 22);
     await page.getByRole('button', { name: 'Pause timer' }).click();
     await expect(
@@ -200,6 +208,44 @@ test.describe(() => {
         `Coffee Brew Time:\\s*00:00:${String(brewTime).padStart(2, '0')}$`,
       ),
     );
+
+    // Its mark in the graph is a button that opens the time input.
+    await page
+      .getByRole('button', {
+        name: `First drip time ${Number(drip.slice(0, 2))}:${drip.slice(3)}, change`,
+      })
+      .focus();
+    await page.keyboard.press('Enter');
+    const picker = page.getByRole('checkbox', { name: 'Show hours' });
+    await expect(picker).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
+    await expect(dripField).toHaveValue(drip);
+
+    // A time chosen there lands in the field, on the mark and in the brew.
+    // The button lies on the mark's label, so a tap on the label reaches it.
+    const chosen = seconds(drip) === 4 ? 5 : 4;
+    await page
+      .getByRole('button', { name: /^First drip time \d+:\d\d, change$/ })
+      .click();
+    await timeInput(page, 'Minutes').fill('0');
+    await timeInput(page, 'Seconds').fill(String(chosen));
+    await page.getByRole('button', { name: 'Choose', exact: true }).click();
+    await expect(dripField).toHaveValue(`00:0${chosen}`);
+    await expect(
+      page.getByRole('button', {
+        name: `First drip time 0:0${chosen}, change`,
+      }),
+    ).toHaveCount(1);
+
+    await saveBrew(page);
+    await brewAction(page, 'Details');
+    // The details list their fields without sections. A colon would end the
+    // YAML key of the snapshot, so \W stands for it.
+    // eslint-disable-next-line playwright/no-raw-locators -- Ionic slots the dialog content
+    await expect(page.locator('brew-detail')).toMatchAriaSnapshot(`
+    - text: /First drip time\\W+00\\W0${chosen}\\b/
+  `);
   });
 
   // Tapping the pressure tile zeroes the sensor; keyboard and screen reader

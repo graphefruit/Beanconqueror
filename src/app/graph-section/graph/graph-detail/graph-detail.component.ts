@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   OnInit,
@@ -18,10 +19,12 @@ import {
 import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { Brew } from '../../../../classes/brew/brew';
 import type { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { BrewGraphViewComponent } from '../../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
+import { brewMarksIn } from '../../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
 import GRAPH_TRACKING from '../../../../data/tracking/graphTracking';
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
@@ -51,6 +54,7 @@ export class GraphDetailComponent implements OnInit {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly reader = inject(FlowProfileReader);
   private readonly modalController = inject(ModalController);
+  private readonly translate = inject(TranslateService);
 
   public static COMPONENT_ID = 'graph-detail';
 
@@ -62,6 +66,11 @@ export class GraphDetailComponent implements OnInit {
   protected readonly flow = signal<BrewFlow | null>(null);
   protected readonly reference = signal<BrewFlow | null>(null);
   protected readonly referenceMissing = signal(false);
+  /** The marks of a brew the app opened; a stored graph has none. */
+  protected readonly marks = computed(() => {
+    const brew = this.brew();
+    return brew instanceof Brew ? brewMarksIn(this.translate, brew) : [];
+  });
 
   constructor() {
     addIcons({ closeOutline });

@@ -1,5 +1,10 @@
 /* stylelint-disable declaration-property-unit-disallowed-list -- Brew timer screen: its text is still sized in px on purpose. */
 :host {
+  // The button of a mark lies on its label, in the coordinates of the graph.
+  .graph-host {
+    position: relative;
+  }
+
   ion-header {
     background-color: var(--ion-header-background-color);
   }

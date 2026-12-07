@@ -27,14 +27,18 @@ import {
   type Range,
 } from './axis-scale';
 import type {
+  Box,
   BrewChartPort,
   ChartAnnotation,
   ExportImageOptions,
+  MarkId,
   MountOptions,
   Viewport,
 } from './brew-chart-port';
+import { markExtent } from './brew-marks';
 import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
+import { BrewMarksPlugin, markTapBox } from './overlays/brew-marks-plugin';
 import type {
   UplotOverlayPlugin,
   UplotOverlayState,
@@ -246,10 +250,15 @@ export class UplotRenderer implements BrewChartPort {
   private xRange: Range = [0, 1];
   private yRanges = new Map<AxisId, Range>();
 
+  /** The marks of the brew, under the other overlays (cursor, cut). */
+  private readonly marks = new BrewMarksPlugin();
+  private readonly plugins: readonly UplotOverlayPlugin[];
+
   constructor(
-    private readonly plugins: readonly UplotOverlayPlugin[] = [],
+    plugins: readonly UplotOverlayPlugin[] = [],
     options: UplotRendererOptions = {},
   ) {
+    this.plugins = [this.marks, ...plugins];
     this.requestFrame =
       options.requestFrame ?? ((cb) => window.requestAnimationFrame(cb));
     this.cancelFrame =
@@ -349,6 +358,14 @@ export class UplotRenderer implements BrewChartPort {
     this.markState();
   }
 
+  /**
+   * The tap target of a tappable mark's label in CSS pixels of the host,
+   * at least 44 by 44, or null while it is not drawn.
+   */
+  public markBox(id: MarkId): Box | null {
+    return this.u ? markTapBox(this.marks, this.u, id) : null;
+  }
+
   public resize(width: number, height: number): void {
     const next = { width: Math.floor(width), height: Math.floor(height) };
     if (next.width === this.size.width && next.height === this.size.height) {
@@ -380,11 +397,12 @@ export class UplotRenderer implements BrewChartPort {
     }
     this.prepare();
     // The overlays are drawn in the picture's theme, the app's graph stays in its own.
+    const k = options.scale / (lib.pxRatio || window.devicePixelRatio || 1);
     this.applyOverlays({
       ...this.overlayState(),
       dark: options.theme === 'dark',
+      k,
     });
-    const k = options.scale / (lib.pxRatio || window.devicePixelRatio || 1);
     const host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:-100000px;top:0;';
     document.body.appendChild(host);
@@ -574,7 +592,7 @@ export class UplotRenderer implements BrewChartPort {
   }
 
   /**
-   * Extent of the data on an axis. A fitted axis leaves hidden series out; a
+   * Extent of the data and the dashed lines on an axis. A fitted axis leaves hidden series out; a
    * live axis does not, so a series shown again later is not clipped.
    * `from` gives the first sample index to look at per series.
    */
@@ -596,7 +614,8 @@ export class UplotRenderer implements BrewChartPort {
       const { y } = buffer.view(def.id);
       extent = mergeExtents(extent, extentOf(from ? y.subarray(from(def)) : y));
     }
-    return extent;
+    // The stop weight stays in view, from the start of a live brew on.
+    return mergeExtents(extent, markExtent(this.annotations, axisId));
   }
 
   /** Computes x and y ranges; a live axis grows with the new live samples only. */

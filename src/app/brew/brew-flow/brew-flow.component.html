@@ -145,7 +145,14 @@
     <ion-grid class="ion-no-padding ion-no-margin-important">
 
       <ion-row>
-        <ion-col [size]="cameraVisible()?7:12"><div #brewFlowContainer></div></ion-col>
+        <ion-col [size]="cameraVisible()?7:12">
+          <div class="graph-host">
+            <div #brewFlowContainer role="img" [attr.aria-label]="brewComponent?.brewBrewingGraphEl?.graphLabel()"></div>
+            @if (brewComponent?.brewBrewingGraphEl?.firstDripButton(); as name) {
+              <app-graph-mark-button [name]="name" [locate]="locateFirstDrip" (pressed)="brewComponent.brewBrewingGraphEl.correctFirstDrip($event)" />
+            }
+          </div>
+        </ion-col>
         @if(cameraVisible()) {
           <ion-col size="5"> <div style="width:100%;height:100%" id="cameraPreview"></div></ion-col>
         }

@@ -653,6 +653,28 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       expect(formPauses().at(-1)).toEqual([false]);
     });
 
+    it('leaves the covered tiles of the form alone while maximized and brings them up to date when closed', async () => {
+      const pressure = document.createElement('span');
+      const temperature = document.createElement('span');
+      Object.assign(internals(), {
+        pressureEl: { nativeElement: pressure },
+        temperatureEl: { nativeElement: temperature },
+      });
+      await draw();
+      component.setActualPressureInformation(1);
+      await component.showMaximized(host, 800, 400);
+
+      component.setActualPressureInformation(8.5);
+      component.setActualTemperatureInformation(92);
+      component.setActualPressureInformation(9);
+      expect(pressure.textContent).toBe('1 bar');
+      expect(temperature.textContent).toBe('');
+
+      component.closeMaximized();
+      expect(pressure.textContent).toBe('9 bar');
+      expect(temperature.textContent).toBe('92 °C');
+    });
+
     it('keeps the graph of the form drawing when the maximized graph does not come', async () => {
       await draw();
       port.mount.and.rejectWith(new Error('offline'));

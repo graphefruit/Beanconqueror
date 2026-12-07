@@ -12,6 +12,7 @@ import { SanremoShotData } from '../../../../classes/preparationDevice/sanremo/s
 import { Settings } from '../../../../classes/settings/settings';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
@@ -156,6 +157,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         platform: { is: () => isCapacitor },
         bleManager,
         uiHelper: Object.create(UIHelper.prototype),
+        uiBrewHelper: Object.create(UIBrewHelper.prototype),
         flowReader: { read: readInternalJSONFile },
         uiAlert: jasmine.createSpyObj('UIAlert', {
           showLoadingSpinner: Promise.resolve(),
@@ -173,6 +175,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
           choosenPreparation: preparation,
           brewBrewingPreparationDeviceEl: prepDeviceEl,
           getTime: () => Math.floor((Date.now() - shotStart) / 1000),
+          setCoffeeDripTime: () => undefined,
           checkChanges: () => undefined,
         },
       },
