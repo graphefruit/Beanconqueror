@@ -26,6 +26,7 @@ import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MillDetailComponent } from '../mill-detail/mill-detail.component';
 import { MillFormComponent } from '../mill-form/mill-form.component';
+import { MillMenu } from '../mill-menu';
 import { MillPage } from '../mill.page';
 
 function mill(name: string, finished = false): DeepReadonly<IMill> {
@@ -577,6 +578,55 @@ describe('MillPage', () => {
 
       expect(lost.defaultPrevented).toBeFalse();
       expect(focus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('merging', () => {
+    let merge: jasmine.Spy;
+
+    beforeEach(() => {
+      entries.set([mill('A'), mill('B')]);
+      merge = spyOn(TestBed.inject(MillMenu), 'merge').and.resolveTo('B');
+    });
+
+    it('opens from the "…" of the list head and shows the main grinder as its page', async () => {
+      const pick = spyOn(ActionSheetComponent, 'pick').and.resolveTo('MERGE');
+      const shown = page();
+      expect(shown.mergeOffered()).toBeTrue();
+
+      await shown.listMore();
+
+      expect(pick.calls.mostRecent().args[1].id).toBe('mill-list-actions');
+      expect(merge.calls.allArgs()).toEqual([[]]);
+      expect(navigateForward).toHaveBeenCalledOnceWith([
+        '/home/profile/mills',
+        'B',
+      ]);
+      expect(shown.listMenuOpen()).toBeFalse();
+    });
+
+    it('does nothing more when the merge or the sheet is closed', async () => {
+      const pick = spyOn(ActionSheetComponent, 'pick').and.resolveTo('MERGE');
+      merge.and.resolveTo(undefined);
+      const shown = page();
+      await shown.listMore();
+      pick.and.resolveTo(undefined);
+      await shown.listMore();
+
+      expect(merge.calls.count()).toBe(1);
+      expect(navigateForward).not.toHaveBeenCalled();
+    });
+
+    it('beside the list, shows the main grinder of a merge from a card in the right column', async () => {
+      split.set(true);
+      spyOn(ActionSheetComponent, 'pick').and.resolveTo('MERGE');
+      const shown = page();
+
+      await shown.more(mill('A'));
+
+      expect(merge.calls.allArgs()).toEqual([['A']]);
+      expect(shown.selected()?.name).toBe('B');
+      expect(navigateForward).not.toHaveBeenCalled();
     });
   });
 
