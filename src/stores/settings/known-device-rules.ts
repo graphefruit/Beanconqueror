@@ -144,7 +144,8 @@ export function activeId(
  * when it connected less than CONNECTED_REFRESH_SECONDS ago and nothing else
  * about it changed. On iOS a device gets another id on every phone and after
  * a reset, so a new id with the type and advertised name of a known iOS
- * device replaces that entry. On Android the MAC stays, and two scales of
+ * device replaces that entry, unless that entry is a device of this phone in
+ * use (the active one, or one of two scales with a role). On Android the MAC stays, and two scales of
  * the same name are two devices.
  */
 export function withConnected(
@@ -155,12 +156,23 @@ export function withConnected(
 ): KnownDevices {
   let index = list.findIndex((entry) => sameDevice(entry, device));
   if (index < 0 && device.platform === 'ios' && device.name !== '') {
+    // The device in use and two scales with a role are this phone's own
+    // devices: one of the same name beside them is another device.
+    const own = [
+      activeId(settings, device.kind),
+      ...(device.kind === BluetoothTypes.SCALE && setupIds(settings).length > 1
+        ? setupIds(settings)
+        : []),
+    ];
     index = list.findIndex(
       (entry) =>
         entry.kind === device.kind &&
         entry.platform !== 'android' &&
         entry.type === device.type &&
-        entry.name === device.name,
+        entry.name === device.name &&
+        !own.some(
+          (id) => id !== '' && sameDevice(entry, { kind: device.kind, id }),
+        ),
     );
   }
   const known = index < 0 ? undefined : list[index];
