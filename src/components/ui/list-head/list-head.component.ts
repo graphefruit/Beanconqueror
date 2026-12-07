@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   ElementRef,
   input,
@@ -57,7 +58,12 @@ function fitsField(field: HTMLElement, text: string): boolean {
 @Component({
   selector: 'app-list-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'list-head' },
+  host: {
+    class: 'list-head',
+    // Capacitor's keyboard: Android back closes it, the field keeps the focus.
+    '(window:keyboardWillShow)': 'keyboard.set(true)',
+    '(window:keyboardWillHide)': 'keyboard.set(false)',
+  },
   imports: [IonSearchbar, IonIcon, SearchbarNameDirective, TranslatePipe],
   styleUrl: './list-head.component.scss',
   template: `
@@ -74,8 +80,8 @@ function fitsField(field: HTMLElement, text: string): boolean {
           "
           [searchName]="searchName()"
           (ionInput)="search($event)"
-          (ionFocus)="typing.emit(true)"
-          (ionBlur)="typing.emit(false)"
+          (ionFocus)="focused.set(true)"
+          (ionBlur)="focused.set(false)"
         />
         @if (filterSay()) {
           <button
@@ -112,7 +118,10 @@ export class ListHeadComponent {
   /** The filters set, not the sorting. */
   public readonly filterCount = input(0);
   public readonly searched = output<string>();
-  /** Whether the search is being used: it has the focus (and the keyboard). */
+  /**
+   * Whether the search is being used: it has the focus and the keyboard or a
+   * text. Emitted when it changes.
+   */
   public readonly typing = output<boolean>();
   /** The button to sort and filter was chosen. */
   public readonly filter = output<void>();
@@ -120,9 +129,21 @@ export class ListHeadComponent {
   /** Whether the name fits the field as its placeholder; else "Search". */
   protected readonly fits = signal(true);
   private readonly field = viewChild('field', { read: ElementRef });
+  protected readonly focused = signal(false);
+  protected readonly keyboard = signal(false);
+  private readonly used = computed(
+    () => this.focused() && (this.keyboard() || this.query().trim() !== ''),
+  );
 
   public constructor() {
     addIcons({ optionsOutline });
+    let used = false;
+    effect(() => {
+      if (this.used() !== used) {
+        used = this.used();
+        this.typing.emit(used);
+      }
+    });
     // Measured like the field draws it: the width follows screen and text size.
     effect((onCleanup) => {
       const field = this.field()?.nativeElement as StencilElement | undefined;

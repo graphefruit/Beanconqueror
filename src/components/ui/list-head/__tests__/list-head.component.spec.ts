@@ -164,10 +164,36 @@ describe('ListHeadComponent', () => {
     expect(fixture.componentInstance.searches).toEqual(['nic', '']);
   });
 
-  it('reports while the search is used, so the "+" can make room', () => {
+  it('reports while the search is used, so the "+" can make room', async () => {
     const search = element().querySelector('ion-searchbar');
+    const typing = fixture.componentInstance.typing;
     search.dispatchEvent(new CustomEvent('ionFocus'));
+    window.dispatchEvent(new Event('keyboardWillShow'));
+    await settle();
     search.dispatchEvent(new CustomEvent('ionBlur'));
-    expect(fixture.componentInstance.typing).toEqual([true, false]);
+    await settle();
+    expect(typing).toEqual([true, false]);
+  });
+
+  it('gives the "+" back once the search is empty and the keyboard closed, though the field keeps the focus', async () => {
+    const search = element().querySelector('ion-searchbar');
+    const typing = fixture.componentInstance.typing;
+    search.dispatchEvent(new CustomEvent('ionFocus'));
+    await settle();
+    // Focus alone, e.g. with a hardware keyboard, is no use yet.
+    expect(typing).toEqual([]);
+
+    fixture.componentInstance.query.set('nic');
+    await settle();
+    expect(typing).toEqual([true]);
+
+    // Clear the search, then close the keyboard with Android back.
+    window.dispatchEvent(new Event('keyboardWillShow'));
+    fixture.componentInstance.query.set('');
+    await settle();
+    expect(typing).toEqual([true]);
+    window.dispatchEvent(new Event('keyboardWillHide'));
+    await settle();
+    expect(typing).toEqual([true, false]);
   });
 });
