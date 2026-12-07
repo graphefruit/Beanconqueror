@@ -160,7 +160,7 @@ test('the brew details read their fields in the sorted order', async ({
     'Ground Coffee (gr):',
     'Grinder:',
     'Grind Setting:',
-    'Preparation method:',
+    'Preparation:',
   ]);
   await expectReadingOrder(page, 'While brewing');
   await expectReadingOrder(page, 'After brewing');
