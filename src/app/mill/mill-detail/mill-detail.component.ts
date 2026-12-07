@@ -30,6 +30,7 @@ import {
   countKey,
   lastUsedText,
   millCardFacts,
+  millLead,
 } from '../../../stores/mills/mill-card-rules';
 import {
   DetailBurr,
@@ -41,11 +42,6 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { MillFormFocus } from '../mill-form/mill-form.component';
 import { MillGrindStatsComponent } from './mill-grind-stats.component';
-
-const KIND_KEYS = {
-  hand: 'MILL_KIND_HAND',
-  electric: 'MILL_KIND_ELECTRIC',
-} as const;
 
 /** A row that opens the form at its field. */
 interface FieldRow {
@@ -200,24 +196,17 @@ export class MillDetailComponent {
     }),
   );
 
-  /** Kind, or the installed burrs, and the scale; where a merged one went. */
+  /** What the grinder is (V5 T10): its kind, the installed burrs or where it went. */
   protected readonly meta = computed(() => {
-    const facts = this.facts();
     const mill = this.mill();
     const into = mill.finished
       ? mergedInto(this.millStore.entries(), mill.config.uuid)
       : undefined;
-    return [
-      into ? this.t('MILL_CARD_MERGED', { name: into.name }) : '',
-      facts.installed
-        ? this.t('MILL_CARD_INSTALLED', { name: facts.installed })
-        : facts.kind
-          ? this.t(KIND_KEYS[facts.kind])
-          : '',
-      this.t(facts.scaleKey),
-    ]
-      .filter((part) => part !== '')
-      .join(' · ');
+    return (
+      millLead(this.facts(), into?.name ?? '', (key, params) =>
+        this.t(key, params),
+      ) ?? ''
+    );
   });
 
   protected readonly values = computed((): ValuePair[] => {

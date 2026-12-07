@@ -87,9 +87,9 @@
         <div class="ion-page">
           <ion-header>
             <!-- Edit and "…" at the end; the name is the title below the photo (K10). -->
-            <div class="pane-head">
+            <div class="pane-head bq-head-symbols">
               <ion-button fill="clear" class="pane-edit" [attr.aria-label]="'EDIT' | translate" (click)="edit(mill)">
-                <ion-icon slot="icon-only" name="beanconqueror-edit" aria-hidden="true" />
+                <ion-icon slot="icon-only" name="pencil-outline" aria-hidden="true" />
               </ion-button>
               <ion-button
                 fill="clear"
@@ -98,7 +98,7 @@
                 [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: mill.name }"
                 (click)="more(mill)"
               >
-                <ion-icon slot="icon-only" name="beanconqueror-dots" aria-hidden="true" />
+                <ion-icon slot="icon-only" name="ellipsis-horizontal" aria-hidden="true" />
               </ion-button>
             </div>
           </ion-header>

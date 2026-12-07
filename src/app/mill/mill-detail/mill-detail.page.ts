@@ -20,7 +20,11 @@ import {
   NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import {
+  closeOutline,
+  ellipsisHorizontal,
+  pencilOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -57,7 +61,7 @@ import { MillDetailComponent } from './mill-detail.component';
   ],
   template: `
     <ion-header>
-      <app-header singleLine title="">
+      <app-header class="bq-head-symbols" singleLine title="">
         @if (inModal) {
           <ion-button
             header-slot="start"
@@ -87,7 +91,7 @@ import { MillDetailComponent } from './mill-detail.component';
             >
               <ion-icon
                 slot="icon-only"
-                name="beanconqueror-edit"
+                name="pencil-outline"
                 aria-hidden="true"
               />
             </ion-button>
@@ -101,7 +105,7 @@ import { MillDetailComponent } from './mill-detail.component';
             >
               <ion-icon
                 slot="icon-only"
-                name="beanconqueror-dots"
+                name="ellipsis-horizontal"
                 aria-hidden="true"
               />
             </ion-button>
@@ -145,7 +149,7 @@ export class MillDetailPage {
   private shown = false;
 
   public constructor() {
-    addIcons({ closeOutline });
+    addIcons({ closeOutline, ellipsisHorizontal, pencilOutline });
     // Deleted, here or on another device: nothing is left to show.
     effect(() => {
       if (this.mill()) {

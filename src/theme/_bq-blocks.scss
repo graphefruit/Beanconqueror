@@ -214,6 +214,26 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-transform: none;
   }
 
+  // The symbols of a detail head (V5 T10): one outline set at 24 with a
+  // stroke of 1.75 (on the 512 grid of Ionicons), each in a target of 44.
+  .bq-head-symbols {
+    --ionicon-stroke-width: 37px;
+
+    ion-button {
+      min-width: var(--bq-touch-target);
+      min-height: var(--bq-touch-target);
+
+      ion-icon {
+        width: var(--bq-space-6);
+        height: var(--bq-space-6);
+      }
+    }
+
+    ion-back-button {
+      --icon-font-size: var(--bq-space-6);
+    }
+  }
+
   // Tab level: large title on the left.
   ion-toolbar.bq-head--main ion-title {
     font-size: var(--bq-type-screen-title);
