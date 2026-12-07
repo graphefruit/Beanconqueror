@@ -496,6 +496,20 @@ describe('BrewBrewingComponent field order', () => {
       .toEqual([_stored.seconds, _stored.milliseconds]);
   }
 
+  it('asks for the accessories in their field, not for the method', () => {
+    layOut(['method_of_preparation', 'method_of_preparation_tool']);
+
+    const placeholders = rows().map(
+      (row) =>
+        row.querySelector<Element & { placeholder?: string }>('ion-select')
+          ?.placeholder,
+    );
+    expect(placeholders).toEqual([
+      'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD',
+      'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD_TOOL',
+    ]);
+  });
+
   it('renders the fields in the configured order as one list, the blocks with the graph before the first measured field', () => {
     // The blocks stand before the first measured field.
     expect(rowsAround().before).toEqual([]);
