@@ -1,0 +1,232 @@
+import type { Locator, Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
+import { openAddBrew, showBrewsTab } from './support/brew-form';
+import {
+  devicePage,
+  openDevicePage,
+  startOnSettings,
+  storedSetting,
+  type StoredSettings,
+} from './support/settings';
+import { toast } from './support/toast';
+
+/**
+ * Two scales by brewing style: the scale page lists them with their role,
+ * each has a page of its own with "Use for", and a brew looks for the scale
+ * of its method. The browser has no Bluetooth: a scale is never found here.
+ * Settings from before two scales keep working, and nothing is written for
+ * them at the start.
+ */
+
+// The browser has no Bluetooth plugin; a search logs that it could not start.
+test.use({ allowedConsoleErrors: [/startScanWithOptions/] });
+
+const E = 'AA:BB:CC:DD:EE:0E';
+const F = 'AA:BB:CC:DD:EE:0F';
+const G = 'AA:BB:CC:DD:EE:01';
+
+function scale(id: string, name: string, type = 'DECENT') {
+  return {
+    kind: 'SCALE',
+    type,
+    id,
+    name,
+    label: '',
+    last_connected: 1_764_000_000,
+    platform: '',
+  };
+}
+
+function withTwoScales(settings: StoredSettings): void {
+  settings.scale_id = E;
+  settings.scale_type = 'DECENT';
+  settings.known_bluetooth_devices = [
+    scale(E, 'Decent Scale'),
+    scale(F, 'LUNAR-F', 'LUNAR'),
+  ];
+  settings.scale_setups = [
+    { id: E, role: 'all' },
+    { id: F, role: 'filter' },
+  ];
+}
+
+/** Lets the clock run until `locator` shows: the start connection and the scale search take their time. */
+async function untilShown(page: Page, locator: Locator): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        if ((await locator.count()) === 0) {
+          await page.clock.fastForward(1000);
+        }
+        return locator.count();
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(1);
+}
+
+/** The rows of the scales on the scale page. */
+function scaleRows(page: Page) {
+  return devicePage(page).getByRole('button', {
+    name: /^(Decent Scale|LUNAR-F|LUNAR-G)/,
+  });
+}
+
+test('two scales are listed with their role, and "Use for" swaps the roles with undo', async ({
+  page,
+}) => {
+  await startOnSettings(page, withTwoScales, 'Devices');
+  await openDevicePage(page, 'Scale');
+
+  await expect(scaleRows(page)).toHaveText([
+    /Decent Scale\s*for everything · not connected/,
+    /LUNAR-F\s*for Filter · not connected/,
+  ]);
+  await expect(
+    devicePage(page).getByRole('button', { name: 'Add a second scale' }),
+  ).toHaveCount(0);
+  await expectNoAxeViolations(page);
+
+  await scaleRows(page).nth(1).click();
+  await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete\/waage-2$/);
+  await expect(devicePage(page).getByRole('heading', { level: 1 })).toHaveText(
+    'LUNAR-F',
+  );
+  await expect(
+    devicePage(page).getByText('LUNAR-F saved, not connected'),
+  ).toBeVisible();
+
+  await devicePage(page)
+    .getByRole('button', { name: /^Use for/ })
+    .click();
+  const sheet = page.getByRole('dialog', { name: 'Use for, LUNAR-F' });
+  await expect(sheet).toBeVisible();
+  const radios = sheet.getByRole('radio');
+  await expect(radios).toHaveCount(3);
+  await expect(sheet.getByRole('radio', { name: 'Filter' })).toBeChecked();
+  await expect(sheet.getByRole('radio', { name: 'Filter' })).toBeFocused();
+  await expect(
+    sheet.getByRole('radio', { name: 'Everything' }),
+  ).toHaveAccessibleDescription(
+    'When no other scale fits. Until now Decent Scale – it becomes “Filter”.',
+  );
+  await expectNoAxeViolations(page);
+
+  // The arrow keys only move the focus; Space takes the role.
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(sheet.getByRole('radio', { name: 'Everything' })).toBeFocused();
+  await expect(sheet).toBeVisible();
+  await expect.poll(storedSetting(page, 'scale_setups')).toEqual([
+    { id: E, role: 'all' },
+    { id: F, role: 'filter' },
+  ]);
+  await page.keyboard.press('Space');
+
+  await expect(sheet).toBeHidden();
+  await expect.poll(storedSetting(page, 'scale_setups')).toEqual([
+    { id: E, role: 'filter' },
+    { id: F, role: 'all' },
+  ]);
+  // Older versions connect the scale for everything.
+  await expect.poll(storedSetting(page, 'scale_id')).toBe(F);
+  const message = toast(page, 'Decent Scale is now used for: Filter');
+  await expect(message).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(storedSetting(page, 'scale_setups')).toEqual([
+    { id: E, role: 'all' },
+    { id: F, role: 'filter' },
+  ]);
+  await expect.poll(storedSetting(page, 'scale_id')).toBe(E);
+});
+
+test('a scale from before two scales is the one for everything, and nothing is written at the start', async ({
+  page,
+}) => {
+  await startOnSettings(
+    page,
+    (settings) => {
+      settings.scale_id = E;
+      settings.scale_type = 'DECENT';
+      settings.known_bluetooth_devices = [scale(E, 'Decent Scale')];
+    },
+    'Devices',
+  );
+  await openDevicePage(page, 'Scale');
+
+  // The page of one scale stays as before, with the offer of a second one.
+  await expect(
+    devicePage(page).getByText('Decent Scale saved, not connected'),
+  ).toBeVisible();
+  await expect(
+    devicePage(page).getByRole('button', { name: 'Add a second scale' }),
+  ).toBeVisible();
+  // After the start connection (3 s, then its search) nothing was stored for the roles.
+  await page.clock.fastForward(15_000);
+  expect(await storedSetting(page, 'scale_setups')()).toBeUndefined();
+  expect(await storedSetting(page, 'scale_id')()).toBe(E);
+});
+
+test('a scale an older version switched to takes the role of the scale it replaced', async ({
+  page,
+}) => {
+  await startOnSettings(
+    page,
+    (settings) => {
+      withTwoScales(settings);
+      // An older version left the scale for everything with "Switch device".
+      settings.scale_id = G;
+      (settings.known_bluetooth_devices as unknown[]).push(
+        scale(G, 'LUNAR-G', 'LUNAR'),
+      );
+    },
+    'Devices',
+  );
+  await openDevicePage(page, 'Scale');
+
+  await expect(scaleRows(page)).toHaveText([
+    /LUNAR-G\s*for everything · not connected/,
+    /LUNAR-F\s*for Filter · not connected/,
+  ]);
+  // Read, not written: the stored setups stay as the older version left them.
+  expect(await storedSetting(page, 'scale_setups')()).toEqual([
+    { id: E, role: 'all' },
+    { id: F, role: 'filter' },
+  ]);
+});
+
+test('a brew looks for the scale of its method and offers the other one when it is not found', async ({
+  page,
+}) => {
+  await startOnSettings(page, withTwoScales);
+  await showBrewsTab(page);
+  await openAddBrew(page);
+
+  // The V60 is a pour over: the scale for filter; the browser never finds it.
+  const missing = page.getByRole('group', {
+    name: 'LUNAR-F, Scale for Filter, not found',
+  });
+  await untilShown(page, missing);
+  await expect(
+    missing.getByRole('button', { name: 'Try again, LUNAR-F' }),
+  ).toBeVisible();
+  const other = missing.getByRole('button', {
+    name: 'Use Decent Scale for this brew',
+  });
+  await expect(other).toHaveText('Use Decent Scale');
+
+  await other.click();
+  // The other scale is looked for now, only for this brew; the roles stay.
+  await untilShown(
+    page,
+    page.getByRole('group', {
+      name: 'Decent Scale, Scale for everything, not found',
+    }),
+  );
+  expect(await storedSetting(page, 'scale_setups')()).toEqual([
+    { id: E, role: 'all' },
+    { id: F, role: 'filter' },
+  ]);
+});
