@@ -110,8 +110,9 @@ test('a new brew shows its entered values in the list and in the details', async
     expect(box?.y, label).toBeGreaterThan(previous);
     previous = box!.y;
   }
+  // The beverage quantity keeps its unit on its line (no-break space).
   await expect(details).toContainText(
-    /Ethiopia Yirgacheffe Natural[^]*1 \/ 16\.13[^]*15\.5[^]*14 clicks[^]*94[^]*00:00:00[^]*250 \(gr\)[^]*0 \(gr\)[^]*3[^]*Juicy, bright/,
+    /Ethiopia Yirgacheffe Natural[^]*1 \/ 16\.13[^]*15\.5[^]*14 clicks[^]*94[^]*00:00:00[^]*250 \(gr\)[^]*0\s\(gr\)[^]*3[^]*Juicy, bright/,
   );
   await expect(details).toContainText(localDateTime(BREW_TEST_START));
 });
