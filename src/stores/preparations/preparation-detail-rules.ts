@@ -1,13 +1,13 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { brewFieldSummary } from '../brews/brew-field-summary-rules';
 import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { MachineState, machineState } from './preparation-card-rules';
 import { MachinePower, switchesMachinePower } from './preparation-device-rules';
-import { FORM_FIELDS } from './preparation-form-rules';
-import { machineLink } from './preparation-type-rules';
+import { machineLink, styleOf } from './preparation-type-rules';
 
 /**
  * What the detail of a method shows, as pure functions of the method and of
@@ -114,22 +114,20 @@ export function showsNote(preparation: { readonly note: string }): boolean {
 }
 
 /**
- * The number of fields the form of the method records ("Fields · 12"), or
- * undefined for a method that follows the template.
+ * The number of fields the form of the method records ("Fields · 12"), as
+ * its page of fields counts them, or undefined for a method that follows the
+ * template.
  */
 export function ownFieldCount(
-  preparation: Pick<
-    DeepReadonly<IPreparation>,
-    'use_custom_parameters' | 'manage_parameters'
-  >,
+  preparation: DeepReadonly<IPreparation>,
 ): number | undefined {
   if (!preparation.use_custom_parameters) {
     return undefined;
   }
-  const manage = preparation.manage_parameters as Readonly<
-    Record<string, boolean>
-  >;
-  return FORM_FIELDS.filter((key) => manage[key] === true).length;
+  return brewFieldSummary(
+    preparation,
+    styleOf(preparation) === PREPARATION_STYLE_TYPE.ESPRESSO,
+  ).inForm;
 }
 
 /** A part of the line of use, in the order it is shown. */
