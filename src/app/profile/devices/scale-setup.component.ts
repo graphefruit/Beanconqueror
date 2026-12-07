@@ -139,11 +139,11 @@ function knownScale(
               <span>{{ state[1] }}</span>
             </p>
             @if (s.searchKey) {
-              <p class="bq-state scale-state">
+              <p class="bq-state bq-state--value">
                 {{ s.searchKey | translate: { name: s.name } }}
               </p>
             } @else if (!s.connected && s.lastConnected > 0) {
-              <p class="bq-state scale-state">
+              <p class="bq-state bq-state--value">
                 {{
                   'BLUETOOTH_DEVICE_CHOOSER.LAST_CONNECTED'
                     | translate
@@ -165,7 +165,7 @@ function knownScale(
         >
           <ion-label class="ion-text-wrap">
             {{ 'SCALE_ROLE.USE_FOR' | translate }}
-            <p class="bq-state scale-value">{{ s.roleKey | translate }}</p>
+            <p class="bq-state bq-state--value">{{ s.roleKey | translate }}</p>
           </ion-label>
         </ion-item>
         <ion-item>
@@ -212,7 +212,12 @@ function knownScale(
         </ion-button>
       </div>
       @if (s.connected) {
-        <app-live-weight />
+        <!-- In a card, as on the page of one scale. -->
+        <div class="live-card">
+          <ion-list class="bq-rows" inset>
+            <app-live-weight />
+          </ion-list>
+        </div>
       }
 
       <app-section-title>{{
@@ -275,7 +280,7 @@ function knownScale(
         }
       </ion-list>
 
-      <ion-list class="bq-rows scale-own" inset>
+      <ion-list class="bq-rows" inset>
         <ion-item
           button
           detail="false"

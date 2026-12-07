@@ -408,6 +408,12 @@ $bq-page: ':where(.bq-page):is(html *)';
       color: var(--bq-text-secondary);
     }
 
+    // The value of a row in the letters of the concept, e.g. "for espresso ·
+    // connected" below the name of a scale (V5 T12: 14).
+    .bq-state.bq-state--value {
+      font-size: var(--bq-type-caption);
+    }
+
     // The inset list clips its rows, so the focus ring sits inside the row,
     // or inside the switch or box that fills it. Ionic raises the native box
     // of a row above the row itself, which would hide a ring on the row; it
@@ -771,22 +777,24 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // A title that may be long (the name of a card) wraps instead of ending in
   // "…": it stands in place of ion-title, whose shadow root keeps one line.
+  // It grows with the text size, so it stays above the lines below it.
   ion-toolbar.bq-head--sheet .bq-sheet-title {
     margin: 0;
     padding-block: var(--bq-space-2);
     padding-inline: var(--bq-gutter) var(--bq-space-1);
-    font-size: var(--bq-type-sheet-title);
+    font-size: max(var(--bq-type-sheet-title), var(--bq-type-lead));
     font-weight: 700;
     line-height: var(--bq-leading-heading);
     hyphens: manual;
     overflow-wrap: break-word;
   }
 
-  // Room between the handle of a sheet and its title (V5 T11, at least 16 at
-  // every text size). Only where a sheet asks for it, until every sheet is
-  // measured again (V5 6.15).
+  // Room between the handle of a sheet and its title (V5 T11/T12, 16 at
+  // every text size): the handle ends 10 below the top of the sheet, the
+  // title has 8 above it. Only where a sheet asks for it, until every sheet
+  // is measured again (V5 6.15).
   ion-modal.modal-sheet:not(.modal-no-handle) ion-toolbar.bq-head--handle-room {
-    --padding-top: var(--bq-space-3);
+    --padding-top: calc(var(--bq-space-4) + 10px - var(--bq-space-2));
   }
 
   // ── Reading column: running text stops at about 68 characters ────────────
