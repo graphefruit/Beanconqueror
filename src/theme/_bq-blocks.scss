@@ -261,6 +261,23 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-align: start;
   }
 
+  // ── Head above a card of rows, its count at the end (V5 T9, T11) ──────────
+  .bq-rows-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--bq-space-3);
+    padding: var(--bq-space-4) var(--bq-gutter) var(--bq-space-2);
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  .bq-rows-head-title {
+    font-weight: 600;
+  }
+
   // ── Section title above a card of rows ────────────────────────────────────
   // Its text lines up with the edge of the card below.
   .bq-section-title {

@@ -92,11 +92,5 @@
       }
     </ion-list>
   }
-  <!-- The position describes the group, and so says why a button at the start or end is off. -->
-  <div class="move" role="group" [attr.aria-label]="'PREPARATION_FIELD_ORDER' | translate" aria-describedby="brew-field-sheet-position">
-    <p id="brew-field-sheet-position" class="position">
-      {{ 'PREPARATION_FIELD_POSITION' | translate: { position: index() + 1, count: count() } }}
-    </p>
-    <app-reorder-buttons [labelled]="true" [index]="index()" [count]="count()" [name]="row().name" (moved)="move($event)" />
-  </div>
+  <app-move-group idPrefix="brew-field-sheet" [index]="index()" [count]="count()" [name]="row().name" (moved)="move($event)" />
 </ion-content>

@@ -1,5 +1,3 @@
-// Measures of the concept (V5 T9, .bq-fe5-move): the position in the caption
-// size above the two buttons, each half the width, stacked with large text.
 .hints {
   padding: var(--bq-space-2) var(--bq-gutter) 0;
   font-size: var(--bq-type-caption);
@@ -23,20 +21,6 @@
 }
 
 .sub {
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
-.move {
-  margin: var(--bq-space-3) var(--bq-gutter) var(--bq-space-4);
-  padding: var(--bq-space-3) var(--bq-card-pad) var(--bq-space-2);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
-}
-
-.position {
-  margin: 0 0 var(--bq-space-2);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
