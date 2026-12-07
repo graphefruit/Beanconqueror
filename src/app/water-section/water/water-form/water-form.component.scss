@@ -71,9 +71,9 @@
   gap: var(--bq-space-1);
   margin-inline-start: auto;
 
-  // Room for five digits and a decimal mark, the number at the end.
+  // A short field of 72 at 100 % (V4 K3), the number at the end.
   ion-input {
-    width: 5.5em;
+    width: 4.5em;
 
     input {
       text-align: end;
