@@ -23,8 +23,10 @@ import { liveAnnouncer, toast } from './support/toast';
  */
 
 // The hidden spoken part of a card starts a word of its own: "Name , …".
-// It says the line below the name: the installed burrs and the last use.
-const HAND_CARD = /^Hand grinder ?, installed: SSP, last used February\s26$/;
+// It says the line below the name: the installed burrs, the brews and the
+// last use.
+const HAND_CARD =
+  /^Hand grinder ?, installed: SSP, 5 brews, last used February\s26$/;
 
 async function showDetail(page: Page): Promise<void> {
   await millBarAction(page, MILLS.hand, 'Details');
@@ -57,7 +59,7 @@ test('a card is one button with the line below its name in words, opening a bar,
 
   await openMillMenu(page, MILLS.hand);
   await expect(
-    page.getByRole('menuitem', { name: 'Show brews, 5', exact: true }),
+    page.getByRole('menuitem', { name: /^Show brews ?, 5$/ }),
   ).toBeVisible();
 });
 

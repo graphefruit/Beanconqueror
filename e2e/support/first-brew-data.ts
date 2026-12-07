@@ -1097,3 +1097,76 @@ export const FIRST_BREW_DATA = {
     },
   ],
 };
+
+/**
+ * The brew order a new installation stores: the fields sorted by topic, kept
+ * also in the three old parts. FIRST_BREW_DATA keeps the order of 8.x, which
+ * almost every user has, so the brew tests start with it.
+ */
+const NEW_INSTALL_BREW_ORDER = {
+  fields: [
+    'bean_type',
+    'bean_weight_in',
+    'method_of_preparation',
+    'mill',
+    'grind_size',
+    'mill_timer',
+    'mill_speed',
+    'method_of_preparation_tool',
+    'pressure_profile',
+    'grind_weight',
+    'brew_quantity',
+    'brew_temperature',
+    'water',
+    'vessel',
+    'coffee_type',
+    'coffee_concentration',
+    'brew_time',
+    'coffee_blooming_time',
+    'coffee_first_drip_time',
+    'brew_temperature_time',
+    'brew_beverage_quantity',
+    'tds',
+    'rating',
+    'note',
+    'set_custom_brew_time',
+    'attachments',
+  ],
+  before: {
+    bean_type: 1,
+    bean_weight_in: 2,
+    method_of_preparation: 3,
+    mill: 4,
+    grind_size: 5,
+    mill_timer: 6,
+    mill_speed: 7,
+    method_of_preparation_tool: 8,
+    pressure_profile: 9,
+    grind_weight: 10,
+    brew_temperature: 11,
+    water: 12,
+    vessel: 13,
+  },
+  while: {
+    brew_time: 1,
+    coffee_blooming_time: 2,
+    coffee_first_drip_time: 3,
+    brew_temperature_time: 4,
+  },
+  after: {
+    brew_quantity: 1,
+    coffee_type: 2,
+    coffee_concentration: 3,
+    brew_beverage_quantity: 4,
+    tds: 5,
+    rating: 6,
+    note: 7,
+    set_custom_brew_time: 8,
+    attachments: 9,
+  },
+};
+
+/** The settings a first run stores: FIRST_BREW_DATA's with the new order. */
+export const NEW_INSTALL_SETTINGS = [
+  { ...FIRST_BREW_DATA.SETTINGS[0], brew_order: NEW_INSTALL_BREW_ORDER },
+];

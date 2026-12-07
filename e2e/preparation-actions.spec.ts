@@ -201,7 +201,7 @@ test('"Duplicate" opens a copy without machine and photos, which "Save" adds wit
     expect(tool.config.uuid).not.toBe(v60.tools[i].config.uuid);
   }
   await expect(preparationCardHead(page, 'Copy of V60')).toHaveAccessibleName(
-    /^Copy of V60 ?, Pourover, 0 brews$/,
+    /^Copy of V60 ?, Pourover$/,
   );
 });
 
@@ -295,7 +295,8 @@ test('"Show brews" lists the brews of the method, newest first', async ({
 }) => {
   await startWithPreparations(page);
 
-  await preparationAction(page, PREPARATIONS.v60, 'Show brews, 5');
+  // The hidden comma before the count starts a word of its own.
+  await preparationAction(page, PREPARATIONS.v60, /^Show brews ?, 5$/);
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   // The page behind the dialog is hidden, so these are the brews of the dialog.

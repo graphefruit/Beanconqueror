@@ -106,41 +106,52 @@ test('the rows of scale, speed and timer open the form at their field', async ({
   await expect(page.getByRole('radio', { name: 'Clicks' })).toBeFocused();
 });
 
-test('the head shows one set of outline symbols at 24 with a stroke of 1.75 (V5 T10)', async ({
+test('the head shows Back and Edit as outlines at 24 with a stroke of 1.75 and "…" as filled dots (V5 T10)', async ({
   page,
 }) => {
   await startWithMills(page);
   await millBarAction(page, MILLS.hand, 'Details');
-  const symbols = ['Back', 'Edit', `More actions for ${MILLS.hand}`].map(
-    (name) =>
-      page
-        .getByRole('button', { name, exact: true })
-        .filter({ visible: true })
-        .last(),
+  const [back, edit, more] = [
+    'Back',
+    'Edit',
+    `More actions for ${MILLS.hand}`,
+  ].map((name) =>
+    page
+      .getByRole('button', { name, exact: true })
+      .filter({ visible: true })
+      .last(),
   );
-  await expect(symbols[1]).toBeVisible();
+  await expect(edit).toBeVisible();
 
-  // The icons are drawn in shadow roots, once loaded.
-  for (const symbol of symbols) {
+  // The icons are drawn in shadow roots, once loaded. The button found by
+  // role can be the native one in the shadow root of its host, which gets
+  // the icon through a slot.
+  const drawn = (symbol: typeof edit) =>
+    symbol.evaluate((button) => {
+      const icon =
+        button.shadowRoot?.querySelector('ion-icon') ??
+        button.querySelector('ion-icon') ??
+        (button.getRootNode() as ShadowRoot).host?.querySelector('ion-icon');
+      const shape = icon?.shadowRoot?.querySelector('path, circle');
+      return shape
+        ? {
+            size: Math.round(icon!.getBoundingClientRect().width),
+            // 37 on the grid of 512 is 1.75 at 24.
+            stroke: getComputedStyle(shape).strokeWidth,
+            filled: getComputedStyle(shape).fill !== 'none',
+            shape: shape.localName,
+          }
+        : undefined;
+    });
+  for (const symbol of [back, edit]) {
     await expect
-      .poll(() =>
-        symbol.evaluate((button) => {
-          const icon =
-            button.shadowRoot?.querySelector('ion-icon') ??
-            button.querySelector('ion-icon');
-          const shape = icon?.shadowRoot?.querySelector('path, circle');
-          return shape
-            ? {
-                size: Math.round(icon!.getBoundingClientRect().width),
-                // 37 on the grid of 512 is 1.75 at 24.
-                stroke: getComputedStyle(shape).strokeWidth,
-                fill: getComputedStyle(shape).fill,
-              }
-            : undefined;
-        }),
-      )
-      .toEqual({ size: 24, stroke: '37px', fill: 'none' });
+      .poll(() => drawn(symbol))
+      .toMatchObject({ size: 24, stroke: '37px', filled: false });
   }
+  // The dots are filled as in the frame (V5 shared PATH.dots).
+  await expect
+    .poll(() => drawn(more))
+    .toMatchObject({ size: 24, filled: true, shape: 'circle' });
 });
 
 test.describe('with the largest text on the smallest phone', () => {

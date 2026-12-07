@@ -387,6 +387,7 @@ for (const language of [
 test('long German profile entries break at a syllable at 200 % text size', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   await startWithSkippedFirstRun(page);
   await openProfile(page);
   await switchToGermanFromProfile(page);
@@ -422,7 +423,8 @@ test('long German profile entries break at a syllable at 200 % text size', async
     return { lines, hyphens: getComputedStyle(label).hyphens };
   });
 
-  // The compound is wider than the screen at this size, so it must break.
+  // On the narrowest phone (320) the word is wider than its line at this
+  // size, so it must break.
   expect(layout.lines.length).toBeGreaterThan(1);
   expect(layout.hyphens).toBe('auto');
   for (const line of layout.lines) {

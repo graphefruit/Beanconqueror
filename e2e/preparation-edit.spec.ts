@@ -57,11 +57,9 @@ test('saving an edited method stores the changed values', async ({ page }) => {
   await expect(toast(page, 'Preparation has been edited')).toBeVisible();
   await dialogsClosed(page);
   await expect(preparationCard(page, 'Lever machine')).toBeVisible();
-  expect(await preparationNames(page)).toEqual([
-    'Lever machine',
-    PREPARATIONS.v60,
-    PREPARATIONS.jebena,
-  ]);
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual(['Lever machine', PREPARATIONS.v60, PREPARATIONS.jebena]);
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
   const stored = await storedPreparation(page, 'Lever machine');
@@ -141,7 +139,7 @@ test('a method without a name is not saved', async ({ page }) => {
 
   await expect(formName(page)).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByRole('dialog')).toBeVisible();
-  expect(await storedPreparations(page)).toEqual(data.PREPARATION);
+  await expect.poll(() => storedPreparations(page)).toEqual(data.PREPARATION);
 });
 
 test('closing with changes asks first; closing without them does not', async ({
@@ -151,11 +149,9 @@ test('closing with changes asks first; closing without them does not', async ({
   await startWithPreparations(page, data);
 
   await openEditForm(page, PREPARATIONS.v60);
-  expect(await toolChips(page)).toEqual([
-    `${TOOLS.paper} ✓`,
-    `${TOOLS.metal} ✓`,
-    TOOLS.cloth,
-  ]);
+  await expect
+    .poll(() => toolChips(page))
+    .toEqual([`${TOOLS.paper} ✓`, `${TOOLS.metal} ✓`, TOOLS.cloth]);
   await page.getByRole('button', { name: 'Close editing' }).click();
   await dialogsClosed(page);
 
@@ -170,12 +166,10 @@ test('closing with changes asks first; closing without them does not', async ({
   await question.getByRole('button', { name: 'Yes', exact: true }).click();
   await dialogsClosed(page);
 
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.espresso,
-    PREPARATIONS.v60,
-    PREPARATIONS.jebena,
-  ]);
-  expect(await storedPreparations(page)).toEqual(data.PREPARATION);
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual([PREPARATIONS.espresso, PREPARATIONS.v60, PREPARATIONS.jebena]);
+  await expect.poll(() => storedPreparations(page)).toEqual(data.PREPARATION);
 });
 
 test('"Duplicate" opens the form of a copy, which only "Save" adds', async ({
@@ -192,7 +186,7 @@ test('"Duplicate" opens the form of a copy, which only "Save" adds', async ({
   ).toBeVisible();
   await expect(formName(page)).toHaveValue(`Copy of ${PREPARATIONS.espresso}`);
   await expect(formName(page)).toBeFocused();
-  expect(await storedPreparations(page)).toEqual(data.PREPARATION);
+  await expect.poll(() => storedPreparations(page)).toEqual(data.PREPARATION);
 
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(toast(page, 'Preparation copied successfully')).toBeVisible();

@@ -78,11 +78,14 @@ test('a new brew shows its entered values in the list and in the details', async
   await brewAction(page, 'Details');
   // Read in the default sort order, as shown on screen: one list without
   // sections.
-  const details = topDialog(page);
+  // Ionic puts the content of a dialog into it through a slot, so locators
+  // below the dialog find nothing; the aria snapshot follows the slot.
+  // eslint-disable-next-line playwright/no-raw-locators -- the labels are text
+  const details = page.locator('brew-detail');
   for (const name of ['Before brewing', 'While brewing', 'After brewing']) {
     await expect(details.getByRole('heading', { name })).toHaveCount(0);
   }
-  await expect(details).toMatchAriaSnapshot(`
+  await expect(topDialog(page)).toMatchAriaSnapshot(`
     - 'button "Bean Type: Ethiopia Yirgacheffe Natural"'
     - 'button "Grinder: Comandante C40"'
     - 'button "Preparation: V60"'

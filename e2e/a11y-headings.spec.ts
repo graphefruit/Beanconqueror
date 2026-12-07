@@ -3,7 +3,11 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { axe } from './support/axe';
 import { BEANS } from './support/bean-data';
-import { showBeanSegment, startWithBeans } from './support/beans';
+import {
+  dialogsClosed,
+  showBeanSegment,
+  startWithBeans,
+} from './support/beans';
 import {
   headingOutline,
   headingsInButtons,
@@ -235,6 +239,8 @@ for (const language of ['en', 'de'] as const) {
         .getByRole('menuitem', { name: t('DETAIL'), exact: true })
         .click();
       await expect(page).toHaveURL(/\/home\/profile\/preparations\/[^/]+$/);
+      // The sheet slides out after its action started.
+      await dialogsClosed(page);
       await expect(
         page.getByRole('heading', { level: 1, name, exact: true }),
       ).toBeVisible();

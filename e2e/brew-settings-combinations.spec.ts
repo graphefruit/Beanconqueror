@@ -54,18 +54,17 @@ const AFTER_PARAMETERS: readonly ParameterName[] = [
 const STORED_WHILE = { brew_time: 25, coffee_blooming_time: 5 };
 const STORED_AFTER = { brew_quantity: 300, note: 'Too bitter', rating: 3 };
 
+// Editing keeps every stored value, also of fields switched off since.
 const SECTIONS = [
   {
     hidden: 'While brewing',
     parameters: WHILE_PARAMETERS,
-    // Editing keeps the times and quantities recorded before their fields
-    // were hidden, and empties the other hidden values.
-    afterEdit: { ...STORED_AFTER, ...STORED_WHILE },
+    afterEdit: { ...STORED_WHILE, ...STORED_AFTER },
   },
   {
     hidden: 'After brewing',
     parameters: AFTER_PARAMETERS,
-    afterEdit: { ...STORED_WHILE, brew_quantity: 300, note: '', rating: 0 },
+    afterEdit: { ...STORED_WHILE, ...STORED_AFTER },
   },
 ] as const;
 

@@ -319,6 +319,9 @@ export async function openPreparationDetail(
   name: string,
 ): Promise<void> {
   await preparationAction(page, name, 'Details');
+  // The action starts as the sheet slides out; until it is gone its title is
+  // a second heading of the name.
+  await dialogsClosed(page);
 }
 
 /** Back from the detail page to the list of the methods. */

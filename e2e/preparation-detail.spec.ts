@@ -7,7 +7,6 @@ import {
   ESPRESSO_NOTE,
   leavePreparationDetail,
   openPreparationDetail,
-  preparationAction,
   PREPARATIONS,
   seededPreparation,
   startAppWith,
@@ -45,7 +44,7 @@ test('"Details" of the sheet of a card shows the detail of the method', async ({
   ).toBeVisible();
   await leavePreparationDetail(page);
 
-  await preparationAction(page, PREPARATIONS.espresso, 'Details');
+  await openPreparationDetail(page, PREPARATIONS.espresso);
   await expect(
     page.getByRole('heading', { level: 1, name: PREPARATIONS.espresso }),
   ).toBeVisible();
@@ -106,12 +105,12 @@ test('the machine of a method shows its state, and is switched on from its row',
   );
   await startWithPreparations(page, data);
 
-  await preparationAction(page, PREPARATIONS.espresso, 'Details');
+  await openPreparationDetail(page, PREPARATIONS.espresso);
   await expect(page.getByText('Sanremo YOU, Machine, standby')).toBeAttached();
-  // The card of the list stays behind the page; Barista is the foot of the page.
+  // The card of the list stays behind the page; Baristamode is the foot of the page.
   await expect(
     page.getByRole('contentinfo').getByRole('button', {
-      name: 'Barista',
+      name: 'Baristamode',
       exact: true,
     }),
   ).toBeVisible();

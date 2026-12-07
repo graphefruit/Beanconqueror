@@ -41,10 +41,15 @@ const archiveRow = (page: Page) =>
 /** The words of the places of a bar. */
 /** Where the arrow of the head of `card` stands within the card. */
 async function arrowPlace(card: Locator): Promise<{ x: number; y: number }> {
-  const box = (await card.boundingBox())!;
-  // eslint-disable-next-line playwright/no-raw-locators -- the arrow is only drawn
-  const arrow = (await card.locator('.chevron').boundingBox())!;
-  return { x: arrow.x - box.x, y: arrow.y - box.y };
+  // In one frame: the page may still slide in.
+  return card.evaluate((host) => {
+    const box = host.getBoundingClientRect();
+    const arrow = host.querySelector('.chevron')!.getBoundingClientRect();
+    return {
+      x: Math.round(arrow.x - box.x),
+      y: Math.round(arrow.y - box.y),
+    };
+  });
 }
 
 const listStatus = (page: Page) =>
@@ -109,7 +114,8 @@ test('an open card shows Edit, Brew and "…" below its values, then its tools',
   expect((await tools.boundingBox())!.y).toBeGreaterThan(
     buttons.y + buttons.height,
   );
-  expect(await arrowPlace(v60)).toEqual(closed);
+  // The arrow turns in 0.2 s.
+  await expect.poll(() => arrowPlace(v60)).toEqual(closed);
   await expect(v60.getByRole('button', { name: 'All details' })).toHaveCount(0);
 
   // One card is open at a time.

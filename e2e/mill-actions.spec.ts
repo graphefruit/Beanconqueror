@@ -80,16 +80,18 @@ test('the sheet is a dialog named after the grinder, with its title focused, and
   await startWithMills(page);
   await openMillMenu(page, MILLS.hand);
 
-  const sheet = page.getByRole('dialog', { name: MILLS.hand });
-  await expect(sheet).toBeVisible();
+  await expect(page.getByRole('dialog', { name: MILLS.hand })).toBeVisible();
+  // Ionic puts the content of a dialog into it through a slot, so locators
+  // below the dialog find nothing; the page behind it is hidden, so locators
+  // of the page find the sheet.
   await expect(
-    sheet.getByRole('heading', { level: 1, name: MILLS.hand }),
+    page.getByRole('heading', { level: 1, name: MILLS.hand }),
   ).toBeFocused();
   await expect(
-    sheet.getByRole('menuitem', { name: 'Delete', exact: true }),
+    page.getByRole('menuitem', { name: 'Delete', exact: true }),
   ).toBeVisible();
 
-  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
   await expect(
     page.getByRole('button', { name: `More actions for ${MILLS.hand}` }),
@@ -99,16 +101,23 @@ test('the sheet is a dialog named after the grinder, with its title focused, and
 test('a long press on a card opens the same sheet', async ({ page }) => {
   await startWithMills(page);
 
-  const card = millCardButton(page, MILLS.electric);
-  await card.dispatchEvent('touchstart');
+  // The sheet opens while the finger is still down and hides the card from
+  // locators.
+  const card = await millCardButton(page, MILLS.electric).elementHandle();
+  await card!.dispatchEvent('touchstart');
   await page.clock.runFor(600);
-  await card.dispatchEvent('touchend');
+  await card!.dispatchEvent('touchend');
 
   await expect(
     page.getByRole('dialog', { name: MILLS.electric }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await dialogsClosed(page);
   // Still closed: the press only opened the sheet.
-  await expect(card).toHaveAttribute('aria-expanded', 'false');
+  await expect(millCardButton(page, MILLS.electric)).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
 });
 
 test('"Details" in the bar opens the page of the grinder, and Back returns', async ({
@@ -284,7 +293,8 @@ test('"Show brews" lists the brews of the grinder, newest first', async ({
 }) => {
   await startWithMills(page);
 
-  await millAction(page, MILLS.hand, 'Show brews, 5');
+  // The hidden comma before the count starts a word of its own.
+  await millAction(page, MILLS.hand, /^Show brews ?, 5$/);
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   // The grinder page behind the dialog is hidden, so these are the brews of the dialog.
