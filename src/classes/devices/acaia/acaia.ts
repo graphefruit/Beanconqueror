@@ -1,6 +1,5 @@
 // Converted to TypeScript from Python from https://github.com/lucapinello/pyacaia
 import { Capacitor } from '@capacitor/core';
-import { memoize } from 'lodash';
 
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { Characteristic } from '../ble.types';
@@ -588,16 +587,22 @@ export class AcaiaScale {
   }
 }
 
-const encodeEventData = memoize((payload: number[]): ArrayBuffer => {
+function encodeEventData(payload: number[]): ArrayBuffer {
   const bytes = new Array(payload.length + 1);
   bytes[0] = payload.length + 1;
   for (let i = 0, _pj_a = payload.length; i < _pj_a; i += 1) {
     bytes[i + 1] = payload[i] & 0xff;
   }
   return encode(12, bytes);
-});
+}
 
-const encodeNotificationRequest = memoize((): ArrayBuffer => {
+/** Encodes the message on first use and hands out the same buffer after. */
+function once(encodeMessage: () => ArrayBuffer): () => ArrayBuffer {
+  let message: ArrayBuffer | undefined;
+  return () => (message ??= encodeMessage());
+}
+
+const encodeNotificationRequest = once((): ArrayBuffer => {
   log('encodeNotificationRequest');
   const payload = [
     0, // weight
@@ -612,7 +617,12 @@ const encodeNotificationRequest = memoize((): ArrayBuffer => {
   return encodeEventData(payload);
 });
 
-const encodeId = memoize((isPyxisStyle = false): ArrayBuffer => {
+const encodePyxisId = once(() => encodeIdOf(true));
+const encodeDefaultId = once(() => encodeIdOf(false));
+const encodeId = (isPyxisStyle = false): ArrayBuffer =>
+  isPyxisStyle ? encodePyxisId() : encodeDefaultId();
+
+function encodeIdOf(isPyxisStyle: boolean): ArrayBuffer {
   log('encodeId');
   let payload: number[];
   if (isPyxisStyle) {
@@ -627,40 +637,40 @@ const encodeId = memoize((isPyxisStyle = false): ArrayBuffer => {
     ];
   }
   return encode(11, payload);
-});
+}
 
-const encodeHeartbeat = memoize((): ArrayBuffer => {
+const encodeHeartbeat = once((): ArrayBuffer => {
   log('encodeHeartbeat');
   const payload = [2, 0];
   return encode(0, payload);
 });
 
-const encodeTare = memoize((): ArrayBuffer => {
+const encodeTare = once((): ArrayBuffer => {
   log('encodeTare');
   const payload = [0];
   return encode(4, payload);
 });
 
-const encodeGetSettings = memoize((): ArrayBuffer => {
+const encodeGetSettings = once((): ArrayBuffer => {
   log('encodeSettings');
   /* Settings are returned as a notification */
   const payload = new Array(16).fill(0);
   return encode(6, payload);
 });
 
-const encodeStartTimer = memoize((): ArrayBuffer => {
+const encodeStartTimer = once((): ArrayBuffer => {
   log('encodeStartTimer');
   const payload = [0, 0];
   return encode(13, payload);
 });
 
-const encodeStopTimer = memoize((): ArrayBuffer => {
+const encodeStopTimer = once((): ArrayBuffer => {
   log('encodeStopTimer');
   const payload = [0, 2];
   return encode(13, payload);
 });
 
-const encodeResetTimer = memoize((): ArrayBuffer => {
+const encodeResetTimer = once((): ArrayBuffer => {
   log('encodeResetTimer');
   const payload = [0, 1];
   return encode(13, payload);
