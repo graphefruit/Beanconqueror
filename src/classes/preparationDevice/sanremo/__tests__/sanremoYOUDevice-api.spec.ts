@@ -215,6 +215,8 @@ describe('SanremoYOUDevice Local API and YOUmod', () => {
       frame(0, 10935);
       expect(device.isYoumodDetected()).toBeTrue();
 
+      device.disconnectSocket();
+      void device.connectToSocket();
       socket.onopen({});
 
       expect(device.isYoumodDetected()).toBeFalse();
