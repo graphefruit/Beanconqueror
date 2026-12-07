@@ -80,10 +80,14 @@ const LOADED = 'loaded';
         <span class="bq-field-label" id="bean-scan-code-label">{{
           'SCAN_CODE_FIELD' | translate
         }}</span>
+        <!-- A frame after each blur, Ionic sets the field's ion- classes anew
+          from its ng- classes; the tap on Load is such a blur. -->
         <ion-input
           class="bq-field"
           [class.ion-invalid]="error() !== undefined"
           [class.ion-touched]="error() !== undefined"
+          [class.ng-invalid]="error() !== undefined"
+          [class.ng-touched]="error() !== undefined"
           aria-labelledby="bean-scan-code-label"
           [helperText]="'SCAN_CODE_HINT' | translate"
           [errorText]="error() ?? '' | translate"

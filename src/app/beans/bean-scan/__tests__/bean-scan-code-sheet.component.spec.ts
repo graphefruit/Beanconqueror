@@ -122,6 +122,22 @@ describe('BeanScanCodeSheetComponent', () => {
     expect(await error()).toBe('');
   });
 
+  it('keeps the error when the tap on Load takes the focus from the field', async () => {
+    type('hello');
+    await field();
+    button('Load').click();
+    element()
+      .querySelector('ion-input')
+      .dispatchEvent(new CustomEvent('ionBlur'));
+    // Ionic's form binding sets the field's classes again a frame after a blur.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(await error()).toBe(
+      'This is not a BeanConqueror code. Check the link or the 8 characters.',
+    );
+    expect((await field()).getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('closes with the link of the roaster code', async () => {
     type('b41c 09f2');
     button('Load').click();
