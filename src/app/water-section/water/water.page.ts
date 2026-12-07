@@ -23,6 +23,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { AddButtonComponent } from '../../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../../components/ui/archive-row/archive-row.component';
+import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
 import { GroupHeadComponent } from '../../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../../components/ui/list-head/list-head.component';
 import { SplitViewComponent } from '../../../components/ui/split-view/split-view.component';
@@ -32,6 +33,7 @@ import {
 } from '../../../components/virtual-list/virtual-list.component';
 import { WATER_ACTION } from '../../../enums/water/waterActions';
 import { IWater } from '../../../interfaces/water/iWater';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { WaterActionRunner } from '../../../stores/waters/water-action-runner';
@@ -80,6 +82,7 @@ type WaterEntry = DeepReadonly<IWater>;
     IonIcon,
     ListHeadComponent,
     AddButtonComponent,
+    EmptyStateComponent,
     ArchiveRowComponent,
     GroupHeadComponent,
   ],
@@ -98,6 +101,7 @@ export class WaterPage extends EquipmentListPage<WaterEntry, never> {
     route: '/home/profile/water',
     cardAttr: 'data-water',
     texts: 'WATER_LIST',
+    usage: inject(BrewUsageStore).byWater,
   };
   protected readonly paneForm = viewChild(WaterFormComponent);
 

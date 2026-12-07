@@ -23,6 +23,7 @@ import { HeaderComponent } from '../../components/header/header.component';
 import { ActionSheetComponent } from '../../components/ui/action-sheet/action-sheet.component';
 import { AddButtonComponent } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
+import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
@@ -34,6 +35,7 @@ import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIMillHelper } from '../../services/uiMillHelper';
+import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { MillActionRunner } from '../../stores/mills/mill-action-runner';
 import { millLists } from '../../stores/mills/mill-rules';
@@ -84,6 +86,7 @@ type MillEntry = DeepReadonly<IMill>;
     IonIcon,
     ListHeadComponent,
     AddButtonComponent,
+    EmptyStateComponent,
     ArchiveRowComponent,
     GroupHeadComponent,
   ],
@@ -104,6 +107,7 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
     route: '/home/profile/mills',
     cardAttr: 'data-mill',
     texts: 'MILL_LIST',
+    usage: inject(BrewUsageStore).byMill,
   };
   protected readonly paneForm = viewChild(MillFormComponent);
 

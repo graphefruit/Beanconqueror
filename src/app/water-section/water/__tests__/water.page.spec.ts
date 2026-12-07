@@ -11,6 +11,7 @@ import {
   ActionSheetComponent,
   ActionSheetOptions,
 } from '../../../../components/ui/action-sheet/action-sheet.component';
+import { FilterSheetComponent } from '../../../../components/ui/filter-sheet/filter-sheet.component';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { IWater } from '../../../../interfaces/water/iWater';
 import { FOCUS_LOST_EVENT } from '../../../../services/a11y/page-focus.service';
@@ -18,7 +19,10 @@ import { ReducedMotion } from '../../../../services/a11y/reduced-motion.service'
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
-import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import {
+  BrewUsageStore,
+  EquipmentUsage,
+} from '../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { WaterActionRunner } from '../../../../stores/waters/water-action-runner';
@@ -48,6 +52,7 @@ describe('WaterPage', () => {
   let sheetAnswer: { data?: string; role?: string };
   let navigateForward: jasmine.Spy;
   const split = signal(false);
+  const usage = signal<ReadonlyMap<string, EquipmentUsage>>(new Map());
 
   beforeEach(() => {
     runner = Object.assign(
@@ -84,6 +89,7 @@ describe('WaterPage', () => {
     entries.set([]);
     hidden.set(new Set());
     split.set(false);
+    usage.set(new Map());
     navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     settings.set({ ...new Settings(), show_archived_waters: true });
     openForm = spyOn(WaterFormComponent, 'open').and.resolveTo();
@@ -94,10 +100,7 @@ describe('WaterPage', () => {
         { provide: SettingsStore, useValue: { settings } },
         { provide: ModalController, useValue: modals },
         { provide: WaterActionRunner, useValue: runner },
-        {
-          provide: BrewUsageStore,
-          useValue: { byWater: signal(new Map()) },
-        },
+        { provide: BrewUsageStore, useValue: { byWater: usage } },
         { provide: UIBrewHelper, useValue: brewHelper },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         {
@@ -441,13 +444,88 @@ describe('WaterPage', () => {
     });
   });
 
-  it('says that no water was added', () => {
+  describe('sort and filter (V4 C6)', () => {
+    it('sorts by brews, last use or name and shows the archive, as the sheet sets it', async () => {
+      usage.set(
+        new Map([
+          [
+            'B',
+            {
+              brews: 5,
+              lastBrew: { config: { unix_timestamp: 10 } },
+            } as unknown as EquipmentUsage,
+          ],
+        ]),
+      );
+      entries.set([water('A'), water('B'), water('Z', true)]);
+      const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
+        sort: 'brews',
+        reversed: false,
+        show: 'open',
+        picked: [],
+      });
+      const shown = page();
+      expect(names(shown)).toEqual(['A', 'B']);
+      expect(shown.filterSay()).toBe('LIST_FILTER_SAY');
+
+      await shown.openFilter();
+
+      const [, , model, state] = open.calls.mostRecent().args;
+      expect(model.sorts.map((sort) => sort.value)).toEqual([
+        'name',
+        'lastUsed',
+        'brews',
+      ]);
+      expect(model.shows.map((show) => [show.value, show.count])).toEqual([
+        ['open', 2],
+        ['archive', 1],
+      ]);
+      expect(model.groups).toEqual([]);
+      expect(state).toEqual({
+        sort: 'name',
+        reversed: false,
+        show: 'open',
+        picked: [],
+      });
+      expect(names(shown)).toEqual(['B', 'A']);
+
+      open.and.resolveTo({
+        sort: 'name',
+        reversed: true,
+        show: 'archive',
+        picked: [],
+      });
+      await shown.openFilter();
+      expect(shown.segment()).toBe('archive');
+      expect(names(shown)).toEqual(['Z']);
+    });
+
+    it('keeps the list as it was when the sheet closes without its button', async () => {
+      entries.set([water('B'), water('A')]);
+      spyOn(FilterSheetComponent, 'open').and.resolveTo(undefined);
+      const shown = page();
+      await shown.openFilter();
+      expect(names(shown)).toEqual(['A', 'B']);
+    });
+
+    it('offers neither sort nor filter without a water', () => {
+      expect(page().filterSay()).toBe('');
+    });
+  });
+
+  it('says that no water was added and offers to add the first', () => {
     const fixture = TestBed.createComponent(WaterPage);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain('WATER_SECTION.YOU_GOT_NO_WATER');
+    expect(element.textContent).toContain('WATER_LIST_EMPTY');
     expect(element.querySelector('app-archive-row')).toBeNull();
     expect(element.querySelector('ion-searchbar')).toBeNull();
+    // V4 C7: the first one is added from the empty list, too.
+    const first = element.querySelector<HTMLElement>('app-empty-state button');
+    expect(first?.textContent?.trim()).toBe('WATER_LIST_EMPTY_ADD');
+    const add = spyOn(fixture.componentInstance, 'add').and.resolveTo();
+    first?.click();
+    expect(add).toHaveBeenCalledTimes(1);
   });
 
   describe('the menu of a card', () => {

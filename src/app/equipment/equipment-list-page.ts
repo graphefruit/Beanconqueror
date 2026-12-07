@@ -11,13 +11,17 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { IonContent, NavController } from '@ionic/angular';
+import { IonContent, ModalController, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { ellipsisHorizontal, pencilOutline } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
 import { ScrollAway } from '../../components/ui/add-button/add-button.component';
+import {
+  FilterSheetComponent,
+  FilterState,
+} from '../../components/ui/filter-sheet/filter-sheet.component';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SplitShown } from '../../components/ui/split-view/split-view.component';
 import { VirtualListComponent } from '../../components/virtual-list/virtual-list.component';
@@ -25,12 +29,15 @@ import { FOCUS_LOST_EVENT } from '../../services/a11y/page-focus.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
+import { EquipmentUsage } from '../../stores/brews/brew-usage.store';
+import { sortedByUse, UsageSort } from '../../stores/brews/usage-sort';
 import {
   archiveListRows,
   ListRow,
   ListSegment,
 } from '../../stores/core/archive-list';
 import { countKey } from '../../stores/core/count-key';
+import { orderKey } from '../../stores/preparations/preparation-list-rules';
 import { focusControl, whenShown } from '../settings/group/focus-setting';
 
 /** An entry of an equipment list. */
@@ -55,8 +62,19 @@ export interface EquipmentKind<E> {
   readonly route: string;
   /** The attribute naming the uuid on a card, e.g. data-mill. */
   readonly cardAttr: string;
-  /** Prefix of the count keys of the archive, e.g. MILL_LIST. */
+  /** Prefix of the count keys of the archive and the sheet, e.g. MILL_LIST. */
   readonly texts: string;
+  /** The brews and the last use of each entry, by uuid. */
+  readonly usage: Signal<ReadonlyMap<string, EquipmentUsage>>;
+}
+
+/** The sorts of the sheet "Sort and filter" (V4 C6). */
+const SORTS: readonly UsageSort[] = ['name', 'lastUsed', 'brews'];
+
+/** The sort of the list and its direction. */
+interface ListOrder {
+  readonly sort: UsageSort;
+  readonly reversed: boolean;
 }
 
 /**
@@ -96,6 +114,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   private readonly reducedMotion = inject(ReducedMotion);
   protected readonly injector = inject(Injector);
   protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly modals = inject(ModalController);
 
   /** What the list is of. */
   protected abstract readonly kind: EquipmentKind<E>;
@@ -126,6 +145,8 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   public readonly rowKey = (row: ListRow<E>): string => row.key;
 
   private readonly chosen = signal<ListSegment>('open');
+  /** By name, as always; the sheet changes it while the page is open. */
+  private readonly order = signal<ListOrder>({ sort: 'name', reversed: false });
   public readonly query = signal('');
   /** The uuid of the open card. */
   public readonly open = signal<string | null>(null);
@@ -153,11 +174,17 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     this.split() ? 'both' : this.paneForming() ? 'detail' : 'list',
   );
 
-  protected readonly lists = computed(() => {
+  protected readonly lists = computed((): Record<ListSegment, E[]> => {
     const hidden = this.kind.hidden();
-    return this.kind.lists(
+    const lists = this.kind.lists(
       this.kind.entries().filter((entry) => !hidden.has(entry.config.uuid)),
     );
+    const { sort, reversed } = this.order();
+    const usage = this.kind.usage();
+    return {
+      open: sortedByUse(lists.open, usage, sort, reversed),
+      archive: sortedByUse(lists.archive, usage, sort, reversed),
+    };
   });
   public readonly archiveCount = computed(() => this.lists().archive.length);
   private readonly archiveShown = computed(
@@ -191,6 +218,19 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       this.archiveShown(),
     ),
   );
+  /**
+   * The name of the button "Sort and filter" with the sort ("…, sorted by
+   * A to Z"); none, and so no button, without an entry.
+   */
+  public readonly filterSay = computed(() => {
+    if (!this.showSearch()) {
+      return '';
+    }
+    const { sort, reversed } = this.order();
+    return this.translate.instant('LIST_FILTER_SAY', {
+      order: this.translate.instant(orderKey(sort, reversed)),
+    }) as string;
+  });
   /** The entries shown, by name. */
   public readonly shownEntries = computed(() =>
     this.rows().flatMap((row) => (row.kind === 'card' ? [row.entry] : [])),
@@ -282,6 +322,83 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     document.addEventListener(FOCUS_LOST_EVENT, onFocusLost);
     destroyRef.onDestroy(() =>
       document.removeEventListener(FOCUS_LOST_EVENT, onFocusLost),
+    );
+  }
+
+  /**
+   * The sheet "Sort and filter" (V4 C6): the sort, its order and, while
+   * entries are archived and the settings show them, current or archived
+   * entries. Nothing changes before its button; the sort is kept while the
+   * page is open.
+   */
+  public async openFilter(): Promise<void> {
+    const t = (key: string, params?: Record<string, unknown>) =>
+      this.translate.instant(key, params) as string;
+    const counts: Record<string, number> = {
+      open: this.lists().open.length,
+      archive: this.archiveCount(),
+    };
+    const { sort, reversed } = this.order();
+    const state: FilterState = {
+      sort,
+      reversed,
+      show: this.segment(),
+      picked: [],
+    };
+    const chosen = await FilterSheetComponent.open(
+      this.modals,
+      this.tabletLayout.tablet(),
+      {
+        sorts: SORTS.map((value) => ({
+          value,
+          label: t(`PREPARATION_LIST_SORT_${value.toUpperCase()}`),
+        })),
+        orders: (value) => [
+          t(orderKey(value as UsageSort, false)),
+          t(orderKey(value as UsageSort, true)),
+        ],
+        shows: this.archiveShown()
+          ? (['open', 'archive'] as const).map((value) => ({
+              value,
+              label: t(
+                value === 'open'
+                  ? 'PREPARATION_LIST_SHOW_ACTIVE'
+                  : 'PREPARATION_LIST_SHOW_ARCHIVE',
+              ),
+              count: counts[value],
+            }))
+          : [],
+        groups: [],
+        defaults: { ...state, show: 'open' },
+        result: (shown) => {
+          const text = countKey(
+            `${this.kind.texts}_COUNT`,
+            counts[shown.show] ?? counts['open'],
+          );
+          return t(text.key, text.params);
+        },
+      },
+      state,
+    );
+    if (!chosen) {
+      return;
+    }
+    this.order.set({
+      sort: chosen.sort as UsageSort,
+      reversed: chosen.reversed,
+    });
+    if (chosen.show !== this.segment()) {
+      this.showSegment(chosen.show as ListSegment);
+      return;
+    }
+    this.open.set(null);
+    this.list()?.scrollToTop();
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('app-list-head .filter')
+          ?.focus(),
+      { injector: this.injector },
     );
   }
 

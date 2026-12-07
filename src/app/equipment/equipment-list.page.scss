@@ -3,16 +3,6 @@ app-virtual-list {
   padding-block-start: 0;
 }
 
-.empty {
-  padding: var(--bq-section-gap) var(--bq-gutter);
-  text-align: center;
-  color: var(--bq-text-secondary);
-
-  ion-icon {
-    color: var(--bq-text-secondary);
-  }
-}
-
 // Wide tablets: the list and the right column below the head of
 // the page, each scrolling in its own content.
 app-split-view {

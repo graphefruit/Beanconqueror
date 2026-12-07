@@ -23,18 +23,14 @@
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
         @if (shownEntries().length === 0) {
-          <div class="empty">
-            <ion-icon name="water-outline" size="large" aria-hidden="true" />
-            <p>
-              @if (searching()) {
-                {{ 'WATER_SEARCH_NONE' | translate: { query: query() } }}
-              } @else if (segment() === 'open') {
-                {{ 'WATER_SECTION.YOU_GOT_NO_WATER' | translate }}
-              } @else {
-                {{ 'WATER_SECTION.YOU_GOT_NO_ARCHIVED_WATER' | translate }}
-              }
-            </p>
-          </div>
+          <!-- V4 C7: the first one is added right here; nothing found is said. -->
+          <app-empty-state
+            icon="water-outline"
+            [text]="(searching() ? 'WATER_SEARCH_NONE' : segment() === 'open' ? 'WATER_LIST_EMPTY' : 'WATER_SECTION.YOU_GOT_NO_ARCHIVED_WATER') | translate: { query: query() }"
+            [action]="searching() || segment() !== 'open' ? '' : ('WATER_LIST_EMPTY_ADD' | translate)"
+            [live]="searching()"
+            (acted)="add()"
+          />
         }
         <ng-template [appVirtualRow]="shown" let-row>
           @switch (row.kind) {
@@ -121,6 +117,8 @@
     [searchName]="'WATER_SEARCH' | translate"
     [searchable]="showSearch()"
     [query]="query()"
+    [filterSay]="filterSay()"
+    (filter)="openFilter()"
     (searched)="query.set($event)"
     (typing)="typing.set($event)"
   >

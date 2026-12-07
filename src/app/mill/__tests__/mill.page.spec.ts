@@ -405,13 +405,19 @@ describe('MillPage', () => {
     });
   });
 
-  it('says that no grinder was added', () => {
+  it('says that no grinder was added and offers to add the first', () => {
     const fixture = TestBed.createComponent(MillPage);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain('PAGE_MILL_LIST_NO_MILL_EXISTING');
+    expect(element.textContent).toContain('MILL_LIST_EMPTY');
     expect(element.querySelector('app-archive-row')).toBeNull();
     expect(element.querySelector('ion-searchbar')).toBeNull();
+    // V4 C7: the first one is added from the empty list, too.
+    const first = element.querySelector<HTMLElement>('app-empty-state button');
+    expect(first?.textContent?.trim()).toBe('MILL_LIST_EMPTY_ADD');
+    const add = spyOn(fixture.componentInstance, 'add').and.resolveTo();
+    first?.click();
+    expect(add).toHaveBeenCalledTimes(1);
   });
 
   describe('the menu of a card', () => {

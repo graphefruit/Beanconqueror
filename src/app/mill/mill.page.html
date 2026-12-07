@@ -35,18 +35,14 @@
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
         @if (shownEntries().length === 0) {
-          <div class="empty">
-            <ion-icon name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
-            <p>
-              @if (searching()) {
-                {{ 'MILL_SEARCH_NONE' | translate: { query: query() } }}
-              } @else if (segment() === 'open') {
-                {{ 'PAGE_MILL_LIST_NO_MILL_EXISTING' | translate }}
-              } @else {
-                {{ 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING' | translate }}
-              }
-            </p>
-          </div>
+          <!-- V4 C7: the first one is added right here; nothing found is said. -->
+          <app-empty-state
+            icon="beanconqueror-pepper-mill"
+            [text]="(searching() ? 'MILL_SEARCH_NONE' : segment() === 'open' ? 'MILL_LIST_EMPTY' : 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING') | translate: { query: query() }"
+            [action]="searching() || segment() !== 'open' ? '' : ('MILL_LIST_EMPTY_ADD' | translate)"
+            [live]="searching()"
+            (acted)="add()"
+          />
         }
         <ng-template [appVirtualRow]="shown" let-row>
           @switch (row.kind) {
@@ -134,6 +130,8 @@
     [searchName]="'MILL_SEARCH' | translate"
     [searchable]="showSearch()"
     [query]="query()"
+    [filterSay]="filterSay()"
+    (filter)="openFilter()"
     (searched)="query.set($event)"
     (typing)="typing.set($event)"
   >
