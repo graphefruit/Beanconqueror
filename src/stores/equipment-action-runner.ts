@@ -2,6 +2,7 @@ import { inject, signal } from '@angular/core';
 
 import { storedOrReported } from '../classes/storedOrReported';
 import { UIAlert } from '../services/uiAlert';
+import { UIAnalytics } from '../services/uiAnalytics';
 import { UIToast } from '../services/uiToast';
 import { Deletion } from './delete-commands';
 import { DeleteChoice, deleteWithUndo, UndoableDeletion } from './delete-flow';
@@ -28,9 +29,20 @@ export interface EquipmentDeletion {
   /** The sheet "Used in N brews", asked only with brews. */
   readonly ask: (brews: number) => Promise<DeleteChoice>;
   readonly run: () => Promise<Deletion>;
-  readonly track: () => void;
   /** Called once the entry has left the lists, while Undo is offered. */
   readonly hidden: () => void;
+}
+
+/** What archiving writes: the archive mark of the entry. */
+export interface ArchiveCommands {
+  archive(uuid: string): Promise<boolean>;
+  unarchive(uuid: string): Promise<boolean>;
+}
+
+/** The events of the kind of entry, as tracked today. */
+export interface EquipmentTracking {
+  readonly TITLE: string;
+  readonly ACTIONS: { readonly ARCHIVE: string; readonly DELETE: string };
 }
 
 /**
@@ -44,40 +56,40 @@ export abstract class EquipmentActionRunner {
   protected readonly toast = inject(UIToast);
   protected readonly backup = inject(BackupCommands);
   protected readonly settings = inject(SettingsCommands);
+  private readonly analytics = inject(UIAnalytics);
 
   private readonly hiding = signal<ReadonlySet<string>>(new Set());
   /** Entries hidden while Undo of their deletion is offered. */
   public readonly hidden = this.hiding.asReadonly();
 
+  protected abstract readonly commands: ArchiveCommands;
+  protected abstract readonly tracking: EquipmentTracking;
   protected abstract readonly undoTexts: UndoTexts;
-  protected abstract archiveEntry(uuid: string): Promise<boolean>;
-  protected abstract unarchiveEntry(uuid: string): Promise<boolean>;
-  protected abstract trackArchive(): void;
 
   /**
    * Archives the entry; resolves whether it was stored. Undo is offered
    * afterwards, without waiting for it, so the page can move the focus.
    */
   public async archive(entry: EquipmentRef): Promise<boolean> {
-    this.trackArchive();
-    if (!(await this.stored(() => this.archiveEntry(entry.uuid)))) {
+    this.track('ARCHIVE');
+    if (!(await this.stored(() => this.commands.archive(entry.uuid)))) {
       return false;
     }
     // The filters may name the entry, which the lists no longer offer.
     await this.settings.resetFilters();
     void this.offerUndo(this.undoTexts.archived, entry, () =>
-      this.unarchiveEntry(entry.uuid),
+      this.commands.unarchive(entry.uuid),
     );
     return true;
   }
 
   /** Brings an archived entry back; Undo archives it again. */
   public async unarchive(entry: EquipmentRef): Promise<boolean> {
-    if (!(await this.stored(() => this.unarchiveEntry(entry.uuid)))) {
+    if (!(await this.stored(() => this.commands.unarchive(entry.uuid)))) {
       return false;
     }
     void this.offerUndo(this.undoTexts.unarchived, entry, () =>
-      this.archiveEntry(entry.uuid),
+      this.commands.archive(entry.uuid),
     );
     return true;
   }
@@ -118,7 +130,7 @@ export abstract class EquipmentActionRunner {
             name: entry.name,
           }),
         run: deletion.run,
-        track: deletion.track,
+        track: () => this.track('DELETE'),
         afterDeleted: async () => {
           await this.settings.resetFilters();
         },
@@ -138,6 +150,13 @@ export abstract class EquipmentActionRunner {
     ) {
       this.toast.announceUndone();
     }
+  }
+
+  private track(action: 'ARCHIVE' | 'DELETE'): void {
+    this.analytics.trackEvent(
+      this.tracking.TITLE,
+      this.tracking.ACTIONS[action],
+    );
   }
 
   protected stored(write: () => Promise<boolean>): Promise<boolean> {

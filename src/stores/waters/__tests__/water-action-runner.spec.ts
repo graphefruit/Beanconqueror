@@ -144,7 +144,7 @@ describe('WaterActionRunner', () => {
       'track DELETE',
       'undo offered WATER_DELETED_UNDO Tap water',
     ]);
-    expect(deletes.deleteWater).toHaveBeenCalledWith('w1');
+    expect(deletes.deleteWater.calls.allArgs()).toEqual([['w1']]);
   });
 
   it('archives instead when asked to, and deletes nothing', async () => {
@@ -155,7 +155,7 @@ describe('WaterActionRunner', () => {
 
     expect(await runner.delete(TAP, ask)).toBe('archived');
 
-    expect(deletes.deleteWater).not.toHaveBeenCalled();
+    expect(deletes.deleteWater.calls.count()).toBe(0);
     expect(steps.slice(0, 2)).toEqual(['track ARCHIVE', 'archive']);
   });
 });

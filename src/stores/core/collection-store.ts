@@ -238,3 +238,15 @@ function reconcile<T extends StoredEntry>(
   freezeInDev(entries);
   return { entries, prints };
 }
+
+/**
+ * The change of `CollectionStore.update` that archives an entry (`true`) or
+ * brings it back (`false`).
+ */
+export function finishedAs(
+  finished: boolean,
+): (entry: { finished: boolean }) => void {
+  return (entry) => {
+    entry.finished = finished;
+  };
+}

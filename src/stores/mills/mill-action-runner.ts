@@ -3,7 +3,6 @@ import { inject, Service } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 
 import MILL_TRACKING from '../../data/tracking/millTracking';
-import { UIAnalytics } from '../../services/uiAnalytics';
 import { DeleteCommands } from '../delete-commands';
 import { DeleteChoice, UndoableDeletion } from '../delete-flow';
 import {
@@ -29,31 +28,16 @@ export type MergeResult = 'merged' | 'backup' | 'failed';
  */
 @Service()
 export class MillActionRunner extends EquipmentActionRunner {
-  private readonly commands = inject(MillCommands);
+  protected readonly commands = inject(MillCommands);
   private readonly deletes = inject(DeleteCommands);
-  private readonly analytics = inject(UIAnalytics);
   private readonly translate = inject(TranslateService);
 
+  protected readonly tracking = MILL_TRACKING;
   protected readonly undoTexts = {
     archived: 'MILL_ARCHIVED_UNDO',
     unarchived: 'MILL_UNARCHIVED_UNDO',
     deleted: 'MILL_DELETED_UNDO',
   };
-
-  protected archiveEntry(uuid: string): Promise<boolean> {
-    return this.commands.archive(uuid);
-  }
-
-  protected unarchiveEntry(uuid: string): Promise<boolean> {
-    return this.commands.unarchive(uuid);
-  }
-
-  protected trackArchive(): void {
-    this.analytics.trackEvent(
-      MILL_TRACKING.TITLE,
-      MILL_TRACKING.ACTIONS.ARCHIVE,
-    );
-  }
 
   /**
    * Deletes the grinder once Undo is gone; with brews only after `ask` and a
@@ -69,11 +53,6 @@ export class MillActionRunner extends EquipmentActionRunner {
       brews: () => this.deletes.brewCount('mill', mill.uuid),
       ask,
       run: () => this.deletes.deleteMill(mill.uuid),
-      track: () =>
-        this.analytics.trackEvent(
-          MILL_TRACKING.TITLE,
-          MILL_TRACKING.ACTIONS.DELETE,
-        ),
       hidden,
     });
   }

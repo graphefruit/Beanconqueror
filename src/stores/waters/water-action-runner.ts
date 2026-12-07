@@ -1,7 +1,6 @@
 import { inject, Service } from '@angular/core';
 
 import WATER_TRACKING from '../../data/tracking/waterTracking';
-import { UIAnalytics } from '../../services/uiAnalytics';
 import { BrewUsageStore } from '../brews/brew-usage.store';
 import { DeleteCommands } from '../delete-commands';
 import { DeleteChoice, UndoableDeletion } from '../delete-flow';
@@ -18,31 +17,16 @@ import { WaterCommands } from './water-commands';
  */
 @Service()
 export class WaterActionRunner extends EquipmentActionRunner {
-  private readonly commands = inject(WaterCommands);
+  protected readonly commands = inject(WaterCommands);
   private readonly deletes = inject(DeleteCommands);
   private readonly usage = inject(BrewUsageStore);
-  private readonly analytics = inject(UIAnalytics);
 
+  protected readonly tracking = WATER_TRACKING;
   protected readonly undoTexts = {
     archived: 'WATER_ARCHIVED_UNDO',
     unarchived: 'WATER_UNARCHIVED_UNDO',
     deleted: 'WATER_DELETED_UNDO',
   };
-
-  protected archiveEntry(uuid: string): Promise<boolean> {
-    return this.commands.archive(uuid);
-  }
-
-  protected unarchiveEntry(uuid: string): Promise<boolean> {
-    return this.commands.unarchive(uuid);
-  }
-
-  protected trackArchive(): void {
-    this.analytics.trackEvent(
-      WATER_TRACKING.TITLE,
-      WATER_TRACKING.ACTIONS.ARCHIVE,
-    );
-  }
 
   /**
    * Deletes the water once Undo is gone; with brews only after `ask` and a
@@ -58,11 +42,6 @@ export class WaterActionRunner extends EquipmentActionRunner {
       brews: () => this.usage.byWater().get(water.uuid)?.brews ?? 0,
       ask,
       run: () => this.deletes.deleteWater(water.uuid),
-      track: () =>
-        this.analytics.trackEvent(
-          WATER_TRACKING.TITLE,
-          WATER_TRACKING.ACTIONS.DELETE,
-        ),
       hidden,
     });
   }

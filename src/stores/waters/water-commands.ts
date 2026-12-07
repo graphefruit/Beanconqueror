@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
 
 import { IWater } from '../../interfaces/water/iWater';
+import { finishedAs } from '../core/collection-store';
 import { WaterStore } from './water.store';
 
 /**
@@ -30,16 +31,10 @@ export class WaterCommands {
   }
 
   public archive(uuid: string): Promise<boolean> {
-    return this.setFinished(uuid, true);
+    return this.waters.update(uuid, finishedAs(true));
   }
 
   public unarchive(uuid: string): Promise<boolean> {
-    return this.setFinished(uuid, false);
-  }
-
-  private setFinished(uuid: string, finished: boolean): Promise<boolean> {
-    return this.waters.update(uuid, (water) => {
-      water.finished = finished;
-    });
+    return this.waters.update(uuid, finishedAs(false));
   }
 }

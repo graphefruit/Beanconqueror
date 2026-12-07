@@ -4,6 +4,7 @@ import { Mill } from '../../classes/mill/mill';
 import { IMill } from '../../interfaces/mill/iMill';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIMillStorage } from '../../services/uiMillStorage';
+import { finishedAs } from '../core/collection-store';
 import { DeepReadonly, toPlainData } from '../core/read-only';
 import { keptBurrs } from './burr-rules';
 import { mergeChanges, splitChanges } from './merge-rules';
@@ -146,17 +147,11 @@ export class MillCommands {
   }
 
   public archive(uuid: string): Promise<boolean> {
-    return this.setFinished(uuid, true);
+    return this.mills.update(uuid, finishedAs(true));
   }
 
   public unarchive(uuid: string): Promise<boolean> {
-    return this.setFinished(uuid, false);
-  }
-
-  private setFinished(uuid: string, finished: boolean): Promise<boolean> {
-    return this.mills.update(uuid, (mill) => {
-      mill.finished = finished;
-    });
+    return this.mills.update(uuid, finishedAs(false));
   }
 
   /** Puts a grinder back as it was read before a write. */
