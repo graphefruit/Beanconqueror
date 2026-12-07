@@ -5,6 +5,10 @@ import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import { VISUALIZER_SERVER_ENUM } from '../../../enums/settings/visualizerServer';
 import { ISettings } from '../../../interfaces/settings/iSettings';
+import {
+  DEFAULT_BREW_FIELD_ORDER,
+  readBrewFieldOrder,
+} from '../../brews/brew-field-order-rules';
 import { DeepReadonly } from '../../core/read-only';
 import {
   activeDeviceLogs,
@@ -15,6 +19,7 @@ import {
   isDeviceLogWanted,
   isPlainHttpUrl,
   modelPlaceholder,
+  newInstallationSettings,
   normalizedVisualizerUrl,
   notUploadedToVisualizer,
   rangePin,
@@ -40,6 +45,28 @@ function filtered(): ISettings {
 }
 
 describe('settings rules', () => {
+  // The sync knows a new device by these values (first binding to an
+  // account), so they are named in one place.
+  describe('newInstallationSettings', () => {
+    it('keeps the display on and sorts the brew fields by topic', () => {
+      const created = withPatch<ISettings>(plain(), newInstallationSettings());
+
+      expect(created.wake_lock).toBeTrue();
+      expect(readBrewFieldOrder(created.brew_order)).toEqual([
+        ...DEFAULT_BREW_FIELD_ORDER,
+      ]);
+    });
+
+    it('gives a new copy each time', () => {
+      const first = newInstallationSettings();
+      first.brew_order.fields.reverse();
+
+      expect(newInstallationSettings().brew_order.fields[0]).toBe(
+        DEFAULT_BREW_FIELD_ORDER[0],
+      );
+    });
+  });
+
   describe('withPatch', () => {
     it('merges nested fields and keeps the objects the patch leaves out', () => {
       const settings = plain() as DeepReadonly<ISettings>;

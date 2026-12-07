@@ -4,8 +4,11 @@ import { Settings } from '../classes/settings/settings';
 import { StorageClass } from '../classes/storageClass';
 import { EXPERIENCE_MODE_ENUM } from '../enums/settings/experienceMode';
 import { ISettings } from '../interfaces/settings/iSettings';
-import { newInstallBrewOrder } from '../stores/brews/brew-field-order-rules';
-import { NEW_INSTALL_SETTINGS } from '../stores/settings/settings-rules';
+import {
+  applyPatch,
+  NEW_INSTALL_SETTINGS,
+  newInstallationSettings,
+} from '../stores/settings/settings-rules';
 
 @Service()
 export class UISettingsStorage extends StorageClass {
@@ -119,11 +122,13 @@ export class UISettingsStorage extends StorageClass {
    * the data first, which needs no flat list stored yet.
    */
   private async startNewSettings(): Promise<void> {
-    Object.assign(this.settings, NEW_INSTALL_SETTINGS);
     const mode = await this.experienceModeForNewSettings();
-    if (mode === EXPERIENCE_MODE_ENUM.BEGINNER) {
-      Object.assign(this.settings.brew_order, newInstallBrewOrder());
-    }
+    applyPatch(
+      this.settings,
+      mode === EXPERIENCE_MODE_ENUM.BEGINNER
+        ? newInstallationSettings()
+        : NEW_INSTALL_SETTINGS,
+    );
     this.settings.user.experience_mode = mode;
     this.settings.user.mode_hint_pending =
       mode === EXPERIENCE_MODE_ENUM.ADVANCED;

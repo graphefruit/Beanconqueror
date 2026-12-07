@@ -8,6 +8,7 @@ import {
   readBrewFieldOrder,
   StoredBrewOrder,
 } from '../../stores/brews/brew-field-order-rules';
+import { newInstallationSettings } from '../../stores/settings/settings-rules';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
@@ -186,6 +187,24 @@ describe('UISettingsStorage experience mode for created settings', () => {
     expect(settingsStorage.getSettings().brew_order.getLabel('note')).toBe(
       'BREW_DATA_NOTES',
     );
+  });
+
+  // What the sync compares a new device with: nothing more is stored.
+  it('stores the values newInstallationSettings names on a new installation', async () => {
+    const storage = createStorage({
+      VERSION: [{ updatedDataVersions: [] }],
+    });
+
+    await startSettingsStorage(storage);
+
+    const stored = (
+      storage.data.get('SETTINGS') as Record<string, unknown>[]
+    )[0];
+    for (const [key, value] of Object.entries(newInstallationSettings())) {
+      expect(stored[key])
+        .withContext(key)
+        .toEqual(JSON.parse(JSON.stringify(value)));
+    }
   });
 
   // Brews without settings: the order stays as the parts give it, and the

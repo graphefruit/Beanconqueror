@@ -5,6 +5,7 @@ import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { VISUALIZER_SERVER_ENUM } from '../../enums/settings/visualizerServer';
 import { IGraphColors } from '../../interfaces/settings/iGraphColors';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { newInstallBrewOrder } from '../brews/brew-field-order-rules';
 import { DeepReadonly, toPlainData } from '../core/read-only';
 
 /** Some fields of `T`; a nested object names only the fields that change. */
@@ -24,6 +25,17 @@ export type SettingsPatch = Patch<ISettings>;
  * their values, also when a field is missing in them.
  */
 export const NEW_INSTALL_SETTINGS: SettingsPatch = { wake_lock: true };
+
+/**
+ * What a new installation stores at its first start beyond the defaults of
+ * `Settings`; not when only the settings went missing. The order of the
+ * brew fields has to be stored then: without it, a new installation could
+ * not be told from one that was never sorted. The sync knows a new device by
+ * `new Settings()` with these values, when it binds it to an account.
+ */
+export function newInstallationSettings(): SettingsPatch {
+  return { ...NEW_INSTALL_SETTINGS, brew_order: newInstallBrewOrder() };
+}
 
 type Fields = Record<string, unknown>;
 
