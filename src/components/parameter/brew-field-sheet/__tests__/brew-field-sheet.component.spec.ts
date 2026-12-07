@@ -105,14 +105,43 @@ describe('BrewFieldSheetComponent', () => {
     expect(document.activeElement).toBe(title);
   });
 
+  // Ionic shows the modal only after its content is rendered; a focus before
+  // would go nowhere, and Ionic would put it on the dialog itself.
+  it('takes the focus once its modal is shown', async () => {
+    const modal = document.createElement('ion-modal');
+    document.body.appendChild(modal);
+    const fixture = TestBed.createComponent(BrewFieldSheetComponent);
+    fixture.componentRef.setInput('list', host(new Preparation()));
+    fixture.componentRef.setInput('key', 'brew_quantity');
+    modal.appendChild(fixture.nativeElement);
+    await fixture.whenStable();
+    const title = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>('#brew-field-sheet-title');
+    // Whether a hidden Ionic modal takes a focus is up to the browser.
+    const focus = spyOn(title, 'focus');
+
+    expect(focus).not.toHaveBeenCalled();
+    modal.dispatchEvent(new CustomEvent('ionModalDidPresent'));
+    expect(focus).toHaveBeenCalledTimes(1);
+    modal.remove();
+  });
+
   it('offers card and repeat, and presetting only while it is on', async () => {
     const preparation = new Preparation();
     preparation.repeat_coffee_parameters.repeat_coffee_active = true;
     const fixture = await render(host(preparation));
 
-    expect(texts(fixture, 'ion-toggle .label')).toEqual([
+    expect(texts(fixture, 'ion-item .label')).toEqual([
       de.PREPARATION_FIELD_ON_CARD,
       de.PREPARATION_FIELD_REPEAT,
+    ]);
+    // The water is always on the card: said, not a switch that cannot move.
+    expect(texts(fixture, 'ion-toggle .label')).toEqual([
+      de.PREPARATION_FIELD_REPEAT,
+    ]);
+    expect(texts(fixture, '.fixed .always')).toEqual([
+      de.PREPARATION_FIELDS_ALWAYS,
     ]);
     expect(texts(fixture, '.hints p')).toEqual([
       de.BREW_DATA_BREW_QUANTITY_TOOLTIP,

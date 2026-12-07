@@ -1,27 +1,37 @@
 <ion-header>
-  <app-header [title]="'PREPARATION_DETAIL_FIELDS_SECTION' | translate">
-    <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
+  <app-header singleLine [title]="'PREPARATION_DETAIL_FIELDS_SECTION' | translate">
+    <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="dismiss()">
+      <ion-icon slot="icon-only" name="beanconqueror-chevron-back" aria-hidden="true" />
+    </ion-button>
   </app-header>
 </ion-header>
 <ion-content>
-
-  <ion-card>
-    <ion-card-content>
+  <!-- The concept leaves it out; a method still needs to switch its own fields on. -->
+  <ng-template #own>
+    <ion-list class="bq-rows" inset>
       <ion-item lines="none">
-        <ion-checkbox label-placement='start' (ionChange)="save()" [(ngModel)]="data.use_custom_parameters" >
-          <div class='ion-label'>{{"ENABLE_PREPARATION_CUSTOM_PARAMETERS" | translate}}</div>
-        </ion-checkbox>
+        <ion-toggle justify="space-between" (ionChange)="save()" [(ngModel)]="data.use_custom_parameters">
+          {{ 'ENABLE_PREPARATION_CUSTOM_PARAMETERS' | translate }}
+        </ion-toggle>
       </ion-item>
-    </ion-card-content>
-  </ion-card>
-  @if (data.use_custom_parameters) {
-    @if (split()) {
-      <!-- Tablet: the list and the form it gives side by side. -->
-      <div class="side-by-side">
-        <div><app-brew-field-list [data]="data" (changed)="changed()" /></div>
-        <section aria-labelledby="brew-field-preview-title"><app-brew-field-preview [data]="data" [version]="version()" /></section>
+    </ion-list>
+  </ng-template>
+  @if (split()) {
+    <!-- Tablet: the list and the form it gives side by side. -->
+    <div class="side-by-side">
+      <div>
+        <ng-container *ngTemplateOutlet="own" />
+        @if (data.use_custom_parameters) {
+          <app-brew-field-list [data]="data" (changed)="changed()" />
+        }
       </div>
-    } @else {
+      @if (data.use_custom_parameters) {
+        <section aria-labelledby="brew-field-preview-title"><app-brew-field-preview [data]="data" [version]="version()" /></section>
+      }
+    </div>
+  } @else {
+    <ng-container *ngTemplateOutlet="own" />
+    @if (data.use_custom_parameters) {
       <div class="segment">
         <ion-segment [attr.aria-label]="'VIEW' | translate" [ngModel]="segment()" (ngModelChange)="segment.set($event)">
           <ion-segment-button value="fields">
@@ -42,5 +52,3 @@
     }
   }
 </ion-content>
-<!--Needs to be empty-->
-<ion-footer />

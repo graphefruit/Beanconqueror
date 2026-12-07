@@ -1,7 +1,10 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
-import { brewFieldSummary } from '../brews/brew-field-summary-rules';
+import {
+  BrewFieldSummary,
+  brewFieldSummary,
+} from '../brews/brew-field-summary-rules';
 import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
@@ -114,20 +117,27 @@ export function showsNote(preparation: { readonly note: string }): boolean {
 }
 
 /**
- * The number of fields the form of the method records ("Fields · 12"), as
- * its page of fields counts them, or undefined for a method that follows the
- * template.
+ * The own fields of the method: how many its form records and which of them
+ * are preset, as its page of fields counts them; undefined for a method that
+ * follows the template.
  */
-export function ownFieldCount(
+export function ownFieldSummary(
   preparation: DeepReadonly<IPreparation>,
-): number | undefined {
+): BrewFieldSummary | undefined {
   if (!preparation.use_custom_parameters) {
     return undefined;
   }
   return brewFieldSummary(
     preparation,
     styleOf(preparation) === PREPARATION_STYLE_TYPE.ESPRESSO,
-  ).inForm;
+  );
+}
+
+/** The number of own fields ("Fields · 12"); see `ownFieldSummary`. */
+export function ownFieldCount(
+  preparation: DeepReadonly<IPreparation>,
+): number | undefined {
+  return ownFieldSummary(preparation)?.inForm;
 }
 
 /** A part of the line of use, in the order it is shown. */

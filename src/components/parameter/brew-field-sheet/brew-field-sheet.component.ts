@@ -56,6 +56,7 @@ import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.comp
     IonToggle,
     ReorderButtonsComponent,
   ],
+  host: { class: 'bq-page' },
   templateUrl: './brew-field-sheet.component.html',
   styleUrl: './brew-field-sheet.component.scss',
 })
@@ -76,9 +77,22 @@ export class BrewFieldSheetComponent {
 
   public constructor() {
     addIcons({ closeOutline });
-    afterNextRender(() =>
-      this.host.querySelector<HTMLElement>('#brew-field-sheet-title')?.focus(),
-    );
+    // Ionic shows its modal after the content is rendered; a focus before
+    // would be lost.
+    afterNextRender(() => {
+      const modal = this.host.closest('ion-modal');
+      if (modal) {
+        modal.addEventListener('ionModalDidPresent', () => this.focusTitle(), {
+          once: true,
+        });
+      } else {
+        this.focusTitle();
+      }
+    });
+  }
+
+  private focusTitle(): void {
+    this.host.querySelector<HTMLElement>('#brew-field-sheet-title')?.focus();
   }
 
   protected toggle(

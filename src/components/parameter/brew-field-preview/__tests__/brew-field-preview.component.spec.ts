@@ -5,6 +5,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BREW_ORDER_FIELDS } from '../../../../stores/brews/brew-field-order-rules';
 import { BrewFieldPreviewComponent } from '../brew-field-preview.component';
@@ -62,7 +63,8 @@ describe('BrewFieldPreviewComponent', () => {
       de.BREW_DATA_BEAN_TYPE,
       de.BREW_DATA_GRIND_SIZE,
       de.BREW_DATA_PREPARATION_METHOD,
-      `${de.PREPARATION_FORM_MACHINE} · ${de.PREPARATION_MACHINE_DEVICES}`,
+      // Without a machine only the devices.
+      de.PREPARATION_MACHINE_DEVICES,
       de.BREW_DATA_TIME,
       de.BREW_DATA_RATING,
     ]);
@@ -83,10 +85,15 @@ describe('BrewFieldPreviewComponent', () => {
     preparation.manage_parameters.set_last_coffee_brew = true;
     const fixture = await render(preparation);
     const element = fixture.nativeElement as HTMLElement;
-    const entries = [
-      ...element.querySelectorAll<HTMLElement>('[role="list"] .field'),
-    ];
+    // One list like the one form, no list per card.
+    const lists = element.querySelectorAll<HTMLElement>('[role="list"]');
+    const entries = [...lists[0].querySelectorAll<HTMLElement>('.field')];
 
+    expect(lists.length).toBe(1);
+    expect(lists[0].getAttribute('aria-labelledby')).toBe(
+      'brew-field-preview-title',
+    );
+    expect(entries.length).toBe(6);
     expect(entries.every((entry) => entry.role === 'listitem')).toBeTrue();
     expect(texts(fixture, '.field .visually-hidden').slice(0, 3)).toEqual([
       `${de.BREW_DATA_BEAN_TYPE}: Kiambu AA, vorbelegt`,
@@ -101,6 +108,16 @@ describe('BrewFieldPreviewComponent', () => {
         (part) => part.closest('[aria-hidden="true"]'),
       ),
     ).toBeTrue();
+  });
+
+  it('names the block after the machine of the method', async () => {
+    const preparation = method();
+    preparation.connectedPreparationDevice.type = PreparationDeviceType.XENIA;
+    const fixture = await render(preparation);
+
+    expect(texts(fixture, '.field .label')).toContain(
+      `${de.PREPARATION_FORM_MACHINE} · ${de.PREPARATION_MACHINE_DEVICES}`,
+    );
   });
 
   it('shows example values of all preset fields under one line of where they come from', async () => {

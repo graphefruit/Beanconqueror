@@ -11,6 +11,11 @@
   }
 }
 
+// Close stands at the end, so the title starts at the edge of the content.
+:host ion-toolbar.bq-head--sheet ion-title {
+  padding-inline-start: var(--bq-gutter);
+}
+
 .label,
 .sub {
   display: block;
@@ -32,6 +37,27 @@
 
 .position {
   margin: 0 0 var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.fixed {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-3);
+  min-width: 0;
+  padding-block: var(--bq-space-2);
+}
+
+.text {
+  min-width: 0;
+}
+
+.always {
+  flex: none;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);

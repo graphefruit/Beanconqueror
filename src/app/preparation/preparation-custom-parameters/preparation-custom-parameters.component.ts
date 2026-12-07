@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,16 +11,16 @@ import {
 import { FormsModule } from '@angular/forms';
 
 import {
-  IonCard,
-  IonCardContent,
-  IonCheckbox,
+  IonButton,
   IonContent,
-  IonFooter,
   IonHeader,
+  IonIcon,
   IonItem,
   IonLabel,
+  IonList,
   IonSegment,
   IonSegmentButton,
+  IonToggle,
   ModalController,
 } from '@ionic/angular';
 
@@ -27,7 +28,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { storedOrReported } from '../../../classes/storedOrReported';
-import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { BrewFieldListComponent } from '../../../components/parameter/brew-field-list/brew-field-list.component';
 import { BrewFieldPreviewComponent } from '../../../components/parameter/brew-field-preview/brew-field-preview.component';
@@ -48,13 +48,25 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 @Component({
   selector: 'app-preparation-custom-parameters',
   templateUrl: './preparation-custom-parameters.component.html',
+  host: { class: 'bq-page' },
   styles: `
     .segment {
       padding: var(--bq-space-2) var(--bq-gutter) 0;
     }
 
+    /* As wide as the cards below it. */
+    ion-segment {
+      padding-inline: 0;
+    }
+
     ion-segment-button {
       min-height: 44px;
+    }
+
+    /* "Preview" stays one word; at large text it wraps between words. */
+    ion-segment-button ion-label {
+      hyphens: manual;
+      overflow-wrap: normal;
     }
 
     .side-by-side {
@@ -85,21 +97,21 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
   imports: [
     TabPanelDirective,
     FormsModule,
+    NgTemplateOutlet,
     BrewFieldListComponent,
     BrewFieldPreviewComponent,
     TranslatePipe,
     IonHeader,
     IonContent,
+    IonButton,
+    IonIcon,
     HeaderComponent,
-    HeaderDismissButtonComponent,
-    IonCard,
-    IonCardContent,
+    IonList,
     IonItem,
-    IonCheckbox,
+    IonToggle,
     IonSegment,
     IonSegmentButton,
     IonLabel,
-    IonFooter,
   ],
 })
 export class PreparationCustomParametersComponent

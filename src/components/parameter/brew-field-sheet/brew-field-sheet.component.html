@@ -22,40 +22,72 @@
     <ion-list class="bq-rows" inset>
       @if (row().preset; as preset) {
         <ion-item>
-          <ion-toggle
-            justify="space-between"
-            [checked]="preset.on"
-            [disabled]="preset.locked"
-            (ionChange)="toggle('default_last_coffee_parameters', $event.detail.checked)"
-          >
-            <span class="label">{{ 'PREPARATION_FIELD_PRESET' | translate }}</span>
-            <span class="sub">{{ 'PREPARATION_FIELD_PRESET_HINT' | translate }}</span>
-          </ion-toggle>
+          @if (preset.locked && preset.on) {
+            <!-- Fixed on: said in words, not as a switch that cannot move. -->
+            <div class="fixed">
+              <span class="text">
+                <span class="label">{{ 'PREPARATION_FIELD_PRESET' | translate }}</span>
+                <span class="sub">{{ 'PREPARATION_FIELD_PRESET_HINT' | translate }}</span>
+              </span>
+              <span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
+            </div>
+          } @else {
+            <ion-toggle
+              justify="space-between"
+              [checked]="preset.on"
+              [disabled]="preset.locked"
+              (ionChange)="toggle('default_last_coffee_parameters', $event.detail.checked)"
+            >
+              <span class="label">{{ 'PREPARATION_FIELD_PRESET' | translate }}</span>
+              <span class="sub">{{ 'PREPARATION_FIELD_PRESET_HINT' | translate }}</span>
+            </ion-toggle>
+          }
         </ion-item>
       }
       @if (row().card; as card) {
         <ion-item>
-          <ion-toggle
-            justify="space-between"
-            [checked]="card.on"
-            [disabled]="card.locked"
-            (ionChange)="toggle('visible_list_view_parameters', $event.detail.checked)"
-          >
-            <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>
-            <span class="sub">{{ 'PREPARATION_FIELD_ON_CARD_HINT' | translate }}</span>
-          </ion-toggle>
+          @if (card.locked && card.on) {
+            <!-- Fixed on: said in words, not as a switch that cannot move. -->
+            <div class="fixed">
+              <span class="text">
+                <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>
+                <span class="sub">{{ 'PREPARATION_FIELD_ON_CARD_HINT' | translate }}</span>
+              </span>
+              <span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
+            </div>
+          } @else {
+            <ion-toggle
+              justify="space-between"
+              [checked]="card.on"
+              [disabled]="card.locked"
+              (ionChange)="toggle('visible_list_view_parameters', $event.detail.checked)"
+            >
+              <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>
+              <span class="sub">{{ 'PREPARATION_FIELD_ON_CARD_HINT' | translate }}</span>
+            </ion-toggle>
+          }
         </ion-item>
       }
       @if (row().repeat; as repeat) {
         <ion-item>
-          <ion-toggle
-            justify="space-between"
-            [checked]="repeat.on"
-            [disabled]="repeat.locked"
-            (ionChange)="toggle('repeat_coffee_parameters', $event.detail.checked)"
-          >
-            <span class="label">{{ 'PREPARATION_FIELD_REPEAT' | translate }}</span>
-          </ion-toggle>
+          @if (repeat.locked && repeat.on) {
+            <!-- Fixed on: said in words, not as a switch that cannot move. -->
+            <div class="fixed">
+              <span class="text">
+                <span class="label">{{ 'PREPARATION_FIELD_REPEAT' | translate }}</span>
+              </span>
+              <span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
+            </div>
+          } @else {
+            <ion-toggle
+              justify="space-between"
+              [checked]="repeat.on"
+              [disabled]="repeat.locked"
+              (ionChange)="toggle('repeat_coffee_parameters', $event.detail.checked)"
+            >
+              <span class="label">{{ 'PREPARATION_FIELD_REPEAT' | translate }}</span>
+            </ion-toggle>
+          }
         </ion-item>
       }
     </ion-list>

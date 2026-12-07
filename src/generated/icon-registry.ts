@@ -167,6 +167,10 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-graph.svg',
   },
   {
+    name: 'beanconqueror-grip',
+    path: 'beanconqueror-grip.svg',
+  },
+  {
     name: 'beanconqueror-home',
     path: 'beanconqueror-home.svg',
   },

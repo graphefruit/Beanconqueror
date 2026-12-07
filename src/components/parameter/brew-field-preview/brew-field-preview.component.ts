@@ -22,6 +22,7 @@ import {
   isBrewOrderField,
 } from '../../../stores/brews/brew-field-order-rules';
 import { brewFieldPrefilled } from '../../../stores/brews/brew-field-summary-rules';
+import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 
 /**
  * Example values of preset fields, as the concept shows them; the others are
@@ -120,11 +121,18 @@ export class BrewFieldPreviewComponent {
       blocks: layout.includes('blocks'),
     };
   });
-  /** The blocks of the form that are no fields: "Machine · Devices". */
-  protected readonly blocks = computed(
-    () =>
-      `${this.t('PREPARATION_FORM_MACHINE')} · ${this.t('PREPARATION_MACHINE_DEVICES')}`,
-  );
+  /**
+   * The blocks of the form that are no fields: "Machine · Devices" with a
+   * machine, else the devices alone, as the form shows them.
+   */
+  protected readonly blocks = computed(() => {
+    this.version();
+    const devices = this.t('PREPARATION_MACHINE_DEVICES');
+    const machine = this.data().connectedPreparationDevice?.type;
+    return machine && hasPreparationDevice(machine)
+      ? `${this.t('PREPARATION_FORM_MACHINE')} · ${devices}`
+      : devices;
+  });
   /** "Filled in like the last brew · 5 fields", or nothing. */
   protected readonly source = computed(() => {
     const count = [...this.fields().before, ...this.fields().after].filter(

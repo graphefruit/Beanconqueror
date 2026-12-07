@@ -101,12 +101,15 @@ describe('PreparationCustomParametersComponent', () => {
   it('is named "Fields and hints" and shows the fields only with custom parameters', async () => {
     const { element, tabs } = await render(storedMethod(false));
 
+    // A redesigned page: its head and switches are the building blocks.
+    expect(element.classList).toContain('bq-page');
+
     expect(
       element
         .querySelector('[role="heading"][aria-level="1"]')
         ?.textContent?.trim(),
     ).toBe(en.PREPARATION_DETAIL_FIELDS_SECTION);
-    expect(element.querySelector('ion-checkbox')?.textContent?.trim()).toBe(
+    expect(element.querySelector('ion-toggle')?.textContent?.trim()).toBe(
       en.ENABLE_PREPARATION_CUSTOM_PARAMETERS,
     );
     expect(tabs()).toEqual([]);

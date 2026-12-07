@@ -42,6 +42,7 @@ export interface ReorderMove {
   template: `
     <ion-button
       class="move-up"
+      [class.bq-secondary]="labelled()"
       [fill]="labelled() ? 'outline' : 'clear'"
       [disabled]="isFirst()"
       [attr.aria-label]="'A11Y.MOVE_UP' | translate: { name: name() }"
@@ -60,6 +61,7 @@ export interface ReorderMove {
     </ion-button>
     <ion-button
       class="move-down"
+      [class.bq-secondary]="labelled()"
       [fill]="labelled() ? 'outline' : 'clear'"
       [disabled]="isLast()"
       [attr.aria-label]="'A11Y.MOVE_DOWN' | translate: { name: name() }"

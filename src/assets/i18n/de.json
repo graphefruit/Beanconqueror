@@ -310,8 +310,6 @@
     "REORDER_DOWN": "Nach unten",
     "PREPARATION_DETAIL_FIELDS_SECTION": "Felder und Hinweise",
     "PREPARATION_DETAIL_FIELDS": "Felder",
-    "PREPARATION_DETAIL_FIELDS_ONE": "{{count}} Feld",
-    "PREPARATION_DETAIL_FIELDS_OTHER": "{{count}} Felder",
     "PREPARATION_DETAIL_FIELDS_TEMPLATE": "wie Vorlage",
     "EDIT_BREW": "Bezug editieren",
     "ADD_BEAN": "Bohne hinzufügen",

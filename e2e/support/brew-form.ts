@@ -268,13 +268,14 @@ export async function showBrewsTab(page: Page): Promise<void> {
   ).toHaveCount(1);
 }
 
-/** Sets or clears a parameter checkbox; the label starts with the parameter name. */
+/** Sets or clears a parameter checkbox or switch; the label starts with the parameter name. */
 export async function setParameter(
   page: Page,
   name: string,
   checked: boolean,
+  role: 'checkbox' | 'switch' = 'checkbox',
 ): Promise<void> {
-  const box = page.getByRole('checkbox', {
+  const box = page.getByRole(role, {
     name: new RegExp(`^${escapeRegExp(name)}`),
   });
   // A click during the page transition can get lost; click until it sticks.

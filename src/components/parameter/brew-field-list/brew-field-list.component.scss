@@ -48,12 +48,16 @@ ion-list.fields ion-item {
   outline-offset: calc(-1 * var(--bq-focus-ring-width));
 }
 
-// Long names break only in long words.
+// Long names break only in long words, and then between whole syllables
+// (Bohnen-sorte, not Boh-nensorte).
 .name {
   font-size: var(--bq-type-body);
   line-height: var(--bq-leading-body);
   overflow-wrap: break-word;
   hyphens: auto;
+  hyphenate-limit-chars: 11 6 5;
+  -webkit-hyphenate-limit-before: 6;
+  -webkit-hyphenate-limit-after: 5;
 }
 
 .hint,
@@ -68,15 +72,25 @@ ion-list.fields ion-item {
   padding-inline: var(--bq-space-2) var(--bq-space-1);
 }
 
+// In an item Ionic stretches a switch over the whole row (flex 1, width
+// 100%), which would squeeze the name to a letter per line.
 ion-toggle {
   flex: none;
+  width: auto;
+  height: auto;
   padding-inline: var(--bq-space-2) var(--bq-space-1);
 }
 
-// The handle: 24 in a target of 44, growing with the text.
+// The handle: dots of 24 in a target of 44, growing with the text, in full
+// contrast (Ionic draws its own lines at 40 %).
 ion-reorder {
   width: 44px;
   margin: 0;
   font-size: 1.5rem;
   color: var(--bq-text-secondary);
+
+  ion-icon {
+    display: block;
+    margin-inline: auto;
+  }
 }

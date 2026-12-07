@@ -233,12 +233,22 @@ test('custom parameters of a method replace the global ones for that method only
   await openPreparationDetailRow(page, 'V60', /^Fields/);
   // Ionic projects modal content into the dialog through a slot, so locators
   // cannot be chained below the dialog; the page behind it is hidden anyway.
-  await setParameter(page, 'Use custom parameters', true);
+  await setParameter(page, 'Use custom parameters', true, 'switch');
   // One list of all fields, each with its switch "in the form". A method
   // added "As template" starts with the global set.
   const inForm = (name: string) =>
     page.getByRole('switch', { name: `${name} in the form` });
   await expect(inForm('First drip time')).toBeChecked();
+  // A row keeps its name beside the switch: Ionic stretches a switch in an
+  // item over the whole row, which squeezed the name to a letter per line.
+  const row = page
+    .getByRole('listitem')
+    .filter({ has: inForm('First drip time') });
+  const rowBox = await row.boundingBox();
+  const nameBox = await row.getByRole('button').boundingBox();
+  const switchBox = await inForm('First drip time').boundingBox();
+  expect(rowBox?.height).toBeLessThan(80);
+  expect(nameBox?.width).toBeGreaterThan(switchBox?.width ?? Infinity);
   await inForm('Brew Temperature').click();
   await expect(inForm('Brew Temperature')).not.toBeChecked();
   await page.getByRole('button', { name: 'Back', exact: true }).click();

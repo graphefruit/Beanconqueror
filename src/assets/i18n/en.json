@@ -310,8 +310,6 @@
     "REORDER_DOWN": "Down",
     "PREPARATION_DETAIL_FIELDS_SECTION": "Fields and hints",
     "PREPARATION_DETAIL_FIELDS": "Fields",
-    "PREPARATION_DETAIL_FIELDS_ONE": "{{count}} field",
-    "PREPARATION_DETAIL_FIELDS_OTHER": "{{count}} fields",
     "PREPARATION_DETAIL_FIELDS_TEMPLATE": "as the template",
     "EDIT_BREW": "Edit brew",
     "ADD_BEAN": "Add bean",
