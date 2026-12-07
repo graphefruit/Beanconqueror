@@ -10,7 +10,7 @@ import {
 } from '../inset-axes';
 
 interface Call {
-  op: 'stroke' | 'fill';
+  op: 'stroke' | 'fill' | 'image';
   text: string;
   x: number;
   y: number;
@@ -23,11 +23,13 @@ function fakeChart(shown: Record<number, boolean>): {
   u: uPlot;
   calls: Call[];
   lines: number[][][];
+  images: CanvasImageSource[];
 } {
   const calls: Call[] = [];
   const lines: number[][][] = [];
+  const images: CanvasImageSource[] = [];
   const ctx = {
-    canvas: { width: 400 },
+    canvas: { width: 400, height: 340 },
     font: '',
     textAlign: 'left',
     textBaseline: 'alphabetic',
@@ -73,6 +75,10 @@ function fakeChart(shown: Record<number, boolean>): {
         baseline: this.textBaseline,
       });
     },
+    drawImage(image: CanvasImageSource, x: number, y: number) {
+      images.push(image);
+      calls.push({ op: 'image', text: '', x, y, style: '', baseline: '' });
+    },
   };
   const u = {
     ctx,
@@ -89,7 +95,7 @@ function fakeChart(shown: Record<number, boolean>): {
     // Value v of any scale at 170 - v canvas px.
     valToPos: (v: number) => 170 - v,
   } as unknown as uPlot;
-  return { u, calls, lines };
+  return { u, calls, lines, images };
 }
 
 function pluginWith(halo: string | null = '#ffffff') {
@@ -250,5 +256,104 @@ describe('inset axes', () => {
     );
     expect(pressure.length).toBe(3);
     expect(pressure.every((c) => c.x === 372)).toBeTrue();
+  });
+
+  describe('values that stay as they are', () => {
+    function drawSeveral(times: number, splits = [0, 50, 100]) {
+      const { plugin, values } = pluginWith();
+      const chart = fakeChart({});
+      const draw = plugin.hooks.draw as (u: uPlot) => void;
+      const frame = (weight: number[]) => {
+        values(chart.u, weight, 1, 0, 0);
+        values(chart.u, [0, 6, 12], 2, 0, 0);
+        values(chart.u, [0, 5], 3, 0, 0);
+        draw(chart.u);
+      };
+      for (let i = 0; i < times; i++) {
+        frame(splits);
+      }
+      return { ...chart, frame };
+    }
+
+    it('come from a picture of them from the second frame on', () => {
+      const { calls, images, frame } = drawSeveral(1);
+      const direct = calls.length;
+      expect(direct).toBe(2 * (3 + 3 + 2));
+
+      frame([0, 50, 100]);
+      frame([0, 50, 100]);
+
+      const later = calls.slice(direct);
+      expect(later.map((c) => [c.op, c.x, c.y])).toEqual([
+        ['image', 0, 0],
+        ['image', 0, 0],
+      ]);
+      // One picture, as large as the chart's canvas.
+      expect(images[0]).toBe(images[1]);
+      expect((images[0] as HTMLCanvasElement).width).toBe(400);
+      expect((images[0] as HTMLCanvasElement).height).toBe(340);
+    });
+
+    it('are drawn anew as soon as one changes', () => {
+      const { calls, frame } = drawSeveral(3);
+      const before = calls.length;
+
+      frame([0, 40, 80]);
+
+      const fresh = calls.slice(before);
+      expect(fresh.some((c) => c.op === 'image')).toBeFalse();
+      expect(fresh.find((c) => c.op === 'fill' && c.text === '40')?.y).toBe(
+        170 - 40,
+      );
+    });
+
+    it('look the same from the picture as drawn directly', () => {
+      const canvasOf = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 400;
+        canvas.height = 340;
+        return canvas;
+      };
+      // The lines below the values, as uPlot draws them before the values.
+      const ground = (ctx: CanvasRenderingContext2D) => {
+        ctx.clearRect(0, 0, 400, 340);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 400, 340);
+        ctx.strokeStyle = '#2b6cb0';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(400, 340);
+        ctx.stroke();
+      };
+      const chartOn = (canvas: HTMLCanvasElement) => {
+        const { u } = fakeChart({});
+        return { ...u, ctx: canvas.getContext('2d') } as unknown as uPlot;
+      };
+      const frames = (canvas: HTMLCanvasElement, count: number) => {
+        const { plugin, values } = pluginWith();
+        const u = chartOn(canvas);
+        const draw = plugin.hooks.draw as (u: uPlot) => void;
+        for (let i = 0; i < count; i++) {
+          values(u, [0, 50, 100], 1, 0, 0);
+          values(u, [0, 6, 12], 2, 0, 0);
+          values(u, [0, 5], 3, 0, 0);
+          ground(u.ctx);
+          draw(u);
+        }
+        return u.ctx.getImageData(0, 0, 400, 340).data;
+      };
+
+      const direct = frames(canvasOf(), 1);
+      const pictured = frames(canvasOf(), 3);
+
+      let largest = 0;
+      for (let i = 0; i < direct.length; i++) {
+        largest = Math.max(largest, Math.abs(direct[i] - pictured[i]));
+      }
+      // At most a rounding step of the colour channels.
+      expect(largest).toBeLessThanOrEqual(1);
+      expect(direct.some((v, i) => v !== 255 && i % 4 !== 3)).toBeTrue();
+    });
   });
 });

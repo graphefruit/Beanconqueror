@@ -118,18 +118,13 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
     splitsOf.set(axisIdx, splits);
     return splits.map((): string | null => null);
   };
-  const draw = (u: uPlot): void => {
-    const ctx = u.ctx;
-    const px = spec.k * pixelRatio(u);
-    const { left, top, width, height } = u.bbox;
+  /** The values a frame shows on each side, from the edge inwards. */
+  const columnsOf = (u: uPlot, px: number) => {
+    const { top, height } = u.bbox;
     const plot = { top, bottom: top + height };
-    ctx.save();
-    ctx.font = `${Math.round(FONT_PX * px)}px ${spec.font}`;
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 3 * px;
-    ctx.strokeStyle = spec.halo ?? 'transparent';
-    for (const side of ['left', 'right'] as const) {
-      const columns = spec.axes
+    return (['left', 'right'] as const).map((side) => ({
+      side,
+      columns: spec.axes
         .filter(
           (a) =>
             insetSide(a.axisId) === side &&
@@ -144,12 +139,26 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
             text: spec.format(v),
             y: labelY(u.valToPos(v, a.axisId, true), plot, px),
           })),
-        }));
+        })),
+    }));
+  };
+  const paint = (
+    ctx: CanvasRenderingContext2D,
+    sides: ReturnType<typeof columnsOf>,
+    bbox: uPlot.BBox,
+    px: number,
+  ): void => {
+    ctx.save();
+    ctx.font = `${Math.round(FONT_PX * px)}px ${spec.font}`;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3 * px;
+    ctx.strokeStyle = spec.halo ?? 'transparent';
+    for (const { side, columns } of sides) {
       const xs = insetColumns(
         columns.map((c) =>
           Math.max(0, ...c.labels.map((l) => ctx.measureText(l.text).width)),
         ),
-        side === 'right' ? left + width : left,
+        side === 'right' ? bbox.left + bbox.width : bbox.left,
         side,
         px,
       );
@@ -166,6 +175,36 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
       });
     }
     ctx.restore();
+  };
+  // Some forty values with their halo, drawn anew every frame, cost an older
+  // phone's GPU more than the lines below them. A live graph's values rarely
+  // change, so from their second frame on they come from a picture of them.
+  let lastKey = '';
+  let picture: { key: string; canvas: HTMLCanvasElement } | null = null;
+  const draw = (u: uPlot): void => {
+    const ctx = u.ctx;
+    const px = spec.k * pixelRatio(u);
+    const sides = columnsOf(u, px);
+    const { width, height } = ctx.canvas;
+    const key = JSON.stringify([width, height, px, u.bbox, sides]);
+    if (key !== lastKey) {
+      lastKey = key;
+      paint(ctx, sides, u.bbox, px);
+      return;
+    }
+    if (picture?.key !== key) {
+      const canvas = picture?.canvas ?? document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const own = canvas.getContext('2d');
+      if (!own) {
+        paint(ctx, sides, u.bbox, px);
+        return;
+      }
+      paint(own, sides, u.bbox, px);
+      picture = { key, canvas };
+    }
+    ctx.drawImage(picture.canvas, 0, 0);
   };
   // Under the lines, just outside the plot, so a line at zero stays visible.
   const drawAxes = (u: uPlot): void => {
