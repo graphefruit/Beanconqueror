@@ -11,7 +11,7 @@ import {
 
 import { IonIcon, IonModalToken, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline } from 'ionicons/icons';
+import { chevronForwardOutline, warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -82,6 +82,14 @@ import { MachineStops, ShownStop } from '../machine-stops';
                 }
               </span>
               <span class="m-value">{{ stop.texts.value }}</span>
+              @if (stop.texts.warn) {
+                <!-- A line of its own, set off as in the sheet (V5 T7). -->
+                <span class="m-value m-warn"
+                  ><ion-icon name="warning-outline" aria-hidden="true" />{{
+                    stop.texts.warn
+                  }}</span
+                >
+              }
             </span>
             <ion-icon
               [flipRtl]="true"
@@ -95,9 +103,16 @@ import { MachineStops, ShownStop } from '../machine-stops';
         <div class="m-card m-gap">
           <button type="button" class="m-navrow" (click)="openStatistics()">
             <span class="m-texts">
-              <span class="m-label">{{
-                'BARISTAMODE_STATISTICS.TITLE' | translate
-              }}</span>
+              <!-- Under "Barista mode", only "Statistics" (V5 T7). -->
+              <span class="m-label"
+                >{{
+                  (apart ? 'NAV_STATISTICS' : 'BARISTAMODE_STATISTICS.TITLE')
+                    | translate
+                }}
+                @if (apart) {
+                  <span class="visually-hidden">, {{ part.title }}</span>
+                }
+              </span>
             </span>
             <ion-icon
               [flipRtl]="true"
@@ -138,7 +153,7 @@ export class MachineStopSectionComponent implements OnInit {
   private readonly doses = signal<unknown>(null);
 
   public constructor() {
-    addIcons({ chevronForwardOutline });
+    addIcons({ chevronForwardOutline, warningOutline });
   }
 
   public ngOnInit(): void {

@@ -4,8 +4,8 @@
     <ion-toggle id="webhook.active" justify="space-between" [checked]="settings().brew_by_weight_webhook.active"
       (ionChange)="editor.change({ brew_by_weight_webhook: { active: $event.detail.checked } })">
       <span class="field-label">{{ "BREW_BY_WEIGHT_WEBHOOK.ACTIVATE" | translate }}</span>
-      <!-- What it is for, and where it stays out (V5 T7 point 8). -->
-      <p class="bq-state">{{ "BREW_BY_WEIGHT_WEBHOOK.ACTIVATE_TOOLTIP" | translate }} {{ "BREW_BY_WEIGHT_WEBHOOK.NOT_FIRING" | translate }}</p>
+      <!-- What it is for (V5 T7 point 8); where it stays out is said under its stop. -->
+      <p class="bq-state">{{ "BREW_BY_WEIGHT_WEBHOOK.ACTIVATE_TOOLTIP" | translate }}</p>
     </ion-toggle>
   </ion-item>
   @if (settings().brew_by_weight_webhook.active) {
@@ -78,7 +78,7 @@
       <span class="bq-stepper-label">{{ "BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT" | translate }}</span>
       <app-stepper class="outline" controlId="webhook.defaultTargetWeight"
         [label]="'BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT' | translate"
-        unit="g" [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS' | translate" [min]="1" [max]="200" [step]="0.5"
+        unit="g" [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS' | translate" [min]="1" [max]="200" [step]="0.5" [fixedDecimals]="true"
         [value]="targetWeight().value" [off]="targetWeight().off"
         (valueChange)="editor.change({ brew_by_weight_webhook: { defaultTargetWeight: $event ?? 0 } })" (announce)="announce($event)" />
       <p class="bq-stepper-hint">{{ "BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT_TOOLTIP" | translate }}</p>
@@ -92,6 +92,7 @@
     </ion-toggle>
   </ion-item>
 </ion-list>
+<p class="webhook-note">{{ "BREW_BY_WEIGHT_WEBHOOK.NOT_FIRING" | translate }}</p>
 @if (settings().brew_by_weight_webhook.predictiveMode) {
 <!-- What the predictive stop learned so far; the focus comes here after Reset. -->
 <app-lag-card class="webhook-lag" cardId="webhook" tabindex="-1"

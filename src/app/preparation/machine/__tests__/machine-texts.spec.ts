@@ -156,12 +156,17 @@ describe('stopTexts', () => {
   });
 
   it('says when the programmed volume ends the shot before its weight', () => {
-    expect(stopTexts(stop({ weight: 40 }), translate, 'en', 38).value).toBe(
-      '40.0\u00a0g · PREPARATION_MACHINE_LAG_SHORT {"seconds":"0.90\u00a0s"} · PREPARATION_MACHINE_LAG_SETTLED · PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT',
+    // Apart from the value, so the row can set it off as a warning.
+    expect(stopTexts(stop({ weight: 40 }), translate, 'en', 38)).toEqual(
+      jasmine.objectContaining({
+        value:
+          '40.0\u00a0g · PREPARATION_MACHINE_LAG_SHORT {"seconds":"0.90\u00a0s"} · PREPARATION_MACHINE_LAG_SETTLED',
+        warn: 'PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT',
+      }),
     );
-    expect(
-      stopTexts(stop({ weight: 40 }), translate, 'en', 45).value,
-    ).not.toContain('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT');
+    expect(stopTexts(stop({ weight: 40 }), translate, 'en', 45)).toEqual(
+      jasmine.objectContaining({ warn: '' }),
+    );
   });
 
   it('says only "off" for a program that does not stop', () => {

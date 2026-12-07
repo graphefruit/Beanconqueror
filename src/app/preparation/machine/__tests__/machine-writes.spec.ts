@@ -209,6 +209,33 @@ describe('MachineWrites and MachineStops', () => {
     ).toEqual(['fixed', 'bean', 'last']);
   });
 
+  it('says "on the same program" only of a machine with programs', async () => {
+    const stops = TestBed.inject(MachineStops);
+    const hints = (): string[] =>
+      (
+        create.calls.mostRecent().args[0].componentProps.options as {
+          hint: string;
+        }[]
+      ).map((option) => option.hint);
+    sheet = { role: 'cancel' };
+
+    await stops.chooseStart(method({}));
+    expect(hints()).toEqual([
+      'PREPARATION_MACHINE_STOP_START_FIXED_HINT',
+      'PREPARATION_MACHINE_STOP_START_BEAN_HINT',
+      'PREPARATION_MACHINE_STOP_START_LAST_HINT',
+    ]);
+
+    const move2 = method({});
+    move2.connectedPreparationDevice.type = PreparationDeviceType.MOVE2;
+    await stops.chooseStart(move2);
+    expect(hints()).toEqual([
+      'PREPARATION_MACHINE_STOP_START_FIXED_HINT_SINGLE',
+      'PREPARATION_MACHINE_STOP_START_BEAN_HINT_SINGLE',
+      'PREPARATION_MACHINE_STOP_START_LAST_HINT_SINGLE',
+    ]);
+  });
+
   it('reads the programs of a Sanremo YOU from the shots of the barista mode the weight stopped', () => {
     // Only the barista mode stores a shot with its program and target weight.
     const shot = (at: number, weight: number, stopped: boolean) => ({

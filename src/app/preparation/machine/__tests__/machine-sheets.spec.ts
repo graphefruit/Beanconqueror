@@ -187,6 +187,21 @@ describe('machine sheets', () => {
       );
     });
 
+    it('shows no lag while the stop is off', () => {
+      const learned = render(stop());
+      toggle(learned.element, 0, false);
+      learned.fixture.detectChanges();
+      expect(learned.element.querySelector('app-lag-card')).toBeNull();
+
+      const set = render(stop({}, false));
+      toggle(set.element, 0, false);
+      set.fixture.detectChanges();
+      expect(set.element.querySelector('app-stepper')).toBeNull();
+      expect(
+        buttonNamed(set.element, 'PREPARATION_MACHINE_LAG_RESET'),
+      ).toBeUndefined();
+    });
+
     it('switches on at a double espresso and says to stop manual by hand', () => {
       const { fixture, element } = render(stop({ program: 'M', weight: 0 }));
 

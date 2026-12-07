@@ -18,6 +18,7 @@ import {
   STOP_START_PARAM,
   STOP_STARTS,
   StopMode,
+  stopPrograms,
   stopStart,
   StopStart,
 } from '../../../stores/preparations/stop-weight-rules';
@@ -50,18 +51,25 @@ const MODE_KEYS: Record<StopMode, string> = {
   brew: 'PREPARATION_MACHINE_STOP_BREW',
 };
 
-const START_KEYS: Record<StopStart, { label: string; hint: string }> = {
+/** `single`: the hint for a machine without programs, without "same program". */
+const START_KEYS: Record<
+  StopStart,
+  { label: string; hint: string; single: string }
+> = {
   fixed: {
     label: 'PREPARATION_MACHINE_STOP_START_FIXED',
     hint: 'PREPARATION_MACHINE_STOP_START_FIXED_HINT',
+    single: 'PREPARATION_MACHINE_STOP_START_FIXED_HINT_SINGLE',
   },
   bean: {
     label: 'PREPARATION_MACHINE_STOP_START_BEAN',
     hint: 'PREPARATION_MACHINE_STOP_START_BEAN_HINT',
+    single: 'PREPARATION_MACHINE_STOP_START_BEAN_HINT_SINGLE',
   },
   last: {
     label: 'PREPARATION_MACHINE_STOP_START_LAST',
     hint: 'PREPARATION_MACHINE_STOP_START_LAST_HINT',
+    single: 'PREPARATION_MACHINE_STOP_START_LAST_HINT_SINGLE',
   },
 };
 
@@ -119,9 +127,18 @@ export class MachineStops {
     const current = stopStart(
       preparation.connectedPreparationDevice.customParams ?? {},
     );
+    const single =
+      stopPrograms(preparation.connectedPreparationDevice.type)[0] === 'single';
     const chosen = await this.choice(
       this.t('PREPARATION_MACHINE_STOP_START_SHORT'),
-      STOP_STARTS.map((value) => ({ value, ...START_KEYS[value] })),
+      STOP_STARTS.map((value) => {
+        const keys = START_KEYS[value];
+        return {
+          value,
+          label: keys.label,
+          hint: single ? keys.single : keys.hint,
+        };
+      }),
       current,
     );
     if (chosen !== undefined && chosen !== current) {

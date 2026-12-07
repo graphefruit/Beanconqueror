@@ -172,8 +172,8 @@ export class SettingsGeneralComponent {
   protected readonly webhookPath = WEBHOOK_PATH;
   protected readonly webhookState = computed(() =>
     this.settings().brew_by_weight_webhook.active
-      ? 'BREW_BY_WEIGHT_WEBHOOK.STATE_ON'
-      : 'BREW_BY_WEIGHT_WEBHOOK.STATE_OFF',
+      ? 'MILL_DETAIL_ON'
+      : 'MILL_DETAIL_OFF',
   );
 
   private readonly preparations = inject(PreparationStore).entries;

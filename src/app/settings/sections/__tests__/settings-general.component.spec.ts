@@ -487,9 +487,7 @@ describe('SettingsGeneralComponent', () => {
         true,
       );
 
-      expect(row().textContent).toContain(
-        harness.t('BREW_BY_WEIGHT_WEBHOOK.STATE_OFF'),
-      );
+      expect(row().textContent).toContain(harness.t('MILL_DETAIL_OFF'));
       expect(harness.element.querySelector('#webhook\\.active')).toBeNull();
       row().click();
 
@@ -507,9 +505,7 @@ describe('SettingsGeneralComponent', () => {
       });
       await harness.render();
 
-      expect(row().textContent).toContain(
-        harness.t('BREW_BY_WEIGHT_WEBHOOK.STATE_ON'),
-      );
+      expect(row().textContent).toContain(harness.t('MILL_DETAIL_ON'));
     });
   });
 

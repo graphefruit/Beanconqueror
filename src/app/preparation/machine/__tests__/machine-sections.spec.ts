@@ -222,7 +222,7 @@ describe('machine sections', () => {
         '36.0\u00a0g · PREPARATION_MACHINE_LAG_SHORT',
       ]);
       // No barista mode, no statistics of it.
-      expect(element.textContent).not.toContain('BARISTAMODE_STATISTICS');
+      expect(element.textContent).not.toContain('STATISTICS');
     });
 
     it('parts the barista mode and new brews of a Sanremo, its statistics under the barista mode', () => {
@@ -242,7 +242,7 @@ describe('machine sections', () => {
         'PREPARATION_MACHINE_PROGRAM_P2 , PREPARATION_MACHINE_STOP_BARISTA',
         'PREPARATION_MACHINE_PROGRAM_P3 , PREPARATION_MACHINE_STOP_BARISTA',
         'PREPARATION_MACHINE_PROGRAM_M , PREPARATION_MACHINE_STOP_BARISTA',
-        'BARISTAMODE_STATISTICS.TITLE',
+        'NAV_STATISTICS , PREPARATION_MACHINE_STOP_BARISTA',
         'PREPARATION_MACHINE_STOP_BREW',
       ]);
       // The mode is part of each row's name, as both parts have the programs.
@@ -267,7 +267,7 @@ describe('machine sections', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      expect(element.querySelector('.m-navrow .m-value').textContent).toContain(
+      expect(element.querySelector('.m-navrow .m-warn').textContent).toContain(
         'PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT',
       );
     });

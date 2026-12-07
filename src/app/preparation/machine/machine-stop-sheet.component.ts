@@ -130,6 +130,7 @@ const START_GRAMS = 36;
                 [min]="1"
                 [max]="200"
                 [step]="0.5"
+                [fixedDecimals]="true"
                 unit="g"
                 [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS' | translate"
                 [language]="language()"
@@ -179,16 +180,17 @@ const START_GRAMS = 36;
                   'PREPARATION_DEVICE.TYPE_XENIA.BREW_BY_WEIGHT_ACTIVE'
                     | translate
                 }}</span>
+                <!-- The seconds are in the lag below it. -->
                 <span class="m-value">{{
-                  'PREPARATION_MACHINE_STOP_COUNTS_LAG'
-                    | translate: { seconds: lagSeconds() }
+                  'PREPARATION_MACHINE_STOP_COUNTS_LAG' | translate
                 }}</span>
               </span>
             </ion-toggle>
           </div>
         }
       </div>
-      @if (entry().lag.learned) {
+      <!-- A lag matters only while the weight stops (V5 T7). -->
+      @if (on() && entry().lag.learned) {
         <app-lag-card
           class="m-gap"
           cardId="sheet"
@@ -213,6 +215,7 @@ const START_GRAMS = 36;
               [min]="entry().lag.min"
               [max]="2"
               [step]="0.05"
+              [fixedDecimals]="true"
               unit="s"
               [unitName]="'SETTINGS_STEPPER.UNIT_SECONDS' | translate"
               [language]="language()"
@@ -273,16 +276,12 @@ export class MachineStopSheetComponent {
     () =>
       OFF_KEYS[stopOffKind(this.type(), this.entry().program, this.volume())],
   );
-  /** A Xenia's lag acts only while "Brew by weight" counts it in. */
+  /** A lag acts only while the weight stops, a Xenia's while counted in. */
   protected readonly setsLag = computed(
-    () =>
-      this.brewByWeight() === undefined || (this.on() && this.brewByWeight()),
+    () => this.on() && this.brewByWeight() !== false,
   );
   protected readonly tooSmall = computed(
     () => this.on() && volumeTooSmall(this.volume(), this.weight()),
-  );
-  protected readonly lagSeconds = computed(() =>
-    secondsText(this.lag(), this.language()),
   );
   protected readonly resetSeconds = computed(() =>
     secondsText(this.entry().lag.reset, this.language()),

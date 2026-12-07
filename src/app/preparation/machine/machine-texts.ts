@@ -144,6 +144,8 @@ export interface StopTexts {
   readonly label: string;
   /** "36.0 g · Lag 0.90 s · settled", or "off". */
   readonly value: string;
+  /** That the programmed volume ends the shot first; '' when it does not. */
+  readonly warn: string;
   readonly lag: LagTexts;
 }
 
@@ -167,14 +169,15 @@ export function stopTexts(
           ...(entry.lag.learned
             ? [translate(STATE_KEYS[entry.lag.summary.state])]
             : []),
-          ...(volumeTooSmall(volume, entry.weight)
-            ? [translate('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT')]
-            : []),
         ]
       : [translate('PREPARATION_MACHINE_STOP_OFF')];
   return {
     label: translate(LABEL_KEYS[entry.program]),
     value: parts.join(' · '),
+    warn:
+      entry.weight > 0 && volumeTooSmall(volume, entry.weight)
+        ? translate('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT')
+        : '',
     lag,
   };
 }

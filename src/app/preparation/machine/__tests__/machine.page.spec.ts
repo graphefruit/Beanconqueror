@@ -397,7 +397,10 @@ describe('MachinePage', () => {
     );
     await settle(fixture);
 
-    buttonNamed(element, 'BARISTAMODE_STATISTICS.TITLE').click();
+    buttonNamed(
+      element,
+      'NAV_STATISTICS , PREPARATION_MACHINE_STOP_BARISTA',
+    ).click();
 
     expect(navigateForward).toHaveBeenCalledWith('/baristamode/statistics');
   });
@@ -422,8 +425,6 @@ describe('MachinePage', () => {
     );
     await settle(fixture);
 
-    expect(
-      buttonNamed(element, 'BARISTAMODE_STATISTICS.TITLE'),
-    ).toBeUndefined();
+    expect(element.textContent).not.toContain('STATISTICS');
   });
 });

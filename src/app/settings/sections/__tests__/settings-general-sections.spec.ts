@@ -405,7 +405,7 @@ describe('settings sections of the general tab', () => {
         harness.stepper(
           harness.t('BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT'),
         ).value,
-      ).toBe('38');
+      ).toBe('38.0');
     });
 
     it('shows the learned lag of the predictive stop as its card and resets it', async () => {

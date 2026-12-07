@@ -1,5 +1,19 @@
-app-lag-card.m-gap {
-  margin-top: var(--bq-space-3);
+// 16 between the cards of the sheet, as in the frame.
+app-lag-card.m-gap,
+.m-card.m-gap {
+  margin-top: var(--bq-space-4);
+}
+
+// ✕ stays a touch target wide at any text size (Ionic pads it in rem), so
+// the title has the rest of the head.
+ion-buttons[slot='start'] {
+  flex: none;
+
+  ion-button {
+    --padding-start: 0;
+    --padding-end: 0;
+    width: var(--bq-touch-target);
+  }
 }
 
 // The title beside ✕, wrapping instead of being cut (ion-title would cut it
@@ -8,6 +22,8 @@ app-lag-card.m-gap {
   padding: var(--bq-space-2) var(--bq-space-3) var(--bq-space-2)
     var(--bq-space-1);
   font-size: var(--bq-type-subhead);
+  flex: 1;
+  min-width: 0;
   font-weight: 700;
   line-height: var(--bq-leading-heading);
   overflow-wrap: break-word;
@@ -46,13 +62,18 @@ app-lag-card.m-gap {
 }
 
 // The volume beside its name, bold and on its first line (V5 T7 point 11);
-// only the hint below wraps.
+// at large text sizes it moves below the name instead of off the card.
 .m-row.volume {
-  flex-wrap: nowrap;
   align-items: flex-start;
+
+  .m-texts {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
 
   .ml {
     flex: none;
+    margin-inline-start: auto;
     font-weight: 600;
   }
 }
