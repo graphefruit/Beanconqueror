@@ -462,9 +462,15 @@ export class MachineSanremoSectionComponent {
       {
         key: 'steam',
         label: this.text('SANREMO_MACHINE_STEAM'),
-        line:
-          actual.steam ??
-          `${decimal(SANREMO_STEAM_PRESSURE_RANGE.min)}–${decimal(SANREMO_STEAM_PRESSURE_RANGE.max)}\u00a0bar`,
+        line: [
+          this.withActual(
+            `${decimal(SANREMO_STEAM_PRESSURE_RANGE.min)}–${decimal(SANREMO_STEAM_PRESSURE_RANGE.max)}\u00a0bar`,
+            actual.steam,
+          ),
+          actual.boiler,
+        ]
+          .filter(Boolean)
+          .join(' · '),
         min: SANREMO_STEAM_PRESSURE_RANGE.min,
         max: SANREMO_STEAM_PRESSURE_RANGE.max,
         step: 0.1,
@@ -475,7 +481,7 @@ export class MachineSanremoSectionComponent {
     ];
   });
 
-  /** "Soll 93,0 · ist 93,1 °C", "Soll 1,5 bar · Boiler 133 °C". */
+  /** "Soll 93,0 · ist 93,1 °C", "Soll 0,7 · ist 0,8 bar · Boiler 117 °C". */
   protected readonly tempRows = computed(() => {
     const set = this.setpoints();
     const actual = this.actual();
@@ -496,13 +502,6 @@ export class MachineSanremoSectionComponent {
       } else if (held === undefined) {
         // While the machine is asked again, a gap says so instead of "not readable".
         value = this.text(asking ? 'SANREMO_MACHINE_READING' : waiting);
-      } else if (row.key === 'steam') {
-        value = [
-          this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(held) }),
-          actual.steam,
-        ]
-          .filter(Boolean)
-          .join(' · ');
       } else {
         value = actual[row.key]
           ? this.text('SANREMO_MACHINE_SET_ACTUAL', {
@@ -510,6 +509,9 @@ export class MachineSanremoSectionComponent {
               actual: actual[row.key],
             })
           : this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(held) });
+        if (row.key === 'steam' && actual.boiler) {
+          value += ` · ${actual.boiler}`;
+        }
       }
       return {
         key: row.key,
@@ -955,17 +957,24 @@ export class MachineSanremoSectionComponent {
   }
 
   /** What the machine reports now, as text with its unit. */
-  private actual(): Partial<Record<SanremoSetpointKey, string>> {
+  private actual(): Partial<Record<SanremoSetpointKey | 'boiler', string>> {
     const telemetry = this.telemetry();
     const group = this.youmod()?.groupCelsius;
+    const steamBar = telemetry?.steamBar;
+    const steamCelsius = telemetry?.steamCelsius;
     return {
       coffee: telemetry && this.celsius(telemetry.coffeeCelsius),
       group: group === undefined ? undefined : this.celsius(group),
       steam:
-        telemetry &&
-        this.text('SANREMO_MACHINE_STEAM_BOILER', {
-          celsius: `${Math.round(telemetry.steamCelsius)}\u00a0°C`,
-        }),
+        steamBar === undefined
+          ? undefined
+          : `${this.decimal()(steamBar)}\u00a0bar`,
+      boiler:
+        steamCelsius === undefined
+          ? undefined
+          : this.text('SANREMO_MACHINE_STEAM_BOILER', {
+              celsius: `${Math.round(steamCelsius)}\u00a0°C`,
+            }),
     };
   }
 
