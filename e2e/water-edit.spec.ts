@@ -172,3 +172,34 @@ test('the photo made the cover photo comes first once the water is saved', async
     photos[0],
   ]);
 });
+
+test('the hardness is taken from calcium and magnesium, only into its own field', async ({
+  page,
+}) => {
+  const data = createWaterDataSet();
+  await startWithWaters(page, data);
+  const before = data.WATER.find((water) => water.name === WATERS.tap)!;
+
+  await waterBarAction(page, WATERS.tap, 'Edit');
+  // Calcium 40 and magnesium 12 mg/l are 8.4 °dH (V4 K3).
+  await page
+    .getByRole('button', {
+      name: 'Calculate from calcium and magnesium, gives 8.4 degrees of German hardness',
+    })
+    .click();
+  await expect(waterField(page, 'General hardness (GH) °dH')).toHaveValue(
+    '8.4',
+  );
+  await expect(
+    toast(page, 'General hardness 8.4 °dH taken over'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await dialogsClosed(page);
+
+  const after = await storedWater(page, WATERS.tap);
+  expect(after).toEqual({
+    ...before,
+    general_hardness: 8.4,
+    config: expect.objectContaining({ uuid: before.config.uuid, rev: 1 }),
+  });
+});

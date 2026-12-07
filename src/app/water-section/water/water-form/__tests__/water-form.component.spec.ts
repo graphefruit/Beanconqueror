@@ -36,6 +36,7 @@ interface FormView {
   draft: { (): WaterDraft; set(draft: WaterDraft): void };
   photos: { (): Water; set(water: Water): void };
   pick(type: WATER_TYPES | null): void;
+  takeCalculated(): Promise<void>;
   save(): Promise<void>;
   chooseUnit(row: object): Promise<void>;
   sections(): { rows: { field: string; unit: string; labelledBy: string }[] }[];
@@ -50,6 +51,7 @@ describe('WaterFormComponent', () => {
   let db: MemoryDatabase;
   let fixture: ComponentFixture<WaterFormComponent>;
   let showInfoToast: jasmine.Spy;
+  let showUndoToast: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let report: jasmine.Spy;
   let deleteRemovedPhotos: jasmine.Spy;
@@ -88,6 +90,7 @@ describe('WaterFormComponent', () => {
   beforeEach(async () => {
     db = new MemoryDatabase();
     showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+    showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     report = jasmine.createSpy('report').and.resolveTo();
     deleteRemovedPhotos = jasmine
@@ -105,7 +108,14 @@ describe('WaterFormComponent', () => {
             (provider) =>
               (provider as { provide?: unknown }).provide !== TranslateService,
           ),
-        { provide: UIToast, useValue: { showInfoToast } },
+        {
+          provide: UIToast,
+          useValue: {
+            showInfoToast,
+            showUndoToast,
+            announceUndone: () => undefined,
+          },
+        },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: ModalController, useValue: { create } },
         { provide: UIImage, useValue: { deleteRemovedPhotos } },
@@ -128,6 +138,11 @@ describe('WaterFormComponent', () => {
       WATER_TYPE_EMPIRICAL_WATER_GLACIAL: 'empirical water GLACIAL',
       PREPARATION_FORM_COPY_NAME: 'Copy of {{name}}',
       WATER_UNIT_PPM_SHORT: 'ppm',
+      WATER_UNIT_SAY_PPM: 'ppm as calcium carbonate',
+      WATER_FORM_HARDNESS_CALC:
+        'Calculate from calcium and magnesium (= {{value}})',
+      WATER_FORM_HARDNESS_CALC_SAY:
+        'Calculate from calcium and magnesium, gives {{value}}',
       WATER_SECTION: { WATER: { WATER_UNIT: { MG_L: 'mg/L', DH: '°dH' } } },
     });
     translate.use('en');
@@ -354,6 +369,70 @@ describe('WaterFormComponent', () => {
       expect(create).toHaveBeenCalledTimes(1);
       expect(form().draft().general_hardness_type).toBe('DH');
       expect(form().sections()[0].rows[0].unit).toBe('°dH');
+    });
+  });
+
+  describe('the hardness from calcium and magnesium (V4 K3)', () => {
+    function button(): HTMLButtonElement | null {
+      return element().querySelector('button.calc');
+    }
+
+    beforeEach(() => {
+      show();
+      form().pick(null);
+      type({
+        general_hardness: '150',
+        general_hardness_type: 'PPM',
+        calcium: '40',
+        calcium_type: 'MG_L',
+        magnesium: '12',
+        magnesium_type: 'MG_L',
+      });
+      fixture.detectChanges();
+    });
+
+    it('is offered below the hardness once both minerals are there, and names its result', () => {
+      expect(button()?.textContent?.trim()).toBe(
+        'Calculate from calcium and magnesium (= 149\u00a0ppm)',
+      );
+      expect(button()?.getAttribute('aria-label')).toBe(
+        'Calculate from calcium and magnesium, gives 149 ppm as calcium carbonate',
+      );
+      // Right below the field it writes.
+      expect(
+        button()?.closest('.bq-field-group')?.querySelector('ion-input')?.id,
+      ).toBe('water-form-general_hardness');
+
+      type({ magnesium: '' });
+      fixture.detectChanges();
+      expect(button()).toBeNull();
+    });
+
+    it('writes only the hardness and offers to take it back', async () => {
+      const before = form().draft();
+      showUndoToast.and.resolveTo(true);
+      let written = '';
+      showUndoToast.and.callFake(() => {
+        written = form().draft().general_hardness;
+        return Promise.resolve(true);
+      });
+
+      await form().takeCalculated();
+
+      expect(written).toBe('149');
+      expect(showUndoToast.calls.mostRecent().args[0]).toBe(
+        'WATER_FORM_HARDNESS_TAKEN',
+      );
+      expect(form().draft()).toEqual(before);
+    });
+
+    it('keeps the value when Undo is not chosen, and then offers nothing', async () => {
+      await form().takeCalculated();
+      fixture.detectChanges();
+
+      expect(form().draft().general_hardness).toBe('149');
+      expect(form().draft().calcium).toBe('40');
+      expect(button()).toBeNull();
     });
   });
 

@@ -103,6 +103,12 @@
                 <span class="unit fixed" [id]="row.unitTextId">{{ row.unit }}</span>
               }
             </div>
+            <!-- The hardness where its numbers are (V4 K3): writes only this field. -->
+            @if (row.field === 'general_hardness' && calculated(); as calc) {
+              <button type="button" class="calc" [attr.aria-label]="calc.said" (click)="takeCalculated()">
+                {{ calc.shown }}
+              </button>
+            }
           </div>
         }
       </div>

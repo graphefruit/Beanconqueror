@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
@@ -76,6 +77,7 @@ import {
   UnitField,
   waterDraft,
 } from '../../../../stores/waters/water-form-rules';
+import { hardnessFromIons } from '../../../../stores/waters/water-hardness-rules';
 import {
   presetFields,
   WATER_PRESETS,
@@ -163,6 +165,7 @@ interface PresetRow {
 })
 export class WaterFormComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   // Not `modal`: Ionic reserves that name on the component of a modal.
   private readonly hostModal = inject(IonModalToken, { optional: true });
@@ -330,6 +333,25 @@ export class WaterFormComponent implements OnInit {
     };
   }
 
+  /** The general hardness from calcium and magnesium, as the button names it. */
+  protected readonly calculated = computed(() => {
+    const value = hardnessFromIons(this.draft());
+    if (value === undefined) {
+      return undefined;
+    }
+    const unit = this.draft().general_hardness_type;
+    const amount = { value, unit };
+    return {
+      value,
+      shown: this.words.t('WATER_FORM_HARDNESS_CALC', {
+        value: this.words.amount(amount),
+      }),
+      said: this.words.t('WATER_FORM_HARDNESS_CALC_SAY', {
+        value: this.words.amountSaid(amount),
+      }),
+    };
+  });
+
   /** Hardness and dissolved solids, then the minerals (V4 K3). */
   protected readonly sections = computed(() => [
     {
@@ -431,6 +453,43 @@ export class WaterFormComponent implements OnInit {
     this.host.nativeElement
       .querySelector<HTMLElement>(`#${row.unitId}`)
       ?.focus();
+  }
+
+  /**
+   * Writes the calculated general hardness into its field, the only one it
+   * changes, and offers to take it back.
+   */
+  protected async takeCalculated(): Promise<void> {
+    const calc = this.calculated();
+    if (!calc) {
+      return;
+    }
+    const before = this.draft().general_hardness;
+    const written = String(calc.value);
+    this.draft.update((draft) => ({ ...draft, general_hardness: written }));
+    // The button is gone; the field it wrote keeps the focus.
+    afterNextRender(
+      () =>
+        void focusSetting(
+          this.host.nativeElement,
+          'water-form-general_hardness',
+        ),
+      { injector: this.injector },
+    );
+    const undone = await this.uiToast.showUndoToast(
+      'WATER_FORM_HARDNESS_TAKEN',
+      {
+        value: this.words.amount({
+          value: calc.value,
+          unit: this.draft().general_hardness_type,
+        }),
+      },
+      { until: this.destroyRef },
+    );
+    if (undone && this.draft().general_hardness === written) {
+      this.draft.update((draft) => ({ ...draft, general_hardness: before }));
+      this.uiToast.announceUndone();
+    }
   }
 
   protected async save(): Promise<void> {

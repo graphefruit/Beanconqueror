@@ -18,6 +18,24 @@
   }
 }
 
+// The text button below the hardness, at the edge of the field.
+.calc {
+  align-self: flex-start;
+  min-height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-link);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
 // The unit is chosen in a sheet: a filled box like the field beside it.
 .unit {
   display: flex;
