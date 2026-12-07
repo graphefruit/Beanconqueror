@@ -4,10 +4,11 @@ import {
   computed,
   inject,
   input,
-  output,
 } from '@angular/core';
 
-import { IonItem, IonLabel, IonList } from '@ionic/angular';
+import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { informationCircleOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -30,13 +31,15 @@ import {
   WATER_MINERALS,
   waterAmount,
   WaterField,
+  waterUnitKey,
 } from '../../../../stores/waters/water-card-rules';
+import { khAgainstSca } from '../../../../stores/waters/water-hardness-rules';
 import { toLegacyWater } from '../../../../stores/waters/water.store';
 import { SectionTitleComponent } from '../../../settings/group/section-title.component';
 import { WaterWording } from '../water-wording';
 
-/** A row that opens the form at its value. */
-interface FieldRow {
+/** A value of a mineral, as shown and as said. */
+interface MineralRow {
   readonly field: WaterField;
   readonly label: string;
   readonly value: string;
@@ -45,9 +48,11 @@ interface FieldRow {
 
 /**
  * What the water detail shows below its head (V4 K3): the first photo,
- * hardness, alkalinity and dissolved solids, the minerals, whose rows open
- * the form at their value (`edit`), the brews with the water and the note.
- * A page on a phone and the right column on a wide tablet give it its head.
+ * hardness, alkalinity and dissolved solids, where the alkalinity stands
+ * against the SCA recommendation, the minerals as values with their shared
+ * unit in the heading (changed through Edit), the brews with the water and
+ * the note. A page on a phone and the right column on a wide tablet give it
+ * its head.
  */
 @Component({
   selector: 'app-water-detail',
@@ -57,12 +62,36 @@ interface FieldRow {
     SectionTitleComponent,
     AsyncImageComponent,
     ValueRowComponent,
+    IonIcon,
     IonItem,
     IonLabel,
     IonList,
   ],
   // The details of the equipment look alike.
   styleUrl: '../../../equipment/equipment-detail.scss',
+  // The labels of hardness, alkalinity and dissolved solids stay on one line
+  // (V5 3.2): two columns where three would wrap them.
+  styles: `
+    .values {
+      --value-min: 9em;
+    }
+
+    .hint {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--bq-space-2);
+      margin: 0 var(--bq-gutter) var(--bq-space-2);
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+
+      ion-icon {
+        flex: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        color: var(--bq-text-secondary);
+      }
+    }
+  `,
   template: `
     @if (photo(); as path) {
       <button
@@ -88,16 +117,22 @@ interface FieldRow {
       <p class="meta">{{ meta() }}</p>
     }
     <app-value-row class="values" [values]="values()" />
+    @if (khHint()) {
+      <p class="hint">
+        <ion-icon name="information-circle-outline" aria-hidden="true" />
+        <span>{{ khHint() | translate }}</span>
+      </p>
+    }
 
-    <app-section-title>{{ 'WATER_MINERALS' | translate }}</app-section-title>
+    <app-section-title
+      ><span aria-hidden="true">{{ mineralsTitle().shown }}</span
+      ><span class="visually-hidden">{{
+        mineralsTitle().said
+      }}</span></app-section-title
+    >
     <ion-list class="bq-rows" inset>
       @for (row of minerals(); track row.field) {
-        <ion-item
-          button
-          detail="true"
-          [attr.data-field]="row.field"
-          (click)="edit.emit(row.field)"
-        >
+        <ion-item [attr.data-field]="row.field">
           <ion-label>
             <span class="visually-hidden">{{ row.said }}</span>
             <span class="field" aria-hidden="true">
@@ -142,8 +177,10 @@ export class WaterDetailComponent {
   public readonly heading = input('');
   /** Beside the list: the name is the title of the column (h2) by this id. */
   public readonly titleId = input('');
-  /** A value asks to open the form at its field. */
-  public readonly edit = output<WaterField>();
+
+  public constructor() {
+    addIcons({ informationCircleOutline });
+  }
 
   protected readonly photoCount = computed(
     () => this.water().attachments?.length ?? 0,
@@ -166,33 +203,80 @@ export class WaterDetailComponent {
       : '';
   });
 
+  /** Hardness, alkalinity and dissolved solids, said with their units. */
   protected readonly values = computed((): ValuePair[] =>
     WATER_HARDNESS.map((field) => {
       const amount = waterAmount(this.water(), field);
       return {
         label: WATER_FIELD_LABELS[field],
         value: amount ? this.words.amount(amount) : '–',
+        said: amount
+          ? this.words.amountSaid(amount)
+          : this.words.t('WATER_NO_VALUE'),
       };
     }),
   );
 
-  protected readonly minerals = computed((): FieldRow[] =>
-    WATER_MINERALS.map((field) => {
+  /** Only outside the SCA recommendation (V4 K3). */
+  protected readonly khHint = computed(() => {
+    const sca = khAgainstSca(waterAmount(this.water(), 'total_alkalinity'));
+    return sca === 'above'
+      ? 'WATER_KH_ABOVE_SCA'
+      : sca === 'below'
+        ? 'WATER_KH_BELOW_SCA'
+        : '';
+  });
+
+  /** The unit all minerals share, named once in the heading (V4 K3). */
+  private readonly mineralUnit = computed(() => {
+    const units = new Set(
+      WATER_MINERALS.map((field) => waterUnitKey(this.water(), field)),
+    );
+    const [unit] = units;
+    return units.size === 1 ? unit : undefined;
+  });
+
+  /** "Minerals · mg/L", said "Minerals in milligrams per litre". */
+  protected readonly mineralsTitle = computed(() => {
+    const title = this.words.t('WATER_MINERALS');
+    const unit = this.mineralUnit();
+    return unit
+      ? {
+          shown: `${title}\u00a0· ${this.words.unit(unit)}`,
+          said: this.words.t('WATER_MINERALS_IN', {
+            unit: this.words.t(`WATER_UNIT_SAY_${unit}`),
+          }),
+        }
+      : { shown: title, said: title };
+  });
+
+  /**
+   * Each mineral as a value; the unit stands at the value only where the
+   * minerals have different units.
+   */
+  protected readonly minerals = computed((): MineralRow[] => {
+    const shared = this.mineralUnit();
+    return WATER_MINERALS.map((field) => {
       const amount = waterAmount(this.water(), field);
       const label = this.words.t(WATER_FIELD_LABELS[field]);
-      const heard = amount
-        ? this.words.amountSaid(amount)
-        : this.words.t('WATER_NO_VALUE');
       return {
         field,
         label,
-        value: amount ? this.words.amount(amount) : '–',
-        said: `${label}, ${heard}, ${this.words.t('EDIT')}`,
+        value: amount
+          ? shared
+            ? this.words.number(amount.value)
+            : this.words.amount(amount)
+          : '–',
+        said: `${label}, ${
+          amount
+            ? this.words.amountSaid(amount)
+            : this.words.t('WATER_NO_VALUE')
+        }`,
       };
-    }),
-  );
+    });
+  });
 
-  /** "13 · today": its brews and the last use, where it has brews. */
+  /** "13 · last today": its brews and the last use, where it has brews. */
   protected readonly brews = computed(() => {
     const use = this.usage.byWater().get(this.water().config.uuid);
     if (!use || use.brews === 0) {
@@ -201,7 +285,9 @@ export class WaterDetailComponent {
     const count = this.words.number(use.brews);
     const last = this.words.lastUsed(use.lastBrew);
     return {
-      value: last ? `${count} · ${last.shown}` : count,
+      value: last
+        ? `${count} · ${this.words.t('MILL_CARD_SAY_LAST', { date: last.shown })}`
+        : count,
       said: [
         this.words.t('WATER_BREWS_WITH'),
         this.words.brews(use.brews),

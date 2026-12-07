@@ -38,8 +38,12 @@ interface FormView {
   pick(type: WATER_TYPES | null): void;
   takeCalculated(): Promise<void>;
   save(): Promise<void>;
-  chooseUnit(row: object): Promise<void>;
-  sections(): { rows: { field: string; unit: string; labelledBy: string }[] }[];
+  chooseUnit(group: object): Promise<void>;
+  sections(): {
+    unit: string;
+    unitSaid: string;
+    rows: { field: string; unit: string; said: string }[];
+  }[];
 }
 
 /**
@@ -139,11 +143,31 @@ describe('WaterFormComponent', () => {
       PREPARATION_FORM_COPY_NAME: 'Copy of {{name}}',
       WATER_UNIT_PPM_SHORT: 'ppm',
       WATER_UNIT_SAY_PPM: 'ppm as calcium carbonate',
+      WATER_UNIT_SAY_MG_L: 'milligrams per litre',
+      WATER_UNIT_SAY_DH: 'degrees of German hardness',
+      WATER_UNIT_SAY_TDS: 'parts per million',
+      WATER_FORM_UNIT_HARDNESS: 'Unit of the hardness',
+      WATER_FORM_UNIT_MINERALS: 'Unit of the minerals',
+      WATER_FORM_UNIT_MIXED: 'Differs per value',
+      WATER_KH_ABOVE_SCA: 'KH above the SCA recommendation',
       WATER_FORM_HARDNESS_CALC:
         'Calculate from calcium and magnesium (=\u00a0{{value}})',
       WATER_FORM_HARDNESS_CALC_SAY:
         'Calculate from calcium and magnesium, gives {{value}}',
-      WATER_SECTION: { WATER: { WATER_UNIT: { MG_L: 'mg/L', DH: '°dH' } } },
+      WATER_SECTION: {
+        WATER: {
+          GENERAL_HARDNESS: 'General hardness',
+          TOTAL_ALKALINITY: 'Total alkalinity',
+          TDS: 'Total dissolved solids',
+          CALCIUM: 'Calcium',
+          WATER_UNIT: {
+            UNKNOWN: 'Unknown',
+            PPM: 'ppm as CaCO3',
+            MG_L: 'mg/L',
+            DH: '°dH',
+          },
+        },
+      },
     });
     translate.use('en');
     db.values.set('WATER', [
@@ -178,6 +202,46 @@ describe('WaterFormComponent', () => {
       expect(glacial.querySelector('app-thumb')).not.toBeNull();
       expect(element().querySelector('ion-footer')).toBeNull();
       expect(trackEvent).toHaveBeenCalledWith('WATER', 'ADD');
+    });
+
+    it('names the profiles of a group without its maker, counts them and finds them by a word of the name (V4 K3)', () => {
+      TestBed.inject(TranslateService).setTranslation(
+        'en',
+        {
+          WATER_TYPE_THIRD_WAVE_WATER_COLD_BREW_PROFILE:
+            'Third Wave Water - Cold Brew Profile',
+          WATER_TYPE_SHORT_THIRD_WAVE_WATER_COLD_BREW_PROFILE: 'Cold Brew',
+          WATER_FORM_PROFILES_TWW: 'Third Wave Water',
+          WATER_FORM_PROFILES_SAY: '{{group}}, {{count}} profiles',
+        },
+        true,
+      );
+      show();
+      const heads = () =>
+        [...element().querySelectorAll('h2.bq-section-title')].map((head) => [
+          head.textContent?.trim(),
+          head.getAttribute('aria-label'),
+        ]);
+      expect(heads()[0]).toEqual([
+        'Third Wave Water\u00a0· 6',
+        'Third Wave Water, 6 profiles',
+      ]);
+      const cold = element().querySelectorAll('button.preset')[5];
+      expect(cold.querySelector('.preset-name')?.textContent).toBe('Cold Brew');
+      expect(cold.getAttribute('aria-label')).toMatch(
+        /^Third Wave Water - Cold Brew Profile, /,
+      );
+
+      (form() as unknown as { query: { set(q: string): void } }).query.set(
+        'glac',
+      );
+      fixture.detectChanges();
+      expect(element().querySelectorAll('button.preset').length).toBe(2);
+      (form() as unknown as { query: { set(q: string): void } }).query.set(
+        'xyz',
+      );
+      fixture.detectChanges();
+      expect(element().querySelector('.presets-none')).not.toBeNull();
     });
 
     it('fills in a profile and stores it with its minerals', async () => {
@@ -223,6 +287,9 @@ describe('WaterFormComponent', () => {
       form().pick(null);
       fixture.detectChanges();
       expect(form().draft().name).toBe('');
+      // The units of the language (V4 K3): in English ppm, minerals in mg/l.
+      expect(form().draft().general_hardness_type).toBe('PPM');
+      expect(form().draft().sodium_type).toBe('MG_L');
       type({ name: 'Volvic', magnesium: '8,5', magnesium_type: 'MG_L' });
 
       await form().save();
@@ -295,13 +362,19 @@ describe('WaterFormComponent', () => {
         'sulfate',
       ]);
       expect(rows[2].unit).toBe('ppm');
-      expect(rows[0].labelledBy).toBe(
-        'water-form-general_hardness-label water-form-general_hardness-unit-text',
+      // Each field is named with its unit in words (V4 K3).
+      expect(rows[2].said).toBe('Total dissolved solids, parts per million');
+      expect(rows[3].said).toBe('Calcium');
+      const tds = element().querySelector<HTMLElement>(
+        `ion-input[aria-label="Total dissolved solids, parts per million"]`,
       );
-      const unitText = element().querySelector(
-        '#water-form-tds-unit-text',
-      )?.textContent;
-      expect(unitText).toBe('ppm');
+      expect(
+        tds?.closest('.amount')?.querySelector('.amount-unit')?.textContent,
+      ).toBe('ppm');
+      // One unit row for each group, said with what it chooses.
+      expect(form().sections()[0].unitSaid).toBe(
+        'Unit of the hardness, Unknown',
+      );
       expect(trackEvent).toHaveBeenCalledWith('WATER', 'EDIT');
     });
 
@@ -355,20 +428,59 @@ describe('WaterFormComponent', () => {
       expect(closed).not.toHaveBeenCalled();
     });
 
-    it('changes the unit of a value in a sheet', async () => {
+    it('changes the unit of a whole group in one sheet, naming each unit in words', async () => {
       create.and.resolveTo({
         present: () => Promise.resolve(),
         onWillDismiss: () => Promise.resolve({ data: 'DH', role: CHOSEN_ROLE }),
       });
       show({ water: entry('a') });
-      const hardness = form().sections()[0].rows[0];
 
-      await form().chooseUnit(hardness);
-      await form().chooseUnit(form().sections()[0].rows[2]);
+      await form().chooseUnit(form().sections()[0]);
 
       expect(create).toHaveBeenCalledTimes(1);
+      const props = (
+        create.calls.mostRecent().args[0] as {
+          componentProps: {
+            title: string;
+            options: { value: string; hint?: string }[];
+          };
+        }
+      ).componentProps;
+      expect(props.title).toBe('Unit of the hardness');
+      expect(props.options.find((one) => one.value === 'MG_L')?.hint).toBe(
+        'milligrams per litre',
+      );
       expect(form().draft().general_hardness_type).toBe('DH');
-      expect(form().sections()[0].rows[0].unit).toBe('°dH');
+      expect(form().draft().total_alkalinity_type).toBe('DH');
+      expect(form().draft().calcium_type).toBe('UNKNOWN');
+      expect(form().sections()[0].unit).toBe('°dH');
+      expect(form().sections()[0].rows[1].said).toBe(
+        'Total alkalinity, degrees of German hardness',
+      );
+    });
+
+    it('says where the units of a group differ, and keeps each until one is chosen', () => {
+      show({ water: entry('a') });
+      type({ general_hardness_type: 'PPM', total_alkalinity_type: 'DH' });
+      expect(form().sections()[0].unit).toBe('Differs per value');
+      expect(form().sections()[0].rows[0].unit).toBe('ppm');
+      expect(form().sections()[0].rows[1].unit).toBe('°dH');
+    });
+
+    it('tells below the alkalinity where it is outside the SCA recommendation, and says it with the field', () => {
+      show({ water: entry('a') });
+      type({ total_alkalinity: '125', total_alkalinity_type: 'PPM' });
+      fixture.detectChanges();
+      const hint = element().querySelector<HTMLElement>('.hint');
+      expect(hint?.textContent?.trim()).toBe('KH above the SCA recommendation');
+      const field = element().querySelector<HTMLElement>(
+        'ion-input[aria-describedby]',
+      );
+      expect(field?.getAttribute('aria-describedby')).toBe(hint?.id);
+
+      type({ total_alkalinity: '60' });
+      fixture.detectChanges();
+      expect(element().querySelector('.hint')).toBeNull();
     });
   });
 
@@ -400,8 +512,8 @@ describe('WaterFormComponent', () => {
       );
       // Right below the field it writes.
       expect(
-        button()?.closest('.bq-field-group')?.querySelector('ion-input')?.id,
-      ).toBe('water-form-general_hardness');
+        button()?.previousElementSibling?.querySelector('ion-input')?.id,
+      ).toMatch(/^water-form-\d+-general_hardness$/);
 
       type({ magnesium: '' });
       fixture.detectChanges();

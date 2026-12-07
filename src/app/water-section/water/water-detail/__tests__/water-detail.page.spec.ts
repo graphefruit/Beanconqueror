@@ -91,14 +91,12 @@ describe('WaterDetailPage', () => {
     );
   });
 
-  it('opens the form at a value', async () => {
+  it('opens the form of the water', async () => {
     const page = view(
       TestBed.createComponent(WaterDetailPage).componentInstance,
     );
-    await page.edit('calcium');
     await page.edit();
     expect(open.calls.allArgs().map((args): unknown => args[1])).toEqual([
-      { water: entries()[1], focus: 'calcium' },
       { water: entries()[1] },
     ]);
   });

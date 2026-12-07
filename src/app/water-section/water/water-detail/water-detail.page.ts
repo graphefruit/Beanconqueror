@@ -26,7 +26,6 @@ import { HeaderComponent } from '../../../../components/header/header.component'
 import WATER_TRACKING from '../../../../data/tracking/waterTracking';
 import { WATER_ACTION } from '../../../../enums/water/waterActions';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { WaterField } from '../../../../stores/waters/water-card-rules';
 import { WaterStore } from '../../../../stores/waters/water.store';
 import { WaterFormComponent } from '../water-form/water-form.component';
 import { WaterMenu } from '../water-menu';
@@ -93,11 +92,7 @@ import { WaterDetailComponent } from './water-detail.component';
     </ion-header>
     <ion-content>
       @if (water(); as shown) {
-        <app-water-detail
-          [water]="shown"
-          [heading]="shown.name"
-          (edit)="edit($event)"
-        />
+        <app-water-detail [water]="shown" [heading]="shown.name" />
       }
     </ion-content>
   `,
@@ -136,13 +131,10 @@ export class WaterDetailPage {
     );
   }
 
-  protected async edit(focus?: WaterField): Promise<void> {
+  protected async edit(): Promise<void> {
     const water = this.water();
     if (water) {
-      await WaterFormComponent.open(
-        this.modalController,
-        focus ? { water, focus } : { water },
-      );
+      await WaterFormComponent.open(this.modalController, { water });
     }
   }
 

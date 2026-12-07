@@ -67,14 +67,21 @@ describe('WaterDetailComponent', () => {
     translate.setTranslation('en', {
       WATER_UNIT_PPM_SHORT: 'ppm',
       WATER_UNIT_SAY_MG_L: 'milligrams per litre',
+      WATER_UNIT_SAY_DH: 'degrees of German hardness',
+      WATER_UNIT_SAY_PPM: 'ppm as calcium carbonate',
+      WATER_UNIT_SAY_TDS: 'parts per million',
+      WATER_MINERALS: 'Minerals',
+      WATER_MINERALS_IN: 'Minerals in {{unit}}',
+      WATER_KH_ABOVE_SCA: 'KH above the SCA recommendation (40–75 ppm)',
+      WATER_KH_BELOW_SCA: 'KH below the SCA recommendation (40–75 ppm)',
       WATER_NO_VALUE: 'no value',
       WATER_BREWS_WITH: 'Brews with this water',
       WATER_TYPE_PURE_COFFEE_WATER: 'Pure Coffee Water',
       WATER_DETAIL_PHOTO_SAY: 'Photo 1 of {{count}} of the water {{name}}',
       WATER_SECTION: {
         WATER: {
-          CALCIUM: 'Calcium (Ca)',
-          SODIUM: 'Sodium (Na)',
+          CALCIUM: 'Calcium',
+          SODIUM: 'Sodium',
           WATER_UNIT: { MG_L: 'mg/L', DH: '°dH' },
         },
       },
@@ -97,10 +104,19 @@ describe('WaterDetailComponent', () => {
       }),
     );
 
-    const values = [...element().querySelectorAll('app-value-row .value')].map(
-      (value) => value.textContent,
-    );
+    const values = [
+      ...element().querySelectorAll('app-value-row .value [aria-hidden]'),
+    ].map((value) => value.textContent);
     expect(values).toEqual(['8.5 °dH', '–', '150 ppm']);
+    // Said with the units in words, "no value" for the dash.
+    const said = [
+      ...element().querySelectorAll('app-value-row .value .visually-hidden'),
+    ].map((value) => value.textContent);
+    expect(said).toEqual([
+      '8.5 degrees of German hardness',
+      'no value',
+      '150 parts per million',
+    ]);
     expect(element().querySelector('h1.title')?.textContent).toBe('Tap water');
     // A custom water names no profile.
     expect(element().querySelector('.meta')).toBeNull();
@@ -113,10 +129,36 @@ describe('WaterDetailComponent', () => {
     );
   });
 
-  it('lists every mineral as a row that opens the form at its value', async () => {
-    await show(entry({ calcium: 40, calcium_type: 'MG_L' as WATER_UNIT }));
-    const edit = jasmine.createSpy('edit');
-    fixture.componentInstance.edit.subscribe(edit);
+  it('tells where the alkalinity stands against the SCA recommendation, only outside it (V4 K3)', async () => {
+    await show(
+      entry({
+        total_alkalinity: 125,
+        total_alkalinity_type: 'PPM' as WATER_UNIT,
+      }),
+    );
+    expect(element().querySelector('.hint')?.textContent?.trim()).toBe(
+      'KH above the SCA recommendation (40–75 ppm)',
+    );
+
+    await show(
+      entry({
+        total_alkalinity: 60,
+        total_alkalinity_type: 'PPM' as WATER_UNIT,
+      }),
+    );
+    expect(element().querySelector('.hint')).toBeNull();
+  });
+
+  it('lists every mineral as a value, the unit they share once in the heading (V4 K3)', async () => {
+    const minerals = {
+      calcium_type: 'MG_L' as WATER_UNIT,
+      magnesium_type: 'MG_L' as WATER_UNIT,
+      sodium_type: 'MG_L' as WATER_UNIT,
+      potassium_type: 'MG_L' as WATER_UNIT,
+      chloride_type: 'MG_L' as WATER_UNIT,
+      sulfate_type: 'MG_L' as WATER_UNIT,
+    };
+    await show(entry({ calcium: 40, ...minerals }));
 
     const rows = element().querySelectorAll<HTMLElement>(
       'ion-item[data-field]',
@@ -130,15 +172,31 @@ describe('WaterDetailComponent', () => {
       'sulfate',
     ]);
     expect(rows[0].querySelector('.visually-hidden')?.textContent).toBe(
-      'Calcium (Ca), 40 milligrams per litre, Edit',
+      'Calcium, 40 milligrams per litre',
     );
+    expect(rows[0].querySelector('.field-value')?.textContent).toBe('40');
     expect(rows[2].querySelector('.visually-hidden')?.textContent).toBe(
-      'Sodium (Na), no value, Edit',
+      'Sodium, no value',
     );
     expect(rows[2].querySelector('.field-value')?.textContent).toBe('–');
+    // Values, not buttons: changed through Edit.
+    expect(rows[0].hasAttribute('button')).toBeFalse();
+    const title = element().querySelectorAll('app-section-title')[0];
+    expect(title.querySelector('[aria-hidden]')?.textContent).toBe(
+      'Minerals · mg/L',
+    );
+    expect(title.querySelector('.visually-hidden')?.textContent).toBe(
+      'Minerals in milligrams per litre',
+    );
 
-    rows[1].click();
-    expect(edit).toHaveBeenCalledOnceWith('magnesium');
+    // Different units: each value names its own.
+    await show(
+      entry({ calcium: 40, ...minerals, sodium_type: 'DH' as WATER_UNIT }),
+    );
+    expect(
+      element().querySelector('ion-item[data-field="calcium"] .field-value')
+        ?.textContent,
+    ).toBe('40 mg/L');
   });
 
   it('leads to the brews with the water, where it has some', async () => {
@@ -162,7 +220,9 @@ describe('WaterDetailComponent', () => {
     const row = [...element().querySelectorAll<HTMLElement>('ion-item')].find(
       (item) => item.textContent.includes('Brews with this water'),
     );
-    expect(row.querySelector('.field-value')?.textContent).toBe('13 · today');
+    expect(row.querySelector('.field-value')?.textContent).toBe(
+      '13 · last used today',
+    );
     expect(row.querySelector('.visually-hidden')?.textContent).toBe(
       'Brews with this water, 13 brews, last used today',
     );

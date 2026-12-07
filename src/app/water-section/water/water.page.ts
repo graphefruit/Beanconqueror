@@ -35,7 +35,6 @@ import { IWater } from '../../../interfaces/water/iWater';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { WaterActionRunner } from '../../../stores/waters/water-action-runner';
-import { WaterField } from '../../../stores/waters/water-card-rules';
 import { waterLists } from '../../../stores/waters/water-rules';
 import { WaterStore } from '../../../stores/waters/water.store';
 import {
@@ -85,7 +84,7 @@ type WaterEntry = DeepReadonly<IWater>;
     GroupHeadComponent,
   ],
 })
-export class WaterPage extends EquipmentListPage<WaterEntry, WaterField> {
+export class WaterPage extends EquipmentListPage<WaterEntry, never> {
   private readonly menu = inject(WaterMenu);
   private readonly modalController = inject(ModalController);
   private readonly settings = inject(SettingsStore).settings;

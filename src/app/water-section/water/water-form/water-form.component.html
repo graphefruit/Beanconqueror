@@ -5,9 +5,10 @@
         <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
       </ion-button>
     </ion-buttons>
-    <ion-title>
+    <!-- Not ion-title: the title grows with the text and may wrap (V5 3.2). -->
+    <div class="bq-form-title">
       <span id="water-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ title() | translate }}</span>
-    </ion-title>
+    </div>
   </ion-toolbar>
 </ion-header>
 @if (picking()) {
@@ -23,32 +24,30 @@
         <ion-icon name="chevron-forward-outline" aria-hidden="true" />
       </button>
     </div>
-    <h2 class="bq-section-title">{{ 'WATER_FORM_PROFILES_TWW' | translate }}</h2>
-    <div class="bq-rows presets">
-      @for (row of twwRows(); track row.type) {
-        <button type="button" class="preset" [attr.aria-label]="row.said" (click)="pick(row.type)">
-          <app-thumb [icon]="row.icon" [image]="row.image" />
-          <span class="preset-text">
-            <span class="preset-name">{{ row.name }}</span>
-            <span class="preset-line">{{ row.line }}</span>
-          </span>
-          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
-        </button>
-      }
-    </div>
-    <h2 class="bq-section-title">{{ 'WATER_FORM_PROFILES_MORE' | translate }}</h2>
-    <div class="bq-rows presets">
-      @for (row of moreRows(); track row.type) {
-        <button type="button" class="preset" [attr.aria-label]="row.said" (click)="pick(row.type)">
-          <app-thumb [icon]="row.icon" [image]="row.image" />
-          <span class="preset-text">
-            <span class="preset-name">{{ row.name }}</span>
-            <span class="preset-line">{{ row.line }}</span>
-          </span>
-          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
-        </button>
-      }
-    </div>
+    <ion-searchbar
+      class="presets-search"
+      [searchName]="'WATER_FORM_PROFILES_SEARCH' | translate"
+      [placeholder]="'WATER_FORM_PROFILES_SEARCH_COUNT' | translate: { count: presetCount }"
+      [value]="query()"
+      (ionInput)="search($event)"
+    />
+    @for (group of presetGroups(); track group.key) {
+      <h2 class="bq-section-title" [attr.aria-label]="group.said">{{ group.shown }}</h2>
+      <div class="bq-rows presets">
+        @for (row of group.rows; track row.type) {
+          <button type="button" class="preset" [attr.aria-label]="row.said" (click)="pick(row.type)">
+            <app-thumb [icon]="row.icon" [image]="row.image" />
+            <span class="preset-text">
+              <span class="preset-name">{{ row.name }}</span>
+              <span class="preset-line">{{ row.line }}</span>
+            </span>
+            <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+          </button>
+        }
+      </div>
+    } @empty {
+      <p class="presets-none" role="status">{{ 'WATER_FORM_PROFILES_NONE' | translate: { query: query() } }}</p>
+    }
   </ion-content>
 } @else {
   <ion-content>
@@ -71,45 +70,48 @@
       </div>
     </div>
 
-    @for (section of sections(); track section.title) {
+    @for (section of sections(); track section.key) {
       <h2 class="bq-section-title">{{ section.title | translate }}</h2>
       <div class="bq-card amounts">
-        <!-- A value with its name above it and its unit beside it; the name
-             of the field says the unit, too. -->
+        <!-- One unit for the group (V4 K3), chosen in a sheet. -->
+        <button type="button" class="unit-row" aria-haspopup="dialog" [id]="section.unitId" [attr.aria-label]="section.unitSaid" (click)="chooseUnit(section)">
+          <span class="unit-label">{{ 'WATER_FORM_UNIT' | translate }}</span>
+          <span class="unit-value">{{ section.unit }}</span>
+          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+        </button>
+        <!-- A value: its name on the start side, a short field and its unit at the end. -->
         @for (row of section.rows; track row.field) {
-          <div class="bq-field-group">
-            <span class="bq-field-label" [id]="row.labelId">{{ row.label }}</span>
-            <div class="amount">
+          <div class="amount">
+            <span class="amount-label" aria-hidden="true">
+              {{ row.label }}
+              @if (row.short) {
+                <small>{{ row.short }}</small>
+              }
+            </span>
+            <span class="amount-in">
               <ion-input
                 class="bq-field"
                 inputmode="decimal"
                 [id]="row.id"
-                [attr.aria-labelledby]="row.labelledBy"
+                [attr.aria-label]="row.said"
+                [attr.aria-describedby]="row.hint?.id ?? null"
                 [formField]="waterForm[row.field]"
               />
-              @if (row.unitField) {
-                <button
-                  type="button"
-                  class="unit"
-                  aria-haspopup="dialog"
-                  [id]="row.unitId"
-                  [attr.aria-label]="row.unitSaid"
-                  (click)="chooseUnit(row)"
-                >
-                  <span [id]="row.unitTextId">{{ row.unit }}</span>
-                  <ion-icon name="chevron-down-outline" aria-hidden="true" />
-                </button>
-              } @else {
-                <span class="unit fixed" [id]="row.unitTextId">{{ row.unit }}</span>
-              }
-            </div>
-            <!-- The hardness where its numbers are (V4 K3): writes only this field. -->
-            @if (row.field === 'general_hardness' && calculated(); as calc) {
-              <button type="button" class="calc" [attr.aria-label]="calc.said" (click)="takeCalculated()">
-                {{ calc.shown }}
-              </button>
-            }
+              <span class="amount-unit" aria-hidden="true">{{ row.unit }}</span>
+            </span>
           </div>
+          <!-- The hardness where its numbers are (V4 K3): writes only this field. -->
+          @if (row.field === 'general_hardness' && calculated(); as calc) {
+            <button type="button" class="calc" [attr.aria-label]="calc.said" (click)="takeCalculated()">
+              {{ calc.shown }}
+            </button>
+          }
+          @if (row.hint; as hint) {
+            <p class="hint" [id]="hint.id">
+              <ion-icon name="information-circle-outline" aria-hidden="true" />
+              <span>{{ hint.text }}</span>
+            </p>
+          }
         }
       </div>
     }

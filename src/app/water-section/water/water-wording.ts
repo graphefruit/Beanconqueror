@@ -24,7 +24,7 @@ import {
 @Service()
 export class WaterWording {
   private readonly translate = inject(TranslateService);
-  private readonly language = toSignal(
+  public readonly language = toSignal(
     this.translate.onLangChange.pipe(map((change) => change.lang)),
     { initialValue: this.translate.getCurrentLang() ?? 'en' },
   );

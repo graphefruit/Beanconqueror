@@ -284,9 +284,8 @@ describe('WaterPage', () => {
 
     it('edits and adds in the right column', async () => {
       const shown = withForm(page());
-      shown.edit(water('B'), 'calcium');
+      shown.edit(water('B'));
       expect(shown.editing()?.name).toBe('B');
-      expect(shown.editFocus()).toBe('calcium');
 
       await shown.add();
       expect(shown.pane().kind).toBe('new');
