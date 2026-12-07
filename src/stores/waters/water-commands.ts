@@ -30,8 +30,16 @@ export class WaterCommands {
   }
 
   public archive(uuid: string): Promise<boolean> {
+    return this.setFinished(uuid, true);
+  }
+
+  public unarchive(uuid: string): Promise<boolean> {
+    return this.setFinished(uuid, false);
+  }
+
+  private setFinished(uuid: string, finished: boolean): Promise<boolean> {
     return this.waters.update(uuid, (water) => {
-      water.finished = true;
+      water.finished = finished;
     });
   }
 }

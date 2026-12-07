@@ -1,0 +1,66 @@
+import { WATER_ACTION } from '../../../enums/water/waterActions';
+import { WATER_CARD_BAR, waterMenu } from '../water-action-rules';
+
+const A = WATER_ACTION;
+const roles = (entries: readonly { role: WATER_ACTION }[]) =>
+  entries.map((entry) => entry.role);
+const groups = (entries: { role: WATER_ACTION }[][]) => entries.map(roles);
+
+describe('WATER_CARD_BAR', () => {
+  it('offers edit and details, the main action of a water (V5 T1), never deleting', () => {
+    expect(roles(WATER_CARD_BAR)).toEqual([A.EDIT, A.DETAIL]);
+  });
+});
+
+describe('waterMenu', () => {
+  it('has details and editing on top, then the brews and duplicating, then archiving and deleting (V4 K3)', () => {
+    const entries = waterMenu({ finished: false }, { brews: 1204 });
+
+    expect(groups(entries)).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.SHOW_BREWS, A.DUPLICATE],
+      [A.ARCHIVE, A.DELETE],
+    ]);
+    expect(entries[1][0]).toEqual({
+      role: A.SHOW_BREWS,
+      translationKey: 'POPOVER_SHOW_BREWS',
+      icon: 'reorder-three-outline',
+      count: 1204,
+    });
+    expect(entries[2][1]).toEqual({
+      role: A.DELETE,
+      translationKey: 'DELETE',
+      icon: 'trash-outline',
+      danger: true,
+    });
+  });
+
+  it('leaves out the brews without any and the details in the detail', () => {
+    expect(
+      groups(waterMenu({ finished: false }, { brews: 0, inDetail: true })),
+    ).toEqual([[A.EDIT], [A.DUPLICATE], [A.ARCHIVE, A.DELETE]]);
+  });
+
+  it('offers restoring instead of archiving for an archived water, a truthy mark counting as archived', () => {
+    expect(groups(waterMenu({ finished: true }, { brews: 3 }))).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.SHOW_BREWS, A.DUPLICATE],
+      [A.UNARCHIVE, A.DELETE],
+    ]);
+    const damaged = { finished: 1 as unknown as boolean };
+    expect(groups(waterMenu(damaged, { brews: 0 }))[2]).toEqual([
+      A.UNARCHIVE,
+      A.DELETE,
+    ]);
+  });
+
+  it('draws every entry with an outline icon of Ionicons', () => {
+    const icons = [
+      ...waterMenu({ finished: false }, { brews: 3 }),
+      ...waterMenu({ finished: true }, { brews: 3 }),
+    ]
+      .flat()
+      .map((entry) => entry.icon);
+    expect(icons.every((icon) => icon.endsWith('-outline'))).toBeTrue();
+  });
+});
