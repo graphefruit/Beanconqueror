@@ -210,9 +210,6 @@ describe('BrewFieldSheetComponent', () => {
       '[role="group"]',
     );
     expect(group?.getAttribute('aria-label')).toBe('Reihenfolge');
-    expect(group?.getAttribute('aria-describedby')).toBe(
-      'brew-field-sheet-position',
-    );
     // The cross of the head closes the sheet; there is no second button.
     expect(
       (fixture.nativeElement as HTMLElement).querySelector(
@@ -230,10 +227,51 @@ describe('BrewFieldSheetComponent', () => {
     expect(texts(fixture, '.position')).toEqual(['Position 1 von 3']);
     expect(texts(fixture, 'ion-button.move-up')).toEqual(['Nach oben']);
   });
+
+  // At the start the focus goes from Up to Down. A position in the name or
+  // description of the button or of its group would be read with the focus,
+  // beside the announcement.
+  it('says the position once where the focus changes buttons at the start', async () => {
+    const fixture = await render(host(new Preparation()));
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('.move-up')
+      .click();
+    await fixture.whenStable();
+
+    const down = (fixture.nativeElement as HTMLElement).querySelector(
+      '.move-down',
+    );
+    // The names and descriptions of the focused button and all around it.
+    const said: string[] = [];
+    for (
+      let element: Element | null = document.activeElement;
+      element;
+      element =
+        element.parentElement ??
+        ((element.getRootNode() as ShadowRoot).host || null)
+    ) {
+      const at = element;
+      said.push(
+        at.getAttribute('aria-label') ?? '',
+        ...['aria-labelledby', 'aria-describedby'].flatMap((attribute) =>
+          (at.getAttribute(attribute) ?? '')
+            .split(' ')
+            .filter(Boolean)
+            .map((id) => document.getElementById(id)?.textContent ?? ''),
+        ),
+      );
+    }
+
+    expect(down?.contains(document.activeElement)).toBeTrue();
+    expect(heard).toEqual(['Wassermenge: Position 1 von 3']);
+    expect(said.filter((text) => text.includes('Position'))).toEqual([]);
+  });
 });
 
-// With the app's own live region: an observer that read the region at every
-// change of the page saw the position two or three times.
+// With the app's own live region. In the pre-test an observer of the region
+// logged the position two or three times per move; it was not heard whether
+// a screen reader spoke it more than once. This counts what is written.
 describe('BrewFieldSheetComponent with the live region of the app', () => {
   useFakeClock();
 

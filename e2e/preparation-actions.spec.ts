@@ -51,13 +51,15 @@ test('the sheet groups details and editing, the actions of the method and archiv
     'Archive',
     'Delete',
   ]);
-  // Without brews there is nothing to show.
+  // Without brews there is nothing to show. A method of its own may connect
+  // a machine whatever its style, as in the former menu.
   expect(await preparationMenuEntries(page, PREPARATIONS.jebena)).toEqual([
     'Details',
     'Edit',
     'Brew',
     'Duplicate',
     'Fields',
+    'Connect machine',
     'Archive',
     'Delete',
   ]);

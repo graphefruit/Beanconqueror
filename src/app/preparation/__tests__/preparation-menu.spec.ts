@@ -17,6 +17,7 @@ import {
   SheetGroup,
 } from '../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
@@ -36,6 +37,7 @@ import { PreparationMenu } from '../preparation-menu';
 function method(fields: Partial<IPreparation> = {}): IPreparation {
   const entry = new Preparation();
   entry.name = 'V60';
+  entry.type = PREPARATION_TYPES.V60;
   entry.config.uuid = 'p1';
   Object.assign(entry, fields);
   return JSON.parse(JSON.stringify(entry)) as IPreparation;

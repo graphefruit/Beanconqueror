@@ -166,14 +166,28 @@ describe('preparationMenu', () => {
     expect(
       roles(prep(PreparationDeviceType.MOVE2, { finished: true })),
     ).toContain(A.EDIT_DEVICE_CONNECTION);
-    // A filter method has no machine to connect, an archived one gets none.
+    // A filter method has no machine to connect.
     expect(roles(prep())).not.toContain(A.CONNECT_DEVICE);
+    expect(roles(prep())).not.toContain(A.PHOTO_GALLERY);
+  });
+
+  // The former menu offered the connection by the preset style of the type,
+  // also for an archived method and for one with a style of its own.
+  it('offers to connect every method of an espresso type, as the former menu did', () => {
+    const roles = (preparation: ReturnType<typeof prep>) =>
+      groups(preparationMenu(preparation, { brews: 0, power: 'checking' }))[1];
+
     expect(
       roles(
         prep(PreparationDeviceType.NONE, { espresso: true, finished: true }),
       ),
-    ).not.toContain(A.CONNECT_DEVICE);
-    expect(roles(prep())).not.toContain(A.PHOTO_GALLERY);
+    ).toContain(A.CONNECT_DEVICE);
+    expect(
+      roles({ ...prep(), type: PREPARATION_TYPES.CUSTOM_PREPARATION }),
+    ).toContain(A.CONNECT_DEVICE);
+    expect(roles({ ...prep(), type: PREPARATION_TYPES.FLAIR })).toContain(
+      A.CONNECT_DEVICE,
+    );
   });
 
   it('switches a Sanremo YOU on in standby and to standby when on', () => {

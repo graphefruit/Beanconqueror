@@ -1,5 +1,6 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_ACTION } from '../../enums/preparations/preparationAction';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { DeepReadonly } from '../core/read-only';
@@ -9,6 +10,7 @@ import {
   machinePowerMenu,
   switchesMachinePower,
 } from './preparation-device-rules';
+import { presetStyleOf } from './preparation-type-rules';
 
 /**
  * Brewing, brewing in barista mode and bringing an archived method back
@@ -179,6 +181,10 @@ export function preparationMenu(
   // Stored methods may lack a type, as in the detail.
   const device = preparation.connectedPreparationDevice?.type;
   const hasMachine = !!device && device !== PreparationDeviceType.NONE;
+  // Also as the former menu: by the preset style of the type, archived or not.
+  const connects =
+    connectsMachine(preparation) ||
+    presetStyleOf(preparation.type) === PREPARATION_STYLE_TYPE.ESPRESSO;
   // An archived method is not brewed with; its machine is not switched.
   const switchable =
     !archived && switchesMachinePower(preparation.connectedPreparationDevice);
@@ -199,7 +205,7 @@ export function preparationMenu(
       [FIELDS, outsideDetail],
       [PHOTOS, outsideDetail && preparation.attachments.length > 0],
       [MACHINE_SETTINGS, outsideDetail && hasMachine],
-      [CONNECT, outsideDetail && connectsMachine(preparation)],
+      [CONNECT, outsideDetail && !hasMachine && connects],
       [SWITCH_ON, switchable && power.switchOn],
       [STANDBY, switchable && power.switchOff],
     ]),
