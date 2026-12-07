@@ -35,6 +35,7 @@ import {
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
+import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import {
   SplitShown,
@@ -87,7 +88,7 @@ type Pane =
 /**
  * The grinders: the current ones, ending with the row of the archive while
  * grinders are archived (V5 T10), or the archive, which Back leaves first;
- * a search as soon as there is a grinder. On a phone one card is open at a time and Details
+ * a search as soon as there is a grinder. On a phone each card opens on its own and Details
  * opens a page. On a wide tablet a card chooses the grinder shown in
  * the right column, where it is edited and added, too; leaving changes
  * there asks first, in the list, by Back and by Android back (`mayLeave`).
@@ -141,8 +142,8 @@ export class MillPage {
 
   private readonly chosen = signal<MillSegment>('open');
   public readonly query = signal('');
-  /** The uuid of the open card. */
-  public readonly open = signal<string | null>(null);
+  /** The uuids of the open cards. */
+  public readonly open = signal<ReadonlySet<string>>(new Set());
   /** The uuid of the card whose "…" menu is open. */
   public readonly menuFor = signal<string | null>(null);
   /** The search is used: the "+" makes room. */
@@ -307,7 +308,7 @@ export class MillPage {
 
   private showSegment(segment: MillSegment): void {
     this.chosen.set(segment);
-    this.open.set(null);
+    this.open.set(new Set());
     this.list()?.scrollToTop();
     const first = this.mills()[0];
     if (first) {
@@ -330,9 +331,8 @@ export class MillPage {
 
   public toggle(mill: MillEntry): void {
     const uuid = mill.config.uuid;
-    const opening = this.open() !== uuid;
-    this.open.set(opening ? uuid : null);
-    if (opening) {
+    this.open.update((open) => toggled(open, uuid));
+    if (this.open().has(uuid)) {
       afterNextRender(
         () =>
           void revealCard(
@@ -449,6 +449,7 @@ export class MillPage {
         if (this.split()) {
           this.chosenMill.set(next ?? null);
         }
+        this.open.update((open) => without(open, mill.config.uuid));
         this.moveFocus(next);
       },
       (target) => void this.showMerged(target),
@@ -510,7 +511,6 @@ export class MillPage {
    * the archive row, else the add button.
    */
   private moveFocus(uuid: string | undefined): void {
-    this.open.set(null);
     this.leftFocus = uuid;
     afterNextRender(
       () => {

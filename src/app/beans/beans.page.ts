@@ -48,6 +48,7 @@ import {
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { SegmentLabelComponent } from '../../components/segment-label/segment-label.component';
+import { toggled } from '../../components/ui/list-row/open-cards';
 import { ListAnchor } from '../../components/virtual-list/virtual-list-anchor';
 import {
   VirtualListComponent,
@@ -329,13 +330,7 @@ export class BeansPage {
   }
 
   public toggleGroup(frozenGroupId: string): void {
-    this.openGroups.update((groups) => {
-      const next = new Set(groups);
-      if (!next.delete(frozenGroupId)) {
-        next.add(frozenGroupId);
-      }
-      return next;
-    });
+    this.openGroups.update((groups) => toggled(groups, frozenGroupId));
   }
 
   private async __saveCollapseFilter() {

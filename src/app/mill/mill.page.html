@@ -63,7 +63,7 @@
               } @else {
                 <app-mill-card
                   [mill]="mill"
-                  [expanded]="open() === mill.config.uuid"
+                  [expanded]="open().has(mill.config.uuid)"
                   [menuOpen]="menuFor() === mill.config.uuid"
                   (toggled)="toggle(mill)"
                   (action)="act(mill, $event)"

@@ -239,14 +239,13 @@ describe('MillPage', () => {
     expect(shown.rows().map((row) => row.kind)).toEqual(['card']);
   });
 
-  it('opens one card at a time', () => {
+  it('opens and closes each card on its own', () => {
     const shown = page();
     shown.toggle(mill('A'));
-    expect(shown.open()).toBe('A');
     shown.toggle(mill('B'));
-    expect(shown.open()).toBe('B');
-    shown.toggle(mill('B'));
-    expect(shown.open()).toBeNull();
+    expect([...shown.open()]).toEqual(['A', 'B']);
+    shown.toggle(mill('A'));
+    expect([...shown.open()]).toEqual(['B']);
   });
 
   it('adds and edits a grinder in dialogs and shows its page on a phone', async () => {
@@ -467,6 +466,15 @@ describe('MillPage', () => {
       expect(runner.unarchive.calls.count()).toBe(1);
     });
 
+    it('keeps the other cards open once a card has left the list', async () => {
+      const shown = page();
+      shown.toggle(mill('Hand'));
+      shown.toggle(mill('Niche'));
+      pick.and.resolveTo('ARCHIVE');
+      await shown.more(mill('Hand'));
+      expect([...shown.open()]).toEqual(['Niche']);
+    });
+
     it('asks in a sheet before deleting a grinder with brews', async () => {
       await choose('DELETE');
       expect(runner.delete.calls.count()).toBe(1);
@@ -590,7 +598,7 @@ describe('MillPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(shown.open()).toBe('Hand');
+    expect(shown.open().has('Hand')).toBeTrue();
   });
 
   it('heads the list with its title and searches what the head reports', async () => {
