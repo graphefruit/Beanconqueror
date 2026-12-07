@@ -890,7 +890,7 @@ export const FIRST_BREW_DATA = {
         customHeaderValue: '',
         defaultTargetWeight: 0,
         predictiveMode: false,
-        learnedLagTime: 0,
+        learnedLagTime: 0.5,
       },
       ai_provider: 'NO_PROVIDER',
       cloud_ai_api_key: '',
