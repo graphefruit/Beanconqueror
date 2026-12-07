@@ -498,6 +498,16 @@ describe('WaterPage', () => {
       await shown.openFilter();
       expect(shown.segment()).toBe('archive');
       expect(names(shown)).toEqual(['Z']);
+
+      // Z to A in the order of the language, the current ones as well.
+      open.and.resolveTo({
+        sort: 'name',
+        reversed: true,
+        show: 'open',
+        picked: [],
+      });
+      await shown.openFilter();
+      expect(names(shown)).toEqual(['B', 'A']);
     });
 
     it('keeps the list as it was when the sheet closes without its button', async () => {

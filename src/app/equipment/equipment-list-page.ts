@@ -185,6 +185,16 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       this.kind.entries().filter((entry) => !hidden.has(entry.config.uuid)),
     );
     const { sort, reversed } = this.order();
+    // By name the kind sorts in the language; the brews of the entries are
+    // read only for a sort by use.
+    if (sort === 'name') {
+      return reversed
+        ? {
+            open: [...lists.open].reverse(),
+            archive: [...lists.archive].reverse(),
+          }
+        : lists;
+    }
     const usage = this.kind.usage();
     return {
       open: sortedByUse(lists.open, usage, sort, reversed),
