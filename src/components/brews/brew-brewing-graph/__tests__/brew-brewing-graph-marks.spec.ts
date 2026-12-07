@@ -117,7 +117,7 @@ describe('BrewBrewingGraphComponent marks', () => {
     );
   });
 
-  it('marks the barista program weight, never the webhook', () => {
+  it('marks the barista program weight while the machine is connected', () => {
     Object.assign(component.brewComponent, {
       brewBrewingPreparationDeviceEl: {
         preparationDeviceConnected: () => true,
@@ -136,6 +136,20 @@ describe('BrewBrewingGraphComponent marks', () => {
     Object.assign(component, { baristaModeTargetWeight: 0 });
     component.ngDoCheck();
     expect(form.marks[1]).toEqual([]);
+  });
+
+  it('marks no barista program weight while the machine is not connected, as nothing stops', () => {
+    Object.assign(component.brewComponent, {
+      brewBrewingPreparationDeviceEl: {
+        preparationDeviceConnected: () => false,
+      },
+    });
+    Object.assign(component, {
+      baristamode: true,
+      baristaModeTargetWeight: 38,
+    });
+    component.ngDoCheck();
+    expect(form.marks[0]).toEqual([]);
   });
 
   describe('stop weight of the machine', () => {
@@ -167,6 +181,15 @@ describe('BrewBrewingGraphComponent marks', () => {
       connected = false;
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([]);
+    });
+
+    it('is marked for a saved brew being edited, connected or not, like in its details', () => {
+      connected = false;
+      Object.assign(component, { isEdit: true });
+      component.ngDoCheck();
+      expect(form.marks[0]).toEqual([
+        jasmine.objectContaining({ id: 'target', y: 36 }),
+      ]);
     });
 
     it('ignores a webhook that would fire earlier, as the machine stops the brew', () => {
@@ -374,6 +397,29 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     await component.timerStarted(undefined);
     expect(drip()).withContext('no field').toEqual([8, 300]);
     expect(setTime).not.toHaveBeenCalled();
+  });
+
+  it('marks the saved stop of an edited brew only until its timer runs again', async () => {
+    data.preparationDeviceBrew = {
+      type: PreparationDeviceType.MOVE2,
+      params: { stopAtWeight: 36 },
+    };
+    const preparation = Object.assign(new Preparation(), { style_type: style });
+    preparation.connectedPreparationDevice.type = PreparationDeviceType.MOVE2;
+    (data.getPreparation as jasmine.Spy).and.returnValue(preparation);
+    const target = (marks: readonly ChartAnnotation[]) =>
+      marks.filter((mark) => mark.id === 'target');
+    Object.assign(component, { isEdit: true });
+    component.ngDoCheck();
+    expect(target(form.marks[0]))
+      .withContext('saved run')
+      .toEqual([jasmine.objectContaining({ y: 36 })]);
+
+    await component.timerReset(undefined);
+    component.ngDoCheck();
+    expect(target(form.marks[1]))
+      .withContext('reset, the machine is not connected')
+      .toEqual([]);
   });
 
   describe('stop weight of the webhook', () => {

@@ -374,6 +374,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   // is overwritten with the live scale reading during the brew, so we
   // cannot use it as a stable threshold reference mid-shot.
   private webhookTargetWeight = 0;
+  /**
+   * Until the timer starts or resets, the edit form shows the saved run,
+   * which kept the stop of its machine, connected now or not.
+   */
+  private timerTouched = false;
 
   @ViewChild('canvaContainer', { read: ElementRef, static: true })
   private canvaContainer: ElementRef;
@@ -958,7 +963,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     const marks = brewMarksIn(this.translate, this.data, {
       machineConnected:
-        !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected(),
+        this.isEdit && !this.timerTouched
+          ? undefined
+          : !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected(),
       programTarget: this.baristamode
         ? this.baristaModeTargetWeight
         : undefined,
@@ -1486,6 +1493,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public async timerReset(_event) {
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
+    this.timerTouched = true;
     this.rearmFirstDrip();
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
@@ -2201,6 +2209,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
+    this.timerTouched = true;
     this.rearmFirstDrip();
 
     const prepDeviceConnected =
