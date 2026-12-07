@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
 import {
   backToOverview,
   cardSentences,
@@ -46,7 +47,7 @@ test('the overview lists five pages with their numbers, each page its cards', as
   const overview = statisticScreen(page, 'overview');
 
   await expect(rangeRow(overview)).toHaveAccessibleName(
-    /All time · since May 2025/,
+    /All time, since May 2025/,
   );
   await expectPageRows(page, [
     'General 8 key figures',
@@ -56,6 +57,7 @@ test('the overview lists five pages with their numbers, each page its cards', as
     'Grinders 2 grinders',
   ]);
   await expect(overview.getByRole('tab')).toHaveCount(0);
+  await expectNoAxeViolations(page);
 
   await openStatisticPage(page, 'Preparations');
   const preparations = statisticScreen(page, 'page');
@@ -82,7 +84,7 @@ test('the available beans replace the period on the page Beans and stay chosen',
   await expect(
     which.getByRole('radio', { name: 'In the period' }),
   ).toHaveAttribute('aria-checked', 'true');
-  await expect(rangeRow(beans)).toHaveAccessibleName(/by Date added/);
+  await expect(rangeRow(beans)).toHaveAccessibleName(/by date added/);
 
   await available.click();
 
@@ -96,7 +98,7 @@ test('the available beans replace the period on the page Beans and stay chosen',
     .poll(() => cardSentences(beans))
     .toEqual([
       '3 available beans from 3 countries, most from Kenya (1).',
-      '3 available beans in 2 processings, most Washed (2).',
+      '3 available beans with 2 processing methods, most Washed (2).',
       '3 available beans from 2 roasters, most from Roastery North (2).',
       'Rated in 3 countries, best Kenya with 4 of 5 stars.',
     ]);
@@ -144,12 +146,13 @@ test('the arrow keys go through the periods without choosing one', async ({
   await expect(lastMonth).toHaveAttribute('aria-checked', 'false');
   await expect(allTime).toHaveAttribute('aria-checked', 'true');
   await expect(periods).toBeVisible();
+  await expectNoAxeViolations(page);
 
   await page.keyboard.press('Enter');
   await expect(periods).toHaveCount(0);
   await expect(
     rangeRow(statisticScreen(page, 'overview')),
-  ).toHaveAccessibleName(/Last month · February 2026/);
+  ).toHaveAccessibleName(/Last month, February 2026/);
 });
 
 test('a chart opens its values as a table', async ({ page }) => {
@@ -193,6 +196,7 @@ test('a chart opens its values as a table', async ({ page }) => {
     'Count',
     'Mean per day',
   ]);
+  await expectNoAxeViolations(page);
 });
 
 test('customizing a page switches its cards off and moves them', async ({
@@ -211,6 +215,7 @@ test('customizing a page switches its cards off and moves them', async ({
   ).toBeVisible();
   const list = editor.getByRole('list', { name: /^Cards/ });
   await expect(list.getByRole('listitem')).toHaveCount(4);
+  await expectNoAxeViolations(page);
   await list
     .getByRole('switch', { name: 'Beans by Processing on the page' })
     .click();
@@ -222,6 +227,10 @@ test('customizing a page switches its cards off and moves them', async ({
   await list.getByRole('button', { name: 'Beans by Roaster' }).click();
   const sheet = statisticScreen(page, 'card sheet');
   await expect(sheet.getByText('Position 3 of 4')).toBeVisible();
+  await expect(
+    sheet.getByRole('heading', { level: 1, name: 'Beans by Roaster' }),
+  ).toBeVisible();
+  await expectNoAxeViolations(page);
   const up = sheet.getByRole('button', { name: 'Move Beans by Roaster up' });
   await up.click();
   await expect(sheet.getByText('Position 2 of 4')).toBeVisible();

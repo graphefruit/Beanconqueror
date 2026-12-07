@@ -10,6 +10,7 @@ import { brewField, brewList, fillBrewField } from '../support/brew-form';
 import { completeFirstRun } from '../support/first-run';
 import { importSheet } from '../support/import-sheet';
 import { openFromProfile } from '../support/profile';
+import { statisticScreen } from '../support/statistics';
 import { readStoredValue } from '../support/stored-values';
 import {
   isOpenBrew,
@@ -49,6 +50,52 @@ function statisticRow(page: Page, name: string) {
   return page
     .locator('statistic')
     .getByRole('button', { name: new RegExp(`^${name}\\b`) });
+}
+
+/**
+ * Chooses "Custom" from the first day of the month of the first brew to today on a page of the
+ * statistics, and closes the sheet; the tap on Close is the input that is measured.
+ */
+async function chooseWholeStock(
+  page: Page,
+  brews: readonly { config: { unix_timestamp: number } }[],
+): Promise<void> {
+  const first = new Date(
+    Math.min(...brews.map((brew) => brew.config.unix_timestamp)) * 1000,
+  );
+  const month = first.toLocaleString('en-US', { month: 'long' });
+  const shown = `${month} ${first.getFullYear()}`;
+  await statisticScreen(page, 'page')
+    .getByRole('button', { name: /^Period\b/ })
+    .click();
+  const sheet = statisticScreen(page, 'period sheet');
+  await sheet.getByRole('radio', { name: /^Custom\b/ }).click();
+  await sheet.getByRole('button', { name: /^From\b/ }).click();
+  const visible = { visible: true };
+  // About five years back, a month at a time; the calendar names the month it shows.
+  for (let step = 0; step < 80; step++) {
+    if (
+      (await page.getByText(shown, { exact: true }).filter(visible).count()) > 0
+    ) {
+      break;
+    }
+    await page
+      .getByRole('button', { name: 'Previous month' })
+      .filter(visible)
+      .click();
+  }
+  await page
+    .getByRole('button', { name: new RegExp(`${month} 1\\b`) })
+    .filter(visible)
+    .click();
+  await expect(
+    sheet.getByRole('button', { name: /^From\b/ }),
+  ).toHaveAccessibleName(
+    new RegExp(
+      `${first.toLocaleString('en-US', { month: 'short' })} 1, ${first.getFullYear()}`,
+    ),
+  );
+  await sheet.getByRole('button', { name: 'Close' }).click();
 }
 
 /** Brews of the bean that the deletion test removes. */
@@ -535,7 +582,7 @@ for (const tier of TIERS) {
     test('statistics open and draw the brew charts', async ({
       page,
     }, testInfo) => {
-      await startWithData(page, tier, testInfo);
+      const { data } = await startWithData(page, tier, testInfo);
 
       await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
       await page.getByRole('button', { name: /^Statistics/ }).click();
@@ -554,7 +601,14 @@ for (const tier of TIERS) {
         { selector: 'statistic-section app-statistic-card .columns' },
         'input',
       );
-      // All time spans more than 62 days: the table sums up the days per month.
+      // "Custom" over the whole stock (V5 T11 point 31): every day with brews as a column, the
+      // table by month.
+      await chooseWholeStock(page, data.BREWS);
+      const customCharts = await waitUntilSettled(
+        page,
+        { selector: 'statistic-section app-statistic-card .columns' },
+        'input',
+      );
       await page
         .getByRole('button', { name: 'Brews per day as a table' })
         .click();
@@ -585,6 +639,7 @@ for (const tier of TIERS) {
         openLongestTask: general.longestTask,
         brewCharts: charts.settled,
         brewChartsLongestTask: charts.longestTask,
+        brewChartsCustom: customCharts.settled,
         dayTable: dayTable.settled,
         beanCharts: beanCharts.settled,
         beanChartsActive: activeCharts.settled,
@@ -592,6 +647,12 @@ for (const tier of TIERS) {
       if (checkBudgets) {
         checkBudget('statisticsOpen', general.settled, budget, testInfo);
         checkBudget('statisticsBrewCharts', charts.settled, budget, testInfo);
+        checkBudget(
+          'statisticsBrewCharts',
+          customCharts.settled,
+          budget,
+          testInfo,
+        );
         checkBudget('statisticsDayTable', dayTable.settled, budget, testInfo);
         checkBudget(
           'statisticsBeanCharts',
