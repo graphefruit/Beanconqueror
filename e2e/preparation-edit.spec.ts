@@ -181,7 +181,7 @@ test('"Duplicate" opens the form of a copy, which only "Save" adds', async ({
   await preparationAction(page, PREPARATIONS.espresso, 'Duplicate');
   await expect(
     preparationForm(page).getByText(
-      `Copy of ${PREPARATIONS.espresso} with type, style, accessories, fields and note.`,
+      `Copy of ${PREPARATIONS.espresso} with type, preparation style, accessories, fields and note.`,
     ),
   ).toBeVisible();
   await expect(formName(page)).toHaveValue(`Copy of ${PREPARATIONS.espresso}`);

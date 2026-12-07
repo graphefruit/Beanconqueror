@@ -101,7 +101,8 @@ ion-accordion {
   color: var(--bq-text-primary);
 }
 
-.scale-buttons {
+// Connect, disconnect and switch: pills below the connection card.
+.device-buttons {
   padding: var(--bq-space-3) var(--bq-gutter) 0;
 }
 

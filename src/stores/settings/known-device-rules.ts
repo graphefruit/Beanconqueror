@@ -359,8 +359,8 @@ export interface KnownDeviceRow {
 
 /** What the chooser knows right now about the devices around. */
 export interface DeviceSighting {
-  /** The device of the settings is connected. */
-  readonly activeConnected: boolean;
+  /** The id of the connected device of the kind, '' for none; with two scales not always the one of the settings. */
+  readonly connectedId: string;
   /** Ids the search of the chooser reported. */
   readonly foundIds: readonly string[];
   readonly searching: boolean;
@@ -404,7 +404,10 @@ export function knownDeviceRows(
         sameDevice(entry, { kind, id: foundId }),
       );
       let status: KnownDeviceStatus;
-      if (active && sighting.activeConnected) {
+      if (
+        sighting.connectedId !== '' &&
+        sameDevice(entry, { kind, id: sighting.connectedId })
+      ) {
         status = 'connected';
       } else if (found) {
         status = 'in-range';

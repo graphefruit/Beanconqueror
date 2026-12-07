@@ -652,11 +652,12 @@ test('the known thermometers are renamed and forgotten with the keyboard, the on
     page.getByRole('button', { name: 'Rename Grill' }),
   ).toBeFocused();
 
-  // The thermometer in use is offline; forgetting it still disconnects it by its id.
+  // The thermometer in use is offline: the question says nothing of disconnecting,
+  // forgetting still stops its connecting by its id.
   await page.getByRole('button', { name: 'Forget Grill' }).press('Enter');
   await opened(question);
   await expect(question).toContainText(
-    'Grill is disconnected and removed from the known devices.',
+    'Grill is removed from the known devices.',
   );
   await question.getByRole('button', { name: 'Yes' }).press('Enter');
   await dialogsClosed(page);

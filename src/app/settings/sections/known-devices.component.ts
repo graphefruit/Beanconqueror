@@ -118,7 +118,7 @@ export class KnownDevicesComponent {
       kind,
       settings,
       {
-        activeConnected: this.deviceState.connected(kind),
+        connectedId: this.deviceState.connectedId(kind),
         foundIds: [],
         searching: false,
         platform: this.platform,
@@ -143,8 +143,10 @@ export class KnownDevicesComponent {
    * or to the note that none is left (KnownDeviceActions.forget).
    */
   public forget(row: KnownDeviceRow, index: number): Promise<void> {
-    return this.actions.forget(this.kind(), row, () =>
-      this.focusAfterForget(index),
+    return this.actions.forget(
+      this.kind(),
+      { ...row, connected: row.status === 'connected' },
+      () => this.focusAfterForget(index),
     );
   }
 
@@ -159,6 +161,7 @@ export class KnownDevicesComponent {
         );
         focusWhenShown(
           buttons[Math.min(index, buttons.length - 1)] ??
+            list?.querySelector<HTMLElement>('.device-connect') ??
             list?.querySelector<HTMLElement>(
               'ion-item[button], .known-rename, .known-empty',
             ) ??

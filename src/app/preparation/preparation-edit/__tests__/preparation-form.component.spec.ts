@@ -605,7 +605,7 @@ describe('PreparationFormComponent', () => {
       show({ copyOf: entries()[2] });
 
       expect(text('.intro')).toBe(
-        'Copy of Espresso Sanremo with type, style, accessories and fields. There was no note.',
+        'Copy of Espresso Sanremo with type, preparation style, accessories and fields. There was no note.',
       );
       expect(form().draft().name).toBe('Copy of Espresso Sanremo');
       expect(text('.machine-note')).toBe(
@@ -621,7 +621,7 @@ describe('PreparationFormComponent', () => {
       show({ copyOf: entries()[0] });
 
       expect(text('.intro')).toBe(
-        'Copy of V60 02 with type, style, accessories, fields and note.',
+        'Copy of V60 02 with type, preparation style, accessories, fields and note.',
       );
       expect(element().querySelector('.machine-note')).toBeNull();
     });

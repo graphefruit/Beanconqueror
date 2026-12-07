@@ -6,7 +6,11 @@ import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
 import { activeId, deviceTitle, knownOfKind } from './known-device-rules';
-import { setupsWithoutValues } from './scale-role-rules';
+import {
+  readSetups,
+  scaleTitle,
+  setupsWithoutValues,
+} from './scale-role-rules';
 import { SettingsPatch } from './settings-rules';
 
 /** The Bluetooth device kinds in the order the devices group lists them. */
@@ -23,8 +27,13 @@ export type DeviceConnection = 'connected' | 'saved' | 'none';
 export interface BluetoothDeviceRow {
   readonly kind: KnownDeviceKind;
   readonly connection: DeviceConnection;
-  /** The name the user knows the device in use by, '' for none. */
+  /**
+   * The name the user knows the device in use by, '' for none; of two
+   * scales the connected one, else the one for everything.
+   */
   readonly name: string;
+  /** How many are set up: two with two scales, else one or none. */
+  readonly count: number;
 }
 
 export interface MachineRow {
@@ -95,19 +104,32 @@ export function activeDeviceLastConnected(
  * The devices group: the Bluetooth devices of the settings, the machines
  * connected to a method in use (they are connected there, as before) and how
  * many devices are known. A machine has no state here: the app only reaches
- * it from its method.
+ * it from its method. `connectedId` is the id of the connected device of a
+ * kind, '' for none.
  */
 export function devicesOverview(
   settings: DeepReadonly<ISettings>,
   preparations: readonly Preparation[],
-  connected: (kind: KnownDeviceKind) => boolean,
+  connectedId: (kind: KnownDeviceKind) => string,
 ): DevicesOverview {
   return {
-    bluetooth: DEVICE_KINDS.map((kind) => ({
-      kind,
-      connection: deviceConnection(settings, kind, connected(kind)),
-      name: activeDeviceName(settings, kind),
-    })),
+    bluetooth: DEVICE_KINDS.map((kind) => {
+      const id = connectedId(kind);
+      const setups =
+        kind === BluetoothTypes.SCALE ? readSetups(settings) : undefined;
+      const connectedSetup = setups?.find(
+        (setup) => id !== '' && setup.id.toLowerCase() === id.toLowerCase(),
+      );
+      return {
+        kind,
+        connection: deviceConnection(settings, kind, id !== ''),
+        name:
+          setups && setups.length > 1 && connectedSetup
+            ? scaleTitle(settings, connectedSetup.id)
+            : activeDeviceName(settings, kind),
+        count: setups?.length ?? (activeId(settings, kind) === '' ? 0 : 1),
+      };
+    }),
     machines: preparations
       .filter(
         (preparation) =>

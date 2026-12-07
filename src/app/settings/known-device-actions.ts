@@ -25,8 +25,6 @@ export type KnownDeviceNames = Pick<
 > & {
   /** The name shown, see deviceTitle. */
   readonly title: string;
-  /** The device in use, which forgetting disconnects. */
-  readonly active: boolean;
 };
 
 /**
@@ -87,11 +85,12 @@ export class KnownDeviceActions {
    */
   public async forget(
     kind: KnownDeviceKind,
-    device: KnownDeviceNames,
+    /** `connected`: connected now, so forgetting disconnects it. */
+    device: KnownDeviceNames & { readonly connected: boolean },
     forgotten: () => void,
   ): Promise<void> {
     const answer = await this.uiAlert.showConfirm(
-      device.active
+      device.connected
         ? 'KNOWN_DEVICES.FORGET_ACTIVE_QUESTION'
         : 'KNOWN_DEVICES.FORGET_QUESTION',
       'KNOWN_DEVICES.FORGET_TITLE',

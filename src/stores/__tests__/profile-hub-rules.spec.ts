@@ -100,7 +100,12 @@ describe('profile hub rules', () => {
     const scale = (
       connection: DeviceConnection,
       name = '',
-    ): BluetoothDeviceRow => ({ kind: BluetoothTypes.SCALE, connection, name });
+    ): BluetoothDeviceRow => ({
+      kind: BluetoothTypes.SCALE,
+      connection,
+      name,
+      count: connection === 'none' ? 0 : 1,
+    });
     const machine = (type: PreparationDeviceType): MachineRow => ({
       preparationUuid: type,
       preparationName: type,
@@ -125,7 +130,12 @@ describe('profile hub rules', () => {
     expect(
       devicesState({
         bluetooth: [
-          { kind: BluetoothTypes.PRESSURE, connection: 'connected', name: 'P' },
+          {
+            kind: BluetoothTypes.PRESSURE,
+            connection: 'connected',
+            name: 'P',
+            count: 1,
+          },
           scale('saved', 'Decent'),
         ],
         machines: [

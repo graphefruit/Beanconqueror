@@ -198,6 +198,34 @@ describe('devices group', () => {
       ]);
     });
 
+    it('names the connected one of two scales and says that there are two', async () => {
+      await show(DevicesOverviewComponent, {
+        scale_id: 'S1',
+        known_bluetooth_devices: [
+          known({}),
+          known({ id: 'S2', type: 'LUNAR', name: 'LUNAR-2' }),
+        ],
+        scale_setups: [
+          { id: 'S1', role: 'all' },
+          { id: 'S2', role: 'espresso' },
+        ],
+      });
+      expect(nameOf(item('Scale'))).toContain(
+        'Decent Scale saved, not connected',
+      );
+      expect(nameOf(item('Scale'))).toContain('2 scales');
+
+      TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
+      await harness.settle();
+
+      expect(nameOf(item('Scale')).replace(/\s+/g, ' ')).toContain(
+        'LUNAR-2 connected 2 scales',
+      );
+      expect(
+        item('Scale').querySelector('.state-dot.connected'),
+      ).not.toBeNull();
+    });
+
     it('links each kind to its page in the devices group', async () => {
       await show(DevicesOverviewComponent);
       const navigate = spyOn(
@@ -301,7 +329,16 @@ describe('devices group', () => {
   });
 
   describe('scale', () => {
+    /** Connecting and switching are pills below the card, as on the page of one of two scales. */
     function actions(): string[] {
+      return [
+        ...harness.element.querySelectorAll<HTMLElement>(
+          'app-device-connection .device-buttons ion-button.bq-secondary',
+        ),
+      ].map((each) => nameOf(each).trim());
+    }
+
+    function rowActions(): string[] {
       return [
         ...harness.element.querySelectorAll<HTMLElement>(
           'app-device-connection ion-item[button]',
@@ -321,7 +358,8 @@ describe('devices group', () => {
         known_bluetooth_devices: [known({})],
       });
 
-      expect(actions()).toEqual(['Connect', 'Add a second scale']);
+      expect(actions()).toEqual(['Connect']);
+      expect(rowActions()).toEqual(['Add a second scale']);
     });
 
     it('says under a saved scale when it last connected, not under a connected one', async () => {
@@ -355,11 +393,8 @@ describe('devices group', () => {
       TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
       await harness.settle();
 
-      expect(actions()).toEqual([
-        'Disconnect',
-        'Switch device',
-        'Add a second scale',
-      ]);
+      expect(actions()).toEqual(['Disconnect', 'Switch device']);
+      expect(rowActions()).toEqual(['Add a second scale']);
     });
 
     describe('two scales', () => {
@@ -510,6 +545,14 @@ describe('devices group', () => {
 
       it('says its state, what it is used for, and connects it now', async () => {
         await showSetup(1);
+        // The same pills below the card as on the page of one scale.
+        expect(
+          [
+            ...harness.element.querySelectorAll(
+              '.device-buttons ion-button.bq-secondary',
+            ),
+          ].map((each) => each.textContent.trim()),
+        ).toEqual(['Connect', 'Switch device']);
 
         expect(nameOf(item('LUNAR-2')).replace(/\s+/g, ' ').trim()).toContain(
           'LUNAR-2 saved, not connected',
@@ -613,6 +656,33 @@ describe('devices group', () => {
         ).toEqual(['S1']);
       });
 
+      it('does not ask to disconnect a scale that is not connected when it is forgotten', async () => {
+        // The scale for everything (scale_id) is not connected, the other one is.
+        await showSetup(0);
+        TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
+        await harness.settle();
+        harness.showConfirm.and.resolveTo('NO');
+
+        item('Forget Decent Scale').click();
+        await harness.settle();
+        expect(harness.showConfirm.calls.mostRecent().args[0]).toBe(
+          'KNOWN_DEVICES.FORGET_QUESTION',
+        );
+      });
+
+      it('asks to disconnect the connected scale when it is forgotten', async () => {
+        await showSetup(1);
+        TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
+        await harness.settle();
+        harness.showConfirm.and.resolveTo('NO');
+
+        item('Forget LUNAR-2').click();
+        await harness.settle();
+        expect(harness.showConfirm.calls.mostRecent().args[0]).toBe(
+          'KNOWN_DEVICES.FORGET_ACTIVE_QUESTION',
+        );
+      });
+
       it('swaps the roles and offers to undo it', async () => {
         await showSetup(1);
         harness.modal.onWillDismiss.and.resolveTo({
@@ -681,6 +751,38 @@ describe('devices group', () => {
 
         expect(harness.element.textContent).toContain('Not set up');
       });
+
+      it('puts the live weight of the connected scale in its card as a list item', async () => {
+        await showSetup(0);
+        TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
+        await harness.settle();
+
+        expect(liveWeightRole()).toBe('listitem');
+      });
+    });
+
+    // The card is a list (role="list"), which may hold list items only.
+    function liveWeightRole(): string | null {
+      return harness.element
+        .querySelector('.live-card ion-list > app-live-weight')
+        .getAttribute('role');
+    }
+
+    it('shows the live weight in a card below the pills, as on the page of one of two scales', async () => {
+      await show(ScaleDeviceComponent, { scale_id: 'S1' });
+      const buttons = harness.element.querySelector(
+        'app-device-connection .device-buttons',
+      );
+      const live = harness.element.querySelector(
+        'app-device-connection .live-card app-live-weight',
+      );
+
+      expect(live).not.toBeNull();
+      expect(
+        buttons.compareDocumentPosition(live) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(liveWeightRole()).toBe('listitem');
     });
 
     it('keeps the connection in the background in the card of the connection', async () => {
