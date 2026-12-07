@@ -24,8 +24,10 @@ const EDGE_PX = 4;
 const COLUMN_GAP_PX = 6;
 /**
  * From this many values on, they come from a picture of them while they stay
- * the same. On a Pixel 2 XL the maximized live graph (58 values) lost fewer
- * frames that way, the brew form's (24 values) more than with the texts.
+ * the same. Measured on a Pixel 2 XL with every device's axis shown: the
+ * maximized live graph (58 values) lost far fewer frames that way; the brew
+ * form's (24 values) lost more with a picture of the whole canvas and no fewer
+ * with the strips, so below this it keeps its texts.
  */
 const PICTURE_FROM = 40;
 
@@ -190,7 +192,8 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
   // Many values with their halo, drawn anew every frame, cost an older phone's
   // GPU more than the lines below them. A live graph's values rarely change,
   // so from their second frame on they come from a picture of the strips along
-  // the plot edges that hold them; a picture of the whole canvas cost more.
+  // the plot edges that hold them; that copies less than the whole canvas and
+  // lost no more frames.
   let lastKey = '';
   let picture: {
     key: string;

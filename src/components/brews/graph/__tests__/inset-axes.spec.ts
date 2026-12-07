@@ -341,6 +341,31 @@ describe('inset axes', () => {
       expect([picture.width, picture.height]).toEqual([400, 340]);
     });
 
+    for (const [count, pictured] of [
+      [39, false],
+      [40, true],
+    ] as const) {
+      it(`come from a picture only from 40 of them on (${count})`, () => {
+        const { plugin, values } = pluginWith();
+        const { u, calls } = fakeChart({});
+        const draw = plugin.hooks.draw as (u: uPlot) => void;
+        for (let frame = 0; frame < 3; frame++) {
+          values(u, WEIGHT, 1, 0, 0);
+          values(u, PRESSURE, 2, 0, 0);
+          values(u, steps(count - 35, 1), 3, 0, 0);
+          draw(u);
+        }
+
+        // Two strips in each frame after the first.
+        expect(calls.filter((c) => c.op === 'image').length).toBe(
+          pictured ? 4 : 0,
+        );
+        expect(calls.filter((c) => c.op === 'fill').length).toBe(
+          pictured ? count : 3 * count,
+        );
+      });
+    }
+
     it('are drawn anew as soon as one changes', () => {
       const { calls, frame } = drawSeveral(3);
       const before = calls.length;
@@ -365,11 +390,10 @@ describe('inset axes', () => {
           canvas.height = 340;
           return canvas;
         };
-        // The lines below the values, as uPlot draws them before the values.
+        // The lines below the values, as uPlot draws them before the values,
+        // on a clear canvas: the ground is the card behind it.
         const ground = (ctx: CanvasRenderingContext2D) => {
           ctx.clearRect(0, 0, 400, 340);
-          ctx.fillStyle = groundColour;
-          ctx.fillRect(0, 0, 400, 340);
           ctx.strokeStyle = '#2b6cb0';
           ctx.lineWidth = 4;
           ctx.beginPath();
@@ -380,6 +404,20 @@ describe('inset axes', () => {
         const chartOn = (canvas: HTMLCanvasElement) => {
           const { u } = fakeChart({});
           return { ...u, ctx: canvas.getContext('2d') } as unknown as uPlot;
+        };
+        // What the eye sees: the canvas laid over its ground.
+        const onGround = (rgba: Uint8ClampedArray) => {
+          const probe = document.createElement('canvas').getContext('2d');
+          probe.fillStyle = groundColour;
+          probe.fillRect(0, 0, 1, 1);
+          const below = probe.getImageData(0, 0, 1, 1).data;
+          return rgba.map((v, i) => {
+            const channel = i % 4;
+            const alpha = rgba[i - channel + 3] / 255;
+            return channel === 3
+              ? 255
+              : v * alpha + below[channel] * (1 - alpha);
+          });
         };
         const frames = (canvas: HTMLCanvasElement, count: number) => {
           const { plugin, values } = pluginWith(groundColour);
@@ -392,7 +430,7 @@ describe('inset axes', () => {
             ground(u.ctx);
             draw(u);
           }
-          return u.ctx.getImageData(0, 0, 400, 340).data;
+          return onGround(u.ctx.getImageData(0, 0, 400, 340).data);
         };
 
         const direct = frames(canvasOf(), 1);
@@ -402,15 +440,13 @@ describe('inset axes', () => {
         for (let i = 0; i < direct.length; i++) {
           largest = Math.max(largest, Math.abs(direct[i] - pictured[i]));
         }
-        // A few steps of the colour channels at most, on the soft edges of the
-        // halo: the picture holds them with their transparency (5 of 255 on
-        // the dark ground, against the colour drawn directly).
-        expect(largest).toBeLessThanOrEqual(6);
+        // Rounding on the soft edges of the halo at most.
+        expect(largest).toBeLessThanOrEqual(2);
         // Values were drawn: the picture is not just the ground and the line.
-        const plain = canvasOf();
-        ground(plain.getContext('2d'));
-        const empty = plain.getContext('2d')?.getImageData(0, 0, 400, 340).data;
-        expect(direct.some((v, i) => v !== empty?.[i])).toBeTrue();
+        const plain = canvasOf().getContext('2d');
+        ground(plain);
+        const empty = onGround(plain.getImageData(0, 0, 400, 340).data);
+        expect(direct.some((v, i) => v !== empty[i])).toBeTrue();
       });
     }
   });
