@@ -72,6 +72,27 @@ ion-content > ion-list.type-rows:first-child {
   margin-top: var(--bq-space-3);
 }
 
+// Type and style read as fields: the name above in small, the value below,
+// both at one edge behind the picture of the type.
+.type-rows {
+  .label {
+    font-size: var(--bq-type-caption);
+    font-weight: 400;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  .value {
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+    color: var(--bq-text-primary);
+  }
+}
+
+ion-list.bq-rows.type-rows ion-item.after-tile {
+  --padding-start: calc(var(--bq-card-pad) + 40px + var(--bq-space-3));
+}
+
 .gap {
   height: var(--bq-space-3);
 }
@@ -136,11 +157,12 @@ ion-list.fields-row {
   border: 0;
   min-width: 0;
 
+  // A section title like "Accessories", not a heading of its own size.
   legend {
     padding: 0 var(--bq-gutter) var(--bq-space-2);
-    font-size: var(--bq-type-subhead);
-    font-weight: 700;
-    line-height: var(--bq-leading-subhead);
+    font-size: var(--bq-type-caption);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
     color: var(--bq-text-secondary);
   }
 
@@ -148,8 +170,10 @@ ion-list.fields-row {
     --min-height: 56px;
   }
 
+  // Lines break between whole words: "10 fields" stays together.
   ion-radio {
     padding-block: var(--bq-space-1);
+    hyphens: manual;
 
     &::part(label) {
       margin-block: 0;
@@ -165,12 +189,22 @@ ion-list.fields-row {
 }
 
 .preset-count {
+  white-space: nowrap;
   color: var(--bq-text-secondary);
 }
 
-// Indented to the text of the presets: it belongs to the chosen one.
-.overview {
+// Indented to the text of the presets: it belongs to the chosen one. Named
+// with the list, as the rows of bq-rows set their start as well.
+ion-list.bq-rows ion-item.overview {
   --padding-start: calc(var(--bq-card-pad) + 1.25em + var(--bq-space-3));
+}
+
+.overview {
+  hyphens: manual;
+
+  .value {
+    overflow-wrap: break-word;
+  }
 
   .navrow {
     min-height: 56px;

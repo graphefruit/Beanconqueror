@@ -82,33 +82,20 @@ describe('MultiChipGroupComponent', () => {
     ]);
   });
 
-  it('shows its label in the same line as the suggestions and clips what runs past it', () => {
-    suggest(['Kettle', 'Cloth'], '600px');
-    const label = line().querySelector<HTMLElement>('.suggest-label');
-    const first = line().querySelector('button');
-
-    expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(
-      first.getBoundingClientRect().left,
-    );
-    expect(
-      Math.abs(
-        label.getBoundingClientRect().top +
-          label.getBoundingClientRect().height / 2 -
-          (first.getBoundingClientRect().top +
-            first.getBoundingClientRect().height / 2),
-      ),
-    ).toBeLessThan(1);
-    expect(getComputedStyle(line()).overflow).toBe('hidden');
-  });
-
-  it('puts its label above the suggestions when none fits beside it', () => {
-    suggest(['A pouring kettle'], '200px');
+  // V5 T9: the label quietly above, so the line keeps its width for up to
+  // three suggestions; what runs past its end is clipped.
+  it('shows its label above the suggestions and fits two in a narrow line', () => {
+    suggest(['Paper filter', 'Metal filter'], '320px');
     const label = line().querySelector<HTMLElement>('.suggest-label');
 
-    expect(shownSuggestions()).toEqual(['Add A pouring kettle']);
+    expect(shownSuggestions()).toEqual([
+      'Add Paper filter',
+      'Add Metal filter',
+    ]);
     expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       line().querySelector('button').getBoundingClientRect().top,
     );
+    expect(getComputedStyle(line()).overflow).toBe('hidden');
   });
 
   it('leaves out the suggestions that do not fit into the line', () => {

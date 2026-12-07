@@ -28,12 +28,11 @@ const SUGGESTIONS_MAX = 3;
 
 /**
  * Several choices as chips that wrap into further lines, each pressed or
- * not (aria-pressed, a tick), with a chip to add one first. Above them a
- * quiet line of its label and up to three suggestions; those that do not
- * fit into the line are left out. When none fits beside the label, the label
- * goes above them, and the line goes when none fits at all. The chips are no
- * group of their own: the heading of the page names them. The page changes
- * them on `toggled` and opens its own way to add.
+ * not (aria-pressed, a tick), with a chip to add one first. Above them its
+ * quiet label and a line of up to three suggestions; those that do not fit
+ * into the line are left out, and the line goes when none fits at all. The
+ * chips are no group of their own: the heading of the page names them. The
+ * page changes them on `toggled` and opens its own way to add.
  */
 @Component({
   selector: 'app-multi-chip-group',
@@ -152,9 +151,8 @@ export class MultiChipGroupComponent {
   }
 
   /**
-   * Hides the suggestions from the first that runs past the line on; puts
-   * the label above them when none fits beside it, and hides the line when
-   * none fits at all.
+   * Hides the suggestions from the first that runs past the line on, and the
+   * line when none fits at all.
    */
   private fit(): void {
     const line = this.line()?.nativeElement;
@@ -164,7 +162,6 @@ export class MultiChipGroupComponent {
     }
     const buttons = [...row.querySelectorAll('button')];
     line.hidden = false;
-    line.classList.remove('stacked');
     for (const button of buttons) {
       button.hidden = false;
     }
@@ -175,11 +172,7 @@ export class MultiChipGroupComponent {
         return own.right > box.right + 0.5 || own.left < box.left - 0.5;
       });
     };
-    let overflows = overflowing();
-    if (overflows === 0) {
-      line.classList.add('stacked');
-      overflows = overflowing();
-    }
+    const overflows = overflowing();
     if (overflows >= 0) {
       buttons.slice(overflows).forEach((button) => (button.hidden = true));
     }

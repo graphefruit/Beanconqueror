@@ -170,9 +170,10 @@ describe('PreparationFormComponent', () => {
       expect(order()).toEqual([
         'Type',
         'Name',
-        'Accessories',
         'What do you record?',
+        'Accessories',
         'Photo',
+        'Note',
       ]);
       expect(
         element()
