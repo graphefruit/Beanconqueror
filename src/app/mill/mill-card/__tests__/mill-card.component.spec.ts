@@ -102,7 +102,7 @@ describe('MillCardComponent', () => {
   }
 
   function facts(): string[] {
-    return [...element().querySelectorAll('.facts > div')].map((row) =>
+    return [...element().querySelectorAll('.bq-facts > div')].map((row) =>
       [...row.children].map((part) => part.textContent.trim()).join(': '),
     );
   }
@@ -157,7 +157,7 @@ describe('MillCardComponent', () => {
       element().querySelector('app-thumb ion-icon').getAttribute('name'),
     ).toBe('beanconqueror-mill-electric');
     expect(element().querySelector('.values').textContent.trim()).toBe('');
-    expect(element().querySelector('.facts')).toBeNull();
+    expect(element().querySelector('.bq-facts')).toBeNull();
     expect(element().querySelector('app-card-actions')).toBeNull();
   });
 
@@ -187,7 +187,7 @@ describe('MillCardComponent', () => {
       'Letzter Mahlgrad: 12,5',
     ]);
     const actions = element().querySelector('app-card-actions');
-    const list = element().querySelector('.facts');
+    const list = element().querySelector('.bq-facts');
     expect(
       actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();

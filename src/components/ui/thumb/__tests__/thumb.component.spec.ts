@@ -6,9 +6,14 @@ import { ThumbComponent } from '../thumb.component';
 
 @Component({
   imports: [ThumbComponent],
-  template: `<app-thumb icon="beanconqueror-mill-hand" [photo]="photo()" />`,
+  template: `<app-thumb
+    icon="beanconqueror-mill-hand"
+    [image]="image()"
+    [photo]="photo()"
+  />`,
 })
 class HostComponent {
+  public readonly image = signal<string | undefined>(undefined);
   public readonly photo = signal<string | undefined>(undefined);
 }
 
@@ -74,6 +79,23 @@ describe('ThumbComponent', () => {
     expect(photo).not.toBeNull();
     expect(getComputedStyle(photo).position).toBe('absolute');
     // The drawing stays below: it shows while the photo loads or fails.
+    expect(thumb().querySelector('ion-icon')).not.toBeNull();
+  });
+
+  it('fills the tile with a picture of the app, over the drawing', async () => {
+    expect(thumb().querySelector('img')).toBeNull();
+
+    fixture.componentInstance.image.set(
+      'assets/img/empirical_water_spring.png',
+    );
+    await settle();
+
+    const image = thumb().querySelector('img')!;
+    expect(image.getAttribute('src')).toBe(
+      'assets/img/empirical_water_spring.png',
+    );
+    expect(image.alt).toBe('');
+    expect(getComputedStyle(image).position).toBe('absolute');
     expect(thumb().querySelector('ion-icon')).not.toBeNull();
   });
 });

@@ -697,6 +697,38 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-variant-numeric: tabular-nums;
   }
 
+  // ── Values of an opened card (V5 T1 point 4) ──────────────────────────────
+  // A list of terms: label at the start, value at the end of each line, at
+  // the edge of the buttons above; at large text sizes the value moves below.
+  .bq-facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bq-space-1);
+    margin: 0;
+
+    > div {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0 var(--bq-space-3);
+    }
+
+    dt {
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+
+    dd {
+      margin: 0;
+      margin-inline-start: auto;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+    }
+  }
+
   // ── Field of the redesigned forms (V4 12.8) ───────────────────────────────
   // Its name above it, the field labelled by it (aria-labelledby); filled and
   // framed, 44 high. The frame lies inside the box and keeps the field 3:1 off

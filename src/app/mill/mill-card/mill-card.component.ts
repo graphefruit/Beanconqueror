@@ -93,7 +93,7 @@ interface Fact {
         />
       }
       <!-- The list row shows it only on an open card. -->
-      <dl bqExtra class="facts">
+      <dl bqExtra class="bq-facts">
         @for (fact of facts(); track fact.label) {
           <div>
             <dt>{{ fact.label }}</dt>

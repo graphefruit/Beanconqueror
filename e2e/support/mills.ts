@@ -172,7 +172,7 @@ export async function millSubline(card: Locator): Promise<string[]> {
 /** The values of an opened card: label and value per line. */
 export async function millFacts(card: Locator): Promise<string[]> {
   return card.evaluate((element) =>
-    [...element.querySelectorAll('.facts > div')].map((row) =>
+    [...element.querySelectorAll('.bq-facts > div')].map((row) =>
       [...row.children]
         .map((part) => (part.textContent ?? '').trim())
         .join(': '),

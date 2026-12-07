@@ -103,6 +103,12 @@
 
 .lead {
   flex: none;
+
+  // A list without pictures, such as the waters (V5-12 a): the text starts
+  // at the edge of the card.
+  &:empty {
+    display: none;
+  }
 }
 
 .text {

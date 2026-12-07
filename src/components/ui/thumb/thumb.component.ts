@@ -19,6 +19,9 @@ import { AsyncImageComponent } from '../../async-image/async-image.component';
   host: { 'aria-hidden': 'true' },
   template: `
     <ion-icon [name]="icon()" />
+    @if (image(); as src) {
+      <img class="cover" alt="" [src]="src" />
+    }
     @if (photo(); as path) {
       <async-image class="cover" [filePath]="path" />
     }
@@ -27,6 +30,8 @@ import { AsyncImageComponent } from '../../async-image/async-image.component';
 export class ThumbComponent {
   /** Name of the drawing, a registered icon. */
   public readonly icon = input.required<string>();
+  /** A picture that comes with the app, e.g. of a water profile. */
+  public readonly image = input<string | undefined>(undefined);
   /** Path of the first photo of the entry. */
   public readonly photo = input<string | undefined>(undefined);
 }
