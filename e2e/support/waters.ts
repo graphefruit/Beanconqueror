@@ -238,3 +238,9 @@ export async function storedWater(
 ): Promise<SyntheticWater | undefined> {
   return (await storedWaters(page)).find((water) => water.name === name);
 }
+
+/** The page of a water, not the list left open below it in the stack. */
+export function waterDetailPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-water-detail-page');
+}

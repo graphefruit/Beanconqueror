@@ -5,6 +5,7 @@ import {
   createWaterDataSet,
   startWithWaters,
   waterBarAction,
+  waterDetailPage,
   WATERS,
 } from './support/waters';
 
@@ -42,9 +43,9 @@ test('shows the values of the water and the SCA hint, the minerals as values; Ed
     page.getByText('Calcium, 40 milligrams per litre', { exact: true }),
   ).toBeAttached();
 
-  await page
+  // The opened card of the list in the stack has an Edit, too.
+  await waterDetailPage(page)
     .getByRole('button', { name: 'Edit', exact: true })
-    .filter({ visible: true })
     .click();
   await expect(page.getByRole('dialog', { name: 'Edit water' })).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
