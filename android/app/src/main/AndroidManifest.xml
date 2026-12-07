@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Machines in the Wi-Fi (Meticulous, Sanremo YOU, GaggiMate, Xenia, barista mode): from
+         target SDK 37 a runtime permission that has to be granted before the first connection. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Capacitor Geolocation plugin -->
     <!-- (see https://capacitorjs.com/docs/apis/geolocation#android) -->
     <!-- Removing the maxSdkVersion is required, as otherwise the manifest merging algorithm

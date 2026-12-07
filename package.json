@@ -28,8 +28,8 @@
     "generate_proto": "protoc --plugin=node_modules/ts-proto/protoc-gen-ts_proto  --ts_proto_opt=snakeToCamel=false --ts_proto_opt=esModuleInterop=true --ts_proto_out ./src/generated ./src/classes/bean/bean.proto",
     "cap": "capacitor",
     "capsync": "capacitor sync android && capacitor sync ios",
-    "live:android": "capacitor run android --live-reload --host localhost --port 4200 --forwardPorts 4200:4200",
-    "live:ios": "capacitor run ios --live-reload --host localhost --port 4200",
+    "live:android": "capacitor run android --url http://localhost:4200 --forwardPorts 4200:4200",
+    "live:ios": "capacitor run ios --url http://localhost:4200",
     "generate-icon-registry": "node tools/generate-icon-registry.mjs > src/generated/icon-registry.ts"
   },
   "private": true,
@@ -135,7 +135,7 @@
   },
   "description": "Beanconqueror",
   "engines": {
-    "node": "^22.22.3 || ^24.15.0 || >=26.0.0",
+    "node": "^24.15.0 || >=26.0.0",
     "pnpm": ">=10.26.0"
   },
   "devEngines": {

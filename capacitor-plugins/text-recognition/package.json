@@ -8,7 +8,7 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "peerDependencies": {
-    "@capacitor/core": ">=8.0.0"
+    "@capacitor/core": ">=9.0.0"
   },
   "capacitor": {
     "ios": {
