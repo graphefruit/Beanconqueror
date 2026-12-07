@@ -319,6 +319,8 @@ $bq-font-stack-base:
   --bq-type-screen-title: min(var(--bq-type-title), 28px);
   // Title of a sub page head (.bq-head), between a back button and actions.
   --bq-type-head-title: min(var(--bq-type-lead), 18px);
+  // Back of a list, "‹ Profile" (V5 3.2): 17 that grows, below the title.
+  --bq-type-backlink: min(1.0625rem, 22px);
   // Title of a sheet head (.bq-head--sheet), at the start beside Close.
   --bq-type-sheet-title: min(var(--bq-type-subhead), 20px);
   // Titles of a list (28) and of a detail (24) grow with the text size up to

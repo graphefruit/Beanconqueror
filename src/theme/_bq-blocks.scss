@@ -226,7 +226,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     --padding-start: var(--bq-space-1);
     --padding-end: var(--bq-space-2);
     min-height: var(--bq-touch-target);
-    font-size: min(1.0625rem, 22px);
+    font-size: var(--bq-type-backlink);
   }
 
   ion-toolbar.bq-head ion-back-button.bq-backlink::part(text) {

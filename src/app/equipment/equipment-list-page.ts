@@ -24,6 +24,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { ScrollAway } from '../../components/ui/add-button/add-button.component';
 import {
   FilterSheetComponent,
+  FilterSheetModel,
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
@@ -337,12 +338,6 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
    * page is open.
    */
   public async openFilter(): Promise<void> {
-    const t = (key: string, params?: Record<string, unknown>) =>
-      this.translate.instant(key, params) as string;
-    const counts: Record<string, number> = {
-      open: this.lists().open.length,
-      archive: this.archiveCount(),
-    };
     const { sort, reversed } = this.order();
     const state: FilterState = {
       sort,
@@ -353,36 +348,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     const chosen = await FilterSheetComponent.open(
       this.modals,
       this.tabletLayout.tablet(),
-      {
-        sorts: SORTS.map((value) => ({
-          value,
-          label: t(`PREPARATION_LIST_SORT_${value.toUpperCase()}`),
-        })),
-        orders: (value) => [
-          t(orderKey(value as UsageSort, false)),
-          t(orderKey(value as UsageSort, true)),
-        ],
-        shows: this.archiveShown()
-          ? (['open', 'archive'] as const).map((value) => ({
-              value,
-              label: t(
-                value === 'open'
-                  ? 'PREPARATION_LIST_SHOW_ACTIVE'
-                  : 'PREPARATION_LIST_SHOW_ARCHIVE',
-              ),
-              count: counts[value],
-            }))
-          : [],
-        groups: [],
-        defaults: { ...state, show: 'open' },
-        result: (shown) => {
-          const text = countKey(
-            `${this.kind.texts}_COUNT`,
-            counts[shown.show] ?? counts['open'],
-          );
-          return t(text.key, text.params);
-        },
-      },
+      this.filterModel(state),
       state,
     );
     if (!chosen) {
@@ -405,6 +371,46 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
           ?.focus(),
       { injector: this.injector },
     );
+  }
+
+  /** The sections of the sheet in the words of the list. */
+  private filterModel(state: FilterState): FilterSheetModel {
+    const t = (key: string, params?: Record<string, unknown>) =>
+      this.translate.instant(key, params) as string;
+    const counts: Record<string, number> = {
+      open: this.lists().open.length,
+      archive: this.archiveCount(),
+    };
+    return {
+      sorts: SORTS.map((value) => ({
+        value,
+        label: t(`PREPARATION_LIST_SORT_${value.toUpperCase()}`),
+      })),
+      orders: (value) => [
+        t(orderKey(value as UsageSort, false)),
+        t(orderKey(value as UsageSort, true)),
+      ],
+      shows: this.archiveShown()
+        ? (['open', 'archive'] as const).map((value) => ({
+            value,
+            label: t(
+              value === 'open'
+                ? 'PREPARATION_LIST_SHOW_ACTIVE'
+                : 'PREPARATION_LIST_SHOW_ARCHIVE',
+            ),
+            count: counts[value],
+          }))
+        : [],
+      groups: [],
+      defaults: { ...state, show: 'open' },
+      result: (shown) => {
+        const text = countKey(
+          `${this.kind.texts}_COUNT`,
+          counts[shown.show] ?? counts['open'],
+        );
+        return t(text.key, text.params);
+      },
+    };
   }
 
   /** The archive instead of the current entries; focus on its first one. */

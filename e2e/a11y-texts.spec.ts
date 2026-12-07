@@ -195,10 +195,7 @@ for (const language of ['en', 'de'] as const) {
       );
       const close = toast.getByRole('button', { name: t('CLOSE') });
       // The close symbol, not a letter X (V5 4 #13).
-      await expect(close.locator('ion-icon')).toHaveAttribute(
-        'name',
-        'close-outline',
-      );
+      await expect(close).toHaveText('');
       await close.click();
       await expect(toast).toHaveCount(0);
     });

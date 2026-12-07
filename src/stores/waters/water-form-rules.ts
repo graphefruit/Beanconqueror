@@ -92,7 +92,7 @@ export function newWaterUnits(language: string): Record<UnitKey, string> {
   for (const field of UNIT_FIELDS) {
     units[`${field}_type`] = WATER_MINERALS.includes(field) ? 'MG_L' : hardness;
   }
-  return units as Record<UnitKey, string>;
+  return units;
 }
 
 /** The unit all `fields` of `draft` share; undefined where they differ. */
