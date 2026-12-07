@@ -1088,6 +1088,34 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
     }),
   );
 
+  it(
+    'leaves a scale without its role and without reconnecting it',
+    withMockClock(async () => {
+      const { result } = await connectEspresso();
+      last(E).connected({ id: E, characteristics: [] });
+      await result;
+
+      expect(await service.leaveScale(E)).toBeTrue();
+      last(E).lost();
+      await advance(10_000);
+
+      expect(service.getScale()).toBeNull();
+      expect(service.scaleTarget()).toBe('');
+      expect(connectCalls(E)).toBe(1);
+      expect(deviceState.scaleSearch()).toBeUndefined();
+      // A scale not connected is left by its id.
+      expect(await service.leaveScale(F)).toBeTrue();
+      expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledWith(F);
+    }),
+  );
+
+  it('ends a trial of the chooser, so only a scale set up is wanted again', () => {
+    service.useScale('AA:BB:CC:DD:EE:99', true);
+    service.endScaleTrial();
+
+    expect(service.scaleTarget()).toBe(F);
+  });
+
   it('drops only its own scale on disconnect', async () => {
     service.scale = new FakeScale(F);
 

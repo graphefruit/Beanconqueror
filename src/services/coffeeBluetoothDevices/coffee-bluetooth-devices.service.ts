@@ -255,6 +255,25 @@ export class CoffeeBluetoothDevicesService {
     }
   }
 
+  /**
+   * Disconnects the scale `id` without giving up its role: no scale is
+   * wanted until a brew, the barista mode or the user asks for one again.
+   */
+  public async leaveScale(id: string): Promise<boolean> {
+    this.endScaleSearch?.();
+    if (sameDeviceId(this.scaleTarget(), id)) {
+      this.wantedScaleId = '';
+      this.scaleTrial = true;
+    }
+    this.scaleGeneration++;
+    this.deviceState.setScaleSearch(undefined);
+    if (this.scale && sameDeviceId(this.scale.device_id ?? '', id)) {
+      return this.disconnect(id, false);
+    }
+    await this.disconnectById(id);
+    return true;
+  }
+
   /** The chooser is done with its trial; the wanted scale counts again only when set up. */
   public endScaleTrial(): void {
     if (this.scaleTrial) {

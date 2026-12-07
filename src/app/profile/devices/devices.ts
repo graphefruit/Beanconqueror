@@ -1,6 +1,11 @@
 import { BluetoothTypes } from '../../../classes/devices/types';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
+import {
+  readSetups,
+  ScaleSetupSettings,
+  scaleTitle,
+} from '../../../stores/settings/scale-role-rules';
 import { SETTINGS_PATH } from '../../../stores/settings/settings-registry';
 import { DEVICE_LOGS } from '../../../stores/settings/settings-rules';
 
@@ -28,6 +33,8 @@ export const DEVICE_SETTING_ID: Readonly<Record<KnownDeviceKind, string>> = {
 /** The pages below the devices group, by their path segment. */
 export type DevicePage =
   | 'waage'
+  | 'waage-1'
+  | 'waage-2'
   | 'drucksensor'
   | 'thermometer'
   | 'refraktometer'
@@ -36,6 +43,8 @@ export type DevicePage =
 
 export const DEVICE_PAGES: readonly DevicePage[] = [
   'waage',
+  'waage-1',
+  'waage-2',
   'drucksensor',
   'thermometer',
   'refraktometer',
@@ -66,6 +75,20 @@ export const DEVICE_KIND_ICON: Readonly<Record<KnownDeviceKind, string>> = {
   [BluetoothTypes.TEMPERATURE]: 'thermometer-outline',
   [BluetoothTypes.TDS]: 'beanconqueror-refractometer-outline',
 };
+
+/** The page of each of two scales, in the order they are set up. */
+export const SCALE_SETUP_PAGES: readonly DevicePage[] = ['waage-1', 'waage-2'];
+
+/** The title of a page: a translation key, for a page of one scale its name. */
+export function devicePageTitle(
+  page: DevicePage,
+  settings: ScaleSetupSettings,
+  titles: Readonly<Record<DevicePage, string>>,
+): string {
+  const index = SCALE_SETUP_PAGES.indexOf(page);
+  const setup = index < 0 ? undefined : readSetups(settings)[index];
+  return setup ? scaleTitle(settings, setup.id) : titles[page];
+}
 
 /** The state line of the live graph row: whether it fills the screen on start. */
 export function liveGraphStateKey(settings: {

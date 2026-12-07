@@ -364,14 +364,14 @@ export function setupsPatch(
 }
 
 /** The command delay a brand needs: the DiFluid scales miss commands sent close together. */
+const BRAND_COMMAND_DELAY: Readonly<Record<string, number>> = {
+  [ScaleType.DIFLUIDMICROBALANCE]: 300,
+  [ScaleType.DIFLUIDMICROBALANCETI]: 300,
+  [ScaleType.FELICITA]: 100,
+};
+
 export function brandCommandDelay(type: string): number | undefined {
-  if (
-    type === ScaleType.DIFLUIDMICROBALANCE ||
-    type === ScaleType.DIFLUIDMICROBALANCETI
-  ) {
-    return 300;
-  }
-  return type === ScaleType.FELICITA ? 100 : undefined;
+  return BRAND_COMMAND_DELAY[type];
 }
 
 type ScalePatch = Partial<

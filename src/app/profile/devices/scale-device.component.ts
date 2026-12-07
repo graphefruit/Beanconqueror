@@ -9,13 +9,17 @@ import {
 import {
   IonAccordion,
   IonAccordionGroup,
+  IonIcon,
   IonItem,
   IonLabel,
   IonList,
   IonRange,
   IonToggle,
+  ModalController,
   Platform,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { addOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -29,6 +33,12 @@ import { StepperComponent } from '../../../components/ui/stepper/stepper.compone
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { DeviceState } from '../../../stores/devices/device-state';
+import {
+  readSetups,
+  scaleTitle,
+} from '../../../stores/settings/scale-role-rules';
 import {
   offStepperPatch,
   offStepperStates,
@@ -38,13 +48,19 @@ import {
 import { announceStep, openChoice } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import { KnownDevicesComponent } from '../../settings/sections/known-devices.component';
+import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { DeviceConnectionComponent } from './device-connection.component';
 import { DeviceLogLinkComponent } from './device-log-link.component';
 import { DeviceResetComponent } from './device-reset.component';
-import { DEVICES_PATH, liveGraphStateKey } from './devices';
+import { DEVICES_PATH, liveGraphStateKey, SCALE_SETUP_PAGES } from './devices';
 import { LiveWeightComponent } from './live-weight.component';
+import {
+  openScaleRoleSheet,
+  ROLE_NAME_KEYS,
+} from './scale-role-sheet.component';
 
 const ACAIA_MODES: readonly ChoiceOption<string>[] = [
   { value: 'V2', label: 'SMART_SCALE_ACAIA_CONNECTION_MODE_V2' },
@@ -63,6 +79,7 @@ const ACAIA_MODES: readonly ChoiceOption<string>[] = [
     DeviceConnectionComponent,
     DeviceLogLinkComponent,
     DeviceResetComponent,
+    KnownDevicesComponent,
     LiveWeightComponent,
     ChoiceRowComponent,
     StepperComponent,
@@ -72,6 +89,7 @@ const ACAIA_MODES: readonly ChoiceOption<string>[] = [
     RangeNameDirective,
     IonAccordion,
     IonAccordionGroup,
+    IonIcon,
     IonItem,
     IonLabel,
     IonList,
@@ -80,6 +98,10 @@ const ACAIA_MODES: readonly ChoiceOption<string>[] = [
   ],
 })
 export class ScaleDeviceComponent {
+  public constructor() {
+    addIcons({ addOutline });
+  }
+
   private readonly translate = inject(TranslateService);
   private readonly openChoice = openChoice();
 
@@ -88,6 +110,10 @@ export class ScaleDeviceComponent {
 
   protected readonly kind = BluetoothTypes.SCALE;
   protected readonly editor = new SettingsEditor();
+  private readonly devices = new SettingsDevices(this.editor);
+  private readonly deviceState = inject(DeviceState);
+  private readonly modalCtrl = inject(ModalController);
+  private readonly tablet = inject(TabletLayoutService).tablet;
   protected readonly settings = this.editor.settings;
   protected readonly isIos = inject(Platform).is('ios');
   protected readonly steppers = computed(() =>
@@ -105,8 +131,27 @@ export class ScaleDeviceComponent {
    * they differ.
    */
   protected readonly expertCount = computed(
-    () => (this.isIos ? 5 : 4) + (this.timerOnOpen() === 'mixed' ? 2 : 0),
+    () =>
+      (this.scaleRows().length > 1 ? 2 : this.isIos ? 5 : 4) +
+      (this.timerOnOpen() === 'mixed' ? 2 : 0),
   );
+  /** The scales set up, each with its role and state as words; none when only one is stored. */
+  protected readonly scaleRows = computed(() => {
+    const settings = this.settings();
+    const connectedId = this.deviceState.scale()?.device_id?.toLowerCase();
+    return readSetups(settings).map((setup, index) => ({
+      id: setup.id,
+      name: scaleTitle(settings, setup.id),
+      roleKey: setup.role === 'all' ? 'SCALE_ROLE.ROW_ALL' : 'SCALE_ROLE.ROW',
+      roleWord: ROLE_NAME_KEYS[setup.role],
+      stateKey:
+        connectedId === setup.id.toLowerCase()
+          ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
+          : 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
+      page: SCALE_SETUP_PAGES[index],
+      link: `${DEVICES_PATH}/${SCALE_SETUP_PAGES[index]}`,
+    }));
+  });
   protected readonly acaiaModeLabel = computed(() =>
     choiceLabel(
       ACAIA_MODES,
@@ -119,6 +164,31 @@ export class ScaleDeviceComponent {
   protected readonly liveGraphState = computed(() =>
     liveGraphStateKey(this.settings()),
   );
+
+  /**
+   * "Add a second scale": the search as for the first one, without leaving
+   * it, then "Use for" at once. Only a chosen role stores the scale.
+   */
+  protected async addSecond(): Promise<void> {
+    const added = await this.devices.chooseSecondScale();
+    if (!added) {
+      return;
+    }
+    const settings = this.settings();
+    const first = readSetups(settings)[0];
+    const role = await openScaleRoleSheet(
+      this.modalCtrl,
+      this.translate,
+      this.tablet(),
+      {
+        name: added.title,
+        role: undefined,
+        otherName: first ? scaleTitle(settings, first.id) : '',
+        otherRole: first?.role,
+      },
+    );
+    await this.devices.storeSecondScale(added, role);
+  }
 
   protected async chooseAcaiaMode(): Promise<void> {
     const current = this.settings().bluetooth_scale_acaia_connection_mode;

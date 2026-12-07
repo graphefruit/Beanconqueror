@@ -79,3 +79,8 @@ ion-accordion {
     margin-inline: 0;
   }
 }
+
+/* "· connected" stays together, so no line ends on the separator. */
+.bq-nowrap {
+  white-space: nowrap;
+}

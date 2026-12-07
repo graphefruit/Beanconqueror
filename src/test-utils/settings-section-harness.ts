@@ -70,6 +70,10 @@ export class SectionHarness<T> {
         disconnectTemperatureDevice: Promise.resolve(true),
         disconnectRefractometerDevice: Promise.resolve(true),
         disconnectById: Promise.resolve(),
+        useScale: undefined,
+        endScaleTrial: undefined,
+        leaveScale: Promise.resolve(true),
+        connectScale: Promise.resolve('connected'),
       },
     );
   public readonly eventQueue = jasmine.createSpyObj<EventQueueService>(

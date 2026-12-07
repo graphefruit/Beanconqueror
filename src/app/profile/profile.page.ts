@@ -93,6 +93,7 @@ import {
   DEVICE_PAGE_TITLES,
   DeviceContentComponent,
 } from './devices/device-content.component';
+import { devicePageTitle } from './devices/devices';
 import { HubSearchComponent } from './hub-search/hub-search.component';
 import {
   PANE_PAGE_ATTRIBUTE,
@@ -221,7 +222,9 @@ export class ProfilePage {
     if (page === undefined) {
       return GROUP_LABEL_KEYS[this.selected()];
     }
-    return page === 'logs' ? 'NAV_LOGS' : DEVICE_PAGE_TITLES[page];
+    return page === 'logs'
+      ? 'NAV_LOGS'
+      : devicePageTitle(page, this.settings(), DEVICE_PAGE_TITLES);
   });
 
   public readonly query = signal('');
