@@ -137,6 +137,9 @@ const SCREENS: Screen[] = [
   {
     name: 'settings',
     open: fromProfile('settings/allgemein', 'app-settings-group-page'),
+    // Labels of switches are sentences ("Webhook bei Erreichen des
+    // Zielgewichts aktivieren"), not split at a syllable.
+    unhyphenated: 'app-settings-group-page ion-toggle',
   },
   {
     name: 'info',

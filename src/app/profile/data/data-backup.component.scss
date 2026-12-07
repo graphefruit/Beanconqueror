@@ -1,9 +1,3 @@
 :host {
   display: block;
 }
-
-// Short sentences in a narrow card: a word breaks only where it has to, not
-// at a syllable.
-.status {
-  hyphens: manual;
-}

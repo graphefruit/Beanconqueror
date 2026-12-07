@@ -13,8 +13,11 @@ $bq-page: ':where(.bq-page):is(html *)';
 :root {
   // ── What every redesigned page shares ─────────────────────────────────────
   #{$bq-page} {
-    // A long word breaks with a hyphen at large text sizes (html[lang]).
-    hyphens: auto;
+    // Text breaks between words, never at a syllable of a word that fits the
+    // next line; only a word wider than its line breaks inside instead of
+    // being cut off. A label hyphenates such a word by boxing its words
+    // (choice row, list row).
+    overflow-wrap: break-word;
 
     // Ionic ends the label of a switch or select in "…" (white-space: nowrap
     // in its shadow root); at large text sizes it wraps instead, and gives way
@@ -272,10 +275,8 @@ $bq-page: ':where(.bq-page):is(html *)';
     color: var(--bq-text-secondary);
   }
 
-  // A sentence that leads into a page, above its first card. Its words fit a
-  // line; hyphenated they only read worse ("usu-ally").
+  // A sentence that leads into a page, above its first card.
   .bq-lead {
-    hyphens: manual;
     margin: 0;
     padding: var(--bq-space-4) var(--bq-gutter) var(--bq-space-2);
     font-size: var(--bq-type-caption);
@@ -729,8 +730,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     box-sizing: border-box;
     border: var(--bq-field-border-width) solid var(--bq-border-strong);
     font-size: var(--bq-type-input);
-    // What the user typed is not hyphenated.
-    hyphens: manual;
   }
 
   // A text area: 8 above and below its text, without the margin of the older

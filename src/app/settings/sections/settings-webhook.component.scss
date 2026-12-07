@@ -11,14 +11,8 @@
 // Where the webhook stays out, under its stop as a note of the section, not
 // hidden in the description of the switch.
 .webhook-note {
-  hyphens: manual;
   margin: var(--bq-space-2) var(--bq-gutter) 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
-}
-
-// The name BeanConqueror is not split at a line end ("BeanCon-queror").
-p.bq-state {
-  hyphens: manual;
 }

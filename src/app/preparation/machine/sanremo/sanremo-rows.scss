@@ -46,8 +46,6 @@
   align-items: flex-start;
   gap: var(--bq-space-3);
   padding: var(--bq-space-2) var(--bq-card-pad);
-  // A sentence, as under a card: "YOUmod" never breaks into "YO-Umod".
-  hyphens: manual;
 
   ion-icon {
     flex: none;

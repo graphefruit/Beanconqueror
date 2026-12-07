@@ -57,6 +57,35 @@ describe('ChoiceRowComponent', () => {
     );
   });
 
+  it('breaks between words; only a word wider than the row is hyphenated', async () => {
+    fixture.componentInstance.value.set('Bearer token');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // Each word is a box no wider than the row: it moves down whole and is
+    // hyphenated inside only when it alone does not fit a line.
+    const words = [...button().querySelectorAll<HTMLElement>('.word')];
+    expect(words.map((word) => word.textContent)).toEqual([
+      'Date',
+      'format',
+      'Bearer',
+      'token',
+    ]);
+    for (const word of words) {
+      const style = getComputedStyle(word);
+      expect(style.display).toBe('inline-block');
+      expect(style.maxWidth).toBe('100%');
+      expect(style.hyphens).toBe('auto');
+    }
+    // Between the words, the text is not hyphenated.
+    for (const part of ['.label', '.value']) {
+      expect(getComputedStyle(button().querySelector(part)).hyphens)
+        .withContext(part)
+        .toBe('manual');
+    }
+    expect(button().querySelector('.value')?.textContent).toBe('Bearer token');
+  });
+
   it('follows the chosen value', async () => {
     fixture.componentInstance.value.set('DD.MM.YYYY');
     fixture.detectChanges();

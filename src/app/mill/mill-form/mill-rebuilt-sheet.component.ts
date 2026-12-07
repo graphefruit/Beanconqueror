@@ -204,7 +204,6 @@ export const ANSWERED_ROLE = 'answer';
       color: var(--bq-text-primary);
       font: inherit;
       text-align: start;
-      hyphens: manual;
       cursor: pointer;
 
       &:focus-visible {

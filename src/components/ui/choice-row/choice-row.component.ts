@@ -24,10 +24,10 @@ import {
       [attr.aria-describedby]="describedBy()"
       (click)="opened.emit()"
     >
-      <span class="text"
-        ><span class="label">{{ label() }}</span
-        >&ngsp;<span class="value">{{ valueLabel() }}</span></span
-      >
+      <!-- Words apart, so that only one wider than the row is hyphenated;
+           a line break here would add a space. -->
+      <!-- prettier-ignore -->
+      <span class="text"><span class="label">@for (word of labelWords(); track $index) {@if (!$first) {{{ ' ' }}}<span class="word">{{ word }}</span>}</span>&ngsp;<span class="value">@for (word of valueWords(); track $index) {@if (!$first) {{{ ' ' }}}<span class="word">{{ word }}</span>}</span></span>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M9 5l7 7-7 7" />
       </svg>
@@ -92,12 +92,21 @@ import {
       min-width: 0;
     }
 
-    /* A word wider than the row breaks with a hyphen, not anywhere. */
     .label {
       flex: 1 0 auto;
       max-width: 100%;
-      hyphens: auto;
       overflow-wrap: break-word;
+    }
+
+    /*
+     * Each word is a box no wider than the row: it moves down whole and is
+     * hyphenated inside only when it alone does not fit a line
+     * ("Authentifi-zierung"); a sentence is not split at a syllable.
+     */
+    .word {
+      display: inline-block;
+      max-width: 100%;
+      hyphens: auto;
     }
 
     .description {
@@ -116,7 +125,6 @@ import {
       margin-inline-start: auto;
       color: var(--bq-text-secondary);
       text-align: end;
-      hyphens: auto;
       overflow-wrap: break-word;
     }
 
@@ -148,6 +156,8 @@ export class ChoiceRowComponent {
   /** The row was tapped: the page opens the choice. */
   public readonly opened = output();
 
+  protected readonly labelWords = computed(() => this.label().split(' '));
+  protected readonly valueWords = computed(() => this.valueLabel().split(' '));
   protected readonly name = computed(
     () => `${this.label()}, ${this.valueLabel()}`,
   );
