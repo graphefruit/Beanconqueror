@@ -71,10 +71,6 @@ const CHOSEN = 'chosen';
       min-height: calc(var(--bq-touch-target) + var(--bq-space-1));
       margin: 0;
     }
-
-    .remove {
-      --color: var(--bq-text-accent);
-    }
   `,
   template: `
     <app-sheet-head
@@ -93,7 +89,7 @@ const CHOSEN = 'chosen';
           {{ 'DELETE_SHEET_ARCHIVE' | translate }}
         </ion-button>
         <ion-button
-          class="bq-text remove"
+          class="bq-text"
           fill="clear"
           (click)="close($event.target, 'delete')"
         >
