@@ -43,8 +43,9 @@ describe('WaterCardComponent', () => {
   /** The name of the button: the title and what is said after it. */
   function said(): string {
     return element()
-      .querySelector('button.head .title')
-      .textContent.replace(/\u00a0/g, ' ');
+      .querySelector('button.head')
+      .getAttribute('aria-label')
+      .replace(/\u00a0/g, ' ');
   }
 
   function facts(): string[] {
