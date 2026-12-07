@@ -19,9 +19,7 @@
 
 :host(.open) {
   background: var(--bq-surface-card-open);
-  box-shadow:
-    var(--bq-shadow-card-open),
-    inset 0 0 0 1px var(--bq-card-edge-open);
+  box-shadow: var(--bq-shadow-card-open);
 }
 
 .head {

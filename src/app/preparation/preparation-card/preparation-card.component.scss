@@ -4,9 +4,7 @@
 
 // Lifted while its menu is open, as an open card.
 :host(.lifted) app-list-row {
-  box-shadow:
-    var(--bq-shadow-card-open),
-    inset 0 0 0 1px var(--bq-card-edge-open);
+  box-shadow: var(--bq-shadow-card-open);
 }
 
 // The picture on its tile, 40 with a radius of 12.
