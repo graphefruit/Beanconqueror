@@ -191,11 +191,13 @@ for (const list of LISTS.filter((one) => one.search)) {
     await startWithData(page);
     await list.open(page);
     const add = addButton(page, list.add);
-    await expect(add).toBeInViewport();
+    // eslint-disable-next-line playwright/no-raw-locators -- "away" is a state of the host, not of its role
+    const host = page.locator('app-add-button').filter({ has: add });
+    await expect(host).not.toHaveClass(/\baway\b/);
 
     const search = page.getByRole('searchbox', { name: list.search });
     await search.focus();
-    await expect(add).not.toBeInViewport();
+    await expect(host).toHaveClass(/\baway\b/);
 
     // It stays in reach of Tab after the search (or its filter) and comes
     // back as soon as the focus leaves the search.
@@ -203,6 +205,6 @@ for (const list of LISTS.filter((one) => one.search)) {
       await page.keyboard.press('Tab');
     }
     await expect(add).toBeFocused();
-    await expect(add).toBeInViewport();
+    await expect(host).not.toHaveClass(/\baway\b/);
   });
 }

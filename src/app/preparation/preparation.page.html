@@ -1,13 +1,17 @@
 <ion-header>
   <app-header class="bq-list-bar" singleLine title="">
-    <ion-back-button
-      header-slot="start"
-      class="bq-backlink"
-      icon="chevron-back-outline"
-      [text]="backTo() | translate"
-      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: backTo() | translate }"
-      defaultHref="/home/profile"
-    />
+    <!-- Ionic reads the name of Back once: a new target needs a new button. -->
+    <ng-container ngProjectAs="[header-slot=start]">
+      @for (target of [backTo()]; track target) {
+        <ion-back-button
+          class="bq-backlink"
+          icon="chevron-back-outline"
+          [text]="target | translate"
+          [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: target | translate }"
+          defaultHref="/home/profile"
+        />
+      }
+    </ng-container>
   </app-header>
 </ion-header>
 

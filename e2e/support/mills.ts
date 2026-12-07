@@ -132,7 +132,8 @@ export function millCards(page: Page): Locator {
 }
 
 function startsWith(text: string): RegExp {
-  return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ?, `);
+  // A card without a line below its name is named by its name alone.
+  return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( ?, |$)`);
 }
 
 export function millCard(page: Page, name: string): Locator {
