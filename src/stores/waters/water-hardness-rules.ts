@@ -1,4 +1,4 @@
-import { parseAmount } from './water-card-rules';
+import { parseAmount, WaterAmount } from './water-card-rules';
 import { WaterDraft } from './water-form-rules';
 
 /**
@@ -51,4 +51,23 @@ export function hardnessFromIons(
   const value =
     Math.round(hardnessMmol(calcium, magnesium) * unit.factor * scale) / scale;
   return value === parseAmount(draft.general_hardness) ? undefined : value;
+}
+
+/** The recommendation of the SCA for alkalinity, in ppm as CaCO₃. */
+const SCA_KH = { low: 40, high: 75 };
+
+/**
+ * Where the alkalinity `kh` is against the SCA recommendation of 40 to 75
+ * ppm as CaCO₃ (V4 K3), compared in ppm whatever its unit; undefined inside
+ * it, or without a value or a unit of hardness.
+ */
+export function khAgainstSca(
+  kh: WaterAmount | undefined,
+): 'above' | 'below' | undefined {
+  const unit = kh?.unit ? PER_MMOL[kh.unit] : undefined;
+  if (!kh || !unit) {
+    return undefined;
+  }
+  const ppm = (kh.value / unit.factor) * PER_MMOL.PPM.factor;
+  return ppm > SCA_KH.high ? 'above' : ppm < SCA_KH.low ? 'below' : undefined;
 }

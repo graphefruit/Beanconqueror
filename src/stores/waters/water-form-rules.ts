@@ -81,3 +81,38 @@ export function savedWater(
   }
   return fields;
 }
+
+/**
+ * The units a new custom water starts with (V4 K3): hardness and alkalinity
+ * by language, German in °dH, any other in ppm as CaCO₃; minerals in mg/l.
+ */
+export function newWaterUnits(language: string): Record<UnitKey, string> {
+  const hardness = language.startsWith('de') ? 'DH' : 'PPM';
+  const units: Record<string, string> = {};
+  for (const field of UNIT_FIELDS) {
+    units[`${field}_type`] = WATER_MINERALS.includes(field) ? 'MG_L' : hardness;
+  }
+  return units as Record<UnitKey, string>;
+}
+
+/** The unit all `fields` of `draft` share; undefined where they differ. */
+export function sharedUnit(
+  draft: WaterDraft,
+  fields: readonly UnitField[],
+): string | undefined {
+  const units = new Set(fields.map((field) => draft[`${field}_type`]));
+  return units.size === 1 ? [...units][0] : undefined;
+}
+
+/** `draft` with each of `fields` in `unit`. */
+export function withUnit(
+  draft: WaterDraft,
+  fields: readonly UnitField[],
+  unit: string,
+): WaterDraft {
+  const next = { ...draft };
+  for (const field of fields) {
+    next[`${field}_type`] = unit;
+  }
+  return next;
+}

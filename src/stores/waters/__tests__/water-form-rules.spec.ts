@@ -1,7 +1,13 @@
 import { Water } from '../../../classes/water/water';
 import { WATER_UNIT } from '../../../enums/water/waterUnit';
 import { parseAmount } from '../water-card-rules';
-import { savedWater, waterDraft } from '../water-form-rules';
+import {
+  newWaterUnits,
+  savedWater,
+  sharedUnit,
+  waterDraft,
+  withUnit,
+} from '../water-form-rules';
 
 function stored(values: Partial<Water> = {}): Water {
   return Object.assign(new Water(), { name: 'Tap water' }, values);
@@ -86,5 +92,50 @@ describe('savedWater', () => {
     expect(fields.tds).toBe(130);
     expect(fields.general_hardness).toBe(0);
     expect(fields.general_hardness_type as string).toBe('UNKNOWN');
+  });
+});
+
+describe('newWaterUnits', () => {
+  it('starts the hardness by language, German in °dH, else in ppm, and the minerals in mg/l (V4 K3)', () => {
+    expect(newWaterUnits('de')).toEqual(
+      jasmine.objectContaining({
+        general_hardness_type: 'DH',
+        total_alkalinity_type: 'DH',
+        calcium_type: 'MG_L',
+        sulfate_type: 'MG_L',
+      }),
+    );
+    expect(newWaterUnits('en')).toEqual(
+      jasmine.objectContaining({
+        general_hardness_type: 'PPM',
+        total_alkalinity_type: 'PPM',
+        sodium_type: 'MG_L',
+      }),
+    );
+  });
+});
+
+describe('sharedUnit and withUnit', () => {
+  const draft = {
+    ...waterDraft(undefined),
+    general_hardness_type: 'PPM',
+    total_alkalinity_type: 'PPM',
+    calcium_type: 'MG_L',
+    magnesium_type: 'MMOL_L',
+  };
+
+  it('gives the unit all values of a group share, none where they differ', () => {
+    expect(sharedUnit(draft, ['general_hardness', 'total_alkalinity'])).toBe(
+      'PPM',
+    );
+    expect(sharedUnit(draft, ['calcium', 'magnesium'])).toBeUndefined();
+  });
+
+  it('sets the unit of each value of a group, and of no other', () => {
+    const next = withUnit(draft, ['calcium', 'magnesium'], 'MG_L');
+    expect(next.magnesium_type).toBe('MG_L');
+    expect(next.calcium_type).toBe('MG_L');
+    expect(next.general_hardness_type).toBe('PPM');
+    expect(draft.magnesium_type).toBe('MMOL_L');
   });
 });
