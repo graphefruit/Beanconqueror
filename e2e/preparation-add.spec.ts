@@ -89,7 +89,7 @@ test('the type grid shows the types in their groups, the machines with how they 
 
   await grid(page).getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
-  expect(await storedPreparations(page)).toHaveLength(4);
+  await expect.poll(() => storedPreparations(page)).toHaveLength(4);
 });
 
 test('a known type is added with its name, style, accessories and the fields of its preset', async ({
@@ -142,6 +142,9 @@ test('a known type is added with its name, style, accessories and the fields of 
     ]);
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
+  await expect
+    .poll(() => storedPreparations(page))
+    .toHaveLength(data.PREPARATION.length + 1);
   const stored = await storedPreparations(page);
   expect(stored.slice(0, -1)).toEqual(data.PREPARATION);
   const added = stored.at(-1)!;
@@ -221,11 +224,14 @@ test('an own method needs a name; closing without changes adds nothing', async (
   await expect(
     preparationForm(page).getByText('Please enter a name.'),
   ).toBeVisible();
-  expect(await storedPreparations(page)).toEqual(data.PREPARATION);
+  await expect.poll(() => storedPreparations(page)).toEqual(data.PREPARATION);
 
   await formName(page).fill('Ibrik');
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
+  await expect
+    .poll(() => storedPreparations(page))
+    .toHaveLength(data.PREPARATION.length + 1);
   const added = (await storedPreparations(page)).at(-1)!;
   expect([added.name, added.type, added.style_type]).toEqual([
     'Ibrik',

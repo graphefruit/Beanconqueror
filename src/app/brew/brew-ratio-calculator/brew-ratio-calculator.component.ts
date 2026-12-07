@@ -8,7 +8,6 @@ import {
 
 import { IonContent, IonHeader, ModalController } from '@ionic/angular';
 
-import { Brew } from '../../../classes/brew/brew';
 import { BrewRatioCardComponent } from '../../../components/brew-ratio-card/brew-ratio-card.component';
 import { SheetCloseButtonComponent } from '../../../components/sheet-close-button/sheet-close-button.component';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';

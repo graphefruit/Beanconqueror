@@ -18,9 +18,6 @@ export class MaxNumberValueDirective {
     }
     val = val.replace(/,/g, '.');
 
-    // Emit worked aswell but I don't know what its doing in depth
-    // this.ngModelChange.emit(parseFloat(val));
-
     const parsedFloat: number = parseFloat(val);
     if (parsedFloat > this.value) {
       this.model.control.setValue(0);

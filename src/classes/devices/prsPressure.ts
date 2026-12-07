@@ -1,5 +1,5 @@
 import { PeripheralData } from './ble.types';
-import { Pressure, PressureDevice, psiToBar } from './pressureBluetoothDevice';
+import { PressureDevice } from './pressureBluetoothDevice';
 
 declare var ble: any;
 export class PrsPressure extends PressureDevice {

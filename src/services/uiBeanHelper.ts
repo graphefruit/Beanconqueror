@@ -1,11 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injector, Service } from '@angular/core';
+import { inject, Service } from '@angular/core';
 
-import {
-  ActionSheetController,
-  ModalController,
-  Platform,
-} from '@ionic/angular';
+import { ActionSheetController, ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
@@ -30,7 +26,6 @@ import { BEAN_ROASTING_TYPE_ENUM } from '../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../enums/beans/mix';
 import { ROASTS_ENUM } from '../enums/beans/roasts';
 import { BeanProto } from '../generated/src/classes/bean/bean';
-import { IAttachment } from '../interfaces/server/iAttachment';
 import { BeanMapper } from '../mapper/bean/beanMapper';
 import { ServerBean } from '../models/bean/serverBean';
 import { QrCodeScannerPopoverComponent } from '../popover/qr-code-scanner-popover/qr-code-scanner-popover.component';

@@ -3,18 +3,12 @@ import {
   Directive,
   ElementRef,
   EventEmitter,
-  HostListener,
   inject,
   Input,
-  OnInit,
   Output,
 } from '@angular/core';
-import { NgModel } from '@angular/forms';
 
 import moment from 'moment';
-
-import { Brew } from '../classes/brew/brew';
-import { IFlavor } from '../interfaces/flavor/iFlavor';
 
 @Directive({ selector: '[transform-date]' })
 export class TransformDateDirective implements AfterViewInit {
@@ -68,16 +62,13 @@ export class TransformDateDirective implements AfterViewInit {
 
     if (_date.isValid()) {
       const _transformedDate = _date.format(this.displayFormat);
-      // this.el.nativeElement.innerText =_transformedDate;
       this.setText(_transformedDate);
     } else {
       this.setText('');
-      // this.el.nativeElement.getElementsByTagName('input')[0].value = '';
     }
   }
   private setText(_text: string) {
     if (this.transformDate !== undefined && this.transformDate === 'timer') {
-      // this.el.nativeElement.innerText = _text;
       if (
         this.el &&
         this.el.nativeElement &&

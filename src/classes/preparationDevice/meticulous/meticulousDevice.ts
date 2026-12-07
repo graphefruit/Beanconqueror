@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 
-import Api, { ActionType, ProfileIdent } from '@meticulous-home/espresso-api';
+import Api, { ActionType } from '@meticulous-home/espresso-api';
 import {
   HistoryEntry,
   HistoryListingEntry,
@@ -13,7 +13,6 @@ import {
   BrewFlow,
   IBrewPressureFlow,
   IBrewRealtimeWaterFlow,
-  IBrewTemperatureFlow,
   IBrewWeightFlow,
 } from '../../brew/brewFlow';
 import { Preparation } from '../../preparation/preparation';

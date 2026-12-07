@@ -1,5 +1,4 @@
 import {
-  DATA_UPDATES,
   dataUpdateSignal,
   keepsEarlierMigrationBackup,
   nextFailedDataUpdate,
