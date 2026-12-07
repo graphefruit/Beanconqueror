@@ -123,7 +123,8 @@ describe('MillPage', () => {
     return TestBed.createComponent(MillPage).componentInstance;
   }
 
-  const names = (shown: MillPage) => shown.mills().map((entry) => entry.name);
+  const names = (shown: MillPage) =>
+    shown.shownEntries().map((entry) => entry.name);
 
   it('lists the current and the archived grinders by name, following the store', () => {
     const shown = page();

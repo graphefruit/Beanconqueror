@@ -34,7 +34,7 @@
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
-        @if (mills().length === 0) {
+        @if (shownEntries().length === 0) {
           <div class="empty">
             <ion-icon name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
             <p>

@@ -108,7 +108,10 @@ test('the archive row counts the archived grinders, shows them and Back leaves t
     /, archived$/,
   );
   await millCardButton(page, MILLS.archived).click();
-  expect((await facts(page, MILLS.archived))[0]).toBe('Brews: 1');
+  // The values show with the next rendering after the tap.
+  await expect
+    .poll(async () => (await facts(page, MILLS.archived))[0])
+    .toBe('Brews: 1');
   expect((await facts(page, MILLS.archived))[2]).toBe('Last grind setting: 18');
 
   // Back is named after where it goes: the current grinders first.

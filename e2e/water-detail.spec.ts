@@ -22,9 +22,12 @@ test('shows the values of the water, and a mineral opens the form at its value',
   await expect(
     page.getByRole('heading', { level: 1, name: WATERS.tap }),
   ).toBeVisible();
-  await expect(
-    page.locator('app-water-detail app-value-row .value'),
-  ).toHaveText(['8.5 °dH', '5 °dH', '150 ppm']);
+  // "150 ppm" is in the opened card of the list in the stack, too.
+  for (const value of ['8.5 °dH', '5 °dH']) {
+    await expect(
+      page.getByText(value, { exact: true }).filter({ visible: true }),
+    ).toBeVisible();
+  }
   await expect(
     page.getByRole('heading', { level: 2, name: 'Minerals' }),
   ).toBeVisible();

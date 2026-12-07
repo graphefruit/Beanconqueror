@@ -114,7 +114,8 @@ describe('WaterPage', () => {
     return TestBed.createComponent(WaterPage).componentInstance;
   }
 
-  const names = (shown: WaterPage) => shown.waters().map((entry) => entry.name);
+  const names = (shown: WaterPage) =>
+    shown.shownEntries().map((entry) => entry.name);
 
   it('lists the current and the archived waters by name, following the store', () => {
     const shown = page();
