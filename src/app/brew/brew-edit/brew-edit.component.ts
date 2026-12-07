@@ -217,7 +217,10 @@ export class BrewEditComponent implements OnInit {
     if (newUnix !== this.data.config.unix_timestamp) {
       this.data.config.unix_timestamp = newUnix;
     }
-    this.uiBrewHelper.cleanInvisibleBrewData(this.data);
+    this.uiBrewHelper.cleanInvisibleBrewData(
+      this.data,
+      this.brewBrewing?.measured,
+    );
 
     if (
       this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.weight.length >

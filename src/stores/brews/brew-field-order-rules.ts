@@ -259,9 +259,9 @@ const BEFORE_BLOCKS: ReadonlySet<BrewFieldTopic> = new Set([
 ]);
 
 /**
- * How many fields of `fields` stand before the blocks of the brew form (the
- * machine and the devices): all up to the last field about the bean, the
- * grind or the recipe.
+ * How many of the shown `fields` stand before the blocks of the brew form
+ * (machine and devices): all up to the last one about the bean, the grind or
+ * the recipe. Entries that are no field count for nothing.
  */
 export function brewBlocksPlace(fields: readonly string[]): number {
   for (let index = fields.length - 1; index >= 0; index--) {

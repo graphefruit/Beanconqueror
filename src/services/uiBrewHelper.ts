@@ -42,9 +42,9 @@ import { BrewNarrowing } from '../stores/brews/brew-list-rules';
 import {
   brewFieldOrder,
   brewFieldVisible,
-  BrewSection,
-  brewSectionShown,
+  clearsHiddenValue,
   managedBrewParameters,
+  MeasuredBrewField,
 } from '../stores/brews/brew-visibility-rules';
 import { cuppingChartValues } from '../stores/cupping/cupping-rules';
 import { MillStore } from '../stores/mills/mill.store';
@@ -97,8 +97,6 @@ export class UIBrewHelper {
   // created and reset once it is dismissed
   private brewFormOpen = false;
 
-  private settings: Settings;
-
   public static getInstance(): UIBrewHelper {
     if (UIBrewHelper.instance) {
       return UIBrewHelper.instance;
@@ -143,11 +141,6 @@ export class UIBrewHelper {
     this.uiPreparationStorage.attachOnEvent().subscribe(() => {
       this.canBrewBoolean = undefined;
     });
-
-    this.uiSettingsStorage.attachOnEvent().subscribe(() => {
-      this.settings = this.uiSettingsStorage.getSettings();
-    });
-    this.settings = this.uiSettingsStorage.getSettings();
 
     if (UIBrewHelper.instance === undefined) {
       UIBrewHelper.instance = this;
@@ -428,11 +421,20 @@ export class UIBrewHelper {
     this.uiAnalytics.trackBulkEvents(eventsToTrack);
   }
 
-  public cleanInvisibleBrewData(brew: Brew) {
+  /**
+   * Empties the values of fields that are switched off, except what timer or
+   * devices measured in this brew (`measured`).
+   */
+  public cleanInvisibleBrewData(
+    brew: Brew,
+    measured: ReadonlySet<MeasuredBrewField> = new Set(),
+  ) {
     const parameters = managedBrewParameters(
       brew.getPreparation(),
       this.uiSettingsStorage.getSettings(),
     );
+    const clears = (key: MeasuredBrewField) =>
+      clearsHiddenValue(parameters, key, measured);
 
     const mill: Mill = brew.getMill();
     // The parts of several beans hold their weights also when a weight is
@@ -463,12 +465,12 @@ export class UIBrewHelper {
       brew.brew_temperature_time = 0;
       brew.brew_temperature_time_milliseconds = 0;
     }
-    if (!parameters.brew_time) {
+    if (clears('brew_time')) {
       brew.brew_time = 0;
       brew.brew_time_milliseconds = 0;
     }
 
-    if (!parameters.brew_quantity) {
+    if (clears('brew_quantity')) {
       brew.brew_quantity = 0;
     }
     if (!parameters.coffee_type) {
@@ -477,11 +479,11 @@ export class UIBrewHelper {
     if (!parameters.coffee_concentration) {
       brew.coffee_concentration = '';
     }
-    if (!parameters.coffee_first_drip_time) {
+    if (clears('coffee_first_drip_time')) {
       brew.coffee_first_drip_time = 0;
       brew.coffee_first_drip_time_milliseconds = 0;
     }
-    if (!parameters.coffee_blooming_time) {
+    if (clears('coffee_blooming_time')) {
       brew.coffee_blooming_time = 0;
       brew.coffee_blooming_time_milliseconds = 0;
     }
@@ -495,7 +497,7 @@ export class UIBrewHelper {
     if (!parameters.tds) {
       brew.tds = 0;
     }
-    if (!parameters.brew_beverage_quantity) {
+    if (clears('brew_beverage_quantity')) {
       brew.brew_beverage_quantity = 0;
     }
     if (!parameters.method_of_preparation_tool) {
@@ -512,25 +514,6 @@ export class UIBrewHelper {
       brew.vessel_weight = 0;
     }
     writeBeansToSave(brew);
-  }
-
-  public showSectionAfterBrew(_preparation: Preparation): boolean {
-    return this.showSection('after', _preparation);
-  }
-
-  public showSectionWhileBrew(_preparation: Preparation): boolean {
-    return this.showSection('while', _preparation);
-  }
-
-  public showSectionBeforeBrew(_preparation: Preparation): boolean {
-    return this.showSection('before', _preparation);
-  }
-
-  private showSection(_section: BrewSection, _preparation: Preparation) {
-    return brewSectionShown(
-      _section,
-      managedBrewParameters(_preparation, this.settings),
-    );
   }
 
   public showCupping(_data: Brew): boolean {

@@ -36,6 +36,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     brewComponent = {
       checkChanges,
       data: new Brew(),
+      measured: new Set(),
       keepsBeanParts: () => false,
     } as unknown as BrewBrewingComponent;
     component = Object.assign(
@@ -93,6 +94,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       data,
       uiLog: { log },
       keepsBeanParts,
+      measured: new Set(),
       brewBrewingGraphEl: { showShot: () => undefined },
     } as unknown as BrewBrewingComponent;
     const formBrew = new Brew();
@@ -127,6 +129,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       data: new Brew(),
       uiLog: { log: () => undefined },
       keepsBeanParts,
+      measured: new Set(),
       brewBrewingGraphEl: { showShot: () => undefined },
     } as unknown as BrewBrewingComponent;
     const formBrew = new Brew();

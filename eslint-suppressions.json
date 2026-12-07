@@ -1128,11 +1128,6 @@
       "count": 4
     }
   },
-  "src/brew-session/rules/__tests__/brewFieldLayout.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 12
-    }
-  },
   "src/classes/__tests__/storageClass.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 15
@@ -2527,9 +2522,6 @@
     },
     "@angular-eslint/prefer-signals": {
       "count": 3
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
     }
   },
   "src/components/brews/brew-brewing/__tests__/brew-brewing-mill-visibility.spec.ts": {

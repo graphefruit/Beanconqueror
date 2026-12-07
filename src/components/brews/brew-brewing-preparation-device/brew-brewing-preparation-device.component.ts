@@ -1330,6 +1330,7 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
+    this.brewComponent.measured.add('brew_beverage_quantity');
 
     try {
       const globalStopWeight: number =
@@ -1409,6 +1410,7 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
+    this.brewComponent.measured.add('brew_beverage_quantity');
     this.brewComponent.data.brew_beverage_quantity = lastEntry.actual_weight;
 
     if (_historyData.profile?.name && this.isProfileParameterActive()) {
@@ -1487,6 +1489,7 @@ export class BrewBrewingPreparationDeviceComponent
 
     const newBrewFlow = shotData.brewFlow;
     const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
+    this.brewComponent.measured.add('brew_beverage_quantity');
 
     this.brewComponent.data.brew_beverage_quantity =
       lastEntry.actual_weight || (shotData.notes?.doseOut ?? 0);

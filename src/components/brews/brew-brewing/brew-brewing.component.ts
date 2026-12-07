@@ -66,6 +66,7 @@ import { BrewFlowComponent } from '../../../app/brew/brew-flow/brew-flow.compone
 import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-controls/brew-maximize-controls.component';
 import { BrewRatioCalculatorComponent } from '../../../app/brew/brew-ratio-calculator/brew-ratio-calculator.component';
 import {
+  aroundBlocks,
   BREW_FORM_FIELDS,
   brewFieldLayout,
   EMPTY_BREW_FIELD_LAYOUT,
@@ -166,12 +167,10 @@ import {
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   bloomTimerShown,
-  BrewSection,
-  brewSectionShown,
   dripTimerShown,
   hasActivePreparationTools,
   hasChoosableWater,
-  managedBrewParameters,
+  MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
 import {
   beanAsGroup,
@@ -292,10 +291,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   @ViewChild('brewBrewingGraphEl', { static: false })
   public brewBrewingGraphEl: BrewBrewingGraphComponent;
   /**
-   * The graph exists while "While brewing" is shown. The scale buttons of
-   * the other sections and the tare button of the toolbar read it; as a
-   * signal query, a graph that comes or goes during a check renders them
-   * again in the same check. The brew's code keeps the field above.
+   * The graph of the blocks, there as soon as a method is chosen. The scale
+   * buttons of the fields and the tare button of the toolbar read it; as a
+   * signal query, a graph that comes during a check renders them again in
+   * the same check. The brew's code keeps the field above.
    */
   public readonly graph =
     viewChild<BrewBrewingGraphComponent>('brewBrewingGraphEl');
@@ -403,15 +402,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.mill.set(value);
   }
 
-  public readonly uiShowSectionBeforeBrew = computed(() =>
-    this.sectionShown('before'),
-  );
-  public readonly uiShowSectionWhileBrew = computed(() =>
-    this.sectionShown('while'),
-  );
-  public readonly uiShowSectionAfterBrew = computed(() =>
-    this.sectionShown('after'),
-  );
   protected readonly uiHasActivePreparationTools = computed(
     () =>
       !!this.preparation() &&
@@ -435,8 +425,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * publishes the ratio here; an unchanged ratio notifies nobody.
    */
   public readonly brewRatio = signal('1 / ?');
+  /**
+   * What the timer and the devices measured in this brew. Saving keeps it,
+   * also when its field is switched off.
+   */
+  public readonly measured = new Set<MeasuredBrewField>();
 
-  /** The shown fields of each section, in the configured order. */
+  /** The shown fields, in the configured order, with the place of the blocks. */
   protected readonly brewFields = computed(() => {
     const settings = this.layoutSettings();
     const preparation = this.preparation();
@@ -445,19 +440,19 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     return brewFieldLayout(BREW_FORM_FIELDS, settings, preparation);
   });
-  /**
-   * The graph is not repeated with the fields of its section, so a new layout
-   * never creates it anew: the fields are laid out before and after it.
-   */
   /** Where the beans of a brew with several are edited. */
   protected readonly beanPartsPlace = computed(() =>
-    beanPartsPlace(this.brewFields().before),
+    beanPartsPlace(this.brewFields()),
   );
   protected readonly beanWeightInShown = computed(() =>
-    this.brewFields().before.includes('bean_weight_in'),
+    this.brewFields().includes('bean_weight_in'),
   );
   protected readonly grindWeightShown = computed(() =>
-    this.brewFields().before.includes('grind_weight'),
+    this.brewFields().includes('grind_weight'),
+  );
+  /** Without the field "Time" the timer stays with the graph. */
+  protected readonly brewTimeShown = computed(() =>
+    this.brewFields().includes('brew_time'),
   );
   /** A second open bean is there to use in the same brew. */
   protected readonly anotherBeanUsable = computed(
@@ -481,14 +476,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly beanWeightInInput = viewChild('beanWeightInInput', {
     read: ElementRef,
   });
-  protected readonly whileFieldsBeforeGraph = computed(() => {
-    const fields = this.brewFields().while;
-    return fields.slice(0, fields.indexOf('graph'));
-  });
-  protected readonly whileFieldsAfterGraph = computed(() => {
-    const fields = this.brewFields().while;
-    return fields.slice(fields.indexOf('graph') + 1);
-  });
+  /** The fields before and after the blocks of machine and graph. */
+  protected readonly fields = computed(() => aroundBlocks(this.brewFields()));
 
   /**
    * The graph and method the graph's devices were connected for, from the
@@ -547,12 +536,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return !!settings && !!preparation && rule(preparation, settings);
   }
 
-  private sectionShown(section: BrewSection): boolean {
-    return this.withLayout((preparation, settings) =>
-      brewSectionShown(section, managedBrewParameters(preparation, settings)),
-    );
-  }
-
   public setUIParams() {
     this.uiHasWaterEntries.set(this.hasWaterEntries());
     this.uiRefractometerConnected.set(this.refractometerConnected());
@@ -584,9 +567,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public async ngAfterViewInit() {
     setTimeout(async () => {
       try {
-        /**We need to track the state if the brewing was visible on start, because if not we need to give some time for the graph to start**/
-        const uiSectionWhileBrewingVisibleOnStart =
-          this.uiShowSectionWhileBrew();
         // If we wouldn't wait in the timeout, the components wouldnt be existing
         if (this.isEdit === false) {
           // We need a short timeout because of ViewChild, else we get an exception
@@ -686,19 +666,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         /** if (this.brewBrewingPreparationDeviceEl && !this.brewBrewingPreparationDeviceEl.hasAPreparationDeviceSet()) {
               await this.brewBrewingPreparationDeviceEl?.instance();
             }**/
-
-        const uiSectionWhileBrewingVisibleOnEnd = this.uiShowSectionWhileBrew();
-        if (
-          uiSectionWhileBrewingVisibleOnStart === false &&
-          uiSectionWhileBrewingVisibleOnEnd === true
-        ) {
-          //Ok we need to wait 250ms, because else the brewGraph won't be visible
-          /**
-           * This happens, when a preparation was customized and is on top to load, where the while brewing was not visible.
-           * if you swap then to another preparation method, the graph will never be loaded.
-           */
-          await sleep(250);
-        }
 
         if (this.brewBrewingGraphEl) {
           if (this.isEdit === false && this.brewFlowPreset) {
@@ -878,6 +845,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public setCoffeeDripTime($event): void {
+    this.measured.add('coffee_first_drip_time');
     this.data.coffee_first_drip_time = this.getTime();
     if (this.settings.brew_milliseconds) {
       this.data.coffee_first_drip_time_milliseconds =
@@ -1090,6 +1058,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public bluetoothScaleSetBrewQuantityWeight() {
+    this.measured.add('brew_quantity');
     this.data.brew_quantity = this.getActualBluetoothWeight();
     this.speakCurrentScaleWeight(this.data.brew_quantity);
     this.checkChanges();
@@ -1100,6 +1069,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (this.data.vessel_weight > 0) {
       vesselWeight = this.data.vessel_weight;
     }
+    this.measured.add('brew_beverage_quantity');
     this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
       this.getActualBluetoothWeight() - vesselWeight,
       2,
@@ -1164,6 +1134,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       //Maybe we got temperature threshold, bar threshold, and weight threshold, it could be three triggers. so we ignore that one
       return;
     }
+    this.measured.add('brew_time');
     this.brewBrewingGraphEl.timerStarted(_event);
     if (
       this.settings.haptic_feedback_active &&
@@ -1174,6 +1145,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public setCoffeeBloomingTime($event): void {
+    this.measured.add('coffee_blooming_time');
     this.data.coffee_blooming_time = this.getTime();
     if (this.settings.brew_milliseconds) {
       this.data.coffee_blooming_time_milliseconds =
@@ -1355,6 +1327,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async timerResumed(_event) {
+    this.measured.add('brew_time');
     await this.brewBrewingGraphEl.timerResumed(_event);
   }
 

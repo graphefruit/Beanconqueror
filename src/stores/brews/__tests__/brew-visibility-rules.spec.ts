@@ -5,13 +5,13 @@ import {
   bloomTimerShown,
   brewFieldOrder,
   brewFieldVisible,
-  BrewSection,
-  brewSectionShown,
+  clearsHiddenValue,
   dripTimerShown,
   hasActivePreparationTools,
   hasChoosableWater,
   hasPreparationDevice,
   managedBrewParameters,
+  MEASURED_BREW_FIELDS,
   preparationDeviceConnected,
 } from '../brew-visibility-rules';
 
@@ -56,61 +56,21 @@ function only(..._on: Parameter[]): IManageBrewParameter {
   return parameters;
 }
 
-/** Which section each parameter shows on its own. */
-const SHOWS: Record<Parameter, BrewSection | undefined> = {
-  grind_size: 'before',
-  grind_weight: 'before',
-  brew_temperature: 'before',
-  method_of_preparation: 'before',
-  bean_type: 'before',
-  mill: 'before',
-  mill_speed: 'before',
-  mill_timer: 'before',
-  water: 'before',
-  bean_weight_in: 'before',
-  vessel: 'before',
-  pressure_profile: 'while',
-  brew_temperature_time: 'while',
-  brew_time: 'while',
-  coffee_blooming_time: 'while',
-  coffee_first_drip_time: 'while',
-  brew_quantity: 'after',
-  coffee_type: 'after',
-  coffee_concentration: 'after',
-  rating: 'after',
-  note: 'after',
-  set_custom_brew_time: 'after',
-  attachments: 'after',
-  tds: 'after',
-  brew_beverage_quantity: 'after',
-  // Placed in a section, but never showing one by itself.
-  method_of_preparation_tool: undefined,
-  set_last_coffee_brew: undefined,
-};
-
-const SECTIONS: BrewSection[] = ['before', 'while', 'after'];
-
 describe('brew visibility rules', () => {
-  describe('brewSectionShown', () => {
-    for (const key of ALL_PARAMETERS) {
-      for (const section of SECTIONS) {
-        const expected = SHOWS[key] === section;
-        it(`${key} alone ${expected ? 'shows' : 'does not show'} "${section}"`, () => {
-          expect(brewSectionShown(section, only(key))).toBe(expected);
-        });
-      }
+  describe('clearsHiddenValue', () => {
+    for (const key of MEASURED_BREW_FIELDS) {
+      it(`keeps ${key} that timer or device measured, also when its field is off`, () => {
+        expect(clearsHiddenValue(only(), key, new Set([key]))).toBeFalse();
+        expect(clearsHiddenValue(only(), key, new Set())).toBeTrue();
+        expect(clearsHiddenValue(only(key), key, new Set())).toBeFalse();
+      });
     }
 
-    it('shows no section without switched-on parameters', () => {
-      for (const section of SECTIONS) {
-        expect(brewSectionShown(section, only())).toBeFalse();
-      }
-    });
-
-    it('counts a missing switch as off', () => {
-      const parameters = { brew_time: true } as IManageBrewParameter;
-      expect(brewSectionShown('while', parameters)).toBeTrue();
-      expect(brewSectionShown('before', parameters)).toBeFalse();
+    it('empties a hidden field that nothing measured', () => {
+      expect(
+        clearsHiddenValue(only(), 'note', new Set(MEASURED_BREW_FIELDS)),
+      ).toBeTrue();
+      expect(clearsHiddenValue(only('note'), 'note', new Set())).toBeFalse();
     });
   });
 
