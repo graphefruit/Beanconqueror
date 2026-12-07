@@ -1,0 +1,121 @@
+@let card = view();
+<section class="card" [attr.aria-labelledby]="headId()">
+  <div class="title" role="heading" [attr.aria-level]="level()" [id]="headId()">{{ card.title }}</div>
+  <p class="say">{{ card.say }}</p>
+
+  @if (card.bars; as bars) {
+    <ul class="bars">
+      @for (bar of bars.rows; track bar.key) {
+        <li>
+          <span class="bar-line">
+            <span class="bar-label">{{ bar.label }}</span>
+            <span class="bar-value" aria-hidden="true">
+              @if (bar.star) {
+                <span class="star">★</span>
+              }
+              {{ bar.shown }}
+            </span>
+          </span>
+          <span class="track" aria-hidden="true"><span class="fill" [style.inline-size.%]="bar.width"></span></span>
+          <span class="visually-hidden">{{ bar.say }}</span>
+        </li>
+      }
+      @if (bars.rest) {
+        <li class="rest">{{ bars.rest }}</li>
+      }
+    </ul>
+  }
+
+  @if (card.columns; as columns) {
+    <div class="columns" aria-hidden="true">
+      @for (column of columns; track $index) {
+        <span class="column">
+          <span class="column-bar" [style.block-size.%]="column.height">
+            @if (column.mark) {
+              <span class="mark">{{ column.mark }}</span>
+            }
+          </span>
+        </span>
+      }
+    </div>
+  }
+
+  @if (card.series; as series) {
+    <ul class="series">
+      @for (one of series; track $index) {
+        <li>
+          <span class="series-name" aria-hidden="true">{{ one.name }}</span>
+          <span class="columns small" aria-hidden="true">
+            @for (column of one.columns; track $index) {
+              <span class="column">
+                <span class="column-bar" [style.block-size.%]="column.height">
+                  @if (column.mark) {
+                    <span class="mark">{{ column.mark }}</span>
+                  }
+                </span>
+              </span>
+            }
+          </span>
+          <span class="visually-hidden">{{ one.say }}</span>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (card.axis; as axis) {
+    <div class="axis" aria-hidden="true">
+      @for (label of axis; track $index) {
+        <span>{{ label }}</span>
+      }
+    </div>
+  }
+
+  @if (card.table && !preview()) {
+    <button
+      type="button"
+      class="table-toggle"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="open() ? tableId() : null"
+      [attr.aria-label]="'STATISTIC_TABLE_SAY' | translate: { title: tableSay() }"
+      (click)="open.set(!open())"
+    >
+      <span class="table-word" aria-hidden="true">
+        {{ 'STATISTIC_TABLE' | translate }}
+        @if (card.tableMore) {
+          <span class="more"> · {{ card.tableMore }}</span>
+        }
+      </span>
+      <ion-icon name="chevron-down-outline" aria-hidden="true" />
+    </button>
+    @if (open()) {
+      <div class="table-wrap" [id]="tableId()">
+        <table>
+          <caption class="visually-hidden">{{ card.title }}</caption>
+          <thead>
+            <tr>
+              @for (head of card.table.head; track $index) {
+                <th scope="col">{{ head }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of card.table.rows; track $index) {
+              <tr>
+                <th scope="row">{{ row.label }}</th>
+                @for (cell of row.cells; track $index) {
+                  <td>
+                    @if (cell.said) {
+                      <span aria-hidden="true">{{ cell.shown }}</span><span class="visually-hidden">{{ cell.said }}</span>
+                    } @else {
+                      {{ cell.shown }}
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

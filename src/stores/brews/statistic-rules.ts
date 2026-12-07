@@ -298,28 +298,6 @@ interface DatedEntry {
   readonly config: { readonly unix_timestamp: number };
 }
 
-/**
- * The grinders or preparation methods added in `range`; the archived ones
- * only when the settings show them. Entries without a time lie in every
- * period.
- */
-export function addedInPeriod(
-  entries: readonly (DatedEntry & { readonly finished: boolean })[],
-  range: IStatisticDateRange,
-  showArchived: boolean,
-): number {
-  let count = 0;
-  for (const entry of entries) {
-    if (
-      (showArchived || !entry.finished) &&
-      isUnixInRange(entry.config.unix_timestamp, range)
-    ) {
-      count++;
-    }
-  }
-  return count;
-}
-
 /** The photos of the entries of all `lists` that were added in `range`. */
 export function photosInPeriod(
   lists: readonly (readonly (DatedEntry & {

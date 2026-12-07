@@ -1,0 +1,262 @@
+// Measures of the concept (V5 T11, .t11-*): a card on the gutter, title
+// 17/600, the sentence 14/400 below it, bars of 6 under their line, columns
+// of one colour, "As a table" a row of 48 at the end of the card.
+:host {
+  display: block;
+  margin-block-start: var(--bq-space-3);
+  container-type: inline-size;
+}
+
+.card {
+  margin: 0 var(--bq-gutter);
+  overflow: hidden;
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+  color: var(--bq-text-primary);
+}
+
+.title {
+  margin: 0;
+  padding: var(--bq-space-3) var(--bq-card-pad) 0;
+  font-size: var(--bq-type-lead);
+  font-weight: 600;
+  line-height: var(--bq-leading-subhead);
+  overflow-wrap: break-word;
+}
+
+.say {
+  margin: var(--bq-space-1) 0 0;
+  padding-inline: var(--bq-card-pad);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.bars,
+.series {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-2);
+  margin: var(--bq-space-3) 0 0;
+  padding: 0 var(--bq-card-pad);
+  list-style: none;
+}
+
+.bar-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--bq-space-3);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-caption);
+}
+
+.bar-label {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.bar-value {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.star {
+  color: var(--bq-chart-bar);
+}
+
+.track {
+  display: block;
+  height: 6px;
+  margin-block-start: var(--bq-space-1);
+  border-radius: 3px;
+  background: var(--bq-chart-track);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--bq-chart-bar);
+}
+
+.rest {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// The columns leave room above them for the value of the highest.
+.columns {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 112px;
+  margin: calc(var(--bq-space-3) + 1.4em) var(--bq-card-pad) 0;
+}
+
+.columns.small {
+  height: 48px;
+  margin: calc(var(--bq-space-1) + 1.4em) 0 0;
+}
+
+.column {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  min-width: 0;
+  height: 100%;
+}
+
+.column-bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 1px;
+  border-radius: 3px 3px 0 0;
+  background: var(--bq-chart-bar);
+}
+
+.mark {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: 50%;
+  padding-block-end: 2px;
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+:host-context([dir='rtl']) .column:not(:first-child, :last-child) .mark {
+  transform: translateX(50%);
+}
+
+.column:first-child .mark {
+  inset-inline-start: 0;
+  transform: none;
+}
+
+.column:last-child .mark {
+  inset-inline: auto 0;
+  transform: none;
+}
+
+.series-name {
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-caption);
+}
+
+.axis {
+  display: flex;
+  gap: 3px;
+  margin: var(--bq-space-1) var(--bq-card-pad) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+
+  span {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: visible;
+    white-space: nowrap;
+  }
+}
+
+.table-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  width: 100%;
+  min-height: 48px;
+  margin-block-start: var(--bq-space-2);
+  padding: var(--bq-space-2) var(--bq-card-pad);
+  border: 0;
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-body);
+  text-align: start;
+  cursor: pointer;
+
+  ion-icon {
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+    color: var(--bq-text-secondary);
+  }
+}
+
+.table-toggle[aria-expanded='true'] ion-icon {
+  transform: rotate(180deg);
+}
+
+.table-toggle:focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: calc(-1 * var(--bq-focus-ring-width));
+}
+
+.table-word {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.more {
+  color: var(--bq-text-secondary);
+}
+
+// Without a toggle the card still ends with the gutter of its content.
+.card > :last-child:not(.table-wrap, .table-toggle) {
+  margin-block-end: var(--bq-space-3);
+}
+
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0 var(--bq-card-pad) var(--bq-space-3);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-caption);
+}
+
+th,
+td {
+  padding: var(--bq-space-2) 0;
+  border-top: 1px solid var(--bq-border-subtle);
+  text-align: start;
+  vertical-align: top;
+}
+
+thead th {
+  border-top: 0;
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  color: var(--bq-text-secondary);
+}
+
+tbody th {
+  font-weight: 400;
+}
+
+td,
+thead th:not(:first-child) {
+  padding-inline-start: var(--bq-space-3);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+// At large text the columns grow so their values keep room.
+@container (max-width: 20em) {
+  .columns {
+    height: 132px;
+  }
+}

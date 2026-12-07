@@ -75,6 +75,11 @@ $bq-on-action-primary: #ffffff;
   --bq-graph-pressure: #2f6f8f;
   --bq-graph-flow: #9a6539;
 
+  // Bars and columns of the statistics: one bean brown (V5 T11), at least
+  // 3:1 on the card, on a quiet track.
+  --bq-chart-bar: var(--bq-palette-caramel-aa);
+  --bq-chart-track: var(--bq-border-subtle);
+
   // Actions. The fill and its label, shade and tint are Ionic's `accent`.
   @include colour-set(
     '--bq-action-primary',
@@ -402,6 +407,7 @@ brew-timer,
   --bq-warn: #f2b866;
   --bq-graph-pressure: #7fb8d6;
   --bq-graph-flow: #d9a27a;
+  --bq-chart-bar: #c98a5c;
 
   --bq-action-secondary: #925c38;
 

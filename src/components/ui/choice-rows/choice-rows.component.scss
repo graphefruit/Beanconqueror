@@ -2,6 +2,7 @@
 // the mark at the start, the name in the body size with its hint below.
 :host {
   display: block;
+  container-type: inline-size;
 }
 
 .rows {
@@ -76,5 +77,40 @@
 @media (forced-colors: active) {
   .row[aria-checked='true'] .mark {
     background: CanvasText;
+  }
+}
+
+// The pill (V5 T11 "Which beans"): a segment of two words while each has the
+// room of about eight letters; else the rows above.
+@container (min-width: 16em) {
+  :host(.pill) .rows {
+    display: flex;
+    gap: var(--bq-space-1);
+    padding: var(--bq-space-1);
+    border: 1px solid var(--bq-border-strong);
+    border-radius: var(--bq-radius-pill);
+    background: var(--bq-segment-track);
+    box-shadow: none;
+  }
+
+  :host(.pill) .row {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: var(--bq-touch-target);
+    padding: var(--bq-space-1) var(--bq-space-3);
+    border: 0;
+    border-radius: var(--bq-radius-pill);
+    text-align: center;
+  }
+
+  :host(.pill) .row[aria-checked='true'] {
+    background: var(--bq-segment-selected);
+    box-shadow: var(--bq-shadow-segment);
+    font-weight: 600;
+  }
+
+  :host(.pill) .mark,
+  :host(.pill) .hint {
+    display: none;
   }
 }

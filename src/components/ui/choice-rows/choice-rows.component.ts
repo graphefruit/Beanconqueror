@@ -22,7 +22,9 @@ export interface ChoiceRowsOption<T> {
  * row; the arrow keys only move the focus between the rows, so nothing is
  * chosen while a keyboard or switch control reads them (WCAG 3.2.2). Ionic's
  * radio group chooses on the arrow keys, which is why this is no
- * ion-radio-group.
+ * ion-radio-group. As a pill (`pill`) two short words stand side by side
+ * like a segment, and turn into rows again where they no longer fit, e.g. at
+ * large text sizes.
  */
 @Component({
   selector: 'app-choice-rows',
@@ -56,6 +58,7 @@ export interface ChoiceRowsOption<T> {
     </div>
   `,
   styleUrl: './choice-rows.component.scss',
+  host: { '[class.pill]': 'pill()' },
 })
 export class ChoiceRowsComponent<T> {
   public readonly options = input.required<readonly ChoiceRowsOption<T>[]>();
@@ -63,6 +66,8 @@ export class ChoiceRowsComponent<T> {
   public readonly value = input<T>();
   /** Id of the text that names the choice. */
   public readonly labelledBy = input<string | null>(null);
+  /** Two short words side by side while they fit. */
+  public readonly pill = input(false);
   /** A row was chosen by a tap, Space or Enter, also the one chosen before. */
   public readonly chosen = output<T>();
 

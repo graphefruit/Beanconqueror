@@ -1,0 +1,37 @@
+<ion-header>
+  <ion-toolbar class="bq-head bq-head--sheet">
+    <ion-title>
+      <span id="statistic-range-title" role="heading" aria-level="1">{{ 'STATISTIC_RANGE' | translate }}</span>
+    </ion-title>
+    <ion-buttons slot="end">
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  <app-choice-rows labelledBy="statistic-range-title" [options]="options()" [value]="mode()" (chosen)="choose($event)" />
+  @if (mode() === 'CUSTOM') {
+    <ion-list class="bq-rows custom" inset>
+      <ion-item>
+        <ion-label id="statisticRangeFromLabel">{{ 'STATISTIC_RANGE_FROM' | translate }}</ion-label>
+        <ion-datetime-button class="from" slot="end" datetime="statisticRangeStart" datetimeLabel="statisticRangeFromLabel" />
+        <ion-popover #startPopover [keepContentsMounted]="true" side="bottom" alignment="end">
+          <ng-template>
+            <ion-datetime id="statisticRangeStart" presentation="date" [ngModel]="customStart()" (ionChange)="changedStart($event, startPopover)" />
+          </ng-template>
+        </ion-popover>
+      </ion-item>
+      <ion-item lines="none">
+        <ion-label id="statisticRangeToLabel">{{ 'STATISTIC_RANGE_TO' | translate }}</ion-label>
+        <ion-datetime-button slot="end" datetime="statisticRangeEnd" datetimeLabel="statisticRangeToLabel" />
+        <ion-popover #endPopover [keepContentsMounted]="true" side="bottom" alignment="end">
+          <ng-template>
+            <ion-datetime id="statisticRangeEnd" presentation="date" [ngModel]="customEnd()" (ionChange)="changedEnd($event, endPopover)" />
+          </ng-template>
+        </ion-popover>
+      </ion-item>
+    </ion-list>
+  }
+</ion-content>
