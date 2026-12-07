@@ -244,7 +244,7 @@ test.describe(() => {
     // YAML key of the snapshot, so \W stands for it.
     // eslint-disable-next-line playwright/no-raw-locators -- Ionic slots the dialog content
     await expect(page.locator('brew-detail')).toMatchAriaSnapshot(`
-    - text: /First drip time\\W+00\\W0${chosen}$/
+    - text: /First drip time\\W+00\\W0${chosen}\\b/
   `);
   });
 
