@@ -55,8 +55,9 @@ const BAR: readonly CardAction[] = MILL_CARD_BAR.map((entry) => ({
  * The card of a grinder: photo or icon, name, kind and scale (or
  * the installed burrs), and always three values: brews, last use and the
  * last grind size. Opened, it adds Edit · Details · "…" below the values;
- * a long press opens the sheet of "…" as well. The page carries out the
- * actions.
+ * a long press opens the sheet of "…" as well. Screen readers reach the
+ * sheet by "…" only: a web view gives an element no named actions. The page
+ * carries out the actions.
  */
 @Component({
   selector: 'app-mill-card',

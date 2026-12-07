@@ -42,8 +42,9 @@ const MACHINE_STATE_KEYS = {
  * The card of a method (V4 12.3): its picture, name and style, or its
  * machine with the state the menu learned, and its brews as a sentence.
  * Opened, Edit · Brew (Barista, Restore) · "…" follow the sentence, then its
- * tools. A long press opens the sheet of "…" as well. The page carries out
- * the actions.
+ * tools. A long press opens the sheet of "…" as well. Screen readers reach
+ * the sheet by "…" only: a web view gives an element no named actions. The
+ * page carries out the actions.
  */
 @Component({
   selector: 'app-preparation-card',

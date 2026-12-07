@@ -48,15 +48,6 @@ function turnOffOwnLiveRegion(toast: HTMLElement): void {
     .forEach((region) => region.setAttribute('aria-live', 'off'));
 }
 
-/**
- * Toasts are announced politely, errors included: they confirm what the user
- * has just done or report the state of a device, none of them needs an answer,
- * and whatever needs a decision is shown as an alert, which takes focus. A
- * polite message is spoken at once when the screen reader is quiet; an
- * assertive one would cut off what it is saying, for example the control the
- * user has just activated.
- */
-
 /** The "+" of the list shown, if it is there and not away. */
 function shownAddButton(doc: Document): HTMLElement | undefined {
   return [
@@ -67,6 +58,14 @@ function shownAddButton(doc: Document): HTMLElement | undefined {
   );
 }
 
+/**
+ * Toasts are announced politely, errors included: they confirm what the user
+ * has just done or report the state of a device, none of them needs an answer,
+ * and whatever needs a decision is shown as an alert, which takes focus. A
+ * polite message is spoken at once when the screen reader is quiet; an
+ * assertive one would cut off what it is saying, for example the control the
+ * user has just activated.
+ */
 @Service()
 export class UIToast {
   private readonly translate = inject(TranslateService);
