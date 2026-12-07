@@ -1,14 +1,22 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  DOCUMENT,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
-import { LIVE_REGION } from '../../../../services/a11y/live-region';
+import {
+  LIVE_REGION,
+  LIVE_REGION_CLEAR_AFTER_MS,
+} from '../../../../services/a11y/live-region';
 import { ScreenReaderState } from '../../../../services/a11y/screen-reader-state.service';
 import { movedBrewFields } from '../../../../stores/brews/brew-field-order-rules';
 import { brewFieldRows } from '../../../../stores/brews/brew-field-rows-rules';
+import { advance, useFakeClock } from '../../../../test-utils/fake-clock';
 import type {
   BrewFieldSheetHost,
   ShownBrewField,
@@ -149,6 +157,25 @@ describe('BrewFieldSheetComponent', () => {
     ]);
   });
 
+  // Angular drops the line breaks between the spans; without a space
+  // TalkBack read "zeigenin" and "Brühungenimmer" as one word each.
+  it('keeps the words of a fixed or switchable row apart', async () => {
+    const preparation = new Preparation();
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    const fixture = await render(host(preparation));
+    const raw = (selector: string) =>
+      [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll(selector),
+      ].map((element) => element.textContent?.trim());
+
+    expect(raw('.fixed')).toEqual([
+      `${de.PREPARATION_FIELD_ON_CARD} ${de.PREPARATION_FIELD_ON_CARD_HINT} ${de.PREPARATION_FIELDS_ALWAYS}`,
+    ]);
+    expect(raw('ion-toggle')).toEqual([
+      `${de.PREPARATION_FIELD_PRESET} ${de.PREPARATION_FIELD_PRESET_HINT}`,
+    ]);
+  });
+
   it('switches through the list and shows the new state', async () => {
     const preparation = new Preparation();
     preparation.manage_parameters.set_last_coffee_brew = true;
@@ -202,5 +229,82 @@ describe('BrewFieldSheetComponent', () => {
     expect(heard).toEqual(['Wassermenge: Position 1 von 3']);
     expect(texts(fixture, '.position')).toEqual(['Position 1 von 3']);
     expect(texts(fixture, 'ion-button.move-up')).toEqual(['Nach oben']);
+  });
+});
+
+// With the app's own live region: an observer that read the region at every
+// change of the page saw the position two or three times.
+describe('BrewFieldSheetComponent with the live region of the app', () => {
+  useFakeClock();
+
+  let fixture: ComponentFixture<BrewFieldSheetComponent>;
+  let written: string[];
+  let observer: MutationObserver;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [BrewFieldSheetComponent, TranslateModule.forRoot()],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: ScreenReaderState, useValue: { on: signal(false) } },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', de);
+    translate.use('de');
+    TestBed.inject(LIVE_REGION);
+    const region = TestBed.inject(DOCUMENT).querySelector(
+      '.cdk-live-announcer-element',
+    );
+    written = [];
+    // Every text that appears in the region, as a screen reader takes it.
+    observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.textContent) {
+            written.push(node.textContent);
+          }
+        }
+      }
+    });
+    observer.observe(region, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    fixture = TestBed.createComponent(BrewFieldSheetComponent);
+    fixture.componentRef.setInput('list', host(new Preparation()));
+    fixture.componentRef.setInput('key', 'brew_quantity');
+    document.body.appendChild(fixture.nativeElement);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    observer.disconnect();
+    (fixture.nativeElement as HTMLElement).remove();
+  });
+
+  async function press(selector: '.move-up' | '.move-down'): Promise<void> {
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>(selector)
+      .click();
+    await fixture.whenStable();
+  }
+
+  it('writes the new position once per step', async () => {
+    await press('.move-down');
+    await advance(1000);
+    await press('.move-up');
+    await advance(1000);
+    // To the start: Up is off, and the focus goes to Down.
+    await press('.move-up');
+    // Until the region is empty again: a text left there is not new.
+    await advance(1000 + LIVE_REGION_CLEAR_AFTER_MS);
+
+    expect(written).toEqual([
+      'Wassermenge: Position 3 von 3',
+      'Wassermenge: Position 2 von 3',
+      'Wassermenge: Position 1 von 3',
+    ]);
   });
 });
