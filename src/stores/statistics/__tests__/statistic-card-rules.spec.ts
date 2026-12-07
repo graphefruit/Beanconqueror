@@ -1,4 +1,5 @@
 import {
+  beanScopeOf,
   cardOrder,
   cardsSetting,
   isStatisticPage,
@@ -187,5 +188,14 @@ describe('statistic card rules', () => {
     expect(isStatisticPage('preps')).toBeTrue();
     expect(isStatisticPage('settings')).toBeFalse();
     expect(isStatisticPage(null)).toBeFalse();
+  });
+
+  describe('beanScopeOf', () => {
+    it('counts the available beans only when chosen, else the period', () => {
+      expect(beanScopeOf({ bean_scope: 'active' })).toBe('active');
+      expect(beanScopeOf({ bean_scope: 'range' })).toBe('range');
+      expect(beanScopeOf({})).toBe('range');
+      expect(beanScopeOf({ bean_scope: 'later' })).toBe('range');
+    });
   });
 });

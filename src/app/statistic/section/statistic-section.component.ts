@@ -15,18 +15,20 @@ import {
   ChoiceRowsComponent,
   ChoiceRowsOption,
 } from '../../../components/ui/choice-rows/choice-rows.component';
-import { choiceLabel } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
+import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
 import { StatisticBeanScope } from '../../../interfaces/settings/iStatisticsSettings';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { CurrencyService } from '../../../services/currencyService/currency.service';
-import { StatisticPageId } from '../../../stores/statistics/statistic-card-rules';
+import {
+  beanScopeOf,
+  StatisticPageId,
+} from '../../../stores/statistics/statistic-card-rules';
 import {
   ChartCardId,
   GeneralCardId,
   StatisticStore,
 } from '../../../stores/statistics/statistic.store';
-import { BEAN_DATE_FIELDS } from '../../settings/sections/settings-statistics.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { StatisticCardComponent } from '../cards/statistic-card.component';
 import { StatisticRangeRowComponent } from '../range/statistic-range-row.component';
@@ -48,6 +50,14 @@ import {
 function isGeneral(id: string): id is GeneralCardId {
   return id.startsWith('general.');
 }
+
+/** "by roast date": short words in a sentence, not the names of the fields. */
+const BY_DATE: Readonly<Record<STATISTIC_BEAN_DATE_FIELD_ENUM, string>> = {
+  [STATISTIC_BEAN_DATE_FIELD_ENUM.ADDED]: 'STATISTIC_BY_DATE_ADDED',
+  [STATISTIC_BEAN_DATE_FIELD_ENUM.ROAST]: 'STATISTIC_BY_DATE_ROAST',
+  [STATISTIC_BEAN_DATE_FIELD_ENUM.BUY]: 'STATISTIC_BY_DATE_BUY',
+  [STATISTIC_BEAN_DATE_FIELD_ENUM.OPEN]: 'STATISTIC_BY_DATE_OPEN',
+};
 
 /**
  * The content of one statistics page (V5 T11): on the page Beans the choice
@@ -86,7 +96,10 @@ export class StatisticSectionComponent {
   public readonly level = input(2);
   public readonly preview = input(false);
 
-  protected readonly scope = this.store.beanScope;
+  /** The choice as shown: while it is saved, already the new one. */
+  protected readonly scope = computed(() =>
+    beanScopeOf(this.editor.settings().statistics),
+  );
   protected readonly cards = computed(() => this.store.cards()[this.page()]);
   private readonly shownIds = computed(() =>
     this.cards()
@@ -98,7 +111,8 @@ export class StatisticSectionComponent {
   private readonly context = computed((): ViewContext => ({
     texts: this.texts(),
     range: this.store.range(),
-    active: this.scope() === 'active',
+    // As the data of the store, which follows the saved choice.
+    active: this.store.beanScope() === 'active',
     beans: () => this.store.scopedBeans().length,
     ratingMax: this.store.beanRatingMax(),
     brewDays: () => this.store.brewDays(),
@@ -134,11 +148,9 @@ export class StatisticSectionComponent {
   );
   /** "by roast date". */
   protected readonly byDate = computed(() =>
-    this.texts().translate('STATISTIC_RANGE_BY_DATE', {
-      field: this.texts().translate(
-        choiceLabel(BEAN_DATE_FIELDS, this.store.beanDateField()),
-      ),
-    }),
+    this.texts().translate(
+      BY_DATE[this.store.beanDateField()] ?? BY_DATE.ADDED,
+    ),
   );
   protected readonly stock = computed(() => {
     const texts = this.texts();

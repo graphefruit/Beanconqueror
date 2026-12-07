@@ -171,7 +171,15 @@ describe('StatisticStore', () => {
     });
   });
 
-  it('counts the grinders and methods used in the period, the archived ones only when counted in', () => {
+  it('counts the grinders and methods added in the period as before, the archived ones only when counted in', () => {
+    mills.set([
+      ...mills(),
+      entry(new Mill(), 'm3', { name: 'Ode' }, '2024-01-01T10:00:00'),
+    ]);
+    expect(store.general['general.mills']()).toBe(3);
+    expect(store.overview().mills).toBe(3);
+    thisYear();
+    expect(store.general['general.mills']()).toBe(2);
     changeStatistics({
       show_archived_mills: false,
       show_archived_preparations: false,
@@ -179,6 +187,7 @@ describe('StatisticStore', () => {
     expect(store.general['general.mills']()).toBe(1);
     expect(store.general['general.preparations']()).toBe(1);
     expect(store.overview().mills).toBe(1);
+    expect(store.overview().preps).toBe(1);
   });
 
   it('works out the numbers of the page General', () => {
@@ -311,9 +320,6 @@ describe('StatisticStore', () => {
     expect((store.charts['preps.usage']() as BarsData).rows).toEqual([
       { label: '', value: 1 },
     ]);
-    expect(store.overview().preps).toBe(1);
-    facts.set(toBrewFacts([brew('2026-03-01T10:00:00', {})]));
-    expect(store.overview().preps).toBe(0);
   });
 
   it('follows the saved cards and counts the shown numbers of General', () => {

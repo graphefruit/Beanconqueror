@@ -10,6 +10,7 @@ import {
   ChartRow,
   chartSummary,
   DayCount,
+  oneYear,
   perDayTable,
   restLine,
   seriesSummary,
@@ -70,6 +71,12 @@ export interface TableView {
   }[];
 }
 
+/** A label below the columns; a spare one is left out at large text. */
+export interface AxisLabel {
+  readonly text: string;
+  readonly spare: boolean;
+}
+
 /** A chart card: title, sentence, picture and table, all as text. */
 export interface CardView {
   readonly id: ChartCardId;
@@ -77,9 +84,11 @@ export interface CardView {
   readonly say: string;
   readonly bars?: { readonly rows: readonly BarView[]; readonly rest?: string };
   readonly columns?: readonly ColumnView[];
+  /** So many columns that they stand without gaps, to fit the card. */
+  readonly dense?: boolean;
   readonly series?: readonly SeriesView[];
   /** Labels below the columns, the others left empty. */
-  readonly axis?: readonly string[];
+  readonly axis?: readonly AxisLabel[];
   readonly table?: TableView;
   /** "all 8 countries", after "As a table". */
   readonly tableMore?: string;
@@ -233,6 +242,25 @@ function monthLabel(at: number): string {
   return moment.unix(at).format('MMMM YYYY');
 }
 
+/**
+ * The months of a chart: within one year named without it, the year said
+ * once with the total ("175 brews of 2026") and in the head of the table.
+ */
+function monthsOf(texts: StatisticTexts, times: readonly number[]) {
+  const year = oneYear(times);
+  return {
+    label: (at: number) =>
+      year ? moment.unix(at).format('MMMM') : monthLabel(at),
+    total: (total: TranslatedText): TranslatedText =>
+      year
+        ? { key: 'STATISTIC_TOTAL_OF_YEAR', params: { total, year } }
+        : total,
+    head: year
+      ? texts.translate('STATISTIC_COLUMN_MONTH_OF', { year })
+      : texts.translate('STATISTIC_COLUMN_MONTH'),
+  };
+}
+
 function dayLabel(texts: StatisticTexts, at: number): string {
   return moment.unix(at).format(texts.dateFormat);
 }
@@ -336,18 +364,23 @@ function barsView(
     value: kind === 'rating' ? Math.round(row.value * 10) / 10 : row.value,
   }));
   const all = TABLE_ALL[kind];
+  // The available beans do not depend on the period, so their nothing does not either.
+  const stockEmpty =
+    rows.length === 0 && context.active && id.startsWith('beans.');
   return {
     id,
     title: texts.translate(CARD_TITLES[id]),
-    say: words(
-      texts,
-      chartSummary(
-        rows,
-        kind,
-        categoryTotal(kind, context, rows),
-        context.ratingMax,
-      ),
-    ),
+    say: stockEmpty
+      ? texts.translate('STATISTIC_SAY_EMPTY_STOCK')
+      : words(
+          texts,
+          chartSummary(
+            rows,
+            kind,
+            categoryTotal(kind, context, rows),
+            context.ratingMax,
+          ),
+        ),
     bars: barRows(kind, rows, context),
     tableMore:
       rows.length > 5 && all
@@ -373,14 +406,30 @@ function columnsOf(
   }));
 }
 
-/** At most about five labels below the columns. */
-function axisOf(labels: readonly string[]): string[] {
-  const step = Math.max(1, Math.ceil(labels.length / 5));
-  return labels.map((label, index) => (index % step === 0 ? label : ''));
-}
+/** From this many columns on they stand without gaps. */
+const DENSE_COLUMNS = 60;
 
-function axisLabel(unit: 'month' | 'day', at: number): string {
-  return moment.unix(at).format(unit === 'month' ? 'MMM' : 'D MMM');
+/**
+ * At most about five labels below the columns, every other one spare. Days
+ * show their number, with the month where it changes.
+ */
+function axisOf(unit: 'month' | 'day', times: readonly number[]): AxisLabel[] {
+  const step = Math.max(1, Math.ceil(times.length / 5));
+  let shown = 0;
+  let month = '';
+  return times.map((at, index) => {
+    if (index % step !== 0) {
+      return { text: '', spare: false };
+    }
+    const date = moment.unix(at);
+    let text = date.format('MMM');
+    if (unit === 'day') {
+      text =
+        date.format('MMM') === month ? date.format('D') : date.format('D MMM');
+      month = date.format('MMM');
+    }
+    return { text, spare: shown++ % 2 === 1 };
+  });
 }
 
 function valueSaid(
@@ -423,9 +472,12 @@ function columnsView(
 ): CardView {
   const { texts } = context;
   const values = data.points.map((point) => point.value);
+  const times = data.points.map((point) => point.at);
+  const months = monthsOf(texts, data.unit === 'month' ? times : []);
   const label = (at: number) =>
-    data.unit === 'month' ? monthLabel(at) : dayLabel(texts, at);
+    data.unit === 'month' ? months.label(at) : dayLabel(texts, at);
   const total = values.reduce((sum, value) => sum + value, 0);
+  const unit = SERIES_QUANTITY[data.quantity];
   const empty = values.length === 0;
   return {
     id,
@@ -438,7 +490,8 @@ function columnsView(
           value: point.value,
         })),
         data.unit,
-        quantity(SERIES_QUANTITY[data.quantity], Math.round(total * 100) / 100),
+        months.total(quantity(unit, Math.round(total * 100) / 100)),
+        (value) => quantity(unit, value),
       ),
     ),
     columns: empty
@@ -447,16 +500,15 @@ function columnsView(
           values,
           (value) => valueSaid(texts, value, data.quantity).shown,
         ),
-    axis: empty
-      ? undefined
-      : axisOf(data.points.map((point) => axisLabel(data.unit, point.at))),
+    dense: values.length >= DENSE_COLUMNS,
+    axis: empty ? undefined : axisOf(data.unit, times),
     table: empty
       ? undefined
       : id === 'brews.perDay'
         ? perDayTableView(context)
         : {
             head: [
-              texts.translate('STATISTIC_COLUMN_MONTH'),
+              months.head,
               texts.translate(
                 data.quantity === 'brews'
                   ? 'STATISTIC_COLUMN_COUNT'
@@ -476,6 +528,7 @@ function seriesViews(
   series: readonly { name: string; values: readonly number[]; total: number }[],
   months: readonly string[],
   texts: StatisticTexts,
+  total: (total: TranslatedText) => TranslatedText,
 ): SeriesView[] {
   const max = Math.max(0, ...series.flatMap((one) => one.values));
   return series.map((one) => ({
@@ -485,7 +538,8 @@ function seriesViews(
       seriesSummary(
         one.values.map((value, index) => ({ label: months[index], value })),
         'month',
-        quantity('BREWS', one.total),
+        total(quantity('BREWS', one.total)),
+        (value) => quantity('BREWS', value),
       ),
     )}`,
     columns: columnsOf(one.values, (value) => number(texts, value), max),
@@ -498,7 +552,8 @@ function historyView(
   context: ViewContext,
 ): CardView {
   const { texts } = context;
-  const months = data.at.map(monthLabel);
+  const ofMonths = monthsOf(texts, data.at);
+  const months = data.at.map(ofMonths.label);
   const series = data.series.map((one) => ({
     name: named(texts, one.label),
     values: one.values,
@@ -508,7 +563,9 @@ function historyView(
   if (months.length === 0 || series.length === 0) {
     return { id, title, say: texts.translate('STATISTIC_SAY_EMPTY') };
   }
+  // The sentence counts those used in the months shown, as the overview does.
   const totals = series
+    .filter((one) => one.total > 0)
     .map((one) => ({ label: one.name, value: one.total }))
     .sort((a, b) => b.value - a.value);
   return {
@@ -522,13 +579,10 @@ function historyView(
         categoryTotal(data.category, context, totals),
       ),
     ),
-    series: seriesViews(series, months, texts),
-    axis: axisOf(data.at.map((at) => axisLabel('month', at))),
+    series: seriesViews(series, months, texts, ofMonths.total),
+    axis: axisOf('month', data.at),
     table: {
-      head: [
-        texts.translate('STATISTIC_COLUMN_MONTH'),
-        ...series.map((one) => one.name),
-      ],
+      head: [ofMonths.head, ...series.map((one) => one.name)],
       rows: months.map((month, index) => ({
         label: month,
         cells: series.map((one) => ({

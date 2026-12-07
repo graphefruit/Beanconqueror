@@ -34,12 +34,14 @@ import { StatisticRangeSheetComponent } from './statistic-range-sheet.component'
         aria-haspopup="dialog"
         (click)="choose()"
       >
+        <!-- Said with commas: a screen reader may read the dot between the words. -->
         <ion-label>
-          {{ 'STATISTIC_RANGE' | translate }}
-          <p>{{ value() }}</p>
+          <span aria-hidden="true">{{ 'STATISTIC_RANGE' | translate }}</span>
+          <p aria-hidden="true">{{ shown() }}</p>
           @if (extra()) {
-            <p>{{ extra() }}</p>
+            <p aria-hidden="true">{{ extra() }}</p>
           }
+          <span class="visually-hidden">{{ said() }}</span>
         </ion-label>
       </ion-item>
     </ion-list>
@@ -60,7 +62,7 @@ export class StatisticRangeRowComponent {
   /** A line below the period, e.g. "by roast date". */
   public readonly extra = input('');
 
-  /** "This year · 2026". */
+  /** "This year", "2026". */
   protected readonly value = computed(() => {
     const texts = this.texts();
     const range = this.store.range();
@@ -71,8 +73,15 @@ export class StatisticRangeRowComponent {
       this.store.firstBrewAt(),
     );
     const word = texts.translate(RANGE_WORDS[range.mode]);
-    return hint ? `${word} · ${hint}` : word;
+    return hint ? [word, hint] : [word];
   });
+  protected readonly shown = computed(() => this.value().join(' · '));
+  /** "Period, This year, 2026, by roast date". */
+  protected readonly said = computed(() =>
+    [this.texts().translate('STATISTIC_RANGE'), ...this.value(), this.extra()]
+      .filter((part) => part !== '')
+      .join(', '),
+  );
 
   protected async choose(): Promise<void> {
     const sheet = await this.modalController.create({

@@ -156,7 +156,7 @@ describe('the period of the statistics', () => {
         end: at('2026-12-31T23:59:59'),
       });
       const fixture = TestBed.createComponent(StatisticRangeRowComponent);
-      fixture.componentRef.setInput('extra', 'by Roast date');
+      fixture.componentRef.setInput('extra', 'by roast date');
       await fixture.whenStable();
       const row = (fixture.nativeElement as HTMLElement).querySelector(
         'ion-item',
@@ -166,7 +166,15 @@ describe('the period of the statistics', () => {
         [...(row?.querySelectorAll('p') ?? [])].map((line) =>
           line.textContent?.trim(),
         ),
-      ).toEqual(['This year · 2026', 'by Roast date']);
+      ).toEqual(['This year · 2026', 'by roast date']);
+      // Said with commas, not with the dot between the words.
+      expect(row?.querySelector('ion-label')?.textContent).toContain(
+        'Period, This year, 2026, by roast date',
+      );
+      expect(
+        [...(row?.querySelectorAll('ion-label > [aria-hidden=true]') ?? [])]
+          .length,
+      ).toBe(3);
       expect(row?.getAttribute('aria-haspopup')).toBe('dialog');
 
       row?.dispatchEvent(new Event('click'));

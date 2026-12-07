@@ -5,6 +5,7 @@ import {
   beanStock,
   chartSummary,
   countByValue,
+  oneYear,
   perDayTable,
   ratingsByCountry,
   restLine,
@@ -79,6 +80,16 @@ describe('statistic chart rules', () => {
         params: { count: 3, total },
       });
     });
+
+    it('names the countries of the ratings without a sum, as ratings add up to nothing', () => {
+      expect(restLine('rating', { count: 1 }, undefined)).toEqual({
+        key: 'STATISTIC_REST_RATING_ONE',
+        params: { count: 1 },
+      });
+      expect(restLine('rating', { count: 3 }, undefined).key).toBe(
+        'STATISTIC_REST_RATING_OTHER',
+      );
+    });
   });
 
   describe('chartSummary', () => {
@@ -133,28 +144,50 @@ describe('statistic chart rules', () => {
 
   describe('seriesSummary', () => {
     const total = { key: 'STATISTIC_QTY_BREWS_OTHER', params: { count: 995 } };
+    const amount = (count: number) => ({
+      key: 'STATISTIC_QTY_BREWS_OTHER',
+      params: { count },
+    });
 
-    it('says the total, the highest and the last value of the months', () => {
+    it('says the total, the highest and the last value of the months with their unit', () => {
       expect(
         seriesSummary(
           [
-            { label: 'January 2026', value: 61 },
-            { label: 'October 2026', value: 112 },
-            { label: 'December 2026', value: 2 },
+            { label: 'January', value: 61 },
+            { label: 'October', value: 112 },
+            { label: 'December', value: 2 },
           ],
           'month',
           total,
+          amount,
         ),
       ).toEqual({
         key: 'STATISTIC_SAY_MONTHS_OTHER',
         params: {
           total,
           count: 3,
-          top: 'October 2026',
-          value: 112,
-          last: 'December 2026',
-          lastValue: 2,
+          top: 'October',
+          value: amount(112),
+          last: 'December',
+          lastValue: amount(2),
         },
+      });
+    });
+
+    it('says the last value only once when it is the highest', () => {
+      expect(
+        seriesSummary(
+          [
+            { label: '1', value: 2 },
+            { label: '2', value: 5 },
+          ],
+          'day',
+          total,
+          amount,
+        ),
+      ).toEqual({
+        key: 'STATISTIC_SAY_DAYS_LAST',
+        params: { total, count: 2, top: '2', value: amount(5) },
       });
     });
 
@@ -167,15 +200,34 @@ describe('statistic chart rules', () => {
           ],
           'day',
           total,
+          amount,
         ).params['top'],
       ).toBe('1');
     });
 
     it('says a single day or month in the singular and nothing as empty', () => {
       expect(
-        seriesSummary([{ label: '10.03.2026', value: 2 }], 'day', total).key,
+        seriesSummary([{ label: '10.03.2026', value: 2 }], 'day', total, amount)
+          .key,
       ).toBe('STATISTIC_SAY_DAYS_ONE');
-      expect(seriesSummary([], 'month', total).key).toBe('STATISTIC_SAY_EMPTY');
+      expect(seriesSummary([], 'month', total, amount).key).toBe(
+        'STATISTIC_SAY_EMPTY',
+      );
+    });
+  });
+
+  describe('oneYear', () => {
+    it('names the year when every time lies in it', () => {
+      expect(
+        oneYear([at('2026-01-01T00:00:00'), at('2026-12-31T23:59:59')]),
+      ).toBe('2026');
+    });
+
+    it('names no year across years or without times', () => {
+      expect(
+        oneYear([at('2025-12-31T23:59:59'), at('2026-01-01T00:00:00')]),
+      ).toBeUndefined();
+      expect(oneYear([])).toBeUndefined();
     });
   });
 

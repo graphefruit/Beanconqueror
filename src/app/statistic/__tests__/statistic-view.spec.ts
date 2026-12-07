@@ -31,7 +31,11 @@ const texts: StatisticTexts = {
     return typeof text === 'string'
       ? text.replace(
           /{{\s*(\w+)\s*}}/g,
-          (_, name: string) => `${params[name] as string | number}`,
+          // As ngx-translate does, a placeholder without a value stays.
+          (match, name: string) =>
+            params[name] === undefined
+              ? match
+              : `${params[name] as string | number}`,
         )
       : key;
   },
@@ -133,6 +137,20 @@ describe('statistic views', () => {
     expect(view.table?.head).toEqual(['Country', 'Rating (of 5)']);
   });
 
+  it('gathers more than five rated countries without a sum', () => {
+    const view = chartView(
+      'beans.ratingByCountry',
+      {
+        kind: 'bars',
+        category: 'rating',
+        rows: COUNTRIES.rows.map((row) => ({ ...row, value: 4 })),
+      },
+      context(),
+    );
+    expect(view.bars?.rest).toBe('3 more countries');
+    expect(view.tableMore).toBe('all 8 countries');
+  });
+
   it('names a method that is gone "Not found" and counts its brews', () => {
     const view = chartView(
       'preps.usage',
@@ -157,8 +175,22 @@ describe('statistic views', () => {
       { kind: 'bars', category: 'roaster', rows: [] },
       context(),
     );
-    expect(view.say).toBe('Nothing for this in the period.');
+    expect(view.say).toBe('No data for this period.');
     expect(view.table).toBeUndefined();
+  });
+
+  it('says that the available beans have nothing, as the period does not count there', () => {
+    const empty: BarsData = { kind: 'bars', category: 'country', rows: [] };
+    expect(
+      chartView('beans.country', empty, context({ active: true })).say,
+    ).toBe('Nothing for this among the available beans.');
+    expect(
+      chartView(
+        'preps.usage',
+        { ...empty, category: 'preparation' },
+        context({ active: true }),
+      ).say,
+    ).toBe('No data for this period.');
   });
 
   describe('columns', () => {
@@ -173,21 +205,92 @@ describe('statistic views', () => {
       ],
     };
 
-    it('marks only the highest and the last value and says the series', () => {
+    it('marks only the highest and the last value and says the series with its units', () => {
       const view = chartView('brews.total', months, context());
       expect(view.say).toBe(
-        '175 brews in 3 months, most in February 2026 (112); last in March 2026 2.',
+        '175 brews of 2026 in 3 months, most in February (112 brews); last 2 brews in March.',
       );
+      expect(view.dense).toBeFalse();
       expect(view.columns).toEqual([
         { height: 54, mark: undefined },
         { height: 100, mark: '112' },
         { height: 2, mark: '2' },
       ]);
-      expect(view.axis).toEqual(['Jan', 'Feb', 'Mar']);
+      expect(view.axis?.map((label) => label.text)).toEqual([
+        'Jan',
+        'Feb',
+        'Mar',
+      ]);
+      expect(view.table?.head).toEqual(['Month 2026', 'Count']);
       expect(view.table?.rows[1]).toEqual({
-        label: 'February 2026',
+        label: 'February',
         cells: [{ shown: '112' }],
       });
+    });
+
+    it('names the year of each month across years', () => {
+      const view = chartView(
+        'brews.total',
+        {
+          ...months,
+          points: [
+            { at: at('2025-12-05T10:00:00'), value: 4 },
+            { at: at('2026-01-05T10:00:00'), value: 1 },
+          ],
+        },
+        context(),
+      );
+      expect(view.say).toBe(
+        '5 brews in 2 months, most in December 2025 (4 brews); last 1 brew in January 2026.',
+      );
+      expect(view.table?.head).toEqual(['Month', 'Count']);
+    });
+
+    it('says the last value once when it is the highest', () => {
+      const view = chartView(
+        'brews.total',
+        { ...months, points: months.points.slice(0, 2) },
+        context(),
+      );
+      expect(view.say).toBe(
+        '173 brews of 2026 in 2 months, most in February (112 brews), the last month.',
+      );
+    });
+
+    it('draws many columns without gaps, so the last one stays in the card', () => {
+      const days: ColumnsData = {
+        kind: 'columns',
+        unit: 'day',
+        quantity: 'brews',
+        points: Array.from({ length: 120 }, (_, day) => ({
+          at: moment('2026-01-01T10:00:00').add(day, 'days').unix(),
+          value: 1,
+        })),
+      };
+      const view = chartView('brews.perDay', days, context());
+      expect(view.dense).toBeTrue();
+      expect(view.columns?.length).toBe(120);
+      expect(view.columns?.[119].mark).toBe('1');
+    });
+
+    it('labels the days by their number and names the month where it changes, every other one spare', () => {
+      const days: ColumnsData = {
+        kind: 'columns',
+        unit: 'day',
+        quantity: 'brews',
+        points: Array.from({ length: 10 }, (_, day) => ({
+          at: moment('2026-01-27T10:00:00').add(day, 'days').unix(),
+          value: 1,
+        })),
+      };
+      const axis = chartView('brews.perDay', days, context()).axis ?? [];
+      expect(axis.filter((label) => label.text !== '')).toEqual([
+        { text: '27 Jan', spare: false },
+        { text: '29', spare: true },
+        { text: '31', spare: false },
+        { text: '2 Feb', spare: true },
+        { text: '4', spare: false },
+      ]);
     });
 
     it('writes litres and grams out for screen readers', () => {
@@ -200,8 +303,8 @@ describe('statistic views', () => {
         },
         context(),
       );
-      expect(view.say).toBe('0.25 litres, all in January 2026.');
-      expect(view.table?.head).toEqual(['Month', 'Quantity']);
+      expect(view.say).toBe('0.25 litres of 2026, all in January.');
+      expect(view.table?.head).toEqual(['Month 2026', 'Quantity']);
       expect(view.table?.rows[0].cells[0]).toEqual({
         shown: '0.25\u00a0l',
         said: '0.25 litres',
@@ -225,7 +328,7 @@ describe('statistic views', () => {
         context({ brewDays: () => days }),
       );
       expect(view.say).toBe(
-        '6 brews on 2 days, most on 01.12.2025 (4); last on 10.03.2026 2.',
+        '6 brews on 2 days, most on 01.12.2025 (4 brews); last 2 brews on 10.03.2026.',
       );
       expect(view.table?.head).toEqual(['Month', 'Count', 'Mean per day']);
       expect(view.table?.rows[0]).toEqual({
@@ -250,7 +353,7 @@ describe('statistic views', () => {
       );
       expect(view.columns).toBeUndefined();
       expect(view.table).toBeUndefined();
-      expect(view.say).toBe('Nothing for this in the period.');
+      expect(view.say).toBe('No data for this period.');
     });
   });
 
@@ -276,13 +379,28 @@ describe('statistic views', () => {
       ]);
       expect(view.series?.[0].columns[0].height).toBe(33);
       expect(view.series?.[1].say).toBe(
-        'Comandante: 5 brews in 2 months, most in February 2026 (3); last in February 2026 3.',
+        'Comandante: 5 brews of 2026 in 2 months, most in February (3 brews), the last month.',
       );
-      expect(view.table?.head).toEqual(['Month', 'Niche', 'Comandante']);
+      expect(view.table?.head).toEqual(['Month 2026', 'Niche', 'Comandante']);
       expect(view.table?.rows[1]).toEqual({
-        label: 'February 2026',
+        label: 'February',
         cells: [{ shown: '0' }, { shown: '3' }],
       });
+    });
+
+    it('counts only the grinders used in the months shown in its sentence, and still shows the others', () => {
+      const view = chartView(
+        'mills.timeline',
+        {
+          ...history,
+          series: [...history.series, { label: 'Ode', values: [0, 0] }],
+        },
+        context(),
+      );
+      expect(view.say).toBe(
+        '6 brews with 2 grinders, most with Comandante (5).',
+      );
+      expect(view.series?.length).toBe(3);
     });
 
     it('says that there is nothing without grinders', () => {
@@ -292,7 +410,7 @@ describe('statistic views', () => {
         context(),
       );
       expect(view.series).toBeUndefined();
-      expect(view.say).toBe('Nothing for this in the period.');
+      expect(view.say).toBe('No data for this period.');
     });
   });
 

@@ -54,6 +54,12 @@ describe('StatisticSectionComponent', () => {
       'Average Bean Rating by Country',
     ]);
     expect(headings[0].getAttribute('aria-level')).toBe('2');
+    // Each word a box, so only a word wider than its line is hyphenated.
+    expect(
+      [...headings[3].querySelectorAll('.bq-word')].map(
+        (word) => word.textContent,
+      ),
+    ).toEqual(['Average', 'Bean', 'Rating', 'by', 'Country']);
     expect(texts('app-statistic-card .say')[0]).toBe(
       '41 beans from 2 countries, most from Kenya (2).',
     );
@@ -112,12 +118,18 @@ describe('StatisticSectionComponent', () => {
     expect(element().querySelector('app-statistic-range-row')).not.toBeNull();
     expect(texts('app-statistic-range-row p')).toEqual([
       'All time · since March 2019',
-      'by Roast date',
+      'by roast date',
     ]);
     const choice = element().querySelector('[role=radiogroup]');
     expect(choice?.getAttribute('aria-labelledby')).toBe(
       'statistic-which-beans',
     );
+    // Said once, as the name of the group.
+    expect(
+      element()
+        .querySelector('#statistic-which-beans')
+        ?.getAttribute('aria-hidden'),
+    ).toBe('true');
     expect(texts('[role=radio]')).toEqual(['In the period', 'Available']);
   });
 
@@ -155,8 +167,31 @@ describe('StatisticSectionComponent', () => {
     await fixture.whenStable();
     await new Promise((resolve) => setTimeout(resolve));
     expect(bed.heard[1]).toBe(
-      'In the period: 41 beans, All time, since March 2019, by Roast date.',
+      'In the period: 41 beans, All time, since March 2019, by roast date.',
     );
+  });
+
+  it('takes the last choice of beans while the one before is still being saved', async () => {
+    await render('beans');
+    const saves: ((saved: boolean) => void)[] = [];
+    bed.change.and.callFake(
+      () => new Promise<boolean>((resolve) => saves.push(resolve)),
+    );
+    const radios = () =>
+      element().querySelectorAll<HTMLElement>('[role=radio]');
+
+    radios()[1].click();
+    await fixture.whenStable();
+    expect(radios()[1].getAttribute('aria-checked')).toBe('true');
+
+    radios()[0].click();
+    await fixture.whenStable();
+    expect(bed.change.calls.allArgs()).toEqual([
+      [{ statistics: { bean_scope: 'active' } }],
+      [{ statistics: { bean_scope: 'range' } }],
+    ]);
+    expect(radios()[0].getAttribute('aria-checked')).toBe('true');
+    saves.forEach((save) => save(true));
   });
 
   it('shows only the cards in the preview, their tables closed', async () => {
@@ -227,7 +262,7 @@ describe('StatisticSectionComponent', () => {
       expect(history.querySelector('.series-name')?.textContent).toBe('V60');
       expect(
         history.querySelector('.series .visually-hidden')?.textContent,
-      ).toBe('V60: 7 brews, all in March 2026.');
+      ).toBe('V60: 7 brews of 2026, all in March.');
     });
 
     it('takes the level of its title from the page', async () => {

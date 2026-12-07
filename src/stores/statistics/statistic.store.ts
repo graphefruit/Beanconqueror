@@ -7,6 +7,7 @@ import { BeanUsageStore } from '../beans/bean-usage.store';
 import { BeanStore } from '../beans/bean.store';
 import { BrewStatsStore } from '../brews/brew-stats.store';
 import {
+  addedInPeriod,
   BrewFact,
   BrewGroup,
   brewTotals,
@@ -29,6 +30,7 @@ import { PreparationStore } from '../preparations/preparation.store';
 import { RoastingMachineStore } from '../roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../settings/settings.store';
 import {
+  beanScopeOf,
   cardOrder,
   CardPlace,
   STATISTIC_CARDS,
@@ -110,7 +112,7 @@ export class StatisticStore {
 
   private readonly statistics = computed(() => this.settings().statistics);
   public readonly beanScope = computed((): StatisticBeanScope =>
-    this.statistics().bean_scope === 'active' ? 'active' : 'range',
+    beanScopeOf(this.statistics()),
   );
   public readonly beanDateField = computed(
     () => this.statistics().bean_date_field,
@@ -165,14 +167,7 @@ export class StatisticStore {
     () => this.statistics().show_archived_preparations !== false,
   );
 
-  /** The grinders with brews in the period, the one used last first. */
-  private readonly millsUsed = computed(() =>
-    shownEquipment(
-      usedNewestFirst(this.brewsInRange(), 'mill'),
-      this.millsByUuid(),
-      this.showArchivedMills(),
-    ),
-  );
+  /** The methods with brews in the period, the one used last first. */
   private readonly preparationsUsed = computed(() =>
     shownEquipment(
       usedNewestFirst(this.brewsInRange(), 'preparation'),
@@ -193,23 +188,35 @@ export class StatisticStore {
   /** The available beans and the grams left of them. */
   public readonly stock = computed(() => beanStock(this.beans(), this.usage()));
 
+  /**
+   * The grinders and preparation methods added in the period, the archived
+   * ones only when they are counted in, as before the redesign. Whether to
+   * count the ones used instead is decided on its own.
+   */
+  private readonly millsAdded = computed(() =>
+    addedInPeriod(this.mills(), this.range(), this.showArchivedMills()),
+  );
+  private readonly preparationsAdded = computed(() =>
+    addedInPeriod(
+      this.preparations(),
+      this.range(),
+      this.showArchivedPreparations(),
+    ),
+  );
+
   /** The numbers the overview shows beside each page. */
   public readonly overview = computed(() => ({
     general: this.cards().general.filter((card) => card.on).length,
     brews: this.brewsInRange().length,
     beans: this.scopedBeans().length,
-    preps: this.preparationsUsed().filter((id) => id !== '').length,
-    mills: this.millsUsed().filter((id) => id !== '').length,
+    preps: this.preparationsAdded(),
+    mills: this.millsAdded(),
   }));
 
-  /**
-   * The numbers of the page General. Grinders and preparation methods count
-   * as the pages Grinders and Preparations chart them: those used in the
-   * period, the archived ones only when they are counted in.
-   */
+  /** The numbers of the page General. */
   public readonly general: Readonly<Record<GeneralCardId, Signal<number>>> = {
-    'general.mills': computed(() => this.overview().mills),
-    'general.preparations': computed(() => this.overview().preps),
+    'general.mills': computed(() => this.millsAdded()),
+    'general.preparations': computed(() => this.preparationsAdded()),
     'general.ground': computed(() => this.totals().groundKg),
     'general.money': computed(() => spentOnBeans(this.beans(), this.range())),
     'general.cups': computed(() => this.totals().brews),

@@ -1,3 +1,5 @@
+import { StatisticBeanScope } from '../../interfaces/settings/iStatisticsSettings';
+
 /** The five pages of the statistics, also the last part of their route. */
 export type StatisticPageId = 'general' | 'brews' | 'beans' | 'preps' | 'mills';
 
@@ -139,4 +141,11 @@ export function cardsSetting(
   return Object.fromEntries(
     order.map((card, index) => [card.id, { pos: index + 1, on: card.on }]),
   );
+}
+
+/** Which beans the page Beans counts; anything but 'active' is the period. */
+export function beanScopeOf(statistics: {
+  readonly bean_scope?: string;
+}): StatisticBeanScope {
+  return statistics.bean_scope === 'active' ? 'active' : 'range';
 }

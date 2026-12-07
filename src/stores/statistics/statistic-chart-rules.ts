@@ -32,7 +32,7 @@ const REST: Readonly<Record<CategoryKind, string>> = {
   country: 'STATISTIC_REST_COUNTRY',
   processing: 'STATISTIC_REST_PROCESSING',
   roaster: 'STATISTIC_REST_ROASTER',
-  rating: 'STATISTIC_REST_COUNTRY',
+  rating: 'STATISTIC_REST_RATING',
   preparation: 'STATISTIC_REST_PREPARATION',
   mill: 'STATISTIC_REST_MILL',
 };
@@ -87,7 +87,10 @@ export function topRows(rows: readonly ChartRow[], count = 5): TopRows {
   };
 }
 
-/** "3 more countries, 6 beans together"; `total` says the sum with its unit. */
+/**
+ * "3 more countries, 6 beans together"; `total` says the sum with its unit.
+ * Ratings add up to nothing, so their line names only the countries.
+ */
 export function restLine(
   kind: CategoryKind,
   rest: { readonly count: number; readonly sum?: number },
@@ -95,7 +98,8 @@ export function restLine(
 ): TranslatedText {
   return {
     key: pluralKey(REST[kind], rest.count),
-    params: { count: rest.count, total },
+    params:
+      kind === 'rating' ? { count: rest.count } : { count: rest.count, total },
   };
 }
 
@@ -127,12 +131,14 @@ export function chartSummary(
 
 /**
  * The sentence above a chart over time: the total, the highest and the last
- * value. `points` are in time order, labelled as the sentence says them.
+ * value, each with its unit (`amount`); the last only once when it is the
+ * highest. `points` are in time order, labelled as the sentence says them.
  */
 export function seriesSummary(
   points: readonly ChartRow[],
   unit: 'month' | 'day',
   total: TranslatedText,
+  amount: (value: number) => TranslatedText,
 ): TranslatedText {
   if (points.length === 0) {
     return EMPTY;
@@ -141,20 +147,27 @@ export function seriesSummary(
     point.value > best.value ? point : best,
   );
   const last = points[points.length - 1];
-  return {
-    key: pluralKey(
-      unit === 'month' ? 'STATISTIC_SAY_MONTHS' : 'STATISTIC_SAY_DAYS',
-      points.length,
-    ),
-    params: {
-      total,
-      count: points.length,
-      top: top.label,
-      value: top.value,
-      last: last.label,
-      lastValue: last.value,
-    },
+  const prefix =
+    unit === 'month' ? 'STATISTIC_SAY_MONTHS' : 'STATISTIC_SAY_DAYS';
+  const said = {
+    total,
+    count: points.length,
+    top: top.label,
+    value: amount(top.value),
   };
+  if (points.length > 1 && top === last) {
+    return { key: `${prefix}_LAST`, params: said };
+  }
+  return {
+    key: pluralKey(prefix, points.length),
+    params: { ...said, last: last.label, lastValue: amount(last.value) },
+  };
+}
+
+/** The year all `times` lie in, to name it once; undefined across years. */
+export function oneYear(times: readonly number[]): string | undefined {
+  const years = new Set(times.map((time) => moment.unix(time).format('YYYY')));
+  return years.size === 1 ? [...years][0] : undefined;
 }
 
 /** A day with brews: its time and how many. */
