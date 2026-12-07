@@ -74,25 +74,23 @@ function scaleRows(page: Page) {
   });
 }
 
-/** What the rows of the scales show: the name, below it role and state. */
-function scaleRowTexts(page: Page) {
-  return devicePage(page).locator('ion-item[data-pane-page^="waage-"]');
-}
-
 test('two scales are listed with their role, and "Use for" swaps the roles with undo', async ({
   page,
 }) => {
   await startOnSettings(page, withTwoScales, 'Devices');
   await openDevicePage(page, 'Scale');
 
-  await expect(scaleRowTexts(page)).toHaveText([
-    /Decent Scale\s*for everything · not connected/,
-    /LUNAR-F\s*for Filter · not connected/,
-  ]);
   await expect(scaleRows(page)).toHaveCount(2);
+  await expect(scaleRows(page).nth(0)).toHaveAccessibleName(
+    'Decent Scale, for everything, not connected',
+  );
   await expect(scaleRows(page).nth(1)).toHaveAccessibleName(
     'LUNAR-F, for Filter, not connected',
   );
+  // Below the name: role and state, the state only as a word.
+  await expect(
+    devicePage(page).getByText('for Filter · not connected'),
+  ).toBeVisible();
   await expect(
     devicePage(page).getByRole('button', { name: 'Add a second scale' }),
   ).toHaveCount(0);
@@ -206,10 +204,13 @@ test('a scale an older version switched to takes the role of the scale it replac
   );
   await openDevicePage(page, 'Scale');
 
-  await expect(scaleRowTexts(page)).toHaveText([
-    /LUNAR-G\s*for everything · not connected/,
-    /LUNAR-F\s*for Filter · not connected/,
-  ]);
+  await expect(scaleRows(page)).toHaveCount(2);
+  await expect(scaleRows(page).nth(0)).toHaveAccessibleName(
+    'LUNAR-G, for everything, not connected',
+  );
+  await expect(scaleRows(page).nth(1)).toHaveAccessibleName(
+    'LUNAR-F, for Filter, not connected',
+  );
   // Read, not written: the stored setups stay as the older version left them.
   expect(await storedSetting(page, 'scale_setups')()).toEqual([
     { id: E, role: 'all' },
