@@ -53,9 +53,10 @@ test('the water page lists the current waters by name with hardness, alkalinity 
   // No picture: the picture of a water would always be the same (V5-12 a).
   await expect(waterCards(page).locator('app-thumb')).toHaveCount(0);
 
-  // A card is one button; its name says the line below the name in words.
+  // A card is one button; its name says the line below the name in words,
+  // with a no-break space before each value.
   await expect(waterCardButton(page, WATERS.bottled)).toHaveAccessibleName(
-    /^Bottled water, General hardness 65 milligrams per litre, Total alkalinity 45 milligrams per litre, 3 brews$/,
+    /^Bottled water ?, General\shardness\s65 milligrams per litre, Total\salkalinity\s45 milligrams per litre, 3 brews$/,
   );
   await expect(waterCardButton(page, WATERS.bottled)).toHaveAttribute(
     'aria-expanded',

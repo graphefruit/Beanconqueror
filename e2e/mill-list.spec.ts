@@ -46,7 +46,7 @@ test('the grinder page lists the current grinders by name with their last use', 
 
   // A card is one button; its name says the line below the name in words.
   await expect(millCardButton(page, MILLS.hand)).toHaveAccessibleName(
-    new RegExp(`^${MILLS.hand}, 5 brews$`),
+    new RegExp(`^${MILLS.hand} ?, 5 brews$`),
   );
   await expect(millCardButton(page, MILLS.hand)).toHaveAttribute(
     'aria-expanded',

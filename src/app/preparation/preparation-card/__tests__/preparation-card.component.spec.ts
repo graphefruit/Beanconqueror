@@ -103,9 +103,9 @@ describe('PreparationCardComponent', () => {
   it('shows the style, the brews and the last use below the name, said as one name', () => {
     expect(sub()).toBe('Handfilter · 412 Brühungen · heute');
     expect(element().querySelector('.sentence')).toBeNull();
-    expect(
-      element().querySelector('button.head').getAttribute('aria-label'),
-    ).toBe('V60 02, Handfilter, 412 Brühungen, heute');
+    expect(element().querySelector('.title').textContent).toBe(
+      'V60 02, Handfilter, 412 Brühungen, heute',
+    );
     expect(element().querySelector('app-card-actions')).toBeNull();
     expect(
       element().querySelector('[data-preparation]') ??
@@ -133,9 +133,9 @@ describe('PreparationCardComponent', () => {
       await settle();
 
       expect(sub()).toBe('Handfilter · 412 Brühungen · 26. Feb 2024');
-      expect(
-        element().querySelector('button.head').getAttribute('aria-label'),
-      ).toBe('V60 02, Handfilter, 412 Brühungen, 26. February 2024');
+      expect(element().querySelector('.title').textContent).toBe(
+        'V60 02, Handfilter, 412 Brühungen, 26. February 2024',
+      );
     } finally {
       moment.locale(locale);
     }
@@ -202,9 +202,9 @@ describe('PreparationCardComponent', () => {
     powers.set(new Map([['v60', 'off']]));
     await settle();
     expect(sub()).toBe('Sanremo YOU · Standby · 412 Brühungen · heute');
-    expect(
-      element().querySelector('button.head').getAttribute('aria-label'),
-    ).toContain(', im Archiv');
+    expect(element().querySelector('.title').textContent).toContain(
+      ', im Archiv',
+    );
   });
 
   it('names Barista as the main action with a Sanremo YOU', async () => {

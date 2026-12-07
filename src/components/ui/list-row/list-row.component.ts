@@ -34,12 +34,10 @@ import { chevronDownOutline } from 'ionicons/icons';
   },
   template: `
     <!-- The button is named by its title and by \`said\`, the values in
-         words, in one name: a hidden text of its own would be a block to
-         the browser, with a space before its comma. -->
+         words; what is only shown is hidden from screen readers. -->
     <button
       type="button"
       class="head"
-      [attr.aria-label]="name()"
       [attr.aria-expanded]="current() === undefined ? expanded() : null"
       [attr.aria-current]="current() ? 'true' : null"
       [attr.aria-controls]="expanded() ? panelId() : null"
@@ -53,7 +51,7 @@ import { chevronDownOutline } from 'ionicons/icons';
           <!-- Words apart, so that only one wider than its line is
                hyphenated; a line break here would add a space. -->
           <!-- prettier-ignore -->
-          <span class="title"><span class="first">{{ words().first }}</span>@for (word of words().rest; track $index) {{{ ' ' }}<span class="word">{{ word }}</span>}</span>
+          <span class="title"><span class="first">{{ words().first }}</span>@for (word of words().rest; track $index) {{{ ' ' }}<span class="word">{{ word }}</span>}<span class="visually-hidden">{{ said() }}</span></span>
           @if (side()) {
             <span class="side" aria-hidden="true">{{ side() }}</span>
           }
@@ -101,8 +99,6 @@ export class ListRowComponent {
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();
-
-  protected readonly name = computed(() => `${this.title()}${this.said()}`);
 
   protected readonly words = computed(() => {
     const [first, ...rest] = this.title().split(' ');
