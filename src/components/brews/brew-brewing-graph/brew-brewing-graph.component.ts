@@ -1046,6 +1046,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       return;
     }
     this.showSeriesIn(renderer);
+    // The form's graph lies hidden underneath; drawing it too costs the visible one frames.
+    this.renderer?.setPaused(true);
     this.updateChart();
   }
 
@@ -1053,10 +1055,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     this.maximizedRenderer?.resize(width, height);
   }
 
-  /** Lets go of the graph of the maximized view. */
+  /** Lets go of the graph of the maximized view; the form's graph draws again. */
   public closeMaximized(): void {
     this.maximizedRenderer?.destroy();
     this.maximizedRenderer = null;
+    this.renderer?.setPaused(false);
   }
 
   /** Redraws the live graph at the given size, e.g. on the barista page. */
@@ -2145,6 +2148,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         const power = Math.pow(10, decimalPlaces);
         return Math.floor(rand * power) / power;
       };
+      // Pressure and temperature wander like a real reading instead of jumping
+      // across the whole axis every 100 ms.
+      const wander = (value: number, max: number): number => {
+        const step =
+          (crypto.getRandomValues(new Uint8Array(1))[0] / 255 - 0.5) * 0.6;
+        return Math.min(max, Math.max(0, value + step));
+      };
+      pressure = genRand(0, 16, 2);
+      temperature = genRand(0, 90, 2);
       this.graphTimerTest = setInterval(() => {
         flow = Math.floor(
           (crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8)) * 11,
@@ -2153,12 +2165,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           (crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8)) * 11,
         );
         weight = weight + genRand(0.1, 2, 2);
-        pressure = Math.floor(
-          (crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8)) * 16,
-        );
-        temperature = Math.floor(
-          (crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8)) * 90,
-        );
+        pressure = wander(pressure, 16);
+        temperature = wander(temperature, 90);
         if (spokenBrewValues(this.settings).weight) {
           this.textToSpeech.speak(weight.toString());
         }
