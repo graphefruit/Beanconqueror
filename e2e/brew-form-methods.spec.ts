@@ -38,8 +38,13 @@ const heading = (page: Page, name: string) =>
   page.getByRole('heading', { name, exact: true, level: 2 });
 const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true });
-/** The machine group of the form, named with a comma where it shows a dot. */
+/**
+ * The machine group of the form, named with a comma where it shows a dot: a
+ * region named by the first line of its card, no heading (V5 T6).
+ */
 const SANREMO_GROUP = 'Machine, Sanremo YOU';
+const machineGroup = (page: Page) =>
+  page.getByRole('region', { name: SANREMO_GROUP, exact: true });
 const deviceChip = (page: Page) =>
   page.getByRole('img', { name: /^Device connection: / });
 
@@ -108,7 +113,7 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   // A connected machine is a block right before the first measured field, the time; the
   // toolbar shows its connection in the add and the edit form alike.
   const sanremo = kind === 'sanremo';
-  await shown(heading(page, SANREMO_GROUP), sanremo);
+  await shown(machineGroup(page), sanremo);
   await shown(page.getByRole('radiogroup', { name: 'Mode' }), sanremo);
   if (sanremo) {
     // A new brew only records until the program is chosen.
@@ -117,7 +122,7 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
     ).toBeChecked();
     await expectAbove(page, [
       brewField(page, 'Brew Temperature'),
-      heading(page, SANREMO_GROUP),
+      machineGroup(page),
       brewField(page, 'Time'),
     ]);
   }
@@ -222,7 +227,7 @@ test.describe('the Sanremo YOU check', () => {
     await startWithFirstBrew(page, BREW_TEST_START, (data) => {
       addSanremo(data);
     });
-    const machine = heading(page, SANREMO_GROUP);
+    const machine = machineGroup(page);
 
     // Switched on or off it answers, and the form shows the machine; the chip says when it is off.
     await openAdd(page);

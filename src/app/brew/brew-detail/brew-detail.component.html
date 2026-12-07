@@ -17,7 +17,7 @@
       <div class="last-item"></div>
     </ion-card>
   }
-  @if(data()?.preparationDeviceBrew?.type === PreparationDeviceType.SANREMO_YOU) {
+  @if(machineShown()) {
     <ion-card class="popover" style="display:flex; flex-direction: column;">
       <ion-item lines="none">
         <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{"PREPARATION_DEVICE.TYPE_SANREMO_YOU.TITLE" | translate }}</span>

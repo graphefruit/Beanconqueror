@@ -320,6 +320,18 @@ describe('BrewDetailComponent field order', () => {
     expect(graph().flow()).toBe(flow);
   });
 
+  // Fields on one surface: a new card only where the machine stands between.
+  it('keeps the fields in one card without a machine between them', () => {
+    expect(
+      (
+        component as unknown as { brewFields: Signal<BrewFieldLayout> }
+      ).brewFields(),
+    ).toContain('blocks');
+    expect(
+      fixture.nativeElement.querySelectorAll('ion-card.brew-fields').length,
+    ).toBe(1);
+  });
+
   it('shows the graph of a brew that has one, whatever fields are switched on', () => {
     for (const key of Object.keys(settings.manage_parameters)) {
       (settings.manage_parameters as unknown as Record<string, boolean>)[key] =
@@ -513,5 +525,9 @@ describe('BrewDetailComponent field order', () => {
     await shown.whenStable();
 
     expect(shown.nativeElement.textContent).toContain('Place 12');
+    // The machine stands between the fields before and after it.
+    expect(
+      shown.nativeElement.querySelectorAll('ion-card.brew-fields').length,
+    ).toBe(2);
   });
 });

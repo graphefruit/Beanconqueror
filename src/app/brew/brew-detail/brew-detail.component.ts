@@ -225,8 +225,22 @@ export class BrewDetailComponent {
       preparation,
     );
   });
-  /** The fields before and after the blocks of machine and graph. */
-  protected readonly fields = computed(() => aroundBlocks(this.brewFields()));
+  /** The machine of a Sanremo brew stands among the fields. */
+  protected readonly machineShown = computed(
+    () =>
+      this.data()?.preparationDeviceBrew?.type ===
+      PreparationDeviceType.SANREMO_YOU,
+  );
+  /**
+   * The fields before and after the machine; without it they are one card,
+   * as in the form (V5 T6 point 4).
+   */
+  protected readonly fields = computed(() => {
+    const around = aroundBlocks(this.brewFields());
+    return this.machineShown()
+      ? around
+      : { before: [], after: [...around.before, ...around.after] };
+  });
 
   constructor() {
     this.drawCuppingChart();
@@ -543,7 +557,6 @@ export class BrewDetailComponent {
 
   protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;
   protected readonly MILL_FUNCTION_PIPE_ENUM = MILL_FUNCTION_PIPE_ENUM;
-  protected readonly PreparationDeviceType = PreparationDeviceType;
   protected readonly PREPARATION_DEVICE_TYPE_ENUM = PreparationDeviceType;
   protected readonly SanremoYOUMode = SanremoYOUMode;
 }
