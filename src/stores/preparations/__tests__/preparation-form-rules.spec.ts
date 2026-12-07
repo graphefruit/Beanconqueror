@@ -2,14 +2,15 @@ import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { brewFieldSummary } from '../../brews/brew-field-summary-rules';
 import {
   draftChanged,
-  fieldNameKey,
+  draftFieldSummary,
   newPreparationDraft,
   PreparationDraft,
   preparationDraft,
   presetFields,
-  presetSummary,
+  presetFieldSummary,
   savedPreparation,
   toggledTool,
   TOOL_CHIPS_MAX,
@@ -19,6 +20,8 @@ import {
   toolSuggestions,
   toolSummary,
   withChosenTools,
+  withOwnFields,
+  withPreset,
   withStoredTools,
   withType,
 } from '../preparation-form-rules';
@@ -386,62 +389,90 @@ describe('savedPreparation', () => {
   });
 });
 
-describe('presetSummary', () => {
-  it('counts the fields of a preset and names the first six, the rest as a number', () => {
-    expect(presetSummary('minimal', S.POUR_OVER)).toEqual({
-      count: 8,
-      shown: [
-        'mill',
-        'grind_size',
-        'grind_weight',
+describe('the fields a new method records', () => {
+  let template: Settings;
+
+  beforeEach(() => {
+    template = new Settings();
+    template.manage_parameters.set_last_coffee_brew = true;
+  });
+
+  it('counts the fields of a preset with bean and method, and the preset ones', () => {
+    const summary = presetFieldSummary('minimal', S.POUR_OVER, template);
+
+    expect(summary.inForm).toBe(
+      presetFields('minimal', S.POUR_OVER).length + 2,
+    );
+    expect(summary.total).toBe(26);
+    // The defaults preset grinder, grind size, dose, water and temperature
+    // and the time; rating and note are not taken over.
+    expect([...summary.prefilled].sort() as string[]).toEqual(
+      [
+        'bean_type',
         'brew_quantity',
         'brew_temperature',
         'brew_time',
-      ],
-      more: 2,
-    });
-  });
-
-  it('names all fields of a preset with six or fewer', () => {
-    const fields = presetFields('minimal', S.PERCOLATION);
-
-    expect(fields.length).toBeLessThanOrEqual(7);
-    expect(presetSummary('minimal', S.PERCOLATION).more).toBe(
-      Math.max(0, fields.length - 6),
+        'grind_size',
+        'grind_weight',
+        'mill',
+      ].sort(),
     );
   });
 
-  it('has no fields of its own for "As template"', () => {
-    expect(presetSummary('template', S.ESPRESSO)).toEqual({
-      count: undefined,
-      shown: [],
-      more: 0,
-    });
-  });
-});
+  it('counts the fields of the template for "As template"', () => {
+    template.manage_parameters.tds = true;
 
-describe('fieldNameKey', () => {
-  it('names a field by its short key', () => {
-    expect(fieldNameKey('grind_weight', S.POUR_OVER)).toBe(
-      'PREPARATION_FORM_FIELD_GRIND_WEIGHT',
+    expect(presetFieldSummary('template', S.POUR_OVER, template)).toEqual(
+      brewFieldSummary(template, false),
     );
   });
 
-  it('names bloom, yield and profile as the style calls them', () => {
-    expect(fieldNameKey('coffee_blooming_time', S.ESPRESSO)).toBe(
-      'PREPARATION_FORM_FIELD_COFFEE_BLOOMING_TIME_ESPRESSO',
+  it('follows the fields changed on their page while adding, until another preset is chosen', () => {
+    const own = savedPreparation(
+      newPreparationDraft(T.V60, 'V60'),
+      storedPreparation(''),
+      template,
     );
-    expect(fieldNameKey('brew_beverage_quantity', S.ESPRESSO)).toBe(
-      'PREPARATION_FORM_FIELD_BREW_BEVERAGE_QUANTITY_ESPRESSO',
+    own.manage_parameters.tds = true;
+    const draft = withOwnFields(newPreparationDraft(T.V60, 'V60'), own);
+
+    expect(draftFieldSummary(draft, template).inForm).toBe(
+      presetFieldSummary('minimal', S.POUR_OVER, template).inForm + 1,
     );
-    expect(fieldNameKey('pressure_profile', S.POUR_OVER)).toBe(
-      'PREPARATION_FORM_FIELD_PRESSURE_PROFILE_POUR_OVER',
+    expect(
+      savedPreparation(draft, storedPreparation(''), template).manage_parameters
+        .tds,
+    ).toBeTrue();
+
+    const other = withPreset(draft, 'all');
+    expect(other.fields).toBeUndefined();
+    expect(draftFieldSummary(other, template)).toEqual(
+      presetFieldSummary('all', S.POUR_OVER, template),
     );
-    expect(fieldNameKey('pressure_profile', S.FULL_IMMERSION)).toBe(
-      'PREPARATION_FORM_FIELD_PRESSURE_PROFILE',
+  });
+
+  it('takes only the fields of the method from their page, as a copy', () => {
+    const own = savedPreparation(
+      newPreparationDraft(T.V60, 'V60'),
+      storedPreparation(''),
+      template,
     );
-    expect(fieldNameKey('coffee_blooming_time', S.POUR_OVER)).toBe(
-      'PREPARATION_FORM_FIELD_COFFEE_BLOOMING_TIME',
+    own.name = 'changed elsewhere';
+
+    const draft = withOwnFields(newPreparationDraft(T.V60, 'V60'), own);
+    own.manage_parameters.tds = true;
+
+    expect(draft.name).toBe('V60');
+    expect(draft.fields?.manage_parameters.tds).toBeFalse();
+    expect(Object.keys(draft.fields).sort()).toEqual(
+      [
+        'brew_order',
+        'default_last_coffee_parameters',
+        'manage_parameters',
+        'repeat_coffee_parameters',
+        'use_custom_parameters',
+        'visible_list_view_parameters',
+      ].sort(),
     );
   });
 });

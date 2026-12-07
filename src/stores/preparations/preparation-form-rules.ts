@@ -5,6 +5,10 @@ import { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewPara
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationTool } from '../../interfaces/preparation/iPreparationTool';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import {
+  brewFieldSummary,
+  BrewFieldSummary,
+} from '../brews/brew-field-summary-rules';
 import { DeepReadonly } from '../core/read-only';
 import { isVessel, presetStyleOf, styleOf } from './preparation-type-rules';
 
@@ -30,6 +34,8 @@ export interface PreparationDraft {
   tools: IPreparationTool[];
   /** Only when adding; undefined leaves the fields as they are. */
   preset: CapturePreset | undefined;
+  /** Only when adding: the fields as changed on their page, instead of the preset's. */
+  fields?: OwnFields;
 }
 
 type FieldKey = keyof IManageBrewParameter;
@@ -38,7 +44,7 @@ type FieldKey = keyof IManageBrewParameter;
  * The fields a preset can switch, in the order of the brew form. Bean and
  * method are always recorded; `set_last_coffee_brew` is no field.
  */
-export const FORM_FIELDS: readonly FieldKey[] = [
+const FORM_FIELDS: readonly FieldKey[] = [
   'mill',
   'grind_size',
   'mill_speed',
@@ -141,51 +147,6 @@ export const CAPTURE_PRESETS: readonly CapturePreset[] = [
   'all',
   'template',
 ];
-
-/** Fields a preset row names before "and 2 more fields". */
-const NAMED_FIELDS = 6;
-
-/**
- * A preset as its row tells it: the number of fields, the first six by name
- * and how many more. "As template" has no fields of its own.
- */
-export function presetSummary(
-  preset: CapturePreset,
-  style: PREPARATION_STYLE_TYPE,
-): { count: number | undefined; shown: FieldKey[]; more: number } {
-  if (preset === 'template') {
-    return { count: undefined, shown: [], more: 0 };
-  }
-  const fields = presetFields(preset, style);
-  return {
-    count: fields.length,
-    shown: fields.slice(0, NAMED_FIELDS),
-    more: Math.max(0, fields.length - NAMED_FIELDS),
-  };
-}
-
-/** Fields named after the style: bloom or pre-infusion, beverage or yield, pour method or pressure profile. */
-const NAMED_BY_STYLE: Partial<
-  Record<FieldKey, readonly PREPARATION_STYLE_TYPE[]>
-> = {
-  coffee_blooming_time: [PREPARATION_STYLE_TYPE.ESPRESSO],
-  brew_beverage_quantity: [PREPARATION_STYLE_TYPE.ESPRESSO],
-  pressure_profile: [
-    PREPARATION_STYLE_TYPE.ESPRESSO,
-    PREPARATION_STYLE_TYPE.POUR_OVER,
-  ],
-};
-
-/** Text key of the short name of a field, as the style calls it. */
-export function fieldNameKey(
-  key: FieldKey,
-  style: PREPARATION_STYLE_TYPE,
-): string {
-  const base = `PREPARATION_FORM_FIELD_${key.toUpperCase()}`;
-  return NAMED_BY_STYLE[key]?.includes(style)
-    ? `${base}_${style === PREPARATION_STYLE_TYPE.POUR_OVER ? 'POUR_OVER' : style}`
-    : base;
-}
 
 /** The form of a new method of `type`, named as the type is in the language. */
 export function newPreparationDraft(
@@ -468,7 +429,7 @@ function presetParameters(
   preset: CapturePreset,
   style: PREPARATION_STYLE_TYPE,
   template: FieldTemplate,
-): Partial<IPreparation> {
+): Partial<OwnFields> {
   if (preset === 'template') {
     return { use_custom_parameters: false };
   }
@@ -490,11 +451,89 @@ function presetParameters(
   return { ...sets, use_custom_parameters: true };
 }
 
+/** The own fields of a method and whether it uses them. */
+export type OwnFields = Pick<
+  IPreparation,
+  keyof FieldTemplate | 'use_custom_parameters'
+>;
+
+const OWN_FIELDS: readonly (keyof OwnFields)[] = [
+  'use_custom_parameters',
+  'manage_parameters',
+  'default_last_coffee_parameters',
+  'visible_list_view_parameters',
+  'repeat_coffee_parameters',
+  'brew_order',
+];
+
+/** The draft with another preset, whose fields replace any changed ones. */
+export function withPreset(
+  draft: PreparationDraft,
+  preset: CapturePreset,
+): PreparationDraft {
+  return { ...draft, preset, fields: undefined };
+}
+
+/**
+ * The draft with the fields of `preparation` as the page of the fields left
+ * them while adding: a copy, so later changes there do not reach the draft.
+ */
+export function withOwnFields(
+  draft: PreparationDraft,
+  preparation: DeepReadonly<OwnFields>,
+): PreparationDraft {
+  const fields = Object.fromEntries(
+    OWN_FIELDS.map((key) => [key, preparation[key]]),
+  );
+  return { ...draft, fields: structuredClone(fields) as OwnFields };
+}
+
+/**
+ * What the form of a new method records with `preset` as `brewFieldSummary`
+ * counts it; "As template" counts the template's fields.
+ */
+export function presetFieldSummary(
+  preset: CapturePreset,
+  style: PREPARATION_STYLE_TYPE,
+  template: FieldTemplate,
+): BrewFieldSummary {
+  return ownFieldSummary(
+    presetParameters(preset, style, template),
+    style,
+    template,
+  );
+}
+
+/** What the form of the new method of `draft` records. */
+export function draftFieldSummary(
+  draft: PreparationDraft,
+  template: FieldTemplate,
+): BrewFieldSummary {
+  return draft.fields
+    ? ownFieldSummary(draft.fields, draft.style_type, template)
+    : presetFieldSummary(
+        draft.preset ?? 'template',
+        draft.style_type,
+        template,
+      );
+}
+
+function ownFieldSummary(
+  fields: Partial<OwnFields>,
+  style: PREPARATION_STYLE_TYPE,
+  template: FieldTemplate,
+): BrewFieldSummary {
+  return brewFieldSummary(
+    fields.use_custom_parameters === true ? (fields as OwnFields) : template,
+    style === PREPARATION_STYLE_TYPE.ESPRESSO,
+  );
+}
+
 /**
  * The method "Save" stores: `base` (the stored method, a copy, or a new
  * method) with the fields of the form, so fields the form does not show stay
  * as they are. A preset chosen when adding sets the own fields once from
- * `template`.
+ * `template`, unless they were changed on their page.
  */
 export function savedPreparation(
   draft: PreparationDraft,
@@ -508,8 +547,10 @@ export function savedPreparation(
     type: draft.type,
     style_type: draft.style_type,
     tools: structuredClone(draft.tools),
-    ...(draft.preset === undefined
-      ? {}
-      : presetParameters(draft.preset, draft.style_type, template)),
+    ...(draft.fields
+      ? structuredClone(draft.fields)
+      : draft.preset === undefined
+        ? {}
+        : presetParameters(draft.preset, draft.style_type, template)),
   };
 }
