@@ -110,8 +110,16 @@ interface AmountRow {
   readonly short: string;
   /** The unit as shown; nothing while it is unknown. */
   readonly unit: string;
+  /**
+   * The name of the field, "Calcium, milligrams per litre", in an element
+   * of its own: Ionic takes the names of a field once, so they point to
+   * elements whose text follows the unit.
+   */
+  readonly nameId: string;
   readonly said: string;
-  readonly hint: { readonly id: string; readonly text: string } | undefined;
+  /** Where the alkalinity tells of the SCA recommendation; the others none. */
+  readonly hintId: string | null;
+  readonly hint: string | undefined;
 }
 
 /**
@@ -429,14 +437,13 @@ export class WaterFormComponent implements OnInit {
       label,
       short: short ? this.words.t(short) : '',
       unit,
+      nameId: `${id}-name`,
       said: unit ? `${label}, ${this.unitHeard(key)}` : label,
+      hintId: field === 'total_alkalinity' ? `${id}-hint` : null,
       hint: sca
-        ? {
-            id: `${id}-hint`,
-            text: this.words.t(
-              sca === 'above' ? 'WATER_KH_ABOVE_SCA' : 'WATER_KH_BELOW_SCA',
-            ),
-          }
+        ? this.words.t(
+            sca === 'above' ? 'WATER_KH_ABOVE_SCA' : 'WATER_KH_BELOW_SCA',
+          )
         : undefined,
     };
   }

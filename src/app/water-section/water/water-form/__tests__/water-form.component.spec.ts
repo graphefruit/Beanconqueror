@@ -42,7 +42,13 @@ interface FormView {
   sections(): {
     unit: string;
     unitSaid: string;
-    rows: { field: string; unit: string; said: string }[];
+    rows: {
+      field: string;
+      id: string;
+      unit: string;
+      said: string;
+      nameId: string;
+    }[];
   }[];
 }
 
@@ -365,11 +371,16 @@ describe('WaterFormComponent', () => {
       // Each field is named with its unit in words (V4 K3).
       expect(rows[2].said).toBe('Total dissolved solids, parts per million');
       expect(rows[3].said).toBe('Calcium');
-      const tds = element().querySelector<HTMLElement>(
-        `ion-input[aria-label="Total dissolved solids, parts per million"]`,
+      // Named by an element whose text follows the unit: Ionic takes the
+      // names of a field once.
+      const tds = element().querySelector<HTMLElement>(`#${rows[2].nameId}`);
+      expect(tds?.textContent).toBe(
+        'Total dissolved solids, parts per million',
       );
+      const field = element().querySelector<HTMLElement>(`#${rows[2].id}`);
+      expect(field?.getAttribute('aria-labelledby')).toBe(rows[2].nameId);
       expect(
-        tds?.closest('.amount')?.querySelector('.amount-unit')?.textContent,
+        field?.closest('.amount')?.querySelector('.amount-unit')?.textContent,
       ).toBe('ppm');
       // One unit row for each group, said with what it chooses.
       expect(form().sections()[0].unitSaid).toBe(
@@ -473,14 +484,17 @@ describe('WaterFormComponent', () => {
       fixture.detectChanges();
       const hint = element().querySelector<HTMLElement>('.hint');
       expect(hint?.textContent?.trim()).toBe('KH above the SCA recommendation');
-      const field = element().querySelector<HTMLElement>(
+      // Described by the hint even before it shows: Ionic reads it once.
+      const fields = element().querySelectorAll<HTMLElement>(
         'ion-input[aria-describedby]',
       );
-      expect(field?.getAttribute('aria-describedby')).toBe(hint?.id);
+      expect(fields.length).toBe(1);
+      expect(fields[0].getAttribute('aria-describedby')).toBe(hint?.id);
 
       type({ total_alkalinity: '60' });
       fixture.detectChanges();
       expect(element().querySelector('.hint')).toBeNull();
+      expect(fields[0].getAttribute('aria-describedby')).toBe(hint?.id);
     });
   });
 

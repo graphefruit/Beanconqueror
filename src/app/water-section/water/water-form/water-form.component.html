@@ -88,13 +88,14 @@
                 <small>{{ row.short }}</small>
               }
             </span>
+            <span class="visually-hidden" [id]="row.nameId">{{ row.said }}</span>
             <span class="amount-in">
               <ion-input
                 class="bq-field"
                 inputmode="decimal"
                 [id]="row.id"
-                [attr.aria-label]="row.said"
-                [attr.aria-describedby]="row.hint?.id ?? null"
+                [attr.aria-labelledby]="row.nameId"
+                [attr.aria-describedby]="row.hintId"
                 [formField]="waterForm[row.field]"
               />
               <span class="amount-unit" aria-hidden="true">{{ row.unit }}</span>
@@ -107,9 +108,9 @@
             </button>
           }
           @if (row.hint; as hint) {
-            <p class="hint" [id]="hint.id">
+            <p class="hint" [id]="row.hintId">
               <ion-icon name="information-circle-outline" aria-hidden="true" />
-              <span>{{ hint.text }}</span>
+              <span>{{ hint }}</span>
             </p>
           }
         }
