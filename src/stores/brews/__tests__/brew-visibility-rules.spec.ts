@@ -7,7 +7,6 @@ import {
   brewFieldVisible,
   clearsHiddenValue,
   dripTimerShown,
-  EDITED_BREW_KEEPS,
   hasActivePreparationTools,
   hasChoosableWater,
   hasPreparationDevice,
@@ -66,22 +65,6 @@ describe('brew visibility rules', () => {
         expect(clearsHiddenValue(only(key), key, new Set())).toBeFalse();
       });
     }
-
-    it('keeps every time and quantity of an edited brew, whatever its fields show', () => {
-      for (const key of [
-        'brew_time',
-        'coffee_first_drip_time',
-        'coffee_blooming_time',
-        'brew_temperature_time',
-        'brew_quantity',
-        'brew_beverage_quantity',
-      ] as const) {
-        expect(clearsHiddenValue(only(), key, EDITED_BREW_KEEPS))
-          .withContext(key)
-          .toBeFalse();
-      }
-      expect(clearsHiddenValue(only(), 'note', EDITED_BREW_KEEPS)).toBeTrue();
-    });
 
     it('empties a hidden field that nothing measured', () => {
       expect(

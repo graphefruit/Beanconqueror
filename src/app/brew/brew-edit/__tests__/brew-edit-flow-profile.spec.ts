@@ -1,7 +1,6 @@
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { UIAlert } from '../../../../services/uiAlert';
-import { EDITED_BREW_KEEPS } from '../../../../stores/brews/brew-visibility-rules';
 import { BrewEditComponent } from '../brew-edit.component';
 
 describe('BrewEditComponent flow profile file', () => {
@@ -258,15 +257,19 @@ describe('BrewEditComponent flow profile file', () => {
     expect(component.brew.flow_profile).toBe(STORED_PATH);
   });
 
-  it('keeps every time and quantity of the edited brew when saving', async () => {
+  // Fields switched off since keep their values: editing empties nothing.
+  it('keeps every value of the edited brew when saving', async () => {
+    component.data.note = 'Sweet';
+    component.data.rating = 4;
+
     await component.updateBrew();
 
     const { uiBrewHelper } = component as unknown as {
       uiBrewHelper: { cleanInvisibleBrewData: jasmine.Spy };
     };
-    expect(uiBrewHelper.cleanInvisibleBrewData).toHaveBeenCalledWith(
-      component.data,
-      EDITED_BREW_KEEPS,
+    expect(uiBrewHelper.cleanInvisibleBrewData).not.toHaveBeenCalled();
+    expect(uiBrewStorage.update).toHaveBeenCalledWith(
+      jasmine.objectContaining({ note: 'Sweet', rating: 4 }),
     );
   });
 });

@@ -20,7 +20,7 @@ import { StorageClass } from '../../classes/storageClass';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BeanStore } from '../../stores/beans/bean.store';
-import { EDITED_BREW_KEEPS } from '../../stores/brews/brew-visibility-rules';
+import { MEASURED_BREW_FIELDS } from '../../stores/brews/brew-visibility-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { WaterStore } from '../../stores/waters/water.store';
@@ -373,11 +373,11 @@ describe('UIBrewHelper brew data', () => {
       });
     });
 
-    it('keeps every time and quantity of an edited brew, also when the field is off', () => {
+    it('keeps every time and quantity that was measured, also when the field is off', () => {
       settings.manage_parameters = allParameters(false);
       const brew = link(recordedBrew());
 
-      helper.cleanInvisibleBrewData(brew, EDITED_BREW_KEEPS);
+      helper.cleanInvisibleBrewData(brew, new Set(MEASURED_BREW_FIELDS));
 
       const original = stored(recordedBrew());
       expect(stored(brew)).toEqual({

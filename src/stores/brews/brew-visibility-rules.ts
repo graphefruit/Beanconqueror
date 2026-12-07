@@ -60,17 +60,9 @@ export const MEASURED_BREW_FIELDS = [
 export type MeasuredBrewField = (typeof MEASURED_BREW_FIELDS)[number];
 
 /**
- * What saving an edited brew keeps although its field is off: every time and
- * quantity, which may have been measured before the field was switched off.
- */
-export const EDITED_BREW_KEEPS: ReadonlySet<MeasuredBrewField> = new Set(
-  MEASURED_BREW_FIELDS,
-);
-
-/**
- * Whether saving empties the value of `key`: its field is switched off, and
- * it is not `kept` (measured in this brew, or any time and quantity of an
- * edited brew). With "Start" the timer runs whatever fields are shown.
+ * Whether saving a new brew empties the value of `key`: its field is
+ * switched off, and it is not `kept` (measured in this brew). With "Start"
+ * the timer runs whatever fields are shown.
  */
 export function clearsHiddenValue(
   _parameters: IManageBrewParameter,
