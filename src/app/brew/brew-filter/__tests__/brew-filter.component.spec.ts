@@ -175,6 +175,19 @@ describe('BrewFilterComponent', () => {
     expect(selectLabels()).not.toContain(tools);
   });
 
+  it('asks for the accessories in their select, not for the method', async () => {
+    await open({ method_of_preparation: ['aero'] });
+
+    const select = Array.from(
+      element().querySelectorAll<
+        HTMLElement & { label: string; placeholder: string }
+      >('ion-select'),
+    ).find((each) => each.label === en.BREW_DATA_PREPARATION_METHOD_TOOL);
+    expect(select?.placeholder).toBe(
+      en.BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD_TOOL,
+    );
+  });
+
   it('offers the pressure profiles and the rating up to the best current brew', async () => {
     await open();
 
