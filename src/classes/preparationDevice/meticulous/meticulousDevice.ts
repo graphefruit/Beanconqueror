@@ -4,6 +4,7 @@ import Api, { ActionType } from '@meticulous-home/espresso-api';
 import {
   HistoryEntry,
   HistoryListingEntry,
+  StatusData,
 } from '@meticulous-home/espresso-api/dist/types';
 import { Profile } from '@meticulous-home/espresso-profile';
 import moment from 'moment';
@@ -20,12 +21,10 @@ import { PreparationDevice } from '../preparationDevice';
 import { MeticulousShotData } from './meticulousShotData';
 
 declare var cordova;
-declare var io;
 
 export class MeticulousDevice extends PreparationDevice {
   public static readonly PAGE_SIZE = 20;
 
-  private socket: any = undefined;
   private meticulousShotData: MeticulousShotData = undefined;
   private _isConnected: boolean = false;
   private metApi: Api = undefined;
@@ -189,16 +188,10 @@ export class MeticulousDevice extends PreparationDevice {
     return this._isConnected;
   }
 
+  /** Rejects when the machine does not answer, so the caller can say so. */
   public override async deviceConnected(): Promise<boolean> {
-    const promise = new Promise<boolean>(async (resolve, reject) => {
-      const settings: any = await this.metApi.getSettings();
-      if (settings?.data?.config) {
-        resolve(true);
-      } else {
-        resolve(false);
-      }
-    });
-    return promise;
+    await this.metApi.getSettings();
+    return true;
   }
 
   public getPressure() {
@@ -222,46 +215,32 @@ export class MeticulousDevice extends PreparationDevice {
   }
 
   public disconnectSocket() {
-    if (this.socket !== undefined) {
-      this.socket.disconnect();
-      this.socket = undefined;
-    }
+    this.metApi.disconnectSocket();
     this._isConnected = false;
   }
 
   public connectToSocket(): Promise<boolean> {
-    const promise: Promise<boolean> = new Promise((resolve, reject) => {
-      if (this.socket !== undefined) {
+    return new Promise((resolve) => {
+      if (this.metApi.getSocket() !== undefined) {
         resolve(true);
         return;
       }
-      this.socket = io(this.getPreparation().connectedPreparationDevice.url);
+      this.metApi.connectToSocket();
+      const socket = this.metApi.getSocket();
 
-      this.socket.on('connect', () => {
-        if (this.socket.disconnected) {
+      socket.on('connect', () => {
+        if (socket.disconnected) {
           this.disconnectSocket();
         } else {
           this._isConnected = true;
           resolve(true);
         }
       });
-      this.socket.on('connect_error', (err) => {
+      socket.on('connect_error', () => {
         resolve(false);
         this.disconnectSocket();
       });
-      this.socket.on('status', (data) => {
-        const update = {
-          profile_name: data.profile,
-          status: data.name,
-          shot_time_ms: data.time,
-          pressureSensor_pressure: data.sensors.p,
-          flowSensor_flow: data.sensors.f,
-          loadcell_weight: data.sensors.w,
-          gravimetric_flow: data.sensors.g,
-          display_temp: data.sensors.t,
-          extracting: data.extracting,
-        };
-
+      socket.on('status', (data: StatusData) => {
         if (this.meticulousShotData === undefined) {
           const currentShotData = new MeticulousShotData();
           currentShotData.flow = data.sensors.f;
@@ -289,7 +268,6 @@ export class MeticulousDevice extends PreparationDevice {
         }
       });
     });
-    return promise;
   }
 }
 

@@ -128,8 +128,8 @@ importers:
         specifier: ^0.10.30
         version: 0.10.30
       '@meticulous-home/espresso-api':
-        specifier: ^0.10.12
-        version: 0.10.12
+        specifier: ^0.19.0
+        version: 0.19.0
       '@meticulous-home/espresso-profile':
         specifier: ^0.4.2
         version: 0.4.2
@@ -1327,8 +1327,8 @@ packages:
   '@mediapipe/tasks-genai@0.10.30':
     resolution: {integrity: sha512-lpkUCaFYWwUC0INpbEDKUNTcqYwixz8cX8uh/XmzytszJW6tElhNEV8E65uVwLHM8ykTVBql0PVjBbZI0Y7dXg==}
 
-  '@meticulous-home/espresso-api@0.10.12':
-    resolution: {integrity: sha512-ltjNUMkY5A4FcitUAzQ/+MjtPEI+HfawiTGXIVYIuVfqTaJjR28PWKI58Lk3jfDaGbba2k28vDQo4h0IPB3JGQ==}
+  '@meticulous-home/espresso-api@0.19.0':
+    resolution: {integrity: sha512-4MzcvzHqgFnO2QMzkdR4oiAcQji03H6/KKensr621k924p2iN03FFFPqGtAFCaD2bMjwz4bvstVRokNEsPKJeg==}
 
   '@meticulous-home/espresso-profile@0.4.2':
     resolution: {integrity: sha512-VNk5X8kDVa40UcCKqATFPh0vVtcBkrXhz1Jqap/M2HBjNgGBgZ6c9Im13evQpXVqDiqFspion5mG1MXN8fZ1vw==}
@@ -5702,7 +5702,7 @@ snapshots:
 
   '@mediapipe/tasks-genai@0.10.30': {}
 
-  '@meticulous-home/espresso-api@0.10.12':
+  '@meticulous-home/espresso-api@0.19.0':
     dependencies:
       '@meticulous-home/espresso-profile': 0.4.2
       axios: 1.21.0
