@@ -114,13 +114,16 @@ export class UISettingsStorage extends StorageClass {
   /**
    * Settings created now start with the values of a new installation. When
    * the app picks the advanced mode on its own, the note about the mode is
-   * still to be shown. The brew fields are sorted by topic; stored settings
-   * keep their order.
+   * still to be shown. Only a new installation gets the brew fields sorted
+   * by topic: when just the settings went missing, the first sorting backs up
+   * the data first, which needs no flat list stored yet.
    */
   private async startNewSettings(): Promise<void> {
     Object.assign(this.settings, NEW_INSTALL_SETTINGS);
-    Object.assign(this.settings.brew_order, newInstallBrewOrder());
     const mode = await this.experienceModeForNewSettings();
+    if (mode === EXPERIENCE_MODE_ENUM.BEGINNER) {
+      Object.assign(this.settings.brew_order, newInstallBrewOrder());
+    }
     this.settings.user.experience_mode = mode;
     this.settings.user.mode_hint_pending =
       mode === EXPERIENCE_MODE_ENUM.ADVANCED;

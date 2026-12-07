@@ -188,6 +188,20 @@ describe('UISettingsStorage experience mode for created settings', () => {
     );
   });
 
+  // Brews without settings: the order stays as the parts give it, and the
+  // first sorting still saves a backup first (no flat list is stored yet).
+  it('leaves the brew fields unsorted when only the settings are missing', async () => {
+    const storage = createStorage({ BREWS: entries('brew', 3) });
+
+    const settings = (await startSettingsStorage(storage)).getSettings();
+
+    expect(settings.brew_order.fields).toBeUndefined();
+    expect(
+      (storage.data.get('SETTINGS') as { brew_order: StoredBrewOrder }[])[0]
+        .brew_order.fields,
+    ).toBeUndefined();
+  });
+
   it('keeps the order of the brew fields of stored settings', async () => {
     const before = { ...new OrderBrewParameter().before, note: 3 };
     const storage = createStorage({
