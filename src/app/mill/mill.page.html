@@ -129,7 +129,7 @@
 <ng-template #listHead>
   <!-- The head of the V4 lists: the title, the search while there are grinders. -->
   <app-list-head
-    [title]="'NAV_MILL' | translate"
+    [title]="listTitle() | translate"
     titleId="mill-list-title"
     [searchName]="'MILL_SEARCH' | translate"
     [searchable]="showSearch()"
@@ -137,8 +137,8 @@
     (searched)="query.set($event)"
     (typing)="typing.set($event)"
   >
-    <!-- After the search when tabbing; it floats over the bottom end of the list, not beside an open form. -->
-    @if (!paneForming()) {
+    <!-- After the search when tabbing; it floats over the bottom end of the list, not beside an open form nor in the archive. -->
+    @if (!paneForming() && segment() !== 'archive') {
       <app-add-button [label]="'ADD_MILL' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
     }
   </app-list-head>

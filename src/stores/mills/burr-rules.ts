@@ -322,8 +322,8 @@ export interface ScaleChangeQuestion {
 /**
  * Whether changing the scale of a grinder asks "Rebuilt?": only when the old
  * scale had settings, differs from `scale` and brews were made with it, with
- * whatever burrs. From free text there is nothing to ask; the old texts stay
- * as they are.
+ * whatever burrs. From or to free text there is nothing to ask: the old
+ * settings are text and stay as they are, and burrs have no scale of their own.
  */
 export function scaleChangeQuestion(
   storedBrews: readonly unknown[],
@@ -335,10 +335,10 @@ export function scaleChangeQuestion(
     (brew) =>
       isStoredObject(brew) && field(brew, 'mill', '') === mill.config.uuid,
   );
-  const same =
-    JSON.stringify(old) ===
-    JSON.stringify(grindScaleOf({ grind_scale: scale }));
-  const ask = old.kind !== 'text' && !same && brews.length > 0;
+  const next = grindScaleOf({ grind_scale: scale });
+  const same = JSON.stringify(old) === JSON.stringify(next);
+  const ask =
+    old.kind !== 'text' && next.kind !== 'text' && !same && brews.length > 0;
   return {
     ask,
     brews: brews.length,

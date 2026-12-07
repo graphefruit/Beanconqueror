@@ -67,15 +67,15 @@ describe('AddButtonComponent', () => {
     expect(host().hasAttribute('inert')).toBeTrue();
   });
 
-  // Tab from the search goes on to "+": it makes room while the search is
-  // used, but stays in reach, and comes back once the search is left.
-  it('makes room while the search is used and stays in reach of the keyboard', async () => {
+  // Hidden, it is no stop of Tab nor of a screen reader; it comes back once
+  // the search is left or empty with the keyboard closed (ListHeadComponent).
+  it('makes room while the search is used and leaves every reach meanwhile', async () => {
     fixture.componentInstance.typing.set(true);
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect(host().classList).toContain('away');
-    expect(host().hasAttribute('inert')).toBeFalse();
+    expect(host().hasAttribute('inert')).toBeTrue();
   });
 });
 
