@@ -293,8 +293,9 @@
   text-align: end;
 }
 
-// The note is the user's own text: wrapped at its line breaks and spaces.
+// The note is the user's own text: wrapped at spaces, never hyphenated.
 .note {
+  hyphens: manual;
   white-space: pre-line;
   overflow-wrap: anywhere;
   user-select: text;

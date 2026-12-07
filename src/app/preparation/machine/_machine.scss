@@ -15,6 +15,7 @@
 }
 
 .m-sub {
+  hyphens: manual;
   margin: 0 var(--bq-gutter);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
@@ -222,6 +223,7 @@
 
 // A sentence under a card.
 .m-intro {
+  hyphens: manual;
   margin: var(--bq-space-2) var(--bq-gutter) 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);

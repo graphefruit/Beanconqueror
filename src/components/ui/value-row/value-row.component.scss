@@ -20,6 +20,8 @@
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
+  // Between words only: "Zuletzt verwendet" moves down whole (V5 6.15).
+  hyphens: manual;
   overflow-wrap: break-word;
 }
 
@@ -29,5 +31,6 @@
   line-height: var(--bq-leading-caption);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  hyphens: manual;
   overflow-wrap: break-word;
 }
