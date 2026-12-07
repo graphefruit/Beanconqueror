@@ -309,7 +309,7 @@
   },
   "e2e/overlay-stack-a11y.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/perf/large-data.perf.ts": {
@@ -805,9 +805,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    },
-    "no-empty": {
-      "count": 1
     }
   },
   "src/app/brew-parameter/brew-parameter.page.ts": {
@@ -3243,11 +3240,6 @@
   },
   "src/services/iosPlatform/ios-platform.service.ts": {
     "@typescript-eslint/no-empty-function": {
-      "count": 4
-    }
-  },
-  "src/services/nfcService/nfc-service.service.ts": {
-    "@typescript-eslint/no-floating-promises": {
       "count": 4
     }
   },

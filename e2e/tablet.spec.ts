@@ -7,7 +7,7 @@ import {
   measureLayout,
   measureSheet,
   measureSplit,
-  openImportSheet,
+  openBeanMenuSheet,
   shortenViewportForKeyboard,
   waitForAnimations,
 } from './support/layout';
@@ -148,8 +148,8 @@ test('settings keep their content in the centred column, or beside the hub on a 
 test('a sheet opens as a centred panel narrower than the screen', async ({
   page,
 }) => {
-  await startWithSkippedFirstRun(page);
-  await openImportSheet(page);
+  await startWithFirstBrew(page);
+  await openBeanMenuSheet(page);
 
   const panel = await measureSheet(page);
   expect(panel.width).toBeLessThanOrEqual(panel.sheetMaxWidth + 1);
@@ -198,7 +198,7 @@ test('a single full-width action in a sheet stops at the button limit', async ({
 test('the column and the sheet panel stay while the keyboard shortens the viewport', async ({
   page,
 }) => {
-  await startWithSkippedFirstRun(page);
+  await startWithFirstBrew(page);
   await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
   // An open on-screen keyboard shrinks the viewport height, not the screen. Ionic sizes
   // overlays only from a 600px tall viewport, so the panel width must come from the rule.
@@ -206,7 +206,7 @@ test('the column and the sheet panel stay while the keyboard shortens the viewpo
 
   await expectTabletLayout(page);
 
-  await openImportSheet(page);
+  await openBeanMenuSheet(page);
   const panel = await measureSheet(page);
   expect(panel.width).toBeLessThanOrEqual(panel.sheetMaxWidth + 1);
   expect(

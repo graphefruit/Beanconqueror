@@ -245,51 +245,42 @@ test('Tab and Shift+Tab go round in a popover above a dialog', async ({
   await expect(beanName).toBeFocused();
 });
 
-test('a half-height sheet keeps the page and its tab bar out of reach', async ({
+test('a sheet menu keeps the page and its tab bar out of reach', async ({
   page,
 }) => {
-  await startWithSkippedFirstRun(page);
+  await startWithFirstBrew(page);
   await openTab(page, 'Beans');
-  const importBeans = page.getByRole('button', { name: 'Import beans' });
-  await importBeans.focus();
+  const opener = page
+    .getByRole('button', { name: /^More actions for / })
+    .first();
+  const name = (await opener.getAttribute('aria-label')) ?? '';
+  await opener.focus();
   await page.keyboard.press('Enter');
-  const scanQrCode = page.getByRole('menuitem', { name: 'Scan QR Code' });
-  await expect(scanQrCode).toBeVisible();
+  const entries = page.getByRole('menuitem');
+  await expect(entries.first()).toBeVisible();
 
   // The page shows above the sheet, but neither its content nor its add
   // button and tab bar can be reached.
   await expect(page.getByRole('dialog')).toHaveCount(1);
-  await expect(importBeans).toHaveCount(0);
+  await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Beans' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add bean' })).toHaveCount(0);
-  // Ionic would pull focus to one of the two actions, so the drag handle
-  // of the sheet is the probe. With one sheet size it does nothing and is
-  // hidden from screen readers, so it is found by its class.
-  await expect(
-    page.getByRole('button', { name: 'Resize dialog', exact: true }),
-  ).toHaveCount(0);
-  await expectFocusStaysOn(
-    page.locator('ion-modal .modal-handle'),
-    behind(page, 'button', 'Import beans'),
-  );
-  await expect(behind(page, 'button', 'Import beans')).not.toBeFocused();
+  await expectFocusStaysOn(entries.first(), behind(page, 'button', name));
+  await expect(behind(page, 'button', name)).not.toBeFocused();
   // The menu is one stop for Tab, which stays in the sheet; the arrow keys
-  // go round its two entries.
-  const scanNfcTag = page.getByRole('menuitem', { name: 'Scan NFC Tag' });
-  await scanQrCode.focus();
+  // move between its entries.
+  await entries.first().focus();
   await page.keyboard.press(tabKey(page));
-  await expect(behind(page, 'button', 'Import beans')).not.toBeFocused();
-  await scanQrCode.focus();
+  await expect(behind(page, 'button', name)).not.toBeFocused();
+  await entries.first().focus();
   await page.keyboard.press('ArrowDown');
-  await expect(scanNfcTag).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(scanQrCode).toBeFocused();
+  await expect(entries.nth(1)).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expect(scanNfcTag).toBeFocused();
+  await expect(entries.first()).toBeFocused();
 
   await page.keyboard.press('Escape');
-  await expect(scanQrCode).toHaveCount(0);
-  await expect(importBeans).toBeFocused();
+  await expect(entries).toHaveCount(0);
+  await expect(page.getByRole('button', { name, exact: true })).toBeFocused();
   await expect(page.getByRole('tab', { name: 'Beans' })).toBeVisible();
 });
 

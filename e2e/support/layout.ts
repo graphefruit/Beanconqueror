@@ -186,12 +186,15 @@ export async function measureSheet(page: Page): Promise<SheetPanel> {
   });
 }
 
-/** Opens the bean import sheet from the beans tab. */
-export async function openImportSheet(page: Page): Promise<void> {
+/** Opens the menu sheet of the first bean card; needs a bean (startWithFirstBrew). */
+export async function openBeanMenuSheet(page: Page): Promise<void> {
   await openTab(page, 'Beans');
-  await page.getByRole('button', { name: 'Import beans' }).click();
+  await page
+    .getByRole('button', { name: /^More actions for / })
+    .first()
+    .click();
   await expect(
-    page.locator('ion-modal.modal-sheet').getByText('Scan QR Code'),
+    page.locator('ion-modal.modal-sheet').getByRole('menuitem').first(),
   ).toBeVisible();
 }
 
