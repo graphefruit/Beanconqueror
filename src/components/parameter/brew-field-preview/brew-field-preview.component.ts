@@ -23,20 +23,48 @@ import {
 } from '../../../stores/brews/brew-field-order-rules';
 import { brewFieldPrefilled } from '../../../stores/brews/brew-field-summary-rules';
 
-/** Example values of preset fields; the others are empty, as in a new brew. */
-const EXAMPLES: Partial<Record<BrewOrderField, string>> = {
-  grind_size: '24',
-  grind_weight: '15 g',
+/**
+ * Example values of preset fields, as the concept shows them; the others are
+ * empty, as in a new brew. A key in capitals is translated, `{{value}}` too.
+ */
+const EXAMPLES: Readonly<
+  Record<
+    Exclude<
+      BrewOrderField,
+      'method_of_preparation' | 'set_custom_brew_time' | 'attachments'
+    >,
+    string | Example
+  >
+> = {
+  bean_type: 'Kiambu AA',
   bean_weight_in: '15 g',
+  mill: 'Comandante C40',
+  grind_size: { key: 'MILL_GRIND_SAY_CLICKS', value: 24 },
+  mill_timer: '12 s',
+  mill_speed: { value: 800, unit: 'MILL_SPEED_UNIT' },
+  method_of_preparation_tool: 'Cafec Abaca 02',
+  pressure_profile: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_PROFILE' },
+  grind_weight: '15 g',
   brew_quantity: '250 g',
   brew_temperature: '94 °C',
-  mill_speed: '800 rpm',
-  mill_timer: '12 s',
+  water: 'Volvic',
+  vessel: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_VESSEL' },
+  coffee_type: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_COFFEE_TYPE' },
+  coffee_concentration: '1:16',
   brew_time: '2:30',
   coffee_blooming_time: '0:30',
   coffee_first_drip_time: '0:08',
-  brew_beverage_quantity: '36 g',
+  brew_temperature_time: '0:45',
+  brew_beverage_quantity: '230 g',
+  tds: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_TDS' },
+  rating: '4',
+  note: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_NOTE' },
 };
+
+/** A translated example, or a value with a translated unit. */
+type Example =
+  | { readonly key: string; readonly value?: number }
+  | { readonly value: number; readonly unit: string };
 
 const LABELS = new OrderBrewParameter();
 
@@ -53,6 +81,8 @@ interface PreviewField {
   readonly value: string;
   readonly empty: boolean;
   readonly prefilled: boolean;
+  /** "Grind size: 24 clicks, preset", "Time: empty". */
+  readonly say: string;
 }
 
 /**
@@ -90,28 +120,69 @@ export class BrewFieldPreviewComponent {
       blocks: layout.includes('blocks'),
     };
   });
-  protected readonly prefilled = computed(
+  /** The blocks of the form that are no fields: "Machine · Devices". */
+  protected readonly blocks = computed(
     () =>
-      [...this.fields().before, ...this.fields().after].filter(
-        (field) => field.prefilled,
-      ).length,
+      `${this.t('PREPARATION_FORM_MACHINE')} · ${this.t('PREPARATION_MACHINE_DEVICES')}`,
   );
+  /** "Filled in like the last brew · 5 fields", or nothing. */
+  protected readonly source = computed(() => {
+    const count = [...this.fields().before, ...this.fields().after].filter(
+      (field) => field.prefilled,
+    ).length;
+    return count === 0
+      ? ''
+      : this.t(
+          count === 1
+            ? 'PREPARATION_FIELDS_PREVIEW_SOURCE_ONE'
+            : 'PREPARATION_FIELDS_PREVIEW_SOURCE',
+          { count },
+        );
+  });
 
   private field(key: BrewFieldKey, data: Preparation): PreviewField {
     const prefilled = isBrewOrderField(key) && brewFieldPrefilled(data, key);
-    const example = prefilled ? EXAMPLES[key] : undefined;
+    const label = this.t(
+      isBrewOrderField(key) ? LABELS.getLabel(key) : (CALCULATED[key] ?? key),
+    );
+    const value =
+      key === 'method_of_preparation'
+        ? data.name
+        : prefilled
+          ? this.example(key as BrewOrderField)
+          : '';
     return {
       key,
-      label: this.t(
-        isBrewOrderField(key) ? LABELS.getLabel(key) : (CALCULATED[key] ?? key),
-      ),
-      value: example ?? '–',
-      empty: example === undefined,
+      label,
+      value: value || '–',
+      empty: !value,
       prefilled,
+      say: `${label}: ${
+        value
+          ? [
+              value,
+              ...(prefilled ? [this.t('PREPARATION_FIELDS_PREFILLED')] : []),
+            ].join(', ')
+          : this.t('PREPARATION_FIELDS_PREVIEW_EMPTY')
+      }`,
     };
   }
 
-  private t(key: string): string {
-    return this.translate.instant(key) as string;
+  private example(key: BrewOrderField): string {
+    const example: string | Example | undefined =
+      EXAMPLES[key as keyof typeof EXAMPLES];
+    if (example === undefined) {
+      return '';
+    }
+    if (typeof example === 'string') {
+      return example;
+    }
+    return 'unit' in example
+      ? `${example.value} ${this.t(example.unit)}`
+      : this.t(example.key, { value: example.value });
+  }
+
+  private t(key: string, params?: object): string {
+    return this.translate.instant(key, params) as string;
   }
 }

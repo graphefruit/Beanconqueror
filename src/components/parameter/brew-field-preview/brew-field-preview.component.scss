@@ -30,17 +30,21 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
   min-height: 56px;
   padding: var(--bq-space-2) var(--bq-card-pad);
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .field + .field {
   border-top: 1px solid var(--bq-border-card);
 }
 
-.label,
-.meta {
+.label {
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);

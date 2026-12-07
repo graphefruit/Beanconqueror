@@ -66,10 +66,11 @@ describe('BrewFieldPreviewComponent', () => {
       de.BREW_DATA_TIME,
       de.BREW_DATA_RATING,
     ]);
+    // The method is the one of the preview; the others are empty.
     expect(texts(fixture, '.field .value')).toEqual([
       '–',
       '–',
-      '–',
+      'V60 02',
       '–',
       '–',
       '–',
@@ -77,24 +78,80 @@ describe('BrewFieldPreviewComponent', () => {
     expect(texts(fixture, '.src')).toEqual([]);
   });
 
-  it('shows example values of the preset fields and says they are preset', async () => {
+  it('names each field once for screen readers, as an entry of a list', async () => {
     const preparation = method();
     preparation.manage_parameters.set_last_coffee_brew = true;
     const fixture = await render(preparation);
+    const element = fixture.nativeElement as HTMLElement;
+    const entries = [
+      ...element.querySelectorAll<HTMLElement>('[role="list"] .field'),
+    ];
 
-    // Grind size, bean and time are preset by default, the method never.
+    expect(entries.every((entry) => entry.role === 'listitem')).toBeTrue();
+    expect(texts(fixture, '.field .visually-hidden').slice(0, 3)).toEqual([
+      `${de.BREW_DATA_BEAN_TYPE}: Kiambu AA, vorbelegt`,
+      `${de.BREW_DATA_GRIND_SIZE}: 24 Klicks, vorbelegt`,
+      `${de.BREW_DATA_PREPARATION_METHOD}: V60 02`,
+    ]);
+    expect(texts(fixture, '.field .visually-hidden')).toContain(
+      `${de.BREW_DATA_RATING}: leer`,
+    );
+    expect(
+      [...element.querySelectorAll('.field .label, .field .value')].every(
+        (part) => part.closest('[aria-hidden="true"]'),
+      ),
+    ).toBeTrue();
+  });
+
+  it('shows example values of all preset fields under one line of where they come from', async () => {
+    const preparation = method();
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    for (const key of ['mill', 'water', 'vessel', 'mill_speed']) {
+      (preparation.manage_parameters as unknown as Record<string, boolean>)[
+        key
+      ] = true;
+      (
+        preparation.default_last_coffee_parameters as unknown as Record<
+          string,
+          boolean
+        >
+      )[key] = true;
+    }
+    const fixture = await render(preparation);
+    const value = (label: string) =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('.field')]
+        .find((field) => field.querySelector('.label')?.textContent === label)
+        ?.querySelector('.value')?.textContent;
+
     expect(texts(fixture, '.src')).toEqual([
-      'Ausgefüllt wie letzte Brühung · 3 Felder',
+      'Ausgefüllt wie letzte Brühung · 7 Felder',
     ]);
-    expect(texts(fixture, '.field .value')).toEqual([
-      '–',
-      '24',
-      '–',
-      '–',
-      '2:30',
-      '–',
+    expect(value(de.BREW_DATA_BEAN_TYPE)).toBe('Kiambu AA');
+    expect(value(de.BREW_DATA_GRIND_SIZE)).toBe('24 Klicks');
+    expect(value(de.BREW_DATA_MILL)).toBe('Comandante C40');
+    expect(value(de.BREW_DATA_MILL_SPEED)).toBe('800 U/min');
+    expect(value(de.BREW_DATA_TIME)).toBe('2:30');
+    expect(value(de.BREW_DATA_WATER)).toBe('Volvic');
+    expect(value(de.BREW_DATA_VESSEL)).not.toBe('–');
+    expect(texts(fixture, '.field .meta')).toEqual([]);
+  });
+
+  it('says one field where one is preset', async () => {
+    const preparation = method();
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    for (const key of ['bean_type', 'grind_size']) {
+      (
+        preparation.default_last_coffee_parameters as unknown as Record<
+          string,
+          boolean
+        >
+      )[key] = false;
+    }
+    const fixture = await render(preparation);
+
+    expect(texts(fixture, '.src')).toEqual([
+      'Ausgefüllt wie letzte Brühung · 1 Feld',
     ]);
-    expect(texts(fixture, '.field .meta').length).toBe(3);
   });
 
   it('follows a change of the method it is told of', async () => {
