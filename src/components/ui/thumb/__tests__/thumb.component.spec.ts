@@ -90,7 +90,7 @@ describe('ThumbComponent', () => {
     );
     await settle();
 
-    const image = thumb().querySelector('img')!;
+    const image = thumb().querySelector('img');
     expect(image.getAttribute('src')).toBe(
       'assets/img/empirical_water_spring.png',
     );

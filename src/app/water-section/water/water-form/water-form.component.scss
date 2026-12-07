@@ -1,0 +1,112 @@
+// The values 12 apart, each its name above the field (V4 K3).
+.amounts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-3);
+}
+
+// The value takes the width; its unit stays beside it as long as it fits,
+// below it at large text sizes.
+.amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bq-space-2);
+
+  ion-input {
+    flex: 1 1 8rem;
+  }
+}
+
+// The unit is chosen in a sheet: a filled box like the field beside it.
+.unit {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+  padding: 0 var(--bq-space-2) 0 var(--bq-space-3);
+  border: 0;
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-surface-icon);
+  color: var(--bq-text-primary);
+  font: inherit;
+  cursor: pointer;
+
+  ion-icon {
+    color: var(--bq-text-secondary);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+
+  &.fixed {
+    padding-inline-end: var(--bq-space-3);
+    background: transparent;
+    color: var(--bq-text-secondary);
+    cursor: auto;
+  }
+}
+
+// The profiles to start from: a row each, picture, name and its values.
+.presets {
+  margin: 0 var(--bq-gutter);
+  overflow: hidden;
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+}
+
+.presets:first-child {
+  margin-top: var(--bq-space-2);
+}
+
+.preset {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  width: 100%;
+  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  padding: var(--bq-space-2) var(--bq-space-3) var(--bq-space-2)
+    var(--bq-space-4);
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  > ion-icon {
+    flex: none;
+    color: var(--bq-text-secondary);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.preset + .preset {
+  box-shadow: inset 0 1px 0 var(--bq-card-edge);
+}
+
+.preset-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--bq-text-gap);
+  min-width: 0;
+}
+
+.preset-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.preset-line {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

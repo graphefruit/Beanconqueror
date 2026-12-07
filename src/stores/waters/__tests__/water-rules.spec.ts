@@ -30,7 +30,7 @@ describe('waterLists', () => {
       'Öko-Quelle',
       'Tap water',
     ]);
-    expect(lists.archiv.map((entry) => entry.name)).toEqual([
+    expect(lists.archive.map((entry) => entry.name)).toEqual([
       'alpine',
       'Zisterne',
     ]);
@@ -51,7 +51,7 @@ describe('waterLists', () => {
     expect(lists.open).toEqual([water(undefined, false), first, second]);
     expect(lists.open[1]).toBe(first);
     expect(lists.open[2]).toBe(second);
-    expect(lists.archiv.map((entry) => entry.name)).toEqual(['Odd']);
+    expect(lists.archive.map((entry) => entry.name)).toEqual(['Odd']);
   });
 });
 

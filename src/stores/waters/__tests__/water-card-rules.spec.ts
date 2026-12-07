@@ -15,7 +15,7 @@ function water(values: Partial<Water> = {}): Water {
 const words: WaterWords = {
   gh: 'GH',
   kh: 'KH',
-  amount: (value, unit) => (unit ? `${value} ${unit}` : String(value)),
+  amount: (value, unit) => (unit ? `${value}\u00a0${unit}` : String(value)),
   brews: (count) => `${count} brews`,
 };
 

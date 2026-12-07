@@ -1,4 +1,3 @@
-import { WATER_UNIT } from '../../enums/water/waterUnit';
 import { IWater } from '../../interfaces/water/iWater';
 import { DeepReadonly } from '../core/read-only';
 import { WATER_HARDNESS, WATER_MINERALS, WaterField } from './water-card-rules';
@@ -82,9 +81,7 @@ export function savedWater(
   for (const field of UNIT_FIELDS) {
     const key = `${field}_type` as const;
     fields[key] =
-      stored && draft[key] === before[key]
-        ? stored[key]
-        : (draft[key] as WATER_UNIT);
+      stored && draft[key] === before[key] ? stored[key] : draft[key];
   }
-  return fields as Partial<IWater>;
+  return fields;
 }

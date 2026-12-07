@@ -1,6 +1,4 @@
 import { WATER_TYPES } from '../../enums/water/waterTypes';
-import { WATER_UNIT } from '../../enums/water/waterUnit';
-import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IWater } from '../../interfaces/water/iWater';
 import { WaterField } from './water-card-rules';
 
@@ -112,11 +110,11 @@ export function presetFields(preset: WaterPreset): Partial<IWater> {
     type: preset.type,
     note: preset.note,
     tds: preset.tds,
-    tds_type: 'PPM' as WATER_UNIT_TDS,
+    tds_type: 'PPM',
   };
   for (const [field, value] of Object.entries(preset.values)) {
     fields[field] = value;
-    fields[`${field}_type`] = 'MG_L' as WATER_UNIT;
+    fields[`${field}_type`] = 'MG_L';
   }
-  return fields as Partial<IWater>;
+  return fields;
 }

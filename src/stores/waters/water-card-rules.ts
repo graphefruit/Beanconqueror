@@ -116,9 +116,9 @@ export function waterSubline(
   const shared = !!gh && !!kh && gh.unit === kh.unit;
   return [
     gh
-      ? `${words.gh} ${words.amount(gh.value, shared ? undefined : gh.unit)}`
+      ? `${words.gh}\u00a0${words.amount(gh.value, shared ? undefined : gh.unit)}`
       : '',
-    kh ? `${words.kh} ${words.amount(kh.value, kh.unit)}` : '',
+    kh ? `${words.kh}\u00a0${words.amount(kh.value, kh.unit)}` : '',
     brews > 0 ? words.brews(brews) : '',
   ].filter((part) => part !== '');
 }

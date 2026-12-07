@@ -1,0 +1,130 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    <ion-buttons slot="start">
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+    <ion-title>
+      <span id="water-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ title() | translate }}</span>
+    </ion-title>
+  </ion-toolbar>
+</ion-header>
+@if (picking()) {
+  <!-- A new water starts from a profile, which fills in its values (V4 K3). -->
+  <ion-content>
+    <div class="bq-rows presets">
+      <button type="button" class="preset" [attr.aria-label]="customSaid()" (click)="pick(null)">
+        <app-thumb icon="water-outline" />
+        <span class="preset-text">
+          <span class="preset-name">{{ 'WATER_TYPE_ADD_CUSTOM' | translate }}</span>
+          <span class="preset-line">{{ 'WATER_FORM_CUSTOM_HINT' | translate }}</span>
+        </span>
+        <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+      </button>
+    </div>
+    <h2 class="bq-section-title">{{ 'WATER_FORM_PROFILES_TWW' | translate }}</h2>
+    <div class="bq-rows presets">
+      @for (row of twwRows(); track row.type) {
+        <button type="button" class="preset" [attr.aria-label]="row.said" (click)="pick(row.type)">
+          <app-thumb [icon]="row.icon" [image]="row.image" />
+          <span class="preset-text">
+            <span class="preset-name">{{ row.name }}</span>
+            <span class="preset-line">{{ row.line }}</span>
+          </span>
+          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+        </button>
+      }
+    </div>
+    <h2 class="bq-section-title">{{ 'WATER_FORM_PROFILES_MORE' | translate }}</h2>
+    <div class="bq-rows presets">
+      @for (row of moreRows(); track row.type) {
+        <button type="button" class="preset" [attr.aria-label]="row.said" (click)="pick(row.type)">
+          <app-thumb [icon]="row.icon" [image]="row.image" />
+          <span class="preset-text">
+            <span class="preset-name">{{ row.name }}</span>
+            <span class="preset-line">{{ row.line }}</span>
+          </span>
+          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+        </button>
+      }
+    </div>
+  </ion-content>
+} @else {
+  <ion-content>
+    <!-- Photos and name in one card, each field with its name above it. -->
+    <div class="bq-card top">
+      <photo-add [(data)]="photos" />
+      <div class="bq-field-group">
+        <span class="bq-field-label" id="water-form-name-label">{{ 'NAME' | translate }}</span>
+        <ion-input
+          class="bq-field"
+          id="water-form-name"
+          aria-labelledby="water-form-name-label"
+          [formField]="waterForm.name"
+          [placeholder]="'WATER_SECTION.WATER.PLACE_HOLDER.NAME' | translate"
+          [errorText]="'NAME_REQUIRED' | translate"
+          spellcheck="false"
+          autocapitalize="sentences"
+          required
+        />
+      </div>
+    </div>
+
+    @for (section of sections(); track section.title) {
+      <h2 class="bq-section-title">{{ section.title | translate }}</h2>
+      <div class="bq-card amounts">
+        <!-- A value with its name above it and its unit beside it; the name
+             of the field says the unit, too. -->
+        @for (row of section.rows; track row.field) {
+          <div class="bq-field-group">
+            <span class="bq-field-label" [id]="row.labelId">{{ row.label }}</span>
+            <div class="amount">
+              <ion-input
+                class="bq-field"
+                inputmode="decimal"
+                [id]="row.id"
+                [attr.aria-labelledby]="row.labelledBy"
+                [formField]="waterForm[row.field]"
+              />
+              @if (row.unitField) {
+                <button
+                  type="button"
+                  class="unit"
+                  aria-haspopup="dialog"
+                  [id]="row.unitId"
+                  [attr.aria-label]="row.unitSaid"
+                  (click)="chooseUnit(row)"
+                >
+                  <span [id]="row.unitTextId">{{ row.unit }}</span>
+                  <ion-icon name="chevron-down-outline" aria-hidden="true" />
+                </button>
+              } @else {
+                <span class="unit fixed" [id]="row.unitTextId">{{ row.unit }}</span>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <h2 class="bq-section-title">{{ 'NOTES' | translate }}</h2>
+    <div class="bq-card">
+      <ion-textarea
+        class="bq-field"
+        [attr.aria-label]="'NOTES' | translate"
+        [formField]="waterForm.note"
+        [placeholder]="'WATER_SECTION.WATER.PLACE_HOLDER.NOTES' | translate"
+        autocapitalize="sentences"
+        spellcheck="true"
+        [autoGrow]="true"
+        rows="3"
+      />
+    </div>
+  </ion-content>
+  <ion-footer class="ion-no-border">
+    <div class="bq-btnline">
+      <ion-button class="bq-primary" color="accent" (click)="save()">{{ 'SAVE' | translate }}</ion-button>
+    </div>
+  </ion-footer>
+}

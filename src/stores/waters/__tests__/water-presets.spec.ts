@@ -3,7 +3,7 @@ import { WATER_TYPES } from '../../../enums/water/waterTypes';
 import { presetFields, WATER_PRESETS } from '../water-presets';
 
 function presetOf(type: WATER_TYPES) {
-  return WATER_PRESETS.find((preset) => preset.type === type)!;
+  return WATER_PRESETS.find((preset) => preset.type === type);
 }
 
 /** A new water from a preset, as the form saves it. */

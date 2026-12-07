@@ -153,6 +153,14 @@ export const routes: Routes = [
   {
     path: 'profile/water',
     loadComponent: () => import('../water-section/water/water.page'),
+    // A form beside the list on a wide tablet asks before its input is lost;
+    // Back while the archive shows goes back to the current waters first.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/water/:uuid',
+    loadComponent: () =>
+      import('../water-section/water/water-detail/water-detail.page'),
   },
   {
     path: 'profile/graph',
