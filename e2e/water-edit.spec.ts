@@ -34,18 +34,24 @@ test('saving an edited water stores only the changed values', async ({
     page.getByRole('heading', { level: 1, name: 'Edit water' }),
   ).toBeVisible();
   await expect(waterField(page, 'Name')).toHaveValue(WATERS.tap);
-  await expect(waterField(page, 'General hardness (GH) °dH')).toHaveValue(
-    '8.5',
+  await expect(
+    waterField(page, 'General hardness, degrees of German hardness'),
+  ).toHaveValue('8.5');
+  await expect(waterField(page, 'Calcium, milligrams per litre')).toHaveValue(
+    '40',
   );
-  await expect(waterField(page, 'Calcium (Ca) mg/L')).toHaveValue('40');
   await expect(waterField(page, 'Notes')).toHaveValue(TAP_NOTE);
+  // KH 5 °dH are 89 ppm: above the SCA recommendation, said with the field.
+  await expect(
+    waterField(page, 'Total alkalinity, degrees of German hardness'),
+  ).toHaveAccessibleDescription('KH above the SCA recommendation (40–75 ppm)');
   // Archiving is in the sheet, not in the form.
   await expect(page.getByRole('checkbox', { name: 'Archived?' })).toHaveCount(
     0,
   );
 
   await waterField(page, 'Name').fill('Tap water 2');
-  await waterField(page, 'Magnesium (Mg) mg/L').fill('14,5');
+  await waterField(page, 'Magnesium, milligrams per litre').fill('14,5');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Water has been edited')).toBeVisible();
@@ -187,9 +193,9 @@ test('the hardness is taken from calcium and magnesium, only into its own field'
       name: 'Calculate from calcium and magnesium, gives 8.4 degrees of German hardness',
     })
     .click();
-  await expect(waterField(page, 'General hardness (GH) °dH')).toHaveValue(
-    '8.4',
-  );
+  await expect(
+    waterField(page, 'General hardness, degrees of German hardness'),
+  ).toHaveValue('8.4');
   await expect(
     toast(page, 'General hardness 8.4 °dH taken over'),
   ).toBeVisible();

@@ -109,3 +109,18 @@ export async function cardBarAction(
     .getByRole('button', { name: action, exact: true })
     .click();
 }
+
+/**
+ * The entries of the open sheet "More actions" as a screen reader names
+ * them: "Show brews, 5".
+ */
+export async function sheetEntryNames(page: Page): Promise<string[]> {
+  const entries = page.getByRole('menuitem');
+  await expect(entries.first()).toBeVisible();
+  return entries.evaluateAll((items) =>
+    items.map(
+      (item) =>
+        item.getAttribute('aria-label') ?? (item.textContent ?? '').trim(),
+    ),
+  );
+}

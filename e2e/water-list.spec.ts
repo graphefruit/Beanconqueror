@@ -38,15 +38,14 @@ test('the water page lists the current waters by name with hardness, alkalinity 
   ]);
   await expectScreenContract(page, { heading: 'Water' });
 
-  // A unit shared by hardness and alkalinity is named once, at the end.
+  // A unit shared by hardness and alkalinity is named once, at the end, in
+  // one part that does not leave "GH 65" without its unit on a line.
   expect(await subline(page, WATERS.bottled)).toEqual([
-    'GH 65',
-    'KH 45 mg/L',
+    'GH 65 · KH 45 mg/L',
     '3 brews',
   ]);
   expect(await subline(page, WATERS.tap)).toEqual([
-    'GH 8.5',
-    'KH 5 °dH',
+    'GH 8.5 · KH 5 °dH',
     '1 brew',
   ]);
   // Without values and brews there is no line below the name.
@@ -56,7 +55,7 @@ test('the water page lists the current waters by name with hardness, alkalinity 
 
   // A card is one button; its name says the line below the name in words.
   await expect(waterCardButton(page, WATERS.bottled)).toHaveAccessibleName(
-    /^Bottled water ?, General hardness \(GH\)\s65, Total alkalinity \(KH\)\s45 milligrams per litre, 3 brews$/,
+    /^Bottled water, General hardness 65 milligrams per litre, Total alkalinity 45 milligrams per litre, 3 brews$/,
   );
   await expect(waterCardButton(page, WATERS.bottled)).toHaveAttribute(
     'aria-expanded',
@@ -82,9 +81,9 @@ test('an opened card shows Edit, Details and "…", then its values, and one car
     bar.getByRole('button', { name: `More actions for ${WATERS.tap}` }),
   ).toHaveAttribute('aria-haspopup', 'dialog');
   expect(await waterFacts(tap)).toEqual([
-    'Total dissolved solids (TDS): 150 ppm',
-    'Calcium (Ca): 40 mg/L',
-    'Magnesium (Mg): 12 mg/L',
+    'Total dissolved solids: 150 ppm',
+    'Calcium: 40 mg/L',
+    'Magnesium: 12 mg/L',
     expect.stringMatching(/^Last used: \S/),
   ]);
 

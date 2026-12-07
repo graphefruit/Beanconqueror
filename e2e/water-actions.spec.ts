@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
+import { sheetEntryNames } from './support/list-cards';
 import { localDateTime } from './support/local-time';
 import { readStoredValue } from './support/stored-values';
 import type { SyntheticBrew } from './support/synthetic-data';
@@ -28,12 +29,10 @@ import {
 
 async function menuEntries(page: Page, name: string): Promise<string[]> {
   await openWaterMenu(page, name);
-  const entries = page.getByRole('menuitem');
-  await expect(entries.first()).toBeVisible();
-  const texts = await entries.allTextContents();
+  const names = await sheetEntryNames(page);
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
-  return texts.map((entry) => entry.trim());
+  return names;
 }
 
 async function storedBrews(page: Page): Promise<SyntheticBrew[]> {

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed, NO_BEAN_FILTER } from './support/beans';
+import { sheetEntryNames } from './support/list-cards';
 import { localDateTime } from './support/local-time';
 import {
   archiveRow,
@@ -27,12 +28,10 @@ import { toast } from './support/toast';
 
 async function menuEntries(page: Page, name: string): Promise<string[]> {
   await openMillMenu(page, name);
-  const entries = page.getByRole('menuitem');
-  await expect(entries.first()).toBeVisible();
-  const texts = await entries.allTextContents();
+  const names = await sheetEntryNames(page);
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
-  return texts.map((entry) => entry.trim());
+  return names;
 }
 
 /** A button of the toast showing `message`; an earlier toast may still be there. */

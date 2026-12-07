@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
+import { sheetEntryNames } from './support/list-cards';
 import {
   createWaterDataSet,
   startWithWaters,
@@ -9,11 +10,11 @@ import {
 
 /**
  * The page of a water (V4 K3): hardness, alkalinity and dissolved solids,
- * the minerals as rows that open the form at their value, the brews with
- * the water and the photo; Edit and "…" in its head.
+ * the minerals as values, the brews with the water and the photo; Edit and
+ * "…" in its head.
  */
 
-test('shows the values of the water, and a mineral opens the form at its value', async ({
+test('shows the values of the water and the SCA hint, the minerals as values; Edit opens the form', async ({
   page,
 }) => {
   await startWithWaters(page);
@@ -28,19 +29,24 @@ test('shows the values of the water, and a mineral opens the form at its value',
       page.getByText(value, { exact: true }).filter({ visible: true }),
     ).toBeVisible();
   }
+  // KH 5 °dH are 89 ppm (V4 K3).
   await expect(
-    page.getByRole('heading', { level: 2, name: 'Minerals' }),
+    page.getByText('KH above the SCA recommendation (40–75 ppm)'),
   ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: /^Minerals/ }),
+  ).toBeVisible();
+  // Values, not buttons: they change through Edit (V4 C3).
+  await expect(page.getByRole('button', { name: /^Calcium/ })).toHaveCount(0);
+  await expect(
+    page.getByText('Calcium, 40 milligrams per litre', { exact: true }),
+  ).toBeAttached();
 
   await page
-    .getByRole('button', {
-      name: /^Calcium \(Ca\), 40 milligrams per litre, Edit$/,
-    })
+    .getByRole('button', { name: 'Edit', exact: true })
+    .filter({ visible: true })
     .click();
   await expect(page.getByRole('dialog', { name: 'Edit water' })).toBeVisible();
-  await expect(
-    page.getByRole('textbox', { name: 'Calcium (Ca) mg/L' }),
-  ).toBeFocused();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
 });
@@ -64,11 +70,13 @@ test('"Brews with this water" lists its brews, and the sheet has no details', as
     .filter({ visible: true })
     .last()
     .click();
-  const entries = page.getByRole('menuitem');
-  await expect(entries.first()).toBeVisible();
-  expect(
-    (await entries.allTextContents()).map((entry) => entry.trim()),
-  ).toEqual(['Edit', 'Show brews, 3', 'Duplicate', 'Archive', 'Delete']);
+  expect(await sheetEntryNames(page)).toEqual([
+    'Edit',
+    'Show brews, 3',
+    'Duplicate',
+    'Archive',
+    'Delete',
+  ]);
 });
 
 test('archiving from the page goes back to the list', async ({ page }) => {

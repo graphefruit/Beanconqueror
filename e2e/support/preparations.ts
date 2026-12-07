@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { BEANS, createBeanDataSet, type BeanDataSet } from './bean-data';
 import { BEAN_TEST_NOW, dialogsClosed } from './beans';
+import { sheetEntryNames } from './list-cards';
 import { openFromProfile } from './profile';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
@@ -347,12 +348,10 @@ export async function preparationMenuEntries(
   name: string,
 ): Promise<string[]> {
   await openPreparationMenu(page, name);
-  const entries = page.getByRole('menuitem');
-  await expect(entries.first()).toBeVisible();
-  const texts = await entries.allTextContents();
+  const names = await sheetEntryNames(page);
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
-  return texts.map((entry) => entry.trim());
+  return names;
 }
 
 /** A text field of a preparation dialog; see `beanField` for the disabled copy. */

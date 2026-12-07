@@ -37,14 +37,26 @@ test('the profiles come first, each with its picture and values', async ({
       name: 'Custom water, Values from your supplier or the label',
     }),
   ).toBeVisible();
+  // Each group with its number; within it the profiles without the maker.
   await expect(
-    page.getByRole('heading', { level: 2, name: 'Third Wave Water' }),
+    page.getByRole('heading', {
+      level: 2,
+      name: 'Third Wave Water, 6 profiles',
+    }),
   ).toBeVisible();
   await expect(
-    page.getByRole('heading', { level: 2, name: 'More water profiles' }),
+    page.getByRole('heading', {
+      level: 2,
+      name: 'More water profiles, 3 profiles',
+    }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: /^Third Wave Water - Cold Brew Profile,/,
+    }),
+  ).toContainText('Cold Brew');
   const glacial = page.getByRole('button', {
-    name: /^empirical water GLACIAL, General hardness \(GH\)\s34\.6, Total alkalinity \(KH\)\s29\.4 milligrams per litre, Total dissolved solids \(TDS\) 70\.2 parts per million$/,
+    name: /^empirical water GLACIAL, General hardness 34\.6 milligrams per litre, Total alkalinity 29\.4 milligrams per litre, Total dissolved solids 70\.2 parts per million$/,
   });
   await expect(glacial).toBeVisible();
   // The packing pictures of the profiles stay as they are.
@@ -53,6 +65,13 @@ test('the profiles come first, each with its picture and values', async ({
     'assets/img/empirical_water_glacial.png',
   );
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+
+  // From 9 profiles on they are found by a word of their name.
+  await page.getByRole('searchbox', { name: 'Search profiles' }).fill('glac');
+  await expect(glacial).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^Third Wave Water/ }),
+  ).toHaveCount(0);
 });
 
 test('a profile fills in the form and is stored with its minerals', async ({
@@ -68,7 +87,9 @@ test('a profile fills in the form and is stored with its minerals', async ({
   await expect(waterField(page, 'Name')).toHaveValue(
     'Third Wave Water - Classic Light Roast Profile',
   );
-  await expect(waterField(page, 'Calcium (Ca) mg/L')).toHaveValue('45');
+  await expect(waterField(page, 'Calcium, milligrams per litre')).toHaveValue(
+    '45',
+  );
   // The photo row of every form (Brain 2.x).
   await expect(page.getByRole('button', { name: 'Add Photo' })).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();
@@ -101,20 +122,30 @@ test('a profile fills in the form and is stored with its minerals', async ({
   expect(await storedWaters(page)).toHaveLength(data.WATER.length + 1);
 });
 
-test('a custom water is stored with what was typed and the unit chosen', async ({
+test('a custom water starts with the units of the language, and one row sets the unit of a group', async ({
   page,
 }) => {
   await startWithWaters(page);
   await openAddWater(page);
   await page.getByRole('button', { name: /^Custom water,/ }).click();
 
+  // English: hardness in ppm as CaCO3, minerals in mg/l (V4 K3).
+  await expect(
+    page.getByRole('button', {
+      name: 'Unit of the hardness, parts per million as calcium carbonate',
+    }),
+  ).toBeVisible();
   await waterField(page, 'Name').fill('Volvic');
-  await waterField(page, 'Calcium (Ca) Unknown').fill('11,5');
+  await waterField(page, 'Calcium, milligrams per litre').fill('11,5');
   await page
-    .getByRole('button', { name: 'Unit of Calcium (Ca), Unknown' })
+    .getByRole('button', {
+      name: 'Unit of the minerals, milligrams per litre',
+    })
     .click();
-  await page.getByRole('radio', { name: 'mg/L' }).click();
-  await expect(waterField(page, 'Calcium (Ca) mg/L')).toHaveValue('11,5');
+  await page.getByRole('radio', { name: /^mmol\/L/ }).click();
+  await expect(waterField(page, 'Calcium, millimoles per litre')).toHaveValue(
+    '11,5',
+  );
   await page.getByRole('button', { name: 'Save' }).click();
 
   await dialogsClosed(page);
@@ -123,9 +154,10 @@ test('a custom water is stored with what was typed and the unit chosen', async (
     expect.objectContaining({
       type: 'CUSTOM_WATER',
       calcium: 11.5,
-      calcium_type: 'MG_L',
+      calcium_type: 'MMOL_L',
+      magnesium_type: 'MMOL_L',
       general_hardness: 0,
-      general_hardness_type: 'UNKNOWN',
+      general_hardness_type: 'PPM',
     }),
   );
 });
@@ -138,7 +170,9 @@ test('a water without a name is not added, and closing with input asks first', a
   await openAddWater(page);
   await page.getByRole('button', { name: /^Custom water,/ }).click();
 
-  await waterField(page, 'Total dissolved solids (TDS) ppm').fill('120');
+  await waterField(page, 'Total dissolved solids, parts per million').fill(
+    '120',
+  );
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(waterField(page, 'Name')).toHaveAttribute(
     'aria-invalid',
