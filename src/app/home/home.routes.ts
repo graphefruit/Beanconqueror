@@ -1,5 +1,10 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router, Routes } from '@angular/router';
+import {
+  CanActivateFn,
+  CanDeactivateFn,
+  Router,
+  Routes,
+} from '@angular/router';
 
 import { isSettingsGroup } from '../../stores/profile-hub-rules';
 import { DEVICE_ROUTES } from '../profile/devices/devices.routes';
@@ -7,6 +12,21 @@ import { DEVICE_ROUTES } from '../profile/devices/devices.routes';
 const statistics = () => import('../statistic/statistic.page');
 const brewParameters = () => import('../brew-parameter/brew-parameter.routes');
 const beanParameters = () => import('../bean-parameter/bean-parameter.routes');
+
+/**
+ * The guard of a list whose Back leaves its archive first: the page hears
+ * where Back goes (`back`), and nothing on a tap on a tab, which leaves at
+ * once. Ionic sends a tap on a tab to its root with navigateRoot, which
+ * passes the direction of its animation along; Back pops without one.
+ */
+const backLeavesArchiveFirst: CanDeactivateFn<{
+  mayLeave?: (back?: string) => boolean | Promise<boolean>;
+}> = (page, _route, _state, next) => {
+  const extras = inject(Router).currentNavigation()?.extras as
+    { animationDirection?: unknown } | undefined;
+  const tab = extras?.animationDirection !== undefined;
+  return page.mayLeave?.(tab ? undefined : next.url) ?? true;
+};
 
 /** A group of the settings exists; any other path opens the hub. */
 const knownGroup: CanActivateFn = (route) =>
@@ -48,14 +68,7 @@ export const routes: Routes = [
     path: 'profile/preparations',
     loadComponent: () => import('../preparation/preparation.page'),
     // Back while the archive shows goes back to the current methods first.
-    canDeactivate: [
-      (
-        page: { mayLeave?: (to: string) => boolean },
-        _route: unknown,
-        _state: unknown,
-        next: { url: string },
-      ) => page.mayLeave?.(next.url) ?? true,
-    ],
+    canDeactivate: [backLeavesArchiveFirst],
   },
   {
     path: 'profile/preparations/:uuid',
@@ -76,14 +89,7 @@ export const routes: Routes = [
     loadComponent: () => import('../mill/mill.page'),
     // A form beside the list on a wide tablet asks before its input is lost;
     // Back while the archive shows goes back to the current grinders first.
-    canDeactivate: [
-      (
-        page: { mayLeave?: (to: string) => Promise<boolean> },
-        _route: unknown,
-        _state: unknown,
-        next: { url: string },
-      ) => page.mayLeave?.(next.url) ?? true,
-    ],
+    canDeactivate: [backLeavesArchiveFirst],
   },
   {
     path: 'profile/mills/:uuid',

@@ -14,6 +14,7 @@ import {
   millSubline,
   startWithMills,
 } from './support/mills';
+import { mainNavItem } from './support/navigation';
 
 /**
  * The grinder page (V5 T10): the current grinders as two-line rows, the
@@ -110,6 +111,20 @@ test('the archive row counts the archived grinders, shows them and Back leaves t
     .poll(() => millNames(page))
     .toEqual([MILLS.electric, MILLS.hand, MILLS.unused]);
   await expect(archiveRow(page)).toBeVisible();
+});
+
+test('a tap on the tab Profile leaves the archive for the profile', async ({
+  page,
+}) => {
+  await startWithMills(page);
+  await archiveRow(page).click();
+  await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
+
+  await mainNavItem(page, 'Profile').click();
+
+  await expect(
+    page.getByRole('button', { name: 'Grinders 3 grinders' }),
+  ).toBeVisible();
 });
 
 test('the profile counts the current grinders', async ({ page }) => {

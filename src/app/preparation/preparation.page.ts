@@ -420,10 +420,11 @@ export class PreparationPage {
   }
 
   /**
-   * The guard of the route: Back while the archive or all methods show goes
-   * back to the current ones first (12.1); anything else leaves.
+   * The guard of the route: Back (`to`, where it goes) while the archive or
+   * all methods show goes back to the current ones first (12.1); anything
+   * else leaves.
    */
-  public mayLeave(to: string): boolean {
+  public mayLeave(to?: string): boolean {
     const back = afterBack(this.shownState());
     if (!back || to !== '/home/profile') {
       return true;
