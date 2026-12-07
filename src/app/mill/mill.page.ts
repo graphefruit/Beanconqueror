@@ -51,15 +51,11 @@ import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIMillHelper } from '../../services/uiMillHelper';
+import { archiveListRows, ListRow } from '../../stores/core/archive-list';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { MillActionRunner } from '../../stores/mills/mill-action-runner';
 import { countKey } from '../../stores/mills/mill-card-rules';
-import {
-  millLists,
-  MillRow,
-  millRows,
-  MillSegment,
-} from '../../stores/mills/mill-rules';
+import { millLists, MillSegment } from '../../stores/mills/mill-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { SubordinateHeadingsDirective } from '../profile/subordinate-headings.directive';
@@ -137,7 +133,7 @@ export class MillPage {
     viewChild<VirtualListComponent<MillEntry>>(VirtualListComponent);
   private readonly content = viewChild(IonContent);
   private readonly paneForm = viewChild(MillFormComponent);
-  public readonly rowKey = (row: MillRow<MillEntry>): string => row.key;
+  public readonly rowKey = (row: ListRow<MillEntry>): string => row.key;
 
   private readonly chosen = signal<MillSegment>('open');
   public readonly query = signal('');
@@ -203,7 +199,7 @@ export class MillPage {
   );
   /** The grinders found with the way to the archive, or the archived hits. */
   public readonly rows = computed(() =>
-    millRows(
+    archiveListRows(
       this.lists(),
       this.segment(),
       this.showSearch() ? this.query() : '',
@@ -212,7 +208,7 @@ export class MillPage {
   );
   /** The grinders shown, by name. */
   public readonly mills = computed(() =>
-    this.rows().flatMap((row) => (row.kind === 'card' ? [row.mill] : [])),
+    this.rows().flatMap((row) => (row.kind === 'card' ? [row.entry] : [])),
   );
   /**
    * "Archive · 2 grinders" with its name; the head of the archived hits with

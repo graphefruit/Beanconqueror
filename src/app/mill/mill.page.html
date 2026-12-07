@@ -51,7 +51,7 @@
         <ng-template [appVirtualRow]="shown" let-row>
           @switch (row.kind) {
             @case ('card') {
-              @let mill = row.mill;
+              @let mill = row.entry;
               @if (split()) {
                 <app-mill-card
                   [mill]="mill"
