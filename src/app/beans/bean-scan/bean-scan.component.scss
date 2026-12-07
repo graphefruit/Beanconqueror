@@ -9,7 +9,8 @@
   --bq-warn: #{mode.$warn-dark};
   --bq-focus-ring: #{mode.$white};
   --bq-focus-ring-gap: #{mode.$espresso-900};
-  --scan-dim: #{rgba(mode.$espresso-1100, 0.72)};
+  // Dark enough that the amber hint keeps 4.5:1 over a white pack.
+  --scan-dim: #{rgba(mode.$espresso-1100, 0.8)};
   --scan-bar: #{mode.$espresso-900};
   --scan-line: #{rgba(mode.$cream-200, 0.2)};
   --finder: 196px;
@@ -68,18 +69,14 @@ ion-content.covered {
   gap: var(--bq-space-3);
   min-height: 100%;
   padding: var(--bq-space-3) var(--bq-gutter);
-  // The shadow of the finder dims the picture up to the edges of the stage.
-  overflow: hidden;
+  // The shadow of the finder dims the picture up to the edges of ion-content,
+  // which clips it; on a tablet that is beyond the centred column.
   text-align: center;
 }
 
-// The hint replaced the finder (large text): the whole picture is dimmed.
-.stage:not(:has(.finder)) {
-  background: var(--scan-dim);
-}
-
-ion-content.covered .stage {
-  background: transparent;
+// A sentence replaced the finder: the whole picture is dimmed.
+ion-content:not(.covered):has(.stage:not(:has(.finder))) {
+  --background: var(--scan-dim);
 }
 
 .finder {
@@ -140,7 +137,8 @@ ion-content.covered .stage {
 .blocked p {
   // Positioned like the finder, so its shadow does not dim the text.
   position: relative;
-  max-width: 30rem;
+  // As wide as the finder above it, like the frame of K12.
+  max-width: 16rem;
   margin: 0;
   font-size: var(--bq-type-body);
   line-height: var(--bq-leading-body);
@@ -193,6 +191,12 @@ ion-footer {
     max-width: 100%;
     margin-inline-start: auto;
   }
+
+  // Wrapped at large text, the button's text keeps to the end of the row.
+  > ion-button::part(native) {
+    justify-content: flex-end;
+    text-align: end;
+  }
 }
 
 .nfc-text {
@@ -223,5 +227,5 @@ ion-footer {
   align-items: center;
   justify-content: center;
   gap: var(--bq-space-2);
-  padding: var(--bq-space-3) var(--bq-gutter);
+  padding: var(--bq-space-3) var(--bq-gutter) var(--bq-space-6);
 }
