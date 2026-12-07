@@ -69,7 +69,9 @@ describe('WaterActionRunner', () => {
         },
         {
           provide: SettingsCommands,
-          useValue: { resetFilters: step('filters reset') },
+          useValue: {
+            forgetWater: (uuid: string) => step(`filters forget ${uuid}`)(),
+          },
         },
         { provide: UIToast, useValue: toast },
         { provide: UIAlert, useValue: alert },
@@ -91,14 +93,14 @@ describe('WaterActionRunner', () => {
     }
   }
 
-  it('archives once, resets the brew filters and offers to take it back', async () => {
+  it('archives once, takes it out of the brew filters only and offers to take it back', async () => {
     undo = true;
     expect(await runner.archive(TAP)).toBeTrue();
     await settled();
     expect(steps).toEqual([
       'track ARCHIVE',
       'archive',
-      'filters reset',
+      'filters forget w1',
       'undo offered WATER_ARCHIVED_UNDO Tap water',
       'unarchive',
       'undone said',
@@ -126,7 +128,7 @@ describe('WaterActionRunner', () => {
       'track DELETE',
       'undo offered WATER_DELETED_UNDO Tap water',
       'delete',
-      'filters reset',
+      'filters forget w1',
     ]);
   });
 

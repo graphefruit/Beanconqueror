@@ -65,6 +65,11 @@ export abstract class EquipmentActionRunner {
   protected abstract readonly commands: ArchiveCommands;
   protected abstract readonly tracking: EquipmentTracking;
   protected abstract readonly undoTexts: UndoTexts;
+  /**
+   * The filters may name the entry, which the lists no longer offer, once it
+   * was archived or deleted.
+   */
+  protected abstract forget(uuid: string): Promise<boolean>;
 
   /**
    * Archives the entry; resolves whether it was stored. Undo is offered
@@ -75,8 +80,7 @@ export abstract class EquipmentActionRunner {
     if (!(await this.stored(() => this.commands.archive(entry.uuid)))) {
       return false;
     }
-    // The filters may name the entry, which the lists no longer offer.
-    await this.settings.resetFilters();
+    await this.forget(entry.uuid);
     void this.offerUndo(this.undoTexts.archived, entry, () =>
       this.commands.unarchive(entry.uuid),
     );
@@ -132,7 +136,7 @@ export abstract class EquipmentActionRunner {
         run: deletion.run,
         track: () => this.track('DELETE'),
         afterDeleted: async () => {
-          await this.settings.resetFilters();
+          await this.forget(entry.uuid);
         },
         spinner: 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
       },

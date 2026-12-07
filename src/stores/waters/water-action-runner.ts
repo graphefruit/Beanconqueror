@@ -28,6 +28,11 @@ export class WaterActionRunner extends EquipmentActionRunner {
     deleted: 'WATER_DELETED_UNDO',
   };
 
+  /** Only the brew filters name a water; the others stay. */
+  protected forget(uuid: string): Promise<boolean> {
+    return this.settings.forgetWater(uuid);
+  }
+
   /**
    * Deletes the water once Undo is gone; with brews only after `ask` and a
    * backup of all data. `hidden` is called once the water has left the

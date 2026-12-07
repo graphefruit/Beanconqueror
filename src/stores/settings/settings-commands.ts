@@ -61,6 +61,21 @@ export class SettingsCommands {
     });
   }
 
+  /**
+   * The brew filters no longer name the water `uuid`, which was archived or
+   * deleted; the other filters stay as they are.
+   */
+  public forgetWater(uuid: string): Promise<boolean> {
+    return this.settings.update((draft) => {
+      for (const filter of [
+        draft.brew_filter.OPEN,
+        draft.brew_filter.ARCHIVED,
+      ]) {
+        filter.water = (filter.water ?? []).filter((one) => one !== uuid);
+      }
+    });
+  }
+
   /** After an import, see `repairImportedSettings`. */
   public repairAfterImport(): Promise<boolean> {
     return this.settings.update(repairImportedSettings);

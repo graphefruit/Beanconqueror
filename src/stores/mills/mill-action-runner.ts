@@ -39,6 +39,11 @@ export class MillActionRunner extends EquipmentActionRunner {
     deleted: 'MILL_DELETED_UNDO',
   };
 
+  /** All brew and bean filters are emptied, as for a grinder always. */
+  protected forget(): Promise<boolean> {
+    return this.settings.resetFilters();
+  }
+
   /**
    * Deletes the grinder once Undo is gone; with brews only after `ask` and a
    * backup of all data. `hidden` is called once the grinder has left the
