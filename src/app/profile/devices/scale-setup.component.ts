@@ -219,7 +219,7 @@ function knownScale(
         <!-- In a card, as on the page of one scale. -->
         <div class="live-card">
           <ion-list class="bq-rows" inset>
-            <app-live-weight />
+            <app-live-weight role="listitem" />
           </ion-list>
         </div>
       }

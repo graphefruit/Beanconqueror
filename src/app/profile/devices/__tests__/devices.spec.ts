@@ -755,7 +755,22 @@ describe('devices group', () => {
 
         expect(harness.element.textContent).toContain('Not set up');
       });
+
+      it('puts the live weight of the connected scale in its card as a list item', async () => {
+        await showSetup(0);
+        TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
+        await harness.settle();
+
+        expect(liveWeightRole()).toBe('listitem');
+      });
     });
+
+    // The card is a list (role="list"), which may hold list items only.
+    function liveWeightRole(): string | null {
+      return harness.element
+        .querySelector('.live-card ion-list > app-live-weight')
+        .getAttribute('role');
+    }
 
     it('shows the live weight in a card below the pills, as on the page of one of two scales', async () => {
       await show(ScaleDeviceComponent, { scale_id: 'S1' });
@@ -771,6 +786,7 @@ describe('devices group', () => {
         buttons.compareDocumentPosition(live) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+      expect(liveWeightRole()).toBe('listitem');
     });
 
     it('keeps the connection in the background in the card of the connection', async () => {
