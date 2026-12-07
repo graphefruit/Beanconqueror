@@ -400,13 +400,12 @@ export function withoutValues(setup: Setup): IScaleSetup {
 
 /** The global settings of `values`. */
 function globalPatch(values: ScaleValues): Partial<ISettings> {
-  const patch: Record<string, unknown> = {};
-  for (const key of VALUE_KEYS) {
-    if (values[key] !== undefined) {
-      patch[GLOBAL_VALUE[key]] = values[key];
-    }
-  }
-  return patch as Partial<ISettings>;
+  return Object.fromEntries(
+    VALUE_KEYS.filter((key) => values[key] !== undefined).map((key) => [
+      GLOBAL_VALUE[key],
+      values[key],
+    ]),
+  );
 }
 
 /** The global values as values of one scale. */
