@@ -6,11 +6,15 @@ import { IKnownBluetoothDevice } from '../../../interfaces/settings/iKnownBlueto
 import { IScaleSetup } from '../../../interfaces/settings/iScaleSetup';
 import { styleOf } from '../../preparations/preparation-type-rules';
 import {
+  addedScalePatch,
   afterForget,
   assignRole,
+  brandCommandDelay,
   differentRoles,
   readSetups,
+  replacedScalePatch,
   roleOfSetup,
+  rolePatch,
   scaleFor,
   scaleForBeanWeighing,
   scaleIdToStore,
@@ -19,6 +23,7 @@ import {
   ScaleSetupSettings,
   scaleTitle,
   scaleTypeOf,
+  scaleValuesPatch,
   setupValues,
   swapPartner,
   withDeviceScaleSetups,
@@ -475,6 +480,114 @@ describe('scale-role-rules', () => {
       expect(scaleTypeOf(settings, F)).toBe(ScaleType.LUNAR);
       expect(scaleTypeOf(settings, G)).toBe(ScaleType.DECENT);
       expect(scaleTypeOf(settings, 'other')).toBeNull();
+    });
+  });
+
+  describe('patches', () => {
+    it('knows the command delay of a brand', () => {
+      expect(brandCommandDelay(ScaleType.DIFLUIDMICROBALANCE)).toBe(300);
+      expect(brandCommandDelay(ScaleType.DIFLUIDMICROBALANCETI)).toBe(300);
+      expect(brandCommandDelay(ScaleType.FELICITA)).toBe(100);
+      expect(brandCommandDelay(ScaleType.LUNAR)).toBeUndefined();
+    });
+
+    it('gives the new scale of "Switch device" the role of the old one', () => {
+      const settings = settingsWith({
+        scale_id: E,
+        scale_setups: [ALL_E, FILTER_SETUP],
+      });
+      expect(replacedScalePatch(settings, F, G, ScaleType.FELICITA)).toEqual({
+        scale_setups: [ALL_E, { id: G, role: 'filter', command_delay: 100 }],
+        scale_id: E,
+        scale_type: ScaleType.LUNAR,
+      });
+      // The scale for everything also writes the global delay and becomes the scale in use.
+      expect(
+        replacedScalePatch(settings, E, G, ScaleType.DIFLUIDMICROBALANCE),
+      ).toEqual({
+        scale_setups: [
+          { id: G, role: 'all', command_delay: 300 },
+          FILTER_SETUP,
+        ],
+        scale_id: G,
+        scale_type: ScaleType.DIFLUIDMICROBALANCE,
+        bluetooth_command_delay: 300,
+      });
+    });
+
+    it('stores "Switch device" as before without roles or for a scale without one', () => {
+      expect(
+        replacedScalePatch(
+          settingsWith({ scale_id: E }),
+          E,
+          G,
+          ScaleType.LUNAR,
+        ),
+      ).toBeUndefined();
+      expect(
+        replacedScalePatch(
+          settingsWith({ scale_id: E, scale_setups: [ALL_E] }),
+          F,
+          G,
+          ScaleType.LUNAR,
+        ),
+      ).toBeUndefined();
+    });
+
+    it('adds a second scale with its role, the first one stays in use', () => {
+      const settings = settingsWith({
+        scale_id: E,
+        scale_type: ScaleType.LUNAR,
+      });
+      expect(
+        addedScalePatch(settings, F, 'espresso', ScaleType.DIFLUIDMICROBALANCE),
+      ).toEqual({
+        scale_setups: [ALL_E, { id: F, role: 'espresso', command_delay: 300 }],
+        scale_id: E,
+        scale_type: ScaleType.LUNAR,
+      });
+      expect(
+        addedScalePatch(settings, F, 'all', ScaleType.LUNAR),
+      ).toBeUndefined();
+    });
+
+    it('stores a swap of roles with the scale in use following', () => {
+      const settings = settingsWith({
+        scale_id: E,
+        scale_setups: [ALL_E, FILTER_SETUP],
+      });
+      expect(rolePatch(settings, E, 'filter')).toEqual({
+        scale_setups: [
+          { id: E, role: 'filter' },
+          { id: F, role: 'all' },
+        ],
+        scale_id: F,
+        scale_type: ScaleType.LUNAR,
+      });
+    });
+
+    it('stores the values of a scale, those of the scale for everything also globally', () => {
+      const settings = settingsWith({
+        scale_id: E,
+        scale_setups: [ALL_E, FILTER_SETUP],
+      });
+      expect(scaleValuesPatch(settings, F, { command_delay: 200 })).toEqual({
+        scale_setups: [ALL_E, { ...FILTER_SETUP, command_delay: 200 }],
+      });
+      expect(scaleValuesPatch(settings, E, { stay_connected: true })).toEqual({
+        bluetooth_scale_stay_connected: true,
+        scale_setups: [{ ...ALL_E, stay_connected: true }, FILTER_SETUP],
+      });
+      // One scale: only the global settings, as before.
+      expect(
+        scaleValuesPatch(settingsWith({ scale_id: E }), E, {
+          acaia_mode: 'V1',
+          acaia_heartbeat: 500,
+        }),
+      ).toEqual({
+        bluetooth_scale_acaia_connection_mode: 'V1',
+        acaia_heartbeat_command_delay: 500,
+      });
     });
   });
 

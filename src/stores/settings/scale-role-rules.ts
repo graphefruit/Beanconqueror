@@ -363,6 +363,155 @@ export function setupsPatch(
   };
 }
 
+/** The command delay a brand needs: the DiFluid scales miss commands sent close together. */
+export function brandCommandDelay(type: string): number | undefined {
+  if (
+    type === ScaleType.DIFLUIDMICROBALANCE ||
+    type === ScaleType.DIFLUIDMICROBALANCETI
+  ) {
+    return 300;
+  }
+  return type === ScaleType.FELICITA ? 100 : undefined;
+}
+
+type ScalePatch = Partial<
+  Pick<
+    ISettings,
+    'scale_setups' | 'scale_id' | 'scale_type' | 'bluetooth_command_delay'
+  >
+>;
+
+/** `setupsPatch` for a scale whose type the known devices may not hold yet. */
+function withNewScale(
+  settings: ScaleSetupSettings,
+  setups: readonly IScaleSetup[],
+  lastUsed: string,
+  id: string,
+  type: string,
+): ScalePatch {
+  const patch: ScalePatch = setupsPatch(settings, setups, lastUsed);
+  if (sameId(patch.scale_id ?? '', id)) {
+    patch.scale_type = type as ScaleType;
+    const delay = brandCommandDelay(type);
+    // The scale for everything keeps the global value as before, for older versions.
+    if (delay !== undefined && setupOf(setups, id)?.role === 'all') {
+      patch.bluetooth_command_delay = delay;
+    }
+  }
+  return patch;
+}
+
+/**
+ * The fields to store after "Switch device" on a scale with a role: the new
+ * scale takes the role of the old one, with the command delay of its brand;
+ * the old one stays among the known devices without a role. Undefined when
+ * the old scale has no role, so the switch stores as before.
+ */
+export function replacedScalePatch(
+  settings: ScaleSetupSettings,
+  oldId: string,
+  newId: string,
+  type: string,
+): ScalePatch | undefined {
+  if (!Array.isArray(settings.scale_setups)) {
+    return undefined;
+  }
+  const setups = readSetups(settings);
+  const old = setupOf(setups, oldId);
+  if (!old) {
+    return undefined;
+  }
+  const delay = brandCommandDelay(type);
+  const next = setups
+    .filter((setup) => setup === old || !sameId(setup.id, newId))
+    .map((setup): IScaleSetup =>
+      setup === old
+        ? {
+            id: newId,
+            role: old.role,
+            ...(delay === undefined ? {} : { command_delay: delay }),
+          }
+        : setup,
+    );
+  const lastUsed = sameId(settings.scale_id ?? '', oldId)
+    ? newId
+    : (settings.scale_id ?? '');
+  return withNewScale(settings, next, lastUsed, newId, type);
+}
+
+/** The fields to store once a second scale was added with `role`; undefined when the role cannot be taken. */
+export function addedScalePatch(
+  settings: ScaleSetupSettings,
+  id: string,
+  role: ScaleRole,
+  type: string,
+): ScalePatch | undefined {
+  const setups = readSetups(settings);
+  const next = assignRole(setups, id, role);
+  if (next === setups || next.length === setups.length) {
+    return undefined;
+  }
+  const delay = brandCommandDelay(type);
+  const added = next.map((setup) =>
+    sameId(setup.id, id) && delay !== undefined
+      ? { ...setup, command_delay: delay }
+      : setup,
+  );
+  return withNewScale(settings, added, settings.scale_id ?? '', id, type);
+}
+
+/** The fields to store once the scale `id` took `role` (see assignRole). */
+export function rolePatch(
+  settings: ScaleSetupSettings,
+  id: string,
+  role: ScaleRole,
+): ScalePatch {
+  return setupsPatch(settings, assignRole(readSetups(settings), id, role));
+}
+
+/** The values of a scale that differ by brand. */
+export type ScaleValues = Partial<
+  Pick<
+    IScaleSetup,
+    'stay_connected' | 'command_delay' | 'acaia_mode' | 'acaia_heartbeat'
+  >
+>;
+
+const GLOBAL_VALUE: Record<keyof ScaleValues, keyof ISettings> = {
+  stay_connected: 'bluetooth_scale_stay_connected',
+  command_delay: 'bluetooth_command_delay',
+  acaia_mode: 'bluetooth_scale_acaia_connection_mode',
+  acaia_heartbeat: 'acaia_heartbeat_command_delay',
+};
+
+/**
+ * The fields to store for values of the scale `id`. The scale for
+ * everything also writes the global settings, which older versions and
+ * scales without a value of their own read.
+ */
+export function scaleValuesPatch(
+  settings: ScaleSetupSettings,
+  id: string,
+  values: ScaleValues,
+): Partial<ISettings> {
+  const setups = readSetups(settings);
+  const setup = setupOf(setups, id);
+  const patch: Partial<ISettings> = {};
+  if (!setup || setup.role === 'all') {
+    for (const [key, value] of Object.entries(values)) {
+      (patch as Record<string, unknown>)[
+        GLOBAL_VALUE[key as keyof ScaleValues]
+      ] = value;
+    }
+  }
+  if (setup && Array.isArray(settings.scale_setups)) {
+    patch.scale_setups = setups.map((entry) =>
+      entry === setup ? { ...entry, ...values } : entry,
+    );
+  }
+  return patch;
+}
+
 /**
  * The fields to store once the scale `id` is forgotten or left, and which
  * scale became the one for everything. Settings without the field change

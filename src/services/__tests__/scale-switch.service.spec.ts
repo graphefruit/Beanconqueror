@@ -102,14 +102,14 @@ describe('ScaleSwitch', () => {
     expect(connectScale).toHaveBeenCalledWith(F, ScaleType.LUNAR);
     scaleSwitch.useOther();
     expect(connectScale).toHaveBeenCalledWith(E, ScaleType.LUNAR);
-    expect(settings()['scale_setups']).toEqual([
+    expect(settings().scale_setups).toEqual([
       { id: E, role: 'all' },
       { id: F, role: 'filter' },
     ]);
   });
 
   it('knows no scale without settings', () => {
-    settings.set(undefined as never);
+    settings.set(undefined);
 
     expect(scaleSwitch.setups()).toEqual([]);
     scaleSwitch.follow(PREPARATION_STYLE_TYPE.POUR_OVER, true);

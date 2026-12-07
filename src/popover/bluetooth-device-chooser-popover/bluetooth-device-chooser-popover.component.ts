@@ -61,6 +61,10 @@ import {
   PickedSearchEvent,
   sameDevice,
 } from '../../stores/settings/known-device-rules';
+import {
+  brandCommandDelay,
+  replacedScalePatch,
+} from '../../stores/settings/scale-role-rules';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import {
   forgottenDevice,
@@ -73,6 +77,13 @@ interface FoundDevice {
   id: string;
   type: string;
   name?: string;
+}
+
+/** A scale the chooser connected for "Add a second scale"; the page stores it once a role was chosen. */
+export interface AddedScale {
+  id: string;
+  type: string;
+  title: string;
 }
 
 /** A device the user picked; `found` when the search of the chooser reported it. */
@@ -145,14 +156,9 @@ function inUsePatch(kind: KnownDeviceKind, device: FoundDevice): SettingsPatch {
     case BluetoothTypes.SCALE: {
       const type = device.type as ScaleType;
       const patch: SettingsPatch = { scale_id: device.id, scale_type: type };
-      if (
-        type === ScaleType.DIFLUIDMICROBALANCE ||
-        type === ScaleType.DIFLUIDMICROBALANCETI
-      ) {
-        // The DiFluid scales miss commands sent close together, e.g. a reset.
-        patch.bluetooth_command_delay = 300;
-      } else if (type === ScaleType.FELICITA) {
-        patch.bluetooth_command_delay = 100;
+      const delay = brandCommandDelay(type);
+      if (delay !== undefined) {
+        patch.bluetooth_command_delay = delay;
       }
       return patch;
     }
@@ -237,6 +243,14 @@ export class BluetoothDeviceChooserPopoverComponent
   public static POPOVER_ID: string = 'bluetooth-device-chooser-popover';
   // Set through the modal's componentProps by whoever opens the chooser.
   public readonly bluetoothTypeSearch = input<BluetoothTypes>();
+  /**
+   * "Add a second scale": the scale in use is neither forgotten nor replaced;
+   * the connected scale is handed back (`added`) and only its known device
+   * is stored.
+   */
+  public readonly addScale = input(false);
+  /** The scale "Switch device" replaces, when it is not the one in use (two scales). */
+  public readonly replaceId = input<string>();
 
   private subscriptionToSearchDevices: Subscription;
   public readonly deviceSelection = signal('');
@@ -299,12 +313,33 @@ export class BluetoothDeviceChooserPopoverComponent
     () => this.newDevices().length === 0 && this.searchRunning() === false,
   );
 
-  private readonly activeRow = computed(() =>
-    this.knownDevices().find((row) => row.active),
-  );
+  private readonly activeRow = computed(() => {
+    const replaced = this.replaceId();
+    return this.knownDevices().find((row) =>
+      replaced ? row.id === replaced : row.active,
+    );
+  });
+
+  /** The scale with roles kept: "Switch device" hands the role over instead of forgetting first. */
+  private keepsRoles(kind: KnownDeviceKind): boolean {
+    return (
+      kind === BluetoothTypes.SCALE &&
+      Array.isArray(this.settings().scale_setups)
+    );
+  }
+
+  /** The device the pick replaces: the scale named by `replaceId`, else the one in use. */
+  private replacedId(kind: KnownDeviceKind): string {
+    return this.addScale()
+      ? ''
+      : (this.replaceId() ?? activeId(this.settings(), kind));
+  }
 
   /** Connecting another device of a kind in use disconnects that one. */
   public readonly switching = computed(() => {
+    if (this.addScale()) {
+      return false;
+    }
     const active = this.activeRow();
     const selection = this.deviceSelection();
     return !!active && selection !== '' && active.id !== selection;
@@ -337,6 +372,9 @@ export class BluetoothDeviceChooserPopoverComponent
   private endPickedSearch?: () => void;
   private connectingId?: string;
   private current?: { device: PickedDevice; previous?: PickedDevice };
+  /** The chooser asked the Bluetooth service to try a scale; see ngOnDestroy. */
+  private scaleTrial = false;
+  private handedOver = false;
 
   constructor() {
     addIcons({ refreshOutline });
@@ -472,6 +510,10 @@ export class BluetoothDeviceChooserPopoverComponent
   public ngOnDestroy() {
     this.stopAttempt();
     this.destroySearchSubscription();
+    // A scale tried and not handed over is no longer wanted.
+    if (this.scaleTrial && !this.handedOver) {
+      this.bleManager.endScaleTrial();
+    }
   }
 
   public async close() {
@@ -668,15 +710,26 @@ export class BluetoothDeviceChooserPopoverComponent
         return;
       }
     }
-    const oldId = activeId(this.settings(), kind);
+    const oldId = this.replacedId(kind);
     const switched =
       oldId !== '' && !sameDevice({ kind, id: oldId }, { kind, id: hit.id });
+    if (kind === BluetoothTypes.SCALE) {
+      // The one scale the app holds: wanting the new one ends the reconnecting of any other.
+      this.bleManager.useScale(hit.id, true);
+      this.scaleTrial = true;
+      await this.leaveOtherScale(oldId, hit.id);
+      if (stale()) {
+        return;
+      }
+    }
     if (switched) {
       const old = this.pickedActive();
-      // Forgetting first ends the reconnecting of the old device.
-      const forgotten = await storedOrReported(this.uiAlert, () =>
-        this.settingsCommands.change(forgottenDevice(kind)),
-      );
+      // Forgetting first ends the reconnecting of the old device; a scale with a role keeps it until the new one connected.
+      const forgotten =
+        this.keepsRoles(kind) ||
+        (await storedOrReported(this.uiAlert, () =>
+          this.settingsCommands.change(forgottenDevice(kind)),
+        ));
       if (stale()) {
         return;
       }
@@ -713,9 +766,51 @@ export class BluetoothDeviceChooserPopoverComponent
       return;
     }
     this.current = undefined;
-    await this.storeConnected(kind, hit);
+    if (this.addScale()) {
+      await this.handOverAdded(kind, hit, device.title);
+      return;
+    }
+    await this.storeConnected(kind, hit, oldId);
+    if (kind === BluetoothTypes.SCALE) {
+      this.bleManager.useScale(hit.id);
+      this.handedOver = true;
+    }
     this.busy.set(undefined);
     await this.close();
+  }
+
+  /**
+   * A scale connected besides the one replaced (two scales, or while adding)
+   * is disconnected quietly: the app holds one scale. It keeps its role.
+   */
+  private async leaveOtherScale(oldId: string, newId: string) {
+    const connected = this.bleManager.getScale();
+    const id = connected?.device_id ?? '';
+    const kind = BluetoothTypes.SCALE;
+    if (
+      id !== '' &&
+      !sameDevice({ kind, id }, { kind, id: newId }) &&
+      (oldId === '' || !sameDevice({ kind, id }, { kind, id: oldId }))
+    ) {
+      await this.bleManager.disconnect(id, false);
+    }
+  }
+
+  /** Stores only the known device and hands the scale back for its role. */
+  private async handOverAdded(
+    kind: KnownDeviceKind,
+    hit: FoundDevice,
+    title: string,
+  ) {
+    await this.storeConnected(kind, hit, '', {});
+    this.handedOver = true;
+    this.busy.set(undefined);
+    const added: AddedScale = { id: hit.id, type: hit.type, title };
+    await this.modalController.dismiss(
+      { dismissed: true, added },
+      undefined,
+      BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
+    );
   }
 
   /** A device without a device object may still be connecting natively; disconnecting by id ends that. */
@@ -740,7 +835,13 @@ export class BluetoothDeviceChooserPopoverComponent
       ],
     };
     const [connected, disconnect] = inUse[kind];
-    if (connected) {
+    // Of two scales the connected one may be the other scale.
+    const scaleId = (connected as { device_id?: string } | null)?.device_id;
+    const other =
+      kind === BluetoothTypes.SCALE &&
+      !!scaleId &&
+      !sameDevice({ kind, id: scaleId }, { kind, id });
+    if (connected && !other) {
       await disconnect(id, false);
     } else {
       await bt.disconnectById(id);
@@ -799,8 +900,17 @@ export class BluetoothDeviceChooserPopoverComponent
     });
   }
 
-  /** Only a device that connected is stored; when that fails it stays connected and the user is told. */
-  private async storeConnected(kind: KnownDeviceKind, device: FoundDevice) {
+  /**
+   * Only a device that connected is stored; when that fails it stays
+   * connected and the user is told. A scale with a role hands it to the new
+   * one (`oldId` replaced); `patch` overrides what is stored as in use.
+   */
+  private async storeConnected(
+    kind: KnownDeviceKind,
+    device: FoundDevice,
+    oldId: string,
+    patch?: SettingsPatch,
+  ) {
     this.uiAnalytics.trackEvent(
       BLUETOOTH_TRACKING.TITLE,
       CONNECTED_TRACKING[kind],
@@ -815,7 +925,7 @@ export class BluetoothDeviceChooserPopoverComponent
     }
     await storedOrReported(this.uiAlert, () =>
       this.settingsCommands.connected(
-        inUsePatch(kind, device),
+        patch ?? this.connectedPatch(kind, device, oldId),
         {
           kind,
           type: device.type,
@@ -834,6 +944,19 @@ export class BluetoothDeviceChooserPopoverComponent
     ) {
       await this.blinkLed();
     }
+  }
+
+  /** A scale with a role hands it to the new one; anything else becomes the device in use. */
+  private connectedPatch(
+    kind: KnownDeviceKind,
+    device: FoundDevice,
+    oldId: string,
+  ): SettingsPatch {
+    const handedOver =
+      this.keepsRoles(kind) && oldId !== ''
+        ? replacedScalePatch(this.settings(), oldId, device.id, device.type)
+        : undefined;
+    return handedOver ?? inUsePatch(kind, device);
   }
 
   /** Only the Skale and the Decent scale have an LED. */
