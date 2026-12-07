@@ -4,6 +4,7 @@ import {
   formatGrind,
   grindAt,
   grindIndex,
+  grindRangeEnds,
   grindScaleOf,
   grindSteps,
   hearGrind,
@@ -182,6 +183,21 @@ describe('formatGrind', () => {
     ] as const) {
       expect(parseGrind(formatGrind(value, scale), scale)).toBe(value);
     }
+  });
+});
+
+describe('grindRangeEnds', () => {
+  it('gives both ends of a range as shown', () => {
+    expect(grindRangeEnds(14, 22, CLICKS)).toEqual(['14', '22']);
+    expect(grindRangeEnds(12, 12.5, NICHE, 'de')).toEqual(['12', '12,5']);
+    expect(grindRangeEnds(227, 230, J_MAX)).toEqual(['2.4.7', '2.5.0']);
+  });
+
+  it('gives one end when both show the same setting', () => {
+    expect(grindRangeEnds(14, 14, CLICKS)).toEqual(['14']);
+    // Shown with the digits of the step, two settings can read alike.
+    expect(grindRangeEnds(12.01, 12.02, NICHE)).toEqual(['12']);
+    expect(grindRangeEnds(227, 227, J_MAX)).toEqual(['2.4.7']);
   });
 });
 

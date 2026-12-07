@@ -129,6 +129,20 @@ describe('MillGrindStatsComponent', () => {
     expect(element.querySelector('app-chip-group')).toBeNull();
   });
 
+  it('shows and says a range of one setting as that setting', async () => {
+    brews = [brew({ grind_size: '14' }), brew({ grind_size: '14' })];
+    const fixture = await render(entry({}));
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(texts(element, 'button.line .bottom > *')).toEqual([
+      'V60 · 2×',
+      '14',
+    ]);
+    expect(texts(element, 'button.line .visually-hidden')).toEqual([
+      'Guji, V60, 2 brews, 14 clicks, mostly 14 clicks, show brews',
+    ]);
+  });
+
   it('chooses a preparation by its chip', async () => {
     brews = [
       brew({ grind_size: '24' }),

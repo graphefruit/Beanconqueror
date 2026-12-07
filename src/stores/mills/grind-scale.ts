@@ -194,6 +194,21 @@ export function formatGrind(
   return decimalText(value, scale, language);
 }
 
+/**
+ * The ends of a range of settings as shown: "14" and "22", or only "14"
+ * when both ends show the same setting.
+ */
+export function grindRangeEnds(
+  min: number,
+  max: number,
+  scale: IGrindScale,
+  language = 'en',
+): readonly string[] {
+  const from = formatGrind(min, scale, language);
+  const to = formatGrind(max, scale, language);
+  return from === to ? [from] : [from, to];
+}
+
 /** The setting `steps` steps away, within the scale; negative is finer. */
 export function stepGrind(
   value: number,

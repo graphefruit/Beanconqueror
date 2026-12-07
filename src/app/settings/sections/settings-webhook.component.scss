@@ -22,3 +22,9 @@
 p.bq-state {
   hyphens: manual;
 }
+
+// The switch labels are sentences ("…des Zielgewichts aktivieren"): they wrap
+// between words; a word wider than the line still breaks (overflow-wrap).
+ion-toggle::part(label) {
+  hyphens: manual;
+}
