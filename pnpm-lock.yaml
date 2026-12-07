@@ -160,9 +160,6 @@ importers:
       ionicons:
         specifier: ^8.1.1
         version: 8.1.1
-      javascript-color-gradient:
-        specifier: ^2.5.0
-        version: 2.5.0
       lodash:
         specifier: ^4.18.1
         version: 4.18.1
@@ -3259,9 +3256,6 @@ packages:
 
   jasmine-core@5.13.0:
     resolution: {integrity: sha512-vsYjfh7lyqvZX5QgqKc4YH8phs7g96Z8bsdIFNEU3VqXhlHaq+vov/Fgn/sr6MiUczdZkyXRC3TX369Ll4Nzbw==}
-
-  javascript-color-gradient@2.5.0:
-    resolution: {integrity: sha512-NfmEygIgldzvs/HUZ9EXjZENhh2q9aB1T/vZvCtQ5EKkuFfJ1/RKWcWd9YNA9BdBYTAh3odokubysjr2dBBZtg==}
 
   js-tokens@10.0.0:
     resolution: {integrity: sha512-lM/UBzQmfJRo9ABXbPWemivdCW8V2G8FHaHdypQaIy523snUjog0W71ayWXTjiR+ixeMyVHN2XcpnTd/liPg/Q==}
@@ -7377,8 +7371,6 @@ snapshots:
   jasmine-core@4.6.1: {}
 
   jasmine-core@5.13.0: {}
-
-  javascript-color-gradient@2.5.0: {}
 
   js-tokens@10.0.0: {}
 

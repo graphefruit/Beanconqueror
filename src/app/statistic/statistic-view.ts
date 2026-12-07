@@ -1,0 +1,767 @@
+import moment from 'moment';
+
+import { IStatisticDateRange } from '../../services/statistic/statistic-date-range';
+import { numberText } from '../../stores/core/number-text';
+import { TranslatedText } from '../../stores/delete-rules';
+import { countKey } from '../../stores/mills/mill-card-rules';
+import { StatisticPageId } from '../../stores/statistics/statistic-card-rules';
+import {
+  CategoryKind,
+  ChartRow,
+  chartSummary,
+  DayCount,
+  historySummary,
+  markHeights,
+  oneYear,
+  perDayTable,
+  restLine,
+  seriesSummary,
+  topRows,
+} from '../../stores/statistics/statistic-chart-rules';
+import {
+  BarsData,
+  ChartCardId,
+  ChartData,
+  ColumnsData,
+  GeneralCardId,
+  HistoryData,
+  SeriesQuantity,
+} from '../../stores/statistics/statistic.store';
+
+/** What the views need to put the statistics into words. */
+export interface StatisticTexts {
+  readonly language: string;
+  readonly dateFormat: string;
+  translate(key: string, params?: Record<string, unknown>): string;
+}
+
+/** A value as shown, and in words for screen readers where they differ. */
+export interface Said {
+  readonly shown: string;
+  readonly said?: string;
+}
+
+export interface BarView {
+  readonly key: string;
+  readonly label: string;
+  readonly shown: string;
+  readonly star: boolean;
+  /** Said after the label: ", 11 beans". */
+  readonly say: string;
+  /** Length of the bar in percent. */
+  readonly width: number;
+}
+
+export interface ColumnView {
+  /** Height in percent of the highest column. */
+  readonly height: number;
+  /** The value on the column: only the highest and the last. */
+  readonly mark?: string;
+  /** Height in percent the value stands on, clear of its neighbours. */
+  readonly markAt?: number;
+}
+
+export interface SeriesView {
+  readonly name: string;
+  readonly say: string;
+  readonly columns: readonly ColumnView[];
+}
+
+export interface TableView {
+  readonly head: readonly string[];
+  readonly rows: readonly {
+    readonly label: string;
+    readonly cells: readonly Said[];
+  }[];
+}
+
+/** A label below the columns; a spare one is left out at large text. */
+export interface AxisLabel {
+  readonly text: string;
+  readonly spare: boolean;
+}
+
+/** A chart card: title, sentence, picture and table, all as text. */
+export interface CardView {
+  readonly id: ChartCardId;
+  readonly title: string;
+  readonly say: string;
+  readonly bars?: { readonly rows: readonly BarView[]; readonly rest?: string };
+  readonly columns?: readonly ColumnView[];
+  /** So many columns that they stand without gaps, to fit the card. */
+  readonly dense?: boolean;
+  readonly series?: readonly SeriesView[];
+  /** Labels below the columns, the others left empty. */
+  readonly axis?: readonly AxisLabel[];
+  readonly table?: TableView;
+  /** "all 8 countries", after "As a table". */
+  readonly tableMore?: string;
+}
+
+/** A number of the page General. */
+export interface ValueView extends Said {
+  readonly id: GeneralCardId;
+  readonly label: string;
+}
+
+/** The title of each card by its id; the app names of the former charts. */
+export const CARD_TITLES: Readonly<
+  Record<ChartCardId | GeneralCardId, string>
+> = {
+  'general.mills': 'NAV_MILL',
+  'general.preparations': 'PAGE_STATISTICS_DIFFERENT_PREPARATION_METHOD',
+  'general.ground': 'PAGE_STATISTICS_TOTAL_GROUND_BEANS',
+  'general.money': 'PAGE_STATISTICS_MONEY_SPENT_FOR_COFFEE',
+  'general.cups': 'PAGE_STATISTICS_DRUNKEN_BREWS',
+  'general.quantity': 'PAGE_STATISTICS_DRUNKEN_QUANTITY',
+  'general.time': 'PAGE_STATISTICS_BREW_TIME',
+  'general.photos': 'PAGE_STATISTICS_PHOTOS_TAKEN',
+  'brews.total': 'PAGE_STATISTICS_BREW_PROCESSES',
+  'brews.perDay': 'PAGE_STATISTICS_BREW_PER_DAYPROCESSES',
+  'brews.quantity': 'PAGE_STATISTICS_DRUNKEN_QUANTITY',
+  'beans.country': 'STATISTICS_BEANS_BY_COUNTRY',
+  'beans.processing': 'STATISTICS_BEANS_BY_PROCESSING',
+  'beans.roaster': 'STATISTICS_BEANS_BY_ROASTER',
+  'beans.ratingByCountry': 'STATISTICS_BEANS_AVG_RATING_BY_COUNTRY',
+  'preps.usage': 'STATISTICS_PREPARATION_USAGES',
+  'preps.timeline': 'STATISTICS_PREPARATION_TIMELINE_USAGES',
+  'mills.ground': 'PAGE_STATISTICS_BEAN_WEIGHT_USED',
+  'mills.timeline': 'STATISTICS_GRINDER_TIMELINE_USAGES',
+};
+
+/** The name of each page, the app names of the former tabs. */
+export const PAGE_TITLES: Readonly<Record<StatisticPageId, string>> = {
+  general: 'STATISTIC_TAB_GENERAL',
+  brews: 'STATISTIC_TAB_BREWS',
+  beans: 'STATISTIC_TAB_BEANS',
+  preps: 'STATISTIC_TAB_PREPARATIONS',
+  mills: 'STATISTIC_TAB_GRINDERS',
+};
+
+export type Quantity =
+  | 'BREWS'
+  | 'BEANS'
+  | 'ACTIVE_BEANS'
+  | 'LITRES'
+  | 'GRAMS'
+  | 'KILOGRAMS'
+  | 'KEY_FIGURES'
+  | 'PREPARATIONS'
+  | 'MILLS'
+  | 'HOURS'
+  | 'MINUTES';
+
+const QUANTITY_KEYS: Readonly<Record<Quantity, string>> = {
+  BREWS: 'STATISTIC_QTY_BREWS',
+  BEANS: 'STATISTIC_QTY_BEANS',
+  ACTIVE_BEANS: 'STATISTIC_QTY_ACTIVE_BEANS',
+  LITRES: 'STATISTIC_QTY_LITRES',
+  GRAMS: 'STATISTIC_QTY_GRAMS',
+  KILOGRAMS: 'STATISTIC_QTY_KILOGRAMS',
+  KEY_FIGURES: 'STATISTIC_QTY_KEY_FIGURES',
+  PREPARATIONS: 'STATISTIC_QTY_PREPARATIONS',
+  MILLS: 'STATISTIC_QTY_MILLS',
+  HOURS: 'STATISTIC_QTY_HOURS',
+  MINUTES: 'STATISTIC_QTY_MINUTES',
+};
+
+/** "41 beans", "1 brew", "72.8 litres". */
+export function quantity(kind: Quantity, count: number): TranslatedText {
+  return countKey(QUANTITY_KEYS[kind], count);
+}
+
+const SERIES_QUANTITY: Readonly<Record<SeriesQuantity, Quantity>> = {
+  brews: 'BREWS',
+  litres: 'LITRES',
+  grams: 'GRAMS',
+};
+
+const SERIES_UNIT: Readonly<Record<SeriesQuantity, string>> = {
+  brews: '',
+  litres: '\u00a0l',
+  grams: '\u00a0g',
+};
+
+const TABLE_ALL: Partial<Record<CategoryKind, string>> = {
+  country: 'STATISTIC_TABLE_ALL_COUNTRY',
+  rating: 'STATISTIC_TABLE_ALL_COUNTRY',
+  processing: 'STATISTIC_TABLE_ALL_PROCESSING',
+  roaster: 'STATISTIC_TABLE_ALL_ROASTER',
+  preparation: 'STATISTIC_TABLE_ALL_PREPARATION',
+};
+
+const CATEGORY_COLUMN: Readonly<Record<CategoryKind, string>> = {
+  country: 'BEAN_DATA_COUNTRY',
+  rating: 'BEAN_DATA_COUNTRY',
+  processing: 'BEAN_DATA_PROCESSING',
+  roaster: 'BEAN_DATA_ROASTER',
+  preparation: 'BREW_DATA_PREPARATION_METHOD',
+  mill: 'BREW_DATA_MILL',
+};
+
+/** A number in the format of the app's language. */
+export function number(texts: StatisticTexts, value: number, max = 2): string {
+  return numberText(value, texts.language, { max });
+}
+
+function isText(value: unknown): value is TranslatedText {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'key' in value &&
+    'params' in value
+  );
+}
+
+/** A text with its parameters in words: numbers formatted, texts translated. */
+export function words(texts: StatisticTexts, text: TranslatedText): string {
+  const params: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(text.params)) {
+    params[name] = isText(value)
+      ? words(texts, value)
+      : typeof value === 'number'
+        ? number(texts, value)
+        : value;
+  }
+  return texts.translate(text.key, params);
+}
+
+/**
+ * What the views need besides the data of a card. What only some cards need
+ * is read through a function, so the other cards do not depend on it.
+ */
+export interface ViewContext {
+  readonly texts: StatisticTexts;
+  readonly range: IStatisticDateRange;
+  /** Whether the page Beans counts the available beans. */
+  readonly active: boolean;
+  /** How many beans the page Beans counts. */
+  readonly beans: () => number;
+  readonly ratingMax: number;
+  readonly brewDays: () => readonly DayCount[];
+  readonly now: number;
+}
+
+function monthLabel(at: number): string {
+  return moment.unix(at).format('MMMM YYYY');
+}
+
+/**
+ * The months of a chart: within one year named without it, the year said
+ * once with the total ("175 brews of 2026") and in the head of the table.
+ */
+function monthsOf(texts: StatisticTexts, times: readonly number[]) {
+  const year = oneYear(times);
+  return {
+    label: (at: number) =>
+      year ? moment.unix(at).format('MMMM') : monthLabel(at),
+    total: (total: TranslatedText): TranslatedText =>
+      year
+        ? { key: 'STATISTIC_TOTAL_OF_YEAR', params: { total, year } }
+        : total,
+    head: year
+      ? texts.translate('STATISTIC_COLUMN_MONTH_OF', { year })
+      : texts.translate('STATISTIC_COLUMN_MONTH'),
+  };
+}
+
+function dayLabel(texts: StatisticTexts, at: number): string {
+  return moment.unix(at).format(texts.dateFormat);
+}
+
+/** Empty labels (a grinder or method that is gone) say "Not found". */
+function named(texts: StatisticTexts, label: string): string {
+  return label === '' ? texts.translate('NOT_FOUND') : label;
+}
+
+function categoryTotal(
+  kind: CategoryKind,
+  context: ViewContext,
+  rows: readonly ChartRow[],
+): TranslatedText | undefined {
+  if (kind === 'rating') {
+    return undefined;
+  }
+  if (kind === 'preparation' || kind === 'mill') {
+    return quantity(
+      'BREWS',
+      rows.reduce((sum, row) => sum + row.value, 0),
+    );
+  }
+  return quantity(context.active ? 'ACTIVE_BEANS' : 'BEANS', context.beans());
+}
+
+/** The table of a chart of categories: every row, not only the top five. */
+function categoryTable(
+  kind: CategoryKind,
+  rows: readonly ChartRow[],
+  context: ViewContext,
+): TableView | undefined {
+  const { texts } = context;
+  if (rows.length === 0) {
+    return undefined;
+  }
+  return {
+    head: [
+      texts.translate(CATEGORY_COLUMN[kind]),
+      kind === 'rating'
+        ? texts.translate('STATISTIC_COLUMN_RATING', {
+            max: number(texts, context.ratingMax),
+          })
+        : texts.translate('STATISTIC_COLUMN_COUNT'),
+    ],
+    rows: rows.map((row) => ({
+      label: row.label,
+      cells: [{ shown: number(texts, row.value, 1) }],
+    })),
+  };
+}
+
+/** The bars of the top five and the line of the rest. */
+function barRows(
+  kind: CategoryKind,
+  rows: readonly ChartRow[],
+  context: ViewContext,
+): NonNullable<CardView['bars']> {
+  const { texts } = context;
+  const rating = kind === 'rating';
+  const { top, rest, max } = topRows(rows);
+  const unit: Quantity =
+    kind === 'preparation' || kind === 'mill' ? 'BREWS' : 'BEANS';
+  const said = (value: number) =>
+    rating
+      ? texts.translate('STATISTIC_RATING_SAY', {
+          value: number(texts, value, 1),
+          max: number(texts, context.ratingMax),
+        })
+      : words(texts, quantity(unit, value));
+  return {
+    rows: top.map((row, index) => ({
+      key: `${index}`,
+      label: row.label,
+      shown: number(texts, row.value, 1),
+      star: rating,
+      say: `, ${said(row.value)}`,
+      width: Math.max(
+        2,
+        Math.round((row.value / (rating ? context.ratingMax : max)) * 100),
+      ),
+    })),
+    rest:
+      rest &&
+      words(
+        texts,
+        restLine(kind, rest, rating ? undefined : quantity(unit, rest.sum)),
+      ),
+  };
+}
+
+function barsView(
+  id: ChartCardId,
+  data: BarsData,
+  context: ViewContext,
+): CardView {
+  const { texts } = context;
+  const kind = data.category;
+  const rows = data.rows.map((row) => ({
+    label: named(texts, row.label),
+    value: kind === 'rating' ? Math.round(row.value * 10) / 10 : row.value,
+  }));
+  const all = TABLE_ALL[kind];
+  // The available beans do not depend on the period, so their nothing does not either.
+  const stockEmpty =
+    rows.length === 0 && context.active && id.startsWith('beans.');
+  return {
+    id,
+    title: texts.translate(CARD_TITLES[id]),
+    say: stockEmpty
+      ? texts.translate('STATISTIC_SAY_EMPTY_STOCK')
+      : words(
+          texts,
+          chartSummary(
+            rows,
+            kind,
+            categoryTotal(kind, context, rows),
+            context.ratingMax,
+          ),
+        ),
+    bars: barRows(kind, rows, context),
+    tableMore:
+      rows.length > 5 && all
+        ? texts.translate(all, { count: rows.length })
+        : undefined,
+    table: categoryTable(kind, rows, context),
+  };
+}
+
+/** The columns of a series: heights, and values on the highest and the last. */
+function columnsOf(
+  values: readonly number[],
+  mark: (value: number) => string,
+  max = Math.max(0, ...values),
+): ColumnView[] {
+  const highest = values.indexOf(Math.max(...values));
+  const heights = values.map((value) =>
+    max > 0 ? Math.round((value / max) * 100) : 0,
+  );
+  const marks = new Map(
+    [highest, values.length - 1].map((index) => [index, mark(values[index])]),
+  );
+  const markAt = markHeights(
+    heights,
+    [...marks].map(([index, text]) => ({ index, length: text.length })),
+  );
+  return values.map((_, index) => ({
+    height: heights[index],
+    mark: marks.get(index),
+    markAt: markAt[index],
+  }));
+}
+
+/** From this many columns on they stand without gaps. */
+const DENSE_COLUMNS = 60;
+
+/**
+ * At most about five labels below the columns, every other one spare. Days
+ * show their number, with the month where it changes.
+ */
+function axisOf(unit: 'month' | 'day', times: readonly number[]): AxisLabel[] {
+  const step = Math.max(1, Math.ceil(times.length / 5));
+  let shown = 0;
+  let month = '';
+  return times.map((at, index) => {
+    if (index % step !== 0) {
+      return { text: '', spare: false };
+    }
+    const date = moment.unix(at);
+    let text = date.format('MMM');
+    if (unit === 'day') {
+      text =
+        date.format('MMM') === month ? date.format('D') : date.format('D MMM');
+      month = date.format('MMM');
+    }
+    return { text, spare: shown++ % 2 === 1 };
+  });
+}
+
+/** Grams from one kilogram on in kilograms, as General says them. */
+function amountOf(
+  kind: SeriesQuantity,
+  value: number,
+): { unit: Quantity; value: number; short: string } {
+  if (kind === 'grams' && value >= 1000) {
+    return { unit: 'KILOGRAMS', value: value / 1000, short: '\u00a0kg' };
+  }
+  return { unit: SERIES_QUANTITY[kind], value, short: SERIES_UNIT[kind] };
+}
+
+/** An amount in words with its unit, rounded as shown. */
+function amountText(kind: SeriesQuantity, value: number): TranslatedText {
+  const amount = amountOf(kind, value);
+  return quantity(amount.unit, Math.round(amount.value * 100) / 100);
+}
+
+function valueSaid(
+  texts: StatisticTexts,
+  value: number,
+  kind: SeriesQuantity,
+): Said {
+  const amount = amountOf(kind, value);
+  const shown = number(texts, amount.value) + amount.short;
+  return kind === 'brews'
+    ? { shown }
+    : { shown, said: words(texts, amountText(kind, value)) };
+}
+
+/** Brews in brackets as a bare count, as the sentences of the beans; amounts with their unit. */
+function bracketed(
+  kind: SeriesQuantity,
+): (value: number) => TranslatedText | number {
+  return kind === 'brews'
+    ? (value) => value
+    : (value) => amountText(kind, value);
+}
+
+/** Whether the time lies in the month that is still running. */
+function runningMonth(at: number, now: number): boolean {
+  return moment.unix(at).isSame(moment.unix(now), 'month');
+}
+
+function perDayTableView(context: ViewContext): TableView {
+  const { texts } = context;
+  const rows = perDayTable(context.brewDays(), context.range, context.now);
+  const byMonth = rows[0]?.unit === 'month';
+  return {
+    head: [
+      texts.translate(
+        byMonth ? 'STATISTIC_COLUMN_MONTH' : 'STATISTIC_COLUMN_DAY',
+      ),
+      texts.translate('STATISTIC_COLUMN_COUNT'),
+      ...(byMonth ? [texts.translate('STATISTIC_COLUMN_MEAN')] : []),
+    ],
+    rows: rows.map((row) => ({
+      label: byMonth ? monthLabel(row.at) : dayLabel(texts, row.at),
+      cells: [
+        { shown: number(texts, row.sum) },
+        ...(byMonth ? [{ shown: number(texts, row.mean ?? 0, 1) }] : []),
+      ],
+    })),
+  };
+}
+
+function columnsView(
+  id: ChartCardId,
+  data: ColumnsData,
+  context: ViewContext,
+): CardView {
+  const { texts } = context;
+  const values = data.points.map((point) => point.value);
+  const times = data.points.map((point) => point.at);
+  const months = monthsOf(texts, data.unit === 'month' ? times : []);
+  const label = (at: number) =>
+    data.unit === 'month' ? months.label(at) : dayLabel(texts, at);
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const empty = values.length === 0;
+  return {
+    id,
+    title: texts.translate(CARD_TITLES[id]),
+    say: words(
+      texts,
+      seriesSummary(
+        data.points.map((point) => ({
+          label: label(point.at),
+          value: point.value,
+        })),
+        data.unit,
+        months.total(amountText(data.quantity, total)),
+        bracketed(data.quantity),
+        data.unit === 'month' &&
+          !empty &&
+          runningMonth(times[times.length - 1], context.now),
+      ),
+    ),
+    columns: empty
+      ? undefined
+      : columnsOf(
+          values,
+          (value) => valueSaid(texts, value, data.quantity).shown,
+        ),
+    dense: values.length >= DENSE_COLUMNS,
+    axis: empty ? undefined : axisOf(data.unit, times),
+    table: empty
+      ? undefined
+      : id === 'brews.perDay'
+        ? perDayTableView(context)
+        : {
+            head: [
+              months.head,
+              texts.translate(
+                data.quantity === 'brews'
+                  ? 'STATISTIC_COLUMN_COUNT'
+                  : 'STATISTIC_COLUMN_QUANTITY',
+              ),
+            ],
+            rows: data.points.map((point) => ({
+              label: label(point.at),
+              cells: [valueSaid(texts, point.value, data.quantity)],
+            })),
+          },
+  };
+}
+
+/** The small series of each grinder or method, on one scale. */
+function seriesViews(
+  series: readonly { name: string; values: readonly number[]; total: number }[],
+  months: readonly string[],
+  texts: StatisticTexts,
+  total: (total: TranslatedText) => TranslatedText,
+  running: boolean,
+): SeriesView[] {
+  const max = Math.max(0, ...series.flatMap((one) => one.values));
+  return series.map((one) => ({
+    name: one.name,
+    say: `${one.name}: ${words(
+      texts,
+      seriesSummary(
+        one.values.map((value, index) => ({ label: months[index], value })),
+        'month',
+        total(quantity('BREWS', one.total)),
+        (value) => value,
+        running,
+      ),
+    )}`,
+    columns: columnsOf(one.values, (value) => number(texts, value), max),
+  }));
+}
+
+function historyView(
+  id: ChartCardId,
+  data: HistoryData,
+  context: ViewContext,
+): CardView {
+  const { texts } = context;
+  const ofMonths = monthsOf(texts, data.at);
+  const months = data.at.map(ofMonths.label);
+  const series = data.series.map((one) => ({
+    name: named(texts, one.label),
+    values: one.values,
+    total: one.values.reduce((sum, value) => sum + value, 0),
+  }));
+  const title = texts.translate(CARD_TITLES[id]);
+  if (months.length === 0 || series.length === 0) {
+    return { id, title, say: texts.translate('STATISTIC_SAY_EMPTY') };
+  }
+  return {
+    id,
+    title,
+    say: words(
+      texts,
+      historySummary(
+        series.map((one) => ({ label: one.name, values: one.values })),
+        months,
+        ofMonths.total(
+          quantity(
+            data.category === 'mill' ? 'MILLS' : 'PREPARATIONS',
+            series.length,
+          ),
+        ),
+      ),
+    ),
+    series: seriesViews(
+      series,
+      months,
+      texts,
+      ofMonths.total,
+      runningMonth(data.at[data.at.length - 1], context.now),
+    ),
+    axis: axisOf('month', data.at),
+    table: {
+      head: [ofMonths.head, ...series.map((one) => one.name)],
+      rows: months.map((month, index) => ({
+        label: month,
+        cells: series.map((one) => ({
+          shown: number(texts, one.values[index]),
+        })),
+      })),
+    },
+  };
+}
+
+/** The view of a chart card, everything in words. */
+export function chartView(
+  id: ChartCardId,
+  data: ChartData,
+  context: ViewContext,
+): CardView {
+  switch (data.kind) {
+    case 'bars':
+      return barsView(id, data, context);
+    case 'columns':
+      return columnsView(id, data, context);
+    default:
+      return historyView(id, data, context);
+  }
+}
+
+/** "21 h 30 min", said "21 hours 30 minutes". */
+function duration(texts: StatisticTexts, seconds: number): Said {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return {
+    shown: texts.translate('STATISTIC_HOURS_MINUTES', {
+      hours: number(texts, hours),
+      minutes: number(texts, minutes),
+    }),
+    said: `${words(texts, quantity('HOURS', hours))} ${words(texts, quantity('MINUTES', minutes))}`,
+  };
+}
+
+/** A number of the page General as shown and said. */
+export function generalValue(
+  texts: StatisticTexts,
+  id: GeneralCardId,
+  value: number,
+  currency: string,
+): ValueView {
+  const label = texts.translate(CARD_TITLES[id]);
+  let shown: Said;
+  switch (id) {
+    case 'general.ground':
+      shown = {
+        shown: `${number(texts, value)}\u00a0kg`,
+        said: words(texts, quantity('KILOGRAMS', value)),
+      };
+      break;
+    case 'general.quantity':
+      shown = {
+        shown: `${number(texts, value)}\u00a0l`,
+        said: words(texts, quantity('LITRES', value)),
+      };
+      break;
+    case 'general.money':
+      shown = { shown: `${number(texts, value)}\u00a0${currency}` };
+      break;
+    case 'general.time':
+      shown = duration(texts, value);
+      break;
+    default:
+      shown = { shown: number(texts, value) };
+  }
+  return { id, label, ...shown };
+}
+
+/** The words of the chosen period: "2026", "since March 2019", "1 Nov to 30 Nov 2026". */
+export function rangeHint(
+  texts: StatisticTexts,
+  range: IStatisticDateRange,
+  now: number,
+  firstBrewAt: number | undefined,
+): string {
+  switch (range.mode) {
+    case 'ALL':
+      return firstBrewAt === undefined
+        ? ''
+        : texts.translate('STATISTIC_RANGE_SINCE', {
+            date: monthLabel(firstBrewAt),
+          });
+    case 'THIS_MONTH':
+      return monthLabel(now);
+    case 'LAST_MONTH':
+      return monthLabel(moment.unix(now).subtract(1, 'month').unix());
+    case 'THIS_YEAR':
+      return moment.unix(now).format('YYYY');
+    default: {
+      const from = range.start ?? now;
+      const to = range.end ?? now;
+      return texts.translate('STATISTIC_RANGE_SPAN', {
+        from: moment
+          .unix(from)
+          .format(
+            oneYear([from, to])
+              ? withoutYear(texts.dateFormat)
+              : texts.dateFormat,
+          ),
+        to: dayLabel(texts, to),
+      });
+    }
+  }
+}
+
+/**
+ * A date format without a year at its end, "DD.MM." for "DD.MM.YYYY"; a
+ * format that starts with the year stays whole.
+ */
+function withoutYear(format: string): string {
+  return /Y+$/.test(format)
+    ? format.replace(/Y+$/, '').replace(/[^\w.]+$/, '')
+    : format;
+}
+
+/** The app word of each period. */
+export const RANGE_WORDS = {
+  ALL: 'STATISTIC_RANGE_ALL_TIME',
+  THIS_MONTH: 'STATISTIC_RANGE_THIS_MONTH',
+  LAST_MONTH: 'STATISTIC_RANGE_LAST_MONTH',
+  THIS_YEAR: 'STATISTIC_RANGE_THIS_YEAR',
+  CUSTOM: 'STATISTIC_RANGE_CUSTOM',
+} as const;

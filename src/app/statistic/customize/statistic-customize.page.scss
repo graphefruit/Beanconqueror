@@ -1,0 +1,44 @@
+// The pattern of the fields of a method (V5 T9): the segment as wide as the
+// cards below it, list and preview side by side on a wide tablet.
+.segment {
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+}
+
+ion-segment {
+  padding-inline: 0;
+}
+
+ion-segment-button {
+  min-height: var(--bq-touch-target);
+}
+
+// At large text "Vorschau" breaks with a hyphen instead of "…".
+ion-segment-button ion-label {
+  white-space: normal;
+  text-overflow: clip;
+  hyphens: auto;
+  overflow-wrap: normal;
+}
+
+.preview-intro {
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.side-by-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.side-by-side > section {
+  border-inline-start: 1px solid var(--bq-border-subtle);
+}
+
+.side-by-side > * {
+  max-width: 480px;
+  width: 100%;
+  margin-inline: auto;
+}

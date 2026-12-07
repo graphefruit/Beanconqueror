@@ -20,6 +20,16 @@ export function segmentOf(
 }
 
 /**
+ * An available bean: neither archived nor frozen. The bean list, the widget
+ * and the statistics count by this one rule.
+ */
+export function isActiveBean(
+  bean: Pick<DeepReadonly<IBean>, 'finished' | 'frozenDate' | 'unfrozenDate'>,
+): boolean {
+  return segmentOf(bean) === 'open';
+}
+
+/**
  * The stored beans as `Bean`s by name, for the sort helper. Each is only to
  * be read: its nested values are those of the entry and are not frozen in
  * production, so a change would alter the store. The sort helper copies the

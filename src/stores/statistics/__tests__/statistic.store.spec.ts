@@ -1,0 +1,382 @@
+import { signal, WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import moment from 'moment';
+
+import { Bean } from '../../../classes/bean/bean';
+import { Brew } from '../../../classes/brew/brew';
+import { Mill } from '../../../classes/mill/mill';
+import { Preparation } from '../../../classes/preparation/preparation';
+import { Settings } from '../../../classes/settings/settings';
+import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
+import { resolveQuickRange } from '../../../services/statistic/statistic-date-range';
+import { createEmptyBeanInformation } from '../../../test-utils/bean-test-helpers';
+import { BeanUsage, BeanUsageStore } from '../../beans/bean-usage.store';
+import { BeanStore } from '../../beans/bean.store';
+import { BrewStatsStore } from '../../brews/brew-stats.store';
+import { BrewFact, toBrewFacts } from '../../brews/statistic-rules';
+import { GreenBeanStore } from '../../green-beans/green-bean.store';
+import { MillStore } from '../../mills/mill.store';
+import { PreparationStore } from '../../preparations/preparation.store';
+import { RoastingMachineStore } from '../../roasting-machines/roasting-machine.store';
+import { withPatch } from '../../settings/settings-rules';
+import { SettingsStore } from '../../settings/settings.store';
+import { StatisticRangeStore } from '../statistic-range.store';
+import {
+  BarsData,
+  ColumnsData,
+  HistoryData,
+  StatisticStore,
+} from '../statistic.store';
+
+const at = (date: string) => moment(date).unix();
+
+function brew(date: string, fields: Partial<Brew>): Brew {
+  const entry = Object.assign(new Brew(), fields);
+  entry.config.unix_timestamp = at(date);
+  return entry;
+}
+
+function entry<T extends { config: { uuid: string; unix_timestamp: number } }>(
+  created: T,
+  uuid: string,
+  fields: Partial<T>,
+  added = '2026-03-01T10:00:00',
+): T {
+  Object.assign(created, fields);
+  created.config.uuid = uuid;
+  created.config.unix_timestamp = at(added);
+  return created;
+}
+
+function bean(
+  uuid: string,
+  country: string,
+  fields: Partial<Bean> = {},
+  added?: string,
+): Bean {
+  const created = entry(new Bean(), uuid, fields, added);
+  created.bean_information = [
+    { ...createEmptyBeanInformation(), country, processing: 'Washed' },
+  ];
+  return created;
+}
+
+describe('StatisticStore', () => {
+  let store: StatisticStore;
+  let facts: WritableSignal<readonly BrewFact[]>;
+  let beans: WritableSignal<readonly Bean[]>;
+  let mills: WritableSignal<readonly Mill[]>;
+  let preparations: WritableSignal<readonly Preparation[]>;
+  let settings: WritableSignal<Settings>;
+  let usage: WritableSignal<ReadonlyMap<string, BeanUsage>>;
+  let range: StatisticRangeStore;
+
+  beforeEach(() => {
+    mills = signal([
+      entry(new Mill(), 'm1', { name: 'Comandante' }),
+      entry(new Mill(), 'm2', { name: 'Niche', finished: true }),
+    ]);
+    preparations = signal([
+      entry(new Preparation(), 'p1', { name: 'V60' }),
+      entry(new Preparation(), 'p2', { name: 'AeroPress', finished: true }),
+    ]);
+    beans = signal([
+      bean('kenya', 'Kenya', { rating: 4, roaster: 'North', weight: 250 }),
+      bean('peru', 'Peru', { roaster: 'South', weight: 250 }),
+      bean(
+        'brazil',
+        'Brazil',
+        { rating: 3, roaster: 'North', finished: true },
+        '2025-05-01T10:00:00',
+      ),
+    ]);
+    facts = signal(
+      toBrewFacts([
+        brew('2025-05-20T10:00:00', {
+          mill: 'm1',
+          method_of_preparation: 'p1',
+          bean: 'brazil',
+          grind_weight: 15,
+        }),
+        brew('2026-02-10T10:00:00', {
+          mill: 'm2',
+          method_of_preparation: 'p2',
+          bean: 'peru',
+          rating: 4,
+          brew_quantity: 300,
+        }),
+        brew('2026-03-10T10:00:00', {
+          mill: 'm1',
+          method_of_preparation: 'p1',
+          bean: 'peru',
+          rating: 2,
+          grind_weight: 18,
+        }),
+        brew('2026-03-10T18:00:00', {
+          mill: 'm1',
+          method_of_preparation: 'p1',
+          bean: 'kenya',
+          grind_weight: 17,
+        }),
+      ]),
+    );
+    const initial = new Settings();
+    initial.bean_rating = 5;
+    initial.brew_rating = 5;
+    settings = signal(initial);
+    usage = signal(new Map([['peru', { brews: 2, grams: 50, lastBrewAt: 0 }]]));
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: BrewStatsStore, useValue: { facts } },
+        { provide: BeanStore, useValue: { entries: beans } },
+        { provide: MillStore, useValue: { entries: mills } },
+        { provide: PreparationStore, useValue: { entries: preparations } },
+        { provide: GreenBeanStore, useValue: { entries: signal([]) } },
+        { provide: RoastingMachineStore, useValue: { entries: signal([]) } },
+        { provide: BeanUsageStore, useValue: { usage } },
+        { provide: SettingsStore, useValue: { settings } },
+      ],
+    });
+    store = TestBed.inject(StatisticStore);
+    range = TestBed.inject(StatisticRangeStore);
+  });
+
+  function changeStatistics(fields: Partial<Settings['statistics']>): void {
+    settings.set(
+      withPatch<Settings>(settings(), { statistics: fields }) as Settings,
+    );
+  }
+
+  function thisYear(): void {
+    range.set(resolveQuickRange('THIS_YEAR', at('2026-03-15T12:00:00')));
+  }
+
+  it('counts each page of the overview for the period', () => {
+    expect(store.overview()).toEqual({
+      general: 8,
+      brews: 4,
+      beans: 3,
+      preps: 2,
+      mills: 2,
+    });
+    thisYear();
+    expect(store.overview()).toEqual({
+      general: 8,
+      brews: 3,
+      beans: 2,
+      preps: 2,
+      mills: 2,
+    });
+  });
+
+  it('counts the grinders and methods added in the period on General as before, the archived ones only when counted in', () => {
+    mills.set([
+      ...mills(),
+      entry(new Mill(), 'm3', { name: 'Ode' }, '2024-01-01T10:00:00'),
+    ]);
+    expect(store.general['general.mills']()).toBe(3);
+    thisYear();
+    expect(store.general['general.mills']()).toBe(2);
+    changeStatistics({
+      show_archived_mills: false,
+      show_archived_preparations: false,
+    });
+    expect(store.general['general.mills']()).toBe(1);
+    expect(store.general['general.preparations']()).toBe(1);
+  });
+
+  it('counts on the overview the grinders and methods its pages chart: those with brews in the period', () => {
+    mills.set([
+      ...mills(),
+      entry(new Mill(), 'm3', { name: 'Ode' }, '2026-03-01T10:00:00'),
+    ]);
+    facts.set([
+      ...facts(),
+      ...toBrewFacts([brew('2026-03-11T10:00:00', { bean: 'kenya' })]),
+    ]);
+    thisYear();
+    expect(store.overview().mills).toBe(2);
+    expect(store.overview().preps).toBe(2);
+    range.set(resolveQuickRange('THIS_MONTH', at('2026-03-15T12:00:00')));
+    expect(store.overview().mills).toBe(1);
+    expect(store.overview().preps).toBe(1);
+    thisYear();
+    changeStatistics({
+      show_archived_mills: false,
+      show_archived_preparations: false,
+    });
+    expect(store.overview().mills).toBe(1);
+    expect(store.overview().preps).toBe(1);
+  });
+
+  it('works out the numbers of the page General', () => {
+    thisYear();
+    expect(store.general['general.cups']()).toBe(3);
+    expect(store.general['general.ground']()).toBe(0.04);
+    expect(store.general['general.time']()).toBe(0);
+    expect(store.general['general.photos']()).toBe(0);
+  });
+
+  it('counts the beans of the period by the chosen date, or the available ones', () => {
+    thisYear();
+    const countries = () =>
+      (store.charts['beans.country']() as BarsData).rows.map(
+        (row) => row.label,
+      );
+    expect(countries()).toEqual(['Kenya', 'Peru']);
+
+    range.set(resolveQuickRange('LAST_MONTH', at('2026-03-15T12:00:00')));
+    expect(countries()).toEqual([]);
+
+    changeStatistics({ bean_scope: 'active' });
+    expect(store.beanScope()).toBe('active');
+    expect(countries()).toEqual(['Kenya', 'Peru']);
+    expect(store.overview().beans).toBe(2);
+    expect(store.stock()).toEqual({ beans: 2, grams: 450 });
+
+    changeStatistics({
+      bean_scope: 'range',
+      bean_date_field: STATISTIC_BEAN_DATE_FIELD_ENUM.ADDED,
+    });
+    expect(countries()).toEqual([]);
+  });
+
+  it('counts roasters and processings, the most first', () => {
+    expect((store.charts['beans.roaster']() as BarsData).rows).toEqual([
+      { label: 'North', value: 2 },
+      { label: 'South', value: 1 },
+    ]);
+    expect((store.charts['beans.processing']() as BarsData).rows).toEqual([
+      { label: 'Washed', value: 3 },
+    ]);
+  });
+
+  it('rates a country by its beans, without a rating by the brews; of the available beans by all brews', () => {
+    const ratings = () =>
+      (store.charts['beans.ratingByCountry']() as BarsData).rows;
+    expect(ratings()).toEqual([
+      { label: 'Kenya', value: 4 },
+      { label: 'Peru', value: 3 },
+      { label: 'Brazil', value: 3 },
+    ]);
+    range.set(resolveQuickRange('THIS_MONTH', at('2026-03-15T12:00:00')));
+    changeStatistics({ bean_scope: 'active' });
+    expect(ratings()).toEqual([
+      { label: 'Kenya', value: 4 },
+      { label: 'Peru', value: 3 },
+    ]);
+  });
+
+  it('counts the brews per month and per day, of all time the last ones', () => {
+    const total = store.charts['brews.total']() as ColumnsData;
+    expect(total.points.map((point) => point.value)).toEqual([1, 1, 2]);
+    expect(total.unit).toBe('month');
+    const perDay = store.charts['brews.perDay']() as ColumnsData;
+    expect(perDay.points.map((point) => point.value)).toEqual([1, 1, 2]);
+    expect(store.brewDays().map((day) => day.count)).toEqual([1, 1, 2]);
+
+    const many = Array.from({ length: 14 }, (_, month) =>
+      brew(moment('2023-01-05T10:00:00').add(month, 'months').format(), {}),
+    );
+    facts.set(toBrewFacts(many));
+    expect((store.charts['brews.total']() as ColumnsData).points.length).toBe(
+      12,
+    );
+  });
+
+  it('adds up the quantity and the ground weight per month', () => {
+    thisYear();
+    expect(
+      (store.charts['brews.quantity']() as ColumnsData).points.map(
+        (point) => point.value,
+      ),
+    ).toEqual([0.3, 0]);
+    expect(
+      (store.charts['mills.ground']() as ColumnsData).points.map(
+        (point) => point.value,
+      ),
+    ).toEqual([0, 35]);
+  });
+
+  it('counts the uses of each method, and leaves out the archived ones when they are not counted in', () => {
+    expect((store.charts['preps.usage']() as BarsData).rows).toEqual([
+      { label: 'V60', value: 3 },
+      { label: 'AeroPress', value: 1 },
+    ]);
+    changeStatistics({ show_archived_preparations: false });
+    expect((store.charts['preps.usage']() as BarsData).rows).toEqual([
+      { label: 'V60', value: 3 },
+    ]);
+  });
+
+  it('keeps a history of the grinders and methods with a brew in the months shown', () => {
+    // In time order, as the store of the facts keeps them.
+    facts.set(
+      [
+        ...facts(),
+        ...toBrewFacts([
+          brew('2025-06-01T10:00:00', { mill: 'm3', bean: 'brazil' }),
+        ]),
+      ].sort((a, b) => a.at - b.at),
+    );
+    mills.set([...mills(), entry(new Mill(), 'm3', { name: 'Ode' })]);
+    thisYear();
+    const mills2026 = store.charts['mills.timeline']() as HistoryData;
+    expect(mills2026.series).toEqual([
+      { label: 'Comandante', values: [0, 2] },
+      { label: 'Niche', values: [1, 0] },
+    ]);
+    expect(mills2026.at.length).toBe(2);
+    changeStatistics({ show_archived_mills: false });
+    expect(
+      (store.charts['mills.timeline']() as HistoryData).series.map(
+        (series) => series.label,
+      ),
+    ).toEqual(['Comandante']);
+    expect(
+      (store.charts['preps.timeline']() as HistoryData).series.map(
+        (series) => series.label,
+      ),
+    ).toEqual(['V60', 'AeroPress']);
+  });
+
+  it('names a method or grinder that is gone with an empty label', () => {
+    facts.set(
+      toBrewFacts([
+        brew('2026-03-01T10:00:00', { method_of_preparation: 'gone' }),
+      ]),
+    );
+    expect((store.charts['preps.usage']() as BarsData).rows).toEqual([
+      { label: '', value: 1 },
+    ]);
+  });
+
+  it('follows the saved cards and counts the shown numbers of General', () => {
+    changeStatistics({
+      cards: {
+        'general.money': { pos: 1, on: false },
+        'beans.roaster': { pos: 1, on: true },
+      },
+    });
+    expect(store.overview().general).toBe(7);
+    expect(store.cards().beans[0]).toEqual({ id: 'beans.roaster', on: true });
+  });
+
+  it('works a chart out once until its data changes', () => {
+    const first = store.charts['beans.country']();
+    expect(store.charts['beans.country']()).toBe(first);
+    changeStatistics({ show_archived_mills: false });
+    expect(store.charts['beans.country']()).toBe(first);
+    beans.set([...beans()]);
+    expect(store.charts['beans.country']()).not.toBe(first);
+  });
+
+  it('knows the first brew and the highest rating of a bean', () => {
+    expect(store.firstBrewAt()).toBe(at('2025-05-20T10:00:00'));
+    expect(store.beanRatingMax()).toBe(5);
+    facts.set([]);
+    expect(store.firstBrewAt()).toBeUndefined();
+  });
+});

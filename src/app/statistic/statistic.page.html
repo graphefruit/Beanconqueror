@@ -1,273 +1,57 @@
 <ion-header>
-  <app-header [title]="'NAV_STATISTICS' | translate">
-    <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
+  <app-header class="bq-list-bar" singleLine title="">
+    <ion-back-button
+      header-slot="start"
+      class="bq-backlink"
+      icon="chevron-back-outline"
+      [text]="origin.name | translate"
+      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: origin.name | translate }"
+      [defaultHref]="origin.link"
+    />
   </app-header>
 </ion-header>
 <ion-content>
-  <ion-segment scrollable="true" [(ngModel)]="segment" class="ion-padding-vertical" style="padding-top:0px;">
-    <ion-segment-button value="GENERAL">
-      <ion-label>{{"STATISTIC_TAB_GENERAL" | translate }}
-      </ion-label>
-    </ion-segment-button>
-    <ion-segment-button value="BREWS">
-      <ion-label>{{"STATISTIC_TAB_BREWS" | translate }}
-      </ion-label>
-    </ion-segment-button>
-    <ion-segment-button value="BEANS">
-      <ion-label>{{"STATISTIC_TAB_BEANS" | translate }}
-      </ion-label>
-    </ion-segment-button>
-    <ion-segment-button value="PREPARATIONS">
-      <ion-label>{{"STATISTIC_TAB_PREPARATIONS" | translate }}
-      </ion-label>
-    </ion-segment-button>
-    <ion-segment-button value="GRINDERS">
-      <ion-label>{{"STATISTIC_TAB_GRINDERS" | translate }}
-      </ion-label>
-    </ion-segment-button>
-  </ion-segment>
-
-  <div class="range-panel">
-    <ion-segment scrollable="true" [ngModel]="rangeMode()"
-      (ngModelChange)="onRangeModeChange($event)" class="range-segment">
-      <ion-segment-button value="ALL">
-        <ion-label>{{"STATISTIC_RANGE_ALL_TIME" | translate}}</ion-label>
-      </ion-segment-button>
-      <ion-segment-button value="THIS_MONTH">
-        <ion-label>{{"STATISTIC_RANGE_THIS_MONTH" | translate}}</ion-label>
-      </ion-segment-button>
-      <ion-segment-button value="LAST_MONTH">
-        <ion-label>{{"STATISTIC_RANGE_LAST_MONTH" | translate}}</ion-label>
-      </ion-segment-button>
-      <ion-segment-button value="THIS_YEAR">
-        <ion-label>{{"STATISTIC_RANGE_THIS_YEAR" | translate}}</ion-label>
-      </ion-segment-button>
-      <ion-segment-button value="CUSTOM">
-        <ion-label>{{"STATISTIC_RANGE_CUSTOM" | translate}}</ion-label>
-      </ion-segment-button>
-    </ion-segment>
-
-    @if (rangeMode() === 'CUSTOM') {
-      <ion-row class="ion-align-items-center">
-        <ion-col size="6" class="ion-text-center">
-          <ion-label id="statisticRangeFromLabel">{{"STATISTIC_RANGE_FROM" | translate}}</ion-label>
-          <ion-datetime-button datetime="statisticRangeStart" datetimeLabel="statisticRangeFromLabel" />
-          <ion-popover #startDatePopover [keepContentsMounted]="true" side="bottom" alignment="start" (didDismiss)="__applyCustomRange()">
-            <ng-template>
-              <ion-datetime id="statisticRangeStart" presentation="date"
-                [(ngModel)]="customStart"
-                (ionChange)="onCustomStartChanged($event, startDatePopover)" />
-            </ng-template>
-          </ion-popover>
-        </ion-col>
-        <ion-col size="6" class="ion-text-center">
-          <ion-label id="statisticRangeToLabel">{{"STATISTIC_RANGE_TO" | translate}}</ion-label>
-          <ion-datetime-button datetime="statisticRangeEnd" datetimeLabel="statisticRangeToLabel" />
-          <ion-popover #endDatePopover [keepContentsMounted]="true" side="bottom" alignment="start" (didDismiss)="__applyCustomRange()">
-            <ng-template>
-              <ion-datetime id="statisticRangeEnd" presentation="date"
-                [(ngModel)]="customEnd"
-                (ionChange)="onCustomEndChanged($event, endDatePopover)" />
-            </ng-template>
-          </ion-popover>
-        </ion-col>
-      </ion-row>
-    }
-  </div>
-
-  <div appTabPanel>
-    @switch (segment()) {
-      @case ('GENERAL') {
-        @let numbers = general();
-        <div>
-          <ion-row>
-            <ion-col class="ion-text-center" size="6">
-              <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.mills}}
-                </ion-card-header>
-                <ion-card-content>
-                  {{"NAV_MILL" | translate}}
-                </ion-card-content>
-              </ion-card>
-            </ion-col>
-            <ion-col class="ion-text-center" size="6">
-              <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.preparations}}
-                </ion-card-header>
-                <ion-card-content>
-                  {{"PAGE_STATISTICS_DIFFERENT_PREPARATION_METHOD" | translate}}
-                </ion-card-content>
-              </ion-card>
-            </ion-col>
-            <ion-col class="ion-text-center" size="6">
-              <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.totalGround | number : '.0-2'}}&nbsp;kg
-                </ion-card-header>
-                <ion-card-content>
-                  {{"PAGE_STATISTICS_TOTAL_GROUND_BEANS" | translate}}
-                </ion-card-content>
-              </ion-card>
-            </ion-col>
-            <ion-col class="ion-text-center" size="6">
-              <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background"
-                  style="font-size: 1.2em;">{{numbers.spentMoney | number : '.0-2'}}&nbsp;
-                  {{numbers.currencySymbol}}
-                </ion-card-header>
-                <ion-card-content>
-                  {{"PAGE_STATISTICS_MONEY_SPENT_FOR_COFFEE" | translate}}
-                </ion-card-content>
-              </ion-card>
-            </ion-col>
-            <ion-col class="ion-text-center" size="6">
-              <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.brewsDrunk | number : '.0'}}
-                </ion-card-header>
-                <ion-card-content>
-                  {{"PAGE_STATISTICS_DRUNKEN_BREWS" | translate}}
-                </ion-card-content>
-              </ion-card>
-            </ion-col>
-            <ion-col class="ion-text-center" size="6">
-              <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.totalDrunk | number : '.0-2'}}
-                </ion-card-header>
-                <ion-card-content>
-                  {{"PAGE_STATISTICS_DRUNKEN_QUANTITY" | translate}} (kg / l)
-                </ion-card-content>
-              </ion-card>
-            </ion-col>
-            <ion-col class="ion-text-center" size="6">
-              <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.brewedTime}}
-                </ion-card-header>
-                <ion-card-content>
-                  {{"PAGE_STATISTICS_BREW_TIME" | translate}}
-                </ion-card-content>
-              </ion-card>
-            </ion-col>
-            <ion-col class="ion-text-center" size="6">
-              <ion-card class="small-card" style="height: 100%;">
-                <ion-card-header class="card-background" style="font-size: 1.2em;">{{numbers.photosTaken | number : '.0'}}
-                </ion-card-header>
-                <ion-card-content>
-                  {{"PAGE_STATISTICS_PHOTOS_TAKEN" | translate}}
-                </ion-card-content>
-              </ion-card>
-            </ion-col>
-          </ion-row>
+  @if (split()) {
+    <app-split-view labelledBy="statistic-pane-title">
+      <div bqList class="pane">
+        <ng-container *ngTemplateOutlet="overview; context: { $implicit: true }" />
+      </div>
+      <div bqDetail class="pane">
+        <div class="pane-column">
+          <h2 id="statistic-pane-title" class="pane-title" tabindex="-1">{{ selectedTitle() }}</h2>
+          <app-statistic-section [page]="selected()" [base]="base" [level]="3" />
         </div>
-      }
-      @case ('BREWS') {
-        <div>
-          <ion-card>
-            <ion-card-header role="heading" aria-level="2" class="card-background"
-            style="font-size: 1.2em;text-align:center;">{{"PAGE_STATISTICS_BREW_PROCESSES" | translate}}</ion-card-header>
-            <ion-card-content class="ion-margin-top">
-              <canvas #brewChart></canvas>
-            </ion-card-content>
-          </ion-card>
-          <ion-card>
-            <ion-card-header role="heading" aria-level="2" class="card-background"
-              style="font-size: 1.2em;text-align:center;">{{"PAGE_STATISTICS_BREW_PER_DAYPROCESSES" |
-            translate}}</ion-card-header>
-            <ion-card-content class="ion-margin-top">
-              <canvas #brewsPerDayChart></canvas>
-            </ion-card-content>
-          </ion-card>
-          <ion-card>
-            <ion-card-header role="heading" aria-level="2" class="card-background"
-            style="font-size: 1.2em;text-align:center;">{{"PAGE_STATISTICS_DRUNKEN_QUANTITY" | translate}} (kg / l)</ion-card-header>
-            <ion-card-content class="ion-margin-top">
-              <canvas #drinkingChart></canvas>
-            </ion-card-content>
-          </ion-card>
-        </div>
-      }
-      @case ('BEANS') {
-        <div>
-          <ion-card>
-            <ion-card-header role="heading" aria-level="2" class="card-background"
-              style="font-size: 1.2em;text-align:center;">{{"STATISTICS_BEANS_BY_COUNTRY" | translate}}
-            </ion-card-header>
-            <ion-card-content class="ion-margin-top">
-              <canvas #beansByCountryChart></canvas>
-            </ion-card-content>
-          </ion-card>
-          <ion-card>
-            <ion-card-header role="heading" aria-level="2" class="card-background"
-              style="font-size: 1.2em;text-align:center;">{{"STATISTICS_BEANS_BY_PROCESSING" | translate}}
-            </ion-card-header>
-            <ion-card-content class="ion-margin-top">
-              <canvas #beansByProcessingChart></canvas>
-            </ion-card-content>
-          </ion-card>
-          <ion-card>
-            <ion-card-header role="heading" aria-level="2" class="card-background"
-              style="font-size: 1.2em;text-align:center;">{{"STATISTICS_BEANS_BY_ROASTER" | translate}}
-            </ion-card-header>
-            <ion-card-content class="ion-margin-top">
-              <canvas #beansByRoasterChart></canvas>
-            </ion-card-content>
-          </ion-card>
-          <ion-card>
-            <ion-card-header role="heading" aria-level="2" class="card-background"
-              style="font-size: 1.2em;text-align:center;">{{"STATISTICS_BEANS_AVG_RATING_BY_COUNTRY" | translate}}
-            </ion-card-header>
-            <ion-card-content class="ion-margin-top">
-              <canvas #beansAvgRatingByCountryChart></canvas>
-            </ion-card-content>
-          </ion-card>
-        </div>
-      }
-      @case ('PREPARATIONS') {
-        <div>
-          <ion-card>
-            <ion-card-header role="heading" aria-level="2" class="card-background"
-              style="font-size: 1.2em;text-align:center;">{{"STATISTICS_PREPARATION_USAGES" | translate}}
-            </ion-card-header>
-            <ion-card-content class="ion-margin-top">
-              <canvas #preparationUsageChart></canvas>
-            </ion-card-content>
-          </ion-card>
-          <ion-card>
-            <ion-card-header role="heading" aria-level="2" class="card-background"
-              style="font-size: 1.2em;text-align:center;">{{"STATISTICS_PREPARATION_TIMELINE_USAGES" |
-            translate}}</ion-card-header>
-            <ion-card-content class="ion-margin-top">
-              <canvas #preparationUsageTimelineChart style="min-height:300px"></canvas>
-            </ion-card-content>
-          </ion-card>
-        </div>
-      }
-      @case ('GRINDERS') {
-        <div>
-          <ion-card>
-            <ion-card-header role="heading" aria-level="2" class="card-background"
-              style="font-size: 1.2em;text-align:center;">{{"PAGE_STATISTICS_BEAN_WEIGHT_USED" | translate}}
-            (g)</ion-card-header>
-            <ion-card-content class="ion-margin-top">
-              <canvas #grindingChart></canvas>
-            </ion-card-content>
-          </ion-card>
-          <ion-card>
-            <ion-card-header role="heading" aria-level="2" class="card-background"
-              style="font-size: 1.2em;text-align:center;">{{"STATISTICS_GRINDER_TIMELINE_USAGES" |
-            translate}}</ion-card-header>
-            <ion-card-content class="ion-margin-top">
-              <canvas #grinderUsageTimelineChart style="min-height:300px"></canvas>
-            </ion-card-content>
-          </ion-card>
-        </div>
-      }
-    }
-  </div>
-
-
-
-
-
-
-
-
+      </div>
+    </app-split-view>
+  } @else {
+    <ng-container *ngTemplateOutlet="overview; context: { $implicit: false }" />
+  }
 </ion-content>
+
+<ng-template #overview let-beside>
+  <h1 class="page-title">{{ 'NAV_STATISTICS' | translate }}</h1>
+  @if (!beside) {
+    <app-statistic-range-row />
+  }
+  <ion-list class="bq-rows pages" inset>
+    @for (row of rows(); track row.page; let last = $last) {
+      @if (beside) {
+        <!-- Ionic does not pass aria-current on to the button of the row: "current" is said as text. -->
+        <ion-item button detail="true" [lines]="last ? 'none' : 'full'" [class.current]="row.page === selected()"
+          [attr.aria-current]="row.page === selected() ? 'true' : null" (click)="selected.set(row.page)">
+          <ion-label>
+            {{ row.title }}
+            <p>{{ row.count }}@if (row.page === selected()) {<span class="visually-hidden">, {{ 'PROFILE_HUB.CURRENT' | translate }}</span>}</p>
+          </ion-label>
+        </ion-item>
+      } @else {
+        <ion-item [rowLink]="row.link" detail="true" [lines]="last ? 'none' : 'full'">
+          <ion-label>
+            {{ row.title }}
+            <p>{{ row.count }}</p>
+          </ion-label>
+        </ion-item>
+      }
+    }
+  </ion-list>
+</ng-template>

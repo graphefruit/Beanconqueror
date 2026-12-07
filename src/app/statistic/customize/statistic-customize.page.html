@@ -1,0 +1,85 @@
+<ion-header>
+  <app-header singleLine [title]="'STATISTIC_CUSTOMIZE' | translate: { page: pageName() }">
+    <ion-back-button
+      header-slot="start"
+      icon="beanconqueror-chevron-back"
+      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: pageName() }"
+      [defaultHref]="base + '/' + page"
+    />
+  </app-header>
+</ion-header>
+<ion-content>
+  <ng-template #cards>
+    <app-toggle-list
+      headId="statistic-cards-head"
+      idPrefix="statistic-card-"
+      switchLabel="STATISTIC_CARD_ON_PAGE_SAY"
+      [title]="'STATISTIC_CARDS' | translate"
+      [count]="count()"
+      [rows]="rows()"
+      (switched)="switchCard($event.key, $event.on)"
+      (moved)="move($event)"
+      (opened)="open($event)"
+    />
+    @if (page === 'beans' || page === 'preps' || page === 'mills') {
+      <h2 class="bq-section-title">{{ 'NAV_SETTINGS' | translate }}</h2>
+      <ion-list class="bq-rows" inset>
+        <ion-item lines="none">
+          @switch (page) {
+            @case ('beans') {
+              <app-choice-row controlId="statistics.beanDateField" [label]="'PAGE_SETTINGS_STATISTIC_BEAN_DATE_FIELD' | translate"
+                [valueLabel]="dateField() | translate" (opened)="chooseDateField()" />
+            }
+            @case ('preps') {
+              <ion-toggle justify="space-between" [checked]="settings().statistics.show_archived_preparations"
+                (ionChange)="editor.change({ statistics: { show_archived_preparations: $event.detail.checked } })">
+                {{ 'SETTINGS_ROW.COUNT_ARCHIVED_PREPARATIONS' | translate }}
+              </ion-toggle>
+            }
+            @default {
+              <ion-toggle justify="space-between" [checked]="settings().statistics.show_archived_mills"
+                (ionChange)="editor.change({ statistics: { show_archived_mills: $event.detail.checked } })">
+                {{ 'SETTINGS_ROW.COUNT_ARCHIVED_MILLS' | translate }}
+              </ion-toggle>
+            }
+          }
+        </ion-item>
+      </ion-list>
+    }
+  </ng-template>
+
+  @if (split()) {
+    <!-- Tablet: the list and the page it gives side by side. -->
+    <div class="side-by-side">
+      <div><ng-container *ngTemplateOutlet="cards" /></div>
+      <section aria-labelledby="statistic-preview-title">
+        <h2 id="statistic-preview-title" class="bq-section-title">{{ 'PREPARATION_FIELDS_PREVIEW' | translate }}</h2>
+        <app-statistic-section [page]="page" [base]="base" [level]="3" [preview]="true" />
+      </section>
+    </div>
+  } @else {
+    <div class="segment">
+      <ion-segment [attr.aria-label]="'VIEW' | translate" [ngModel]="view()" (ngModelChange)="view.set($event)">
+        <ion-segment-button value="cards">
+          <ion-label>{{ 'STATISTIC_CARDS' | translate }}</ion-label>
+        </ion-segment-button>
+        <ion-segment-button value="preview">
+          <ion-label>{{ 'PREPARATION_FIELDS_PREVIEW' | translate }}</ion-label>
+        </ion-segment-button>
+      </ion-segment>
+    </div>
+    <div appTabPanel>
+      @if (view() === 'cards') {
+        <ng-container *ngTemplateOutlet="cards" />
+      } @else {
+        <!-- The cards look like the page itself: the group says that it is a preview. -->
+        <p id="statistic-preview-intro" class="preview-intro" aria-hidden="true">
+          {{ 'PREPARATION_FIELDS_PREVIEW_INTRO' | translate: { title: pageName() } }}
+        </p>
+        <div role="group" aria-labelledby="statistic-preview-intro">
+          <app-statistic-section [page]="page" [base]="base" [preview]="true" />
+        </div>
+      }
+    </div>
+  }
+</ion-content>

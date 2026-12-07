@@ -620,6 +620,22 @@ new code ◀─signal── CollectionStore      entries
   and statistic facts keep `beans` only for a brew of several, built once;
   filter, search and ratings read it, so a filter pass creates nothing per
   row. Legacy code with brew instances asks `Brew.getBeans()`.
+- The statistics (`src/stores/statistics/statistic.store.ts`) have one
+  `computed` per number and per chart, keyed by the fixed card ids of
+  `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
+  switched off is not worked out. Places and switches are stored in
+  `statistics.cards` as an object by card id (`cardOrder` ignores unknown ids
+  and appends new cards shown), the choice of beans in
+  `statistics.bean_scope` ("available" is `isActiveBean`, the rule of the
+  bean list and the widget). Sentences and tables come from
+  `statistic-chart-rules.ts`; the brews per day are summed up per month in the
+  table from 62 days on. The page General counts grinders and preparation
+  methods added in the period, as before the redesign (archived ones only
+  when counted in); the overview counts the ones its pages Grinders and
+  Preparations chart, those used in the period, and the profile counts the
+  ones not archived, whatever the period. Whether General counts the used
+  ones is decided on its own. The period is not stored: entering the
+  statistics from outside starts with all time (`StatisticRangeStore.enter`).
 - Rules on store data are pure functions with the time as a parameter
   (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
   name, the rule gives its result.

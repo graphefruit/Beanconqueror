@@ -1,0 +1,61 @@
+@if (!preview()) {
+  @if (page() === 'beans') {
+    <!-- The choice is no sixth period: it stands above the period and replaces it with the stock. -->
+    <!-- Said once, as the name of the group. -->
+    <p class="which" id="statistic-which-beans" aria-hidden="true">{{ 'STATISTIC_BEANS_WHICH' | translate }}</p>
+    <app-choice-rows labelledBy="statistic-which-beans" [pill]="true" [options]="scopes()" [value]="scope()" (chosen)="chooseScope($event)" />
+    @if (scope() === 'active') {
+      <ion-list class="bq-rows stock" inset>
+        <ion-item lines="none">
+          <ion-label>
+            <span class="stock-value"><span aria-hidden="true">{{ stock().shown }}</span><span class="visually-hidden">{{ stock().said }},</span></span>
+            <p>{{ 'STATISTIC_STOCK_HINT' | translate }}</p>
+          </ion-label>
+        </ion-item>
+      </ion-list>
+    } @else {
+      <app-statistic-range-row [extra]="byDate()" />
+    }
+  } @else {
+    <app-statistic-range-row />
+  }
+}
+
+@if (page() === 'general') {
+  @if (values().length > 0) {
+    <section class="values" [attr.aria-label]="'STATISTIC_KEY_FIGURES' | translate">
+      <ul>
+        @for (value of values(); track value.id) {
+          <li>
+            <span class="value-label">{{ value.label }}</span>&ngsp;
+            @if (value.said) {
+              <span class="value" aria-hidden="true">{{ value.shown }}</span><span class="visually-hidden">{{ value.said }}</span>
+            } @else {
+              <span class="value">{{ value.shown }}</span>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+} @else {
+  @for (view of charts(); track view.id) {
+    <app-statistic-card [view]="view" [level]="level()" [preview]="preview()" />
+  }
+}
+
+@if (shownCount() === 0) {
+  <p class="empty">{{ 'STATISTIC_CARDS_ALL_OFF' | translate }}</p>
+}
+
+@if (!preview()) {
+  @let row = customize();
+  <ion-list class="bq-rows customize" inset>
+    <ion-item [rowLink]="row.link" detail="true" lines="none">
+      <ion-label>
+        {{ row.title }}
+        <p>{{ row.count }}</p>
+      </ion-label>
+    </ion-item>
+  </ion-list>
+}

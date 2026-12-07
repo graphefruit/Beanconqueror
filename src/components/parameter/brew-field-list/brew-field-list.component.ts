@@ -11,16 +11,7 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  IonIcon,
-  IonItem,
-  IonList,
-  IonReorder,
-  IonReorderGroup,
-  IonToggle,
-  ItemReorderEventDetail,
-  ModalController,
-} from '@ionic/angular';
+import { IonItem, IonList, IonToggle, ModalController } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -36,6 +27,10 @@ import {
   brewFieldRows,
 } from '../../../stores/brews/brew-field-rows-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
+import {
+  ToggleListComponent,
+  ToggleListRow,
+} from '../../ui/toggle-list/toggle-list.component';
 import { BrewFieldSheetComponent } from '../brew-field-sheet/brew-field-sheet.component';
 import {
   BrewParameters,
@@ -77,15 +72,7 @@ export interface BrewFieldSheetHost {
   templateUrl: './brew-field-list.component.html',
   styleUrl: './brew-field-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    TranslatePipe,
-    IonList,
-    IonItem,
-    IonToggle,
-    IonReorderGroup,
-    IonReorder,
-    IonIcon,
-  ],
+  imports: [TranslatePipe, IonList, IonItem, IonToggle, ToggleListComponent],
 })
 export class BrewFieldListComponent implements BrewFieldSheetHost {
   private readonly modalController = inject(ModalController);
@@ -127,6 +114,18 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       return row ? [row] : [];
     });
   });
+  /** The rows as the one list shows them. */
+  protected readonly listRows = computed(() =>
+    this.rows().map((row): ToggleListRow => ({
+      key: row.key,
+      name: row.name,
+      hint: row.hint,
+      say: row.say,
+      on: row.inForm,
+      always: row.always,
+      locked: row.formLocked,
+    })),
+  );
   /** "10 of 25 in the form". */
   protected readonly count = computed(() =>
     this.t('PREPARATION_FORM_FIELDS_COUNT', {
@@ -176,12 +175,6 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     this.done();
   }
 
-  protected reorder(event: CustomEvent<ItemReorderEventDetail>): void {
-    // The list keeps the place the field was dropped at.
-    event.detail.complete();
-    void this.move(event.detail);
-  }
-
   /** The same move as a drag, made with the buttons of the sheet. */
   public async move({ from, to }: ReorderMove): Promise<void> {
     const data = this.data();
@@ -208,14 +201,14 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   }
 
   /** The sheet of a field: a sheet on a phone, a centred dialog on a tablet. */
-  protected async open(row: ShownBrewField): Promise<void> {
+  protected async open(key: string): Promise<void> {
     const sheet = await this.modalController.create({
       component: BrewFieldSheetComponent,
       cssClass: 'bq-sheet',
       ...(this.tabletLayout.tablet()
         ? {}
         : { breakpoints: [0, 1], initialBreakpoint: 1 }),
-      componentProps: { list: this, key: row.key },
+      componentProps: { list: this, key },
     });
     await sheet.present();
     await sheet.onWillDismiss();
@@ -223,7 +216,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     afterNextRender(
       () =>
         this.host
-          .querySelector<HTMLElement>(`#brew-field-${row.key} .open`)
+          .querySelector<HTMLElement>(`#brew-field-${key} .open`)
           ?.focus(),
       { injector: this.injector },
     );
