@@ -70,7 +70,6 @@ import { DeviceIdentityService } from '../services/deviceIdentity/device-identit
 import { DocumentLanguageService } from '../services/documentLanguage/document-language.service';
 import { IntentHandlerService } from '../services/intentHandler/intent-handler.service';
 import { IosPlatformService } from '../services/iosPlatform/ios-platform.service';
-import { NfcService } from '../services/nfcService/nfc-service.service';
 import {
   isQuickActionType,
   QuickActionService,
@@ -162,8 +161,6 @@ export class AppComponent implements AfterViewInit {
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly settingsStore = inject(SettingsStore);
   private readonly deviceState = inject(DeviceState);
-  // Created at start so a tag that opens the app is handled before the beans tab is visited.
-  private readonly nfcService = inject(NfcService);
   // Created at start so the first page change already heeds "reduce motion".
   private readonly reducedMotion = inject(ReducedMotion);
 

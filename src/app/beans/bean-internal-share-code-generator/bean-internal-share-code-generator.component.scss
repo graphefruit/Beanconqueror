@@ -16,4 +16,27 @@
     margin-left: 16px;
     margin-right: 16px;
   }
+
+  // After "Write NFC tag": written with the sentence for this phone, or why not.
+  .nfc-result {
+    margin: var(--bq-space-2) var(--bq-space-4);
+
+    p {
+      margin: 0 0 var(--bq-space-1);
+    }
+
+    &.failed p {
+      color: var(--bq-text-accent);
+      font-weight: 600;
+    }
+  }
+
+  .nfc-title {
+    font-weight: 600;
+  }
+
+  .nfc-help {
+    font-size: var(--bq-type-caption);
+    color: var(--bq-text-secondary);
+  }
 }

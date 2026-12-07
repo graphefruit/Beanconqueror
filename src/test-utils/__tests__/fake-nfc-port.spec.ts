@@ -5,24 +5,24 @@ nfcPortContract('FakeNfcPort', () => {
   const port = new FakeNfcPort();
   return {
     port,
-    setEnabled: (enabled) => (port.enabled = enabled),
-    answerScan: (answer) =>
-      (port.scanAnswer =
-        answer instanceof Error
-          ? { ok: false, error: answer.message }
-          : { ok: true, value: answer }),
+    setState: (state) => (port.current = state),
+    switchState: (state) => port.switchState(state),
+    failStart: (message) => (port.startError = message),
     failWrites: (message) => (port.writeError = message),
+    present: (tag) => port.present(tag),
+    end: (reason) => port.end(reason),
+    expire: () => port.end('timeout'),
     written: () => port.written,
-    present: (tag, opensApp) => port.present({ tag, opensApp }),
   };
 });
 
 describe('FakeNfcPort', () => {
-  it('tells when no one listens to a presented tag', () => {
+  it('tells when nothing reads a presented tag', async () => {
     const port = new FakeNfcPort();
 
-    expect(port.present({ opensApp: true })).toBeFalse();
-    port.listen(jasmine.createSpy('onTag'));
-    expect(port.present({ opensApp: true })).toBeTrue();
+    expect(port.present({})).toBeFalse();
+    await port.read('Hold', { onTag: () => undefined, onEnd: () => undefined });
+    expect(port.reading).toBeTrue();
+    expect(port.present({})).toBeTrue();
   });
 });

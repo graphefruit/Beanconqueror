@@ -31,8 +31,8 @@
           </ion-button>
         </ion-item>
       }
-      @if (qrData()) {
-        <ion-item (click)="writeNFC()">
+      @if (qrData() && nfcState() !== 'none') {
+        <ion-item (click)="writeNFC()" [disabled]="writing()">
           <ion-label>
             {{ 'NFC.WRITE_NFC_TAG' | translate}}
           </ion-label>
@@ -41,6 +41,20 @@
             <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-nfc-logo" slot="icon-only" />
           </ion-button>
         </ion-item>
+        @if (writing() && android) {
+          <p class="nfc-result">{{ 'NFC_WRITE_HOLD' | translate }}</p>
+        }
+        @if (written(); as outcome) {
+          <div class="nfc-result" [class.failed]="!outcome.ok">
+            @if (outcome.ok) {
+              <p class="nfc-title">{{ 'NFC_WRITTEN' | translate }}</p>
+            }
+            <p>{{ outcome.text | translate }}</p>
+            @if (outcome.ok) {
+              <p class="nfc-help">{{ 'NFC_WRITTEN_HELP' | translate }}</p>
+            }
+          </div>
+        }
       }
       @if (qrData()) {
         <ion-item (click)='copyNotesToClipboard()'>

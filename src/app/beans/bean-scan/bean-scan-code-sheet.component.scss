@@ -1,0 +1,23 @@
+// "Enter code": the field with its name, a line on what to type, the error
+// below it, and "Paste" beside "Load" in the foot.
+.hint,
+.error {
+  margin-block: var(--bq-space-2) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}
+
+.hint {
+  color: var(--bq-text-secondary);
+}
+
+.error {
+  color: var(--bq-text-accent);
+  font-weight: 600;
+}
+
+ion-footer .bq-btnline {
+  justify-content: flex-end;
+  padding: var(--bq-space-2) var(--bq-gutter)
+    calc(var(--bq-space-2) + var(--ion-safe-area-bottom));
+}

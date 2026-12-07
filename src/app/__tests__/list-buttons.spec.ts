@@ -14,8 +14,6 @@ import { AppleIntelligenceAIBeanImportService } from '../../services/aiBeanImpor
 import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-bean-import.service';
 import { BeanSortFilterHelperService } from '../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
-import { NfcService } from '../../services/nfcService/nfc-service.service';
-import { QrScannerService } from '../../services/qrScanner/qr-scanner.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
@@ -166,9 +164,7 @@ function providers() {
       UIWaterHelper,
       PreparationMenu,
       BeanSortFilterHelperService,
-      QrScannerService,
       IntentHandlerService,
-      NfcService,
       AppleIntelligenceAIBeanImportService,
       CloudAIBeanImportService,
     ].map((provide) => ({ provide, useValue: {} })),
@@ -246,16 +242,16 @@ describe('the buttons of the lists', () => {
     }
   }
 
-  it('beans: the import stays in the header', () => {
+  it('beans: "Scan pack" stays in the header', () => {
     useLanguage('en');
     const { page, header } = render(BeansPage);
 
-    const importBeans = header.querySelector<HTMLElement>(
-      'app-header ion-button[aria-label="Import beans"]',
+    const scan = header.querySelector<HTMLElement>(
+      'app-header ion-button[aria-label="Scan pack, camera"]',
     );
-    expect(importBeans).not.toBeNull();
-    const open = spyOn(page, 'openImportMenu').and.resolveTo();
-    importBeans.click();
+    expect(scan).not.toBeNull();
+    const open = spyOn(page, 'scan').and.resolveTo();
+    scan.click();
     expect(open).toHaveBeenCalledTimes(1);
   });
 });

@@ -61,9 +61,6 @@ importers:
       '@capacitor/app-launcher':
         specifier: ^8.0.1
         version: 8.0.1(@capacitor/core@8.6.3)
-      '@capacitor/barcode-scanner':
-        specifier: ^3.1.4
-        version: 3.1.4(@capacitor/core@8.6.3)
       '@capacitor/camera':
         specifier: ^8.2.6
         version: 8.2.6(@capacitor/core@8.6.3)
@@ -115,6 +112,9 @@ importers:
       '@capgo/capacitor-llm':
         specifier: ~8.2.4
         version: 8.2.4(@capacitor/core@8.6.3)(@mediapipe/tasks-genai@0.10.30)
+      '@capgo/capacitor-nfc':
+        specifier: ^8.3.12
+        version: 8.3.12(@capacitor/core@8.6.3)
       '@ionic/angular':
         specifier: ^9.0.14
         version: 9.0.14(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(@angular/forms@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(@angular/platform-browser@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)))(rxjs@7.8.2))(@angular/router@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(@angular/platform-browser@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)
@@ -148,9 +148,6 @@ importers:
       chart.js:
         specifier: ~4.6.2
         version: 4.6.2
-      community-cordova-plugin-nfc:
-        specifier: ^1.9.0
-        version: 1.9.0
       currency-symbol-map:
         specifier: ^5.1.0
         version: 5.1.0
@@ -669,11 +666,6 @@ packages:
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
 
-  '@capacitor/barcode-scanner@3.1.4':
-    resolution: {integrity: sha512-chFyZsxgpxisv44bTwX5apoxP/oWDFXPyXwjsz+tGeHytwDiDjwwNxhtlaNElW78KEuSePHw4NNiKNv0eAStFQ==}
-    peerDependencies:
-      '@capacitor/core': '>=8.0.0'
-
   '@capacitor/camera@8.2.6':
     resolution: {integrity: sha512-jzvrMrEKs5ACw1/HmcgN5XwSlXYF+/xRKzWtBUESQs5ePf3tTfnR8Nk/p+aSEgay8yZEI0aZQ+2/1xDwMCdV2w==}
     peerDependencies:
@@ -765,6 +757,11 @@ packages:
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
       '@mediapipe/tasks-genai': ^0.10.24
+
+  '@capgo/capacitor-nfc@8.3.12':
+    resolution: {integrity: sha512-kqjS3w56wJUxxVmr/MzdBbY1ZZt6kQgC0PzvzhMLnLSh07Ryx/+HeisUec3lan1S4dE6Rk6KmkEHg6bFBjdTfQ==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
 
   '@colors/colors@1.5.0':
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
@@ -2611,9 +2608,6 @@ packages:
     resolution: {integrity: sha512-Vw8qHK3bZM9y/P10u3Vib8o/DdkvA2OtPtZvD871QKjy74Wj1WSKFILMPRPSdUSx5RFK1arlJzEtA4PkFgnbuA==}
     engines: {node: '>=18'}
 
-  community-cordova-plugin-nfc@1.9.0:
-    resolution: {integrity: sha512-eKToIiePNFhRZoVZ2H68UPjYtyuaiy1asvlVJbZDJMZHDTCPabw5OnuVk7KN0AsxnjpIum3paneWg4CV9GrQtA==}
-
   concat-map@0.0.1:
     resolution: {integrity: sha512-/Srv4dswyQNBfohGpz9o6Yb3Gz3SrUDqBH5rTuhGR7ahtlbYKnVxw2bCFMRljaA7EXHaXZ8wsHdodFvbkhKmqg==}
 
@@ -3102,9 +3096,6 @@ packages:
 
   html-to-image@1.11.13:
     resolution: {integrity: sha512-cuOPoI7WApyhBElTTb9oqsawRvZ0rHhaHwghRLlTuffoD1B2aDemlCruLeZrUIIdvG7gs9xeELEPm6PhuASqrg==}
-
-  html5-qrcode@2.3.8:
-    resolution: {integrity: sha512-jsr4vafJhwoLVEDW3n1KvPnCCXWaQfRng0/EEYk1vNcQGcG/htAdhJX0be8YyqMoSz7+hZvOZSTAepsabiuhiQ==}
 
   htmlparser2@12.0.0:
     resolution: {integrity: sha512-Tz7u1i95/g2x2jz81+x0FBVhBhY5aRTvD3tXXdFaljuNdzDLJ8UGNRrTcj2cgQvAg3iW/h77Fz15nLW0L0CrZw==}
@@ -5109,11 +5100,6 @@ snapshots:
     dependencies:
       '@capacitor/core': 8.6.3
 
-  '@capacitor/barcode-scanner@3.1.4(@capacitor/core@8.6.3)':
-    dependencies:
-      '@capacitor/core': 8.6.3
-      html5-qrcode: 2.3.8
-
   '@capacitor/camera@8.2.6(@capacitor/core@8.6.3)':
     dependencies:
       '@capacitor/core': 8.6.3
@@ -5209,6 +5195,10 @@ snapshots:
     dependencies:
       '@capacitor/core': 8.6.3
       '@mediapipe/tasks-genai': 0.10.30
+
+  '@capgo/capacitor-nfc@8.3.12(@capacitor/core@8.6.3)':
+    dependencies:
+      '@capacitor/core': 8.6.3
 
   '@colors/colors@1.5.0': {}
 
@@ -6713,8 +6703,6 @@ snapshots:
 
   commander@12.1.0: {}
 
-  community-cordova-plugin-nfc@1.9.0: {}
-
   concat-map@0.0.1: {}
 
   connect@3.7.0:
@@ -7218,8 +7206,6 @@ snapshots:
   html-escaper@2.0.2: {}
 
   html-to-image@1.11.13: {}
-
-  html5-qrcode@2.3.8: {}
 
   htmlparser2@12.0.0:
     dependencies:

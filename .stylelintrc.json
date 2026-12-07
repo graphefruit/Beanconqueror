@@ -20,6 +20,7 @@
   "overrides": [
     {
       "files": [
+        "src/app/beans/bean-scan/**/*.scss",
         "src/app/info/**/*.scss",
         "src/app/mill/**/*.scss",
         "src/app/preparation/preparation-add/**/*.scss",

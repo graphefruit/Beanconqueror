@@ -1,32 +1,36 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { ModalController, Platform } from '@ionic/angular';
 
+import { Device } from '@capacitor/device';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
 import { BEAN_CODE_ACTION } from '../../../../enums/beans/beanCodeAction';
-import { NfcService } from '../../../../services/nfcService/nfc-service.service';
+import { NFC_PORT } from '../../../../services/ports/nfc-port';
 import { ShareService } from '../../../../services/shareService/share-service.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
+import { FakeNfcPort } from '../../../../test-utils/fake-nfc-port';
 import { BeanInternalShareCodeGeneratorComponent } from '../bean-internal-share-code-generator.component';
 
 describe('BeanInternalShareCodeGeneratorComponent', () => {
   let shareCode: jasmine.Spy;
-  let writeNFCData: jasmine.Spy;
+  let nfc: FakeNfcPort;
+  let android: boolean;
   let copyToClipboard: jasmine.Spy;
   let shareImage: jasmine.Spy;
   let fixture: ComponentFixture<BeanInternalShareCodeGeneratorComponent>;
 
   beforeEach(() => {
     shareCode = jasmine.createSpy('shareCode').and.resolveTo('3E95E1');
-    writeNFCData = jasmine.createSpy('writeNFCData');
+    nfc = new FakeNfcPort();
+    android = true;
     copyToClipboard = jasmine.createSpy('copyToClipboard');
     shareImage = jasmine.createSpy('shareImage');
     TestBed.configureTestingModule({
@@ -43,7 +47,11 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
             withLoadingSpinner: <T>(action: () => Promise<T>) => action(),
           },
         },
-        { provide: NfcService, useValue: { writeNFCData } },
+        { provide: NFC_PORT, useValue: nfc },
+        {
+          provide: Platform,
+          useValue: { is: (name: string) => (name === 'android') === android },
+        },
         { provide: ShareService, useValue: { shareImage } },
         { provide: UIHelper, useValue: { copyToClipboard } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
@@ -113,15 +121,89 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
       .toBeNull();
   });
 
+  /** The text of the outcome below "Write NFC tag". */
+  function outcome(): string {
+    const element = fixture.nativeElement as HTMLElement;
+    return [...element.querySelectorAll('.nfc-result p, p.nfc-result')]
+      .map((line) => line.textContent.trim())
+      .join(' | ');
+  }
+
+  function nfcRow(): HTMLElement | null {
+    return [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-item'),
+    ].find((item) => item.textContent.includes('Write NFC tag'));
+  }
+
   it('writes the bean code and the chosen action as a tag link', async () => {
     const component = await open();
     component.action.set(BEAN_CODE_ACTION.REPEAT_LAST_BREW);
 
-    component.writeNFC();
+    const writing = component.writeNFC();
+    await fixture.whenStable();
+    expect(outcome()).toBe('Hold your phone to the tag.');
+    nfc.present({});
+    await writing;
+    await fixture.whenStable();
 
-    expect(writeNFCData).toHaveBeenCalledOnceWith(
+    expect(nfc.written).toEqual([
       'https://beanconqueror.com/app/nfc/#3E95E1/REPEAT_LAST_BREW',
+    ]);
+    expect(outcome()).toBe(
+      'NFC tag written | From now on the tin opens the app: hold your unlocked phone to the tag. | NTAG213/215 is enough; on metal tins use an on-metal tag.',
     );
+  });
+
+  it('sends older iPhones to "Scan pack" after writing', async () => {
+    android = false;
+    spyOn(Device, 'getInfo').and.resolveTo({
+      model: 'iPhone10,6',
+    } as Awaited<ReturnType<typeof Device.getInfo>>);
+    const component = await open();
+
+    const writing = component.writeNFC();
+    await fixture.whenStable();
+    expect(outcome()).withContext('iOS shows its own sheet').toBe('');
+    nfc.present({});
+    await writing;
+    await fixture.whenStable();
+
+    expect(nfc.prompts).toEqual(['Hold your phone to the tag.']);
+    expect(outcome()).toContain(
+      'Open “Scan pack” and hold your phone to the tin.',
+    );
+  });
+
+  it('says in words why a tag was not written', async () => {
+    nfc.writeError = 'Tag is read only.';
+    const component = await open();
+
+    const writing = component.writeNFC();
+    nfc.present({});
+    await writing;
+    await fixture.whenStable();
+
+    expect(outcome()).toBe('The tag is write-protected. Use another tag.');
+  });
+
+  it('says nothing when the sheet was closed', async () => {
+    const component = await open();
+
+    const writing = component.writeNFC();
+    nfc.end('cancelled');
+    await writing;
+    await fixture.whenStable();
+
+    expect(outcome()).toBe('');
+    expect(component.writing()).toBeFalse();
+  });
+
+  it('offers no NFC tag where the device cannot read one', async () => {
+    nfc.current = 'none';
+    await open();
+    await qrImage();
+
+    expect(nfcRow()).toBeUndefined();
   });
 
   it('copies the link and shares the image', async () => {
