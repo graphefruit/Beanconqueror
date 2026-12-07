@@ -105,6 +105,10 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   await expect(button(page, 'Choose reference graph')).toBeVisible();
   await expect(button(page, 'Maximize flow graph')).toBeVisible();
   await expect(button(page, 'Maximize controls')).toHaveCount(0);
+  // The graph and its buttons are a named group, also for a screen reader.
+  await expect(
+    page.getByRole('group', { name: 'Devices', exact: true }),
+  ).toBeVisible();
 
   // The toolbar: the web build's scale cannot be tared.
   await expect(button(page, 'Brew options')).toBeVisible();

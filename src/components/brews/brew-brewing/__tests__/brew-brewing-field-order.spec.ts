@@ -99,6 +99,11 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   public static created = 0;
   public static destroyed = 0;
   public static scaleConnected = false;
+  /**
+   * Without a device or a curve the graph hides itself. A signal, like the
+   * device states the real graph reads.
+   */
+  public static readonly flowProfileHidden = signal(true);
 
   @Input() public isEdit: boolean;
   @Input() public brewComponent: BrewBrewingComponent;
@@ -109,6 +114,7 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   public readonly instance = jasmine.createSpy('instance').and.resolveTo();
   public readonly preparationChanged = jasmine.createSpy('preparationChanged');
   public readonly hasFlowProfile = signal(false);
+  public readonly deviceSilenceHints = signal<string[]>([]);
   public flow_profile_raw = {
     weight: [],
     pressureFlow: [],
@@ -120,7 +126,7 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   }
 
   public shallFlowProfileBeHidden(): boolean {
-    return true;
+    return BrewBrewingGraphStubComponent.flowProfileHidden();
   }
 
   public ngOnDestroy(): void {
@@ -168,6 +174,7 @@ describe('BrewBrewingComponent field order', () => {
     });
     BrewBrewingGraphStubComponent.created = 0;
     BrewBrewingGraphStubComponent.scaleConnected = false;
+    BrewBrewingGraphStubComponent.flowProfileHidden.set(true);
     BrewBrewingGraphStubComponent.destroyed = 0;
 
     settingsEvents = new Subject();
@@ -356,6 +363,19 @@ describe('BrewBrewingComponent field order', () => {
     return cards().find((card) => card.querySelector('brew-brewing-graph'));
   }
 
+  /** The named group around the card of the blocks. */
+  function blocksGroup(): HTMLElement {
+    return blocksCard().closest<HTMLElement>('[role=group]');
+  }
+
+  function maximizeControls(): HTMLElement[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        'ion-button[aria-label="A11Y.MAXIMIZE_CONTROLS"]',
+      ),
+    );
+  }
+
   function rowsOf(_card: HTMLElement | undefined): Element[] {
     return Array.from(_card?.children ?? []).filter(
       (row) => !row.classList.contains('last-item'),
@@ -513,23 +533,58 @@ describe('BrewBrewingComponent field order', () => {
     expect(component.timer).toBeDefined();
     expect(component.brewTemperatureTime).toBeDefined();
     expect(component.brewCoffeeBloomingTime).toBeDefined();
-    // Without a section around them, the blocks are a named group.
-    expect(blocksCard().getAttribute('role')).toBe('group');
-    expect(blocksCard().getAttribute('aria-label')).toBe(
+    // Without a section around them, the blocks are a named group. Ionic
+    // moves the aria-label of an ion-card into its shadow root, where it
+    // names nothing, so the group is an element around the card.
+    expect(blocksGroup().tagName).toBe('DIV');
+    expect(blocksGroup().getAttribute('aria-label')).toBe(
       'PREPARATION_MACHINE_DEVICES',
     );
-    // The blocks offer what the graph can do.
-    expect(
-      blocksCard().querySelector(
-        'ion-button[aria-label="A11Y.MAXIMIZE_CONTROLS"]',
-      ),
-    ).not.toBeNull();
+    expect(blocksCard().hasAttribute('aria-label')).toBeFalse();
 
     settings.manage_parameters.brew_temperature = true;
     sendSettings();
     expect(rowsAround().before.map(labelOf)).toEqual([
       'BREW_DATA_BREW_TEMPERATURE',
     ]);
+  });
+
+  it('hides the blocks while they show nothing, and offers the maximized controls at the timer', () => {
+    const inBlocks = (_selector: string) =>
+      blocksCard().querySelector(_selector) !== null;
+
+    // No device and the time in its field: the hidden graph alone is left.
+    expect(blocksGroup().hidden).toBeTrue();
+    expect(component.brewBrewingGraphEl as unknown).toBe(graph());
+    expect(maximizeControls().length).toBe(1);
+    expect(
+      maximizeControls()[0].closest('ion-item').querySelector('brew-timer'),
+    ).not.toBeNull();
+    expect(inBlocks('ion-button')).toBeFalse();
+
+    // Without the field the timer stays with the blocks and shows them.
+    settings.manage_parameters.brew_time = false;
+    sendSettings();
+    expect(blocksGroup().hidden).toBeFalse();
+    expect(maximizeControls().length).toBe(1);
+    expect(blocksCard().contains(maximizeControls()[0])).toBeTrue();
+
+    // A device shows the graph and what it can do.
+    settings.manage_parameters.brew_time = true;
+    sendSettings();
+    BrewBrewingGraphStubComponent.flowProfileHidden.set(false);
+    fixture.detectChanges();
+    expect(blocksGroup().hidden).toBeFalse();
+    expect(inBlocks('ion-button[aria-label="A11Y.MAXIMIZE_FLOW_GRAPH"]')).toBe(
+      true,
+    );
+    expect(maximizeControls()).toEqual([]);
+
+    // A device that went silent says so with the graph hidden.
+    BrewBrewingGraphStubComponent.flowProfileHidden.set(true);
+    graph().deviceSilenceHints.set(['SCALE_SILENT']);
+    fixture.detectChanges();
+    expect(blocksGroup().hidden).toBeFalse();
   });
 
   it('keeps the graph and a timer with it when every timed field is off', () => {
