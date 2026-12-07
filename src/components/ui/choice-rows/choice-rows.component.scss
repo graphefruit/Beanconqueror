@@ -1,0 +1,128 @@
+// Measures of the concept (V5 bqChoiceRows): rows of at least 60 in a card,
+// the mark at the start, the name in the body size with its hint below.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.rows {
+  margin: 0 var(--bq-gutter);
+  overflow: hidden;
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  min-height: 60px;
+  padding: var(--bq-space-2) var(--bq-card-pad);
+  color: var(--bq-text-primary);
+  cursor: pointer;
+}
+
+.row + .row {
+  border-top: 1px solid var(--bq-border-subtle);
+}
+
+.row:focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: calc(-1 * var(--bq-focus-ring-width));
+}
+
+.mark {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--bq-control-size);
+  height: var(--bq-control-size);
+  border: var(--bq-control-border-width) solid var(--bq-control-border);
+  border-radius: 50%;
+  background: var(--bq-control-surface);
+}
+
+// The chosen row: a dot in the ring, in the colour of the text.
+.row[aria-checked='true'] .mark {
+  border-color: var(--bq-text-primary);
+  background: radial-gradient(
+    circle,
+    var(--bq-text-primary) 0 40%,
+    transparent 42%
+  );
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--bq-space-1) / 2);
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+  overflow-wrap: break-word;
+}
+
+.hint {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+
+// A row that cannot be chosen: its name and mark faded, its hint (the
+// reason) stays readable.
+.row.disabled {
+  cursor: default;
+
+  .label,
+  .mark {
+    opacity: 0.55;
+  }
+}
+
+// High contrast: the mark keeps a fill the system does not take away.
+@media (forced-colors: active) {
+  .row[aria-checked='true'] .mark {
+    background: CanvasText;
+  }
+}
+
+// The pill (V5 T11 "Which beans"): a segment of two words while each has the
+// room of about eight letters; else the rows above.
+@container (min-width: 16em) {
+  :host(.pill) .rows {
+    display: flex;
+    gap: var(--bq-space-1);
+    padding: var(--bq-space-1);
+    border: 1px solid var(--bq-border-strong);
+    border-radius: var(--bq-radius-pill);
+    background: var(--bq-segment-track);
+    box-shadow: none;
+  }
+
+  :host(.pill) .row {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: var(--bq-touch-target);
+    padding: var(--bq-space-1) var(--bq-space-3);
+    border: 0;
+    border-radius: var(--bq-radius-pill);
+    text-align: center;
+  }
+
+  :host(.pill) .row[aria-checked='true'] {
+    background: var(--bq-segment-selected);
+    box-shadow: var(--bq-shadow-segment);
+    font-weight: 600;
+  }
+
+  :host(.pill) .mark,
+  :host(.pill) .hint {
+    display: none;
+  }
+}

@@ -769,6 +769,26 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-align: start;
   }
 
+  // A title that may be long (the name of a card) wraps instead of ending in
+  // "…": it stands in place of ion-title, whose shadow root keeps one line.
+  ion-toolbar.bq-head--sheet .bq-sheet-title {
+    margin: 0;
+    padding-block: var(--bq-space-2);
+    padding-inline: var(--bq-gutter) var(--bq-space-1);
+    font-size: var(--bq-type-sheet-title);
+    font-weight: 700;
+    line-height: var(--bq-leading-heading);
+    hyphens: manual;
+    overflow-wrap: break-word;
+  }
+
+  // Room between the handle of a sheet and its title (V5 T11, at least 16 at
+  // every text size). Only where a sheet asks for it, until every sheet is
+  // measured again (V5 6.15).
+  ion-modal.modal-sheet:not(.modal-no-handle) ion-toolbar.bq-head--handle-room {
+    --padding-top: var(--bq-space-3);
+  }
+
   // ── Reading column: running text stops at about 68 characters ────────────
   .bq-measure {
     max-width: 68ch;

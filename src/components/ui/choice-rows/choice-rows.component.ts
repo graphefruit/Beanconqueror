@@ -4,13 +4,17 @@ import {
   computed,
   ElementRef,
   input,
+  linkedSignal,
   output,
-  signal,
   viewChildren,
 } from '@angular/core';
 
-/** One choice; all texts come translated. A hint may hold more than one line (`\n`). */
-export interface ChoiceRowsItem<T> {
+/**
+ * One row of a choice; `label` and `hint` are shown as they are, a hint may
+ * hold more than one line (`\n`). A disabled row stays readable and
+ * focusable, so its hint (the reason) is heard.
+ */
+export interface ChoiceRowsOption<T> {
   readonly value: T;
   readonly label: string;
   readonly hint?: string;
@@ -20,173 +24,131 @@ export interface ChoiceRowsItem<T> {
 let nextId = 0;
 
 /**
- * Choices as rows of radio buttons (role="radio") in a card. Unlike an
- * ion-radio-group a choice is taken only on a tap, Space or Enter (WCAG
- * 3.2.2): the arrow keys, Home and End only move the focus. A disabled row
- * stays readable and focusable, so its hint (the reason) is heard.
+ * A single choice as rows with a radio mark (V5 bqChoiceRows), for a sheet
+ * or a choice that has no room for a pill. A tap, Space or Enter chooses a
+ * row; the arrow keys only move the focus between the rows, so nothing is
+ * chosen while a keyboard or switch control reads them (WCAG 3.2.2). Ionic's
+ * radio group chooses on the arrow keys, which is why this is no
+ * ion-radio-group. As a pill (`pill`) two short words stand side by side
+ * like a segment, and turn into rows again where they no longer fit, e.g. at
+ * large text sizes. A disabled row says why in its hint and chooses nothing.
  */
 @Component({
   selector: 'app-choice-rows',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="rows" role="radiogroup" [attr.aria-label]="label() || null">
-      @for (row of rows(); track row.value; let i = $index) {
+    <div class="rows" role="radiogroup" [attr.aria-labelledby]="labelledBy()">
+      @for (option of options(); track $index; let index = $index) {
+        <!-- Named by its label, described by its hint: "Espresso, radio button", then the sentence. -->
         <div
-          #choice
+          #row
           class="row"
           role="radio"
-          [class.disabled]="row.disabled"
-          [attr.aria-checked]="row.value === value()"
-          [attr.aria-disabled]="row.disabled ? 'true' : null"
-          [attr.aria-describedby]="row.hint ? id + '-' + i : null"
-          [attr.tabindex]="i === focused() ? 0 : -1"
-          (click)="choose(i)"
+          [class.disabled]="option.disabled"
+          [attr.aria-checked]="index === chosenIndex()"
+          [attr.aria-disabled]="option.disabled ? 'true' : null"
+          [attr.aria-labelledby]="id + '-l' + index"
+          [attr.aria-describedby]="option.hint ? id + '-h' + index : null"
+          [tabindex]="index === focusIndex() ? 0 : -1"
+          (focus)="focusIndex.set(index)"
+          (click)="choose(index)"
           (keydown)="key($event)"
-          (focus)="focusAt.set(i)"
         >
           <span class="mark" aria-hidden="true"></span>
           <span class="text">
-            <span class="label">{{ row.label }}</span>
-            @if (row.hint) {
-              <span class="hint" [id]="id + '-' + i">{{ row.hint }}</span>
+            <span class="label" [id]="id + '-l' + index">{{
+              option.label
+            }}</span>
+            @if (option.hint) {
+              &ngsp;
+              <span class="hint" [id]="id + '-h' + index">{{
+                option.hint
+              }}</span>
             }
           </span>
         </div>
       }
     </div>
   `,
-  styles: `
-    .rows {
-      overflow: hidden;
-      border-radius: var(--bq-radius-card);
-      background: var(--bq-surface-card);
-    }
-
-    .row {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--bq-space-3);
-      min-height: var(--bq-touch-target);
-      padding: var(--bq-space-3) var(--bq-card-pad);
-      color: var(--bq-text-primary);
-      cursor: pointer;
-    }
-
-    .row + .row {
-      border-top: 1px solid var(--bq-border-subtle);
-    }
-
-    .row:focus-visible {
-      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: calc(-1 * var(--bq-focus-ring-width));
-    }
-
-    .row.disabled {
-      cursor: default;
-    }
-
-    .row.disabled .label,
-    .row.disabled .mark {
-      opacity: 0.55;
-    }
-
-    .mark {
-      flex: none;
-      box-sizing: border-box;
-      width: var(--bq-control-size);
-      height: var(--bq-control-size);
-      margin-top: 0.1em;
-      border: var(--bq-control-border-width) solid var(--bq-control-border);
-      border-radius: 50%;
-    }
-
-    [aria-checked='true'] .mark {
-      border-color: var(--bq-text-primary);
-      background: radial-gradient(
-        circle,
-        var(--bq-text-primary) 0 45%,
-        transparent 48%
-      );
-    }
-
-    .text {
-      display: flex;
-      flex-direction: column;
-      gap: var(--bq-text-gap);
-      min-width: 0;
-    }
-
-    .label {
-      font-size: var(--bq-type-body);
-      line-height: var(--bq-leading-heading);
-      overflow-wrap: break-word;
-    }
-
-    .hint {
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
-      color: var(--bq-text-secondary);
-      white-space: pre-line;
-      overflow-wrap: break-word;
-    }
-  `,
+  styleUrl: './choice-rows.component.scss',
+  host: { '[class.pill]': 'pill()' },
 })
 export class ChoiceRowsComponent<T> {
-  public readonly rows = input.required<readonly ChoiceRowsItem<T>[]>();
-  /** The chosen value; none is checked when it is not among the rows. */
+  public readonly options = input.required<readonly ChoiceRowsOption<T>[]>();
+  /** The chosen value. */
   public readonly value = input<T>();
-  /** The name of the group. */
-  public readonly label = input('');
-  /** A row was taken with a tap, Space or Enter. */
+  /** Id of the text that names the choice. */
+  public readonly labelledBy = input<string | null>(null);
+  /** Two short words side by side while they fit. */
+  public readonly pill = input(false);
+  /** A row was chosen by a tap, Space or Enter, also the one chosen before. */
   public readonly chosen = output<T>();
 
   protected readonly id = `bq-choice-rows-${nextId++}`;
-  protected readonly focusAt = signal<number | undefined>(undefined);
-  private readonly choices = viewChildren<ElementRef<HTMLElement>>('choice');
+  private readonly rows = viewChildren<ElementRef<HTMLElement>>('row');
 
-  /** The row in the tab order: the focused one, else the chosen, else the first. */
-  protected readonly focused = computed(() => {
-    const at = this.focusAt();
-    if (at !== undefined && at < this.rows().length) {
-      return at;
-    }
-    const chosen = this.rows().findIndex((row) => row.value === this.value());
-    return Math.max(chosen, 0);
-  });
+  protected readonly chosenIndex = computed(() =>
+    this.options().findIndex((option) => option.value === this.value()),
+  );
+  /** The one row a Tab reaches: the chosen one, else the first. */
+  protected readonly focusIndex = linkedSignal(() =>
+    Math.max(0, this.chosenIndex()),
+  );
 
-  /** Moves the focus to the chosen row, e.g. when a sheet opens. */
-  public focusChosen(): void {
-    const element = this.choices()[this.focused()]?.nativeElement;
-    element?.scrollIntoView?.({ block: 'nearest' });
-    element?.focus();
+  /** Brings the chosen row whole into view, e.g. when its sheet opens. */
+  public reveal(): void {
+    this.rows()[this.focusIndex()]?.nativeElement.scrollIntoView({
+      block: 'nearest',
+    });
+  }
+
+  /** Puts the focus on the row of `value`, else on the reachable one. */
+  public focus(value?: T): void {
+    const index = this.options().findIndex((option) => option.value === value);
+    this.moveTo(index >= 0 ? index : this.focusIndex());
   }
 
   protected choose(index: number): void {
-    const row = this.rows()[index];
-    this.focusAt.set(index);
-    if (row && !row.disabled) {
-      this.chosen.emit(row.value);
+    this.focusIndex.set(index);
+    const option = this.options()[index];
+    if (!option.disabled) {
+      this.chosen.emit(option.value);
     }
   }
 
   protected key(event: KeyboardEvent): void {
-    const count = this.rows().length;
-    const at = this.focused();
-    const moves: Record<string, number> = {
-      ArrowDown: (at + 1) % count,
-      ArrowRight: (at + 1) % count,
-      ArrowUp: (at - 1 + count) % count,
-      ArrowLeft: (at - 1 + count) % count,
-      Home: 0,
-      End: count - 1,
-    };
-    if (event.key === ' ' || event.key === 'Enter') {
-      event.preventDefault();
-      this.choose(at);
-    } else if (event.key in moves && count > 0) {
-      event.preventDefault();
-      this.focusAt.set(moves[event.key]);
-      this.choices()[moves[event.key]]?.nativeElement.focus();
+    const count = this.options().length;
+    const current = this.focusIndex();
+    let next: number | undefined;
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowRight':
+        next = (current + 1) % count;
+        break;
+      case 'ArrowUp':
+      case 'ArrowLeft':
+        next = (current - 1 + count) % count;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = count - 1;
+        break;
+      case ' ':
+      case 'Enter':
+        event.preventDefault();
+        this.choose(current);
+        return;
+      default:
+        return;
     }
+    event.preventDefault();
+    this.moveTo(next);
+  }
+
+  private moveTo(index: number): void {
+    this.focusIndex.set(index);
+    this.rows()[index]?.nativeElement.focus();
   }
 }

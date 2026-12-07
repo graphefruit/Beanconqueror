@@ -27,6 +27,8 @@ describe('ScaleRoleSheetComponent', () => {
     translate.setTranslation('en', en);
     translate.use('en');
     const fixture = TestBed.createComponent(ScaleRoleSheetComponent);
+    // In the document, so the chosen role can take the focus.
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
     fixture.componentRef.setInput('name', 'Acaia Pearl S');
     fixture.componentRef.setInput('role', props.role);
     fixture.componentRef.setInput('otherName', 'Bookoo Themis');
@@ -34,6 +36,12 @@ describe('ScaleRoleSheetComponent', () => {
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
+
+  afterEach(() =>
+    document
+      .querySelectorAll('body > app-scale-role-sheet')
+      .forEach((sheet) => sheet.remove()),
+  );
 
   function radios(element: HTMLElement): HTMLElement[] {
     return [...element.querySelectorAll<HTMLElement>('[role="radio"]')];
@@ -60,6 +68,22 @@ describe('ScaleRoleSheetComponent', () => {
     expect(radios(element).some((radio) => radio.ariaDisabled)).toBeFalse();
   });
 
+  it('names each role by its word alone and takes the focus on the chosen one', async () => {
+    const element = await render({ role: 'filter', otherRole: 'espresso' });
+    const [, espresso, filter] = radios(element);
+    const name = (radio: HTMLElement) =>
+      element.querySelector(`#${radio.getAttribute('aria-labelledby')}`)
+        ?.textContent;
+
+    expect(name(espresso)).toBe('Espresso');
+    expect(
+      element
+        .querySelector('[role="radiogroup"]')
+        ?.getAttribute('aria-labelledby'),
+    ).toBe('scale-role-title');
+    expect(document.activeElement).toBe(filter);
+  });
+
   it('keeps "Everything" with the first scale while a second one is added', async () => {
     const element = await render({ otherRole: 'all' });
     const [all, espresso] = radios(element);
@@ -80,7 +104,7 @@ describe('ScaleRoleSheetComponent', () => {
     const element = await render({ role: 'all', otherRole: 'filter' });
 
     radios(element)[1].click();
-    expect(dismiss).toHaveBeenCalledWith('espresso', 'chosen');
+    expect(dismiss).toHaveBeenCalledWith('espresso', 'choose');
 
     element.querySelector<HTMLElement>('ion-button')?.click();
     expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
@@ -91,7 +115,7 @@ describe('ScaleRoleSheetComponent', () => {
       present: jasmine.createSpy('present').and.resolveTo(),
       onWillDismiss: jasmine
         .createSpy('onWillDismiss')
-        .and.resolveTo({ data: 'filter', role: 'chosen' }),
+        .and.resolveTo({ data: 'filter', role: 'choose' }),
     };
     const create = jasmine.createSpy('create').and.resolveTo(modal);
     const translate = {
