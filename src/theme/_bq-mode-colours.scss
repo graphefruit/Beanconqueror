@@ -15,9 +15,6 @@ $text-secondary-light: #4a382c;
 $text-accent-light: #9e2d45;
 // #EA495B misses AA on dark cards (4.2:1); #FF7A88 reaches 6.3:1.
 $text-accent-dark: #ff7a88;
-// Call-to-action fill (coral). Change it here and every accent button, checked
-// control and range fill follows in both modes.
-$action-primary: #c73545;
 
 @mixin light {
   --bq-surface-page: #{$cream-200};
@@ -48,7 +45,7 @@ $action-primary: #c73545;
   --il-metall-schatten: #6b5a4c;
   --il-holz: #b07a4f;
   --il-holz-dunkel: #825634;
-  --il-akzent: #{$action-primary};
+  --il-akzent: var(--bq-action-primary);
   --il-tinte: #211914;
   --il-kante: #7a5f4a;
 }

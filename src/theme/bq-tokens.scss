@@ -1,7 +1,9 @@
 @use 'sass:color';
 @use 'bq-mode-colours' as mode;
 
-$bq-action-primary: mode.$action-primary;
+// Call-to-action fill (coral). Change it here and every accent button, checked
+// control and range fill follows in both modes.
+$bq-action-primary: #c73545;
 // Label on the fill: 5.22:1.
 $bq-on-action-primary: #ffffff;
 
