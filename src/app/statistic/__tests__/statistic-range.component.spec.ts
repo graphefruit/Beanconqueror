@@ -68,12 +68,19 @@ describe('the period of the statistics', () => {
       ).toBe('statistic-range-title');
     });
 
-    it('says since when the page Beans counts its beans', async () => {
-      fixture.componentRef.setInput('beans', true);
+    it('says since when the page counts: Beans its beans, Brews its brews', async () => {
+      fixture.componentRef.setInput('place', 'beans');
       await fixture.whenStable();
 
       expect(rows()[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
         'All time since March 2025',
+      );
+
+      fixture.componentRef.setInput('place', 'brews');
+      await fixture.whenStable();
+
+      expect(rows()[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'All time since June 2020',
       );
     });
 
@@ -193,7 +200,7 @@ describe('the period of the statistics', () => {
           component: StatisticRangeSheetComponent,
           cssClass: 'bq-sheet',
           initialBreakpoint: 1,
-          componentProps: { beans: false },
+          componentProps: { place: 'overview' },
         }),
       );
       expect(present).toHaveBeenCalled();
@@ -202,7 +209,7 @@ describe('the period of the statistics', () => {
     it('says since when the page Beans counts its beans, and the sheet too', async () => {
       bed.create.and.resolveTo({ present: () => Promise.resolve() });
       const fixture = TestBed.createComponent(StatisticRangeRowComponent);
-      fixture.componentRef.setInput('beans', true);
+      fixture.componentRef.setInput('place', 'beans');
       await fixture.whenStable();
       const row = (fixture.nativeElement as HTMLElement).querySelector(
         'ion-item',
@@ -214,7 +221,7 @@ describe('the period of the statistics', () => {
       row?.dispatchEvent(new Event('click'));
       await fixture.whenStable();
       expect(bed.create).toHaveBeenCalledOnceWith(
-        jasmine.objectContaining({ componentProps: { beans: true } }),
+        jasmine.objectContaining({ componentProps: { place: 'beans' } }),
       );
     });
   });

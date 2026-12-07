@@ -8,6 +8,7 @@ import {
   resolveBeanRangeDate,
 } from '../../services/statistic/statistic-date-range';
 import { field } from '../core/stored-entry-fields';
+import { StatisticPageId } from '../statistics/statistic-card-rules';
 import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
 import { firstByUuid } from './brew-list-rules';
 
@@ -23,7 +24,7 @@ export interface BrewFact {
   readonly beans?: readonly string[];
   readonly mill: string;
   readonly preparation: string;
-  readonly grindWeight: number;
+  readonly grindWeight?: number;
   readonly beanWeightIn: number;
   /** The beverage quantity, the brew quantity where there is none. */
   readonly quantity: number;
@@ -137,12 +138,10 @@ export function factsInPeriod(
  */
 export interface BrewTotals {
   readonly brews: number;
-  /** Beans ground in kg: the weight put in, else the ground weight. */
-  readonly groundKg: number;
+  /** Beans ground in grams: the weight put in, else the ground weight. */
+  readonly ground: number;
   /** Sum of the quantities in kg or litres. */
   readonly drunk: number;
-  /** Sum of the ground weights in grams. */
-  readonly grindWeight: number;
   readonly brewTime: number;
   readonly photos: number;
 }
@@ -151,21 +150,18 @@ export interface BrewTotals {
 export function brewTotals(facts: readonly BrewFact[]): BrewTotals {
   let ground = 0;
   let quantity = 0;
-  let grindWeight = 0;
   let brewTime = 0;
   let photos = 0;
   for (const fact of facts) {
     ground += fact.beanWeightIn > 0 ? +fact.beanWeightIn : +fact.grindWeight;
     quantity += fact.quantity;
-    grindWeight += fact.grindWeight;
     brewTime += fact.brewTime;
     photos += fact.photos;
   }
   return {
     brews: facts.length,
-    groundKg: ground / 1000,
+    ground,
     drunk: quantity / 1000,
-    grindWeight,
     brewTime,
     photos,
   };
@@ -383,21 +379,30 @@ export function firstBeanAt(
   return first;
 }
 
+/** Where the period is chosen: the overview or one of its pages. */
+export type StatisticRangePlace = StatisticPageId | 'overview';
+
 /**
- * Since when all time counts, for "since March 2019": the page Beans since
- * its first bean, the overview and the other pages since the first brew or
- * bean, as the overview counts both; undefined without either.
+ * Since when all time counts, for "since March 2019", as each place counts:
+ * the page Beans since its first bean, the pages of brews, methods and
+ * grinders since the first brew, the overview and General since the first
+ * brew or bean; undefined without any.
  */
 export function allTimeStart(
   firstBrewAt: number | undefined,
   firstBean: number | undefined,
-): { readonly beans?: number; readonly others?: number } {
+): Readonly<Record<StatisticRangePlace, number | undefined>> {
   const known = [firstBrewAt, firstBean].filter(
     (at): at is number => at !== undefined,
   );
+  const first = known.length === 0 ? undefined : Math.min(...known);
   return {
+    overview: first,
+    general: first,
+    brews: firstBrewAt,
+    preps: firstBrewAt,
+    mills: firstBrewAt,
     beans: firstBean,
-    others: known.length === 0 ? undefined : Math.min(...known),
   };
 }
 

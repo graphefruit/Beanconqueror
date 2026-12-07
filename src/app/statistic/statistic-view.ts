@@ -552,7 +552,6 @@ function columnsView(
   const months = monthsOf(texts, data.unit === 'month' ? times : []);
   const label = (at: number) =>
     data.unit === 'month' ? months.label(at) : dayLabel(texts, at);
-  const total = values.reduce((sum, value) => sum + value, 0);
   const empty = values.length === 0;
   return {
     id,
@@ -565,7 +564,7 @@ function columnsView(
           value: point.value,
         })),
         data.unit,
-        months.total(amountText(data.quantity, total)),
+        months.total(amountText(data.quantity, data.total)),
         bracketed(data.quantity),
         data.unit === 'month' &&
           !empty &&

@@ -68,6 +68,12 @@ export interface ColumnsData {
   readonly unit: 'month' | 'day';
   readonly quantity: SeriesQuantity;
   readonly points: readonly { readonly at: number; readonly value: number }[];
+  /**
+   * What the sentence says the period adds up to: of the months all of the
+   * period, also those of all time not shown, as General counts them; of the
+   * days those shown, as the sentence counts them.
+   */
+  readonly total: number;
 }
 
 /** Several small charts over time, one per grinder or preparation method. */
@@ -237,7 +243,7 @@ export class StatisticStore {
   public readonly general: Readonly<Record<GeneralCardId, Signal<number>>> = {
     'general.mills': computed(() => this.millsAdded()),
     'general.preparations': computed(() => this.preparationsAdded()),
-    'general.ground': computed(() => this.totals().groundKg),
+    'general.ground': computed(() => this.totals().ground / 1000),
     'general.money': computed(() => spentOnBeans(this.beans(), this.range())),
     'general.cups': computed(() => this.totals().brews),
     'general.quantity': computed(() => this.totals().drunk),
@@ -260,18 +266,24 @@ export class StatisticStore {
 
   public readonly charts: Readonly<Record<ChartCardId, Signal<ChartData>>> = {
     'brews.total': computed(() =>
-      this.months('brews', (group) => group.facts.length),
+      this.months('brews', (facts) => facts.length),
     ),
-    'brews.perDay': computed((): ColumnsData => ({
-      kind: 'columns',
-      unit: 'day',
-      quantity: 'brews',
-      points: shownGroups(this.days(), this.range(), DAYS_OF_ALL_TIME).map(
-        (group) => ({ at: group.at, value: group.facts.length }),
-      ),
-    })),
+    'brews.perDay': computed((): ColumnsData => {
+      const points = shownGroups(
+        this.days(),
+        this.range(),
+        DAYS_OF_ALL_TIME,
+      ).map((group) => ({ at: group.at, value: group.facts.length }));
+      return {
+        kind: 'columns',
+        unit: 'day',
+        quantity: 'brews',
+        points,
+        total: points.reduce((sum, point) => sum + point.value, 0),
+      };
+    }),
     'brews.quantity': computed(() =>
-      this.months('litres', (group) => brewTotals(group.facts).drunk),
+      this.months('litres', (facts) => brewTotals(facts).drunk),
     ),
     'beans.country': computed(() =>
       this.bars(
@@ -305,7 +317,7 @@ export class StatisticStore {
       ),
     ),
     'mills.ground': computed(() =>
-      this.months('grams', (group) => brewTotals(group.facts).grindWeight),
+      this.months('grams', (facts) => brewTotals(facts).ground),
     ),
     'mills.timeline': computed(() =>
       this.history('mill', this.millsByUuid(), () => this.showArchivedMills()),
@@ -324,7 +336,7 @@ export class StatisticStore {
 
   private months(
     quantity: SeriesQuantity,
-    value: (group: BrewGroup) => number,
+    value: (facts: readonly BrewFact[]) => number,
   ): ColumnsData {
     return {
       kind: 'columns',
@@ -332,8 +344,9 @@ export class StatisticStore {
       quantity,
       points: this.shownMonths().map((group) => ({
         at: group.at,
-        value: value(group),
+        value: value(group.facts),
       })),
+      total: value(this.brewsInRange()),
     };
   }
 

@@ -44,6 +44,7 @@ import {
   resolveQuickRange,
   STATISTIC_RANGE_MODE,
 } from '../../../services/statistic/statistic-date-range';
+import { StatisticRangePlace } from '../../../stores/brews/statistic-rules';
 import { StatisticRangeStore } from '../../../stores/statistics/statistic-range.store';
 import { StatisticStore } from '../../../stores/statistics/statistic.store';
 import { injectStatisticTexts } from '../statistic-texts';
@@ -112,15 +113,15 @@ export class StatisticRangeSheetComponent {
     ChoiceRowsComponent<STATISTIC_RANGE_MODE>,
   );
 
-  /** Opened on the page Beans, whose all time starts with its first bean. */
-  public readonly beans = input(false);
+  /** Where the period is chosen, which says since when all time counts. */
+  public readonly place = input<StatisticRangePlace>('overview');
 
   protected readonly mode = computed(() => this.range.range().mode);
   protected readonly options = computed(
     (): ChoiceRowsOption<STATISTIC_RANGE_MODE>[] => {
       const texts = this.texts();
       const now = this.now();
-      const first = this.store.since()[this.beans() ? 'beans' : 'others'];
+      const first = this.store.since()[this.place()];
       const current = this.range.range();
       return MODES.map((mode) => ({
         value: mode,

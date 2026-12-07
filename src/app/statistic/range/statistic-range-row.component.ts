@@ -11,6 +11,7 @@ import { IonItem, IonLabel, IonList, ModalController } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { StatisticRangePlace } from '../../../stores/brews/statistic-rules';
 import { StatisticStore } from '../../../stores/statistics/statistic.store';
 import { injectStatisticTexts } from '../statistic-texts';
 import { RANGE_WORDS, rangeHint } from '../statistic-view';
@@ -61,8 +62,8 @@ export class StatisticRangeRowComponent {
 
   /** A line below the period, e.g. "by roast date". */
   public readonly extra = input('');
-  /** On the page Beans, whose all time starts with its first bean. */
-  public readonly beans = input(false);
+  /** Where the period is chosen, which says since when all time counts. */
+  public readonly place = input<StatisticRangePlace>('overview');
 
   /** "This year", "2026". */
   protected readonly value = computed(() => {
@@ -72,7 +73,7 @@ export class StatisticRangeRowComponent {
       texts,
       range,
       Math.floor(Date.now() / 1000),
-      this.store.since()[this.beans() ? 'beans' : 'others'],
+      this.store.since()[this.place()],
     );
     const word = texts.translate(RANGE_WORDS[range.mode]);
     return hint ? [word, hint] : [word];
@@ -89,7 +90,7 @@ export class StatisticRangeRowComponent {
     const sheet = await this.modalController.create({
       component: StatisticRangeSheetComponent,
       cssClass: 'bq-sheet',
-      componentProps: { beans: this.beans() },
+      componentProps: { place: this.place() },
       ...(this.tablet() ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
     });
     await sheet.present();

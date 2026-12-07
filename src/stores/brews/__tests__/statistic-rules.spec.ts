@@ -263,10 +263,9 @@ describe('statistic rules', () => {
       expect(brewTotals(toBrewFacts(stored))).toEqual({
         brews: 6,
         // 18 + 16 (put in) + 17 + 0.5 + 0 + 1 g
-        groundKg: 0.0525,
+        ground: 52.5,
         // 250 + 36 + 40 + 200 + 0 + 0
         drunk: 0.526,
-        grindWeight: 52,
         brewTime: 150,
         photos: 2,
       });
@@ -286,18 +285,17 @@ describe('statistic rules', () => {
       expect(
         ofMonths.reduce((sum, totals) => sum + totals.drunk, 0),
       ).toBeCloseTo(whole.drunk, 10);
-      expect(whole.groundKg).toBeCloseTo(0.072235, 10);
+      expect(whole.ground).toBeCloseTo(72.235, 10);
       expect(
-        ofMonths.reduce((sum, totals) => sum + totals.groundKg, 0),
-      ).toBeCloseTo(whole.groundKg, 10);
+        ofMonths.reduce((sum, totals) => sum + totals.ground, 0),
+      ).toBeCloseTo(whole.ground, 10);
     });
 
     it('is 0 without brews', () => {
       expect(brewTotals([])).toEqual({
         brews: 0,
-        groundKg: 0,
+        ground: 0,
         drunk: 0,
-        grindWeight: 0,
         brewTime: 0,
         photos: 0,
       });
@@ -538,18 +536,48 @@ describe('since when all time counts', () => {
     ).toBeUndefined();
   });
 
-  it('starts the page Beans with its first bean and the others with the first brew or bean', () => {
-    expect(allTimeStart(900, 300)).toEqual({ beans: 300, others: 300 });
-    expect(allTimeStart(200, 300)).toEqual({ beans: 300, others: 200 });
+  it('starts each page with what it counts: Beans its first bean, brews, methods and grinders the first brew, the overview and General both', () => {
+    // A bean roasted before the first brew does not move the brews back.
+    expect(allTimeStart(900, 300)).toEqual({
+      overview: 300,
+      general: 300,
+      brews: 900,
+      preps: 900,
+      mills: 900,
+      beans: 300,
+    });
+    expect(allTimeStart(200, 300)).toEqual({
+      overview: 200,
+      general: 200,
+      brews: 200,
+      preps: 200,
+      mills: 200,
+      beans: 300,
+    });
     expect(allTimeStart(200, undefined)).toEqual({
+      overview: 200,
+      general: 200,
+      brews: 200,
+      preps: 200,
+      mills: 200,
       beans: undefined,
-      others: 200,
     });
-    expect(allTimeStart(undefined, 300)).toEqual({ beans: 300, others: 300 });
-    expect(allTimeStart(undefined, undefined)).toEqual({
-      beans: undefined,
-      others: undefined,
+    expect(allTimeStart(undefined, 300)).toEqual({
+      overview: 300,
+      general: 300,
+      brews: undefined,
+      preps: undefined,
+      mills: undefined,
+      beans: 300,
     });
+    expect(Object.values(allTimeStart(undefined, undefined))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 });
 

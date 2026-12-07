@@ -257,6 +257,7 @@ describe('statistic views', () => {
         { at: at('2026-02-05T10:00:00'), value: 112 },
         { at: at('2026-03-05T10:00:00'), value: 2 },
       ],
+      total: 175,
     };
 
     it('marks only the highest and the last value and says the series, the running month "so far"', () => {
@@ -291,6 +292,7 @@ describe('statistic views', () => {
             { at: at('2025-12-05T10:00:00'), value: 4 },
             { at: at('2026-01-05T10:00:00'), value: 1 },
           ],
+          total: 5,
         },
         context(),
       );
@@ -300,10 +302,29 @@ describe('statistic views', () => {
       expect(view.table?.head).toEqual(['Month', 'Count']);
     });
 
+    it('says the total of the whole period, of all time also of the months not shown', () => {
+      const view = chartView(
+        'brews.quantity',
+        {
+          ...months,
+          quantity: 'litres',
+          points: [
+            { at: at('2025-12-05T10:00:00'), value: 0.5 },
+            { at: at('2026-01-05T10:00:00'), value: 0.25 },
+          ],
+          total: 12.5,
+        },
+        context(),
+      );
+      expect(view.say).toBe(
+        '12.5 litres, most in December 2025 (0.5 litres); 0.25 litres in January 2026.',
+      );
+    });
+
     it('says the last value once when it is the highest', () => {
       const view = chartView(
         'brews.total',
-        { ...months, points: months.points.slice(0, 2) },
+        { ...months, points: months.points.slice(0, 2), total: 173 },
         context(),
       );
       expect(view.say).toBe(
@@ -324,6 +345,7 @@ describe('statistic views', () => {
             at: moment('2026-01-05T10:00:00').add(index, 'months').unix(),
             value,
           })),
+          total: values.reduce((sum, value) => sum + value, 0),
         },
         context(),
       );
@@ -344,6 +366,7 @@ describe('statistic views', () => {
             { at: months.points[0].at, value: 416 },
             { at: months.points[1].at, value: 1376.5 },
           ],
+          total: 1792.5,
         },
         context(),
       );
@@ -366,6 +389,7 @@ describe('statistic views', () => {
           at: moment('2026-01-01T10:00:00').add(day, 'days').unix(),
           value: 1,
         })),
+        total: 120,
       };
       const view = chartView('brews.perDay', days, context());
       expect(view.dense).toBeTrue();
@@ -382,6 +406,7 @@ describe('statistic views', () => {
           at: moment('2026-01-27T10:00:00').add(day, 'days').unix(),
           value: 1,
         })),
+        total: 10,
       };
       const axis = chartView('brews.perDay', days, context()).axis ?? [];
       expect(axis.filter((label) => label.text !== '')).toEqual([
@@ -400,6 +425,7 @@ describe('statistic views', () => {
           ...months,
           quantity: 'litres',
           points: [{ at: months.points[0].at, value: 0.25 }],
+          total: 0.25,
         },
         context(),
       );
@@ -421,6 +447,7 @@ describe('statistic views', () => {
         unit: 'day',
         quantity: 'brews',
         points: days.map((day) => ({ at: day.at, value: day.count })),
+        total: 6,
       };
       const view = chartView(
         'brews.perDay',
@@ -448,7 +475,7 @@ describe('statistic views', () => {
     it('has no picture without data', () => {
       const view = chartView(
         'mills.ground',
-        { ...months, quantity: 'grams', points: [] },
+        { ...months, quantity: 'grams', points: [], total: 0 },
         context(),
       );
       expect(view.columns).toBeUndefined();

@@ -194,8 +194,15 @@ describe('StatisticSectionComponent', () => {
     saves.forEach((save) => save(true));
   });
 
-  it('counts all time on the other pages since the first brew or bean', async () => {
+  it('counts all time on the pages of brews since the first brew, on General also since the first bean', async () => {
     await render('brews');
+
+    expect(texts('app-statistic-range-row p')).toEqual([
+      'All time · since June 2020',
+    ]);
+
+    fixture.componentRef.setInput('page', 'general');
+    await fixture.whenStable();
 
     expect(texts('app-statistic-range-row p')).toEqual([
       'All time · since March 2019',
