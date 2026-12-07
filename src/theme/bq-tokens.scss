@@ -1,9 +1,7 @@
 @use 'sass:color';
 @use 'bq-mode-colours' as mode;
 
-// Call-to-action fill (coral). Change it here and every accent button, checked
-// control and range fill follows in both modes.
-$bq-action-primary: #c73545;
+$bq-action-primary: mode.$action-primary;
 // Label on the fill: 5.22:1.
 $bq-on-action-primary: #ffffff;
 
@@ -237,19 +235,10 @@ $bq-on-action-primary: #ffffff;
   // Sheets are rounded at the top only; they sit on the bottom edge.
   --bq-radius-sheet: var(--bq-radius-card);
 
-  // Pictures of the preparation methods (V4 2.12): the SVGs fill their areas
-  // with these roles (style="fill:var(--il-holz,#B07A4F)"), so a picture
-  // follows the mode. Without them, e.g. as an image in a shared brew, the
-  // light colours stand in. The edge keeps the shapes 3:1 off their tile.
-  --il-kachel: #f3e9dc;
-  --il-glas: #ffffff;
-  --il-metall-hell: #d9c8b6;
-  --il-metall-dunkel: #b5a08c;
-  --il-holz: #b07a4f;
-  --il-holz-dunkel: #825634;
-  --il-akzent: #{$bq-action-primary};
-  --il-tinte: #211914;
-  --il-kante: #7a5f4a;
+  // Pictures of the preparation methods (V4 2.12), so a picture follows the
+  // mode outside a list tile. Without them, e.g. as an image in a shared brew,
+  // the light colours stand in. The edge keeps the shapes 3:1 off their tile.
+  @include mode.illustration-light;
 }
 
 // Tablets keep the wider edge of their content column (TabletLayoutService).

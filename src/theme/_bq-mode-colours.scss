@@ -15,6 +15,9 @@ $text-secondary-light: #4a382c;
 $text-accent-light: #9e2d45;
 // #EA495B misses AA on dark cards (4.2:1); #FF7A88 reaches 6.3:1.
 $text-accent-dark: #ff7a88;
+// Call-to-action fill (coral). Change it here and every accent button, checked
+// control and range fill follows in both modes.
+$action-primary: #c73545;
 
 @mixin light {
   --bq-surface-page: #{$cream-200};
@@ -30,4 +33,22 @@ $text-accent-dark: #ff7a88;
   --bq-text-primary: #{$white};
   --bq-text-secondary: #{$cream-300};
   --bq-text-accent: #{$text-accent-dark};
+}
+
+// The roles of the drawings of methods and grinders (V4 2.12) on their sand
+// tile. The SVGs fill their areas with them (style="fill:var(--il-holz,…)").
+// A tile of a list keeps them in dark mode too (V5 T10): never a dark tile.
+// Metal deep and its shadow keep the outline of a grinder 3:1 off the sand.
+@mixin illustration-light {
+  --il-kachel: #f3e9dc;
+  --il-glas: #ffffff;
+  --il-metall-hell: #d9c8b6;
+  --il-metall-dunkel: #b5a08c;
+  --il-metall-tief: #8c7a6b;
+  --il-metall-schatten: #6b5a4c;
+  --il-holz: #b07a4f;
+  --il-holz-dunkel: #825634;
+  --il-akzent: #{$action-primary};
+  --il-tinte: #211914;
+  --il-kante: #7a5f4a;
 }

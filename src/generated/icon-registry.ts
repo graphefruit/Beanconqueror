@@ -207,6 +207,18 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-microscope.svg',
   },
   {
+    name: 'beanconqueror-mill-electric',
+    path: 'beanconqueror-mill-electric.svg',
+  },
+  {
+    name: 'beanconqueror-mill-hand',
+    path: 'beanconqueror-mill-hand.svg',
+  },
+  {
+    name: 'beanconqueror-mill',
+    path: 'beanconqueror-mill.svg',
+  },
+  {
     name: 'beanconqueror-next',
     path: 'beanconqueror-next.svg',
   },
