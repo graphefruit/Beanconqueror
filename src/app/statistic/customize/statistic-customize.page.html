@@ -72,7 +72,13 @@
       @if (view() === 'cards') {
         <ng-container *ngTemplateOutlet="cards" />
       } @else {
-        <app-statistic-section [page]="page" [base]="base" [preview]="true" />
+        <!-- The cards look like the page itself: the group says that it is a preview. -->
+        <p id="statistic-preview-intro" class="preview-intro" aria-hidden="true">
+          {{ 'PREPARATION_FIELDS_PREVIEW_INTRO' | translate: { title: pageName() } }}
+        </p>
+        <div role="group" aria-labelledby="statistic-preview-intro">
+          <app-statistic-section [page]="page" [base]="base" [preview]="true" />
+        </div>
       }
     </div>
   }

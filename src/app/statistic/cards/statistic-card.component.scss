@@ -20,13 +20,27 @@
   color: var(--bq-text-primary);
 }
 
+// Hyphenated only where a word alone is wider than its line (V5 6.13): the
+// title by its word boxes, sentences and names not at all.
 .title {
   margin: 0;
   padding: var(--bq-space-3) var(--bq-card-pad) 0;
   font-size: var(--bq-type-lead);
   font-weight: 600;
   line-height: var(--bq-leading-subhead);
+}
+
+.say,
+.bar-label,
+.rest,
+.series-name {
+  hyphens: manual;
   overflow-wrap: break-word;
+}
+
+// So many columns that gaps would push the last ones out of the card.
+.card.dense {
+  --bq-column-gap: 0;
 }
 
 .say {
@@ -58,7 +72,6 @@
 
 .bar-label {
   min-width: 0;
-  overflow-wrap: break-word;
 }
 
 .bar-value {
@@ -257,9 +270,14 @@ thead th:not(:first-child) {
   font-variant-numeric: tabular-nums;
 }
 
-// At large text the columns grow so their values keep room.
+// At large text the columns grow so their values keep room, and every
+// other label below them gives way so the others do not run into each other.
 @container (max-width: 20em) {
   .columns {
     height: 132px;
+  }
+
+  .axis .spare {
+    visibility: hidden;
   }
 }

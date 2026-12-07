@@ -20,6 +20,13 @@ ion-segment-button ion-label {
   overflow-wrap: normal;
 }
 
+.preview-intro {
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
 .side-by-side {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

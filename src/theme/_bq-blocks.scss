@@ -16,6 +16,17 @@ $bq-page: ':where(.bq-page):is(html *)';
     // A long word breaks with a hyphen at large text sizes (html[lang]).
     hyphens: auto;
 
+    // A word of a name as its own box (pipe `words`): it moves down whole and
+    // is hyphenated only when it alone is wider than its line (V5 6.13).
+    .bq-word {
+      display: inline-block;
+      max-width: 100%;
+      hyphens: auto;
+      hyphenate-limit-chars: 6 3 3;
+      -webkit-hyphenate-limit-before: 3;
+      -webkit-hyphenate-limit-after: 3;
+    }
+
     // Ionic ends the label of a switch or select in "…" (white-space: nowrap
     // in its shadow root); at large text sizes it wraps instead, and gives way
     // to the track of a switch, which keeps its size.
@@ -784,6 +795,26 @@ $bq-page: ':where(.bq-page):is(html *)';
     padding-inline: var(--bq-space-1);
     font-size: var(--bq-type-sheet-title);
     text-align: start;
+  }
+
+  // A title that may be long (the name of a card) wraps instead of ending in
+  // "…": it stands in place of ion-title, whose shadow root keeps one line.
+  ion-toolbar.bq-head--sheet .bq-sheet-title {
+    margin: 0;
+    padding-block: var(--bq-space-2);
+    padding-inline: var(--bq-gutter) var(--bq-space-1);
+    font-size: var(--bq-type-sheet-title);
+    font-weight: 700;
+    line-height: var(--bq-leading-heading);
+    hyphens: manual;
+    overflow-wrap: break-word;
+  }
+
+  // Room between the handle of a sheet and its title (V5 T11, at least 16 at
+  // every text size). Only where a sheet asks for it, until every sheet is
+  // measured again (V5 6.15).
+  ion-modal.modal-sheet:not(.modal-no-handle) ion-toolbar.bq-head--handle-room {
+    --padding-top: var(--bq-space-3);
   }
 
   // ── Reading column: running text stops at about 68 characters ────────────

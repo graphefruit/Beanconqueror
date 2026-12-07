@@ -12,6 +12,7 @@ import { chevronDownOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { WordsPipe } from '../../../pipes/words';
 import { CardView } from '../statistic-view';
 
 /**
@@ -24,7 +25,7 @@ import { CardView } from '../statistic-view';
 @Component({
   selector: 'app-statistic-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonIcon],
+  imports: [TranslatePipe, IonIcon, WordsPipe],
   templateUrl: './statistic-card.component.html',
   styleUrl: './statistic-card.component.scss',
 })

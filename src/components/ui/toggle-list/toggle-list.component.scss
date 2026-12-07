@@ -30,14 +30,11 @@ ion-list.toggle-rows ion-item {
   outline-offset: calc(-1 * var(--bq-focus-ring-width));
 }
 
-// A word wider than the column is hyphenated as late as it fits
-// (Bohnen-sorte, Kaffee-mehl); a limit on short words broke them without a
-// hyphen ("Kaffeeme" / "hl"). Short words such as "Karte" move down whole.
+// Only a word of the name wider than the column is hyphenated, as late as it
+// fits (Bohnen-sorte, Kaffee-mehl): each is a box (`bq-word`) that moves down
+// whole otherwise. The hint is not hyphenated.
 .open {
-  hyphens: auto;
-  hyphenate-limit-chars: 6 3 3;
-  -webkit-hyphenate-limit-before: 3;
-  -webkit-hyphenate-limit-after: 3;
+  hyphens: manual;
 }
 
 .name {

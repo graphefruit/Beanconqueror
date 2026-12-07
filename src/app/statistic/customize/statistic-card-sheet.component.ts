@@ -16,7 +16,6 @@ import {
   IonIcon,
   IonItem,
   IonList,
-  IonTitle,
   IonToggle,
   IonToolbar,
 } from '@ionic/angular';
@@ -28,6 +27,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ReorderMove } from '../../../components/reorder-buttons/reorder-buttons.component';
 import { MoveGroupComponent } from '../../../components/ui/move-group/move-group.component';
 import { ToggleListRow } from '../../../components/ui/toggle-list/toggle-list.component';
+import { WordsPipe } from '../../../pipes/words';
 
 /** What the sheet of a card reads and changes through its list. */
 export interface StatisticCardSheetHost {
@@ -49,7 +49,6 @@ export interface StatisticCardSheetHost {
     TranslatePipe,
     IonHeader,
     IonToolbar,
-    IonTitle,
     IonButtons,
     IonButton,
     IonIcon,
@@ -58,19 +57,19 @@ export interface StatisticCardSheetHost {
     IonItem,
     IonToggle,
     MoveGroupComponent,
+    WordsPipe,
   ],
   template: `
     <ion-header>
-      <ion-toolbar class="bq-head bq-head--sheet">
-        <ion-title>
-          <span
-            id="statistic-card-sheet-title"
-            role="heading"
-            aria-level="1"
-            tabindex="-1"
-            >{{ row().name }}</span
-          >
-        </ion-title>
+      <ion-toolbar class="bq-head bq-head--sheet bq-head--handle-room">
+        <!-- prettier-ignore -->
+        <div
+          id="statistic-card-sheet-title"
+          class="bq-sheet-title"
+          role="heading"
+          aria-level="1"
+          tabindex="-1"
+        >@for (word of row().name | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="bq-word">{{ word }}</span>}</div>
         <ion-buttons slot="end">
           <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
             <ion-icon
@@ -104,10 +103,6 @@ export interface StatisticCardSheetHost {
     </ion-content>
   `,
   styles: `
-    :host ion-toolbar.bq-head--sheet ion-title {
-      padding-inline-start: var(--bq-gutter);
-    }
-
     ion-list {
       margin-block-start: var(--bq-space-3);
     }

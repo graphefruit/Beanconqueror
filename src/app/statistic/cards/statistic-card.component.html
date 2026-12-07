@@ -1,6 +1,7 @@
 @let card = view();
-<section class="card" [attr.aria-labelledby]="headId()">
-  <div class="title" role="heading" [attr.aria-level]="level()" [id]="headId()">{{ card.title }}</div>
+<section class="card" [class.dense]="card.dense" [attr.aria-labelledby]="headId()">
+  <!-- prettier-ignore -->
+  <div class="title" role="heading" [attr.aria-level]="level()" [id]="headId()">@for (word of card.title | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="bq-word">{{ word }}</span>}</div>
   <p class="say">{{ card.say }}</p>
 
   @if (card.bars; as bars) {
@@ -65,7 +66,7 @@
   @if (card.axis; as axis) {
     <div class="axis" aria-hidden="true">
       @for (label of axis; track $index) {
-        <span>{{ label }}</span>
+        <span [class.spare]="label.spare">{{ label.text }}</span>
       }
     </div>
   }

@@ -17,6 +17,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { WordsPipe } from '../../../pipes/words';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 
 /** A row of the list: what it switches and how it is named. */
@@ -51,6 +52,7 @@ export interface ToggleListRow {
     IonReorderGroup,
     IonReorder,
     IonIcon,
+    WordsPipe,
   ],
   styleUrl: './toggle-list.component.scss',
   template: `
@@ -85,7 +87,8 @@ export interface ToggleListRow {
               [attr.aria-label]="row.say"
               (click)="opened.emit(row.key)"
             >
-              <span class="name">{{ row.name }}</span>
+              <!-- prettier-ignore -->
+              <span class="name">@for (word of row.name | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="bq-word">{{ word }}</span>}</span>
               @if (row.hint) {
                 <span class="hint">{{ row.hint }}</span>
               }

@@ -266,6 +266,15 @@ describe('statistic pages', () => {
           'app-statistic-section app-statistic-card [role=heading]',
         ),
       ).toEqual(['Total brews', 'Consumed quantity']);
+      // Named as a preview, so the cards are not taken for the page itself.
+      const group = element().querySelector('[role=group]');
+      expect(group?.getAttribute('aria-labelledby')).toBe(
+        'statistic-preview-intro',
+      );
+      expect(texts(element(), '#statistic-preview-intro')).toEqual([
+        'This is how “Brews” looks.',
+      ]);
+      expect(group?.querySelector('app-statistic-section')).not.toBeNull();
     });
 
     it('counts archived methods in with its setting', async () => {
@@ -331,6 +340,11 @@ describe('statistic pages', () => {
       expect(texts(element, '#statistic-card-sheet-title')).toEqual([
         'Beans by Roaster',
       ]);
+      // A long name wraps word by word instead of ending in "…".
+      expect(element.querySelector('ion-title')).toBeNull();
+      expect(
+        element.querySelectorAll('#statistic-card-sheet-title .bq-word').length,
+      ).toBe(3);
       expect(texts(element, '#statistic-card-sheet-position')).toEqual([
         'Position 2 of 2',
       ]);

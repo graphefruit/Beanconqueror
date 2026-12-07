@@ -10,6 +10,11 @@
   overflow-wrap: anywhere;
 }
 
+// The period follows the title as closely as the rows follow it.
+.page-title + app-statistic-range-row {
+  margin-block-start: 0;
+}
+
 ion-list.pages {
   margin-block: var(--bq-space-3) var(--bq-space-6);
 }
