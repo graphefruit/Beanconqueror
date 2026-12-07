@@ -173,7 +173,7 @@ test.describe(() => {
   `);
   });
 
-  test('an espresso method marks the first drip and shows the brew time after it', async ({
+  test('an espresso method takes the first drip from the scale and changes it at its mark', async ({
     page,
   }) => {
     // "Espresso Machine" sorts before "V60", so a new brew starts with it.
@@ -187,8 +187,15 @@ test.describe(() => {
 
     await startTimer(page);
     await tick(page, 8);
-    await page.getByRole('button', { name: 'Set first drip time' }).click();
-    const drip = await expectAbout(brewField(page, 'First drip time'), 8);
+    // The scale finds the first drip itself, so the timer offers no button
+    // that could overwrite it.
+    await expect(
+      page.getByRole('button', { name: 'Set first drip time' }),
+    ).toHaveCount(0);
+    const dripField = brewField(page, 'First drip time');
+    await expect(dripField).toHaveValue(/^00:(0[1-9]|[1-5]\d)$/);
+    const drip = await dripField.inputValue();
+
     await tick(page, 22);
     await page.getByRole('button', { name: 'Pause timer' }).click();
     await expect(
@@ -203,6 +210,19 @@ test.describe(() => {
         `Coffee Brew Time:\\s*00:00:${String(brewTime).padStart(2, '0')}$`,
       ),
     );
+
+    // Its mark in the graph is a button that opens the time input.
+    await page
+      .getByRole('button', {
+        name: `First drip time ${Number(drip.slice(0, 2))}:${drip.slice(3)}, change`,
+      })
+      .focus();
+    await page.keyboard.press('Enter');
+    const picker = page.getByRole('checkbox', { name: 'Show hours' });
+    await expect(picker).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
+    await expect(dripField).toHaveValue(drip);
   });
 
   // Tapping the pressure tile zeroes the sensor; keyboard and screen reader

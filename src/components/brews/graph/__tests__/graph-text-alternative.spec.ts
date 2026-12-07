@@ -1,11 +1,20 @@
 import { FlowSeriesBuffer } from '../flow-series-buffer';
-import { describeCursor, describeFlowGraph } from '../graph-text-alternative';
+import {
+  describeCursor,
+  describeFlowGraph,
+  describeMarks,
+} from '../graph-text-alternative';
 import type { SeriesDef } from '../series-def';
 
 const TEXTS: Record<string, string> = {
   'A11Y.CHART_RANGE':
     '{{count}} values from {{first}} to {{last}}, highest {{max}} ({{maxLabel}}), lowest {{min}} ({{minLabel}})',
   'A11Y.CHART_NO_DATA': 'No data',
+  'A11Y.GRAPH_MARKS': 'Marked: {{marks}}.',
+  'A11Y.GRAPH_MARK_AT': '{{name}} at {{time}}',
+  'A11Y.GRAPH_MARK_RANGE': '{{name}} from {{from}} to {{to}}',
+  'A11Y.GRAPH_MARK_STOP_AT_WEIGHT':
+    'Stop at weight {{weight}} grams, dashed line',
 };
 
 function t(key: string, params: Record<string, string> = {}): string {
@@ -115,5 +124,33 @@ describe('describeCursor', () => {
     expect(
       describeCursor(1, new FlowSeriesBuffer(), [], 'not a language!'),
     ).toBe('1.0 s');
+  });
+});
+
+describe('describeMarks', () => {
+  it('names blooming, first drip and stop weight with their times', () => {
+    expect(
+      describeMarks(
+        [
+          { id: 'bloom', kind: 'range', t: 0, t2: 6.4, label: 'Pre-infusion' },
+          { id: 'firstDrip', kind: 'vline', t: 7.2, label: 'First drip' },
+          {
+            id: 'target',
+            kind: 'hline',
+            y: 36.5,
+            axisId: 'weight',
+            label: 'Stop at weight 36.5 g',
+          },
+        ],
+        'de',
+        t,
+      ),
+    ).toBe(
+      'Marked: Pre-infusion from 0:00 to 0:06, First drip at 0:07, Stop at weight 36,5 grams, dashed line.',
+    );
+  });
+
+  it('says nothing without marks', () => {
+    expect(describeMarks([], 'en', t)).toBe('');
   });
 });

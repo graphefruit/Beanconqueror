@@ -1,0 +1,196 @@
+import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import type { IBrew } from '../../../interfaces/brew/iBrew';
+import { numberText } from '../../../stores/core/number-text';
+import type { Extent } from './axis-scale';
+import type { ChartAnnotation } from './brew-chart-port';
+import type { AxisId } from './series-def';
+
+/** What the graph of a brew marks. */
+export type MarkedBrew = Pick<
+  IBrew,
+  | 'coffee_blooming_time'
+  | 'coffee_blooming_time_milliseconds'
+  | 'coffee_first_drip_time'
+  | 'coffee_first_drip_time_milliseconds'
+> & {
+  readonly preparationDeviceBrew:
+    | { readonly type: PreparationDeviceType; readonly params: unknown }
+    | undefined;
+};
+
+type Texts = (key: string, params?: Record<string, string>) => string;
+
+export interface MarkOptions {
+  /** The stop weight the running brew uses (barista program, webhook). */
+  liveTarget?: number;
+  /** The first drip can be changed by a tap on its mark (the brew form). */
+  firstDripTappable?: boolean;
+}
+
+function seconds(sec: number, milliseconds: number): number {
+  return (sec || 0) + (milliseconds || 0) / 1000;
+}
+
+function positive(value: unknown): number | undefined {
+  return typeof value === 'number' && value > 0 ? value : undefined;
+}
+
+/**
+ * The weight a brew stops at: the one of the running brew, else the stop
+ * weight its machine kept (Sanremo YOU, Move 2, the Xenia script at weight).
+ */
+export function brewTargetWeight(
+  device: MarkedBrew['preparationDeviceBrew'],
+  liveTarget?: number,
+): number | undefined {
+  const live = positive(liveTarget);
+  if (live !== undefined || !device) {
+    return live;
+  }
+  const params = (device.params ?? {}) as {
+    stopAtWeight?: unknown;
+    scriptAtWeightReachedNumber?: unknown;
+  };
+  switch (device.type) {
+    case PreparationDeviceType.SANREMO_YOU:
+    case PreparationDeviceType.MOVE2:
+      return positive(params.stopAtWeight);
+    case PreparationDeviceType.XENIA:
+      return positive(params.scriptAtWeightReachedNumber);
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * The marks of a brew, at most one of each: its blooming (the pre-infusion of
+ * an espresso, a range from the start), its first drip and its stop weight
+ * (dashed). They are always shown, there is no setting for them.
+ */
+export function brewMarks(
+  brew: MarkedBrew,
+  style: PREPARATION_STYLE_TYPE | undefined,
+  t: Texts,
+  language: string,
+  options: MarkOptions = {},
+): ChartAnnotation[] {
+  const marks: ChartAnnotation[] = [];
+  const bloom = seconds(
+    brew.coffee_blooming_time,
+    brew.coffee_blooming_time_milliseconds,
+  );
+  if (bloom > 0) {
+    const label = t('BREW_DATA_COFFEE_BLOOMING_TIME');
+    marks.push(
+      style === PREPARATION_STYLE_TYPE.ESPRESSO
+        ? { id: 'bloom', kind: 'range', t: 0, t2: bloom, label }
+        : { id: 'bloom', kind: 'vline', t: bloom, label },
+    );
+  }
+  const drip = seconds(
+    brew.coffee_first_drip_time,
+    brew.coffee_first_drip_time_milliseconds,
+  );
+  if (drip > 0) {
+    marks.push({
+      id: 'firstDrip',
+      kind: 'vline',
+      t: drip,
+      label: t('BREW_DATA_COFFEE_FIRST_DRIP_TIME'),
+      ...(options.firstDripTappable ? { tappable: true } : {}),
+    });
+  }
+  const target = brewTargetWeight(
+    brew.preparationDeviceBrew,
+    options.liveTarget,
+  );
+  if (target !== undefined) {
+    marks.push({
+      id: 'target',
+      kind: 'hline',
+      y: target,
+      axisId: 'weight',
+      label: t('GRAPH_MARK_STOP_AT_WEIGHT', {
+        weight: numberText(target, language, { max: 1 }),
+      }),
+    });
+  }
+  return marks;
+}
+
+/** `brewMarks` of a brew, in the language of the app. */
+export function brewMarksIn(
+  translate: {
+    instant(key: string, params?: object): string;
+    getCurrentLang(): string | undefined;
+  },
+  brew: MarkedBrew & {
+    getPreparation(): { style_type: PREPARATION_STYLE_TYPE } | undefined;
+  },
+  options?: MarkOptions,
+): ChartAnnotation[] {
+  return brewMarks(
+    brew,
+    brew.getPreparation()?.style_type,
+    (key, params) => String(translate.instant(key, params)),
+    translate.getCurrentLang() ?? 'en',
+    options,
+  );
+}
+
+/** The values of the lines on an axis, which the axis has to reach. */
+export function markExtent(
+  marks: readonly ChartAnnotation[],
+  axisId: AxisId,
+): Extent | null {
+  let extent: Extent | null = null;
+  for (const mark of marks) {
+    if (
+      mark.kind === 'hline' &&
+      mark.axisId === axisId &&
+      mark.y !== undefined
+    ) {
+      extent = {
+        min: Math.min(extent?.min ?? mark.y, mark.y),
+        max: Math.max(extent?.max ?? mark.y, mark.y),
+      };
+    }
+  }
+  return extent;
+}
+
+/**
+ * Whether the app sets the first drip itself: an espresso whose weight a
+ * scale or machine delivers. Then the timer offers no button for it; the
+ * time is changed by a tap on its mark.
+ */
+export function firstDripDetected(
+  style: PREPARATION_STYLE_TYPE | undefined,
+  weightDelivered: boolean,
+): boolean {
+  return style === PREPARATION_STYLE_TYPE.ESPRESSO && weightDelivered;
+}
+
+/**
+ * Whether a weight sets the first drip of an espresso: the threshold is
+ * reached and the brew has no first drip yet, so a time once set is never
+ * overwritten. The barista page records no first drip.
+ */
+export function firstDripReached(input: {
+  style: PREPARATION_STYLE_TYPE | undefined;
+  weight: number;
+  threshold: number;
+  firstDripSec: number;
+  /** Asked last: it runs for every weight that reaches the threshold. */
+  fieldShown: () => boolean;
+  baristamode: boolean;
+}): boolean {
+  return (
+    input.style === PREPARATION_STYLE_TYPE.ESPRESSO &&
+    input.weight >= input.threshold &&
+    input.firstDripSec <= 0 &&
+    !input.baristamode &&
+    input.fieldShown()
+  );
+}

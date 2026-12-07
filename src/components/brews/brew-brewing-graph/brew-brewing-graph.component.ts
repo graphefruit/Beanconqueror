@@ -3,6 +3,7 @@ import {
   ChangeDetectorRef,
   Component,
   computed,
+  DoCheck,
   effect,
   ElementRef,
   EventEmitter,
@@ -131,8 +132,12 @@ import {
   withStartAxes,
 } from '../../../stores/settings/settings-view-rules';
 import { BrewBrewingComponent } from '../brew-brewing/brew-brewing.component';
+import type { Box, ChartAnnotation } from '../graph/brew-chart-port';
+import { brewMarksIn, firstDripReached } from '../graph/brew-marks';
 import { FlowProfileReader } from '../graph/flow-profile-reader.service';
 import { FlowSeriesBuffer } from '../graph/flow-series-buffer';
+import { GraphMarkButtonComponent } from '../graph/graph-mark-button/graph-mark-button.component';
+import { describeMarks } from '../graph/graph-text-alternative';
 import {
   FIXED_SERIES_IDS,
   fixedSeriesDef,
@@ -143,7 +148,7 @@ import {
   type SeriesId,
   type Translate,
 } from '../graph/series-def';
-import { UplotRenderer } from '../graph/uplot-renderer';
+import { formatSeconds, UplotRenderer } from '../graph/uplot-renderer';
 import {
   awaitedLiveSeries,
   initiallyHidden,
@@ -182,9 +187,10 @@ export const SCALE_BUTTON = 'SCALE_BUTTON';
     IonCheckbox,
     IonChip,
     ChipButtonDirective,
+    GraphMarkButtonComponent,
   ],
 })
-export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
+export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly platform = inject(Platform);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly deviceState = inject(DeviceState);
@@ -309,6 +315,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   private readonly liveBuffer = new FlowSeriesBuffer();
   private readonly referenceBuffer = new FlowSeriesBuffer();
   private renderer: UplotRenderer | null = null;
+  private marks: readonly ChartAnnotation[] = [];
+  private marksKey = '';
+  /** The graph's name for screen readers, with its marks. */
+  public readonly graphLabel = signal('');
+  /** The name of the first drip's button while its mark can be tapped. */
+  public readonly firstDripButton = signal<string | null>(null);
   /** The same graph again in the maximized view, drawn from the same buffers. */
   private maximizedRenderer: UplotRenderer | null = null;
   private readonly seriesDefs = signal<readonly SeriesDef[]>([]);
@@ -658,6 +670,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     this.renderers().forEach((renderer) =>
       renderer.setAwaited(this.awaitedSeries),
     );
+    this.brewComponent?.weightDelivered?.set(this.awaitedSeries.has('weight'));
   }
 
   /** Loads the reference the brew was made against; see loadReference. */
@@ -963,6 +976,68 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       renderer.setVisible(def.id, !hidden.has(def.id));
     }
     renderer.setAwaited(this.awaitedSeries);
+    renderer.setAnnotations(this.marks);
+  }
+
+  /**
+   * Hands blooming, first drip and stop weight to the graphs when one of
+   * them changed. The brew is a plain object written by the timer, the
+   * fields and the devices, so every check compares the marks.
+   */
+  public ngDoCheck(): void {
+    if (!this.data) {
+      return;
+    }
+    const marks = brewMarksIn(this.translate, this.data, {
+      liveTarget: this.baristaModeTargetWeight ?? this.webhookTargetWeight,
+      firstDripTappable: !!this.brewComponent?.brewFirstDripTime,
+    });
+    const key = JSON.stringify(marks);
+    if (key === this.marksKey) {
+      return;
+    }
+    this.marksKey = key;
+    this.marks = marks;
+    this.renderers().forEach((renderer) => renderer.setAnnotations(marks));
+    const t = (name: string, params?: Record<string, string>): string =>
+      String(this.translate.instant(name, params));
+    const language = this.translate.getCurrentLang() ?? 'en';
+    this.graphLabel.set(
+      [
+        t('A11Y.GRAPH_VALUES_AS_TEXT', {
+          graph: t('A11Y.FLOW_PROFILE_GRAPH'),
+        }),
+        describeMarks(marks, language, t),
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
+    const drip = marks.find((mark) => mark.id === 'firstDrip' && mark.tappable);
+    this.firstDripButton.set(
+      drip
+        ? t('A11Y.GRAPH_MARK_CHANGE', {
+            name: drip.label,
+            time: formatSeconds(drip.t ?? 0),
+          })
+        : null,
+    );
+  }
+
+  /** Opens the time input of the first drip, from a tap on its mark. */
+  public correctFirstDrip(event: Event): void {
+    void this.brewComponent?.brewFirstDripTime?.showTimeOverlay(event);
+  }
+
+  protected readonly locateFirstDrip = (): Box | null =>
+    this.firstDripBox(false);
+
+  /** Where the first drip's label lies in the form's or the maximized graph. */
+  public firstDripBox(maximized: boolean): Box | null {
+    return (
+      (maximized ? this.maximizedRenderer : this.renderer)?.markBox(
+        'firstDrip',
+      ) ?? null
+    );
   }
 
   private renderers(): UplotRenderer[] {
@@ -993,6 +1068,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         mode: 'live',
         axisSettings: this.liveAxisSettings(),
         style: this.getPreparation().style_type,
+        onMarkTap: (id, event) => {
+          if (id === 'firstDrip') {
+            this.correctFirstDrip(event);
+          }
+        },
       });
       return true;
     } catch (error) {
@@ -3897,29 +3977,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     /* Realtime flow End **/
 
     if (
-      prep.style_type === PREPARATION_STYLE_TYPE.ESPRESSO &&
-      flowObj.weight >= this.settings.bluetooth_scale_first_drip_threshold
-    ) {
-      // If the drip timer is showing, we can set the first drip and not doing a reference to the normal weight.
-      if (
-        this.brewComponent.timer?.showDripTimer === true &&
-        this.data.coffee_first_drip_time <= 0
-      ) {
-        // First drip is incoming
-        if (
+      firstDripReached({
+        style: prep.style_type,
+        weight: flowObj.weight,
+        threshold: this.settings.bluetooth_scale_first_drip_threshold,
+        firstDripSec: this.data.coffee_first_drip_time,
+        fieldShown: () =>
           this.uiBrewHelper.fieldVisible(
             this.settings.manage_parameters.coffee_first_drip_time,
             prep.manage_parameters.coffee_first_drip_time,
             prep.use_custom_parameters,
-          )
-        ) {
-          // The first time we set the weight, we have one sec delay, because of this do it -1 second
-
-          this.brewComponent.setCoffeeDripTime(undefined);
-
-          this.changeDetectorRef.markForCheck();
-        }
-      }
+          ),
+        baristamode: this.baristamode,
+      })
+    ) {
+      this.brewComponent.setCoffeeDripTime(undefined);
+      this.changeDetectorRef.markForCheck();
     }
 
     this.pushFlowProfile(

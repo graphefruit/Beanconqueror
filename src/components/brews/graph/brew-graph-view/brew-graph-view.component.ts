@@ -24,8 +24,13 @@ import { RangeNameDirective } from '../../../../directive/range-name.directive';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import type { ChartAnnotation } from '../brew-chart-port';
 import { FlowSeriesBuffer } from '../flow-series-buffer';
-import { describeCursor, describeFlowGraph } from '../graph-text-alternative';
+import {
+  describeCursor,
+  describeFlowGraph,
+  describeMarks,
+} from '../graph-text-alternative';
 import { CursorLabelsPlugin } from '../overlays/cursor-labels';
 import {
   initiallyVisible,
@@ -95,6 +100,8 @@ export class BrewGraphViewComponent {
   public readonly reference = input<BrewFlow | null>(null);
   /** The time slider and the cursor it moves, only in the maximized graph. */
   public readonly timeSlider = input(false);
+  /** Blooming, first drip and stop weight of the brew (brewMarks). */
+  public readonly marks = input<readonly ChartAnnotation[]>([]);
 
   private readonly chart = viewChild.required<ElementRef<HTMLElement>>('chart');
 
@@ -146,15 +153,21 @@ export class BrewGraphViewComponent {
   protected readonly description = computed(() => {
     const live = this.live();
     const title = String(this.translate.instant('A11Y.FLOW_PROFILE_GRAPH'));
-    return live
-      ? describeFlowGraph(
-          title,
-          live,
-          this.shownLive(),
-          this.language(),
-          (key, params) => String(this.translate.instant(key, params)),
-        )
-      : title;
+    const t = (key: string, params?: Record<string, string>): string =>
+      String(this.translate.instant(key, params));
+    if (!live) {
+      return title;
+    }
+    const language = this.language();
+    const marks = describeMarks(this.marks(), language, t);
+    const values = describeFlowGraph(
+      title,
+      live,
+      this.shownLive(),
+      language,
+      t,
+    );
+    return marks ? `${values} ${marks}` : values;
   });
   /** The words of the slider: the time and what the graph shows at it. */
   protected readonly valueText = computed(() => {
@@ -211,22 +224,21 @@ export class BrewGraphViewComponent {
         }
       }
     });
+    this.follow(this.marks, (r, marks) => r.setAnnotations(marks));
+    this.follow(this.cursor, (r, cursor) => r.setCursor(cursor));
+    this.follow(this.theme.dark, (r, dark) => r.setDark(dark));
+    this.follow(this.size, (r, { width, height }) => r.resize(width, height));
+  }
+
+  /** Hands a value to the drawn graph, and again whenever it changes. */
+  private follow<T>(
+    read: () => T,
+    apply: (renderer: UplotRenderer, value: T) => void,
+  ): void {
     effect(() => {
-      const cursor = this.cursor();
+      const value = read();
       if (this.ready()) {
-        this.renderer.setCursor(cursor);
-      }
-    });
-    effect(() => {
-      const dark = this.theme.dark();
-      if (this.ready()) {
-        this.renderer.setDark(dark);
-      }
-    });
-    effect(() => {
-      const { width, height } = this.size();
-      if (this.ready()) {
-        this.renderer.resize(width, height);
+        apply(this.renderer, value);
       }
     });
   }

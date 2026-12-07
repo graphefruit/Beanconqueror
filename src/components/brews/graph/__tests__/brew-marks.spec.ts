@@ -1,0 +1,226 @@
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import {
+  brewMarks,
+  brewMarksIn,
+  brewTargetWeight,
+  firstDripDetected,
+  firstDripReached,
+  markExtent,
+  type MarkedBrew,
+} from '../brew-marks';
+
+const TEXTS: Record<string, string> = {
+  BREW_DATA_COFFEE_BLOOMING_TIME: 'Bloom time',
+  BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'First drip time',
+  GRAPH_MARK_STOP_AT_WEIGHT: 'Stop at weight {{weight}} g',
+};
+
+function t(key: string, params: Record<string, string> = {}): string {
+  return (TEXTS[key] ?? key).replace(/{{(\w+)}}/g, (_, name) => params[name]);
+}
+
+function brew(values: Partial<MarkedBrew> = {}): MarkedBrew {
+  return {
+    coffee_blooming_time: 0,
+    coffee_blooming_time_milliseconds: 0,
+    coffee_first_drip_time: 0,
+    coffee_first_drip_time_milliseconds: 0,
+    preparationDeviceBrew: undefined,
+    ...values,
+  };
+}
+
+const ESPRESSO = PREPARATION_STYLE_TYPE.ESPRESSO;
+const POUR_OVER = PREPARATION_STYLE_TYPE.POUR_OVER;
+
+describe('brew marks', () => {
+  it('marks nothing on a brew without blooming, first drip and stop weight', () => {
+    expect(brewMarks(brew(), ESPRESSO, t, 'en')).toEqual([]);
+  });
+
+  it('marks the pre-infusion of an espresso as a range from the start', () => {
+    expect(
+      brewMarks(
+        brew({
+          coffee_blooming_time: 6,
+          coffee_blooming_time_milliseconds: 500,
+        }),
+        ESPRESSO,
+        t,
+        'en',
+      ),
+    ).toEqual([
+      { id: 'bloom', kind: 'range', t: 0, t2: 6.5, label: 'Bloom time' },
+    ]);
+  });
+
+  it('marks the blooming of a filter brew as a moment', () => {
+    expect(
+      brewMarks(brew({ coffee_blooming_time: 40 }), POUR_OVER, t, 'en'),
+    ).toEqual([{ id: 'bloom', kind: 'vline', t: 40, label: 'Bloom time' }]);
+  });
+
+  it('marks the first drip, tappable only where it can be changed', () => {
+    const dripped = brew({
+      coffee_first_drip_time: 7,
+      coffee_first_drip_time_milliseconds: 250,
+    });
+
+    expect(brewMarks(dripped, ESPRESSO, t, 'en')).toEqual([
+      { id: 'firstDrip', kind: 'vline', t: 7.25, label: 'First drip time' },
+    ]);
+    expect(
+      brewMarks(dripped, ESPRESSO, t, 'en', { firstDripTappable: true }),
+    ).toEqual([
+      {
+        id: 'firstDrip',
+        kind: 'vline',
+        t: 7.25,
+        label: 'First drip time',
+        tappable: true,
+      },
+    ]);
+  });
+
+  it('marks the stop weight as a line on the weight axis, in the language', () => {
+    expect(brewMarks(brew(), ESPRESSO, t, 'de', { liveTarget: 36.5 })).toEqual([
+      {
+        id: 'target',
+        kind: 'hline',
+        y: 36.5,
+        axisId: 'weight',
+        label: 'Stop at weight 36,5 g',
+      },
+    ]);
+  });
+
+  it('reads the method and language of the app', () => {
+    const translate = {
+      instant: (key: string, params?: Record<string, string>) => t(key, params),
+      getCurrentLang: (): string | undefined => undefined,
+    };
+    const marks = brewMarksIn(
+      translate,
+      {
+        ...brew({ coffee_blooming_time: 5 }),
+        getPreparation: () => ({ style_type: ESPRESSO }),
+      },
+      { liveTarget: 36.5 },
+    );
+    expect(marks.map((m) => m.kind)).toEqual(['range', 'hline']);
+    expect(marks[1].label).toBe('Stop at weight 36.5 g');
+  });
+
+  it('keeps at most one mark of each kind, so a brew has three at most', () => {
+    const marks = brewMarks(
+      brew({ coffee_blooming_time: 5, coffee_first_drip_time: 8 }),
+      ESPRESSO,
+      t,
+      'en',
+      { liveTarget: 36 },
+    );
+    expect(marks.map((m) => m.id)).toEqual(['bloom', 'firstDrip', 'target']);
+  });
+
+  describe('stop weight', () => {
+    it('is the stop weight of a Sanremo YOU or Move 2', () => {
+      for (const type of [
+        PreparationDeviceType.SANREMO_YOU,
+        PreparationDeviceType.MOVE2,
+      ]) {
+        expect(brewTargetWeight({ type, params: { stopAtWeight: 36 } })).toBe(
+          36,
+        );
+      }
+    });
+
+    it('is the weight of the Xenia script at weight', () => {
+      expect(
+        brewTargetWeight({
+          type: PreparationDeviceType.XENIA,
+          params: { scriptAtWeightReachedNumber: 40 },
+        }),
+      ).toBe(40);
+    });
+
+    it('is the stop weight of the running brew before that of its machine', () => {
+      expect(
+        brewTargetWeight(
+          {
+            type: PreparationDeviceType.SANREMO_YOU,
+            params: { stopAtWeight: 36 },
+          },
+          38,
+        ),
+      ).toBe(38);
+    });
+
+    it('is none without a machine weight or with zero', () => {
+      expect(brewTargetWeight(undefined)).toBeUndefined();
+      expect(
+        brewTargetWeight({ type: PreparationDeviceType.NONE, params: {} }),
+      ).toBeUndefined();
+      expect(
+        brewTargetWeight({
+          type: PreparationDeviceType.SANREMO_YOU,
+          params: { stopAtWeight: 0 },
+        }),
+      ).toBeUndefined();
+      expect(
+        brewTargetWeight({
+          type: PreparationDeviceType.METICULOUS,
+          params: undefined,
+        }),
+      ).toBeUndefined();
+    });
+  });
+
+  it('gives the extent of the lines on an axis, so the axis reaches them', () => {
+    const marks = brewMarks(
+      brew({ coffee_first_drip_time: 8 }),
+      ESPRESSO,
+      t,
+      'en',
+      { liveTarget: 36 },
+    );
+    expect(markExtent(marks, 'weight')).toEqual({ min: 36, max: 36 });
+    expect(markExtent(marks, 'pressure')).toBeNull();
+    expect(markExtent([], 'weight')).toBeNull();
+  });
+});
+
+describe('first drip', () => {
+  it('is detected by the app for an espresso whose weight is delivered', () => {
+    expect(firstDripDetected(ESPRESSO, true)).toBeTrue();
+    expect(firstDripDetected(ESPRESSO, false)).toBeFalse();
+    expect(firstDripDetected(POUR_OVER, true)).toBeFalse();
+    expect(firstDripDetected(undefined, true)).toBeFalse();
+  });
+
+  describe('reached', () => {
+    const due = {
+      style: ESPRESSO,
+      weight: 0.5,
+      threshold: 0.5,
+      firstDripSec: 0,
+      fieldShown: () => true,
+      baristamode: false,
+    };
+
+    it('once an espresso weighs the threshold and has no first drip yet', () => {
+      expect(firstDripReached(due)).toBeTrue();
+      expect(firstDripReached({ ...due, weight: 0.4 })).toBeFalse();
+    });
+
+    it('never again once there is a first drip, so a detected one stays', () => {
+      expect(firstDripReached({ ...due, firstDripSec: 4 })).toBeFalse();
+    });
+
+    it('not for a filter brew, a hidden field or in barista mode', () => {
+      expect(firstDripReached({ ...due, style: POUR_OVER })).toBeFalse();
+      expect(firstDripReached({ ...due, fieldShown: () => false })).toBeFalse();
+      expect(firstDripReached({ ...due, baristamode: true })).toBeFalse();
+    });
+  });
+});

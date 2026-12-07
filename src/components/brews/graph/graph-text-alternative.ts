@@ -1,5 +1,6 @@
 import { describeChart } from '../../../services/a11y/chart-text-alternative.service';
 import { numberText } from '../../../stores/core/number-text';
+import type { ChartAnnotation } from './brew-chart-port';
 import type { FlowSeriesBuffer } from './flow-series-buffer';
 import { nearestSample } from './overlays/cursor-labels';
 import type { SeriesDef } from './series-def';
@@ -61,4 +62,39 @@ export function describeCursor(
     }
   }
   return parts.join(', ');
+}
+
+/**
+ * What a screen reader hears of the marks the canvas draws, e.g. "Marked:
+ * First drip time at 0:07, Stop at weight 36 grams, dashed line.", or ''
+ * without marks.
+ */
+export function describeMarks(
+  marks: readonly ChartAnnotation[],
+  language: string,
+  t: Texts,
+): string {
+  if (marks.length === 0) {
+    return '';
+  }
+  const parts = marks.map((mark) => {
+    switch (mark.kind) {
+      case 'range':
+        return t('A11Y.GRAPH_MARK_RANGE', {
+          name: mark.label,
+          from: formatSeconds(mark.t ?? 0),
+          to: formatSeconds(mark.t2 ?? 0),
+        });
+      case 'hline':
+        return t('A11Y.GRAPH_MARK_STOP_AT_WEIGHT', {
+          weight: numberText(mark.y ?? 0, language, { max: 1 }),
+        });
+      default:
+        return t('A11Y.GRAPH_MARK_AT', {
+          name: mark.label,
+          time: formatSeconds(mark.t ?? 0),
+        });
+    }
+  });
+  return t('A11Y.GRAPH_MARKS', { marks: parts.join(', ') });
 }

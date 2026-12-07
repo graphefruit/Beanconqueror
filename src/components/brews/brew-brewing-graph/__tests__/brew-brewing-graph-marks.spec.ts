@@ -1,0 +1,163 @@
+import { signal } from '@angular/core';
+
+import { Brew } from '../../../../classes/brew/brew';
+import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import type { Box, ChartAnnotation } from '../../graph/brew-chart-port';
+import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+
+const TEXTS: Record<string, string> = {
+  BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'First drip time',
+  GRAPH_MARK_STOP_AT_WEIGHT: 'Stop at weight {{weight}} g',
+  'A11Y.FLOW_PROFILE_GRAPH': 'Flow profile graph',
+  'A11Y.GRAPH_VALUES_AS_TEXT': '{{graph}}.',
+  'A11Y.GRAPH_MARKS': 'Marked: {{marks}}.',
+  'A11Y.GRAPH_MARK_AT': '{{name}} at {{time}}',
+  'A11Y.GRAPH_MARK_STOP_AT_WEIGHT': 'Stop at weight {{weight}} grams',
+  'A11Y.GRAPH_MARK_CHANGE': '{{name}} {{time}}, change',
+};
+
+class FakeRenderer {
+  public readonly marks: (readonly ChartAnnotation[])[] = [];
+  public box: Box | null = null;
+  public setAnnotations(list: readonly ChartAnnotation[]): void {
+    this.marks.push(list);
+  }
+  public markBox(): Box | null {
+    return this.box;
+  }
+}
+
+/** The marks of the brew form's graph: blooming, first drip, stop weight. */
+describe('BrewBrewingGraphComponent marks', () => {
+  let component: BrewBrewingGraphComponent;
+  let data: Brew;
+  let form: FakeRenderer;
+  let maximized: FakeRenderer;
+  let showTimeOverlay: jasmine.Spy;
+  let weightDelivered: ReturnType<typeof signal<boolean>>;
+
+  beforeEach(() => {
+    const preparation = new Preparation();
+    preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+    data = new Brew();
+    spyOn(data, 'getPreparation').and.returnValue(preparation);
+    form = new FakeRenderer();
+    maximized = new FakeRenderer();
+    showTimeOverlay = jasmine.createSpy('showTimeOverlay').and.resolveTo();
+    weightDelivered = signal(false);
+    component = Object.assign(
+      Object.create(BrewBrewingGraphComponent.prototype),
+      {
+        data,
+        renderer: form,
+        maximizedRenderer: maximized,
+        marks: [],
+        marksKey: '',
+        graphLabel: signal(''),
+        firstDripButton: signal<string | null>(null),
+        baristaModeTargetWeight: undefined,
+        webhookTargetWeight: 0,
+        translate: {
+          instant: (key: string, params: Record<string, string> = {}) =>
+            (TEXTS[key] ?? key).replace(/{{(\w+)}}/g, (_, n) => params[n]),
+          getCurrentLang: () => 'en',
+        },
+        brewComponent: {
+          brewFirstDripTime: { showTimeOverlay },
+          weightDelivered,
+        },
+      },
+    );
+  });
+
+  it('hands the marks to both graphs only when they change', () => {
+    data.coffee_first_drip_time = 7;
+    component.ngDoCheck();
+    component.ngDoCheck();
+
+    expect(form.marks.length).toBe(1);
+    expect(maximized.marks.length).toBe(1);
+    expect(form.marks[0]).toEqual([
+      {
+        id: 'firstDrip',
+        kind: 'vline',
+        t: 7,
+        label: 'First drip time',
+        tappable: true,
+      },
+    ]);
+
+    data.coffee_first_drip_time = 8;
+    component.ngDoCheck();
+    expect(form.marks.length).toBe(2);
+  });
+
+  it('names the marks for screen readers and offers the first drip button', () => {
+    data.coffee_first_drip_time = 7;
+    data.preparationDeviceBrew = {
+      type: PreparationDeviceType.SANREMO_YOU,
+      params: { stopAtWeight: 36 },
+    };
+    component.ngDoCheck();
+
+    expect(component.graphLabel()).toBe(
+      'Flow profile graph. Marked: First drip time at 0:07, Stop at weight 36 grams.',
+    );
+    expect(component.firstDripButton()).toBe('First drip time 0:07, change');
+  });
+
+  it('marks the stop weight the running brew uses', () => {
+    Object.assign(component, { webhookTargetWeight: 40 });
+    component.ngDoCheck();
+    expect(form.marks[0][0]).toEqual(
+      jasmine.objectContaining({ id: 'target', y: 40 }),
+    );
+  });
+
+  it('offers no button where the first drip has no field to change it', () => {
+    Object.assign(component, { brewComponent: { weightDelivered } });
+    data.coffee_first_drip_time = 7;
+    component.ngDoCheck();
+    expect(component.firstDripButton()).toBeNull();
+    expect(form.marks[0][0].tappable).toBeUndefined();
+  });
+
+  it('does nothing before it has a brew', () => {
+    Object.assign(component, { data: undefined });
+    component.ngDoCheck();
+    expect(form.marks).toEqual([]);
+  });
+
+  it('opens the time input of the first drip from its mark', () => {
+    const event = new MouseEvent('click');
+    component.correctFirstDrip(event);
+    expect(showTimeOverlay).toHaveBeenCalledWith(event);
+  });
+
+  it('finds the first drip label in the graph that is shown', () => {
+    form.box = { x: 1, y: 2, w: 44, h: 44 };
+    maximized.box = { x: 5, y: 6, w: 44, h: 44 };
+    expect(component.firstDripBox(false)).toEqual(form.box);
+    expect(component.firstDripBox(true)).toEqual(maximized.box);
+    Object.assign(component, { maximizedRenderer: null });
+    expect(component.firstDripBox(true)).toBeNull();
+  });
+
+  it('tells the form whether a scale or machine delivers the weight', () => {
+    Object.assign(component, {
+      scaleShown: signal(true),
+      scaleTwoWeights: signal(false),
+      pressureShown: signal(false),
+      temperatureShown: signal(false),
+      connectedMachine: signal(undefined),
+      customMetricsKeys: signal([]),
+      getCustomTraceKeys: () => [],
+      renderer: { setAwaited: () => undefined },
+      maximizedRenderer: null,
+    });
+    (component as unknown as { setUIParams(): void }).setUIParams();
+    expect(weightDelivered()).toBeTrue();
+  });
+});

@@ -58,6 +58,7 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Visualizer } from '../../../classes/visualizer/visualizer';
 import { BrewGraphViewComponent } from '../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
+import { brewMarksIn } from '../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../components/brews/graph/flow-profile-reader.service';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
@@ -186,6 +187,9 @@ export class BrewDetailComponent {
   protected readonly avgFlow = computed(() => averageFlow(this.flow()));
   protected readonly peakFlow = computed(() => peakFlow(this.flow()));
   private readonly graphView = viewChild(BrewGraphViewComponent);
+  protected readonly graphMarks = computed(() =>
+    brewMarksIn(this.translate, this.data()),
+  );
 
   protected readonly choosenPreparation = computed(() =>
     this.data().getPreparation(),

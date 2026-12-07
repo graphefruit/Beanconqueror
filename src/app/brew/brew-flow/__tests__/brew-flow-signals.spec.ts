@@ -122,6 +122,8 @@ describe('BrewFlowComponent from signals', () => {
       data: new Brew(),
       PREPARATION_DEVICE_TYPE_ENUM: PreparationDeviceType,
       closeMaximized: () => undefined,
+      graphLabel: signal('Graph'),
+      firstDripButton: signal<string | null>(null),
     };
     const brewComponent = {
       brewBrewingGraphEl: graph,

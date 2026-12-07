@@ -18,6 +18,8 @@ export interface MountOptions {
   axisSettings: AxisSettings;
   /** Picks the espresso or filter ranges and growth. */
   style?: PREPARATION_STYLE_TYPE;
+  /** A tap on the label of a tappable mark. */
+  onMarkTap?: (id: MarkId, event: MouseEvent) => void;
 }
 
 /** The visible time range. */
@@ -31,16 +33,34 @@ export type Viewport =
   | { mode: 'fitAll' }
   | { mode: 'range'; from: number; to: number };
 
+/** The marks of a brew: blooming or pre-infusion, first drip, stop at weight. */
+export type MarkId = 'bloom' | 'firstDrip' | 'target';
+
+/**
+ * A mark on the graph: a moment (vline), a time range (range) or a value on
+ * an axis (hline, drawn dashed), with its label.
+ */
 export interface ChartAnnotation {
-  kind: 'vline' | 'hline' | 'pointLabel';
-  /** Seconds since brew start (vline, pointLabel). A pointLabel without t follows the last sample of its series. */
+  id: MarkId;
+  kind: 'vline' | 'range' | 'hline';
+  /** Seconds since brew start: the moment (vline) or the start (range). */
   t?: number;
-  /** Value on `axisId` (hline, pointLabel). A pointLabel without y shows the series value at t. */
+  /** End of a range in seconds. */
+  t2?: number;
+  /** Value on `axisId` (hline). */
   y?: number;
   axisId?: AxisId;
-  seriesId?: SeriesId;
   label: string;
-  colour: string;
+  /** A tap on the label changes the value; the label is drawn in the accent colour. */
+  tappable?: boolean;
+}
+
+/** A box in CSS pixels. */
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export interface ExportImageOptions {
@@ -83,6 +103,10 @@ export interface BrewChartPort {
   setCursor(tSec: number | null): void;
   /** Cut range [from, to] in seconds, or none. */
   setCutMarkers(range: readonly [number, number] | null): void;
+  /**
+   * The marks of the brew; a host sets them only when they change. An axis
+   * with an hline reaches at least its value, so the line is always seen.
+   */
   setAnnotations(list: readonly ChartAnnotation[]): void;
   /** CSS pixels, e.g. from a ResizeObserver; several calls in a frame draw once. */
   resize(width: number, height: number): void;
