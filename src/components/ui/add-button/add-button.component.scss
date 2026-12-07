@@ -1,0 +1,47 @@
+// Fixed to its page, whose layout containment keeps it over the list it adds
+// to (and in the column of the list beside a detail).
+:host {
+  position: fixed;
+  z-index: 10;
+  inset-block-end: calc(var(--bq-space-4) + var(--ion-safe-area-bottom));
+  inset-inline-end: var(--bq-space-4);
+  transition:
+    transform 0.2s ease-out,
+    opacity 0.2s ease-out;
+}
+
+// Away: slid down below its place and faded; `inert` takes it out of reach.
+:host(.away) {
+  transform: translateY(calc(100% + var(--bq-space-4)));
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.2s ease-in,
+    opacity 0.2s ease-in;
+}
+
+// Material 3: a square of 56 with corners of 16, tonal, the "+" in the
+// accent.
+.add {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--bq-surface-fab);
+  box-shadow: var(--bq-shadow-fab);
+  color: var(--bq-text-accent);
+  cursor: pointer;
+
+  ion-icon {
+    font-size: var(--bq-space-6);
+    color: inherit;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}

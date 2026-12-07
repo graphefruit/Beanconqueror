@@ -16,6 +16,7 @@ import { ListHeadComponent } from '../list-head.component';
     [searchable]="searchable()"
     [filterCount]="filters()"
     (searched)="searches.push($event)"
+    (typing)="typing.push($event)"
     (filter)="opened = opened + 1"
   >
     <button type="button" class="add">Mühle hinzufügen</button>
@@ -29,6 +30,7 @@ class HostComponent {
     'Sortieren und filtern, sortiert nach zuletzt benutzt zuerst',
   );
   public readonly searches: string[] = [];
+  public readonly typing: boolean[] = [];
   public opened = 0;
 }
 
@@ -160,5 +162,12 @@ describe('ListHeadComponent', () => {
       new CustomEvent('ionInput', { detail: { value: null } }),
     );
     expect(fixture.componentInstance.searches).toEqual(['nic', '']);
+  });
+
+  it('reports while the search is used, so the "+" can make room', () => {
+    const search = element().querySelector('ion-searchbar');
+    search.dispatchEvent(new CustomEvent('ionFocus'));
+    search.dispatchEvent(new CustomEvent('ionBlur'));
+    expect(fixture.componentInstance.typing).toEqual([true, false]);
   });
 });
