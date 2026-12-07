@@ -1063,8 +1063,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Entrer le poids cible de la tasse en grammes",
             "LAST_SHOT": "Dernier shot d'expresso",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode ne fonctionne qu'avec une balance connectée, veuillez en connecter une",
-            "WE_COULD_NOT_CONNECT": "La connexion n'a pas pu être établie avec la machine",
-            "BREW_BY_WEIGHT_HINT": "Le volume programmé en ml doit être supérieur au poids cible en grammes pour que le shot s'arrête au poids fixé. Si ce n'est pas le cas, veuillez ajuster le volume en ml."
+            "WE_COULD_NOT_CONNECT": "La connexion n'a pas pu être établie avec la machine"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Machine Gaggiuino"

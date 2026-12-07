@@ -48,7 +48,7 @@ import { SanremoWifiSearchComponent } from './sanremo/sanremo-wifi-search.compon
     IonContent,
     IonFooter,
   ],
-  styleUrl: './machine-lag-sheet.component.scss',
+  styleUrl: './machine-sheet.scss',
   template: `
     <ion-header>
       <ion-toolbar class="bq-head m-sheet-head">

@@ -1063,8 +1063,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Masukkan target berat minuman dalam gram",
             "LAST_SHOT": "Ekstraksi terakhir",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode hanya bekerja dengan skala yang terhubung, silakan hubungkan satu",
-            "WE_COULD_NOT_CONNECT": "Kami tidak dapat terhubung ke mesin",
-            "BREW_BY_WEIGHT_HINT": "Volume yang diprogram dalam ml harus lebih tinggi daripada berat target dalam gram agar tembakan berhenti pada berat yang telah ditetapkan. Jika tidak demikian, harap sesuaikan volume dalam ml."
+            "WE_COULD_NOT_CONNECT": "Kami tidak dapat terhubung ke mesin"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"

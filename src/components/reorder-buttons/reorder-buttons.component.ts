@@ -12,7 +12,12 @@ import {
 
 import { IonButton, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronDownOutline, chevronUpOutline } from 'ionicons/icons';
+import {
+  arrowDownOutline,
+  arrowUpOutline,
+  chevronDownOutline,
+  chevronUpOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -37,32 +42,60 @@ export interface ReorderMove {
   template: `
     <ion-button
       class="move-up"
-      fill="clear"
+      [class.bq-secondary]="labelled()"
+      [fill]="labelled() ? 'outline' : 'clear'"
       [disabled]="isFirst()"
       [attr.aria-label]="'A11Y.MOVE_UP' | translate: { name: name() }"
       (click)="move(-1)"
     >
-      <ion-icon aria-hidden="true" slot="icon-only" name="chevron-up-outline" />
+      @if (labelled()) {
+        <ion-icon aria-hidden="true" slot="start" name="arrow-up-outline" />
+        {{ 'REORDER_UP' | translate }}
+      } @else {
+        <ion-icon
+          aria-hidden="true"
+          slot="icon-only"
+          name="chevron-up-outline"
+        />
+      }
     </ion-button>
     <ion-button
       class="move-down"
-      fill="clear"
+      [class.bq-secondary]="labelled()"
+      [fill]="labelled() ? 'outline' : 'clear'"
       [disabled]="isLast()"
       [attr.aria-label]="'A11Y.MOVE_DOWN' | translate: { name: name() }"
       (click)="move(1)"
     >
-      <ion-icon
-        aria-hidden="true"
-        slot="icon-only"
-        name="chevron-down-outline"
-      />
+      @if (labelled()) {
+        <ion-icon aria-hidden="true" slot="start" name="arrow-down-outline" />
+        {{ 'REORDER_DOWN' | translate }}
+      } @else {
+        <ion-icon
+          aria-hidden="true"
+          slot="icon-only"
+          name="chevron-down-outline"
+        />
+      }
     </ion-button>
   `,
   styles: `
     :host {
       display: flex;
     }
+
+    :host(.labelled) {
+      gap: var(--bq-space-2);
+      flex-wrap: wrap;
+    }
+
+    :host(.labelled) ion-button {
+      flex: 1 1 8em;
+      min-height: 44px;
+      margin: 0;
+    }
   `,
+  host: { '[class.labelled]': 'labelled()' },
 })
 export class ReorderButtonsComponent {
   private readonly announcer = inject(Announcer);
@@ -77,13 +110,23 @@ export class ReorderButtonsComponent {
   public readonly count = input.required<number>();
   /** Name of the entry, e.g. "Grind size". */
   public readonly name = input.required<string>();
+  /**
+   * Short names beside the arrows, where the buttons stand alone (the sheet
+   * of a field) instead of in the row of the entry.
+   */
+  public readonly labelled = input(false);
   public readonly moved = output<ReorderMove>();
 
   protected readonly isFirst = computed(() => this.index() <= 0);
   protected readonly isLast = computed(() => this.index() >= this.count() - 1);
 
   constructor() {
-    addIcons({ chevronUpOutline, chevronDownOutline });
+    addIcons({
+      chevronUpOutline,
+      chevronDownOutline,
+      arrowUpOutline,
+      arrowDownOutline,
+    });
   }
 
   protected move(step: -1 | 1): void {

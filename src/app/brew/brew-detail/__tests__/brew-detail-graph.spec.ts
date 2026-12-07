@@ -120,9 +120,6 @@ describe('BrewDetailComponent graph', () => {
           useValue: {
             editBrew,
             repeatBrew,
-            showSectionAfterBrew: () => true,
-            showSectionWhileBrew: () => true,
-            showSectionBeforeBrew: () => true,
             showCupping: () => false,
           },
         },

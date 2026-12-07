@@ -6,12 +6,7 @@ import { BlobReader, configure, TextWriter, ZipReader } from '@zip.js/zip.js';
 import { expect, test } from '../fixtures';
 import { buildBackupZip } from '../support/backup-zip';
 import { tabName } from '../support/beans';
-import {
-  brewField,
-  brewList,
-  fillBrewField,
-  timeParameterHint,
-} from '../support/brew-form';
+import { brewField, brewList, fillBrewField } from '../support/brew-form';
 import { completeFirstRun } from '../support/first-run';
 import { importSheet } from '../support/import-sheet';
 import { openFromProfile } from '../support/profile';
@@ -258,13 +253,7 @@ for (const tier of TIERS) {
       // The floating button of the Brews page: while the tab change still runs, the add button
       // in the header of Home is the visible one, and it is hidden a moment later.
       await brewList(page).getByRole('button', { name: 'Add brew' }).click();
-      const form = brewField(page, 'Creation Date');
-      const hint = timeParameterHint(page);
-      await expect(form.or(hint)).toBeVisible();
-      if (await hint.isVisible()) {
-        await hint.getByRole('button', { name: 'Not now' }).click();
-      }
-      await expect(form).toBeVisible();
+      await expect(brewField(page, 'Creation Date')).toBeVisible();
       const save = page.getByRole('button', { name: 'Save' });
       // A trial click waits until the form has finished sliding in.
       await save.click({ trial: true });

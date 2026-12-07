@@ -1063,8 +1063,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Wprowadź docelową wagę naparu w gramach",
             "LAST_SHOT": "Ostatni strzał",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Funkcja Baristamode działa tylko z podłączoną wagą. Proszę podłączyć jedną",
-            "WE_COULD_NOT_CONNECT": "Nie udało się połączyć z maszyną",
-            "BREW_BY_WEIGHT_HINT": "Zaprogramowana objętość w ml musi być wyższa niż docelowa waga w gramach, aby strzał zatrzymał się na ustawionej wadze. Jeśli tak nie jest, należy dostosować objętość w ml."
+            "WE_COULD_NOT_CONNECT": "Nie udało się połączyć z maszyną"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Maszyna Gaggiuino"

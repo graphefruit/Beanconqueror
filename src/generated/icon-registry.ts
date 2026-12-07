@@ -71,6 +71,10 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-camera.svg',
   },
   {
+    name: 'beanconqueror-chevron-back',
+    path: 'beanconqueror-chevron-back.svg',
+  },
+  {
     name: 'beanconqueror-clock',
     path: 'beanconqueror-clock.svg',
   },
@@ -163,6 +167,10 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-graph.svg',
   },
   {
+    name: 'beanconqueror-grip',
+    path: 'beanconqueror-grip.svg',
+  },
+  {
     name: 'beanconqueror-home',
     path: 'beanconqueror-home.svg',
   },
@@ -205,6 +213,18 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-microscope',
     path: 'beanconqueror-microscope.svg',
+  },
+  {
+    name: 'beanconqueror-mill-electric',
+    path: 'beanconqueror-mill-electric.svg',
+  },
+  {
+    name: 'beanconqueror-mill-hand',
+    path: 'beanconqueror-mill-hand.svg',
+  },
+  {
+    name: 'beanconqueror-mill',
+    path: 'beanconqueror-mill.svg',
   },
   {
     name: 'beanconqueror-next',

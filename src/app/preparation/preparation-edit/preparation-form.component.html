@@ -35,21 +35,49 @@
   </div>
   @if (mode() !== 'new') {
     <ng-container *ngTemplateOutlet="photoRows" />
-    <div class="field bq-field-group">
-      <span class="bq-field-label" id="preparation-form-note-label">{{ 'PREPARATION_FORM_NOTE' | translate }}</span>
-      <ion-textarea
-        class="bq-field note"
-        aria-labelledby="preparation-form-note-label"
-        [formField]="prepForm.note"
-        [placeholder]="'PREPARATION_FORM_NOTE_PLACEHOLDER' | translate"
-        autocapitalize="sentences"
-        spellcheck="true"
-        [autoGrow]="true"
-        rows="4"
-      />
-    </div>
+    <ng-container *ngTemplateOutlet="noteField" />
     <div class="gap"></div>
     <ng-container *ngTemplateOutlet="typeRows" />
+  }
+
+  <!-- "What do you record?" comes before the accessories (V5 T9). -->
+  @if (mode() === 'new') {
+    <fieldset class="capture">
+      <legend>{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}</legend>
+      <ion-list class="bq-rows" inset>
+        <ion-radio-group id="preparation-form-presets" [value]="draft().preset" (ionChange)="setPreset($event.detail.value)">
+          @for (preset of presets(); track preset.value) {
+            <ion-item lines="full">
+              <ion-radio [value]="preset.value" justify="start" label-placement="end" [attr.aria-label]="preset.say">
+                <span class="preset-title">{{ preset.title }}</span>&ngsp;<span class="preset-count">· {{ preset.count }}</span>
+              </ion-radio>
+            </ion-item>
+            @if (preset.value === draft().preset) {
+              <!-- Under the chosen preset, and moving with it: what its form records and presets. -->
+              <ion-item class="overview" lines="full">
+                <button
+                  type="button"
+                  class="navrow"
+                  id="preparation-form-overview"
+                  aria-haspopup="dialog"
+                  [attr.aria-label]="overview().say"
+                  (click)="editFields()"
+                >
+                  <span class="tt" aria-hidden="true">
+                    <span class="overview-label">{{ 'PREPARATION_DETAIL_FIELDS_SECTION' | translate }}</span>
+                    <span class="value">{{ overview().counts }}</span>
+                    @if (overview().names) {
+                      <span class="value names">{{ overview().names }}</span>
+                    }
+                  </span>
+                  <ng-container *ngTemplateOutlet="chevron" />
+                </button>
+              </ion-item>
+            }
+          }
+        </ion-radio-group>
+      </ion-list>
+    </fieldset>
   }
 
   @if (toolsAsRow()) {
@@ -87,9 +115,10 @@
         }
       </div>
       <app-multi-chip-group
-        [label]="'PREPARATION_FORM_TOOLS' | translate"
         [addLabel]="'PREPARATION_FORM_TOOLS_ADD' | translate"
         [chips]="chips()"
+        [suggestions]="suggestedTools()"
+        [suggestionsLabel]="suggestedToolsLabel()"
         (toggled)="toggleTool($event)"
         (add)="chooseTools()"
       />
@@ -97,25 +126,6 @@
   }
 
   @if (mode() === 'new') {
-    <fieldset class="capture">
-      <legend>{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}</legend>
-      <ion-list class="bq-rows" inset>
-        <ion-radio-group [value]="draft().preset" (ionChange)="setPreset($event.detail.value)">
-          @for (preset of presets(); track preset.value) {
-            <ion-item lines="full">
-              <ion-radio [value]="preset.value" justify="start" label-placement="end" [attr.aria-label]="preset.say">
-                <span class="preset-title"
-                  >{{ preset.title }}@if (preset.count) {
-                    · {{ preset.count }}
-                  }</span
-                >
-                <span class="preset-sub">{{ preset.sub }}</span>
-              </ion-radio>
-            </ion-item>
-          }
-        </ion-radio-group>
-      </ion-list>
-    </fieldset>
     @if (link()) {
       <h2 class="bq-section-title">{{ 'PREPARATION_FORM_MACHINE' | translate }}</h2>
       <ion-list class="bq-rows" inset>
@@ -131,6 +141,7 @@
       </ion-list>
     }
     <ng-container *ngTemplateOutlet="photoRows" />
+    <ng-container *ngTemplateOutlet="noteField" />
   } @else {
     <ion-list class="bq-rows fields-row" inset>
       <ion-item>
@@ -212,7 +223,7 @@
         <ng-container *ngTemplateOutlet="chevron" />
       </button>
     </ion-item>
-    <ion-item>
+    <ion-item class="after-tile">
       <button
         type="button"
         class="navrow"
@@ -242,4 +253,20 @@
 
 <ng-template #chevron>
   <svg class="chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" /></svg>
+</ng-template>
+
+<ng-template #noteField>
+  <div class="field bq-field-group">
+    <span class="bq-field-label" id="preparation-form-note-label">{{ 'PREPARATION_FORM_NOTE' | translate }}</span>
+    <ion-textarea
+      class="bq-field note"
+      aria-labelledby="preparation-form-note-label"
+      [formField]="prepForm.note"
+      [placeholder]="'PREPARATION_FORM_NOTE_PLACEHOLDER' | translate"
+      autocapitalize="sentences"
+      spellcheck="true"
+      [autoGrow]="true"
+      rows="4"
+    />
+  </div>
 </ng-template>

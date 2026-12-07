@@ -29,6 +29,11 @@ export class PreparationDevice {
     return this.preparation;
   }
 
+  /** The preparation stored anew meanwhile, e.g. by the machine page. */
+  public usePreparation(preparation: Preparation): void {
+    this.preparation = preparation;
+  }
+
   public async deviceConnected(): Promise<boolean> {
     return null;
   }

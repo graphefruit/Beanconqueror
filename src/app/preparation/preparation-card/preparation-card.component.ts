@@ -8,23 +8,15 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
-import { IonIcon } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import {
-  cafeOutline,
-  chevronForwardOutline,
-  flashOutline,
-  pencilOutline,
-} from 'ionicons/icons';
-
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
 import {
-  ActionBarComponent,
-  BarAction,
-} from '../../../components/ui/action-bar/action-bar.component';
+  CardAction,
+  CardActionsComponent,
+} from '../../../components/ui/card-actions/card-actions.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -35,6 +27,7 @@ import { preparationBar } from '../../../stores/preparations/preparation-action-
 import {
   preparationCardFacts,
   preparationLastUsed,
+  spokenFormats,
   spokenName,
 } from '../../../stores/preparations/preparation-card-rules';
 import { PreparationMenu } from '../preparation-menu';
@@ -46,11 +39,12 @@ const MACHINE_STATE_KEYS = {
 } as const;
 
 /**
- * The card of a method (V4 12.3): its picture, name and style, or its
- * machine with the state the menu learned, and its brews as a sentence.
- * Opened, the bar Edit · Brew (Barista, Restore) · More follows the head,
- * and below the values its tools and "All details". A long press opens the
- * menu as "More" does. The page carries out the actions.
+ * The card of a method (V5 T10): its picture, name and in one line its style,
+ * or its machine with the state the menu learned, its brews and last use.
+ * Opened, Edit · Brew (Barista, Restore) · "…" follow the line, then its
+ * tools. A long press opens the sheet of "…" as well. Screen readers reach
+ * the sheet by "…" only: a web view gives an element no named actions. The
+ * page carries out the actions.
  */
 @Component({
   selector: 'app-preparation-card',
@@ -62,10 +56,9 @@ const MACHINE_STATE_KEYS = {
   },
   imports: [
     ListRowComponent,
-    ActionBarComponent,
+    CardActionsComponent,
     LongPressDirective,
-    IonIcon,
-    TranslatePipe,
+    ThumbComponent,
   ],
   template: `
     <app-list-row
@@ -74,35 +67,25 @@ const MACHINE_STATE_KEYS = {
       [said]="said()"
       [expanded]="expanded()"
       [current]="current()"
-      [hint]="first()"
-      [hintBeside]="true"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
-      (long-press)="pressed.emit($event)"
+      (long-press)="more.emit()"
       [long-press-delay]="450"
     >
-      <span bqLead class="thumb">
-        <ion-icon [name]="facts().icon" aria-hidden="true" />
-      </span>
-      <span bqValues class="sentence">{{ sentence() }}</span>
+      <app-thumb bqLead [icon]="facts().icon" />
       @if (expanded()) {
-        <app-action-bar
+        <app-card-actions
           [actions]="bar()"
           [name]="preparation().name"
           [menuOpen]="menuOpen()"
           (action)="action.emit($event)"
-          (more)="more.emit($event)"
+          (more)="more.emit()"
         />
       }
-      <!-- The list row shows these only on an open card. One root per block,
-           so each reaches its slot. -->
+      <!-- The list row shows it only on an open card. -->
       @if (tools()) {
         <p bqExtra class="tools">{{ tools() }}</p>
       }
-      <button bqExtra type="button" class="details" (click)="details.emit()">
-        {{ 'PREPARATION_LIST_ALL_DETAILS' | translate }}
-        <ion-icon name="chevron-forward-outline" aria-hidden="true" />
-      </button>
     </app-list-row>
   `,
 })
@@ -114,18 +97,14 @@ export class PreparationCardComponent {
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   public readonly expanded = input(false);
-  /** The first card of the list, which names the gesture. */
-  public readonly first = input(false);
   public readonly menuOpen = input(false);
   /** Beside the detail on a wide tablet: the head chooses, the shown one is current. */
   public readonly current = input<boolean | undefined>(undefined);
   public readonly toggled = output<void>();
-  /** A place of the bar: its role. */
+  /** A button of an opened card: its role. */
   public readonly action = output<string>();
-  public readonly more = output<MouseEvent>();
-  /** A long press on the card; opens the menu. */
-  public readonly pressed = output<Event>();
-  public readonly details = output<void>();
+  /** "…" of an opened card, or a long press on the card. */
+  public readonly more = output<void>();
 
   private readonly language = toSignal(
     this.translate.onLangChange.pipe(map((change) => change.lang)),
@@ -144,44 +123,65 @@ export class PreparationCardComponent {
     () => `preparation-${this.preparation().config.uuid}-actions`,
   );
 
-  protected readonly bar = computed((): BarAction[] =>
+  protected readonly bar = computed((): CardAction[] =>
     preparationBar(this.preparation()).map((entry) => ({
       id: entry.role,
       label: entry.translationKey,
-      icon: entry.icon,
     })),
   );
 
   /** "Sanremo YOU · Standby", else the style: "Pourover". */
-  protected readonly subtitle = computed(() => {
+  private readonly lead = computed((): string[] => {
     const facts = this.facts();
     if (!facts.machine) {
-      return this.t(facts.styleKey);
+      return [this.t(facts.styleKey)];
     }
     const machine = this.t(`PREPARATION_DEVICE.TYPE.${facts.machine}`);
     return facts.machineState
-      ? `${machine} · ${this.t(MACHINE_STATE_KEYS[facts.machineState])}`
-      : machine;
+      ? [machine, this.t(MACHINE_STATE_KEYS[facts.machineState])]
+      : [machine];
   });
 
+  private readonly dateFormats = computed(() => ({
+    date: this.t('PREPARATION_LIST_DATE'),
+    withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
+  }));
   private readonly lastUsed = computed(() =>
-    preparationLastUsed(this.facts().lastAt, (key) => this.t(key), {
-      date: this.t('PREPARATION_LIST_DATE'),
-      withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
-    }),
+    preparationLastUsed(
+      this.facts().lastAt,
+      (key) => this.t(key),
+      this.dateFormats(),
+    ),
+  );
+  /** The same with the month written out, for a screen reader. */
+  private readonly lastUsedSaid = computed(() =>
+    preparationLastUsed(
+      this.facts().lastAt,
+      (key) => this.t(key),
+      spokenFormats(this.dateFormats()),
+    ),
   );
 
+  /** "412 brews", nothing without one. */
   private readonly brews = computed(() => {
     const brews = this.facts().brews;
+    if (brews === 0) {
+      return undefined;
+    }
     const text = countKey('PREPARATION_LIST_BREWS', brews);
     return this.t(text.key, {
       count: numberText(brews, this.language(), { max: 0 }),
     });
   });
 
-  /** "412 brews · today". */
-  protected readonly sentence = computed(() =>
-    [this.brews(), this.lastUsed()].filter((part) => !!part).join(' · '),
+  /**
+   * One line beside the tile (V5 T10): "Pourover · 412 brews · today"; the
+   * list row breaks it only between whole parts.
+   */
+  protected readonly subtitle = computed((): string[] =>
+    [...this.lead(), this.brews(), this.lastUsed()].filter(
+      (part): part is string => !!part,
+    ),
   );
 
   protected readonly tools = computed(() => {
@@ -194,8 +194,9 @@ export class PreparationCardComponent {
   /** Said after the name, one stop per card. */
   protected readonly said = computed(() => {
     const name = spokenName([
-      this.subtitle(),
-      this.sentence(),
+      ...this.lead(),
+      this.brews(),
+      this.lastUsedSaid(),
       this.facts().archived ? this.t('PREPARATION_LIST_IN_ARCHIVE') : undefined,
     ]);
     return name ? `, ${name}` : '';
@@ -205,15 +206,5 @@ export class PreparationCardComponent {
     // Read, so a change of the language says the card anew.
     this.language();
     return this.translate.instant(key, params) as string;
-  }
-
-  public constructor() {
-    // The icons of the bar (preparation-action-rules).
-    addIcons({
-      cafeOutline,
-      chevronForwardOutline,
-      flashOutline,
-      pencilOutline,
-    });
   }
 }

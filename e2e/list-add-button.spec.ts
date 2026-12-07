@@ -27,6 +27,10 @@ interface List {
   expand?: (card: Locator) => Promise<void>;
   /** A field of the form the button opens. */
   opens: (page: Page) => Locator;
+  /** The search of the list, while it is used the button gives way (V5 T4). */
+  search?: string;
+  /** The stops of Tab from the search to the button: 2 with "Sort and filter". */
+  tabsToAdd?: number;
 }
 
 const LISTS: List[] = [
@@ -52,17 +56,20 @@ const LISTS: List[] = [
     expand: (card) =>
       card.getByRole('button', { expanded: false }).first().click(),
     opens: (page) => page.getByRole('textbox', { name: /^Name/ }),
+    search: 'Search grinders',
   },
   {
     name: 'preparation methods',
-    open: (page) => openFromProfile(page, 'Preparation methods'),
-    add: 'Add preparation method',
+    open: (page) => openFromProfile(page, 'Preparations'),
+    add: 'Add preparation',
     card: 'preparation app-preparation-card',
     options: /^More actions for /,
     expand: (card) =>
       card.getByRole('button', { expanded: false }).first().click(),
     opens: (page) =>
       page.locator('ion-modal').getByText('V60', { exact: true }),
+    search: 'Search preparations',
+    tabsToAdd: 2,
   },
   {
     name: 'water',
@@ -135,13 +142,20 @@ for (const list of LISTS) {
     await list.open(page);
     const cards = page.locator(list.card);
     await expect(cards.first()).toBeVisible();
+    // Where the button stands: a button that gives way while scrolling down
+    // comes back there as soon as the list scrolls up.
+    let place = { y: 0 };
+    await expect(async () => {
+      const before = (await addButton(page, list.add).boundingBox())!;
+      const after = (await addButton(page, list.add).boundingBox())!;
+      expect(after.y).toBe(before.y);
+      place = after;
+    }).toPass();
 
     await scrollToEnd(listOf(page, list));
-    // Measured again until the page has finished sliding in.
     await expect(async () => {
-      const button = (await addButton(page, list.add).boundingBox())!;
       const last = (await cards.last().boundingBox())!;
-      expect(last.y + last.height).toBeLessThanOrEqual(button.y);
+      expect(last.y + last.height).toBeLessThanOrEqual(place.y);
     }).toPass();
   });
 
@@ -167,5 +181,30 @@ for (const list of LISTS) {
     await list.expand?.(cards.last());
     await expect(options).toBeInViewport();
     await expect.poll(() => isUncovered(options)).toBe(true);
+  });
+}
+
+for (const list of LISTS.filter((one) => one.search)) {
+  test(`${list.name}: the add button gives way while the search is used`, async ({
+    page,
+  }) => {
+    await startWithData(page);
+    await list.open(page);
+    const add = addButton(page, list.add);
+    // eslint-disable-next-line playwright/no-raw-locators -- "away" is a state of the host, not of its role
+    const host = page.locator('app-add-button').filter({ has: add });
+    await expect(host).not.toHaveClass(/\baway\b/);
+
+    const search = page.getByRole('searchbox', { name: list.search });
+    await search.focus();
+    await expect(host).toHaveClass(/\baway\b/);
+
+    // It stays in reach of Tab after the search (or its filter) and comes
+    // back as soon as the focus leaves the search.
+    for (let stop = 0; stop < (list.tabsToAdd ?? 1); stop++) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(add).toBeFocused();
+    await expect(host).not.toHaveClass(/\baway\b/);
   });
 }

@@ -1063,8 +1063,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Voer het gewenste brouwgewicht in grammen in",
             "LAST_SHOT": "Laatste schot",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Barista modus werkt alleen met aangesloten weegschaal, sluit er een aan",
-            "WE_COULD_NOT_CONNECT": "We konden geen verbinding maken met de machine",
-            "BREW_BY_WEIGHT_HINT": "Het geprogrammeerde volume in ml moet hoger zijn dan het streefgewicht in grammen, zodat de injectie stopt bij het ingestelde gewicht. Als dit niet het geval is, pas dan het volume in ml aan."
+            "WE_COULD_NOT_CONNECT": "We konden geen verbinding maken met de machine"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"

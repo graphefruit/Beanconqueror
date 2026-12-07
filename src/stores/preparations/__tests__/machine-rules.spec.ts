@@ -13,7 +13,9 @@ import {
   machinePageSections,
   powerOutdated,
   secondsText,
+  stopEntries,
   withLag,
+  withStop,
   wizardSteps,
 } from '../machine-rules';
 
@@ -125,6 +127,35 @@ describe('connectionFor', () => {
     expect(connection.url).toBe('http://192.168.178.40');
     expect(connection.customParams.apiVersion).toBe('V2');
     expect(connection.customParams.residualLagTime).toBe(1.35);
+  });
+
+  it('starts new brews of a new machine per bean', () => {
+    const connection = connectionFor(
+      device(PreparationDeviceType.NONE),
+      PreparationDeviceType.SANREMO_YOU,
+      { url: '10.0.0.2' },
+    );
+
+    expect(connection.customParams.stopWeightStart).toBe('bean');
+    expect(
+      connectionFor(
+        device(PreparationDeviceType.NONE),
+        PreparationDeviceType.METICULOUS,
+        { url: '10.0.0.2' },
+      ).customParams.stopWeightStart,
+    ).toBeUndefined();
+  });
+
+  it('gives a machine connected again no start it never stored', () => {
+    // It started from the last brew so far; nothing changes silently.
+    const forgotten = forgottenConnection(
+      device(PreparationDeviceType.MOVE2, { residualLagTime: 0.6 }),
+    );
+
+    expect(
+      connectionFor(forgotten, PreparationDeviceType.MOVE2, {}).customParams
+        .stopWeightStart,
+    ).toBeUndefined();
   });
 
   it('keeps the lag of the same machine after it was forgotten', () => {
@@ -252,34 +283,52 @@ describe('machinePageSections', () => {
     expect(machinePageSections(PreparationDeviceType.SANREMO_YOU)).toEqual({
       link: 'wifi',
       address: true,
-      lag: 'programs',
+      stop: true,
       foot: 'SANREMO_MACHINE_THIS_DEVICE',
     });
     expect(machinePageSections(PreparationDeviceType.MOVE2)).toEqual({
       link: 'bluetooth',
       address: false,
-      lag: 'card',
+      stop: true,
       foot: 'PREPARATION_MACHINE_THIS_DEVICE',
     });
-    expect(machinePageSections(PreparationDeviceType.XENIA)).toEqual({
-      link: 'wifi',
-      address: true,
-      lag: 'preset',
-      foot: 'PREPARATION_MACHINE_THIS_DEVICE',
-    });
+    expect(machinePageSections(PreparationDeviceType.XENIA).stop).toBeTrue();
     expect(machinePageSections(PreparationDeviceType.GAGGIMATE)).toEqual({
       link: 'import',
       address: true,
-      lag: 'none',
+      stop: false,
       foot: 'PREPARATION_MACHINE_THIS_DEVICE',
     });
-    expect(machinePageSections(PreparationDeviceType.METICULOUS).lag).toBe(
-      'none',
+    // The Meticulous stops by its profile, not the app.
+    expect(machinePageSections(PreparationDeviceType.METICULOUS).stop).toBe(
+      false,
     );
   });
 });
 
 describe('lagEntries', () => {
+  it('offers no reset for a lag nobody changed, on every machine', () => {
+    for (const type of [
+      PreparationDeviceType.MOVE2,
+      PreparationDeviceType.XENIA,
+      PreparationDeviceType.SANREMO_YOU,
+    ]) {
+      const connection = connectionFor(
+        device(PreparationDeviceType.NONE, {}),
+        type,
+        {
+          bluetoothId: 'id',
+          url: 'http://machine',
+        },
+      );
+      for (const entry of lagEntries(connection, [], 'm1')) {
+        expect(entry.seconds)
+          .withContext(`${type} ${entry.key}`)
+          .toBe(entry.reset);
+      }
+    }
+  });
+
   it('reads every program of a Sanremo YOU from its barista shots', () => {
     const shots = [
       shot('P1', 36, 36.2, 1),
@@ -299,12 +348,15 @@ describe('lagEntries', () => {
       'm1',
     );
 
-    expect(entries.map((entry) => entry.key)).toEqual([
-      'P1',
-      'P2',
-      'P3',
-      'M',
-      'brewing',
+    expect(entries.map((entry) => `${entry.mode} ${entry.key}`)).toEqual([
+      'barista P1',
+      'barista P2',
+      'barista P3',
+      'barista M',
+      'brew P1',
+      'brew P2',
+      'brew P3',
+      'brew M',
     ]);
     expect(entries[0]).toEqual(
       jasmine.objectContaining({
@@ -320,16 +372,30 @@ describe('lagEntries', () => {
     expect(entries[1].seconds).toBe(0);
     expect(entries[1].summary.state).toBe('learning');
     expect(entries[2].seconds).toBe(0.9);
-    // The value of the brew form falls back to 0.9 for 0, as the machine does.
+    // New brews have their own lag per program, which until it is set is
+    // the one value of the brew form, 0.9 for 0 as the machine reads it.
     expect(entries[4]).toEqual(
       jasmine.objectContaining({
-        param: 'residualLagTime',
+        param: 'brewResidualLagTimeP1',
         seconds: 0.9,
         learned: false,
         misses: [],
       }),
     );
     expect(entries[4].summary.state).toBe('fixed');
+  });
+
+  it('gives a new brew on a Sanremo program its own lag once it is set', () => {
+    const entries = lagEntries(
+      device(PreparationDeviceType.SANREMO_YOU, {
+        residualLagTime: 1.1,
+        brewResidualLagTimeP2: 0.7,
+      }),
+      [],
+      'm1',
+    ).filter((entry) => entry.mode === 'brew');
+
+    expect(entries.map((entry) => entry.seconds)).toEqual([1.1, 0.7, 1.1, 1.1]);
   });
 
   it('reads a program only from the shots since its lag was last set', () => {
@@ -376,7 +442,12 @@ describe('lagEntries', () => {
     expect(
       lagEntries(device(PreparationDeviceType.XENIA, {}), [], 'm1')[0],
     ).toEqual(
-      jasmine.objectContaining({ key: 'preset', seconds: 1.35, reset: 1.35 }),
+      jasmine.objectContaining({
+        key: 'single',
+        mode: 'brew',
+        seconds: 1.35,
+        reset: 1.35,
+      }),
     );
   });
 
@@ -384,6 +455,116 @@ describe('lagEntries', () => {
     expect(
       lagEntries(device(PreparationDeviceType.GAGGIMATE), [], 'm1'),
     ).toEqual([]);
+  });
+});
+
+describe('stopEntries', () => {
+  it('gives each program of a Sanremo YOU its weight in both modes', () => {
+    const entries = stopEntries(
+      device(PreparationDeviceType.SANREMO_YOU, {
+        stopAtWeightP1: 36,
+        brewStopAtWeightP1: 38,
+        residualLagTimeP1: 0.85,
+      }),
+      [],
+      'm1',
+    );
+
+    expect(entries.length).toBe(8);
+    expect(entries[0]).toEqual(
+      jasmine.objectContaining({
+        mode: 'barista',
+        program: 'P1',
+        weightParam: 'stopAtWeightP1',
+        weight: 36,
+      }),
+    );
+    expect(entries[0].lag.seconds).toBe(0.85);
+    expect(entries[4]).toEqual(
+      jasmine.objectContaining({
+        mode: 'brew',
+        program: 'P1',
+        weightParam: 'brewStopAtWeightP1',
+        weight: 38,
+      }),
+    );
+    expect(entries[5].weight).toBe(0);
+    expect(entries[0].brewByWeight).toBeUndefined();
+  });
+
+  it('gives a Xenia its "Brew by weight"', () => {
+    const [xenia] = stopEntries(
+      device(PreparationDeviceType.XENIA, { brewByWeightActive: true }),
+      [],
+      'm1',
+    );
+
+    expect(xenia.weightParam).toBe('brewStopAtWeight');
+    expect(xenia.brewByWeight).toBe(true);
+  });
+});
+
+describe('withStop', () => {
+  const sanremo = device(PreparationDeviceType.SANREMO_YOU, {
+    stopAtWeightP1: 36,
+    residualLagTimeP1: 0.85,
+  });
+  const [barista] = stopEntries(sanremo, [], 'm1');
+  const brew = stopEntries(sanremo, [], 'm1')[4];
+
+  it('writes nothing when nothing changed', () => {
+    expect(
+      withStop(sanremo, barista, { weight: 36, lag: 0.85 }, 1700),
+    ).toBeUndefined();
+  });
+
+  it('writes only the weight, to one decimal, and keeps the rest', () => {
+    const after = withStop(
+      sanremo,
+      barista,
+      { weight: 36.54, lag: 0.85 },
+      1700,
+    );
+
+    expect(after?.customParams).toEqual({
+      stopAtWeightP1: 36.5,
+      residualLagTimeP1: 0.85,
+    });
+  });
+
+  it('writes a changed lag of a new brew without touching the form value', () => {
+    const after = withStop(sanremo, brew, { weight: 0, lag: 1.2 }, 1700);
+
+    expect(after?.customParams).toEqual({
+      stopAtWeightP1: 36,
+      residualLagTimeP1: 0.85,
+      brewResidualLagTimeP1: 1.2,
+    });
+  });
+
+  it('switches off as 0 and writes a Xenia its "Brew by weight"', () => {
+    const xeniaDevice = device(PreparationDeviceType.XENIA, {
+      brewStopAtWeight: 36,
+    });
+    const [xenia] = stopEntries(xeniaDevice, [], 'm1');
+
+    expect(
+      withStop(
+        xeniaDevice,
+        xenia,
+        { weight: 0, lag: 1.35, brewByWeight: true },
+        1700,
+      )?.customParams,
+    ).toEqual({ brewStopAtWeight: 0, brewByWeightActive: true });
+  });
+
+  it('does not change the connection it starts from', () => {
+    withStop(sanremo, barista, { weight: 40, lag: 1 }, 1700);
+
+    expect(sanremo.customParams).toEqual({
+      stopAtWeightP1: 36,
+      residualLagTimeP1: 0.85,
+    });
   });
 });
 

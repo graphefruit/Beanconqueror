@@ -182,7 +182,7 @@ describe('PreparationDetailViewComponent', () => {
     const photo = root.querySelector<HTMLButtonElement>('button.photo');
 
     expect(photo?.getAttribute('aria-label')).toBe(
-      'Photo 1 of 2 of the method V60 02, show full screen',
+      'Photo 1 of 2 of the preparation V60 02, show full screen',
     );
     expect(text(photo?.querySelector('.count') ?? null)).toBe('1 / 2');
     expect(
@@ -247,6 +247,20 @@ describe('PreparationDetailViewComponent', () => {
     expect(fields).toHaveBeenCalledTimes(1);
   });
 
+  // As "Fields and hints" below the presets of a new method (V5 T9 point 1).
+  it('counts the own fields and the preset ones', async () => {
+    const method = v60({ use_custom_parameters: true });
+    const fixture = await render(method);
+    const root = fixture.nativeElement as HTMLElement;
+    const inForm = Object.entries(method.manage_parameters).filter(
+      ([key, on]) => on && key !== 'set_last_coffee_brew',
+    ).length;
+
+    expect(text(root.querySelector('.navrow .sub'))).toBe(
+      `${inForm} fields · none preset`,
+    );
+  });
+
   it('leaves out what a method does not have', async () => {
     brews = [];
     const root = (
@@ -261,7 +275,9 @@ describe('PreparationDetailViewComponent', () => {
     expect(root.querySelector('.success')).toBeNull();
     expect(root.querySelector('.note')).toBeNull();
     expect(root.querySelector('li.tool')).toBeNull();
-    expect(text(root.querySelector('.navrow .sub'))).toMatch(/^\d+ fields?$/);
+    expect(text(root.querySelector('.navrow .sub'))).toMatch(
+      /^\d+ fields · none preset$/,
+    );
   });
 
   it('shows the machine with its state, and offers to switch it on in standby', async () => {

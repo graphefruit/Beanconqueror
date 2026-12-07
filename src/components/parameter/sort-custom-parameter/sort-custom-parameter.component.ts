@@ -1,10 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
-  inject,
   input,
-  signal,
+  linkedSignal,
 } from '@angular/core';
 
 import {
@@ -13,36 +11,31 @@ import {
   IonLabel,
   IonReorder,
   IonReorderGroup,
-  IonTitle,
   ItemReorderEventDetail,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Preparation } from '../../../classes/preparation/preparation';
-import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
-import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
-import { UIAnalytics } from '../../../services/uiAnalytics';
+import { movedBrewFields } from '../../../stores/brews/brew-field-order-rules';
+import { brewOrderEntries } from '../../../stores/brews/brew-field-rows-rules';
 import {
   ReorderButtonsComponent,
   ReorderMove,
 } from '../../reorder-buttons/reorder-buttons.component';
-import { brewOrderEntries, BrewPhase, movedBrewOrder } from '../brew-order';
 import {
   CustomParameterEditor,
   CustomParameters,
 } from '../custom-parameter-editor';
 
+/** All fields in one list, sorted by dragging or with the buttons of each. */
 @Component({
   selector: 'sort-custom-parameter',
   templateUrl: './sort-custom-parameter.component.html',
-  styleUrls: ['./sort-custom-parameter.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReorderButtonsComponent,
     TranslatePipe,
     IonCard,
-    IonTitle,
     IonReorderGroup,
     IonItem,
     IonLabel,
@@ -50,48 +43,34 @@ import {
   ],
 })
 export class SortCustomParameterComponent {
-  private readonly uiAnalytics = inject(UIAnalytics);
-
   public readonly data = input.required<CustomParameters>();
 
   private readonly editor = new CustomParameterEditor();
-  /** A method's order changes in its copy, which stays the same object. */
-  private readonly reordered = signal(0);
-  protected readonly orders = computed(() => {
-    this.reordered();
-    const order = this.data().brew_order;
-    return {
-      before: brewOrderEntries(order, 'before'),
-      while: brewOrderEntries(order, 'while'),
-      after: brewOrderEntries(order, 'after'),
-    };
-  });
+  /**
+   * The shown order: moved at once, and read again when it was not stored.
+   * A method's order changes in its copy, which stays the same object.
+   */
+  protected readonly entries = linkedSignal(() =>
+    brewOrderEntries(this.data().brew_order),
+  );
 
-  protected reorder(
-    event: CustomEvent<ItemReorderEventDetail>,
-    phase: BrewPhase,
-  ): void {
+  protected reorder(event: CustomEvent<ItemReorderEventDetail>): void {
     // The list keeps the place the field was dropped at.
     event.detail.complete();
-    this.move(event.detail, phase);
+    void this.move(event.detail);
   }
 
   /** The same move as a drag, made with the buttons of an entry. */
-  protected move({ from, to }: ReorderMove, phase: BrewPhase): void {
+  protected async move({ from, to }: ReorderMove): Promise<void> {
     const data = this.data();
-    if (data instanceof Preparation) {
-      this.uiAnalytics.trackEvent(
-        PREPARATION_TRACKING.TITLE,
-        PREPARATION_TRACKING.ACTIONS.REORDER_BREW,
-      );
-    } else {
-      this.uiAnalytics.trackEvent(
-        SETTINGS_TRACKING.TITLE,
-        SETTINGS_TRACKING.ACTIONS.REORDER_BREW,
-      );
+    const moved = movedBrewFields(this.entries(), from, to);
+    this.entries.set(moved);
+    const stored = await this.editor.reorder(
+      data,
+      moved.map((entry) => entry.key),
+    );
+    if (!stored) {
+      this.entries.set(brewOrderEntries(this.data().brew_order));
     }
-    const order = movedBrewOrder(this.orders()[phase], from, to);
-    void this.editor.reorder(data, phase, order);
-    this.reordered.update((count) => count + 1);
   }
 }

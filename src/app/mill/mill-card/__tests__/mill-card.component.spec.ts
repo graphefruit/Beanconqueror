@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
 import { Mill } from '../../../../classes/mill/mill';
 import { Settings } from '../../../../classes/settings/settings';
@@ -28,6 +29,12 @@ describe('MillCardComponent', () => {
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
+  /** The line below the name, its parts joined as they are shown. */
+  function sub(): string {
+    return [...element().querySelectorAll('.sub .part')]
+      .map((part) => part.textContent)
+      .join(' · ');
+  }
 
   function head(): HTMLButtonElement {
     return element().querySelector('button.head');
@@ -38,15 +45,10 @@ describe('MillCardComponent', () => {
     return head().querySelector('.title').textContent;
   }
 
-  async function show(
-    mill: DeepReadonly<IMill>,
-    expanded = false,
-    first = false,
-  ) {
+  async function show(mill: DeepReadonly<IMill>, expanded = false) {
     fixture = TestBed.createComponent(MillCardComponent);
     fixture.componentRef.setInput('mill', mill);
     fixture.componentRef.setInput('expanded', expanded);
-    fixture.componentRef.setInput('first', first);
     fixture.detectChanges();
     await fixture.whenStable();
   }
@@ -72,25 +74,60 @@ describe('MillCardComponent', () => {
       MILL_SCALE_KIND_NUMBER: 'Zahl',
       MILL_SCALE_KIND_TEXT: 'Freitext',
       MILL_KIND_ELECTRIC: 'Elektrische Mühle',
-      MILL_CARD_SAY_BREWS_ONE: '1 Brühung',
-      MILL_CARD_SAY_BREWS_OTHER: '{{count}} Brühungen',
       MILL_CARD_SAY_LAST: 'zuletzt {{date}}',
-      MILL_CARD_SAY_GRIND: 'letzter Mahlgrad {{grind}}',
       MILL_CARD_SAY_ARCHIVED: 'archiviert',
-      MILL_CARD_ARCHIVED: 'Archiviert',
+      PREPARATION_LIST_BREWS_ONE: '{{count}} Brühung',
+      PREPARATION_LIST_BREWS_OTHER: '{{count}} Brühungen',
       MILL_GRIND_SAY_NUMBER: '{{value}}',
-      PAGE_HOME_TOTAL_BREWS: 'Brühungen',
-      LAST_USE: 'Zuletzt',
-      LAST_USED_GRIND_SIZE_SETTING: 'Mahlgrad',
+      MILL_SCALE_KIND: 'Art der Skala',
+      PREPARATION_LIST_SORT_BREWS: 'Brühungen',
+      PREPARATION_LIST_TODAY: 'heute',
+      PREPARATION_LIST_YESTERDAY: 'gestern',
+      PREPARATION_LIST_DATE: 'D. MMM',
+      PREPARATION_LIST_DATE_YEAR: 'D. MMM YYYY',
+      LAST_USED_GRIND_SIZE_SETTING: 'Letzter Mahlgrad',
       EDIT: 'Bearbeiten',
       DETAIL: 'Details',
-      ACTION_BAR_MORE: 'Weitere',
-      LIST_ROW_SHOW_MORE: 'Mehr zeigen',
     });
     translate.use('de');
   });
 
-  it('names the card with its values in words and shows three values', async () => {
+  /** Unix seconds of noon `days` before today. */
+  function daysAgo(days: number): number {
+    return moment()
+      .startOf('day')
+      .subtract(days, 'days')
+      .add(12, 'hours')
+      .unix();
+  }
+
+  function facts(): string[] {
+    return [...element().querySelectorAll('.facts > div')].map((row) =>
+      [...row.children].map((part) => part.textContent.trim()).join(': '),
+    );
+  }
+
+  it('shows the month of the last use short and says it in full', async () => {
+    // Other tests may leave a locale whose months have one form only.
+    const locale = moment.locale();
+    moment.locale('en');
+    try {
+      const at = moment('2024-02-26T12:00:00').unix();
+      usage.set(
+        new Map([
+          ['m1', { brews: 3, lastBrew: { config: { unix_timestamp: at } } }],
+        ]),
+      );
+      await show(niche());
+
+      expect(sub()).toBe('3 Brühungen · 26. Feb 2024');
+      expect(said()).toBe('Niche Zero, 3 Brühungen, zuletzt 26. February 2024');
+    } finally {
+      moment.locale(locale);
+    }
+  });
+
+  it('shows the kind, the brews and the last use below the name, no values while closed (V5 T10)', async () => {
     usage.set(
       new Map([
         [
@@ -99,7 +136,7 @@ describe('MillCardComponent', () => {
             brews: 1234,
             lastBrew: {
               grind_size: '12.5',
-              config: { unix_timestamp: 1_772_265_600 },
+              config: { unix_timestamp: daysAgo(1) },
             },
           },
         ],
@@ -112,54 +149,115 @@ describe('MillCardComponent', () => {
       }),
     );
 
+    expect(sub()).toBe('Elektrische Mühle · 1.234 Brühungen · gestern');
     expect(said()).toBe(
-      'Niche Zero, Elektrische Mühle, Zahl, 1.234 Brühungen, zuletzt 28.02.2026, letzter Mahlgrad 12,5',
+      'Niche Zero, Elektrische Mühle, 1.234 Brühungen, zuletzt gestern',
     );
-    expect(element().querySelector('.sub').textContent).toBe(
-      'Elektrische Mühle · Zahl',
-    );
-    const values = [...element().querySelectorAll('.pair .value')].map(
-      (value) => value.textContent,
-    );
-    expect(values).toEqual(['1.234', '28.02.2026', '12,5']);
-    expect(element().querySelector('app-action-bar')).toBeNull();
+    expect(
+      element().querySelector('app-thumb ion-icon').getAttribute('name'),
+    ).toBe('beanconqueror-mill-electric');
+    expect(element().querySelector('.values').textContent.trim()).toBe('');
+    expect(element().querySelector('.facts')).toBeNull();
+    expect(element().querySelector('app-card-actions')).toBeNull();
   });
 
-  it('shows dashes without brews and says that it is archived', async () => {
-    await show(niche({ finished: true }));
-
-    expect(said()).toBe('Niche Zero, Freitext, 0 Brühungen, archiviert');
-    expect(element().querySelector('.side').textContent).toBe('Archiviert');
-    const values = [...element().querySelectorAll('.pair .value')].map(
-      (value) => value.textContent,
+  it('opens to brews, kind of scale and last grind size below its actions', async () => {
+    usage.set(
+      new Map([
+        [
+          'm1',
+          {
+            brews: 1234,
+            lastBrew: {
+              grind_size: '12.5',
+              config: { unix_timestamp: daysAgo(0) },
+            },
+          },
+        ],
+      ]),
     );
-    expect(values).toEqual(['0', '–', '–']);
+    await show(
+      niche({ grind_scale: { kind: 'number', min: 0, max: 50, step: 0.5 } }),
+      true,
+    );
+
+    expect(facts()).toEqual([
+      'Brühungen: 1.234',
+      'Art der Skala: Zahl',
+      'Letzter Mahlgrad: 12,5',
+    ]);
+    const actions = element().querySelector('app-card-actions');
+    const list = element().querySelector('.facts');
+    expect(
+      actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(list.closest('[aria-hidden]')).toBeNull();
   });
 
-  it('adds the bar when open and reports its actions', async () => {
+  it('guesses no kind: the neutral drawing and the last use only', async () => {
+    usage.set(
+      new Map([
+        [
+          'm1',
+          { brews: 2, lastBrew: { config: { unix_timestamp: daysAgo(0) } } },
+        ],
+      ]),
+    );
+    await show(niche());
+
+    expect(sub()).toBe('2 Brühungen · heute');
+    expect(
+      element().querySelector('app-thumb ion-icon').getAttribute('name'),
+    ).toBe('beanconqueror-mill');
+  });
+
+  it('shows the photo in its tile and dashes without brews, and says that it is archived', async () => {
+    await show(niche({ finished: true, attachments: ['mill.jpg'] }), true);
+
+    expect(said()).toBe('Niche Zero, archiviert');
+    expect(sub()).toBe('');
+    // The archive is said by the head it stands under, not by every card.
+    expect(element().querySelector('.side')).toBeNull();
+    expect(element().querySelector('app-thumb async-image')).not.toBeNull();
+    expect(facts()).toEqual([
+      'Brühungen: 0',
+      'Art der Skala: Freitext',
+      'Letzter Mahlgrad: –',
+    ]);
+  });
+
+  it('adds Edit, Details and "…" when open and reports them', async () => {
     await show(niche(), true);
     const chosen: string[] = [];
     fixture.componentInstance.action.subscribe((id) => chosen.push(id));
+    let more = 0;
+    fixture.componentInstance.more.subscribe(() => more++);
 
     const places = [
-      ...element().querySelectorAll<HTMLButtonElement>('app-action-bar button'),
+      ...element().querySelectorAll<HTMLButtonElement>(
+        'app-card-actions button',
+      ),
     ];
     expect(places.map((place) => place.textContent.trim())).toEqual([
       'Bearbeiten',
       'Details',
-      'Weitere',
+      '',
     ]);
     places[1].click();
+    places[2].click();
     expect(chosen).toEqual(['DETAIL']);
+    expect(more).toBe(1);
   });
 
-  it('names the gesture on the first card of the list only', async () => {
+  it('opens the sheet of "…" on a long press', async () => {
     await show(niche());
-    expect(element().querySelector('.more').textContent.trim()).toBe('');
+    let more = 0;
+    fixture.componentInstance.more.subscribe(() => more++);
 
-    await show(niche(), false, true);
-    expect(element().querySelector('.more').textContent.trim()).toBe(
-      'Mehr zeigen',
-    );
+    fixture.debugElement
+      .query((node) => node.name === 'app-list-row')
+      .triggerEventHandler('long-press', new Event('touchstart'));
+
+    expect(more).toBe(1);
   });
 });

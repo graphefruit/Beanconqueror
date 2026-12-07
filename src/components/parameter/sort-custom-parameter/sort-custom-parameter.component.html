@@ -1,42 +1,11 @@
 <ion-card class="ion-padding">
-  <ion-title role="heading" aria-level="2" class="ion-no-padding">{{"SORT_PARAMETERS_BEFORE" | translate  }}</ion-title>
-  <ion-reorder-group (ionReorderEnd)="reorder($event, 'before')" disabled="false">
-    @for (index of orders().before; track index.key; let last = $last, i = $index, count = $count) {
+  <ion-reorder-group (ionReorderEnd)="reorder($event)" disabled="false">
+    @for (entry of entries(); track entry.key; let last = $last, i = $index, count = $count) {
       <ion-item lines="{{last?'none':''}}" tappable>
         <ion-label>
-          {{index.label | translate}}
+          {{entry.label | translate}}
         </ion-label>
-        <app-reorder-buttons slot="end" [index]="i" [count]="count" [name]="index.label | translate" (moved)="move($event, 'before')" />
-        <ion-reorder aria-hidden="true" slot="end" />
-      </ion-item>
-    }
-  </ion-reorder-group>
-</ion-card>
-
-<ion-card class="ion-padding" style="margin-top:30px;">
-  <ion-title role="heading" aria-level="2" class="ion-no-padding">{{"SORT_PARAMETERS_MEANWHILE" | translate  }}</ion-title>
-  <ion-reorder-group (ionReorderEnd)="reorder($event, 'while')" disabled="false">
-    @for (index of orders().while; track index.key; let last = $last, i = $index, count = $count) {
-      <ion-item lines="{{last?'none':''}}" tappable>
-        <ion-label>
-          {{index.label | translate}}
-        </ion-label>
-        <app-reorder-buttons slot="end" [index]="i" [count]="count" [name]="index.label | translate" (moved)="move($event, 'while')" />
-        <ion-reorder aria-hidden="true" slot="end" />
-      </ion-item>
-    }
-  </ion-reorder-group>
-</ion-card>
-
-<ion-card class="ion-padding" style="margin-top:30px;">
-  <ion-title role="heading" aria-level="2" class="ion-no-padding">{{"SORT_PARAMETERS_AFTER" | translate  }}</ion-title>
-  <ion-reorder-group (ionReorderEnd)="reorder($event, 'after')" disabled="false">
-    @for (index of orders().after; track index.key; let last = $last, i = $index, count = $count) {
-      <ion-item lines="{{last?'none':''}}" tappable>
-        <ion-label>
-          {{index.label | translate}}
-        </ion-label>
-        <app-reorder-buttons slot="end" [index]="i" [count]="count" [name]="index.label | translate" (moved)="move($event, 'after')" />
+        <app-reorder-buttons slot="end" [index]="i" [count]="count" [name]="entry.label | translate" (moved)="move($event)" />
         <ion-reorder aria-hidden="true" slot="end" />
       </ion-item>
     }

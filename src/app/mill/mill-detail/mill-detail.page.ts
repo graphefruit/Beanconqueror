@@ -20,12 +20,17 @@ import {
   NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import {
+  closeOutline,
+  ellipsisHorizontal,
+  pencilOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
 import MILL_TRACKING from '../../../data/tracking/millTracking';
+import { MILL_ACTION } from '../../../enums/mills/millActions';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { MillStore } from '../../../stores/mills/mill.store';
 import {
@@ -56,7 +61,7 @@ import { MillDetailComponent } from './mill-detail.component';
   ],
   template: `
     <ion-header>
-      <app-header singleLine title="">
+      <app-header class="bq-head-symbols" singleLine title="">
         @if (inModal) {
           <ion-button
             header-slot="start"
@@ -72,7 +77,7 @@ import { MillDetailComponent } from './mill-detail.component';
         } @else {
           <ion-back-button
             header-slot="start"
-            icon="chevron-back-outline"
+            icon="beanconqueror-chevron-back"
             [attr.aria-label]="'BACK' | translate"
             defaultHref="/home/profile/mills"
           />
@@ -86,21 +91,21 @@ import { MillDetailComponent } from './mill-detail.component';
             >
               <ion-icon
                 slot="icon-only"
-                name="beanconqueror-edit"
+                name="pencil-outline"
                 aria-hidden="true"
               />
             </ion-button>
             <ion-button
-              aria-haspopup="menu"
+              aria-haspopup="dialog"
               [attr.aria-expanded]="menuOpen()"
               [attr.aria-label]="
                 'A11Y.OPTIONS_FOR' | translate: { name: shown.name }
               "
-              (click)="more($event)"
+              (click)="more()"
             >
               <ion-icon
                 slot="icon-only"
-                name="beanconqueror-dots"
+                name="ellipsis-horizontal"
                 aria-hidden="true"
               />
             </ion-button>
@@ -144,7 +149,7 @@ export class MillDetailPage {
   private shown = false;
 
   public constructor() {
-    addIcons({ closeOutline });
+    addIcons({ closeOutline, ellipsisHorizontal, pencilOutline });
     // Deleted, here or on another device: nothing is left to show.
     effect(() => {
       if (this.mill()) {
@@ -172,14 +177,18 @@ export class MillDetailPage {
     }
   }
 
-  protected async more(event: MouseEvent): Promise<void> {
+  protected async more(): Promise<void> {
     const mill = this.mill();
     if (!mill) {
       return;
     }
     this.menuOpen.set(true);
-    const role = await this.menu.pick(mill, event);
+    const role = await this.menu.pick(mill, true);
     this.menuOpen.set(false);
+    if (role === (MILL_ACTION.EDIT as string)) {
+      await this.edit();
+      return;
+    }
     await this.menu.run(
       mill,
       role,

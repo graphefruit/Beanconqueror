@@ -1,0 +1,62 @@
+// Measures of the concept (V5 T9, .pv-*): fields of at least 56 with the name
+// above the value, a line between them, cards 12 apart on the page gutter.
+:host {
+  display: block;
+  padding-bottom: var(--bq-space-6);
+}
+
+.head {
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: var(--bq-leading-heading);
+}
+
+.cap,
+.src {
+  margin: var(--bq-space-1) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.card {
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 56px;
+  padding: var(--bq-space-2) var(--bq-card-pad);
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.field + .field {
+  border-top: 1px solid var(--bq-border-card);
+}
+
+.label {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.value {
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.value.empty {
+  color: var(--bq-text-secondary);
+}

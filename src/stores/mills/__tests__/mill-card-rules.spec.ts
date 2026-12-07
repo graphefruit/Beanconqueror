@@ -6,7 +6,9 @@ import {
   countKey,
   lastUsedText,
   millCardFacts,
-  millMatches,
+  millIllustration,
+  millLead,
+  millSubline,
   scaleKindKey,
 } from '../mill-card-rules';
 
@@ -153,26 +155,83 @@ describe('lastUsedText', () => {
   });
 });
 
-describe('millMatches', () => {
-  const mills = [
-    mill({ name: 'Mahlkönig EK43' }),
-    mill({ name: 'Niche Zero' }),
-  ];
-
-  it('finds grinders by a word of their name, umlauts spelled out', () => {
-    expect(millMatches(mills, 'mahlkoenig').map((one) => one.name)).toEqual([
-      'Mahlkönig EK43',
-    ]);
-    expect(millMatches(mills, 'zer').map((one) => one.name)).toEqual([
-      'Niche Zero',
-    ]);
-    expect(millMatches(mills, '  ')).toEqual(mills);
-  });
-});
-
 describe('countKey', () => {
   it('picks the form for one and for any other count', () => {
     expect(countKey('X', 1)).toEqual({ key: 'X_ONE', params: { count: 1 } });
     expect(countKey('X', 0)).toEqual({ key: 'X_OTHER', params: { count: 0 } });
+  });
+});
+
+describe('millLead and millSubline', () => {
+  const t = (key: string, params?: Record<string, unknown>) =>
+    params ? `${key}(${params.name as string})` : key;
+  const count = (brews: number) => `${brews} brews`;
+
+  it('says what the grinder is, its brews and when it was used last (V5 T10)', () => {
+    expect(
+      millSubline(
+        { kind: 'hand', installed: undefined, brews: 1312 },
+        'Gestern',
+        '',
+        t,
+        count,
+      ),
+    ).toEqual(['MILL_KIND_HAND', '1312 brews', 'Gestern']);
+    expect(millLead({ kind: 'electric', installed: undefined }, '', t)).toBe(
+      'MILL_KIND_ELECTRIC',
+    );
+  });
+
+  it('puts the installed burrs, or where a merged one went, in place of the kind', () => {
+    expect(
+      millSubline(
+        { kind: 'hand', installed: 'SSP MP', brews: 0 },
+        'Heute',
+        '',
+        t,
+        count,
+      ),
+    ).toEqual(['MILL_CARD_INSTALLED(SSP MP)', 'Heute']);
+    expect(
+      millSubline(
+        { kind: 'hand', installed: 'SSP MP', brews: 0 },
+        undefined,
+        'Niche',
+        t,
+        count,
+      ),
+    ).toEqual(['MILL_CARD_MERGED(Niche)']);
+  });
+
+  it('guesses no kind and leaves out what is not known, also no brews', () => {
+    expect(
+      millSubline(
+        { kind: undefined, installed: undefined, brews: 0 },
+        '1.12.',
+        '',
+        t,
+        count,
+      ),
+    ).toEqual(['1.12.']);
+    expect(
+      millSubline(
+        { kind: undefined, installed: undefined, brews: 0 },
+        undefined,
+        '',
+        t,
+        count,
+      ),
+    ).toEqual([]);
+    expect(
+      millLead({ kind: undefined, installed: undefined }, '', t),
+    ).toBeUndefined();
+  });
+});
+
+describe('millIllustration', () => {
+  it('draws the kind of the grinder, and a neutral grinder without one', () => {
+    expect(millIllustration('hand')).toBe('beanconqueror-mill-hand');
+    expect(millIllustration('electric')).toBe('beanconqueror-mill-electric');
+    expect(millIllustration(undefined)).toBe('beanconqueror-mill');
   });
 });

@@ -1063,8 +1063,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Introduce la cantidad objetivo a extraer (en gramos)",
             "LAST_SHOT": "Última preparación",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "El modo barista sólo funciona con una báscula conectada. Por favor, conecta una.",
-            "WE_COULD_NOT_CONNECT": "Imposible establecer conexión con la cafetera",
-            "BREW_BY_WEIGHT_HINT": "El volumen programado en ml debe ser mayor que el peso objetivo en gramos para que la extracción se pare en el peso prefijado. Si no es el caso, modifica el volumen en ml"
+            "WE_COULD_NOT_CONNECT": "Imposible establecer conexión con la cafetera"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Máquina Gaggiuino"

@@ -143,7 +143,7 @@ test('a screen reader stops once on each field of the brew form', async ({
 
   // The label shown with a field is in the name of its control already.
   const labels = [
-    'Preparation method',
+    'Preparation',
     'Bean Type',
     'Grinder',
     'Amount of water',

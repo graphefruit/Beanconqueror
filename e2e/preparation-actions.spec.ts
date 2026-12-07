@@ -23,9 +23,9 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * The menu of a preparation card (K9): the same for "More" and a long press, in groups of
- * editing, brewing and archiving; archiving and deleting with Undo, duplicating, the brews. Its
- * tools are in preparation-tools.spec.ts.
+ * The sheet "More actions" of a preparation card (V5 T2): the same for "…" and a long press, in
+ * groups of details and editing, brewing and archiving; archiving and deleting with Undo,
+ * duplicating, the brews. Its tools are in preparation-tools.spec.ts.
  */
 
 /** A button of the toast showing `message`; an earlier toast may still be there. */
@@ -36,15 +36,15 @@ function toastButton(page: Page, message: string, name: 'Undo' | 'Close') {
     .getByRole('button', { name, exact: true });
 }
 
-test('the menu groups editing, the brews and archiving, Restore for an archived method', async ({
+test('the sheet groups details and editing, the brews and archiving, Restore for an archived method', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
   expect(await preparationMenuEntries(page, PREPARATIONS.v60)).toEqual([
-    'Edit',
     'Details',
-    'Brews · 5',
+    'Edit',
+    'Show brews, 5',
     'Brew',
     'Duplicate',
     'Archive',
@@ -52,8 +52,8 @@ test('the menu groups editing, the brews and archiving, Restore for an archived 
   ]);
   // Without brews there is nothing to show.
   expect(await preparationMenuEntries(page, PREPARATIONS.jebena)).toEqual([
-    'Edit',
     'Details',
+    'Edit',
     'Brew',
     'Duplicate',
     'Archive',
@@ -61,9 +61,9 @@ test('the menu groups editing, the brews and archiving, Restore for an archived 
   ]);
   await showPreparationArchive(page);
   expect(await preparationMenuEntries(page, PREPARATIONS.archived)).toEqual([
-    'Edit',
     'Details',
-    'Brews · 1',
+    'Edit',
+    'Show brews, 1',
     'Duplicate',
     'Restore',
     'Delete',
@@ -166,9 +166,7 @@ test('"Duplicate" opens a copy without machine and photos, which "Save" adds wit
   await expect(formName(page)).toHaveValue('Copy of V60');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await expect(
-    toast(page, 'Preparation method copied successfully'),
-  ).toBeVisible();
+  await expect(toast(page, 'Preparation copied successfully')).toBeVisible();
   await dialogsClosed(page);
   // Unused, so after the used ones, by name.
   await expect
@@ -203,7 +201,7 @@ test('"Duplicate" opens a copy without machine and photos, which "Save" adds wit
     expect(tool.config.uuid).not.toBe(v60.tools[i].config.uuid);
   }
   await expect(preparationCardHead(page, 'Copy of V60')).toHaveAccessibleName(
-    /^Copy of V60 ?, Pourover, 0 brews$/,
+    /^Copy of V60 ?, Pourover$/,
   );
 });
 
@@ -276,7 +274,9 @@ test('a method with brews is archived instead, or deleted with its brews', async
 
   await showPreparationArchive(page);
   await preparationAction(page, PREPARATIONS.v60, 'Delete');
-  await page.getByRole('button', { name: 'Delete method and 5 brews' }).click();
+  await page
+    .getByRole('button', { name: 'Delete preparation and 5 brews' })
+    .click();
   await expect(toast(page, `“${PREPARATIONS.v60}” deleted`)).toBeVisible();
   await toastButton(page, `“${PREPARATIONS.v60}” deleted`, 'Close').click();
   await expect
@@ -290,12 +290,13 @@ test('a method with brews is archived instead, or deleted with its brews', async
     .toBe(data.BREWS.length - 5);
 });
 
-test('"Brews" lists the brews of the method, newest first', async ({
+test('"Show brews" lists the brews of the method, newest first', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
-  await preparationAction(page, PREPARATIONS.v60, 'Brews · 5');
+  // The hidden comma before the count starts a word of its own.
+  await preparationAction(page, PREPARATIONS.v60, /^Show brews ?, 5$/);
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   // The page behind the dialog is hidden, so these are the brews of the dialog.

@@ -1063,8 +1063,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "以克為單位輸入目標萃取量",
             "LAST_SHOT": "上一杯",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "連接了電子秤才能使用咖啡師模式，請連接一台",
-            "WE_COULD_NOT_CONNECT": "我們無法連接到機器。",
-            "BREW_BY_WEIGHT_HINT": "設定的容量(mL)必須高於目標重量(g)，萃取才能在設定的重量停止。否則，請調整容量(mL)。"
+            "WE_COULD_NOT_CONNECT": "我們無法連接到機器。"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"

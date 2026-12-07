@@ -169,6 +169,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         ]),
         brewComponent: {
           timer,
+          measured: new Set(),
           choosenPreparation: preparation,
           brewBrewingPreparationDeviceEl: prepDeviceEl,
           getTime: () => Math.floor((Date.now() - shotStart) / 1000),

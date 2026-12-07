@@ -1,0 +1,278 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import {
+  ActionSheetComponent,
+  SheetGroup,
+  sheetGroupsOf,
+} from '../action-sheet.component';
+
+const GROUPS: SheetGroup[] = [
+  {
+    actions: [
+      { role: 'DETAIL', translationKey: 'DETAIL', icon: 'list-outline' },
+      { role: 'EDIT', translationKey: 'EDIT', icon: 'pencil-outline' },
+    ],
+  },
+  {
+    status: 'MACHINE_CHECKING',
+    actions: [
+      {
+        role: 'SHOW_BREWS',
+        translationKey: 'POPOVER_SHOW_BREWS',
+        icon: 'reorder-three-outline',
+        count: '1.312',
+      },
+    ],
+  },
+  {
+    actions: [
+      { role: 'ARCHIVE', translationKey: 'ARCHIVE', icon: 'archive-outline' },
+      {
+        role: 'DELETE',
+        translationKey: 'DELETE',
+        icon: 'trash-outline',
+        danger: true,
+      },
+    ],
+  },
+];
+
+describe('ActionSheetComponent', () => {
+  let fixture: ComponentFixture<ActionSheetComponent>;
+  let element: HTMLElement;
+  const groups = signal<readonly SheetGroup[]>(GROUPS);
+
+  function entries(): HTMLButtonElement[] {
+    return [
+      ...element.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    ];
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      DETAIL: 'Details',
+      EDIT: 'Bearbeiten',
+      POPOVER_SHOW_BREWS: 'Zugehörige Brühungen',
+      ARCHIVE: 'Archivieren',
+      DELETE: 'Löschen',
+      CLOSE: 'Schließen',
+      MACHINE_CHECKING: 'Maschine wird gefragt …',
+      MACHINE_ON: 'Maschine ist an',
+    });
+    translate.use('de');
+    groups.set(GROUPS);
+    fixture = TestBed.createComponent(ActionSheetComponent);
+    fixture.componentRef.setInput('title', 'Comandante C40');
+    fixture.componentRef.setInput('groups', groups);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    element = fixture.nativeElement as HTMLElement;
+  });
+
+  it('heads the sheet with the name of the entry and a named close button', () => {
+    const heading = element.querySelector('h1');
+    expect(heading.textContent.trim()).toBe('Comandante C40');
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    const close = element.querySelector('.close');
+    expect(close.getAttribute('aria-label')).toBe('Schließen');
+    expect(close.querySelector('ion-icon').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+  });
+
+  it('shows the entries in their groups, deleting last as a danger', () => {
+    const menu = element.querySelector('[role="menu"]');
+    expect(menu.getAttribute('aria-label')).toBe('Comandante C40');
+    const shown = [...element.querySelectorAll('[role="group"]')].map((group) =>
+      [...group.querySelectorAll('[role="menuitem"]')].map((entry) =>
+        entry.textContent.replace(/\s+/g, ' ').trim(),
+      ),
+    );
+    expect(shown).toEqual([
+      ['Details', 'Bearbeiten'],
+      ['Zugehörige Brühungen, 1.312'],
+      ['Archivieren', 'Löschen'],
+    ]);
+    expect(
+      entries().map((entry) => entry.classList.contains('danger')),
+    ).toEqual([false, false, false, false, true]);
+    // One stop for the keyboard: the arrows move between the entries.
+    expect(entries().map((entry) => entry.tabIndex)).toEqual([
+      0, -1, -1, -1, -1,
+    ]);
+  });
+
+  it('tells the state of a group and follows its change', async () => {
+    const status = element.querySelector('[role="status"]');
+    expect(status.textContent.trim()).toBe('Maschine wird gefragt …');
+    // A menu holds only its entries; the group points to its state.
+    expect(status.closest('[role="menu"]')).toBeNull();
+    expect(
+      element
+        .querySelectorAll('[role="group"]')[1]
+        .getAttribute('aria-describedby'),
+    ).toBe(status.id);
+
+    groups.set([GROUPS[0], { ...GROUPS[1], status: 'MACHINE_ON' }, GROUPS[2]]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(element.querySelector('[role="status"]').textContent.trim()).toBe(
+      'Maschine ist an',
+    );
+  });
+
+  it('moves between the entries with the arrow keys, Home and End', () => {
+    const menu = element.querySelector<HTMLElement>('[role="menu"]');
+    const press = (key: string) =>
+      menu.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+    entries()[0].focus();
+    press('ArrowDown');
+    expect(document.activeElement).toBe(entries()[1]);
+    press('End');
+    expect(document.activeElement).toBe(entries()[4]);
+    press('ArrowDown');
+    expect(document.activeElement).toBe(entries()[0]);
+    press('ArrowUp');
+    expect(document.activeElement).toBe(entries()[4]);
+    press('Home');
+    expect(document.activeElement).toBe(entries()[0]);
+  });
+
+  it('closes with the role of the entry chosen, or without one', async () => {
+    const modal = document.createElement('ion-modal');
+    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    (modal as unknown as { dismiss: typeof dismiss }).dismiss = dismiss;
+    modal.appendChild(element);
+
+    entries()[4].click();
+    await fixture.whenStable();
+    expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'DELETE');
+
+    element.querySelector<HTMLElement>('.close').click();
+    await fixture.whenStable();
+    expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
+  });
+});
+
+describe('ActionSheetComponent.pick', () => {
+  function fakeModal(role: string) {
+    const element = document.createElement('div');
+    const heading = document.createElement('h1');
+    heading.tabIndex = -1;
+    element.appendChild(heading);
+    document.body.appendChild(element);
+    return {
+      element,
+      heading,
+      present: jasmine.createSpy('present').and.resolveTo(),
+      onWillDismiss: jasmine.createSpy('onWillDismiss').and.resolveTo({ role }),
+      querySelector: (selector: string) => element.querySelector(selector),
+    };
+  }
+
+  afterEach(() => {
+    document.body
+      .querySelectorAll(':scope > div:has(> h1)')
+      .forEach((one) => one.remove());
+  });
+
+  it('opens a sheet from below on a phone and puts the focus on its title', async () => {
+    const modal = fakeModal('EDIT');
+    const modals = jasmine.createSpyObj<ModalController>('ModalController', {
+      create: Promise.resolve(modal as unknown as HTMLIonModalElement),
+    });
+    modal.present.and.callFake(() => {
+      expect(document.activeElement).not.toBe(modal.heading);
+      return Promise.resolve();
+    });
+
+    const role = await ActionSheetComponent.pick(modals, {
+      id: 'mill-actions',
+      title: 'Niche Zero',
+      groups: signal(GROUPS),
+      tablet: false,
+    });
+
+    expect(role).toBe('EDIT');
+    expect(document.activeElement).toBe(modal.heading);
+    const options = modals.create.calls.mostRecent().args[0];
+    expect(options.id).toBe('mill-actions');
+    expect(options.cssClass).toEqual(['bq-sheet', 'bq-action-sheet']);
+    expect(options.breakpoints).toEqual([0, 1]);
+    expect(options.initialBreakpoint).toBe(1);
+    expect(options.htmlAttributes).toEqual({ 'aria-label': 'Niche Zero' });
+    expect(options.componentProps).toEqual({
+      title: 'Niche Zero',
+      groups: jasmine.anything(),
+    });
+  });
+
+  it('is a dialog in the middle on a tablet', async () => {
+    const modal = fakeModal('backdrop');
+    const modals = jasmine.createSpyObj<ModalController>('ModalController', {
+      create: Promise.resolve(modal as unknown as HTMLIonModalElement),
+    });
+
+    const role = await ActionSheetComponent.pick(modals, {
+      id: 'mill-actions',
+      title: 'Niche Zero',
+      groups: signal(GROUPS),
+      tablet: true,
+    });
+
+    // Closed beside the sheet: no entry was chosen.
+    expect(role).toBeUndefined();
+    const options = modals.create.calls.mostRecent().args[0];
+    expect(options.breakpoints).toBeUndefined();
+    expect(options.initialBreakpoint).toBeUndefined();
+  });
+});
+
+describe('sheetGroupsOf', () => {
+  it('makes groups of entries with their counts written out, empty ones left out', () => {
+    expect(
+      sheetGroupsOf(
+        [
+          [{ role: 'EDIT', translationKey: 'EDIT', icon: 'pencil-outline' }],
+          [],
+          [
+            {
+              role: 'SHOW_BREWS',
+              translationKey: 'POPOVER_SHOW_BREWS',
+              icon: 'reorder-three-outline',
+              count: 1312,
+            },
+          ],
+        ],
+        (count) => `#${count}`,
+      ),
+    ).toEqual([
+      {
+        actions: [
+          { role: 'EDIT', translationKey: 'EDIT', icon: 'pencil-outline' },
+        ],
+      },
+      {
+        actions: [
+          {
+            role: 'SHOW_BREWS',
+            translationKey: 'POPOVER_SHOW_BREWS',
+            icon: 'reorder-three-outline',
+            count: '#1312',
+          },
+        ],
+      },
+    ]);
+  });
+});

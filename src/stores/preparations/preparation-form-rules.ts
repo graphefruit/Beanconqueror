@@ -5,6 +5,10 @@ import { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewPara
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationTool } from '../../interfaces/preparation/iPreparationTool';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import {
+  brewFieldSummary,
+  BrewFieldSummary,
+} from '../brews/brew-field-summary-rules';
 import { DeepReadonly } from '../core/read-only';
 import { isVessel, presetStyleOf, styleOf } from './preparation-type-rules';
 
@@ -30,6 +34,8 @@ export interface PreparationDraft {
   tools: IPreparationTool[];
   /** Only when adding; undefined leaves the fields as they are. */
   preset: CapturePreset | undefined;
+  /** Only when adding: the fields as changed on their page, instead of the preset's. */
+  fields?: OwnFields;
 }
 
 type FieldKey = keyof IManageBrewParameter;
@@ -38,7 +44,7 @@ type FieldKey = keyof IManageBrewParameter;
  * The fields a preset can switch, in the order of the brew form. Bean and
  * method are always recorded; `set_last_coffee_brew` is no field.
  */
-export const FORM_FIELDS: readonly FieldKey[] = [
+const FORM_FIELDS: readonly FieldKey[] = [
   'mill',
   'grind_size',
   'mill_speed',
@@ -142,51 +148,6 @@ export const CAPTURE_PRESETS: readonly CapturePreset[] = [
   'template',
 ];
 
-/** Fields a preset row names before "and 2 more fields". */
-const NAMED_FIELDS = 6;
-
-/**
- * A preset as its row tells it: the number of fields, the first six by name
- * and how many more. "As template" has no fields of its own.
- */
-export function presetSummary(
-  preset: CapturePreset,
-  style: PREPARATION_STYLE_TYPE,
-): { count: number | undefined; shown: FieldKey[]; more: number } {
-  if (preset === 'template') {
-    return { count: undefined, shown: [], more: 0 };
-  }
-  const fields = presetFields(preset, style);
-  return {
-    count: fields.length,
-    shown: fields.slice(0, NAMED_FIELDS),
-    more: Math.max(0, fields.length - NAMED_FIELDS),
-  };
-}
-
-/** Fields named after the style: bloom or pre-infusion, beverage or yield, pour method or pressure profile. */
-const NAMED_BY_STYLE: Partial<
-  Record<FieldKey, readonly PREPARATION_STYLE_TYPE[]>
-> = {
-  coffee_blooming_time: [PREPARATION_STYLE_TYPE.ESPRESSO],
-  brew_beverage_quantity: [PREPARATION_STYLE_TYPE.ESPRESSO],
-  pressure_profile: [
-    PREPARATION_STYLE_TYPE.ESPRESSO,
-    PREPARATION_STYLE_TYPE.POUR_OVER,
-  ],
-};
-
-/** Text key of the short name of a field, as the style calls it. */
-export function fieldNameKey(
-  key: FieldKey,
-  style: PREPARATION_STYLE_TYPE,
-): string {
-  const base = `PREPARATION_FORM_FIELD_${key.toUpperCase()}`;
-  return NAMED_BY_STYLE[key]?.includes(style)
-    ? `${base}_${style === PREPARATION_STYLE_TYPE.POUR_OVER ? 'POUR_OVER' : style}`
-    : base;
-}
-
 /** The form of a new method of `type`, named as the type is in the language. */
 export function newPreparationDraft(
   type: PREPARATION_TYPES,
@@ -284,37 +245,62 @@ export function toggledTool(
 }
 
 /**
- * Tool names to offer as chips: the current tools of other methods of the
- * same style, once each, without pots and carafes, which are the vessel of
- * a brew, and without those the method has.
+ * Tool names to suggest, best first: the current tools of other methods of
+ * the same style, once each, without pots and carafes, which are the vessel
+ * of a brew, and without those the method has. A tool used in more brews
+ * (`uses`, brews by tool uuid) comes first, then one more methods have; a
+ * name written in several ways takes the way used most.
  */
 export function toolSuggestions(
   style: PREPARATION_STYLE_TYPE,
   preparations: readonly {
     readonly type: PREPARATION_TYPES;
     readonly style_type?: PREPARATION_STYLE_TYPE;
-    readonly tools: readonly Pick<IPreparationTool, 'name' | 'archived'>[];
+    readonly tools: readonly Pick<
+      IPreparationTool,
+      'name' | 'archived' | 'config'
+    >[];
   }[],
   own: readonly Pick<IPreparationTool, 'name'>[],
+  uses: ReadonlyMap<string, number>,
 ): string[] {
-  const names: string[] = [];
+  const byName = new Map<
+    string,
+    { brews: number; methods: number; spellings: Map<string, number> }
+  >();
   for (const preparation of preparations) {
     if (styleOf(preparation) !== style) {
       continue;
     }
     for (const tool of preparation.tools) {
-      const taken = [...own, ...names.map((name) => ({ name }))];
+      const name = tool.name.trim();
       if (
-        !tool.archived &&
-        tool.name.trim() !== '' &&
-        !isVessel(tool.name) &&
-        !taken.some((other) => sameName(other.name, tool.name))
+        tool.archived ||
+        name === '' ||
+        isVessel(name) ||
+        own.some((other) => sameName(other.name, name))
       ) {
-        names.push(tool.name.trim());
+        continue;
       }
+      const key = name.toLowerCase();
+      const brews = uses.get(tool.config.uuid) ?? 0;
+      const entry = byName.get(key) ?? {
+        brews: 0,
+        methods: 0,
+        spellings: new Map<string, number>(),
+      };
+      entry.brews += brews;
+      entry.methods += 1;
+      entry.spellings.set(name, (entry.spellings.get(name) ?? 0) + brews);
+      byName.set(key, entry);
     }
   }
-  return names;
+  return [...byName.values()]
+    .sort((a, b) => b.brews - a.brews || b.methods - a.methods)
+    .map(({ spellings }) =>
+      [...spellings].reduce((best, next) => (next[1] > best[1] ? next : best)),
+    )
+    .map(([name]) => name);
 }
 
 /** A chip of a tool: pressed while the method has it. */
@@ -323,15 +309,11 @@ export interface ToolChip {
   readonly pressed: boolean;
 }
 
-/** The chips: the tools of the method in their order, then the suggestions. */
+/** The chips: the tools of the method in their order. */
 export function toolChips(
   tools: readonly Pick<IPreparationTool, 'name' | 'archived'>[],
-  suggestions: readonly string[],
 ): ToolChip[] {
-  return [
-    ...tools.map((tool) => ({ name: tool.name, pressed: !tool.archived })),
-    ...suggestions.map((name) => ({ name, pressed: false })),
-  ];
+  return tools.map((tool) => ({ name: tool.name, pressed: !tool.archived }));
 }
 
 /** A tool in the sheet of tools, with its brews; a suggestion has none. */
@@ -426,12 +408,12 @@ export function withStoredTools(
   return { ...draft, tools: [...tools, ...added] };
 }
 
-/** Up to this many offered tools show as chips; more as one row with a sheet. */
+/** Up to this many tools of a method show as chips; more as one row with a sheet. */
 export const TOOL_CHIPS_MAX = 6;
 
-/** How the form offers `offered` tools: chips, or one row "4 of 10: …". */
-export function toolLayout(offered: number): 'chips' | 'row' {
-  return offered <= TOOL_CHIPS_MAX ? 'chips' : 'row';
+/** How the form offers the `tools` of a method: chips, or one row "4 of 10: …". */
+export function toolLayout(tools: number): 'chips' | 'row' {
+  return tools <= TOOL_CHIPS_MAX ? 'chips' : 'row';
 }
 
 /** The row of many tools: how many are chosen of all offered, and which. */
@@ -468,7 +450,7 @@ function presetParameters(
   preset: CapturePreset,
   style: PREPARATION_STYLE_TYPE,
   template: FieldTemplate,
-): Partial<IPreparation> {
+): Partial<OwnFields> {
   if (preset === 'template') {
     return { use_custom_parameters: false };
   }
@@ -479,7 +461,7 @@ function presetParameters(
     visible_list_view_parameters: template.visible_list_view_parameters,
     repeat_coffee_parameters: template.repeat_coffee_parameters,
     brew_order: template.brew_order,
-  }) as Pick<IPreparation, keyof FieldTemplate>;
+  }) as unknown as Pick<IPreparation, keyof FieldTemplate>;
   const manage = sets.manage_parameters as unknown as Record<string, boolean>;
   const on = presetSet(preset, style);
   for (const key of [...FORM_FIELDS, ...ALWAYS]) {
@@ -490,11 +472,99 @@ function presetParameters(
   return { ...sets, use_custom_parameters: true };
 }
 
+/** The own fields of a method and whether it uses them. */
+export type OwnFields = Pick<
+  IPreparation,
+  keyof FieldTemplate | 'use_custom_parameters'
+>;
+
+const OWN_FIELDS: readonly (keyof OwnFields)[] = [
+  'use_custom_parameters',
+  'manage_parameters',
+  'default_last_coffee_parameters',
+  'visible_list_view_parameters',
+  'repeat_coffee_parameters',
+  'brew_order',
+];
+
+/** The draft with another preset, whose fields replace any changed ones. */
+export function withPreset(
+  draft: PreparationDraft,
+  preset: CapturePreset,
+): PreparationDraft {
+  return { ...draft, preset, fields: undefined };
+}
+
+/** A copy of the own fields of `preparation`, so later changes do not reach it. */
+export function ownFieldsOf(preparation: DeepReadonly<OwnFields>): OwnFields {
+  const fields = Object.fromEntries(
+    OWN_FIELDS.map((key) => [key, preparation[key]]),
+  );
+  return structuredClone(fields) as OwnFields;
+}
+
+/**
+ * The draft with the fields of `preparation` as the page of the fields left
+ * them while adding. Unchanged from `opened`, the draft keeps following its
+ * preset, which a new style then changes as it does without the page.
+ */
+export function withOwnFields(
+  draft: PreparationDraft,
+  preparation: DeepReadonly<OwnFields>,
+  opened: OwnFields,
+): PreparationDraft {
+  const fields = ownFieldsOf(preparation);
+  return JSON.stringify(fields) === JSON.stringify(opened)
+    ? draft
+    : { ...draft, fields };
+}
+
+/**
+ * What the form of a new method records with `preset` as `brewFieldSummary`
+ * counts it; "As template" counts the template's fields.
+ */
+export function presetFieldSummary(
+  preset: CapturePreset,
+  style: PREPARATION_STYLE_TYPE,
+  template: FieldTemplate,
+): BrewFieldSummary {
+  return ownFieldSummary(
+    presetParameters(preset, style, template),
+    style,
+    template,
+  );
+}
+
+/** What the form of the new method of `draft` records. */
+export function draftFieldSummary(
+  draft: PreparationDraft,
+  template: FieldTemplate,
+): BrewFieldSummary {
+  return draft.fields
+    ? ownFieldSummary(draft.fields, draft.style_type, template)
+    : presetFieldSummary(
+        draft.preset ?? 'template',
+        draft.style_type,
+        template,
+      );
+}
+
+function ownFieldSummary(
+  fields: Partial<OwnFields>,
+  style: PREPARATION_STYLE_TYPE,
+  template: FieldTemplate,
+): BrewFieldSummary {
+  return brewFieldSummary(
+    fields.use_custom_parameters === true ? (fields as OwnFields) : template,
+    style === PREPARATION_STYLE_TYPE.ESPRESSO,
+  );
+}
+
 /**
  * The method "Save" stores: `base` (the stored method, a copy, or a new
  * method) with the fields of the form, so fields the form does not show stay
  * as they are. A preset chosen when adding sets the own fields once from
- * `template`.
+ * `template`, unless they were changed on their page.
  */
 export function savedPreparation(
   draft: PreparationDraft,
@@ -508,8 +578,10 @@ export function savedPreparation(
     type: draft.type,
     style_type: draft.style_type,
     tools: structuredClone(draft.tools),
-    ...(draft.preset === undefined
-      ? {}
-      : presetParameters(draft.preset, draft.style_type, template)),
+    ...(draft.fields
+      ? structuredClone(draft.fields)
+      : draft.preset === undefined
+        ? {}
+        : presetParameters(draft.preset, draft.style_type, template)),
   };
 }

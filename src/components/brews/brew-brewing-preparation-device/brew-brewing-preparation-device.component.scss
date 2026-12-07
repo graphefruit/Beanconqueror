@@ -112,9 +112,17 @@
   }
 }
 
-/* The machine group of the brew form (K6): a section title over a card of rows. */
+/* The machine group of the brew form (V5 T6): a card of rows, its name the
+   first line, as far from the cards around it as they are from each other. */
 :host .sanremo-group {
-  padding-bottom: var(--bq-space-2);
+  .sanremo-name {
+    margin: 0;
+    padding: var(--bq-space-3) var(--bq-card-pad) 0;
+    font-size: var(--bq-type-caption);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
 
   ion-item {
     margin-inline: 0;

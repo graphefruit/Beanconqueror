@@ -48,7 +48,10 @@ describe('PreparationFormComponent', () => {
   let create: jasmine.Spy;
   let modalDismiss: jasmine.Spy;
   let trackEvent: jasmine.Spy;
+  let storedBrewsOf: jasmine.Spy;
   let entries: ReturnType<typeof signal<IPreparation[]>>;
+  let settings: Settings;
+  let helper: Record<string, unknown>;
 
   const element = () => fixture.nativeElement as HTMLElement;
   const text = (selector: string) =>
@@ -98,6 +101,9 @@ describe('PreparationFormComponent', () => {
     create = jasmine.createSpy('create');
     modalDismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     trackEvent = jasmine.createSpy('trackEvent');
+    settings = new Settings();
+    helper = {};
+    storedBrewsOf = jasmine.createSpy('storedBrewsOf').and.returnValue([]);
     entries = signal([
       storedPreparation('v60', {
         name: 'V60 02',
@@ -136,10 +142,10 @@ describe('PreparationFormComponent', () => {
         { provide: PreparationCommands, useValue: {} },
         {
           provide: SettingsStore,
-          useValue: { settings: () => new Settings() },
+          useValue: { settings: () => settings },
         },
-        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
-        { provide: UIPreparationHelper, useValue: {} },
+        { provide: BrewUsageStore, useValue: { storedBrewsOf } },
+        { provide: UIPreparationHelper, useValue: helper },
         { provide: UIImage, useValue: {} },
         { provide: UIToast, useValue: {} },
         { provide: UIAlert, useValue: {} },
@@ -160,13 +166,14 @@ describe('PreparationFormComponent', () => {
     it('is "New method" with type and style first and asks what it records', () => {
       show({ type: PREPARATION_TYPES.V60 });
 
-      expect(text('[role="heading"]')).toBe('New method');
+      expect(text('[role="heading"]')).toBe('New preparation');
       expect(order()).toEqual([
         'Type',
         'Name',
-        'Accessories',
         'What do you record?',
+        'Accessories',
         'Photo',
+        'Note',
       ]);
       expect(
         element()
@@ -176,27 +183,192 @@ describe('PreparationFormComponent', () => {
       expect(trackEvent).toHaveBeenCalledWith('PREPARATION', 'ADD_TYPE');
     });
 
-    it('names each preset with its fields, the essentials chosen', () => {
+    it('names each preset with the number of its fields, the essentials chosen', () => {
       show({ type: PREPARATION_TYPES.V60 });
       const radios = [...element().querySelectorAll('ion-radio')];
+      const template = Object.entries(new Settings().manage_parameters).filter(
+        ([key, on]) => on && key !== 'set_last_coffee_brew',
+      ).length;
 
+      // Bean and method count, as everywhere a number of fields shows.
       expect(radios.map((radio) => radio.getAttribute('aria-label'))).toEqual([
-        'The essentials, 8 fields: Grinder, Grind size, Dose, Water amount, Temperature, Brew time, and 2 more fields',
-        jasmine.stringMatching(/^To brew again, 13 fields: /),
-        jasmine.stringMatching(/^Measure everything, \d+ fields: /),
-        'As template: Applies to new methods.',
+        'The essentials, 10 fields',
+        'To brew again, 15 fields',
+        jasmine.stringMatching(/^Measure everything, \d+ fields$/),
+        `As template, ${template} fields`,
       ]);
       expect(form().draft().preset).toBe('minimal');
     });
 
-    it('offers the accessories of methods of the same style as chips after the add chip', () => {
+    it('sums up the fields of the chosen preset below it and moves with the choice', async () => {
+      settings.manage_parameters.set_last_coffee_brew = true;
+      show({ type: PREPARATION_TYPES.V60 });
+      const overview = () =>
+        element().querySelector<HTMLElement>('#preparation-form-overview');
+      const previous = () =>
+        overview().closest('ion-item')?.previousElementSibling;
+
+      expect(
+        previous()?.querySelector<HTMLIonRadioElement>('ion-radio')?.value,
+      ).toBe('minimal');
+      expect(overview().getAttribute('aria-label')).toBe(
+        'Fields and hints, 10 fields · 7 preset: Bean Type, Ground Coffee (gr), Grinder, Grind Setting, Brew Temperature, Time, Amount of water',
+      );
+      expect(overview().getAttribute('aria-haspopup')).toBe('dialog');
+
+      (
+        fixture.componentInstance as unknown as {
+          setPreset(preset: string): void;
+        }
+      ).setPreset('template');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(
+        previous()?.querySelector<HTMLIonRadioElement>('ion-radio')?.value,
+      ).toBe('template');
+    });
+
+    it('opens the fields of the new method and takes what was changed there', async () => {
+      const editCustomParameters = jasmine
+        .createSpy('editCustomParameters')
+        .and.callFake(
+          (
+            _shown: unknown,
+            adding: { manage_parameters: { tds: boolean } },
+          ) => {
+            adding.manage_parameters.tds = true;
+            return Promise.resolve();
+          },
+        );
+      helper.editCustomParameters = editCustomParameters;
+      show({ type: PREPARATION_TYPES.V60 });
+
+      await click('#preparation-form-overview');
+
+      const [shown, adding] = editCustomParameters.calls.mostRecent().args as [
+        unknown,
+        unknown,
+      ];
+      expect(adding).toBe(shown);
+      expect(form().draft().fields?.manage_parameters.tds).toBeTrue();
+      expect(text('#preparation-form-overview .value')).toBe(
+        '11 fields · none preset',
+      );
+    });
+
+    it('asks before another preset replaces the fields changed on their page', async () => {
+      helper.editCustomParameters = (
+        _shown: unknown,
+        adding: { manage_parameters: { tds: boolean } },
+      ) => {
+        adding.manage_parameters.tds = true;
+        return Promise.resolve();
+      };
+      const ask = jasmine
+        .createSpy('showConfirmWithYesNoTranslation')
+        .and.resolveTo('NO');
+      (
+        TestBed.inject(UIAlert) as unknown as {
+          showConfirmWithYesNoTranslation: jasmine.Spy;
+        }
+      ).showConfirmWithYesNoTranslation = ask;
+      show({ type: PREPARATION_TYPES.V60 });
+      await click('#preparation-form-overview');
+      const setPreset = (preset: string) =>
+        (
+          fixture.componentInstance as unknown as {
+            setPreset(preset: string): Promise<void>;
+          }
+        ).setPreset(preset);
+
+      await setPreset('all');
+
+      expect(ask).toHaveBeenCalledOnceWith(
+        'PREPARATION_FORM_PRESET_REPLACE_FIELDS',
+        undefined,
+        'PREPARATION_FORM_PRESET_REPLACE',
+        'CANCEL',
+        true,
+      );
+      expect(form().draft().preset).toBe('minimal');
+      expect(form().draft().fields?.manage_parameters.tds).toBeTrue();
+      expect(
+        element().querySelector<HTMLIonRadioGroupElement>('ion-radio-group')
+          ?.value,
+      ).toBe('minimal');
+
+      ask.and.resolveTo('YES');
+      await setPreset('all');
+
+      expect(form().draft().preset).toBe('all');
+      expect(form().draft().fields).toBeUndefined();
+    });
+
+    it('suggests the accessories of methods of the same style above the add chip', () => {
+      show({ type: PREPARATION_TYPES.ORIGAMI });
+      const line = element().querySelector(
+        'app-multi-chip-group [aria-label^="Suggestions for "]',
+      );
+
+      expect(line?.getAttribute('aria-label')).toBe(
+        `Suggestions for ${form().draft().name}`,
+      );
+      expect(
+        [...(line?.querySelectorAll('button') ?? [])].map((button) =>
+          button.getAttribute('aria-label'),
+        ),
+      ).toEqual(['Add Paper', 'Add Melodrip']);
+      expect(
+        [
+          ...element().querySelectorAll('app-multi-chip-group .chips button'),
+        ].map((chip) => chip.textContent?.trim()),
+      ).toEqual(['Add accessory']);
+    });
+
+    it('suggests the accessory brewed most with the other methods first', () => {
+      // Paper hangs first, Melodrip of the Kalita made more brews.
+      storedBrewsOf.and.callFake((_field: string, uuid: string) =>
+        uuid === 'kalita'
+          ? [
+              {
+                method_of_preparation: 'kalita',
+                method_of_preparation_tools: ['t3'],
+              },
+            ]
+          : [],
+      );
       show({ type: PREPARATION_TYPES.ORIGAMI });
 
       expect(
-        [...element().querySelectorAll('app-multi-chip-group button')].map(
-          (chip) => chip.textContent?.trim(),
+        [
+          ...element().querySelectorAll(
+            'app-multi-chip-group [aria-label^="Suggestions for "] button',
+          ),
+        ].map((button) => button.getAttribute('aria-label')),
+      ).toEqual(['Add Melodrip', 'Add Paper']);
+    });
+
+    it('adds a suggested accessory as a chosen chip', async () => {
+      show({ type: PREPARATION_TYPES.ORIGAMI });
+
+      await click('app-multi-chip-group [aria-label="Add Melodrip"]');
+
+      expect(
+        form()
+          .draft()
+          .tools.map((t) => t.name),
+      ).toEqual(['Melodrip']);
+      expect(
+        element()
+          .querySelector('app-multi-chip-group [data-chip="Melodrip"]')
+          ?.getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(
+        element().querySelector(
+          'app-multi-chip-group [aria-label="Add Melodrip"]',
         ),
-      ).toEqual(['Add accessory', 'Paper', 'Melodrip']);
+      ).toBeNull();
     });
 
     it('goes on with connecting a machine', () => {
@@ -248,7 +420,7 @@ describe('PreparationFormComponent', () => {
       show({ type: PREPARATION_TYPES.ORIGAMI });
       sheetAnswers({ chosen: ['Melodrip', 'Kettle'] });
 
-      await click('app-multi-chip-group button');
+      await click('app-multi-chip-group .add');
 
       expect(create.calls.mostRecent().args[0]).toEqual(
         jasmine.objectContaining({ component: ChoiceMultiSheetComponent }),
@@ -273,7 +445,7 @@ describe('PreparationFormComponent', () => {
     it('is "Edit method" with name, photo, note, type, accessories and fields', () => {
       show({ preparation: entries()[0] });
 
-      expect(text('[role="heading"]')).toBe('Edit method');
+      expect(text('[role="heading"]')).toBe('Edit preparation');
       expect(
         element()
           .querySelector('ion-buttons ion-button')
@@ -289,11 +461,37 @@ describe('PreparationFormComponent', () => {
       ]);
       expect(text('#preparation-form-fields .value')).toBe('As template');
       expect(
-        [...element().querySelectorAll('app-multi-chip-group button')].map(
-          (chip) => chip.getAttribute('aria-pressed'),
-        ),
-      ).toEqual([null, 'true', 'false', 'false']);
+        [
+          ...element().querySelectorAll('app-multi-chip-group .chips button'),
+        ].map((chip) => chip.getAttribute('aria-pressed')),
+      ).toEqual([null, 'true', 'false']);
       expect(trackEvent).toHaveBeenCalledWith('PREPARATION', 'EDIT');
+    });
+
+    it('keeps the focus on the accessories when a taken suggestion makes them one row', async () => {
+      entries.update(([v60, ...rest]) => [
+        {
+          ...v60,
+          tools: ['Paper', 'Cloth', 'Kettle', 'Scale', 'Timer', 'Dripper'].map(
+            (name, index) => tool(name, `own${index}`),
+          ),
+        },
+        ...rest,
+      ]);
+      show({ preparation: entries()[0] });
+
+      await click('app-multi-chip-group [aria-label="Add Melodrip"]');
+      // Ionic renders the new row a few frames later.
+      for (
+        let frame = 0;
+        frame < 30 && document.activeElement?.id !== 'preparation-form-tools';
+        frame++
+      ) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+
+      expect(form().draft().tools.length).toBe(7);
+      expect(document.activeElement?.id).toBe('preparation-form-tools');
     });
 
     it('takes over what the page of accessories stored', async () => {

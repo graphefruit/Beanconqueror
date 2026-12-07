@@ -1,0 +1,80 @@
+// The buttons of an opened card (V5 T1): outlined pills 40 high, 15/500,
+// then the round "…" of 40 at the end of the line; 8 apart, no lines. Each
+// keeps a touch target of 44.
+.actions {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bq-space-2);
+}
+
+.pill,
+.more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  // 40 that grows with the text only, not twice through rem (V5 T1: 46 at
+  // the largest text).
+  min-height: 40px;
+  border: 1px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  cursor: pointer;
+
+  // The touch target reaches 44 where the button is lower.
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: max(var(--bq-touch-target), 100%);
+    transform: translateY(-50%);
+  }
+
+  &:active {
+    background: var(--bq-surface-mid);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.pill {
+  padding: var(--bq-space-1) var(--bq-space-4);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.more {
+  flex: none;
+  width: 40px;
+  margin-inline-start: auto;
+  padding: 0;
+
+  ion-icon {
+    font-size: 1.375rem;
+    color: inherit;
+  }
+}
+
+// Large text (from about 150 % at 320 pt): "Edit" over the full width, the
+// main action and "…" below it.
+@container (max-width: 12.5em) {
+  .pill:first-child {
+    flex-basis: 100%;
+  }
+
+  .pill:nth-child(2) {
+    flex: 1;
+  }
+}

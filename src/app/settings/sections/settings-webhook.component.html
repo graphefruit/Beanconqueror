@@ -1,42 +1,20 @@
-<app-section-title>{{ "PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION" | translate }}</app-section-title>
+<app-section-title>{{ "DEVICES.SECTION.CONNECTION" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-toggle id="webhook.active" justify="space-between" [checked]="settings().brew_by_weight_webhook.active"
       (ionChange)="editor.change({ brew_by_weight_webhook: { active: $event.detail.checked } })">
       <span class="field-label">{{ "BREW_BY_WEIGHT_WEBHOOK.ACTIVATE" | translate }}</span>
+      <!-- What it is for (V5 T7 point 8); where it stays out is said under its stop. -->
       <p class="bq-state">{{ "BREW_BY_WEIGHT_WEBHOOK.ACTIVATE_TOOLTIP" | translate }}</p>
     </ion-toggle>
   </ion-item>
   @if (settings().brew_by_weight_webhook.active) {
-  <!-- Pre-fills the beverage quantity of each shot. -->
-  <ion-item>
-    <ion-input id="webhook.defaultTargetWeight" labelPlacement="stacked"
-      [label]="'BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT' | translate"
-      [ngModel]="settings().brew_by_weight_webhook.defaultTargetWeight" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ brew_by_weight_webhook: { defaultTargetWeight: $event } })"
-      name="brew_by_weight_webhook_default_target"
-      inputmode="decimal" type="text" remove-empty-number prevent-characters>
-      <ion-note slot="helper">{{ "BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT_TOOLTIP" | translate }}</ion-note>
-    </ion-input>
-  </ion-item>
-  <ion-item>
-    <ion-toggle id="webhook.predictiveMode" justify="space-between" [checked]="settings().brew_by_weight_webhook.predictiveMode"
-      (ionChange)="editor.change({ brew_by_weight_webhook: { predictiveMode: $event.detail.checked } })">
-      <span class="field-label">{{ "BREW_BY_WEIGHT_WEBHOOK.PREDICTIVE_MODE" | translate }}</span>
-      <p class="bq-state">{{ "BREW_BY_WEIGHT_WEBHOOK.PREDICTIVE_MODE_TOOLTIP" | translate }}</p>
-    </ion-toggle>
-  </ion-item>
   <ion-item>
     <ion-input id="webhook.url" labelPlacement="stacked" [label]="'BREW_BY_WEIGHT_WEBHOOK.URL' | translate" (ionBlur)="normalizeUrl()"
       [ngModel]="settings().brew_by_weight_webhook.url" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ brew_by_weight_webhook: { url: $event } })"
       name="brew_by_weight_webhook_url"
       [placeholder]="'BREW_BY_WEIGHT_WEBHOOK.URL_PLACEHOLDER' | translate"
       spellcheck="false" autocapitalize="none" type="url" />
-  </ion-item>
-  <ion-item lines="none">
-    <ion-button class="bq-secondary" fill="outline" (click)="testWebhook()">
-      <ion-icon aria-hidden="true" name="flash-outline" slot="start" />
-      {{ "BREW_BY_WEIGHT_WEBHOOK.TEST" | translate }}
-    </ion-button>
   </ion-item>
   <ion-item>
     <app-choice-row controlId="webhook.authType" [label]="'BREW_BY_WEIGHT_WEBHOOK.AUTH_TYPE' | translate"
@@ -84,3 +62,43 @@
   }
   }
 </ion-list>
+@if (settings().brew_by_weight_webhook.active) {
+<!-- Below the card, as in the concept (V5 T7). -->
+<div class="webhook-test">
+  <ion-button class="bq-secondary" fill="outline" (click)="testWebhook()">
+    <ion-icon aria-hidden="true" name="flash-outline" slot="start" />
+    {{ "BREW_BY_WEIGHT_WEBHOOK.TEST" | translate }}
+  </ion-button>
+</div>
+
+<app-section-title>{{ "PREPARATION_MACHINE_STOP_AT_WEIGHT" | translate }}</app-section-title>
+<ion-list class="bq-rows" inset>
+  <ion-item>
+    <div class="bq-stepper-row">
+      <span class="bq-stepper-label">{{ "BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT" | translate }}</span>
+      <app-stepper class="outline" controlId="webhook.defaultTargetWeight"
+        [label]="'BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT' | translate"
+        unit="g" [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS' | translate" [min]="1" [max]="200" [step]="0.5" [fixedDecimals]="true"
+        [value]="targetWeight().value" [off]="targetWeight().off"
+        (valueChange)="editor.change({ brew_by_weight_webhook: { defaultTargetWeight: $event ?? 0 } })" (announce)="announce($event)" />
+      <p class="bq-stepper-hint">{{ "BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT_TOOLTIP" | translate }}</p>
+    </div>
+  </ion-item>
+  <ion-item lines="none">
+    <ion-toggle id="webhook.predictiveMode" justify="space-between" [checked]="settings().brew_by_weight_webhook.predictiveMode"
+      (ionChange)="editor.change({ brew_by_weight_webhook: { predictiveMode: $event.detail.checked } })">
+      <span class="field-label">{{ "BREW_BY_WEIGHT_WEBHOOK.PREDICTIVE_MODE" | translate }}</span>
+      <p class="bq-state">{{ "BREW_BY_WEIGHT_WEBHOOK.PREDICTIVE_MODE_TOOLTIP" | translate }}</p>
+    </ion-toggle>
+  </ion-item>
+</ion-list>
+<p class="webhook-note">{{ "BREW_BY_WEIGHT_WEBHOOK.NOT_FIRING" | translate }}</p>
+@if (settings().brew_by_weight_webhook.predictiveMode) {
+<!-- What the predictive stop learned so far; the focus comes here after Reset. -->
+<app-lag-card class="webhook-lag" cardId="webhook" tabindex="-1"
+  [title]="'PREPARATION_MACHINE_LAG_SHORT' | translate: { seconds: lagSeconds() }"
+  [origin]="'BREW_BY_WEIGHT_WEBHOOK.LAG_HINT' | translate"
+  [resetLabel]="lagChanged() ? ('PREPARATION_MACHINE_LAG_RESET' | translate: { seconds: resetSeconds() }) : ''"
+  (resetTapped)="resetLag()" />
+}
+}

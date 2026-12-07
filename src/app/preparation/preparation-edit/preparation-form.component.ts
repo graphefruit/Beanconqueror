@@ -6,6 +6,7 @@ import {
   computed,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   OnInit,
@@ -43,6 +44,7 @@ import { closeOutline, flashOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { storedOrReported } from '../../../classes/storedOrReported';
@@ -74,6 +76,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIImage } from '../../../services/uiImage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
+import { brewFieldSummary } from '../../../stores/brews/brew-field-summary-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
@@ -81,12 +84,12 @@ import { ownFieldCount } from '../../../stores/preparations/preparation-detail-r
 import {
   CAPTURE_PRESETS,
   CapturePreset,
-  fieldNameKey,
-  FORM_FIELDS,
+  draftFieldSummary,
   newPreparationDraft,
+  ownFieldsOf,
   PreparationDraft,
   preparationDraft,
-  presetSummary,
+  presetFieldSummary,
   savedPreparation,
   toggledTool,
   toolChips,
@@ -95,6 +98,8 @@ import {
   toolSuggestions,
   toolSummary,
   withChosenTools,
+  withOwnFields,
+  withPreset,
   withStoredTools,
   withType,
 } from '../../../stores/preparations/preparation-form-rules';
@@ -102,13 +107,18 @@ import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import {
   preparationIcon,
   toolUses,
+  toolUsesAcross,
 } from '../../../stores/preparations/preparation-rules';
 import {
   duplicatePreparation,
   machineLink,
 } from '../../../stores/preparations/preparation-type-rules';
-import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import {
+  PreparationStore,
+  toLegacyPreparation,
+} from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { whenShown } from '../../settings/group/focus-setting';
 import { PreparationAddComponent } from '../preparation-add/preparation-add.component';
 import { PreparationToolsComponent } from '../preparation-tools/preparation-tools.component';
 
@@ -121,6 +131,9 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
 
 /** Names of a tool row before "…". */
 const SUMMARY_NAMES = 3;
+
+/** The names of the fields, as the brew form shows them. */
+const FIELD_LABELS = new OrderBrewParameter();
 
 /**
  * One form for adding, editing and duplicating a preparation method (V4
@@ -168,6 +181,7 @@ const SUMMARY_NAMES = 3;
 })
 export class PreparationFormComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   // Not `modal`: Ionic reserves that name on the component of a modal.
   private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly modalController = inject(ModalController);
@@ -281,16 +295,39 @@ export class PreparationFormComponent implements OnInit {
   private readonly storedIds = computed(
     () => new Set((this.stored()?.tools ?? []).map((tool) => tool.config.uuid)),
   );
-  private readonly suggestions = computed(() => {
+  /** The other methods and, by tool, the brews made with it. */
+  private readonly others = computed(() => {
     const uuid = this.preparation()?.config.uuid;
-    return toolSuggestions(
-      this.draft().style_type,
-      this.preparations.entries().filter((entry) => entry.config.uuid !== uuid),
-      this.draft().tools,
+    const methods = this.preparations
+      .entries()
+      .filter((entry) => entry.config.uuid !== uuid);
+    const uses = toolUsesAcross(methods, (method) =>
+      this.usage.storedBrewsOf('method_of_preparation', method),
     );
+    return { methods, uses };
   });
-  protected readonly chips = computed(() =>
-    toolChips(this.draft().tools, this.suggestions()),
+  private readonly suggestions = computed(() =>
+    toolSuggestions(
+      this.draft().style_type,
+      this.others().methods,
+      this.draft().tools,
+      this.others().uses,
+    ),
+  );
+  protected readonly chips = computed(() => toolChips(this.draft().tools));
+  protected readonly suggestedTools = computed(() =>
+    this.suggestions().map((name) => ({
+      name,
+      say: this.translate.instant('PREPARATION_FORM_TOOLS_SUGGESTION_SAY', {
+        name,
+      }) as string,
+    })),
+  );
+  protected readonly suggestedToolsLabel = computed(
+    () =>
+      this.translate.instant('PREPARATION_FORM_TOOLS_SUGGESTED', {
+        name: this.draft().name.trim() || this.typeName(),
+      }) as string,
   );
   protected readonly toolsAsRow = computed(
     () => toolLayout(this.chips().length) === 'row',
@@ -319,60 +356,49 @@ export class PreparationFormComponent implements OnInit {
       : 'PREPARATION_FORM_EDIT_TITLE',
   );
 
-  /** The rows of "What do you record?". */
+  /** The rows of "What do you record?": each preset with its fields. */
   protected readonly presets = computed(() => {
     const style = this.draft().style_type;
-    const list = new Intl.ListFormat(this.translate.getCurrentLang() ?? 'en', {
-      type: 'conjunction',
-    });
+    const template = this.settings.settings();
     return CAPTURE_PRESETS.map((preset) => {
-      const summary = presetSummary(preset, style);
-      const title = this.translate.instant(
-        `PREPARATION_FORM_PRESET_${preset.toUpperCase()}`,
-      ) as string;
-      const count =
-        summary.count === undefined
-          ? ''
-          : (this.translate.instant('PREPARATION_FORM_PRESET_COUNT', {
-              count: summary.count,
-            }) as string);
-      const names = summary.shown.map(
-        (key) => this.translate.instant(fieldNameKey(key, style)) as string,
-      );
-      if (summary.more > 0) {
-        names.push(
-          this.translate.instant(
-            summary.more === 1
-              ? 'PREPARATION_FORM_FIELDS_MORE_ONE'
-              : 'PREPARATION_FORM_FIELDS_MORE',
-            { count: summary.more },
-          ) as string,
-        );
-      }
-      const sub =
-        summary.count === undefined
-          ? (this.translate.instant(
-              'PREPARATION_FORM_PRESET_TEMPLATE_HINT',
-            ) as string)
-          : list.format(names);
-      return {
-        value: preset,
-        title,
-        count,
-        sub,
-        say: count ? `${title}, ${count}: ${sub}` : `${title}: ${sub}`,
-      };
+      const title = this.t(`PREPARATION_FORM_PRESET_${preset.toUpperCase()}`);
+      const count = this.t('PREPARATION_FORM_PRESET_COUNT', {
+        count: presetFieldSummary(preset, style, template).inForm,
+      });
+      return { value: preset, title, count, say: `${title}, ${count}` };
     });
   });
 
-  /** "12 of 24 in the form", or "As template". */
+  /** "Fields and hints" below the chosen preset: its fields and the preset ones. */
+  protected readonly overview = computed(() => {
+    const summary = draftFieldSummary(this.draft(), this.settings.settings());
+    const prefilled = summary.prefilled.length;
+    const counts = this.t(
+      prefilled > 0
+        ? 'PREPARATION_FORM_FIELDS_SUMMARY'
+        : 'PREPARATION_FORM_FIELDS_SUMMARY_NONE',
+      { count: summary.inForm, prefilled },
+    );
+    const names = summary.prefilled
+      .map((key) => this.t(FIELD_LABELS.getLabel(key)))
+      .join(', ');
+    const title = this.t('PREPARATION_DETAIL_FIELDS_SECTION');
+    return {
+      counts,
+      names,
+      say: names ? `${title}, ${counts}: ${names}` : `${title}, ${counts}`,
+    };
+  });
+
+  /** "14 of 25 in the form", or "As template". */
   protected readonly fieldsValue = computed(() => {
-    const count = ownFieldCount(this.stored() ?? this.base());
+    const method = this.stored() ?? this.base();
+    const count = ownFieldCount(method);
     return count === undefined
       ? (this.translate.instant('PREPARATION_FORM_FIELDS_TEMPLATE') as string)
       : (this.translate.instant('PREPARATION_FORM_FIELDS_COUNT', {
           count,
-          total: FORM_FIELDS.length,
+          total: brewFieldSummary(method, false).total,
         }) as string);
   });
 
@@ -425,6 +451,10 @@ export class PreparationFormComponent implements OnInit {
     close: () => this.leave(false),
   });
 
+  private t(key: string, params?: object): string {
+    return this.translate.instant(key, params) as string;
+  }
+
   public constructor() {
     addIcons({ closeOutline, flashOutline });
     // Beside the type grid the form is no modal of its own, so nothing
@@ -469,13 +499,61 @@ export class PreparationFormComponent implements OnInit {
   }
 
   protected toggleTool(name: string): void {
-    this.draft.update((draft) =>
+    this.changeTools((draft) =>
       toggledTool(draft, name, this.storedIds(), newConfig),
     );
   }
 
-  protected setPreset(preset: CapturePreset): void {
-    this.draft.update((draft) => ({ ...draft, preset }));
+  /**
+   * Changes the tools. When the chips give way to one row, the chip that had
+   * the focus is gone, so the row takes it.
+   */
+  private changeTools(
+    change: (draft: PreparationDraft) => PreparationDraft,
+  ): void {
+    const wasRow = this.toolsAsRow();
+    this.draft.update(change);
+    if (!wasRow && this.toolsAsRow()) {
+      afterNextRender(() => void this.focusToolsRow(), {
+        injector: this.injector,
+      });
+    }
+  }
+
+  /** The new row takes focus once Ionic has rendered its item. */
+  private async focusToolsRow(): Promise<void> {
+    const row = this.host.nativeElement.querySelector<HTMLElement>(
+      '#preparation-form-tools',
+    );
+    if (row) {
+      await whenShown(row);
+      row.focus();
+    }
+  }
+
+  /** Fields changed on their page are replaced only on "Replace". */
+  protected async setPreset(preset: CapturePreset): Promise<void> {
+    if (this.draft().fields) {
+      const answer = await this.uiAlert.showConfirmWithYesNoTranslation(
+        'PREPARATION_FORM_PRESET_REPLACE_FIELDS',
+        undefined,
+        'PREPARATION_FORM_PRESET_REPLACE',
+        'CANCEL',
+        true,
+      );
+      if (answer !== 'YES') {
+        // The radio the user tapped is checked already.
+        const group =
+          this.host.nativeElement.querySelector<HTMLIonRadioGroupElement>(
+            '#preparation-form-presets',
+          );
+        if (group) {
+          group.value = this.draft().preset;
+        }
+        return;
+      }
+    }
+    this.draft.update((draft) => withPreset(draft, preset));
   }
 
   protected async changeType(): Promise<void> {
@@ -567,7 +645,7 @@ export class PreparationFormComponent implements OnInit {
       },
     );
     if (result) {
-      this.draft.update((draft) =>
+      this.changeTools((draft) =>
         withChosenTools(draft, result.chosen, this.storedIds(), newConfig),
       );
     }
@@ -602,8 +680,22 @@ export class PreparationFormComponent implements OnInit {
     this.focusRow('preparation-form-tools-manage');
   }
 
-  /** The fields of a stored method; their dialog saves them itself. */
+  /**
+   * The fields of a stored method, whose dialog saves them itself; while
+   * adding, those of the new method, which the dialog changes in place and
+   * "Save" stores.
+   */
   protected async editFields(): Promise<void> {
+    if (this.mode() === 'new') {
+      const adding = toLegacyPreparation(
+        savedPreparation(this.draft(), this.base(), this.settings.settings()),
+      );
+      const opened = ownFieldsOf(adding);
+      await this.uiPreparationHelper.editCustomParameters(adding, adding);
+      this.draft.update((draft) => withOwnFields(draft, adding, opened));
+      this.focusRow('preparation-form-overview');
+      return;
+    }
     const stored = this.stored();
     if (!stored) {
       return;

@@ -1063,8 +1063,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Inserisci il peso finale dell'estrazione",
             "LAST_SHOT": "Ultimo caffè",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode funziona solo con una bilancia collegata",
-            "WE_COULD_NOT_CONNECT": "Impossibile connettersi alla macchina",
-            "BREW_BY_WEIGHT_HINT": "Il volume programmato in ml deve essere superiore al peso target in grammi affinché l'estrazione si fermi correttamente. Altrimenti, regolare il volume in ml."
+            "WE_COULD_NOT_CONNECT": "Impossibile connettersi alla macchina"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino"

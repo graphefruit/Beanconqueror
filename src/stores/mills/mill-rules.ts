@@ -5,6 +5,7 @@ import { EquipmentUsage } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { parseGrind } from './grind-scale';
+import { nameMatches } from './mill-models';
 
 /** Rules about grinders for new code, as pure functions of store data. */
 
@@ -27,6 +28,72 @@ export function millLists<M extends MillFields>(
     open: byName.filter((mill) => mill.finished === false),
     archive: byName.filter((mill) => mill.finished === true),
   };
+}
+
+/** The grinders whose name has a word starting with `query`. */
+export function millMatches<M extends Pick<DeepReadonly<IMill>, 'name'>>(
+  mills: readonly M[],
+  query: string,
+): readonly M[] {
+  return query.trim() === ''
+    ? mills
+    : mills.filter((mill) => nameMatches(mill.name ?? '', query));
+}
+
+/** A row of the grinder page: a grinder, or the way to the archive. */
+export type MillRow<M> =
+  | { readonly kind: 'card'; readonly key: string; readonly mill: M }
+  | {
+      readonly kind: 'archiveHead' | 'archiveRow';
+      readonly key: string;
+      readonly count: number;
+    };
+
+/**
+ * The rows of the grinder page (V5 T10) for the grinders found by `query`:
+ * the current ones, ending with the row of the archive while there is one
+ * and `archive` shows it; while searching, the archived hits under their
+ * head instead, as the search finds every grinder (V5-11). The archive
+ * under its head.
+ */
+export function millRows<
+  M extends Pick<DeepReadonly<IMill>, 'name'> & {
+    readonly config: { readonly uuid: string };
+  },
+>(
+  lists: Readonly<Record<MillSegment, readonly M[]>>,
+  segment: MillSegment,
+  query: string,
+  archive: boolean,
+): MillRow<M>[] {
+  const cards = (mills: readonly M[]) =>
+    mills.map((mill): MillRow<M> => ({
+      kind: 'card',
+      key: mill.config.uuid,
+      mill,
+    }));
+  const head = (count: number): MillRow<M> => ({
+    kind: 'archiveHead',
+    key: 'archive-head',
+    count,
+  });
+  const shown = millMatches(lists[segment], query);
+  if (segment === 'archive') {
+    return [head(shown.length), ...cards(shown)];
+  }
+  if (!archive) {
+    return cards(shown);
+  }
+  if (query.trim() !== '') {
+    const hits = millMatches(lists.archive, query);
+    return hits.length > 0
+      ? [...cards(shown), head(hits.length), ...cards(hits)]
+      : cards(shown);
+  }
+  const count = lists.archive.length;
+  return count > 0
+    ? [...cards(shown), { kind: 'archiveRow', key: 'archive-row', count }]
+    : cards(shown);
 }
 
 /** The grind setting of a brew, with the grinder speed when it has one. */

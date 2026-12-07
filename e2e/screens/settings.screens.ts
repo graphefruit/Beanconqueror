@@ -8,6 +8,7 @@ import {
   devicePage,
   openDevicePage,
   openSettings,
+  openWebhookPage,
   scrollSettingsBy,
   SETTINGS_GROUPS,
   settingsHeights,
@@ -86,14 +87,18 @@ test('settings with their further fields shown', async ({ page }) => {
   await shotsWhileScrolling(page, 'appearance-expanded');
 
   await openSettings(page, 'Privacy & connections');
+  await switchOn(settingSwitch(page, 'Activate Visualizer'));
+  await choose(page, 'Provider', 'OpenAI');
+  await shotsWhileScrolling(page, 'privacy-expanded');
+
+  await openWebhookPage(page);
   for (const name of [
-    'Activate Visualizer',
     'Enable webhook on target weight reached',
+    'Predictive stop (learns from each brew)',
   ]) {
     await switchOn(settingSwitch(page, name));
   }
-  await choose(page, 'Provider', 'OpenAI');
-  await shotsWhileScrolling(page, 'privacy-expanded');
+  await shotsWhileScrolling(page, 'webhook-expanded');
 
   await openDevicePage(page, 'Scale');
   await switchOnStepper('Start timer from');

@@ -1,56 +1,6 @@
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--bq-space-2);
-  padding: var(--bq-space-2) var(--bq-gutter) 0;
-}
-
-// A filter chip: 32 visible, a touch target of 44 through its padding box.
-.archive-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--bq-space-1);
-  min-height: var(--bq-touch-target);
-  padding-inline: var(--bq-space-3);
-  border: 1px solid var(--bq-border-strong);
-  border-radius: var(--bq-radius-pill);
-  background: transparent;
-  color: var(--bq-text-primary);
-  font: inherit;
-  font-size: var(--bq-type-ui-label);
-  font-weight: 500;
-  cursor: pointer;
-
-  .count {
-    color: var(--bq-text-secondary);
-    font-variant-numeric: tabular-nums;
-  }
-
-  &[aria-pressed='true'] {
-    border-color: var(--bq-text-primary);
-    background: var(--bq-text-primary);
-    color: var(--bq-surface-page);
-    font-weight: 600;
-
-    .count {
-      color: inherit;
-    }
-  }
-
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: var(--bq-focus-ring-offset);
-  }
-}
-
+// The head keeps 8 below the search; the first card follows (V5 T10).
 app-virtual-list {
-  padding-block-start: var(--bq-space-2);
-}
-
-// The "+" 16 from the edges of the list, as on every V4 list.
-ion-fab[slot='fixed'] {
-  inset-block-end: calc(var(--bq-space-4) + var(--ion-safe-area-bottom));
-  inset-inline-end: var(--bq-space-4);
+  padding-block-start: 0;
 }
 
 .empty {
@@ -73,6 +23,11 @@ app-split-view {
 
 .column {
   height: 100%;
+}
+
+// The "+" stays in the corner of the list column beside a detail.
+:host(.bq-split-page) .column {
+  contain: layout;
 }
 
 // Head of the right column: Edit and "…" at its end.

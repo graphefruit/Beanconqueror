@@ -1,29 +1,29 @@
-import type { OrderBrewParameter } from '../../classes/parameter/orderBrewParameter';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
+import {
+  brewBlocksPlace,
+  BrewOrderField,
+  readBrewFieldOrder,
+  StoredBrewOrder,
+} from '../../stores/brews/brew-field-order-rules';
 
 /**
- * Which fields the brew form and the brew details show, and in which order.
+ * Which fields the brew form and the brew details show, and in which order:
+ * one list in the order of `readBrewFieldOrder`, without sections.
  *
  * Screen readers and the Tab key follow the markup, so the views render
  * their fields in this order instead of sorting them on screen with the CSS
- * `order` property. Fields with the same sort order keep the order they had
- * in the markup then, which was their order on screen as well. Conditions on
- * the state of a view (the chosen grinder, the loaded brew) stay in its
- * template.
+ * `order` property. Entries placed with the same parameter keep the order
+ * they have in the table. Conditions on the state of a view (the chosen
+ * grinder, the loaded brew) stay in its template.
  */
 
-type BeforeParameter = keyof OrderBrewParameter['before'];
-type WhileParameter = keyof OrderBrewParameter['while'];
-type AfterParameter = keyof OrderBrewParameter['after'];
-
-/** A brew parameter with a place in the sort order of its section. */
-export type BrewParameterKey =
-  BeforeParameter | WhileParameter | AfterParameter;
+/** A brew parameter with a place in the order of the fields. */
+export type BrewParameterKey = BrewOrderField;
 
 /**
- * An entry of a section: a brew parameter, or a block without a sort order
- * of its own that is placed with one of them.
+ * An entry of the layout: a brew parameter, a block without an order of its
+ * own that is placed with one of them, or the blocks of machine and devices.
  */
 export type BrewFieldKey =
   | BrewParameterKey
@@ -31,18 +31,15 @@ export type BrewFieldKey =
   | 'brew_ratio'
   | 'graph'
   | 'calculated_coffee_brew_time'
-  | 'calculated_extraction_yield';
+  | 'calculated_extraction_yield'
+  | 'blocks';
 
 /** What the layout reads from the settings. */
 export interface BrewFieldSettings {
   /** A switch that is not there counts as off. */
   manage_parameters: Readonly<Partial<IManageBrewParameter>>;
-  /** A missing sort order counts as 0. */
-  brew_order: {
-    readonly [S in 'before' | 'while' | 'after']: Readonly<
-      Partial<OrderBrewParameter[S]>
-    >;
-  };
+  /** Read by `readBrewFieldOrder`. */
+  brew_order: StoredBrewOrder;
 }
 
 /** What the layout reads from the chosen preparation. */
@@ -62,40 +59,37 @@ interface VisibilityInput {
   espresso: boolean;
 }
 
-interface BrewFieldEntry<P extends BrewParameterKey> {
+/** Where the blocks stand: see `brewBlocksPlace`. */
+const BLOCKS_PLACE = 'blocks';
+
+interface BrewFieldEntry {
   key: BrewFieldKey;
-  /** The parameter whose sort order places the entry. */
-  sortedAs: P;
+  /** The parameter whose place places the entry, or the place of the blocks. */
+  sortedAs: BrewParameterKey | typeof BLOCKS_PLACE;
   /** Whether the entry is shown; an entry without a rule always is. */
   visible?: (_input: VisibilityInput) => boolean;
 }
 
 /**
- * The entries a view can show, per section in the order they had in its
- * markup. That order decides between entries with the same sort order.
+ * The entries a view can show, in the order they had in its markup. That
+ * order decides between entries placed with the same parameter.
  */
-export interface BrewFieldTable {
-  before: readonly BrewFieldEntry<BeforeParameter>[];
-  while: readonly BrewFieldEntry<WhileParameter>[];
-  after: readonly BrewFieldEntry<AfterParameter>[];
-}
+export type BrewFieldTable = readonly BrewFieldEntry[];
 
-/** The shown entries of each section, in the order to render them. */
-export interface BrewFieldLayout {
-  before: readonly BrewFieldKey[];
-  while: readonly BrewFieldKey[];
-  after: readonly BrewFieldKey[];
-}
+/** The shown entries, in the order to render them. */
+export type BrewFieldLayout = readonly BrewFieldKey[];
 
 /** The layout while no settings or preparation are loaded yet. */
-export const EMPTY_BREW_FIELD_LAYOUT: BrewFieldLayout = {
-  before: [],
-  while: [],
-  after: [],
-};
+export const EMPTY_BREW_FIELD_LAYOUT: BrewFieldLayout = [];
+
+/**
+ * The blocks of machine and devices: no field, so they cannot be moved; they
+ * stand right before the first measured field.
+ */
+const BLOCKS: BrewFieldEntry = { key: 'blocks', sortedAs: BLOCKS_PLACE };
 
 /** A parameter that is shown when it is switched on. */
-function parameter<P extends BrewParameterKey>(_key: P): BrewFieldEntry<P> {
+function parameter(_key: BrewParameterKey): BrewFieldEntry {
   return {
     key: _key,
     sortedAs: _key,
@@ -104,16 +98,16 @@ function parameter<P extends BrewParameterKey>(_key: P): BrewFieldEntry<P> {
 }
 
 /**
- * The brew graph is placed with the brew time, but stays when the brew time
- * is hidden: in the brew form it runs the brew with connected devices.
+ * The graph of the brew details is placed with the brew time, but stays when
+ * the brew time is hidden: it is shown whenever the brew has one.
  */
-const GRAPH: BrewFieldEntry<WhileParameter> = {
+const GRAPH: BrewFieldEntry = {
   key: 'graph',
   sortedAs: 'brew_time',
 };
 
 /** The brew time from the first drip on, placed with the brew time. */
-const CALCULATED_COFFEE_BREW_TIME: BrewFieldEntry<WhileParameter> = {
+const CALCULATED_COFFEE_BREW_TIME: BrewFieldEntry = {
   key: 'calculated_coffee_brew_time',
   sortedAs: 'brew_time',
   // With custom parameters the first drip time alone shows it, even when
@@ -128,7 +122,7 @@ const CALCULATED_COFFEE_BREW_TIME: BrewFieldEntry<WhileParameter> = {
  * The first drip time is an espresso parameter, unless a preparation
  * switches it on in its custom parameters.
  */
-const COFFEE_FIRST_DRIP_TIME: BrewFieldEntry<WhileParameter> = {
+const COFFEE_FIRST_DRIP_TIME: BrewFieldEntry = {
   key: 'coffee_first_drip_time',
   sortedAs: 'coffee_first_drip_time',
   visible: (_input) =>
@@ -137,14 +131,14 @@ const COFFEE_FIRST_DRIP_TIME: BrewFieldEntry<WhileParameter> = {
 };
 
 /** Espresso has no amount of water; it is brewed by the beverage quantity. */
-const BREW_QUANTITY: BrewFieldEntry<AfterParameter> = {
+const BREW_QUANTITY: BrewFieldEntry = {
   key: 'brew_quantity',
   sortedAs: 'brew_quantity',
   visible: (_input) => _input.parameters.brew_quantity && !_input.espresso,
 };
 
 /** Computed from ground coffee, beverage quantity and TDS; placed with TDS. */
-const CALCULATED_EXTRACTION_YIELD: BrewFieldEntry<AfterParameter> = {
+const CALCULATED_EXTRACTION_YIELD: BrewFieldEntry = {
   key: 'calculated_extraction_yield',
   sortedAs: 'tds',
   visible: (_input) =>
@@ -153,93 +147,85 @@ const CALCULATED_EXTRACTION_YIELD: BrewFieldEntry<AfterParameter> = {
     _input.parameters.tds,
 };
 
-/** The fields of the brew form (add, edit and repeat a brew). */
-export const BREW_FORM_FIELDS: BrewFieldTable = {
-  before: [
-    parameter('grind_size'),
-    parameter('grind_weight'),
-    parameter('brew_temperature'),
-    parameter('method_of_preparation'),
-    parameter('bean_type'),
-    parameter('mill'),
-    parameter('mill_speed'),
-    parameter('mill_timer'),
-    parameter('pressure_profile'),
-    parameter('method_of_preparation_tool'),
-    parameter('water'),
-    parameter('bean_weight_in'),
-    parameter('vessel'),
-  ],
-  while: [
-    parameter('brew_temperature_time'),
-    GRAPH,
-    parameter('brew_time'),
-    CALCULATED_COFFEE_BREW_TIME,
-    parameter('coffee_blooming_time'),
-    COFFEE_FIRST_DRIP_TIME,
-  ],
-  after: [
-    BREW_QUANTITY,
-    parameter('coffee_type'),
-    parameter('coffee_concentration'),
-    parameter('rating'),
-    parameter('note'),
-    parameter('brew_beverage_quantity'),
-    parameter('tds'),
-    CALCULATED_EXTRACTION_YIELD,
-    parameter('set_custom_brew_time'),
-    parameter('attachments'),
-  ],
-};
+/**
+ * The fields of the brew form (add, edit and repeat a brew). The graph runs
+ * the brew with the connected devices and is part of the blocks.
+ */
+export const BREW_FORM_FIELDS: BrewFieldTable = [
+  parameter('grind_size'),
+  parameter('grind_weight'),
+  parameter('brew_temperature'),
+  parameter('method_of_preparation'),
+  parameter('bean_type'),
+  parameter('mill'),
+  parameter('mill_speed'),
+  parameter('mill_timer'),
+  parameter('pressure_profile'),
+  parameter('method_of_preparation_tool'),
+  parameter('water'),
+  parameter('bean_weight_in'),
+  parameter('vessel'),
+  BLOCKS,
+  parameter('brew_temperature_time'),
+  parameter('brew_time'),
+  CALCULATED_COFFEE_BREW_TIME,
+  parameter('coffee_blooming_time'),
+  COFFEE_FIRST_DRIP_TIME,
+  BREW_QUANTITY,
+  parameter('coffee_type'),
+  parameter('coffee_concentration'),
+  parameter('rating'),
+  parameter('note'),
+  parameter('brew_beverage_quantity'),
+  parameter('tds'),
+  CALCULATED_EXTRACTION_YIELD,
+  parameter('set_custom_brew_time'),
+  parameter('attachments'),
+];
 
 /**
  * The fields of the brew details. They always end with the creation date,
  * which has no sort order of its own.
  */
-export const BREW_DETAIL_FIELDS: BrewFieldTable = {
-  before: [
-    parameter('grind_size'),
-    parameter('grind_weight'),
-    parameter('brew_temperature'),
-    parameter('method_of_preparation'),
-    parameter('bean_type'),
-    // Placed with the bean, but shown without it as well.
-    { key: 'bean_age', sortedAs: 'bean_type' },
-    { key: 'brew_ratio', sortedAs: 'bean_type' },
-    parameter('mill'),
-    parameter('mill_speed'),
-    parameter('mill_timer'),
-    parameter('pressure_profile'),
-    parameter('method_of_preparation_tool'),
-    parameter('bean_weight_in'),
-    parameter('vessel'),
-    parameter('water'),
-  ],
-  while: [
-    parameter('brew_temperature_time'),
-    GRAPH,
-    parameter('brew_time'),
-    CALCULATED_COFFEE_BREW_TIME,
-    parameter('coffee_blooming_time'),
-    COFFEE_FIRST_DRIP_TIME,
-  ],
-  after: [
-    BREW_QUANTITY,
-    parameter('coffee_type'),
-    parameter('coffee_concentration'),
-    parameter('rating'),
-    parameter('brew_beverage_quantity'),
-    parameter('tds'),
-    CALCULATED_EXTRACTION_YIELD,
-    parameter('note'),
-    parameter('attachments'),
-  ],
-};
+export const BREW_DETAIL_FIELDS: BrewFieldTable = [
+  parameter('grind_size'),
+  parameter('grind_weight'),
+  parameter('brew_temperature'),
+  parameter('method_of_preparation'),
+  parameter('bean_type'),
+  // Placed with the bean, but shown without it as well.
+  { key: 'bean_age', sortedAs: 'bean_type' },
+  { key: 'brew_ratio', sortedAs: 'bean_type' },
+  parameter('mill'),
+  parameter('mill_speed'),
+  parameter('mill_timer'),
+  parameter('pressure_profile'),
+  parameter('method_of_preparation_tool'),
+  parameter('bean_weight_in'),
+  parameter('vessel'),
+  parameter('water'),
+  BLOCKS,
+  parameter('brew_temperature_time'),
+  GRAPH,
+  parameter('brew_time'),
+  CALCULATED_COFFEE_BREW_TIME,
+  parameter('coffee_blooming_time'),
+  COFFEE_FIRST_DRIP_TIME,
+  BREW_QUANTITY,
+  parameter('coffee_type'),
+  parameter('coffee_concentration'),
+  parameter('rating'),
+  parameter('brew_beverage_quantity'),
+  parameter('tds'),
+  CALCULATED_EXTRACTION_YIELD,
+  parameter('note'),
+  parameter('attachments'),
+];
 
 /**
- * The shown entries of `_fields` in their configured order. Like everywhere
+ * The shown entries of `_fields` in the configured order. Like everywhere
  * else in the brew views, a preparation with custom parameters brings its
- * own switches and sort order; otherwise the global settings apply.
+ * own switches and order; otherwise the global settings apply.
  */
 export function brewFieldLayout(
   _fields: BrewFieldTable,
@@ -253,34 +239,40 @@ export function brewFieldLayout(
     customParameters,
     espresso: _preparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   };
-  return {
-    before: layoutSection(_fields.before, configured.brew_order.before, input),
-    while: layoutSection(_fields.while, configured.brew_order.while, input),
-    after: layoutSection(_fields.after, configured.brew_order.after, input),
-  };
-}
-
-function layoutSection<P extends BrewParameterKey>(
-  _entries: readonly BrewFieldEntry<P>[],
-  _order: Readonly<Partial<Record<P, number>>>,
-  _input: VisibilityInput,
-): BrewFieldKey[] {
-  return _entries
+  const order = readBrewFieldOrder(configured.brew_order);
+  const place = new Map<string, number>(
+    order.map((key, index) => [key, index]),
+  );
+  const shown = _fields
     .map((entry, position) => ({
       entry,
       position,
-      order: placementOrder(_order[entry.sortedAs]),
+      place: place.get(entry.sortedAs),
     }))
-    .filter(({ entry }) => entry.visible === undefined || entry.visible(_input))
-    .sort((a, b) => a.order - b.order || a.position - b.position)
-    .map(({ entry }) => entry.key);
+    .filter(
+      ({ entry }) =>
+        entry.sortedAs !== BLOCKS_PLACE &&
+        (entry.visible === undefined || entry.visible(input)),
+    )
+    .sort((a, b) => a.place - b.place || a.position - b.position)
+    .map(({ entry }) => entry);
+  if (_fields.includes(BLOCKS)) {
+    const blocks = brewBlocksPlace(shown.map((entry) => entry.sortedAs));
+    shown.splice(blocks, 0, BLOCKS);
+  }
+  return shown.map((entry) => entry.key);
 }
 
 /**
- * Sort orders are whole numbers. Anything else counts as 0, a missing order
- * as well: that is where the browser left a field whose CSS `order` it could
- * not apply.
+ * The shown fields before and after the blocks. The views render the blocks
+ * once between them, so a new layout never creates them anew.
  */
-function placementOrder(_value: unknown): number {
-  return Number.isInteger(_value) ? (_value as number) : 0;
+export function aroundBlocks(_layout: BrewFieldLayout): {
+  before: readonly BrewFieldKey[];
+  after: readonly BrewFieldKey[];
+} {
+  const blocks = _layout.indexOf('blocks');
+  return blocks < 0
+    ? { before: _layout, after: [] }
+    : { before: _layout.slice(0, blocks), after: _layout.slice(blocks + 1) };
 }

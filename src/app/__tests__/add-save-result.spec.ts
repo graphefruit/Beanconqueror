@@ -157,6 +157,7 @@ describe('Adding an entry outside the forms', () => {
         },
         brewComponent: {
           data: brew,
+          measured: new Set(),
           brewBrewingGraphEl: { showShot: () => undefined },
           keepsBeanParts: () => false,
         },

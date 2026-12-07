@@ -1,13 +1,16 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import {
+  BrewFieldSummary,
+  brewFieldSummary,
+} from '../brews/brew-field-summary-rules';
 import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { MachineState, machineState } from './preparation-card-rules';
 import { MachinePower, switchesMachinePower } from './preparation-device-rules';
-import { FORM_FIELDS } from './preparation-form-rules';
-import { machineLink } from './preparation-type-rules';
+import { machineLink, styleOf } from './preparation-type-rules';
 
 /**
  * What the detail of a method shows, as pure functions of the method and of
@@ -114,22 +117,27 @@ export function showsNote(preparation: { readonly note: string }): boolean {
 }
 
 /**
- * The number of fields the form of the method records ("Fields · 12"), or
- * undefined for a method that follows the template.
+ * The own fields of the method: how many its form records and which of them
+ * are preset, as its page of fields counts them; undefined for a method that
+ * follows the template.
  */
-export function ownFieldCount(
-  preparation: Pick<
-    DeepReadonly<IPreparation>,
-    'use_custom_parameters' | 'manage_parameters'
-  >,
-): number | undefined {
+export function ownFieldSummary(
+  preparation: DeepReadonly<IPreparation>,
+): BrewFieldSummary | undefined {
   if (!preparation.use_custom_parameters) {
     return undefined;
   }
-  const manage = preparation.manage_parameters as Readonly<
-    Record<string, boolean>
-  >;
-  return FORM_FIELDS.filter((key) => manage[key] === true).length;
+  return brewFieldSummary(
+    preparation,
+    styleOf(preparation) === PREPARATION_STYLE_TYPE.ESPRESSO,
+  );
+}
+
+/** The number of own fields ("Fields · 12"); see `ownFieldSummary`. */
+export function ownFieldCount(
+  preparation: DeepReadonly<IPreparation>,
+): number | undefined {
+  return ownFieldSummary(preparation)?.inForm;
 }
 
 /** A part of the line of use, in the order it is shown. */

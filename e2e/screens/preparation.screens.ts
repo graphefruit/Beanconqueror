@@ -76,17 +76,17 @@ test('preparation page and dialogs', async ({ page }) => {
   ).toBeVisible();
   await shot(page, 'sort-tools');
   await page.getByRole('button', { name: 'Back', exact: true }).last().click();
-  await tools.getByRole('button', { name: 'Back to Edit method' }).click();
+  await tools.getByRole('button', { name: 'Back to Edit preparation' }).click();
   await page.getByRole('button', { name: 'Close editing' }).click();
   await dialogsClosed(page);
 
-  await page.getByRole('button', { name: 'Add preparation method' }).click();
+  await page.getByRole('button', { name: 'Add preparation' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'New method' }),
+    page.getByRole('heading', { level: 1, name: 'New preparation' }),
   ).toBeVisible();
   await shot(page, 'add');
-  await dialogTitled(page, 'New method')
-    .getByRole('button', { name: 'Own method', exact: true })
+  await dialogTitled(page, 'New preparation')
+    .getByRole('button', { name: 'Own preparation', exact: true })
     .click();
   await expect(formName(page)).toBeVisible();
   await shot(page, 'add-form');
@@ -104,7 +104,7 @@ test('preparation page and dialogs', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
 
-  await preparationAction(page, PREPARATIONS.v60, 'Brews · 5');
+  await preparationAction(page, PREPARATIONS.v60, 'Show brews, 5');
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   await shot(page, 'show-brews');
   await closeDialog(page);
@@ -143,7 +143,7 @@ test('empty preparation page', async ({ page }) => {
 test('preparation choosers of the brew form', async ({ page }) => {
   await startAppWith(page, createPreparationDataSetWithTools());
   await openAddBrew(page);
-  const select = page.getByRole('button', { name: /^Preparation method, / });
+  const select = page.getByRole('button', { name: /^Preparation, / });
   await expect(async () => {
     if (await select.isVisible()) {
       await select.dispatchEvent('click');
@@ -159,7 +159,7 @@ test('preparation choosers of the brew form', async ({ page }) => {
     .click();
   await expect(page.locator('preparation-modal-select')).toHaveCount(0);
 
-  await chooseInBrewSelect(page, 'Preparation method', PREPARATIONS.v60);
+  await chooseInBrewSelect(page, 'Preparation', PREPARATIONS.v60);
   const accessories = page.getByRole('button', { name: /^Accessories, / });
   const chooser = page.locator('preparation-tool-modal-select');
   await expect(async () => {
@@ -182,7 +182,7 @@ test('preparation chooser of the brew filter', async ({ page }) => {
     .click();
   await page.locator('ion-select[appentitypicker="preparation"]').click();
   await expect(
-    page.getByRole('dialog', { name: 'Select preparation methods' }),
+    page.getByRole('dialog', { name: 'Select preparations' }),
   ).toBeVisible();
   await shot(page, 'brew-filter-chooser');
 });

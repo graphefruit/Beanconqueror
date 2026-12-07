@@ -1,13 +1,17 @@
 <ion-header>
   <app-header class="bq-list-bar" singleLine title="">
-    <ion-back-button
-      header-slot="start"
-      class="bq-backlink"
-      icon="chevron-back-outline"
-      [text]="'NAV_PROFILE' | translate"
-      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: 'NAV_PROFILE' | translate }"
-      defaultHref="/home/profile"
-    />
+    <!-- Ionic reads the name of Back once: a new target needs a new button. -->
+    <ng-container ngProjectAs="[header-slot=start]">
+      @for (target of [backTo()]; track target) {
+        <ion-back-button
+          class="bq-backlink"
+          icon="chevron-back-outline"
+          [text]="target | translate"
+          [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: target | translate }"
+          defaultHref="/home/profile"
+        />
+      }
+    </ng-container>
   </app-header>
 </ion-header>
 
@@ -22,14 +26,11 @@
     [filterSay]="filterSay()"
     [filterCount]="filters()"
     (searched)="search($event)"
+    (typing)="typing.set($event)"
     (filter)="openFilter()"
   >
     <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
-    <ion-fab class="add" vertical="bottom" horizontal="end">
-      <ion-fab-button class="bq-fab" color="accent" [attr.aria-label]="'ADD_PREPARATION' | translate" (click)="add()">
-        <ion-icon name="add" aria-hidden="true" />
-      </ion-fab-button>
-    </ion-fab>
+    <app-add-button [label]="'ADD_PREPARATION' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
   </app-list-head>
 </ng-template>
 
@@ -56,15 +57,12 @@
             @case ('card') {
               <app-preparation-card
                 [preparation]="row.item"
-                [first]="row.first"
                 [expanded]="!split() && open() === row.key"
                 [current]="split() ? row.key === paneKey() : undefined"
                 [menuOpen]="menuFor() === row.key"
                 (toggled)="split() ? choose(row.item) : toggle(row.item)"
                 (action)="act(row.item, $event)"
-                (details)="act(row.item, 'DETAIL')"
-                (more)="more(row.item, $event)"
-                (pressed)="more(row.item, $event, 'longPress')"
+                (more)="more(row.item)"
               />
             }
             @case ('archiveHead') {

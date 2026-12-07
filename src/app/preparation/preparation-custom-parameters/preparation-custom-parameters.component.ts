@@ -1,6 +1,8 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  forwardRef,
   inject,
   input,
   OnInit,
@@ -9,16 +11,16 @@ import {
 import { FormsModule } from '@angular/forms';
 
 import {
-  IonCard,
-  IonCardContent,
-  IonCheckbox,
+  IonButton,
   IonContent,
-  IonFooter,
   IonHeader,
+  IonIcon,
   IonItem,
   IonLabel,
+  IonList,
   IonSegment,
   IonSegmentButton,
+  IonToggle,
   ModalController,
 } from '@ionic/angular';
 
@@ -26,63 +28,124 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { storedOrReported } from '../../../classes/storedOrReported';
-import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
-import { DefaultCustomParameterComponent } from '../../../components/parameter/default-custom-parameter/default-custom-parameter.component';
-import { ListViewCustomParameterComponent } from '../../../components/parameter/list-view-custom-parameter/list-view-custom-parameter.component';
-import { ManageCustomParameterComponent } from '../../../components/parameter/manage-custom-parameter/manage-custom-parameter.component';
-import { RepeatCustomParameterComponent } from '../../../components/parameter/repeat-custom-parameter/repeat-custom-parameter.component';
-import { SortCustomParameterComponent } from '../../../components/parameter/sort-custom-parameter/sort-custom-parameter.component';
+import { BrewFieldListComponent } from '../../../components/parameter/brew-field-list/brew-field-list.component';
+import { BrewFieldPreviewComponent } from '../../../components/parameter/brew-field-preview/brew-field-preview.component';
+import {
+  METHOD_FIELDS_DIALOG,
+  MethodFieldsDialog,
+} from '../../../components/parameter/custom-parameter-editor';
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
+import { orderForOwnFields } from '../../../stores/brews/brew-field-order-rules';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
   selector: 'app-preparation-custom-parameters',
   templateUrl: './preparation-custom-parameters.component.html',
+  host: { class: 'bq-page' },
+  styles: `
+    .segment {
+      padding: var(--bq-space-2) var(--bq-gutter) 0;
+    }
+
+    /* As wide as the cards below it. */
+    ion-segment {
+      padding-inline: 0;
+    }
+
+    ion-segment-button {
+      min-height: 44px;
+    }
+
+    /* At large text "Vorschau" is wider than its half: it breaks with a
+       hyphen ("Vor-schau"), never inside a word without one, and is not cut
+       off with "…" (Ionic's nowrap and ellipsis). */
+    ion-segment-button ion-label {
+      white-space: normal;
+      text-overflow: clip;
+      hyphens: auto;
+      overflow-wrap: normal;
+    }
+
+    .side-by-side {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .side-by-side > section {
+      border-inline-start: 1px solid var(--bq-border-card);
+    }
+
+    /* Each column keeps a readable width, in its middle. */
+    .side-by-side app-brew-field-list,
+    .side-by-side app-brew-field-preview {
+      display: block;
+      max-width: 480px;
+      margin-inline: auto;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [
+    {
+      provide: METHOD_FIELDS_DIALOG,
+      useExisting: forwardRef(() => PreparationCustomParametersComponent),
+    },
+  ],
   imports: [
     TabPanelDirective,
     FormsModule,
-    ManageCustomParameterComponent,
-    DefaultCustomParameterComponent,
-    SortCustomParameterComponent,
-    ListViewCustomParameterComponent,
-    RepeatCustomParameterComponent,
+    NgTemplateOutlet,
+    BrewFieldListComponent,
+    BrewFieldPreviewComponent,
     TranslatePipe,
     IonHeader,
     IonContent,
+    IonButton,
+    IonIcon,
     HeaderComponent,
-    HeaderDismissButtonComponent,
-    IonCard,
-    IonCardContent,
+    IonList,
     IonItem,
-    IonCheckbox,
+    IonToggle,
     IonSegment,
     IonSegmentButton,
     IonLabel,
-    IonFooter,
   ],
 })
-export class PreparationCustomParametersComponent implements OnInit {
+export class PreparationCustomParametersComponent
+  implements OnInit, MethodFieldsDialog
+{
   private readonly modalController = inject(ModalController);
   private readonly preparationCommands = inject(PreparationCommands);
   private readonly uiAlert = inject(UIAlert);
+  private readonly settingsStore = inject(SettingsStore);
+  protected readonly split = inject(TabletLayoutService).split;
 
-  public static COMPONENT_ID: string = 'preparation-custom-parameters';
+  public static COMPONENT_ID = 'preparation-custom-parameters';
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
+  /** A method being added: changed in place, stored by its form on "Save". */
+  public readonly adding = input<Preparation>();
   /**
    * A copy of the dialog's own, which the tabs change and store field by
    * field; they need the model for its labels.
    */
   public data: Preparation = new Preparation();
-  protected readonly segment = signal('manage');
+  protected readonly segment = signal<'fields' | 'preview'>('fields');
+  /** Counts the changes of the copy, for the preview. */
+  protected readonly version = signal(0);
 
   public ngOnInit(): void {
-    this.data = toLegacyPreparation(this.preparation());
+    this.data = this.adding() ?? toLegacyPreparation(this.preparation());
+  }
+
+  protected changed(): void {
+    this.version.update((version) => version + 1);
   }
 
   public dismiss(): void {
@@ -96,6 +159,18 @@ export class PreparationCustomParametersComponent implements OnInit {
   }
 
   public async save(): Promise<void> {
+    const order =
+      this.data.use_custom_parameters &&
+      orderForOwnFields(
+        this.data.brew_order,
+        this.settingsStore.settings().brew_order,
+      );
+    if (order) {
+      Object.assign(this.data.brew_order, order);
+    }
+    if (this.adding()) {
+      return;
+    }
     await storedOrReported(this.uiAlert, () =>
       this.preparationCommands.saveCustomParameters(this.data),
     );

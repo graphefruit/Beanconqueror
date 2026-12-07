@@ -17,7 +17,7 @@ interface PaneView {
   power(): MachinePower;
   menuOpen(): boolean;
   act(role: string): Promise<void>;
-  more(event: MouseEvent): Promise<void>;
+  more(): Promise<void>;
   switchOn(): Promise<void>;
   fields(): Promise<void>;
 }
@@ -73,7 +73,7 @@ describe('PreparationDetailPaneComponent', () => {
     actions.pick.and.resolveTo(PREPARATION_ACTION.EDIT);
 
     await pane.act(PREPARATION_ACTION.EDIT);
-    await pane.more(new MouseEvent('click'));
+    await pane.more();
 
     expect(edit).toHaveBeenCalledTimes(2);
     expect(actions.run.calls.count()).toBe(0);

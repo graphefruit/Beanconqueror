@@ -1142,6 +1142,9 @@ export const SETTINGS_PATH = '/home/profile/settings';
 /** The page with the Bluetooth log switch in Info & help. */
 export const LOGS_PATH = '/home/profile/info/logs';
 
+/** The page of the brew by weight webhook, below Privacy & connections. */
+export const WEBHOOK_PATH = `${SETTINGS_PATH}/datenschutz/webhook`;
+
 /** Sections whose controls are on a page of their own, not on the group page. */
 const SECTION_PAGES: Readonly<Record<string, string>> = {
   scale: `${SETTINGS_PATH}/geraete/waage`,
@@ -1155,6 +1158,7 @@ const SECTION_PAGES: Readonly<Record<string, string>> = {
   axes: `${SETTINGS_PATH}/geraete/live-graph`,
   colors: `${SETTINGS_PATH}/geraete/live-graph`,
   logs: LOGS_PATH,
+  webhook: WEBHOOK_PATH,
 };
 
 const LIVE_GRAPH_TITLE = 'DEVICES.LIVE_GRAPH';
@@ -1178,6 +1182,7 @@ const SECTION_PATH_KEYS: Readonly<Record<string, readonly string[]>> = {
   axes: [LIVE_GRAPH_TITLE, 'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_AXIS'],
   colors: [LIVE_GRAPH_TITLE, 'GRAPH_COLORS'],
   logs: ['NAV_LOGS'],
+  webhook: ['PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION'],
 };
 
 /**

@@ -84,7 +84,7 @@ describe('NavRailComponent', () => {
       'Home',
       'Brews',
       'Beans, no available bean',
-      'Profile, a preparation method or grinder is missing',
+      'Profile, a preparation or grinder is missing',
     ]);
     const marks = [...rail.querySelectorAll('.nav-rail-mark')];
     expect(marks.length).toBe(2);

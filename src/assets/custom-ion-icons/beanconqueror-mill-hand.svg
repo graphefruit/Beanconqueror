@@ -1,0 +1,14 @@
+<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="72" y="40" width="82" height="11" rx="5.5" style="fill:var(--il-metall-tief,#8C7A6B)"/>
+<rect x="138" y="18" width="24" height="34" rx="10" style="fill:var(--il-holz-dunkel,#825634)"/>
+<rect x="70" y="32" width="20" height="26" rx="5" style="fill:var(--il-metall-tief,#8C7A6B)"/>
+<path d="M50 63C50 59.7 52.7 57 56 57H104C107.3 57 110 59.7 110 63V69H50V63Z" style="fill:var(--il-metall-tief,#8C7A6B)"/>
+<rect x="46" y="69" width="68" height="9" style="fill:var(--il-metall-tief,#8C7A6B)"/>
+<rect x="46" y="78" width="68" height="46" style="fill:var(--il-holz,#B07A4F)"/>
+<rect x="46" y="78" width="16" height="46" style="fill:var(--il-holz-dunkel,#825634)"/>
+<rect x="46" y="124" width="68" height="9" style="fill:var(--il-metall-tief,#8C7A6B)"/>
+<path d="M48 137H112V166C112 171.5 107.5 176 102 176H58C52.5 176 48 171.5 48 166V137Z" style="fill:var(--il-metall-tief,#8C7A6B)"/>
+<path d="M48 137H62V176H58C52.5 176 48 171.5 48 166V137Z" style="fill:var(--il-metall-schatten,#6B5A4C)"/>
+<path d="M46 69H62V78H46ZM46 124H62V133H46Z" style="fill:var(--il-metall-schatten,#6B5A4C)"/>
+<rect x="70" y="144" width="5" height="24" rx="2.5" style="fill:var(--il-metall-hell,#D9C8B6)"/>
+</svg>

@@ -66,6 +66,7 @@ import { BrewFlowComponent } from '../../../app/brew/brew-flow/brew-flow.compone
 import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-controls/brew-maximize-controls.component';
 import { BrewRatioCalculatorComponent } from '../../../app/brew/brew-ratio-calculator/brew-ratio-calculator.component';
 import {
+  aroundBlocks,
   BREW_FORM_FIELDS,
   brewFieldLayout,
   EMPTY_BREW_FIELD_LAYOUT,
@@ -166,12 +167,10 @@ import {
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   bloomTimerShown,
-  BrewSection,
-  brewSectionShown,
   dripTimerShown,
   hasActivePreparationTools,
   hasChoosableWater,
-  managedBrewParameters,
+  MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
 import {
   beanAsGroup,
@@ -187,6 +186,10 @@ import {
   showsBurrChoice,
 } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
+import {
+  webhookLag,
+  webhookLearns,
+} from '../../../stores/settings/settings-rules';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
@@ -292,10 +295,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   @ViewChild('brewBrewingGraphEl', { static: false })
   public brewBrewingGraphEl: BrewBrewingGraphComponent;
   /**
-   * The graph exists while "While brewing" is shown. The scale buttons of
-   * the other sections and the tare button of the toolbar read it; as a
-   * signal query, a graph that comes or goes during a check renders them
-   * again in the same check. The brew's code keeps the field above.
+   * The graph of the blocks, there as soon as a method is chosen. The scale
+   * buttons of the fields and the tare button of the toolbar read it; as a
+   * signal query, a graph that comes during a check renders them again in
+   * the same check. The brew's code keeps the field above.
    */
   public readonly graph =
     viewChild<BrewBrewingGraphComponent>('brewBrewingGraphEl');
@@ -403,15 +406,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.mill.set(value);
   }
 
-  public readonly uiShowSectionBeforeBrew = computed(() =>
-    this.sectionShown('before'),
-  );
-  public readonly uiShowSectionWhileBrew = computed(() =>
-    this.sectionShown('while'),
-  );
-  public readonly uiShowSectionAfterBrew = computed(() =>
-    this.sectionShown('after'),
-  );
   protected readonly uiHasActivePreparationTools = computed(
     () =>
       !!this.preparation() &&
@@ -435,8 +429,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * publishes the ratio here; an unchanged ratio notifies nobody.
    */
   public readonly brewRatio = signal('1 / ?');
+  /**
+   * What the timer and the devices measured in this brew. Saving keeps it,
+   * also when its field is switched off.
+   */
+  public readonly measured = new Set<MeasuredBrewField>();
 
-  /** The shown fields of each section, in the configured order. */
+  /** The shown fields, in the configured order, with the place of the blocks. */
   protected readonly brewFields = computed(() => {
     const settings = this.layoutSettings();
     const preparation = this.preparation();
@@ -445,19 +444,19 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     return brewFieldLayout(BREW_FORM_FIELDS, settings, preparation);
   });
-  /**
-   * The graph is not repeated with the fields of its section, so a new layout
-   * never creates it anew: the fields are laid out before and after it.
-   */
   /** Where the beans of a brew with several are edited. */
   protected readonly beanPartsPlace = computed(() =>
-    beanPartsPlace(this.brewFields().before),
+    beanPartsPlace(this.brewFields()),
   );
   protected readonly beanWeightInShown = computed(() =>
-    this.brewFields().before.includes('bean_weight_in'),
+    this.brewFields().includes('bean_weight_in'),
   );
   protected readonly grindWeightShown = computed(() =>
-    this.brewFields().before.includes('grind_weight'),
+    this.brewFields().includes('grind_weight'),
+  );
+  /** Without the field "Time" the timer stays with the graph. */
+  protected readonly brewTimeShown = computed(() =>
+    this.brewFields().includes('brew_time'),
   );
   /** A second open bean is there to use in the same brew. */
   protected readonly anotherBeanUsable = computed(
@@ -481,14 +480,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly beanWeightInInput = viewChild('beanWeightInInput', {
     read: ElementRef,
   });
-  protected readonly whileFieldsBeforeGraph = computed(() => {
-    const fields = this.brewFields().while;
-    return fields.slice(0, fields.indexOf('graph'));
-  });
-  protected readonly whileFieldsAfterGraph = computed(() => {
-    const fields = this.brewFields().while;
-    return fields.slice(fields.indexOf('graph') + 1);
-  });
+  /** The fields before and after the blocks of machine and graph. */
+  protected readonly fields = computed(() => aroundBlocks(this.brewFields()));
 
   /**
    * The graph and method the graph's devices were connected for, from the
@@ -547,12 +540,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return !!settings && !!preparation && rule(preparation, settings);
   }
 
-  private sectionShown(section: BrewSection): boolean {
-    return this.withLayout((preparation, settings) =>
-      brewSectionShown(section, managedBrewParameters(preparation, settings)),
-    );
-  }
-
   public setUIParams() {
     this.uiHasWaterEntries.set(this.hasWaterEntries());
     this.uiRefractometerConnected.set(this.refractometerConnected());
@@ -584,9 +571,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public async ngAfterViewInit() {
     setTimeout(async () => {
       try {
-        /**We need to track the state if the brewing was visible on start, because if not we need to give some time for the graph to start**/
-        const uiSectionWhileBrewingVisibleOnStart =
-          this.uiShowSectionWhileBrew();
         // If we wouldn't wait in the timeout, the components wouldnt be existing
         if (this.isEdit === false) {
           // We need a short timeout because of ViewChild, else we get an exception
@@ -686,19 +670,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         /** if (this.brewBrewingPreparationDeviceEl && !this.brewBrewingPreparationDeviceEl.hasAPreparationDeviceSet()) {
               await this.brewBrewingPreparationDeviceEl?.instance();
             }**/
-
-        const uiSectionWhileBrewingVisibleOnEnd = this.uiShowSectionWhileBrew();
-        if (
-          uiSectionWhileBrewingVisibleOnStart === false &&
-          uiSectionWhileBrewingVisibleOnEnd === true
-        ) {
-          //Ok we need to wait 250ms, because else the brewGraph won't be visible
-          /**
-           * This happens, when a preparation was customized and is on top to load, where the while brewing was not visible.
-           * if you swap then to another preparation method, the graph will never be loaded.
-           */
-          await sleep(250);
-        }
 
         if (this.brewBrewingGraphEl) {
           if (this.isEdit === false && this.brewFlowPreset) {
@@ -878,6 +849,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public setCoffeeDripTime($event): void {
+    this.measured.add('coffee_first_drip_time');
     this.data.coffee_first_drip_time = this.getTime();
     if (this.settings.brew_milliseconds) {
       this.data.coffee_first_drip_time_milliseconds =
@@ -1043,9 +1015,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     );
   }
 
+  /** A new brew on a machine starts "Per bean" from the bean's last brew. */
+  public beanChosen(): void {
+    this.brewBrewingPreparationDeviceEl?.beanChanged();
+  }
+
   /** The parts were changed: the bean and the totals follow at once. */
   public beanPartsChanged(_parts: IBrewBeanPart[]) {
     writeBrewBeans(this.data, formBeansOfParts(_parts));
+    this.beanChosen();
     if (!hasBeanParts(this.data)) {
       // Back to one bean: the focus goes where the parts were.
       this.beanPartToFocus = undefined;
@@ -1090,6 +1068,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public bluetoothScaleSetBrewQuantityWeight() {
+    this.measured.add('brew_quantity');
     this.data.brew_quantity = this.getActualBluetoothWeight();
     this.speakCurrentScaleWeight(this.data.brew_quantity);
     this.checkChanges();
@@ -1100,6 +1079,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (this.data.vessel_weight > 0) {
       vesselWeight = this.data.vessel_weight;
     }
+    this.measured.add('brew_beverage_quantity');
     this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
       this.getActualBluetoothWeight() - vesselWeight,
       2,
@@ -1174,6 +1154,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public setCoffeeBloomingTime($event): void {
+    this.measured.add('coffee_blooming_time');
     this.data.coffee_blooming_time = this.getTime();
     if (this.settings.brew_milliseconds) {
       this.data.coffee_blooming_time_milliseconds =
@@ -1186,6 +1167,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public brewTimeTicked(_event): void {
+    // A machine starts the timer without telling, so its ticks say it runs.
+    if (this.timer?.isTimerRunning()) {
+      this.measured.add('brew_time');
+    }
     if (this.timer) {
       this.data.brew_time = this.timer.getSeconds();
       if (this.settings.brew_milliseconds) {
@@ -1368,6 +1353,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public async timerPaused(_event) {
     await this.brewBrewingGraphEl.timerPaused(_event);
+    await this.learnWebhookLag();
     if (this.baristamode) {
       const prepSanremoDeviceCall: SanremoYOUDevice = this
         .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
@@ -1401,31 +1387,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
               lastRunnedProgramm,
               newLagTime,
             );
-          }
-        }
-      } catch (ex) {}
-
-      // Webhook predictive lag learning — mirrors the Sanremo block above.
-      // Runs only when predictiveMode is on and there's brewbyweight data
-      // (i.e. the webhook's calculateBrewByWeight path ran this shot).
-      try {
-        const webhookCfg = this.settings.brew_by_weight_webhook;
-        if (
-          webhookCfg?.active &&
-          webhookCfg.predictiveMode &&
-          this.brewBrewingGraphEl.flow_profile_raw?.brewbyweight?.length > 0
-        ) {
-          const currentLag = webhookCfg.learnedLagTime ?? 0.5;
-          const newLag = this.calculateNextResidualLagTime(
-            this.brewBrewingGraphEl.flow_profile_raw,
-            currentLag,
-          );
-          if (newLag !== currentLag) {
-            this.uiLog.log(
-              `[Webhook BBW] Auto-adjusting lag from ${currentLag}s to ${newLag}s`,
-            );
-            webhookCfg.learnedLagTime = newLag;
-            await this.uiSettingsStorage.saveSettings(this.settings);
           }
         }
       } catch (ex) {}
@@ -1508,9 +1469,53 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /**
+   * The webhook's predictive stop learns its lag from a new brew it stopped,
+   * by the rule the Sanremo learns with. Its frames end where it fired, so
+   * the cup is what the scale weighed last.
+   */
+  private async learnWebhookLag(): Promise<void> {
+    const webhookCfg = this.settings.brew_by_weight_webhook;
+    const flow = this.brewBrewingGraphEl.flow_profile_raw;
+    // Most users never switch the webhook on: nothing else is read then.
+    if (
+      !webhookCfg?.active ||
+      !webhookLearns({
+        webhook: webhookCfg,
+        baristaMode: this.baristamode,
+        machineConnected:
+          this.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() ??
+          false,
+        frames: flow?.brewbyweight?.length ?? 0,
+      })
+    ) {
+      return;
+    }
+    const cup = flow.weight?.[flow.weight.length - 1]?.actual_weight;
+    if (typeof cup !== 'number') {
+      return;
+    }
+    try {
+      const currentLag = webhookLag(webhookCfg);
+      const newLag = this.calculateNextResidualLagTime(flow, currentLag, cup);
+      if (newLag !== currentLag) {
+        this.uiLog.log(
+          `[Webhook BBW] Auto-adjusting lag from ${currentLag}s to ${newLag}s`,
+        );
+        webhookCfg.learnedLagTime = newLag;
+        await this.uiSettingsStorage.saveSettings(this.settings);
+      }
+    } catch (error) {
+      this.uiLog.error('Webhook lag could not be learned', error);
+    }
+  }
+
+  /** `finalWeight`: the cup; by default the last frame, which a machine writes after its stop too. */
   private calculateNextResidualLagTime(
     history: BrewFlow,
     currentLag: number,
+    finalWeight = history.brewbyweight[history.brewbyweight.length - 1]
+      .actual_scale_weight,
   ): number {
     const MIN_LAG = 0.1;
     const MAX_LAG = 2.0;
@@ -1531,10 +1536,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     // Ensure we parse numbers correctly
     const flowAtTrigger = triggerFrame.average_flow_rate;
     const targetWeight = triggerFrame.target_weight;
-
-    // Use the very last weight recorded as the final result
-    const finalFrame = history.brewbyweight[history.brewbyweight.length - 1];
-    const finalWeight: number = finalFrame.actual_scale_weight;
 
     // Safety: Invalid flow
     if (!flowAtTrigger || flowAtTrigger < 0.1) {
@@ -2183,7 +2184,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.data.reference_flow_profile = new ReferenceGraph();
 
     if (this.brewBrewingPreparationDeviceEl) {
-      await this.brewBrewingPreparationDeviceEl.instancePreparationDevice(brew);
+      await this.brewBrewingPreparationDeviceEl.instancePreparationDevice(
+        brew,
+        _template,
+      );
     }
   }
 

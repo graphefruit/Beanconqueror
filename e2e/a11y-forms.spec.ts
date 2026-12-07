@@ -402,10 +402,15 @@ for (const language of ['en', 'de'] as const) {
       // Once slid in, the form takes the focus to its title; a chip focused
       // before that would lose it and Enter would land on the title.
       await expect(edit.getByRole('heading', { level: 1 })).toBeFocused();
-      // An accessory chip is a toggle button that works by keyboard.
-      const chip = edit
-        .getByRole('group', { name: t('PREPARATION_FORM_TOOLS') })
-        .getByRole('button', { name: '18 g basket', exact: true });
+      // The heading names the accessories; a chip is a toggle button that
+      // works by keyboard.
+      await expect(
+        edit.getByRole('heading', { name: t('PREPARATION_FORM_TOOLS') }),
+      ).toBeVisible();
+      const chip = edit.getByRole('button', {
+        name: '18 g basket',
+        exact: true,
+      });
       await expect(chip).toHaveAttribute('aria-pressed', 'true');
       await chip.focus();
       await page.keyboard.press('Enter');

@@ -1,5 +1,9 @@
 :host {
   display: block;
+  // Running text breaks between words; a word that fits the next line is
+  // not hyphenated (V5 6.15).
+  hyphens: manual;
+  overflow-wrap: break-word;
 }
 
 .chips {
@@ -12,8 +16,7 @@
   padding-block: var(--bq-space-2);
 }
 
-.note,
-.legend {
+.note {
   margin: var(--bq-space-2) 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
@@ -31,8 +34,8 @@ ion-label p {
   color: var(--bq-text-secondary);
 }
 
-// A row of the statistics: bean and most used value, the bar, then the
-// numbers as text. At large text sizes the two text lines stack.
+// A row of the statistics as text: bean and most used value, then the
+// numbers. At large text sizes the two text lines stack.
 .line {
   display: flex;
   flex-direction: column;
@@ -73,55 +76,6 @@ ion-label p {
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
-}
-
-// The shared axis: range as a bar, most used as a circle, best as a star.
-// Shapes, not colours alone, tell them apart.
-.track {
-  position: relative;
-  display: block;
-  height: var(--bq-space-3);
-  margin-block: var(--bq-space-1);
-  border-radius: var(--bq-radius-pill);
-  background: var(--bq-surface-icon);
-}
-
-.range {
-  position: absolute;
-  inset-block: 0;
-  min-width: var(--bq-space-1);
-  border-radius: var(--bq-radius-pill);
-  background: var(--bq-border-strong);
-}
-
-.dot,
-.star {
-  position: absolute;
-  top: 50%;
-  translate: -50% -50%;
-}
-
-.dot {
-  width: var(--bq-space-3);
-  height: var(--bq-space-3);
-  border: 2px solid var(--bq-surface-card);
-  border-radius: 50%;
-  background: var(--bq-text-primary);
-}
-
-.star {
-  font-size: var(--bq-space-4);
-  color: var(--bq-text-accent);
-}
-
-.axis {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--bq-space-2);
-  padding-block: var(--bq-space-1) var(--bq-space-2);
-  font-size: var(--bq-type-micro);
-  color: var(--bq-text-secondary);
-  font-variant-numeric: tabular-nums;
 }
 
 // Bean and date beside the value; at large text sizes the value moves below

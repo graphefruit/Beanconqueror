@@ -37,7 +37,7 @@ import {
   detailMachine,
   detailTools,
   lastSuccess,
-  ownFieldCount,
+  ownFieldSummary,
   preparationUsageFacts,
   showsNote,
   successFacts,
@@ -512,11 +512,19 @@ export class PreparationDetailViewComponent {
 
   protected readonly note = computed(() => showsNote(this.preparation()));
 
+  /** "14 fields · 2 preset", as below the presets of a new method. */
   protected readonly fieldsLine = computed(() => {
-    const count = ownFieldCount(this.preparation());
-    return count === undefined
-      ? this.t('PREPARATION_DETAIL_FIELDS_TEMPLATE')
-      : this.count('PREPARATION_DETAIL_FIELDS', count);
+    const summary = ownFieldSummary(this.preparation());
+    if (summary === undefined) {
+      return this.t('PREPARATION_DETAIL_FIELDS_TEMPLATE');
+    }
+    const prefilled = summary.prefilled.length;
+    return this.t(
+      prefilled > 0
+        ? 'PREPARATION_FORM_FIELDS_SUMMARY'
+        : 'PREPARATION_FORM_FIELDS_SUMMARY_NONE',
+      { count: summary.inForm, prefilled },
+    );
   });
 
   public constructor() {

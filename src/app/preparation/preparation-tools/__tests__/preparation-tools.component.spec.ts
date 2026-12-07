@@ -15,7 +15,10 @@ import {
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
-import { ActionsPopoverComponent } from '../../../../components/actions-popover/actions-popover.component';
+import {
+  ActionSheetComponent,
+  ActionSheetOptions,
+} from '../../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../../components/ui/delete-sheet/delete-sheet.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -208,6 +211,11 @@ describe('PreparationToolsComponent', () => {
   describe('menu of a row', () => {
     let pick: jasmine.Spy;
 
+    const roles = (options: ActionSheetOptions) =>
+      options
+        .groups()
+        .flatMap((group) => group.actions.map((entry) => entry.role));
+
     const more = (index: number) =>
       element().querySelectorAll<HTMLElement>('ion-button.more')[index];
 
@@ -219,7 +227,7 @@ describe('PreparationToolsComponent', () => {
     }
 
     beforeEach(() => {
-      pick = spyOn(ActionsPopoverComponent, 'pick');
+      pick = spyOn(ActionSheetComponent, 'pick');
     });
 
     it('names its More after the accessory and offers edit, archive and delete', async () => {
@@ -227,15 +235,9 @@ describe('PreparationToolsComponent', () => {
 
       await choose(0, undefined);
 
-      const items = pick.calls.mostRecent().args[1].items as {
-        itemType: string;
-        role?: string;
-        translationKey: string;
-      }[];
-      expect(items[0].translationKey).toBe('Paper');
-      expect(
-        items.filter((item) => item.itemType === 'action').map((i) => i.role),
-      ).toEqual(['EDIT', 'ARCHIVE', 'DELETE']);
+      const options = pick.calls.mostRecent().args[1] as ActionSheetOptions;
+      expect(options.title).toBe('Paper');
+      expect(roles(options)).toEqual(['EDIT', 'ARCHIVE', 'DELETE']);
       expect(runner.archiveTool.calls.count()).toBe(0);
     });
 
@@ -264,9 +266,7 @@ describe('PreparationToolsComponent', () => {
       await choose(2, 'UNARCHIVE');
 
       expect(
-        (pick.calls.mostRecent().args[1].items as { role?: string }[])
-          .map((item) => item.role)
-          .filter(Boolean),
+        roles(pick.calls.mostRecent().args[1] as ActionSheetOptions),
       ).toEqual(['EDIT', 'UNARCHIVE', 'DELETE']);
       expect(runner.archiveTool.calls.allArgs()).toEqual([
         ['p1', jasmine.objectContaining({ name: 'Old filter' }), false],
