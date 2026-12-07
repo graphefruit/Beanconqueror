@@ -62,7 +62,8 @@ type MillEntry = DeepReadonly<IMill>;
 @Component({
   selector: 'mill',
   templateUrl: './mill.page.html',
-  styleUrl: './mill.page.scss',
+  // The equipment lists look alike.
+  styleUrl: '../equipment/equipment-list.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page', '[class.bq-split-page]': 'columns()' },
   imports: [

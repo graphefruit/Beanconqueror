@@ -21,12 +21,12 @@ import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { hasPhotos } from '../../../stores/beans/bean-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { mergedInto } from '../../../stores/mills/merge-rules';
 import { MILL_CARD_BAR } from '../../../stores/mills/mill-action-rules';
 import {
-  countKey,
   millCardFacts,
   millIllustration,
   millLead,
@@ -92,24 +92,27 @@ interface Fact {
           (more)="more.emit()"
         />
       }
-      <!-- The list row shows it only on an open card. -->
-      <dl bqExtra class="bq-facts">
-        @for (fact of facts(); track fact.label) {
-          <div>
-            <dt>{{ fact.label }}</dt>
-            @if (fact.heard) {
-              <dd>
-                <span aria-hidden="true">{{ fact.value }}</span><span
-                  class="visually-hidden"
-                  >{{ fact.heard }}</span
-                >
-              </dd>
-            } @else {
-              <dd>{{ fact.value }}</dd>
-            }
-          </div>
-        }
-      </dl>
+      <!-- Projected content is built even where it is not shown: only on an
+           open card. -->
+      @if (expanded()) {
+        <dl bqExtra class="bq-facts">
+          @for (fact of facts(); track fact.label) {
+            <div>
+              <dt>{{ fact.label }}</dt>
+              @if (fact.heard) {
+                <dd>
+                  <span aria-hidden="true">{{ fact.value }}</span><span
+                    class="visually-hidden"
+                    >{{ fact.heard }}</span
+                  >
+                </dd>
+              } @else {
+                <dd>{{ fact.value }}</dd>
+              }
+            </div>
+          }
+        </dl>
+      }
     </app-list-row>
   `,
 })

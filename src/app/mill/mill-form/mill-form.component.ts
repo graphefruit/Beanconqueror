@@ -147,7 +147,7 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     IonToggle,
     IonToolbar,
   ],
-  styleUrl: './mill-form.component.scss',
+  styleUrl: '../../equipment/equipment-form.scss',
   templateUrl: './mill-form.component.html',
 })
 export class MillFormComponent implements OnInit {

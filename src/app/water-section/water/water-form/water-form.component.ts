@@ -156,9 +156,9 @@ interface PresetRow {
     IonTitle,
     IonToolbar,
   ],
-  // The fields look like those of the grinder form.
+  // The fields look like those of the other equipment forms.
   styleUrls: [
-    '../../../mill/mill-form/mill-form.component.scss',
+    '../../../equipment/equipment-form.scss',
     './water-form.component.scss',
   ],
   templateUrl: './water-form.component.html',

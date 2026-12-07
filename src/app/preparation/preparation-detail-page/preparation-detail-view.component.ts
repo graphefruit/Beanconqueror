@@ -28,9 +28,10 @@ import { UIImage } from '../../../services/uiImage';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { countKey, lastUsedText } from '../../../stores/mills/mill-card-rules';
+import { lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import {
   connectsMachine,

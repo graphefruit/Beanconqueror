@@ -30,7 +30,7 @@ import {
   ListRow,
   ListSegment,
 } from '../../stores/core/archive-list';
-import { countKey } from '../../stores/mills/mill-card-rules';
+import { countKey } from '../../stores/core/count-key';
 import { focusControl, whenShown } from '../settings/group/focus-setting';
 
 /** An entry of an equipment list. */

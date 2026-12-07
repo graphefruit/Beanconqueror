@@ -3,7 +3,6 @@ import moment from 'moment';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { DeepReadonly } from '../../core/read-only';
 import {
-  countKey,
   lastUsedText,
   millCardFacts,
   millIllustration,
@@ -152,13 +151,6 @@ describe('lastUsedText', () => {
     );
     expect(lastUsedText(undefined, 'DD.MM.YYYY', t, now)).toBeUndefined();
     expect(lastUsedText(-1, 'DD.MM.YYYY', t, now)).toBeUndefined();
-  });
-});
-
-describe('countKey', () => {
-  it('picks the form for one and for any other count', () => {
-    expect(countKey('X', 1)).toEqual({ key: 'X_ONE', params: { count: 1 } });
-    expect(countKey('X', 0)).toEqual({ key: 'X_OTHER', params: { count: 0 } });
   });
 });
 

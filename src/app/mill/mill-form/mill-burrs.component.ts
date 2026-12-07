@@ -22,13 +22,13 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { IMillBurr } from '../../../interfaces/mill/iMill';
+import { countKey } from '../../../stores/core/count-key';
 import {
   addedBurrs,
   archivable,
   BurrMill,
   BurrUse,
 } from '../../../stores/mills/burr-rules';
-import { countKey } from '../../../stores/mills/mill-card-rules';
 import { withoutBurr } from '../../../stores/mills/mill-form-rules';
 
 interface BurrRow {

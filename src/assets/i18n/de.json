@@ -797,12 +797,12 @@
         "YOU_GOT_NO_ARCHIVED_WATER": "Du hast noch kein Wasser archiviert",
         "YOU_GOT_NO_WATER": "Du hast noch kein Wasser hinzugefügt",
         "WATER": {
-            "GENERAL_HARDNESS": "Gesamthärte (GH)",
-            "TOTAL_ALKALINITY": "Karbonathärte (KH)",
-            "CALCIUM": "Kalzium (Ca)",
-            "MAGNESIUM": "Magnesium (Mg)",
-            "SODIUM": "Natrium (Na)",
-            "TDS": "Gelöste Stoffe (TDS)",
+            "GENERAL_HARDNESS": "Gesamthärte",
+            "TOTAL_ALKALINITY": "Karbonathärte",
+            "CALCIUM": "Calcium",
+            "MAGNESIUM": "Magnesium",
+            "SODIUM": "Natrium",
+            "TDS": "Gelöste Stoffe",
             "PLACE_HOLDER": {
                 "NAME": "Wassernamen eingeben",
                 "NOTES": "Füge Notizen zu deinem Wasser"
@@ -814,9 +814,9 @@
                 "MMOL_L": "mmol\/L",
                 "DH": "°dH"
             },
-            "POTASSIUM": "Kalium (K)",
-            "CHLORIDE": "Chlorid (Cl)",
-            "SULFATE": "Sulfat (SO4)"
+            "POTASSIUM": "Kalium",
+            "CHLORIDE": "Chlorid",
+            "SULFATE": "Sulfat"
         }
     },
     "BREW_BRIX_CALCULATION": "Grad Brix",
@@ -2095,6 +2095,7 @@
     "WATER_PANE_EMPTY": "Kein Wasser zum Anzeigen.",
     "WATER_GH_SHORT": "GH",
     "WATER_KH_SHORT": "KH",
+  "WATER_TDS_SHORT": "TDS",
     "WATER_UNIT_PPM_SHORT": "ppm",
     "WATER_UNIT_SAY_PPM": "ppm als Calciumcarbonat",
     "WATER_UNIT_SAY_MG_L": "Milligramm pro Liter",

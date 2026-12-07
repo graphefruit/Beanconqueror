@@ -1,4 +1,4 @@
-import { nameMatches } from '../mills/mill-models';
+import { nameMatches } from './name-match';
 
 /**
  * The rows of an equipment list with its archive as a state (V5 T10): the

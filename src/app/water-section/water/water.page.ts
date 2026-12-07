@@ -59,8 +59,8 @@ type WaterEntry = DeepReadonly<IWater>;
 @Component({
   selector: 'app-water',
   templateUrl: './water.page.html',
-  // The equipment lists look alike: the styles of the grinder list.
-  styleUrl: '../../mill/mill.page.scss',
+  // The equipment lists look alike.
+  styleUrl: '../../equipment/equipment-list.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page', '[class.bq-split-page]': 'columns()' },
   imports: [

@@ -38,6 +38,7 @@ import { map } from 'rxjs';
 
 import { IMill } from '../../../interfaces/mill/iMill';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { TranslatedText } from '../../../stores/delete-rules';
@@ -53,7 +54,7 @@ import {
   unfittingAfterMerge,
 } from '../../../stores/mills/merge-rules';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
-import { countKey, lastUsedText } from '../../../stores/mills/mill-card-rules';
+import { lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { scaleSummary } from '../../../stores/mills/mill-form-rules';
 import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';

@@ -4,9 +4,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { field } from '../../../stores/core/stored-entry-fields';
-import { countKey } from '../../../stores/mills/mill-card-rules';
 import {
   preparationLastUsed,
   spokenFormats,

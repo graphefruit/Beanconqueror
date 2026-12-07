@@ -61,8 +61,8 @@ interface FieldRow {
     IonLabel,
     IonList,
   ],
-  // The details of the equipment look alike: the styles of the grinder.
-  styleUrl: '../../../mill/mill-detail/mill-detail.component.scss',
+  // The details of the equipment look alike.
+  styleUrl: '../../../equipment/equipment-detail.scss',
   template: `
     @if (photo(); as path) {
       <button

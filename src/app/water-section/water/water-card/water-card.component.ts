@@ -72,8 +72,9 @@ interface Fact {
           (more)="more.emit()"
         />
       }
-      <!-- The list row shows it only on an open card. -->
-      @if (facts().length > 0) {
+      <!-- Projected content is built even where it is not shown: only on an
+           open card. -->
+      @if (expanded() && facts().length > 0) {
         <dl bqExtra class="bq-facts">
           @for (fact of facts(); track fact.label) {
             <div>

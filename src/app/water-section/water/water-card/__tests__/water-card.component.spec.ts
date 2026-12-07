@@ -9,6 +9,7 @@ import { WATER_UNIT } from '../../../../../enums/water/waterUnit';
 import { IWater } from '../../../../../interfaces/water/iWater';
 import { BrewUsageStore } from '../../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../../stores/core/read-only';
+import { WaterWording } from '../../water-wording';
 import { WaterCardComponent } from '../water-card.component';
 
 function tap(fields: Partial<IWater> = {}): DeepReadonly<IWater> {
@@ -35,7 +36,7 @@ describe('WaterCardComponent', () => {
   /** The line below the name, its parts joined as they are shown. */
   function sub(): string {
     return [...element().querySelectorAll('.sub .part')]
-      .map((part) => part.textContent)
+      .map((part) => part.textContent.replace(/\u00a0/g, ' '))
       .join(' · ');
   }
 
@@ -77,11 +78,11 @@ describe('WaterCardComponent', () => {
       WATER_UNIT_SAY_TDS: 'ppm',
       WATER_SECTION: {
         WATER: {
-          GENERAL_HARDNESS: 'Gesamthärte (GH)',
-          TOTAL_ALKALINITY: 'Karbonathärte (KH)',
-          TDS: 'Gelöste Stoffe (TDS)',
-          CALCIUM: 'Calcium (Ca)',
-          MAGNESIUM: 'Magnesium (Mg)',
+          GENERAL_HARDNESS: 'Gesamthärte',
+          TOTAL_ALKALINITY: 'Karbonathärte',
+          TDS: 'Gelöste Stoffe',
+          CALCIUM: 'Calcium',
+          MAGNESIUM: 'Magnesium',
           WATER_UNIT: { MG_L: 'mg/L', DH: '°dH' },
         },
       },
@@ -111,9 +112,9 @@ describe('WaterCardComponent', () => {
     );
 
     expect(element().querySelector('app-thumb, img')).toBeNull();
-    expect(sub()).toBe('GH 150 · KH 125 ppm · 1.312 Brühungen');
+    expect(sub()).toBe('GH 150 · KH 125 ppm · 1.312 Brühungen');
     expect(said()).toBe(
-      'Leitungswasser, Gesamthärte (GH) 150, Karbonathärte (KH) 125 ppm als Calciumcarbonat, 1.312 Brühungen',
+      'Leitungswasser, Gesamthärte 150 ppm als Calciumcarbonat, Karbonathärte 125 ppm als Calciumcarbonat, 1.312 Brühungen',
     );
     expect(element().getAttribute('data-water')).toBe('w1');
   });
@@ -148,8 +149,8 @@ describe('WaterCardComponent', () => {
     ].map((button) => button.textContent.trim());
     expect(buttons.slice(0, 2)).toEqual(['Bearbeiten', 'Details']);
     expect(facts()).toEqual([
-      'Gelöste Stoffe (TDS): 150 ppm',
-      'Calcium (Ca): 40 mg/L',
+      'Gelöste Stoffe: 150 ppm',
+      'Calcium: 40 mg/L',
       'Zuletzt benutzt: gestern',
     ]);
     // Each value is said with its unit in words.
@@ -158,10 +159,13 @@ describe('WaterCardComponent', () => {
     ).toBe('150 ppm');
   });
 
-  it('shows neither actions nor values while closed', async () => {
+  it('shows neither actions nor values while closed, nor works them out', async () => {
+    usage.set(new Map([['w1', { brews: 2, lastBrew: {} }]]));
+    const lastUsed = spyOn(TestBed.inject(WaterWording), 'lastUsed');
     await show(tap({ tds: 150 }));
     expect(element().querySelector('app-card-actions')).toBeNull();
     expect(element().querySelector('.bq-facts')).toBeNull();
+    expect(lastUsed).not.toHaveBeenCalled();
   });
 
   it('opens the sheet on "…" and passes on the buttons and the tap', async () => {

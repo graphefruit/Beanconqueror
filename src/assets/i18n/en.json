@@ -797,12 +797,12 @@
         "YOU_GOT_NO_ARCHIVED_WATER": "You didn't archive any water yet",
         "YOU_GOT_NO_WATER": "You didn't add any water yet",
         "WATER": {
-            "GENERAL_HARDNESS": "General hardness (GH)",
-            "TOTAL_ALKALINITY": "Total alkalinity (KH)",
-            "CALCIUM": "Calcium (Ca)",
-            "MAGNESIUM": "Magnesium (Mg)",
-            "SODIUM": "Sodium (Na)",
-            "TDS": "Total dissolved solids (TDS)",
+            "GENERAL_HARDNESS": "General hardness",
+            "TOTAL_ALKALINITY": "Total alkalinity",
+            "CALCIUM": "Calcium",
+            "MAGNESIUM": "Magnesium",
+            "SODIUM": "Sodium",
+            "TDS": "Total dissolved solids",
             "PLACE_HOLDER": {
                 "NAME": "Add water name",
                 "NOTES": "Add some notes for your water"
@@ -814,9 +814,9 @@
                 "MMOL_L": "mmol\/L",
                 "DH": "°dH"
             },
-            "POTASSIUM": "Potassium (K)",
-            "CHLORIDE": "Chloride (Cl)",
-            "SULFATE": "Sulfate (SO4)"
+            "POTASSIUM": "Potassium",
+            "CHLORIDE": "Chloride",
+            "SULFATE": "Sulfate"
         }
     },
     "BREW_BRIX_CALCULATION": "Degrees Brix",
@@ -2095,6 +2095,7 @@
     "WATER_PANE_EMPTY": "No water to show.",
     "WATER_GH_SHORT": "GH",
     "WATER_KH_SHORT": "KH",
+  "WATER_TDS_SHORT": "TDS",
     "WATER_UNIT_PPM_SHORT": "ppm",
     "WATER_UNIT_SAY_PPM": "parts per million as calcium carbonate",
     "WATER_UNIT_SAY_MG_L": "milligrams per litre",
