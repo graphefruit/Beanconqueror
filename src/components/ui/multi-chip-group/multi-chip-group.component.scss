@@ -21,7 +21,8 @@
   background: transparent;
   color: var(--bq-text-primary);
   font: inherit;
-  font-size: var(--bq-type-caption);
+  // 15 like the chips of V5, between caption and body.
+  font-size: calc(var(--bq-type-body) * 0.9375);
   font-weight: 500;
   line-height: 1.4;
   text-align: start;
@@ -40,8 +41,21 @@
   outline-offset: var(--bq-focus-ring-offset);
 }
 
+// One line of the label and the suggestions (V5): what runs past its end is
+// hidden by the component and clipped here; the padding keeps the 44 target.
 .suggest {
-  padding-bottom: var(--bq-space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  overflow: hidden;
+  padding: var(--bq-space-1) 0 var(--bq-space-2);
+}
+
+// Large text: the label above, when no suggestion fits beside it.
+.suggest.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--bq-space-1);
 }
 
 .suggest[hidden],
@@ -50,17 +64,21 @@
 }
 
 .suggest-label {
-  display: block;
-  padding-bottom: var(--bq-space-1);
+  flex: none;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
+  white-space: nowrap;
 }
 
-// One line: what runs past its end is hidden by the component.
+.suggest.stacked .suggest-label {
+  white-space: normal;
+}
+
 .suggest-line {
   display: flex;
-  flex-wrap: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
   gap: var(--bq-space-2);
 }
 

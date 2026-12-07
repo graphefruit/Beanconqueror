@@ -385,9 +385,8 @@ export function formName(page: Page): Locator {
 
 /** The chips of the accessories in the form, without the add chip; a pressed one ends in "✓". */
 export async function toolChips(page: Page): Promise<string[]> {
-  const chips = preparationForm(page)
-    .getByRole('group', { name: 'Accessories' })
-    .getByRole('button');
+  // No group of their own (the heading names them): the toggle buttons of the form.
+  const chips = preparationForm(page).getByRole('button');
   const all = await chips.evaluateAll((buttons) =>
     buttons.map((chip) => ({
       name: chip.textContent?.trim() ?? '',

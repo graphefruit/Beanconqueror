@@ -29,9 +29,11 @@ const SUGGESTIONS_MAX = 3;
 /**
  * Several choices as chips that wrap into further lines, each pressed or
  * not (aria-pressed, a tick), with a chip to add one first. Above them a
- * quiet line of up to three suggestions; those that do not fit into the
- * line are left out, and the line goes when none fits. The group says what
- * is chosen; the page changes it on `toggled` and opens its own way to add.
+ * quiet line of its label and up to three suggestions; those that do not
+ * fit into the line are left out. When none fits beside the label, the label
+ * goes above them, and the line goes when none fits at all. The chips are no
+ * group of their own: the heading of the page names them. The page changes
+ * them on `toggled` and opens its own way to add.
  */
 @Component({
   selector: 'app-multi-chip-group',
@@ -64,7 +66,7 @@ const SUGGESTIONS_MAX = 3;
           </div>
         </div>
       }
-      <div class="chips" role="group" [attr.aria-label]="label()">
+      <div class="chips">
         <button type="button" class="chip add" (click)="add.emit()">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M12 5v14M5 12h14" /></svg
@@ -92,8 +94,6 @@ const SUGGESTIONS_MAX = 3;
   styleUrl: './multi-chip-group.component.scss',
 })
 export class MultiChipGroupComponent {
-  /** Name of the group for screen readers, e.g. "Accessories". */
-  public readonly label = input.required<string>();
   public readonly chips = input.required<readonly MultiChip[]>();
   /** Text of the first chip, e.g. "Add accessory". */
   public readonly addLabel = input.required<string>();
@@ -116,6 +116,12 @@ export class MultiChipGroupComponent {
   private readonly taken = signal<string | undefined>(undefined);
 
   constructor() {
+    // A font that comes later changes the width of the suggestions, not of the box.
+    afterRenderEffect((onCleanup) => {
+      let live = true;
+      void document.fonts?.ready.then(() => live && this.fit());
+      onCleanup(() => (live = false));
+    });
     afterRenderEffect(() => {
       this.shownSuggestions();
       this.fit();
@@ -146,8 +152,9 @@ export class MultiChipGroupComponent {
   }
 
   /**
-   * Hides the suggestions from the first that runs past the line on, and
-   * the line when none is left.
+   * Hides the suggestions from the first that runs past the line on; puts
+   * the label above them when none fits beside it, and hides the line when
+   * none fits at all.
    */
   private fit(): void {
     const line = this.line()?.nativeElement;
@@ -157,14 +164,22 @@ export class MultiChipGroupComponent {
     }
     const buttons = [...row.querySelectorAll('button')];
     line.hidden = false;
+    line.classList.remove('stacked');
     for (const button of buttons) {
       button.hidden = false;
     }
-    const box = row.getBoundingClientRect();
-    const overflows = buttons.findIndex((button) => {
-      const own = button.getBoundingClientRect();
-      return own.right > box.right + 0.5 || own.left < box.left - 0.5;
-    });
+    const overflowing = () => {
+      const box = row.getBoundingClientRect();
+      return buttons.findIndex((button) => {
+        const own = button.getBoundingClientRect();
+        return own.right > box.right + 0.5 || own.left < box.left - 0.5;
+      });
+    };
+    let overflows = overflowing();
+    if (overflows === 0) {
+      line.classList.add('stacked');
+      overflows = overflowing();
+    }
     if (overflows >= 0) {
       buttons.slice(overflows).forEach((button) => (button.hidden = true));
     }

@@ -9,9 +9,7 @@ describe('MultiChipGroupComponent', () => {
 
   const host = () => fixture.nativeElement as HTMLElement;
   const buttons = () => [
-    ...host().querySelectorAll<HTMLButtonElement>(
-      '[aria-label="Accessories"] button',
-    ),
+    ...host().querySelectorAll<HTMLButtonElement>('.chips button'),
   ];
   const line = () =>
     host().querySelector<HTMLElement>('[aria-label="Suggestions for V60"]');
@@ -35,7 +33,6 @@ describe('MultiChipGroupComponent', () => {
     toggled = [];
     added = 0;
     fixture = TestBed.createComponent(MultiChipGroupComponent);
-    fixture.componentRef.setInput('label', 'Accessories');
     fixture.componentRef.setInput('addLabel', 'Add accessory');
     fixture.componentRef.setInput('chips', [
       { name: 'Paper', pressed: true },
@@ -46,10 +43,10 @@ describe('MultiChipGroupComponent', () => {
     fixture.detectChanges();
   });
 
-  it('is a named group with the add chip first and toggle chips after it', () => {
-    expect(
-      host().querySelector('[role="group"]')?.getAttribute('aria-label'),
-    ).toBe('Accessories');
+  it('has the add chip first and toggle chips after it, named by the heading of the page alone', () => {
+    // A group of its own would say "Accessories" a second time.
+    expect(host().querySelector('[role="group"]')).toBeNull();
+    expect(host().querySelector('[aria-label]')).toBeNull();
     expect(buttons().map((chip) => chip.textContent?.trim())).toEqual([
       'Add accessory',
       'Paper',
@@ -69,7 +66,7 @@ describe('MultiChipGroupComponent', () => {
   });
 
   it('shows no line of suggestions without suggestions', () => {
-    expect(host().querySelectorAll('[role="group"]').length).toBe(1);
+    expect(host().querySelectorAll('[role="group"]').length).toBe(0);
   });
 
   it('suggests up to three tools in one named line above the chips', () => {
@@ -83,6 +80,35 @@ describe('MultiChipGroupComponent', () => {
       'Add Cloth',
       'Add Scale',
     ]);
+  });
+
+  it('shows its label in the same line as the suggestions and clips what runs past it', () => {
+    suggest(['Kettle', 'Cloth'], '600px');
+    const label = line().querySelector<HTMLElement>('.suggest-label');
+    const first = line().querySelector('button');
+
+    expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(
+      first.getBoundingClientRect().left,
+    );
+    expect(
+      Math.abs(
+        label.getBoundingClientRect().top +
+          label.getBoundingClientRect().height / 2 -
+          (first.getBoundingClientRect().top +
+            first.getBoundingClientRect().height / 2),
+      ),
+    ).toBeLessThan(1);
+    expect(getComputedStyle(line()).overflow).toBe('hidden');
+  });
+
+  it('puts its label above the suggestions when none fits beside it', () => {
+    suggest(['A pouring kettle'], '200px');
+    const label = line().querySelector<HTMLElement>('.suggest-label');
+
+    expect(shownSuggestions()).toEqual(['Add A pouring kettle']);
+    expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      line().querySelector('button').getBoundingClientRect().top,
+    );
   });
 
   it('leaves out the suggestions that do not fit into the line', () => {
