@@ -119,6 +119,8 @@ export const DEVICE_STATE_KEY = {
         </ion-button>
       }
     </div>
+    <!-- What follows the pills, e.g. the live weight. -->
+    <ng-content select="[afterButtons]" />
     <app-known-devices [kind]="kind()" />
   `,
 })

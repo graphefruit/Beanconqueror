@@ -14,7 +14,6 @@
 </ion-list>
 } @else {
 <app-device-connection [kind]="kind">
-  <app-live-weight />
   <ion-item>
     <ion-toggle id="scale.stayConnected" justify="space-between" [checked]="settings().bluetooth_scale_stay_connected"
       (ionChange)="editor.change({ bluetooth_scale_stay_connected: $event.detail.checked })">
@@ -27,6 +26,12 @@
     <ion-label>{{ "SCALE_ROLE.ADD_SECOND" | translate }}</ion-label>
   </ion-item>
   }
+  <!-- Below the pills, as on the page of one of two scales. -->
+  <div class="live-card" afterButtons>
+    <ion-list class="bq-rows" inset>
+      <app-live-weight />
+    </ion-list>
+  </div>
 </app-device-connection>
 }
 

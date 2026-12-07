@@ -757,6 +757,22 @@ describe('devices group', () => {
       });
     });
 
+    it('shows the live weight in a card below the pills, as on the page of one of two scales', async () => {
+      await show(ScaleDeviceComponent, { scale_id: 'S1' });
+      const buttons = harness.element.querySelector(
+        'app-device-connection .device-buttons',
+      );
+      const live = harness.element.querySelector(
+        'app-device-connection .live-card app-live-weight',
+      );
+
+      expect(live).not.toBeNull();
+      expect(
+        buttons.compareDocumentPosition(live) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
     it('keeps the connection in the background in the card of the connection', async () => {
       await show(ScaleDeviceComponent);
 
