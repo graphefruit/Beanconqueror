@@ -748,7 +748,9 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // Ionic keeps room for the error under a field even while there is none.
-  ion-input.bq-field:not(.ion-touched.ion-invalid) .input-bottom {
+  // A helper text stays.
+  ion-input.bq-field:not(.ion-touched.ion-invalid)
+    .input-bottom:has(> .helper-text:empty) {
     display: none;
   }
 
