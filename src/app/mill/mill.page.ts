@@ -22,7 +22,7 @@ import {
   NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { ellipsisHorizontal, pencilOutline } from 'ionicons/icons';
+import { ellipsisHorizontalOutline, pencilOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -266,7 +266,7 @@ export class MillPage {
   private leftFocus: string | undefined | null = null;
 
   public constructor() {
-    addIcons({ ellipsisHorizontal, pencilOutline });
+    addIcons({ ellipsisHorizontalOutline, pencilOutline });
     const destroyRef = inject(DestroyRef);
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),

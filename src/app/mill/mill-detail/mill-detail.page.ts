@@ -22,7 +22,7 @@ import {
 import { addIcons } from 'ionicons';
 import {
   closeOutline,
-  ellipsisHorizontal,
+  ellipsisHorizontalOutline,
   pencilOutline,
 } from 'ionicons/icons';
 
@@ -77,7 +77,7 @@ import { MillDetailComponent } from './mill-detail.component';
         } @else {
           <ion-back-button
             header-slot="start"
-            icon="chevron-back-outline"
+            icon="beanconqueror-chevron-back"
             [attr.aria-label]="'BACK' | translate"
             defaultHref="/home/profile/mills"
           />
@@ -105,7 +105,7 @@ import { MillDetailComponent } from './mill-detail.component';
             >
               <ion-icon
                 slot="icon-only"
-                name="ellipsis-horizontal"
+                name="ellipsis-horizontal-outline"
                 aria-hidden="true"
               />
             </ion-button>
@@ -149,7 +149,7 @@ export class MillDetailPage {
   private shown = false;
 
   public constructor() {
-    addIcons({ closeOutline, ellipsisHorizontal, pencilOutline });
+    addIcons({ closeOutline, ellipsisHorizontalOutline, pencilOutline });
     // Deleted, here or on another device: nothing is left to show.
     effect(() => {
       if (this.mill()) {

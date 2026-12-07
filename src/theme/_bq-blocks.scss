@@ -215,7 +215,9 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // The symbols of a detail head (V5 T10): one outline set at 24 with a
-  // stroke of 1.75 (on the 512 grid of Ionicons), each in a target of 44.
+  // stroke of 1.75 (on the 512 grid of Ionicons), each in a target of 44;
+  // Back takes beanconqueror-chevron-back, as Ionicons fix the stroke of
+  // their chevrons.
   .bq-head-symbols {
     --ionicon-stroke-width: 37px;
 
@@ -229,7 +231,8 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
-    ion-back-button {
+    // Above the 20 of the head of every page.
+    ion-toolbar.bq-head ion-back-button {
       --icon-font-size: var(--bq-space-6);
     }
   }
