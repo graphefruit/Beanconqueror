@@ -74,7 +74,7 @@
   <div bqDetail class="column">
     @if (layout() !== 'list') {
       @if (paneForming()) {
-        <app-water-form class="ion-page" [water]="editing()" [focus]="editFocus()" (closed)="formClosed($event)" />
+        <app-water-form class="ion-page" [water]="editing()" [copyOf]="copying()" [focus]="editFocus()" (closed)="formClosed($event)" />
       } @else if (selected(); as water) {
         <div class="ion-page">
           <ion-header>

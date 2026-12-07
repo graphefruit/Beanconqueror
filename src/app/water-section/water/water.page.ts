@@ -30,6 +30,7 @@ import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../../components/virtual-list/virtual-list.component';
+import { WATER_ACTION } from '../../../enums/water/waterActions';
 import { IWater } from '../../../interfaces/water/iWater';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -106,11 +107,8 @@ export class WaterPage extends EquipmentListPage<WaterEntry, WaterField> {
     addIcons({ waterOutline });
   }
 
-  protected openForm(water?: WaterEntry): Promise<void> {
-    return WaterFormComponent.open(
-      this.modalController,
-      water ? { water } : {},
-    );
+  protected openForm(water?: WaterEntry, copyOf?: WaterEntry): Promise<void> {
+    return WaterFormComponent.open(this.modalController, { water, copyOf });
   }
 
   protected pick(
@@ -125,7 +123,10 @@ export class WaterPage extends EquipmentListPage<WaterEntry, WaterField> {
     role: string | undefined,
     gone: () => void,
   ): Promise<void> {
-    return this.menu.run(water, role, gone);
+    // A copy opens where a new water does: beside the list on a tablet.
+    return role === WATER_ACTION.DUPLICATE
+      ? this.add(water)
+      : this.menu.run(water, role, gone);
   }
 }
 

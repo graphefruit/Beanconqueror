@@ -59,15 +59,25 @@ export interface EquipmentKind<E> {
   readonly texts: string;
 }
 
-/** What the right column of a wide tablet shows. */
-type Pane<F> =
+/**
+ * What the right column of a wide tablet shows. The form edits the entry as
+ * it was when it opened: a copy the store hands later would reset it.
+ */
+type Pane<E, F> =
   | { readonly kind: 'detail' }
   | {
       readonly kind: 'edit';
-      readonly uuid: string;
+      readonly entry: E;
       readonly focus: F | undefined;
     }
-  | { readonly kind: 'new'; readonly before: ReadonlySet<string> };
+  | {
+      readonly kind: 'new';
+      readonly before: ReadonlySet<string>;
+      readonly copyOf: E | undefined;
+    };
+
+/** Roles of the sheet that leave a form beside the list as it is. */
+const KEEPS_FORM: ReadonlySet<string> = new Set(['SHOW_BREWS']);
 
 /**
  * An equipment list (V5 T10), such as the grinders and the waters: the
@@ -93,8 +103,11 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   protected abstract readonly paneForm: Signal<
     { confirmLeave(): Promise<boolean> } | undefined
   >;
-  /** On a phone: the form in a modal, for a new entry without one. */
-  protected abstract openForm(entry?: E): Promise<void>;
+  /**
+   * On a phone: the form in a modal, for a new entry without `entry`, as a
+   * copy of `copyOf` where the kind has copies.
+   */
+  protected abstract openForm(entry?: E, copyOf?: E): Promise<void>;
   /** The sheet "More actions"; the role picked. */
   protected abstract pick(
     entry: E,
@@ -130,7 +143,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   private readonly tabletLayout = inject(TabletLayoutService);
   /** List and detail side by side (TabletLayoutService.split). */
   public readonly split = this.tabletLayout.split;
-  public readonly pane = signal<Pane<F>>({ kind: 'detail' });
+  public readonly pane = signal<Pane<E, F>>({ kind: 'detail' });
   protected readonly chosenEntry = signal<string | null>(null);
   /** A form in the right column, kept when the tablet is turned. */
   public readonly paneForming = computed(() => this.pane().kind !== 'detail');
@@ -212,15 +225,18 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   /** The entry edited in the right column. */
   public readonly editing = computed(() => {
     const pane = this.pane();
-    return pane.kind === 'edit'
-      ? this.kind.entries().find((entry) => entry.config.uuid === pane.uuid)
-      : undefined;
+    return pane.kind === 'edit' ? pane.entry : undefined;
+  });
+  /** The entry a new one in the right column is a copy of. */
+  public readonly copying = computed(() => {
+    const pane = this.pane();
+    return pane.kind === 'new' ? pane.copyOf : undefined;
   });
   /** The entry marked in the list: the one shown or edited on the right. */
   public readonly current = computed(() => {
     const pane = this.pane();
     return pane.kind === 'edit'
-      ? pane.uuid
+      ? pane.entry.config.uuid
       : pane.kind === 'new'
         ? undefined
         : this.selected()?.config.uuid;
@@ -284,16 +300,17 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     }
   }
 
-  public async add(): Promise<void> {
+  /** A new entry, or a copy of `copyOf`: beside the list on a wide tablet. */
+  public async add(copyOf?: E): Promise<void> {
     if (!this.split()) {
-      await this.openForm();
+      await this.openForm(undefined, copyOf);
       return;
     }
     if (await this.mayLeave()) {
       const before = new Set(
         this.kind.entries().map((entry) => entry.config.uuid),
       );
-      this.pane.set({ kind: 'new', before });
+      this.pane.set({ kind: 'new', before, copyOf });
     }
   }
 
@@ -351,7 +368,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   /** Edit in the right column, at field `focus` if given. */
   public edit(entry: E, focus?: F): void {
-    this.pane.set({ kind: 'edit', uuid: entry.config.uuid, focus });
+    this.pane.set({ kind: 'edit', entry, focus });
   }
 
   /** The form in the right column closed; back to the detail. */
@@ -397,13 +414,21 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   /**
    * "…" of a card or of the right column, or a long press on a card: the
-   * sheet "More actions". Beside the list the details show already.
+   * sheet "More actions". Beside the list the details show already. An
+   * action that would change the entry of a form there, or open another,
+   * asks about its changes first and closes it.
    */
   public async more(entry: E): Promise<void> {
     this.leftFocus = null;
     this.menuFor.set(entry.config.uuid);
     const role = await this.pick(entry, this.split());
     this.menuFor.set(null);
+    if (role !== undefined && !KEEPS_FORM.has(role) && this.paneForming()) {
+      if (!(await this.mayLeave())) {
+        return;
+      }
+      this.pane.set({ kind: 'detail' });
+    }
     if (role === 'EDIT' || role === 'DETAIL') {
       await this.act(entry, role);
       return;

@@ -248,8 +248,8 @@ describe('WaterPage', () => {
     await shown.act(water('A'), 'DETAIL');
 
     expect(openForm.calls.allArgs()).toEqual([
-      [modals, {}],
-      [modals, { water: water('A') }],
+      [modals, { water: undefined, copyOf: undefined }],
+      [modals, { water: water('A'), copyOf: undefined }],
     ]);
     expect(navigateForward).toHaveBeenCalledOnceWith([
       '/home/profile/water',
@@ -365,6 +365,51 @@ describe('WaterPage', () => {
       expect(openForm.calls.count()).toBe(0);
     });
 
+    it('asks before an action of the sheet takes the place of a form with changes', async () => {
+      const pick = spyOn(ActionSheetComponent, 'pick').and.resolveTo('ARCHIVE');
+      const shown = withForm(page());
+      shown.edit(water('A'));
+      confirmLeave.and.resolveTo(false);
+
+      await shown.more(water('A'));
+      expect(runner.archive).not.toHaveBeenCalled();
+      expect(shown.pane().kind).toBe('edit');
+
+      confirmLeave.and.resolveTo(true);
+      await shown.more(water('A'));
+      expect(runner.archive).toHaveBeenCalledTimes(1);
+      expect(shown.pane().kind).toBe('detail');
+
+      // Showing the brews leaves the form as it is.
+      pick.and.resolveTo('SHOW_BREWS');
+      shown.edit(water('B'));
+      confirmLeave.calls.reset();
+      await shown.more(water('B'));
+      expect(confirmLeave).not.toHaveBeenCalled();
+      expect(shown.pane().kind).toBe('edit');
+    });
+
+    it('edits the water as it was when the form opened, whatever the store hands later', () => {
+      const shown = withForm(page());
+      const opened = water('B');
+      shown.edit(opened);
+
+      entries.set([water('A'), { ...water('B'), name: 'B2' }, water('C')]);
+      expect(shown.editing()).toBe(opened);
+    });
+
+    it('duplicates beside the list, not in a dialog over it', async () => {
+      spyOn(ActionSheetComponent, 'pick').and.resolveTo('DUPLICATE');
+      const shown = withForm(page());
+
+      await shown.more(water('B'));
+
+      expect(openForm).not.toHaveBeenCalled();
+      expect(shown.pane().kind).toBe('new');
+      expect(shown.copying()?.name).toBe('B');
+      expect(shown.current()).toBeUndefined();
+    });
+
     it('keeps the form when the tablet is turned', () => {
       const shown = page();
       shown.edit(water('A'));
@@ -461,7 +506,7 @@ describe('WaterPage', () => {
     it('opens a copy of the water in the form, without asking anything else', async () => {
       await choose('DUPLICATE');
       expect(openForm.calls.allArgs()).toEqual([
-        [modals, { copyOf: water('Hand') }],
+        [modals, { water: undefined, copyOf: water('Hand') }],
       ]);
       expect(runner.archive.calls.count()).toBe(0);
     });
