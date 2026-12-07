@@ -315,3 +315,34 @@ export function freeWindow(scheduler: SanremoScheduler): number | undefined {
   const index = scheduler.slots.findIndex((slot) => !used(slot));
   return index < 0 ? undefined : index + 1;
 }
+
+/** Both switch alike, or both are free slots. */
+export function sameWindow(
+  a: SanremoSchedulerSlot | null,
+  b: SanremoSchedulerSlot | null,
+): boolean {
+  if (!used(a) || !used(b)) {
+    return !used(a) && !used(b);
+  }
+  return (Object.keys(a) as (keyof SanremoSchedulerSlot)[]).every(
+    (key) => a[key] === b[key],
+  );
+}
+
+/**
+ * What the machine holds after it took a window. `afterSwapped` is the
+ * contradiction of the documentation on ecoMode showing on a machine.
+ */
+export type SanremoWindowOutcome = 'accepted' | 'afterSwapped' | 'differs';
+
+export function windowOutcome(
+  sent: SanremoSchedulerSlot,
+  held: SanremoSchedulerSlot | null,
+): SanremoWindowOutcome {
+  if (sameWindow(sent, held)) {
+    return 'accepted';
+  }
+  return held && sameWindow({ ...sent, after: held.after }, held)
+    ? 'afterSwapped'
+    : 'differs';
+}
