@@ -8,7 +8,6 @@ import {
   brewAction,
   brewField,
   openAddBrew,
-  openAddBrewWithoutTime,
   openBrewParameterPage,
   setParameter,
   WATER,
@@ -172,7 +171,7 @@ test('the brew graph stays in the brew form when the brew time is hidden', async
   await setParameter(page, 'Time', false);
   await backToBrews(page);
 
-  await openAddBrewWithoutTime(page, 'Not now');
+  await openAddBrew(page);
   await expect(brewField(page, 'Bloom Time / Pre-infusion')).toBeVisible();
   // The graph runs the brew with connected devices (scale, pressure, brew by
   // weight) as a block beside the fields, with the timer that records the

@@ -6,7 +6,7 @@ import {
   BREW_TEST_START,
   brewAction,
   brewField,
-  openAddBrewWithoutTime,
+  openAddBrew,
   WATER,
 } from './support/brew-form';
 import {
@@ -447,8 +447,7 @@ test('the profile alone shows its field with the graph, without the time', async
     global.coffee_blooming_time = false;
   });
 
-  // Without the brew time a new brew asks once to show it.
-  await openAddBrewWithoutTime(page, 'Not now');
+  await openAddBrew(page);
   await expectNoSections(page);
   // The graph and the timer stay with the devices.
   await expect(button(page, 'Choose reference graph')).toBeVisible();

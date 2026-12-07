@@ -8,10 +8,8 @@ import {
   brewField,
   chooseInBrewSelect,
   openAddBrew,
-  openAddBrewWithoutTime,
   saveBrew,
   showBrewsTab,
-  timeParameterHint,
   topDialog,
 } from './support/brew-form';
 import { startWithFirstBrew, type FirstBrewData } from './support/first-brew';
@@ -168,7 +166,7 @@ test.describe(() => {
     await brewAction(page, 'Details');
     // Details show the brew time with hours, in the list without sections.
     await expect(topDialog(page)).toMatchAriaSnapshot(`
-    - text: /Time: 00:${total} Bloom Time \\/ Pre-infusion: ${bloom}/
+    - text: "/Time: 00:${total} Bloom Time \\\\/ Pre-infusion: ${bloom}/"
   `);
   });
 
@@ -363,35 +361,34 @@ test.describe('without the brew time parameter', () => {
     }),
   );
 
-  test('the scale tiles and the maximized graph render without the timer', async ({
+  test('the timer stays with the graph, also in the maximized graph', async ({
     page,
   }) => {
-    // The web build reports the scale as connected, which shows its tiles,
-    // offers the maximized graph and asks to show the brew time.
-    await openAddBrewWithoutTime(page, 'Not now');
-    await expect(brewField(page, 'Time')).toHaveCount(0);
+    // The web build reports the scale as connected, which shows its tiles and
+    // offers the maximized graph. Graph and timer hang on no field.
+    await openAddBrew(page);
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(brewField(page, 'Time')).toBeVisible();
+    const startButton = page.getByRole('button', { name: 'Start timer' });
+    await expect(startButton).toBeVisible();
     const maximize = page.getByRole('button', { name: 'Maximize flow graph' });
     await expect(maximize).toBeVisible();
 
     await maximize.click();
     const close = page.getByRole('button', { name: 'Close flow graph' });
     await expect(close).toBeVisible();
-    // Without a timer there is nothing to start.
-    await expect(page.getByRole('button', { name: 'Start timer' })).toHaveCount(
-      0,
-    );
+    // The page behind the maximized graph is hidden, so this is its button.
+    await expect(startButton).toBeVisible();
     await close.click();
     await expect(maximize).toBeVisible();
-    // Asked once per brew.
-    await expect(timeParameterHint(page)).toHaveCount(0);
   });
 
-  // Whether a brew without the timer records against time 0 or throws was an
-  // open question: nothing starts the recording without the timer.
+  // Whether a brew without the field records against time 0 or throws was an
+  // open question: nothing records until the timer starts.
   test('nothing is recorded and the brew is saved without time and flow', async ({
     page,
   }) => {
-    await openAddBrewWithoutTime(page, 'Not now');
+    await openAddBrew(page);
     await page.getByRole('button', { name: 'Maximize flow graph' }).click();
     const graph = maximizedGraph(page);
     await expect(graph.weight).toHaveText('? g');
@@ -412,25 +409,5 @@ test.describe('without the brew time parameter', () => {
     await expect.poll(async () => (await storedBrews(page)).length).toBe(2);
     const [, saved] = await storedBrews(page);
     expect(saved).toMatchObject({ brew_time: 0, flow_profile: '' });
-  });
-
-  test('a connected scale offers to show the brew time', async ({ page }) => {
-    await page
-      .getByRole('button', { name: 'Add brew' })
-      .filter({ visible: true })
-      .click();
-    const hint = timeParameterHint(page);
-    await expect(hint).toBeVisible();
-    // Screen readers read the title and the message as the dialog's name.
-    await expect(hint).toHaveAccessibleName(
-      /^Show the brew time\? A device is connected, but the brew parameter "Time" is hidden\./,
-    );
-
-    await hint.getByRole('button', { name: 'Show time' }).click();
-    await expect(hint).toHaveCount(0);
-    await expect(timeField(page)).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Start timer' }),
-    ).toBeVisible();
   });
 });

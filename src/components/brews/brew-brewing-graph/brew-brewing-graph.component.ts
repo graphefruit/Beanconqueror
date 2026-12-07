@@ -55,7 +55,6 @@ import {
   deviceSilenceHint,
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
-import { timeParameterHintDue } from '../../../brew-session/rules/timeParameterHint';
 import { Brew } from '../../../classes/brew/brew';
 import {
   BrewFlow,
@@ -89,7 +88,6 @@ import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/san
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { triggerBrewByWeightWebhook } from '../../../classes/settings/brewByWeightWebhook';
 import { Settings } from '../../../classes/settings/settings';
-import { storedOrReported } from '../../../classes/storedOrReported';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
@@ -113,7 +111,6 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -201,7 +198,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   private readonly platform = inject(Platform);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly deviceState = inject(DeviceState);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly translate = inject(TranslateService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
@@ -498,7 +494,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     }
     if (isSomethingConnected === true) {
       this.redrawGraph();
-      void this.hintTimeParameter();
     }
 
     this.bluetoothSubscription = this.bleManager
@@ -550,7 +545,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           if (this.brewComponent.timer?.isTimerRunning() !== true) {
             this.redrawGraph();
           }
-          void this.hintTimeParameter();
         }
         // If scale disconnected, sometimes the timer run but the screen was not refreshed, so maybe it helpes to detect the change.
         setTimeout(() => {
@@ -559,54 +553,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         }, 200);
         this.brewComponent?.checkChanges();
       });
-  }
-
-  private timeParameterHinted = false;
-
-  /** Offers to show the brew time, see timeParameterHintDue. */
-  private async hintTimeParameter(): Promise<void> {
-    const preparation = this.brewComponent?.choosenPreparation;
-    if (!preparation) {
-      return;
-    }
-    const parameters = preparation.use_custom_parameters
-      ? preparation.manage_parameters
-      : this.settings.manage_parameters;
-    if (
-      !timeParameterHintDue({
-        parameters,
-        baristaMode: this.baristamode,
-        editing: this.isEdit,
-        hinted: this.timeParameterHinted,
-      })
-    ) {
-      return;
-    }
-    this.timeParameterHinted = true;
-    try {
-      const choice = await this.uiAlert.showConfirmWithYesNoTranslation(
-        'TIME_PARAMETER_HINT_DESCRIPTION',
-        'TIME_PARAMETER_HINT_TITLE',
-        'TIME_PARAMETER_HINT_SHOW',
-        'TIME_PARAMETER_HINT_NOT_NOW',
-        true,
-      );
-      if (choice !== 'YES') {
-        return;
-      }
-      parameters.brew_time = true;
-      // The brew form lays out its fields again once the change is stored.
-      const saved = await storedOrReported(this.uiAlert, () =>
-        preparation.use_custom_parameters
-          ? this.uiPreparationStorage.update(preparation)
-          : this.uiSettingsStorage.saveSettings(this.settings),
-      );
-      if (!saved) {
-        parameters.brew_time = false;
-      }
-    } catch (ex) {
-      this.uiLog.error('Brew - Time parameter hint failed', ex);
-    }
   }
 
   // Known from the first render: the form swaps its header buttons once a
