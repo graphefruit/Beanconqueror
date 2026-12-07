@@ -200,6 +200,22 @@ describe('MillGrindStatsComponent', () => {
     expect(asked).toEqual(['scale']);
   });
 
+  it('draws lines only between its rows, none below the last', async () => {
+    brews = [brew({}), brew({ bean: 'kenia' })];
+    // The tokens of the app are not loaded here.
+    const root = document.documentElement.style;
+    root.setProperty('--bq-border-subtle', 'gray');
+    const fixture = await render(entry({}));
+    const lines = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.line'),
+    ].map((line) => getComputedStyle(line));
+
+    expect(lines.length).toBe(2);
+    expect(lines.map((line) => line.borderTopWidth)).toEqual(['0px', '1px']);
+    expect(lines.map((line) => line.borderBottomWidth)).toEqual(['0px', '0px']);
+    root.removeProperty('--bq-border-subtle');
+  });
+
   it('says when the grinder has no brews', async () => {
     const fixture = await render(entry({}));
     expect(
@@ -227,5 +243,8 @@ describe('MillGrindStatsComponent', () => {
     expect(said[0]).toMatch(
       /^Guji, V60, .+, marked as best brew, Grind size 21 clicks, 70 of 100$/,
     );
+    // Not the best of its bean and preparation, still named by them.
+    expect(said[1]).toMatch(/^Guji, V60, /);
+    expect(texts(element, '.best-text')[1]).toMatch(/^Guji V60 · /);
   });
 });

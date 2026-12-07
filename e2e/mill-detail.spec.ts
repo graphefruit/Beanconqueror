@@ -81,6 +81,33 @@ test('a statistics row opens its brews, narrowed by a chip that removes the narr
   expect(handBrews).toBeGreaterThan(3);
 });
 
+test('the best brews name bean and preparation, also two of the same bean and preparation', async ({
+  page,
+}) => {
+  const data = clicksDataSet();
+  const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
+  const overused = data.BEANS.find((bean) => bean.name === BEANS.overused)!;
+  await startWithMills(page, {
+    ...data,
+    BREWS: data.BREWS.map((brew) =>
+      brew.mill === hand.config.uuid && brew.bean === overused.config.uuid
+        ? { ...brew, rating: 4 }
+        : brew,
+    ),
+  });
+
+  await millBarAction(page, MILLS.hand, 'Details');
+
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Best brews' }),
+  ).toBeVisible();
+  // What a screen reader says of each; shown as bean and "V60 · date".
+  await expect(
+    page.getByText(new RegExp(`^${BEANS.overused}, V60, .+, Grind size`)),
+  ).toHaveCount(3);
+  await expect(page.getByText('Unknown')).toHaveCount(0);
+});
+
 test('the rows of scale, speed and timer open the form at their field', async ({
   page,
 }) => {

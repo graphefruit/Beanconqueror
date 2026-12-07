@@ -270,11 +270,9 @@ export class MillGrindStatsComponent {
 
   protected readonly best = computed((): BestLine[] => {
     const scale = grindScaleOf(this.mill());
-    const rows = this.stats().rows;
     return this.stats().bestBrews.map((brew) => {
-      const row = rows.find((one) => one.best?.uuid === brew.uuid);
-      const bean = this.beanName(row?.bean ?? '');
-      const preparation = this.preparationName(row?.preparation ?? '');
+      const bean = this.beanName(brew.bean);
+      const preparation = this.preparationName(brew.preparation);
       const date = moment.unix(brew.at).format(this.settings().date_format);
       const rating = this.rating(brew.rating);
       const grind = this.grindOf(brew, scale);
