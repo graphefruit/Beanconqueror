@@ -142,3 +142,31 @@ test('the head shows one set of outline symbols at 24 with a stroke of 1.75 (V5 
       .toEqual({ size: 24, stroke: '37px', fill: 'none' });
   }
 });
+
+test.describe('with the largest text on the smallest phone', () => {
+  test.use({ textSize: '200%', viewport: { width: 320, height: 568 } });
+
+  test('keeps Edit and "…" in targets of 44 side by side (V5 T10)', async ({
+    page,
+  }) => {
+    await startWithMills(page);
+    await millBarAction(page, MILLS.hand, 'Details');
+    const boxes = await Promise.all(
+      ['Edit', `More actions for ${MILLS.hand}`].map(async (name) => {
+        const button = page
+          .getByRole('button', { name, exact: true })
+          .filter({ visible: true })
+          .last();
+        await expect(button).toBeVisible();
+        return (await button.boundingBox())!;
+      }),
+    );
+
+    for (const box of boxes) {
+      expect(Math.round(box.width)).toBe(44);
+      expect(Math.round(box.height)).toBe(44);
+    }
+    // Ionic's 3rem doubled the targets at 200 %, the symbols stood 96 apart.
+    expect(Math.round(boxes[1].x - boxes[0].x)).toBe(44);
+  });
+});

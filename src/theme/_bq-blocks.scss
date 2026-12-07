@@ -148,6 +148,14 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // A symbol in a head stays at most 48: Ionic sizes it 3rem (in a selector
+  // of 0,3,0), which at large text squeezed the title into an ellipsis.
+  // Before the list bar, which keeps its 44.
+  ion-toolbar.bq-head ion-buttons ion-button.button-has-icon-only {
+    width: clamp(var(--bq-touch-target), 3rem, var(--bq-space-12));
+    height: clamp(var(--bq-touch-target), 3rem, var(--bq-space-12));
+  }
+
   // The bar of a V4 list above its title: Back in one row of 44.
   app-header.bq-list-bar ion-toolbar.bq-head {
     --min-height: var(--bq-touch-target);
@@ -221,12 +229,17 @@ $bq-page: ':where(.bq-page):is(html *)';
   .bq-head-symbols {
     --ionicon-stroke-width: 37px;
 
-    // A target of 44 that does not grow with the text: Ionic pads a button
-    // of a symbol in em, which pushed the symbols apart at large text sizes.
-    ion-button {
+    // A target of 44 that does not grow with the text: in a bar Ionic makes
+    // a button of a symbol 3rem round (0,3,0), which pushed the symbols apart
+    // at large text sizes; the second selector outweighs it and the head.
+    ion-button,
+    ion-toolbar.bq-head ion-buttons ion-button.button-has-icon-only {
       --padding-start: 0;
       --padding-end: 0;
+      --padding-top: 0;
+      --padding-bottom: 0;
       width: var(--bq-touch-target);
+      height: var(--bq-touch-target);
       min-width: var(--bq-touch-target);
       min-height: var(--bq-touch-target);
 
