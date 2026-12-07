@@ -6,6 +6,11 @@
   container-type: inline-size;
 }
 
+// The period follows the large title as closely as on the overview.
+:host > app-statistic-range-row:first-child {
+  margin-block-start: 0;
+}
+
 .which {
   margin: var(--bq-space-2) var(--bq-gutter) var(--bq-space-2);
   font-size: var(--bq-type-caption);
@@ -78,5 +83,13 @@ ion-list.customize {
 @container (max-width: 18em) {
   .values ul {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Where the choice turns from a pill into rows (choice-rows, 16em), its
+// caption heads them as the caption of a group.
+@container (width < 16em) {
+  .which {
+    font-weight: 600;
   }
 }

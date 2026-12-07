@@ -26,6 +26,23 @@ import { liveAnnouncer } from './support/toast';
  * 15 March 2026.
  */
 
+/** The air between the grip of the open sheet and the text of its title. */
+function roomBelowGrip(page: Page): Promise<number | undefined> {
+  return page.evaluate(() => {
+    const sheet = [...document.querySelectorAll('ion-modal.show-modal')].pop();
+    const grip = sheet?.shadowRoot?.querySelector('.modal-handle');
+    const title = sheet?.querySelector('[role="heading"][aria-level="1"]');
+    if (!grip || !title) {
+      return undefined;
+    }
+    const text = document.createRange();
+    text.selectNodeContents(title);
+    return (
+      text.getBoundingClientRect().top - grip.getBoundingClientRect().bottom
+    );
+  });
+}
+
 interface StoredStatistics {
   statistics: {
     bean_scope?: string;
@@ -130,6 +147,7 @@ test('the arrow keys go through the periods without choosing one', async ({
   const allTime = periods.getByRole('radio', { name: /^All time/ });
   await expect(allTime).toHaveAttribute('aria-checked', 'true');
   await expect(allTime).toBeFocused();
+  await expect.poll(() => roomBelowGrip(page)).toBeGreaterThanOrEqual(16);
   await expect(periods.getByRole('radio')).toHaveText([
     'All time since May 2025',
     'This month March 2026',
@@ -230,6 +248,7 @@ test('customizing a page switches its cards off and moves them', async ({
   await expect(
     sheet.getByRole('heading', { level: 1, name: 'Beans by Roaster' }),
   ).toBeVisible();
+  await expect.poll(() => roomBelowGrip(page)).toBeGreaterThanOrEqual(16);
   await expectNoAxeViolations(page);
   const up = sheet.getByRole('button', { name: 'Move Beans by Roaster up' });
   await up.click();

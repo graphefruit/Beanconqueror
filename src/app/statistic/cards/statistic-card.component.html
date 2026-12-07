@@ -31,11 +31,10 @@
     <div class="columns" aria-hidden="true">
       @for (column of columns; track $index) {
         <span class="column">
-          <span class="column-bar" [style.block-size.%]="column.height">
-            @if (column.mark) {
-              <span class="mark">{{ column.mark }}</span>
-            }
-          </span>
+          <span class="column-bar" [style.block-size.%]="column.height"></span>
+          @if (column.mark) {
+            <span class="mark" [style.--bq-mark-at.%]="column.markAt">{{ column.mark }}</span>
+          }
         </span>
       }
     </div>
@@ -49,11 +48,10 @@
           <span class="columns small" aria-hidden="true">
             @for (column of one.columns; track $index) {
               <span class="column">
-                <span class="column-bar" [style.block-size.%]="column.height">
-                  @if (column.mark) {
-                    <span class="mark">{{ column.mark }}</span>
-                  }
-                </span>
+                <span class="column-bar" [style.block-size.%]="column.height"></span>
+                @if (column.mark) {
+                  <span class="mark" [style.--bq-mark-at.%]="column.markAt">{{ column.mark }}</span>
+                }
               </span>
             }
           </span>

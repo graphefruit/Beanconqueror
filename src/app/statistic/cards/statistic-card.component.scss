@@ -105,7 +105,9 @@
   color: var(--bq-text-secondary);
 }
 
-// The columns leave room above them for the value of the highest.
+// The columns leave room above them for the value of the highest. A value
+// stands above the columns its label reaches over (`markAt`), so it never
+// runs into a neighbouring bar.
 .columns {
   display: flex;
   align-items: flex-end;
@@ -120,6 +122,7 @@
 }
 
 .column {
+  position: relative;
   display: flex;
   flex: 1 1 0;
   align-items: flex-end;
@@ -128,7 +131,6 @@
 }
 
 .column-bar {
-  position: relative;
   display: block;
   width: 100%;
   min-height: 1px;
@@ -138,7 +140,7 @@
 
 .mark {
   position: absolute;
-  inset-block-end: 100%;
+  inset-block-end: var(--bq-mark-at, 100%);
   inset-inline-start: 50%;
   padding-block-end: calc(var(--bq-space-1) / 2);
   font-size: var(--bq-type-caption);
@@ -254,6 +256,7 @@ td {
 
 thead th {
   border-top: 0;
+  hyphens: manual;
   font-size: var(--bq-type-caption);
   font-weight: 600;
   color: var(--bq-text-secondary);
@@ -275,6 +278,11 @@ thead th:not(:first-child) {
 @container (max-width: 20em) {
   .columns {
     height: 132px;
+  }
+
+  // A label is then wider than the columns it was set above: on top of all.
+  .mark {
+    inset-block-end: 100%;
   }
 
   .axis .spare {

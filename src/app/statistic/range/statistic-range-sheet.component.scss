@@ -11,7 +11,8 @@ ion-list.custom {
   margin-block-end: var(--bq-space-4);
 }
 
-// Below the grip the title keeps at least 16 of air at large text (V5 T11).
-ion-toolbar.bq-head--sheet {
-  padding-block-start: var(--bq-space-2);
+// Below the grip the title keeps at least 16 of air (V5 T11); the shared
+// room of the sheets (12) leaves 14 to the text.
+ion-header ion-toolbar.bq-head.bq-head--sheet.bq-head--handle-room {
+  --padding-top: var(--bq-space-4);
 }
