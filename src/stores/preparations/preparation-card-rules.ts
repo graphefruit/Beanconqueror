@@ -74,6 +74,12 @@ export function preparationCardFacts(
   };
 }
 
+/** The date of a last use in this year and in another one. */
+export interface DateFormats {
+  readonly date: string;
+  readonly withYear: string;
+}
+
 /** Today and yesterday as words within the sentence "412 brews · today". */
 const SENTENCE_WORDS: Readonly<Record<string, string>> = {
   TODAY: 'PREPARATION_LIST_TODAY',
@@ -88,7 +94,7 @@ const SENTENCE_WORDS: Readonly<Record<string, string>> = {
 export function preparationLastUsed(
   at: number | undefined,
   t: (key: string) => string,
-  formats: { readonly date: string; readonly withYear: string },
+  formats: DateFormats,
   now: moment.Moment = moment(),
 ): string | undefined {
   const thisYear = at !== undefined && moment.unix(at).isSame(now, 'year');
@@ -98,6 +104,15 @@ export function preparationLastUsed(
     (key) => t(SENTENCE_WORDS[key] ?? key),
     now,
   );
+}
+
+/**
+ * The date formats of `preparationLastUsed` with the month written out, as a
+ * screen reader says it: "Dec 3" is shown, "December 3" said (V5 T10).
+ */
+export function spokenFormats(formats: DateFormats): DateFormats {
+  const full = (format: string) => format.replace(/M{3,4}/g, 'MMMM');
+  return { date: full(formats.date), withYear: full(formats.withYear) };
 }
 
 /**

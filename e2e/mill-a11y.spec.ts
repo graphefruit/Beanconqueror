@@ -24,7 +24,7 @@ import { liveAnnouncer, toast } from './support/toast';
 
 // The hidden spoken part of a card starts a word of its own: "Name , …".
 // It says the line below the name: the installed burrs and the last use.
-const HAND_CARD = /^Hand grinder ?, installed: SSP, last used Feb\s26$/;
+const HAND_CARD = /^Hand grinder ?, installed: SSP, last used February\s26$/;
 
 async function showDetail(page: Page): Promise<void> {
   await millBarAction(page, MILLS.hand, 'Details');

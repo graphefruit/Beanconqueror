@@ -106,6 +106,26 @@ describe('MillCardComponent', () => {
     );
   }
 
+  it('shows the month of the last use short and says it in full', async () => {
+    // Other tests may leave a locale whose months have one form only.
+    const locale = moment.locale();
+    moment.locale('en');
+    try {
+      const at = moment('2024-02-26T12:00:00').unix();
+      usage.set(
+        new Map([
+          ['m1', { brews: 3, lastBrew: { config: { unix_timestamp: at } } }],
+        ]),
+      );
+      await show(niche());
+
+      expect(sub()).toBe('26. Feb 2024');
+      expect(said()).toBe('Niche Zero, zuletzt 26. February 2024');
+    } finally {
+      moment.locale(locale);
+    }
+  });
+
   it('shows the kind and the last use below the name, no values while closed (V5 T10)', async () => {
     usage.set(
       new Map([

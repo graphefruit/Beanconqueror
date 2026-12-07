@@ -76,6 +76,7 @@ describe('PreparationCardComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       PREPARATION_LIST_TODAY: 'heute',
+      PREPARATION_LIST_DATE_YEAR: 'D. MMM YYYY',
       PREPARATION_STYLE_POUR_OVER: 'Handfilter',
       PREPARATION_LIST_BREWS_OTHER: '{{count}} Brühungen',
       PREPARATION_LIST_BREWS_ONE: '{{count}} Brühung',
@@ -111,6 +112,36 @@ describe('PreparationCardComponent', () => {
       element().querySelector('[data-preparation]') ??
         element().getAttribute('data-preparation'),
     ).toBe('v60');
+  });
+
+  it('shows the month of the last use short and says it in full', async () => {
+    // Other tests may leave a locale whose months have one form only.
+    const locale = moment.locale();
+    moment.locale('en');
+    try {
+      const at = moment('2024-02-26T12:00:00').unix();
+      usage.set(
+        new Map([
+          [
+            'v60',
+            {
+              ...usage().get('v60'),
+              lastBrew: { config: { unix_timestamp: at } },
+            },
+          ],
+        ]),
+      );
+      await settle();
+
+      expect(element().querySelector('.sentence').textContent).toBe(
+        '412 Brühungen · 26. Feb 2024',
+      );
+      expect(element().querySelector('.title').textContent).toBe(
+        'V60 02, Handfilter, 412 Brühungen, 26. February 2024',
+      );
+    } finally {
+      moment.locale(locale);
+    }
   });
 
   it('opens with its buttons right below the sentence, then its tools, no foot', async () => {

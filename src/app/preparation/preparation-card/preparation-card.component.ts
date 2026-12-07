@@ -27,6 +27,7 @@ import { preparationBar } from '../../../stores/preparations/preparation-action-
 import {
   preparationCardFacts,
   preparationLastUsed,
+  spokenFormats,
   spokenName,
 } from '../../../stores/preparations/preparation-card-rules';
 import { PreparationMenu } from '../preparation-menu';
@@ -142,11 +143,24 @@ export class PreparationCardComponent {
       : [machine];
   });
 
+  private readonly dateFormats = computed(() => ({
+    date: this.t('PREPARATION_LIST_DATE'),
+    withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
+  }));
   private readonly lastUsed = computed(() =>
-    preparationLastUsed(this.facts().lastAt, (key) => this.t(key), {
-      date: this.t('PREPARATION_LIST_DATE'),
-      withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
-    }),
+    preparationLastUsed(
+      this.facts().lastAt,
+      (key) => this.t(key),
+      this.dateFormats(),
+    ),
+  );
+  /** The same with the month written out, for a screen reader. */
+  private readonly lastUsedSaid = computed(() =>
+    preparationLastUsed(
+      this.facts().lastAt,
+      (key) => this.t(key),
+      spokenFormats(this.dateFormats()),
+    ),
   );
 
   private readonly brews = computed(() => {
@@ -173,7 +187,8 @@ export class PreparationCardComponent {
   protected readonly said = computed(() => {
     const name = spokenName([
       ...this.subtitle(),
-      this.sentence(),
+      this.brews(),
+      this.lastUsedSaid(),
       this.facts().archived ? this.t('PREPARATION_LIST_IN_ARCHIVE') : undefined,
     ]);
     return name ? `, ${name}` : '';

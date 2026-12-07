@@ -32,7 +32,10 @@ import {
   millSubline,
 } from '../../../stores/mills/mill-card-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
-import { preparationLastUsed } from '../../../stores/preparations/preparation-card-rules';
+import {
+  preparationLastUsed,
+  spokenFormats,
+} from '../../../stores/preparations/preparation-card-rules';
 
 /** The buttons of an opened card before "…": edit and details. */
 const BAR: readonly CardAction[] = MILL_CARD_BAR.map((entry) => ({
@@ -154,12 +157,25 @@ export class MillCardComponent {
     millIllustration(this.cardFacts().kind),
   );
 
+  private readonly dateFormats = computed(() => ({
+    date: this.t('PREPARATION_LIST_DATE'),
+    withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
+  }));
   /** "today", "yesterday" or the date, as in every list of equipment. */
   private readonly lastUsed = computed(() =>
-    preparationLastUsed(this.cardFacts().lastAt, (key) => this.t(key), {
-      date: this.t('PREPARATION_LIST_DATE'),
-      withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
-    }),
+    preparationLastUsed(
+      this.cardFacts().lastAt,
+      (key) => this.t(key),
+      this.dateFormats(),
+    ),
+  );
+  /** The same with the month written out, for a screen reader. */
+  private readonly lastUsedSaid = computed(() =>
+    preparationLastUsed(
+      this.cardFacts().lastAt,
+      (key) => this.t(key),
+      spokenFormats(this.dateFormats()),
+    ),
   );
 
   /** Name of the grinder an archived one was merged into; else empty. */
@@ -210,7 +226,7 @@ export class MillCardComponent {
 
   /** What a screen reader says after the name: the line below it in words. */
   protected readonly said = computed(() => {
-    const lastUsed = this.lastUsed();
+    const lastUsed = this.lastUsedSaid();
     return [
       millLead(this.cardFacts(), this.merged(), (key, params) =>
         this.t(key, params),
