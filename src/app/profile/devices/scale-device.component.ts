@@ -1,8 +1,11 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   input,
 } from '@angular/core';
 
@@ -37,6 +40,7 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
   readSetups,
+  ROLE_NAME_KEYS,
   scaleTitle,
 } from '../../../stores/settings/scale-role-rules';
 import {
@@ -48,7 +52,7 @@ import {
 import { announceStep, openChoice } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
-import { KnownDevicesComponent } from '../../settings/sections/known-devices.component';
+import { focusWhenShown } from '../../settings/sections/known-devices.component';
 import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
@@ -57,10 +61,7 @@ import { DeviceLogLinkComponent } from './device-log-link.component';
 import { DeviceResetComponent } from './device-reset.component';
 import { DEVICES_PATH, liveGraphStateKey, SCALE_SETUP_PAGES } from './devices';
 import { LiveWeightComponent } from './live-weight.component';
-import {
-  openScaleRoleSheet,
-  ROLE_NAME_KEYS,
-} from './scale-role-sheet.component';
+import { openScaleRoleSheet } from './scale-role-sheet.component';
 
 const ACAIA_MODES: readonly ChoiceOption<string>[] = [
   { value: 'V2', label: 'SMART_SCALE_ACAIA_CONNECTION_MODE_V2' },
@@ -79,7 +80,6 @@ const ACAIA_MODES: readonly ChoiceOption<string>[] = [
     DeviceConnectionComponent,
     DeviceLogLinkComponent,
     DeviceResetComponent,
-    KnownDevicesComponent,
     LiveWeightComponent,
     ChoiceRowComponent,
     StepperComponent,
@@ -104,6 +104,8 @@ export class ScaleDeviceComponent {
 
   private readonly translate = inject(TranslateService);
   private readonly openChoice = openChoice();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** Sliders take no touch while the page scrolls. */
   public readonly scrolling = input(false);
@@ -135,22 +137,34 @@ export class ScaleDeviceComponent {
       (this.scaleRows().length > 1 ? 2 : this.isIos ? 5 : 4) +
       (this.timerOnOpen() === 'mixed' ? 2 : 0),
   );
-  /** The scales set up, each with its role and state as words; none when only one is stored. */
+  /**
+   * The scales set up, each with its role and state as words, and the name a
+   * screen reader hears: "Bookoo Themis, for espresso, connected".
+   */
   protected readonly scaleRows = computed(() => {
     const settings = this.settings();
     const connectedId = this.deviceState.scale()?.device_id?.toLowerCase();
-    return readSetups(settings).map((setup, index) => ({
-      id: setup.id,
-      name: scaleTitle(settings, setup.id),
-      roleKey: setup.role === 'all' ? 'SCALE_ROLE.ROW_ALL' : 'SCALE_ROLE.ROW',
-      roleWord: ROLE_NAME_KEYS[setup.role],
-      stateKey:
+    return readSetups(settings).map((setup, index) => {
+      const name = scaleTitle(settings, setup.id);
+      const role: string = this.translate.instant(
+        setup.role === 'all' ? 'SCALE_ROLE.ROW_ALL' : 'SCALE_ROLE.ROW',
+        { role: this.translate.instant(ROLE_NAME_KEYS[setup.role]) },
+      );
+      const state: string = this.translate.instant(
         connectedId === setup.id.toLowerCase()
           ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
           : 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
-      page: SCALE_SETUP_PAGES[index],
-      link: `${DEVICES_PATH}/${SCALE_SETUP_PAGES[index]}`,
-    }));
+      );
+      return {
+        id: setup.id,
+        name,
+        role,
+        state,
+        said: `${name}, ${role}, ${state}`,
+        page: SCALE_SETUP_PAGES[index],
+        link: `${DEVICES_PATH}/${SCALE_SETUP_PAGES[index]}`,
+      };
+    });
   });
   protected readonly acaiaModeLabel = computed(() =>
     choiceLabel(
@@ -187,7 +201,28 @@ export class ScaleDeviceComponent {
         otherRole: first?.role,
       },
     );
-    await this.devices.storeSecondScale(added, role);
+    if (await this.devices.storeSecondScale(added, role)) {
+      this.focusScale(added.id);
+    }
+  }
+
+  /** The row of a scale after the page turned into the list; Ionic gives it a moment. */
+  private focusScale(id: string): void {
+    afterNextRender(
+      () => {
+        const row = this.scaleRows().find(
+          (scale) => scale.id.toLowerCase() === id.toLowerCase(),
+        );
+        focusWhenShown(
+          row
+            ? this.host.nativeElement.querySelector<HTMLElement>(
+                `[data-pane-page="${row.page}"]`,
+              )
+            : null,
+        );
+      },
+      { injector: this.injector },
+    );
   }
 
   protected async chooseAcaiaMode(): Promise<void> {

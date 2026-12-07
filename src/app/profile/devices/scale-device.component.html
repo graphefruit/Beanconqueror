@@ -1,18 +1,17 @@
 <app-section-title>{{ "DEVICES.SECTION.CONNECTION" | translate }}</app-section-title>
 @if (scaleRows().length > 1) {
-<!-- Two scales: each opens its own page with what differs per scale. -->
+<!-- Two scales: each opens its own page with what differs per scale, renaming and forgetting there too. -->
 <ion-list class="bq-rows" inset>
   @for (row of scaleRows(); track row.id) {
-  <ion-item detail="true" [attr.data-pane-page]="row.page" [rowLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
+  <ion-item detail="true" [attr.data-pane-page]="row.page" [attr.aria-label]="row.said" [rowLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
     <ion-label class="ion-text-wrap">
       {{ row.name }}
       <!-- The separator sticks to the word after it, so no line ends on it. -->
-      <p class="bq-state">{{ row.roleKey | translate: { role: row.roleWord | translate } }}<span class="bq-nowrap"> · {{ row.stateKey | translate }}</span></p>
+      <p class="bq-state scale-state">{{ row.role }} <span class="bq-nowrap">· {{ row.state }}</span></p>
     </ion-label>
   </ion-item>
   }
 </ion-list>
-<app-known-devices [kind]="kind" />
 } @else {
 <app-device-connection [kind]="kind">
   <app-live-weight />
@@ -23,7 +22,7 @@
     </ion-toggle>
   </ion-item>
   @if (scaleRows().length === 1) {
-  <ion-item button detail="false" aria-haspopup="dialog" id="scale.addSecond" (click)="addSecond()">
+  <ion-item button detail="false" aria-haspopup="dialog" id="scale.addSecond" class="add-second" (click)="addSecond()">
     <ion-icon slot="start" name="add-outline" aria-hidden="true" />
     <ion-label>{{ "SCALE_ROLE.ADD_SECOND" | translate }}</ion-label>
   </ion-item>
