@@ -281,16 +281,46 @@ export class PreparationFormComponent implements OnInit {
   private readonly storedIds = computed(
     () => new Set((this.stored()?.tools ?? []).map((tool) => tool.config.uuid)),
   );
-  private readonly suggestions = computed(() => {
+  /** The other methods and, by tool, the brews made with it. */
+  private readonly others = computed(() => {
     const uuid = this.preparation()?.config.uuid;
-    return toolSuggestions(
-      this.draft().style_type,
-      this.preparations.entries().filter((entry) => entry.config.uuid !== uuid),
-      this.draft().tools,
-    );
+    const methods = this.preparations
+      .entries()
+      .filter((entry) => entry.config.uuid !== uuid);
+    const uses = new Map<string, number>();
+    for (const method of methods) {
+      const brews = this.usage.storedBrewsOf(
+        'method_of_preparation',
+        method.config.uuid,
+      );
+      for (const [tool, count] of toolUses(method, brews)) {
+        uses.set(tool, count);
+      }
+    }
+    return { methods, uses };
   });
-  protected readonly chips = computed(() =>
-    toolChips(this.draft().tools, this.suggestions()),
+  private readonly suggestions = computed(() =>
+    toolSuggestions(
+      this.draft().style_type,
+      this.others().methods,
+      this.draft().tools,
+      this.others().uses,
+    ),
+  );
+  protected readonly chips = computed(() => toolChips(this.draft().tools));
+  protected readonly suggestedTools = computed(() =>
+    this.suggestions().map((name) => ({
+      name,
+      say: this.translate.instant('PREPARATION_FORM_TOOLS_SUGGESTION_SAY', {
+        name,
+      }) as string,
+    })),
+  );
+  protected readonly suggestedToolsLabel = computed(
+    () =>
+      this.translate.instant('PREPARATION_FORM_TOOLS_SUGGESTED', {
+        name: this.draft().name.trim() || this.typeName(),
+      }) as string,
   );
   protected readonly toolsAsRow = computed(
     () => toolLayout(this.chips().length) === 'row',

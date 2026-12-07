@@ -248,23 +248,84 @@ describe('toolSuggestions', () => {
     },
   ];
 
+  const none = new Map<string, number>();
+
   it('suggests the tools of methods of the same style, once each, without pots and archived ones', () => {
-    expect(toolSuggestions(S.POUR_OVER, others, [])).toEqual([
+    expect(toolSuggestions(S.POUR_OVER, others, [], none)).toEqual([
       'Hario paper 02',
     ]);
   });
 
   it('leaves out what the method has already', () => {
     expect(
-      toolSuggestions(S.POUR_OVER, others, [tool('HARIO paper 02', 'x')]),
+      toolSuggestions(S.POUR_OVER, others, [tool('HARIO paper 02', 'x')], none),
     ).toEqual([]);
   });
 
   it('takes an older method without a stored style by the style of its type', () => {
     const older = { type: T.V60, tools: [tool('Kalita filter', 'f')] };
 
-    expect(toolSuggestions(S.POUR_OVER, [older], [])).toEqual([
+    expect(toolSuggestions(S.POUR_OVER, [older], [], none)).toEqual([
       'Kalita filter',
+    ]);
+  });
+
+  it('ranks by the brews made with a tool, then by the methods that have it', () => {
+    const methods = [
+      {
+        type: T.V60,
+        style_type: S.POUR_OVER,
+        tools: [tool('Melodrip', 'm1'), tool('Paper 02', 'p1')],
+      },
+      {
+        type: T.KALITA_WAVE,
+        style_type: S.POUR_OVER,
+        tools: [tool('Kalita filter', 'k1'), tool('paper 02', 'p2')],
+      },
+      {
+        type: T.ORIGAMI,
+        style_type: S.POUR_OVER,
+        tools: [tool('Cloth', 'c1'), tool('Gooseneck', 'g1')],
+      },
+    ];
+    const uses = new Map([
+      ['k1', 9],
+      ['p1', 2],
+      ['p2', 5],
+      ['g1', 1],
+    ]);
+
+    expect(toolSuggestions(S.POUR_OVER, methods, [], uses)).toEqual([
+      'Kalita filter',
+      'paper 02',
+      'Gooseneck',
+      'Melodrip',
+      'Cloth',
+    ]);
+  });
+
+  it('ranks tools without brews by the methods that have them', () => {
+    const methods = [
+      {
+        type: T.V60,
+        style_type: S.POUR_OVER,
+        tools: [tool('Melodrip', 'm1')],
+      },
+      {
+        type: T.V60,
+        style_type: S.POUR_OVER,
+        tools: [tool('Cloth', 'c1')],
+      },
+      {
+        type: T.V60,
+        style_type: S.POUR_OVER,
+        tools: [tool('cloth', 'c2')],
+      },
+    ];
+
+    expect(toolSuggestions(S.POUR_OVER, methods, [], none)).toEqual([
+      'Cloth',
+      'Melodrip',
     ]);
   });
 });
@@ -447,13 +508,12 @@ describe('fieldNameKey', () => {
 });
 
 describe('toolChips', () => {
-  it('shows the tools of the method, the current ones pressed, then the suggestions', () => {
+  it('shows the tools of the method, the current ones pressed; suggestions have their own line', () => {
     const tools = [tool('Paper', 'a'), tool('Cloth', 'b', true)];
 
-    expect(toolChips(tools, ['Melodrip'])).toEqual([
+    expect(toolChips(tools)).toEqual([
       { name: 'Paper', pressed: true },
       { name: 'Cloth', pressed: false },
-      { name: 'Melodrip', pressed: false },
     ]);
   });
 });

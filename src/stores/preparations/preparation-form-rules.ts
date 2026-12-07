@@ -284,37 +284,62 @@ export function toggledTool(
 }
 
 /**
- * Tool names to offer as chips: the current tools of other methods of the
- * same style, once each, without pots and carafes, which are the vessel of
- * a brew, and without those the method has.
+ * Tool names to suggest, best first: the current tools of other methods of
+ * the same style, once each, without pots and carafes, which are the vessel
+ * of a brew, and without those the method has. A tool used in more brews
+ * (`uses`, brews by tool uuid) comes first, then one more methods have; a
+ * name written in several ways takes the way used most.
  */
 export function toolSuggestions(
   style: PREPARATION_STYLE_TYPE,
   preparations: readonly {
     readonly type: PREPARATION_TYPES;
     readonly style_type?: PREPARATION_STYLE_TYPE;
-    readonly tools: readonly Pick<IPreparationTool, 'name' | 'archived'>[];
+    readonly tools: readonly Pick<
+      IPreparationTool,
+      'name' | 'archived' | 'config'
+    >[];
   }[],
   own: readonly Pick<IPreparationTool, 'name'>[],
+  uses: ReadonlyMap<string, number>,
 ): string[] {
-  const names: string[] = [];
+  const byName = new Map<
+    string,
+    { brews: number; methods: number; spellings: Map<string, number> }
+  >();
   for (const preparation of preparations) {
     if (styleOf(preparation) !== style) {
       continue;
     }
     for (const tool of preparation.tools) {
-      const taken = [...own, ...names.map((name) => ({ name }))];
+      const name = tool.name.trim();
       if (
-        !tool.archived &&
-        tool.name.trim() !== '' &&
-        !isVessel(tool.name) &&
-        !taken.some((other) => sameName(other.name, tool.name))
+        tool.archived ||
+        name === '' ||
+        isVessel(name) ||
+        own.some((other) => sameName(other.name, name))
       ) {
-        names.push(tool.name.trim());
+        continue;
       }
+      const key = name.toLowerCase();
+      const brews = uses.get(tool.config.uuid) ?? 0;
+      const entry = byName.get(key) ?? {
+        brews: 0,
+        methods: 0,
+        spellings: new Map<string, number>(),
+      };
+      entry.brews += brews;
+      entry.methods += 1;
+      entry.spellings.set(name, (entry.spellings.get(name) ?? 0) + brews);
+      byName.set(key, entry);
     }
   }
-  return names;
+  return [...byName.values()]
+    .sort((a, b) => b.brews - a.brews || b.methods - a.methods)
+    .map(({ spellings }) =>
+      [...spellings].reduce((best, next) => (next[1] > best[1] ? next : best)),
+    )
+    .map(([name]) => name);
 }
 
 /** A chip of a tool: pressed while the method has it. */
@@ -323,15 +348,11 @@ export interface ToolChip {
   readonly pressed: boolean;
 }
 
-/** The chips: the tools of the method in their order, then the suggestions. */
+/** The chips: the tools of the method in their order. */
 export function toolChips(
   tools: readonly Pick<IPreparationTool, 'name' | 'archived'>[],
-  suggestions: readonly string[],
 ): ToolChip[] {
-  return [
-    ...tools.map((tool) => ({ name: tool.name, pressed: !tool.archived })),
-    ...suggestions.map((name) => ({ name, pressed: false })),
-  ];
+  return tools.map((tool) => ({ name: tool.name, pressed: !tool.archived }));
 }
 
 /** A tool in the sheet of tools, with its brews; a suggestion has none. */
@@ -426,12 +447,12 @@ export function withStoredTools(
   return { ...draft, tools: [...tools, ...added] };
 }
 
-/** Up to this many offered tools show as chips; more as one row with a sheet. */
+/** Up to this many tools of a method show as chips; more as one row with a sheet. */
 export const TOOL_CHIPS_MAX = 6;
 
-/** How the form offers `offered` tools: chips, or one row "4 of 10: …". */
-export function toolLayout(offered: number): 'chips' | 'row' {
-  return offered <= TOOL_CHIPS_MAX ? 'chips' : 'row';
+/** How the form offers the `tools` of a method: chips, or one row "4 of 10: …". */
+export function toolLayout(tools: number): 'chips' | 'row' {
+  return tools <= TOOL_CHIPS_MAX ? 'chips' : 'row';
 }
 
 /** The row of many tools: how many are chosen of all offered, and which. */
