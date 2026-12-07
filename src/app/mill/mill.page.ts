@@ -30,6 +30,8 @@ import {
   AddButtonComponent,
   ScrollAway,
 } from '../../components/ui/add-button/add-button.component';
+import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
+import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import {
@@ -49,8 +51,13 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { UIMillHelper } from '../../services/uiMillHelper';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { MillActionRunner } from '../../stores/mills/mill-action-runner';
-import { millMatches } from '../../stores/mills/mill-card-rules';
-import { millLists, MillSegment } from '../../stores/mills/mill-rules';
+import { countKey, millMatches } from '../../stores/mills/mill-card-rules';
+import {
+  millLists,
+  MillRow,
+  millRows,
+  MillSegment,
+} from '../../stores/mills/mill-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { SubordinateHeadingsDirective } from '../profile/subordinate-headings.directive';
@@ -76,9 +83,9 @@ type Pane =
   | { readonly kind: 'new'; readonly before: ReadonlySet<string> };
 
 /**
- * The grinders: the current ones, or the archive through a chip
- * that is there only while grinders are archived; a search from nine
- * current grinders on. On a phone one card is open at a time and Details
+ * The grinders: the current ones, ending with the row of the archive while
+ * grinders are archived (V5 T10), or the archive, which Back leaves first;
+ * a search as soon as there is a grinder. On a phone one card is open at a time and Details
  * opens a page. On a wide tablet a card chooses the grinder shown in
  * the right column, where it is edited and added, too; leaving changes
  * there asks first, in the list, by Back and by Android back (`mayLeave`).
@@ -107,6 +114,8 @@ type Pane =
     IonIcon,
     ListHeadComponent,
     AddButtonComponent,
+    ArchiveRowComponent,
+    GroupHeadComponent,
   ],
 })
 export class MillPage {
@@ -126,7 +135,7 @@ export class MillPage {
     viewChild<VirtualListComponent<MillEntry>>(VirtualListComponent);
   private readonly content = viewChild(IonContent);
   private readonly paneForm = viewChild(MillFormComponent);
-  public readonly millKey = (mill: MillEntry): string => mill.config.uuid;
+  public readonly rowKey = (row: MillRow<MillEntry>): string => row.key;
 
   private readonly chosen = signal<MillSegment>('open');
   public readonly query = signal('');
@@ -168,12 +177,12 @@ export class MillPage {
   /** The head offers merging from two current grinders on. */
   public readonly mergeOffered = computed(() => this.openCount() >= 2);
   public readonly listMenuOpen = signal(false);
-  public readonly showArchiveChip = computed(
+  private readonly archiveShown = computed(
     () => this.settings().show_archived_mills && this.archiveCount() > 0,
   );
   /** The archive falls back to the current grinders once it is empty. */
   public readonly segment = computed((): MillSegment =>
-    this.showArchiveChip() ? this.chosen() : 'open',
+    this.archiveShown() ? this.chosen() : 'open',
   );
   /** The search is there as soon as there is a grinder (V4 2.1). */
   public readonly showSearch = computed(
@@ -189,6 +198,29 @@ export class MillPage {
   public readonly searching = computed(
     () => this.showSearch() && this.query().trim() !== '',
   );
+  /** The grinders shown with the way to the archive. */
+  public readonly rows = computed(() =>
+    millRows(
+      this.mills(),
+      this.segment(),
+      this.archiveShown() ? this.archiveCount() : 0,
+      this.searching(),
+    ),
+  );
+  /** "Archive · 2 grinders" and "Archive · 2" with their names. */
+  public readonly archiveTexts = computed(() => {
+    const count = this.archiveCount();
+    const say = (prefix: string) => {
+      const text = countKey(prefix, count);
+      return this.translate.instant(text.key, text.params) as string;
+    };
+    return {
+      row: say('MILL_LIST_ARCHIVE_ROW'),
+      rowSay: say('MILL_LIST_ARCHIVE_ROW_SAY'),
+      head: this.translate.instant('TAB_ARCHIVE') as string,
+      headSay: say('MILL_LIST_ARCHIVE_ROW_SAY'),
+    };
+  });
 
   /** The grinder in the right column: the one chosen, else the first. */
   public readonly selected = computed(() => {
@@ -256,10 +288,19 @@ export class MillPage {
     );
   }
 
-  public toggleArchive(): void {
-    this.chosen.set(this.segment() === 'archive' ? 'open' : 'archive');
+  /** The archive instead of the current grinders; focus on its first one. */
+  public showArchive(): void {
+    this.showSegment('archive');
+  }
+
+  private showSegment(segment: MillSegment): void {
+    this.chosen.set(segment);
     this.open.set(null);
     this.list()?.scrollToTop();
+    const first = this.mills()[0];
+    if (first) {
+      this.focusCard(first.config.uuid);
+    }
   }
 
   public async add(): Promise<void> {
@@ -362,9 +403,14 @@ export class MillPage {
   /**
    * Whether the page may change what the right column shows or be left:
    * at once without a form or without changes, else when they are
-   * discarded. Also the guard of the route (Back, Android back).
+   * discarded. Also the guard of the route (Back, Android back), where
+   * Back to the profile (`to`) leaves the archive first.
    */
-  public mayLeave(): Promise<boolean> {
+  public mayLeave(to?: string): Promise<boolean> {
+    if (to === '/home/profile' && this.segment() === 'archive') {
+      this.showSegment('open');
+      return Promise.resolve(false);
+    }
     const form = this.paneForm();
     return form ? form.confirmLeave() : Promise.resolve(true);
   }
@@ -449,7 +495,7 @@ export class MillPage {
 
   /**
    * Once a card has left the list, the focus goes to the card `uuid`, else
-   * the archive chip, else the add button.
+   * the archive row, else the add button.
    */
   private moveFocus(uuid: string | undefined): void {
     this.open.set(null);
@@ -470,7 +516,7 @@ export class MillPage {
     const root = this.host.nativeElement;
     return (
       (uuid && this.cardButton(uuid)) ||
-      root.querySelector<HTMLElement>('.archive-chip') ||
+      root.querySelector<HTMLElement>('app-archive-row button') ||
       root.querySelector<HTMLElement>('app-add-button button')
     );
   }

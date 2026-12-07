@@ -135,7 +135,7 @@ describe('MillPage', () => {
     ]);
 
     expect(names(shown)).toEqual(['Hand grinder', 'Öl-Mühle']);
-    shown.toggleArchive();
+    shown.showArchive();
     expect(names(shown)).toEqual(['Comandante', 'Zassenhaus']);
     expect(shown.archiveCount()).toBe(2);
   });
@@ -148,25 +148,37 @@ describe('MillPage', () => {
     expect(names(shown)).toEqual(['Hand grinder']);
   });
 
-  it('shows the archive chip only while grinders are archived and the settings show them', () => {
+  it('ends the list with the archive while grinders are archived and the settings show them (V5 T10)', () => {
     const shown = page();
+    const kinds = () => shown.rows().map((row) => row.kind);
     entries.set([mill('Hand grinder')]);
-    expect(shown.showArchiveChip()).toBeFalse();
+    expect(kinds()).toEqual(['card']);
 
     entries.set([mill('Hand grinder'), mill('Zassenhaus', true)]);
-    expect(shown.showArchiveChip()).toBeTrue();
-    shown.toggleArchive();
+    expect(kinds()).toEqual(['card', 'archiveRow']);
+    shown.showArchive();
     expect(shown.segment()).toBe('archive');
+    expect(kinds()).toEqual(['archiveHead', 'card']);
 
     settings.set({ ...new Settings(), show_archived_mills: false });
-    expect(shown.showArchiveChip()).toBeFalse();
     expect(shown.segment()).toBe('open');
+    expect(kinds()).toEqual(['card']);
+  });
+
+  it('leaves the archive first on Back to the profile', async () => {
+    const shown = page();
+    entries.set([mill('Hand grinder'), mill('Zassenhaus', true)]);
+    shown.showArchive();
+
+    expect(await shown.mayLeave('/home/profile')).toBeFalse();
+    expect(shown.segment()).toBe('open');
+    expect(await shown.mayLeave('/home/profile')).toBeTrue();
   });
 
   it('goes back to the current grinders when the archive is emptied', () => {
     const shown = page();
     entries.set([mill('Hand grinder'), mill('Zassenhaus', true)]);
-    shown.toggleArchive();
+    shown.showArchive();
 
     entries.set([mill('Hand grinder'), mill('Zassenhaus')]);
 
@@ -339,7 +351,7 @@ describe('MillPage', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('PAGE_MILL_LIST_NO_MILL_EXISTING');
-    expect(element.querySelector('.archive-chip')).toBeNull();
+    expect(element.querySelector('app-archive-row')).toBeNull();
     expect(element.querySelector('ion-searchbar')).toBeNull();
   });
 

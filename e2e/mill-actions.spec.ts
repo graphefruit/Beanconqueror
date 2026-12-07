@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 import { dialogsClosed, NO_BEAN_FILTER } from './support/beans';
 import { localDateTime } from './support/local-time';
 import {
-  archiveChip,
+  archiveRow,
   createMillDataSet,
   millAction,
   millBarAction,
@@ -64,7 +64,7 @@ test('the sheet names the brews and offers archiving or restoring, deleting last
     'Archive',
     'Delete',
   ]);
-  await archiveChip(page).click();
+  await archiveRow(page).click();
   expect(await menuEntries(page, MILLS.archived)).toEqual([
     'Details',
     'Edit',
@@ -183,13 +183,13 @@ test('restoring an archived grinder brings it back to the current ones', async (
   page,
 }) => {
   await startWithMills(page);
-  await archiveChip(page).click();
+  await archiveRow(page).click();
 
   await millAction(page, MILLS.archived, 'Restore');
 
   await expect(toast(page, `“${MILLS.archived}” restored`)).toBeVisible();
-  // The archive is empty, so the chip is gone and the current grinders show.
-  await expect(archiveChip(page)).toHaveCount(0);
+  // The archive is empty, so its row is gone and the current grinders show.
+  await expect(archiveRow(page)).toHaveCount(0);
   await expect.poll(() => millNames(page)).toContain(MILLS.archived);
   await expect
     .poll(async () => (await storedMill(page, MILLS.archived))?.finished)
@@ -259,7 +259,7 @@ test('a grinder with brews is archived instead, or deleted with its brews', asyn
     .poll(async () => (await storedMill(page, MILLS.hand))?.finished)
     .toBe(true);
 
-  await archiveChip(page).click();
+  await archiveRow(page).click();
   await millAction(page, MILLS.hand, 'Delete');
   await expect(
     page.getByRole('dialog', { name: 'Used in 5 brews' }),

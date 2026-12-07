@@ -29,6 +29,44 @@ export function millLists<M extends MillFields>(
   };
 }
 
+/** A row of the grinder page: a grinder, or the way to the archive. */
+export type MillRow<M> =
+  | { readonly kind: 'card'; readonly key: string; readonly mill: M }
+  | {
+      readonly kind: 'archiveHead' | 'archiveRow';
+      readonly key: string;
+      readonly count: number;
+    };
+
+/**
+ * The rows of the grinder page (V5 T10): the current grinders `shown` with
+ * the row of the archive at the end while `archived` grinders are shown and
+ * no search narrows the list; the archive under its head.
+ */
+export function millRows<
+  M extends { readonly config: { readonly uuid: string } },
+>(
+  shown: readonly M[],
+  segment: MillSegment,
+  archived: number,
+  searching: boolean,
+): MillRow<M>[] {
+  const cards = shown.map((mill): MillRow<M> => ({
+    kind: 'card',
+    key: mill.config.uuid,
+    mill,
+  }));
+  if (segment === 'archive') {
+    return [
+      { kind: 'archiveHead', key: 'archive-head', count: shown.length },
+      ...cards,
+    ];
+  }
+  return archived > 0 && !searching
+    ? [...cards, { kind: 'archiveRow', key: 'archive-row', count: archived }]
+    : cards;
+}
+
 /** The grind setting of a brew, with the grinder speed when it has one. */
 export function grindSetting(
   brew: Pick<IBrew, 'grind_size' | 'mill_speed'>,

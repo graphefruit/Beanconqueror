@@ -74,10 +74,15 @@ export const routes: Routes = [
   {
     path: 'profile/mills',
     loadComponent: () => import('../mill/mill.page'),
-    // A form beside the list on a wide tablet asks before its input is lost.
+    // A form beside the list on a wide tablet asks before its input is lost;
+    // Back while the archive shows goes back to the current grinders first.
     canDeactivate: [
-      (page: { mayLeave?: () => Promise<boolean> }) =>
-        page.mayLeave?.() ?? true,
+      (
+        page: { mayLeave?: (to: string) => Promise<boolean> },
+        _route: unknown,
+        _state: unknown,
+        next: { url: string },
+      ) => page.mayLeave?.(next.url) ?? true,
     ],
   },
   {

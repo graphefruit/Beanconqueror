@@ -4,7 +4,7 @@ import { expect, test } from '../fixtures';
 import { BEAN_TEST_NOW, dialogsClosed } from '../support/beans';
 import { openAddBrew } from '../support/brew-form';
 import {
-  archiveChip,
+  archiveRow,
   createMillDataSet,
   millAction,
   millBarAction,
@@ -82,7 +82,7 @@ test('grinder page and dialogs', async ({ page }) => {
   await shot(page, 'show-brews');
   await closeDialog(page);
 
-  await archiveChip(page).click();
+  await archiveRow(page).click();
   await shot(page, 'list-archive');
 });
 

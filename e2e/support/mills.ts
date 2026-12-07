@@ -157,17 +157,29 @@ export async function millNames(page: Page): Promise<string[]> {
 }
 
 /** The values of a card, by label: Brews, Last used, Last grind setting. */
-export async function millValues(card: Locator): Promise<string[]> {
+/** The line below the name of a card, its parts as shown. */
+export async function millSubline(card: Locator): Promise<string[]> {
   return card.evaluate((element) =>
-    [...element.querySelectorAll('.pair .value')].map(
-      (value) => value.textContent?.trim() ?? '',
+    [...element.querySelectorAll('.sub .part')].map((part) =>
+      (part.textContent ?? '').replace(/\s+/g, ' ').trim(),
     ),
   );
 }
 
-/** The chip "Archive n" above the list, there only while grinders are archived. */
-export function archiveChip(page: Page): Locator {
-  return page.getByRole('button', { name: /^Archive \d+$/ });
+/** The values of an opened card: label and value per line. */
+export async function millFacts(card: Locator): Promise<string[]> {
+  return card.evaluate((element) =>
+    [...element.querySelectorAll('.facts > div')].map((row) =>
+      [...row.children]
+        .map((part) => (part.textContent ?? '').trim())
+        .join(': '),
+    ),
+  );
+}
+
+/** The last row of the list, "Archive · 1 grinder", there only while grinders are archived. */
+export function archiveRow(page: Page): Locator {
+  return page.getByRole('button', { name: /^Archive, \d+ grinders?$/ });
 }
 
 /** Opens a card, unless it is open. */

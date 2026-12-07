@@ -4,6 +4,7 @@ import {
   millChoices,
   millFieldStates,
   millLists,
+  millRows,
   scaleFit,
 } from '../mill-rules';
 
@@ -242,5 +243,34 @@ describe('scaleFit', () => {
 
     expect(() => scaleFit(stored, CLICKS)).not.toThrow();
     expect(stored).toEqual([{ grind_size: '24 fein' }]);
+  });
+});
+
+describe('millRows', () => {
+  const a = { config: { uuid: 'a' } };
+  const b = { config: { uuid: 'b' } };
+
+  it('ends the current grinders with the row of the archive (V5 T10)', () => {
+    expect(millRows([a, b], 'open', 2, false)).toEqual([
+      { kind: 'card', key: 'a', mill: a },
+      { kind: 'card', key: 'b', mill: b },
+      { kind: 'archiveRow', key: 'archive-row', count: 2 },
+    ]);
+  });
+
+  it('has no archive row without archived grinders shown, or while searching', () => {
+    expect(millRows([a], 'open', 0, false).map((row) => row.kind)).toEqual([
+      'card',
+    ]);
+    expect(millRows([a], 'open', 3, true).map((row) => row.kind)).toEqual([
+      'card',
+    ]);
+  });
+
+  it('shows the archive under its head', () => {
+    expect(millRows([b], 'archive', 1, false)).toEqual([
+      { kind: 'archiveHead', key: 'archive-head', count: 1 },
+      { kind: 'card', key: 'b', mill: b },
+    ]);
   });
 });
