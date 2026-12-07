@@ -189,7 +189,11 @@ import {
 } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
-import { brewScaleStyle } from '../../../stores/settings/scale-role-rules';
+import {
+  brewScaleStyle,
+  differentRoles,
+  readSetups,
+} from '../../../stores/settings/scale-role-rules';
 import {
   webhookLag,
   webhookLearns,
@@ -394,6 +398,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    */
   private readonly layoutSettings = signal<Settings>(undefined, {
     equal: () => false,
+  });
+  /** With two scales for different roles the devices show which one the brew looks for. */
+  protected readonly scaleRowShown = computed(() => {
+    const settings = this.layoutSettings();
+    return (
+      !this.isEdit &&
+      settings !== undefined &&
+      differentRoles(readSetups(settings))
+    );
   });
   private readonly preparation = signal<Preparation>(undefined, {
     equal: () => false,

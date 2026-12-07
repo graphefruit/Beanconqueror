@@ -93,6 +93,7 @@ import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-numb
 import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { AppNumberPipe } from '../../../pipes/app-number';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -160,6 +161,7 @@ type MachineTargets = XeniaParams &
 
 /** What the form shows of the machine, taken when it has been connected. */
 interface ShownMachine {
+  /** Undefined while the connection is checked. */
   connected: boolean | undefined;
   type: PreparationDeviceType | undefined;
   deviceSet: boolean | undefined;
@@ -190,6 +192,7 @@ const NOT_CONNECTED_MESSAGE: Partial<Record<PreparationDeviceType, string>> = {
     PreventCharacterDirective,
     RemoveEmptyNumberDirective,
     TranslatePipe,
+    AppNumberPipe,
     IonCard,
     IonItem,
     IonSelect,
@@ -359,6 +362,15 @@ export class BrewBrewingPreparationDeviceComponent
     return this.sanremoTurnedOff();
   }
 
+  /** A Sanremo YOU that did not answer; its group says so. */
+  protected readonly sanremoAway = computed(() => {
+    const machine = this.shownMachine();
+    return (
+      machine.connected === false &&
+      machine.type === PreparationDeviceType.SANREMO_YOU
+    );
+  });
+
   private eventQueue = inject(EventQueueService);
   /** Whether this brew takes its stop from the machine page (a new brew). */
   private startsStop = false;
@@ -450,10 +462,10 @@ export class BrewBrewingPreparationDeviceComponent
     this.targetsVersion.update((version) => version + 1);
   }
 
-  private setUIParams(): void {
+  private setUIParams(checking = false): void {
     this.publishTargets();
     this.shownMachine.set({
-      connected: this.preparationDeviceConnected(),
+      connected: checking ? undefined : this.preparationDeviceConnected(),
       type: this.getDataPreparationDeviceType(),
       deviceSet: this.hasAPreparationDeviceSet(),
     });
@@ -625,7 +637,7 @@ export class BrewBrewingPreparationDeviceComponent
     this.preparation = this.data.getPreparation();
     // While its machine is checked, the new method shows it as not connected
     // rather than the state of the previous method's machine.
-    this.setUIParams();
+    this.setUIParams(true);
     const connectedDevice: PreparationDevice =
       this.uiPreparationHelper.getConnectedDevice(this.preparation);
     if (connectedDevice) {
