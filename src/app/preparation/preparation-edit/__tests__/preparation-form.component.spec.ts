@@ -431,7 +431,10 @@ describe('PreparationFormComponent', () => {
       expect(style()?.getAttribute('aria-label')).toBe(
         'Style, Espresso, Scale: Bookoo Themis',
       );
-      expect(style()?.textContent).toContain('Scale: Bookoo Themis');
+      // A quiet second line below the value.
+      expect(style()?.querySelector('.meta')?.textContent).toBe(
+        'Scale: Bookoo Themis',
+      );
     });
 
     it('keeps a style chosen in its sheet when the type changes', async () => {

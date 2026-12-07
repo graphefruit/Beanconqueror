@@ -236,7 +236,7 @@
           <span class="label">{{ 'PREPARATION_FORM_STYLE' | translate }}</span>
           <span class="value">{{ styleName() }}</span>
           @if (styleScale()) {
-            <span class="value">{{ 'SCALE_ROLE.PREP_SCALE' | translate: { name: styleScale() } }}</span>
+            <span class="meta">{{ 'SCALE_ROLE.PREP_SCALE' | translate: { name: styleScale() } }}</span>
           }
         </span>
         <ng-container *ngTemplateOutlet="chevron" />
