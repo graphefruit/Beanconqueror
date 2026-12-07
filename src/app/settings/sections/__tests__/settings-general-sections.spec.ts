@@ -348,26 +348,87 @@ describe('settings sections of the general tab', () => {
       ]);
     });
 
-    it('shows the learned lag of the predictive stop and resets it', async () => {
+    const titles = () =>
+      [...harness.element.querySelectorAll('app-section-title')].map((each) =>
+        each.textContent.trim(),
+      );
+
+    it('parts the connection from the stop at weight', async () => {
+      expect(titles()).toEqual([
+        harness.t('DEVICES.SECTION.CONNECTION'),
+        harness.t('PREPARATION_MACHINE_STOP_AT_WEIGHT'),
+      ]);
+
+      await harness.field<SettingsEditor>('editor').change({
+        brew_by_weight_webhook: { active: false },
+      });
+      await harness.settle();
+
+      expect(titles()).toEqual([harness.t('DEVICES.SECTION.CONNECTION')]);
+    });
+
+    it('says what it is for and when it does not fire', () => {
+      const text = harness.element.textContent;
+      expect(text).toContain(
+        harness.t('BREW_BY_WEIGHT_WEBHOOK.ACTIVATE_TOOLTIP'),
+      );
+      expect(text).toContain(harness.t('BREW_BY_WEIGHT_WEBHOOK.NOT_FIRING'));
+    });
+
+    it('sets the default target weight with a stepper, which switches it off', async () => {
+      const name = harness.t('BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT');
+      const field = harness.stepper(name);
+      expect(field.id).toBe('webhook.defaultTargetWeight');
+
+      await harness.typeInto(field, '36,5');
+      expect(harness.stored().brew_by_weight_webhook.defaultTargetWeight).toBe(
+        36.5,
+      );
+
+      harness.element
+        .querySelector<HTMLButtonElement>('app-stepper .switch-off')
+        .click();
+      await harness.settle();
+      expect(harness.stored().brew_by_weight_webhook.defaultTargetWeight).toBe(
+        0,
+      );
+      expect(harness.stepper(name).value).toBe(harness.t('STEPPER.OFF'));
+    });
+
+    it('reads a default target weight stored as text', async () => {
+      await harness.field<SettingsEditor>('editor').change({
+        brew_by_weight_webhook: { defaultTargetWeight: '38' as never },
+      });
+      await harness.settle();
+
+      expect(
+        harness.stepper(
+          harness.t('BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT'),
+        ).value,
+      ).toBe('38');
+    });
+
+    it('shows the learned lag of the predictive stop as its card and resets it', async () => {
       await harness.field<SettingsEditor>('editor').change({
         brew_by_weight_webhook: { predictiveMode: true, learnedLagTime: 0.65 },
       });
       await harness.settle();
-      const reset = () =>
-        [...harness.element.querySelectorAll('ion-button')].find((button) =>
-          button.textContent.includes('0.50'),
-        );
-      expect(harness.element.textContent).toContain('Lag 0.65\u00a0s');
+      const card = () => harness.element.querySelector('app-lag-card');
+      const reset = () => card()?.querySelector<HTMLButtonElement>('.text');
+      expect(card().querySelector('h3').textContent).toContain(
+        'Lag 0.65\u00a0s',
+      );
+      expect(reset().textContent.trim()).toBe('Reset to 0.50\u00a0s');
       const focus = spyOn(HTMLElement.prototype, 'focus');
 
       reset().click();
       await harness.settle();
 
       expect(harness.stored().brew_by_weight_webhook.learnedLagTime).toBe(0.5);
-      expect(reset()).toBeUndefined();
+      expect(reset()).toBeNull();
       // The button goes; the focus moves to the lag instead of being lost.
       expect((focus.calls.mostRecent().object as HTMLElement).tagName).toBe(
-        'ION-LABEL',
+        'APP-LAG-CARD',
       );
       expect(toast.showUndoToast.calls.mostRecent().args).toEqual([
         'PREPARATION_MACHINE_LAG_RESET_UNDO',
@@ -390,13 +451,18 @@ describe('settings sections of the general tab', () => {
     });
 
     it('shows a stored lag of 0 s as the stop uses it', async () => {
-      // A new installation stores 0; the stop always read it as 0 s.
+      // Installations before 0.5 s became the start value stored 0; the
+      // stop always read it as 0 s.
       await harness.field<SettingsEditor>('editor').change({
         brew_by_weight_webhook: { predictiveMode: true, learnedLagTime: 0 },
       });
       await harness.settle();
 
       expect(harness.element.textContent).toContain('Lag 0.00\u00a0s');
+    });
+
+    it('shows no lag without the predictive stop', () => {
+      expect(harness.element.querySelector('app-lag-card')).toBeNull();
     });
 
     it('tests nothing without an address', async () => {

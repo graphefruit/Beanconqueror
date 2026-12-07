@@ -2705,10 +2705,13 @@
         "TEST_SUCCESS": "Webhook fired successfully.",
         "TEST_FAILED": "Webhook could not be reached. Check the URL and your network.",
         "DEFAULT_TARGET_WEIGHT": "Default target weight (g)",
-        "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Pre-fills the target weight each time you start a brew. You can still override it per-brew. Set to 0 to disable.",
+        "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Pre-fills the target weight of each new brew; you can still change it per brew. Off: nothing is pre-filled.",
         "PREDICTIVE_MODE": "Predictive stop (learns from each brew)",
         "PREDICTIVE_MODE_TOOLTIP": "Instead of firing at exactly the target weight, the app fires slightly early to compensate for drip-through. The lead time is learned automatically across shots — set 36g, first shot delivers 38g, next shot ~37g, converging to 36g.",
-        "LAG_HINT": "adjusted after every brew the webhook stopped"
+        "LAG_HINT": "adjusted after every brew the webhook stopped",
+        "NOT_FIRING": "It does not fire while BeanConqueror controls a connected machine itself, nor in the barista mode.",
+        "STATE_ON": "On",
+        "STATE_OFF": "Off"
     },
     "A11Y": {
         "BEAN_QR_CODE": "QR code of {{name}}: {{action}}",

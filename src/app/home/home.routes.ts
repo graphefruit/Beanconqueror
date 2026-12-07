@@ -127,6 +127,10 @@ export const routes: Routes = [
     path: `profile/settings/geraete/${route.path}`,
   })),
   {
+    path: 'profile/settings/datenschutz/webhook',
+    loadComponent: () => import('../settings/settings-webhook.page'),
+  },
+  {
     path: 'profile/settings/:group',
     canActivate: [knownGroup],
     loadComponent: () => import('../settings/settings-group.page'),

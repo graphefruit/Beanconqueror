@@ -15,11 +15,10 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonNote,
   IonToggle,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { flashOutline } from 'ionicons/icons';
+import { flashOutline, warningOutline } from 'ionicons/icons';
 
 import { CapacitorHttp } from '@capacitor/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -30,6 +29,8 @@ import {
   choiceLabel,
   ChoiceOption,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { LagCardComponent } from '../../../components/ui/lag-card/lag-card.component';
+import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../enums/settings/webhookAuthType';
 import { UIAlert } from '../../../services/uiAlert';
@@ -39,12 +40,16 @@ import { secondsText } from '../../../stores/preparations/machine-rules';
 import {
   isPlainHttpUrl,
   WEBHOOK_LAG,
+  webhookDefaultWeight,
   webhookLag,
   webhookUrlWithScheme,
 } from '../../../stores/settings/settings-rules';
-import { openChoice } from '../group/open-choice';
+import { announceStep, openChoice } from '../group/open-choice';
 import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
+
+/** Where the stepper starts when switched on: a double espresso. */
+const START_GRAMS = 36;
 
 const AUTH_TYPES: readonly ChoiceOption<WEBHOOK_AUTH_TYPE_ENUM>[] = [
   {
@@ -68,20 +73,21 @@ const AUTH_TYPES: readonly ChoiceOption<WEBHOOK_AUTH_TYPE_ENUM>[] = [
 @Component({
   selector: 'app-settings-webhook',
   templateUrl: './settings-webhook.component.html',
-  styleUrl: './settings-section.scss',
+  styleUrls: ['./settings-section.scss', './settings-webhook.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     TranslatePipe,
     ControlDescriptionDirective,
     ChoiceRowComponent,
+    LagCardComponent,
+    StepperComponent,
     SectionTitleComponent,
     IonList,
     IonItem,
     IonLabel,
     IonToggle,
     IonInput,
-    IonNote,
     IonButton,
     IonIcon,
   ],
@@ -107,8 +113,14 @@ export class SettingsWebhookComponent {
   private readonly lag = computed(() =>
     webhookLag(this.settings().brew_by_weight_webhook),
   );
-  private readonly lagRow = viewChild('lagRow', {
+  private readonly lagCard = viewChild(LagCardComponent, {
     read: ElementRef<HTMLElement>,
+  });
+  protected readonly announce = announceStep();
+  /** "Off" for 0; + then starts from a double espresso. */
+  protected readonly targetWeight = computed(() => {
+    const grams = webhookDefaultWeight(this.settings().brew_by_weight_webhook);
+    return { value: grams > 0 ? grams : START_GRAMS, off: grams === 0 };
   });
   protected readonly lagSeconds = computed(() =>
     secondsText(this.lag(), this.language()),
@@ -129,7 +141,7 @@ export class SettingsWebhookComponent {
     await this.editor.change({
       brew_by_weight_webhook: { learnedLagTime: WEBHOOK_LAG },
     });
-    this.lagRow()?.nativeElement.focus();
+    this.lagCard()?.nativeElement.focus();
     const undo = await this.uiToast.showUndoToast(
       'PREPARATION_MACHINE_LAG_RESET_UNDO',
       { seconds: this.resetSeconds() },
@@ -159,7 +171,7 @@ export class SettingsWebhookComponent {
   }
 
   public constructor() {
-    addIcons({ flashOutline });
+    addIcons({ flashOutline, warningOutline });
   }
 
   protected normalizeUrl(): void {

@@ -47,7 +47,10 @@ import { UILog } from '../../../services/uiLog';
 import { startupViewOptions } from '../../../stores/baristamode/barista-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { LANGUAGES } from '../../../stores/profile-hub-rules';
-import { SettingsGroup } from '../../../stores/settings/settings-registry';
+import {
+  SettingsGroup,
+  WEBHOOK_PATH,
+} from '../../../stores/settings/settings-registry';
 import { SettingsPatch } from '../../../stores/settings/settings-rules';
 import {
   offStepperPatch,
@@ -64,7 +67,6 @@ import { SettingsEditor } from '../settings-editor';
 import { RatingScaleComponent } from './rating-scale.component';
 import { SettingsAiComponent } from './settings-ai.component';
 import { SettingsVisualizerComponent } from './settings-visualizer.component';
-import { SettingsWebhookComponent } from './settings-webhook.component';
 
 const DATE_FORMATS: readonly ChoiceOption<string>[] = [
   'DD.MM.YYYY',
@@ -133,7 +135,6 @@ export type GeneralSettingsGroup = Exclude<SettingsGroup, 'geraete' | 'info'>;
     SectionTitleComponent,
     SettingsVisualizerComponent,
     SettingsAiComponent,
-    SettingsWebhookComponent,
     ControlDescriptionDirective,
     IonList,
     IonItem,
@@ -168,6 +169,12 @@ export class SettingsGeneralComponent {
   protected readonly announce = announceStep();
   protected readonly offPatch = offStepperPatch;
   protected readonly themes = THEMES;
+  protected readonly webhookPath = WEBHOOK_PATH;
+  protected readonly webhookState = computed(() =>
+    this.settings().brew_by_weight_webhook.active
+      ? 'BREW_BY_WEIGHT_WEBHOOK.STATE_ON'
+      : 'BREW_BY_WEIGHT_WEBHOOK.STATE_OFF',
+  );
 
   private readonly preparations = inject(PreparationStore).entries;
   private readonly startupViews = computed(() =>
