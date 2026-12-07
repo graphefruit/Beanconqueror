@@ -10,7 +10,8 @@
     </ion-card>
   }
   <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' />
-  <ion-card class="popover" style="display:flex; flex-direction: column;">
+  <!-- Named without a heading: the form has no heading but its title. -->
+  <ion-card class="popover" role="group" [attr.aria-label]="'PREPARATION_MACHINE_DEVICES' | translate" style="display:flex; flex-direction: column;">
     <ion-item lines="none">
       @if(flowProfileDownloadable()) {
         <ion-button (click)="downloadFlowProfile()"

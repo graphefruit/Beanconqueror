@@ -513,6 +513,11 @@ describe('BrewBrewingComponent field order', () => {
     expect(component.timer).toBeDefined();
     expect(component.brewTemperatureTime).toBeDefined();
     expect(component.brewCoffeeBloomingTime).toBeDefined();
+    // Without a section around them, the blocks are a named group.
+    expect(blocksCard().getAttribute('role')).toBe('group');
+    expect(blocksCard().getAttribute('aria-label')).toBe(
+      'PREPARATION_MACHINE_DEVICES',
+    );
     // The blocks offer what the graph can do.
     expect(
       blocksCard().querySelector(
