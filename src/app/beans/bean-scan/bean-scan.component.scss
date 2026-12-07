@@ -14,12 +14,15 @@
   --scan-line: #{rgba(mode.$cream-200, 0.2)};
   --finder: 196px;
   --corner: 34px;
+  // The global icon and title colours follow the mode; here they stay light.
+  --beanconqueror-icon-color: var(--bq-text-primary);
 
   color: var(--bq-text-primary);
 }
 
+// A dark bar like the system camera: white on the picture would not be readable.
 ion-header {
-  background: var(--scan-dim);
+  background: #{mode.$espresso-1100};
 }
 
 ion-toolbar {
@@ -30,6 +33,10 @@ ion-toolbar {
   ion-button {
     --color: var(--bq-text-primary);
   }
+
+  ion-title {
+    color: var(--bq-text-primary);
+  }
 }
 
 // "Turn on light" while it is on: a light disc with a dark, filled flash, so
@@ -38,6 +45,7 @@ ion-button.light.on {
   --background: var(--bq-text-primary);
   --color: #{mode.$espresso-1100};
   --border-radius: var(--bq-radius-pill);
+  --beanconqueror-icon-color: #{mode.$espresso-1100};
 }
 
 ion-content {
@@ -130,6 +138,8 @@ ion-content.covered .stage {
 .aim,
 .hint,
 .blocked p {
+  // Positioned like the finder, so its shadow does not dim the text.
+  position: relative;
   max-width: 30rem;
   margin: 0;
   font-size: var(--bq-type-body);
