@@ -6,6 +6,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 export interface ValuePair {
   readonly label: string;
   readonly value: string;
+  /** The value as a screen reader says it, e.g. with its unit in words. */
+  readonly said?: string;
 }
 
 /**
@@ -21,7 +23,14 @@ export interface ValuePair {
     @for (pair of values(); track pair.label) {
       <span class="pair">
         <span class="label">{{ pair.label | translate }}</span>
-        <span class="value">{{ pair.value }}</span>
+        @if (pair.said) {
+          <span class="value"
+            ><span aria-hidden="true">{{ pair.value }}</span
+            ><span class="visually-hidden">{{ pair.said }}</span></span
+          >
+        } @else {
+          <span class="value">{{ pair.value }}</span>
+        }
       </span>
     }
   `,
