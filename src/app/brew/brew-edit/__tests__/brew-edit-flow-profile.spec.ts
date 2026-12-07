@@ -261,8 +261,12 @@ describe('BrewEditComponent flow profile file', () => {
   it('keeps every time and quantity of the edited brew when saving', async () => {
     await component.updateBrew();
 
-    expect(
-      (component as any).uiBrewHelper.cleanInvisibleBrewData,
-    ).toHaveBeenCalledWith(component.data, EDITED_BREW_KEEPS);
+    const { uiBrewHelper } = component as unknown as {
+      uiBrewHelper: { cleanInvisibleBrewData: jasmine.Spy };
+    };
+    expect(uiBrewHelper.cleanInvisibleBrewData).toHaveBeenCalledWith(
+      component.data,
+      EDITED_BREW_KEEPS,
+    );
   });
 });

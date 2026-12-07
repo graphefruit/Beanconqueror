@@ -18,10 +18,11 @@ import { startWithFirstBrew } from '../support/first-brew';
  * YOU and one whose own parameters hide every timed field and most of the others.
  */
 
-/** The dialog on top, whose content scrolls. */
-function content(page: Page) {
-  return page.locator('ion-modal').last().locator('ion-content').first();
-}
+/** Scrolls the content of the form, which holds `element`. */
+type ScrollableContent = HTMLElement & {
+  scrollToTop(): Promise<void>;
+  scrollToBottom(): Promise<void>;
+};
 
 /**
  * Takes one picture at the top of the open form, one at its blocks with graph and timer, and one
@@ -33,21 +34,15 @@ async function shootForm(page: Page, name: string): Promise<void> {
   if ((await time.count()) > 0) {
     await expect(time).toHaveValue('00:00');
   }
-  await content(page).evaluate((element) =>
-    (element as HTMLElement & { scrollToTop(): Promise<void> }).scrollToTop(),
+  const blocks = page.getByRole('group', { name: 'Devices' });
+  await blocks.evaluate((element) =>
+    (element.closest('ion-content') as ScrollableContent).scrollToTop(),
   );
   await expect(page).toHaveScreenshot(`${name}-top.png`);
-  await page
-    .locator('ion-modal')
-    .last()
-    .locator('brew-timer')
-    .first()
-    .evaluate((element) => element.scrollIntoView());
+  await blocks.evaluate((element) => element.scrollIntoView());
   await expect(page).toHaveScreenshot(`${name}-blocks.png`);
-  await content(page).evaluate((element) =>
-    (
-      element as HTMLElement & { scrollToBottom(): Promise<void> }
-    ).scrollToBottom(),
+  await blocks.evaluate((element) =>
+    (element.closest('ion-content') as ScrollableContent).scrollToBottom(),
   );
   await expect(page).toHaveScreenshot(`${name}-end.png`);
 }
