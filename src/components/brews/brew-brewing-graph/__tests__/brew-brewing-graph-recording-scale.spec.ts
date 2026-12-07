@@ -17,6 +17,7 @@ interface RecordingScale {
 describe('BrewBrewingGraphComponent and the scale of the recording', () => {
   let settings: Settings;
   let connected: { device_id: string } | null;
+  let wanted: string;
   let graph: RecordingScale;
 
   beforeEach(() => {
@@ -36,11 +37,13 @@ describe('BrewBrewingGraphComponent and the scale of the recording', () => {
       { id: F, role: 'espresso', command_delay: 300 },
     ];
     connected = { device_id: E };
+    wanted = '';
     graph = Object.assign(Object.create(BrewBrewingGraphComponent.prototype), {
       settings,
       recordingScale: undefined,
       bleManager: {
         getScale: () => connected,
+        scaleTarget: () => wanted,
         getPressureDevice: () => null,
         getTemperatureDevice: () => null,
       },
@@ -69,6 +72,17 @@ describe('BrewBrewingGraphComponent and the scale of the recording', () => {
     connected = { device_id: E };
 
     expect(graph.recordingScale).toBeNull();
+    expect(graph.scaleJoins()).toBeFalse();
+  });
+
+  it('takes the scale the brew still looks for when it connects after the start, and no other', () => {
+    connected = null;
+    wanted = F;
+    graph.recordingScale = graph.scaleOfRecording();
+
+    connected = { device_id: F };
+    expect(graph.scaleJoins()).toBeTrue();
+    connected = { device_id: E };
     expect(graph.scaleJoins()).toBeFalse();
   });
 

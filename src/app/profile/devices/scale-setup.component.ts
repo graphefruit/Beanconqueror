@@ -69,10 +69,12 @@ const ACAIA_MODES: readonly ChoiceOption<string>[] = [
   { value: 'V1', label: 'SMART_SCALE_ACAIA_CONNECTION_MODE_V1' },
 ];
 
-/** The line below the state while the scale is looked for or was not found. */
+/** The line below the state while the scale is looked for, was not found or could not be searched. */
 const SEARCH_KEYS = {
   searching: 'PREPARATION_MACHINE_STATE_CHECKING',
   'not-found': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
+  'bluetooth-off': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.BLUETOOTH_OFF',
+  permission: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.PERMISSION',
 } as const;
 
 /** The known device of a scale with its name, to rename and forget it. */
@@ -138,7 +140,7 @@ function knownScale(
             </p>
             @if (s.searchKey) {
               <p class="bq-state scale-state">
-                {{ s.searchKey | translate }}
+                {{ s.searchKey | translate: { name: s.name } }}
               </p>
             } @else if (!s.connected && s.lastConnected > 0) {
               <p class="bq-state scale-state">
@@ -378,7 +380,7 @@ export class ScaleSetupComponent {
             : (scale.searchKey ??
               'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED');
           this.announcer.announce(
-            `${scale.name}, ${this.translate.instant(state)}`,
+            `${scale.name}, ${this.translate.instant(state, { name: scale.name })}`,
           );
         }
         before = now;

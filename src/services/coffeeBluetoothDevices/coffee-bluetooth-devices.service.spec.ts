@@ -1038,14 +1038,91 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
   );
 
   it(
-    'reports not found when Bluetooth is off',
+    'tells when Bluetooth is off',
     withMockClock(async () => {
       globalScope.ble.withPromises.isEnabled.and.rejectWith(new Error('off'));
       const result = service.connectScale(E, ScaleType.SMARTCHEF);
       await advance(0);
 
       expect(await result).toBe('not-found');
+      expect(deviceState.scaleSearch()).toEqual({
+        id: E,
+        state: 'bluetooth-off',
+      });
       expect(scans.length).toBe(0);
+    }),
+  );
+
+  it(
+    'tells when the app may not use Bluetooth, without asking during a brew',
+    withMockClock(async () => {
+      spyOn(service, 'hasBluetoothPermission').and.resolveTo(false);
+      const asked = spyOn(service, 'requestBluetoothPermissions');
+      const result = service.connectScale(E, ScaleType.SMARTCHEF);
+      await advance(0);
+
+      expect(deviceState.scaleSearch()).toEqual({ id: E, state: 'permission' });
+      expect(scans.length).toBe(0);
+      expect(asked).not.toHaveBeenCalled();
+      await advance(60_000);
+      expect(await result).toBe('not-found');
+    }),
+  );
+
+  it(
+    'keeps connecting after a failed attempt until its time is up',
+    withMockClock(async () => {
+      const { result } = await connectEspresso();
+
+      // A connect that fails at once, as Android's GATT 133.
+      last(E).lost();
+      await advance(2000);
+      expect(connectCalls(E)).toBe(2);
+      expect(deviceState.scaleSearch()).toEqual({ id: E, state: 'searching' });
+
+      last(E).connected({ id: E, characteristics: [] });
+      expect(await result).toBe('connected');
+    }),
+  );
+
+  it(
+    'ends its search when another scale is wanted, so it does not stay searching',
+    withMockClock(async () => {
+      const result = service.connectScale(E, ScaleType.SMARTCHEF);
+      await advance(0);
+      expect(deviceState.scaleSearch()).toEqual({ id: E, state: 'searching' });
+
+      // The start or the chooser wants the other scale meanwhile.
+      service.useScale(F);
+
+      expect(deviceState.scaleSearch()).toBeUndefined();
+      await advance(SCALE_SEARCH_MS);
+      expect(await result).toBe('stale');
+    }),
+  );
+
+  it(
+    'does not disconnect the scale wanted again while it ended an old connecting',
+    withMockClock(async () => {
+      service.scale = new FakeScale(E);
+      let release: () => void = () => undefined;
+      // The start still connects the filter scale; ending it takes a while.
+      await service.autoConnectScale(ScaleType.SMARTCHEF, F);
+      globalScope.ble.withPromises.disconnect.and.returnValue(
+        new Promise<void>((resolve) => (release = resolve)),
+      );
+      const pending = service.connectScale(F, ScaleType.SMARTCHEF);
+      await advance(0);
+
+      // Back to the espresso scale, which is still connected.
+      expect(await service.connectScale(E, ScaleType.SMARTCHEF)).toBe(
+        'connected',
+      );
+      release();
+
+      expect(await pending).toBe('stale');
+      expect(service.getScale()?.device_id).toBe(E);
+      expect(deviceState.scaleSearch()).toEqual({ id: E, state: 'connected' });
     }),
   );
 

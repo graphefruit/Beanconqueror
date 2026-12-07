@@ -753,7 +753,10 @@ describe('scale-role-rules', () => {
 
   describe('withDeviceScaleSetups', () => {
     function merge(imported: unknown, device: unknown) {
-      return withDeviceScaleSetups(imported, device) as Record<string, unknown>;
+      return withDeviceScaleSetups(imported, device, 'android') as Record<
+        string,
+        unknown
+      >;
     }
     function phone(fields: Record<string, unknown>) {
       return { known_bluetooth_devices: [known(E), known(F)], ...fields };
@@ -761,9 +764,9 @@ describe('scale-role-rules', () => {
 
     it('changes nothing when neither phone nor backup has setups', () => {
       const imported = { scale_id: G, known_bluetooth_devices: [known(G)] };
-      expect(withDeviceScaleSetups(imported, phone({ scale_id: E }))).toBe(
-        imported,
-      );
+      expect(
+        withDeviceScaleSetups(imported, phone({ scale_id: E }), 'android'),
+      ).toBe(imported);
     });
 
     it('keeps the roles of the phone, those of the backup only for free roles, and the scale in use follows', () => {
@@ -845,8 +848,30 @@ describe('scale-role-rules', () => {
       expect(result.scale_type).toBe(ScaleType.LUNAR);
     });
 
+    it('takes no role of a scale of another platform, as it never connects here', () => {
+      // An Android phone imports the backup of an iPhone.
+      const iphoneScale = {
+        ...known(G),
+        id: 'F2A1B0C9-0000-4000-8000-00000000000A',
+        platform: 'ios' as const,
+      };
+      const imported = {
+        scale_id: iphoneScale.id,
+        known_bluetooth_devices: [iphoneScale, known(F)],
+        scale_setups: [{ id: iphoneScale.id, role: 'espresso' }, FILTER_SETUP],
+      };
+      const result = merge(
+        imported,
+        phone({ scale_id: E, scale_setups: [ALL_E] }),
+      );
+
+      // The scale of an Android phone in the backup still comes.
+      expect(result.scale_setups).toEqual([ALL_E, FILTER_SETUP]);
+      expect(result.scale_id).toBe(E);
+    });
+
     it('leaves settings that are no object alone', () => {
-      expect(withDeviceScaleSetups(null, phone({}))).toBeNull();
+      expect(withDeviceScaleSetups(null, phone({}), 'android')).toBeNull();
     });
   });
 

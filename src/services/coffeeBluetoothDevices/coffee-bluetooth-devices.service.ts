@@ -238,6 +238,12 @@ export class CoffeeBluetoothDevicesService {
     this.scaleTrial = trial;
     if (!sameDeviceId(before, this.scaleTarget())) {
       this.scaleGeneration++;
+      // A search for another scale ends here; it must not stay "searching".
+      const search = this.deviceState.scaleSearch();
+      if (search?.state === 'searching' && !sameDeviceId(search.id, id)) {
+        this.endScaleSearch?.();
+        this.deviceState.setScaleSearch(undefined);
+      }
     }
   }
 
@@ -291,20 +297,10 @@ export class CoffeeBluetoothDevicesService {
     const stale = () => generation !== this.scaleGeneration;
     this.deviceState.setScaleSearch({ id, state: 'searching' });
     this.logger.log('Looking for the ' + this.roleName(id));
-    // Ends every connecting that still waits, also one of this scale from
-    // before (e.g. the start), so that one search and one connect run.
-    await Promise.all(
-      [...this.scaleConnecting].map((pending) => this.disconnectById(pending)),
-    );
-    if (current) {
-      await this.disconnect(current.device_id, false);
-    }
-    const found = !stale() && (await this.searchScale(id, stale));
-    if (stale()) {
-      return 'stale';
-    }
-    if (!found) {
-      return this.scaleNotFound(id);
+    await this.leaveScaleBefore(current, stale);
+    const searched = await this.lookForScale(id, stale);
+    if (searched !== 'found') {
+      return searched;
     }
     if (Capacitor.getPlatform() === 'android') {
       await sleep(ANDROID_SCAN_SETTLE_MS);
@@ -327,7 +323,51 @@ export class CoffeeBluetoothDevicesService {
     return 'connected';
   }
 
-  /** Resolves whether the scale connected within SCALE_CONNECT_MS; a newer search ends the wait. */
+  /**
+   * Ends every connecting that still waits, also one of this scale from
+   * before (e.g. the start), so that one search and one connect run; then
+   * disconnects the scale of before, unless a newer switch came meanwhile.
+   */
+  private async leaveScaleBefore(
+    current: BluetoothScale | null,
+    stale: () => boolean,
+  ): Promise<void> {
+    await Promise.all(
+      [...this.scaleConnecting].map((pending) => this.disconnectById(pending)),
+    );
+    if (!stale() && current && this.scale === current) {
+      await this.disconnect(current.device_id, false);
+    }
+  }
+
+  /** 'found', else how the search ended: not found, could not search, or stale. */
+  private async lookForScale(
+    id: string,
+    stale: () => boolean,
+  ): Promise<'found' | ScaleConnection> {
+    const problem = stale() ? undefined : await this.scaleSearchProblem();
+    if (stale()) {
+      return 'stale';
+    }
+    if (problem) {
+      this.logger.log(
+        'The ' + this.roleName(id) + ' cannot be searched: ' + problem,
+      );
+      this.deviceState.setScaleSearch({ id, state: problem });
+      return 'not-found';
+    }
+    const found = await this.searchScale(id, stale);
+    if (stale()) {
+      return 'stale';
+    }
+    return found ? 'found' : this.scaleNotFound(id);
+  }
+
+  /**
+   * Resolves whether the scale connected within SCALE_CONNECT_MS; a newer
+   * search ends the wait. A failed attempt (e.g. Android's GATT 133) does not
+   * end it: the reconnecting of autoConnectScale tries again meanwhile.
+   */
   private connectFoundScale(id: string, type: ScaleType): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
       const timer = setTimeout(() => resolve(false), SCALE_CONNECT_MS);
@@ -335,20 +375,24 @@ export class CoffeeBluetoothDevicesService {
         clearTimeout(timer);
         resolve(false);
       };
-      void this.autoConnectScale(
-        type,
-        id,
-        false,
-        () => {
-          clearTimeout(timer);
-          resolve(true);
-        },
-        () => {
-          clearTimeout(timer);
-          resolve(false);
-        },
-      );
+      void this.autoConnectScale(type, id, false, () => {
+        clearTimeout(timer);
+        resolve(true);
+      });
     });
+  }
+
+  /** Why the scale cannot be searched now; asks for nothing, as a brew may run. */
+  private async scaleSearchProblem(): Promise<
+    'bluetooth-off' | 'permission' | undefined
+  > {
+    if (
+      !(await this.hasLocationPermission()) ||
+      !(await this.hasBluetoothPermission())
+    ) {
+      return 'permission';
+    }
+    return (await this.bluetoothOn()) ? undefined : 'bluetooth-off';
   }
 
   private scaleNotFound(id: string): ScaleConnection {

@@ -37,6 +37,7 @@ function app(settings: Settings, platform = 'android') {
   ]);
   const component = Object.assign(Object.create(AppComponent.prototype), {
     uiSettingsStorage: { getSettings: () => settings },
+    deviceState: { scaleSearch: () => undefined },
     uiLog: log,
     uiAnalytics: analytics,
     platform: { is: (name: string) => name === platform },
@@ -68,6 +69,9 @@ function app(settings: Settings, platform = 'android') {
     },
   }) as Record<ConnectMethod, (coldStart?: boolean) => void> & {
     bleManager: { useScale: jasmine.Spy; disconnect: jasmine.Spy };
+    deviceState: {
+      scaleSearch: () => { id: string; state: string } | undefined;
+    };
   };
   return { component, calls, writes, log, analytics };
 }
@@ -266,6 +270,16 @@ describe('AppComponent with two scales', () => {
     expect(calls.map((call) => [call.type, call.id])).toEqual([
       [ScaleType.BOKOOSCALE, F],
     ]);
+  });
+
+  it('leaves the scale a brew already looks for during the start', () => {
+    const { component, calls } = app(twoScales());
+    component.deviceState.scaleSearch = () => ({ id: E, state: 'searching' });
+
+    component.__connectSmartScale(true);
+
+    expect(component.bleManager.useScale).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
   });
 
   it('disconnects on pause only the scale in use, by its own "stay connected"', () => {

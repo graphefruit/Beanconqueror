@@ -140,6 +140,26 @@ describe('BrewScaleRowComponent', () => {
     expect(scaleSwitch.useOther).toHaveBeenCalled();
   });
 
+  it('says why it could not search, and still offers to try again', async () => {
+    deviceState.setScaleSearch({ id: E, state: 'bluetooth-off' });
+    const { fixture, element } = await render();
+
+    const off = 'Bluetooth is turned off or BeanConqueror may not use it.';
+    expect(group(element)?.getAttribute('aria-label')).toContain(
+      'Bookoo Themis, Scale for Espresso, not found, ' + off,
+    );
+    expect(text(element.querySelector('.hint'))).toContain(off);
+    expect(
+      [...element.querySelectorAll('button')].map((button) => text(button)),
+    ).toEqual(['Try again', 'Use Acaia Pearl S']);
+
+    deviceState.setScaleSearch({ id: E, state: 'permission' });
+    await fixture.whenStable();
+    expect(text(element.querySelector('.hint'))).toContain(
+      'BeanConqueror may not use Bluetooth or the location, so it cannot find Bookoo Themis.',
+    );
+  });
+
   it('drops both buttons once the brew started', async () => {
     deviceState.setScaleSearch({ id: E, state: 'not-found' });
     const { element } = await render(true);

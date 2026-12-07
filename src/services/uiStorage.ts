@@ -1,5 +1,6 @@
 import { inject, Service } from '@angular/core';
 
+import { Platform } from '@ionic/angular';
 import { Storage } from '@ionic/storage';
 
 import { AppEvent } from '../classes/appEvent/appEvent';
@@ -24,7 +25,10 @@ import {
   IRestoreNote,
   RESTORE_SOURCE,
 } from '../interfaces/changeTracking/iRestoreNote';
-import { withDeviceKnownDevices } from '../stores/settings/known-device-rules';
+import {
+  phonePlatform,
+  withDeviceKnownDevices,
+} from '../stores/settings/known-device-rules';
 import { withDeviceScaleSetups } from '../stores/settings/scale-role-rules';
 import { EventQueueService } from './queueService/queue-service.service';
 import { UILog } from './uiLog';
@@ -40,6 +44,7 @@ export class UIStorage {
   private readonly storage = inject(Storage);
   private eventQueue = inject(EventQueueService);
   private readonly uiLog = inject(UILog);
+  private readonly platform = inject(Platform);
 
   private _storage: Storage | null = null;
 
@@ -574,6 +579,7 @@ export class UIStorage {
             deviceSettings,
           ),
           deviceSettings,
+          phonePlatform(this.platform),
         ),
       ),
     };

@@ -41,13 +41,22 @@ const STATE_KEYS = {
   connected: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
   searching: 'PREPARATION_MACHINE_STATE_CHECKING',
   'not-found': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
+  'bluetooth-off': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
+  permission: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
+} as const;
+
+/** Why the scale could not be searched, with what to do. */
+const SEARCH_PROBLEM_KEYS = {
+  'bluetooth-off': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.BLUETOOTH_OFF',
+  permission: 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.PERMISSION',
 } as const;
 
 /**
  * The scale of the brew in the devices of the form, once two scales are set
  * up by brewing style (V5 T12), as a field: its state above its name ("Scale
- * for filter · connected", "searching …", "⚠ not found"), and with "not
- * found" the buttons "Try again" and "Use {{other}}" (for this brew only).
+ * for filter · connected", "searching …", "⚠ not found", below the name why
+ * when Bluetooth is off or not allowed), and with "not found" the buttons
+ * "Try again" and "Use {{other}}" (for this brew only).
  * Once the brew started both buttons go; the brew runs without a scale then.
  * A screen reader hears the group as "name, scale for filter, state"; only
  * the end of a search is announced.
@@ -77,6 +86,9 @@ const STATE_KEYS = {
             }
           </span>
           <span class="name">{{ r.name }}</span>
+          @if (r.hint) {
+            <span class="hint">{{ r.hint }}</span>
+          }
         </p>
         @if (r.notFound && !started()) {
           <div class="actions">
@@ -118,12 +130,13 @@ const STATE_KEYS = {
     }
 
     /* A field of the concept: the state small above, the name below. */
+    /* In line with the text of the fields around it (16 from the card). */
     .field {
       display: flex;
       flex-direction: column;
       gap: var(--bq-text-gap);
       margin: 0;
-      padding: var(--bq-space-2) var(--bq-card-pad);
+      padding: var(--bq-space-2) var(--bq-space-4);
     }
 
     .state {
@@ -134,11 +147,13 @@ const STATE_KEYS = {
       overflow-wrap: break-word;
     }
 
+    /* As in the concept the symbol alone warns; the words stay plain. */
     .state.warn {
       display: inline-flex;
       align-items: center;
       gap: var(--bq-space-1);
-      color: var(--bq-warn);
+      font-weight: 400;
+      color: var(--bq-text-primary);
 
       ion-icon {
         flex: none;
@@ -159,12 +174,19 @@ const STATE_KEYS = {
       overflow-wrap: break-word;
     }
 
-    /* Side by side when they fit, else one below the other in full width. */
+    .hint {
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+      overflow-wrap: break-word;
+    }
+
+    /* Side by side when they fit, else one below the other in full width; 12 below the name. */
     .actions {
       display: flex;
       flex-wrap: wrap;
       gap: var(--bq-space-2);
-      padding: 0 var(--bq-card-pad) var(--bq-space-3);
+      padding: var(--bq-space-1) var(--bq-space-4) var(--bq-space-3);
     }
 
     button {
@@ -228,13 +250,23 @@ export class BrewScaleRowComponent {
       role: this.translate.instant(ROLE_NAME_KEYS[role]),
     });
     const state: string = this.translate.instant(STATE_KEYS[current.state]);
+    const problem =
+      current.state === 'bluetooth-off' || current.state === 'permission'
+        ? SEARCH_PROBLEM_KEYS[current.state]
+        : undefined;
+    const hint: string = problem
+      ? this.translate.instant(problem, { name })
+      : '';
+    const said = hint === '' ? state : `${state}, ${hint}`;
     return {
       name,
       role: roleText,
       state,
-      notFound: current.state === 'not-found',
+      hint,
+      said,
+      notFound: current.state !== 'searching' && current.state !== 'connected',
       connected: current.state === 'connected',
-      label: `${name}, ${roleText}, ${state}`,
+      label: `${name}, ${roleText}, ${said}`,
       other: other === '' ? '' : this.title(other),
     };
   });
@@ -252,7 +284,7 @@ export class BrewScaleRowComponent {
           current &&
           current.state !== 'searching'
         ) {
-          this.announcer.announce(`${row?.name}, ${row?.state}`);
+          this.announcer.announce(`${row?.name}, ${row?.said}`);
         }
         before = current?.state;
       });

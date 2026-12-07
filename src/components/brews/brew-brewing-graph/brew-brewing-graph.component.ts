@@ -665,8 +665,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     return true;
   }
 
+  /** The connected scale, else the one the brew still looks for or waits to reconnect. */
   private scaleOfRecording(): string | null {
-    return this.bleManager.getScale()?.device_id ?? null;
+    const scale = this.bleManager.getScale();
+    if (scale) {
+      return scale.device_id ?? null;
+    }
+    return this.bleManager.scaleTarget() || null;
   }
 
   /** See scaleJoinsRecording: with two scales a recording keeps the scale it began with. */

@@ -286,8 +286,8 @@ export class SettingsDevices {
 
   /**
    * `disconnect`, storing `patch` with the forgotten device. A scale with a
-   * role gives it up; with two scales the one left over is for everything
-   * and the scale in use follows the roles.
+   * role gives it up; with two scales the one left over is for everything,
+   * the scale in use follows the roles and it is connected when none is.
    */
   private async leave(
     type: DeviceType,
@@ -322,6 +322,16 @@ export class SettingsDevices {
     });
     if (id !== '' && !connected) {
       await this.bluetooth.disconnectById(id);
+    }
+    // The scale left over connects as one scale does; its role alone would not.
+    const left = this.editor.settings().scale_id;
+    if (
+      stored &&
+      type === BluetoothTypes.SCALE &&
+      left &&
+      !this.bluetooth.getScale()
+    ) {
+      this.connectScaleNow(left);
     }
     return stored;
   }

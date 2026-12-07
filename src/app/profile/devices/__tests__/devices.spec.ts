@@ -551,6 +551,15 @@ describe('devices group', () => {
         expect(nameOf(item('LUNAR-2'))).toContain('not found');
         expect(announce).toHaveBeenCalledWith('LUNAR-2, not found');
         expect(button('Connect').hasAttribute('aria-disabled')).toBeFalse();
+
+        state.setScaleSearch({ id: 'S2', state: 'searching' });
+        await harness.settle();
+        state.setScaleSearch({ id: 'S2', state: 'permission' });
+        await harness.settle();
+        const why =
+          'BeanConqueror may not use Bluetooth or the location, so it cannot find LUNAR-2.';
+        expect(nameOf(item('LUNAR-2'))).toContain(why);
+        expect(announce.calls.mostRecent().args[0]).toContain(why);
       });
 
       it('shows the values of Acaia for an Acaia scale', async () => {
@@ -602,6 +611,10 @@ describe('devices group', () => {
           { id: 'S1', role: 'all' },
         ] as never);
         expect(back).toHaveBeenCalled();
+        // No scale is connected: the one left connects, as one scale does.
+        expect(
+          harness.bluetooth.connectScale.calls.allArgs().map((args) => args[0]),
+        ).toEqual(['S1']);
       });
 
       it('swaps the roles and offers to undo it', async () => {

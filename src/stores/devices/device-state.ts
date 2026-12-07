@@ -7,8 +7,9 @@ import { TemperatureDevice } from '../../classes/devices/temperatureBluetoothDev
 import { BluetoothTypes } from '../../classes/devices/types';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 
-/** How the search for the scale of the brew went. */
-export type ScaleSearchState = 'searching' | 'connected' | 'not-found';
+/** How the search for the scale of the brew went; the last two say why it could not search. */
+export type ScaleSearchState =
+  'searching' | 'connected' | 'not-found' | 'bluetooth-off' | 'permission';
 
 export interface ScaleSearch {
   readonly id: string;

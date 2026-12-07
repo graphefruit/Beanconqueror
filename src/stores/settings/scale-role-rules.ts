@@ -1,6 +1,9 @@
 import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
-import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
+import {
+  IKnownBluetoothDevice,
+  KnownDevicePlatform,
+} from '../../interfaces/settings/iKnownBluetoothDevice';
 import { IScaleSetup, ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
@@ -595,10 +598,15 @@ export function withoutScaleSetup(
 /**
  * Imported settings with the scale setups of this phone kept: the phone's
  * entries win, those of the backup only come for a free role and a scale
- * known after merging, at most two in all. The scale in use follows the
+ * known after merging and not by another platform (`platform`: this phone's;
+ * such an id never connects here), at most two in all. The scale in use follows the
  * merged setups. Unchanged when neither side has setups, as before.
  */
-export function withDeviceScaleSetups<T>(imported: T, device: unknown): T {
+export function withDeviceScaleSetups<T>(
+  imported: T,
+  device: unknown,
+  platform: KnownDevicePlatform,
+): T {
   if (!isObject(imported)) {
     return imported;
   }
@@ -624,7 +632,13 @@ export function withDeviceScaleSetups<T>(imported: T, device: unknown): T {
       merged.length < MAX_SCALES_WITH_ROLE &&
       !holderOf(merged, setup.role) &&
       !setupOf(merged, setup.id) &&
-      known.some((entry) => sameId(entry.id, setup.id))
+      known.some(
+        (entry) =>
+          sameId(entry.id, setup.id) &&
+          (platform === '' ||
+            entry.platform === '' ||
+            entry.platform === platform),
+      )
     ) {
       merged.push(setup);
     }

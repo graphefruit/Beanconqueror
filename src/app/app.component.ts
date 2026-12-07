@@ -719,13 +719,17 @@ export class AppComponent implements AfterViewInit {
   /**
    * The scale connected after the start: with two scales the one for
    * everything, else the one used last, which the app then wants; with one
-   * scale the stored one, as before.
+   * scale the stored one, as before. None once a brew or the user already
+   * looks for a scale (connectScale): the start must not take it over.
    */
   private __startScale(): { id: string; type: ScaleType } {
     const settings = this.uiSettingsStorage.getSettings();
     const setups = readSetups(settings);
     if (!differentRoles(setups)) {
       return { id: settings.scale_id, type: settings.scale_type };
+    }
+    if (this.deviceState.scaleSearch()) {
+      return { id: '', type: settings.scale_type };
     }
     const id = scaleOnStart(setups, settings.scale_id)?.id ?? '';
     this.bleManager.useScale(id);
