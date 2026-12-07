@@ -5,6 +5,7 @@ import {
   BREW_TEST_START,
   brewAction,
   brewField,
+  chooseInBrewSelect,
   fillBrewField,
   saveBrew,
   WATER,
@@ -161,7 +162,7 @@ for (const section of SECTIONS) {
   }
 }
 
-test('a scale records a brew with a method that hides every timed field, and the time is kept', async ({
+test('a scale records a brew after the method the form opened with hid every timed field', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
@@ -181,6 +182,13 @@ test('a scale records a brew with a method that hides every timed field, and the
     page.getByRole('button', { name: 'Preparation method, Kalita Wave' }),
   ).toBeVisible();
   await expect(brewField(page, 'Time')).toBeVisible();
+
+  // Changing the method keeps graph and timer, and the devices stay
+  // connected to them.
+  await chooseInBrewSelect(page, 'Preparation method', 'V60');
+  await expect(
+    page.getByRole('button', { name: 'Preparation method, V60' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Start timer' }).click();
   await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();
   await page.clock.fastForward(5000);
@@ -200,6 +208,5 @@ test('a scale records a brew with a method that hides every timed field, and the
   await expect.poll(async () => (await storedBrews(page)).length).toBe(2);
   const [, saved] = await storedBrews(page);
   expect(saved.brew_quantity).toBeGreaterThan(0);
-  // Measured by the timer, so saved although the method hides the time.
   expect(saved.brew_time).toBeGreaterThan(0);
 });
