@@ -1,5 +1,7 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import {
   PreparationActionEntry,
   preparationBar,
@@ -12,10 +14,22 @@ const A = PREPARATION_ACTION;
 
 function prep(
   device: PreparationDeviceType = PreparationDeviceType.NONE,
-  fields: { finished?: boolean; apiVersion?: string } = {},
+  fields: {
+    finished?: boolean;
+    apiVersion?: string;
+    espresso?: boolean;
+    photos?: number;
+  } = {},
 ) {
   return {
     finished: fields.finished ?? false,
+    type: fields.espresso
+      ? PREPARATION_TYPES.PORTAFILTER
+      : PREPARATION_TYPES.V60,
+    style_type: fields.espresso
+      ? PREPARATION_STYLE_TYPE.ESPRESSO
+      : PREPARATION_STYLE_TYPE.POUR_OVER,
+    attachments: Array.from({ length: fields.photos ?? 0 }, String),
     connectedPreparationDevice: {
       type: device,
       customParams:
@@ -61,7 +75,7 @@ describe('preparationMenu', () => {
       groups(preparationMenu(prep(), { brews: 412, power: 'checking' })),
     ).toEqual([
       [A.DETAIL, A.EDIT],
-      [A.SHOW_BREWS, 'BREW', A.REPEAT],
+      [A.SHOW_BREWS, 'BREW', A.REPEAT, A.CUSTOM_PARAMETERS],
       [A.ARCHIVE, A.DELETE],
     ]);
   });
@@ -91,12 +105,90 @@ describe('preparationMenu', () => {
     ).toEqual([[A.EDIT], ['BREW', A.REPEAT], [A.ARCHIVE, A.DELETE]]);
   });
 
+  // Nothing of the former menu falls away (V5 T2): fields, photos and the
+  // machine, which the detail shows as rows of its own.
+  it('opens the fields, the photos and the machine of a method, except in its detail', () => {
+    const espresso = prep(PreparationDeviceType.NONE, {
+      espresso: true,
+      photos: 2,
+    });
+    const menu = preparationMenu(espresso, { brews: 0, power: 'checking' });
+
+    expect(groups(menu)[1]).toEqual([
+      'BREW',
+      A.REPEAT,
+      A.CUSTOM_PARAMETERS,
+      A.PHOTO_GALLERY,
+      A.CONNECT_DEVICE,
+    ]);
+    expect(menu[1].slice(2)).toEqual([
+      {
+        role: A.CUSTOM_PARAMETERS,
+        translationKey: 'PREPARATION_DETAIL_FIELDS',
+        icon: 'options-outline',
+      },
+      {
+        role: A.PHOTO_GALLERY,
+        translationKey: 'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
+        icon: 'images-outline',
+      },
+      {
+        role: A.CONNECT_DEVICE,
+        translationKey: 'PREPARATION_FORM_CONNECT',
+        icon: 'link-outline',
+      },
+    ]);
+    expect(
+      groups(
+        preparationMenu(espresso, {
+          brews: 0,
+          power: 'checking',
+          inDetail: true,
+        }),
+      )[1],
+    ).toEqual(['BREW', A.REPEAT]);
+  });
+
+  it('offers a machine as the detail does: set up when there is one, connect only a method that can have one', () => {
+    const roles = (preparation: ReturnType<typeof prep>) =>
+      groups(preparationMenu(preparation, { brews: 0, power: 'checking' }))[1];
+
+    expect(roles(prep(PreparationDeviceType.MOVE2))).toContain(
+      A.EDIT_DEVICE_CONNECTION,
+    );
+    expect(
+      preparationMenu(prep(PreparationDeviceType.MOVE2), {
+        brews: 0,
+        power: 'checking',
+      })[1].find((entry) => entry.role === A.EDIT_DEVICE_CONNECTION)
+        ?.translationKey,
+    ).toBe('PREPARATION_DETAIL_MACHINE_SETTINGS');
+    expect(
+      roles(prep(PreparationDeviceType.MOVE2, { finished: true })),
+    ).toContain(A.EDIT_DEVICE_CONNECTION);
+    // A filter method has no machine to connect, an archived one gets none.
+    expect(roles(prep())).not.toContain(A.CONNECT_DEVICE);
+    expect(
+      roles(
+        prep(PreparationDeviceType.NONE, { espresso: true, finished: true }),
+      ),
+    ).not.toContain(A.CONNECT_DEVICE);
+    expect(roles(prep())).not.toContain(A.PHOTO_GALLERY);
+  });
+
   it('switches a Sanremo YOU on in standby and to standby when on', () => {
     const sanremo = prep(PreparationDeviceType.SANREMO_YOU);
 
     expect(
       groups(preparationMenu(sanremo, { brews: 2, power: 'off' }))[1],
-    ).toEqual([A.SHOW_BREWS, 'BARISTA', A.REPEAT, A.TURN_MACHINE_ON]);
+    ).toEqual([
+      A.SHOW_BREWS,
+      'BARISTA',
+      A.REPEAT,
+      A.CUSTOM_PARAMETERS,
+      A.EDIT_DEVICE_CONNECTION,
+      A.TURN_MACHINE_ON,
+    ]);
     expect(
       groups(preparationMenu(sanremo, { brews: 2, power: 'on' }))[1],
     ).toContain(A.TURN_MACHINE_OFF);
@@ -137,7 +229,7 @@ describe('preparationMenu', () => {
       groups(preparationMenu(archived, { brews: 3, power: 'off' })),
     ).toEqual([
       [A.DETAIL, A.EDIT],
-      [A.SHOW_BREWS, A.REPEAT],
+      [A.SHOW_BREWS, A.REPEAT, A.CUSTOM_PARAMETERS, A.EDIT_DEVICE_CONNECTION],
       ['UNARCHIVE', A.DELETE],
     ]);
   });

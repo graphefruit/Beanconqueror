@@ -36,7 +36,7 @@ function toastButton(page: Page, message: string, name: 'Undo' | 'Close') {
     .getByRole('button', { name, exact: true });
 }
 
-test('the sheet groups details and editing, the brews and archiving, Restore for an archived method', async ({
+test('the sheet groups details and editing, the actions of the method and archiving, Restore for an archived method', async ({
   page,
 }) => {
   await startWithPreparations(page);
@@ -47,6 +47,7 @@ test('the sheet groups details and editing, the brews and archiving, Restore for
     'Show brews, 5',
     'Brew',
     'Duplicate',
+    'Fields',
     'Archive',
     'Delete',
   ]);
@@ -56,15 +57,21 @@ test('the sheet groups details and editing, the brews and archiving, Restore for
     'Edit',
     'Brew',
     'Duplicate',
+    'Fields',
     'Archive',
     'Delete',
   ]);
+  // An espresso method can have a machine, connected as from its detail.
+  expect(await preparationMenuEntries(page, PREPARATIONS.espresso)).toContain(
+    'Connect machine',
+  );
   await showPreparationArchive(page);
   expect(await preparationMenuEntries(page, PREPARATIONS.archived)).toEqual([
     'Details',
     'Edit',
     'Show brews, 1',
     'Duplicate',
+    'Fields',
     'Restore',
     'Delete',
   ]);

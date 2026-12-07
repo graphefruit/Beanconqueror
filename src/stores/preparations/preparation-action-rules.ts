@@ -1,7 +1,9 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_ACTION } from '../../enums/preparations/preparationAction';
+import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { DeepReadonly } from '../core/read-only';
+import { connectsMachine } from './preparation-detail-rules';
 import {
   MachinePower,
   machinePowerMenu,
@@ -89,6 +91,12 @@ export function preparationBar(
   return [EDIT, mainAction(preparation)];
 }
 
+/** What the menu of a method depends on of it. */
+export interface PreparationMenuFields
+  extends
+    PreparationActionFields,
+    Pick<DeepReadonly<IPreparation>, 'type' | 'style_type' | 'attachments'> {}
+
 /** What the menu of a method depends on besides the method. */
 export interface PreparationMenuContext {
   readonly brews: number;
@@ -125,6 +133,27 @@ const STANDBY = entry(
   'MACHINE_POWER_STANDBY',
   'power-outline',
 );
+const FIELDS = entry(
+  A.CUSTOM_PARAMETERS,
+  'PREPARATION_DETAIL_FIELDS',
+  'options-outline',
+);
+const PHOTOS = entry(
+  A.PHOTO_GALLERY,
+  'POPOVER_BREWS_OPTION_PHOTO_GALLERY',
+  'images-outline',
+);
+// Named as the rows of the detail that open the same.
+const MACHINE_SETTINGS = entry(
+  A.EDIT_DEVICE_CONNECTION,
+  'PREPARATION_DETAIL_MACHINE_SETTINGS',
+  'settings-outline',
+);
+const CONNECT = entry(
+  A.CONNECT_DEVICE,
+  'PREPARATION_FORM_CONNECT',
+  'link-outline',
+);
 const ARCHIVE = entry(A.ARCHIVE, 'ARCHIVE', 'archive-outline');
 const DELETE: PreparationActionEntry = {
   ...entry(A.DELETE, 'DELETE', 'trash-outline'),
@@ -134,16 +163,22 @@ const DELETE: PreparationActionEntry = {
 /**
  * The sheet "More actions" of "…" and of a long press on the card, in
  * groups (V5 T2): details and editing on top, then the brews, brewing,
- * duplicating and the machine, then archiving and deleting. A
- * machine that can be switched (Sanremo YOU, Xenia with its second API) is
- * switched on in standby and to standby when on; while its state is not
- * known, neither is offered.
+ * duplicating, the fields, the photos and the machine, then archiving and
+ * deleting. Nothing of the former menu falls away; fields, photos and machine
+ * are left to the rows of the detail, as the details are. A machine that can
+ * be switched (Sanremo YOU, Xenia with its second API) is switched on in
+ * standby and to standby when on; while its state is not known, neither is
+ * offered.
  */
 export function preparationMenu(
-  preparation: PreparationActionFields,
+  preparation: PreparationMenuFields,
   context: PreparationMenuContext,
 ): PreparationActionEntry[][] {
   const archived = preparation.finished;
+  const outsideDetail = context.inDetail !== true;
+  // Stored methods may lack a type, as in the detail.
+  const device = preparation.connectedPreparationDevice?.type;
+  const hasMachine = !!device && device !== PreparationDeviceType.NONE;
   // An archived method is not brewed with; its machine is not switched.
   const switchable =
     !archived && switchesMachinePower(preparation.connectedPreparationDevice);
@@ -154,13 +189,17 @@ export function preparationMenu(
   };
   return [
     shown([
-      [DETAIL, context.inDetail !== true],
+      [DETAIL, outsideDetail],
       [EDIT, true],
     ]),
     shown([
       [brews, context.brews > 0],
       [mainAction(preparation), !archived],
       [DUPLICATE, true],
+      [FIELDS, outsideDetail],
+      [PHOTOS, outsideDetail && preparation.attachments.length > 0],
+      [MACHINE_SETTINGS, outsideDetail && hasMachine],
+      [CONNECT, outsideDetail && connectsMachine(preparation)],
       [SWITCH_ON, switchable && power.switchOn],
       [STANDBY, switchable && power.switchOff],
     ]),
