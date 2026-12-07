@@ -2581,6 +2581,8 @@
     "PREPARATION_FORM_PRESET_REPEAT": "Zum Nachbrühen",
     "PREPARATION_FORM_PRESET_ALL": "Alles messen",
     "PREPARATION_FORM_PRESET_TEMPLATE": "Wie Vorlage",
+    "PREPARATION_FORM_PRESET_REPLACE_FIELDS": "Deine Änderungen an den Feldern gehen verloren. Stattdessen diese Vorgabe nehmen?",
+    "PREPARATION_FORM_PRESET_REPLACE": "Ersetzen",
     "PREPARATION_FORM_PRESET_COUNT": "{{count}} Felder",
     "PREPARATION_FORM_FIELDS": "Felder",
     "PREPARATION_FIELDS_PREVIEW": "Vorschau",

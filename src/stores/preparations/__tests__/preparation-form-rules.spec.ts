@@ -7,6 +7,7 @@ import {
   draftChanged,
   draftFieldSummary,
   newPreparationDraft,
+  ownFieldsOf,
   PreparationDraft,
   preparationDraft,
   presetFields,
@@ -403,7 +404,8 @@ describe('the fields a new method records', () => {
     expect(summary.inForm).toBe(
       presetFields('minimal', S.POUR_OVER).length + 2,
     );
-    expect(summary.total).toBe(26);
+    // All fields but the temperature time, which is off.
+    expect(summary.total).toBe(25);
     // The defaults preset grinder, grind size, dose, water and temperature
     // and the time; rating and note are not taken over.
     expect([...summary.prefilled].sort() as string[]).toEqual(
@@ -433,8 +435,9 @@ describe('the fields a new method records', () => {
       storedPreparation(''),
       template,
     );
+    const opened = ownFieldsOf(own);
     own.manage_parameters.tds = true;
-    const draft = withOwnFields(newPreparationDraft(T.V60, 'V60'), own);
+    const draft = withOwnFields(newPreparationDraft(T.V60, 'V60'), own, opened);
 
     expect(draftFieldSummary(draft, template).inForm).toBe(
       presetFieldSummary('minimal', S.POUR_OVER, template).inForm + 1,
@@ -451,19 +454,44 @@ describe('the fields a new method records', () => {
     );
   });
 
+  it('keeps following the preset when the page of the fields closes unchanged', () => {
+    const own = savedPreparation(
+      newPreparationDraft(T.V60, 'V60'),
+      storedPreparation(''),
+      template,
+    );
+    const draft = withOwnFields(
+      newPreparationDraft(T.V60, 'V60'),
+      own,
+      ownFieldsOf(own),
+    );
+
+    expect(draft.fields).toBeUndefined();
+    // So another style still gets the fields the preset has for it.
+    const espresso = { ...draft, style_type: S.ESPRESSO };
+    expect(draftFieldSummary(espresso, template)).toEqual(
+      presetFieldSummary('minimal', S.ESPRESSO, template),
+    );
+  });
+
   it('takes only the fields of the method from their page, as a copy', () => {
     const own = savedPreparation(
       newPreparationDraft(T.V60, 'V60'),
       storedPreparation(''),
       template,
     );
+    const opened = ownFieldsOf(own);
     own.name = 'changed elsewhere';
+    own.manage_parameters.rating = !own.manage_parameters.rating;
 
-    const draft = withOwnFields(newPreparationDraft(T.V60, 'V60'), own);
+    const draft = withOwnFields(newPreparationDraft(T.V60, 'V60'), own, opened);
     own.manage_parameters.tds = true;
 
     expect(draft.name).toBe('V60');
     expect(draft.fields?.manage_parameters.tds).toBeFalse();
+    expect(opened.manage_parameters.rating).not.toBe(
+      own.manage_parameters.rating,
+    );
     expect(Object.keys(draft.fields).sort()).toEqual(
       [
         'brew_order',

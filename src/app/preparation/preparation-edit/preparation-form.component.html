@@ -100,7 +100,7 @@
     <fieldset class="capture">
       <legend>{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}</legend>
       <ion-list class="bq-rows" inset>
-        <ion-radio-group [value]="draft().preset" (ionChange)="setPreset($event.detail.value)">
+        <ion-radio-group id="preparation-form-presets" [value]="draft().preset" (ionChange)="setPreset($event.detail.value)">
           @for (preset of presets(); track preset.value) {
             <ion-item lines="full">
               <ion-radio [value]="preset.value" justify="start" label-placement="end" [attr.aria-label]="preset.say">

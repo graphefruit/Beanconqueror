@@ -75,7 +75,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIImage } from '../../../services/uiImage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
-import { BREW_ORDER_FIELDS } from '../../../stores/brews/brew-field-order-rules';
+import { brewFieldSummary } from '../../../stores/brews/brew-field-summary-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
@@ -85,6 +85,7 @@ import {
   CapturePreset,
   draftFieldSummary,
   newPreparationDraft,
+  ownFieldsOf,
   PreparationDraft,
   preparationDraft,
   presetFieldSummary,
@@ -362,14 +363,15 @@ export class PreparationFormComponent implements OnInit {
     };
   });
 
-  /** "14 of 26 in the form", or "As template". */
+  /** "14 of 25 in the form", or "As template". */
   protected readonly fieldsValue = computed(() => {
-    const count = ownFieldCount(this.stored() ?? this.base());
+    const method = this.stored() ?? this.base();
+    const count = ownFieldCount(method);
     return count === undefined
       ? (this.translate.instant('PREPARATION_FORM_FIELDS_TEMPLATE') as string)
       : (this.translate.instant('PREPARATION_FORM_FIELDS_COUNT', {
           count,
-          total: BREW_ORDER_FIELDS.length,
+          total: brewFieldSummary(method, false).total,
         }) as string);
   });
 
@@ -475,7 +477,28 @@ export class PreparationFormComponent implements OnInit {
     );
   }
 
-  protected setPreset(preset: CapturePreset): void {
+  /** Fields changed on their page are replaced only on "Replace". */
+  protected async setPreset(preset: CapturePreset): Promise<void> {
+    if (this.draft().fields) {
+      const answer = await this.uiAlert.showConfirmWithYesNoTranslation(
+        'PREPARATION_FORM_PRESET_REPLACE_FIELDS',
+        undefined,
+        'PREPARATION_FORM_PRESET_REPLACE',
+        'CANCEL',
+        true,
+      );
+      if (answer !== 'YES') {
+        // The radio the user tapped is checked already.
+        const group =
+          this.host.nativeElement.querySelector<HTMLIonRadioGroupElement>(
+            '#preparation-form-presets',
+          );
+        if (group) {
+          group.value = this.draft().preset;
+        }
+        return;
+      }
+    }
     this.draft.update((draft) => withPreset(draft, preset));
   }
 
@@ -613,8 +636,9 @@ export class PreparationFormComponent implements OnInit {
       const adding = toLegacyPreparation(
         savedPreparation(this.draft(), this.base(), this.settings.settings()),
       );
+      const opened = ownFieldsOf(adding);
       await this.uiPreparationHelper.editCustomParameters(adding, adding);
-      this.draft.update((draft) => withOwnFields(draft, adding));
+      this.draft.update((draft) => withOwnFields(draft, adding, opened));
       this.focusRow('preparation-form-overview');
       return;
     }

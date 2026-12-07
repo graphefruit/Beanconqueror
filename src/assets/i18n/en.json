@@ -2581,6 +2581,8 @@
     "PREPARATION_FORM_PRESET_REPEAT": "To brew again",
     "PREPARATION_FORM_PRESET_ALL": "Measure everything",
     "PREPARATION_FORM_PRESET_TEMPLATE": "As template",
+    "PREPARATION_FORM_PRESET_REPLACE_FIELDS": "Your changes to the fields will be lost. Use this preset instead?",
+    "PREPARATION_FORM_PRESET_REPLACE": "Replace",
     "PREPARATION_FORM_PRESET_COUNT": "{{count}} fields",
     "PREPARATION_FORM_FIELDS": "Fields",
     "PREPARATION_FIELDS_PREVIEW": "Preview",

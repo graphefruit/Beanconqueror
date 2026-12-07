@@ -474,18 +474,28 @@ export function withPreset(
   return { ...draft, preset, fields: undefined };
 }
 
+/** A copy of the own fields of `preparation`, so later changes do not reach it. */
+export function ownFieldsOf(preparation: DeepReadonly<OwnFields>): OwnFields {
+  const fields = Object.fromEntries(
+    OWN_FIELDS.map((key) => [key, preparation[key]]),
+  );
+  return structuredClone(fields) as OwnFields;
+}
+
 /**
  * The draft with the fields of `preparation` as the page of the fields left
- * them while adding: a copy, so later changes there do not reach the draft.
+ * them while adding. Unchanged from `opened`, the draft keeps following its
+ * preset, which a new style then changes as it does without the page.
  */
 export function withOwnFields(
   draft: PreparationDraft,
   preparation: DeepReadonly<OwnFields>,
+  opened: OwnFields,
 ): PreparationDraft {
-  const fields = Object.fromEntries(
-    OWN_FIELDS.map((key) => [key, preparation[key]]),
-  );
-  return { ...draft, fields: structuredClone(fields) as OwnFields };
+  const fields = ownFieldsOf(preparation);
+  return JSON.stringify(fields) === JSON.stringify(opened)
+    ? draft
+    : { ...draft, fields };
 }
 
 /**

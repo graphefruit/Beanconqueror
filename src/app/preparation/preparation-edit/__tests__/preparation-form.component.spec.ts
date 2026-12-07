@@ -254,6 +254,54 @@ describe('PreparationFormComponent', () => {
       );
     });
 
+    it('asks before another preset replaces the fields changed on their page', async () => {
+      helper.editCustomParameters = (
+        _shown: unknown,
+        adding: { manage_parameters: { tds: boolean } },
+      ) => {
+        adding.manage_parameters.tds = true;
+        return Promise.resolve();
+      };
+      const ask = jasmine
+        .createSpy('showConfirmWithYesNoTranslation')
+        .and.resolveTo('NO');
+      (
+        TestBed.inject(UIAlert) as unknown as {
+          showConfirmWithYesNoTranslation: jasmine.Spy;
+        }
+      ).showConfirmWithYesNoTranslation = ask;
+      show({ type: PREPARATION_TYPES.V60 });
+      await click('#preparation-form-overview');
+      const setPreset = (preset: string) =>
+        (
+          fixture.componentInstance as unknown as {
+            setPreset(preset: string): Promise<void>;
+          }
+        ).setPreset(preset);
+
+      await setPreset('all');
+
+      expect(ask).toHaveBeenCalledOnceWith(
+        'PREPARATION_FORM_PRESET_REPLACE_FIELDS',
+        undefined,
+        'PREPARATION_FORM_PRESET_REPLACE',
+        'CANCEL',
+        true,
+      );
+      expect(form().draft().preset).toBe('minimal');
+      expect(form().draft().fields?.manage_parameters.tds).toBeTrue();
+      expect(
+        element().querySelector<HTMLIonRadioGroupElement>('ion-radio-group')
+          ?.value,
+      ).toBe('minimal');
+
+      ask.and.resolveTo('YES');
+      await setPreset('all');
+
+      expect(form().draft().preset).toBe('all');
+      expect(form().draft().fields).toBeUndefined();
+    });
+
     it('offers the accessories of methods of the same style as chips after the add chip', () => {
       show({ type: PREPARATION_TYPES.ORIGAMI });
 
