@@ -1,4 +1,4 @@
-import { inject, Provider } from '@angular/core';
+import { inject, Injector, Provider } from '@angular/core';
 
 import { SettingsEditor } from '../../app/settings/settings-editor';
 import { DefaultBrewParameter } from '../../classes/parameter/defaultBrewParameter';
@@ -11,9 +11,14 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import { IOrderBrewParameter } from '../../interfaces/parameter/iOrderBrewParameter';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { UIAlert } from '../../services/uiAlert';
+import {
+  BrewOrderField,
+  hasFlatBrewOrder,
+  writtenBrewOrder,
+} from '../../stores/brews/brew-field-order-rules';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
-import { BrewPhase } from './brew-order';
+import { BackupCommands } from '../../stores/settings/backup-commands';
 
 /** The brew parameters, as the settings and a method hold them. */
 export interface BrewParameters {
@@ -64,6 +69,11 @@ export class CustomParameterEditor {
   private readonly settings = inject(SettingsEditor, { optional: true });
   private readonly preparationCommands = inject(PreparationCommands);
   private readonly uiAlert = inject(UIAlert);
+  // Only sorting needs the backup, with all it depends on.
+  private readonly injector = inject(Injector);
+  private writing = Promise.resolve(true);
+  /** Backed up in this tab already, so no other backup is due. */
+  private backedUp = false;
 
   /** Resolves whether `key` of `section` was stored as `value`. */
   public toggle<S extends BrewParameterSection>(
@@ -81,19 +91,53 @@ export class CustomParameterEditor {
     });
   }
 
-  /** Resolves whether the fields of `phase` were stored in `order`. */
+  /**
+   * Resolves whether the fields were stored in this order, as one list and
+   * mirrored into the parts older versions read. Before the list is written
+   * the first time, all data is backed up; when that fails, nothing is
+   * written and the user is told. Moves are written one after the other.
+   */
   public reorder(
     data: CustomParameters,
-    phase: BrewPhase,
-    order: Record<string, number>,
+    fields: readonly BrewOrderField[],
   ): Promise<boolean> {
+    const written = this.writing.then(() => this.writeOrder(data, fields));
+    this.writing = written.catch(() => false);
+    return written;
+  }
+
+  private async writeOrder(
+    data: CustomParameters,
+    fields: readonly BrewOrderField[],
+  ): Promise<boolean> {
+    if (
+      !this.backedUp &&
+      !hasFlatBrewOrder(data.brew_order) &&
+      !(await this.backup())
+    ) {
+      return false;
+    }
+    const order = writtenBrewOrder(fields);
     if (data instanceof Preparation) {
-      Object.assign(data.brew_order[phase], order);
+      Object.assign(data.brew_order, order);
       return this.store(data);
     }
-    return this.settingsEditor().change({
-      brew_order: { [phase]: order },
-    });
+    return this.settingsEditor().change({ brew_order: order });
+  }
+
+  private async backup(): Promise<boolean> {
+    this.backedUp = await this.injector
+      .get(BackupCommands)
+      .backupBeforeChange();
+    if (!this.backedUp) {
+      await this.uiAlert.showMessage(
+        'BREW_ORDER_BACKUP_FAILED',
+        'CARE',
+        undefined,
+        true,
+      );
+    }
+    return this.backedUp;
   }
 
   private store(preparation: Preparation): Promise<boolean> {

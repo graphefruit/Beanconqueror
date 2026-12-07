@@ -6,9 +6,9 @@ import { IonCard, IonCheckbox, IonItem, IonTitle } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
+import { LIST_VIEW_ROWS } from '../brew-order';
+import { BrewParameterSwitchesComponent } from '../brew-parameter-switches/brew-parameter-switches.component';
 import {
-  BrewParameters,
-  BrewParameterSection,
   CustomParameterEditor,
   CustomParameters,
 } from '../custom-parameter-editor';
@@ -25,18 +25,21 @@ import {
     IonCheckbox,
     ControlDescriptionDirective,
     IonTitle,
+    BrewParameterSwitchesComponent,
   ],
 })
 export class ListViewCustomParameterComponent {
   public readonly data = input.required<CustomParameters>();
 
   private readonly editor = new CustomParameterEditor();
+  protected readonly rows = LIST_VIEW_ROWS;
 
-  protected toggle<S extends BrewParameterSection>(
-    section: S,
-    key: keyof BrewParameters[S] & string,
-    value: boolean,
-  ): void {
-    void this.editor.toggle(this.data(), section, key, value);
+  protected toggleBeanAge(value: boolean): void {
+    void this.editor.toggle(
+      this.data(),
+      'visible_list_view_parameters',
+      'bean_age_by_brew_date',
+      value,
+    );
   }
 }

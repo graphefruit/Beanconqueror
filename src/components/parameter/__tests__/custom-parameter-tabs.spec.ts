@@ -1,5 +1,6 @@
 import { Type } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -9,7 +10,9 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import { BackupCommands } from '../../../stores/settings/backup-commands';
 import { BrewOrderEntry } from '../brew-order';
+import { BrewParameterSwitchesComponent } from '../brew-parameter-switches/brew-parameter-switches.component';
 import { CustomParameterEditor } from '../custom-parameter-editor';
 import { DefaultCustomParameterComponent } from '../default-custom-parameter/default-custom-parameter.component';
 import { ListViewCustomParameterComponent } from '../list-view-custom-parameter/list-view-custom-parameter.component';
@@ -17,14 +20,9 @@ import { ManageCustomParameterComponent } from '../manage-custom-parameter/manag
 import { RepeatCustomParameterComponent } from '../repeat-custom-parameter/repeat-custom-parameter.component';
 import { SortCustomParameterComponent } from '../sort-custom-parameter/sort-custom-parameter.component';
 
-interface CheckboxTab {
-  toggle(section: string, key: string, value: boolean): void;
-  brewQuantityDisabled?: () => boolean;
-}
-
 interface SortTab {
-  orders(): Record<'before' | 'while' | 'after', BrewOrderEntry[]>;
-  move(move: { from: number; to: number }, phase: string): void;
+  entries(): BrewOrderEntry[];
+  move(move: { from: number; to: number }): Promise<void>;
 }
 
 const TABS: [string, Type<unknown>, string][] = [
@@ -45,39 +43,62 @@ const TABS: [string, Type<unknown>, string][] = [
 describe('the custom parameter tabs of a method', () => {
   let saveCustomParameters: jasmine.Spy;
   let showMessage: jasmine.Spy;
+  let backupBeforeChange: jasmine.Spy;
 
   beforeEach(() => {
     saveCustomParameters = jasmine
       .createSpy('saveCustomParameters')
       .and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
+    backupBeforeChange = jasmine
+      .createSpy('backupBeforeChange')
+      .and.resolveTo(true);
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
         { provide: PreparationCommands, useValue: { saveCustomParameters } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+        { provide: BackupCommands, useValue: { backupBeforeChange } },
       ],
     });
   });
 
-  function create<T>(tab: Type<T>, data: Preparation): T {
+  function render<T>(tab: Type<T>, data: Preparation): ComponentFixture<T> {
     const fixture = TestBed.createComponent(tab);
     fixture.componentRef.setInput('data', data);
     fixture.detectChanges();
-    return fixture.componentInstance;
+    return fixture;
+  }
+
+  function create<T>(tab: Type<T>, data: Preparation): T {
+    return render(tab, data).componentInstance;
+  }
+
+  /** The switches of the fields a tab shows. */
+  function switchesOf(
+    tab: Type<unknown>,
+    data: Preparation,
+  ): BrewParameterSwitchesComponent {
+    return render(tab, data).debugElement.query(
+      By.directive(BrewParameterSwitchesComponent),
+    ).componentInstance as BrewParameterSwitchesComponent;
+  }
+
+  /** A method that presets and repeats, so these tabs show their fields. */
+  function method(): Preparation {
+    const preparation = new Preparation();
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    preparation.repeat_coffee_parameters.repeat_coffee_active = true;
+    return preparation;
   }
 
   for (const [name, tab, section] of TABS) {
     describe(`, the ${name} tab,`, () => {
       it('switch a parameter in the copy and store the copy', () => {
-        const preparation = new Preparation();
+        const preparation = method();
 
-        (create(tab, preparation) as CheckboxTab).toggle(
-          section,
-          'grind_size',
-          false,
-        );
+        switchesOf(tab, preparation).toggle('grind_size', false);
 
         expect(
           (
@@ -92,11 +113,7 @@ describe('the custom parameter tabs of a method', () => {
       it('report once when the copy could not be stored', async () => {
         saveCustomParameters.and.resolveTo(false);
 
-        (create(tab, new Preparation()) as CheckboxTab).toggle(
-          section,
-          'grind_size',
-          false,
-        );
+        switchesOf(tab, method()).toggle('grind_size', false);
         await saveCustomParameters.calls.mostRecent().returnValue;
         await Promise.resolve();
 
@@ -111,18 +128,51 @@ describe('the custom parameter tabs of a method', () => {
   }
 
   it('fix the brew quantity of an espresso', () => {
-    const espresso = new Preparation();
+    const espresso = method();
     espresso.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
-    const filter = new Preparation();
+    const filter = method();
     filter.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
 
-    const tab = (data: Preparation) =>
+    const fixed = (data: Preparation) =>
       (
-        create(ManageCustomParameterComponent, data) as unknown as CheckboxTab
-      ).brewQuantityDisabled();
+        switchesOf(ManageCustomParameterComponent, data) as unknown as {
+          shown(): { key: string; disabled: boolean }[];
+        }
+      )
+        .shown()
+        .find((row) => row.key === 'brew_quantity').disabled;
 
-    expect(tab(espresso)).toBeTrue();
-    expect(tab(filter)).toBeFalse();
+    expect(fixed(espresso)).toBeTrue();
+    expect(fixed(filter)).toBeFalse();
+  });
+
+  it('list the fields of every tab in the order of the form, without sections', () => {
+    const preparation = method();
+    preparation.brew_order.fields = ['note', 'grind_size'];
+    Object.assign(preparation.brew_order.after, { note: 0 });
+    Object.assign(preparation.brew_order.before, { grind_size: 0 });
+
+    for (const [name, tab] of TABS) {
+      const element = render(tab, preparation).nativeElement as HTMLElement;
+      const labels = [...element.querySelectorAll('ion-checkbox .ion-label')]
+        .map((label) => label.textContent.trim())
+        .filter((label) => label.startsWith('BREW_DATA_'));
+
+      expect(labels.slice(0, 2))
+        .withContext(name)
+        .toEqual(['BREW_DATA_NOTES', 'BREW_DATA_GRIND_SIZE']);
+      // No headings of the former sections; the list view keeps the one of
+      // its bean settings.
+      expect(
+        [...element.querySelectorAll('[role=heading]')].map((heading) =>
+          heading.textContent.trim(),
+        ),
+      )
+        .withContext(name)
+        .toEqual(
+          name === 'list view' ? ['BEAN_BREW_LIST_VIEW_PARAMETERS'] : [],
+        );
+    }
   });
 
   it('offer a method to repeat its parameters', () => {
@@ -135,23 +185,74 @@ describe('the custom parameter tabs of a method', () => {
     );
   });
 
-  it('move a field in the copy, show it moved and store the copy', () => {
+  it('back up once, then move a field across the former sections in the copy and store it', async () => {
     const preparation = new Preparation();
     const tab = create(
       SortCustomParameterComponent,
       preparation,
     ) as unknown as SortTab;
+    expect(tab.entries().length).toBe(26);
 
-    tab.move({ from: 0, to: 1 }, 'while');
+    // The brew time to the top, before all fields of the bean.
+    await tab.move({ from: 14, to: 0 });
 
+    expect(backupBeforeChange).toHaveBeenCalledTimes(1);
+    expect(preparation.brew_order.fields.slice(0, 2)).toEqual([
+      'brew_time',
+      'bean_type',
+    ]);
     expect(preparation.brew_order.while).toEqual({
-      brew_temperature_time: 1,
-      brew_time: 0,
-      coffee_blooming_time: 2,
-      coffee_first_drip_time: 3,
+      brew_time: 1,
+      brew_temperature_time: 2,
+      coffee_blooming_time: 3,
+      coffee_first_drip_time: 4,
     });
-    expect(tab.orders().while[0].key).toBe('brew_time');
+    expect(tab.entries()[0].key).toBe('brew_time');
     expect(saveCustomParameters).toHaveBeenCalledOnceWith(preparation);
+
+    await tab.move({ from: 0, to: 1 });
+    expect(backupBeforeChange).toHaveBeenCalledTimes(1);
+    expect(preparation.brew_order.fields.slice(0, 2)).toEqual([
+      'bean_type',
+      'brew_time',
+    ]);
+  });
+
+  it('write nothing and say so when the backup before the first move fails', async () => {
+    backupBeforeChange.and.resolveTo(false);
+    const preparation = new Preparation();
+    const parts = structuredClone({ ...preparation.brew_order });
+    const tab = create(
+      SortCustomParameterComponent,
+      preparation,
+    ) as unknown as SortTab;
+
+    await tab.move({ from: 14, to: 0 });
+
+    expect(saveCustomParameters).not.toHaveBeenCalled();
+    expect({ ...preparation.brew_order }).toEqual(parts);
+    expect(preparation.brew_order.fields).toBeUndefined();
+    expect(tab.entries()[0].key).toBe('bean_type');
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'BREW_ORDER_BACKUP_FAILED',
+      'CARE',
+      undefined,
+      true,
+    );
+  });
+
+  it('need no backup for an order stored as one list already', async () => {
+    const preparation = new Preparation();
+    preparation.brew_order.fields = [];
+    const tab = create(
+      SortCustomParameterComponent,
+      preparation,
+    ) as unknown as SortTab;
+
+    await tab.move({ from: 0, to: 1 });
+
+    expect(backupBeforeChange).not.toHaveBeenCalled();
+    expect(saveCustomParameters).toHaveBeenCalledTimes(1);
   });
 
   it('need the editor of the settings page for the settings', () => {
