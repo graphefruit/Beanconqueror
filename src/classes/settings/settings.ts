@@ -46,11 +46,9 @@ import { ManageBrewParameter } from '../parameter/manageBrewParameter';
 import { OrderBrewParameter } from '../parameter/orderBrewParameter';
 import { RepeatBrewParameter } from '../parameter/repeatBrewParameter';
 import { StatisticsSettings } from './statisticsSettings';
+import { WEBHOOK_LAG } from './webhook-lag';
 
-/**
- * The webhook of a new installation. Its lag starts at 0.5 s, WEBHOOK_LAG of
- * settings-rules.ts, which imports this class; a stored lag stays as it is.
- */
+/** The webhook of a new installation; a stored lag stays as it is. */
 function newWebhook(): BrewByWeightWebhookConfig {
   return {
     active: false,
@@ -63,7 +61,7 @@ function newWebhook(): BrewByWeightWebhookConfig {
     customHeaderValue: '',
     defaultTargetWeight: 0,
     predictiveMode: false,
-    learnedLagTime: 0.5,
+    learnedLagTime: WEBHOOK_LAG,
   };
 }
 

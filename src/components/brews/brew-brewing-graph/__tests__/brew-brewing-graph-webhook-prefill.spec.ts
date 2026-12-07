@@ -1,4 +1,6 @@
 import { Brew } from '../../../../classes/brew/brew';
+import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
@@ -7,6 +9,7 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
   let component: BrewBrewingGraphComponent;
   let settings: Settings;
   let data: Brew;
+  let preparation: Preparation;
 
   beforeEach(() => {
     settings = new Settings();
@@ -16,11 +19,14 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
       defaultTargetWeight: 36,
     });
     data = new Brew();
+    preparation = new Preparation();
+    spyOn(data, 'getPreparation').and.returnValue(preparation);
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
         data,
         baristamode: false,
+        isEdit: false,
         uiSettingsStorage: { getSettings: () => settings },
         canvaContainer: { nativeElement: document.createElement('div') },
       },
@@ -37,6 +43,31 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
 
   it('leaves the barista mode alone', () => {
     component.baristamode = true;
+
+    component.ngOnInit();
+
+    expect(data.brew_beverage_quantity).toBe(0);
+  });
+
+  it('keeps the weight a repeated brew already brought along', () => {
+    data.brew_beverage_quantity = 38.5;
+
+    component.ngOnInit();
+
+    expect(data.brew_beverage_quantity).toBe(38.5);
+  });
+
+  it('leaves the weight of an edited brew as it was, also none', () => {
+    component.isEdit = true;
+
+    component.ngOnInit();
+
+    expect(data.brew_beverage_quantity).toBe(0);
+  });
+
+  it('leaves a brew of a method whose machine the app stops alone', () => {
+    preparation.connectedPreparationDevice.type =
+      PreparationDeviceType.SANREMO_YOU;
 
     component.ngOnInit();
 

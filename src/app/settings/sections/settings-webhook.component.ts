@@ -24,6 +24,7 @@ import { CapacitorHttp } from '@capacitor/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { buildWebhookHeaders } from '../../../classes/settings/brewByWeightWebhook';
+import { WEBHOOK_LAG } from '../../../classes/settings/webhook-lag';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import {
   choiceLabel,
@@ -39,7 +40,6 @@ import { lagDiffers } from '../../../stores/preparations/lag-rules';
 import { secondsText } from '../../../stores/preparations/machine-rules';
 import {
   isPlainHttpUrl,
-  WEBHOOK_LAG,
   webhookDefaultWeight,
   webhookLag,
   webhookUrlWithScheme,

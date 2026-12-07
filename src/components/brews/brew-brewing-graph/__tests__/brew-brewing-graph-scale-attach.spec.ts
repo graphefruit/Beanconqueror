@@ -578,6 +578,17 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       expect(component['webhookFired']).toBeFalse();
     });
 
+    it('does not call when a machine the app controls connects after the scale', async () => {
+      component.attachToScaleWeightChange();
+      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
+
+      weigh(40);
+      await settle();
+
+      expect(component['webhookFired']).toBeFalse();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
     it('does not call while the app controls a connected machine', async () => {
       // Armed before the machine connected, e.g. a scale reconnecting mid-shot.
       connect(PreparationDeviceType.METICULOUS, {}, {});

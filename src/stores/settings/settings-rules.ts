@@ -1,5 +1,6 @@
 import { BluetoothTypes } from '../../classes/devices';
 import { Settings } from '../../classes/settings/settings';
+import { WEBHOOK_LAG } from '../../classes/settings/webhook-lag';
 import { DEFAULT_GRAPH_COLORS } from '../../data/defaultGraphColors';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { VISUALIZER_SERVER_ENUM } from '../../enums/settings/visualizerServer';
@@ -182,9 +183,6 @@ export function webhookUrlWithScheme(
 export function isPlainHttpUrl(url: string | undefined): boolean {
   return url?.trim().startsWith('http://') ?? false;
 }
-
-/** The lag the webhook starts with and "Reset" sets, in seconds. */
-export const WEBHOOK_LAG = 0.5;
 
 /**
  * The lag of the webhook's predictive stop as stored; the start value only
