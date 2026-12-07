@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   output,
 } from '@angular/core';
@@ -47,10 +48,10 @@ import { chevronDownOutline } from 'ionicons/icons';
       /></span>
       <span class="text">
         <span class="line">
-          <span class="title"
-            >{{ title()
-            }}<span class="visually-hidden">{{ said() }}</span></span
-          >
+          <!-- Words apart, so that only one wider than its line is
+               hyphenated; a line break here would add a space. -->
+          <!-- prettier-ignore -->
+          <span class="title"><span class="first">{{ words().first }}</span>@for (word of words().rest; track $index) {{{ ' ' }}<span class="word">{{ word }}</span>}<span class="visually-hidden">{{ said() }}</span></span>
           @if (side()) {
             <span class="side" aria-hidden="true">{{ side() }}</span>
           }
@@ -98,6 +99,11 @@ export class ListRowComponent {
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();
+
+  protected readonly words = computed(() => {
+    const [first, ...rest] = this.title().split(' ');
+    return { first, rest };
+  });
 
   public constructor() {
     addIcons({ chevronDownOutline });

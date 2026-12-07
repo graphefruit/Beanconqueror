@@ -240,9 +240,12 @@ export function preparationCardHead(page: Page, name: string): Locator {
 
 /** The names of the cards on screen, from top to bottom. */
 export async function preparationNames(page: Page): Promise<string[]> {
+  // The title shows the name word by word, then the words only said.
   return preparationCards(page).evaluateAll((cards) =>
     cards.map((card) =>
-      (card.querySelector('.title')?.firstChild?.textContent ?? '').trim(),
+      [...card.querySelectorAll('.title .first, .title .word')]
+        .map((word) => word.textContent)
+        .join(' '),
     ),
   );
 }

@@ -6,7 +6,7 @@ import { ListRowComponent } from '../list-row.component';
 @Component({
   imports: [ListRowComponent],
   template: `<app-list-row
-    title="Niche Zero"
+    [title]="title()"
     [subtitle]="subtitle()"
     [side]="side()"
     said=", Zahl, 12 Brühungen"
@@ -24,6 +24,7 @@ import { ListRowComponent } from '../list-row.component';
   </app-list-row>`,
 })
 class HostComponent {
+  public readonly title = signal('Niche Zero');
   public readonly open = signal(false);
   public readonly side = signal('');
   public readonly current = signal<boolean | undefined>(undefined);
@@ -95,6 +96,29 @@ describe('ListRowComponent', () => {
     expect(head().getAttribute('aria-expanded')).toBe('true');
     expect(head().getAttribute('aria-controls')).toBe('mill-1-actions');
     expect(element().querySelector('#mill-1-actions .added')).not.toBeNull();
+  });
+
+  it('breaks the name between words; only a word wider than its line is hyphenated (V5 T10)', async () => {
+    fixture.componentInstance.title.set('Eureka Mignon Specialita');
+    await settle();
+    const title = head().querySelector('.title');
+    expect(title.textContent).toBe(
+      'Eureka Mignon Specialita, Zahl, 12 Brühungen',
+    );
+    const first = title.querySelector('.first');
+    const words = [...title.querySelectorAll('.word')];
+    expect(first.textContent).toBe('Eureka');
+    expect(words.map((word) => word.textContent)).toEqual([
+      'Mignon',
+      'Specialita',
+    ]);
+    // The first word may start beside the picture; the others wrap whole.
+    expect(getComputedStyle(first).display).toBe('inline');
+    expect(getComputedStyle(words[0]).display).toBe('inline-block');
+    expect(getComputedStyle(words[0]).maxWidth).toBe('100%');
+    for (const word of [first, ...words]) {
+      expect(getComputedStyle(word).hyphens).toBe('auto');
+    }
   });
 
   it('turns the arrow at the end of its head, at the same place open and closed', async () => {

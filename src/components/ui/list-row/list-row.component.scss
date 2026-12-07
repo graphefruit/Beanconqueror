@@ -124,6 +124,22 @@
   line-height: var(--bq-leading-caption);
   font-weight: 600;
   overflow-wrap: anywhere;
+  hyphenate-limit-chars: 6 3 3;
+}
+
+// The name breaks between words; only a word wider than its line is
+// hyphenated (V5 T10): each further word is a box no wider than the line,
+// so it moves down whole, and is hyphenated inside only when it does not
+// fit a line. The first word stays inline, as it may start beside the
+// picture at large text. A word without hyphens still breaks anywhere.
+.first,
+.word {
+  hyphens: auto;
+}
+
+.word {
+  display: inline-block;
+  max-width: 100%;
 }
 
 .side,
