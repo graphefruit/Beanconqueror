@@ -159,16 +159,15 @@ describe('millLead and millSubline', () => {
     params ? `${key}(${params.name as string})` : key;
   const count = (brews: number) => `${brews} brews`;
 
-  it('says what the grinder is, its brews and when it was used last (V5 T10)', () => {
+  it('says what the grinder is and its brews, not when it was used last (V5 T10, 3.2)', () => {
     expect(
       millSubline(
         { kind: 'hand', installed: undefined, brews: 1312 },
-        'Gestern',
         '',
         t,
         count,
       ),
-    ).toEqual(['MILL_KIND_HAND', '1312 brews', 'Gestern']);
+    ).toEqual(['MILL_KIND_HAND', '1312 brews']);
     expect(millLead({ kind: 'electric', installed: undefined }, '', t)).toBe(
       'MILL_KIND_ELECTRIC',
     );
@@ -178,16 +177,14 @@ describe('millLead and millSubline', () => {
     expect(
       millSubline(
         { kind: 'hand', installed: 'SSP MP', brews: 0 },
-        'Heute',
         '',
         t,
         count,
       ),
-    ).toEqual(['MILL_CARD_INSTALLED(SSP MP)', 'Heute']);
+    ).toEqual(['MILL_CARD_INSTALLED(SSP MP)']);
     expect(
       millSubline(
         { kind: 'hand', installed: 'SSP MP', brews: 0 },
-        undefined,
         'Niche',
         t,
         count,
@@ -199,16 +196,6 @@ describe('millLead and millSubline', () => {
     expect(
       millSubline(
         { kind: undefined, installed: undefined, brews: 0 },
-        '1.12.',
-        '',
-        t,
-        count,
-      ),
-    ).toEqual(['1.12.']);
-    expect(
-      millSubline(
-        { kind: undefined, installed: undefined, brews: 0 },
-        undefined,
         '',
         t,
         count,

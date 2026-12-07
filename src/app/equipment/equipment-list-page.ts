@@ -13,7 +13,11 @@ import {
 
 import { IonContent, ModalController, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { ellipsisHorizontal, pencilOutline } from 'ionicons/icons';
+import {
+  ellipsisHorizontal,
+  ellipsisHorizontalOutline,
+  pencilOutline,
+} from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
@@ -293,7 +297,8 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   private leftFocus: string | undefined | null = null;
 
   public constructor() {
-    addIcons({ ellipsisHorizontal, pencilOutline });
+    // The "…" of a list head is the outline one (V5 3.2).
+    addIcons({ ellipsisHorizontal, ellipsisHorizontalOutline, pencilOutline });
     const destroyRef = inject(DestroyRef);
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),

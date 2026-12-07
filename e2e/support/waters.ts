@@ -5,6 +5,7 @@ import { BEAN_TEST_NOW } from './beans';
 import {
   cardAction,
   cardBarAction,
+  cardFacts,
   cardSubline,
   listCard,
   listCardButton,
@@ -211,18 +212,7 @@ export const openWaterMenu = openCardMenu;
 export const waterAction = cardAction;
 export const waterBarAction = cardBarAction;
 
-/** The values of an opened card as shown: label and value per line. */
-export async function waterFacts(card: Locator): Promise<string[]> {
-  return card.evaluate((element) =>
-    [...element.querySelectorAll('.bq-facts > div')].map(
-      (row) =>
-        `${row.querySelector('dt')?.textContent?.trim()}: ${row
-          .querySelector('dd [aria-hidden="true"]')
-          ?.textContent?.replace(/\s+/g, ' ')
-          .trim()}`,
-    ),
-  );
-}
+export const waterFacts = cardFacts;
 
 /** The last row of the list, "Archive · 1 water", there only while waters are archived. */
 export function waterArchiveRow(page: Page): Locator {

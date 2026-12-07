@@ -189,11 +189,10 @@ export class MillCardComponent {
       : '';
   });
 
-  /** "Hand grinder · 1,312 brews · yesterday". */
+  /** "Hand grinder · 1,312 brews". */
   protected readonly subtitle = computed(() =>
     millSubline(
       this.cardFacts(),
-      this.lastUsed(),
       this.merged(),
       (key, params) => this.t(key, params),
       (brews) => this.brewsText(brews),
@@ -205,12 +204,9 @@ export class MillCardComponent {
     const heard = facts.lastGrindHeard
       ? this.t(facts.lastGrindHeard.key, facts.lastGrindHeard.params)
       : undefined;
+    const lastUsed = this.lastUsed();
+    const lastSaid = this.lastUsedSaid();
     return [
-      {
-        label: this.t('PREPARATION_LIST_SORT_BREWS'),
-        value: numberText(facts.brews, this.language(), { max: 0 }),
-        heard: undefined,
-      },
       {
         label: this.t('MILL_SCALE_KIND'),
         value: this.t(facts.scaleKey),
@@ -221,19 +217,22 @@ export class MillCardComponent {
         value: facts.lastGrind ?? '–',
         heard: heard !== facts.lastGrind ? heard : undefined,
       },
+      {
+        label: this.t('LAST_USE'),
+        value: lastUsed ?? '–',
+        heard: lastSaid !== lastUsed ? lastSaid : undefined,
+      },
     ];
   });
 
   /** What a screen reader says after the name: the line below it in words. */
   protected readonly said = computed(() => {
-    const lastUsed = this.lastUsedSaid();
     const brews = this.cardFacts().brews;
     return [
       millLead(this.cardFacts(), this.merged(), (key, params) =>
         this.t(key, params),
       ),
       brews > 0 ? this.brewsText(brews) : undefined,
-      lastUsed ? this.t('MILL_CARD_SAY_LAST', { date: lastUsed }) : undefined,
       this.mill().finished ? this.t('MILL_CARD_SAY_ARCHIVED') : undefined,
     ]
       .filter((part): part is string => !!part)

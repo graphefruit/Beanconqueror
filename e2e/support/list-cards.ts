@@ -51,14 +51,21 @@ export async function cardSubline(card: Locator): Promise<string[]> {
   );
 }
 
-/** The values of an opened card: label and value per line. */
+/**
+ * The values of an opened card as shown: label and value per line; a value
+ * said in other words counts as shown.
+ */
 export async function cardFacts(card: Locator): Promise<string[]> {
   return card.evaluate((element) =>
-    [...element.querySelectorAll('.bq-facts > div')].map((row) =>
-      [...row.children]
-        .map((part) => (part.textContent ?? '').trim())
-        .join(': '),
-    ),
+    [...element.querySelectorAll('.bq-facts > div')].map((row) => {
+      const value =
+        row.querySelector('dd [aria-hidden="true"]') ?? row.querySelector('dd');
+      return `${row.querySelector('dt')?.textContent?.trim()}: ${(
+        value?.textContent ?? ''
+      )
+        .replace(/\s+/g, ' ')
+        .trim()}`;
+    }),
   );
 }
 
