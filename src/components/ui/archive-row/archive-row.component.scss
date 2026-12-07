@@ -53,11 +53,14 @@
   }
 }
 
-// Breaks between whole words ("1 preparation" holds a no-break space).
+// Breaks between words, the number stays with its word ("1 preparation"
+// holds a no-break space); a word wider than the line is hyphenated
+// ("Zuberei-tung"), never broken without a hyphen.
 .text {
   flex: 1;
   min-width: 0;
-  hyphens: manual;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
   overflow-wrap: break-word;
 }
 

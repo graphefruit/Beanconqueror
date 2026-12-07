@@ -34,7 +34,9 @@ ion-list.fields ion-item {
   gap: 2px;
   min-width: 0;
   min-height: 52px;
-  padding: var(--bq-space-2) var(--bq-card-pad);
+  // No padding at its end: switch and "always" keep 8 before them, so a
+  // long word gets the room at large text ("Bohnen-" / "sorte").
+  padding: var(--bq-space-2) 0 var(--bq-space-2) var(--bq-card-pad);
   border: 0;
   background: none;
   color: var(--bq-text-primary);
@@ -48,16 +50,20 @@ ion-list.fields ion-item {
   outline-offset: calc(-1 * var(--bq-focus-ring-width));
 }
 
-// Long names break only in long words, and then between whole syllables
-// (Bohnen-sorte, not Boh-nensorte).
+// A word wider than the column is hyphenated as late as it fits
+// (Bohnen-sorte, Kaffee-mehl); a limit on short words broke them without a
+// hyphen ("Kaffeeme" / "hl"). Short words such as "Karte" move down whole.
+.open {
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+  -webkit-hyphenate-limit-before: 3;
+  -webkit-hyphenate-limit-after: 3;
+}
+
 .name {
   font-size: var(--bq-type-body);
   line-height: var(--bq-leading-body);
   overflow-wrap: break-word;
-  hyphens: auto;
-  hyphenate-limit-chars: 11 6 5;
-  -webkit-hyphenate-limit-before: 6;
-  -webkit-hyphenate-limit-after: 5;
 }
 
 .hint,

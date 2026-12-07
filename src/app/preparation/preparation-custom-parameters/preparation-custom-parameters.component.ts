@@ -63,9 +63,13 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
       min-height: 44px;
     }
 
-    /* "Preview" stays one word; at large text it wraps between words. */
+    /* At large text "Vorschau" is wider than its half: it breaks with a
+       hyphen ("Vor-schau"), never inside a word without one, and is not cut
+       off with "…" (Ionic's nowrap and ellipsis). */
     ion-segment-button ion-label {
-      hyphens: manual;
+      white-space: normal;
+      text-overflow: clip;
+      hyphens: auto;
       overflow-wrap: normal;
     }
 
