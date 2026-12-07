@@ -37,6 +37,7 @@ const SHOTS = [
 describe('BrewModalImportShotGaggimateComponent', () => {
   let fixture: ComponentFixture<BrewModalImportShotGaggimateComponent>;
   let dismiss: jasmine.Spy;
+  let showMessage: jasmine.Spy;
 
   async function settle(): Promise<void> {
     for (let i = 0; i < 8; i++) {
@@ -51,20 +52,23 @@ describe('BrewModalImportShotGaggimateComponent', () => {
       importedShotTimestamp = 0,
       latestShotsToImport = 10,
       allShots = SHOTS,
+      recentShots = SHOTS,
+      shotSlog = () => answer({ samples: [], version: 1 }),
     }: {
       importedShotTimestamp?: number;
       latestShotsToImport?: number;
       allShots?: typeof SHOTS;
+      recentShots?: typeof SHOTS;
+      shotSlog?: () => Promise<{ samples: unknown[]; version: number }>;
     } = {},
   ): Promise<HTMLElement> {
     fixture = TestBed.createComponent(BrewModalImportShotGaggimateComponent);
     fixture.componentRef.setInput('gaggimateDevice', {
-      getRecentShots: () => answer(JSON.stringify(SHOTS)),
+      getRecentShots: () => answer(JSON.stringify(recentShots)),
       getLatestShotsToImport: () => latestShotsToImport,
-      getShotSlog: () => answer({ samples: [], version: 1 }),
+      getShotSlog: shotSlog,
       getShotNotesFile: () => answer(null),
       getAllShots: () => answer(allShots),
-      maxShotVersionSupported: 1,
     });
     fixture.componentRef.setInput('importedShotId', importedShotId);
     fixture.componentRef.setInput(
@@ -82,6 +86,7 @@ describe('BrewModalImportShotGaggimateComponent', () => {
 
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     TestBed.overrideComponent(BrewModalImportShotGaggimateComponent, {
       remove: { imports: [GraphDisplayCardComponent] },
       add: { imports: [GraphStubComponent] },
@@ -94,7 +99,7 @@ describe('BrewModalImportShotGaggimateComponent', () => {
         { provide: ModalController, useValue: { dismiss } },
         {
           provide: UIAlert,
-          useValue: { showMessage: jasmine.createSpy().and.resolveTo() },
+          useValue: { showMessage },
         },
         { provide: UIHelper, useValue: { formateDate: () => '' } },
       ],
@@ -161,6 +166,33 @@ describe('BrewModalImportShotGaggimateComponent', () => {
 
     expect(listed()).toEqual([12]);
     expect(fixture.componentInstance.radioSelection()).toBeUndefined();
+  });
+
+  it('says that the shots could not be read when none of them can be read', async () => {
+    spyOn(console, 'error');
+    await open(0, {
+      shotSlog: () => Promise.reject(new Error('Header size mismatch for v9')),
+    });
+
+    expect(listed()).toEqual([]);
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOTS_UNREADABLE',
+      'CARE',
+      'OK',
+      true,
+    );
+  });
+
+  it('says only once that there are no shots when the GaggiMate lists none', async () => {
+    await open(0, { recentShots: [] });
+
+    expect(listed()).toEqual([]);
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOT_LIST_EMPTY',
+      'CARE',
+      'OK',
+      true,
+    );
   });
 
   itKnownWrong(

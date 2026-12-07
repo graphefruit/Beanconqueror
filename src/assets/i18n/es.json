@@ -1086,7 +1086,6 @@
             "TITLE": "GaggiMate Machine",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Lista de últimas preparaciones no disponible, revisa la versión del firmware de tu GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Sin preparaciones disponibles",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "No hay shots disponibles debido a una posible incompatibilidad de versiones. Versión máxima del archivo admitida: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "No se pudo establecer la conexión con GaggiMate. Por favor, compruebe su conexión de red, la URL en la configuración de \"conexión del dispositivo\" y la versión del firmware de GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Esta preparación ya ha sido importada, ¿quieres importarla otra vez?",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Falta definir el café de esta preparación: ¿quieres añadirlo?",

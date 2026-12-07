@@ -1086,7 +1086,6 @@
             "TITLE": "GaggiMate-maskin",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Listen over nylige brygg er ikke tilgjengelig. Sjekk firmware-versjonen til GaggiMate-en din.",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Ingen brygg tilgjengelig",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Ingen brygg tilgjengelig på grunn av mulig versjonsavvik. Maksimal støttet filversjon: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Kunne ikke opprette tilkobling til GaggiMate. Sjekk nettverkstilkoblingen din, URL-en i innstillingene for «enhetstilkobling» og GaggiMate-firmwareversjonen.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Dette brygget er allerede importert. Vil du importere det på nytt?",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Dette bryggets bønner mangler. Vil du legge det til?",

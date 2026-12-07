@@ -1086,7 +1086,6 @@
             "TITLE": "Maszyna GaggiMate",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Lista ostatnich zdjęć jest niedostępna – sprawdź wersję oprogramowania sprzętowego urządzenia GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Brak dostępnych strzałów",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Brak dostępnych strzałów ze względu na potencjalną niezgodność wersji. Maksymalna obsługiwana wersja pliku: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Nie udało się nawiązać połączenia z GaggiMate. Sprawdź połączenie sieciowe, adres URL w ustawieniach „połączenia z urządzeniem” oraz wersję oprogramowania sprzętowego GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Ten strzał został już zaimportowany. Czy chcesz je zaimportować ponownie?",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Brakuje tych ziaren. Czy chcesz je dodać?",

@@ -1086,7 +1086,6 @@
             "TITLE": "GaggiMate",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Lista ultime estrazioni non disponibile, controlla la versione firmware di GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Nessuna estrazione disponibile",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Nessuna estrazione disponibile a causa di versioni non corrispondenti. Versione massima del file supportata: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Impossibile stabilire una connessione con GaggiMate, controlla la tua connessione alla rete, l'indirizzo url in \"connessione dispositivi\" e la versione del firmware di GaggiMate",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Questa estrazione è già stata importata, vuoi importarla di nuovo?",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Non trovo il caffè di questa estrazione. Vuoi aggiungerlo?",

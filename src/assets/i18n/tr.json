@@ -1086,7 +1086,6 @@
             "TITLE": "GaggiMate Makinesi",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Son shot listesi kullanılamıyor, GaggiMate'inizin donanım yazılımı sürümünü kontrol edin",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Hiç shot yok",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Olası sürüm uyuşmazlığı nedeniyle kullanılabilir çekim bulunmamaktadır. Desteklenen en yüksek dosya sürümü: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "GaggiMate ile bağlantı kurulamadı; lütfen ağ bağlantınızı, “cihaz bağlantısı” ayarlarında yer alan URL’yi ve GaggiMate donanım yazılımı sürümünü kontrol edin.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Bu shot daha önce içe aktarıldı, tekrar içe aktarmak istiyor musunuz?",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Bu shot çekirdeği eksik. Eklemek ister misiniz?",

@@ -1086,7 +1086,6 @@
             "TITLE": "Μηχανή GaggiMate",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Η λίστα πρόσφατων παρασεκυών δεν είναι διαθέσιμη, ελέγξτε την έκδοση υλικολογισμικού του GaggiMate σας",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Δεν υπάρχουν διαθέσιμες παρασκευές",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Δεν υπάρχουν διαθέσιμες παρασκευές λόγω πιθανής ασυμφωνίας έκδοσης. Μέγιστη υποστηριζόμενη έκδοση αρχείου: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Δεν ήταν δυνατή η δημιουργία σύνδεσης με το GaggiMate. Ελέγξτε τη σύνδεση δικτύου σας, τη διεύθυνση URL στις ρυθμίσεις \"σύνδεση συσκευής\" και την έκδοση υλικολογισμικού του GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Αυτή η παρασκευή έχει ήδη εισαχθεί, θέλετε να την εισαγάγετε ξανά;",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Αυτός ο κόκκος λείπει. Θέλετε να τον προσθέσετε;",

@@ -1175,7 +1175,7 @@
             "TITLE": "GaggiMate Maschine",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Liste der letzten Brühungen nicht verfügbar. Überprüfen die Firmware-Version der GaggiMate.",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Keine Brühungen verfügbar",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Aufgrund möglicher Versionskonflikte sind keine Brühungen verfügbar. Maximal unterstützte Version: {{maxShotVersionSupported}}",
+            "ERROR_RECENT_SHOTS_UNREADABLE": "Die Brühungen auf deiner GaggiMate konnten nicht gelesen werden. Bitte aktualisiere BeanConqueror und die GaggiMate-Firmware.",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zur GaggiMate konnte nicht hergestellt werden. Bitte überprüfe die Netzwerkverbindung, die URL in den Einstellungen unter „Geräteverbindung“ sowie die Firmware-Version der GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Dieses Brühung wurde bereits importiert. Soll Sie erneut importiert werden?",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Die Bohne fehlt zu dieser Brühung, möchtest du sie hinzufügen?",

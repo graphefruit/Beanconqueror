@@ -1086,7 +1086,6 @@
             "TITLE": "Machine GaggiMate",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "La liste des shots récents n'est pas disponible. Vérifiez la version du micrologiciel de votre GaggiMate.",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Aucun shot disponibles",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Aucun shot n'est disponible en raison d'une éventuelle incompatibilité de version. Version ultérieure du fichier prise en charge : {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Impossible d'établir la connexion avec GaggiMate. Veuillez vérifier votre connexion réseau, l'URL indiquée dans les paramètres « Connexion de l'appareil » et la version du micrologiciel de GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Ce shot a déjà été importé. Voulez-vous l'importer à nouveau ?",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Ce grain est manquant. Voulez-vous l'ajouter ?",
