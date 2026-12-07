@@ -414,7 +414,7 @@ describe('devices group', () => {
           two.scale_setups as never,
         );
         expect(harness.stored().scale_id).toBe('S1');
-        expect(harness.bluetooth.useScale).toHaveBeenCalledWith('S2');
+        expect(harness.bluetooth.useScale.calls.allArgs()).toContain(['S2']);
       });
 
       it('stores nothing when "Use for" closes without a role and connects the first scale again', async () => {
@@ -429,12 +429,12 @@ describe('devices group', () => {
         await harness.fixture.whenStable();
 
         expect(harness.stored().scale_setups).toBeUndefined();
-        expect(harness.bluetooth.endScaleTrial).toHaveBeenCalled();
-        expect(harness.bluetooth.leaveScale).toHaveBeenCalledWith('S2');
-        expect(harness.bluetooth.connectScale).toHaveBeenCalledWith(
+        expect(harness.bluetooth.endScaleTrial.calls.any()).toBeTrue();
+        expect(harness.bluetooth.leaveScale.calls.allArgs()).toContain(['S2']);
+        expect(harness.bluetooth.connectScale.calls.allArgs()).toContain([
           'S1',
           'DECENT' as never,
-        );
+        ]);
       });
 
       it('lists both scales with role and state, each opening its own page', async () => {
@@ -506,16 +506,16 @@ describe('devices group', () => {
         );
         expect(nameOf(item('Use for'))).toContain('Filter');
         item('Connect').click();
-        expect(harness.bluetooth.connectScale).toHaveBeenCalledWith(
+        expect(harness.bluetooth.connectScale.calls.allArgs()).toContain([
           'S2',
           'LUNAR' as never,
-        );
+        ]);
 
         TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
         await harness.settle();
         item('Disconnect').click();
         await harness.settle();
-        expect(harness.bluetooth.leaveScale).toHaveBeenCalledWith('S2');
+        expect(harness.bluetooth.leaveScale.calls.allArgs()).toContain(['S2']);
         expect(harness.stored().scale_setups).toEqual(
           two.scale_setups as never,
         );

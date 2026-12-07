@@ -23,6 +23,7 @@ import {
 } from '../../stores/settings/known-device-rules';
 import {
   addedScalePatch,
+  differentRoles,
   readSetups,
   scaleTypeOf,
   setupOf,
@@ -103,7 +104,16 @@ export class SettingsDevices {
    * A forgotten device is still disconnected by its id, which stops a native
    * connecting that waits for it (forgetting first ends the reconnect chain).
    */
-  public disconnect(type: DeviceType): Promise<boolean> {
+  public async disconnect(type: DeviceType): Promise<boolean> {
+    const settings = this.editor.settings();
+    if (type === BluetoothTypes.SCALE && differentRoles(readSetups(settings))) {
+      // With two scales both keep their roles; only the connected one is left.
+      const id = this.bluetooth.getScale()?.device_id;
+      if (id) {
+        await this.disconnectScaleNow(id);
+      }
+      return true;
+    }
     return this.leave(type, {});
   }
 
