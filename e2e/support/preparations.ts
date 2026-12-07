@@ -385,9 +385,8 @@ export function formName(page: Page): Locator {
 
 /** The chips of the accessories in the form, without the add chip; a pressed one ends in "✓". */
 export async function toolChips(page: Page): Promise<string[]> {
-  const chips = preparationForm(page)
-    .getByRole('group', { name: 'Accessories' })
-    .getByRole('button');
+  // No group of their own (the heading names them): the toggle buttons of the form.
+  const chips = preparationForm(page).getByRole('button');
   const all = await chips.evaluateAll((buttons) =>
     buttons.map((chip) => ({
       name: chip.textContent?.trim() ?? '',
@@ -397,6 +396,16 @@ export async function toolChips(page: Page): Promise<string[]> {
   return all
     .filter((chip) => chip.pressed !== null)
     .map((chip) => (chip.pressed === 'true' ? `${chip.name} ✓` : chip.name));
+}
+
+/** The suggested accessories above the chips, as a screen reader names them. */
+export async function toolSuggestions(page: Page): Promise<string[]> {
+  return preparationForm(page)
+    .getByRole('group', { name: /^Suggestions for / })
+    .getByRole('button')
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute('aria-label') ?? ''),
+    );
 }
 
 /** Adds a new accessory in the form through its sheet. */

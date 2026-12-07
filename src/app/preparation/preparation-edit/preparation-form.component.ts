@@ -6,6 +6,7 @@ import {
   computed,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   OnInit,
@@ -106,6 +107,7 @@ import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import {
   preparationIcon,
   toolUses,
+  toolUsesAcross,
 } from '../../../stores/preparations/preparation-rules';
 import {
   duplicatePreparation,
@@ -116,6 +118,7 @@ import {
   toLegacyPreparation,
 } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { whenShown } from '../../settings/group/focus-setting';
 import { PreparationAddComponent } from '../preparation-add/preparation-add.component';
 import { PreparationToolsComponent } from '../preparation-tools/preparation-tools.component';
 
@@ -178,6 +181,7 @@ const FIELD_LABELS = new OrderBrewParameter();
 })
 export class PreparationFormComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   // Not `modal`: Ionic reserves that name on the component of a modal.
   private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly modalController = inject(ModalController);
@@ -291,16 +295,39 @@ export class PreparationFormComponent implements OnInit {
   private readonly storedIds = computed(
     () => new Set((this.stored()?.tools ?? []).map((tool) => tool.config.uuid)),
   );
-  private readonly suggestions = computed(() => {
+  /** The other methods and, by tool, the brews made with it. */
+  private readonly others = computed(() => {
     const uuid = this.preparation()?.config.uuid;
-    return toolSuggestions(
-      this.draft().style_type,
-      this.preparations.entries().filter((entry) => entry.config.uuid !== uuid),
-      this.draft().tools,
+    const methods = this.preparations
+      .entries()
+      .filter((entry) => entry.config.uuid !== uuid);
+    const uses = toolUsesAcross(methods, (method) =>
+      this.usage.storedBrewsOf('method_of_preparation', method),
     );
+    return { methods, uses };
   });
-  protected readonly chips = computed(() =>
-    toolChips(this.draft().tools, this.suggestions()),
+  private readonly suggestions = computed(() =>
+    toolSuggestions(
+      this.draft().style_type,
+      this.others().methods,
+      this.draft().tools,
+      this.others().uses,
+    ),
+  );
+  protected readonly chips = computed(() => toolChips(this.draft().tools));
+  protected readonly suggestedTools = computed(() =>
+    this.suggestions().map((name) => ({
+      name,
+      say: this.translate.instant('PREPARATION_FORM_TOOLS_SUGGESTION_SAY', {
+        name,
+      }) as string,
+    })),
+  );
+  protected readonly suggestedToolsLabel = computed(
+    () =>
+      this.translate.instant('PREPARATION_FORM_TOOLS_SUGGESTED', {
+        name: this.draft().name.trim() || this.typeName(),
+      }) as string,
   );
   protected readonly toolsAsRow = computed(
     () => toolLayout(this.chips().length) === 'row',
@@ -472,9 +499,36 @@ export class PreparationFormComponent implements OnInit {
   }
 
   protected toggleTool(name: string): void {
-    this.draft.update((draft) =>
+    this.changeTools((draft) =>
       toggledTool(draft, name, this.storedIds(), newConfig),
     );
+  }
+
+  /**
+   * Changes the tools. When the chips give way to one row, the chip that had
+   * the focus is gone, so the row takes it.
+   */
+  private changeTools(
+    change: (draft: PreparationDraft) => PreparationDraft,
+  ): void {
+    const wasRow = this.toolsAsRow();
+    this.draft.update(change);
+    if (!wasRow && this.toolsAsRow()) {
+      afterNextRender(() => void this.focusToolsRow(), {
+        injector: this.injector,
+      });
+    }
+  }
+
+  /** The new row takes focus once Ionic has rendered its item. */
+  private async focusToolsRow(): Promise<void> {
+    const row = this.host.nativeElement.querySelector<HTMLElement>(
+      '#preparation-form-tools',
+    );
+    if (row) {
+      await whenShown(row);
+      row.focus();
+    }
   }
 
   /** Fields changed on their page are replaced only on "Replace". */
@@ -591,7 +645,7 @@ export class PreparationFormComponent implements OnInit {
       },
     );
     if (result) {
-      this.draft.update((draft) =>
+      this.changeTools((draft) =>
         withChosenTools(draft, result.chosen, this.storedIds(), newConfig),
       );
     }

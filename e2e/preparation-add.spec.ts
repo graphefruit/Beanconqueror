@@ -10,9 +10,11 @@ import {
   preparationForm,
   preparationNames,
   PREPARATIONS,
+  seededPreparation,
   startWithPreparations,
   storedPreparations,
   toolChips,
+  toolSuggestions,
 } from './support/preparations';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
@@ -96,6 +98,9 @@ test('a known type is added with its name, style, accessories and the fields of 
   page,
 }) => {
   const data = createPreparationDataSet();
+  // The metal filter hangs first on the V60, the paper filter made more brews.
+  const v60 = seededPreparation(data, PREPARATIONS.v60);
+  v60.tools = [...v60.tools].reverse();
   await startWithPreparations(page, data);
 
   await chooseType(page, 'Chemex');
@@ -106,8 +111,17 @@ test('a known type is added with its name, style, accessories and the fields of 
   await expect(
     preparationForm(page).getByRole('button', { name: /^Style, / }),
   ).toHaveAccessibleName('Style, Pourover');
-  // The tools of the pour-over V60 are offered, not chosen.
-  expect(await toolChips(page)).toEqual(['Paper filter', 'Metal filter']);
+  // The tools of the pour-over V60 are suggested, the most brewed first.
+  expect(await toolChips(page)).toEqual([]);
+  await expect(
+    preparationForm(page).getByRole('group', {
+      name: 'Suggestions for Chemex',
+    }),
+  ).toBeVisible();
+  expect(await toolSuggestions(page)).toEqual([
+    'Add Paper filter',
+    'Add Metal filter',
+  ]);
   await expect(
     preparationForm(page).getByRole('radio', {
       name: 'The essentials, 10 fields',
@@ -115,15 +129,14 @@ test('a known type is added with its name, style, accessories and the fields of 
   ).toBeChecked();
 
   await preparationForm(page)
-    .getByRole('button', { name: 'Paper filter' })
+    .getByRole('button', { name: 'Add Paper filter' })
     .click();
+  await expect(
+    preparationForm(page).getByRole('button', { name: 'Paper filter' }),
+  ).toBeFocused();
   await addToolInForm(page, 'Cloth');
-  // The tools of the method first, then the suggestions.
-  expect(await toolChips(page)).toEqual([
-    'Paper filter ✓',
-    'Cloth ✓',
-    'Metal filter',
-  ]);
+  expect(await toolChips(page)).toEqual(['Paper filter ✓', 'Cloth ✓']);
+  expect(await toolSuggestions(page)).toEqual(['Add Metal filter']);
   await formName(page).fill('Chemex 6 cups');
   await page.getByRole('button', { name: 'Save' }).click();
 

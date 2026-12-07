@@ -2576,6 +2576,8 @@
     "PREPARATION_FORM_TOOLS_CHOSEN": "Gewählt · {{count}}",
     "PREPARATION_FORM_TOOLS_RECENT": "Zuletzt mit dieser Zubereitung",
     "PREPARATION_FORM_TOOLS_ALL": "Alle",
+    "PREPARATION_FORM_TOOLS_SUGGESTED": "Vorschläge für {{name}}",
+    "PREPARATION_FORM_TOOLS_SUGGESTION_SAY": "{{name}} hinzufügen",
     "PREPARATION_FORM_CAPTURE_QUESTION": "Was hältst du fest?",
     "PREPARATION_FORM_PRESET_MINIMAL": "Das Nötigste",
     "PREPARATION_FORM_PRESET_REPEAT": "Zum Nachbrühen",
